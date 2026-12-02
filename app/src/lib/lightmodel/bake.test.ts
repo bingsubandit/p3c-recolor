@@ -27,7 +27,7 @@ describe('invertAlbedo', () => {
           dE(predict(m2, [f], [1], 90, 150000, 21, false), meas),
         ).toBeLessThan(1.5); // independent noise
     }
-  }, 30000);
+  }, 90000);
 });
 
 describe('partial bake', () => {

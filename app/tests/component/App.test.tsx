@@ -1,0 +1,337 @@
+// @vitest-environment jsdom
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import JSZip from 'jszip';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { installNodeImageDecoder } from '../../src/lib/textured/nodeImage';
+import './setup';
+import {
+  TEXTURED_FILES,
+  blobBytes,
+  captureDownloads,
+  fixtureFile,
+} from './helpers';
+
+// WebGL is not available in jsdom: replace the three.js viewer with a stub.
+vi.mock('../../src/components/Viewer', () => ({
+  Viewer: (p: { mode: string; assignments: unknown[] }) => (
+    <div
+      data-testid="viewer"
+      data-mode={p.mode}
+      data-assignments={p.assignments.length}
+    />
+  ),
+}));
+
+import App from '../../src/App';
+
+beforeAll(() => installNodeImageDecoder());
+let dl: ReturnType<typeof captureDownloads>;
+beforeEach(() => {
+  dl = captureDownloads();
+  window.history.pushState({}, '', '/');
+});
+afterEach(() => {
+  dl.restore();
+});
+
+const fileInput = (c: HTMLElement) =>
+  c.querySelector(
+    'input[type="file"]:not([accept*="json"])',
+  ) as HTMLInputElement;
+
+async function loadPainted(user = userEvent.setup()) {
+  const r = render(<App />);
+  await user.upload(fileInput(r.container), fixtureFile('painted_cube.3mf'));
+  await screen.findByRole('heading', { name: 'Colors' });
+  return { user, ...r };
+}
+
+describe('App shell', () => {
+  it('renders the empty state with a drop zone and example button', () => {
+    render(<App />);
+    expect(
+      screen.getByRole('heading', { name: 'P3C Recolor' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Drop a painted \.3mf/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Choose file…' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Load example' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Load a model to see its colors/),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('viewer')).toBeNull();
+  });
+
+  it('?stub loads the built-in stub model', async () => {
+    window.history.pushState({}, '', '/?stub');
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Colors' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('viewer')).toBeInTheDocument();
+  });
+
+  it('shows an error for unsupported files and for a corrupt 3mf', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const { container } = render(<App />);
+    await user.upload(fileInput(container), new File(['x'], 'model.stl'));
+    expect(
+      await screen.findByText(/Unsupported file type/),
+    ).toBeInTheDocument();
+    await user.upload(fileInput(container), new File(['not a zip'], 'bad.3mf'));
+    expect(await screen.findByText(/Could not load model/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Colors' })).toBeNull();
+  });
+
+  it('asks for the model file when only sidecars are dropped', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await user.upload(
+      fileInput(container),
+      fixtureFile('textured_cube_obj/tex.png'),
+    );
+    expect(await screen.findByText(/Drop the model file/)).toBeInTheDocument();
+  });
+
+  it('"Load example" reports a missing bundled example instead of crashing', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<html></html>', {
+            headers: { 'content-type': 'text/html' },
+          }),
+      ),
+    );
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Load example' }));
+    expect(
+      await screen.findByText(/No bundled example found/),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('painted 3mf', () => {
+  it('lists the 3 paint colors with recipes, area shares and a viewer', async () => {
+    const { container } = await loadPainted();
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-mode',
+      'predicted',
+    );
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+    expect(screen.getByText(/3 colors/)).toBeInTheDocument();
+    for (const e of ['#1', '#2', '#3'])
+      expect(screen.getByText(e)).toBeInTheDocument();
+    expect(screen.getAllByText(/ΔE \d/).length).toBeGreaterThanOrEqual(3);
+    expect(
+      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Textured model' }),
+    ).toBeNull();
+  });
+
+  it('view toggle switches the viewer mode', async () => {
+    const { user } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Painted colors' }));
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-mode',
+      'painted',
+    );
+    await user.click(screen.getByRole('button', { name: 'Predicted print' }));
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-mode',
+      'predicted',
+    );
+  });
+
+  it('"Allow black in colored mixes" reveals the max-black slider', async () => {
+    const { user } = await loadPainted();
+    const box = screen.getByRole('checkbox', {
+      name: /Allow black in colored mixes/,
+    });
+    expect(box).not.toBeChecked();
+    expect(screen.queryByText(/Max black in colors/)).toBeNull();
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(screen.getByText(/Max black in colors/)).toBeInTheDocument();
+    await user.click(box);
+    expect(screen.queryByText(/Max black in colors/)).toBeNull();
+  });
+
+  it('Merge and limit: max mixed filaments cap and "No cap" reset', async () => {
+    const { user } = await loadPainted();
+    const cap = screen.getByRole('spinbutton', { name: 'Max mixed filaments' });
+    await user.type(cap, '0');
+    expect(cap).toHaveValue(0);
+    expect(screen.getByRole('button', { name: 'No cap' })).toBeInTheDocument();
+    expect(screen.getByText(/0 mixed filaments/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'No cap' }));
+    expect(cap).toHaveValue(null);
+    expect(screen.queryByRole('button', { name: 'No cap' })).toBeNull();
+  });
+
+  it('Re-optimize all keeps the palette; Close model returns to the drop zone', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Re-optimize all' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: 'Close model' }));
+    expect(screen.getByText(/Drop a painted \.3mf/)).toBeInTheDocument();
+    expect(screen.queryByTestId('viewer')).toBeNull();
+  });
+
+  it('merge / swap need two ticked rows', async () => {
+    const { user, container } = await loadPainted();
+    const merge = screen.getByRole('button', { name: 'Merge selected' });
+    const swap = screen.getByRole('button', { name: 'Swap recipes' });
+    expect(merge).toBeDisabled();
+    const boxes =
+      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    await user.click(boxes[0]);
+    expect(merge).toBeDisabled();
+    await user.click(boxes[1]);
+    expect(merge).toBeEnabled();
+    expect(swap).toBeEnabled();
+    await user.click(merge);
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
+    expect(
+      screen.getByRole('button', { name: 'Merge selected' }),
+    ).toBeDisabled();
+    // unmerge via the merged row
+    await user.click(container.querySelector('.palette .rowhead')!);
+    await user.click(screen.getByRole('button', { name: /Unmerge/ }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+  });
+
+  it('opens the palette strip dialog from Print check', async () => {
+    const { user } = await loadPainted();
+    await user.click(screen.getByText('Print check'));
+    await user.click(
+      screen.getByRole('button', { name: 'Print palette strip' }),
+    );
+    const dlg = screen.getByRole('dialog', { name: 'Palette strip legend' });
+    expect(within(dlg).getByText(/nubs on a/)).toBeInTheDocument();
+    await user.click(within(dlg).getByRole('button', { name: 'Close' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'Palette strip legend' }),
+    ).toBeNull();
+  });
+
+  it('exports a valid P3C 3mf download', async () => {
+    const { user } = await loadPainted();
+    await user.click(
+      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
+    );
+    await waitFor(() => expect(dl.saved).toHaveLength(1));
+    expect(dl.saved[0].filename).toBe('painted_cube_P3C.3mf');
+    const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
+    expect(zip.file('3D/3dmodel.model')).toBeTruthy();
+    const cfg = JSON.parse(
+      await zip.file('Metadata/project_settings.config')!.async('string'),
+    );
+    expect(cfg.filament_colour.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('loading a second model replaces the first', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Close model' }));
+    await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
+    expect(
+      await screen.findByRole('button', {
+        name: 'Export unpainted_cube_P3C.3mf',
+      }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(1);
+  });
+});
+
+describe('textured import', () => {
+  for (const kind of ['glb', 'gltf', 'obj', 'ply'] as const) {
+    it(`${kind}: shows clusters and the Textured model controls, then exports`, async () => {
+      const user = userEvent.setup();
+      const { container } = render(<App />);
+      await user.upload(fileInput(container), TEXTURED_FILES[kind]());
+      await screen.findByRole(
+        'heading',
+        { name: 'Textured model' },
+        { timeout: 15000 },
+      );
+      await waitFor(() =>
+        expect(
+          container.querySelectorAll('.palette .row').length,
+        ).toBeGreaterThanOrEqual(3),
+      );
+      expect(screen.getByText(/painted facets/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Size \(longest side/)).toHaveValue(80);
+      await user.click(
+        screen.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }),
+      );
+      await waitFor(() => expect(dl.saved).toHaveLength(1));
+      expect(dl.saved[0].filename).toMatch(/_P3C\.3mf$/);
+      const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
+      expect(zip.file('3D/3dmodel.model')).toBeTruthy();
+      expect(zip.file('Metadata/project_settings.config')).toBeTruthy();
+    }, 30000);
+  }
+
+  async function openGlb() {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await user.upload(fileInput(container), TEXTURED_FILES.glb());
+    await screen.findByRole('heading', { name: 'Textured model' });
+    await waitFor(() =>
+      expect(container.querySelectorAll('.palette .row')).toHaveLength(4),
+    );
+    return container;
+  }
+  const rows = (c: HTMLElement) => c.querySelectorAll('.palette .row').length;
+  const setPaletteSize = (n: number) =>
+    fireEvent.change(screen.getByLabelText(/Palette colors/), {
+      target: { value: String(n) },
+    });
+
+  it('changing the palette size reduces the number of colors (debounced re-run)', async () => {
+    const container = await openGlb();
+    setPaletteSize(3); // see the bug test below: the very first change after load is swallowed
+    await new Promise((r) => setTimeout(r, 500));
+    setPaletteSize(2);
+    expect(screen.getByText('2', { selector: 'b' })).toBeInTheDocument();
+    await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
+      timeout: 5000,
+    });
+  }, 30000);
+
+  // BUG (App.tsx): the debounce effect's `firstTex` guard is still true when the user makes the first
+  // change after a load, so that change never triggers a re-run. Remove `.fails` once fixed.
+  it.fails(
+    'the first palette-size change after loading is applied',
+    async () => {
+      const container = await openGlb();
+      setPaletteSize(2);
+      await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
+        timeout: 3000,
+      });
+    },
+    30000,
+  );
+});
