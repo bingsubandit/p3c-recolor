@@ -176,6 +176,27 @@ describe('filament-set aware plan', () => {
     expect(p.refs).toEqual([{ black: 0, white: 4 }]);
     expect(planCalibration([1, 2, 3, 5], { quick: true }).rowLens).toEqual([4]);
   });
+  it('custom interior without a black reference (filament test plates)', () => {
+    const p = planCalibration(undefined, {
+      interior: [
+        { slots: [4], ratios: [1] },
+        { slots: [1, 4], ratios: [0.9, 0.1] },
+        { slots: [2, 4], ratios: [0.9, 0.1] },
+      ],
+      blackRef: false,
+    });
+    expect(
+      p.refs.every((r) => r.black === undefined && r.white !== undefined),
+    ).toBe(true);
+    expect(p.nubs.map((n) => n.label)).toEqual([
+      'K 100%',
+      'C 90% · K 10%',
+      'W 100%',
+      'M 90% · K 10%',
+      'W 100%',
+    ]);
+    expect(p.endMarkers).toBe(true);
+  });
   it('defaults to all five, ignores duplicates and rejects an unusable set', () => {
     expect(planCalibration([5, 4, 3, 2, 1, 1]).nubs).toHaveLength(26);
     expect(() => planCalibration([])).toThrow();

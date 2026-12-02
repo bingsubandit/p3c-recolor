@@ -125,6 +125,13 @@ export interface PlanOptions {
    * filament's color (the biggest error source before calibration) but not its translucency.
    */
   quick?: boolean;
+  /** Custom interior recipes (1-based slots) instead of the calibration set, e.g. a filament test series. */
+  interior?: Recipe[];
+  /**
+   * Print a black reference nub per row (default true). Turn off when slot 4 holds a filament whose
+   * color is itself being measured (e.g. a translucent black); rows then normalize on white + paper.
+   */
+  blackRef?: boolean;
 }
 
 export function planCalibration(
@@ -134,12 +141,21 @@ export function planCalibration(
   const av = [...new Set(available)]
     .filter((s) => s >= 1 && s <= 5)
     .sort((a, b) => a - b);
-  const inner = opts.quick
-    ? av.filter((s) => s !== K && s !== W).map((s) => solo(s))
-    : interior(av);
+  const inner = opts.interior
+    ? opts.interior
+        .filter((r) => r.slots.every((x) => av.includes(x)))
+        .map(
+          (recipe): Item => ({
+            recipe,
+            role: recipe.slots.length === 1 ? 'solo' : 'pair',
+          }),
+        )
+    : opts.quick
+      ? av.filter((s) => s !== K && s !== W).map((s) => solo(s))
+      : interior(av);
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
-  const hasK = av.includes(K),
+  const hasK = av.includes(K) && opts.blackRef !== false,
     hasW = av.includes(W);
   const half = opts.quick ? inner.length : Math.ceil(inner.length / 2);
   const items: Item[] = [];
