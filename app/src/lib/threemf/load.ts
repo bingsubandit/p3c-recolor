@@ -55,7 +55,12 @@ function mulT(a: number[], b: number[]): number[] {
 }
 
 /** Value of attribute `name` inside the tag text between [from, to), or undefined. */
-function attr(text: string, from: number, to: number, name: string): string | undefined {
+function attr(
+  text: string,
+  from: number,
+  to: number,
+  name: string,
+): string | undefined {
   const tag = text.slice(from, to);
   const key = ' ' + name + '="';
   const i = tag.indexOf(key);
@@ -73,7 +78,11 @@ function parseMesh(text: string, from: number, to: number): Mesh {
     p = text.indexOf('<vertex ', p);
     if (p < 0 || p >= ts || p >= to) break;
     const e = text.indexOf('>', p);
-    vert.push(parseFloat(attr(text, p, e, 'x')!), parseFloat(attr(text, p, e, 'y')!), parseFloat(attr(text, p, e, 'z')!));
+    vert.push(
+      parseFloat(attr(text, p, e, 'x')!),
+      parseFloat(attr(text, p, e, 'y')!),
+      parseFloat(attr(text, p, e, 'z')!),
+    );
     p = e;
   }
   const tri: number[] = [];
@@ -83,7 +92,11 @@ function parseMesh(text: string, from: number, to: number): Mesh {
     p = text.indexOf('<triangle ', p);
     if (p < 0 || p >= to) break;
     const e = text.indexOf('>', p);
-    tri.push(parseInt(attr(text, p, e, 'v1')!, 10), parseInt(attr(text, p, e, 'v2')!, 10), parseInt(attr(text, p, e, 'v3')!, 10));
+    tri.push(
+      parseInt(attr(text, p, e, 'v1')!, 10),
+      parseInt(attr(text, p, e, 'v2')!, 10),
+      parseInt(attr(text, p, e, 'v3')!, 10),
+    );
     paint.push(attr(text, p, e, 'paint_color'));
     p = e;
   }
@@ -129,7 +142,10 @@ export function parseModelXml(text: string): ParsedModel {
       q = text.indexOf('<item ', q);
       if (q < 0) break;
       const e = text.indexOf('>', q);
-      items.push({ objectId: attr(text, q, e, 'objectid')!, m: parseTransform(attr(text, q, e, 'transform')) });
+      items.push({
+        objectId: attr(text, q, e, 'objectid')!,
+        m: parseTransform(attr(text, q, e, 'transform')),
+      });
       q = e;
     }
   }
@@ -142,7 +158,9 @@ interface ObjSettings {
 }
 
 /** Parse Metadata/model_settings.config: extruder per object and per part (in file order). */
-export function parseModelSettings(text: string | undefined): Map<string, ObjSettings> {
+export function parseModelSettings(
+  text: string | undefined,
+): Map<string, ObjSettings> {
   const out = new Map<string, ObjSettings>();
   if (!text) return out;
   const re = /<object id="([^"]*)">([\s\S]*?)<\/object>/g;
@@ -159,7 +177,10 @@ export function parseModelSettings(text: string | undefined): Map<string, ObjSet
       const pe = /<metadata key="extruder" value="(\d+)"/.exec(pm[0]);
       parts.push(pe ? parseInt(pe[1], 10) : undefined);
     }
-    out.set(m[1], { objExtruder: em ? parseInt(em[1], 10) : 1, partExtruders: parts });
+    out.set(m[1], {
+      objExtruder: em ? parseInt(em[1], 10) : 1,
+      partExtruders: parts,
+    });
   }
   return out;
 }
@@ -197,14 +218,17 @@ export const load: LoadFn = async (bytes) => {
   for (const o of files.get(rootPath)!.objects.values())
     for (const c of o.comps ?? []) if (c.path) await getFile(c.path);
 
-  const settings = parseModelSettings(await getText('Metadata/model_settings.config'));
+  const settings = parseModelSettings(
+    await getText('Metadata/model_settings.config'),
+  );
 
   let sourcePalette = DEFAULT_PALETTE;
   const ps = await getText('Metadata/project_settings.config');
   if (ps) {
     try {
       const j = JSON.parse(ps);
-      if (Array.isArray(j.filament_colour) && j.filament_colour.length) sourcePalette = j.filament_colour.map(String);
+      if (Array.isArray(j.filament_colour) && j.filament_colour.length)
+        sourcePalette = j.filament_colour.map(String);
     } catch {
       /* keep default */
     }
@@ -228,21 +252,31 @@ export const load: LoadFn = async (bytes) => {
       st = ns;
     }
     const o = n * 9;
-    pos[o] = a[0]; pos[o + 1] = a[1]; pos[o + 2] = a[2];
-    pos[o + 3] = b[0]; pos[o + 4] = b[1]; pos[o + 5] = b[2];
-    pos[o + 6] = c[0]; pos[o + 7] = c[1]; pos[o + 8] = c[2];
+    pos[o] = a[0];
+    pos[o + 1] = a[1];
+    pos[o + 2] = a[2];
+    pos[o + 3] = b[0];
+    pos[o + 4] = b[1];
+    pos[o + 5] = b[2];
+    pos[o + 6] = c[0];
+    pos[o + 7] = c[1];
+    pos[o + 8] = c[2];
     st[n++] = s;
     used.add(s);
   };
 
   const emitMesh = (mesh: Mesh, m: number[], ext: number) => {
     const det =
-      m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+      m[0] * (m[4] * m[8] - m[5] * m[7]) -
+      m[1] * (m[3] * m[8] - m[5] * m[6]) +
+      m[2] * (m[3] * m[7] - m[4] * m[6]);
     const flip = det < 0;
     const nv = mesh.verts.length / 3;
     const wv = new Float64Array(nv * 3);
     for (let i = 0; i < nv; i++) {
-      const x = mesh.verts[i * 3], y = mesh.verts[i * 3 + 1], z = mesh.verts[i * 3 + 2];
+      const x = mesh.verts[i * 3],
+        y = mesh.verts[i * 3 + 1],
+        z = mesh.verts[i * 3 + 2];
       wv[i * 3] = x * m[0] + y * m[3] + z * m[6] + m[9];
       wv[i * 3 + 1] = x * m[1] + y * m[4] + z * m[7] + m[10];
       wv[i * 3 + 2] = x * m[2] + y * m[5] + z * m[8] + m[11];
@@ -264,13 +298,23 @@ export const load: LoadFn = async (bytes) => {
         tree = decodePaint(ps);
         treeCache.set(ps, tree);
       }
-      expandPaint(tree, [a, b, c], (tv, s) => push(tv[0], tv[1], tv[2], s === 0 ? ext : s));
+      expandPaint(tree, [a, b, c], (tv, s) =>
+        push(tv[0], tv[1], tv[2], s === 0 ? ext : s),
+      );
     }
   };
 
-  const emitObject = async (file: ParsedModel, id: string, m: number[], ext: number, top: ObjSettings | undefined, depth: number) => {
+  const emitObject = async (
+    file: ParsedModel,
+    id: string,
+    m: number[],
+    ext: number,
+    top: ObjSettings | undefined,
+    depth: number,
+  ) => {
     const def = file.objects.get(id);
-    if (!def || depth > 8) throw new Error('3mf references missing object ' + id);
+    if (!def || depth > 8)
+      throw new Error('3mf references missing object ' + id);
     if (def.mesh) {
       emitMesh(def.mesh, m, ext);
       return;
@@ -280,7 +324,14 @@ export const load: LoadFn = async (bytes) => {
       const c = comps[k];
       const cf = c.path ? await getFile(c.path) : file;
       const cext = top?.partExtruders[k] ?? ext;
-      await emitObject(cf, c.objectId, mulT(c.m, m), cext, undefined, depth + 1);
+      await emitObject(
+        cf,
+        c.objectId,
+        mulT(c.m, m),
+        cext,
+        undefined,
+        depth + 1,
+      );
     }
   };
 

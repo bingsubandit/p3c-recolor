@@ -1,40 +1,63 @@
-import tableJson from '../assets/recipes.json'
-import { deltaE00, hexToLab, labToLin, linToHex, linToLab, type Lab, type RGB } from './color'
-import type { ColorAssignment, Recipe } from './types'
+import tableJson from '../assets/recipes.json';
+import {
+  deltaE00,
+  hexToLab,
+  labToLin,
+  linToHex,
+  linToLab,
+  type Lab,
+  type RGB,
+} from './color';
+import type { ColorAssignment, Recipe } from './types';
 
-interface TableRecipe { c: number[]; r: number[]; lin: number[][] }
-interface Table {
-  version: string
-  filaments: { slot: number; name: string; hex: string }[]
-  angles_deg: number[]
-  recipes: TableRecipe[]
+interface TableRecipe {
+  c: number[];
+  r: number[];
+  lin: number[][];
 }
-export const table = tableJson as unknown as Table
-export const TABLE_VERSION = table.version.trim()
-export const FILAMENTS = table.filaments
-export const OUT_OF_REACH = 6
-const BLACK_SLOT = 4
+interface Table {
+  version: string;
+  filaments: { slot: number; name: string; hex: string }[];
+  angles_deg: number[];
+  recipes: TableRecipe[];
+}
+export const table = tableJson as unknown as Table;
+export const TABLE_VERSION = table.version.trim();
+export const FILAMENTS = table.filaments;
+export const OUT_OF_REACH = 6;
+const BLACK_SLOT = 4;
 
-interface Entry { recipe: Recipe; key: string; lin: RGB[]; lab90: Lab; black: number; colored: boolean }
+interface Entry {
+  recipe: Recipe;
+  key: string;
+  lin: RGB[];
+  lab90: Lab;
+  black: number;
+  colored: boolean;
+}
 
 /** Stable identity of a recipe: physical slots and ratios. */
-export const recipeKey = (r: Recipe): string => r.slots.join('+') + '@' + r.ratios.map((x) => x.toFixed(4)).join('/')
+export const recipeKey = (r: Recipe): string =>
+  r.slots.join('+') + '@' + r.ratios.map((x) => x.toFixed(4)).join('/');
 
 /**
  * Hook for by-eye corrections (see corrections.ts): returns the Lab delta (observed - predicted at 90 deg)
  * for a recipe key, or undefined when the recipe is not corrected. Applied at every angle.
  */
-let deltaHook: (key: string) => Lab | undefined = () => undefined
-export function setLabDeltaHook(fn: ((key: string) => Lab | undefined) | null): void {
-  deltaHook = fn ?? (() => undefined)
+let deltaHook: (key: string) => Lab | undefined = () => undefined;
+export function setLabDeltaHook(
+  fn: ((key: string) => Lab | undefined) | null,
+): void {
+  deltaHook = fn ?? (() => undefined);
 }
-const addDelta = (lab: Lab, d: Lab | undefined): Lab => (d ? [lab[0] + d[0], lab[1] + d[1], lab[2] + d[2]] : lab)
+const addDelta = (lab: Lab, d: Lab | undefined): Lab =>
+  d ? [lab[0] + d[0], lab[1] + d[1], lab[2] + d[2]] : lab;
 
 // angles descending in table (90..10); keep ascending arrays for interpolation
-const angles = [...table.angles_deg].reverse()
+const angles = [...table.angles_deg].reverse();
 const entries: Entry[] = table.recipes.map((t) => {
-  const lin = [...t.lin].reverse() as RGB[]
-  const bi = t.c.indexOf(BLACK_SLOT)
+  const lin = [...t.lin].reverse() as RGB[];
+  const bi = t.c.indexOf(BLACK_SLOT);
   return {
     recipe: { slots: t.c.slice(), ratios: t.r.slice() },
     key: recipeKey({ slots: t.c, ratios: t.r }),
@@ -42,109 +65,167 @@ const entries: Entry[] = table.recipes.map((t) => {
     lab90: linToLab(lin[lin.length - 1]),
     black: bi >= 0 ? t.r[bi] : 0,
     colored: t.c.some((c: number) => c <= 3),
-  }
-})
+  };
+});
 
 function interp(lin: RGB[], angleDeg: number): RGB {
-  const a = Math.min(90, Math.max(10, angleDeg))
-  let i = 0
-  while (i < angles.length - 2 && a > angles[i + 1]) i++
-  const t = (a - angles[i]) / (angles[i + 1] - angles[i])
-  const p = lin[i], q = lin[i + 1]
-  return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]
+  const a = Math.min(90, Math.max(10, angleDeg));
+  let i = 0;
+  while (i < angles.length - 2 && a > angles[i + 1]) i++;
+  const t = (a - angles[i]) / (angles[i + 1] - angles[i]);
+  const p = lin[i],
+    q = lin[i + 1];
+  return [
+    p[0] + (q[0] - p[0]) * t,
+    p[1] + (q[1] - p[1]) * t,
+    p[2] + (q[2] - p[2]) * t,
+  ];
 }
 
-const byKey = new Map(entries.map((e) => [e.key, e]))
-export const recipeFromKey = (key: string): Recipe | undefined => byKey.get(key)?.recipe
-export const hasRecipe = (r: Recipe): boolean => byKey.has(recipeKey(r))
+const byKey = new Map(entries.map((e) => [e.key, e]));
+export const recipeFromKey = (key: string): Recipe | undefined =>
+  byKey.get(key)?.recipe;
+export const hasRecipe = (r: Recipe): boolean => byKey.has(recipeKey(r));
 
 const sameRecipe = (a: Recipe, b: Recipe) =>
   a.slots.length === b.slots.length &&
-  a.slots.every((s, i) => s === b.slots[i] && Math.abs(a.ratios[i] - b.ratios[i]) < 1e-6)
+  a.slots.every(
+    (s, i) => s === b.slots[i] && Math.abs(a.ratios[i] - b.ratios[i]) < 1e-6,
+  );
 
 function find(recipe: Recipe): Entry | undefined {
-  const e = byKey.get(recipeKey(recipe))
-  return e && sameRecipe(e.recipe, recipe) ? e : entries.find((x) => sameRecipe(x.recipe, recipe))
+  const e = byKey.get(recipeKey(recipe));
+  return e && sameRecipe(e.recipe, recipe)
+    ? e
+    : entries.find((x) => sameRecipe(x.recipe, recipe));
 }
 
 /** Uncorrected table prediction (linear sRGB) at a surface angle. */
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
-  const e = find(recipe)
-  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe))
-  return interp(e.lin, effectiveAngle(angleDeg))
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  return interp(e.lin, effectiveAngle(angleDeg));
 }
 
 /** Effective Lab of an entry at 90 deg (observed correction applied). */
-const effLab90 = (e: Entry): Lab => addDelta(e.lab90, deltaHook(e.key))
+const effLab90 = (e: Entry): Lab => addDelta(e.lab90, deltaHook(e.key));
 
 /** Effective (corrected) Lab at 90 deg for a recipe. */
 export function recipeLab(recipe: Recipe): Lab {
-  return linToLab(predictedLin(recipe, 90))
+  return linToLab(predictedLin(recipe, 90));
 }
 
 /** All table recipes allowed under the black rules, with their effective Lab. */
-export function candidateRecipes(params: Partial<OptimizerParams> = {}): { recipe: Recipe; lab: Lab }[] {
-  const { maxBlack, blackInColors } = { ...DEFAULT_PARAMS, ...params }
+export function candidateRecipes(
+  params: Partial<OptimizerParams> = {},
+): { recipe: Recipe; lab: Lab }[] {
+  const { maxBlack, blackInColors } = { ...DEFAULT_PARAMS, ...params };
   return entries
-    .filter((e) => !(e.black > 0 && e.colored && (!blackInColors || e.black > maxBlack + 1e-9)))
-    .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }))
+    .filter(
+      (e) =>
+        !(
+          e.black > 0 &&
+          e.colored &&
+          (!blackInColors || e.black > maxBlack + 1e-9)
+        ),
+    )
+    .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }));
 }
 
 /** Predicted linear-light sRGB of a recipe at a surface angle (deg from horizontal, clamped to [10,90]). */
 export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
-  const e = find(recipe)
-  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe))
-  const lin = interp(e.lin, effectiveAngle(angleDeg))
-  const d = deltaHook(e.key)
-  if (!d) return lin
-  return labToLin(addDelta(linToLab(lin), d))
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const lin = interp(e.lin, effectiveAngle(angleDeg));
+  const d = deltaHook(e.key);
+  if (!d) return lin;
+  return labToLin(addDelta(linToLab(lin), d));
 }
 
 // Calibration check (Dec 2026): 45° roofs looked the same color as vertical walls, although the
 // simulation predicted a visible shift. Until roofs are measured properly, treat every face
 // steeper than 30° as a wall and only blend toward the flat-top prediction below that.
 export function effectiveAngle(angleDeg: number): number {
-  if (angleDeg >= 30) return 90
-  if (angleDeg <= 10) return 10
-  return 10 + (angleDeg - 10) / 20 * 80
+  if (angleDeg >= 30) return 90;
+  if (angleDeg <= 10) return 10;
+  return 10 + ((angleDeg - 10) / 20) * 80;
 }
 
 export function previewHex(recipe: Recipe): string {
-  return linToHex(predictedLin(recipe, 90))
+  return linToHex(predictedLin(recipe, 90));
 }
 
 // Black in colored (C/M/Y) mixes is predicted poorly (calibration check, Dec 2026: 5% K mixes
 // printed neutral where the model expected blue/green), so by default it is only used for
 // grays and near-blacks (K, K+W), which the model predicts well. maxBlack applies when enabled.
-export interface OptimizerParams { maxBlack: number; simplicityPenalty: number; blackInColors: boolean }
-export const DEFAULT_PARAMS: OptimizerParams = { maxBlack: 0.05, simplicityPenalty: 1.0, blackInColors: false }
+export interface OptimizerParams {
+  maxBlack: number;
+  simplicityPenalty: number;
+  blackInColors: boolean;
+}
+export const DEFAULT_PARAMS: OptimizerParams = {
+  maxBlack: 0.05,
+  simplicityPenalty: 1.0,
+  blackInColors: false,
+};
 
-export interface Scored { recipe: Recipe; cost: number; de: number; previewHex: string }
-export interface OptimizeResult { best: Scored; alternatives: Scored[]; outOfReach: boolean }
-
-/** `alternatives` has up to 12 distinct entries ranked by cost; alternatives[0] is `best`. */
-export function optimizeColor(targetHex: string, params: Partial<OptimizerParams> = {}): OptimizeResult {
-  const { maxBlack, simplicityPenalty, blackInColors } = { ...DEFAULT_PARAMS, ...params }
-  const target = hexToLab(targetHex)
-  const scored = entries.map((e) => {
-    const de = deltaE00(target, effLab90(e))
-    const cost = de + simplicityPenalty * (e.recipe.slots.length - 1) + (e.black > 0 && e.colored && (!blackInColors || e.black > maxBlack + 1e-9) ? 1e3 : 0)
-    return { e, de, cost }
-  })
-  scored.sort((a, b) => a.cost - b.cost)
-  const picked: typeof scored = []
-  for (const s of scored) {
-    if (picked.length >= 12) break
-    if (picked.every((p) => deltaE00(effLab90(p.e), effLab90(s.e)) >= 0.75)) picked.push(s)
-  }
-  const out: Scored[] = picked.map((s) => ({
-    recipe: s.e.recipe, cost: s.cost, de: s.de, previewHex: linToHex(predictedLin(s.e.recipe, 90)),
-  }))
-  return { best: out[0], alternatives: out, outOfReach: out[0].de > OUT_OF_REACH }
+export interface Scored {
+  recipe: Recipe;
+  cost: number;
+  de: number;
+  previewHex: string;
+}
+export interface OptimizeResult {
+  best: Scored;
+  alternatives: Scored[];
+  outOfReach: boolean;
 }
 
-export function assignmentFor(sourceExtruder: number, recipe: Recipe): ColorAssignment {
-  return { sourceExtruder, recipe, previewHex: previewHex(recipe) }
+/** `alternatives` has up to 12 distinct entries ranked by cost; alternatives[0] is `best`. */
+export function optimizeColor(
+  targetHex: string,
+  params: Partial<OptimizerParams> = {},
+): OptimizeResult {
+  const { maxBlack, simplicityPenalty, blackInColors } = {
+    ...DEFAULT_PARAMS,
+    ...params,
+  };
+  const target = hexToLab(targetHex);
+  const scored = entries.map((e) => {
+    const de = deltaE00(target, effLab90(e));
+    const cost =
+      de +
+      simplicityPenalty * (e.recipe.slots.length - 1) +
+      (e.black > 0 && e.colored && (!blackInColors || e.black > maxBlack + 1e-9)
+        ? 1e3
+        : 0);
+    return { e, de, cost };
+  });
+  scored.sort((a, b) => a.cost - b.cost);
+  const picked: typeof scored = [];
+  for (const s of scored) {
+    if (picked.length >= 12) break;
+    if (picked.every((p) => deltaE00(effLab90(p.e), effLab90(s.e)) >= 0.75))
+      picked.push(s);
+  }
+  const out: Scored[] = picked.map((s) => ({
+    recipe: s.e.recipe,
+    cost: s.cost,
+    de: s.de,
+    previewHex: linToHex(predictedLin(s.e.recipe, 90)),
+  }));
+  return {
+    best: out[0],
+    alternatives: out,
+    outOfReach: out[0].de > OUT_OF_REACH,
+  };
+}
+
+export function assignmentFor(
+  sourceExtruder: number,
+  recipe: Recipe,
+): ColorAssignment {
+  return { sourceExtruder, recipe, previewHex: previewHex(recipe) };
 }
 
 export function optimizeAll(
@@ -152,16 +233,22 @@ export function optimizeAll(
   params: Partial<OptimizerParams> = {},
 ): (ColorAssignment & { de: number; outOfReach: boolean })[] {
   return targets.map((t) => {
-    const r = optimizeColor(t.hex, params)
-    return { ...assignmentFor(t.sourceExtruder, r.best.recipe), de: r.best.de, outOfReach: r.outOfReach }
-  })
+    const r = optimizeColor(t.hex, params);
+    return {
+      ...assignmentFor(t.sourceExtruder, r.best.recipe),
+      de: r.best.de,
+      outOfReach: r.outOfReach,
+    };
+  });
 }
 
 export function recipeText(recipe: Recipe): string {
-  const names = ['', 'C', 'M', 'Y', 'K', 'W']
-  return recipe.slots.map((s, i) => `${names[s]} ${Math.round(recipe.ratios[i] * 100)}%`).join(' · ')
+  const names = ['', 'C', 'M', 'Y', 'K', 'W'];
+  return recipe.slots
+    .map((s, i) => `${names[s]} ${Math.round(recipe.ratios[i] * 100)}%`)
+    .join(' · ');
 }
 
 export function deltaToHex(targetHex: string, recipe: Recipe): number {
-  return deltaE00(hexToLab(targetHex), linToLab(predictedLin(recipe, 90)))
+  return deltaE00(hexToLab(targetHex), linToLab(predictedLin(recipe, 90)));
 }

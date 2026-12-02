@@ -1,165 +1,237 @@
 // Palette logic: surface-area shares, merging similar colors, capping the number of mixed filaments,
 // locks and recipe swaps. Pure functions over a small PaletteState so the UI stays thin.
-import { deltaE00, hexToLab, labToHex, type Lab } from './color'
-import { candidateRecipes, optimizeColor, recipeKey, recipeLab, type OptimizerParams, DEFAULT_PARAMS } from './optimizer'
-import type { Recipe } from './types'
+import { deltaE00, hexToLab, labToHex, type Lab } from './color';
+import {
+  candidateRecipes,
+  optimizeColor,
+  recipeKey,
+  recipeLab,
+  type OptimizerParams,
+  DEFAULT_PARAMS,
+} from './optimizer';
+import type { Recipe } from './types';
 
-export const MAX_CAP = 24
+export const MAX_CAP = 24;
 
 /** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
-export function surfaceAreas(positions: Float32Array, states: ArrayLike<number>, fallback: number): Record<number, number> {
-  const out: Record<number, number> = {}
-  let total = 0
+export function surfaceAreas(
+  positions: Float32Array,
+  states: ArrayLike<number>,
+  fallback: number,
+): Record<number, number> {
+  const out: Record<number, number> = {};
+  let total = 0;
   for (let i = 0; i < states.length; i++) {
-    const o = i * 9
-    const ux = positions[o + 3] - positions[o], uy = positions[o + 4] - positions[o + 1], uz = positions[o + 5] - positions[o + 2]
-    const vx = positions[o + 6] - positions[o], vy = positions[o + 7] - positions[o + 1], vz = positions[o + 8] - positions[o + 2]
-    const a = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
-    const e = states[i] || fallback
-    out[e] = (out[e] ?? 0) + a
-    total += a
+    const o = i * 9;
+    const ux = positions[o + 3] - positions[o],
+      uy = positions[o + 4] - positions[o + 1],
+      uz = positions[o + 5] - positions[o + 2];
+    const vx = positions[o + 6] - positions[o],
+      vy = positions[o + 7] - positions[o + 1],
+      vz = positions[o + 8] - positions[o + 2];
+    const a =
+      0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    const e = states[i] || fallback;
+    out[e] = (out[e] ?? 0) + a;
+    total += a;
   }
-  if (total > 0) for (const k of Object.keys(out)) out[+k] /= total
-  return out
+  if (total > 0) for (const k of Object.keys(out)) out[+k] /= total;
+  return out;
 }
 
 export interface PaletteState {
   /** Source (target) color per extruder. */
-  targets: Record<number, string>
+  targets: Record<number, string>;
   /** Chosen recipe per extruder; members of one group always share a recipe. */
-  recipes: Record<number, Recipe>
+  recipes: Record<number, Recipe>;
   /** Extruders whose group recipe is locked (re-optimize skips the group). */
-  locked: number[]
+  locked: number[];
   /** Merge colors whose targets are within this ΔE00 (0 = off). */
-  threshold: number
+  threshold: number;
   /** Manual merges. */
-  links: [number, number][]
+  links: [number, number][];
   /** Extruders excluded from merging (after an explicit unmerge). */
-  separated: number[]
+  separated: number[];
   /** Max number of distinct multi-slot recipes; null = no cap. */
-  cap: number | null
+  cap: number | null;
 }
 
 export interface Group {
   /** Smallest member extruder. */
-  id: number
-  members: number[]
+  id: number;
+  members: number[];
   /** Area-weighted mean target (in Lab). */
-  target: string
-  area: number
-  locked: boolean
+  target: string;
+  area: number;
+  locked: boolean;
 }
 
-export function emptyState(extruders: number[], targets: Record<number, string>): PaletteState {
-  const t: Record<number, string> = {}
-  for (const e of extruders) t[e] = targets[e] ?? '#808080'
-  return { targets: t, recipes: {}, locked: [], threshold: 0, links: [], separated: [], cap: null }
+export function emptyState(
+  extruders: number[],
+  targets: Record<number, string>,
+): PaletteState {
+  const t: Record<number, string> = {};
+  for (const e of extruders) t[e] = targets[e] ?? '#808080';
+  return {
+    targets: t,
+    recipes: {},
+    locked: [],
+    threshold: 0,
+    links: [],
+    separated: [],
+    cap: null,
+  };
 }
 
 /** Union-find grouping: auto merge by target distance + manual links. */
-export function buildGroups(state: PaletteState, areas: Record<number, number>): Group[] {
-  const exts = Object.keys(state.targets).map(Number).sort((a, b) => a - b)
-  const parent = new Map(exts.map((e) => [e, e]))
+export function buildGroups(
+  state: PaletteState,
+  areas: Record<number, number>,
+): Group[] {
+  const exts = Object.keys(state.targets)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const parent = new Map(exts.map((e) => [e, e]));
   const find = (x: number): number => {
-    while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x)!)!); x = parent.get(x)! }
-    return x
-  }
+    while (parent.get(x) !== x) {
+      parent.set(x, parent.get(parent.get(x)!)!);
+      x = parent.get(x)!;
+    }
+    return x;
+  };
   const union = (a: number, b: number) => {
-    const ra = find(a), rb = find(b)
-    if (ra !== rb) parent.set(Math.max(ra, rb), Math.min(ra, rb))
-  }
-  const sep = new Set(state.separated)
+    const ra = find(a),
+      rb = find(b);
+    if (ra !== rb) parent.set(Math.max(ra, rb), Math.min(ra, rb));
+  };
+  const sep = new Set(state.separated);
   if (state.threshold > 0) {
-    const labs = new Map(exts.map((e) => [e, hexToLab(state.targets[e])]))
+    const labs = new Map(exts.map((e) => [e, hexToLab(state.targets[e])]));
     for (let i = 0; i < exts.length; i++) {
-      if (sep.has(exts[i])) continue
+      if (sep.has(exts[i])) continue;
       for (let j = i + 1; j < exts.length; j++) {
-        if (sep.has(exts[j])) continue
-        if (deltaE00(labs.get(exts[i])!, labs.get(exts[j])!) <= state.threshold) union(exts[i], exts[j])
+        if (sep.has(exts[j])) continue;
+        if (deltaE00(labs.get(exts[i])!, labs.get(exts[j])!) <= state.threshold)
+          union(exts[i], exts[j]);
       }
     }
   }
-  for (const [a, b] of state.links) if (parent.has(a) && parent.has(b)) union(a, b)
-  const by = new Map<number, number[]>()
+  for (const [a, b] of state.links)
+    if (parent.has(a) && parent.has(b)) union(a, b);
+  const by = new Map<number, number[]>();
   for (const e of exts) {
-    const r = find(e)
-    by.set(r, [...(by.get(r) ?? []), e])
+    const r = find(e);
+    by.set(r, [...(by.get(r) ?? []), e]);
   }
-  const locked = new Set(state.locked)
-  return [...by.values()].map((members) => {
-    const area = members.reduce((s, e) => s + (areas[e] ?? 0), 0)
-    let target = state.targets[members[0]]
-    if (members.length > 1) {
-      const w = (e: number) => (area > 0 ? (areas[e] ?? 0) / area : 1 / members.length)
-      const m: Lab = [0, 0, 0]
-      for (const e of members) {
-        const l = hexToLab(state.targets[e])
-        for (let k = 0; k < 3; k++) m[k] += l[k] * w(e)
+  const locked = new Set(state.locked);
+  return [...by.values()]
+    .map((members) => {
+      const area = members.reduce((s, e) => s + (areas[e] ?? 0), 0);
+      let target = state.targets[members[0]];
+      if (members.length > 1) {
+        const w = (e: number) =>
+          area > 0 ? (areas[e] ?? 0) / area : 1 / members.length;
+        const m: Lab = [0, 0, 0];
+        for (const e of members) {
+          const l = hexToLab(state.targets[e]);
+          for (let k = 0; k < 3; k++) m[k] += l[k] * w(e);
+        }
+        target = labToHex(m);
       }
-      target = labToHex(m)
-    }
-    return { id: members[0], members, target, area, locked: members.some((e) => locked.has(e)) }
-  }).sort((a, b) => a.id - b.id)
+      return {
+        id: members[0],
+        members,
+        target,
+        area,
+        locked: members.some((e) => locked.has(e)),
+      };
+    })
+    .sort((a, b) => a.id - b.id);
 }
 
 /** Area-weighted ΔE00 between members' own targets and a recipe's (corrected) color. */
-export function groupDe(g: Group, state: PaletteState, areas: Record<number, number>, recipe: Recipe): number {
-  const lab = recipeLab(recipe)
-  let s = 0, w = 0
+export function groupDe(
+  g: Group,
+  state: PaletteState,
+  areas: Record<number, number>,
+  recipe: Recipe,
+): number {
+  const lab = recipeLab(recipe);
+  let s = 0,
+    w = 0;
   for (const e of g.members) {
-    const a = areas[e] || 1e-9
-    s += a * deltaE00(hexToLab(state.targets[e]), lab)
-    w += a
+    const a = areas[e] || 1e-9;
+    s += a * deltaE00(hexToLab(state.targets[e]), lab);
+    w += a;
   }
-  return s / w
+  return s / w;
 }
 
-export const isMixed = (r: Recipe): boolean => r.slots.length > 1
+export const isMixed = (r: Recipe): boolean => r.slots.length > 1;
 
 export function distinctMixed(recipes: Iterable<Recipe>): Recipe[] {
-  const m = new Map<string, Recipe>()
-  for (const r of recipes) if (isMixed(r)) m.set(recipeKey(r), r)
-  return [...m.values()]
+  const m = new Map<string, Recipe>();
+  for (const r of recipes) if (isMixed(r)) m.set(recipeKey(r), r);
+  return [...m.values()];
 }
 
 export interface Solution {
-  recipes: Record<number, Recipe>
+  recipes: Record<number, Recipe>;
   /** Total area-weighted ΔE00 (sum over groups of share * member-weighted ΔE00). */
-  cost: number
+  cost: number;
   /** Same, with every group free to pick its own best recipe (no cap, no simplicity penalty). */
-  uncappedCost: number
-  mixedCount: number
+  uncappedCost: number;
+  mixedCount: number;
 }
 
-export function totalCost(groups: Group[], state: PaletteState, areas: Record<number, number>, recipes: Record<number, Recipe>): number {
-  let c = 0
-  for (const g of groups) c += g.area * groupDe(g, state, areas, recipes[g.id] ?? recipes[g.members[0]])
-  return c
+export function totalCost(
+  groups: Group[],
+  state: PaletteState,
+  areas: Record<number, number>,
+  recipes: Record<number, Recipe>,
+): number {
+  let c = 0;
+  for (const g of groups)
+    c +=
+      g.area * groupDe(g, state, areas, recipes[g.id] ?? recipes[g.members[0]]);
+  return c;
 }
 
 /** Per-group min ΔE over every allowed recipe (the unconstrained optimum). */
-function bestPossible(groups: Group[], state: PaletteState, areas: Record<number, number>, params: Partial<OptimizerParams>) {
-  const cands = candidateRecipes(params)
+function bestPossible(
+  groups: Group[],
+  state: PaletteState,
+  areas: Record<number, number>,
+  params: Partial<OptimizerParams>,
+) {
+  const cands = candidateRecipes(params);
   return groups.map((g) => {
-    let best = Infinity
-    for (const c of cands) best = Math.min(best, memberDe(g, state, areas, c.lab))
-    return best
-  })
+    let best = Infinity;
+    for (const c of cands)
+      best = Math.min(best, memberDe(g, state, areas, c.lab));
+    return best;
+  });
 }
 
-function memberDe(g: Group, state: PaletteState, areas: Record<number, number>, lab: Lab): number {
-  let s = 0, w = 0
+function memberDe(
+  g: Group,
+  state: PaletteState,
+  areas: Record<number, number>,
+  lab: Lab,
+): number {
+  let s = 0,
+    w = 0;
   for (const e of g.members) {
-    const a = areas[e] || 1e-9
-    s += a * deltaE00(hexToLab(state.targets[e]), lab)
-    w += a
+    const a = areas[e] || 1e-9;
+    s += a * deltaE00(hexToLab(state.targets[e]), lab);
+    w += a;
   }
-  return s / w
+  return s / w;
 }
 
 export interface SolveOptions {
   /** Re-optimize every unlocked group, even ones that already have a consistent recipe. */
-  force?: boolean
+  force?: boolean;
 }
 
 /**
@@ -168,153 +240,252 @@ export interface SolveOptions {
  * single-color optimizer result; with a cap, a joint set of at most `cap` multi-slot recipes
  * (counting those of locked groups) is chosen to minimize total area-weighted ΔE00.
  */
-export function solve(state: PaletteState, areas: Record<number, number>, params: Partial<OptimizerParams> = DEFAULT_PARAMS, opts: SolveOptions = {}): Solution {
-  const p = { ...DEFAULT_PARAMS, ...params }
-  const groups = buildGroups(state, areas)
-  const cap = state.cap === null ? null : Math.max(0, Math.min(MAX_CAP, Math.floor(state.cap)))
-  const force = !!opts.force || cap !== null
-  const chosen = new Map<number, Recipe>() // group id -> recipe
-  const free: Group[] = []
+export function solve(
+  state: PaletteState,
+  areas: Record<number, number>,
+  params: Partial<OptimizerParams> = DEFAULT_PARAMS,
+  opts: SolveOptions = {},
+): Solution {
+  const p = { ...DEFAULT_PARAMS, ...params };
+  const groups = buildGroups(state, areas);
+  const cap =
+    state.cap === null
+      ? null
+      : Math.max(0, Math.min(MAX_CAP, Math.floor(state.cap)));
+  const force = !!opts.force || cap !== null;
+  const chosen = new Map<number, Recipe>(); // group id -> recipe
+  const free: Group[] = [];
   for (const g of groups) {
-    const have = g.members.map((e) => state.recipes[e])
-    const own = g.locked ? have[g.members.findIndex((e) => state.locked.includes(e))] : have[0]
-    const consistent = have.every((r) => r && recipeKey(r) === recipeKey(have[0]))
-    if (g.locked && own) chosen.set(g.id, own)
-    else if (!force && consistent && have[0]) chosen.set(g.id, have[0])
-    else free.push(g)
+    const have = g.members.map((e) => state.recipes[e]);
+    const own = g.locked
+      ? have[g.members.findIndex((e) => state.locked.includes(e))]
+      : have[0];
+    const consistent = have.every(
+      (r) => r && recipeKey(r) === recipeKey(have[0]),
+    );
+    if (g.locked && own) chosen.set(g.id, own);
+    else if (!force && consistent && have[0]) chosen.set(g.id, have[0]);
+    else free.push(g);
   }
 
   if (cap === null) {
-    for (const g of free) chosen.set(g.id, optimizeColor(g.target, p).best.recipe)
+    for (const g of free)
+      chosen.set(g.id, optimizeColor(g.target, p).best.recipe);
   } else {
-    const fixedMixed = distinctMixed(chosen.values())
+    const fixedMixed = distinctMixed(chosen.values());
     // Uncapped (normal optimizer) answer; use it directly if it already fits the cap.
-    const normal = new Map(free.map((g) => [g.id, optimizeColor(g.target, p).best.recipe]))
-    const total = distinctMixed([...chosen.values(), ...normal.values()]).length
-    if (total <= cap) normal.forEach((r, id) => chosen.set(id, r))
-    else selectCapped(free, state, areas, p, Math.max(0, cap - fixedMixed.length), [...chosen.values()], chosen)
+    const normal = new Map(
+      free.map((g) => [g.id, optimizeColor(g.target, p).best.recipe]),
+    );
+    const total = distinctMixed([...chosen.values(), ...normal.values()])
+      .length;
+    if (total <= cap) normal.forEach((r, id) => chosen.set(id, r));
+    else
+      selectCapped(
+        free,
+        state,
+        areas,
+        p,
+        Math.max(0, cap - fixedMixed.length),
+        [...chosen.values()],
+        chosen,
+      );
   }
 
-  const recipes: Record<number, Recipe> = {}
-  for (const g of groups) for (const e of g.members) recipes[e] = chosen.get(g.id)!
-  return { recipes, ...summarize({ ...state, recipes }, areas, p) }
+  const recipes: Record<number, Recipe> = {};
+  for (const g of groups)
+    for (const e of g.members) recipes[e] = chosen.get(g.id)!;
+  return { recipes, ...summarize({ ...state, recipes }, areas, p) };
 }
 
 /** Cost / mix-count summary of the current recipes (used by the UI and by solve). */
-export function summarize(state: PaletteState, areas: Record<number, number>, params: Partial<OptimizerParams> = DEFAULT_PARAMS): Omit<Solution, 'recipes'> {
-  const groups = buildGroups(state, areas)
-  const cost = totalCost(groups, state, areas, state.recipes)
-  const best = bestPossible(groups, state, areas, params)
-  const uncappedCost = groups.reduce((s, g, i) => s + g.area * best[i], 0)
-  return { cost, uncappedCost, mixedCount: distinctMixed(Object.values(state.recipes)).length }
+export function summarize(
+  state: PaletteState,
+  areas: Record<number, number>,
+  params: Partial<OptimizerParams> = DEFAULT_PARAMS,
+): Omit<Solution, 'recipes'> {
+  const groups = buildGroups(state, areas);
+  const cost = totalCost(groups, state, areas, state.recipes);
+  const best = bestPossible(groups, state, areas, params);
+  const uncappedCost = groups.reduce((s, g, i) => s + g.area * best[i], 0);
+  return {
+    cost,
+    uncappedCost,
+    mixedCount: distinctMixed(Object.values(state.recipes)).length,
+  };
 }
 
-const SLOT_TIEBREAK = 0.02 // tiny preference for fewer filaments among near-equal recipes
+const SLOT_TIEBREAK = 0.02; // tiny preference for fewer filaments among near-equal recipes
 
 /** Joint selection of <= `budget` new multi-slot recipes (plus any pure / already-fixed ones) for the free groups. */
 function selectCapped(
-  free: Group[], state: PaletteState, areas: Record<number, number>, params: OptimizerParams,
-  budget: number, fixed: Recipe[], out: Map<number, Recipe>,
+  free: Group[],
+  state: PaletteState,
+  areas: Record<number, number>,
+  params: OptimizerParams,
+  budget: number,
+  fixed: Recipe[],
+  out: Map<number, Recipe>,
 ): void {
-  if (!free.length) return
-  const cands = candidateRecipes(params)
-  const fixedKeys = new Set(fixed.map(recipeKey))
+  if (!free.length) return;
+  const cands = candidateRecipes(params);
+  const fixedKeys = new Set(fixed.map(recipeKey));
   // always-available recipes: pure filaments and recipes of locked/fixed groups
-  const always: number[] = []
-  const optional: number[] = []
-  cands.forEach((c, i) => (c.recipe.slots.length === 1 || fixedKeys.has(recipeKey(c.recipe)) ? always : optional).push(i))
-  const w = free.map((g) => g.area || 1e-9)
+  const always: number[] = [];
+  const optional: number[] = [];
+  cands.forEach((c, i) =>
+    (c.recipe.slots.length === 1 || fixedKeys.has(recipeKey(c.recipe))
+      ? always
+      : optional
+    ).push(i),
+  );
+  const w = free.map((g) => g.area || 1e-9);
   // D[g][c]: weighted cost of group g using candidate c
-  const D = free.map((g, gi) => cands.map((c) => w[gi] * (memberDe(g, state, areas, c.lab) + SLOT_TIEBREAK * (c.recipe.slots.length - 1))))
-  const cur = free.map((_, gi) => Math.min(...always.map((c) => D[gi][c])))
-  const total = (sel: number[]) => free.reduce((s, _, gi) => s + Math.min(cur[gi], ...sel.map((c) => D[gi][c])), 0)
+  const D = free.map((g, gi) =>
+    cands.map(
+      (c) =>
+        w[gi] *
+        (memberDe(g, state, areas, c.lab) +
+          SLOT_TIEBREAK * (c.recipe.slots.length - 1)),
+    ),
+  );
+  const cur = free.map((_, gi) => Math.min(...always.map((c) => D[gi][c])));
+  const total = (sel: number[]) =>
+    free.reduce(
+      (s, _, gi) => s + Math.min(cur[gi], ...sel.map((c) => D[gi][c])),
+      0,
+    );
 
-  let sel: number[] = []
+  let sel: number[] = [];
   for (let k = 0; k < budget; k++) {
-    let bestC = -1, bestGain = 1e-9
-    const base = total(sel)
+    let bestC = -1,
+      bestGain = 1e-9;
+    const base = total(sel);
     for (const c of optional) {
-      if (sel.includes(c)) continue
-      let t = 0
+      if (sel.includes(c)) continue;
+      let t = 0;
       for (let gi = 0; gi < free.length; gi++) {
-        let m = Math.min(cur[gi], D[gi][c])
-        for (const s of sel) m = Math.min(m, D[gi][s])
-        t += m
+        let m = Math.min(cur[gi], D[gi][c]);
+        for (const s of sel) m = Math.min(m, D[gi][s]);
+        t += m;
       }
-      if (base - t > bestGain) { bestGain = base - t; bestC = c }
+      if (base - t > bestGain) {
+        bestGain = base - t;
+        bestC = c;
+      }
     }
-    if (bestC < 0) break
-    sel.push(bestC)
+    if (bestC < 0) break;
+    sel.push(bestC);
   }
   // swap refinement (k-medoids style)
-  let improved = true, guard = 0
+  let improved = true,
+    guard = 0;
   while (improved && guard++ < 20) {
-    improved = false
+    improved = false;
     for (let i = 0; i < sel.length; i++) {
-      const rest = sel.filter((_, j) => j !== i)
-      let bestC = sel[i], bestT = total(sel)
+      const rest = sel.filter((_, j) => j !== i);
+      let bestC = sel[i],
+        bestT = total(sel);
       for (const c of optional) {
-        if (sel.includes(c)) continue
-        const t = total([...rest, c])
-        if (t < bestT - 1e-9) { bestT = t; bestC = c }
+        if (sel.includes(c)) continue;
+        const t = total([...rest, c]);
+        if (t < bestT - 1e-9) {
+          bestT = t;
+          bestC = c;
+        }
       }
-      if (bestC !== sel[i]) { sel = [...rest.slice(0, i), bestC, ...rest.slice(i)]; improved = true }
+      if (bestC !== sel[i]) {
+        sel = [...rest.slice(0, i), bestC, ...rest.slice(i)];
+        improved = true;
+      }
     }
   }
-  const allowed = [...always, ...sel]
+  const allowed = [...always, ...sel];
   free.forEach((g, gi) => {
-    let bi = allowed[0]
-    for (const c of allowed) if (D[gi][c] < D[gi][bi]) bi = c
-    out.set(g.id, cands[bi].recipe)
-  })
+    let bi = allowed[0];
+    for (const c of allowed) if (D[gi][c] < D[gi][bi]) bi = c;
+    out.set(g.id, cands[bi].recipe);
+  });
 }
 
 // ---- state transitions used by the UI -------------------------------------------------------------
 
-const rootOf = (g: Group[], e: number) => g.find((x) => x.members.includes(e))!
+const rootOf = (g: Group[], e: number) => g.find((x) => x.members.includes(e))!;
 
-export function setRecipe(state: PaletteState, groups: Group[], ext: number, recipe: Recipe): PaletteState {
-  const g = rootOf(groups, ext)
-  const recipes = { ...state.recipes }
-  for (const e of g.members) recipes[e] = recipe
-  return { ...state, recipes }
+export function setRecipe(
+  state: PaletteState,
+  groups: Group[],
+  ext: number,
+  recipe: Recipe,
+): PaletteState {
+  const g = rootOf(groups, ext);
+  const recipes = { ...state.recipes };
+  for (const e of g.members) recipes[e] = recipe;
+  return { ...state, recipes };
 }
 
-export function setTarget(state: PaletteState, ext: number, hex: string): PaletteState {
-  return { ...state, targets: { ...state.targets, [ext]: hex } }
+export function setTarget(
+  state: PaletteState,
+  ext: number,
+  hex: string,
+): PaletteState {
+  return { ...state, targets: { ...state.targets, [ext]: hex } };
 }
 
-export function toggleLock(state: PaletteState, groups: Group[], ext: number): PaletteState {
-  const g = rootOf(groups, ext)
-  const lockedNow = g.members.some((e) => state.locked.includes(e))
-  const rest = state.locked.filter((e) => !g.members.includes(e))
-  return { ...state, locked: lockedNow ? rest : [...rest, g.id] }
+export function toggleLock(
+  state: PaletteState,
+  groups: Group[],
+  ext: number,
+): PaletteState {
+  const g = rootOf(groups, ext);
+  const lockedNow = g.members.some((e) => state.locked.includes(e));
+  const rest = state.locked.filter((e) => !g.members.includes(e));
+  return { ...state, locked: lockedNow ? rest : [...rest, g.id] };
 }
 
 /** Swap the recipes of two groups; both become locked so later re-optimizing keeps the swap. */
-export function swapRecipes(state: PaletteState, groups: Group[], a: number, b: number): PaletteState {
-  const ga = rootOf(groups, a), gb = rootOf(groups, b)
-  if (ga.id === gb.id) return state
-  const recipes = { ...state.recipes }
-  const ra = state.recipes[ga.id], rb = state.recipes[gb.id]
-  for (const e of ga.members) recipes[e] = rb
-  for (const e of gb.members) recipes[e] = ra
-  const locked = [...state.locked.filter((e) => ![...ga.members, ...gb.members].includes(e)), ga.id, gb.id]
-  return { ...state, recipes, locked }
+export function swapRecipes(
+  state: PaletteState,
+  groups: Group[],
+  a: number,
+  b: number,
+): PaletteState {
+  const ga = rootOf(groups, a),
+    gb = rootOf(groups, b);
+  if (ga.id === gb.id) return state;
+  const recipes = { ...state.recipes };
+  const ra = state.recipes[ga.id],
+    rb = state.recipes[gb.id];
+  for (const e of ga.members) recipes[e] = rb;
+  for (const e of gb.members) recipes[e] = ra;
+  const locked = [
+    ...state.locked.filter((e) => ![...ga.members, ...gb.members].includes(e)),
+    ga.id,
+    gb.id,
+  ];
+  return { ...state, recipes, locked };
 }
 
-export function mergeManual(state: PaletteState, a: number, b: number): PaletteState {
-  const separated = state.separated.filter((e) => e !== a && e !== b)
-  return { ...state, links: [...state.links, [a, b]], separated }
+export function mergeManual(
+  state: PaletteState,
+  a: number,
+  b: number,
+): PaletteState {
+  const separated = state.separated.filter((e) => e !== a && e !== b);
+  return { ...state, links: [...state.links, [a, b]], separated };
 }
 
 /** Split a group back into single colors: drops manual links and excludes members from auto-merge. */
-export function unmerge(state: PaletteState, groups: Group[], ext: number): PaletteState {
-  const g = rootOf(groups, ext)
-  const inG = (e: number) => g.members.includes(e)
+export function unmerge(
+  state: PaletteState,
+  groups: Group[],
+  ext: number,
+): PaletteState {
+  const g = rootOf(groups, ext);
+  const inG = (e: number) => g.members.includes(e);
   return {
     ...state,
     links: state.links.filter(([a, b]) => !(inG(a) || inG(b))),
     separated: [...new Set([...state.separated, ...g.members])],
-  }
+  };
 }

@@ -31,12 +31,15 @@ export interface SlotPlan {
 export function planSlots(assignments: ColorAssignment[]): SlotPlan {
   const byExt = new Map<number, ColorAssignment>();
   for (const a of assignments) byExt.set(a.sourceExtruder, a);
-  const sorted = [...byExt.values()].sort((a, b) => a.sourceExtruder - b.sourceExtruder);
+  const sorted = [...byExt.values()].sort(
+    (a, b) => a.sourceExtruder - b.sourceExtruder,
+  );
   const map = new Map<number, number>();
   const mixed: ColorAssignment[] = [];
   const slotOfKey = new Map<string, number>(); // identical recipes (merged colors) share one mixed slot
   for (const a of sorted) {
-    if (a.recipe.slots.length === 1) map.set(a.sourceExtruder, a.recipe.slots[0]);
+    if (a.recipe.slots.length === 1)
+      map.set(a.sourceExtruder, a.recipe.slots[0]);
     else {
       const k = recipeKey(a.recipe);
       let slot = slotOfKey.get(k);
@@ -68,7 +71,8 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
       const m: string[] = [];
       for (let i = 0; i < N; i++)
         for (let j = 0; j < N; j++) {
-          let ti = tIdx(i), tj = tIdx(j);
+          let ti = tIdx(i),
+            tj = tIdx(j);
           // two different mixed slots: use a distinct mixed pair pattern, not the (0) diagonal
           if (i !== j && ti === tj) tj = TEMPLATE_MIXED + 1;
           m.push(v[ti * n + tj]);
@@ -83,14 +87,24 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
     } else if (k === 'filament_self_index') {
       const b = v.length / n;
       const o: string[] = [];
-      for (let i = 0; i < N; i++) for (let j = 0; j < b; j++) o.push(String(i + 1));
+      for (let i = 0; i < N; i++)
+        for (let j = 0; j < b; j++) o.push(String(i + 1));
       out[k] = o;
     } else if (v.length >= n && v.length % n === 0) {
       const b = v.length / n;
       const o: unknown[] = [];
-      for (let i = 0; i < N; i++) o.push(...v.slice(tIdx(i) * b, (tIdx(i) + 1) * b));
+      for (let i = 0; i < N; i++)
+        o.push(...v.slice(tIdx(i) * b, (tIdx(i) + 1) * b));
       out[k] = o;
-    } else if (v.length > 0 && v.every((s) => typeof s === 'string' && /^[A-Za-z_]+:[-\d.,]+$/.test(s) && s.split(':')[1].split(',').length === n)) {
+    } else if (
+      v.length > 0 &&
+      v.every(
+        (s) =>
+          typeof s === 'string' &&
+          /^[A-Za-z_]+:[-\d.,]+$/.test(s) &&
+          s.split(':')[1].split(',').length === n,
+      )
+    ) {
       // e.g. filament_dev_value_count: "name:v,v,v..." with one value per filament
       out[k] = v.map((s: string) => {
         const [name, csv] = s.split(':');
@@ -104,10 +118,16 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
 
   plan.mixed.forEach((a, k) => {
     const j = N_PHYS + k;
-    const pairs = a.recipe.slots.map((s, i) => [s, a.recipe.ratios[i]] as const).sort((x, y) => x[0] - y[0]);
+    const pairs = a.recipe.slots
+      .map((s, i) => [s, a.recipe.ratios[i]] as const)
+      .sort((x, y) => x[0] - y[0]);
     (out.filament_is_mixed as string[])[j] = '1';
-    (out.filament_mixed_components as string[])[j] = pairs.map((p) => p[0]).join(',');
-    (out.filament_mixed_sublayer_ratios as string[])[j] = pairs.map((p) => p[1].toFixed(4)).join(',');
+    (out.filament_mixed_components as string[])[j] = pairs
+      .map((p) => p[0])
+      .join(',');
+    (out.filament_mixed_sublayer_ratios as string[])[j] = pairs
+      .map((p) => p[1].toFixed(4))
+      .join(',');
     (out.filament_colour as string[])[j] = a.previewHex;
     (out.filament_multi_colour as string[])[j] = a.previewHex;
   });
@@ -116,11 +136,16 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
 
 /** Files from the source project that must not survive into a P3C project. */
 const isStale = (f: string) =>
-  /^Metadata\/process_settings_\d+\.config$/.test(f) || f === 'Metadata/filament_sequence.json' || /^Metadata\/plate_\d+\.json$/.test(f);
+  /^Metadata\/process_settings_\d+\.config$/.test(f) ||
+  f === 'Metadata/filament_sequence.json' ||
+  /^Metadata\/plate_\d+\.json$/.test(f);
 
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
 function writeP3CProject(zip: JSZip, plan: SlotPlan): void {
-  zip.file('Metadata/project_settings.config', JSON.stringify(buildP3CSettings(plan), null, 4));
+  zip.file(
+    'Metadata/project_settings.config',
+    JSON.stringify(buildP3CSettings(plan), null, 4),
+  );
   zip.file('Metadata/slice_info.config', sliceInfo);
   zip.file('Metadata/filament_settings_1.config', filamentSettings1);
   zip.file('Metadata/filament_settings_2.config', filamentSettings2);
@@ -130,10 +155,19 @@ function writeP3CProject(zip: JSZip, plan: SlotPlan): void {
 export const exportP3C: ExportFn = async (model, assignments) => {
   const plan = planSlots(assignments);
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
-  const gen = (z: JSZip) => z.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 3 } });
+  const gen = (z: JSZip) =>
+    z.generateAsync({
+      type: 'uint8array',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 3 },
+    });
 
   if ((model.raw as { kind?: string }).kind === 'textured') {
-    const zip = buildTexturedPackage(model.raw as TexturedRaw, (s) => slotOf(s) || WHITE_SLOT, TEMPLATE_APPLICATION);
+    const zip = buildTexturedPackage(
+      model.raw as TexturedRaw,
+      (s) => slotOf(s) || WHITE_SLOT,
+      TEMPLATE_APPLICATION,
+    );
     writeP3CProject(zip, plan);
     return gen(zip);
   }
@@ -153,7 +187,9 @@ export const exportP3C: ExportFn = async (model, assignments) => {
     }
     return r;
   };
-  const modelNames = Object.keys(zip.files).filter((f) => f.endsWith('.model') && !zip.files[f].dir);
+  const modelNames = Object.keys(zip.files).filter(
+    (f) => f.endsWith('.model') && !zip.files[f].dir,
+  );
   for (const name of modelNames) {
     const text = await zip.file(name)!.async('string');
     if (!text.includes(' paint_color="')) continue;
@@ -170,14 +206,25 @@ export const exportP3C: ExportFn = async (model, assignments) => {
   const msFile = zip.file('Metadata/model_settings.config');
   if (msFile) {
     let ms = await msFile.async('string');
-    ms = ms.replace(/<metadata key="extruder" value="(\d+)"/g, (_m, v: string) => `<metadata key="extruder" value="${slotOf(parseInt(v, 10)) || WHITE_SLOT}"`);
+    ms = ms.replace(
+      /<metadata key="extruder" value="(\d+)"/g,
+      (_m, v: string) =>
+        `<metadata key="extruder" value="${slotOf(parseInt(v, 10)) || WHITE_SLOT}"`,
+    );
     // objects without an object-level extruder default to extruder 1 in the source
-    ms = ms.replace(/<object id="([^"]*)">([\s\S]*?)<\/object>/g, (whole, _id: string, body: string) => {
-      const firstPart = body.indexOf('<part ');
-      const head = firstPart < 0 ? body : body.slice(0, firstPart);
-      if (head.includes('key="extruder"')) return whole;
-      return whole.replace(/<object id="[^"]*">/, (t) => `${t}\n    <metadata key="extruder" value="${slotOf(1) || WHITE_SLOT}"/>`);
-    });
+    ms = ms.replace(
+      /<object id="([^"]*)">([\s\S]*?)<\/object>/g,
+      (whole, _id: string, body: string) => {
+        const firstPart = body.indexOf('<part ');
+        const head = firstPart < 0 ? body : body.slice(0, firstPart);
+        if (head.includes('key="extruder"')) return whole;
+        return whole.replace(
+          /<object id="[^"]*">/,
+          (t) =>
+            `${t}\n    <metadata key="extruder" value="${slotOf(1) || WHITE_SLOT}"/>`,
+        );
+      },
+    );
     zip.file('Metadata/model_settings.config', ms);
   }
 
@@ -185,7 +232,13 @@ export const exportP3C: ExportFn = async (model, assignments) => {
   const rootFile = zip.file('3D/3dmodel.model');
   if (rootFile) {
     const t = await rootFile.async('string');
-    zip.file('3D/3dmodel.model', t.replace(/(<metadata name="Application">)[^<]*(<\/metadata>)/, `$1${TEMPLATE_APPLICATION}$2`));
+    zip.file(
+      '3D/3dmodel.model',
+      t.replace(
+        /(<metadata name="Application">)[^<]*(<\/metadata>)/,
+        `$1${TEMPLATE_APPLICATION}$2`,
+      ),
+    );
   }
 
   return gen(zip);
