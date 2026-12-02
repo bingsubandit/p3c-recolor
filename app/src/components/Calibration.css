@@ -1,0 +1,55 @@
+.dialog.cal {
+  width: min(900px, 96vw);
+}
+.cal h4 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7a7871;
+}
+.cal .tabs {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+.cal .tabs button.on {
+  background: #2f5d62;
+  color: #fff;
+}
+.cal canvas {
+  width: 100%;
+  border: 1px solid #e4e2dc;
+  border-radius: 6px;
+  background: #eee;
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+.cal .bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #e4e2dc;
+  overflow: hidden;
+  margin: 6px 0;
+}
+.cal .bar > i {
+  display: block;
+  height: 100%;
+  background: #2f5d62;
+  transition: width 0.2s;
+}
+.cal select,
+.cal input[type="number"] {
+  font: inherit;
+  font-size: 13px;
+}
+.cal .legend td.num {
+  text-align: right;
+}
+.cal .good {
+  color: #2f7d32;
+}
+.cal .bad {
+  color: #b3261e;
+}

@@ -9,7 +9,9 @@ import {
 import './App.css';
 import { PalettePanel, type Row } from './components/PalettePanel';
 import { Section } from './components/Section';
+import { CalibrationDialog } from './components/CalibrationDialog';
 import { StripDialog } from './components/StripDialog';
+import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
 import {
@@ -47,6 +49,8 @@ import {
   DEFAULT_PARAMS,
   TABLE_VERSION,
   assignmentFor,
+  getTableEpoch,
+  subscribeTable,
   type OptimizerParams,
 } from './lib/optimizer';
 import type { ColorAssignment, LoadedModel } from './lib/types';
@@ -96,6 +100,13 @@ export default function App() {
   const [info, setInfo] = useState<string | null>(null);
   const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion);
   const corrFile = useRef<HTMLInputElement>(null);
+  const [showCal, setShowCal] = useState(false);
+  // table swaps (calibration) re-render previews like corrections do
+  const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
+  const calActive = useSyncExternalStore(
+    Cal.subscribe,
+    () => Cal.currentCalibration() !== null,
+  );
   const [mode, setMode] = useState<ViewMode>('predicted');
   const [params, setParams] = useState<OptimizerParams>(DEFAULT_PARAMS);
   const [busy, setBusy] = useState(false);
@@ -249,6 +260,10 @@ export default function App() {
   }, [tex.sizeMm, tex.paletteSize]);
 
   useEffect(() => {
+    void Cal.restoreCalibration();
+  }, []);
+
+  useEffect(() => {
     if (new URLSearchParams(location.search).has('stub'))
       setLoaded(makeStubModel(), 'stub_model.3mf');
   }, [setLoaded]);
@@ -277,7 +292,7 @@ export default function App() {
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, areas, corrVersion],
+    [groups, pal, areas, corrVersion, tableEpoch],
   );
   const assignments: ColorAssignment[] = useMemo(
     () =>
@@ -285,12 +300,20 @@ export default function App() {
         .flatMap((g) => g.members.map((e) => assignmentFor(e, pal.recipes[e])))
         .sort((a, b) => a.sourceExtruder - b.sourceExtruder),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, corrVersion],
+    [groups, pal, corrVersion, tableEpoch],
   );
   const summary = useMemo(
     () => (model ? summarize(pal, areas, params) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pal, areas, params.blackInColors, params.maxBlack, model, corrVersion],
+    [
+      pal,
+      areas,
+      params.blackInColors,
+      params.maxBlack,
+      model,
+      corrVersion,
+      tableEpoch,
+    ],
   );
   const select = (id: number) =>
     setSelected((s) =>
@@ -720,6 +743,20 @@ export default function App() {
                   }}
                 />
               </Section>
+              <Section
+                title="Calibration"
+                aside={calActive ? 'custom' : undefined}
+              >
+                <button className="ghost" onClick={() => setShowCal(true)}>
+                  Calibrate for my filaments…
+                </button>
+                <p className="note">
+                  First-time setup: print a plate of reference mixes, photograph
+                  it, and refit the color model to your filaments. Existing
+                  colors keep their recipes; use "Re-optimize all" to apply the
+                  new table.
+                </p>
+              </Section>
               <div className="panel">
                 <button className="primary" onClick={() => void doExport()}>
                   Export {name}_P3C.3mf
@@ -736,8 +773,14 @@ export default function App() {
               Black and White filaments.
             </p>
           )}
+          {!model && (
+            <button className="ghost" onClick={() => setShowCal(true)}>
+              Calibrate for my filaments…
+            </button>
+          )}
         </aside>
       </main>
+      {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
       {showStrip && (
         <StripDialog
           assignments={assignments}
