@@ -1,7 +1,9 @@
-// First-time calibration print: a fixed set of wall nubs that constrain each filament's optics
-// (solos, each color with white at three ratios, black at low doses with white, and the three
-// C/M/Y pairs). Two rows of 13; each row starts with a K reference and ends with a W reference so
-// every photo carries its own black/white anchors. Built through the shared strip mesh + P3C exporter.
+// First-time calibration print: a set of round nubs (vertical wall + 45 degree cone) that constrain each
+// filament's optics (solos, each color with white at three ratios, black at low doses with white, and
+// the three C/M/Y pairs). Two rows on stepped seating (back row on a black plinth) so one side photo sees
+// both; each row starts with a K reference and ends with a W reference so every row carries its own
+// black/white anchors. The plate is built from the available filaments (default all five). Built through
+// the shared strip mesh + P3C exporter.
 import { linToHex, linToLab } from '../color';
 import {
   assignmentFor,
@@ -12,6 +14,7 @@ import {
 import {
   STRIP,
   buildStripFromPlan,
+  layoutRows,
   type StripNub,
   type StripPlan,
   type StripResult,
@@ -33,8 +36,12 @@ export interface CalNub extends StripNub {
 }
 export interface CalPlan extends StripPlan {
   nubs: CalNub[];
-  /** Number of rows (always 2); `perRow` nubs each. */
+  /** Longest row. */
   perRow: number;
+  /** Filaments (1..5) the plate was built from. */
+  available: number[];
+  /** Plan nub indices of each row's own references (absent when that filament is not available). */
+  refs: { black?: number; white?: number }[];
 }
 
 const rec = (slots: number[], ratios: number[]): Recipe => ({ slots, ratios });
@@ -53,50 +60,108 @@ const solo = (s: number, role: CalNub['role'] = 'solo'): Item => ({
   role,
 });
 
-/** Interior (non-reference) nubs, in print order; split 11 + 11 across the two rows. */
-function interior(): Item[] {
-  const out: Item[] = [solo(C), solo(M), solo(Y)];
-  for (const c of [C, M, Y])
-    for (const w of [0.25, 0.5, 0.75])
-      out.push({ recipe: withWhite(c, w), role: 'white-mix' });
-  for (const k of [0.05, 0.1, 0.2, 0.5])
-    out.push({ recipe: rec([K, W], [k, 1 - k]), role: 'black-mix' });
-  for (const [a, b] of [
-    [C, M],
-    [C, Y],
-    [M, Y],
-  ])
-    for (const ra of [0.5, 0.75])
-      out.push({ recipe: pair(a, b, ra), role: 'pair' });
-  return out;
+/**
+ * Interior (non-reference) recipes in print order: THE list to replace when the recipe choice changes.
+ * Anything using an unavailable filament is dropped by `interior`.
+ */
+const INTERIOR: Item[] = [
+  solo(C),
+  solo(M),
+  solo(Y),
+  ...[C, M, Y].flatMap((c) =>
+    [0.25, 0.5, 0.75].map(
+      (w): Item => ({
+        recipe: withWhite(c, w),
+        role: 'white-mix',
+      }),
+    ),
+  ),
+  ...[0.05, 0.1, 0.2, 0.5].map(
+    (k): Item => ({
+      recipe: rec([K, W], [k, 1 - k]),
+      role: 'black-mix',
+    }),
+  ),
+  ...(
+    [
+      [C, M],
+      [C, Y],
+      [M, Y],
+    ] as const
+  ).flatMap(([a, b]) =>
+    [0.5, 0.75].map((ra): Item => ({ recipe: pair(a, b, ra), role: 'pair' })),
+  ),
+];
+
+function interior(available: number[]): Item[] {
+  return INTERIOR.filter((it) =>
+    it.recipe.slots.every((s) => available.includes(s)),
+  );
 }
 
 export const CAL_PER_ROW = STRIP.perRow;
+export const ALL_FILAMENTS = [1, 2, 3, 4, 5];
 
-export function planCalibration(): CalPlan {
-  const inner = interior();
-  const half = CAL_PER_ROW - 2;
+/** The available filament that prints darkest (black when present): base plate / plinth color. */
+function darkest(available: number[]): number {
+  if (available.includes(K)) return K;
+  let best = available[0],
+    bestL = Infinity;
+  for (const s of available) {
+    const L = linToLab(predictedLin(rec([s], [1]), 90))[0];
+    if (L < bestL) [best, bestL] = [s, L];
+  }
+  return best;
+}
+
+/**
+ * Plan the plate for the given filaments (slots 1..5, default all). Without black there is no K reference
+ * or black mixes, without white no W reference or white mixes (measurement then falls back to paper).
+ * Two rows (row 0 = back); the interior recipes are split evenly, each row gets its own references.
+ */
+export function planCalibration(available: number[] = ALL_FILAMENTS): CalPlan {
+  const av = [...new Set(available)]
+    .filter((s) => s >= 1 && s <= 5)
+    .sort((a, b) => a - b);
+  const inner = interior(av);
+  if (!av.length || !inner.length)
+    throw new Error('Calibration needs at least one usable filament');
+  const hasK = av.includes(K),
+    hasW = av.includes(W);
+  const half = Math.ceil(inner.length / 2);
   const items: Item[] = [];
+  const rowLens: number[] = [];
+  const refs: CalPlan['refs'] = [];
   for (let r = 0; r < 2; r++) {
-    items.push(solo(K, 'ref'));
-    items.push(...inner.slice(r * half, (r + 1) * half));
-    items.push(solo(W, 'ref'));
+    const part = inner.slice(r * half, (r + 1) * half);
+    if (!part.length) break;
+    const ref: CalPlan['refs'][number] = {};
+    if (hasK) {
+      ref.black = items.length;
+      items.push(solo(K, 'ref'));
+    }
+    items.push(...part);
+    if (hasW) {
+      ref.white = items.length;
+      items.push(solo(W, 'ref'));
+    }
+    refs.push(ref);
+    rowLens.push((hasK ? 1 : 0) + part.length + (hasW ? 1 : 0));
   }
   const n = items.length;
-  const cols = CAL_PER_ROW;
-  const rows = Math.ceil(n / cols);
+  const lay = layoutRows(rowLens);
+  const baseSlot = darkest(av);
   const asg = items.map((it, i) => assignmentFor(i + 1, it.recipe));
-  asg.push(assignmentFor(n + 1, rec([W], [1]))); // base plate
+  asg.push(assignmentFor(n + 1, rec([baseSlot], [1]))); // base plate / plinth
   const slots = planSlots(asg);
   const nubs: CalNub[] = items.map((it, i) => {
-    const row = Math.floor(i / cols),
-      col = i % cols;
+    const p = lay.pos[i];
     const lin = predictedLin(it.recipe, 90);
     const solo1 = it.recipe.slots.length === 1 ? it.recipe.slots[0] : 0;
     return {
       index: i,
-      row,
-      col,
+      row: p.row,
+      col: p.col,
       kind: solo1 === W ? 'white' : solo1 === K ? 'black' : 'recipe',
       recipe: it.recipe,
       key: recipeKey(it.recipe),
@@ -104,20 +169,25 @@ export function planCalibration(): CalPlan {
       slot: slots.map.get(i + 1)!,
       hex: linToHex(lin),
       lab: linToLab(lin),
-      x: (col - (cols - 1) / 2) * STRIP.pitch,
-      y: ((rows - 1) / 2 - row) * STRIP.rowPitch,
+      x: p.x,
+      y: p.y,
+      z0: p.z0,
       label: recipeText(it.recipe),
       role: it.role,
     };
   });
   return {
     nubs,
-    cols,
-    rows,
-    perRow: cols,
+    cols: lay.cols,
+    rows: lay.rows,
+    rowLens,
+    perRow: lay.cols,
+    available: av,
+    refs,
+    baseSlot,
     assignments: asg,
-    width: (cols - 1) * STRIP.pitch + STRIP.nubWidth + 2 * STRIP.margin,
-    depth: (rows - 1) * STRIP.rowPitch + STRIP.nubDepth + 2 * STRIP.margin,
+    width: lay.width,
+    depth: lay.depth,
   };
 }
 
@@ -126,12 +196,15 @@ export const buildCalibrationPrint = (
 ): Promise<StripResult> => buildStripFromPlan(plan);
 
 export function calibrationLegendMarkdown(plan: CalPlan): string {
+  const names = ['', 'Cyan', 'Magenta', 'Yellow', 'Black', 'White'];
   const lines = [
     '# P3C first-time calibration print',
     '',
-    `Two rows of ${plan.perRow} wall nubs. Row 1 is at the back when the plate faces you; each row starts with a Black reference and ends with a White reference. Print with 3+ walls, the same filaments as your models, then photograph each row straight-on from the side (the back row is hidden behind the front row, so turn the plate around for it) with a sheet of white paper in frame.`,
+    `Filaments: ${plan.available.map((s) => names[s]).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${STRIP.wallHeight} mm vertical wall and a 45 degree cone on top) in ${plan.rows} rows on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate. Row 1 is the back, raised row; row 2 is the front row. A small black post marks the LEFT end of each row. Each row starts with a Black reference and ends with a White reference (when those filaments are available); numbers below are left to right, row 1 first.`,
     '',
-    'Click the first nub (#1 / #14) and the last nub (#13 / #26) of the row you are photographing in the app; the others are interpolated.',
+    'Print with 3+ walls and the same filaments as your models. Then take ONE photo of the whole plate: straight on from the front, with the camera slightly above the plate (about 10-20 degrees), both rows fully visible. Live Photo and filters off, even light, no direct sun glare on the nubs. A sheet of white paper in frame is optional (only used if a reference nub is unusable).',
+    '',
+    `In the app click the first and last nub of row 1 (#1 and #${plan.rowLens[0]}), then the first and last nub of row 2 (#${plan.rowLens[0] + 1} and #${plan.nubs.length}); the others are interpolated. Click the middle of the vertical wall, below the cone.`,
     '',
     '| # | Row, col | Recipe | Filament slot | Predicted hex |',
     '|---|---|---|---|---|',

@@ -21,13 +21,20 @@ import {
 } from '../optimizer';
 import { summarizeFit } from './fit';
 import {
+  CLIP_LIN,
+  chooseNorm,
   nubCenters,
+  measurePhoto,
+  measureRow,
   measureShot,
   normalizeLin,
+  patchSize,
   samplePatch,
   type ImageLike,
+  type RowMeasurement,
   type RowShot,
 } from './measure';
+import { STRIP } from '../strip';
 import { buildObservations } from './observations';
 import {
   buildCalibrationPrint,
@@ -52,6 +59,12 @@ describe('calibration print plan', () => {
   it('has 26 nubs in two rows with K first and W last', () => {
     expect(plan.nubs).toHaveLength(26);
     expect(plan.rows).toBe(2);
+    expect(plan.rowLens).toEqual([13, 13]);
+    expect(plan.refs).toEqual([
+      { black: 0, white: 12 },
+      { black: 13, white: 25 },
+    ]);
+    expect(plan.baseSlot).toBe(4);
     expect(plan.nubs[0].recipe.slots).toEqual([4]);
     expect(plan.nubs[12].recipe.slots).toEqual([5]);
     expect(plan.nubs[13].recipe.slots).toEqual([4]);
@@ -117,6 +130,54 @@ describe('calibration print plan', () => {
   });
 });
 
+describe('filament-set aware plan', () => {
+  const slotsOf = (p: ReturnType<typeof planCalibration>) =>
+    new Set(p.nubs.flatMap((n) => n.recipe.slots));
+  it('without black: no K nubs or K reference, W reference kept, darkest base', () => {
+    const p = planCalibration([1, 2, 3, 5]);
+    expect(slotsOf(p).has(4)).toBe(false);
+    expect(p.refs.every((r) => r.black === undefined)).toBe(true);
+    expect(p.refs.map((r) => r.white)).toEqual([
+      p.rowLens[0] - 1,
+      p.rowLens[0] + p.rowLens[1] - 1,
+    ]);
+    expect(p.nubs[p.refs[0].white!].recipe.slots).toEqual([5]);
+    expect(p.baseSlot).not.toBe(5);
+    expect([1, 2, 3]).toContain(p.baseSlot);
+    for (const n of p.nubs) expect(hasRecipe(n.recipe)).toBe(true);
+    // 3 solos + 9 white mixes + 6 pairs + 2 white references
+    expect(p.nubs).toHaveLength(3 + 9 + 6 + 2);
+  });
+  it('without white: no W mixes or W reference, K reference kept', () => {
+    const p = planCalibration([1, 2, 3, 4]);
+    expect(slotsOf(p).has(5)).toBe(false);
+    expect(p.refs.every((r) => r.white === undefined)).toBe(true);
+    expect(p.refs.map((r) => r.black)).toEqual([0, p.rowLens[0]]);
+    expect(p.baseSlot).toBe(4);
+    expect(p.nubs).toHaveLength(3 + 6 + 2);
+    for (const n of p.nubs) expect(hasRecipe(n.recipe)).toBe(true);
+  });
+  it('without black and white: colors only, no references', () => {
+    const p = planCalibration([1, 2, 3]);
+    expect(p.nubs).toHaveLength(9);
+    expect(p.refs).toEqual([{}, {}]);
+    expect(p.nubs.every((n) => n.role !== 'ref')).toBe(true);
+  });
+  it('defaults to all five, ignores duplicates and rejects an unusable set', () => {
+    expect(planCalibration([5, 4, 3, 2, 1, 1]).nubs).toHaveLength(26);
+    expect(() => planCalibration([])).toThrow();
+    expect(() => planCalibration([4])).toThrow();
+  });
+  it('builds a 3mf for a reduced set', async () => {
+    const { bytes } = await buildCalibrationPrint(
+      planCalibration([1, 2, 3, 5]),
+    );
+    expect(
+      (await JSZip.loadAsync(bytes)).file('3D/3dmodel.model'),
+    ).toBeTruthy();
+  });
+});
+
 // ---- measurement -------------------------------------------------------------------------------------
 
 function makeImage(
@@ -139,6 +200,8 @@ function makeImage(
         data.set([...r.rgb, 255], (y * w + x) * 4);
   return { width: w, height: h, data };
 }
+
+type Rect = Parameters<typeof makeImage>[2][number];
 
 describe('measurement', () => {
   it('samples the median patch and converts to linear', () => {
@@ -183,66 +246,236 @@ describe('measurement', () => {
     expect(normalizeLin([0.31, 0.31, 0.31], 'kw', a)[0]).toBeCloseTo(0.435, 9);
     expect(() => normalizeLin([0, 0, 0], 'paper', {})).toThrow();
   });
-  it('measures a synthetic photo of a row and builds observations', () => {
-    const plan = planCalibration();
-    const idx = Array.from({ length: 13 }, (_, i) => i);
-    // paint each nub with the model-predicted color at an unknown exposure (x0.5) and a color cast, plus paper
-    const exposure = 0.55;
-    const toSrgb = (l: number) =>
-      Math.round(
-        255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055),
-      );
-    const rects = idx.map((i) => {
-      const lin = predictedLin(plan.nubs[i].recipe, 90);
-      return {
-        x: 20 + i * 30,
-        y: 60,
-        w: 20,
-        h: 20,
-        rgb: lin.map((l) => toSrgb(l * exposure)) as [number, number, number],
-      };
-    });
-    const paperLin = (0.85 / 0.9) * exposure; // paper*0.9 == white nub reading at this exposure
-    const paperRgb = toSrgb(paperLin);
-    const img = makeImage(
-      420,
-      120,
-      [
-        ...rects,
-        { x: 20, y: 5, w: 40, h: 30, rgb: [paperRgb, paperRgb, paperRgb] },
-      ],
-      [30, 30, 30],
+  // ---- one photo with two rows ------------------------------------------------------------------
+  const toSrgb = (l: number) =>
+    Math.round(
+      255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055),
     );
-    const centers = nubCenters(
-      { x: 30, y: 70 },
-      { x: 30 + 12 * 30, y: 70 },
-      13,
+  const plan = planCalibration();
+  const rowIdx = [0, 1].map((r) =>
+    plan.nubs.filter((n) => n.row === r).map((n) => n.index),
+  );
+  // rows at different heights and slopes, different spacing
+  const ends = [
+    [
+      { x: 40, y: 70 },
+      { x: 500, y: 60 },
+    ],
+    [
+      { x: 60, y: 200 },
+      { x: 480, y: 215 },
+    ],
+  ];
+  const centersOf = (r: number) => nubCenters(ends[r][0], ends[r][1], 13);
+  function makePhoto(
+    exposure: [number, number],
+    opts: { paper?: boolean; edit?: (rects: Rect[][]) => void } = {},
+  ) {
+    const rects: Rect[][] = [0, 1].map((r) =>
+      centersOf(r).map((c, i) => {
+        const lin = predictedLin(plan.nubs[rowIdx[r][i]].recipe, 90);
+        return {
+          x: Math.round(c.x) - 12,
+          y: Math.round(c.y) - 15,
+          w: 24,
+          h: 30,
+          rgb: lin.map((l) => toSrgb(l * exposure[r])) as [
+            number,
+            number,
+            number,
+          ],
+        };
+      }),
     );
-    const shot: RowShot = {
-      image: img,
-      nubIndices: idx,
-      centers,
-      paper: { x: 40, y: 20 },
+    opts.edit?.(rects);
+    const paperRgb = toSrgb((0.85 / 0.9) * exposure[0]);
+    const flat = rects.flat();
+    if (opts.paper)
+      flat.push({
+        x: 250,
+        y: 120,
+        w: 40,
+        h: 30,
+        rgb: [paperRgb, paperRgb, paperRgb],
+      });
+    const image = makeImage(560, 280, flat, [30, 30, 30]);
+    const photo = {
+      image,
+      paper: opts.paper ? { x: 270, y: 135 } : undefined,
+      rows: [0, 1].map((r) => ({
+        nubIndices: rowIdx[r],
+        centers: centersOf(r),
+        refs: { black: plan.refs[r].black, white: plan.refs[r].white },
+      })),
     };
-    for (const mode of ['paper', 'white', 'kw'] as const) {
-      const m = measureShot(shot, mode, { black: 0, white: 12 });
-      expect(m).toHaveLength(13);
-      const des = m
-        .map((x) => dE(x.lin, predictedLin(plan.nubs[x.index].recipe, 90)))
-        .sort((a, b) => a - b);
-      expect(des[6]).toBeLessThan(1.5); // median: 8-bit quantization only
-      expect(des[12]).toBeLessThan(8); // darkest nubs quantize coarsely
+    return photo;
+  }
+  const medianDe = (m: { index: number; lin: RGB }[]): [number, number] => {
+    const d = m
+      .map((x) => dE(x.lin, predictedLin(plan.nubs[x.index].recipe, 90)))
+      .sort((a, b) => a - b);
+    return [d[Math.floor(d.length / 2)], d[d.length - 1]];
+  };
+
+  it('measures both rows of one photo, each with its own K+W reference', () => {
+    // lighting differs per row: exposures 0.55 and 0.4
+    const photo = makePhoto([0.55, 0.4]);
+    const res = measurePhoto(photo);
+    expect(res).toHaveLength(2);
+    for (const r of res) {
+      expect(typeof r).toBe('object');
+      const row = r as Exclude<typeof r, string | null>;
+      expect(row.method).toBe('kw');
+      expect(row.reasons).toEqual([]);
+      expect(row.nubs).toHaveLength(13);
+      const [med, max] = medianDe(row.nubs);
+      expect(med).toBeLessThan(1.5); // 8-bit quantization only
+      expect(max).toBeLessThan(10); // darkest nubs quantize coarsely
     }
-    const obs = buildObservations(
-      plan,
-      measureShot(shot, 'white', { black: 0, white: 12 }),
-    );
-    expect(obs).toHaveLength(13);
+    const all = res.flatMap((r) => (r as RowMeasurement).nubs);
+    const obs = buildObservations(plan, all);
+    expect(obs).toHaveLength(26);
     expect(obs[0].slots).toEqual([3]);
     expect(obs[1].slots).toEqual([0]);
     expect(obs.every((o) => o.angle === 90)).toBe(true);
+    expect(obs[13].slots).toEqual([3]); // row 2 starts with its own K
     const mix = obs.find((o) => o.slots.length === 2)!;
     expect(mix.ratios.reduce((a, b) => a + b)).toBeCloseTo(1);
+  });
+  it('samples a narrow center column of the wall and ignores a highlight stripe', () => {
+    const { halfW, halfH } = patchSize(
+      { x: 0, y: 0 },
+      { x: 12 * 38, y: 0 },
+      13,
+    );
+    const dia = (38 * STRIP.nubDiameter) / STRIP.pitch;
+    expect(halfW * 2).toBeCloseTo(0.4 * dia, 6);
+    expect(halfH * 2).toBeCloseTo(
+      0.6 * ((38 * STRIP.wallHeight) / STRIP.pitch),
+      6,
+    );
+    // a 2 px wide bright stripe through the middle of a nub does not move the median
+    const photo = makePhoto([0.5, 0.5], {
+      edit: (rects) => {
+        const r = rects[0][5];
+        rects[0].push({ ...r, x: r.x + 11, w: 2, rgb: [255, 255, 255] });
+      },
+    });
+    const row = measurePhoto(photo)[0] as RowMeasurement;
+    const bad = row.nubs.find((n) => n.index === 5)!;
+    expect(dE(bad.lin, predictedLin(plan.nubs[5].recipe, 90))).toBeLessThan(2);
+  });
+  it('falls back to paper when W is clipped, marked missing, or not brighter than K', () => {
+    const clip = (rects: Rect[][]) => (rects[1][12].rgb = [255, 250, 252]);
+    const dark = (rects: Rect[][]) => (rects[0][12].rgb = [...rects[0][0].rgb]);
+    const cases: [string, ReturnType<typeof makePhoto>, string][] = [
+      [
+        'clipped',
+        makePhoto([0.5, 0.5], { paper: true, edit: clip }),
+        'clipped',
+      ],
+      [
+        'not brighter',
+        makePhoto([0.5, 0.5], { paper: true, edit: dark }),
+        'not clearly brighter',
+      ],
+    ];
+    for (const [, photo, why] of cases) {
+      const res = measurePhoto(photo) as Exclude<
+        ReturnType<typeof measureRow>,
+        never
+      >[];
+      const bad = res.find((r) => r.method === 'paper')!;
+      expect(bad).toBeTruthy();
+      expect(bad.reasons.join()).toContain(why);
+      expect(res.some((r) => r.method === 'kw')).toBe(true); // the other row stays two-point
+      expect(medianDe(bad.nubs)[0]).toBeLessThan(3);
+    }
+    const missing = makePhoto([0.5, 0.5], { paper: true });
+    missing.rows[0].refs = {
+      ...missing.rows[0].refs,
+      missing: { white: true },
+    } as never;
+    const res = measurePhoto(missing) as {
+      method: string;
+      reasons: string[];
+    }[];
+    expect(res[0].method).toBe('paper');
+    expect(res[0].reasons).toContain('white reference marked missing');
+    expect(res[1].method).toBe('kw');
+  });
+  it('without paper falls back to one-point with the usable reference, else reports an error', () => {
+    const photo = makePhoto([0.5, 0.5]);
+    photo.rows[0].refs = {
+      ...photo.rows[0].refs,
+      missing: { black: true },
+    } as never;
+    photo.rows[1].refs = {
+      ...photo.rows[1].refs,
+      missing: { white: true },
+    } as never;
+    const [a, b] = measurePhoto(photo) as {
+      method: string;
+      nubs: { index: number; lin: RGB }[];
+    }[];
+    expect(a.method).toBe('white');
+    expect(medianDe(a.nubs)[0]).toBeLessThan(3);
+    expect(b.method).toBe('black');
+    const none = makePhoto([0.5, 0.5]);
+    none.rows[0].refs = { missing: { black: true, white: true } } as never;
+    const [e, ok] = measurePhoto(none);
+    expect(typeof e).toBe('string');
+    expect(e as string).toMatch(/No usable reference/);
+    expect(typeof ok).toBe('object');
+    // a row without clicks is not measured yet
+    none.rows[1].centers = [];
+    expect(measurePhoto(none)[1]).toBeNull();
+  });
+  it('chooseNorm picks per row and covers every branch', () => {
+    const W: RGB = [0.5, 0.5, 0.5],
+      K: RGB = [0.02, 0.02, 0.02],
+      P: RGB = [0.6, 0.6, 0.6];
+    expect(chooseNorm({ white: W, black: K }).method).toBe('kw');
+    expect(chooseNorm({ white: W, black: K, paper: P }).method).toBe('kw');
+    expect(chooseNorm({ white: [CLIP_LIN, 0.5, 0.5], black: K }).method).toBe(
+      'black',
+    );
+    expect(
+      chooseNorm({ white: [0.97, 0.97, 0.97], black: K, paper: P }).method,
+    ).toBe('paper');
+    expect(
+      chooseNorm({ white: [0.04, 0.04, 0.04], black: K, paper: P }).method,
+    ).toBe('paper');
+    expect(chooseNorm({ white: W }).method).toBe('white');
+    expect(chooseNorm({ white: W, paper: P }).method).toBe('paper');
+    expect(chooseNorm({ black: K }).method).toBe('black');
+    expect(chooseNorm({ black: [0.4, 0.4, 0.4], white: W }).method).toBe(
+      'white',
+    );
+    expect(chooseNorm({ paper: P }).method).toBe('paper');
+    expect(chooseNorm({}).method).toBeNull();
+    expect(
+      chooseNorm({ white: W, black: K, missing: { black: true } }).method,
+    ).toBe('white');
+  });
+  it('measureShot keeps explicit modes and the black offset mode', () => {
+    const photo = makePhoto([0.5, 0.5], { paper: true });
+    const shot: RowShot = {
+      image: photo.image,
+      nubIndices: rowIdx[0],
+      centers: photo.rows[0].centers,
+      paper: photo.paper,
+    };
+    for (const mode of ['paper', 'white', 'kw'] as const) {
+      const m = measureShot(shot, mode, plan.refs[0]);
+      expect(medianDe(m)[0]).toBeLessThan(2);
+    }
+    const blk = normalizeLin([0.1, 0.1, 0.1], 'black', {
+      black: [0.02, 0.02, 0.02],
+      blackBase: [0.03, 0.03, 0.03],
+    });
+    expect(blk[0]).toBeCloseTo(0.11, 9);
+    expect(() => normalizeLin([0, 0, 0], 'black', {})).toThrow();
   });
 });
 
