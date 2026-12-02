@@ -16,17 +16,13 @@ import {
   calibrationLegendMarkdown,
   planCalibration,
 } from '../lib/calibration/print';
+import type { MeasuredNub } from '../lib/calibration/measure';
+import { PhotoMarker } from './PhotoMarker';
 import {
-  NORM_LABEL,
-  measurePhoto,
-  nubCenters,
-  patchSize,
-  paperHalf,
-  type ImageLike,
-  type MeasuredNub,
-  type Pt,
-  type RowMeasurement,
-} from '../lib/calibration/measure';
+  buildRoofObservations,
+  fitRoofWeight,
+  type RoofFit,
+} from '../lib/calibration/roof';
 import { buildObservations } from '../lib/calibration/observations';
 import { fitAndBake, type FitSummary } from '../lib/calibration/fit';
 import {
@@ -39,80 +35,30 @@ import {
   resetCalibration,
   subscribe,
   toFile,
+  updateRoofWeight,
 } from '../lib/calibration/store';
 
-const MAX_PX = 2400;
 const FILAMENT_NAMES = ['Cyan', 'Magenta', 'Yellow', 'Black', 'White'];
 
-interface RowMarks {
-  first?: Pt;
-  last?: Pt;
-  centers: Pt[];
-  /** the user marked the row's K / W reference nub as unusable */
-  missingK?: boolean;
-  missingW?: boolean;
-}
-interface Photo {
-  name: string;
-  /** full-resolution pixels (downscaled to MAX_PX) */
-  image: ImageLike;
-  canvas: HTMLCanvasElement;
-  /** optional white paper patch (fallback normalization) */
-  paper?: Pt;
-  rows: RowMarks[];
-}
-type Pick = { row: number; kind: 'first' | 'last' } | 'paper';
-type Marker = 'paper' | { row: number; i: number };
-
-async function loadShot(file: File, rows: number): Promise<Photo> {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const s = Math.min(1, MAX_PX / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * s);
-  canvas.height = Math.round(bmp.height * s);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close();
-  const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  return {
-    name: file.name,
-    image: { width: d.width, height: d.height, data: d.data },
-    canvas,
-    rows: Array.from({ length: rows }, () => ({ centers: [] })),
-  };
-}
-
-const withCenters = (m: RowMarks, n: number): RowMarks =>
-  m.first && m.last
-    ? { ...m, centers: nubCenters(m.first, m.last, n) }
-    : { ...m, centers: [] };
-const samePick = (a: Pick, b: Pick) =>
-  a === b ||
-  (a !== 'paper' && b !== 'paper' && a.row === b.row && a.kind === b.kind);
-
 export function CalibrationDialog({ onClose }: { onClose: () => void }) {
-  useSyncExternalStore(subscribe, getVersion);
   const [quick, setQuick] = useState(false);
   const plan = useMemo(() => planCalibration(undefined, { quick }), [quick]);
   const rowLens = plan.rowLens;
-  const rowIdx = useMemo(
-    () =>
-      rowLens.map((_, r) =>
-        plan.nubs.filter((n) => n.row === r).map((n) => n.index),
-      ),
-    [plan, rowLens],
-  );
-  const [photo, setPhoto] = useState<Photo | null>(null);
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [measured, setMeasured] = useState<MeasuredNub[]>([]);
+  const [roofMeasured, setRoofMeasured] = useState<MeasuredNub[]>([]);
+  const [roofFit, setRoofFit] = useState<RoofFit | null>(null);
+  const ver = useSyncExternalStore(subscribe, getVersion);
+  // stable reference: a new object each render would re-run the measurements
+  const bases = useMemo(() => {
+    const m = currentModel();
+    return { whiteBase: m.measuredBase?.[4], blackBase: m.measuredBase?.[3] };
+  }, [ver]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<'fit' | 'bake' | null>(null);
   const [frac, setFrac] = useState(0);
   const [summary, setSummary] = useState<FitSummary | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const cvs = useRef<HTMLCanvasElement>(null);
-  const drag = useRef<Marker | null>(null);
-  const fileIn = useRef<HTMLInputElement>(null);
   const importIn = useRef<HTMLInputElement>(null);
 
   const fail = (e: unknown) => {
@@ -122,168 +68,6 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         ? 'Download cancelled.'
         : `Failed: ${er.message ?? String(e)}`,
     );
-  };
-
-  // ---- measurement of both rows of the photo ---------------------------------------------------
-  const measures = useMemo(
-    () =>
-      photo
-        ? measurePhoto(
-            {
-              image: photo.image,
-              paper: photo.paper,
-              rows: photo.rows.map((m, r) => ({
-                nubIndices: rowIdx[r],
-                centers: m.centers,
-                refs: {
-                  black: plan.refs[r].black,
-                  white: plan.refs[r].white,
-                  missing: { black: m.missingK, white: m.missingW },
-                },
-              })),
-            },
-            {
-              whiteBase: currentModel().measuredBase?.[4],
-              blackBase: currentModel().measuredBase?.[3],
-            },
-          )
-        : [],
-    [photo, rowIdx, plan],
-  );
-  const measured: MeasuredNub[] = measures.flatMap((m) =>
-    m && typeof m !== 'string' ? m.nubs : [],
-  );
-
-  // ---- canvas drawing ------------------------------------------------------------------------
-  useEffect(() => {
-    const c = cvs.current;
-    if (!c || !photo) return;
-    c.width = photo.canvas.width;
-    c.height = photo.canvas.height;
-    const ctx = c.getContext('2d')!;
-    ctx.drawImage(photo.canvas, 0, 0);
-    const u = c.width / 1000; // line widths scale with the image
-    ctx.lineWidth = Math.max(1, 1.5 * u);
-    ctx.font = `${Math.max(10, 14 * u)}px sans-serif`;
-    if (photo.paper) {
-      const h = paperHalf(photo.image);
-      ctx.strokeStyle = '#0a84ff';
-      ctx.strokeRect(photo.paper.x - h, photo.paper.y - h, 2 * h, 2 * h);
-      ctx.fillStyle = '#0a84ff';
-      ctx.fillText('paper', photo.paper.x - h, photo.paper.y - h - 3 * u);
-    }
-    photo.rows.forEach((m, r) => {
-      const n = m.centers.length;
-      if (!n) return;
-      const { halfW, halfH } = patchSize(m.centers[0], m.centers[n - 1], n);
-      m.centers.forEach((p, i) => {
-        ctx.strokeStyle = i === 0 || i === n - 1 ? '#ff2d55' : '#ffd60a';
-        ctx.strokeRect(p.x - halfW, p.y - halfH, 2 * halfW, 2 * halfH);
-        ctx.fillStyle = '#000';
-        ctx.fillText(
-          String(rowIdx[r][i] + 1),
-          p.x - halfW,
-          p.y - halfH - 3 * u,
-        );
-        ctx.fillStyle = '#ffd60a';
-        ctx.fillText(
-          String(rowIdx[r][i] + 1),
-          p.x - halfW - u,
-          p.y - halfH - 4 * u,
-        );
-      });
-    });
-  }, [photo, rowIdx]);
-
-  const toImage = (e: React.PointerEvent): Pt => {
-    const c = cvs.current!;
-    const r = c.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * c.width,
-      y: ((e.clientY - r.top) / r.height) * c.height,
-    };
-  };
-  const updateRow = (r: number, f: (m: RowMarks) => RowMarks) =>
-    setPhoto((p) =>
-      p ? { ...p, rows: p.rows.map((m, i) => (i === r ? f(m) : m)) } : p,
-    );
-  // click order: first and last nub of row 1, then of row 2 (paper is optional and picked on request)
-  const nextPick = (): Pick | null => {
-    if (!photo) return null;
-    for (let r = 0; r < photo.rows.length; r++) {
-      if (!photo.rows[r].first) return { row: r, kind: 'first' };
-      if (!photo.rows[r].last) return { row: r, kind: 'last' };
-    }
-    return null;
-  };
-  const expected: Pick | null = pick ?? nextPick();
-
-  const onDown = (e: React.PointerEvent) => {
-    if (!photo) return;
-    const p = toImage(e);
-    const c = cvs.current!;
-    const reach = 14 * (c.width / c.getBoundingClientRect().width);
-    if (!pick) {
-      // drag an existing marker
-      const cand: { kind: Marker; d: number }[] = [];
-      if (photo.paper)
-        cand.push({
-          kind: 'paper',
-          d: Math.hypot(photo.paper.x - p.x, photo.paper.y - p.y),
-        });
-      photo.rows.forEach((m, r) =>
-        m.centers.forEach((q, i) =>
-          cand.push({
-            kind: { row: r, i },
-            d: Math.hypot(q.x - p.x, q.y - p.y),
-          }),
-        ),
-      );
-      cand.sort((a, b) => a.d - b.d);
-      if (cand[0] && cand[0].d <= reach) {
-        drag.current = cand[0].kind;
-        c.setPointerCapture(e.pointerId);
-        return;
-      }
-    }
-    if (!expected) return;
-    setPick(null);
-    if (expected === 'paper') setPhoto((ph) => (ph ? { ...ph, paper: p } : ph));
-    else
-      updateRow(expected.row, (m) =>
-        withCenters({ ...m, [expected.kind]: p }, rowLens[expected.row]),
-      );
-  };
-  const onMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    const p = toImage(e);
-    if (d === 'paper') {
-      setPhoto((ph) => (ph ? { ...ph, paper: p } : ph));
-      return;
-    }
-    const n = rowLens[d.row];
-    updateRow(d.row, (m) => {
-      if (d.i === 0) return withCenters({ ...m, first: p }, n);
-      if (d.i === n - 1) return withCenters({ ...m, last: p }, n);
-      const centers = m.centers.slice();
-      centers[d.i] = p;
-      return { ...m, centers };
-    });
-  };
-  const onUp = () => {
-    drag.current = null;
-  };
-
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    setMsg(null);
-    try {
-      setPhoto(await loadShot(f, rowLens.length));
-      setPick(null);
-    } catch (e) {
-      fail(e);
-    }
   };
 
   // ---- print downloads -----------------------------------------------------------------------
@@ -318,6 +102,27 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
     1,
     Math.min(8, (navigator.hardwareConcurrency || 4) - 1),
   );
+  const applyRoofFit = async (
+    roofObs: ReturnType<typeof buildRoofObservations>,
+  ) => {
+    const f = fitRoofWeight(roofObs);
+    setRoofFit(f);
+    await updateRoofWeight(f.weight, {
+      n: f.n,
+      wall: f.wall,
+      raw: f.raw,
+      fitted: f.fitted,
+    });
+  };
+  const fitRoofOnly = async () => {
+    setMsg(null);
+    try {
+      await applyRoofFit(buildRoofObservations(plan, roofMeasured));
+      setMsg('Roof weight fitted and applied.');
+    } catch (e) {
+      fail(e);
+    }
+  };
   const run = useCallback(async () => {
     const obs = buildObservations(plan, measured);
     const ac = new AbortController();
@@ -361,7 +166,11 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
           after: res.summary.after,
           nObservations: obs.length,
         },
+        roofWeight: currentCalibration()?.roofWeight,
       });
+      // the roof photo is fitted against the NEW table (now active)
+      const roofObs = buildRoofObservations(plan, roofMeasured);
+      if (roofObs.length) await applyRoofFit(roofObs);
       setMsg(
         'Calibration applied. Predictions and previews now use the new table.',
       );
@@ -374,7 +183,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
       setStage(null);
       abort.current = null;
     }
-  }, [plan, measured, workers, quick]);
+  }, [plan, measured, roofMeasured, workers, quick]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -403,25 +212,8 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   };
 
   const nMeasured = measured.length;
+  const nRoof = buildRoofObservations(plan, roofMeasured).length;
   const canFit = nMeasured >= 10 && !busy;
-  const lastOf = (r: number) => rowIdx[r][rowIdx[r].length - 1] + 1;
-  const hint = !expected
-    ? 'Drag markers to fix them.'
-    : expected === 'paper'
-      ? 'Click the white paper.'
-      : `Click the middle of the vertical wall of nub ${
-          expected.kind === 'first' ? rowIdx[expected.row][0] + 1 : lastOf(expected.row)
-        } (the ${expected.kind} of row ${expected.row + 1}).`;
-  const pickLabel = (p: Pick) =>
-    p === 'paper' ? 'paper' : `${p.kind} nub of row ${p.row + 1}`;
-  const rePicks: Pick[] = [
-    ...plan.refs.flatMap((_, r): Pick[] => [
-      { row: r, kind: 'first' },
-      { row: r, kind: 'last' },
-    ]),
-    'paper',
-  ];
-
   return (
     <div className="overlay" onClick={busy ? undefined : onClose}>
       <div
@@ -447,7 +239,6 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
               disabled={busy}
               onChange={() => {
                 setQuick(false);
-                setPhoto(null);
               }}
             />{' '}
             Full plate (best accuracy)
@@ -460,7 +251,6 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
               disabled={busy}
               onChange={() => {
                 setQuick(true);
-                setPhoto(null);
               }}
             />{' '}
             Quick start (solo colors only)
@@ -495,98 +285,70 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
           first and last nub of row 2 if there is one; the rows may sit at
           different heights.
         </p>
-        <div className="actions wrap">
-          <button className="ghost" onClick={() => fileIn.current?.click()}>
-            {photo ? 'Replace photo' : 'Choose photo'}
-          </button>
-          {photo &&
-            rePicks.map((p) => (
-              <button
-                key={p === 'paper' ? 'paper' : `${p.row}${p.kind}`}
-                className="ghost small"
-                onClick={() => setPick(p)}
-                aria-pressed={!!pick && samePick(pick, p)}
-              >
-                Re-pick {pickLabel(p)}
-              </button>
-            ))}
-        </div>
-        <input
-          ref={fileIn}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            void onFile(e.target.files?.[0]);
-            e.target.value = '';
-          }}
+        <PhotoMarker
+          key={quick ? 'wall-quick' : 'wall-full'}
+          kind="wall"
+          plan={plan}
+          bases={bases}
+          onMeasured={setMeasured}
         />
-        {photo ? (
-          <>
-            <p className="note">{hint}</p>
-            <canvas
-              ref={cvs}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onUp}
-            />
-            {photo.rows.map((m, r) => {
-              const res = measures[r];
-              const ok = res && typeof res !== 'string';
-              return (
-                <div key={r} className="rowinfo">
-                  <b>Row {r + 1}</b>{' '}
-                  {ok ? (
-                    <span>
-                      normalized by {NORM_LABEL[(res as RowMeasurement).method]}
-                      {(res as RowMeasurement).reasons.length > 0 &&
-                        ` (fallback: ${(res as RowMeasurement).reasons.join('; ')})`}
-                    </span>
-                  ) : typeof res === 'string' ? (
-                    <span className="bad">{res}</span>
-                  ) : (
-                    <span>waiting for the first and last nub</span>
-                  )}
-                  {plan.refs[r].black !== undefined && (
-                    <label>
-                      {' '}
-                      <input
-                        type="checkbox"
-                        checked={!!m.missingK}
-                        onChange={(e) =>
-                          updateRow(r, (x) => ({
-                            ...x,
-                            missingK: e.target.checked,
-                          }))
-                        }
-                      />{' '}
-                      black reference missing
-                    </label>
-                  )}
-                  {plan.refs[r].white !== undefined && (
-                    <label>
-                      {' '}
-                      <input
-                        type="checkbox"
-                        checked={!!m.missingW}
-                        onChange={(e) =>
-                          updateRow(r, (x) => ({
-                            ...x,
-                            missingW: e.target.checked,
-                          }))
-                        }
-                      />{' '}
-                      white reference missing
-                    </label>
-                  )}
-                </div>
-              );
-            })}
-          </>
-        ) : (
-          <p className="note">No photo yet.</p>
+        <h4>Roofs (optional): photograph from 45 degrees</h4>
+        <p className="note">
+          Every nub has a 45 degree cone on top. A second photo taken from about
+          45 degrees above the front (same lighting, the whole plate in frame)
+          shows how sloped surfaces really print compared with walls. Click the
+          first and last nub of each row as before, but on the camera-facing
+          slope of the cone. This is optional: without it roofs are treated like
+          walls (above 30 degrees). The wall photo above is still required for
+          the main fit; the roof weight is fitted afterwards, or on its own with
+          the button below.
+        </p>
+        <PhotoMarker
+          key={quick ? 'roof-quick' : 'roof-full'}
+          kind="cone"
+          plan={plan}
+          bases={bases}
+          onMeasured={setRoofMeasured}
+          chooseLabel="Choose 45 degree photo"
+          emptyText="No roof photo (optional)."
+          canvasLabel="Roof photo"
+        />
+        <div className="actions wrap">
+          <button
+            className="ghost"
+            disabled={busy || nRoof < 3}
+            onClick={() => void fitRoofOnly()}
+          >
+            Fit roof weight
+          </button>
+        </div>
+        {roofFit && (
+          <table className="legend" aria-label="Roof fit">
+            <thead>
+              <tr>
+                <th>Roof model ({roofFit.n} cones)</th>
+                <th>Median dE00</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Roof = wall (weight 0, current default)</td>
+                <td>{roofFit.wall.toFixed(1)}</td>
+              </tr>
+              <tr>
+                <td>Raw 45 degree model (weight 1)</td>
+                <td>{roofFit.raw.toFixed(1)}</td>
+              </tr>
+              <tr>
+                <td>
+                  <b>Fitted (weight {roofFit.weight.toFixed(2)})</b>
+                </td>
+                <td>{roofFit.fitted.toFixed(1)}</td>
+              </tr>
+            </tbody>
+          </table>
         )}
+
         {measured.length > 0 && (
           <table className="legend">
             <thead>
@@ -695,7 +457,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         <h4>Active calibration</h4>
         <p className="note">
           {cal
-            ? `Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
+            ? `${cal.roofWeight ? `Roof weight ${cal.roofWeight.toFixed(2)}. ` : ''}Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
             : 'Using the default calibration.'}
         </p>
         <div className="actions wrap">

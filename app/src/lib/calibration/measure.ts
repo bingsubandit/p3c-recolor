@@ -21,6 +21,9 @@ export const PAPER_TO_WHITE = 0.9;
 export const DEFAULT_WHITE_BASE: RGB = [0.85, 0.85, 0.85];
 export const DEFAULT_BLACK_BASE: RGB = [0.0221, 0.0223, 0.0255];
 
+/** What a photo shows: the vertical walls (side view) or the 45 degree cones (view from above). */
+export type PhotoKind = 'wall' | 'cone';
+
 /** Median of a half-width x half-height box around (cx, cy), per channel in sRGB, returned as linear RGB. */
 export function samplePatch(
   img: ImageLike,
@@ -60,8 +63,17 @@ export function patchSize(
   first: Pt,
   last: Pt,
   n: number,
+  kind: PhotoKind = 'wall',
 ): { halfW: number; halfH: number } {
   const spacing = Math.hypot(last.x - first.x, last.y - first.y) / (n - 1 || 1);
+  if (kind === 'cone') {
+    // roof photo (about 45 deg above): the camera-facing slope of the cone is a thin band, so a
+    // smaller box than the wall patch; the user clicks its middle
+    return {
+      halfW: Math.max(2, ((spacing * STRIP.nubDiameter) / STRIP.pitch) * 0.12),
+      halfH: Math.max(2, ((spacing * STRIP.coneHeight) / STRIP.pitch) * 0.2),
+    };
+  }
   const dia = (spacing * STRIP.nubDiameter) / STRIP.pitch;
   const wall = (spacing * STRIP.wallHeight) / STRIP.pitch;
   return {
@@ -126,6 +138,7 @@ export interface RowShot {
   /** nub centers in image px (interpolated, possibly hand-adjusted) */
   centers: Pt[];
   paper?: Pt;
+  kind?: PhotoKind;
 }
 
 export interface MeasuredNub {
@@ -144,7 +157,12 @@ export interface RowRefs {
 
 function rawReadings(shot: RowShot): RGB[] {
   const n = shot.centers.length;
-  const { halfW, halfH } = patchSize(shot.centers[0], shot.centers[n - 1], n);
+  const { halfW, halfH } = patchSize(
+    shot.centers[0],
+    shot.centers[n - 1],
+    n,
+    shot.kind,
+  );
   return shot.centers.map((p) =>
     samplePatch(shot.image, p.x, p.y, halfW, halfH),
   );
@@ -284,6 +302,8 @@ export interface PhotoShot {
   image: ImageLike;
   rows: PhotoRow[];
   paper?: Pt;
+  /** default 'wall' */
+  kind?: PhotoKind;
 }
 
 /** Measure all rows of one photo; a row that cannot be measured yields an error string. */
@@ -300,6 +320,7 @@ export function measurePhoto(
           nubIndices: r.nubIndices,
           centers: r.centers,
           paper: photo.paper,
+          kind: photo.kind,
         },
         r.refs,
         bases,

@@ -35,6 +35,22 @@ describe('CalibrationDialog', () => {
       ).disabled,
     ).toBe(true);
   });
+  it('offers an optional 45 degree roof photo whose fit needs measured cones', () => {
+    render(<CalibrationDialog onClose={() => {}} />);
+    const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
+    expect(dlg.textContent).toMatch(/Roofs \(optional\)/);
+    expect(dlg.textContent).toMatch(/camera-facing/);
+    expect(screen.getByText('No roof photo (optional).')).toBeTruthy();
+    expect(screen.getByLabelText('Choose 45 degree photo')).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Fit roof weight',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(screen.queryByRole('table', { name: 'Roof fit' })).toBeNull();
+  });
   it('downloads the plate 3mf and the legend', async () => {
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
@@ -51,6 +67,7 @@ describe('CalibrationDialog', () => {
     await waitFor(() => expect(dl.saved).toHaveLength(2));
     const md = await dl.saved[1].blob.text();
     expect(md).toContain('ONE photo');
-    expect(md).toContain('LEFT end');
+    expect(md).toContain('Black reference on the LEFT');
+    expect(md).toContain('Optional roof photo');
   });
 });
