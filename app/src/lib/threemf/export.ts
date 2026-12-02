@@ -3,6 +3,14 @@ import type { ColorAssignment, ExportFn } from '../types';
 import template from '../../assets/p3c_project_settings.json';
 import type { RawModel } from './load';
 import { remapPaintString } from './paint';
+import { buildTexturedPackage } from '../textured/export3mf';
+import type { TexturedRaw } from '../textured/types';
+import sliceInfo from '../../assets/p3c_template/slice_info.config?raw';
+import filamentSettings1 from '../../assets/p3c_template/filament_settings_1.config?raw';
+import filamentSettings2 from '../../assets/p3c_template/filament_settings_2.config?raw';
+
+/** Slicer version of the user's P3C template; written into slice_info and the model Application metadata. */
+export const TEMPLATE_APPLICATION = 'BambuStudio-02.09.02.62';
 
 type Settings = Record<string, unknown>;
 
@@ -98,18 +106,35 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
   return out;
 }
 
-const REMOVE = ['Metadata/filament_sequence.json', 'Metadata/process_settings_1.config'];
+/** Files from the source project that must not survive into a P3C project. */
+const isStale = (f: string) =>
+  /^Metadata\/process_settings_\d+\.config$/.test(f) || f === 'Metadata/filament_sequence.json' || /^Metadata\/plate_\d+\.json$/.test(f);
+
+/** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
+function writeP3CProject(zip: JSZip, plan: SlotPlan): void {
+  zip.file('Metadata/project_settings.config', JSON.stringify(buildP3CSettings(plan), null, 4));
+  zip.file('Metadata/slice_info.config', sliceInfo);
+  zip.file('Metadata/filament_settings_1.config', filamentSettings1);
+  zip.file('Metadata/filament_settings_2.config', filamentSettings2);
+  for (const f of Object.keys(zip.files)) if (isStale(f)) zip.remove(f);
+}
 
 export const exportP3C: ExportFn = async (model, assignments) => {
-  const raw = model.raw as RawModel;
   const plan = planSlots(assignments);
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
+  const gen = (z: JSZip) => z.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 3 } });
 
+  if ((model.raw as { kind?: string }).kind === 'textured') {
+    const zip = buildTexturedPackage(model.raw as TexturedRaw, (s) => slotOf(s) || WHITE_SLOT, TEMPLATE_APPLICATION);
+    writeP3CProject(zip, plan);
+    return gen(zip);
+  }
+
+  const raw = model.raw as RawModel;
   const zip = (raw.zip as unknown as { clone(): JSZip }).clone();
 
-  // 1. project settings
-  zip.file('Metadata/project_settings.config', JSON.stringify(buildP3CSettings(plan), null, 4));
-
+  // 1. project settings + template identity files
+  writeP3CProject(zip, plan);
   // 2. paint_color remap in every model file
   const cache = new Map<string, string>();
   const fix = (s: string) => {
@@ -148,8 +173,12 @@ export const exportP3C: ExportFn = async (model, assignments) => {
     zip.file('Metadata/model_settings.config', ms);
   }
 
-  // 4. drop H2C-specific plate files
-  for (const f of REMOVE) zip.remove(f);
+  // 4. slicer version in the root model
+  const rootFile = zip.file('3D/3dmodel.model');
+  if (rootFile) {
+    const t = await rootFile.async('string');
+    zip.file('3D/3dmodel.model', t.replace(/(<metadata name="Application">)[^<]*(<\/metadata>)/, `$1${TEMPLATE_APPLICATION}$2`));
+  }
 
-  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 3 } });
+  return gen(zip);
 };

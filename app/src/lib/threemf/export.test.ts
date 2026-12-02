@@ -93,4 +93,16 @@ describe('export', () => {
     expect(bad).toBe(0);
     expect(re.usedExtruders).toEqual([1, 5]);
   }, 60000);
+
+  it('looks like a P3C-template package (identity files)', async () => {
+    const model = await load(SLUG);
+    const out = await exportP3C(model, [{ sourceExtruder: 1, recipe: { slots: [1], ratios: [1] }, previewHex: '#0086D6' }]);
+    const zip = await JSZip.loadAsync(out);
+    const tdir = '/home/claude/fs-app/app/src/assets/p3c_template/';
+    expect(await zip.file('Metadata/slice_info.config')!.async('string')).toBe(readFileSync(tdir + 'slice_info.config', 'utf8'));
+    expect(await zip.file('Metadata/filament_settings_1.config')!.async('string')).toBe(readFileSync(tdir + 'filament_settings_1.config', 'utf8'));
+    expect(await zip.file('Metadata/filament_settings_2.config')!.async('string')).toBe(readFileSync(tdir + 'filament_settings_2.config', 'utf8'));
+    expect(await zip.file('3D/3dmodel.model')!.async('string')).toContain('<metadata name="Application">BambuStudio-02.09.02.62</metadata>');
+    expect(Object.keys(zip.files).filter((f) => /process_settings_|filament_sequence|Metadata\/plate_\d+\.json/.test(f))).toEqual([]);
+  }, 60000);
 });

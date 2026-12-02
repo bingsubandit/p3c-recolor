@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { PalettePanel, type Row } from './components/PalettePanel'
 import { Viewer, type ViewMode } from './components/Viewer'
-import { exportP3C, load, usingStub } from './lib/io'
+import { DEFAULT_CONVERT, convertSource, exportP3C, extOf, isSupportedName, isTexturedName, load, loadSource, usingStub, type InputFile, type SourceMesh } from './lib/io'
 import { makeStubModel } from './lib/stubModel'
 import {
   DEFAULT_PARAMS, TABLE_VERSION, assignmentFor, deltaToHex, optimizeColor, type OptimizerParams,
@@ -20,6 +20,12 @@ function optimizeRows(model: LoadedModel, params: OptimizerParams, targets?: Rec
   return out
 }
 
+const ACCEPT = '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.png,.jpg,.jpeg,.webp,.bmp'
+const tick = () => new Promise<void>((r) => setTimeout(r, 30))
+
+interface TexParams { sizeMm: number; paletteSize: number }
+interface TexInfo { leaves: number; tris: number; warnings: string[] }
+
 export default function App() {
   const [model, setModel] = useState<LoadedModel | null>(null)
   const [name, setName] = useState('model')
@@ -29,11 +35,16 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [drag, setDrag] = useState(false)
+  const [source, setSource] = useState<SourceMesh | null>(null)
+  const [tex, setTex] = useState<TexParams>({ sizeMm: DEFAULT_CONVERT.sizeMm, paletteSize: DEFAULT_CONVERT.paletteSize })
+  const [texInfo, setTexInfo] = useState<TexInfo | null>(null)
+  const [processing, setProcessing] = useState(false)
+  const texSeq = useRef(0)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const setLoaded = useCallback((m: LoadedModel, n: string) => {
     setModel(m)
-    setName(n.replace(/\.3mf$/i, ''))
+    setName(n.replace(/\.\w+$/i, ''))
     setRows(optimizeRows(m, DEFAULT_PARAMS))
     setParams(DEFAULT_PARAMS)
   }, [])
@@ -44,7 +55,40 @@ export default function App() {
     finally { setBusy(false) }
   }, [setLoaded])
 
-  const openFile = useCallback(async (f: File) => openBytes(await f.arrayBuffer(), f.name), [openBytes])
+  /** Run palette reduction + painting for a textured source and (re)optimize colors. */
+  const runTextured = useCallback(async (src: SourceMesh, p: TexParams, n?: string) => {
+    const seq = ++texSeq.current
+    setProcessing(true); setError(null)
+    await tick() // let "Processing…" paint before the synchronous work
+    try {
+      const r = convertSource(src, p)
+      if (seq !== texSeq.current) return
+      if (n !== undefined) setLoaded(r.model, n)
+      else { setModel(r.model); setRows(optimizeRows(r.model, params)) }
+      setTexInfo({ leaves: r.stats.leaves, tris: r.stats.sourceTris, warnings: src.warnings })
+    } catch (e) { setError(`Could not process model: ${(e as Error).message}`) }
+    finally { if (seq === texSeq.current) setProcessing(false) }
+  }, [setLoaded, params])
+
+  const openFiles = useCallback(async (files: File[]) => {
+    const ok = files.filter((f) => isSupportedName(f.name))
+    if (!ok.length) { setError('Unsupported file type. Use .3mf, .glb, .gltf, .obj (+ .mtl and texture images) or .ply.'); return }
+    const threemf = ok.find((f) => extOf(f.name) === '3mf')
+    if (threemf) { setSource(null); setTexInfo(null); await openBytes(await threemf.arrayBuffer(), threemf.name); return }
+    const main = ok.find((f) => isTexturedName(f.name))
+    if (!main) { setError('Drop the model file (.glb, .gltf, .obj or .ply) together with its texture files.'); return }
+    setBusy(true); setProcessing(true); setError(null)
+    try {
+      await tick()
+      const inputs: InputFile[] = await Promise.all(ok.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })))
+      const src = await loadSource(inputs)
+      const p = { sizeMm: DEFAULT_CONVERT.sizeMm, paletteSize: DEFAULT_CONVERT.paletteSize }
+      setSource(src); setTex(p)
+      await runTextured(src, p, main.name)
+    } catch (e) { setError(`Could not load model: ${(e as Error).message}`); setProcessing(false) }
+    finally { setBusy(false) }
+  }, [openBytes, runTextured])
+
 
   const loadExample = useCallback(async () => {
     setError(null)
@@ -57,6 +101,16 @@ export default function App() {
       setError('No bundled example found (public/examples/sea_slug.3mf). Drop your own .3mf instead.')
     }
   }, [openBytes])
+
+  // Re-run reduction when size / palette size change (debounced).
+  const firstTex = useRef(true)
+  useEffect(() => {
+    if (!source) { firstTex.current = true; return }
+    if (firstTex.current) { firstTex.current = false; return }
+    const h = setTimeout(() => void runTextured(source, tex), 350)
+    return () => clearTimeout(h)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tex.sizeMm, tex.paletteSize])
 
   useEffect(() => {
     if (new URLSearchParams(location.search).has('stub')) setLoaded(makeStubModel(), 'stub_model.3mf')
@@ -109,8 +163,9 @@ export default function App() {
           {model ? (
             <>
               <Viewer model={model} mode={mode} assignments={assignments} />
+              {processing && <div className="processing">Processing…</div>}
               <div className="toggle">
-                <button className={mode === 'painted' ? 'on' : ''} onClick={() => setMode('painted')}>Painted colors</button>
+                <button className={mode === 'painted' ? 'on' : ''} onClick={() => setMode('painted')}>{source ? `Painted (${model.sourcePalette.length} colors)` : 'Painted colors'}</button>
                 <button className={mode === 'predicted' ? 'on' : ''} onClick={() => setMode('predicted')}>Predicted print</button>
               </div>
             </>
@@ -118,15 +173,15 @@ export default function App() {
             <div className={`drop ${drag ? 'drag' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
               onDragLeave={() => setDrag(false)}
-              onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void openFile(f) }}>
-              <p className="big">{busy ? 'Loading…' : 'Drop a painted .3mf here'}</p>
+              onDrop={(e) => { e.preventDefault(); setDrag(false); const fs = [...e.dataTransfer.files]; if (fs.length) void openFiles(fs) }}>
+              <p className="big">{processing ? 'Processing…' : busy ? 'Loading…' : 'Drop a painted .3mf, or a textured model (.glb .gltf .obj .ply)'}</p>
               <div className="actions">
                 <button onClick={() => fileInput.current?.click()}>Choose file…</button>
                 <button className="ghost" onClick={() => void loadExample()}>Load example</button>
               </div>
             </div>
           )}
-          <input ref={fileInput} type="file" accept=".3mf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void openFile(f); e.target.value = '' }} />
+          <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; if (fs.length) void openFiles(fs); e.target.value = '' }} />
         </section>
         <aside>
           {error && <div className="error">{error}</div>}
@@ -138,6 +193,21 @@ export default function App() {
                   onPick={(e, recipe) => setRows((r) => ({ ...r, [e]: { ...r[e], recipe } }))}
                   onTarget={(e, hex) => setRows((r) => ({ ...r, [e]: { target: hex, recipe: optimizeColor(hex, params).best.recipe } }))} />
               </div>
+              {source && (
+                <div className="panel controls">
+                  <h2>Textured model</h2>
+                  <label>Size (longest side, mm)
+                    <input type="number" min={5} max={250} step={1} value={tex.sizeMm}
+                      onChange={(e) => { const v = +e.target.value; if (v >= 5 && v <= 250) setTex({ ...tex, sizeMm: v }) }} />
+                  </label>
+                  <label>Palette colors: <b>{tex.paletteSize}</b>
+                    <input type="range" min={2} max={16} step={1} value={tex.paletteSize}
+                      onChange={(e) => setTex({ ...tex, paletteSize: +e.target.value })} />
+                  </label>
+                  {texInfo && <p className="note">{texInfo.tris.toLocaleString()} triangles, {texInfo.leaves.toLocaleString()} painted facets{processing ? ' (updating…)' : ''}</p>}
+                  {texInfo?.warnings.map((w, i) => <p key={i} className="note">{w}</p>)}
+                </div>
+              )}
               <div className="panel controls">
                 <label className="check">
                   <input type="checkbox" checked={params.blackInColors}
@@ -157,7 +227,7 @@ export default function App() {
                 </label>
                 <div className="actions">
                   <button onClick={() => reoptimizeAll(params)}>Re-optimize all</button>
-                  <button className="ghost" onClick={() => { setModel(null); setRows({}) }}>Close model</button>
+                  <button className="ghost" onClick={() => { texSeq.current++; setModel(null); setRows({}); setSource(null); setTexInfo(null); setProcessing(false) }}>Close model</button>
                 </div>
               </div>
               <div className="panel">
