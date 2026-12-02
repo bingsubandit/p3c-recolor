@@ -129,7 +129,7 @@ test('palette size slider re-clusters a textured model', async ({ page }) => {
     timeout: 30_000,
   });
   const slider = page.getByLabel(/Palette colors/);
-  // two changes: the first one after a load is currently swallowed (see tests/component/App.test.tsx)
+  // two successive changes: the last one wins
   await slider.fill('3');
   await page.waitForTimeout(600);
   await slider.fill('2');
@@ -159,19 +159,15 @@ test('close model returns to the drop zone', async ({ page }) => {
   await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
 });
 
-// BUG (App.tsx): the first palette-size change after loading a textured model is swallowed by the
-// `firstTex` guard. Remove `test.fail` once fixed (then also drop the two-step workaround above).
-test.fail(
-  'first palette-size change after load re-clusters',
-  async ({ page }) => {
-    await page.goto('/');
-    await upload(page, TEXTURED.glb);
-    await expect(page.locator('.palette .row')).toHaveCount(4, {
-      timeout: 30_000,
-    });
-    await page.getByLabel(/Palette colors/).fill('2');
-    await expect(page.locator('.palette .row')).toHaveCount(2, {
-      timeout: 3_000,
-    });
-  },
-);
+// Regression: the first palette-size change after loading a textured model used to be swallowed.
+test('first palette-size change after load re-clusters', async ({ page }) => {
+  await page.goto('/');
+  await upload(page, TEXTURED.glb);
+  await expect(page.locator('.palette .row')).toHaveCount(4, {
+    timeout: 30_000,
+  });
+  await page.getByLabel(/Palette colors/).fill('2');
+  await expect(page.locator('.palette .row')).toHaveCount(2, {
+    timeout: 3_000,
+  });
+});

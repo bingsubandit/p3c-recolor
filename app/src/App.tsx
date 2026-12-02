@@ -231,29 +231,30 @@ export default function App() {
     setError(null);
     try {
       const res = await fetch(
-        import.meta.env.BASE_URL + 'examples/sea_slug.3mf',
+        import.meta.env.BASE_URL + 'examples/painted_cube.3mf',
       );
       const ct = res.headers.get('content-type') ?? '';
       if (!res.ok || ct.includes('text/html')) throw new Error('not found');
-      await openBytes(await res.arrayBuffer(), 'sea_slug.3mf');
+      await openBytes(await res.arrayBuffer(), 'painted_cube.3mf');
     } catch {
       setError(
-        'No bundled example found (public/examples/sea_slug.3mf). Drop your own .3mf instead.',
+        'No bundled example found (public/examples/painted_cube.3mf). Drop your own .3mf instead.',
       );
     }
   }, [openBytes]);
 
-  // Re-run reduction when size / palette size change (debounced).
-  const firstTex = useRef(true);
+  // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
+  // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
+  const lastTex = useRef<{ s: number; p: number } | null>(null);
   useEffect(() => {
-    if (!source) {
-      firstTex.current = true;
-      return;
-    }
-    if (firstTex.current) {
-      firstTex.current = false;
-      return;
-    }
+    lastTex.current = source ? { s: tex.sizeMm, p: tex.paletteSize } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source]);
+  useEffect(() => {
+    const last = lastTex.current;
+    if (!source || !last) return;
+    if (last.s === tex.sizeMm && last.p === tex.paletteSize) return;
+    lastTex.current = { s: tex.sizeMm, p: tex.paletteSize };
     const h = setTimeout(() => void runTextured(source, tex), 350);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
