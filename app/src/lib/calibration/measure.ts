@@ -145,6 +145,10 @@ export interface MeasuredNub {
   index: number;
   raw: RGB;
   lin: RGB;
+  /** normalization used for this nub's row, and the reference values it mapped to (see roof.ts) */
+  norm?: NormMethod;
+  whiteBase?: RGB;
+  blackBase?: RGB;
 }
 
 export interface RowRefs {
@@ -284,10 +288,15 @@ export function measureRow(
       `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference nubs.`,
     );
   // keep only the anchors the chosen method needs, so a bad one cannot leak in
+  const whiteBase = anchors.whiteBase ?? DEFAULT_WHITE_BASE;
+  const blackBase = anchors.blackBase ?? DEFAULT_BLACK_BASE;
   const nubs = raws.map((raw, i) => ({
     index: shot.nubIndices[i],
     raw,
     lin: normalizeLin(raw, choice.method!, anchors),
+    norm: choice.method!,
+    whiteBase,
+    blackBase,
   }));
   return { nubs, method: choice.method, reasons: choice.reasons };
 }

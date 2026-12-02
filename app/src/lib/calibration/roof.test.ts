@@ -269,10 +269,8 @@ describe('roof photo measurement', () => {
     expect(nubs).toHaveLength(26);
     const obs = buildRoofObservations(plan, nubs);
     const f = fitRoofWeight(obs);
-    // looser than the exact fit: normalizing by the white/black cones assumes they read like walls,
-    // but a white cone at 45 deg is itself ~10% darker in the model, which absorbs part of the effect
-    expect(Math.abs(f.weight - trueW)).toBeLessThan(0.25);
-    expect(f.weight).toBeGreaterThan(0.3);
+    // the reference cones change with the roof weight too; the fit re-maps for that (roof.ts remap)
+    expect(Math.abs(f.weight - trueW)).toBeLessThan(0.08); // 8-bit quantization of dark nubs
     // sanity: srgb helper round trip
     expect(srgbToLinear(toSrgb(0.5) / 255)).toBeCloseTo(0.5, 2);
   });
