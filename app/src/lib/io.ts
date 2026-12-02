@@ -24,8 +24,8 @@ export const load: LoadFn = async (bytes): Promise<LoadedModel> => {
   return makeStubModel();
 };
 
-export const exportP3C: ExportFn = async (model, assignments) => {
-  if (realExport) return realExport(model, assignments);
+export const exportP3C: ExportFn = async (model, assignments, ctx) => {
+  if (realExport) return realExport(model, assignments, ctx);
   throw new Error('3mf exporter not available yet (stub mode).');
 };
 

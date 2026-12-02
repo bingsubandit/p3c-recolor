@@ -9,6 +9,7 @@ import {
 } from '../lightmodel/model';
 import {
   defaultTable,
+  table as activeTable,
   resetTable,
   setRoofWeight,
   setTable,
@@ -28,6 +29,8 @@ export interface CalibrationMeta {
   before?: number;
   after?: number;
   nObservations?: number;
+  /** the table was baked from default optics (hex/TD), not from measurements */
+  uncalibrated?: boolean;
   /** roof fit: median dE00 of the cone observations if roofs print like walls / raw 45 deg / fitted */
   roof?: { n: number; wall: number; raw: number; fitted: number };
 }
@@ -48,6 +51,8 @@ export function modelToJson(m: Model): ModelJson {
     layer: m.layer,
     depth: m.depth,
     measuredBase: m.measuredBase?.map((b) => [...b]),
+    ...(m.dark ? { dark: [...m.dark] } : {}),
+    ...(m.white ? { white: [...m.white] } : {}),
   };
 }
 
@@ -74,7 +79,10 @@ export function toFile(c: Calibration): CalibrationFile {
 }
 
 /** Parse + validate calibration JSON text; throws a readable error on bad input. */
-export function parseCalibration(text: string): Calibration {
+export function parseCalibration(
+  text: string,
+  expectedFilaments?: number,
+): Calibration {
   let j: Partial<CalibrationFile>;
   try {
     j = JSON.parse(text);
@@ -87,10 +95,14 @@ export function parseCalibration(text: string): Calibration {
   if (
     !Array.isArray(m.mut) ||
     !Array.isArray(m.albedo) ||
-    m.mut.length !== 5 ||
-    m.albedo.length !== 5
+    m.mut.length < 1 ||
+    m.mut.length !== m.albedo.length
   )
-    throw new Error('Calibration model must have 5 filaments');
+    throw new Error('Calibration model has no filaments');
+  if (expectedFilaments !== undefined && m.mut.length !== expectedFilaments)
+    throw new Error(
+      `Calibration is for ${m.mut.length} filaments, the active filament set has ${expectedFilaments}`,
+    );
   validateTable(j.table);
   return {
     model: modelFromJson(m),
@@ -118,11 +130,44 @@ const notify = () => {
   for (const l of listeners) l();
 };
 
-/** The model fits start from: the calibrated one if present, else the shipped default. */
+/** Optics for the active set while it has no stored calibration (custom sets: default optics from hex/TD). */
+let fallbackModel: (() => Model) | null = null;
+let fallbackTable: Table | null = null;
+/** The model fits start from: the calibrated one if present, else the set's default, else the shipped one. */
 export const currentModel = (): Model =>
-  cloneModel(current?.model ?? defaultModel);
+  cloneModel(current?.model ?? fallbackModel?.() ?? defaultModel);
 export const currentCalibration = (): Calibration | null => current;
-export const currentTable = (): Table => current?.table ?? defaultTable;
+/** The recipe table in effect (the optimizer's live table when there is no calibration). */
+export const currentTable = (): Table => current?.table ?? activeTable;
+export const hasCalibrationFile = (): boolean => current !== null;
+
+/** Storage slot of the active filament set's calibration (the built-in CMYKW set keeps the original key). */
+let activeKey = STORAGE_KEY;
+export const getActiveKey = (): string => activeKey;
+
+/**
+ * Switch to another filament set's calibration slot: restores what is stored under `key`, else leaves
+ * the set without a calibration using `fallback` (table + optics) when given, else the shipped defaults.
+ */
+export async function switchCalibration(
+  key: string,
+  fallback?: { table: Table; model: () => Model } | null,
+): Promise<void> {
+  activeKey = key;
+  fallbackModel = fallback?.model ?? null;
+  fallbackTable = fallback?.table ?? null;
+  if (await restoreCalibration(key)) return;
+  current = null;
+  if (fallbackTable) setTable(fallbackTable);
+  else resetTable();
+  setRoofWeight(0);
+  notify();
+}
+
+/** Remove the stored calibration of a slot (when its filament set is deleted). */
+export async function dropCalibration(key: string): Promise<void> {
+  await clearPersisted(key);
+}
 
 /** Make a calibration active (optimizer table swapped) and optionally persist it. */
 export async function applyCalibration(
@@ -138,7 +183,8 @@ export async function applyCalibration(
 
 export async function resetCalibration(): Promise<void> {
   current = null;
-  resetTable();
+  if (fallbackTable) setTable(fallbackTable);
+  else resetTable();
   setRoofWeight(0);
   notify();
   await clearPersisted();
@@ -201,36 +247,36 @@ async function idbOp<T>(
 }
 const hasIdb = () => typeof indexedDB !== 'undefined';
 
-async function savePersisted(c: Calibration): Promise<void> {
+async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
   const text = JSON.stringify(toFile(c));
   try {
     const ls = lsGet();
     if (ls && text.length <= LOCALSTORAGE_LIMIT) {
-      ls.setItem(STORAGE_KEY, text);
-      if (hasIdb()) await idbOp('readwrite', (s) => s.delete(STORAGE_KEY));
+      ls.setItem(key, text);
+      if (hasIdb()) await idbOp('readwrite', (s) => s.delete(key));
     } else if (hasIdb()) {
-      ls?.removeItem(STORAGE_KEY);
-      await idbOp('readwrite', (s) => s.put(text, STORAGE_KEY));
+      ls?.removeItem(key);
+      await idbOp('readwrite', (s) => s.put(text, key));
     }
   } catch {
     /* storage unavailable or full: the calibration still applies for this session */
   }
 }
-async function clearPersisted(): Promise<void> {
+async function clearPersisted(key = activeKey): Promise<void> {
   try {
-    lsGet()?.removeItem(STORAGE_KEY);
-    if (hasIdb()) await idbOp('readwrite', (s) => s.delete(STORAGE_KEY));
+    lsGet()?.removeItem(key);
+    if (hasIdb()) await idbOp('readwrite', (s) => s.delete(key));
   } catch {
     /* ignore */
   }
 }
 
 /** Restore a persisted calibration (call once at startup). Returns whether one was applied. */
-export async function restoreCalibration(): Promise<boolean> {
+export async function restoreCalibration(key = activeKey): Promise<boolean> {
   try {
-    let text = lsGet()?.getItem(STORAGE_KEY) ?? null;
+    let text = lsGet()?.getItem(key) ?? null;
     if (!text && hasIdb())
-      text = ((await idbOp('readonly', (s) => s.get(STORAGE_KEY))) ?? null) as
+      text = ((await idbOp('readonly', (s) => s.get(key))) ?? null) as
         string | null;
     if (!text) return false;
     await applyCalibration(parseCalibration(text), false);

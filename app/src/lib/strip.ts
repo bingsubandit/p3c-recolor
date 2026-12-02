@@ -7,7 +7,10 @@ import {
   assignmentFor,
   predictedLin,
   recipeKey,
+  getRoles,
   recipeText,
+  slotLabel,
+  table,
 } from './optimizer';
 import { linToHex } from './color';
 import { encodePaint } from './threemf/paint';
@@ -116,8 +119,18 @@ export function layoutRows(rowLens: number[]) {
   };
 }
 
-const WHITE: Recipe = { slots: [5], ratios: [1] };
-const BLACK: Recipe = { slots: [4], ratios: [1] };
+const solo = (slot: number): Recipe => ({ slots: [slot], ratios: [1] });
+
+/** Slot that prints darkest in the active table: base plate / plinth when the set has no black. */
+function darkestSlot(): number {
+  let best = 1,
+    bestL = Infinity;
+  for (const f of table.filaments) {
+    const L = linToLab(predictedLin(solo(f.slot), 90))[0];
+    if (L < bestL) [best, bestL] = [f.slot, L];
+  }
+  return best;
+}
 
 export function planStrip(assignments: ColorAssignment[]): StripPlan {
   const sorted = [...assignments].sort(
@@ -138,10 +151,14 @@ export function planStrip(assignments: ColorAssignment[]): StripPlan {
       });
     } else items[at].usedBy.push(a.sourceExtruder);
   }
-  items.push(
-    { recipe: WHITE, kind: 'white', usedBy: [] },
-    { recipe: BLACK, kind: 'black', usedBy: [] },
-  );
+  // references: the set's white and black filaments (CMYKW: W = 5, K = 4); sets without them have none
+  const { white, dark } = getRoles();
+  const black = dark[0];
+  if (white !== undefined)
+    items.push({ recipe: solo(white), kind: 'white', usedBy: [] });
+  if (black !== undefined)
+    items.push({ recipe: solo(black), kind: 'black', usedBy: [] });
+  const baseSlot = black ?? darkestSlot();
 
   const n = items.length;
   const rowLens: number[] = [];
@@ -151,7 +168,7 @@ export function planStrip(assignments: ColorAssignment[]): StripPlan {
   const asg: ColorAssignment[] = items.map((it, i) =>
     assignmentFor(i + 1, it.recipe),
   );
-  asg.push(assignmentFor(n + 1, BLACK)); // base plate / plinth
+  asg.push(assignmentFor(n + 1, solo(baseSlot))); // base plate / plinth
   const plan = planSlots(asg);
   const nubs: StripNub[] = items.map((it, i) => {
     const p = lay.pos[i]; // row-major, so index i is grid position i
@@ -177,7 +194,7 @@ export function planStrip(assignments: ColorAssignment[]): StripPlan {
     cols: lay.cols,
     rows: lay.rows,
     rowLens,
-    baseSlot: 4,
+    baseSlot,
     assignments: asg,
     width: lay.width,
     depth: lay.depth,
@@ -447,7 +464,6 @@ export async function buildStripFromPlan(
 }
 
 const fmtLab = (l: Lab) => l.map((v) => v.toFixed(1)).join(', ');
-const slotNames = ['', 'C', 'M', 'Y', 'K', 'W'];
 
 export function stripLegendMarkdown(plan: StripPlan, name = 'model'): string {
   const lines = [
@@ -467,7 +483,7 @@ export function stripLegendMarkdown(plan: StripPlan, name = 'model'): string {
           : recipeText(n.recipe);
     const slot =
       n.recipe.slots.length > 1
-        ? `${n.slot} (mix ${n.recipe.slots.map((s) => slotNames[s]).join('+')})`
+        ? `${n.slot} (mix ${n.recipe.slots.map((s) => slotLabel(s)).join('+')})`
         : String(n.slot);
     lines.push(
       `| ${n.index + 1} | ${n.row + 1}, ${n.col + 1} | ${label} | ${slot} | ${n.hex} | ${fmtLab(n.lab)} | ${n.usedBy.length ? n.usedBy.map((e) => '#' + e).join(' ') : '-'} |`,

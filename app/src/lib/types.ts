@@ -15,7 +15,7 @@ export interface LoadedModel {
   raw: unknown;
 }
 
-/** One output color: a mix of the 5 physical filaments. Slots: 1=C 2=M 3=Y 4=K 5=W. */
+/** One output color: a mix of physical filaments (1-based slots of the active filament set; CMYKW: 1=C 2=M 3=Y 4=K 5=W). */
 export interface Recipe {
   slots: number[]; // ascending physical slots, length 1..3
   ratios: number[]; // same length, sum to 1
@@ -32,6 +32,8 @@ export interface ColorAssignment {
 export type ExportFn = (
   model: LoadedModel,
   assignments: ColorAssignment[],
+  /** printer profile / filament set to export for (default: the active ones) */
+  ctx?: import('./threemf/export').ExportContext,
 ) => Promise<Uint8Array>;
 /** Loader entry point (implemented in src/lib/threemf/load.ts). */
 export type LoadFn = (bytes: ArrayBuffer | Uint8Array) => Promise<LoadedModel>;

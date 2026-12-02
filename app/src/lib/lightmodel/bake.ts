@@ -5,7 +5,7 @@ import {
   type BakeOptions,
   type RecipeSpec,
 } from './bakeCore';
-import type { Model, Recipe } from './model';
+import { planRecipes, type Model, type Recipe } from './model';
 // `?worker&inline` embeds the worker source in the main bundle (blob URL), which is what
 // vite-plugin-singlefile needs: a plain `new Worker(new URL(...))` is emitted as a separate
 // .js file that the single HTML file cannot load.
@@ -42,6 +42,8 @@ export interface BakeRunOptions {
   photons?: number;
   angles?: number[];
   seed?: number;
+  /** explicit recipe list (e.g. from planRecipes); default is the 5% grid of all filaments */
+  specs?: RecipeSpec[];
   /** 0-based filament index: only bake recipes containing it (merge into `base`). */
   onlySlot?: number;
   /** Previous table; with onlySlot the other recipes are kept from it. */
@@ -72,7 +74,13 @@ export async function bakeTable(
   model: Model,
   run: BakeRunOptions = {},
 ): Promise<RecipeTable> {
-  const specs = selectRecipes(run.onlySlot, model.filaments.length);
+  const nFil = model.filaments.length;
+  // the 5% grid for up to 5 filaments (identical to enumerateRecipes), coarser grids and a recipe cap above that
+  const specs =
+    run.specs ??
+    (run.onlySlot === undefined
+      ? planRecipes(nFil).specs
+      : selectRecipes(run.onlySlot, nFil));
   const total = specs.length;
   const chunk = run.chunkSize ?? 24;
   const chunks: RecipeSpec[][] = [];
