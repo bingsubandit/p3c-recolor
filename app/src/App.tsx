@@ -11,6 +11,8 @@ import { PalettePanel, type Row } from './components/PalettePanel';
 import { Section } from './components/Section';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import { StripDialog } from './components/StripDialog';
+import { PrinterSetup } from './components/PrinterSetup';
+import * as Sets from './lib/sets';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
@@ -50,6 +52,7 @@ import {
   TABLE_VERSION,
   assignmentFor,
   getTableEpoch,
+  hasRecipe,
   subscribeTable,
   type OptimizerParams,
 } from './lib/optimizer';
@@ -103,6 +106,12 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
+  // active printer profile / filament set (changes swap the optimizer table)
+  useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  const printer = Sets.activePrinter();
+  const fset = Sets.activeSet();
+  const nFil = fset.filaments.length;
+  const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
     Cal.subscribe,
     () => Cal.currentCalibration() !== null,
@@ -261,13 +270,20 @@ export default function App() {
   }, [tex.sizeMm, tex.paletteSize]);
 
   useEffect(() => {
-    void Cal.restoreCalibration();
+    void Sets.restoreSetup();
   }, []);
 
   useEffect(() => {
     if (new URLSearchParams(location.search).has('stub'))
       setLoaded(makeStubModel(), 'stub_model.3mf');
   }, [setLoaded]);
+
+  // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
+  const stale = Object.values(pal.recipes).some((r) => !hasRecipe(r));
+  useEffect(() => {
+    if (stale && model) setPal(initPalette(model, params, pal));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stale, model]);
 
   const areas = useMemo(() => (model ? areasOf(model) : {}), [model]);
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
@@ -279,7 +295,7 @@ export default function App() {
 
   const rowList: Row[] = useMemo(
     () =>
-      groups.map((g) => {
+      (stale ? [] : groups).map((g) => {
         const recipe = pal.recipes[g.id];
         return {
           id: g.id,
@@ -293,18 +309,22 @@ export default function App() {
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, areas, corrVersion, tableEpoch],
+    [groups, pal, areas, corrVersion, tableEpoch, stale],
   );
   const assignments: ColorAssignment[] = useMemo(
     () =>
-      groups
-        .flatMap((g) => g.members.map((e) => assignmentFor(e, pal.recipes[e])))
-        .sort((a, b) => a.sourceExtruder - b.sourceExtruder),
+      stale
+        ? []
+        : groups
+            .flatMap((g) =>
+              g.members.map((e) => assignmentFor(e, pal.recipes[e])),
+            )
+            .sort((a, b) => a.sourceExtruder - b.sourceExtruder),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, corrVersion, tableEpoch],
+    [groups, pal, corrVersion, tableEpoch, stale],
   );
   const summary = useMemo(
-    () => (model ? summarize(pal, areas, params) : null),
+    () => (model && !stale ? summarize(pal, areas, params) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       pal,
@@ -314,6 +334,7 @@ export default function App() {
       model,
       corrVersion,
       tableEpoch,
+      stale,
     ],
   );
   const select = (id: number) =>
@@ -321,12 +342,20 @@ export default function App() {
       s.includes(id) ? s.filter((x) => x !== id) : [...s.slice(-1), id],
     );
 
+  // the P3C keeps its file name; other printers are named after the profile
+  const exportSuffix = printer.builtin
+    ? '_P3C'
+    : '_' + printer.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
   const doExport = async () => {
     if (!model) return;
     setError(null);
     try {
       const bytes = await exportP3C(model, assignments);
-      const r = await saveFile(`${name}_P3C.3mf`, bytes, 'model/3mf');
+      const r = await saveFile(
+        `${name}${exportSuffix}.3mf`,
+        bytes,
+        'model/3mf',
+      );
       if (r.note) setError(r.note);
     } catch (e) {
       const er = e as { message?: string; code?: string };
@@ -343,7 +372,7 @@ export default function App() {
       <header>
         <h1>P3C Recolor</h1>
         <span className="sub">
-          Match painted colors to your 5 filaments and preview the print
+          Match painted colors to your {nFil} filaments and preview the print
         </span>
         {usingStub && <span className="stubnote">stub 3mf I/O</span>}
       </header>
@@ -417,6 +446,7 @@ export default function App() {
         </section>
         <aside>
           {error && <div className="error">{error}</div>}
+          {!model && <PrinterSetup />}
           {model ? (
             <>
               <Section
@@ -744,6 +774,7 @@ export default function App() {
                   }}
                 />
               </Section>
+              <PrinterSetup />
               <Section
                 title="Calibration"
                 aside={calActive ? 'custom' : undefined}
@@ -759,19 +790,28 @@ export default function App() {
                 </p>
               </Section>
               <div className="panel">
-                <button className="primary" onClick={() => void doExport()}>
-                  Export {name}_P3C.3mf
+                <button
+                  className="primary"
+                  disabled={setupProblems.length > 0 || stale}
+                  title={setupProblems[0]}
+                  onClick={() => void doExport()}
+                >
+                  Export {name}
+                  {exportSuffix}.3mf
                 </button>
                 <p className="note">
-                  Open in Bambu Studio with the P3C profile. Mixed filaments are
-                  set up automatically.
+                  Open in Bambu Studio with the {printer.name} profile. Mixed
+                  filaments are set up automatically.
                 </p>
               </div>
             </>
           ) : (
             <p className="note intro">
-              Load a model to see its colors matched to Cyan, Magenta, Yellow,
-              Black and White filaments.
+              Load a model to see its colors matched to{' '}
+              {fset.builtin
+                ? 'Cyan, Magenta, Yellow, Black and White'
+                : fset.filaments.map((f) => f.name).join(', ')}{' '}
+              filaments.
             </p>
           )}
           {!model && (
@@ -790,8 +830,13 @@ export default function App() {
         />
       )}
       <footer>
-        Color table {TABLE_VERSION}. Predictions assume 3+ walls and the
-        calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).
+        Color table {TABLE_VERSION}. Predictions assume 3+ walls and{' '}
+        {fset.builtin
+          ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
+          : Cal.currentCalibration() &&
+              !Cal.currentCalibration()?.meta.uncalibrated
+            ? `your calibrated ${fset.name} filaments.`
+            : `${fset.name}: uncalibrated estimates from hex colors and TD; calibrate for accuracy.`}
       </footer>
     </div>
   );

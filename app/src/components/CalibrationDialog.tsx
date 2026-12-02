@@ -10,7 +10,14 @@ import './Calibration.css';
 import { deltaE00, linToHex, linToLab } from '../lib/color';
 import { saveFile } from '../lib/download';
 import { defaultPhotons, type RecipeTable } from '../lib/lightmodel/bake';
-import { predictedLin, type Table } from '../lib/optimizer';
+import {
+  getRoles,
+  getTableEpoch,
+  predictedLin,
+  subscribeTable,
+  slotName,
+  type Table,
+} from '../lib/optimizer';
 import {
   buildCalibrationPrint,
   calibrationLegendMarkdown,
@@ -38,11 +45,15 @@ import {
   updateRoofWeight,
 } from '../lib/calibration/store';
 
-const FILAMENT_NAMES = ['Cyan', 'Magenta', 'Yellow', 'Black', 'White'];
-
 export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   const [quick, setQuick] = useState(false);
-  const plan = useMemo(() => planCalibration(undefined, { quick }), [quick]);
+  // the plate depends on the active filament set (table swaps change it)
+  const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
+  const plan = useMemo(
+    () => planCalibration(undefined, { quick }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [quick, epoch],
+  );
   const rowLens = plan.rowLens;
   const [measured, setMeasured] = useState<MeasuredNub[]>([]);
   const [roofMeasured, setRoofMeasured] = useState<MeasuredNub[]>([]);
@@ -51,7 +62,13 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   // stable reference: a new object each render would re-run the measurements
   const bases = useMemo(() => {
     const m = currentModel();
-    return { whiteBase: m.measuredBase?.[4], blackBase: m.measuredBase?.[3] };
+    const r = getRoles();
+    return {
+      whiteBase:
+        r.white !== undefined ? m.measuredBase?.[r.white - 1] : undefined,
+      blackBase:
+        r.dark.length > 0 ? m.measuredBase?.[r.dark[0] - 1] : undefined,
+    };
   }, [ver]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -204,7 +221,9 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   const importCal = async (f: File | undefined) => {
     if (!f) return;
     try {
-      await applyCalibration(parseCalibration(await f.text()));
+      await applyCalibration(
+        parseCalibration(await f.text(), currentModel().filaments.length),
+      );
       setMsg('Calibration imported and applied.');
     } catch (e) {
       setMsg(`Could not import: ${(e as Error).message}`);
@@ -259,7 +278,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         <p className="note">
           {quick
             ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
-            : `${plan.nubs.length} round nubs in two rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
+            : `${plan.nubs.length} round nubs in ${rowLens.length} rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
           Nubs are 12 mm cylinders with a 10 mm wall and a cone on top, on a
           black base with a black backdrop. Each row starts with the black
           reference on the left and ends with the white one on the right. Print
@@ -434,7 +453,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
             <tbody>
               {summary.perFilament.map((f) => (
                 <tr key={f.filament}>
-                  <td>{FILAMENT_NAMES[f.filament]}</td>
+                  <td>{slotName(f.filament + 1)}</td>
                   <td>{f.n}</td>
                   <td>{f.before.toFixed(1)}</td>
                   <td className={f.after <= f.before ? 'good' : 'bad'}>
