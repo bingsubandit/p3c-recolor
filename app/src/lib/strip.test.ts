@@ -167,7 +167,7 @@ describe('strip', () => {
         expect(rayZ).toBeGreaterThan(frontTip + 1);
       }
     });
-    it('black base, plinth and posts; fits the bed and the build height', () => {
+    it('black base, plinth, backdrop and posts; fits the bed and the build height', () => {
       for (const p of plans) {
         const [cx, cy] = bedCenter();
         const m = buildStripMesh(p);
@@ -186,9 +186,18 @@ describe('strip', () => {
         expect((lo[0] + hi[0]) / 2).toBeCloseTo(cx, 3);
         expect((lo[1] + hi[1]) / 2).toBeCloseTo(cy, 3);
         expect(p.baseSlot).toBe(4);
-        expect(stripBoxes(p).filter((b) => b.kind === 'post')).toHaveLength(
-          p.rows,
+        const boxes = stripBoxes(p);
+        expect(boxes.filter((b) => b.kind === 'post')).toHaveLength(
+          p.endMarkers === false ? 0 : p.rows,
         );
+        // one black backdrop behind the back row, at least as tall as its cone tips
+        const bd = boxes.filter((b) => b.kind === 'backdrop');
+        expect(bd).toHaveLength(1);
+        const back = p.nubs.filter((n) => n.row === 0);
+        expect(bd[0].z1).toBeGreaterThanOrEqual(
+          back[0].z0 + STRIP.wallHeight + STRIP.coneHeight,
+        );
+        expect(bd[0].y0).toBeGreaterThan(back[0].y + STRIP.nubDiameter / 2);
       }
     });
   });

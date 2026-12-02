@@ -198,6 +198,8 @@ export function planCalibration(
     available: av,
     refs,
     baseSlot,
+    // black-left / white-right references already identify each row's left end
+    endMarkers: !(hasK && hasW),
     assignments: asg,
     width: lay.width,
     depth: lay.depth,
@@ -213,7 +215,7 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
   const lines = [
     '# P3C first-time calibration print',
     '',
-    `Filaments: ${plan.available.map((s) => names[s]).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${STRIP.wallHeight} mm vertical wall and a 45 degree cone on top) in ${plan.rows} rows on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate. Row 1 is the back, raised row; row 2 is the front row. A small black post marks the LEFT end of each row. Each row starts with a Black reference and ends with a White reference (when those filaments are available); numbers below are left to right, row 1 first.`,
+    `Filaments: ${plan.available.map((s) => names[s]).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${STRIP.wallHeight} mm vertical wall and a 45 degree cone on top) in ${plan.rows} rows on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate. Row 1 is the back, raised row; row 2 is the front row; a black backdrop stands behind row 1. Each row starts with a Black reference on the LEFT and ends with a White reference on the right (when those filaments are available; otherwise a small black post marks the left end); numbers below are left to right, row 1 first.`,
     '',
     'Print with 3+ walls and the same filaments as your models. Then take ONE photo of the whole plate: straight on from the front, with the camera slightly above the plate (about 10-20 degrees), both rows fully visible. Live Photo and filters off, even light, no direct sun glare on the nubs. A sheet of white paper in frame is optional (only used if a reference nub is unusable).',
     '',
