@@ -312,7 +312,7 @@ describe('textured import', () => {
 
   it('changing the palette size reduces the number of colors (debounced re-run)', async () => {
     const container = await openGlb();
-    setPaletteSize(3); // see the bug test below: the very first change after load is swallowed
+    setPaletteSize(3); // two successive changes: the last one wins
     await new Promise((r) => setTimeout(r, 500));
     setPaletteSize(2);
     expect(screen.getByText('2', { selector: 'b' })).toBeInTheDocument();
@@ -321,17 +321,12 @@ describe('textured import', () => {
     });
   }, 30000);
 
-  // BUG (App.tsx): the debounce effect's `firstTex` guard is still true when the user makes the first
-  // change after a load, so that change never triggers a re-run. Remove `.fails` once fixed.
-  it.fails(
-    'the first palette-size change after loading is applied',
-    async () => {
-      const container = await openGlb();
-      setPaletteSize(2);
-      await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
-        timeout: 3000,
-      });
-    },
-    30000,
-  );
+  // Regression: the first palette-size change after a load used to be swallowed.
+  it('the first palette-size change after loading is applied', async () => {
+    const container = await openGlb();
+    setPaletteSize(2);
+    await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
+      timeout: 3000,
+    });
+  }, 30000);
 });
