@@ -5,7 +5,7 @@ import { assignmentFor } from '../src/lib/optimizer';
 import { buildStrip, stripLegendMarkdown } from '../src/lib/strip';
 
 const model = await load(
-  readFileSync('/home/claude/fs-app/reference/sea_slug_H2C.3mf'),
+  readFileSync('/home/claude/fs-app/reference/samples/sea_slug_H2C.3mf'),
 );
 const targets = Object.fromEntries(
   model.usedExtruders.map((e) => [e, model.sourcePalette[e - 1]]),

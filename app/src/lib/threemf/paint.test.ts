@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,7 +12,8 @@ import {
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-const SLUG = ROOT + 'reference/sea_slug_H2C.3mf';
+// Third-party sample kept out of git (see export.test.ts).
+const SLUG = ROOT + 'reference/samples/sea_slug_H2C.3mf';
 
 const area = (t: [Vec3, Vec3, Vec3]) => {
   const [a, b, c] = t;
@@ -34,29 +35,32 @@ describe('paint codec', () => {
     expect(decodePaint('4C')).toEqual({ state: 7 });
   });
 
-  it('every slug paint_color round-trips exactly and leaf area is preserved', async () => {
-    const zip = await JSZip.loadAsync(readFileSync(SLUG));
-    const text = await zip.file('3D/Objects/object_3.model')!.async('string');
-    const set = new Set<string>();
-    for (const m of text.matchAll(/ paint_color="([^"]*)"/g)) set.add(m[1]);
-    expect(set.size).toBeGreaterThan(50);
-    const tri: [Vec3, Vec3, Vec3] = [
-      [0, 0, 0],
-      [10, 1, 0],
-      [2, 7, 3],
-    ];
-    const A = area(tri);
-    let splits = 0;
-    for (const s of set) {
-      const tree = decodePaint(s);
-      expect(encodePaint(tree)).toBe(s);
-      if (isSplit(tree)) splits++;
-      let sum = 0;
-      expandPaint(tree, tri, (t) => (sum += area(t)));
-      expect(sum).toBeCloseTo(A, 6);
-    }
-    expect(splits).toBeGreaterThan(10);
-  });
+  it.skipIf(!existsSync(SLUG))(
+    'every slug paint_color round-trips exactly and leaf area is preserved',
+    async () => {
+      const zip = await JSZip.loadAsync(readFileSync(SLUG));
+      const text = await zip.file('3D/Objects/object_3.model')!.async('string');
+      const set = new Set<string>();
+      for (const m of text.matchAll(/ paint_color="([^"]*)"/g)) set.add(m[1]);
+      expect(set.size).toBeGreaterThan(50);
+      const tri: [Vec3, Vec3, Vec3] = [
+        [0, 0, 0],
+        [10, 1, 0],
+        [2, 7, 3],
+      ];
+      const A = area(tri);
+      let splits = 0;
+      for (const s of set) {
+        const tree = decodePaint(s);
+        expect(encodePaint(tree)).toBe(s);
+        if (isSplit(tree)) splits++;
+        let sum = 0;
+        expandPaint(tree, tri, (t) => (sum += area(t)));
+        expect(sum).toBeCloseTo(A, 6);
+      }
+      expect(splits).toBeGreaterThan(10);
+    },
+  );
 
   it('synthetic states 0..70 round-trip, alone and as children', () => {
     for (let s = 0; s <= 70; s++) {

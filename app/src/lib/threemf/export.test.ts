@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import type { ColorAssignment } from '../types';
@@ -7,9 +7,13 @@ import { load } from './load';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-const SLUG = readFileSync(ROOT + 'reference/sea_slug_H2C.3mf');
+// Real Bambu (H2C) project with painted model. Third-party, so it is kept out of git:
+// place it at reference/samples/sea_slug_H2C.3mf to run these tests locally.
+const SLUG_PATH = ROOT + 'reference/samples/sea_slug_H2C.3mf';
+const HAS_SLUG = existsSync(SLUG_PATH);
+const SLUG = HAS_SLUG ? readFileSync(SLUG_PATH) : new Uint8Array();
 
-describe('load', () => {
+describe.skipIf(!HAS_SLUG)('load', () => {
   it('loads the slug quickly with sane geometry', async () => {
     const t = Date.now();
     const m = await load(SLUG);
@@ -31,7 +35,7 @@ describe('load', () => {
   });
 });
 
-describe('export', () => {
+describe.skipIf(!HAS_SLUG)('export', () => {
   it('re-loads with remapped states and consistent settings', async () => {
     const model = await load(SLUG);
     const mixes: [number[], number[]][] = [
