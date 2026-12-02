@@ -22,3 +22,6 @@ export const exportP3C: ExportFn = async (model, assignments) => {
   if (realExport) return realExport(model, assignments)
   throw new Error('3mf exporter not available yet (stub mode).')
 }
+
+export { isSupportedName, isTexturedName, extOf, loadSource, convertSource, DEFAULT_CONVERT } from './textured'
+export type { InputFile, SourceMesh } from './textured'
