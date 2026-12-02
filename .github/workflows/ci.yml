@@ -24,7 +24,9 @@ jobs:
       - run: npm ci
       - run: npx tsc -b --noEmit
       - name: Unit and component tests with coverage
-        run: npx vitest run --coverage
+        run: npm run test:coverage
+      - name: Light model and calibration tests (Monte Carlo, no coverage)
+        run: npm run test:mc
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests
