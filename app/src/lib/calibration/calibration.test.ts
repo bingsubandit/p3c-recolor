@@ -163,6 +163,19 @@ describe('filament-set aware plan', () => {
     expect(p.refs).toEqual([{}, {}]);
     expect(p.nubs.every((n) => n.role !== 'ref')).toBe(true);
   });
+  it('quick start: one row of solo colors between the references', () => {
+    const p = planCalibration(undefined, { quick: true });
+    expect(p.rowLens).toEqual([5]);
+    expect(p.nubs.map((n) => n.label)).toEqual([
+      'K 100%',
+      'C 100%',
+      'M 100%',
+      'Y 100%',
+      'W 100%',
+    ]);
+    expect(p.refs).toEqual([{ black: 0, white: 4 }]);
+    expect(planCalibration([1, 2, 3, 5], { quick: true }).rowLens).toEqual([4]);
+  });
   it('defaults to all five, ignores duplicates and rejects an unusable set', () => {
     expect(planCalibration([5, 4, 3, 2, 1, 1]).nubs).toHaveLength(26);
     expect(() => planCalibration([])).toThrow();

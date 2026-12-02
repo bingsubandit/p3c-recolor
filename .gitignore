@@ -4,3 +4,6 @@ out
 reference/samples/
 app/public/examples/sea_slug.3mf
 __pycache__/
+
+# local experiments
+app/scratch/

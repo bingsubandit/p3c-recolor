@@ -10,6 +10,7 @@ exclude:
   - "app/coverage/**"
   - "app/test-results/**"
   - "app/playwright-report/**"
+  - "app/scratch/**"
 overrides:
   - files: ["**/tsconfig*.json"]
     json:
