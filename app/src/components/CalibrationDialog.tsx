@@ -470,10 +470,10 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
           {quick
             ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
             : `${plan.nubs.length} round nubs in two rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
-          Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. Each row
-          starts with a black reference and ends with a white one; a small black
-          post marks the left end of a row. Print it with your usual filaments
-          and 3+ walls.
+          Nubs are 12 mm cylinders with a 10 mm wall and a cone on top, on a
+          black base with a black backdrop. Each row starts with the black
+          reference on the left and ends with the white one on the right. Print
+          it with your usual filaments and 3+ walls.
         </p>
         <div className="actions wrap">
           <button disabled={busy} onClick={() => void get3mf()}>

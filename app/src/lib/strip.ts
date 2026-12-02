@@ -37,6 +37,9 @@ export const STRIP = {
   /** left-end marker post (black), distinguishes the first nub of every row */
   postWidth: 3,
   postGap: 2,
+  /** black backdrop behind the back row so every row has the same dark surroundings */
+  backdropThickness: 2,
+  backdropGap: 1,
 } as const;
 
 /** z distance between the wall bottoms of consecutive rows. */
@@ -75,6 +78,11 @@ export interface StripPlan {
   rowLens: number[];
   /** Filament slot of the base / plinth (black, or the darkest available). */
   baseSlot: number;
+  /**
+   * Draw a left-end marker post on every row (default true). Not needed when every row starts with a
+   * black and ends with a white reference nub: those already tell left from right.
+   */
+  endMarkers?: boolean;
   /** Assignments used for the export; sourceExtruder k+1 is nub k, the last one is the base. */
   assignments: ColorAssignment[];
 }
@@ -258,7 +266,7 @@ function roundNub(s: Soup, cx: number, cy: number, z0: number, state: number) {
 }
 
 export interface StripBox {
-  kind: 'base' | 'plinth' | 'post' | 'nub';
+  kind: 'base' | 'plinth' | 'post' | 'backdrop' | 'nub';
   /** nub: plan index; others -1 */
   index: number;
   x0: number;
@@ -306,6 +314,21 @@ export function stripBoxes(plan: StripPlan): StripBox[] {
         z0: bt,
         z1: z0,
       });
+    if (row === 0) {
+      // backdrop: as tall as the back row's cone tips, standing on the back row's plinth
+      const y0 = y + r + STRIP.backdropGap;
+      out.push({
+        kind: 'backdrop',
+        index: -1,
+        x0: -hw + 1.5,
+        x1: hw - 1.5,
+        y0,
+        y1: y0 + STRIP.backdropThickness,
+        z0,
+        z1: z0 + STRIP.wallHeight + STRIP.coneHeight,
+      });
+    }
+    if (plan.endMarkers === false) continue;
     const left = Math.min(...mine.map((n) => n.x)) - r - STRIP.postGap;
     out.push({
       kind: 'post',
