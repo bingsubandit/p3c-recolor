@@ -92,7 +92,8 @@ const samePick = (a: Pick, b: Pick) =>
 
 export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   useSyncExternalStore(subscribe, getVersion);
-  const plan = useMemo(() => planCalibration(), []);
+  const [quick, setQuick] = useState(false);
+  const plan = useMemo(() => planCalibration(undefined, { quick }), [quick]);
   const rowLens = plan.rowLens;
   const rowIdx = useMemo(
     () =>
@@ -333,7 +334,9 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         {
           fit: {
             photons: 3000,
-            rounds: 2,
+            // quick start has only solo nubs: they fix each filament's color (albedo) but say
+            // nothing about translucency, so keep the current translucency and only re-invert color
+            rounds: quick ? 0 : 2,
             invertIters: 14,
             finalPhotons: 6000,
           },
@@ -371,7 +374,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
       setStage(null);
       abort.current = null;
     }
-  }, [plan, measured, workers]);
+  }, [plan, measured, workers, quick]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -435,15 +438,42 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <h4>1. Print the calibration plate</h4>
+        <div className="actions wrap" role="radiogroup" aria-label="Plate">
+          <label>
+            <input
+              type="radio"
+              name="calplate"
+              checked={!quick}
+              disabled={busy}
+              onChange={() => {
+                setQuick(false);
+                setPhoto(null);
+              }}
+            />{' '}
+            Full plate (best accuracy)
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="calplate"
+              checked={quick}
+              disabled={busy}
+              onChange={() => {
+                setQuick(true);
+                setPhoto(null);
+              }}
+            />{' '}
+            Quick start (solo colors only)
+          </label>
+        </div>
         <p className="note">
-          {plan.nubs.length} round nubs (12 mm cylinders with a 10 mm wall and a
-          cone on top) in two rows of {rowLens.join(' + ')} on a{' '}
-          {plan.width.toFixed(0)} x {plan.depth.toFixed(0)} mm plate; the back
-          row stands on a black plinth so one photo sees both rows. Each
-          filament alone, with white at 25/50/75%, black with white at 5-50%,
-          and the C/M/Y pairs. Each row starts with a black reference and ends
-          with a white one; a small black post marks the left end of a row.
-          Print it with your usual filaments and 3+ walls.
+          {quick
+            ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
+            : `${plan.nubs.length} round nubs in two rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
+          Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. Each row
+          starts with a black reference and ends with a white one; a small black
+          post marks the left end of a row. Print it with your usual filaments
+          and 3+ walls.
         </p>
         <div className="actions wrap">
           <button disabled={busy} onClick={() => void get3mf()}>
@@ -457,12 +487,13 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         <h4>2. Photograph and mark</h4>
         <p className="note">
           Take ONE photo of the whole plate from the front and a little above
-          (about 10-20 degrees), so both rows are fully visible. Turn Live Photo
+          (about 10-20 degrees), so every row is fully visible. Turn Live Photo
           and filters off, use even light and avoid direct sun glare on the
           nubs; an unprocessed JPEG is best. A white paper in frame is optional:
           it is only used if a reference nub turns out unusable. Then click the
-          first and last nub of row 1 (the back row), then the first and last
-          nub of row 2; the rows may sit at different heights.
+          first and last nub of row 1 (the back row on the full plate), then the
+          first and last nub of row 2 if there is one; the rows may sit at
+          different heights.
         </p>
         <div className="actions wrap">
           <button className="ghost" onClick={() => fileIn.current?.click()}>

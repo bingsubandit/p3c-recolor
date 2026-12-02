@@ -119,16 +119,29 @@ function darkest(available: number[]): number {
  * or black mixes, without white no W reference or white mixes (measurement then falls back to paper).
  * Two rows (row 0 = back); the interior recipes are split evenly, each row gets its own references.
  */
-export function planCalibration(available: number[] = ALL_FILAMENTS): CalPlan {
+export interface PlanOptions {
+  /**
+   * Quick start: one row with only the colored solos between the references. It pins each
+   * filament's color (the biggest error source before calibration) but not its translucency.
+   */
+  quick?: boolean;
+}
+
+export function planCalibration(
+  available: number[] = ALL_FILAMENTS,
+  opts: PlanOptions = {},
+): CalPlan {
   const av = [...new Set(available)]
     .filter((s) => s >= 1 && s <= 5)
     .sort((a, b) => a - b);
-  const inner = interior(av);
+  const inner = opts.quick
+    ? av.filter((s) => s !== K && s !== W).map((s) => solo(s))
+    : interior(av);
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const hasK = av.includes(K),
     hasW = av.includes(W);
-  const half = Math.ceil(inner.length / 2);
+  const half = opts.quick ? inner.length : Math.ceil(inner.length / 2);
   const items: Item[] = [];
   const rowLens: number[] = [];
   const refs: CalPlan['refs'] = [];
