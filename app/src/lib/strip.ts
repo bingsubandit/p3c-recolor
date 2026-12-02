@@ -258,7 +258,13 @@ export interface StripResult {
 export async function buildStrip(
   assignments: ColorAssignment[],
 ): Promise<StripResult> {
-  const plan = planStrip(assignments);
+  return buildStripFromPlan(planStrip(assignments));
+}
+
+/** Build the 3mf for any strip plan (used by the calibration print as well). */
+export async function buildStripFromPlan(
+  plan: StripPlan,
+): Promise<StripResult> {
   const mesh = buildStripMesh(plan);
   const base = plan.nubs.length + 1;
   const used = [...new Set(mesh.states)].sort((a, b) => a - b);

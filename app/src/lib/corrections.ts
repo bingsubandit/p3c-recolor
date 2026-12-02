@@ -14,6 +14,7 @@ import {
   recipeFromKey,
   recipeKey,
   setLabDeltaHook,
+  subscribeTable,
 } from './optimizer';
 import type { Recipe } from './types';
 
@@ -209,4 +210,10 @@ export function loadPersisted(): number {
 }
 
 setLabDeltaHook(labDelta);
+// deltas are relative to the table prediction, so a recalibrated table invalidates the cache
+subscribeTable(() => {
+  deltaCache.clear();
+  version++;
+  for (const l of listeners) l();
+});
 loadPersisted();

@@ -10,20 +10,22 @@ import {
 } from './color';
 import type { ColorAssignment, Recipe } from './types';
 
-interface TableRecipe {
+export interface TableRecipe {
   c: number[];
   r: number[];
   lin: number[][];
 }
-interface Table {
+export interface Table {
   version: string;
   filaments: { slot: number; name: string; hex: string }[];
   angles_deg: number[];
   recipes: TableRecipe[];
 }
-export const table = tableJson as unknown as Table;
-export const TABLE_VERSION = table.version.trim();
-export const FILAMENTS = table.filaments;
+export const defaultTable = tableJson as unknown as Table;
+/** Live bindings: they change when setTable() swaps in a calibrated table. */
+export let table: Table = defaultTable;
+export let TABLE_VERSION = table.version.trim();
+export let FILAMENTS = table.filaments;
 export const OUT_OF_REACH = 6;
 const BLACK_SLOT = 4;
 
@@ -54,19 +56,76 @@ const addDelta = (lab: Lab, d: Lab | undefined): Lab =>
   d ? [lab[0] + d[0], lab[1] + d[1], lab[2] + d[2]] : lab;
 
 // angles descending in table (90..10); keep ascending arrays for interpolation
-const angles = [...table.angles_deg].reverse();
-const entries: Entry[] = table.recipes.map((t) => {
-  const lin = [...t.lin].reverse() as RGB[];
-  const bi = t.c.indexOf(BLACK_SLOT);
-  return {
-    recipe: { slots: t.c.slice(), ratios: t.r.slice() },
-    key: recipeKey({ slots: t.c, ratios: t.r }),
-    lin,
-    lab90: linToLab(lin[lin.length - 1]),
-    black: bi >= 0 ? t.r[bi] : 0,
-    colored: t.c.some((c: number) => c <= 3),
-  };
-});
+let angles: number[] = [];
+let entries: Entry[] = [];
+let byKey = new Map<string, Entry>();
+
+function buildEntries(t: Table): void {
+  angles = [...t.angles_deg].reverse();
+  entries = t.recipes.map((r) => {
+    const lin = [...r.lin].reverse() as RGB[];
+    const bi = r.c.indexOf(BLACK_SLOT);
+    return {
+      recipe: { slots: r.c.slice(), ratios: r.r.slice() },
+      key: recipeKey({ slots: r.c, ratios: r.r }),
+      lin,
+      lab90: linToLab(lin[lin.length - 1]),
+      black: bi >= 0 ? r.r[bi] : 0,
+      colored: r.c.some((c: number) => c <= 3),
+    };
+  });
+  byKey = new Map(entries.map((e) => [e.key, e]));
+}
+
+let tableEpoch = 0;
+const tableListeners = new Set<() => void>();
+/** Increments every time the table is swapped (use with useSyncExternalStore). */
+export const getTableEpoch = (): number => tableEpoch;
+export function subscribeTable(fn: () => void): () => void {
+  tableListeners.add(fn);
+  return () => tableListeners.delete(fn);
+}
+
+/** Throws unless `t` looks like a recipe table with the same recipe set shape as the default. */
+export function validateTable(t: unknown): asserts t is Table {
+  const x = t as Partial<Table> | null;
+  if (
+    !x ||
+    typeof x.version !== 'string' ||
+    !Array.isArray(x.angles_deg) ||
+    x.angles_deg.length < 2 ||
+    !Array.isArray(x.recipes) ||
+    x.recipes.length === 0
+  )
+    throw new Error('Not a recipe table');
+  const n = x.angles_deg.length;
+  for (const r of x.recipes) {
+    if (
+      !Array.isArray(r.c) ||
+      !Array.isArray(r.r) ||
+      r.c.length !== r.r.length ||
+      !Array.isArray(r.lin) ||
+      r.lin.length !== n ||
+      r.lin.some((l) => !Array.isArray(l) || l.length !== 3)
+    )
+      throw new Error('Malformed recipe in table');
+  }
+}
+
+/** Swap the recipe table used for predictions and optimization (rebuilds entries). */
+export function setTable(t: Table): void {
+  validateTable(t);
+  table = t;
+  TABLE_VERSION = t.version.trim();
+  FILAMENTS = t.filaments ?? defaultTable.filaments;
+  buildEntries(t);
+  tableEpoch++;
+  for (const l of tableListeners) l();
+}
+export const resetTable = (): void => setTable(defaultTable);
+export const isDefaultTable = (): boolean => table === defaultTable;
+
+buildEntries(defaultTable);
 
 function interp(lin: RGB[], angleDeg: number): RGB {
   const a = Math.min(90, Math.max(10, angleDeg));
@@ -82,7 +141,6 @@ function interp(lin: RGB[], angleDeg: number): RGB {
   ];
 }
 
-const byKey = new Map(entries.map((e) => [e.key, e]));
 export const recipeFromKey = (key: string): Recipe | undefined =>
   byKey.get(key)?.recipe;
 export const hasRecipe = (r: Recipe): boolean => byKey.has(recipeKey(r));
