@@ -1,4 +1,4 @@
-// "Project palette strip": a small printable plate with one roof-shaped nub per distinct recipe of the
+// "Project palette strip": a small printable plate with one round nub (cylinder wall + 45 degree cone) per distinct recipe of the
 // current assignments (plus pure White and Black references), so the user can see what each mix really
 // prints like. Built as one painted mesh and exported through the normal P3C pipeline, so the slot layout
 // (pure -> physical slot, mixes -> 6, 7, ... in first-appearance order) matches the model export.
@@ -17,25 +17,32 @@ import type { TexturedRaw } from './textured/types';
 import type { ColorAssignment, LoadedModel, Recipe } from './types';
 
 export const STRIP = {
-  nubWidth: 8,
-  nubDepth: 6,
-  pitch: 11,
-  rowPitch: 10,
+  /** Round nubs: vertical cylinder wall topped with a 45 degree cone. */
+  nubDiameter: 12,
+  wallHeight: 10,
+  coneHeight: 6,
+  segments: 64,
+  pitch: 14,
+  /** y distance between rows (stadium seating: each row further back stands on a taller plinth). */
+  rowPitch: 14.5,
   perRow: 13,
-  baseThickness: 1,
+  baseThickness: 1.5,
+  /** Wall bottom of a row sits this much above the tip of the cone of the row in front (at 0 deg view). */
+  tierClearance: 1,
+  /** plinth top in front of / behind the nubs of its row */
+  ledge: 1.5,
+  plinthGap: 1,
   cornerRadius: 3,
-  margin: 3,
-  faceHeight: 3,
+  margin: 4,
+  /** left-end marker post (black), distinguishes the first nub of every row */
+  postWidth: 3,
+  postGap: 2,
 } as const;
 
-/** Nub profile in (y, z) with z measured from the plate bottom (base is z 0..1; vertical faces are z 1..4; ridge at 7). */
-const PROFILE: [number, number][] = [
-  [-3, 0],
-  [3, 0],
-  [3, 4],
-  [0, 7],
-  [-3, 4],
-];
+/** z distance between the wall bottoms of consecutive rows. */
+export const TIER_STEP =
+  STRIP.wallHeight + STRIP.coneHeight + STRIP.tierClearance;
+const POST_SPACE = STRIP.postWidth + STRIP.postGap;
 
 export interface StripNub {
   index: number;
@@ -54,6 +61,8 @@ export interface StripNub {
   /** Center on the plate (before bed placement), mm. */
   x: number;
   y: number;
+  /** z of the bottom of the vertical wall (the cone starts wallHeight above it). */
+  z0: number;
 }
 
 export interface StripPlan {
@@ -62,8 +71,41 @@ export interface StripPlan {
   rows: number;
   width: number;
   depth: number;
-  /** Assignments used for the export; sourceExtruder k+1 is nub k, the last one is the white base. */
+  /** Nubs per row; row 0 is the back (highest) row, the last row is in front. */
+  rowLens: number[];
+  /** Filament slot of the base / plinth (black, or the darkest available). */
+  baseSlot: number;
+  /** Assignments used for the export; sourceExtruder k+1 is nub k, the last one is the base. */
   assignments: ColorAssignment[];
+}
+
+/** Grid positions (plate-centered) for rows of the given lengths; rows are left aligned on one column grid. */
+export function layoutRows(rowLens: number[]) {
+  const rows = rowLens.length;
+  const cols = Math.max(1, ...rowLens);
+  const pos: { row: number; col: number; x: number; y: number; z0: number }[] =
+    [];
+  rowLens.forEach((len, row) => {
+    for (let col = 0; col < len; col++)
+      pos.push({
+        row,
+        col,
+        x: (col - (cols - 1) / 2) * STRIP.pitch + POST_SPACE / 2,
+        y: ((rows - 1) / 2 - row) * STRIP.rowPitch,
+        z0: STRIP.baseThickness + (rows - 1 - row) * TIER_STEP,
+      });
+  });
+  return {
+    pos,
+    cols,
+    rows,
+    width:
+      (cols - 1) * STRIP.pitch +
+      STRIP.nubDiameter +
+      POST_SPACE +
+      2 * STRIP.margin,
+    depth: (rows - 1) * STRIP.rowPitch + STRIP.nubDiameter + 2 * STRIP.margin,
+  };
 }
 
 const WHITE: Recipe = { slots: [5], ratios: [1] };
@@ -94,21 +136,22 @@ export function planStrip(assignments: ColorAssignment[]): StripPlan {
   );
 
   const n = items.length;
-  const cols = Math.min(n, STRIP.perRow);
-  const rows = Math.ceil(n / STRIP.perRow);
+  const rowLens: number[] = [];
+  for (let left = n; left > 0; left -= STRIP.perRow)
+    rowLens.push(Math.min(STRIP.perRow, left));
+  const lay = layoutRows(rowLens);
   const asg: ColorAssignment[] = items.map((it, i) =>
     assignmentFor(i + 1, it.recipe),
   );
-  asg.push(assignmentFor(n + 1, WHITE)); // base plate
+  asg.push(assignmentFor(n + 1, BLACK)); // base plate / plinth
   const plan = planSlots(asg);
   const nubs: StripNub[] = items.map((it, i) => {
-    const row = Math.floor(i / STRIP.perRow),
-      col = i % STRIP.perRow;
+    const p = lay.pos[i]; // row-major, so index i is grid position i
     const lin = predictedLin(it.recipe, 90);
     return {
       index: i,
-      row,
-      col,
+      row: p.row,
+      col: p.col,
       kind: it.kind,
       recipe: it.recipe,
       key: recipeKey(it.recipe),
@@ -116,18 +159,20 @@ export function planStrip(assignments: ColorAssignment[]): StripPlan {
       slot: plan.map.get(i + 1)!,
       hex: linToHex(lin),
       lab: linToLab(lin),
-      // first row at the back so that reading order is left->right, back->front when viewed from the front
-      x: (col - (cols - 1) / 2) * STRIP.pitch,
-      y: ((rows - 1) / 2 - row) * STRIP.rowPitch,
+      x: p.x,
+      y: p.y,
+      z0: p.z0,
     };
   });
   return {
     nubs,
-    cols,
-    rows,
+    cols: lay.cols,
+    rows: lay.rows,
+    rowLens,
+    baseSlot: 4,
     assignments: asg,
-    width: (cols - 1) * STRIP.pitch + STRIP.nubWidth + 2 * STRIP.margin,
-    depth: (rows - 1) * STRIP.rowPitch + STRIP.nubDepth + 2 * STRIP.margin,
+    width: lay.width,
+    depth: lay.depth,
   };
 }
 
@@ -192,26 +237,99 @@ function roundedRect(
   return out;
 }
 
-/** Roof-shaped nub centered at (cx, cy); profile extruded along x. */
-function nub(s: Soup, cx: number, cy: number, state: number) {
-  const hw = STRIP.nubWidth / 2;
-  const P = (x: number, [y, z]: [number, number]): V3 => [cx + x, cy + y, z];
-  const n = PROFILE.length;
-  for (let i = 1; i < n - 1; i++) {
-    s.add(P(hw, PROFILE[0]), P(hw, PROFILE[i]), P(hw, PROFILE[i + 1]), state);
-    s.add(
-      P(-hw, PROFILE[0]),
-      P(-hw, PROFILE[i + 1]),
-      P(-hw, PROFILE[i]),
-      state,
-    );
-  }
+/** Vertical cylinder wall (z0..z0+wallHeight) topped with a 45 degree cone, centered at (cx, cy). */
+function roundNub(s: Soup, cx: number, cy: number, z0: number, state: number) {
+  const r = STRIP.nubDiameter / 2,
+    zw = z0 + STRIP.wallHeight,
+    zt = zw + STRIP.coneHeight,
+    n = STRIP.segments;
   for (let i = 0; i < n; i++) {
-    const a = PROFILE[i],
-      b = PROFILE[(i + 1) % n];
-    s.add(P(-hw, a), P(-hw, b), P(hw, b), state);
-    s.add(P(-hw, a), P(hw, b), P(hw, a), state);
+    const a0 = (2 * Math.PI * i) / n,
+      a1 = (2 * Math.PI * (i + 1)) / n;
+    const x0 = cx + r * Math.cos(a0),
+      y0 = cy + r * Math.sin(a0),
+      x1 = cx + r * Math.cos(a1),
+      y1 = cy + r * Math.sin(a1);
+    s.add([x0, y0, z0], [x1, y1, z0], [x1, y1, zw], state);
+    s.add([x0, y0, z0], [x1, y1, zw], [x0, y0, zw], state);
+    s.add([x0, y0, zw], [x1, y1, zw], [cx, cy, zt], state);
+    s.add([cx, cy, z0], [x1, y1, z0], [x0, y0, z0], state);
   }
+}
+
+export interface StripBox {
+  kind: 'base' | 'plinth' | 'post' | 'nub';
+  /** nub: plan index; others -1 */
+  index: number;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+}
+
+/**
+ * Axis-aligned bounds of every solid of the strip (plate centered at the origin): base plate, one plinth
+ * per raised row (stadium seating), a marker post at the left end of every row and one box per round nub.
+ */
+export function stripBoxes(plan: StripPlan): StripBox[] {
+  const out: StripBox[] = [];
+  const bt = STRIP.baseThickness,
+    r = STRIP.nubDiameter / 2,
+    hw = plan.width / 2,
+    hd = plan.depth / 2;
+  out.push({
+    kind: 'base',
+    index: -1,
+    x0: -hw,
+    x1: hw,
+    y0: -hd,
+    y1: hd,
+    z0: 0,
+    z1: bt,
+  });
+  for (let row = 0; row < plan.rows; row++) {
+    const mine = plan.nubs.filter((n) => n.row === row);
+    if (!mine.length) continue;
+    const y = mine[0].y,
+      z0 = mine[0].z0;
+    if (row < plan.rows - 1)
+      out.push({
+        kind: 'plinth',
+        index: -1,
+        x0: -hw + 1.5,
+        x1: hw - 1.5,
+        y0: y - r - STRIP.ledge,
+        // touches the next (higher) plinth, or ends inside the plate edge for the top row
+        y1: row === 0 ? y + r + STRIP.margin - 1.5 : y + r + STRIP.plinthGap,
+        z0: bt,
+        z1: z0,
+      });
+    const left = Math.min(...mine.map((n) => n.x)) - r - STRIP.postGap;
+    out.push({
+      kind: 'post',
+      index: -1,
+      x0: left - STRIP.postWidth,
+      x1: left,
+      y0: y - r,
+      y1: y + r,
+      z0,
+      z1: z0 + STRIP.wallHeight,
+    });
+  }
+  for (const n of plan.nubs)
+    out.push({
+      kind: 'nub',
+      index: n.index,
+      x0: n.x - r,
+      x1: n.x + r,
+      y0: n.y - r,
+      y1: n.y + r,
+      z0: n.z0,
+      z1: n.z0 + STRIP.wallHeight + STRIP.coneHeight,
+    });
+  return out;
 }
 
 export interface StripMesh {
@@ -221,7 +339,7 @@ export interface StripMesh {
   positions: Float32Array;
 }
 
-/** Strip geometry placed on the bed (centered at bedCenter unless `center` is given). Base state = nubs.length + 1. */
+/** Strip geometry placed on the bed (centered at bedCenter unless `center` is given). Base state (plate, plinths, posts) = nubs.length + 1. */
 export function buildStripMesh(
   plan: StripPlan,
   center: [number, number] = bedCenter(),
@@ -229,16 +347,34 @@ export function buildStripMesh(
   const s = new Soup();
   const base = plan.nubs.length + 1;
   const [bx, by] = center;
-  prismXY(
-    s,
-    roundedRect(plan.width, plan.depth, STRIP.cornerRadius).map(([x, y]) =>
-      [x + bx, y + by] as [number, number],
-    ),
-    0,
-    STRIP.baseThickness,
-    base,
-  );
-  for (const nb of plan.nubs) nub(s, bx + nb.x, by + nb.y, nb.index + 1);
+  for (const b of stripBoxes(plan)) {
+    if (b.kind === 'nub') {
+      const n = plan.nubs[b.index];
+      roundNub(s, bx + n.x, by + n.y, n.z0, n.index + 1);
+    } else if (b.kind === 'base')
+      prismXY(
+        s,
+        roundedRect(plan.width, plan.depth, STRIP.cornerRadius).map(([x, y]) =>
+          [x + bx, y + by] as [number, number],
+        ),
+        b.z0,
+        b.z1,
+        base,
+      );
+    else
+      prismXY(
+        s,
+        [
+          [b.x0 + bx, b.y0 + by],
+          [b.x1 + bx, b.y0 + by],
+          [b.x1 + bx, b.y1 + by],
+          [b.x0 + bx, b.y1 + by],
+        ],
+        b.z0,
+        b.z1,
+        base,
+      );
+  }
   const verts = Float32Array.from(s.verts);
   const tris = Uint32Array.from(s.tris);
   const positions = new Float32Array(tris.length * 3);
@@ -294,7 +430,7 @@ export function stripLegendMarkdown(plan: StripPlan, name = 'model'): string {
   const lines = [
     `# Palette strip for ${name}`,
     '',
-    'Nubs run left to right, then row by row (first row at the back when the strip faces you). Colors are the predicted print color of the vertical face (corrected where an observed color was entered).',
+    'Nubs run left to right, then row by row (row 1 is the back, raised row; row 2 is in front; a small black post marks the left end of each row). Colors are the predicted print color of the vertical face (corrected where an observed color was entered).',
     '',
     '| # | Row, col | Recipe | Filament slot | Hex | Lab | Used by model colors |',
     '|---|---|---|---|---|---|---|',

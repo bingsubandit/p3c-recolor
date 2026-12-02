@@ -17,14 +17,15 @@ import {
   planCalibration,
 } from '../lib/calibration/print';
 import {
-  measureShot,
+  NORM_LABEL,
+  measurePhoto,
   nubCenters,
   patchSize,
   paperHalf,
   type ImageLike,
   type MeasuredNub,
-  type NormMode,
   type Pt,
+  type RowMeasurement,
 } from '../lib/calibration/measure';
 import { buildObservations } from '../lib/calibration/observations';
 import { fitAndBake, type FitSummary } from '../lib/calibration/fit';
@@ -43,19 +44,27 @@ import {
 const MAX_PX = 2400;
 const FILAMENT_NAMES = ['Cyan', 'Magenta', 'Yellow', 'Black', 'White'];
 
-interface Shot {
+interface RowMarks {
+  first?: Pt;
+  last?: Pt;
+  centers: Pt[];
+  /** the user marked the row's K / W reference nub as unusable */
+  missingK?: boolean;
+  missingW?: boolean;
+}
+interface Photo {
   name: string;
   /** full-resolution pixels (downscaled to MAX_PX) */
   image: ImageLike;
   canvas: HTMLCanvasElement;
+  /** optional white paper patch (fallback normalization) */
   paper?: Pt;
-  first?: Pt;
-  last?: Pt;
-  centers: Pt[];
+  rows: RowMarks[];
 }
-type Pick = 'paper' | 'first' | 'last';
+type Pick = { row: number; kind: 'first' | 'last' } | 'paper';
+type Marker = 'paper' | { row: number; i: number };
 
-async function loadShot(file: File): Promise<Shot> {
+async function loadShot(file: File, rows: number): Promise<Photo> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const s = Math.min(1, MAX_PX / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
@@ -69,23 +78,31 @@ async function loadShot(file: File): Promise<Shot> {
     name: file.name,
     image: { width: d.width, height: d.height, data: d.data },
     canvas,
-    centers: [],
+    rows: Array.from({ length: rows }, () => ({ centers: [] })),
   };
 }
 
-const withCenters = (s: Shot, n: number): Shot =>
-  s.first && s.last
-    ? { ...s, centers: nubCenters(s.first, s.last, n) }
-    : { ...s, centers: [] };
+const withCenters = (m: RowMarks, n: number): RowMarks =>
+  m.first && m.last
+    ? { ...m, centers: nubCenters(m.first, m.last, n) }
+    : { ...m, centers: [] };
+const samePick = (a: Pick, b: Pick) =>
+  a === b ||
+  (a !== 'paper' && b !== 'paper' && a.row === b.row && a.kind === b.kind);
 
 export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   useSyncExternalStore(subscribe, getVersion);
   const plan = useMemo(() => planCalibration(), []);
-  const perRow = plan.perRow;
-  const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
-  const [row, setRow] = useState(0);
+  const rowLens = plan.rowLens;
+  const rowIdx = useMemo(
+    () =>
+      rowLens.map((_, r) =>
+        plan.nubs.filter((n) => n.row === r).map((n) => n.index),
+      ),
+    [plan, rowLens],
+  );
+  const [photo, setPhoto] = useState<Photo | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
-  const [mode, setMode] = useState<NormMode>('paper');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<'fit' | 'bake' | null>(null);
@@ -93,10 +110,9 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   const [summary, setSummary] = useState<FitSummary | null>(null);
   const abort = useRef<AbortController | null>(null);
   const cvs = useRef<HTMLCanvasElement>(null);
-  const drag = useRef<{ kind: 'paper' | number } | null>(null);
+  const drag = useRef<Marker | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
   const importIn = useRef<HTMLInputElement>(null);
-  const shot = shots[row];
 
   const fail = (e: unknown) => {
     const er = e as { code?: string; message?: string };
@@ -107,79 +123,76 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
     );
   };
 
-  // ---- measurement per shot ------------------------------------------------------------------
+  // ---- measurement of both rows of the photo ---------------------------------------------------
   const measures = useMemo(
     () =>
-      shots.map((s, r): MeasuredNub[] | string | null => {
-        if (!s || s.centers.length !== perRow) return null;
-        if (mode === 'paper' && !s.paper) return 'Pick the paper patch.';
-        const idx = Array.from({ length: perRow }, (_, i) => r * perRow + i);
-        try {
-          return measureShot(
+      photo
+        ? measurePhoto(
             {
-              image: s.image,
-              nubIndices: idx,
-              centers: s.centers,
-              paper: s.paper,
+              image: photo.image,
+              paper: photo.paper,
+              rows: photo.rows.map((m, r) => ({
+                nubIndices: rowIdx[r],
+                centers: m.centers,
+                refs: {
+                  black: plan.refs[r].black,
+                  white: plan.refs[r].white,
+                  missing: { black: m.missingK, white: m.missingW },
+                },
+              })),
             },
-            mode,
-            { black: idx[0], white: idx[perRow - 1] },
             {
               whiteBase: currentModel().measuredBase?.[4],
               blackBase: currentModel().measuredBase?.[3],
             },
-          );
-        } catch (e) {
-          return (e as Error).message;
-        }
-      }),
-    [shots, mode, perRow],
+          )
+        : [],
+    [photo, rowIdx, plan],
   );
-  const measured = measures.flatMap((m) => (Array.isArray(m) ? m : []));
-  const rowErr = measures[row];
+  const measured: MeasuredNub[] = measures.flatMap((m) =>
+    m && typeof m !== 'string' ? m.nubs : [],
+  );
 
   // ---- canvas drawing ------------------------------------------------------------------------
   useEffect(() => {
     const c = cvs.current;
-    if (!c || !shot) return;
-    c.width = shot.canvas.width;
-    c.height = shot.canvas.height;
+    if (!c || !photo) return;
+    c.width = photo.canvas.width;
+    c.height = photo.canvas.height;
     const ctx = c.getContext('2d')!;
-    ctx.drawImage(shot.canvas, 0, 0);
+    ctx.drawImage(photo.canvas, 0, 0);
     const u = c.width / 1000; // line widths scale with the image
     ctx.lineWidth = Math.max(1, 1.5 * u);
     ctx.font = `${Math.max(10, 14 * u)}px sans-serif`;
-    if (shot.paper) {
-      const h = paperHalf(shot.image);
+    if (photo.paper) {
+      const h = paperHalf(photo.image);
       ctx.strokeStyle = '#0a84ff';
-      ctx.strokeRect(shot.paper.x - h, shot.paper.y - h, 2 * h, 2 * h);
+      ctx.strokeRect(photo.paper.x - h, photo.paper.y - h, 2 * h, 2 * h);
       ctx.fillStyle = '#0a84ff';
-      ctx.fillText('paper', shot.paper.x - h, shot.paper.y - h - 3 * u);
+      ctx.fillText('paper', photo.paper.x - h, photo.paper.y - h - 3 * u);
     }
-    if (shot.centers.length) {
-      const { halfW, halfH } = patchSize(
-        shot.centers[0],
-        shot.centers[shot.centers.length - 1],
-        perRow,
-      );
-      shot.centers.forEach((p, i) => {
-        ctx.strokeStyle = i === 0 || i === perRow - 1 ? '#ff2d55' : '#ffd60a';
+    photo.rows.forEach((m, r) => {
+      const n = m.centers.length;
+      if (!n) return;
+      const { halfW, halfH } = patchSize(m.centers[0], m.centers[n - 1], n);
+      m.centers.forEach((p, i) => {
+        ctx.strokeStyle = i === 0 || i === n - 1 ? '#ff2d55' : '#ffd60a';
         ctx.strokeRect(p.x - halfW, p.y - halfH, 2 * halfW, 2 * halfH);
         ctx.fillStyle = '#000';
         ctx.fillText(
-          String(row * perRow + i + 1),
+          String(rowIdx[r][i] + 1),
           p.x - halfW,
           p.y - halfH - 3 * u,
         );
         ctx.fillStyle = '#ffd60a';
         ctx.fillText(
-          String(row * perRow + i + 1),
+          String(rowIdx[r][i] + 1),
           p.x - halfW - u,
           p.y - halfH - 4 * u,
         );
       });
-    }
-  }, [shot, row, perRow]);
+    });
+  }, [photo, rowIdx]);
 
   const toImage = (e: React.PointerEvent): Pt => {
     const c = cvs.current!;
@@ -189,62 +202,72 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
       y: ((e.clientY - r.top) / r.height) * c.height,
     };
   };
-  const update = (f: (s: Shot) => Shot) =>
-    setShots((all) => all.map((s, i) => (i === row && s ? f(s) : s)));
-  const expected: Pick | null = !shot
-    ? null
-    : (pick ??
-      (!shot.paper
-        ? 'paper'
-        : !shot.first
-          ? 'first'
-          : !shot.last
-            ? 'last'
-            : null));
+  const updateRow = (r: number, f: (m: RowMarks) => RowMarks) =>
+    setPhoto((p) =>
+      p ? { ...p, rows: p.rows.map((m, i) => (i === r ? f(m) : m)) } : p,
+    );
+  // click order: first and last nub of row 1, then of row 2 (paper is optional and picked on request)
+  const nextPick = (): Pick | null => {
+    if (!photo) return null;
+    for (let r = 0; r < photo.rows.length; r++) {
+      if (!photo.rows[r].first) return { row: r, kind: 'first' };
+      if (!photo.rows[r].last) return { row: r, kind: 'last' };
+    }
+    return null;
+  };
+  const expected: Pick | null = pick ?? nextPick();
 
   const onDown = (e: React.PointerEvent) => {
-    if (!shot) return;
+    if (!photo) return;
     const p = toImage(e);
     const c = cvs.current!;
     const reach = 14 * (c.width / c.getBoundingClientRect().width);
     if (!pick) {
       // drag an existing marker
-      const cand: { kind: 'paper' | number; d: number }[] = [];
-      if (shot.paper)
+      const cand: { kind: Marker; d: number }[] = [];
+      if (photo.paper)
         cand.push({
           kind: 'paper',
-          d: Math.hypot(shot.paper.x - p.x, shot.paper.y - p.y),
+          d: Math.hypot(photo.paper.x - p.x, photo.paper.y - p.y),
         });
-      shot.centers.forEach((q, i) =>
-        cand.push({ kind: i, d: Math.hypot(q.x - p.x, q.y - p.y) }),
+      photo.rows.forEach((m, r) =>
+        m.centers.forEach((q, i) =>
+          cand.push({
+            kind: { row: r, i },
+            d: Math.hypot(q.x - p.x, q.y - p.y),
+          }),
+        ),
       );
       cand.sort((a, b) => a.d - b.d);
       if (cand[0] && cand[0].d <= reach) {
-        drag.current = { kind: cand[0].kind };
+        drag.current = cand[0].kind;
         c.setPointerCapture(e.pointerId);
         return;
       }
     }
     if (!expected) return;
     setPick(null);
-    update((s) =>
-      expected === 'paper'
-        ? { ...s, paper: p }
-        : withCenters({ ...s, [expected]: p }, perRow),
-    );
+    if (expected === 'paper') setPhoto((ph) => (ph ? { ...ph, paper: p } : ph));
+    else
+      updateRow(expected.row, (m) =>
+        withCenters({ ...m, [expected.kind]: p }, rowLens[expected.row]),
+      );
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
     const p = toImage(e);
-    update((s) => {
-      if (d.kind === 'paper') return { ...s, paper: p };
-      const i = d.kind;
-      if (i === 0) return withCenters({ ...s, first: p }, perRow);
-      if (i === perRow - 1) return withCenters({ ...s, last: p }, perRow);
-      const centers = s.centers.slice();
-      centers[i] = p;
-      return { ...s, centers };
+    if (d === 'paper') {
+      setPhoto((ph) => (ph ? { ...ph, paper: p } : ph));
+      return;
+    }
+    const n = rowLens[d.row];
+    updateRow(d.row, (m) => {
+      if (d.i === 0) return withCenters({ ...m, first: p }, n);
+      if (d.i === n - 1) return withCenters({ ...m, last: p }, n);
+      const centers = m.centers.slice();
+      centers[d.i] = p;
+      return { ...m, centers };
     });
   };
   const onUp = () => {
@@ -255,8 +278,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
     if (!f) return;
     setMsg(null);
     try {
-      const s = await loadShot(f);
-      setShots((all) => all.map((x, i) => (i === row ? s : x)));
+      setPhoto(await loadShot(f, rowLens.length));
       setPick(null);
     } catch (e) {
       fail(e);
@@ -379,14 +401,23 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
 
   const nMeasured = measured.length;
   const canFit = nMeasured >= 10 && !busy;
-  const hint =
-    expected === 'paper'
+  const lastOf = (r: number) => rowIdx[r][rowIdx[r].length - 1] + 1;
+  const hint = !expected
+    ? 'Drag markers to fix them.'
+    : expected === 'paper'
       ? 'Click the white paper.'
-      : expected === 'first'
-        ? `Click the center of nub ${row * perRow + 1} (the first, black reference).`
-        : expected === 'last'
-          ? `Click the center of nub ${(row + 1) * perRow} (the last, white reference).`
-          : 'Drag markers to fix them.';
+      : `Click the middle of the vertical wall of nub ${
+          expected.kind === 'first' ? rowIdx[expected.row][0] + 1 : lastOf(expected.row)
+        } (the ${expected.kind} of row ${expected.row + 1}).`;
+  const pickLabel = (p: Pick) =>
+    p === 'paper' ? 'paper' : `${p.kind} nub of row ${p.row + 1}`;
+  const rePicks: Pick[] = [
+    ...plan.refs.flatMap((_, r): Pick[] => [
+      { row: r, kind: 'first' },
+      { row: r, kind: 'last' },
+    ]),
+    'paper',
+  ];
 
   return (
     <div className="overlay" onClick={busy ? undefined : onClose}>
@@ -405,10 +436,14 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
 
         <h4>1. Print the calibration plate</h4>
         <p className="note">
-          {plan.nubs.length} wall nubs in two rows of {perRow} on a{' '}
-          {plan.width.toFixed(0)} x {plan.depth.toFixed(0)} mm plate: each
+          {plan.nubs.length} round nubs (12 mm cylinders with a 10 mm wall and a
+          cone on top) in two rows of {rowLens.join(' + ')} on a{' '}
+          {plan.width.toFixed(0)} x {plan.depth.toFixed(0)} mm plate; the back
+          row stands on a black plinth so one photo sees both rows. Each
           filament alone, with white at 25/50/75%, black with white at 5-50%,
-          and the C/M/Y pairs. Print it with your usual filaments and 3+ walls.
+          and the C/M/Y pairs. Each row starts with a black reference and ends
+          with a white one; a small black post marks the left end of a row.
+          Print it with your usual filaments and 3+ walls.
         </p>
         <div className="actions wrap">
           <button disabled={busy} onClick={() => void get3mf()}>
@@ -421,55 +456,29 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
 
         <h4>2. Photograph and mark</h4>
         <p className="note">
-          Shoot each row straight-on from the side (the back row is hidden
-          behind the front one, so turn the plate around for it), with a sheet
-          of white paper in frame, even daylight, no flash. Turn Live Photo and
-          filters off; an unprocessed or RAW-derived JPEG is best. Rows can be
-          photographed in any order; at least one is needed.
+          Take ONE photo of the whole plate from the front and a little above
+          (about 10-20 degrees), so both rows are fully visible. Turn Live Photo
+          and filters off, use even light and avoid direct sun glare on the
+          nubs; an unprocessed JPEG is best. A white paper in frame is optional:
+          it is only used if a reference nub turns out unusable. Then click the
+          first and last nub of row 1 (the back row), then the first and last
+          nub of row 2; the rows may sit at different heights.
         </p>
-        <div className="tabs">
-          {[0, 1].map((r) => (
-            <button
-              key={r}
-              className={r === row ? 'on' : 'ghost'}
-              onClick={() => {
-                setRow(r);
-                setPick(null);
-              }}
-            >
-              Row {r + 1} (nubs {r * perRow + 1}-{(r + 1) * perRow})
-              {shots[r] ? (Array.isArray(measures[r]) ? ' ✓' : ' …') : ''}
-            </button>
-          ))}
-        </div>
         <div className="actions wrap">
           <button className="ghost" onClick={() => fileIn.current?.click()}>
-            {shot ? 'Replace photo' : 'Choose photo'}
+            {photo ? 'Replace photo' : 'Choose photo'}
           </button>
-          {shot &&
-            (['paper', 'first', 'last'] as Pick[]).map((p) => (
+          {photo &&
+            rePicks.map((p) => (
               <button
-                key={p}
+                key={p === 'paper' ? 'paper' : `${p.row}${p.kind}`}
                 className="ghost small"
                 onClick={() => setPick(p)}
+                aria-pressed={!!pick && samePick(pick, p)}
               >
-                Re-pick{' '}
-                {p === 'paper'
-                  ? 'paper'
-                  : p === 'first'
-                    ? 'first nub'
-                    : 'last nub'}
+                Re-pick {pickLabel(p)}
               </button>
             ))}
-          <select
-            value={mode}
-            onChange={(e) => setMode(e.target.value as NormMode)}
-            aria-label="Normalization"
-          >
-            <option value="paper">Normalize by paper</option>
-            <option value="kw">Normalize by black + white nubs</option>
-            <option value="white">Normalize by white nub</option>
-          </select>
         </div>
         <input
           ref={fileIn}
@@ -481,7 +490,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
             e.target.value = '';
           }}
         />
-        {shot ? (
+        {photo ? (
           <>
             <p className="note">{hint}</p>
             <canvas
@@ -491,12 +500,63 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
               onPointerUp={onUp}
               onPointerCancel={onUp}
             />
-            {typeof rowErr === 'string' && <p className="note bad">{rowErr}</p>}
+            {photo.rows.map((m, r) => {
+              const res = measures[r];
+              const ok = res && typeof res !== 'string';
+              return (
+                <div key={r} className="rowinfo">
+                  <b>Row {r + 1}</b>{' '}
+                  {ok ? (
+                    <span>
+                      normalized by {NORM_LABEL[(res as RowMeasurement).method]}
+                      {(res as RowMeasurement).reasons.length > 0 &&
+                        ` (fallback: ${(res as RowMeasurement).reasons.join('; ')})`}
+                    </span>
+                  ) : typeof res === 'string' ? (
+                    <span className="bad">{res}</span>
+                  ) : (
+                    <span>waiting for the first and last nub</span>
+                  )}
+                  {plan.refs[r].black !== undefined && (
+                    <label>
+                      {' '}
+                      <input
+                        type="checkbox"
+                        checked={!!m.missingK}
+                        onChange={(e) =>
+                          updateRow(r, (x) => ({
+                            ...x,
+                            missingK: e.target.checked,
+                          }))
+                        }
+                      />{' '}
+                      black reference missing
+                    </label>
+                  )}
+                  {plan.refs[r].white !== undefined && (
+                    <label>
+                      {' '}
+                      <input
+                        type="checkbox"
+                        checked={!!m.missingW}
+                        onChange={(e) =>
+                          updateRow(r, (x) => ({
+                            ...x,
+                            missingW: e.target.checked,
+                          }))
+                        }
+                      />{' '}
+                      white reference missing
+                    </label>
+                  )}
+                </div>
+              );
+            })}
           </>
         ) : (
-          <p className="note">No photo for row {row + 1} yet.</p>
+          <p className="note">No photo yet.</p>
         )}
-        {Array.isArray(rowErr) && (
+        {measured.length > 0 && (
           <table className="legend">
             <thead>
               <tr>
@@ -508,7 +568,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
               </tr>
             </thead>
             <tbody>
-              {rowErr.map((m) => {
+              {measured.map((m) => {
                 const n = plan.nubs[m.index];
                 const pred = predictedLin(n.recipe, 90);
                 const de = deltaE00(linToLab(m.lin), linToLab(pred));

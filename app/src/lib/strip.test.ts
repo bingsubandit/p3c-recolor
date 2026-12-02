@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { assignmentFor } from './optimizer';
 import {
   STRIP,
+  TIER_STEP,
   buildStrip,
   buildStripMesh,
   planStrip,
+  stripBoxes,
   stripLegendMarkdown,
 } from './strip';
 import { load } from './threemf/load';
 import { planSlots } from './threemf/export';
+import { bedCenter } from './textured';
 import type { ColorAssignment, Recipe } from './types';
 
 const rec = (slots: number[], ratios: number[]): Recipe => ({ slots, ratios });
@@ -55,8 +58,15 @@ describe('strip', () => {
     expect(plan.rows).toBe(2);
     expect(plan.nubs[13].row).toBe(1);
     expect(plan.nubs[13].col).toBe(0);
-    expect(plan.width).toBe(12 * STRIP.pitch + 8 + 6);
-    expect(plan.nubs[0].x).toBeCloseTo(-6 * 11);
+    expect(plan.rowLens).toEqual([13, 5]);
+    expect(plan.width).toBe(
+      12 * STRIP.pitch +
+        STRIP.nubDiameter +
+        STRIP.postWidth +
+        STRIP.postGap +
+        8,
+    );
+    expect(plan.nubs[1].x - plan.nubs[0].x).toBe(STRIP.pitch);
     expect(plan.nubs[0].y).toBeGreaterThan(plan.nubs[13].y);
   });
   it('mesh is a closed, outward-oriented, bed-centered solid', () => {
@@ -76,7 +86,10 @@ describe('strip', () => {
     expect((minX + maxX) / 2).toBeCloseTo(100, 3);
     expect(maxX - minX).toBeCloseTo(plan.width, 3);
     expect(minZ).toBe(0);
-    expect(maxZ).toBe(7);
+    expect(maxZ).toBeCloseTo(
+      STRIP.baseThickness + STRIP.wallHeight + STRIP.coneHeight,
+      5,
+    ); // single row: no plinth
   });
   it('exports a 3mf whose painted states are the slots, per nub', async () => {
     const list = asg(MIXES);
@@ -92,7 +105,7 @@ describe('strip', () => {
     plan.nubs.forEach((n) =>
       expect([...nubStates.get(n.index + 1)!]).toEqual([n.slot]),
     );
-    expect([...nubStates.get(plan.nubs.length + 1)!]).toEqual([5]); // white base
+    expect([...nubStates.get(plan.nubs.length + 1)!]).toEqual([4]); // black base
     // same slot layout the model export would use
     expect(planSlots(list).map.get(1)).toBe(plan.nubs[0].slot);
     expect(planSlots(list).map.get(3)).toBe(plan.nubs[2].slot);
@@ -106,7 +119,77 @@ describe('strip', () => {
   it('legend lists nubs in order with recipe, hex and Lab', () => {
     const md = stripLegendMarkdown(planStrip(asg(MIXES)), 'x');
     expect(md).toContain('White reference');
+    expect(md).toContain('post marks the left end');
     expect(md.split('\n').filter((l) => /^\| \d+ \|/.test(l))).toHaveLength(6);
     expect(md).toMatch(/#[0-9A-F]{6}/);
+  });
+
+  describe('geometry', () => {
+    const many = Array.from({ length: 16 }, (_, i) =>
+      rec([1, 3], [(i + 1) / 20, 1 - (i + 1) / 20]),
+    );
+    const plans = [planStrip(asg(MIXES)), planStrip(asg(many))];
+    const overlap = (
+      a: ReturnType<typeof stripBoxes>[number],
+      b: ReturnType<typeof stripBoxes>[number],
+    ) =>
+      Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 &&
+      Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1e-6 &&
+      Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1e-6;
+
+    it('nubs are round, at least 12 mm across with at least a 10 mm wall', () => {
+      expect(STRIP.nubDiameter).toBeGreaterThanOrEqual(12);
+      expect(STRIP.wallHeight).toBeGreaterThanOrEqual(10);
+      expect(STRIP.segments).toBeGreaterThanOrEqual(64);
+      expect(STRIP.coneHeight).toBe(STRIP.nubDiameter / 2); // 45 degree cone
+    });
+    it('no solids overlap and every nub is clear of its neighbours', () => {
+      for (const p of plans) {
+        const b = stripBoxes(p);
+        for (let i = 0; i < b.length; i++)
+          for (let j = i + 1; j < b.length; j++)
+            expect(overlap(b[i], b[j])).toBe(false);
+      }
+    });
+    it('back-row walls are entirely above the front-row tops, also seen from 10 degrees up', () => {
+      const p = plans[1];
+      const tan = Math.tan((10 * Math.PI) / 180);
+      expect(p.rows).toBe(2);
+      const front = p.nubs.filter((n) => n.row === 1);
+      const back = p.nubs.filter((n) => n.row === 0);
+      const frontTip = front[0].z0 + STRIP.wallHeight + STRIP.coneHeight;
+      for (const b of back) {
+        expect(b.z0 - front[0].z0).toBeCloseTo(TIER_STEP, 9);
+        expect(b.z0).toBeGreaterThan(frontTip); // straight on: a gap
+        // sight line from the lowest, nearest wall point to a camera 10 degrees up, over the front tip
+        const r = STRIP.nubDiameter / 2;
+        const rayZ = b.z0 + tan * (b.y - r - front[0].y);
+        expect(rayZ).toBeGreaterThan(frontTip + 1);
+      }
+    });
+    it('black base, plinth and posts; fits the bed and the build height', () => {
+      for (const p of plans) {
+        const [cx, cy] = bedCenter();
+        const m = buildStripMesh(p);
+        const lo = [Infinity, Infinity, Infinity],
+          hi = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < m.positions.length; i += 3)
+          for (let k = 0; k < 3; k++) {
+            lo[k] = Math.min(lo[k], m.positions[i + k]);
+            hi[k] = Math.max(hi[k], m.positions[i + k]);
+          }
+        expect(lo[0]).toBeGreaterThan(0);
+        expect(hi[0]).toBeLessThan(256);
+        expect(lo[1]).toBeGreaterThan(0);
+        expect(hi[1]).toBeLessThan(256);
+        expect(hi[2]).toBeLessThan(260);
+        expect((lo[0] + hi[0]) / 2).toBeCloseTo(cx, 3);
+        expect((lo[1] + hi[1]) / 2).toBeCloseTo(cy, 3);
+        expect(p.baseSlot).toBe(4);
+        expect(stripBoxes(p).filter((b) => b.kind === 'post')).toHaveLength(
+          p.rows,
+        );
+      }
+    });
   });
 });

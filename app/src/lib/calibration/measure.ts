@@ -1,7 +1,8 @@
-// Photo measurement: sample a median patch at each nub, convert to linear sRGB and normalize by a
-// white reference so the numbers are comparable with the light model's white-normalised predictions.
+// Photo measurement: sample a median patch at each nub, convert to linear sRGB and normalize by the
+// row's own black/white reference nubs (two-point; automatic fallbacks) so the numbers are comparable with the light model's white-normalised predictions.
 import { srgbToLinear, type RGB } from '../color';
 import { median } from './stats';
+import { STRIP } from '../strip';
 
 export interface ImageLike {
   width: number;
@@ -50,16 +51,22 @@ export function nubCenters(first: Pt, last: Pt, n: number): Pt[] {
   }));
 }
 
-/** Patch half sizes from the nub spacing in pixels (nubs are 8 mm wide on an 11 mm pitch). */
+/**
+ * Patch half sizes from the nub spacing in pixels. A round nub reads best on the camera-facing center
+ * column of its wall: about 40% of the apparent diameter wide and 60% of the wall height tall, so a
+ * narrow specular highlight is rejected by the median.
+ */
 export function patchSize(
   first: Pt,
   last: Pt,
   n: number,
 ): { halfW: number; halfH: number } {
   const spacing = Math.hypot(last.x - first.x, last.y - first.y) / (n - 1 || 1);
+  const dia = (spacing * STRIP.nubDiameter) / STRIP.pitch;
+  const wall = (spacing * STRIP.wallHeight) / STRIP.pitch;
   return {
-    halfW: Math.max(2, spacing * 0.15),
-    halfH: Math.max(2, spacing * 0.1),
+    halfW: Math.max(2, dia * 0.2),
+    halfH: Math.max(2, wall * 0.3),
   };
 }
 
@@ -67,7 +74,8 @@ export function patchSize(
 export const paperHalf = (img: ImageLike): number =>
   Math.max(4, Math.round(Math.min(img.width, img.height) * 0.01));
 
-export type NormMode = 'paper' | 'white' | 'kw';
+/** 'black' only removes the black offset (no brightness scale); it is a last resort. */
+export type NormMode = 'paper' | 'white' | 'kw' | 'black';
 
 export interface Anchors {
   /** raw linear reading of the paper patch */
@@ -92,6 +100,9 @@ export function normalizeLin(raw: RGB, mode: NormMode, a: Anchors): RGB {
     if (mode === 'paper') {
       if (!a.paper) throw new Error('No paper reference');
       v = (raw[c] / (a.paper[c] * PAPER_TO_WHITE)) * bW[c];
+    } else if (mode === 'black') {
+      if (!a.black) throw new Error('No black reference');
+      v = raw[c] - a.black[c] + bK[c];
     } else if (mode === 'white') {
       if (!a.white) throw new Error('No white reference');
       v = (raw[c] / a.white[c]) * bW[c];
@@ -123,22 +134,30 @@ export interface MeasuredNub {
   lin: RGB;
 }
 
-/**
- * Measure every nub of one shot. `refs` are the plan indices of the K/W reference nubs of this row
- * (used for the 'white' and 'kw' modes).
- */
-export function measureShot(
-  shot: RowShot,
-  mode: NormMode,
-  refs: { black: number; white: number },
-  bases?: { whiteBase?: RGB; blackBase?: RGB },
-): MeasuredNub[] {
+export interface RowRefs {
+  /** plan indices of this row's K / W reference nubs (absent: the plate has none) */
+  black?: number;
+  white?: number;
+  /** the user marked the reference as unusable */
+  missing?: { black?: boolean; white?: boolean };
+}
+
+function rawReadings(shot: RowShot): RGB[] {
   const n = shot.centers.length;
   const { halfW, halfH } = patchSize(shot.centers[0], shot.centers[n - 1], n);
-  const raws = shot.centers.map((p) =>
+  return shot.centers.map((p) =>
     samplePatch(shot.image, p.x, p.y, halfW, halfH),
   );
-  const at = (idx: number) => raws[shot.nubIndices.indexOf(idx)];
+}
+
+function anchorsOf(
+  shot: RowShot,
+  raws: RGB[],
+  refs: { black?: number; white?: number },
+  bases?: { whiteBase?: RGB; blackBase?: RGB },
+): Anchors {
+  const at = (idx?: number) =>
+    idx === undefined ? undefined : raws[shot.nubIndices.indexOf(idx)];
   const anchors: Anchors = {
     ...bases,
     white: at(refs.white),
@@ -148,9 +167,145 @@ export function measureShot(
     const h = paperHalf(shot.image);
     anchors.paper = samplePatch(shot.image, shot.paper.x, shot.paper.y, h);
   }
+  return anchors;
+}
+
+/** Measure every nub of one row with an explicit normalization mode. */
+export function measureShot(
+  shot: RowShot,
+  mode: NormMode,
+  refs: { black?: number; white?: number },
+  bases?: { whiteBase?: RGB; blackBase?: RGB },
+): MeasuredNub[] {
+  const raws = rawReadings(shot);
+  const anchors = anchorsOf(shot, raws, refs, bases);
   return raws.map((raw, i) => ({
     index: shot.nubIndices[i],
     raw,
     lin: normalizeLin(raw, mode, anchors),
   }));
+}
+
+/** sRGB 0.98 in linear light: a reference at or above this in any channel is clipped. */
+export const CLIP_LIN = srgbToLinear(0.98);
+/** A white reference must exceed the black one by this much (linear) in every channel. */
+export const MIN_WK_MARGIN = 0.05;
+/** A black reference reading brighter than this (mean, linear) is not black. */
+const MAX_BLACK_MEAN = 0.25;
+
+export type NormMethod = 'kw' | 'paper' | 'white' | 'black';
+export const NORM_LABEL: Record<NormMethod, string> = {
+  kw: 'black + white reference nubs',
+  paper: 'white paper',
+  white: 'white reference nub only (one point)',
+  black: 'black reference nub only (offset, no brightness scale)',
+};
+
+export interface NormChoice {
+  method: NormMethod | null;
+  /** why a better method was not used */
+  reasons: string[];
+}
+
+/** Pick the normalization for one row from its raw reference readings (two-point unless a reference is unusable). */
+export function chooseNorm(a: {
+  white?: RGB;
+  black?: RGB;
+  paper?: RGB;
+  missing?: { black?: boolean; white?: boolean };
+}): NormChoice {
+  const reasons: string[] = [];
+  let w = a.white,
+    k = a.black;
+  if (a.missing?.white && w) {
+    reasons.push('white reference marked missing');
+    w = undefined;
+  }
+  if (a.missing?.black && k) {
+    reasons.push('black reference marked missing');
+    k = undefined;
+  }
+  if (w && w.some((v) => v >= CLIP_LIN)) {
+    reasons.push('white reference is clipped');
+    w = undefined;
+  }
+  if (w && k && w.some((v, c) => v < k![c] + MIN_WK_MARGIN)) {
+    reasons.push('white reference is not clearly brighter than black');
+    w = undefined;
+  }
+  if (k && k.reduce((x, y) => x + y, 0) / 3 > MAX_BLACK_MEAN) {
+    reasons.push('black reference is not dark');
+    k = undefined;
+  }
+  if (w && k) return { method: 'kw', reasons };
+  if (!a.white && !a.missing?.white) reasons.push('no white reference nub');
+  if (!a.black && !a.missing?.black) reasons.push('no black reference nub');
+  if (a.paper) return { method: 'paper', reasons };
+  if (w) return { method: 'white', reasons };
+  if (k) return { method: 'black', reasons };
+  return { method: null, reasons };
+}
+
+export interface RowMeasurement {
+  nubs: MeasuredNub[];
+  method: NormMethod;
+  reasons: string[];
+}
+
+/** Measure one row, choosing the normalization automatically (see chooseNorm). Throws when nothing is usable. */
+export function measureRow(
+  shot: RowShot,
+  refs: RowRefs,
+  bases?: { whiteBase?: RGB; blackBase?: RGB },
+): RowMeasurement {
+  const raws = rawReadings(shot);
+  const anchors = anchorsOf(shot, raws, refs, bases);
+  const choice = chooseNorm({ ...anchors, missing: refs.missing });
+  if (!choice.method)
+    throw new Error(
+      `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference nubs.`,
+    );
+  // keep only the anchors the chosen method needs, so a bad one cannot leak in
+  const nubs = raws.map((raw, i) => ({
+    index: shot.nubIndices[i],
+    raw,
+    lin: normalizeLin(raw, choice.method!, anchors),
+  }));
+  return { nubs, method: choice.method, reasons: choice.reasons };
+}
+
+/** One photo with several rows (each with its own clicked end points and references). */
+export interface PhotoRow {
+  nubIndices: number[];
+  centers: Pt[];
+  refs: RowRefs;
+}
+export interface PhotoShot {
+  image: ImageLike;
+  rows: PhotoRow[];
+  paper?: Pt;
+}
+
+/** Measure all rows of one photo; a row that cannot be measured yields an error string. */
+export function measurePhoto(
+  photo: PhotoShot,
+  bases?: { whiteBase?: RGB; blackBase?: RGB },
+): (RowMeasurement | string | null)[] {
+  return photo.rows.map((r) => {
+    if (r.centers.length !== r.nubIndices.length) return null;
+    try {
+      return measureRow(
+        {
+          image: photo.image,
+          nubIndices: r.nubIndices,
+          centers: r.centers,
+          paper: photo.paper,
+        },
+        r.refs,
+        bases,
+      );
+    } catch (e) {
+      return (e as Error).message;
+    }
+  });
 }
