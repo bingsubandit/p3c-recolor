@@ -4,7 +4,7 @@ import { exportP3C } from '../src/lib/threemf/export';
 import type { ColorAssignment } from '../src/lib/types';
 
 const model = await load(
-  readFileSync('/home/claude/fs-app/reference/sea_slug_H2C.3mf'),
+  readFileSync('/home/claude/fs-app/reference/samples/sea_slug_H2C.3mf'),
 );
 // Dummy assignment: first two used extruders -> single physical slots, the rest -> mixed recipes.
 const mixes: [number[], number[]][] = [
