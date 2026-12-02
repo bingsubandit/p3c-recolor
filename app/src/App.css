@@ -476,3 +476,65 @@ button:disabled {
   height: 20px;
   vertical-align: middle;
 }
+
+/* Printer & filaments */
+.field {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.field select,
+.field input:not([type="checkbox"]):not([type="color"]) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border: 1px solid #cfcdc6;
+  border-radius: 6px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+.field.grow {
+  flex: 1;
+}
+.filrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.filrow input:not([type="checkbox"]):not([type="color"]) {
+  min-width: 0;
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid #cfcdc6;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.filrow input.td {
+  flex: none;
+  width: 56px;
+}
+.filrow input[type="color"] {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #cfcdc6;
+  border-radius: 6px;
+}
+.filrow .slotno {
+  width: 14px;
+  font-size: 11px;
+  color: #8a8880;
+}
+.filrow .dark {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.filrow .role {
+  width: 34px;
+  font-size: 10px;
+  color: #8a8880;
+}

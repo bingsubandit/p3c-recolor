@@ -171,3 +171,37 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
     timeout: 3_000,
   });
 });
+
+test('switching to a CMY set: bake-free quick table, export uses mixed slots after the 5 physical ones', async ({ page }) => {
+  const errs = watchErrors(page);
+  await page.goto('/');
+  await page.getByText('Printer & filaments', { exact: true }).click();
+  await page.getByLabel('Preset').selectOption({ label: 'CMY (3)' });
+  await expect(page.getByLabel('Name of filament 3')).toHaveValue('Yellow');
+  await expect(page.getByTestId('table-status')).toContainText(
+    /instant estimate/,
+  );
+  await upload(page, ['painted_cube.3mf']);
+  await expect(page.getByRole('heading', { name: 'Colors' })).toBeVisible();
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await expect(page.getByText(/uncalibrated estimates/)).toBeVisible();
+  const { name, zip } = await exportAndUnzip(page);
+  expect(name).toBe('painted_cube_P3C.3mf');
+  const cfg = JSON.parse(
+    await zip.file('Metadata/project_settings.config')!.async('string'),
+  ) as Record<string, string[]>;
+  // CMY colors in the first three physical slots; every mixed slot comes after the 5 physical ones
+  expect(cfg.filament_colour.slice(0, 3)).toEqual([
+    '#0086D6',
+    '#EC008C',
+    '#F4EE2A',
+  ]);
+  const mixed = cfg.filament_mixed_components
+    .map((c, i) => [c, i] as const)
+    .filter(([c]) => c !== '');
+  for (const [c, i] of mixed) {
+    expect(i).toBeGreaterThanOrEqual(5);
+    expect(c.split(',').every((s) => +s >= 1 && +s <= 3)).toBe(true);
+  }
+  expect(errs).toEqual([]);
+});
