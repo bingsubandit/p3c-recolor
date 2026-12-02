@@ -10,6 +10,7 @@ import {
 import {
   defaultTable,
   resetTable,
+  setRoofWeight,
   setTable,
   validateTable,
   type Table,
@@ -27,11 +28,15 @@ export interface CalibrationMeta {
   before?: number;
   after?: number;
   nObservations?: number;
+  /** roof fit: median dE00 of the cone observations if roofs print like walls / raw 45 deg / fitted */
+  roof?: { n: number; wall: number; raw: number; fitted: number };
 }
 export interface Calibration {
   model: Model;
   table: Table;
   meta: CalibrationMeta;
+  /** roof weight in [0,1] (optimizer.ts); absent means 0 */
+  roofWeight?: number;
 }
 
 export function modelToJson(m: Model): ModelJson {
@@ -53,6 +58,7 @@ export interface CalibrationFile {
   meta: CalibrationMeta;
   model: ModelJson;
   table: Table;
+  roofWeight?: number;
 }
 
 export function toFile(c: Calibration): CalibrationFile {
@@ -63,6 +69,7 @@ export function toFile(c: Calibration): CalibrationFile {
     meta: c.meta,
     model: modelToJson(c.model),
     table: c.table,
+    ...(c.roofWeight ? { roofWeight: c.roofWeight } : {}),
   };
 }
 
@@ -89,6 +96,10 @@ export function parseCalibration(text: string): Calibration {
     model: modelFromJson(m),
     table: j.table,
     meta: j.meta ?? { fittedAt: new Date(0).toISOString() },
+    roofWeight:
+      typeof j.roofWeight === 'number' && Number.isFinite(j.roofWeight)
+        ? Math.min(1, Math.max(0, j.roofWeight))
+        : 0,
   };
 }
 
@@ -120,6 +131,7 @@ export async function applyCalibration(
 ): Promise<void> {
   current = c;
   setTable(c.table);
+  setRoofWeight(c.roofWeight ?? 0);
   notify();
   if (persist) await savePersisted(c);
 }
@@ -127,8 +139,29 @@ export async function applyCalibration(
 export async function resetCalibration(): Promise<void> {
   current = null;
   resetTable();
+  setRoofWeight(0);
   notify();
   await clearPersisted();
+}
+
+/**
+ * Change only the roof weight of the active calibration (a calibration with the default model and
+ * table is created when there is none) and persist it.
+ */
+export async function updateRoofWeight(
+  weight: number,
+  roof?: CalibrationMeta['roof'],
+): Promise<void> {
+  const base: Calibration = current ?? {
+    model: cloneModel(defaultModel),
+    table: defaultTable,
+    meta: { fittedAt: new Date().toISOString() },
+  };
+  await applyCalibration({
+    ...base,
+    roofWeight: weight,
+    meta: roof ? { ...base.meta, roof } : base.meta,
+  });
 }
 
 // ---- persistence ----------------------------------------------------------------------------------

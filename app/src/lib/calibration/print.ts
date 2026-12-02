@@ -237,6 +237,8 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
     '',
     `In the app click the first and last nub of row 1 (#1 and #${plan.rowLens[0]}), then the first and last nub of row 2 (#${plan.rowLens[0] + 1} and #${plan.nubs.length}); the others are interpolated. Click the middle of the vertical wall, below the cone.`,
     '',
+    'Optional roof photo: take a second photo of the whole plate from about 45 degrees above the front (same lighting, both rows in frame) and click the first and last nub of each row again, this time on the camera-facing slope of the cone. It lets the app learn how sloped surfaces (roofs) really print compared with walls. Without it roofs are treated like walls.',
+    '',
     '| # | Row, col | Recipe | Filament slot | Predicted hex |',
     '|---|---|---|---|---|',
   ];

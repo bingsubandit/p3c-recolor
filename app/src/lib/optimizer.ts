@@ -162,7 +162,7 @@ function find(recipe: Recipe): Entry | undefined {
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  return interp(e.lin, effectiveAngle(angleDeg));
+  return angleLin(e.lin, angleDeg, roofWeight);
 }
 
 /** Effective Lab of an entry at 90 deg (observed correction applied). */
@@ -194,10 +194,67 @@ export function candidateRecipes(
 export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const lin = interp(e.lin, effectiveAngle(angleDeg));
+  return withDelta(e, angleLin(e.lin, angleDeg, roofWeight));
+}
+
+const withDelta = (e: Entry, lin: RGB): RGB => {
   const d = deltaHook(e.key);
-  if (!d) return lin;
-  return labToLin(addDelta(linToLab(lin), d));
+  return d ? labToLin(addDelta(linToLab(lin), d)) : lin;
+};
+
+/**
+ * Like predictedLin, but with an explicit roof weight instead of the active one (used to fit and to
+ * compare roof models without touching global state).
+ */
+export function predictedLinWith(
+  recipe: Recipe,
+  angleDeg: number,
+  weight: number,
+): RGB {
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  return withDelta(e, angleLin(e.lin, angleDeg, weight));
+}
+
+/**
+ * How much of the roof (true-angle) prediction applies at an angle: 1 at 45 deg and below, falling
+ * linearly to 0 at 90 deg. Multiplied by roofWeight.
+ */
+export function roofShare(angleDeg: number): number {
+  if (angleDeg <= 45) return 1;
+  if (angleDeg >= 90) return 0;
+  return (90 - angleDeg) / 45;
+}
+
+/**
+ * Table lookup with the roof model: the legacy prediction (effectiveAngle: walls above 30 deg, a
+ * blend toward the flat top below) is moved toward the table interpolated at the true angle by
+ * weight * roofShare. weight 0 is exactly the legacy behaviour.
+ */
+function angleLin(lin: RGB[], angleDeg: number, weight: number): RGB {
+  const legacy = interp(lin, effectiveAngle(angleDeg));
+  const k = weight * roofShare(angleDeg);
+  if (k <= 0) return legacy;
+  const raw = interp(lin, angleDeg);
+  return [
+    legacy[0] + (raw[0] - legacy[0]) * k,
+    legacy[1] + (raw[1] - legacy[1]) * k,
+    legacy[2] + (raw[2] - legacy[2]) * k,
+  ];
+}
+
+// ---- roof weight ------------------------------------------------------------------------------------
+// 0 = every face steeper than 30 deg prints like a wall (observed Dec 2026); 1 = the table's own
+// angle dependence applies to roofs (45 deg and below fully). Fitted from the calibration cones.
+let roofWeight = 0;
+export const getRoofWeight = (): number => roofWeight;
+/** Set the global roof weight (clamped to [0,1]); notifies the same subscribers as setTable. */
+export function setRoofWeight(w: number): void {
+  const v = Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : 0;
+  if (v === roofWeight) return;
+  roofWeight = v;
+  tableEpoch++;
+  for (const l of tableListeners) l();
 }
 
 // Calibration check (Dec 2026): 45° roofs looked the same color as vertical walls, although the
