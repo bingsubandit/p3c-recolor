@@ -57,7 +57,8 @@ export function decodePaint(str: string): PaintNode {
       return { state: code >> 2 };
     }
     const special = code >> 2;
-    if (special > 2 || (sides === 3 && special !== 0)) throw new Error('paint_color invalid split: ' + str);
+    if (special > 2 || (sides === 3 && special !== 0))
+      throw new Error('paint_color invalid split: ' + str);
     const children: PaintNode[] = new Array(sides + 1);
     for (let i = sides; i >= 0; i--) children[i] = readNode();
     return { sides: sides as 1 | 2 | 3, special, children };
@@ -89,53 +90,94 @@ export function encodePaint(root: PaintNode): string {
   walk(root);
   if (nibbles.length === 1 && nibbles[0] === 0) return '';
   let out = '';
-  for (let i = nibbles.length - 1; i >= 0; i--) out += '0123456789ABCDEF'[nibbles[i]];
+  for (let i = nibbles.length - 1; i >= 0; i--)
+    out += '0123456789ABCDEF'[nibbles[i]];
   return out;
 }
 
 /** Return a copy of the tree with every leaf state passed through fn. */
-export function mapPaintStates(n: PaintNode, fn: (s: number) => number): PaintNode {
-  if (isSplit(n)) return { sides: n.sides, special: n.special, children: n.children.map((c) => mapPaintStates(c, fn)) };
+export function mapPaintStates(
+  n: PaintNode,
+  fn: (s: number) => number,
+): PaintNode {
+  if (isSplit(n))
+    return {
+      sides: n.sides,
+      special: n.special,
+      children: n.children.map((c) => mapPaintStates(c, fn)),
+    };
   return { state: fn(n.state) };
 }
 
 /** Remap states of a paint_color string. Result "" means unpainted root. */
-export function remapPaintString(str: string, fn: (s: number) => number): string {
+export function remapPaintString(
+  str: string,
+  fn: (s: number) => number,
+): string {
   return encodePaint(mapPaintStates(decodePaint(str), fn));
 }
 
 export type Vec3 = [number, number, number];
-const mid = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+const mid = (a: Vec3, b: Vec3): Vec3 => [
+  (a[0] + b[0]) / 2,
+  (a[1] + b[1]) / 2,
+  (a[2] + b[2]) / 2,
+];
 
 /**
  * Child triangles of a split node, following TriangleSelector::perform_split vertex ordering.
  * v = triangle vertices in mesh order. Returns children in child-index order.
  */
-export function splitChildren(n: PaintSplit, v: [Vec3, Vec3, Vec3]): [Vec3, Vec3, Vec3][] {
+export function splitChildren(
+  n: PaintSplit,
+  v: [Vec3, Vec3, Vec3],
+): [Vec3, Vec3, Vec3][] {
   const s = n.special;
-  const v0 = v[s % 3], v1 = v[(s + 1) % 3], v2 = v[(s + 2) % 3];
+  const v0 = v[s % 3],
+    v1 = v[(s + 1) % 3],
+    v2 = v[(s + 2) % 3];
   switch (n.sides) {
     case 1: {
       const m = mid(v1, v2);
-      return [[v0, v1, m], [m, v2, v0]];
+      return [
+        [v0, v1, m],
+        [m, v2, v0],
+      ];
     }
     case 2: {
-      const m01 = mid(v0, v1), m02 = mid(v0, v2);
-      return [[v0, m01, m02], [m01, v1, m02], [v1, v2, m02]];
+      const m01 = mid(v0, v1),
+        m02 = mid(v0, v2);
+      return [
+        [v0, m01, m02],
+        [m01, v1, m02],
+        [v1, v2, m02],
+      ];
     }
     default: {
-      const m01 = mid(v0, v1), m12 = mid(v1, v2), m02 = mid(v0, v2);
-      return [[v0, m01, m02], [m01, v1, m12], [m12, v2, m02], [m01, m12, m02]];
+      const m01 = mid(v0, v1),
+        m12 = mid(v1, v2),
+        m02 = mid(v0, v2);
+      return [
+        [v0, m01, m02],
+        [m01, v1, m12],
+        [m12, v2, m02],
+        [m01, m12, m02],
+      ];
     }
   }
 }
 
 /** Visit every leaf sub-triangle (depth first, child-index order) with its state. */
-export function expandPaint(root: PaintNode, v: [Vec3, Vec3, Vec3], emit: (tri: [Vec3, Vec3, Vec3], state: number) => void): void {
+export function expandPaint(
+  root: PaintNode,
+  v: [Vec3, Vec3, Vec3],
+  emit: (tri: [Vec3, Vec3, Vec3], state: number) => void,
+): void {
   if (!isSplit(root)) {
     emit(v, root.state);
     return;
   }
   const kids = splitChildren(root, v);
-  for (let i = 0; i < kids.length; i++) expandPaint(root.children[i], kids[i], emit);
+  for (let i = 0; i < kids.length; i++)
+    expandPaint(root.children[i], kids[i], emit);
 }

@@ -1,14 +1,26 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { decodePaint, encodePaint, expandPaint, isSplit, type PaintNode, type Vec3 } from './paint';
+import {
+  decodePaint,
+  encodePaint,
+  expandPaint,
+  isSplit,
+  type PaintNode,
+  type Vec3,
+} from './paint';
+import { fileURLToPath } from 'node:url';
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-const SLUG = '/home/claude/fs-app/reference/sea_slug_H2C.3mf';
+const SLUG = ROOT + 'reference/sea_slug_H2C.3mf';
 
 const area = (t: [Vec3, Vec3, Vec3]) => {
   const [a, b, c] = t;
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+    v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const x = u[1] * v[2] - u[2] * v[1],
+    y = u[2] * v[0] - u[0] * v[2],
+    z = u[0] * v[1] - u[1] * v[0];
   return Math.hypot(x, y, z) / 2;
 };
 
@@ -28,7 +40,11 @@ describe('paint codec', () => {
     const set = new Set<string>();
     for (const m of text.matchAll(/ paint_color="([^"]*)"/g)) set.add(m[1]);
     expect(set.size).toBeGreaterThan(50);
-    const tri: [Vec3, Vec3, Vec3] = [[0, 0, 0], [10, 1, 0], [2, 7, 3]];
+    const tri: [Vec3, Vec3, Vec3] = [
+      [0, 0, 0],
+      [10, 1, 0],
+      [2, 7, 3],
+    ];
     const A = area(tri);
     let splits = 0;
     for (const s of set) {
@@ -50,7 +66,12 @@ describe('paint codec', () => {
       const split: PaintNode = {
         sides: 3,
         special: 0,
-        children: [{ state: s }, { state: 0 }, { state: (s * 7) % 60 }, { state: 1 }],
+        children: [
+          { state: s },
+          { state: 0 },
+          { state: (s * 7) % 60 },
+          { state: 1 },
+        ],
       };
       const e2 = encodePaint(split);
       expect(decodePaint(e2)).toEqual(split);
@@ -59,19 +80,32 @@ describe('paint codec', () => {
   });
 
   it('nested splits (all side counts/special sides) keep area', () => {
-    const tri: [Vec3, Vec3, Vec3] = [[0, 0, 0], [4, 0, 0], [0, 3, 0]];
+    const tri: [Vec3, Vec3, Vec3] = [
+      [0, 0, 0],
+      [4, 0, 0],
+      [0, 3, 0],
+    ];
     for (const sides of [1, 2, 3] as const)
       for (let special = 0; special < (sides === 3 ? 1 : 3); special++) {
         const node: PaintNode = {
           sides,
           special,
           children: Array.from({ length: sides + 1 }, (_, i) =>
-            i === 1 ? { sides: 2 as const, special: 1, children: [{ state: 4 }, { state: 20 }, { state: 2 }] } : { state: i + 1 },
+            i === 1
+              ? {
+                  sides: 2 as const,
+                  special: 1,
+                  children: [{ state: 4 }, { state: 20 }, { state: 2 }],
+                }
+              : { state: i + 1 },
           ),
         };
         let sum = 0;
         let leaves = 0;
-        expandPaint(node, tri, (t) => { sum += area(t); leaves++; });
+        expandPaint(node, tri, (t) => {
+          sum += area(t);
+          leaves++;
+        });
         expect(sum).toBeCloseTo(6, 9);
         expect(leaves).toBe(sides + 1 + 2);
         expect(decodePaint(encodePaint(node))).toEqual(node);

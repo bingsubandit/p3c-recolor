@@ -30,26 +30,43 @@ const f32 = (x: number) => String(+x.toPrecision(8));
  * root object (id 2) with one component -> 3D/Objects/object_1.model (object id 1, the mesh).
  * slotOf maps paint states (palette index + 1) to final filament slots; application is the slicer version string.
  */
-export function buildTexturedPackage(raw: TexturedRaw, slotOf: (s: number) => number, application: string): JSZip {
+export function buildTexturedPackage(
+  raw: TexturedRaw,
+  slotOf: (s: number) => number,
+  application: string,
+): JSZip {
   const zip = new JSZip();
-  const nv = raw.verts.length / 3, nt = raw.tris.length / 3;
+  const nv = raw.verts.length / 3,
+    nt = raw.tris.length / 3;
 
   const cache = new Map<string, string>();
   const fix = (s: string) => {
     let r = cache.get(s);
-    if (r === undefined) { r = remapPaintString(s, slotOf); cache.set(s, r); }
+    if (r === undefined) {
+      r = remapPaintString(s, slotOf);
+      cache.set(s, r);
+    }
     return r;
   };
 
   const obj: string[] = [];
-  obj.push(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n  <object id="1" p:UUID="00000001-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>\n    <vertices>`);
-  for (let i = 0; i < nv; i++) obj.push(`     <vertex x="${f32(raw.verts[i * 3])}" y="${f32(raw.verts[i * 3 + 1])}" z="${f32(raw.verts[i * 3 + 2])}"/>`);
+  obj.push(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n  <object id="1" p:UUID="00000001-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>\n    <vertices>`,
+  );
+  for (let i = 0; i < nv; i++)
+    obj.push(
+      `     <vertex x="${f32(raw.verts[i * 3])}" y="${f32(raw.verts[i * 3 + 1])}" z="${f32(raw.verts[i * 3 + 2])}"/>`,
+    );
   obj.push('    </vertices>\n    <triangles>');
   for (let t = 0; t < nt; t++) {
     const p = fix(raw.paint[t]);
-    obj.push(`     <triangle v1="${raw.tris[t * 3]}" v2="${raw.tris[t * 3 + 1]}" v3="${raw.tris[t * 3 + 2]}"${p ? ` paint_color="${p}"` : ''}/>`);
+    obj.push(
+      `     <triangle v1="${raw.tris[t * 3]}" v2="${raw.tris[t * 3 + 1]}" v3="${raw.tris[t * 3 + 2]}"${p ? ` paint_color="${p}"` : ''}/>`,
+    );
   }
-  obj.push('    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>');
+  obj.push(
+    '    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>',
+  );
   zip.file('3D/Objects/object_1.model', obj.join('\n'));
 
   zip.file(

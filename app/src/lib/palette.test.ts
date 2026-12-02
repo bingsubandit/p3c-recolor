@@ -1,105 +1,140 @@
-import { describe, expect, it } from 'vitest'
-import { hexToLab } from './color'
-import { assignmentFor, optimizeColor } from './optimizer'
-import { type PaletteState, MAX_CAP, buildGroups, distinctMixed, emptyState, mergeManual, solve, surfaceAreas, swapRecipes, toggleLock, unmerge } from './palette'
+import { describe, expect, it } from 'vitest';
+import { hexToLab } from './color';
+import { assignmentFor, optimizeColor } from './optimizer';
+import {
+  type PaletteState,
+  MAX_CAP,
+  buildGroups,
+  distinctMixed,
+  emptyState,
+  mergeManual,
+  solve,
+  surfaceAreas,
+  swapRecipes,
+  toggleLock,
+  unmerge,
+} from './palette';
 
 const TARGETS: Record<number, string> = {
-  1: '#D8402A', 2: '#DB4630', 3: '#3A7BC8', 4: '#3B7FCB', 5: '#E8C23A', 6: '#7A3E9D', 7: '#2E8B57', 8: '#F0A6C0', 9: '#8B5A2B', 10: '#444C55',
-}
+  1: '#D8402A',
+  2: '#DB4630',
+  3: '#3A7BC8',
+  4: '#3B7FCB',
+  5: '#E8C23A',
+  6: '#7A3E9D',
+  7: '#2E8B57',
+  8: '#F0A6C0',
+  9: '#8B5A2B',
+  10: '#444C55',
+};
 const areas = (): Record<number, number> => {
-  const a: Record<number, number> = {}
-  Object.keys(TARGETS).forEach((k, i) => { a[+k] = 1 + (i % 4) })
-  const t = Object.values(a).reduce((s, v) => s + v, 0)
-  for (const k of Object.keys(a)) a[+k] /= t
-  return a
-}
-const st = () => emptyState(Object.keys(TARGETS).map(Number), TARGETS)
+  const a: Record<number, number> = {};
+  Object.keys(TARGETS).forEach((k, i) => {
+    a[+k] = 1 + (i % 4);
+  });
+  const t = Object.values(a).reduce((s, v) => s + v, 0);
+  for (const k of Object.keys(a)) a[+k] /= t;
+  return a;
+};
+const st = () => emptyState(Object.keys(TARGETS).map(Number), TARGETS);
 
 describe('surfaceAreas', () => {
   it('computes area shares per state, state 0 -> fallback', () => {
     // tri A: area 0.5 (state 1); tri B: area 2 (state 2); tri C: area 0.5 (state 0 -> 1)
-    const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0])
-    const a = surfaceAreas(pos, [1, 2, 0], 1)
-    expect(a[1]).toBeCloseTo(0.333, 2)
-    expect(a[2]).toBeCloseTo(0.667, 2)
-  })
-})
+    const pos = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0,
+      1, 0,
+    ]);
+    const a = surfaceAreas(pos, [1, 2, 0], 1);
+    expect(a[1]).toBeCloseTo(0.333, 2);
+    expect(a[2]).toBeCloseTo(0.667, 2);
+  });
+});
 
 describe('merging', () => {
   it('threshold 0 = off; larger threshold groups close targets with area-weighted mean', () => {
-    const s = st()
-    expect(buildGroups(s, areas())).toHaveLength(10)
-    const g = buildGroups({ ...s, threshold: 4 }, areas())
-    expect(g.length).toBeLessThan(10)
-    const reds = g.find((x) => x.members.includes(1))!
-    expect(reds.members).toEqual([1, 2])
-    const blues = g.find((x) => x.members.includes(3))!
-    expect(blues.members).toEqual([3, 4])
-    const m = hexToLab(reds.target), a = hexToLab(TARGETS[1]), b = hexToLab(TARGETS[2])
-    expect(m[0]).toBeGreaterThan(Math.min(a[0], b[0]) - 0.6)
-    expect(m[0]).toBeLessThan(Math.max(a[0], b[0]) + 0.6)
-  })
+    const s = st();
+    expect(buildGroups(s, areas())).toHaveLength(10);
+    const g = buildGroups({ ...s, threshold: 4 }, areas());
+    expect(g.length).toBeLessThan(10);
+    const reds = g.find((x) => x.members.includes(1))!;
+    expect(reds.members).toEqual([1, 2]);
+    const blues = g.find((x) => x.members.includes(3))!;
+    expect(blues.members).toEqual([3, 4]);
+    const m = hexToLab(reds.target),
+      a = hexToLab(TARGETS[1]),
+      b = hexToLab(TARGETS[2]);
+    expect(m[0]).toBeGreaterThan(Math.min(a[0], b[0]) - 0.6);
+    expect(m[0]).toBeLessThan(Math.max(a[0], b[0]) + 0.6);
+  });
   it('merged colors share one recipe; manual merge and unmerge work', () => {
-    let s = { ...st(), threshold: 4 }
-    let sol = solve(s, areas())
-    expect(sol.recipes[1]).toEqual(sol.recipes[2])
-    s = { ...s, recipes: sol.recipes }
-    s = unmerge(s, buildGroups(s, areas()), 1)
-    expect(buildGroups(s, areas()).find((x) => x.members.includes(1))!.members).toEqual([1])
-    s = mergeManual({ ...s, threshold: 0 }, 6, 7)
-    const g = buildGroups(s, areas())
-    expect(g.find((x) => x.members.includes(6))!.members).toEqual([6, 7])
-    sol = solve(s, areas())
-    expect(sol.recipes[6]).toEqual(sol.recipes[7])
-    s = unmerge(s, g, 6)
-    expect(buildGroups(s, areas()).find((x) => x.members.includes(6))!.members).toEqual([6])
-  })
-})
+    let s = { ...st(), threshold: 4 };
+    let sol = solve(s, areas());
+    expect(sol.recipes[1]).toEqual(sol.recipes[2]);
+    s = { ...s, recipes: sol.recipes };
+    s = unmerge(s, buildGroups(s, areas()), 1);
+    expect(
+      buildGroups(s, areas()).find((x) => x.members.includes(1))!.members,
+    ).toEqual([1]);
+    s = mergeManual({ ...s, threshold: 0 }, 6, 7);
+    const g = buildGroups(s, areas());
+    expect(g.find((x) => x.members.includes(6))!.members).toEqual([6, 7]);
+    sol = solve(s, areas());
+    expect(sol.recipes[6]).toEqual(sol.recipes[7]);
+    s = unmerge(s, g, 6);
+    expect(
+      buildGroups(s, areas()).find((x) => x.members.includes(6))!.members,
+    ).toEqual([6]);
+  });
+});
 
 describe('capped selection', () => {
-  const base = solve(st(), areas(), {}, { force: true })
+  const base = solve(st(), areas(), {}, { force: true });
   it('uncapped solution uses several mixes', () => {
-    expect(base.mixedCount).toBeGreaterThan(3)
-  })
+    expect(base.mixedCount).toBeGreaterThan(3);
+  });
   for (const cap of [0, 1, 2, 3, 5]) {
     it(`cap ${cap}: respects the cap and never beats the uncapped optimum`, () => {
-      const r = solve({ ...st(), cap }, areas())
-      expect(r.mixedCount).toBeLessThanOrEqual(cap)
-      expect(r.cost).toBeGreaterThanOrEqual(r.uncappedCost - 1e-9)
-      expect(r.cost).toBeGreaterThanOrEqual(base.cost - 1e-6 - 0 * 1) // free choice can only be better
-    })
+      const r = solve({ ...st(), cap }, areas());
+      expect(r.mixedCount).toBeLessThanOrEqual(cap);
+      expect(r.cost).toBeGreaterThanOrEqual(r.uncappedCost - 1e-9);
+      expect(r.cost).toBeGreaterThanOrEqual(base.cost - 1e-6 - 0 * 1); // free choice can only be better
+    });
   }
   it('cost decreases (weakly) as the cap grows', () => {
-    const c = [0, 2, 4, 8].map((cap) => solve({ ...st(), cap }, areas()).cost)
-    for (let i = 1; i < c.length; i++) expect(c[i]).toBeLessThanOrEqual(c[i - 1] + 1e-6)
-  })
+    const c = [0, 2, 4, 8].map((cap) => solve({ ...st(), cap }, areas()).cost);
+    for (let i = 1; i < c.length; i++)
+      expect(c[i]).toBeLessThanOrEqual(c[i - 1] + 1e-6);
+  });
   it('cap above the number of mixes leaves the normal optimizer result', () => {
-    const r = solve({ ...st(), cap: MAX_CAP }, areas())
-    expect(r.recipes[5]).toEqual(optimizeColor(TARGETS[5]).best.recipe)
-  })
+    const r = solve({ ...st(), cap: MAX_CAP }, areas());
+    expect(r.recipes[5]).toEqual(optimizeColor(TARGETS[5]).best.recipe);
+  });
   it('locked recipes count toward the cap and are kept', () => {
-    let s: PaletteState = { ...st(), cap: 2 }
-    const locked = { slots: [1, 2, 3], ratios: [0.3, 0.3, 0.4] }
-    s = { ...s, recipes: { ...s.recipes, 8: locked } }
-    s = toggleLock(s, buildGroups(s, areas()), 8)
-    const r = solve(s, areas())
-    expect(r.recipes[8]).toEqual(locked)
-    expect(distinctMixed(Object.values(r.recipes)).length).toBeLessThanOrEqual(2)
-  })
-})
+    let s: PaletteState = { ...st(), cap: 2 };
+    const locked = { slots: [1, 2, 3], ratios: [0.3, 0.3, 0.4] };
+    s = { ...s, recipes: { ...s.recipes, 8: locked } };
+    s = toggleLock(s, buildGroups(s, areas()), 8);
+    const r = solve(s, areas());
+    expect(r.recipes[8]).toEqual(locked);
+    expect(distinctMixed(Object.values(r.recipes)).length).toBeLessThanOrEqual(
+      2,
+    );
+  });
+});
 
 describe('lock and swap', () => {
   it('re-optimize skips locked groups; swap exchanges recipes and locks both', () => {
-    let s = st()
-    s = { ...s, recipes: solve(s, areas()).recipes }
-    const [r1, r5] = [s.recipes[1], s.recipes[5]]
-    s = swapRecipes(s, buildGroups(s, areas()), 1, 5)
-    expect(s.recipes[1]).toEqual(r5)
-    expect(s.recipes[5]).toEqual(r1)
-    const again = solve(s, areas(), {}, { force: true })
-    expect(again.recipes[1]).toEqual(r5)
-    expect(again.recipes[5]).toEqual(r1)
-    expect(again.recipes[3]).toEqual(optimizeColor(TARGETS[3]).best.recipe)
-    expect(assignmentFor(1, again.recipes[1]).recipe).toEqual(r5)
-  })
-})
+    let s = st();
+    s = { ...s, recipes: solve(s, areas()).recipes };
+    const [r1, r5] = [s.recipes[1], s.recipes[5]];
+    s = swapRecipes(s, buildGroups(s, areas()), 1, 5);
+    expect(s.recipes[1]).toEqual(r5);
+    expect(s.recipes[5]).toEqual(r1);
+    const again = solve(s, areas(), {}, { force: true });
+    expect(again.recipes[1]).toEqual(r5);
+    expect(again.recipes[5]).toEqual(r1);
+    expect(again.recipes[3]).toEqual(optimizeColor(TARGETS[3]).best.recipe);
+    expect(assignmentFor(1, again.recipes[1]).recipe).toEqual(r5);
+  });
+});
