@@ -1,5 +1,5 @@
 import tableJson from '../assets/recipes.json'
-import { deltaE00, hexToLab, linToHex, linToLab, type Lab, type RGB } from './color'
+import { deltaE00, hexToLab, labToLin, linToHex, linToLab, type Lab, type RGB } from './color'
 import type { ColorAssignment, Recipe } from './types'
 
 interface TableRecipe { c: number[]; r: number[]; lin: number[][] }
@@ -15,7 +15,20 @@ export const FILAMENTS = table.filaments
 export const OUT_OF_REACH = 6
 const BLACK_SLOT = 4
 
-interface Entry { recipe: Recipe; lin: RGB[]; lab90: Lab; black: number; colored: boolean }
+interface Entry { recipe: Recipe; key: string; lin: RGB[]; lab90: Lab; black: number; colored: boolean }
+
+/** Stable identity of a recipe: physical slots and ratios. */
+export const recipeKey = (r: Recipe): string => r.slots.join('+') + '@' + r.ratios.map((x) => x.toFixed(4)).join('/')
+
+/**
+ * Hook for by-eye corrections (see corrections.ts): returns the Lab delta (observed - predicted at 90 deg)
+ * for a recipe key, or undefined when the recipe is not corrected. Applied at every angle.
+ */
+let deltaHook: (key: string) => Lab | undefined = () => undefined
+export function setLabDeltaHook(fn: ((key: string) => Lab | undefined) | null): void {
+  deltaHook = fn ?? (() => undefined)
+}
+const addDelta = (lab: Lab, d: Lab | undefined): Lab => (d ? [lab[0] + d[0], lab[1] + d[1], lab[2] + d[2]] : lab)
 
 // angles descending in table (90..10); keep ascending arrays for interpolation
 const angles = [...table.angles_deg].reverse()
@@ -24,6 +37,7 @@ const entries: Entry[] = table.recipes.map((t) => {
   const bi = t.c.indexOf(BLACK_SLOT)
   return {
     recipe: { slots: t.c.slice(), ratios: t.r.slice() },
+    key: recipeKey({ slots: t.c, ratios: t.r }),
     lin,
     lab90: linToLab(lin[lin.length - 1]),
     black: bi >= 0 ? t.r[bi] : 0,
@@ -40,19 +54,50 @@ function interp(lin: RGB[], angleDeg: number): RGB {
   return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]
 }
 
+const byKey = new Map(entries.map((e) => [e.key, e]))
+export const recipeFromKey = (key: string): Recipe | undefined => byKey.get(key)?.recipe
+export const hasRecipe = (r: Recipe): boolean => byKey.has(recipeKey(r))
+
 const sameRecipe = (a: Recipe, b: Recipe) =>
   a.slots.length === b.slots.length &&
   a.slots.every((s, i) => s === b.slots[i] && Math.abs(a.ratios[i] - b.ratios[i]) < 1e-6)
 
 function find(recipe: Recipe): Entry | undefined {
-  return entries.find((e) => sameRecipe(e.recipe, recipe))
+  const e = byKey.get(recipeKey(recipe))
+  return e && sameRecipe(e.recipe, recipe) ? e : entries.find((x) => sameRecipe(x.recipe, recipe))
+}
+
+/** Uncorrected table prediction (linear sRGB) at a surface angle. */
+export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
+  const e = find(recipe)
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe))
+  return interp(e.lin, effectiveAngle(angleDeg))
+}
+
+/** Effective Lab of an entry at 90 deg (observed correction applied). */
+const effLab90 = (e: Entry): Lab => addDelta(e.lab90, deltaHook(e.key))
+
+/** Effective (corrected) Lab at 90 deg for a recipe. */
+export function recipeLab(recipe: Recipe): Lab {
+  return linToLab(predictedLin(recipe, 90))
+}
+
+/** All table recipes allowed under the black rules, with their effective Lab. */
+export function candidateRecipes(params: Partial<OptimizerParams> = {}): { recipe: Recipe; lab: Lab }[] {
+  const { maxBlack, blackInColors } = { ...DEFAULT_PARAMS, ...params }
+  return entries
+    .filter((e) => !(e.black > 0 && e.colored && (!blackInColors || e.black > maxBlack + 1e-9)))
+    .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }))
 }
 
 /** Predicted linear-light sRGB of a recipe at a surface angle (deg from horizontal, clamped to [10,90]). */
 export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe)
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe))
-  return interp(e.lin, effectiveAngle(angleDeg))
+  const lin = interp(e.lin, effectiveAngle(angleDeg))
+  const d = deltaHook(e.key)
+  if (!d) return lin
+  return labToLin(addDelta(linToLab(lin), d))
 }
 
 // Calibration check (Dec 2026): 45° roofs looked the same color as vertical walls, although the
@@ -82,7 +127,7 @@ export function optimizeColor(targetHex: string, params: Partial<OptimizerParams
   const { maxBlack, simplicityPenalty, blackInColors } = { ...DEFAULT_PARAMS, ...params }
   const target = hexToLab(targetHex)
   const scored = entries.map((e) => {
-    const de = deltaE00(target, e.lab90)
+    const de = deltaE00(target, effLab90(e))
     const cost = de + simplicityPenalty * (e.recipe.slots.length - 1) + (e.black > 0 && e.colored && (!blackInColors || e.black > maxBlack + 1e-9) ? 1e3 : 0)
     return { e, de, cost }
   })
@@ -90,10 +135,10 @@ export function optimizeColor(targetHex: string, params: Partial<OptimizerParams
   const picked: typeof scored = []
   for (const s of scored) {
     if (picked.length >= 12) break
-    if (picked.every((p) => deltaE00(p.e.lab90, s.e.lab90) >= 0.75)) picked.push(s)
+    if (picked.every((p) => deltaE00(effLab90(p.e), effLab90(s.e)) >= 0.75)) picked.push(s)
   }
   const out: Scored[] = picked.map((s) => ({
-    recipe: s.e.recipe, cost: s.cost, de: s.de, previewHex: linToHex(s.e.lin[s.e.lin.length - 1]),
+    recipe: s.e.recipe, cost: s.cost, de: s.de, previewHex: linToHex(predictedLin(s.e.recipe, 90)),
   }))
   return { best: out[0], alternatives: out, outOfReach: out[0].de > OUT_OF_REACH }
 }

@@ -94,3 +94,26 @@ export function deltaE00(l1: Lab, l2: Lab): number {
     Math.pow(dLp / Sl, 2) + Math.pow(dCp / Sc, 2) + Math.pow(dHp / Sh, 2) + Rt * (dCp / Sc) * (dHp / Sh),
   )
 }
+
+const finv = (t: number) => (t * t * t > EPS ? t * t * t : (116 * t - 16) / KAPPA)
+
+export function labToXyz([L, a, b]: Lab): RGB {
+  const fy = (L + 16) / 116
+  const fx = fy + a / 500
+  const fz = fy - b / 200
+  return [finv(fx) * WHITE[0], (L > KAPPA * EPS ? Math.pow(fy, 3) : L / KAPPA) * WHITE[1], finv(fz) * WHITE[2]]
+}
+
+/** Lab -> linear sRGB, clipped to [0,1]. */
+export function labToLin(lab: Lab): RGB {
+  const [x, y, z] = labToXyz(lab)
+  const c = (v: number) => Math.min(1, Math.max(0, v))
+  return [
+    c(3.2404542 * x - 1.5371385 * y - 0.4985314 * z),
+    c(-0.969266 * x + 1.8760108 * y + 0.041556 * z),
+    c(0.0556434 * x - 0.2040259 * y + 1.0572252 * z),
+  ]
+}
+export function labToHex(lab: Lab): string {
+  return linToHex(labToLin(lab))
+}

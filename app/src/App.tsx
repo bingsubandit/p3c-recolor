@@ -1,23 +1,30 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import './App.css'
 import { PalettePanel, type Row } from './components/PalettePanel'
+import { Section } from './components/Section'
+import { StripDialog } from './components/StripDialog'
+import * as Corr from './lib/corrections'
+import { saveFile } from './lib/download'
+import {
+  MAX_CAP, buildGroups, emptyState, groupDe, mergeManual, setRecipe, setTarget, solve, summarize, surfaceAreas, swapRecipes, toggleLock, unmerge,
+  type PaletteState,
+} from './lib/palette'
 import { Viewer, type ViewMode } from './components/Viewer'
 import { DEFAULT_CONVERT, convertSource, exportP3C, extOf, isSupportedName, isTexturedName, load, loadSource, usingStub, type InputFile, type SourceMesh } from './lib/io'
 import { makeStubModel } from './lib/stubModel'
 import {
-  DEFAULT_PARAMS, TABLE_VERSION, assignmentFor, deltaToHex, optimizeColor, type OptimizerParams,
+  DEFAULT_PARAMS, TABLE_VERSION, assignmentFor, type OptimizerParams,
 } from './lib/optimizer'
-import type { ColorAssignment, LoadedModel, Recipe } from './lib/types'
+import type { ColorAssignment, LoadedModel } from './lib/types'
 
-interface RowState { target: string; recipe: Recipe }
+const areasOf = (m: LoadedModel) => surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1)
 
-function optimizeRows(model: LoadedModel, params: OptimizerParams, targets?: Record<number, string>): Record<number, RowState> {
-  const out: Record<number, RowState> = {}
-  for (const e of model.usedExtruders) {
-    const target = targets?.[e] ?? model.sourcePalette[e - 1] ?? '#808080'
-    out[e] = { target, recipe: optimizeColor(target, params).best.recipe }
-  }
-  return out
+/** Fresh palette state for a model; keeps merge threshold / cap from `keep`. */
+function initPalette(m: LoadedModel, params: OptimizerParams, keep?: PaletteState): PaletteState {
+  const targets: Record<number, string> = {}
+  for (const e of m.usedExtruders) targets[e] = m.sourcePalette[e - 1] ?? '#808080'
+  const base = { ...emptyState(m.usedExtruders, targets), threshold: keep?.threshold ?? 0, cap: keep?.cap ?? null }
+  return { ...base, recipes: solve(base, areasOf(m), params, { force: true }).recipes }
 }
 
 const ACCEPT = '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.png,.jpg,.jpeg,.webp,.bmp'
@@ -29,7 +36,12 @@ interface TexInfo { leaves: number; tris: number; warnings: string[] }
 export default function App() {
   const [model, setModel] = useState<LoadedModel | null>(null)
   const [name, setName] = useState('model')
-  const [rows, setRows] = useState<Record<number, RowState>>({})
+  const [pal, setPal] = useState<PaletteState>(() => emptyState([], {}))
+  const [selected, setSelected] = useState<number[]>([])
+  const [showStrip, setShowStrip] = useState(false)
+  const [info, setInfo] = useState<string | null>(null)
+  const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion)
+  const corrFile = useRef<HTMLInputElement>(null)
   const [mode, setMode] = useState<ViewMode>('predicted')
   const [params, setParams] = useState<OptimizerParams>(DEFAULT_PARAMS)
   const [busy, setBusy] = useState(false)
@@ -45,7 +57,8 @@ export default function App() {
   const setLoaded = useCallback((m: LoadedModel, n: string) => {
     setModel(m)
     setName(n.replace(/\.\w+$/i, ''))
-    setRows(optimizeRows(m, DEFAULT_PARAMS))
+    setPal(initPalette(m, DEFAULT_PARAMS))
+    setSelected([])
     setParams(DEFAULT_PARAMS)
   }, [])
 
@@ -64,7 +77,7 @@ export default function App() {
       const r = convertSource(src, p)
       if (seq !== texSeq.current) return
       if (n !== undefined) setLoaded(r.model, n)
-      else { setModel(r.model); setRows(optimizeRows(r.model, params)) }
+      else { setModel(r.model); setPal((p) => initPalette(r.model, params, p)); setSelected([]) }
       setTexInfo({ leaves: r.stats.leaves, tris: r.stats.sourceTris, warnings: src.warnings })
     } catch (e) { setError(`Could not process model: ${(e as Error).message}`) }
     finally { if (seq === texSeq.current) setProcessing(false) }
@@ -116,38 +129,43 @@ export default function App() {
     if (new URLSearchParams(location.search).has('stub')) setLoaded(makeStubModel(), 'stub_model.3mf')
   }, [setLoaded])
 
-  const reoptimizeAll = (p: OptimizerParams) => setRows((r) => optimizeRows(model!, p, Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.target]))))
+  const areas = useMemo(() => (model ? areasOf(model) : {}), [model])
+  const groups = useMemo(() => buildGroups(pal, areas), [pal, areas])
+
+  /** Apply a new palette state and (re)solve the groups that need a recipe. */
+  const apply = (next: PaletteState, force = false) => setPal({ ...next, recipes: solve(next, areas, params, { force }).recipes })
+  const reoptimizeAll = () => apply(pal, true)
 
   const rowList: Row[] = useMemo(
-    () => Object.entries(rows).map(([k, v]) => {
-      const a = assignmentFor(+k, v.recipe)
-      return { sourceExtruder: +k, target: v.target, recipe: v.recipe, previewHex: a.previewHex, de: deltaToHex(v.target, v.recipe) }
-    }).sort((a, b) => a.sourceExtruder - b.sourceExtruder),
-    [rows],
+    () => groups.map((g) => {
+      const recipe = pal.recipes[g.id]
+      return {
+        id: g.id, members: g.members, area: g.area, target: g.target, recipe, locked: g.locked,
+        previewHex: assignmentFor(g.id, recipe).previewHex, de: groupDe(g, pal, areas, recipe),
+      }
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, pal, areas, corrVersion],
   )
-  const assignments: ColorAssignment[] = useMemo(() => rowList.map((r) => assignmentFor(r.sourceExtruder, r.recipe)), [rowList])
+  const assignments: ColorAssignment[] = useMemo(
+    () => groups.flatMap((g) => g.members.map((e) => assignmentFor(e, pal.recipes[e]))).sort((a, b) => a.sourceExtruder - b.sourceExtruder),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, pal, corrVersion],
+  )
+  const summary = useMemo(
+    () => (model ? summarize(pal, areas, params) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pal, areas, params.blackInColors, params.maxBlack, model, corrVersion],
+  )
+  const select = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s.slice(-1), id]))
 
   const doExport = async () => {
     if (!model) return
     setError(null)
     try {
       const bytes = await exportP3C(model, assignments)
-      const blob = new Blob([bytes as BlobPart], { type: 'model/3mf' })
-      // Inside a claude.ai artifact, downloads go through the platform's save capability,
-      // which does not allow the .3mf extension: save as .3mf.zip and ask the user to rename.
-      const host = (window as unknown as { claude?: { use: (n: string) => Promise<unknown> } }).claude
-      if (host) {
-        const dl = (await host.use('downloads')) as { save: (r: { filename: string; data: Blob }) => Promise<unknown> } | null
-        if (dl) {
-          await dl.save({ filename: `${name}_P3C.3mf.zip`, data: blob })
-          setError('Saved. Rename the file to end in .3mf (remove ".zip"), then open it in Bambu Studio.')
-          return
-        }
-      }
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url; a.download = `${name}_P3C.3mf`; a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 5000)
+      const r = await saveFile(`${name}_P3C.3mf`, bytes, 'model/3mf')
+      if (r.note) setError(r.note)
     } catch (e) { const er = e as { message?: string; code?: string }; setError(er.code === 'declined' ? 'Export cancelled.' : `Export failed: ${er.message ?? String(e)}`) }
   }
 
@@ -187,49 +205,111 @@ export default function App() {
           {error && <div className="error">{error}</div>}
           {model ? (
             <>
-              <div className="panel">
-                <h2>Colors</h2>
-                <PalettePanel rows={rowList} params={params}
-                  onPick={(e, recipe) => setRows((r) => ({ ...r, [e]: { ...r[e], recipe } }))}
-                  onTarget={(e, hex) => setRows((r) => ({ ...r, [e]: { target: hex, recipe: optimizeColor(hex, params).best.recipe } }))} />
-              </div>
+              <Section title="Colors" defaultOpen aside={summary && `${groups.length} colors · ${summary.mixedCount} mixes`}>
+                <PalettePanel rows={rowList} params={params} selected={selected} onSelect={select}
+                  onPick={(id, recipe) => setPal(setRecipe(pal, groups, id, recipe))}
+                  onTarget={(id, hex) => {
+                    const g = groups.find((x) => x.id === id)!
+                    let n = pal
+                    for (const e of g.members) n = setTarget(n, e, hex)
+                    // clear the group's recipes so it is re-optimized for the new target
+                    const recipes = { ...n.recipes }
+                    for (const e of g.members) delete recipes[e]
+                    apply({ ...n, recipes })
+                  }}
+                  onLock={(id) => setPal(toggleLock(pal, groups, id))}
+                  onUnmerge={(id) => { setSelected([]); setPal(unmerge(pal, groups, id)) }} />
+                <div className="actions wrap">
+                  <button className="ghost small" disabled={selected.length !== 2}
+                    onClick={() => { apply(mergeManual(pal, selected[0], selected[1])); setSelected([]) }}>Merge selected</button>
+                  <button className="ghost small" disabled={selected.length !== 2}
+                    onClick={() => { setPal(swapRecipes(pal, groups, selected[0], selected[1])); setSelected([]) }}>Swap recipes</button>
+                </div>
+                <p className="note">Tick two rows to merge them or swap their recipes. Click a row for alternatives, lock and print adjustment.</p>
+              </Section>
+              <Section title="Merge and limit" defaultOpen aside={pal.threshold > 0 || pal.cap !== null ? 'active' : undefined}>
+                <div className="controls">
+                  <label>Merge colors closer than ΔE: <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
+                    <input type="range" min={0} max={20} step={0.5} value={pal.threshold} aria-label="Merge colors closer than ΔE"
+                      onChange={(e) => apply({ ...pal, threshold: +e.target.value })} />
+                  </label>
+                  <label>Max mixed filaments
+                    <span className="inline">
+                      <input type="number" min={0} max={MAX_CAP} step={1} placeholder="no cap" value={pal.cap ?? ''} aria-label="Max mixed filaments"
+                        onChange={(e) => {
+                          const v = e.target.value
+                          apply({ ...pal, cap: v === '' ? null : Math.max(0, Math.min(MAX_CAP, Math.floor(+v))) })
+                        }} />
+                      {pal.cap !== null && <button className="ghost small" onClick={() => apply({ ...pal, cap: null })}>No cap</button>}
+                    </span>
+                  </label>
+                  {summary && (
+                    <p className="note cost">
+                      {summary.mixedCount} mixed filament{summary.mixedCount === 1 ? '' : 's'}{pal.cap !== null && summary.mixedCount > pal.cap ? ` (over the cap of ${pal.cap}; locked or hand-picked colors)` : ''}.
+                      {' '}Total area-weighted ΔE00: <b>{summary.cost.toFixed(2)}</b>
+                      {summary.cost - summary.uncappedCost > 0.005 && <> (best possible {summary.uncappedCost.toFixed(2)})</>}
+                    </p>
+                  )}
+                </div>
+              </Section>
               {source && (
-                <div className="panel controls">
-                  <h2>Textured model</h2>
-                  <label>Size (longest side, mm)
-                    <input type="number" min={5} max={250} step={1} value={tex.sizeMm}
-                      onChange={(e) => { const v = +e.target.value; if (v >= 5 && v <= 250) setTex({ ...tex, sizeMm: v }) }} />
-                  </label>
-                  <label>Palette colors: <b>{tex.paletteSize}</b>
-                    <input type="range" min={2} max={16} step={1} value={tex.paletteSize}
-                      onChange={(e) => setTex({ ...tex, paletteSize: +e.target.value })} />
-                  </label>
-                  {texInfo && <p className="note">{texInfo.tris.toLocaleString()} triangles, {texInfo.leaves.toLocaleString()} painted facets{processing ? ' (updating…)' : ''}</p>}
-                  {texInfo?.warnings.map((w, i) => <p key={i} className="note">{w}</p>)}
-                </div>
+                <Section title="Textured model" defaultOpen>
+                  <div className="controls">
+                    <label>Size (longest side, mm)
+                      <input type="number" min={5} max={250} step={1} value={tex.sizeMm}
+                        onChange={(e) => { const v = +e.target.value; if (v >= 5 && v <= 250) setTex({ ...tex, sizeMm: v }) }} />
+                    </label>
+                    <label>Palette colors: <b>{tex.paletteSize}</b>
+                      <input type="range" min={2} max={16} step={1} value={tex.paletteSize}
+                        onChange={(e) => setTex({ ...tex, paletteSize: +e.target.value })} />
+                    </label>
+                    {texInfo && <p className="note">{texInfo.tris.toLocaleString()} triangles, {texInfo.leaves.toLocaleString()} painted facets{processing ? ' (updating…)' : ''}</p>}
+                    {texInfo?.warnings.map((w, i) => <p key={i} className="note">{w}</p>)}
+                  </div>
+                </Section>
               )}
-              <div className="panel controls">
-                <label className="check">
-                  <input type="checkbox" checked={params.blackInColors}
-                    onChange={(e) => setParams({ ...params, blackInColors: e.target.checked })} />
-                  Allow black in colored mixes <span className="hint">(less accurate; black is always used for grays)</span>
-                </label>
-                {params.blackInColors && (
-                  <label>Max black in colors: <b>{Math.round(params.maxBlack * 100)}%</b>
-                    <input type="range" min={0} max={20} step={1} value={Math.round(params.maxBlack * 100)}
-                      onChange={(e) => setParams({ ...params, maxBlack: +e.target.value / 100 })} />
+              <Section title="Optimizer">
+                <div className="controls">
+                  <label className="check">
+                    <input type="checkbox" checked={params.blackInColors}
+                      onChange={(e) => setParams({ ...params, blackInColors: e.target.checked })} />
+                    Allow black in colored mixes <span className="hint">(less accurate; black is always used for grays)</span>
                   </label>
-                )}
-                <label>
-                  <span className="two"><span>Fewer filament switches</span><span>Closer color</span></span>
-                  <input type="range" min={0} max={6} step={0.25} value={6 - params.simplicityPenalty}
-                    onChange={(e) => setParams({ ...params, simplicityPenalty: 6 - +e.target.value })} />
-                </label>
-                <div className="actions">
-                  <button onClick={() => reoptimizeAll(params)}>Re-optimize all</button>
-                  <button className="ghost" onClick={() => { texSeq.current++; setModel(null); setRows({}); setSource(null); setTexInfo(null); setProcessing(false) }}>Close model</button>
+                  {params.blackInColors && (
+                    <label>Max black in colors: <b>{Math.round(params.maxBlack * 100)}%</b>
+                      <input type="range" min={0} max={20} step={1} value={Math.round(params.maxBlack * 100)}
+                        onChange={(e) => setParams({ ...params, maxBlack: +e.target.value / 100 })} />
+                    </label>
+                  )}
+                  <label>
+                    <span className="two"><span>Fewer filament switches</span><span>Closer color</span></span>
+                    <input type="range" min={0} max={6} step={0.25} value={6 - params.simplicityPenalty}
+                      onChange={(e) => setParams({ ...params, simplicityPenalty: 6 - +e.target.value })} />
+                  </label>
+                  <div className="actions">
+                    <button onClick={reoptimizeAll}>Re-optimize all</button>
+                    <button className="ghost" onClick={() => { texSeq.current++; setModel(null); setPal(emptyState([], {})); setSelected([]); setSource(null); setTexInfo(null); setProcessing(false) }}>Close model</button>
+                  </div>
+                  <p className="note">Locked colors are skipped.</p>
                 </div>
-              </div>
+              </Section>
+              <Section title="Print check" aside={Corr.count() ? `${Corr.count()} corrected` : undefined}>
+                <button className="ghost" onClick={() => setShowStrip(true)}>Print palette strip</button>
+                <p className="note">Print a small strip with one nub per recipe, compare it with the preview, then use "Adjust to print" in a color row to record what you actually see. Re-optimize then compensates.</p>
+                <div className="actions wrap">
+                  <button className="ghost small" disabled={!Corr.count()} onClick={async () => {
+                    try { const r = await saveFile(`${name}_corrections.json`, Corr.exportJSON(), 'application/json'); setInfo(r.note ?? `Saved ${r.filename}.`) } catch (e) { setError(`Export failed: ${(e as Error).message}`) }
+                  }}>Export corrections</button>
+                  <button className="ghost small" onClick={() => corrFile.current?.click()}>Import corrections</button>
+                  <button className="ghost small" disabled={!Corr.count()} onClick={() => { Corr.clearAll(); setInfo('All corrections reset.') }}>Reset all</button>
+                </div>
+                {info && <p className="note">{info}</p>}
+                <input ref={corrFile} type="file" accept=".json,application/json" hidden onChange={async (e) => {
+                  const f = e.target.files?.[0]; e.target.value = ''
+                  if (!f) return
+                  try { setInfo(`Imported ${Corr.importJSON(await f.text())} corrections.`) } catch (er) { setError(`Could not import corrections: ${(er as Error).message}`) }
+                }} />
+              </Section>
               <div className="panel">
                 <button className="primary" onClick={() => void doExport()}>Export {name}_P3C.3mf</button>
                 <p className="note">Open in Bambu Studio with the P3C profile. Mixed filaments are set up automatically.</p>
@@ -240,6 +320,7 @@ export default function App() {
           )}
         </aside>
       </main>
+      {showStrip && <StripDialog assignments={assignments} name={name} onClose={() => setShowStrip(false)} />}
       <footer>
         Color table {TABLE_VERSION}. Predictions assume 3+ walls and the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).
       </footer>

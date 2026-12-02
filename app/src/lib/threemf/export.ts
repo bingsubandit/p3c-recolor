@@ -3,6 +3,7 @@ import type { ColorAssignment, ExportFn } from '../types';
 import template from '../../assets/p3c_project_settings.json';
 import type { RawModel } from './load';
 import { remapPaintString } from './paint';
+import { recipeKey } from '../optimizer';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import sliceInfo from '../../assets/p3c_template/slice_info.config?raw';
@@ -33,11 +34,18 @@ export function planSlots(assignments: ColorAssignment[]): SlotPlan {
   const sorted = [...byExt.values()].sort((a, b) => a.sourceExtruder - b.sourceExtruder);
   const map = new Map<number, number>();
   const mixed: ColorAssignment[] = [];
+  const slotOfKey = new Map<string, number>(); // identical recipes (merged colors) share one mixed slot
   for (const a of sorted) {
     if (a.recipe.slots.length === 1) map.set(a.sourceExtruder, a.recipe.slots[0]);
     else {
-      mixed.push(a);
-      map.set(a.sourceExtruder, N_PHYS + mixed.length);
+      const k = recipeKey(a.recipe);
+      let slot = slotOfKey.get(k);
+      if (slot === undefined) {
+        mixed.push(a);
+        slot = N_PHYS + mixed.length;
+        slotOfKey.set(k, slot);
+      }
+      map.set(a.sourceExtruder, slot);
     }
   }
   return { map, mixed, total: N_PHYS + mixed.length };
