@@ -119,6 +119,29 @@ describe('3mf without paint data', () => {
     ]);
     expect((await load(out)).usedExtruders).toEqual([4]);
   });
+
+  it('keeps the extruder mapping when model_settings.config is missing', async () => {
+    const z = await JSZip.loadAsync(fixtureBytes('unpainted_cube.3mf'));
+    z.remove('Metadata/model_settings.config');
+    const m = await load(await z.generateAsync({ type: 'uint8array' }));
+    const out = await exportP3C(m, [
+      assignmentFor(1, { slots: [4], ratios: [1] }),
+    ]);
+    expect((await load(out)).usedExtruders).toEqual([4]);
+  });
+});
+
+describe('model_settings parsing', () => {
+  it('recognizes self-closing parts', () => {
+    const s = parseModelSettings(
+      '<config><object id="1"><metadata key="extruder" value="2"/>' +
+        '<part id="1"/><part id="2"><metadata key="extruder" value="3"/></part></object></config>',
+    );
+    expect(s.get('1')).toEqual({
+      objExtruder: 2,
+      partExtruders: [undefined, 3],
+    });
+  });
 });
 
 describe('bad 3mf input', () => {

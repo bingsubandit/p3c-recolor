@@ -171,7 +171,7 @@ export function parseModelSettings(
     const head = firstPart < 0 ? body : body.slice(0, firstPart);
     const em = /<metadata key="extruder" value="(\d+)"/.exec(head);
     const parts: (number | undefined)[] = [];
-    const pre = /<part [\s\S]*?<\/part>/g;
+    const pre = /<part\b[^>]*\/>|<part\b[^>]*[^/]>[\s\S]*?<\/part>/g;
     let pm: RegExpExecArray | null;
     while ((pm = pre.exec(body))) {
       const pe = /<metadata key="extruder" value="(\d+)"/.exec(pm[0]);

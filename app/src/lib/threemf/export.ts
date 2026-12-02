@@ -226,6 +226,24 @@ export const exportP3C: ExportFn = async (model, assignments) => {
       },
     );
     zip.file('Metadata/model_settings.config', ms);
+  } else if (slotOf(1) !== 1) {
+    // No model_settings: objects default to extruder 1, so record the remapped slot explicitly.
+    const root = (await zip.file('3D/3dmodel.model')?.async('string')) ?? '';
+    const build = /<build\b[\s\S]*?<\/build>/.exec(root)?.[0] ?? '';
+    const ids = [
+      ...new Set([...build.matchAll(/objectid="([^"]*)"/g)].map((x) => x[1])),
+    ];
+    const slot = slotOf(1) || WHITE_SLOT;
+    const objs = ids
+      .map(
+        (id) =>
+          `  <object id="${id}">\n    <metadata key="extruder" value="${slot}"/>\n  </object>\n`,
+      )
+      .join('');
+    zip.file(
+      'Metadata/model_settings.config',
+      `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${objs}</config>\n`,
+    );
   }
 
   // 4. slicer version in the root model
