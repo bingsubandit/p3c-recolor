@@ -12,8 +12,10 @@ export default defineConfig({
       include: ['src/lib/**/*.ts'],
       exclude: [
         'src/lib/**/*.test.ts',
-        // owned by the calibration feature; its tests are slow and not part of this coverage gate
+        // Monte Carlo light model + calibration: slow under coverage instrumentation, so their
+        // tests run in a separate uninstrumented step (npm run test:mc) and are not part of this gate
         'src/lib/calibration/**',
+        'src/lib/lightmodel/**',
         'src/lib/stubModel.ts',
         'src/lib/textured/testAssets.ts',
         'src/lib/textured/nodeImage.ts',
@@ -21,8 +23,8 @@ export default defineConfig({
       ],
       reporter: ['text-summary', 'text'],
       reportsDirectory: './coverage',
-      // set just under the measured values (92 / 79 / 91.5 / 92.8)
-      thresholds: { statements: 90, branches: 77, functions: 89, lines: 91 },
+      // set just under the measured values (94 / 82.6 / 93.5 / 94.8)
+      thresholds: { statements: 92, branches: 80, functions: 91, lines: 93 },
     },
   },
 });
