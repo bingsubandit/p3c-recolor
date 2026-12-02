@@ -60,7 +60,11 @@ function fitCore(
   const nF = model.filaments.length;
   const ch = [0, 1, 2].map((c) => channelArrays(model, c));
   const stacks = obs.map((o) =>
-    stack(o.slots, effectiveRatios(o.slots, o.ratios), model.layer),
+    stack(
+      o.slots,
+      effectiveRatios(o.slots, o.ratios, model.dark ?? [3], model.white ?? [4]),
+      model.layer,
+    ),
   );
   const labs = obs.map((o) => linToLab(o.measuredLin));
   const pred = obs.map(() => [0, 0, 0]);

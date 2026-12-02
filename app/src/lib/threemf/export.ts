@@ -1,34 +1,122 @@
 import JSZip from 'jszip';
 import type { ColorAssignment, ExportFn } from '../types';
-import template from '../../assets/p3c_project_settings.json';
 import type { RawModel } from './load';
 import { remapPaintString } from './paint';
 import { recipeKey } from '../optimizer';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
-import sliceInfo from '../../assets/p3c_template/slice_info.config?raw';
-import filamentSettings1 from '../../assets/p3c_template/filament_settings_1.config?raw';
-import filamentSettings2 from '../../assets/p3c_template/filament_settings_2.config?raw';
+import { getRoles } from '../optimizer';
+import {
+  P3C_PROFILE,
+  TEMPLATE_APPLICATION,
+  getActiveFilamentSet,
+  getActivePrinter,
+  templateOf,
+  type PrinterProfile,
+  type ProjectTemplate,
+  type Settings,
+} from '../printers';
+import type { FilamentSet } from '../filaments';
 
-/** Slicer version of the user's P3C template; written into slice_info and the model Application metadata. */
-export const TEMPLATE_APPLICATION = 'BambuStudio-02.09.02.62';
+export { TEMPLATE_APPLICATION };
 
-type Settings = Record<string, unknown>;
-
-const N_PHYS = 5;
-const WHITE_SLOT = 5;
-/** Template slot (1-based 6) whose values are copied for every mixed slot. */
-const TEMPLATE_MIXED = 5; // 0-based
+/**
+ * Settings without the filament_ prefix that still hold blocks of values per filament (a template with
+ * n filaments has k*n values). Everything starting with filament_ is treated the same way.
+ */
+const PER_FILAMENT_KEYS = new Set([
+  'activate_air_filtration',
+  'additional_cooling_fan_speed',
+  'additional_fan_full_speed_layer',
+  'chamber_temperatures',
+  'circle_compensation_speed',
+  'close_additional_fan_first_x_layers',
+  'close_fan_the_first_x_layers',
+  'close_optional_fan_first_x_layers',
+  'complete_print_exhaust_fan_speed',
+  'cool_plate_temp',
+  'cool_plate_temp_initial_layer',
+  'cooling_perimeter_transition_distance',
+  'cooling_slowdown_logic',
+  'counter_coef_1',
+  'counter_coef_2',
+  'counter_coef_3',
+  'counter_limit_max',
+  'counter_limit_min',
+  'default_filament_colour',
+  'diameter_limit',
+  'during_print_exhaust_fan_speed',
+  'effect_plate_temp',
+  'effect_plate_temp_initial_layer',
+  'enable_overhang_bridge_fan',
+  'enable_pressure_advance',
+  'eng_plate_temp',
+  'eng_plate_temp_initial_layer',
+  'fan_cooling_layer_time',
+  'fan_max_speed',
+  'fan_min_speed',
+  'fins_extrude_safe_temp',
+  'first_x_layer_fan_speed',
+  'first_x_layer_optional_fan_speed',
+  'first_x_layer_part_fan_speed',
+  'flush_volumes_vector',
+  'full_fan_speed_layer',
+  'hole_coef_1',
+  'hole_coef_2',
+  'hole_coef_3',
+  'hole_limit_max',
+  'hole_limit_min',
+  'hot_plate_temp',
+  'hot_plate_temp_initial_layer',
+  'impact_strength_z',
+  'ironing_fan_speed',
+  'long_retractions_when_ec',
+  'min_temperature_when_ec',
+  'no_slow_down_for_cooling_on_outwalls',
+  'nozzle_temperature',
+  'nozzle_temperature_initial_layer',
+  'nozzle_temperature_range_high',
+  'nozzle_temperature_range_low',
+  'optional_cooling_fan_speed',
+  'optional_fan_full_speed_layer',
+  'overhang_fan_speed',
+  'overhang_fan_threshold',
+  'overhang_threshold_participating_cooling',
+  'override_process_overhang_speed',
+  'pre_start_fan_time',
+  'pressure_advance',
+  'reduce_fan_stop_start_freq',
+  'required_nozzle_HRC',
+  'retraction_distances_when_ec',
+  'slow_down_for_layer_cooling',
+  'slow_down_layer_time',
+  'slow_down_min_speed',
+  'supertack_plate_temp',
+  'supertack_plate_temp_initial_layer',
+  'temperature_vitrification',
+  'textured_plate_temp',
+  'textured_plate_temp_initial_layer',
+  'volumetric_speed_coefficients',
+]);
 
 export interface SlotPlan {
   /** source extruder -> new slot (1-based) */
   map: Map<number, number>;
-  /** mixed assignments in slot order (slot = 6 + index) */
+  /** mixed assignments in slot order (slot = physical + 1 + index) */
   mixed: ColorAssignment[];
   total: number;
+  /** physical slots the plan was made for */
+  physical: number;
 }
 
-export function planSlots(assignments: ColorAssignment[]): SlotPlan {
+/** Physical slots of the active printer profile (5 for the built-in P3C). */
+export const activePhysicalSlots = (): number =>
+  getActivePrinter().physicalSlots;
+
+export function planSlots(
+  assignments: ColorAssignment[],
+  physical: number = activePhysicalSlots(),
+): SlotPlan {
   const byExt = new Map<number, ColorAssignment>();
   for (const a of assignments) byExt.set(a.sourceExtruder, a);
   const sorted = [...byExt.values()].sort(
@@ -45,21 +133,33 @@ export function planSlots(assignments: ColorAssignment[]): SlotPlan {
       let slot = slotOfKey.get(k);
       if (slot === undefined) {
         mixed.push(a);
-        slot = N_PHYS + mixed.length;
+        slot = physical + mixed.length;
         slotOfKey.set(k, slot);
       }
       map.set(a.sourceExtruder, slot);
     }
   }
-  return { map, mixed, total: N_PHYS + mixed.length };
+  return { map, mixed, total: physical + mixed.length, physical };
 }
 
-/** Build the P3C project_settings object resized to 5 + M filament slots. */
-export function buildP3CSettings(plan: SlotPlan): Settings {
-  const T = template as unknown as Settings;
+/** Project settings of `tpl` resized to `physical` + M filament slots (M = mixed slots of the plan). */
+export function buildProjectSettings(
+  tpl: ProjectTemplate,
+  plan: SlotPlan,
+  set?: FilamentSet,
+  legacy = false,
+): Settings {
+  const T = tpl.settings;
   const n = (T.filament_colour as string[]).length;
   const N = plan.total;
-  const tIdx = (i: number) => (i < N_PHYS ? i : TEMPLATE_MIXED);
+  const P = plan.physical;
+  // template filament whose values every mixed slot copies (the P3C template: its 6th, the first mixed one)
+  const mixedIdx = Math.min(P, n - 1);
+  const tIdx = (i: number) => (i < P ? Math.min(i, n - 1) : mixedIdx);
+  const perFilament = (k: string, v: unknown[]) =>
+    v.length >= n &&
+    v.length % n === 0 &&
+    (legacy || k.startsWith('filament_') || PER_FILAMENT_KEYS.has(k));
   const out: Settings = {};
 
   for (const [k, v] of Object.entries(T)) {
@@ -68,17 +168,24 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
       continue;
     }
     if (k === 'flush_volumes_matrix') {
+      if (v.length !== n * n) {
+        out[k] = v;
+        continue;
+      }
       const m: string[] = [];
       for (let i = 0; i < N; i++)
         for (let j = 0; j < N; j++) {
-          let ti = tIdx(i),
-            tj = tIdx(j);
-          // two different mixed slots: use a distinct mixed pair pattern, not the (0) diagonal
-          if (i !== j && ti === tj) tj = TEMPLATE_MIXED + 1;
-          m.push(v[ti * n + tj]);
+          const ti = tIdx(i);
+          let tj = tIdx(j);
+          // same template filament for two different slots: use another template pair, not the (0) diagonal
+          if (i !== j && ti === tj) tj = (ti + 1) % n;
+          m.push(i !== j && n === 1 ? '280' : v[ti * n + tj]);
         }
       out[k] = m;
-    } else if (k === 'different_settings_to_system' || k === 'inherits_group') {
+    } else if (
+      (k === 'different_settings_to_system' || k === 'inherits_group') &&
+      (legacy || v.length === n + 2)
+    ) {
       // [process, filament_1..n, printer]
       const f = v.slice(1, 1 + n);
       const o = [v[0]];
@@ -90,20 +197,16 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
       for (let i = 0; i < N; i++)
         for (let j = 0; j < b; j++) o.push(String(i + 1));
       out[k] = o;
-    } else if (v.length >= n && v.length % n === 0) {
-      const b = v.length / n;
-      const o: unknown[] = [];
-      for (let i = 0; i < N; i++)
-        o.push(...v.slice(tIdx(i) * b, (tIdx(i) + 1) * b));
-      out[k] = o;
     } else if (
       v.length > 0 &&
+      (legacy ? !(v.length >= n && v.length % n === 0) : true) &&
       v.every(
         (s) =>
           typeof s === 'string' &&
           /^[A-Za-z_]+:[-\d.,]+$/.test(s) &&
           s.split(':')[1].split(',').length === n,
-      )
+      ) &&
+      (legacy || k.startsWith('filament_'))
     ) {
       // e.g. filament_dev_value_count: "name:v,v,v..." with one value per filament
       out[k] = v.map((s: string) => {
@@ -113,11 +216,39 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
         for (let i = 0; i < N; i++) o.push(vals[tIdx(i)]);
         return name + ':' + o.join(',');
       });
+    } else if (perFilament(k, v)) {
+      const b = v.length / n;
+      const o: unknown[] = [];
+      for (let i = 0; i < N; i++)
+        o.push(...v.slice(tIdx(i) * b, (tIdx(i) + 1) * b));
+      out[k] = o;
     } else out[k] = v;
   }
 
+  // physical slots show the set's colors
+  if (set)
+    set.filaments.forEach((f, i) => {
+      if (i >= P) return;
+      for (const key of ['filament_colour', 'filament_multi_colour'])
+        if (Array.isArray(out[key]))
+          (out[key] as string[])[i] = f.hex.toUpperCase();
+    });
+  // a Bambu Studio without mixed-filament support has no such keys: create them
+  for (const [key, def] of [
+    ['filament_is_mixed', '0'],
+    ['filament_mixed_components', ''],
+    ['filament_mixed_sublayer_ratios', ''],
+    ['filament_multi_colour', ''],
+  ] as const)
+    if (!Array.isArray(out[key]))
+      out[key] = Array.from({ length: N }, (_, i) =>
+        key === 'filament_multi_colour'
+          ? ((out.filament_colour as string[])[i] ?? '#808080')
+          : def,
+      );
+
   plan.mixed.forEach((a, k) => {
-    const j = N_PHYS + k;
+    const j = P + k;
     const pairs = a.recipe.slots
       .map((s, i) => [s, a.recipe.ratios[i]] as const)
       .sort((x, y) => x[0] - y[0]);
@@ -134,26 +265,52 @@ export function buildP3CSettings(plan: SlotPlan): Settings {
   return out;
 }
 
+/** The P3C project_settings object resized to 5 + M filament slots (kept for the built-in path). */
+export const buildP3CSettings = (plan: SlotPlan): Settings =>
+  buildProjectSettings(templateOf(P3C_PROFILE), plan, undefined, true);
+
 /** Files from the source project that must not survive into a P3C project. */
 const isStale = (f: string) =>
   /^Metadata\/process_settings_\d+\.config$/.test(f) ||
   f === 'Metadata/filament_sequence.json' ||
   /^Metadata\/plate_\d+\.json$/.test(f);
 
+/** What an export targets: a printer profile (template, physical slots) and the set whose colors fill the slots. */
+export interface ExportContext {
+  printer?: PrinterProfile;
+  set?: FilamentSet;
+}
+
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
-function writeP3CProject(zip: JSZip, plan: SlotPlan): void {
+function writeProject(
+  zip: JSZip,
+  plan: SlotPlan,
+  printer: PrinterProfile,
+  set?: FilamentSet,
+): void {
+  const tpl = templateOf(printer);
   zip.file(
     'Metadata/project_settings.config',
-    JSON.stringify(buildP3CSettings(plan), null, 4),
+    JSON.stringify(
+      buildProjectSettings(tpl, plan, set, !!printer.builtin),
+      null,
+      4,
+    ),
   );
-  zip.file('Metadata/slice_info.config', sliceInfo);
-  zip.file('Metadata/filament_settings_1.config', filamentSettings1);
-  zip.file('Metadata/filament_settings_2.config', filamentSettings2);
+  zip.file('Metadata/slice_info.config', tpl.sliceInfo);
+  if (!printer.builtin)
+    for (const f of Object.keys(zip.files))
+      if (/^Metadata\/filament_settings_\d+\.config$/.test(f)) zip.remove(f);
+  for (const f of tpl.filamentSettings) zip.file(f.file, f.text);
   for (const f of Object.keys(zip.files)) if (isStale(f)) zip.remove(f);
 }
 
-export const exportP3C: ExportFn = async (model, assignments) => {
-  const plan = planSlots(assignments);
+export const exportP3C: ExportFn = async (model, assignments, ctx) => {
+  const printer = ctx?.printer ?? getActivePrinter();
+  const application = templateOf(printer).application;
+  const plan = planSlots(assignments, printer.physicalSlots);
+  // unmapped colors fall back to the white filament (any filament for sets without white)
+  const WHITE_SLOT = getRoles().white ?? 1;
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
   const gen = (z: JSZip) =>
     z.generateAsync({
@@ -166,9 +323,9 @@ export const exportP3C: ExportFn = async (model, assignments) => {
     const zip = buildTexturedPackage(
       model.raw as TexturedRaw,
       (s) => slotOf(s) || WHITE_SLOT,
-      TEMPLATE_APPLICATION,
+      application,
     );
-    writeP3CProject(zip, plan);
+    writeProject(zip, plan, printer, ctx?.set ?? getActiveFilamentSet());
     return gen(zip);
   }
 
@@ -176,7 +333,7 @@ export const exportP3C: ExportFn = async (model, assignments) => {
   const zip = (raw.zip as unknown as { clone(): JSZip }).clone();
 
   // 1. project settings + template identity files
-  writeP3CProject(zip, plan);
+  writeProject(zip, plan, printer, ctx?.set ?? getActiveFilamentSet());
   // 2. paint_color remap in every model file
   const cache = new Map<string, string>();
   const fix = (s: string) => {
@@ -254,7 +411,7 @@ export const exportP3C: ExportFn = async (model, assignments) => {
       '3D/3dmodel.model',
       t.replace(
         /(<metadata name="Application">)[^<]*(<\/metadata>)/,
-        `$1${TEMPLATE_APPLICATION}$2`,
+        `$1${application}$2`,
       ),
     );
   }

@@ -16,6 +16,10 @@ export interface Model {
   depth: number;
   /** measured pure-filament colors (linear, white-normalised); used as default inversion targets */
   measuredBase?: RGB[];
+  /** 0-based dark/opaque filaments the black patch applies to (default [3]: black of CMYKW) */
+  dark?: number[];
+  /** 0-based white filaments exempt from the patch partner rule (default [4]) */
+  white?: number[];
 }
 
 export const ANGLES_DEG = [90, 60, 30, 10];
@@ -32,6 +36,8 @@ export interface ModelJson {
   layer: number;
   depth: number;
   measuredBase?: number[][];
+  dark?: number[];
+  white?: number[];
 }
 
 export function modelFromJson(j: ModelJson): Model {
@@ -45,6 +51,8 @@ export function modelFromJson(j: ModelJson): Model {
     layer: j.layer,
     depth: j.depth,
     measuredBase: j.measuredBase?.map((b) => [b[0], b[1], b[2]] as RGB),
+    ...(j.dark ? { dark: [...j.dark] } : {}),
+    ...(j.white ? { white: [...j.white] } : {}),
   };
 }
 
@@ -56,24 +64,37 @@ export function cloneModel(m: Model): Model {
       alb: [...f.alb] as RGB,
     })),
     measuredBase: m.measuredBase?.map((b) => [...b] as RGB),
+    ...(m.dark ? { dark: [...m.dark] } : {}),
+    ...(m.white ? { white: [...m.white] } : {}),
   };
 }
 
-/** black_patch.py: black mixed with any non-white filament is boosted. */
+/**
+ * black_patch.py: dark (black) filaments mixed with any non-white, non-dark filament are boosted.
+ * `dark` / `white` are 0-based filament indices (defaults: CMYKW black = 3, white = 4).
+ */
 export function effectiveRatios(
   comps: readonly number[],
   ratios: readonly number[],
+  dark: readonly number[] = [BLACK],
+  white: readonly number[] = [WHITE],
 ): number[] {
-  const i = comps.indexOf(BLACK);
-  if (i < 0) return [...ratios];
-  const k = ratios[i];
+  let k = 0;
+  comps.forEach((c, i) => {
+    if (dark.includes(c)) k += ratios[i];
+  });
   if (k <= 0) return [...ratios];
-  if (comps.every((c) => c === BLACK || c === WHITE)) return [...ratios];
+  if (comps.every((c) => dark.includes(c) || white.includes(c)))
+    return [...ratios];
   const kEff = Math.min(1, Math.max(k, FLOOR) * BOOST);
   const rest = 1 - k;
-  const out = ratios.map((r) => (rest > 0 ? (r * (1 - kEff)) / rest : 0));
-  out[i] = kEff;
-  return out;
+  return ratios.map((r, i) =>
+    dark.includes(comps[i])
+      ? (r / k) * kEff
+      : rest > 0
+        ? (r * (1 - kEff)) / rest
+        : 0,
+  );
 }
 
 /** photofit_cone.stack(): ascending slot at the bottom, zend = cumulative ratio * layer. */
@@ -114,7 +135,14 @@ export function predict(
   seed = 7,
   patch = true,
 ): RGB {
-  const er = patch ? effectiveRatios(slots, ratios) : ratios;
+  const er = patch
+    ? effectiveRatios(
+        slots,
+        ratios,
+        model.dark ?? [BLACK],
+        model.white ?? [WHITE],
+      )
+    : ratios;
   const { fil, zend } = stack(slots, er, model.layer);
   const out: RGB = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
@@ -272,4 +300,85 @@ export function enumerateRecipes(
               ratios: [p / step, q / step, (step - p - q) / step],
             });
   return out;
+}
+
+export const DEFAULT_RECIPE_CAP = 4000;
+export interface RecipePlan {
+  specs: { comps: number[]; ratios: number[] }[];
+  /** grid denominators (20 = 5% steps, 10 = 10%, 5 = 20%); triples 0 when none */
+  pairStep: number;
+  tripleStep: number;
+  count: number;
+  /** true when the grid had to be coarsened to stay under the cap */
+  coarsened: boolean;
+}
+
+const choose2 = (n: number) => (n * (n - 1)) / 2;
+const choose3 = (n: number) => (n * (n - 1) * (n - 2)) / 6;
+const pairCount = (n: number, step: number) => choose2(n) * (step - 1);
+const tripleCount = (n: number, step: number) =>
+  step < 3 ? 0 : choose3(n) * (((step - 2) * (step - 1)) / 2);
+
+/**
+ * Recipe set for n filaments: singles, pairs and (when maxComponents >= 3) triples. n <= 5 uses the
+ * 5% grid for both (1905 recipes at n = 5, identical to enumerateRecipes); larger n starts triples at
+ * 10% and coarsens the grids until the count is at most `cap`.
+ */
+export function planRecipes(
+  n: number,
+  maxComponents = 3,
+  cap = DEFAULT_RECIPE_CAP,
+): RecipePlan {
+  const triples = maxComponents >= 3 && n >= 3;
+  const pairs = maxComponents >= 2 && n >= 2;
+  // [pairStep, tripleStep] ladder, finest first
+  const ladder: [number, number][] =
+    n <= 5
+      ? [[20, 20]]
+      : [
+          [20, 10],
+          [10, 10],
+          [10, 5],
+          [10, 0],
+          [5, 0],
+          [4, 0],
+          [2, 0],
+        ];
+  let pick = ladder[0];
+  let coarsened = false;
+  for (const l of ladder) {
+    pick = l;
+    const count =
+      n +
+      (pairs ? pairCount(n, l[0]) : 0) +
+      (triples ? tripleCount(n, l[1]) : 0);
+    if (count <= cap) break;
+    coarsened = true;
+  }
+  const ps = pairs ? pick[0] : 0;
+  const ts = triples ? pick[1] : 0;
+  const specs: RecipePlan['specs'] = [];
+  for (let i = 0; i < n; i++) specs.push({ comps: [i], ratios: [1.0] });
+  if (ps)
+    for (let a = 0; a < n; a++)
+      for (let b = a + 1; b < n; b++)
+        for (let p = 1; p < ps; p++)
+          specs.push({ comps: [a, b], ratios: [p / ps, 1 - p / ps] });
+  if (ts)
+    for (let a = 0; a < n; a++)
+      for (let b = a + 1; b < n; b++)
+        for (let c = b + 1; c < n; c++)
+          for (let p = 1; p < ts - 1; p++)
+            for (let q = 1; q < ts - p; q++)
+              specs.push({
+                comps: [a, b, c],
+                ratios: [p / ts, q / ts, (ts - p - q) / ts],
+              });
+  return {
+    specs,
+    pairStep: ps,
+    tripleStep: ts,
+    count: specs.length,
+    coarsened,
+  };
 }

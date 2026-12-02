@@ -1,0 +1,446 @@
+// Filament sets: the list of filaments the user prints with (any count), their roles derived from color
+// (white = lightest high-albedo, black = darkest opaque), default optics from hex + TD for sets without a
+// calibration, and the recipe tables built from them. The built-in CMYKW set uses the fitted model and
+// the baked assets/recipes.json.
+import modelJson from '../assets/model_cone.json';
+import { hexToLab, hexToLin, type RGB } from './color';
+import {
+  bakeTable,
+  defaultPhotons,
+  type BakeRunOptions,
+  type RecipeTable,
+} from './lightmodel/bake';
+import {
+  invertChannel,
+  modelFromJson,
+  planRecipes,
+  type Model,
+  type ModelJson,
+  type RecipePlan,
+} from './lightmodel/model';
+import {
+  defaultTable,
+  type Roles,
+  type Table,
+  type TableRecipe,
+} from './optimizer';
+
+export interface SetFilament {
+  /** 1-based physical slot (= position in the set) */
+  slot: number;
+  name: string;
+  /** short label for recipe text (optional; derived from the name when absent) */
+  abbr?: string;
+  hex: string;
+  /** transmission distance in mm (Bambu/HueForge TD); sets the default translucency */
+  td?: number;
+  /** force the "dark / opaque" role on or off; undefined = the darkest filament when L* < 25 */
+  opaqueDark?: boolean;
+  /** optional fitted optics (per channel r,g,b); overrides the hex/TD default for this filament */
+  optics?: { mut: RGB; alb: RGB };
+}
+export interface FilamentSet {
+  id: string;
+  name: string;
+  filaments: SetFilament[];
+  builtin?: boolean;
+}
+
+export const DEFAULT_SET_ID = 'cmykw';
+/** Grey mu_t = TD_K / TD, rule fitted on Prusa's data. */
+export const TD_K = 14;
+export const DEFAULT_TD = 2.15;
+/** Hex colors are white-normalised to this linear level, like model_cone.json's measuredBase for white. */
+export const WHITE_LEVEL = 0.85;
+/** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
+export const MAX_COMPONENTS = 3;
+export const DARK_L_MAX = 25;
+const WHITE_L_MIN = 70;
+const WHITE_C_MAX = 25;
+
+export const DEFAULT_ABBRS = ['C', 'M', 'Y', 'K', 'W'];
+
+const labOf = (hex: string) => hexToLab(hex);
+
+export interface FilamentRole {
+  L: number;
+  chroma: number;
+  isLightest: boolean;
+  isDarkest: boolean;
+  /** dark/opaque role (black patch + black-in-colored-mixes rule) */
+  dark: boolean;
+  /** white role (lightest, high L*, low chroma) */
+  white: boolean;
+}
+
+/** Roles computed from the colors (and the explicit opaqueDark flags). */
+export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
+  const labs = fs.map((f) => labOf(f.hex));
+  const Ls = labs.map((l) => l[0]);
+  const maxL = Math.max(...Ls),
+    minL = Math.min(...Ls);
+  const lightest = Ls.indexOf(maxL),
+    darkest = Ls.indexOf(minL);
+  return fs.map((f, i) => {
+    const chroma = Math.hypot(labs[i][1], labs[i][2]);
+    const isLightest = fs.length > 1 && i === lightest;
+    const isDarkest = fs.length > 1 && i === darkest;
+    return {
+      L: Ls[i],
+      chroma,
+      isLightest,
+      isDarkest,
+      dark: f.opaqueDark ?? (isDarkest && Ls[i] < DARK_L_MAX),
+      white:
+        i === lightest && Ls[i] >= WHITE_L_MIN && chroma <= WHITE_C_MAX
+          ? true
+          : false,
+    };
+  });
+}
+
+/** 1-based slot roles for the optimizer table. */
+export function setRoles(set: FilamentSet): Roles {
+  const r = filamentRoles(set.filaments);
+  const dark = set.filaments.filter((_, i) => r[i].dark).map((f) => f.slot);
+  const wi = r.findIndex((x) => x.white);
+  return { dark, ...(wi >= 0 ? { white: set.filaments[wi].slot } : {}) };
+}
+
+/** Short unique labels: first letters of the name, disambiguated. */
+export function abbreviations(fs: readonly SetFilament[]): string[] {
+  const used = new Set<string>();
+  return fs.map((f, i) => {
+    let a = f.abbr?.trim();
+    if (!a) {
+      const letters = f.name.replace(/[^A-Za-z0-9 ]/g, '').trim();
+      a = (letters.split(/\s+/)[0]?.[0] ?? String(i + 1)).toUpperCase();
+    }
+    let u = a,
+      k = 2;
+    while (used.has(u)) u = a + k++;
+    used.add(u);
+    return u;
+  });
+}
+
+/** Re-number slots 1..n. */
+export function normalizeSet(set: FilamentSet): FilamentSet {
+  return {
+    ...set,
+    filaments: set.filaments.map((f, i) => ({ ...f, slot: i + 1 })),
+  };
+}
+
+const tableHexes = defaultTable.filaments.map((f) => f.hex);
+export const BUILTIN_SET: FilamentSet = {
+  id: DEFAULT_SET_ID,
+  name: 'CMYKW (Cyan, Magenta, Yellow, Black, White)',
+  builtin: true,
+  filaments: [
+    ['Cyan', 'C'],
+    ['Magenta', 'M'],
+    ['Yellow', 'Y'],
+    ['Black', 'K'],
+    ['White', 'W'],
+  ].map(([name, abbr], i) => ({
+    slot: i + 1,
+    name,
+    abbr,
+    hex: tableHexes[i],
+  })),
+};
+
+/** Presets: only the filament lists (no optics claims); colors are typical process-color hexes. */
+export const PRESETS: FilamentSet[] = [
+  BUILTIN_SET,
+  mk('cmy', 'CMY', [
+    ['Cyan', '#0086D6'],
+    ['Magenta', '#EC008C'],
+    ['Yellow', '#F4EE2A'],
+  ]),
+  mk('cmyw', 'CMY + White', [
+    ['Cyan', '#0086D6'],
+    ['Magenta', '#EC008C'],
+    ['Yellow', '#F4EE2A'],
+    ['White', '#FFFFFF'],
+  ]),
+  mk('rgbw', 'RGB + White', [
+    ['Red', '#D32F2F'],
+    ['Green', '#2E9E4F'],
+    ['Blue', '#1F4FBF'],
+    ['White', '#FFFFFF'],
+  ]),
+  mk('cmykw-extra', 'CMYKW + Orange, Green', [
+    ['Cyan', '#0086D6'],
+    ['Magenta', '#EC008C'],
+    ['Yellow', '#F4EE2A'],
+    ['Black', '#000000'],
+    ['White', '#FFFFFF'],
+    ['Orange', '#F2811D'],
+    ['Green', '#2E9E4F'],
+  ]),
+];
+function mk(id: string, name: string, fs: [string, string][]): FilamentSet {
+  return {
+    id,
+    name,
+    filaments: fs.map(([n, hex], i) => ({ slot: i + 1, name: n, hex })),
+  };
+}
+
+export const isHex = (s: string): boolean => /^#[0-9a-fA-F]{6}$/.test(s);
+
+/** Human-readable problems of a set (empty = valid); `physicalSlots` is the printer's limit. */
+export function validateSet(
+  set: FilamentSet,
+  physicalSlots?: number,
+): string[] {
+  const out: string[] = [];
+  const n = set.filaments.length;
+  if (n < 1) out.push('Add at least one filament.');
+  if (physicalSlots !== undefined && n > physicalSlots)
+    out.push(
+      `${n} filaments do not fit the printer's ${physicalSlots} slots; remove some or choose another printer profile.`,
+    );
+  set.filaments.forEach((f, i) => {
+    if (!isHex(f.hex)) out.push(`Filament ${i + 1}: invalid color.`);
+    if (!f.name.trim()) out.push(`Filament ${i + 1}: name is empty.`);
+    if (f.td !== undefined && !(f.td > 0))
+      out.push(`Filament ${i + 1}: TD must be positive.`);
+  });
+  return out;
+}
+
+// ---- optics ---------------------------------------------------------------------------------------
+
+const BASE = modelFromJson(modelJson as ModelJson);
+
+/** The fitted CMYKW model shipped with the app. */
+export const builtinModel = (): Model => modelFromJson(modelJson as ModelJson);
+
+/** Default grey extinction of a filament from its TD (mm). */
+export const muFromTd = (td: number | undefined): number =>
+  TD_K / (td && td > 0 ? td : DEFAULT_TD);
+
+export interface ModelFromSetOptions {
+  /** photons per simulation; use the bake's photons so a solo wall reproduces its hex (default 3000) */
+  photons?: number;
+  /** bisection iterations of the albedo inversion */
+  iters?: number;
+  /** MC seed of the bake (default 7): inversion and bake then see the same noise */
+  seed?: number;
+}
+
+/**
+ * Light model for a set: a generator that yields (done, total) after every inverted channel so callers
+ * can keep the UI responsive. Filaments with `optics` keep them; others get grey mu_t = 14 / TD and a
+ * per-channel albedo inverted so a solo wall matches the hex (white-normalised). Roles are set from the
+ * colors. Predictions from this model are uncalibrated.
+ */
+function* modelSteps(
+  set: FilamentSet,
+  opts: ModelFromSetOptions,
+): Generator<[number, number], Model> {
+  const photons = opts.photons ?? 3000;
+  const iters = opts.iters ?? 14;
+  const seed = opts.seed ?? 7;
+  const n = set.filaments.length;
+  const roles = filamentRoles(set.filaments);
+  const model: Model = {
+    filaments: set.filaments.map((f) => ({
+      mut: f.optics
+        ? [...f.optics.mut]
+        : (Array(3).fill(muFromTd(f.td)) as RGB),
+      alb: f.optics ? [...f.optics.alb] : ([0.9, 0.9, 0.9] as RGB),
+    })),
+    rback: BASE.rback,
+    ri: BASE.ri,
+    layer: BASE.layer,
+    depth: BASE.depth,
+    dark: roles.flatMap((r, i) => (r.dark ? [i] : [])),
+    white: roles.flatMap((r, i) => (r.white ? [i] : [])),
+  };
+  const base: RGB[] = [];
+  const todo = set.filaments.filter((f) => !f.optics).length * 3;
+  let done = 0;
+  for (let i = 0; i < n; i++) {
+    const f = set.filaments[i];
+    const target = hexToLin(f.hex).map((v) =>
+      Math.max(0.02, v * WHITE_LEVEL),
+    ) as RGB;
+    base.push(target);
+    if (f.optics) continue;
+    for (let c = 0; c < 3; c++) {
+      model.filaments[i].alb[c] = invertChannel(
+        model,
+        i,
+        c,
+        target[c],
+        photons,
+        seed + c,
+        iters,
+      );
+      yield [++done, todo];
+    }
+  }
+  model.measuredBase = base;
+  return model;
+}
+
+/** Synchronous model for a set (tests, calibration fallback). */
+export function modelFromSet(
+  set: FilamentSet,
+  opts: ModelFromSetOptions = {},
+): Model {
+  const it = modelSteps(set, opts);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Same, yielding to the event loop after every channel and reporting progress. */
+export async function modelFromSetAsync(
+  set: FilamentSet,
+  opts: ModelFromSetOptions & {
+    onProgress?: (done: number, total: number) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<Model> {
+  const it = modelSteps(set, opts);
+  for (;;) {
+    if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    const r = it.next();
+    if (r.done) return r.value;
+    opts.onProgress?.(r.value[0], r.value[1]);
+    await new Promise((res) => setTimeout(res, 0));
+  }
+}
+
+/** Table metadata (filaments, roles) for a set. */
+export function tableMeta(
+  set: FilamentSet,
+): Pick<Table, 'filaments' | 'roles'> {
+  const ab = abbreviations(set.filaments);
+  return {
+    filaments: set.filaments.map((f, i) => ({
+      slot: f.slot,
+      name: f.name,
+      hex: f.hex,
+      abbr: ab[i],
+    })),
+    roles: setRoles(set),
+  };
+}
+
+// ---- tables ---------------------------------------------------------------------------------------
+
+/** Bake cost: cpu-seconds per recipe per 1000 photons (4 angles x 3 channels; measured in node/V8). */
+export const CPU_S_PER_RECIPE_KPHOTON = 0.0507;
+export const estimateBakeSeconds = (
+  recipes: number,
+  photons: number,
+  workers: number,
+): number =>
+  (recipes * (photons / 1000) * CPU_S_PER_RECIPE_KPHOTON) /
+  Math.max(1, workers);
+
+/** Photons that give about `targetSeconds` of wall time for `recipes` recipes, clamped to [2000, 6000]. */
+export function photonsFor(
+  recipes: number,
+  workers: number,
+  targetSeconds = 90,
+): number {
+  const k =
+    (targetSeconds * Math.max(1, workers)) /
+    (Math.max(1, recipes) * CPU_S_PER_RECIPE_KPHOTON);
+  return Math.round(Math.min(6000, Math.max(2000, k * 1000)) / 100) * 100;
+}
+export { defaultPhotons };
+
+export const recipePlanFor = (
+  set: FilamentSet,
+  maxComponents = MAX_COMPONENTS,
+): RecipePlan => planRecipes(set.filaments.length, maxComponents);
+
+/**
+ * Instant stand-in table: linear mixing of the hex colors (no light transport), same recipe grid.
+ * Good enough to preview and pick colors right away; "Rebuild color table" replaces it.
+ */
+export function quickTable(
+  set: FilamentSet,
+  maxComponents = MAX_COMPONENTS,
+): Table {
+  const plan = recipePlanFor(set, maxComponents);
+  const lins = set.filaments.map((f) => hexToLin(f.hex));
+  const recipes: TableRecipe[] = plan.specs.map((s) => {
+    const lin: number[] = [0, 0, 0];
+    s.comps.forEach((c, i) => {
+      for (let k = 0; k < 3; k++) lin[k] += s.ratios[i] * lins[c][k];
+    });
+    return {
+      c: s.comps.map((x) => x + 1),
+      r: s.ratios.map((x) => Math.round(x * 1e4) / 1e4),
+      lin: [lin, lin, lin, lin],
+    };
+  });
+  return {
+    version: `quick estimate (linear mix of hex colors, ${recipes.length} recipes)`,
+    ...tableMeta(set),
+    uncalibrated: true,
+    angles_deg: [90, 60, 30, 10],
+    recipes,
+  };
+}
+
+export interface BuildTableOptions extends Pick<
+  BakeRunOptions,
+  'workers' | 'onProgress' | 'signal' | 'photons'
+> {
+  maxComponents?: number;
+  /** progress of the optics preparation (done, total channels) */
+  onOptics?: (done: number, total: number) => void;
+  /** model override (e.g. a fitted calibration model); default: modelFromSet */
+  model?: Model;
+}
+export interface BuiltTable {
+  table: Table;
+  model: Model;
+  plan: RecipePlan;
+}
+
+/** Bake the recipe table for a set from its (default or given) optics in the browser's worker pool. */
+export async function buildSetTable(
+  set: FilamentSet,
+  opts: BuildTableOptions = {},
+): Promise<BuiltTable> {
+  const plan = recipePlanFor(set, opts.maxComponents);
+  const hw =
+    typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+  const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
+  const photons = opts.photons ?? photonsFor(plan.count, workers);
+  const model =
+    opts.model ??
+    (await modelFromSetAsync(set, {
+      photons,
+      onProgress: opts.onOptics,
+      signal: opts.signal,
+    }));
+  const rt: RecipeTable = await bakeTable(model, {
+    specs: plan.specs,
+    photons,
+    workers,
+    onProgress: opts.onProgress,
+    signal: opts.signal,
+  });
+  const stamp = new Date().toISOString().slice(0, 10);
+  const table: Table = {
+    version: `${stamp} ${opts.model ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes)`,
+    ...tableMeta(set),
+    ...(opts.model ? {} : { uncalibrated: true }),
+    angles_deg: rt.angles_deg,
+    recipes: rt.recipes as unknown as TableRecipe[],
+  };
+  return { table, model, plan };
+}

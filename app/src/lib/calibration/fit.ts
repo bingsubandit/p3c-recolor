@@ -115,5 +115,7 @@ export async function fitAndBake(
     onProgress: opts.onBake,
     signal: opts.signal,
   });
+  // a fitted table is no longer the uncalibrated hex/TD estimate
+  delete (table as { uncalibrated?: boolean }).uncalibrated;
   return { fit, summary: summarizeFit(obs, fit), table };
 }

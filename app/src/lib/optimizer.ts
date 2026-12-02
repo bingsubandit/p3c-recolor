@@ -15,9 +15,29 @@ export interface TableRecipe {
   r: number[];
   lin: number[][];
 }
+/** Which slots play the "black" (dark, opaque) and "white" roles; drives the black-in-colored-mixes rule. */
+export interface Roles {
+  /** dark/opaque slots (1-based); mixing them into colored recipes is restricted by maxBlack/blackInColors */
+  dark: number[];
+  /** lightest high-albedo slot, if any (1-based) */
+  white?: number;
+}
+/** Roles of the built-in CMYKW table: slot 4 is black, slot 5 white. */
+export const DEFAULT_ROLES: Roles = { dark: [4], white: 5 };
+export interface TableFilament {
+  slot: number;
+  name: string;
+  hex: string;
+  /** short label used in recipe text; defaults to the CMYKW letters for legacy tables */
+  abbr?: string;
+}
 export interface Table {
   version: string;
-  filaments: { slot: number; name: string; hex: string }[];
+  filaments: TableFilament[];
+  /** absent = DEFAULT_ROLES (the shipped CMYKW table) */
+  roles?: Roles;
+  /** true when the table was baked from default optics (hex/TD), not from a calibration */
+  uncalibrated?: boolean;
   angles_deg: number[];
   recipes: TableRecipe[];
 }
@@ -27,7 +47,8 @@ export let table: Table = defaultTable;
 export let TABLE_VERSION = table.version.trim();
 export let FILAMENTS = table.filaments;
 export const OUT_OF_REACH = 6;
-const BLACK_SLOT = 4;
+let roles: Roles = DEFAULT_ROLES;
+export const getRoles = (): Roles => roles;
 
 interface Entry {
   recipe: Recipe;
@@ -61,17 +82,23 @@ let entries: Entry[] = [];
 let byKey = new Map<string, Entry>();
 
 function buildEntries(t: Table): void {
+  roles = t.roles ?? DEFAULT_ROLES;
   angles = [...t.angles_deg].reverse();
   entries = t.recipes.map((r) => {
     const lin = [...r.lin].reverse() as RGB[];
-    const bi = r.c.indexOf(BLACK_SLOT);
+    let black = 0;
+    r.c.forEach((c, i) => {
+      if (roles.dark.includes(c)) black += r.r[i];
+    });
     return {
       recipe: { slots: r.c.slice(), ratios: r.r.slice() },
       key: recipeKey({ slots: r.c, ratios: r.r }),
       lin,
       lab90: linToLab(lin[lin.length - 1]),
-      black: bi >= 0 ? r.r[bi] : 0,
-      colored: r.c.some((c: number) => c <= 3),
+      black,
+      colored: r.c.some(
+        (c: number) => !roles.dark.includes(c) && c !== roles.white,
+      ),
     };
   });
   byKey = new Map(entries.map((e) => [e.key, e]));
@@ -357,10 +384,27 @@ export function optimizeAll(
   });
 }
 
+const LEGACY_ABBR = ['', 'C', 'M', 'Y', 'K', 'W'];
+/** Short label of a physical slot in the active table (C/M/Y/K/W for the built-in set). */
+export function slotLabel(slot: number): string {
+  const f = table.filaments?.find((x) => x.slot === slot);
+  if (f?.abbr) return f.abbr;
+  if (!table.roles && LEGACY_ABBR[slot]) return LEGACY_ABBR[slot];
+  return f?.name ? f.name.slice(0, 2) : String(slot);
+}
+
+const LEGACY_NAMES = ['', 'Cyan', 'Magenta', 'Yellow', 'Black', 'White'];
+/** Full name of a physical slot in the active table (Cyan ... White for the built-in set). */
+export function slotName(slot: number): string {
+  if (!table.roles && LEGACY_NAMES[slot]) return LEGACY_NAMES[slot];
+  return (
+    table.filaments?.find((x) => x.slot === slot)?.name ?? `Filament ${slot}`
+  );
+}
+
 export function recipeText(recipe: Recipe): string {
-  const names = ['', 'C', 'M', 'Y', 'K', 'W'];
   return recipe.slots
-    .map((s, i) => `${names[s]} ${Math.round(recipe.ratios[i] * 100)}%`)
+    .map((s, i) => `${slotLabel(s)} ${Math.round(recipe.ratios[i] * 100)}%`)
     .join(' · ');
 }
 
