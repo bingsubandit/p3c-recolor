@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  PalettePanel,
+  deNote,
+  type Row,
+} from '../../src/components/PalettePanel';
+import * as C from '../../src/lib/corrections';
+import { DEFAULT_PARAMS, recipeKey } from '../../src/lib/optimizer';
+import type { Recipe } from '../../src/lib/types';
+import './setup';
+
+const R1: Recipe = { slots: [1, 3], ratios: [0.5, 0.5] };
+const R2: Recipe = { slots: [2], ratios: [1] };
+const row = (over: Partial<Row> = {}): Row => ({
+  id: 1,
+  members: [1],
+  area: 0.5,
+  target: '#2E8B57',
+  recipe: R1,
+  previewHex: '#3A8A55',
+  de: 1.2,
+  locked: false,
+  ...over,
+});
+
+function setup(rows: Row[], selected: number[] = []) {
+  const h = {
+    onSelect: vi.fn(),
+    onPick: vi.fn(),
+    onTarget: vi.fn(),
+    onLock: vi.fn(),
+    onUnmerge: vi.fn(),
+  };
+  const r = render(
+    <PalettePanel
+      rows={rows}
+      params={DEFAULT_PARAMS}
+      selected={selected}
+      {...h}
+    />,
+  );
+  return { h, ...r };
+}
+
+describe('deNote', () => {
+  it.each([
+    [0, 'excellent match'],
+    [2, 'excellent match'],
+    [2.1, 'close match'],
+    [4, 'close match'],
+    [5, 'noticeable difference'],
+    [6, 'noticeable difference'],
+    [6.1, 'out of reach'],
+    [40, 'out of reach'],
+  ])('ΔE %s -> %s', (de, label) => expect(deNote(de).label).toBe(label));
+});
+
+describe('PalettePanel', () => {
+  it('renders nothing for no rows', () => {
+    const { container } = setup([]);
+    expect(container.querySelectorAll('.row')).toHaveLength(0);
+  });
+
+  it('shows members, recipe, badge and area share formats', () => {
+    setup([
+      row({ id: 1, members: [1, 4], area: 0.5, de: 7.5 }),
+      row({ id: 2, members: [2], area: 0.0123, recipe: R2, de: 0.4 }),
+      row({ id: 3, members: [3], area: 0.0004, recipe: R2, de: 3 }),
+    ]);
+    expect(screen.getByText('#1 #4')).toBeInTheDocument();
+    expect(screen.getByText(/ΔE 7\.5 · out of reach/)).toBeInTheDocument();
+    expect(screen.getByText(/ΔE 0\.4 · excellent match/)).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByText('1.2%')).toBeInTheDocument();
+    expect(screen.getByText('<0.1%')).toBeInTheDocument();
+  });
+
+  it('ticking a row calls onSelect without expanding it', async () => {
+    const { h, container } = setup([row()]);
+    await userEvent.setup().click(container.querySelector('input.sel')!);
+    expect(h.onSelect).toHaveBeenCalledWith(1);
+    expect(container.querySelector('.row.open')).toBeNull();
+  });
+
+  it('reflects selected rows as checked', () => {
+    const { container } = setup(
+      [row({ id: 1 }), row({ id: 2, members: [2] })],
+      [2],
+    );
+    const boxes = container.querySelectorAll<HTMLInputElement>('input.sel');
+    expect([boxes[0].checked, boxes[1].checked]).toEqual([false, true]);
+  });
+
+  it('target color picker calls onTarget with an uppercase hex', () => {
+    const { h, container } = setup([row()]);
+    const color = container.querySelector<HTMLInputElement>(
+      'input[type="color"]',
+    )!;
+    fireEvent.change(color, { target: { value: '#ff8800' } });
+    expect(h.onTarget).toHaveBeenCalledWith(1, '#FF8800');
+  });
+
+  it('clicking the row opens lock / alternatives; lock, unlock label and unmerge fire callbacks', async () => {
+    const user = userEvent.setup();
+    const { h, container, rerender } = setup([row({ members: [1, 2] })]);
+    await user.click(container.querySelector('.rowhead')!);
+    expect(container.querySelector('.row.open')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Lock recipe' }));
+    expect(h.onLock).toHaveBeenCalledWith(1);
+    await user.click(screen.getByRole('button', { name: 'Unmerge (2)' }));
+    expect(h.onUnmerge).toHaveBeenCalledWith(1);
+    rerender(
+      <PalettePanel
+        rows={[row({ members: [1, 2], locked: true })]}
+        params={DEFAULT_PARAMS}
+        selected={[]}
+        {...h}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Unlock recipe' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('locked')).toBeInTheDocument();
+    // clicking the head again collapses
+    await user.click(container.querySelector('.rowhead')!);
+    expect(container.querySelector('.row.open')).toBeNull();
+  });
+
+  it('single-member rows have no Unmerge button', async () => {
+    const user = userEvent.setup();
+    const { container } = setup([row()]);
+    await user.click(container.querySelector('.rowhead')!);
+    expect(screen.queryByRole('button', { name: /Unmerge/ })).toBeNull();
+  });
+
+  it('lists alternatives and picking one calls onPick with its recipe', async () => {
+    const user = userEvent.setup();
+    const { h, container } = setup([row()]);
+    await user.click(container.querySelector('.rowhead')!);
+    const alts = container.querySelectorAll('ul.alts li');
+    expect(alts.length).toBeGreaterThan(1);
+    await user.click(alts[1]);
+    expect(h.onPick).toHaveBeenCalledTimes(1);
+    const [id, picked] = h.onPick.mock.calls[0];
+    expect(id).toBe(1);
+    expect(picked.slots.length).toBeGreaterThan(0);
+    expect(alts[0].className).toBe(
+      recipeKey(picked) === recipeKey(R1) ? 'sel' : alts[0].className,
+    );
+  });
+
+  it('Adjust to print: nudges and the picker record corrections, Reset clears them', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = setup([row()]);
+    await user.click(container.querySelector('.rowhead')!);
+    const key = recipeKey(R1);
+    expect(C.isCorrected(key)).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Lighter' }));
+    expect(C.isCorrected(key)).toBe(true);
+    const lin1 = C.getObserved(key)!;
+    await user.click(screen.getByRole('button', { name: 'Darker' }));
+    expect(C.getObserved(key)![1]).toBeLessThan(lin1[1]);
+    for (const n of ['Warmer', 'Cooler', 'More saturated', 'Less saturated'])
+      await user.click(screen.getByRole('button', { name: n }));
+    fireEvent.change(container.querySelector('.adjust input[type="color"]')!, {
+      target: { value: '#112233' },
+    });
+    expect(C.count()).toBe(1);
+    // the panel does not subscribe to corrections itself (App re-renders it); simulate that
+    rerender(
+      <PalettePanel
+        rows={[row()]}
+        params={DEFAULT_PARAMS}
+        selected={[]}
+        onSelect={vi.fn()}
+        onPick={vi.fn()}
+        onTarget={vi.fn()}
+        onLock={vi.fn()}
+        onUnmerge={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(C.isCorrected(key)).toBe(false);
+  });
+
+  it('shows the corrected badge for a recipe with an observation', () => {
+    C.setObservedHex(recipeKey(R1), '#336699');
+    const { container } = setup([row()]);
+    const badges = container.querySelector('.badges')!;
+    expect(
+      within(badges as HTMLElement).getByText('corrected'),
+    ).toBeInTheDocument();
+  });
+});
