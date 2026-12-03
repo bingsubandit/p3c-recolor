@@ -24,6 +24,11 @@ import {
   planCalibration,
 } from '../lib/calibration/print';
 import type { MeasuredNub } from '../lib/calibration/measure';
+import {
+  buildSwatchPrint,
+  swatchLegendMarkdown,
+  type SwatchPlan,
+} from '../lib/calibration/swatch';
 import { PhotoMarker } from './PhotoMarker';
 import {
   buildRoofObservations,
@@ -45,16 +50,26 @@ import {
   updateRoofWeight,
 } from '../lib/calibration/store';
 
-export function CalibrationDialog({ onClose }: { onClose: () => void }) {
+export function CalibrationDialog({
+  onClose,
+  swatch,
+}: {
+  onClose: () => void;
+  /** Project swatch plate (a calibration plate whose nubs are the model's palette mixes). */
+  swatch?: SwatchPlan | null;
+}) {
   const [quick, setQuick] = useState(false);
   // photos of the old plate design (no per-nub black/white bands) still work
   const [oldPlate, setOldPlate] = useState(false);
   // the plate depends on the active filament set (table swaps change it)
   const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   const plan = useMemo(
-    () => planCalibration(undefined, { quick, bands: !oldPlate }),
+    () =>
+      swatch
+        ? swatch.plan
+        : planCalibration(undefined, { quick, bands: !oldPlate }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [quick, oldPlate, epoch],
+    [quick, oldPlate, epoch, swatch],
   );
   const rowLens = plan.rowLens;
   const [measured, setMeasured] = useState<MeasuredNub[]>([]);
@@ -94,8 +109,14 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setMsg(null);
     try {
-      const { bytes } = await buildCalibrationPrint(plan);
-      const r = await saveFile('p3c_calibration.3mf', bytes, 'model/3mf');
+      const { bytes } = swatch
+        ? await buildSwatchPrint(swatch)
+        : await buildCalibrationPrint(plan);
+      const r = await saveFile(
+        swatch ? 'p3c_swatch.3mf' : 'p3c_calibration.3mf',
+        bytes,
+        'model/3mf',
+      );
       setMsg(r.note ?? `Saved ${r.filename}.`);
     } catch (e) {
       fail(e);
@@ -106,8 +127,8 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   const getMd = async () => {
     try {
       const r = await saveFile(
-        'p3c_calibration_legend.md',
-        calibrationLegendMarkdown(plan),
+        swatch ? 'p3c_swatch_legend.md' : 'p3c_calibration_legend.md',
+        swatch ? swatchLegendMarkdown(swatch) : calibrationLegendMarkdown(plan),
         'text/markdown',
       );
       setMsg(r.note ?? `Saved ${r.filename}.`);
@@ -244,14 +265,38 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="dhead">
-          <h3>First-time calibration</h3>
+          <h3>
+            {swatch
+              ? 'Check and refine with a swatch'
+              : 'First-time calibration'}
+          </h3>
           <button className="ghost small" disabled={busy} onClick={onClose}>
             Close
           </button>
         </div>
 
-        <h4>1. Print the calibration plate</h4>
-        <div className="actions wrap" role="radiogroup" aria-label="Plate">
+        <h4>
+          {swatch
+            ? "1. Print the swatch of this model's colors"
+            : '1. Print the calibration plate'}
+        </h4>
+        {swatch && (
+          <p className="note">
+            {swatch.entries.length} mixes from your palette, plus black and
+            white references in every row, on a {plan.width.toFixed(0)} x{' '}
+            {plan.depth.toFixed(0)} mm plate. Photograph it below; the measured
+            colors are compared with the predictions and can refine the model.
+            {swatch.dropped.length > 0 &&
+              ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
+            Fitting needs at least 10 measured nubs (references count).
+          </p>
+        )}
+        <div
+          className="actions wrap"
+          role="radiogroup"
+          aria-label="Plate"
+          hidden={!!swatch}
+        >
           <label>
             <input
               type="radio"
@@ -277,32 +322,39 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
             Quick start (solo colors only)
           </label>
         </div>
-        <p className="note">
-          {quick
-            ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
-            : `${plan.nubs.length} round nubs in ${rowLens.length} rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
-          {plan.bands
-            ? 'Nubs are 12 mm cylinders, 18 mm of wall plus a cone on top: a 3 mm black band at the bottom, a 7 mm white band above it, then the color. Every nub is normalized with its own black and white band, which cancels uneven light. '
-            : 'Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. '}
-          They stand on a black base with a black backdrop. Each row starts with
-          the black reference on the left and ends with the white one on the
-          right. Print it with your usual filaments and 3+ walls; the plate sets
-          its own shell layers (object settings), so the bands print solid.
-        </p>
-        <label>
-          <input
-            type="checkbox"
-            checked={oldPlate}
-            disabled={busy}
-            onChange={(e) => setOldPlate(e.target.checked)}
-          />{' '}
-          My photo is of the old plate design (one solid color per nub, no
-          bands)
-        </label>
-        <p className="note">
-          Photos of the old design still work: tick the box and they are
-          normalized by the row references, as before.
-        </p>
+        {!swatch && (
+          <p className="note">
+            {quick
+              ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
+              : `${plan.nubs.length} round nubs in ${rowLens.length} rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
+            {plan.bands
+              ? 'Nubs are 12 mm cylinders, 18 mm of wall plus a cone on top: a 3 mm black band at the bottom, a 7 mm white band above it, then the color. Every nub is normalized with its own black and white band, which cancels uneven light. '
+              : 'Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. '}
+            They stand on a black base with a black backdrop. Each row starts
+            with the black reference on the left and ends with the white one on
+            the right. Print it with your usual filaments and 3+ walls; the
+            plate sets its own shell layers (object settings), so the bands
+            print solid.
+          </p>
+        )}
+        {!swatch && (
+          <label>
+            <input
+              type="checkbox"
+              checked={oldPlate}
+              disabled={busy}
+              onChange={(e) => setOldPlate(e.target.checked)}
+            />{' '}
+            My photo is of the old plate design (one solid color per nub, no
+            bands)
+          </label>
+        )}
+        {!swatch && (
+          <p className="note">
+            Photos of the old design still work: tick the box and they are
+            normalized by the row references, as before.
+          </p>
+        )}
         <div className="actions wrap">
           <button disabled={busy} onClick={() => void get3mf()}>
             Download plate .3mf

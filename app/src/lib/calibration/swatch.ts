@@ -1,0 +1,152 @@
+// Project swatch print: a calibration plate (same nubs, bands, references and photo-measure flow) whose
+// interior is the mixes a model's palette actually uses, so printing and photographing it checks and refines
+// exactly those predictions. Geometry comes from planCalibration; nothing here touches the nubs.
+import { linToHex } from '../color';
+import {
+  getRoles,
+  predictedLin,
+  recipeKey,
+  recipeText,
+  slotName,
+} from '../optimizer';
+import type { Recipe } from '../types';
+import {
+  CAL_MAX_ROWS,
+  CAL_PER_ROW,
+  activeSlots,
+  buildCalibrationPrint,
+  calibrationLegendMarkdown,
+  planCalibration,
+  type CalPlan,
+} from './print';
+
+/** One palette colour (group) with the recipe the app chose for it. */
+export interface SwatchColor {
+  /** Group id (smallest member extruder). */
+  id: number;
+  members?: number[];
+  /** Target hex of the palette colour. */
+  target: string;
+  recipe: Recipe;
+  /** Share of surface area, 0..1; decides which mixes are kept when the plate is full. */
+  area?: number;
+}
+
+export interface SwatchEntry {
+  /** Index of the plan nub that prints this colour's recipe. */
+  nub: number;
+  colors: SwatchColor[];
+  predictedHex: string;
+}
+
+export interface SwatchPlan {
+  /** A normal calibration plan (custom interior), so the photo-measure and fit flow accepts it. */
+  plan: CalPlan;
+  entries: SwatchEntry[];
+  /** Palette colours left off because the plate is full (largest areas are kept). */
+  dropped: SwatchColor[];
+  /** Colours whose recipe is a single reference filament (black or white): every row already has them. */
+  asReference: SwatchColor[];
+  /** Most mixes one plate holds. */
+  capacity: number;
+}
+
+const colorName = (c: SwatchColor): string =>
+  c.members && c.members.length > 1
+    ? `Colors ${c.members.join(', ')}`
+    : `Color ${c.id}`;
+
+/** Most distinct recipes the plate holds: CAL_MAX_ROWS rows of CAL_PER_ROW nubs minus each row's references. */
+export function swatchCapacity(available: number[] = activeSlots()): number {
+  const roles = getRoles();
+  const hasK = roles.dark.some((s) => available.includes(s));
+  const hasW = roles.white !== undefined && available.includes(roles.white);
+  return CAL_MAX_ROWS * (CAL_PER_ROW - (hasK ? 1 : 0) - (hasW ? 1 : 0));
+}
+
+/**
+ * Plan the swatch plate for a palette. Recipes are deduplicated (colours sharing a recipe share a nub).
+ * Solos of the black and white reference filaments are left out (each row carries them already); solos of
+ * other filaments stay as references for their mixes. Returns null when nothing is left to print.
+ */
+export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
+  const available = activeSlots();
+  const roles = getRoles();
+  const refSlots = new Set(
+    [...roles.dark, roles.white].filter((s) => s !== undefined),
+  );
+  const asReference: SwatchColor[] = [];
+  const byKey = new Map<string, SwatchColor[]>();
+  for (const c of [...colors].sort((a, b) => a.id - b.id)) {
+    if (!c.recipe.slots.every((s) => available.includes(s))) continue;
+    if (c.recipe.slots.length === 1 && refSlots.has(c.recipe.slots[0])) {
+      asReference.push(c);
+      continue;
+    }
+    const k = recipeKey(c.recipe);
+    byKey.set(k, [...(byKey.get(k) ?? []), c]);
+  }
+  let groups = [...byKey.values()];
+  const capacity = swatchCapacity(available);
+  const dropped: SwatchColor[] = [];
+  if (groups.length > capacity) {
+    const area = (g: SwatchColor[]) => g.reduce((a, c) => a + (c.area ?? 0), 0);
+    const keep = new Set(
+      [...groups].sort((a, b) => area(b) - area(a)).slice(0, capacity),
+    );
+    for (const g of groups) if (!keep.has(g)) dropped.push(...g);
+    groups = groups.filter((g) => keep.has(g));
+  }
+  if (!groups.length) return null;
+  const plan = planCalibration(available, {
+    interior: groups.map((g) => g[0].recipe),
+  });
+  // interior nubs are the non-reference ones, in order
+  const interior = plan.nubs.filter(
+    (n) => !plan.refs.some((r) => r.black === n.index || r.white === n.index),
+  );
+  const entries: SwatchEntry[] = interior.map((n, i) => {
+    n.usedBy = groups[i].flatMap((c) => c.members ?? [c.id]);
+    return {
+      nub: n.index,
+      colors: groups[i],
+      predictedHex: linToHex(predictedLin(n.recipe, 90)),
+    };
+  });
+  return { plan, entries, dropped, asReference, capacity };
+}
+
+export const buildSwatchPrint = (s: SwatchPlan) =>
+  buildCalibrationPrint(s.plan);
+
+/** Legend: the calibration legend (photo instructions, nub table) with the palette mapping prepended. */
+export function swatchLegendMarkdown(s: SwatchPlan): string {
+  const base = calibrationLegendMarkdown(s.plan);
+  const head = [
+    "# Project swatch print: this model's colors",
+    '',
+    `Each nub is the mix the app chose for one palette color (${s.entries.length} mixes on a ${s.plan.width.toFixed(0)} x ${s.plan.depth.toFixed(0)} mm plate; every row also has black and white reference nubs). Print it with the same filaments as your model, photograph it as described below and load the photo in the app's calibration dialog ("Photograph a printed swatch") to compare each measured color with its prediction and refine the model.`,
+    '',
+    '| # | Palette color | Target hex | Recipe | Predicted hex |',
+    '|---|---|---|---|---|',
+    ...s.entries.map((e) => {
+      const n = s.plan.nubs[e.nub];
+      return `| ${n.index + 1} | ${e.colors.map(colorName).join('; ')} | ${[...new Set(e.colors.map((c) => c.target))].join(', ')} | ${recipeText(n.recipe)} (${n.recipe.slots.map(slotName).join(' + ')}) | ${e.predictedHex} |`;
+    }),
+    '',
+  ];
+  if (s.asReference.length)
+    head.push(
+      `${s.asReference.map(colorName).join('; ')}: plain ${s.asReference.map((c) => slotName(c.recipe.slots[0])).join('/')}, already printed as the row reference nubs.`,
+      '',
+    );
+  if (s.dropped.length)
+    head.push(
+      `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The largest-area colors were kept.`,
+      '',
+    );
+  return `${head.join('\n')}\n${base}`.replace(
+    /^# .*first-time calibration print\n/m,
+    '## Plate and photo instructions\n',
+  );
+}

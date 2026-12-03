@@ -10,6 +10,7 @@ import './App.css';
 import { PalettePanel, type Row } from './components/PalettePanel';
 import { Section } from './components/Section';
 import { CalibrationDialog } from './components/CalibrationDialog';
+import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { StripDialog } from './components/StripDialog';
 import { PrinterSetup } from './components/PrinterSetup';
 import * as Sets from './lib/sets';
@@ -104,6 +105,7 @@ export default function App() {
   const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion);
   const corrFile = useRef<HTMLInputElement>(null);
   const [showCal, setShowCal] = useState(false);
+  const [showSwatchCal, setShowSwatchCal] = useState(false);
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
@@ -337,6 +339,18 @@ export default function App() {
       stale,
     ],
   );
+  const swatchColors = useMemo(
+    () =>
+      rowList.map((r) => ({
+        id: r.id,
+        members: r.members,
+        target: r.target,
+        recipe: r.recipe,
+        area: r.area,
+      })),
+    [rowList],
+  );
+  const swatch = useSwatchPlan(swatchColors, tableEpoch);
   const select = (id: number) =>
     setSelected((s) =>
       s.includes(id) ? s.filter((x) => x !== id) : [...s.slice(-1), id],
@@ -789,6 +803,11 @@ export default function App() {
                   new table.
                 </p>
               </Section>
+              <SwatchPrint
+                swatch={stale ? null : swatch}
+                name={name}
+                onPhotograph={() => setShowSwatchCal(true)}
+              />
               <div className="panel">
                 <button
                   className="primary"
@@ -822,6 +841,12 @@ export default function App() {
         </aside>
       </main>
       {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
+      {showSwatchCal && swatch && (
+        <CalibrationDialog
+          swatch={swatch}
+          onClose={() => setShowSwatchCal(false)}
+        />
+      )}
       {showStrip && (
         <StripDialog
           assignments={assignments}
