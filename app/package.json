@@ -14,6 +14,7 @@
     "fixtures": "tsx scripts/make_fixtures.ts",
     "test:coverage": "vitest run --coverage --exclude 'src/lib/lightmodel/**' --exclude 'src/lib/calibration/**'",
     "test:mc": "vitest run src/lib/lightmodel src/lib/calibration",
+    "bench": "python3 ../tools/bench.py",
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
