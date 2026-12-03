@@ -31,6 +31,10 @@ Non-physical overrides exist only to cover a model limitation. If the limitation
 
 The benchmark reports scores with each band-aid on and off, so it's clear when one can go. User by-eye corrections (`corrections.ts`) are a feature, not a band-aid: they record what the user actually saw.
 
+## Principle: honest evaluation
+
+Never score a change on data used to fit it or to choose it (Maia, Dec 3). Fitting and selection, including model family, constants, thresholds and hand rules, use Prusa's fitting set only, with cross-validation by filament inside it. The locked test sets are the Prusa holdout, our calibration check print, the model test print and the translucent black prints. They are scored once per change, at the end, and reported as they come out. Predictions for a new print are written down before its photos arrive. If a test set has influenced a decision, say so and stop calling it held out.
+
 ## Transparency input
 
 - **In scope:** transparency per part or per palette colour, either clear or tinted, with an attenuation. It prints through the part's whole volume.
