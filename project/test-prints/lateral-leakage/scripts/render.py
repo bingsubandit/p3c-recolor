@@ -1,5 +1,5 @@
 """Preview PNG of the lateral-leakage coupon: top view (bed) and front views (from -y) of every piece.
-Usage: python3 render.py "<A1 A2 B>.3mf" "<C>.3mf" out.png"""
+Usage: python3 render.py "<A>.3mf" "<C>.3mf" out.png"""
 import zipfile, re, sys, json
 import numpy as np, matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -31,14 +31,11 @@ def draw(ax, tris, proj, depth, facing, xlim, ylim, title):
 
 
 abc, c3, out = load(sys.argv[1]), load(sys.argv[2]), sys.argv[3]
-fig, axs = plt.subplots(5, 1, figsize=(16, 17), gridspec_kw={'height_ratios': [1.5, 0.5, 0.5, 0.5, 0.4]})
-draw(axs[0], abc, lambda P: P[:, :2], lambda c: c[2], lambda n: n[2], (60, 196), (0, 90),
-     'Top view, file 1 (pieces from the bottom: A1 y 8-28, A2 y 36-56, B y 64-84; prime tower not drawn)')
-draw(axs[1], abc, lambda P: P[:, [0, 2]], lambda c: -c[1], lambda n: -n[1], (60, 196), (0, 14),
-     'Front view of all three (from -y; piece A1 is in front, hides the others in the lower view; see below)')
-for ax, (nm, y0, y1) in zip(axs[2:4], (('A1 (W block, C units, W pins 1.1 / 3 / 6 / 12, K pin 3, K block)', 0, 30), ('A2 and B', 30, 90))):
-    sel = [(P, c) for P, c in abc if y0 <= P[:, 1].min() < y1]
-    draw(ax, sel, lambda P: P[:, [0, 2]], lambda c: -c[1], lambda n: -n[1], (60, 196), (0, 14), 'Front view of ' + nm)
-draw(axs[4], c3, lambda P: P[:, [0, 2]], lambda c: -c[1], lambda n: -n[1], (60, 196), (0, 14),
+fig, axs = plt.subplots(3, 1, figsize=(16, 9), gridspec_kw={'height_ratios': [1.0, 0.5, 0.5]})
+draw(axs[0], abc, lambda P: P[:, :2], lambda c: c[2], lambda n: n[2], (60, 196), (0, 36),
+     'Top view, file 1 (piece A y 8-28; prime tower not drawn)')
+draw(axs[1], abc, lambda P: P[:, [0, 2]], lambda c: -c[1], lambda n: -n[1], (60, 196), (0, 9),
+     'Piece A front view: W block, C units with W pins 1.1 / 3 / 6 / 12, K pin 3, M and Y units with W pins 3, K block')
+draw(axs[2], c3, lambda P: P[:, [0, 2]], lambda c: -c[1], lambda n: -n[1], (60, 196), (0, 9),
      'Piece C (file 2, slot 4 = translucent black, drawn dark grey): front view')
 plt.tight_layout(); plt.savefig(out, dpi=100)

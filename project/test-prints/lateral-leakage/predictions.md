@@ -1,11 +1,11 @@
 # Lateral-leakage test print: pre-registered predictions
 
-- **Commit:** `ca7e0e9` (predictions and coupon files are in the commit that adds this file; the model/scripts state they were computed from is this commit's parent tree plus the files listed here).
-- **Date:** 2026-12-03. **Written before any photo of this print exists. Nothing here may be edited after the first photo is seen.**
+- **Commit:** `the commit that adds this file` (predictions and coupon files are in the commit that adds this file; the model/scripts state they were computed from is this commit's parent tree plus the files listed here).
+- **Date:** 2026-12-03. **Written before any photo of this print exists (this version replaces predictions-superseded.md/json, made for the first geometry: v3 units with skin over K|W cores and a cavity, two pieces A1 A2 plus B, 10.5 mm units, 20 mm blocks; the geometry was changed to solid single-filament units, one smaller piece, 6 mm units, 15 mm blocks, 6 mm wall, with no photo existing). Nothing here may be edited after the first photo is seen.**
 - 1D: app model as in data/measurements/calv3_predict.ts (shipped app/src/assets/model_cone.json, reflectSlope), data/measurements/lateral_coupon_predict_1d.ts; 100000 photons, 1D MC noise max dE00 2.13
 - 3D: project/research/lateral-leakage-scripts/mc3d.py via scripts/predict_3d.py; same optics, 19.47 deg camera cone, Ri 0.6, paper 0.9; N=300000 photons per window and channel, 2 seeds averaged
 - Values: linear RGB, white-normalised as the app (W reference 0.85), sRGB hex; ratio_to_W_block = window / the 20 mm W block centre window of the same piece and height (cancels lighting and exposure). TK in piece C = SUNLU translucent black optics of the lateral-leakage study.
-- 1D predicts ratio 1.000 for every W pin by construction (neighbours are invisible to it). Pin windows: inset 0.5 mm from each pin edge (0.15 mm for the 1.1 mm pin); pins >= 6 mm and blocks also have a centre window.
+- 1D predicts ratio 1.000 for every W pin by construction (neighbours are invisible to it). Heights: wall = z 2-6 (6 mm vertical wall, 8 mm deep), top = flat top at z 7. Pin windows: inset 0.5 mm from each pin edge (0.15 mm for the 1.1 mm pin); pins >= 6 mm and blocks also have a centre window.
 
 ## Pass criteria
 
@@ -13,134 +13,63 @@
 - REFUTED if the 1.1 mm pin red ratio is above 0.95.
 - Anything else (between 0.85 and 0.95, or the 3 mm pin closer to 1D): inconclusive, report as measured.
 
-Primary window: W pin, inset window, wall mid height (z 6-8); red channel; ratio = pin / W block of the same piece and height.
+Primary window: W pin, inset window, wall (z 2-6); red channel; ratio = pin / W block of the same piece and height.
 
 | W pin beside C | 1D red ratio | 3D red ratio | midpoint |
 |---|---|---|---|
-| 1.1 mm | 1.000 | 0.558 | 0.779 |
-| 3 mm | 1.000 | 0.804 | 0.902 |
+| 1.1 mm | 1.000 | 0.570 | 0.785 |
+| 3 mm | 1.000 | 0.819 | 0.909 |
+| 6 mm | 1.000 | 0.913 | 0.957 |
+| 12 mm | 1.000 | 0.959 | 0.980 |
 
-Claims also tested (no pass/fail threshold, scored as measured): W pins of 3 mm beside M and Y read less dark than beside C; 6 and 12 mm pins approach 1.0; K pins (opaque) read like the K block; a 0.42 mm W skin over K vs over W core differ in the 3D prediction by the amount shown in the skin rows of piece B.
+Claims also tested (no pass/fail threshold, scored as measured): W pins of 3 mm beside M and Y read less dark than beside C; 6 and 12 mm pins approach 1.0; K pins (opaque) read like the K block; M and Y units are solid single-filament blocks.
 
-## Piece A1
-
-Each cell: 1D hex (ratio r g b) | 3D hex (ratio r g b). Linear RGB in predictions.json.
-
-| Feature | Window | Height | x (mm) | 1D | 3D |
-|---|---|---|---|---|---|
-| W block | centre6 | low | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #E6EAED (1.000 1.000 1.000) |
-| W block | centre6 | mid | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #EFF0EF (1.000 1.000 1.000) |
-| W block | centre6 | top | 7.0-13.0 | #E8EBEC (1.000 1.000 1.000) | #E9ECED (1.000 1.000 1.000) |
-| C unit 1 | skinK | low | 20.5-24.25 | #375E77 (0.046 0.128 0.219) | #395E79 (0.051 0.136 0.229) |
-| C unit 1 | skinW | low | 26.25-30.0 | #67C1E9 (0.158 0.615 0.963) | #64B5E0 (0.161 0.566 0.882) |
-| C unit 1 | wall | mid | 22.0-28.5 | #4098E1 (0.060 0.360 0.884) | #3F8ED1 (0.057 0.312 0.736) |
-| C unit 1 | top | top | 22.0-28.5 | #4585AF (0.073 0.282 0.511) | #4190CE (0.065 0.331 0.725) |
-| W pin 1.1 [C|C] | inset | low | 30.65-31.45 | #EDF0ED (1.000 1.000 1.000) | #BBD2E3 (0.629 0.783 0.907) |
-| W pin 1.1 [C|C] | inset | mid | 30.65-31.45 | #EDF0ED (1.000 1.000 1.000) | #B8D3ED (0.558 0.752 0.980) |
-| W pin 1.1 [C|C] | inset | top | 30.65-31.45 | #E8EBEC (1.000 1.000 1.000) | #B8D3EC (0.587 0.777 0.984) |
-| C unit 2 | skinK | low | 32.1-35.85 | #375E77 (0.046 0.128 0.219) | #395E7A (0.051 0.136 0.230) |
-| C unit 2 | skinW | low | 37.85-41.6 | #67C1E9 (0.158 0.615 0.963) | #65B6E0 (0.163 0.570 0.886) |
-| C unit 2 | wall | mid | 33.6-40.1 | #4098E1 (0.060 0.360 0.884) | #3E8ED1 (0.057 0.313 0.738) |
-| C unit 2 | top | top | 33.6-40.1 | #4585AF (0.073 0.282 0.511) | #418FCE (0.065 0.331 0.727) |
-| W pin 3 [C|C] | inset | low | 42.6-44.6 | #EDF0ED (1.000 1.000 1.000) | #D7E2EA (0.861 0.926 0.978) |
-| W pin 3 [C|C] | inset | mid | 42.6-44.6 | #EDF0ED (1.000 1.000 1.000) | #D9E5EF (0.804 0.903 1.001) |
-| W pin 3 [C|C] | inset | top | 42.6-44.6 | #E8EBEC (1.000 1.000 1.000) | #D7E3EE (0.835 0.923 1.005) |
-| C unit 3 | skinK | low | 45.6-49.35 | #375E77 (0.046 0.128 0.219) | #395E79 (0.051 0.136 0.228) |
-| C unit 3 | skinW | low | 51.35-55.1 | #67C1E9 (0.158 0.615 0.963) | #65B6E0 (0.164 0.572 0.886) |
-| C unit 3 | wall | mid | 47.1-53.6 | #4098E1 (0.060 0.360 0.884) | #3F8FD1 (0.057 0.314 0.737) |
-| C unit 3 | top | top | 47.1-53.6 | #4585AF (0.073 0.282 0.511) | #418FCE (0.065 0.331 0.724) |
-| W pin 6 [C|C] | inset | low | 56.1-61.1 | #EDF0ED (1.000 1.000 1.000) | #DFE6EC (0.934 0.967 0.990) |
-| W pin 6 [C|C] | inset | mid | 56.1-61.1 | #EDF0ED (1.000 1.000 1.000) | #E4EBEF (0.901 0.952 1.000) |
-| W pin 6 [C|C] | inset | top | 56.1-61.1 | #E8EBEC (1.000 1.000 1.000) | #E1E8EE (0.919 0.963 1.003) |
-| W pin 6 [C|C] | centre3 | low | 57.1-60.1 | #EDF0ED (1.000 1.000 1.000) | #E3E8EC (0.965 0.982 0.997) |
-| W pin 6 [C|C] | centre3 | mid | 57.1-60.1 | #EDF0ED (1.000 1.000 1.000) | #E9EDEF (0.939 0.973 1.001) |
-| W pin 6 [C|C] | centre3 | top | 57.1-60.1 | #E8EBEC (1.000 1.000 1.000) | #E5EAEE (0.956 0.982 1.003) |
-| C unit 4 | skinK | low | 62.1-65.85 | #375E77 (0.046 0.128 0.219) | #395E79 (0.051 0.137 0.229) |
-| C unit 4 | skinW | low | 67.85-71.6 | #67C1E9 (0.158 0.615 0.963) | #65B6E0 (0.164 0.572 0.886) |
-| C unit 4 | wall | mid | 63.6-70.1 | #4098E1 (0.060 0.360 0.884) | #3F8ED1 (0.057 0.313 0.736) |
-| C unit 4 | top | top | 63.6-70.1 | #4585AF (0.073 0.282 0.511) | #418FCE (0.064 0.331 0.726) |
-| W pin 12 [C|C] | inset | low | 72.6-83.6 | #EDF0ED (1.000 1.000 1.000) | #E3E8EC (0.968 0.984 0.996) |
-| W pin 12 [C|C] | inset | mid | 72.6-83.6 | #EDF0ED (1.000 1.000 1.000) | #EAEDEF (0.954 0.977 0.999) |
-| W pin 12 [C|C] | inset | top | 72.6-83.6 | #E8EBEC (1.000 1.000 1.000) | #E5EAED (0.962 0.982 1.001) |
-| W pin 12 [C|C] | centre3 | low | 76.6-79.6 | #EDF0ED (1.000 1.000 1.000) | #E6EAED (0.997 0.999 1.000) |
-| W pin 12 [C|C] | centre3 | mid | 76.6-79.6 | #EDF0ED (1.000 1.000 1.000) | #EEEFEF (0.992 0.997 0.999) |
-| W pin 12 [C|C] | centre3 | top | 76.6-79.6 | #E8EBEC (1.000 1.000 1.000) | #E9EBED (0.996 0.998 0.999) |
-| C unit 5 | skinK | low | 84.6-88.35 | #375E77 (0.046 0.128 0.219) | #395E79 (0.051 0.138 0.228) |
-| C unit 5 | skinW | low | 90.35-94.1 | #67C1E9 (0.158 0.615 0.963) | #62B0D9 (0.154 0.531 0.825) |
-| C unit 5 | wall | mid | 86.1-92.6 | #4098E1 (0.060 0.360 0.884) | #3F8DCD (0.057 0.308 0.704) |
-| C unit 5 | top | top | 86.1-92.6 | #4585AF (0.073 0.282 0.511) | #418FCA (0.065 0.326 0.694) |
-| K pin 3 [C|C] | inset | low | 95.1-97.1 | #282A2C (0.025 0.026 0.029) | #28292C (0.027 0.027 0.029) |
-| K pin 3 [C|C] | inset | mid | 95.1-97.1 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.026 0.029) |
-| K pin 3 [C|C] | inset | top | 95.1-97.1 | #25282A (0.023 0.025 0.027) | #28292C (0.026 0.026 0.029) |
-| C unit 6 | skinK | low | 98.1-101.85 | #375E77 (0.046 0.128 0.219) | #385D78 (0.051 0.134 0.223) |
-| C unit 6 | skinW | low | 103.85-107.6 | #67C1E9 (0.158 0.615 0.963) | #62B0D9 (0.154 0.531 0.825) |
-| C unit 6 | wall | mid | 99.6-106.1 | #4098E1 (0.060 0.360 0.884) | #3F8DCA (0.057 0.305 0.681) |
-| C unit 6 | top | top | 99.6-106.1 | #4585AF (0.073 0.282 0.511) | #418EC7 (0.065 0.323 0.670) |
-| K block | centre6 | low | 115.1-121.1 | #282A2C (0.025 0.026 0.029) | #28292C (0.027 0.027 0.029) |
-| K block | centre6 | mid | 115.1-121.1 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.025 0.029) |
-| K block | centre6 | top | 115.1-121.1 | #25282A (0.023 0.025 0.027) | #28292C (0.026 0.026 0.029) |
-
-## Piece A2
+## Piece A
 
 Each cell: 1D hex (ratio r g b) | 3D hex (ratio r g b). Linear RGB in predictions.json.
 
 | Feature | Window | Height | x (mm) | 1D | 3D |
 |---|---|---|---|---|---|
-| W block | centre6 | low | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #E6EAED (1.000 1.000 1.000) |
-| W block | centre6 | mid | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #EFF0EF (1.000 1.000 1.000) |
-| W block | centre6 | top | 7.0-13.0 | #E8EBEC (1.000 1.000 1.000) | #E9ECED (1.000 1.000 1.000) |
-| M unit 1 | skinK | low | 20.5-24.25 | #614464 (0.140 0.067 0.151) | #634466 (0.157 0.071 0.157) |
-| M unit 1 | skinW | low | 26.25-30.0 | #DE59A6 (0.858 0.115 0.450) | #CC58A3 (0.766 0.120 0.437) |
-| M unit 1 | wall | mid | 22.0-28.5 | #C8477F (0.683 0.072 0.251) | #B6477E (0.544 0.071 0.242) |
-| M unit 1 | top | top | 22.0-28.5 | #965085 (0.379 0.096 0.280) | #B54780 (0.563 0.075 0.252) |
-| W pin 3 [M|M] | inset | low | 31.0-33.0 | #EDF0ED (1.000 1.000 1.000) | #DEDEE8 (0.919 0.893 0.959) |
-| W pin 3 [M|M] | inset | mid | 31.0-33.0 | #EDF0ED (1.000 1.000 1.000) | #E7DFE9 (0.923 0.853 0.943) |
-| W pin 3 [M|M] | inset | top | 31.0-33.0 | #E8EBEC (1.000 1.000 1.000) | #E4DEE8 (0.947 0.875 0.952) |
-| M unit 2 | skinK | low | 34.0-37.75 | #614464 (0.140 0.067 0.151) | #634466 (0.158 0.071 0.156) |
-| M unit 2 | skinW | low | 39.75-43.5 | #DE59A6 (0.858 0.115 0.450) | #C357A0 (0.692 0.117 0.417) |
-| M unit 2 | wall | mid | 35.5-42.0 | #C8477F (0.683 0.072 0.251) | #B2467E (0.518 0.071 0.242) |
-| M unit 2 | top | top | 35.5-42.0 | #965085 (0.379 0.096 0.280) | #B1477F (0.539 0.075 0.252) |
-| K pin 3 [M|Y] | inset | low | 44.5-46.5 | #282A2C (0.025 0.026 0.029) | #28292C (0.027 0.027 0.029) |
-| K pin 3 [M|Y] | inset | mid | 44.5-46.5 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.025 0.029) |
-| K pin 3 [M|Y] | inset | top | 44.5-46.5 | #25282A (0.023 0.025 0.027) | #28292C (0.026 0.026 0.029) |
-| Y unit 1 | skinK | low | 47.5-51.25 | #6B7947 (0.172 0.219 0.075) | #6D7847 (0.192 0.228 0.075) |
-| Y unit 1 | skinW | low | 53.25-57.0 | #EDE347 (1.001 0.881 0.075) | #DCD547 (0.900 0.816 0.075) |
-| Y unit 1 | wall | mid | 49.0-55.5 | #EDD147 (0.999 0.730 0.075) | #D2C247 (0.746 0.617 0.074) |
-| Y unit 1 | top | top | 49.0-55.5 | #A6AC45 (0.472 0.493 0.071) | #CEBF47 (0.756 0.625 0.074) |
-| W pin 3 [Y|Y] | inset | low | 58.0-60.0 | #EDF0ED (1.000 1.000 1.000) | #DFE4E6 (0.934 0.944 0.938) |
-| W pin 3 [Y|Y] | inset | mid | 58.0-60.0 | #EDF0ED (1.000 1.000 1.000) | #EDEBE7 (0.981 0.956 0.921) |
-| W pin 3 [Y|Y] | inset | top | 58.0-60.0 | #E8EBEC (1.000 1.000 1.000) | #E9E9E6 (1.000 0.972 0.931) |
-| Y unit 2 | skinK | low | 61.0-64.75 | #6B7947 (0.172 0.219 0.075) | #6E7947 (0.197 0.232 0.075) |
-| Y unit 2 | skinW | low | 66.75-70.5 | #EDE347 (1.001 0.881 0.075) | #D1CE47 (0.804 0.754 0.075) |
-| Y unit 2 | wall | mid | 62.5-69.0 | #EDD147 (0.999 0.730 0.075) | #D0C147 (0.728 0.612 0.073) |
-| Y unit 2 | top | top | 62.5-69.0 | #A6AC45 (0.472 0.493 0.071) | #CDBF47 (0.745 0.622 0.074) |
-| K block | centre6 | low | 78.0-84.0 | #282A2C (0.025 0.026 0.029) | #28292C (0.027 0.027 0.029) |
-| K block | centre6 | mid | 78.0-84.0 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.025 0.029) |
-| K block | centre6 | top | 78.0-84.0 | #25282A (0.023 0.025 0.027) | #28292C (0.026 0.026 0.029) |
-
-## Piece B
-
-Each cell: 1D hex (ratio r g b) | 3D hex (ratio r g b). Linear RGB in predictions.json.
-
-| Feature | Window | Height | x (mm) | 1D | 3D |
-|---|---|---|---|---|---|
-| W block | centre6 | low | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #E6EAED (1.000 1.000 1.000) |
-| W block | centre6 | mid | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #EFF0EF (1.000 1.000 1.000) |
-| W block | centre6 | top | 7.0-13.0 | #E8EBEC (1.000 1.000 1.000) | #E9ECED (1.000 1.000 1.000) |
-| K pin 3 [W|W] | inset | low | 20.5-22.5 | #282A2C (0.025 0.026 0.029) | #28292C (0.027 0.027 0.029) |
-| K pin 3 [W|W] | inset | mid | 20.5-22.5 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.025 0.029) |
-| K pin 3 [W|W] | inset | top | 20.5-22.5 | #25282A (0.023 0.025 0.027) | #28292C (0.026 0.026 0.029) |
-| W unit 1 | skinK | low | 23.5-27.25 | #B2C0D0 (0.526 0.604 0.741) | #B2BFD0 (0.565 0.635 0.751) |
-| W unit 1 | skinW | low | 29.25-33.0 | #EDF0ED (0.997 0.999 1.000) | #DFE5EA (0.930 0.953 0.979) |
-| W unit 1 | wall | mid | 25.0-31.5 | #ECEFED (0.991 0.988 0.999) | #E7EAEE (0.923 0.950 0.985) |
-| W unit 1 | top | top | 25.0-31.5 | #DBE1E8 (0.873 0.900 0.956) | #E4E8EC (0.948 0.965 0.988) |
-| C unit 1 | skinK | low | 34.0-37.75 | #375E77 (0.046 0.128 0.219) | #395E79 (0.051 0.136 0.228) |
-| C unit 1 | skinW | low | 39.75-43.5 | #67C1E9 (0.158 0.615 0.963) | #62B0D9 (0.154 0.531 0.826) |
-| C unit 1 | wall | mid | 35.5-42.0 | #4098E1 (0.060 0.360 0.884) | #3E8DCD (0.057 0.309 0.705) |
-| C unit 1 | top | top | 35.5-42.0 | #4585AF (0.073 0.282 0.511) | #418FCA (0.065 0.328 0.694) |
-| K block | centre6 | low | 51.0-57.0 | #282A2C (0.025 0.026 0.029) | #28292C (0.027 0.027 0.029) |
-| K block | centre6 | mid | 51.0-57.0 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.025 0.029) |
-| K block | centre6 | top | 51.0-57.0 | #25282A (0.023 0.025 0.027) | #28292B (0.026 0.026 0.029) |
+| W block | centre6 | wall | 4.5-10.5 | #EDF0ED (1.000 1.000 1.000) | #EDEEEF (1.000 1.000 1.000) |
+| W block | centre6 | top | 4.5-10.5 | #E8EBEC (1.000 1.000 1.000) | #EEEFEF (1.000 1.000 1.000) |
+| C unit 1 | centre6 | wall | 15.0-21.0 | #3B82D0 (0.051 0.258 0.740) | #408BD2 (0.060 0.299 0.747) |
+| C unit 1 | centre6 | top | 15.0-21.0 | #3B81C1 (0.054 0.264 0.631) | #3F88D3 (0.059 0.285 0.753) |
+| W pin 1.1 [C|C] | inset | wall | 21.15-21.95 | #EDF0ED (1.000 1.000 1.000) | #B8D3ED (0.570 0.758 0.982) |
+| W pin 1.1 [C|C] | inset | top | 21.15-21.95 | #E8EBEC (1.000 1.000 1.000) | #B8D2ED (0.563 0.749 0.986) |
+| C unit 2 | centre6 | wall | 22.1-28.1 | #3B82D0 (0.051 0.258 0.740) | #408BD2 (0.060 0.299 0.748) |
+| C unit 2 | centre6 | top | 22.1-28.1 | #3B81C1 (0.054 0.264 0.631) | #3F88D3 (0.059 0.285 0.755) |
+| W pin 3 [C|C] | inset | wall | 28.6-30.6 | #EDF0ED (1.000 1.000 1.000) | #D9E5EF (0.819 0.910 1.002) |
+| W pin 3 [C|C] | inset | top | 28.6-30.6 | #E8EBEC (1.000 1.000 1.000) | #D8E4EF (0.806 0.901 1.005) |
+| C unit 3 | centre6 | wall | 31.1-37.1 | #3B82D0 (0.051 0.258 0.740) | #408BD2 (0.061 0.302 0.746) |
+| C unit 3 | centre6 | top | 31.1-37.1 | #3B81C1 (0.054 0.264 0.631) | #4088D2 (0.060 0.288 0.752) |
+| W pin 6 [C|C] | inset | wall | 37.6-42.6 | #EDF0ED (1.000 1.000 1.000) | #E3EAEF (0.913 0.957 1.001) |
+| W pin 6 [C|C] | inset | top | 37.6-42.6 | #E8EBEC (1.000 1.000 1.000) | #E3EAEF (0.904 0.952 1.003) |
+| W pin 6 [C|C] | centre3 | wall | 38.6-41.6 | #EDF0ED (1.000 1.000 1.000) | #E7ECEF (0.950 0.977 1.001) |
+| W pin 6 [C|C] | centre3 | top | 38.6-41.6 | #E8EBEC (1.000 1.000 1.000) | #E7ECEF (0.942 0.973 1.002) |
+| C unit 4 | centre6 | wall | 43.1-49.1 | #3B82D0 (0.051 0.258 0.740) | #418BD2 (0.062 0.303 0.745) |
+| C unit 4 | centre6 | top | 43.1-49.1 | #3B81C1 (0.054 0.264 0.631) | #4089D2 (0.060 0.289 0.752) |
+| W pin 12 [C|C] | inset | wall | 49.6-60.6 | #EDF0ED (1.000 1.000 1.000) | #E8ECEF (0.959 0.980 1.000) |
+| W pin 12 [C|C] | inset | top | 49.6-60.6 | #E8EBEC (1.000 1.000 1.000) | #E9ECEF (0.955 0.977 1.001) |
+| W pin 12 [C|C] | centre3 | wall | 53.6-56.6 | #EDF0ED (1.000 1.000 1.000) | #ECEEEF (0.995 0.997 0.999) |
+| W pin 12 [C|C] | centre3 | top | 53.6-56.6 | #E8EBEC (1.000 1.000 1.000) | #EDEEEF (0.994 0.997 1.000) |
+| C unit 5 | centre6 | wall | 61.1-67.1 | #3B82D0 (0.051 0.258 0.740) | #3E84C4 (0.057 0.271 0.640) |
+| C unit 5 | centre6 | top | 61.1-67.1 | #3B81C1 (0.054 0.264 0.631) | #3D82C4 (0.055 0.258 0.638) |
+| K pin 3 [C|M] | inset | wall | 67.6-69.6 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.026 0.029) |
+| K pin 3 [C|M] | inset | top | 67.6-69.6 | #25282A (0.023 0.025 0.027) | #28292C (0.025 0.026 0.029) |
+| M unit 1 | centre6 | wall | 70.1-76.1 | #A84778 (0.461 0.072 0.222) | #A6477B (0.451 0.074 0.229) |
+| M unit 1 | centre6 | top | 70.1-76.1 | #9F467A (0.432 0.074 0.231) | #A44779 (0.435 0.073 0.223) |
+| W pin 3 [M|M] | inset | wall | 76.6-78.6 | #EDF0ED (1.000 1.000 1.000) | #E5DFE9 (0.931 0.863 0.945) |
+| W pin 3 [M|M] | inset | top | 76.6-78.6 | #E8EBEC (1.000 1.000 1.000) | #E5DFE9 (0.924 0.856 0.944) |
+| M unit 2 | centre6 | wall | 79.1-85.1 | #A84778 (0.461 0.072 0.222) | #B54A7B (0.548 0.079 0.230) |
+| M unit 2 | centre6 | top | 79.1-85.1 | #9F467A (0.432 0.074 0.231) | #B44979 (0.535 0.078 0.224) |
+| Y unit 1 | centre6 | wall | 85.1-91.1 | #EDBE47 (0.996 0.593 0.075) | #D5B948 (0.785 0.569 0.074) |
+| Y unit 1 | centre6 | top | 85.1-91.1 | #BBB645 (0.619 0.563 0.070) | #D6B848 (0.792 0.558 0.075) |
+| W pin 3 [Y|Y] | inset | wall | 91.6-93.6 | #EDF0ED (1.000 1.000 1.000) | #ECEAE7 (0.995 0.961 0.924) |
+| W pin 3 [Y|Y] | inset | top | 91.6-93.6 | #E8EBEC (1.000 1.000 1.000) | #EDEAE6 (0.999 0.957 0.922) |
+| Y unit 2 | centre6 | wall | 94.1-100.1 | #EDBE47 (0.996 0.593 0.075) | #C7B848 (0.677 0.559 0.074) |
+| Y unit 2 | centre6 | top | 94.1-100.1 | #BBB645 (0.619 0.563 0.070) | #C8B748 (0.676 0.550 0.075) |
+| K block | centre6 | wall | 104.6-110.6 | #282A2C (0.025 0.026 0.029) | #28292C (0.025 0.026 0.029) |
+| K block | centre6 | top | 104.6-110.6 | #25282A (0.023 0.025 0.027) | #28292C (0.025 0.026 0.029) |
 
 ## Piece C
 
@@ -148,51 +77,34 @@ Each cell: 1D hex (ratio r g b) | 3D hex (ratio r g b). Linear RGB in prediction
 
 | Feature | Window | Height | x (mm) | 1D | 3D |
 |---|---|---|---|---|---|
-| W block | centre6 | low | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #E8EBED (1.000 1.000 1.000) |
-| W block | centre6 | mid | 7.0-13.0 | #EDF0ED (1.000 1.000 1.000) | #EFF0EF (1.000 1.000 1.000) |
-| W block | centre6 | top | 7.0-13.0 | #E8EBEC (1.000 1.000 1.000) | #E9ECED (1.000 1.000 1.000) |
-| W unit 1 | skinK | low | 20.5-24.25 | #B5C2D1 (0.545 0.617 0.749) | #BAC4D3 (0.608 0.666 0.767) |
-| W unit 1 | skinW | low | 26.25-30.0 | #EDF0ED (0.997 0.999 1.000) | #E2E7EB (0.945 0.961 0.982) |
-| W unit 1 | wall | mid | 22.0-28.5 | #ECEFED (0.991 0.988 0.999) | #E9ECEE (0.943 0.963 0.987) |
-| W unit 1 | top | top | 22.0-28.5 | #DBE1E8 (0.873 0.900 0.956) | #E6E9EC (0.967 0.976 0.989) |
-| TK pin 3 [W|W] | inset | low | 31.0-33.0 | #494A4C (0.078 0.079 0.084) | #504E4D (0.099 0.093 0.087) |
-| TK pin 3 [W|W] | inset | mid | 31.0-33.0 | #494A4C (0.078 0.079 0.084) | #5D5C58 (0.128 0.122 0.114) |
-| TK pin 3 [W|W] | inset | top | 31.0-33.0 | #454247 (0.074 0.066 0.074) | #5C5A57 (0.130 0.123 0.112) |
-| W unit 2 | skinK | low | 34.0-37.75 | #B5C2D1 (0.545 0.617 0.749) | #B8C3D2 (0.598 0.661 0.765) |
-| W unit 2 | skinW | low | 39.75-43.5 | #EDF0ED (0.997 0.999 1.000) | #E2E7EB (0.943 0.960 0.982) |
-| W unit 2 | wall | mid | 35.5-42.0 | #ECEFED (0.991 0.988 0.999) | #E8EBEE (0.935 0.958 0.985) |
-| W unit 2 | top | top | 35.5-42.0 | #DBE1E8 (0.873 0.900 0.956) | #E5E8EC (0.959 0.970 0.986) |
-| TK pin 12 [W|W] | inset | low | 44.5-55.5 | #494A4C (0.078 0.079 0.084) | #4D4C4C (0.092 0.088 0.086) |
-| TK pin 12 [W|W] | inset | mid | 44.5-55.5 | #494A4C (0.078 0.079 0.084) | #565554 (0.107 0.106 0.104) |
-| TK pin 12 [W|W] | inset | top | 44.5-55.5 | #454247 (0.074 0.066 0.074) | #555453 (0.110 0.106 0.103) |
-| TK pin 12 [W|W] | centre3 | low | 48.5-51.5 | #494A4C (0.078 0.079 0.084) | #4C4C4C (0.090 0.087 0.085) |
-| TK pin 12 [W|W] | centre3 | mid | 48.5-51.5 | #494A4C (0.078 0.079 0.084) | #545454 (0.103 0.102 0.102) |
-| TK pin 12 [W|W] | centre3 | top | 48.5-51.5 | #454247 (0.074 0.066 0.074) | #535353 (0.106 0.104 0.101) |
-| W unit 3 | skinK | low | 56.5-60.25 | #B5C2D1 (0.545 0.617 0.749) | #B8C3D3 (0.597 0.660 0.766) |
-| W unit 3 | skinW | low | 62.25-66.0 | #EDF0ED (0.997 0.999 1.000) | #E2E6EB (0.942 0.960 0.983) |
-| W unit 3 | wall | mid | 58.0-64.5 | #ECEFED (0.991 0.988 0.999) | #E8EBEE (0.933 0.957 0.986) |
-| W unit 3 | top | top | 58.0-64.5 | #DBE1E8 (0.873 0.900 0.956) | #E5E8EC (0.958 0.970 0.988) |
-| TK pin 3 [W|C] | inset | low | 67.0-69.0 | #494A4C (0.078 0.079 0.084) | #4C4E50 (0.089 0.093 0.094) |
-| TK pin 3 [W|C] | inset | mid | 67.0-69.0 | #494A4C (0.078 0.079 0.084) | #52585D (0.097 0.112 0.128) |
-| TK pin 3 [W|C] | inset | top | 67.0-69.0 | #454247 (0.074 0.066 0.074) | #50565C (0.099 0.112 0.127) |
-| C unit 1 | skinK | low | 70.0-73.75 | #3E6881 (0.057 0.159 0.257) | #416B87 (0.065 0.178 0.288) |
-| C unit 1 | skinW | low | 75.75-79.5 | #67C1E9 (0.158 0.615 0.963) | #65B5DD (0.162 0.555 0.855) |
-| C unit 1 | wall | mid | 71.5-78.0 | #4098E1 (0.060 0.360 0.884) | #3F8FCE (0.057 0.316 0.712) |
-| C unit 1 | top | top | 71.5-78.0 | #4585AF (0.073 0.282 0.511) | #418FCA (0.065 0.331 0.693) |
-| TK pin 3 [C|M] | inset | low | 80.5-82.5 | #494A4C (0.078 0.079 0.084) | #4D494F (0.092 0.081 0.092) |
-| TK pin 3 [C|M] | inset | mid | 80.5-82.5 | #494A4C (0.078 0.079 0.084) | #534D5A (0.101 0.086 0.118) |
-| TK pin 3 [C|M] | inset | top | 80.5-82.5 | #454247 (0.074 0.066 0.074) | #524C58 (0.104 0.086 0.115) |
-| M unit 1 | skinK | low | 83.5-87.25 | #6E476B (0.182 0.072 0.172) | #74486D (0.218 0.079 0.182) |
-| M unit 1 | skinW | low | 89.25-93.0 | #DE59A6 (0.858 0.115 0.450) | #CA59A3 (0.733 0.120 0.430) |
-| M unit 1 | wall | mid | 85.0-91.5 | #C8477F (0.683 0.072 0.251) | #B4467E (0.530 0.071 0.243) |
-| M unit 1 | top | top | 85.0-91.5 | #965085 (0.379 0.096 0.280) | #B14780 (0.542 0.075 0.252) |
-| TK pin 3 [M|Y] | inset | low | 94.0-96.0 | #494A4C (0.078 0.079 0.084) | #544C47 (0.110 0.086 0.075) |
-| TK pin 3 [M|Y] | inset | mid | 94.0-96.0 | #494A4C (0.078 0.079 0.084) | #63524A (0.144 0.096 0.080) |
-| TK pin 3 [M|Y] | inset | top | 94.0-96.0 | #454247 (0.074 0.066 0.074) | #615049 (0.148 0.097 0.080) |
-| Y unit 1 | skinK | low | 97.0-100.75 | #778247 (0.216 0.255 0.075) | #818547 (0.273 0.285 0.075) |
-| Y unit 1 | skinW | low | 102.75-106.5 | #EDE347 (1.001 0.881 0.075) | #D7D347 (0.849 0.787 0.074) |
-| Y unit 1 | wall | mid | 98.5-105.0 | #EDD147 (0.999 0.730 0.075) | #D1C247 (0.738 0.621 0.073) |
-| Y unit 1 | top | top | 98.5-105.0 | #A6AC45 (0.472 0.493 0.071) | #CCBF47 (0.739 0.624 0.074) |
-| TK block | centre6 | low | 114.0-120.0 | #494A4C (0.078 0.079 0.084) | #4D4C4C (0.091 0.088 0.086) |
-| TK block | centre6 | mid | 114.0-120.0 | #494A4C (0.078 0.079 0.084) | #545454 (0.103 0.103 0.102) |
-| TK block | centre6 | top | 114.0-120.0 | #454247 (0.074 0.066 0.074) | #535353 (0.106 0.104 0.101) |
+| W block | centre6 | wall | 4.5-10.5 | #EDF0ED (1.000 1.000 1.000) | #EEEFEF (1.000 1.000 1.000) |
+| W block | centre6 | top | 4.5-10.5 | #E8EBEC (1.000 1.000 1.000) | #EEEFEF (1.000 1.000 1.000) |
+| W unit 1 | centre6 | wall | 15.0-21.0 | #EDF0ED (1.000 1.000 1.000) | #E8EAEC (0.945 0.957 0.973) |
+| W unit 1 | centre6 | top | 15.0-21.0 | #E8EBEC (1.000 1.000 1.000) | #E8EAEC (0.941 0.955 0.972) |
+| TK pin 3 [W|W] | inset | wall | 21.5-23.5 | #494A4C (0.078 0.079 0.084) | #63625F (0.147 0.143 0.132) |
+| TK pin 3 [W|W] | inset | top | 21.5-23.5 | #454247 (0.074 0.066 0.074) | #5C5B58 (0.127 0.122 0.113) |
+| W unit 2 | centre6 | wall | 24.0-30.0 | #EDF0ED (1.000 1.000 1.000) | #E2E6E9 (0.890 0.914 0.945) |
+| W unit 2 | centre6 | top | 24.0-30.0 | #E8EBEC (1.000 1.000 1.000) | #E1E5E9 (0.880 0.908 0.943) |
+| TK pin 12 [W|W] | inset | wall | 30.5-41.5 | #494A4C (0.078 0.079 0.084) | #5C5D5B (0.126 0.126 0.122) |
+| TK pin 12 [W|W] | inset | top | 30.5-41.5 | #454247 (0.074 0.066 0.074) | #565655 (0.108 0.109 0.105) |
+| TK pin 12 [W|W] | centre3 | wall | 34.5-37.5 | #494A4C (0.078 0.079 0.084) | #5B5B5A (0.122 0.122 0.120) |
+| TK pin 12 [W|W] | centre3 | top | 34.5-37.5 | #454247 (0.074 0.066 0.074) | #545554 (0.105 0.106 0.103) |
+| W unit 3 | centre6 | wall | 42.0-48.0 | #EDF0ED (1.000 1.000 1.000) | #E1E6E9 (0.884 0.913 0.948) |
+| W unit 3 | centre6 | top | 42.0-48.0 | #E8EBEC (1.000 1.000 1.000) | #E0E5E9 (0.876 0.906 0.944) |
+| TK pin 3 [W|C] | inset | wall | 48.5-50.5 | #494A4C (0.078 0.079 0.084) | #575E64 (0.112 0.130 0.148) |
+| TK pin 3 [W|C] | inset | top | 48.5-50.5 | #454247 (0.074 0.066 0.074) | #51575D (0.095 0.110 0.128) |
+| C unit 1 | centre6 | wall | 51.0-57.0 | #3B82D0 (0.051 0.258 0.740) | #3F86C2 (0.059 0.278 0.622) |
+| C unit 1 | centre6 | top | 51.0-57.0 | #3B81C1 (0.054 0.264 0.631) | #3E82BF (0.057 0.261 0.604) |
+| TK pin 3 [C|M] | inset | wall | 57.5-59.5 | #494A4C (0.078 0.079 0.084) | #59535F (0.117 0.101 0.133) |
+| TK pin 3 [C|M] | inset | top | 57.5-59.5 | #454247 (0.074 0.066 0.074) | #524C58 (0.100 0.084 0.113) |
+| M unit 1 | centre6 | wall | 60.0-66.0 | #A84778 (0.461 0.072 0.222) | #A6487D (0.448 0.076 0.235) |
+| M unit 1 | centre6 | top | 60.0-66.0 | #9F467A (0.432 0.074 0.231) | #A1487A (0.420 0.075 0.228) |
+| TK pin 3 [M|Y] | inset | wall | 66.5-68.5 | #494A4C (0.078 0.079 0.084) | #695850 (0.164 0.114 0.093) |
+| TK pin 3 [M|Y] | inset | top | 66.5-68.5 | #454247 (0.074 0.066 0.074) | #625149 (0.144 0.095 0.078) |
+| Y unit 1 | centre6 | wall | 69.0-75.0 | #EDBE47 (0.996 0.593 0.075) | #C3B747 (0.641 0.546 0.074) |
+| Y unit 1 | centre6 | top | 69.0-75.0 | #BBB645 (0.619 0.563 0.070) | #C0B447 (0.618 0.527 0.074) |
+| TK block | centre6 | wall | 79.5-85.5 | #494A4C (0.078 0.079 0.084) | #5C5D5B (0.126 0.127 0.121) |
+| TK block | centre6 | top | 79.5-85.5 | #454247 (0.074 0.066 0.074) | #565755 (0.109 0.111 0.106) |
+
+
+Note (Dec 3): the earlier 3MF had 5% sparse infill and flush_into_infill = 1; the corrected file has solid 100% parts and no flushing, matching this geometry.

@@ -34,39 +34,16 @@ def optics(setname):
     return mu, al
 
 
-def yfront(k):
-    return 0.2 * k + 0.1
-
-
 def profile_solid(g, x0, x1, m, z0):
-    g.box(x0, x1, 0, L.UD, z0, 9, m)
-    for k in range(20):
-        g.box(x0, x1, yfront(k), L.UD, 9 + 0.2 * k, 9 + 0.2 * (k + 1), m)
-
-
-def unit(g, f):
-    x0, x1, m = f['x0'], f['x1'], MID[f['mat']]
-    kx = (x0, x0 + L.HALF) if f['kleft'] else (x0 + L.HALF, x1)
-    wx = (x0 + L.HALF, x1) if f['kleft'] else (x0, x0 + L.HALF)
-    g.box(x0, x1, 0, L.SKIN, 1, 5, m)
-    g.box(kx[0], kx[1], L.SKIN, L.UD, 1, 5, MK)
-    g.box(wx[0], wx[1], L.SKIN, L.UD, 1, 5, MW)
-    profile_solid(g, x0, x1, m, 5)
-    cx0, cx1, yb = x0 + WALL, x1 - WALL, L.UD - WALL
-    g.box(cx0, cx1, WALL, yb, 6, 9, GAP)
-    for k in range(15):
-        g.box(cx0, cx1, yfront(k) + WALL, yb, 9 + 0.2 * k, 9 + 0.2 * (k + 1), GAP)
+    g.box(x0, x1, 0, L.UD, z0, L.Z_TOP, m)   # plain box: vertical wall, flat top
 
 
 def piece_geo(piece):
     ln = L.length(piece)
-    g = Geo((-2.0, -7.0, 0.0), (ln + 2.0, 15.0, 14.0))
+    g = Geo((-2.0, -7.0, 0.0), (ln + 2.0, 15.0, 8.0))
     g.box(-L.MARGIN_X, ln + L.MARGIN_X, -L.FRONT, L.BASE_D - L.FRONT, 0, 1, MK)
     for f in L.features(piece):
-        if f['kind'] == 'unit':
-            unit(g, f)
-        else:
-            profile_solid(g, f['x0'], f['x1'], MID[f['mat']], 1)
+        profile_solid(g, f['x0'], f['x1'], MID[f['mat']], 1)   # units, pins and blocks: one solid filament
     return g
 
 
@@ -74,10 +51,9 @@ def rects_of(piece):
     ws = L.windows(piece); R = []
     for w in ws:
         if w['h'] == 'top':
-            R.append([2, -1, 13.0, 0, w['x0'], w['x1'], 1, 4.8, 7.2])
+            R.append([2, -1, L.Z_TOP, 0, w['x0'], w['x1'], 1, 2.8, 5.2])
         else:
-            z0, z1 = (2, 4) if w['h'] == 'low' else (6, 8)
-            R.append([1, 1, 0.0, 0, w['x0'], w['x1'], 2, z0, z1])
+            R.append([1, 1, 0.0, 0, w['x0'], w['x1'], 2, 2.0, 6.0])
     return ws, np.array(R)
 
 

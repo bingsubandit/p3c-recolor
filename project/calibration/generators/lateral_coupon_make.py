@@ -1,4 +1,4 @@
-# P3C lateral-leakage test print: pieces A1, A2, B on one bed (file 1) and the optional translucent-black piece C
+# P3C lateral-leakage test print (every unit, pin and block is one solid filament; no skin/core or cavity): piece A (file 1) and the optional translucent-black piece C
 # (file 2, slot 4 = SUNLU Transparent Mist Black).  Layout and sample windows: lateral_coupon_layout.py.
 # Research: project/research/lateral-leakage.md.  Run from the repo root:
 #   python3 project/calibration/generators/lateral_coupon_make.py [outdir]
@@ -9,11 +9,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lateral_coupon_layout as L
 OUTDIR = sys.argv[1] if len(sys.argv) > 1 else 'project/test-prints/lateral-leakage'
 TPL = 'project/calibration/P3C translucent black test v2.3mf'
-FILES = {'ABC': ('P3C lateral leakage coupon (A1 A2 B).3mf', ['A1', 'A2', 'B']),
+FILES = {'ABC': ('P3C lateral leakage coupon A.3mf', ['A']),
          'C': ('P3C lateral leakage coupon C (translucent black, slot 4 swapped).3mf', ['C'])}
 SLOT = L.SLOT
-UW, UD, SKIN, HALF = L.UW, L.UD, L.SKIN, L.HALF
-Z_K0, Z_K1, Z_RF, Z_TOP = L.Z_BASE, L.Z_K1, L.Z_RF, L.Z_TOP
+UW, UD = L.UW, L.UD
+Z_K0, Z_TOP = L.Z_BASE, L.Z_TOP
 PIECE_Y0, PIECE_DY = 8.0, 28.0
 TOWER_XY = (98.0, 120.0)
 
@@ -68,16 +68,9 @@ def build(pieces):
         for f in fe:
             x0, x1, y0 = rx0 + f['x0'], rx0 + f['x1'], uy0
             tag = f"{pid} {f['label']}"; s = SLOT[f['mat']]
-            if f['kind'] == 'unit':
-                halves = {'K': (x0, x0 + HALF) if f['kleft'] else (x0 + HALF, x1), 'W': (x0 + HALF, x1) if f['kleft'] else (x0, x0 + HALF)}
-                for core, cs in (('K core', SLOT['K']), ('W core', SLOT['W'])):
-                    xa, xb = halves[core[0]]
-                    add(f'{tag} {core}', cs, box(xa, y0 + SKIN, Z_K0, xb, y0 + UD, Z_K1))
-                    add(f'{tag} skin/{core[0]}', s, box(xa, y0, Z_K0, xb, y0 + SKIN, Z_K1))
-                prof = [(y0, Z_K1), (y0 + UD, Z_K1), (y0 + UD, Z_TOP), (y0 + 4, Z_TOP), (y0, Z_RF)]
-                add(f'{tag} tower', s, prism(prof, x0, x1, lambda u, v, w: (w, u, v)), 'tower')
-            else:   # pin or block: the unit's outer profile, solid, z1-13
-                prof = [(y0, Z_K0), (y0 + UD, Z_K0), (y0 + UD, Z_TOP), (y0 + 4, Z_TOP), (y0, Z_RF)]
+            # unit, pin or block: one solid filament all the way through, the v3 outer profile, z1-13
+            if True:
+                prof = [(y0, Z_K0), (y0 + UD, Z_K0), (y0 + UD, Z_TOP), (y0, Z_TOP)]
                 add(f"{tag}", s, prism(prof, x0, x1, lambda u, v, w: (w, u, v)))
     return PARTS, bases
 
@@ -130,11 +123,14 @@ def write(fname, pieces, tk=False):
     assert len(ps['filament_colour']) == 5
     if tk: ps['filament_colour'][3] = '#2B2B2B'   # slot 4 = SUNLU Transparent Mist Black in this file
     ps['enable_prime_tower'] = '1'
+    for k in ('flush_into_infill', 'flush_into_objects', 'flush_into_support'): ps[k] = '0'   # test prints never flush purge into infill, objects or support
+    ps['sparse_infill_density'] = '100%'
     ps['wipe_tower_x'] = ['%g' % TOWER_XY[0]]; ps['wipe_tower_y'] = ['%g' % TOWER_XY[1]]
     keep['Metadata/project_settings.config'] = json.dumps(ps, indent=4).encode()
     sub = f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" {NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n'
     pm, comps = '', ''
-    SH = '      <metadata key="top_shell_layers" value="20"/>\n      <metadata key="bottom_shell_layers" value="20"/>\n'
+    SH = ('      <metadata key="top_shell_layers" value="20"/>\n      <metadata key="bottom_shell_layers" value="20"/>\n'
+          '      <metadata key="sparse_infill_density" value="100%"/>\n      <metadata key="sparse_infill_pattern" value="zig-zag"/>\n')   # solid parts: 100% infill, set per part
     TW = ('      <metadata key="wall_loops" value="3"/>\n      <metadata key="sparse_infill_density" value="0%"/>\n'
           '      <metadata key="top_shell_layers" value="5"/>\n      <metadata key="bottom_shell_layers" value="5"/>\n')
     for i, (nm, slot, V, F, kind) in enumerate(PARTS):

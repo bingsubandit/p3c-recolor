@@ -173,3 +173,7 @@ References: K 15.5 0.0 0.0 #272727; W 93.9 0.0 0.0 #EDEDED.
 | W | over K (front) | 15.5 0.0 0.0 #272727 | 64.3 0.5 -0.9 #9C9C9D | 76.6 -1.1 -0.7 #BABEBE | 85.2 0.8 -0.7 #D6D4D6 | 91.6 0.5 0.2 #E8E6E6 |
 | W | over W (back) | 93.9 0.0 0.0 #EDEDED | 97.1 -0.8 1.7 #F6F7F3 | 97.1 -0.9 1.7 #F6F7F3 | 97.3 -1.0 1.9 #F7F8F4 | 97.4 -1.0 1.9 #F7F8F4 |
 
+
+
+---
+Note (Dec 3, added before any photo of the corrected print): the earlier 3MF of this print had flush_into_infill = 1 and 5% sparse infill in the cores, pins and blocks (hollow, filled with purge). The corrected 3MF has per-part 100% infill and flush_into_infill/objects/support = 0, so it matches the solid-core geometry these predictions assume. The predictions were not regenerated.

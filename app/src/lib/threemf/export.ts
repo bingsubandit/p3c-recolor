@@ -274,6 +274,16 @@ export function buildProjectSettings(
 export const buildP3CSettings = (plan: SlotPlan): Settings =>
   buildProjectSettings(templateOf(P3C_PROFILE), plan, undefined, true);
 
+/**
+ * project_settings keys for every test or calibration print: purge waste must never go into infill, other
+ * objects or support (it would mix other colors into the solid interiors the optics assume).
+ */
+export const TEST_PRINT_PROJECT_OVERRIDES: Record<string, string> = {
+  flush_into_infill: '0',
+  flush_into_objects: '0',
+  flush_into_support: '0',
+};
+
 /** Files from the source project that must not survive into a P3C project. */
 const isStale = (f: string) =>
   /^Metadata\/process_settings_\d+\.config$/.test(f) ||
