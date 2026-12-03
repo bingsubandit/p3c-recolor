@@ -1,0 +1,310 @@
+// Truth colours for the synthetic v3 photos (WS6). For every surface of the plate this module states, on its own
+// (it does NOT import the WS5 feature table), which recipe and which ObsGeometry the surface has, and asks a
+// pluggable predictor for its linear colour. The predictor can be the WS2 kernel (`kernelPredictor`), the WS4
+// model, or a fake for plumbing tests.
+import type { RGB } from '../../src/lib/color';
+import { layoutBoxes } from '../../src/lib/calibration/v3/layout';
+import type { PlateV3Plan } from '../../src/lib/calibration/v3/types';
+import { runKernel } from '../../src/lib/lightmodel/v2/kernel';
+import type {
+  Backing,
+  KernelMaterials,
+  KernelStack,
+  ObsGeometry,
+  RecipeRef,
+} from '../../src/lib/lightmodel/v2/types';
+
+/** Linear colour of a recipe seen through a geometry. */
+export type Predictor = (recipe: RecipeRef, geometry: ObsGeometry) => RGB;
+
+export interface TruthOpts {
+  /** F camera elevation above the plate, degrees (default 15). */
+  elevF?: number;
+  /** T camera elevation, degrees (default 90, straight down). */
+  elevT?: number;
+  /** Reflectance of the paper under the plate (default 0.9). */
+  paper?: number;
+}
+
+export interface Surface {
+  recipe: RecipeRef;
+  geometry: ObsGeometry;
+}
+
+const LAYER = 0.2;
+/** Thickness of the K row base under the units, mm. */
+const BASE = 1;
+const solo = (slot: number): RecipeRef => ({ comps: [slot - 1], ratios: [1] });
+const escape: Backing = { kind: 'escape' };
+
+/** Surface ids of the renderer: layout box ids, except that pin boxes map to their pin face (F:pin:k). */
+export const surfaceId = (boxId: string): string => {
+  const [p, kind, k] = boxId.split(':');
+  return kind === 'pinMid' || kind === 'pinLow' ? `${p}:pin:${k}` : boxId;
+};
+
+/**
+ * Recipe and geometry of one painted surface, or undefined for ids with a fixed colour (background).
+ * Ids: F:pin:k, F:refK:i, F:refW:i, F:skinK:i, F:skinW:i, F:wall:i, F:roofF:i, T:baseK:i, T:roofT:i, T:top:i,
+ * T:refW:k, T:wedgeK|wedgeW:g:t, T:rowBase, T:stripBaseK, T:stripBaseW.
+ */
+export function truthSurface(
+  plan: PlateV3Plan,
+  id: string,
+  o: TruthOpts = {},
+): Surface | undefined {
+  const g = plan.geometry;
+  const elevF = o.elevF ?? 15,
+    elevT = o.elevT ?? 90;
+  const paper = o.paper ?? 0.9;
+  const lambert: Backing = { kind: 'lambert', r: paper };
+  const K = plan.refK - 1,
+    W = plan.refW - 1;
+  const [photo, kind, a, b] = id.split(':');
+  const i = Number(a);
+  const unit = plan.units[i];
+  const elev = photo === 'F' ? elevF : elevT;
+  const wallDepth = g.wallLoops * g.lineWidth;
+  const face = (
+    recipe: RecipeRef,
+    theta: number,
+    depth: number,
+    backing: Backing,
+  ): Surface => ({
+    recipe,
+    geometry: {
+      mode: 'face',
+      theta,
+      psi: Math.abs(elev - (90 - theta)),
+      depth,
+      layer: LAYER,
+      backing,
+    },
+  });
+  const top = (
+    recipe: RecipeRef,
+    depth: number,
+    backing: Backing,
+    window?: ObsGeometry['window'],
+  ): Surface => ({
+    recipe,
+    geometry: {
+      mode: 'top',
+      theta: 0,
+      psi: Math.abs(90 - elev),
+      depth,
+      layer: LAYER,
+      backing,
+      ...(window ? { window } : {}),
+    },
+  });
+  const unitRecipe = (): RecipeRef | undefined =>
+    unit && {
+      comps: unit.recipe.slots.map((s) => s - 1),
+      ratios: [...unit.recipe.ratios],
+    };
+  // a hollow tower: the near wall, the 0 % infill cavity, the far wall
+  const towerWall = (r: RecipeRef): Backing => ({
+    kind: 'cavity',
+    gap: g.ud - 2 * wallDepth,
+    farWall: { recipe: r, depth: wallDepth },
+    then: escape,
+  });
+  const towerTop = (r: RecipeRef): Backing => ({
+    kind: 'cavity',
+    gap: g.zTop - BASE - 2 * g.steps * LAYER,
+    farWall: { recipe: r, depth: g.steps * LAYER },
+    then: { kind: 'solid', material: K, thickness: BASE, then: lambert },
+  });
+  switch (`${photo}:${kind}`) {
+    case 'F:pin':
+      return face(solo(plan.refW), 90, g.pinw, escape);
+    case 'F:refK':
+      return face(solo(plan.refK), 90, g.ud, escape);
+    case 'F:refW':
+      return face(solo(plan.refW), 90, g.ud, escape);
+    case 'F:skinK':
+      return (
+        unit &&
+        face(solo(unit.slot), 90, plan.skin, {
+          kind: 'solid',
+          material: K,
+          thickness: g.ud - plan.skin,
+          then: escape,
+        })
+      );
+    case 'F:skinW':
+      return (
+        unit &&
+        face(solo(unit.slot), 90, plan.skin, {
+          kind: 'solid',
+          material: W,
+          thickness: g.ud - plan.skin,
+          then: escape,
+        })
+      );
+    case 'F:wall': {
+      const r = unitRecipe();
+      return r && face(r, 90, wallDepth, towerWall(r));
+    }
+    case 'F:roofF':
+    case 'T:roofT': {
+      const r = unitRecipe();
+      return r && face(r, 45, wallDepth, towerWall(r));
+    }
+    case 'T:top': {
+      const r = unitRecipe();
+      return r && top(r, g.steps * LAYER, towerTop(r));
+    }
+    case 'T:baseK':
+    case 'T:rowBase':
+      return top(solo(plan.refK), BASE, lambert);
+    case 'T:refW':
+      return top(solo(plan.refW), g.steps * LAYER, {
+        kind: 'solid',
+        material: W,
+        thickness: g.zTop - BASE,
+        then: escape,
+      });
+    case 'T:stripBaseK':
+      return top(solo(plan.refK), g.sbase, lambert);
+    case 'T:stripBaseW':
+      return top(solo(plan.refW), g.sbase, lambert);
+    case 'T:wedgeK':
+    case 'T:wedgeW': {
+      const grp = plan.wedge[Number(a)];
+      const t = grp?.tiles[Number(b)];
+      if (!grp || t === undefined) return undefined;
+      const baseK: Backing = {
+        kind: 'solid',
+        material: K,
+        thickness: g.sbase,
+        then: lambert,
+      };
+      const baseW: Backing = {
+        kind: 'solid',
+        material: W,
+        thickness: g.sbase,
+        then: lambert,
+      };
+      const isK = kind === 'wedgeK';
+      // x is the lateral coordinate across the K|W edge: K to the left, W to the right
+      const [n, f] = [1.7, 4.0];
+      const win = {
+        x0: isK ? -f : n,
+        x1: isK ? -n : f,
+        xEdge: 0,
+        left: baseK,
+        right: baseW,
+      };
+      // tile 0 is the bare base: the base itself is the surface
+      if (t === 0)
+        return top(solo(isK ? plan.refK : plan.refW), g.sbase, lambert);
+      return top(solo(grp.slot), t, isK ? baseK : baseW, win);
+    }
+  }
+  return undefined;
+}
+
+/** Truth linear colour of every surface id the renderer paints, from a predictor. */
+export function truthColours(
+  plan: PlateV3Plan,
+  predict: Predictor,
+  o: TruthOpts = {},
+): (id: string) => RGB | undefined {
+  const cache = new Map<string, RGB | undefined>();
+  return (id) => {
+    if (!cache.has(id)) {
+      const s = truthSurface(plan, id, o);
+      cache.set(id, s && predict(s.recipe, s.geometry));
+    }
+    return cache.get(id);
+  };
+}
+
+/** The readings measureV3 should return from a clean render: the truth colour of every layout box. */
+export function truthReadings(
+  plan: PlateV3Plan,
+  photo: 'F' | 'T',
+  colours: (id: string) => RGB | undefined,
+): Map<string, RGB> {
+  const out = new Map<string, RGB>();
+  for (const b of layoutBoxes(plan, photo)) {
+    const c = colours(surfaceId(b.id));
+    if (c) out.set(b.id, c);
+  }
+  return out;
+}
+
+/** Memoise a predictor in a plain JSON object (so the predictions can be stored as a fixture). */
+export function cachedPredictor(
+  base: Predictor | undefined,
+  store: Record<string, RGB>,
+): Predictor & { misses: number } {
+  const f = ((recipe: RecipeRef, geometry: ObsGeometry): RGB => {
+    const key = JSON.stringify([recipe, geometry]);
+    if (!store[key]) {
+      if (!base) throw new Error(`no cached prediction for ${key}`);
+      f.misses++;
+      store[key] = base(recipe, geometry);
+    }
+    return store[key];
+  }) as Predictor & { misses: number };
+  f.misses = 0;
+  return f;
+}
+
+export interface KernelFilament {
+  mut: RGB;
+  alb: RGB;
+  g?: number;
+}
+
+/**
+ * A predictor straight on the WS2 kernel, with no WS4 code: the sub-layers of a layer follow the recipe's
+ * ratios in order, the backing chain refers to filament indices. Photons per channel, seeded per call.
+ */
+export function kernelPredictor(o: {
+  filaments: KernelFilament[];
+  ri: number;
+  photons: number;
+  seed?: number;
+}): Predictor {
+  const stackOf = (r: RecipeRef): KernelStack => {
+    let z = 0;
+    return {
+      mat: Int32Array.from(r.comps),
+      zend: Float64Array.from(r.ratios.map((x) => (z += x * LAYER))),
+    };
+  };
+  return (recipe, geometry) => {
+    const value = [0, 1, 2].map((ch) => {
+      const materials: KernelMaterials = {
+        mut: Float64Array.from(o.filaments.map((f) => f.mut[ch])),
+        alb: Float64Array.from(o.filaments.map((f) => f.alb[ch])),
+        g: Float64Array.from(o.filaments.map((f) => f.g ?? 0)),
+      };
+      const far = firstFarWall(geometry.backing);
+      return runKernel({
+        geometry,
+        stack: stackOf(recipe),
+        farStack: far ? stackOf(far) : undefined,
+        materials,
+        ri: o.ri,
+        photons: o.photons,
+        seed: (o.seed ?? 1) + ch,
+      }).value;
+    });
+    return value as RGB;
+  };
+}
+
+function firstFarWall(b: ObsGeometry['backing']): RecipeRef | undefined {
+  let cur: Backing | undefined = 'zSplit' in b ? b.below : b;
+  while (cur) {
+    if (cur.kind === 'cavity') return cur.farWall.recipe;
+    if (cur.kind === 'infill') return cur.recipe;
+    cur = cur.kind === 'solid' ? cur.then : undefined;
+  }
+  return undefined;
+}
