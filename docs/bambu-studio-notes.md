@@ -39,7 +39,13 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
    - Symptom: a black/white base where both halves alternate black and white by layer, and black or white infill inside colored tiles.
    - Fix: make everything shell. Set `top_shell_layers` and `bottom_shell_layers` high (e.g. 20) _on the object and on each part_.
 4. **Project settings can be overridden by the user's process preset.** A setting written only into `project_settings.config` (e.g. shell layers) may not reach the slicer if the active process preset (e.g. "0.20mm CMYK") replaces it. Anything a test print depends on belongs in the object and part metadata, which travels with the model.
-5. **A `.gcode.3mf` (exported sliced plate) has no model and no object settings.** To check what was sliced, read the G-code header (`; key = value` lines give the effective settings) and the moves.
+5. **Object ids must be unique across every model file in the 3mf.** Bambu resolves a component by its object id, so two files that both define `object id="1"` make it pull the wrong mesh. Symptom (TK test, Dec 3): the added wedge object showed a second copy of the nub plate plus invalid triangles. Give added parts new ids (e.g. 101+) and their own `3D/Objects/object_<root>.model`.
+6. **Write indexed meshes, not triangle soup.** Writing each triangle with its own three vertices leaves every edge open, and Bambu flags the object as broken and "repairs" it. Our exporter did this until Dec 3; it now welds vertices that print to the same coordinates.
+7. **A `.gcode.3mf` (exported sliced plate) has no model and no object settings.** To check what was sliced, read the G-code header (`; key = value` lines give the effective settings) and the moves.
+
+## Checking a 3mf before sending it
+
+Run `python3 tools/check_3mf.py FILE.3mf` on every 3mf before it goes to Maia, including hand-edited ones. It fails on duplicate object ids, components that point at nothing, open or flipped meshes, degenerate triangles, inward normals, model_settings parts that don't match the components, wrong `mesh_stat` face counts and objects overlapping on the bed. `app/src/lib/textured/export3mf.test.ts` guards the app's exporter the same way.
 
 ## Checking a sliced file
 
@@ -59,5 +65,6 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
 - **Test prints too big.** The first sub-layer test was 41 g of solid columns. Keep tests minimal: only what the measurement needs, normal infill unless the optics need solid, and no redundant references.
 - **Layer height alone doesn't change a flush wall's color.** Don't add "layer height only" control columns.
 - **Every test needs a way to tell bands apart** in the photo, such as divider stripes. Insets or size steps confuse more than they help.
+- **Hand-merged 3mf files broke (Dec 3).** Splicing the TK wedge into the app's nub plate reused object ids 1 and 2. Never merge 3mf files without running `tools/check_3mf.py` on the result.
 - **Check the slice before printing.** Two of three first-draft test files had slicing problems that only showed in the G-code.
 - **The phone pipeline matters.** Turn Live Photo and filters off. Shadows crushed by processing cost 8–11 L* on dark nubs.

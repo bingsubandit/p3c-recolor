@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Structural check of a Bambu-style 3mf before handing it to Bambu Studio.
+
+Usage: check_3mf.py FILE.3mf [FILE.3mf ...]    exit code 1 on any error.
+
+Checks:
+  * object ids are unique across ALL model files (Bambu resolves components
+    by id, so a clash silently swaps meshes);
+  * every component points at an existing mesh object in the named file;
+  * every build item points at an existing object in 3D/3dmodel.model;
+  * every mesh: indices in range, no degenerate or duplicate triangles,
+    closed and consistently oriented (each directed edge used once, its
+    reverse used once), positive signed volume (normals outward);
+  * placed objects don't overlap on the bed (bounding boxes, translation only);
+  * model_settings.config: each <object> and <part> id matches the 3mf,
+    mesh_stat face_count matches the real triangle count;
+  * zip has no duplicate entries.
+Prints one summary line per object: id, name, parts, triangles, bbox.
+"""
+
+import re, sys, zipfile, collections
+import xml.etree.ElementTree as ET
+
+NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+P = "{http://schemas.microsoft.com/3dmanufacturing/production/2015/06}path"
+
+
+def mesh_errors(verts, tris):
+    errs = []
+    n = len(verts)
+    seen = set()
+    directed = collections.Counter()
+    vol = 0.0
+    for t in tris:
+        a, b, c = t
+        if not all(0 <= i < n for i in t):
+            errs.append(f"index out of range {t}")
+            continue
+        if len({a, b, c}) < 3:
+            errs.append(f"degenerate triangle {t}")
+            continue
+        pa, pb, pc = verts[a], verts[b], verts[c]
+        u = [pb[i] - pa[i] for i in range(3)]
+        v = [pc[i] - pa[i] for i in range(3)]
+        cr = (
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        )
+        if sum(x * x for x in cr) < 1e-18:
+            errs.append(f"zero-area triangle {t}")
+        key = tuple(sorted(t))
+        if key in seen:
+            errs.append(f"duplicate triangle {t}")
+        seen.add(key)
+        for e in ((a, b), (b, c), (c, a)):
+            directed[e] += 1
+        vol += (
+            pa[0] * (pb[1] * pc[2] - pb[2] * pc[1])
+            - pa[1] * (pb[0] * pc[2] - pb[2] * pc[0])
+            + pa[2] * (pb[0] * pc[1] - pb[1] * pc[0])
+        ) / 6
+    bad_open = bad_flip = 0
+    for (a, b), k in directed.items():
+        if k > 1:
+            bad_flip += 1
+        elif directed.get((b, a), 0) != 1:
+            bad_open += 1
+    if bad_flip:
+        errs.append(
+            f"{bad_flip} edges used twice in the same direction (flipped or non-manifold)"
+        )
+    if bad_open:
+        errs.append(f"{bad_open} open edges (mesh not closed)")
+    if vol <= 0:
+        errs.append(f"signed volume {vol:.3f} <= 0 (normals inward)")
+    return errs[:10], vol
+
+
+def check(path):
+    errs = []
+    z = zipfile.ZipFile(path)
+    names = [i.filename for i in z.infolist()]
+    for n, k in collections.Counter(names).items():
+        if k > 1:
+            errs.append(f"zip entry {n} appears {k} times")
+    models = {"/" + n: ET.fromstring(z.read(n)) for n in names if n.endswith(".model")}
+    objs = {}  # (file, id) -> element
+    ids = collections.defaultdict(list)
+    for f, root in models.items():
+        for o in root.iterfind("m:resources/m:object", NS):
+            objs[(f, o.get("id"))] = o
+            ids[o.get("id")].append(f)
+    for i, fs in ids.items():
+        if len(fs) > 1:
+            errs.append(
+                f"object id {i} defined in several files {fs} (Bambu will mix them up)"
+            )
+    meshes = {}
+    for (f, i), o in objs.items():
+        m = o.find("m:mesh", NS)
+        if m is None:
+            continue
+        V = [
+            tuple(float(v.get(k)) for k in "xyz")
+            for v in m.iterfind("m:vertices/m:vertex", NS)
+        ]
+        T = [
+            tuple(int(t.get(k)) for k in ("v1", "v2", "v3"))
+            for t in m.iterfind("m:triangles/m:triangle", NS)
+        ]
+        e, vol = mesh_errors(V, T)
+        errs += [f"{f} object {i}: {x}" for x in e]
+        meshes[(f, i)] = (V, T)
+    main = models.get("/3D/3dmodel.model")
+    if main is None:
+        return ["no 3D/3dmodel.model"]
+    tri_count = {}
+    obj_bb = {}
+    report = []
+    for o in main.iterfind("m:resources/m:object", NS):
+        oid = o.get("id")
+        comps = o.findall("m:components/m:component", NS)
+        parts = []
+        for c in comps:
+            f = c.get(P) or "/3D/3dmodel.model"
+            key = (f, c.get("objectid"))
+            if key not in meshes:
+                errs.append(f"object {oid}: component {key} is not a mesh object")
+                continue
+            parts.append(key)
+        if o.find("m:mesh", NS) is not None:
+            parts.append(("/3D/3dmodel.model", oid))
+        V = [v for k in parts for v in meshes[k][0]]
+        tri_count[oid] = {k[1]: len(meshes[k][1]) for k in parts}
+        obj_bb[oid] = (
+            [(min(v[i] for v in V), max(v[i] for v in V)) for i in range(3)]
+            if V
+            else None
+        )
+        bb = (
+            [(min(v[i] for v in V), max(v[i] for v in V)) for i in range(3)]
+            if V
+            else []
+        )
+        report.append(
+            f"  object {oid}: {len(parts)} parts, {sum(tri_count[oid].values())} triangles, bbox "
+            + " ".join(f"{a:g}..{b:g}" for a, b in bb)
+        )
+    main_ids = {o.get("id") for o in main.iterfind("m:resources/m:object", NS)}
+    placed = []
+    for it in main.iterfind("m:build/m:item", NS):
+        oid = it.get("objectid")
+        if oid not in main_ids:
+            errs.append(f"build item -> missing object {oid}")
+            continue
+        tr = [
+            float(x) for x in (it.get("transform") or "1 0 0 0 1 0 0 0 1 0 0 0").split()
+        ]
+        bb = obj_bb.get(oid)
+        if bb:  # translation only; rotations are not used by our exports
+            placed.append(
+                (oid, [(bb[i][0] + tr[9 + i], bb[i][1] + tr[9 + i]) for i in range(3)])
+            )
+    for i in range(len(placed)):
+        for j in range(i + 1, len(placed)):
+            a, b = placed[i][1], placed[j][1]
+            if all(a[k][0] < b[k][1] and b[k][0] < a[k][1] for k in range(2)):
+                errs.append(
+                    f"objects {placed[i][0]} and {placed[j][0]} overlap on the bed"
+                )
+    for oid, bb in placed:
+        report.append(
+            f"  on bed {oid}: x {bb[0][0]:g}..{bb[0][1]:g}  y {bb[1][0]:g}..{bb[1][1]:g}  z {bb[2][0]:g}..{bb[2][1]:g}"
+        )
+    if "Metadata/model_settings.config" in names:
+        ms = ET.fromstring(z.read("Metadata/model_settings.config"))
+        for o in ms.iterfind("object"):
+            oid = o.get("id")
+            if oid not in tri_count:
+                errs.append(f"model_settings object {oid} not in 3dmodel")
+                continue
+            for p in o.iterfind("part"):
+                pid = p.get("id")
+                if pid not in tri_count[oid]:
+                    errs.append(
+                        f"model_settings object {oid} part {pid} is not one of its components {list(tri_count[oid])}"
+                    )
+                    continue
+                st = p.find("mesh_stat")
+                if (
+                    st is not None
+                    and st.get("face_count")
+                    and int(st.get("face_count")) != tri_count[oid][pid]
+                ):
+                    errs.append(
+                        f"object {oid} part {pid}: mesh_stat face_count {st.get('face_count')} != {tri_count[oid][pid]}"
+                    )
+        for mi in ms.iterfind("plate/model_instance"):
+            v = {m.get("key"): m.get("value") for m in mi.iterfind("metadata")}
+            if v.get("object_id") not in main_ids:
+                errs.append(f"plate instance -> missing object {v.get('object_id')}")
+    return errs, report
+
+
+rc = 0
+for f in sys.argv[1:]:
+    errs, report = check(f)
+    print(("FAIL " if errs else "OK   ") + f)
+    print("\n".join(report))
+    for e in errs:
+        print("  ERROR", e)
+    rc |= bool(errs)
+sys.exit(rc)
