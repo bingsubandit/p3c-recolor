@@ -297,7 +297,9 @@ describe('checked-in fixtures', () => {
     const store = JSON.parse(
       readFileSync(new URL('synth_v3_predictions.json', dir), 'utf8'),
     );
-    const c = truthColours(plan, cachedPredictor(undefined, store));
+    const c = truthColours(plan, cachedPredictor(undefined, store), {
+      cameras: meta.cameras,
+    });
     for (const [id, t] of Object.entries(meta.F.truth) as [string, RGB][]) {
       const got = c(surfaceId(id));
       expect(got, id).toBeDefined();

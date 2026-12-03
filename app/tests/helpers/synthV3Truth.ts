@@ -4,7 +4,7 @@
 // model, or a fake for plumbing tests.
 import type { RGB } from '../../src/lib/color';
 import { layoutBoxes } from '../../src/lib/calibration/v3/layout';
-import type { PlateV3Plan } from '../../src/lib/calibration/v3/types';
+import type { PlateV3Plan, V3 } from '../../src/lib/calibration/v3/types';
 import { runKernel } from '../../src/lib/lightmodel/v2/kernel';
 import type {
   Backing,
@@ -18,10 +18,15 @@ import type {
 export type Predictor = (recipe: RecipeRef, geometry: ObsGeometry) => RGB;
 
 export interface TruthOpts {
-  /** F camera elevation above the plate, degrees (default 15). */
+  /** F camera elevation above the plate, degrees (default 15); used when `cameras.F` is not given. */
   elevF?: number;
-  /** T camera elevation, degrees (default 90, straight down). */
+  /** T camera elevation from the front horizontal, degrees (default 90, straight down); used without `cameras.T`. */
   elevT?: number;
+  /**
+   * Camera centres (plate mm). When given, every surface sees its photo's camera at the camera's elevation in the
+   * surface's own cross-section plane (y, z), from the surface's sample-box centre.
+   */
+  cameras?: Partial<Record<'F' | 'T', V3>>;
   /** Reflectance of the paper under the plate (default 0.9). */
   paper?: number;
 }
@@ -63,7 +68,9 @@ export function truthSurface(
   const [photo, kind, a, b] = id.split(':');
   const i = Number(a);
   const unit = plan.units[i];
-  const elev = photo === 'F' ? elevF : elevT;
+  const elev =
+    elevationOf(plan, photo as 'F' | 'T', id, o.cameras) ??
+    (photo === 'F' ? elevF : elevT);
   const wallDepth = g.wallLoops * g.lineWidth;
   const face = (
     recipe: RecipeRef,
@@ -75,7 +82,11 @@ export function truthSurface(
     geometry: {
       mode: 'face',
       theta,
-      psi: Math.abs(elev - (90 - theta)),
+      // kernel face mode: camera direction cos(psi) n - sin(psi) t (t up the slope), so psi = (90 - theta) - e;
+      // a vertical wall is symmetric under z -> -z, so its psi is folded to |e|
+      psi: round2(
+        theta >= 90 ? Math.abs(90 - theta - elev) : 90 - theta - elev,
+      ),
       depth,
       layer: LAYER,
       backing,
@@ -91,13 +102,15 @@ export function truthSurface(
     geometry: {
       mode: 'top',
       theta: 0,
-      psi: Math.abs(90 - elev),
+      // kernel top mode: positive psi leans the camera toward -x, the front (the K half of the wedge strip)
+      psi: round2(90 - elev),
       depth,
       layer: LAYER,
       backing,
       ...(window ? { window } : {}),
     },
   });
+  // the skins and the tower print the unit's recipe (unit.slot is a virtual mixed slot for mixtures)
   const unitRecipe = (): RecipeRef | undefined =>
     unit && {
       comps: unit.recipe.slots.map((s) => s - 1),
@@ -126,7 +139,7 @@ export function truthSurface(
     case 'F:skinK':
       return (
         unit &&
-        face(solo(unit.slot), 90, plan.skin, {
+        face(unitRecipe()!, 90, plan.skin, {
           kind: 'solid',
           material: K,
           thickness: g.ud - plan.skin,
@@ -136,7 +149,7 @@ export function truthSurface(
     case 'F:skinW':
       return (
         unit &&
-        face(solo(unit.slot), 90, plan.skin, {
+        face(unitRecipe()!, 90, plan.skin, {
           kind: 'solid',
           material: W,
           thickness: g.ud - plan.skin,
@@ -160,12 +173,8 @@ export function truthSurface(
     case 'T:rowBase':
       return top(solo(plan.refK), BASE, lambert);
     case 'T:refW':
-      return top(solo(plan.refW), g.steps * LAYER, {
-        kind: 'solid',
-        material: W,
-        thickness: g.zTop - BASE,
-        then: escape,
-      });
+      // a pin: solid white from the K base (z = BASE) to the top
+      return top(solo(plan.refW), g.zTop - BASE, escape);
     case 'T:stripBaseK':
       return top(solo(plan.refK), g.sbase, lambert);
     case 'T:stripBaseW':
@@ -197,13 +206,55 @@ export function truthSurface(
         left: baseK,
         right: baseW,
       };
-      // tile 0 is the bare base: the base itself is the surface
+      // tile 0 is the bare base: no recipe region over the half, which still sees the other half across the edge
       if (t === 0)
-        return top(solo(isK ? plan.refK : plan.refW), g.sbase, lambert);
+        return top(
+          solo(isK ? plan.refK : plan.refW),
+          0,
+          isK ? baseK : baseW,
+          win,
+        );
       return top(solo(grp.slot), t, isK ? baseK : baseW, win);
     }
   }
   return undefined;
+}
+
+const round2 = (v: number): number => Math.round(v * 100) / 100 + 0;
+const boxCache = new WeakMap<
+  PlateV3Plan,
+  Partial<Record<'F' | 'T', ReturnType<typeof layoutBoxes>>>
+>();
+
+/**
+ * Elevation (degrees from the front horizontal; above 90 when the camera is behind) of a camera centre seen from a
+ * surface, in the surface's cross-section plane. Undefined without a camera.
+ */
+function elevationOf(
+  plan: PlateV3Plan,
+  photo: 'F' | 'T',
+  id: string,
+  cameras: TruthOpts['cameras'],
+): number | undefined {
+  const c = cameras?.[photo];
+  if (!c) return undefined;
+  const [, kind, k] = id.split(':');
+  const boxId = kind === 'pin' ? `${photo}:pinMid:${k}` : id;
+  let boxes = boxCache.get(plan)?.[photo];
+  if (!boxes) {
+    boxes = layoutBoxes(plan, photo);
+    boxCache.set(plan, { ...boxCache.get(plan), [photo]: boxes });
+  }
+  const box = boxes.find((b) => b.id === boxId);
+  const g = plan.geometry;
+  // surfaces with no sample box (bases): their centre at the top of the row base
+  const p: [number, number] = box
+    ? [
+        box.corners3d.reduce((s, q) => s + q[1], 0) / 4,
+        box.corners3d.reduce((s, q) => s + q[2], 0) / 4,
+      ]
+    : [(g.rowBase.y0 + g.rowBase.y1) / 2, BASE];
+  return (Math.atan2(c[2] - p[1], p[0] - c[1]) * 180) / Math.PI;
 }
 
 /** Truth linear colour of every surface id the renderer paints, from a predictor. */

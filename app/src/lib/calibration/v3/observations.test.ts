@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Observation } from '../../lightmodel/calibrate';
 import type { Model } from '../../lightmodel/model';
 import { DEFAULT_BLACK_BASE, DEFAULT_WHITE_BASE } from '../measure';
+import { cameraCentre } from './camera';
 import { layoutBoxes } from './layout';
 import { buildObservationsV3, legacyToV2 } from './observations';
 import { sceneCamera, cmykwPlan } from './synth';
@@ -200,17 +201,31 @@ describe('feature table', () => {
 });
 
 describe('psi', () => {
-  it('follows the measured camera elevation', () => {
+  it('follows the measured camera, per feature, with the kernel sign convention', () => {
     const { obs } = buildObservationsV3(plan, both());
-    const wall = obs.find((o) => o.id === 'F:wall:0')!;
-    expect(wall.geometry.psi).toBeGreaterThan(13);
-    expect(wall.geometry.psi).toBeLessThan(17);
-    const roof = obs.find((o) => o.id === 'F:roofF:0')!;
-    expect(roof.geometry.psi).toBeCloseTo(45 - wall.geometry.psi, 9);
-    const top = obs.find((o) => o.id === 'T:top:0')!;
-    expect(top.geometry.psi).toBeLessThan(3);
-    const roofT = obs.find((o) => o.id === 'T:roofT:0')!;
-    expect(roofT.geometry.psi).toBeCloseTo(top.geometry.psi - 45, 9);
+    const g = (id: string) => obs.find((o) => o.id === id)!.geometry;
+    // in-plane elevation of the camera centre from a feature box's centre
+    const elev = (photo: 'F' | 'T', id: string) => {
+      const c = cameraCentre(sceneCamera(plan, photo).cam);
+      const q = layoutBoxes(plan, photo).find((b) => b.id === id)!.corners3d;
+      const y = q.reduce((s, p) => s + p[1], 0) / 4,
+        z = q.reduce((s, p) => s + p[2], 0) / 4;
+      return (Math.atan2(c[2] - z, y - c[1]) * 180) / Math.PI;
+    };
+    const wall = g('F:wall:0').psi;
+    expect(wall).toBeGreaterThan(13);
+    expect(wall).toBeLessThan(17);
+    expect(wall).toBeCloseTo(elev('F', 'F:wall:0'), 1);
+    // a front roof (normal 45 degrees up) sees the camera below its normal: psi = 45 - e > 0
+    expect(g('F:roofF:0').psi).toBeCloseTo(45 - elev('F', 'F:roofF:0'), 1);
+    // the T camera is straight above y = 30, behind the units (e > 90): the top sees it leaning back
+    const top = g('T:top:0').psi;
+    expect(top).toBeLessThan(0);
+    expect(top).toBeGreaterThan(-3);
+    expect(top).toBeCloseTo(90 - elev('T', 'T:top:0'), 1);
+    // and the roof sees it more than 45 degrees above its normal
+    expect(g('T:roofT:0').psi).toBeCloseTo(45 - elev('T', 'T:roofT:0'), 1);
+    expect(g('T:roofT:0').psi).toBeLessThan(-45);
   });
 
   it('takes explicit angles', () => {
