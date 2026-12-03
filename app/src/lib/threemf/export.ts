@@ -116,9 +116,14 @@ export const activePhysicalSlots = (): number =>
 export function planSlots(
   assignments: ColorAssignment[],
   physical: number = activePhysicalSlots(),
+  /** source extruders the model really uses; assignments for any other extruder get no slot (no unused mixed slot) */
+  used?: readonly number[],
 ): SlotPlan {
   const byExt = new Map<number, ColorAssignment>();
-  for (const a of assignments) byExt.set(a.sourceExtruder, a);
+  const usedSet = used && used.length > 0 ? new Set(used) : undefined;
+  for (const a of assignments)
+    if (!usedSet || usedSet.has(a.sourceExtruder))
+      byExt.set(a.sourceExtruder, a);
   const sorted = [...byExt.values()].sort(
     (a, b) => a.sourceExtruder - b.sourceExtruder,
   );
@@ -309,7 +314,11 @@ function writeProject(
 export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const printer = ctx?.printer ?? getActivePrinter();
   const application = templateOf(printer).application;
-  const plan = planSlots(assignments, printer.physicalSlots);
+  const plan = planSlots(
+    assignments,
+    printer.physicalSlots,
+    model.usedExtruders,
+  );
   // unmapped colors fall back to the white filament (any filament for sets without white)
   const WHITE_SLOT = getRoles().white ?? 1;
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));

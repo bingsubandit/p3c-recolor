@@ -154,6 +154,30 @@ for k, (lab, rec) in enumerate(mixed):
     ps['filament_colour'][j] = hexmix(rec)
     if 'filament_multi_colour' in ps: ps['filament_multi_colour'][j] = hexmix(rec)
 ps['enable_mixed_color_sublayer'] = '1'
+
+def resize_filaments(ps, n, N):
+    """Keep only the first N of the template's n filament slots in every per-filament setting (so a plate whose
+    parts use 5 physical + M mixed slots has exactly 5 + M entries, never the template's unused tail).
+    Mirrors buildProjectSettings in app/src/lib/threemf/export.ts for N <= n."""
+    out = {}
+    for k, v in ps.items():
+        if not isinstance(v, list) or len(v) < n:
+            out[k] = v
+        elif k == 'flush_volumes_matrix' and len(v) == n*n:
+            out[k] = [v[i*n + j] for i in range(N) for j in range(N)]
+        elif k in ('different_settings_to_system', 'inherits_group') and len(v) == n + 2:
+            out[k] = v[:1 + N] + v[1 + n:]
+        elif k == 'filament_self_index':
+            b = len(v)//n; out[k] = [str(i + 1) for i in range(N) for _ in range(b)]
+        elif v and all(isinstance(x, str) and re.match(r'^[A-Za-z_]+:[-\d.,]+$', x) and len(x.split(':')[1].split(',')) == n for x in v) and k.startswith('filament_'):
+            out[k] = [x.split(':')[0] + ':' + ','.join(x.split(':')[1].split(',')[:N]) for x in v]
+        elif len(v) % n == 0:
+            b = len(v)//n; out[k] = v[:N*b]
+        else:
+            out[k] = v
+    return out
+ps = resize_filaments(ps, N, 5 + len(mixed))
+assert len(ps['filament_colour']) == 5 + len(mixed)
 ps['enable_prime_tower'] = '1'
 ps['wipe_tower_x'] = ['%g' % TOWER_XY[0]]; ps['wipe_tower_y'] = ['%g' % TOWER_XY[1]]
 keep['Metadata/project_settings.config'] = json.dumps(ps, indent=4).encode()
