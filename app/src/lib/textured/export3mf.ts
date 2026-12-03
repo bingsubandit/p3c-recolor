@@ -24,6 +24,127 @@ const MODEL_RELS = `<?xml version="1.0" encoding="UTF-8"?>
 </Relationships>`;
 
 const f32 = (x: number) => String(+x.toPrecision(8));
+const esc = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const hex8 = (n: number) => n.toString(16).padStart(8, '0');
+
+/**
+ * Multi-part variant: one object made of N components (3D/Objects/object_1.model holds one mesh object
+ * per part, the root object references them), with an extruder and the shared settings on the object and
+ * on every part in model_settings.config. Same layout Bambu Studio writes for an object with several parts.
+ */
+function buildPartsPackage(
+  raw: TexturedRaw & { parts: NonNullable<TexturedRaw['parts']> },
+  slotOf: (s: number) => number,
+  application: string,
+): JSZip {
+  const zip = new JSZip();
+  const parts = raw.parts;
+  const n = parts.length;
+  const obj: string[] = [
+    `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>`,
+  ];
+  parts.forEach((p, k) => {
+    obj.push(
+      `  <object id="${k + 1}" p:UUID="${hex8(k + 1)}-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>\n    <vertices>`,
+    );
+    for (let t = 0; t < p.count; t++)
+      for (let c = 0; c < 3; c++) {
+        const v = raw.tris[(p.first + t) * 3 + c] * 3;
+        obj.push(
+          `     <vertex x="${f32(raw.verts[v])}" y="${f32(raw.verts[v + 1])}" z="${f32(raw.verts[v + 2])}"/>`,
+        );
+      }
+    obj.push('    </vertices>\n    <triangles>');
+    for (let t = 0; t < p.count; t++)
+      obj.push(
+        `     <triangle v1="${t * 3}" v2="${t * 3 + 1}" v3="${t * 3 + 2}"/>`,
+      );
+    obj.push('    </triangles>\n   </mesh>\n  </object>');
+  });
+  obj.push(' </resources>\n <build/>\n</model>');
+  zip.file('3D/Objects/object_1.model', obj.join('\n'));
+
+  const root = n + 1;
+  const comps = parts
+    .map(
+      (_p, k) =>
+        `    <component p:path="/3D/Objects/object_1.model" objectid="${k + 1}" p:UUID="${hex8(k + 1)}0000-b206-40ff-9872-83e8017abed1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`,
+    )
+    .join('\n');
+  zip.file(
+    '3D/3dmodel.model',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" ${NS}>
+ <metadata name="Application">${application}</metadata>
+ <metadata name="BambuStudio:3mfVersion">1</metadata>
+ <resources>
+  <object id="${root}" p:UUID="${hex8(root)}-61cb-4c03-9d28-80fed5dfa1dc" type="model">
+   <components>
+${comps}
+   </components>
+  </object>
+ </resources>
+ <build p:UUID="2c7c17d8-22b5-4d84-8835-1976022ea369">
+  <item objectid="${root}" p:UUID="${hex8(root + 1)}-b1ec-4553-aec9-835e5b724bb4" transform="1 0 0 0 1 0 0 0 1 0 0 0" printable="1"/>
+ </build>
+</model>`,
+  );
+
+  const set = Object.entries(raw.settings ?? {})
+    .map(([k, v]) => `<metadata key="${esc(k)}" value="${esc(v)}"/>`)
+    .join('\n    ');
+  const nt = parts.reduce((a, p) => a + p.count, 0);
+  const partXml = parts
+    .map(
+      (p, k) => `    <part id="${k + 1}" subtype="normal_part">
+      <metadata key="name" value="${esc(p.name)}"/>
+      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>
+      <metadata key="source_file" value="textured_model"/>
+      <metadata key="source_object_id" value="0"/>
+      <metadata key="source_volume_id" value="${k}"/>
+      <metadata key="source_offset_x" value="0"/>
+      <metadata key="source_offset_y" value="0"/>
+      <metadata key="source_offset_z" value="0"/>
+      <metadata key="extruder" value="${slotOf(p.state)}"/>
+      ${set}
+      <mesh_stat face_count="${p.count}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>
+    </part>`,
+    )
+    .join('\n');
+  zip.file(
+    'Metadata/model_settings.config',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="${root}">
+    <metadata key="name" value="calibration_plate"/>
+    <metadata key="extruder" value="${slotOf(raw.dominantState)}"/>
+    ${set}
+    <metadata face_count="${nt}"/>
+${partXml}
+  </object>
+  <plate>
+    <metadata key="plater_id" value="1"/>
+    <metadata key="plater_name" value=""/>
+    <metadata key="locked" value="false"/>
+    <metadata key="filament_map_mode" value="Auto For Flush"/>
+    <model_instance>
+      <metadata key="object_id" value="${root}"/>
+      <metadata key="instance_id" value="0"/>
+      <metadata key="identify_id" value="118"/>
+    </model_instance>
+  </plate>
+  <assemble>
+   <assemble_item object_id="${root}" instance_id="0" transform="1 0 0 0 1 0 0 0 1 0 0 0" offset="0 0 0" />
+  </assemble>
+</config>
+`,
+  );
+  zip.file('[Content_Types].xml', CONTENT_TYPES);
+  zip.file('_rels/.rels', ROOT_RELS);
+  zip.file('3D/_rels/3dmodel.model.rels', MODEL_RELS);
+  return zip;
+}
 
 /**
  * Build a Bambu-compatible 3mf package from scratch, mirroring the structure Bambu Studio writes:
@@ -35,6 +156,8 @@ export function buildTexturedPackage(
   slotOf: (s: number) => number,
   application: string,
 ): JSZip {
+  if (raw.parts)
+    return buildPartsPackage({ ...raw, parts: raw.parts }, slotOf, application);
   const zip = new JSZip();
   const nv = raw.verts.length / 3,
     nt = raw.tris.length / 3;
