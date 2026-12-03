@@ -75,3 +75,7 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
   - removing a feature doesn't drop a measurement we still need.
 - **Check the slice before printing.** Two of three first-draft test files had slicing problems that only showed in the G-code.
 - **The phone pipeline matters.** Turn Live Photo and filters off. Shadows crushed by processing cost 8–11 L* on dark nubs.
+
+## Unverified assumptions
+
+- **Infill of mixed slots (WS4, `lightmodel/v2/backing.ts`).** The v2 model assumes Bambu prints the infill and the far wall of a mixed-colour slot with the same sub-layer pattern as the walls, i.e. the surface's own recipe. Not yet checked on a print. The infill backing form stays experimental until the geometry-probe print (WS14) verifies it.

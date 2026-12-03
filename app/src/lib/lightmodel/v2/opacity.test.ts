@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { RGB } from '../../color';
+import { builtinModel, filamentRoles, type SetFilament } from '../../filaments';
+import { v1ToV2 } from './model';
+import {
+  filamentOpaque,
+  hidingContrast,
+  isOpaque,
+  opticsHidingContrast,
+} from './opacity';
+
+// MC test: opacity is a physical definition (1.2 mm wall over K vs W < 2 DE00).
+
+const TK = { mut: [0.43, 0.39, 0.43] as RGB, alb: [0.59, 0.59, 0.59] as RGB };
+
+describe('opacity', () => {
+  const shipped = v1ToV2(builtinModel());
+  it('shipped black is opaque', () => {
+    expect(hidingContrast(shipped, 3)).toBeLessThan(2);
+    expect(isOpaque(shipped, 3)).toBe(true);
+    expect(isOpaque(builtinModel(), 3)).toBe(true);
+  });
+  it('the TK primary fit is not opaque', () => {
+    expect(opticsHidingContrast(TK)).toBeGreaterThan(2);
+    expect(filamentOpaque({ optics: TK })).toBe(false);
+  });
+  it('without optics the TD decides (translucent above 2.5 mm, unknown counts as opaque)', () => {
+    expect(filamentOpaque({ td: 3 })).toBe(false);
+    expect(filamentOpaque({ td: 2.5 })).toBe(true);
+    expect(filamentOpaque({})).toBe(true);
+  });
+});
+
+describe('filamentRoles dark role keyed to opacity', () => {
+  const set = (k: Partial<SetFilament>): SetFilament[] => [
+    { slot: 1, name: 'White', hex: '#f5f5f5' },
+    { slot: 2, name: 'Black', hex: '#101010', ...k },
+  ];
+  it('an opaque black stays dark', () => {
+    expect(filamentRoles(set({}))[1].dark).toBe(true);
+    expect(filamentRoles(set({ td: 1 }))[1].dark).toBe(true);
+  });
+  it('a translucent black (TD above 2.5, or calibrated optics) is not dark', () => {
+    expect(filamentRoles(set({ td: 4 }))[1].dark).toBe(false);
+    expect(filamentRoles(set({ optics: TK }))[1].dark).toBe(false);
+  });
+  it('the UI override still wins', () => {
+    expect(filamentRoles(set({ td: 4, opaqueDark: true }))[1].dark).toBe(true);
+    expect(filamentRoles(set({ opaqueDark: false }))[1].dark).toBe(false);
+  });
+  it('a white filament is never dark', () => {
+    for (const r of filamentRoles(set({})).slice(0, 1))
+      expect(r.dark).toBe(false);
+  });
+});
