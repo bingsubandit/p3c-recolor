@@ -1,0 +1,26 @@
+name: Physics verification (nightly)
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Light kernel verification suite, slow set (random geometries, high photon counts)
+        run: npx vitest run src/lib/lightmodel/verify --testTimeout=3600000
+        env:
+          VERIFY_SLOW: "1"
