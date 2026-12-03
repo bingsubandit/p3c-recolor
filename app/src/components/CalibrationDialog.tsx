@@ -31,6 +31,10 @@ import {
 } from '../lib/calibration/swatch';
 import { PhotoMarker } from './PhotoMarker';
 import {
+  hasBlocking,
+  type QualityIssue,
+} from '../lib/calibration/photoQuality';
+import {
   buildRoofObservations,
   fitRoofWeight,
   type RoofFit,
@@ -75,6 +79,20 @@ export function CalibrationDialog({
   const [measured, setMeasured] = useState<MeasuredNub[]>([]);
   const [roofMeasured, setRoofMeasured] = useState<MeasuredNub[]>([]);
   const [roofFit, setRoofFit] = useState<RoofFit | null>(null);
+  // photo quality: a blocking issue stops fitting until the user overrides it for exactly these issues
+  const [wallIssues, setWallIssues] = useState<QualityIssue[]>([]);
+  const [roofIssues, setRoofIssues] = useState<QualityIssue[]>([]);
+  const [overrideKey, setOverrideKey] = useState('');
+  const blockKey = [wallIssues, roofIssues]
+    .map((l) =>
+      l
+        .filter((i) => i.severity === 'block')
+        .map((i) => `${i.code}:${i.nubs.join(',')}`)
+        .join(';'),
+    )
+    .join('|');
+  const blocked = hasBlocking(wallIssues) || hasBlocking(roofIssues);
+  const photoOk = !blocked || overrideKey === blockKey;
   const ver = useSyncExternalStore(subscribe, getVersion);
   // stable reference: a new object each render would re-run the measurements
   const bases = useMemo(() => {
@@ -255,7 +273,7 @@ export function CalibrationDialog({
 
   const nMeasured = measured.length;
   const nRoof = buildRoofObservations(plan, roofMeasured).length;
-  const canFit = nMeasured >= 10 && !busy;
+  const canFit = nMeasured >= 10 && !busy && photoOk;
   return (
     <div className="overlay" onClick={busy ? undefined : onClose}>
       <div
@@ -385,6 +403,7 @@ export function CalibrationDialog({
           plan={plan}
           bases={bases}
           onMeasured={setMeasured}
+          onQuality={setWallIssues}
         />
         <h4>Roofs (optional): photograph from 45 degrees</h4>
         <p className="note">
@@ -403,6 +422,7 @@ export function CalibrationDialog({
           plan={plan}
           bases={bases}
           onMeasured={setRoofMeasured}
+          onQuality={setRoofIssues}
           chooseLabel="Choose 45 degree photo"
           emptyText="No roof photo (optional)."
           canvasLabel="Roof photo"
@@ -410,7 +430,7 @@ export function CalibrationDialog({
         <div className="actions wrap">
           <button
             className="ghost"
-            disabled={busy || nRoof < 3}
+            disabled={busy || nRoof < 3 || !photoOk}
             onClick={() => void fitRoofOnly()}
           >
             Fit roof weight
@@ -492,6 +512,24 @@ export function CalibrationDialog({
           workers, a minute or two; the fit itself can take a few minutes).
           Needs at least 10 measured nubs.
         </p>
+        {blocked && (
+          <div className="note bad" role="alert">
+            <p>
+              The photo checks found a problem that makes the fit unreliable
+              (see the list under the photo). Retake the photo, or fit anyway.
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={photoOk}
+                onChange={(e) =>
+                  setOverrideKey(e.target.checked ? blockKey : '')
+                }
+              />{' '}
+              Fit anyway, I know the photo has problems
+            </label>
+          </div>
+        )}
         <div className="actions wrap">
           <button disabled={!canFit} onClick={() => void run()}>
             Fit and rebuild table
