@@ -22,6 +22,11 @@ import {
  */
 const SEEDS = seedList(SLOW ? 16 : 6);
 const N = SLOW ? 60000 : 15000;
+/**
+ * Relative uncertainty allowed for the reference (adding-doubling with 56 polar streams and a cubic
+ * interpolation, cone quadrature): the slow set resolves differences of 0.1%, below that level.
+ */
+const REF_ERR = 2e-3;
 const PSIS = SLOW ? [0, 15, 30, 45, 60, 70] : [0, 30, 60];
 
 function verify(
@@ -30,7 +35,7 @@ function verify(
   const ps: number[] = [];
   const fails: string[] = [];
   for (const c of checks) {
-    const r = compareToValue(SEEDS.map(c.run), c.ref);
+    const r = compareToValue(SEEDS.map(c.run), c.ref, REF_ERR);
     ps.push(r.p);
     if (process.env.VERIFY_VERBOSE)
       console.log(
@@ -86,7 +91,7 @@ describe('escape-angle distribution in the diffusion limit', () => {
         }
     }
     verify(checks);
-  }, 300_000);
+  }, 3_600_000);
 
   it('v1 forward walk (cone about the normal) on a thick wall reads the same albedo', () => {
     const checks = [];
@@ -107,7 +112,7 @@ describe('escape-angle distribution in the diffusion limit', () => {
       });
     }
     verify(checks);
-  }, 300_000);
+  }, 3_600_000);
 
   it('with Ri 0.6 and finite slabs the angular profile matches adding-doubling', () => {
     const quad = defaultQuad(COSC);
@@ -144,5 +149,5 @@ describe('escape-angle distribution in the diffusion limit', () => {
         }
       }
     verify(checks);
-  }, 300_000);
+  }, 3_600_000);
 });

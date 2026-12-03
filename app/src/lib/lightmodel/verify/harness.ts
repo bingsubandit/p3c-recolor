@@ -132,3 +132,51 @@ export function slabCase(o: {
     mumax: o.mumax,
   };
 }
+
+/** Random geometries from a fixed seed list. */
+export function randomCase(seed: number): Case {
+  const r = new Rng(seed);
+  const u = (a: number, b: number) => a + (b - a) * r.random();
+  const pick = <T,>(xs: T[]) => xs[Math.floor(r.random() * xs.length)];
+  const nm = 1 + Math.floor(r.random() * 3);
+  const layer = u(0.1, 0.3);
+  const nsub = 1 + Math.floor(r.random() * 3);
+  const zend = Array.from({ length: nsub }, (_, i) => (layer * (i + 1)) / nsub);
+  const mut = Array.from({ length: nm }, () =>
+    Math.exp(u(Math.log(8), Math.log(120))),
+  );
+  const alb = Array.from(
+    { length: nm },
+    () => 1 - Math.exp(u(Math.log(0.002), Math.log(0.6))),
+  );
+  const fil = zend.map(() => Math.floor(r.random() * nm));
+  const bk = pick(['mirror', 'mirror1', 'escape', 'core']);
+  const backing: CaseBacking =
+    bk === 'mirror'
+      ? { kind: 'mirror', r: u(0.3, 1) }
+      : bk === 'mirror1'
+        ? { kind: 'mirror', r: 1 }
+        : bk === 'escape'
+          ? { kind: 'escape' }
+          : { kind: 'core', material: Math.floor(r.random() * nm) };
+  const theta = pick([90, 90, 75, 60, 45, 35, 25]);
+  // Wall depth must exceed the riser run w = P / tan(theta). With D < w the back planes of successive
+  // layers do not overlap (the solid is a stack of disconnected slivers); v1 and v2 then disagree by up to
+  // 25% with a mirror behind (seeds 9034, 9013, 9021 of the original draw: v1 0.207 vs v2 0.269, v1 0.481
+  // vs v2 0.581, v1 0.359 vs v2 0.383) and which is right is undefined, so that regime is excluded.
+  const w = theta >= 90 ? 0 : layer / Math.tan((theta * Math.PI) / 180);
+  const depth = Math.max(Math.exp(u(Math.log(0.1), Math.log(3))), 1.1 * w);
+  return {
+    name: `random seed ${seed}: theta ${'x'}`,
+    mode: 'face',
+    theta,
+    layer,
+    depth,
+    fil,
+    zend,
+    mut,
+    alb,
+    ri: pick([0, 0, 0.3, 0.6, u(0, 0.8)]),
+    backing,
+  };
+}

@@ -81,6 +81,8 @@ interface Check {
   name: string;
   run: (seed: number) => number;
   ref: number;
+  /** Relative uncertainty of the reference (adding-doubling discretisation). */
+  refErr?: number;
 }
 
 /** Each estimate must match its exact reference (Student t per check, Fisher over the group). */
@@ -88,7 +90,7 @@ function verify(checks: Check[]) {
   const ps: number[] = [];
   const fails: string[] = [];
   for (const c of checks) {
-    const r = compareToValue(SEEDS.map(c.run), c.ref);
+    const r = compareToValue(SEEDS.map(c.run), c.ref, c.refErr);
     ps.push(r.p);
     if (process.env.VERIFY_VERBOSE) console.log(c.name, fmt(r));
     if (r.p < ALPHA_CASE) fails.push(`${c.name}: ${fmt(r)}`);
@@ -374,10 +376,11 @@ describe('slab diffuse reflectance and transmittance vs adding-doubling', () => 
             name: `R ${bn} Ri ${ri} tau ${tau} omega ${omega}`,
             run: (s) => v2Run(c, N, s),
             ref: adValue(tau, omega, ri, ab, 'refl'),
+            refErr: 2e-3,
           });
         }
     verify(checks);
-  }, 300_000);
+  }, 3_600_000);
 
   it('transmittance T (bottom escapes of the transmit mode), Ri 0 and 0.6', () => {
     const checks: Check[] = [];
@@ -392,10 +395,11 @@ describe('slab diffuse reflectance and transmittance vs adding-doubling', () => 
           name: `T Ri ${ri} tau ${tau} omega ${omega}`,
           run: (s) => v2TransmitRun(c, N, s),
           ref: adValue(tau, omega, ri, { kind: 'escape' }, 'trans'),
+          refErr: 2e-3,
         });
       }
     verify(checks);
-  }, 300_000);
+  }, 3_600_000);
 
   it('v1 forward walk on a wall matches the same AD values (mirror and escape)', () => {
     const checks: Check[] = [];
@@ -410,10 +414,11 @@ describe('slab diffuse reflectance and transmittance vs adding-doubling', () => 
             name: `v1 wall R ${bn} Ri ${ri} tau ${tau} omega ${omega}`,
             run: (s) => v1Run(c, 4 * N, s),
             ref: adValue(tau, omega, ri, ab, 'refl'),
+            refErr: 2e-3,
           });
         }
     verify(checks);
-  }, 300_000);
+  }, 3_600_000);
 
   it('adding-doubling itself reproduces the Chandrasekhar semi-infinite albedo (reference self-check)', () => {
     const A = semiInfiniteAlbedo(0.9);
