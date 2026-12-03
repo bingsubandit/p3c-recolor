@@ -21,15 +21,16 @@ def reflect2c(fil, zend, P, D, core, mut, alb, Rback, N, seed, Ri):
             x+=ux*s; z+=uz*s
             if x<0.0:
                 if np.random.random()<Ri:
-                    x=-x; ux=-ux; continue
-                tot+=w
-                if -ux>COSC: cone+=w
-                break
-            if x>D:
-                if core<0:
-                    if np.random.random()<Rback:
-                        x=2*D-x; ux=-ux; continue
+                    x=-x; ux=-ux   # fold the overshoot; the flight ends here, so test a collision below
+                else:
+                    tot+=w
+                    if -ux>COSC: cone+=w
                     break
+            if x>D and core<0:
+                if np.random.random()<Rback:
+                    x=2*D-x; ux=-ux   # fold; the flight ends here, so test a collision below
+                else: break
+            if x>D:
                 f=core
                 if x>D+6.0: break
             else:

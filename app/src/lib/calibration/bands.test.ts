@@ -239,7 +239,10 @@ describe('per-nub normalization on synthetic photos', () => {
     expect(med(errs(r))).toBeLessThan(1.8);
   });
   it('ignores a vertical ratio within 1.5%', () => {
-    const k = 0.012 / (15 - 6.5) / 1; // ~1.2% between the two heights
+    // ~0.5% between the two heights. The photo is 8-bit and a sRGB step near white is ~1% in linear light, so any
+    // injected gradient reads as a whole number of steps (0, 1, 2 ...). 0.5% rounds to at most one step (1.0%),
+    // inside VERTICAL_TOL (1.5%) whatever level the model's white lands on; 1.2% could round to two steps (2.0%).
+    const k = 0.005 / (15 - 6.5);
     const r = measure(render({ gain: (_x, z) => 1 + k * (z - 6.5) }));
     expect(Math.abs(1 + k * 8.5 - 1)).toBeLessThan(VERTICAL_TOL);
     expect(r.verticalCorrection).toBeUndefined();

@@ -30,13 +30,33 @@ def reflect_slope_c(fil, zend, P, D, core, mut, alb, Rback, N, seed, Ri, theta):
             in1 = x1 >= j*w
             if not in1:
                 if inside:
-                    # leaving material: find facet of the layer we were in
-                    j0 = math.floor(z/P)
+                    # find the facet where this flight actually left the solid; the flight was
+                    # collision-free up to there, so a reflected photon restarts from that point
+                    cx = x; cz = z; ct = 0.0
+                    hit = False; hit_top = False
+                    for guard in range(64):
+                        jc = math.floor(cz/P)
+                        t_wall = (jc*w - cx)/ux if ux < 0 else 1e300
+                        if uz > 0: t_lay = ((jc+1)*P - cz)/uz
+                        elif uz < 0: t_lay = (jc*P - cz)/uz
+                        else: t_lay = 1e300
+                        if t_wall <= t_lay:
+                            if ct + t_wall <= s:
+                                cx += ux*t_wall; cz += uz*t_wall; hit = True
+                            break
+                        if ct + t_lay > s: break
+                        cx += ux*t_lay; cz += uz*t_lay; ct += t_lay
+                        if uz > 0 and cx < (jc+1)*w:
+                            hit_top = True; hit = True
+                            break
+                        cz += 1e-9 if uz > 0 else -1e-9
                     if np.random.random() < Ri:
-                        if z1 >= (j0+1)*P and x1 >= j0*w:
-                            uz = -uz          # top facet
+                        if hit and hit_top:
+                            x = cx; z = cz - 1e-9; uz = -uz
+                        elif hit:
+                            x = cx + 1e-9; z = cz; ux = -ux
                         else:
-                            ux = -ux          # side facet
+                            ux = -ux
                         continue
                     inside = False
                 x = x1; z = z1
@@ -48,12 +68,13 @@ def reflect_slope_c(fil, zend, P, D, core, mut, alb, Rback, N, seed, Ri, theta):
             inside = True
             x = x1; z = z1
             d = x - j*w
+            if d > D and core < 0:
+                # back reflector: fold the overshoot; the flight ends at the folded point, so test a collision there
+                if np.random.random() >= Rback: break
+                x = 2*(j*w+D) - x
+                ux = -ux
+                d = x - j*w
             if d > D:
-                if core < 0:
-                    if np.random.random() < Rback:
-                        x = j*w + 2*D - x + j*w if False else 2*(j*w+D) - x
-                        ux = -ux; continue
-                    break
                 f = core
                 if d > D+6.0: break
             else:
