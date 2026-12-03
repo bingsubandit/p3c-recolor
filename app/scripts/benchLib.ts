@@ -20,8 +20,16 @@ import {
 } from '../src/lib/lightmodel/model.ts';
 
 /** Same constants as src/lib/filaments.ts. */
-export const TD_K = 14;
-export const DEFAULT_TD = 2.15;
+export const DEFAULT_TD = 2.5;
+const MU_A = 3.06;
+const MU_TD_POW = 0.4;
+const MU_TMAX_POW = 0.375;
+const MU_TMAX_OFF = 1.02;
+const MU_MAX = 250;
+const DARK_FLOOR_TD = 2.15;
+/** The pre-prior rule (grey mu_t = 14 / TD, 2.15 mm when missing): the Prusa calibrated rows keep it. */
+const LEGACY_TD_K = 14;
+const LEGACY_DEFAULT_TD = 2.15;
 export const WHITE_LEVEL = 0.85;
 const DARK_L_MAX = 25;
 const WHITE_L_MIN = 70;
@@ -95,7 +103,23 @@ function roles(hexes: string[]): Role[] {
   }));
 }
 
+/** filaments.ts muPrior (extinction prior from hex + TD). */
+export function muPrior(hex: string, td: number | undefined): number {
+  const tdOk = td !== undefined && td > 0;
+  const tmax = Math.max(...hexToLin(hex));
+  let mu =
+    MU_A *
+    Math.pow((tdOk ? td : DEFAULT_TD) / DEFAULT_TD, -MU_TD_POW) *
+    Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
+  if (hexToLab(hex)[0] < DARK_L_MAX)
+    mu = Math.max(mu, 14 / (tdOk ? td : DARK_FLOOR_TD));
+  if (tdOk && td > 10) mu = Math.min(mu, 14 / td);
+  return Math.min(MU_MAX, mu);
+}
+
 export interface UncalOptions {
+  /** 'prior' = filaments.ts muPrior (default); 'legacy' = the old grey 14/TD rule */
+  rule?: 'prior' | 'legacy';
   /** hex is scaled to this linear level (the app uses 0.85, white-normalised photos) */
   level?: number;
   /** cap on the target (the albedo inversion cannot reach 1) */
@@ -103,7 +127,7 @@ export interface UncalOptions {
   photons?: number;
   iters?: number;
   seed?: number;
-  /** TD per filament in mm (undefined = DEFAULT_TD) */
+  /** TD per filament in mm (undefined = the rule's default) */
   td?: (number | undefined)[];
 }
 
@@ -129,13 +153,16 @@ export function invertHexChannel(
   );
 }
 
-/** Skeleton model (grey mu_t = 14/TD, roles from colors) whose albedos are filled by invertHexChannel. */
+/** Skeleton model (grey mu_t from muPrior, roles from colors) whose albedos are filled by invertHexChannel. */
 export function skeletonModel(hexes: string[], o: UncalOptions = {}): Model {
   const base = shippedModel();
   const r = roles(hexes);
   return {
     filaments: hexes.map((_, i) => {
-      const mu = TD_K / (o.td?.[i] ?? DEFAULT_TD);
+      const mu =
+        o.rule === 'legacy'
+          ? LEGACY_TD_K / (o.td?.[i] ?? LEGACY_DEFAULT_TD)
+          : muPrior(hexes[i], o.td?.[i]);
       return { mut: [mu, mu, mu] as RGB, alb: [0.9, 0.9, 0.9] as RGB };
     }),
     rback: base.rback,

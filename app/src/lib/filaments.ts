@@ -53,9 +53,16 @@ export interface FilamentSet {
 }
 
 export const DEFAULT_SET_ID = 'cmykw';
-/** Grey mu_t = TD_K / TD, rule fitted on Prusa's data. */
-export const TD_K = 14;
-export const DEFAULT_TD = 2.15;
+/** Reference TD (mm): assumed when a filament has no published TD; also the UI placeholder. */
+export const DEFAULT_TD = 2.5;
+/** Pre-calibration extinction prior (research/precalibration-prior.md): mu_t = MU_A (TD/DEFAULT_TD)^-MU_TD_POW (MU_TMAX_OFF - t_max)^-MU_TMAX_POW. */
+export const MU_A = 3.06;
+export const MU_TD_POW = 0.4;
+export const MU_TMAX_POW = 0.375;
+export const MU_TMAX_OFF = 1.02;
+export const MU_MAX = 250;
+/** TD assumed for the dark-filament floor when the TD is missing. */
+const DARK_FLOOR_TD = 2.15;
 /** Hex colors are white-normalised to this linear level, like model_cone.json's measuredBase for white. */
 export const WHITE_LEVEL = 0.85;
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
@@ -226,9 +233,24 @@ const BASE = modelFromJson(modelJson as ModelJson);
 /** The fitted CMYKW model shipped with the app. */
 export const builtinModel = (): Model => modelFromJson(modelJson as ModelJson);
 
-/** Default grey extinction of a filament from its TD (mm). */
-export const muFromTd = (td: number | undefined): number =>
-  TD_K / (td && td > 0 ? td : DEFAULT_TD);
+/**
+ * Grey extinction (1/mm) prior from published data: hex and TD (mm). t_max is the brightest linear sRGB
+ * channel of the hex (a near-full-scale channel means a strong scatterer even when the TD is high).
+ */
+export function muPrior(hex: string, td: number | undefined): number {
+  const tdOk = td !== undefined && td > 0;
+  const tmax = Math.max(...hexToLin(hex));
+  let mu =
+    MU_A *
+    Math.pow((tdOk ? td : DEFAULT_TD) / DEFAULT_TD, -MU_TD_POW) *
+    Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
+  // TD meters saturate for near-black filaments: keep the old 14/TD as a floor
+  if (hexToLab(hex)[0] < DARK_L_MAX)
+    mu = Math.max(mu, 14 / (tdOk ? td : DARK_FLOOR_TD));
+  // clear / very translucent filaments (unvalidated): stay at the old, more transparent rule
+  if (tdOk && td > 10) mu = Math.min(mu, 14 / td);
+  return Math.min(MU_MAX, mu);
+}
 
 export interface ModelFromSetOptions {
   /** photons per simulation; use the bake's photons so a solo wall reproduces its hex (default 3000) */
@@ -245,7 +267,7 @@ export interface ModelFromSetOptions {
 
 /**
  * Light model for a set: a generator that yields (done, total) after every inverted channel so callers
- * can keep the UI responsive. Filaments with `optics` keep them; others get grey mu_t = 14 / TD and a
+ * can keep the UI responsive. Filaments with `optics` keep them; others get grey mu_t = muPrior(hex, TD) and a
  * per-channel albedo inverted so a solo wall matches the hex (white-normalised). Roles are set from the
  * colors. Predictions from this model are uncalibrated.
  */
@@ -262,7 +284,7 @@ function* modelSteps(
     filaments: set.filaments.map((f) => ({
       mut: f.optics
         ? [...f.optics.mut]
-        : (Array(3).fill(muFromTd(f.td)) as RGB),
+        : (Array(3).fill(muPrior(f.hex, f.td)) as RGB),
       alb: f.optics ? [...f.optics.alb] : ([0.9, 0.9, 0.9] as RGB),
     })),
     rback: opts.shared?.rback ?? BASE.rback,

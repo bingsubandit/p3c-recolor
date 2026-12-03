@@ -55,8 +55,20 @@ interface Job {
 }
 type Task =
   | { kind: 'ledger' }
-  | { kind: 'invert'; ds: number; fil: number; ch: number }
-  | { kind: 'predict'; ds: number; from: number; to: number; alb: number[][] }
+  | {
+      kind: 'invert';
+      ds: number;
+      fil: number;
+      ch: number;
+      rule: 'prior' | 'legacy';
+    }
+  | {
+      kind: 'predict';
+      ds: number;
+      from: number;
+      to: number;
+      alb: number[][];
+    }
   | { kind: 'fold'; ds: number; fold: number; alb: number[][] };
 
 const filaments = (s: PrusaSet): string[] => [
@@ -67,11 +79,20 @@ const slotsOf = (s: PrusaSet, r: PrusaRow): number[] => {
   return r.hex.map((h) => f.indexOf(h));
 };
 
-/** Prusa's data are absolute measurements: hex targets at level 1 (capped just below the inversion limit). */
-function prusaModel(job: Job, ds: number, alb: number[][]): Model {
+/**
+ * Prusa's data are absolute measurements: hex targets at level 1 (capped just below the inversion limit).
+ * Uncalibrated rows use the extinction prior; the cross-validated fit ('fold') starts from the legacy 14/TD
+ * rule, as before the prior existed.
+ */
+function prusaModel(
+  job: Job,
+  ds: number,
+  alb: number[][],
+  rule: 'prior' | 'legacy',
+): Model {
   const s = job.prusa[ds];
   const hexes = filaments(s);
-  const m = skeletonModel(hexes);
+  const m = skeletonModel(hexes, { rule });
   alb.forEach((a, i) => (m.filaments[i].alb = a as RGB));
   return m;
 }
@@ -101,15 +122,27 @@ function run(job: Job, t: Task): unknown {
   const s = job.prusa[t.ds];
   if (t.kind === 'invert') {
     const hexes = filaments(s);
-    return invertHexChannel(skeletonModel(hexes), hexes, t.fil, t.ch, {
-      level: 1,
-      cap: 0.97,
-      photons: cfg.invPhotons,
-      iters: 14,
-      seed: 7,
-    });
+    return invertHexChannel(
+      skeletonModel(hexes, { rule: t.rule }),
+      hexes,
+      t.fil,
+      t.ch,
+      {
+        rule: t.rule,
+        level: 1,
+        cap: 0.97,
+        photons: cfg.invPhotons,
+        iters: 14,
+        seed: 7,
+      },
+    );
   }
-  const m = prusaModel(job, t.ds, t.alb);
+  const m = prusaModel(
+    job,
+    t.ds,
+    t.alb,
+    t.kind === 'fold' ? 'legacy' : 'prior',
+  );
   if (t.kind === 'predict') {
     return s.rows.slice(t.from, t.to).map((r) => {
       const run1 = (patch: boolean) =>
@@ -240,21 +273,25 @@ if (!isMainThread) {
   const inv: Task[] = [];
   job.prusa.forEach((s, ds) =>
     filaments(s).forEach((_, fil) => {
-      for (let ch = 0; ch < 3; ch++) inv.push({ kind: 'invert', ds, fil, ch });
+      for (const rule of ['legacy', 'prior'] as const)
+        for (let ch = 0; ch < 3; ch++)
+          inv.push({ kind: 'invert', ds, fil, ch, rule });
     }),
   );
   const stage1 = await pool([{ kind: 'ledger' }, ...inv]);
   log('ledger + inversions done');
   const ledger = stage1[0];
-  const albs = job.prusa.map((s) => filaments(s).map(() => [0, 0, 0]));
+  const mkAlbs = () => job.prusa.map((s) => filaments(s).map(() => [0, 0, 0]));
+  const albs = { legacy: mkAlbs(), prior: mkAlbs() };
   inv.forEach((t, i) => {
-    if (t.kind === 'invert') albs[t.ds][t.fil][t.ch] = stage1[i + 1] as number;
+    if (t.kind === 'invert')
+      albs[t.rule][t.ds][t.fil][t.ch] = stage1[i + 1] as number;
   });
   // stage 2: uncalibrated predictions in chunks + one task per CV fold
   const tasks: Task[] = [];
   job.prusa.forEach((s, ds) => {
     s.folds.forEach((_, fold) =>
-      tasks.push({ kind: 'fold', ds, fold, alb: albs[ds] }),
+      tasks.push({ kind: 'fold', ds, fold, alb: albs.legacy[ds] }),
     );
     for (let from = 0; from < s.rows.length; from += 8)
       tasks.push({
@@ -262,7 +299,7 @@ if (!isMainThread) {
         ds,
         from,
         to: Math.min(s.rows.length, from + 8),
-        alb: albs[ds],
+        alb: albs.prior[ds],
       });
   });
   const stage2 = await pool(tasks);

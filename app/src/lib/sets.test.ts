@@ -6,7 +6,7 @@ import {
   abbreviations,
   filamentRoles,
   modelFromSet,
-  muFromTd,
+  muPrior,
   photonsFor,
   quickTable,
   setRoles,
@@ -135,16 +135,20 @@ describe('roles from colors', () => {
 });
 
 describe('default optics and tables', () => {
-  it('maps TD to extinction (default 2.15 mm)', () => {
-    expect(muFromTd(2.15)).toBeCloseTo(14 / 2.15, 9);
-    expect(muFromTd(undefined)).toBeCloseTo(14 / 2.15, 9);
-    expect(muFromTd(7)).toBeCloseTo(2, 9);
+  it('derives the extinction prior from hex and TD (default 2.5 mm)', () => {
+    expect(muPrior('#ffffff', 5)).toBeCloseTo(10.06, 2);
+    expect(muPrior('#0086d6', undefined)).toBeCloseTo(4.55, 2);
+    expect(muPrior('#0d110e', 0.7)).toBeCloseTo(20, 9); // dark floor 14/TD
+    expect(muPrior('#ec008c', undefined)).toBeCloseTo(5.81, 2);
+    expect(muPrior('#f4ee2a', undefined)).toBeCloseTo(6.88, 2);
+    expect(muPrior('#ffffff', 100)).toBeCloseTo(0.14, 9); // clear guard 14/TD
+    expect(muPrior('#ffffff', 1e-9)).toBeLessThanOrEqual(250);
   });
   it('inverts the albedo so a solo wall matches the hex', () => {
     const set = preset('cmy');
     set.filaments[0].td = 4;
     const m = modelFromSet(set, { photons: 1500 });
-    expect(m.filaments[0].mut[1]).toBeCloseTo(14 / 4, 9);
+    expect(m.filaments[0].mut[1]).toBeCloseTo(muPrior('#0086D6', 4), 9);
     expect(m.dark).toEqual([]);
     for (let i = 0; i < 3; i++) {
       const lin = predict(m, [i], [1], 90, 1500, 7);
