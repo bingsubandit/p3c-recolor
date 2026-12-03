@@ -12,6 +12,7 @@ Long simulations run on GitHub Actions, not on the dev machine (Maia, Dec 3: use
    ```
 
    Each variant runs as its own job, in parallel (4 cores each, 6 h max). For Python scripts, pass `inputs[python]=numpy scipy` and a `python3 ...` command.
+
 3. Download the results: list `repos/.../actions/runs/<run_id>/artifacts`, then `gh api repos/.../actions/artifacts/<id>/zip > out.zip`.
 
 Keep scripts deterministic (fixed seeds) so a rerun reproduces the numbers.
