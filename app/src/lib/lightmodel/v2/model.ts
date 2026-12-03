@@ -1,6 +1,9 @@
 // ModelV2 helpers: conversion from the v1 model, cloning and JSON I/O (WS4).
 import type { RGB } from '../../color';
 import type { Model } from '../model';
+import { modelFromJson } from '../model';
+import modelJson from '../../../assets/model_cone.json';
+import type { ModelJson } from '../model';
 import type { BlackModel, BlackParams, InteriorModel, ModelV2 } from './types';
 
 /** Black model used when none is set: the patch (existing behaviour). */
@@ -137,5 +140,31 @@ export function modelV2FromJson(j: ModelV2Json): ModelV2 {
     ...(j.dark ? { dark: [...j.dark] } : {}),
     ...(j.white ? { white: [...j.white] } : {}),
     ...(j.photons !== undefined ? { photons: j.photons } : {}),
+  };
+}
+
+/** rback of the shipped model, used only for the legacy view of a cavity-interior v2 model. */
+const LEGACY_RBACK = modelFromJson(modelJson as ModelJson).rback;
+
+/**
+ * A v1-shaped view of a v2 model, for code that has not moved to ModelV2 yet (WS10). It is NOT equivalent:
+ * the optics were fitted under the v2 kernel, and a cavity interior has no v1 counterpart (the shipped
+ * rback stands in). Never feed it back into a fit or a library entry.
+ */
+export function v2ToV1View(m: ModelV2): Model {
+  return {
+    filaments: m.filaments.map((f) => ({
+      mut: [...f.mut] as RGB,
+      alb: [...f.alb] as RGB,
+    })),
+    rback: m.interior.kind === 'mirror' ? m.interior.rback : LEGACY_RBACK,
+    ri: m.ri,
+    layer: m.layer,
+    depth: m.depth,
+    ...(m.measuredBase
+      ? { measuredBase: m.measuredBase.map((b) => [...b] as RGB) }
+      : {}),
+    ...(m.dark ? { dark: [...m.dark] } : {}),
+    ...(m.white ? { white: [...m.white] } : {}),
   };
 }

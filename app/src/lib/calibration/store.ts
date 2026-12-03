@@ -7,6 +7,13 @@ import {
   type Model,
   type ModelJson,
 } from '../lightmodel/model';
+import type { ModelV2 } from '../lightmodel/v2/types';
+import {
+  modelV2FromJson,
+  modelV2ToJson,
+  v2ToV1View,
+  type ModelV2Json,
+} from '../lightmodel/v2/model';
 import {
   defaultTable,
   table as activeTable,
@@ -37,7 +44,13 @@ export interface CalibrationMeta {
   roof?: { n: number; wall: number; raw: number; fitted: number };
 }
 export interface Calibration {
+  /**
+   * The v1 model. For a v2 calibration this is only a legacy view (v2ToV1View) that keeps consumers
+   * that have not moved to ModelV2 running; the optics of record are in `modelV2`.
+   */
   model: Model;
+  /** present for a calibration fitted with plate v3 (family 'v2') */
+  modelV2?: ModelV2;
   table: Table;
   meta: CalibrationMeta;
   /** roof weight in [0,1] (optimizer.ts); absent means 0 */
@@ -61,9 +74,10 @@ export function modelToJson(m: Model): ModelJson {
 export interface CalibrationFile {
   app: 'p3c-recolor';
   kind: 'calibration';
-  version: 1;
+  /** 1: v1 model; 2: the model JSON carries `family` (v2 models) */
+  version: 1 | 2;
   meta: CalibrationMeta;
-  model: ModelJson;
+  model: ModelJson | ModelV2Json;
   table: Table;
   roofWeight?: number;
 }
@@ -72,9 +86,9 @@ export function toFile(c: Calibration): CalibrationFile {
   return {
     app: 'p3c-recolor',
     kind: 'calibration',
-    version: 1,
+    version: c.modelV2 ? 2 : 1,
     meta: c.meta,
-    model: modelToJson(c.model),
+    model: c.modelV2 ? modelV2ToJson(c.modelV2) : modelToJson(c.model),
     table: c.table,
     ...(c.roofWeight ? { roofWeight: c.roofWeight } : {}),
   };
@@ -93,7 +107,12 @@ export function parseCalibration(
   }
   if (!j || j.kind !== 'calibration' || !j.model || !j.table)
     throw new Error('Not a calibration file');
+  if (typeof j.version === 'number' && j.version > 2)
+    throw new Error(
+      `Calibration file version ${j.version} is newer than this app understands`,
+    );
   const m = j.model;
+  const isV2 = (m as { family?: unknown }).family === 'v2';
   if (
     !Array.isArray(m.mut) ||
     !Array.isArray(m.albedo) ||
@@ -106,8 +125,10 @@ export function parseCalibration(
       `Calibration is for ${m.mut.length} filaments, the active filament set has ${expectedFilaments}`,
     );
   validateTable(j.table);
+  const v2 = isV2 ? modelV2FromJson(m as ModelV2Json) : undefined;
   return {
-    model: modelFromJson(m),
+    model: v2 ? v2ToV1View(v2) : modelFromJson(m as ModelJson),
+    ...(v2 ? { modelV2: v2 } : {}),
     table: j.table,
     meta: j.meta ?? { fittedAt: new Date(0).toISOString() },
     roofWeight:
@@ -139,6 +160,8 @@ let fallbackTable: Table | null = null;
 export const currentModel = (): Model =>
   cloneModel(current?.model ?? fallbackModel?.() ?? defaultModel);
 export const currentCalibration = (): Calibration | null => current;
+/** The active calibration's v2 model, when it was fitted with plate v3. */
+export const currentModelV2 = (): ModelV2 | null => current?.modelV2 ?? null;
 /** The recipe table in effect (the optimizer's live table when there is no calibration). */
 export const currentTable = (): Table => current?.table ?? activeTable;
 export const hasCalibrationFile = (): boolean => current !== null;
