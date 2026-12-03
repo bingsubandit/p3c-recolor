@@ -60,11 +60,14 @@ METHOD_NAMES = {
     "prusa": "Prusa ColorMix (published)",
     "prusa_refit": "Prusa ColorMix (refit)",
 }
-# photon budgets: fast keeps CI under a few minutes; --full is the high-accuracy run
+# photon budgets: fast keeps CI within its job limit; --full is the high-accuracy run. evalPhotons / invPhotons /
+# fitPhotons drive only the Prusa calibrated (CV) rows. At 2000 / 1000 / 500 they were a seed lottery (fitting-set
+# median 6.5-10.7 across seeds); 20000 / 30000 / 2000 brings the seed spread to ~0.3. Chosen on Prusa's fitting
+# set only (research/prusa-cal-regression.md).
 CFG = {
-    "fast": dict(evalPhotons=2000, invPhotons=1000, fitPhotons=500, sweeps=2,
+    "fast": dict(evalPhotons=20000, invPhotons=30000, fitPhotons=2000, sweeps=2,
                  factors=[0.4, 0.7, 1.4, 2.5], prusaAngle=90, uncalPhotons=20000, uncalInvPhotons=30000),
-    "full": dict(evalPhotons=4000, invPhotons=3000, fitPhotons=1500, sweeps=3,
+    "full": dict(evalPhotons=20000, invPhotons=30000, fitPhotons=4000, sweeps=3,
                  factors=[0.25, 0.5, 0.7, 1.4, 2, 4], prusaAngle=90, uncalPhotons=20000, uncalInvPhotons=30000),
 }  # fmt: skip
 CV_FOLDS = 4
