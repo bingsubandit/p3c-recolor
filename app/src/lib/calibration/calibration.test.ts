@@ -679,7 +679,7 @@ describe('fit from synthetic calibration observations', () => {
     setTable({ ...defaultTable, version: 'fit', recipes: merged } as Table);
     expect(TABLE_VERSION).toBe('fit');
     resetTable();
-  }, 60000);
+  }, 180000); // the fit takes ~25 s locally and about 2.5x that on the CI runner; Y is more translucent now, so walks are longer
 });
 
 // ---- calibrate new filaments only ----------------------------------------------------------------
