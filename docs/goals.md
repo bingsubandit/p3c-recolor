@@ -31,6 +31,12 @@ Non-physical overrides exist only to cover a model limitation. If the limitation
 
 The benchmark reports scores with each band-aid on and off, so it's clear when one can go. User by-eye corrections (`corrections.ts`) are a feature, not a band-aid: they record what the user actually saw.
 
+## Transparency input
+
+- **In scope:** transparency per part or per palette colour, either clear or tinted, with an attenuation. It prints through the part's whole volume.
+- **In scope, later:** 3MF Volumetric fields, and creating parts from surface-only models.
+- **Out of scope (Maia, Dec 3):** surface colour alpha (texture or colour-group alpha). It says nothing about thickness or what's inside, and has no good use case.
+
 ## Success
 
 The predicted preview is one the user can trust. Concretely:
