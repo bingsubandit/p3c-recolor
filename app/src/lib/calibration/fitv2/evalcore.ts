@@ -13,8 +13,6 @@ export interface EvalItem {
   recipe: RecipeRef;
   geometry: ObsGeometry;
   seed: number;
-  /** Second geometry (the paper reflectance moved by `delta`): the item also returns the difference quotient. */
-  fd?: { geometry: ObsGeometry; delta: number };
 }
 
 /** One batch: predictions of `items` for `model`. */
@@ -27,9 +25,9 @@ export interface EvalRequest {
 
 export interface EvalItemResult {
   value: RGB;
+  /** Monte Carlo variance of `value`, per channel. */
+  variance: RGB;
   grad?: [GradTally, GradTally, GradTally];
-  /** d value / d paper, per channel. */
-  dPaper?: RGB;
   steps: number;
 }
 
@@ -40,20 +38,12 @@ export function evalRequest(req: EvalRequest): EvalItemResult[] {
       seed: it.seed,
       grad: req.grad,
     });
-    let steps = p.steps ?? 0;
-    const out: EvalItemResult = { value: p.value, steps };
+    const out: EvalItemResult = {
+      value: p.value,
+      variance: p.variance ?? [0, 0, 0],
+      steps: p.steps ?? 0,
+    };
     if (p.grad) out.grad = p.grad;
-    if (it.fd) {
-      const q = predictObs(req.model, it.recipe, it.fd.geometry, {
-        photons: req.photons,
-        seed: it.seed,
-      });
-      steps += q.steps ?? 0;
-      out.steps = steps;
-      out.dPaper = [0, 1, 2].map(
-        (c) => (q.value[c] - p.value[c]) / it.fd!.delta,
-      ) as RGB;
-    }
     return out;
   });
 }

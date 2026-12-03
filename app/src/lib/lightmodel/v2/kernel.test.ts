@@ -440,3 +440,52 @@ describe('throughput', () => {
     expect(rows.length).toBe(4);
   });
 });
+
+describe('estimator variance', () => {
+  const inp = (seed: number, baseline?: boolean): KernelInput => ({
+    geometry: gradGeos['roof 45 psi 20 over solid core'],
+    stack: GSTACK,
+    farStack: GSTACK,
+    materials: mats(GMATS),
+    ri: 0.5,
+    photons: 1500,
+    seed,
+    grad: { mut: true, alb: false, g: false, ri: true, rback: false },
+    ...(baseline === undefined ? {} : { baseline }),
+  });
+  const stats = (v: number[]) => {
+    const m = v.reduce((a, b) => a + b) / v.length;
+    return {
+      m,
+      var: v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1),
+    };
+  };
+
+  it('reports the Monte Carlo variance of its value', () => {
+    const outs = Array.from({ length: 30 }, (_, s) => runKernel(inp(500 + s)));
+    const across = stats(outs.map((o) => o.value)).var;
+    const own = stats(outs.map((o) => o.variance!)).m;
+    // 30 seeds: the sample variance is within about +-50 % of the truth
+    expect(own / across).toBeGreaterThan(0.6);
+    expect(own / across).toBeLessThan(1.6);
+  });
+
+  it('the control variate keeps the gradient and does not raise its variance', () => {
+    const on = Array.from({ length: 30 }, (_, s) => runKernel(inp(700 + s)));
+    const off = Array.from({ length: 30 }, (_, s) =>
+      runKernel(inp(700 + s, false)),
+    );
+    for (const pick of [
+      (o: (typeof on)[0]) => o.dRi!,
+      (o: (typeof on)[0]) => o.dMut![0],
+    ]) {
+      const a = stats(on.map(pick)),
+        b = stats(off.map(pick));
+      // same expectation (within 3 standard errors of the difference)
+      expect(Math.abs(a.m - b.m)).toBeLessThan(
+        3 * Math.sqrt((a.var + b.var) / 30),
+      );
+      expect(a.var).toBeLessThan(1.2 * b.var);
+    }
+  });
+});
