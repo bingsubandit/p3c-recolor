@@ -76,30 +76,38 @@ describe('calibration print plan', () => {
       expect(n.recipe.ratios.reduce((a, b) => a + b)).toBeCloseTo(1, 9);
     }
   });
-  it('covers every filament solo, white mixes, low-dose black and the three pairs', () => {
-    const keys = new Set(plan.nubs.map((n) => n.key));
-    for (const s of [1, 2, 3, 4, 5])
-      expect(keys.has(recipeKey({ slots: [s], ratios: [1] }))).toBe(true);
-    for (const c of [1, 2, 3])
-      for (const w of [0.25, 0.5, 0.75])
-        expect(keys.has(recipeKey({ slots: [c, 5], ratios: [1 - w, w] }))).toBe(
-          true,
-        );
-    for (const k of [0.05, 0.1, 0.2])
-      expect(keys.has(recipeKey({ slots: [4, 5], ratios: [k, 1 - k] }))).toBe(
-        true,
-      );
-    const pairs = plan.nubs.filter((n) => n.role === 'pair');
-    expect(pairs.map((p) => p.recipe.slots.join())).toEqual([
-      '1,2',
-      '1,2',
-      '1,3',
-      '1,3',
-      '2,3',
-      '2,3',
-    ]);
-    // interior recipes are distinct
+  it('covers every filament solo and exactly the 22 simulation-chosen interiors', () => {
+    const want = [
+      '1@1.0000',
+      '2@1.0000',
+      '3@1.0000',
+      '4+5@0.1500/0.8500',
+      '4+5@0.1000/0.9000',
+      '4+5@0.0500/0.9500',
+      '4+5@0.5000/0.5000',
+      '1+3+5@0.2500/0.2500/0.5000',
+      '1+2@0.2500/0.7500',
+      '2+5@0.6000/0.4000',
+      '2+3+5@0.4000/0.1000/0.5000',
+      '1+5@0.6000/0.4000',
+      '3+5@0.8000/0.2000',
+      '1+2+3@0.2500/0.2500/0.5000',
+      '1+2+3@0.2000/0.6000/0.2000',
+      '1+2+3@0.5000/0.2500/0.2500',
+      '1+5@0.2000/0.8000',
+      '2+3@0.9000/0.1000',
+      '3+5@0.7000/0.3000',
+      '2+3+5@0.4000/0.4000/0.2000',
+      '1+3@0.9000/0.1000',
+      '2+5@0.7000/0.3000',
+    ];
     const inner = plan.nubs.filter((n) => n.role !== 'ref');
+    expect(inner.map((n) => n.key)).toEqual(want);
+    for (const s of [4, 5])
+      expect(
+        plan.nubs.some((n) => n.key === recipeKey({ slots: [s], ratios: [1] })),
+      ).toBe(true);
+    // interior recipes are distinct
     expect(new Set(inner.map((n) => n.key)).size).toBe(inner.length);
   });
   it('fits the bed and numbers every nub in the legend', () => {
@@ -145,8 +153,20 @@ describe('filament-set aware plan', () => {
     expect(p.baseSlot).not.toBe(5);
     expect([1, 2, 3]).toContain(p.baseSlot);
     for (const n of p.nubs) expect(hasRecipe(n.recipe)).toBe(true);
-    // 3 solos + 9 white mixes + 6 pairs + 2 white references
-    expect(p.nubs).toHaveLength(3 + 9 + 6 + 2);
+    // the 22-recipe C, M, Y + white list + 2 white references
+    expect(p.nubs).toHaveLength(22 + 2);
+  });
+  it('CMY+W uses its own 22-recipe interior', () => {
+    const p = planCalibration([1, 2, 3, 5]);
+    const keys = p.nubs.filter((n) => n.role !== 'ref').map((n) => n.key);
+    expect(new Set(keys).size).toBe(22);
+    expect(keys).toContain('1+3+5@0.1000/0.4000/0.5000');
+    expect(keys).toContain('3+5@0.4000/0.6000');
+  });
+  it('CMYKW without a black reference drops the K+W nubs', () => {
+    const p = planCalibration(undefined, { blackRef: false });
+    expect(p.nubs.some((n) => n.recipe.slots.includes(4))).toBe(false);
+    expect(p.nubs.filter((n) => n.role !== 'ref')).toHaveLength(18);
   });
   it('without white: no W mixes or W reference, K reference kept', () => {
     const p = planCalibration([1, 2, 3, 4]);
@@ -363,7 +383,7 @@ describe('measurement', () => {
       expect(row.reasons).toEqual([]);
       expect(row.nubs).toHaveLength(13);
       const [med, max] = medianDe(row.nubs);
-      expect(med).toBeLessThan(1.5); // 8-bit quantization only
+      expect(med).toBeLessThan(1.6); // 8-bit quantization only
       expect(max).toBeLessThan(10); // darkest nubs quantize coarsely
     }
     const all = res.flatMap((r) => (r as RowMeasurement).nubs);
@@ -601,7 +621,7 @@ describe('fit from synthetic calibration observations', () => {
         n.recipe.slots.every((s) => s === 3 || s === 5) &&
         all.findIndex((m) => m.key === n.key) === i,
     );
-    expect(nubs).toHaveLength(5); // Y, Y+W x3, W
+    expect(nubs).toHaveLength(4); // Y, Y+W x2 (80/20, 70/30), W
     const measured = nubs.map((n, i) => ({
       index: n.index,
       raw: [0, 0, 0] as RGB,

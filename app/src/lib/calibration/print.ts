@@ -1,6 +1,6 @@
 // First-time calibration print: a set of round nubs (vertical wall + 45 degree cone) that constrain each
-// filament's optics (solos, each color with white at three ratios, black at low doses with white, and
-// the three C/M/Y pairs). Two rows on stepped seating (back row on a black plinth) so one side photo sees
+// filament's optics (solos, colors with white, black at low doses with white, and C/M/Y pairs and triples;
+// the CMYKW recipes were chosen by a D-optimal simulation study). Two rows on stepped seating (back row on a black plinth) so one side photo sees
 // both; each row starts with a K reference and ends with a W reference so every row carries its own
 // black/white anchors. The plate is built from the available filaments (default all five). Built through
 // the shared strip mesh + P3C exporter.
@@ -50,8 +50,6 @@ export interface CalPlan extends StripPlan {
 }
 
 const rec = (slots: number[], ratios: number[]): Recipe => ({ slots, ratios });
-/** `c` with fraction `w` white. */
-const withWhite = (c: number, w: number): Recipe => rec([c, W], [1 - w, w]);
 const pair = (a: number, b: number, ra: number): Recipe =>
   rec([a, b], [ra, 1 - ra]);
 
@@ -65,43 +63,97 @@ const solo = (s: number, role: CalNub['role'] = 'solo'): Item => ({
   role,
 });
 
+/** Recipe from [slot, percent] parts (multiples of 5, at most 3 components, each >= 5%), slots ascending. */
+const pct = (...parts: [number, number][]): Item => {
+  const sorted = [...parts].sort((x, y) => x[0] - y[0]);
+  const recipe = rec(
+    sorted.map((p) => p[0]),
+    sorted.map((p) => p[1] / 100),
+  );
+  const slots = recipe.slots;
+  return {
+    recipe,
+    role:
+      slots.length === 1
+        ? 'solo'
+        : slots.includes(K)
+          ? 'black-mix'
+          : slots.length === 2 && slots.includes(W)
+            ? 'white-mix'
+            : 'pair',
+  };
+};
+
 /**
  * Interior (non-reference) recipes in print order: THE list to replace when the recipe choice changes.
- * Anything using an unavailable filament is dropped by `interior`.
+ * The 22 recipes were chosen by a D-optimal simulation study (the set that best constrains the optics
+ * model); they are not hand-picked. Anything using an unavailable filament is dropped by `interior`.
+ * Percent per slot in slot order (C1 M2 Y3 K4 W5). Bambu's mix dialog limits components to >= 10%, but
+ * K+W 5/95 was already in the previous list, so the exporter is relied on to accept it.
  */
 const INTERIOR: Item[] = [
-  solo(C),
-  solo(M),
-  solo(Y),
-  ...[C, M, Y].flatMap((c) =>
-    [0.25, 0.5, 0.75].map(
-      (w): Item => ({
-        recipe: withWhite(c, w),
-        role: 'white-mix',
-      }),
-    ),
-  ),
-  ...[0.05, 0.1, 0.2, 0.5].map(
-    (k): Item => ({
-      recipe: rec([K, W], [k, 1 - k]),
-      role: 'black-mix',
-    }),
-  ),
-  ...(
-    [
-      [C, M],
-      [C, Y],
-      [M, Y],
-    ] as const
-  ).flatMap(([a, b]) =>
-    [0.5, 0.75].map((ra): Item => ({ recipe: pair(a, b, ra), role: 'pair' })),
-  ),
+  // solos
+  pct([C, 100]),
+  pct([M, 100]),
+  pct([Y, 100]),
+  // K+W
+  pct([K, 15], [W, 85]),
+  pct([K, 10], [W, 90]),
+  pct([K, 5], [W, 95]),
+  pct([K, 50], [W, 50]),
+  // colors with white, pairs, triples (study order)
+  pct([C, 25], [Y, 25], [W, 50]),
+  pct([C, 25], [M, 75]),
+  pct([M, 60], [W, 40]),
+  pct([M, 40], [Y, 10], [W, 50]),
+  pct([C, 60], [W, 40]),
+  pct([Y, 80], [W, 20]),
+  pct([C, 25], [M, 25], [Y, 50]),
+  pct([C, 20], [M, 60], [Y, 20]),
+  pct([C, 50], [M, 25], [Y, 25]),
+  pct([C, 20], [W, 80]),
+  pct([M, 90], [Y, 10]),
+  pct([Y, 70], [W, 30]),
+  pct([M, 40], [Y, 40], [W, 20]),
+  pct([C, 90], [Y, 10]),
+  pct([M, 70], [W, 30]),
 ];
 
-function interior(available: number[]): Item[] {
-  return INTERIOR.filter((it) =>
-    it.recipe.slots.every((s) => available.includes(s)),
-  );
+/**
+ * Interior for the built-in CMYKW table with no black available (C, M, Y + white): unvalidated, also
+ * chosen by the simulation study. Used only for that subset of the built-in set, because C/M/Y identity
+ * of the colored slots is known there; a native 4-filament set has no hue roles to pick it by.
+ */
+const INTERIOR_CMYW: Item[] = [
+  pct([C, 100]),
+  pct([M, 100]),
+  pct([Y, 100]),
+  pct([Y, 70], [W, 30]),
+  pct([Y, 80], [W, 20]),
+  pct([Y, 60], [W, 40]),
+  pct([Y, 40], [W, 60]),
+  pct([C, 60], [W, 40]),
+  pct([C, 30], [W, 70]),
+  pct([C, 20], [W, 80]),
+  pct([M, 60], [W, 40]),
+  pct([M, 70], [W, 30]),
+  pct([C, 25], [M, 75]),
+  pct([M, 90], [Y, 10]),
+  pct([C, 90], [Y, 10]),
+  pct([C, 25], [M, 25], [Y, 50]),
+  pct([C, 20], [M, 60], [Y, 20]),
+  pct([C, 50], [M, 25], [Y, 25]),
+  pct([M, 40], [Y, 10], [W, 50]),
+  pct([M, 40], [Y, 40], [W, 20]),
+  pct([C, 10], [Y, 40], [W, 50]),
+  pct([C, 25], [Y, 25], [W, 50]),
+];
+
+function interior(available: number[], noBlack = false): Item[] {
+  const list = available.join() === '1,2,3,5' ? INTERIOR_CMYW : INTERIOR;
+  return list
+    .filter((it) => !(noBlack && it.recipe.slots.includes(K)))
+    .filter((it) => it.recipe.slots.every((s) => available.includes(s)));
 }
 
 export const CAL_PER_ROW = STRIP.perRow;
@@ -221,7 +273,7 @@ export function planCalibration(
     : opts.quick
       ? av.filter((s) => s !== kSlot && s !== wSlot).map((s) => solo(s))
       : cmykw
-        ? interior(av)
+        ? interior(av, opts.blackRef === false)
         : genericInterior(
             av,
             opts.blackRef === false ? undefined : kSlot,
