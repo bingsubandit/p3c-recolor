@@ -1,0 +1,619 @@
+/**
+ * Reciprocal Monte Carlo kernel v2 (WS2). Port of tools cpk.py::run and kern.py::top, extended with a
+ * backing chain, a z-dependent core, a lateral K|W boundary for tops, Henyey-Greenstein g, a transmit
+ * mode and likelihood-ratio gradients from the same run.
+ *
+ * Estimator: photons enter inside the camera cone (projected-solid-angle weighted about the face normal,
+ * cone axis tilted by psi) and every escape through the macro surface is counted. By reciprocity this
+ * equals diffuse-in / cone-out radiance with the same normalisation as the legacy kernel.
+ *
+ * Differences from cpk.py (deliberate):
+ *  - Flights that meet the outer surface are cut at the facet. A photon that is internally reflected
+ *    restarts from the facet (the exponential is memoryless), not from the start of its flight, and a
+ *    transmitted photon is traced exactly through the void (it may re-enter a lower step).
+ *  - A back-reflector fold keeps the pending collision test (commit 3de9d6f).
+ *  - Hard weight cut-off is replaced by unbiased Russian roulette (survival 0.1).
+ *
+ * Geometry, face mode: x is depth into the part, z is the build direction. Layer j occupies
+ * z in [jP,(j+1)P) and is solid for x >= j*w, w = P/tan(theta). Depth within the column is d = x - j*w:
+ * d < depth is the sub-layer stack (by z in layer), then the backing chain. Region boundaries inside the
+ * solid are handled Woodcock-style (the material at the end of a flight decides the collision test), as
+ * in cpk.py. Top mode: z is depth, the shell stack is indexed by depth below the top face with the last
+ * printed sub-layer on top; a lateral window gives a K|W boundary in x.
+ *
+ * Planar approximation: a cavity backing is a planar gap between two parallel walls; the side walls of
+ * the tower are ignored.
+ *
+ * Gradients (score function): each sampled decision that survives to a counted escape adds its
+ * d log p / d param to the photon's score; value and gradient tally w and w*score. mu_t uses the
+ * null-collision form (accept +1/mu, reject -scale/(mumax - scale*mu)); albedo is +1/alb per real
+ * collision; Ri is +1/Ri per reflection and -1/(1-Ri) per transmission; g is d log p_HG / dg.
+ */
+import { COSC, Rng } from '../mc';
+import type {
+  Backing,
+  KernelInput,
+  KernelOutput,
+  KernelStack,
+  ZCore,
+} from './types';
+
+const SIN2 = 1 - COSC * COSC;
+const TWO_PI = 2 * Math.PI;
+const EPS = 1e-9;
+const MAX_STEPS = 400000;
+
+const R_MAIN = 0;
+const R_FREE = 1;
+const R_SOLID = 2;
+const R_FAR = 3;
+
+interface Layout {
+  n: number;
+  start: Float64Array;
+  end: Float64Array;
+  type: Int8Array;
+  mat: Int32Array;
+  scale: Float64Array;
+  /** 0 mirror, 1 escape, 2 lambert */
+  term: number;
+  termR: number;
+  /** mirror reflectance is the interior rback (gradient flag 'rback' applies) */
+  termFlag: boolean;
+}
+
+function compileLayout(backing: Backing, depth: number, rback: number): Layout {
+  const start: number[] = [0];
+  const end: number[] = [depth];
+  const type: number[] = [R_MAIN];
+  const mat: number[] = [-1];
+  const scale: number[] = [1];
+  let pos = depth;
+  const push = (len: number, t: number, m: number, s: number) => {
+    start.push(pos);
+    pos += len;
+    end.push(pos);
+    type.push(t);
+    mat.push(m);
+    scale.push(s);
+  };
+  let b = backing;
+  let term = 1;
+  let termR = 0;
+  let termFlag = false;
+  for (let guard = 0; guard < 32; guard++) {
+    if (b.kind === 'mirror') {
+      term = 0;
+      termR = b.r ?? rback;
+      termFlag = b.r === undefined;
+      break;
+    }
+    if (b.kind === 'escape') {
+      term = 1;
+      break;
+    }
+    if (b.kind === 'lambert') {
+      term = 2;
+      termR = b.r;
+      break;
+    }
+    if (b.kind === 'solid') {
+      push(b.thickness, R_SOLID, b.material, 1);
+      b = b.then;
+    } else if (b.kind === 'cavity') {
+      push(b.gap, R_FREE, -1, 0);
+      push(b.farWall.depth, R_FAR, -1, 1);
+      b = b.then;
+    } else {
+      push(b.thickness, R_FAR, -1, b.density);
+      b = b.then;
+    }
+  }
+  return {
+    n: type.length,
+    start: Float64Array.from(start),
+    end: Float64Array.from(end),
+    type: Int8Array.from(type),
+    mat: Int32Array.from(mat),
+    scale: Float64Array.from(scale),
+    term,
+    termR,
+    termFlag,
+  };
+}
+
+function regionOf(L: Layout, d: number): number {
+  for (let k = 0; k < L.n; k++) if (d < L.end[k]) return k;
+  return L.n;
+}
+
+function matAt(st: KernelStack, zz: number): number {
+  const n = st.mat.length;
+  for (let k = 0; k < n; k++) if (zz < st.zend[k]) return st.mat[k];
+  return st.mat[n - 1];
+}
+
+const HG = new Float64Array(3);
+/** Henyey-Greenstein scatter. Writes the new direction into HG and returns the scattering cosine. */
+function hg(ux: number, uy: number, uz: number, gg: number, rng: Rng): number {
+  const xi = rng.random();
+  let ct: number;
+  if (Math.abs(gg) < 1e-3) ct = 2 * xi - 1;
+  else {
+    const t = (1 - gg * gg) / (1 - gg + 2 * gg * xi);
+    ct = (1 + gg * gg - t * t) / (2 * gg);
+  }
+  if (ct > 1) ct = 1;
+  if (ct < -1) ct = -1;
+  const st = Math.sqrt(1 - ct * ct);
+  const ph = TWO_PI * rng.random();
+  const cp = Math.cos(ph);
+  const sp = Math.sin(ph);
+  if (Math.abs(uz) > 0.99999) {
+    HG[0] = st * cp;
+    HG[1] = st * sp;
+    HG[2] = ct * (uz > 0 ? 1 : -1);
+  } else {
+    const d = Math.sqrt(1 - uz * uz);
+    HG[0] = (st * (ux * uz * cp - uy * sp)) / d + ux * ct;
+    HG[1] = (st * (uy * uz * cp + ux * sp)) / d + uy * ct;
+    HG[2] = -st * cp * d + uz * ct;
+  }
+  return ct;
+}
+
+/** d log p_HG(ct; g) / dg. */
+function hgScore(ct: number, g: number): number {
+  const den = 1 + g * g - 2 * g * ct;
+  return (-2 * g) / (1 - g * g) - (3 * (g - ct)) / den;
+}
+
+const FC = new Int8Array(1);
+/**
+ * Distance along the ray to the next change between solid and void of the staircase (solid iff
+ * x >= floor(z/P)*w), or Infinity if none within tmax. FC[0] = 1 for a riser (normal along x),
+ * 2 for a tread (normal along z).
+ */
+function firstChange(
+  x: number,
+  z: number,
+  ux: number,
+  uz: number,
+  inside: boolean,
+  tmax: number,
+  P: number,
+  w: number,
+): number {
+  if (w === 0) {
+    if (inside ? ux < 0 : ux > 0) {
+      let tw = -x / ux;
+      if (tw < 0) tw = 0;
+      if (tw <= tmax) {
+        FC[0] = 1;
+        return tw;
+      }
+    }
+    return Infinity;
+  }
+  let t = 0;
+  let cx = x;
+  let cz = z;
+  for (let g = 0; g < 600; g++) {
+    const j = Math.floor(cz / P);
+    let tLay =
+      uz > 0 ? ((j + 1) * P - cz) / uz : uz < 0 ? (j * P - cz) / uz : Infinity;
+    if (tLay < 0) tLay = 0;
+    const tw = ux !== 0 ? (j * w - cx) / ux : Infinity;
+    if (inside) {
+      if (ux < 0 && tw <= tLay) {
+        const tt = t + (tw < 0 ? 0 : tw);
+        if (tt > tmax) return Infinity;
+        FC[0] = 1;
+        return tt;
+      }
+      if (uz > 0 && cx + ux * tLay < (j + 1) * w) {
+        const tt = t + tLay;
+        if (tt > tmax) return Infinity;
+        FC[0] = 2;
+        return tt;
+      }
+    } else {
+      if (ux > 0 && tw <= tLay) {
+        const tt = t + (tw < 0 ? 0 : tw);
+        if (tt > tmax) return Infinity;
+        FC[0] = 1;
+        return tt;
+      }
+      if (uz < 0 && cx + ux * tLay >= (j - 1) * w) {
+        const tt = t + tLay;
+        if (tt > tmax) return Infinity;
+        FC[0] = 2;
+        return tt;
+      }
+    }
+    if (tLay === Infinity || t + tLay > tmax) return Infinity;
+    t += tLay;
+    cx += ux * tLay;
+    cz += uz * tLay + (uz > 0 ? EPS : -EPS);
+  }
+  return Infinity;
+}
+
+function isZCore(b: Backing | ZCore): b is ZCore {
+  return 'zSplit' in b;
+}
+
+export function runKernel(inp: KernelInput): KernelOutput {
+  const geo = inp.geometry;
+  const mats = inp.materials;
+  const stack = inp.stack;
+  const farStack = inp.farStack ?? stack;
+  const ri = inp.ri;
+  const N = inp.photons;
+  const nm = mats.mut.length;
+  const gf = inp.grad;
+  const wantMut = !!gf?.mut;
+  const wantAlb = !!gf?.alb;
+  const wantG = !!gf?.g;
+  const wantRi = !!gf?.ri;
+  const wantRb = !!gf?.rback;
+  const wantAny = wantMut || wantAlb || wantG || wantRi || wantRb;
+  const rback = inp.rback ?? 1;
+  const mut = mats.mut;
+  const alb = mats.alb;
+  const gg = mats.g;
+  let mumax = inp.mumax ?? 60;
+  if (inp.mumax === undefined)
+    for (let m = 0; m < nm; m++) if (mut[m] > mumax) mumax = mut[m];
+  const P = geo.layer;
+  const D = geo.depth;
+  const trans = geo.mode === 'transmit';
+  const topMode = geo.mode === 'top' || geo.theta <= 0;
+  const cps = Math.cos((geo.psi * Math.PI) / 180);
+  const sps = Math.sin((geo.psi * Math.PI) / 180);
+
+  // Backing layouts: A when the selector (z for faces, x for tops) is below `split`, else B.
+  let layA: Layout;
+  let layB: Layout;
+  let split = -Infinity;
+  const win = geo.window;
+  let xLo = 0;
+  let xHi = 0;
+  let zLo = NaN;
+  let zHi = NaN;
+  if (win && 'xEdge' in win) {
+    layA = compileLayout(win.left, D, rback);
+    layB = compileLayout(win.right, D, rback);
+    split = win.xEdge;
+    xLo = win.x0;
+    xHi = win.x1;
+  } else if (isZCore(geo.backing)) {
+    layA = compileLayout(geo.backing.below, D, rback);
+    layB = compileLayout(geo.backing.above, D, rback);
+    split = geo.backing.zSplit;
+    if (topMode) layA = layB;
+  } else {
+    layA = layB = compileLayout(geo.backing, D, rback);
+  }
+  if (win && 'z0' in win) {
+    zLo = win.z0;
+    zHi = win.z1;
+  }
+
+  const sMut = new Float64Array(nm);
+  const sAlb = new Float64Array(nm);
+  const sG = new Float64Array(nm);
+  let sRi = 0;
+  let sRb = 0;
+  const tMut = new Float64Array(nm);
+  const tAlb = new Float64Array(nm);
+  const tG = new Float64Array(nm);
+  let tRi = 0;
+  let tRb = 0;
+  let tot = 0;
+  let norm = 0;
+  let steps = 0;
+
+  const rng = new Rng(inp.seed);
+  const base = (rng.random() * 4294967296) | 0;
+
+  // Face geometry constants.
+  const wst =
+    geo.theta >= 89.999 || geo.theta <= 0
+      ? 0
+      : P / Math.tan((geo.theta * Math.PI) / 180);
+  const L = Math.sqrt(P * P + wst * wst);
+  const nx = -P / L;
+  const nz = wst / L;
+  const tx = wst / L;
+  const tz = P / L;
+
+  for (let it = 0; it < N; it++) {
+    rng.reseed(base + Math.imul(it + 1, 0x9e3779b1));
+    const s2 = SIN2 * rng.random();
+    const c0 = Math.sqrt(1 - s2);
+    const r0 = Math.sqrt(s2);
+    const ph0 = TWO_PI * rng.random();
+    let ux: number;
+    let uy: number;
+    let uz: number;
+    let x: number;
+    let z: number;
+    let wgt: number;
+    let inside: boolean;
+    if (topMode) {
+      const ax = r0 * Math.cos(ph0);
+      uy = r0 * Math.sin(ph0);
+      ux = ax * cps + c0 * sps;
+      uz = -ax * sps + c0 * cps;
+      if (uz <= 1e-6) continue;
+      wgt = uz / c0;
+      x = xLo + (xHi - xLo) * rng.random();
+      z = 0;
+      inside = true;
+    } else {
+      const an = c0;
+      const at = r0 * Math.cos(ph0);
+      uy = r0 * Math.sin(ph0);
+      const bn = an * cps - at * sps;
+      const bt = an * sps + at * cps;
+      if (bn <= 1e-6) continue;
+      wgt = bn / c0;
+      ux = -bn * nx + bt * tx;
+      uz = -bn * nz + bt * tz;
+      let s0: number;
+      if (!Number.isNaN(zLo)) s0 = (zLo + (zHi - zLo) * rng.random() - P) / tz;
+      else if (Number.isFinite(split)) s0 = (2 * split * rng.random() - P) / tz;
+      else s0 = rng.random() * L;
+      x = tx * s0 + nx * 1e-4;
+      z = P + tz * s0 + nz * 1e-4;
+      inside = false;
+    }
+    norm += wgt;
+    let w = wgt;
+    if (wantAny) {
+      sMut.fill(0);
+      sAlb.fill(0);
+      sG.fill(0);
+      sRi = 0;
+      sRb = 0;
+    }
+    let escaped = false;
+    for (let step = 0; step < MAX_STEPS; step++) {
+      steps++;
+      if (!inside) {
+        // Void flight after leaving the solid through a facet (face mode only).
+        const h = x * nx + (z - P) * nz;
+        const dn = ux * nx + uz * nz;
+        const tmax = dn > 0 ? (h < 0 ? -h / dn : 0) : 1e3;
+        const tc = firstChange(x, z, ux, uz, false, tmax, P, wst);
+        if (tc === Infinity) {
+          if (dn > 0 && !trans) escaped = true;
+          break;
+        }
+        x += ux * (tc + EPS);
+        z += uz * (tc + EPS);
+        inside = true;
+        continue;
+      }
+      // Current region and layout.
+      const sel = topMode ? x : z;
+      const Lc = sel < split ? layA : layB;
+      let d: number;
+      let j = 0;
+      if (topMode) d = z;
+      else {
+        j = Math.floor(z / P);
+        d = x - j * wst;
+      }
+      const k = regionOf(Lc, d);
+      if (k < Lc.n && Lc.type[k] === R_FREE) {
+        // Free gap: fly straight to its boundary.
+        const u = topMode ? uz : ux;
+        if (u === 0) break;
+        const bd = u > 0 ? Lc.end[k] : Lc.start[k];
+        const t = (bd - d) / u;
+        x += ux * t;
+        z += uz * t;
+        if (u > 0) {
+          if (topMode) z += EPS;
+          else x += EPS;
+        } else if (topMode) z -= EPS;
+        else x -= EPS;
+        continue;
+      }
+      const s = -Math.log(1 - rng.random()) / mumax;
+      let x1: number;
+      let z1: number;
+      if (topMode) {
+        z1 = z + uz * s;
+        if (z1 < 0) {
+          const tt = -z / uz;
+          x += ux * tt;
+          z = 0;
+          if (rng.random() < ri) {
+            uz = -uz;
+            if (wantRi) sRi += 1 / ri;
+            continue;
+          }
+          if (wantRi) sRi -= 1 / (1 - ri);
+          if (!trans) escaped = true;
+          break;
+        }
+        x1 = x + ux * s;
+      } else {
+        // Facet test (outer staircase surface).
+        let hit = false;
+        if (wst === 0) hit = ux < 0 && x + ux * s < 0;
+        else hit = x - s <= Math.floor((z + s) / P) * wst;
+        if (hit) {
+          const tc = firstChange(x, z, ux, uz, true, s, P, wst);
+          if (tc !== Infinity) {
+            x += ux * tc;
+            z += uz * tc;
+            const riser = FC[0] === 1;
+            if (rng.random() < ri) {
+              if (riser) {
+                ux = -ux;
+                x += EPS;
+              } else {
+                uz = -uz;
+                z -= EPS;
+              }
+              if (wantRi) sRi += 1 / ri;
+              continue;
+            }
+            if (wantRi) sRi -= 1 / (1 - ri);
+            x += ux * EPS;
+            z += uz * EPS;
+            inside = false;
+            continue;
+          }
+        }
+        x1 = x + ux * s;
+        z1 = z + uz * s;
+      }
+      // End of the flight.
+      let j1 = 0;
+      let d1: number;
+      if (topMode) d1 = z1;
+      else {
+        j1 = Math.floor(z1 / P);
+        d1 = x1 - j1 * wst;
+      }
+      const L1 = (topMode ? x1 : z1) < split ? layA : layB;
+      let k1 = regionOf(L1, d1);
+      let fx = x1;
+      let fz = z1;
+      let fd = d1;
+      if (k1 !== k && L1 === Lc) {
+        if (k1 < Lc.n && Lc.type[k1] === R_FREE && Lc.type[k] !== R_FREE) {
+          // medium -> free gap: Fresnel reflection at the boundary plane.
+          if (rng.random() < ri) {
+            const bd = k1 > k ? Lc.end[k] : Lc.start[k];
+            if (topMode) {
+              fz = 2 * bd - z1;
+              uz = -uz;
+            } else {
+              fx = 2 * (j1 * wst + bd) - x1;
+              ux = -ux;
+            }
+            fd = topMode ? fz : fx - j1 * wst;
+            k1 = regionOf(Lc, fd);
+            if (wantRi) sRi += 1 / ri;
+          } else {
+            if (wantRi) sRi -= 1 / (1 - ri);
+          }
+        }
+      }
+      if (k1 >= L1.n) {
+        // Terminal beyond the last region.
+        const bd = L1.end[L1.n - 1];
+        if (trans) {
+          escaped = true;
+          break;
+        }
+        if (L1.term === 1) break;
+        const refl = L1.term === 0 ? L1.termR : L1.termR;
+        if (rng.random() >= refl) break;
+        if (L1.term === 0) {
+          if (L1.termFlag && wantRb) sRb += 1 / refl;
+          if (topMode) {
+            fz = 2 * bd - z1;
+            uz = -uz;
+            fd = fz;
+          } else {
+            fx = 2 * (j1 * wst + bd) - x1;
+            ux = -ux;
+            fd = fx - j1 * wst;
+          }
+        } else {
+          // Lambertian return: cosine-weighted about the inward (-depth) axis.
+          const cc = Math.sqrt(rng.random());
+          const ss = Math.sqrt(1 - cc * cc);
+          const pp = TWO_PI * rng.random();
+          if (topMode) {
+            fz = bd - EPS;
+            uz = -cc;
+            ux = ss * Math.cos(pp);
+          } else {
+            fx = j1 * wst + bd - EPS;
+            ux = -cc;
+            uz = ss * Math.cos(pp);
+          }
+          uy = ss * Math.sin(pp);
+          fd = topMode ? fz : fx - j1 * wst;
+        }
+        k1 = regionOf(L1, fd);
+        if (k1 >= L1.n) {
+          x = fx;
+          z = fz;
+          continue;
+        }
+      }
+      x = fx;
+      z = fz;
+      if (L1.type[k1] === R_FREE) continue;
+      // Material at the flight end.
+      let m: number;
+      let scale = 1;
+      const ty = L1.type[k1];
+      if (ty === R_SOLID) m = L1.mat[k1];
+      else {
+        const st = ty === R_MAIN ? stack : farStack;
+        let zz: number;
+        if (topMode) {
+          const dd = ty === R_MAIN ? fd : fd - L1.start[k1];
+          zz = P - (dd % P);
+          if (zz >= P) zz = P * 0.999999;
+        } else {
+          zz = z - Math.floor(z / P) * P;
+        }
+        m = matAt(st, zz);
+        if (ty === R_FAR) scale = L1.scale[k1];
+      }
+      const mue = scale * mut[m];
+      if (rng.random() * mumax > mue) {
+        if (wantMut && mue > 0) sMut[m] -= scale / (mumax - mue);
+        continue;
+      }
+      if (wantMut) sMut[m] += 1 / mut[m];
+      const a = alb[m];
+      if (a <= 0) break;
+      w *= a;
+      if (wantAlb) sAlb[m] += 1 / a;
+      if (w < 1e-3 * wgt) {
+        if (rng.random() < 0.1) w *= 10;
+        else break;
+      }
+      const ct = hg(ux, uy, uz, gg[m], rng);
+      if (wantG) sG[m] += hgScore(ct, gg[m]);
+      ux = HG[0];
+      uy = HG[1];
+      uz = HG[2];
+    }
+    if (escaped) {
+      tot += w;
+      if (wantAny) {
+        for (let m = 0; m < nm; m++) {
+          tMut[m] += w * sMut[m];
+          tAlb[m] += w * sAlb[m];
+          tG[m] += w * sG[m];
+        }
+        tRi += w * sRi;
+        tRb += w * sRb;
+      }
+    }
+  }
+  const nrm = Math.max(norm, 1e-12);
+  const out: KernelOutput = { value: tot / nrm, steps };
+  if (wantAny) {
+    const sc = (a: Float64Array) => a.map((v) => v / nrm);
+    if (wantMut) out.dMut = sc(tMut);
+    if (wantAlb) out.dAlb = sc(tAlb);
+    if (wantG) out.dG = sc(tG);
+    if (wantRi) out.dRi = tRi / nrm;
+    if (wantRb) out.dRback = tRb / nrm;
+  }
+  return out;
+}

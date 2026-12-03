@@ -169,6 +169,12 @@ export interface KernelInput {
   photons: number;
   seed: number;
   grad?: KernelGradFlags;
+  /** Sub-layer stack of cavity far walls and infill regions (defaults to `stack`). */
+  farStack?: KernelStack;
+  /** Reflectance of mirror backings with `r` undefined (ModelV2.interior.rback). Default 1. */
+  rback?: number;
+  /** Woodcock majorant, 1/mm. Default max(60, max mu_t). Fix it when finite-differencing near the maximum. */
+  mumax?: number;
 }
 
 export interface KernelOutput {
