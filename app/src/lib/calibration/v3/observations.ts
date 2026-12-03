@@ -3,13 +3,19 @@
 // geometry and raw reading of its local K and W references, sigma, and warnings. No model and no kernel are
 // involved; WS7 predicts the sample and its references from the same geometry.
 //
-// ψ (ObsGeometry.psi) comes from the measured camera elevation, not a constant. Conventions, taken from the
-// kernel (lightmodel/v2/kernel.ts, face mode: the cone axis is the face normal rotated toward the face tangent
-// by psi, the tangent pointing up the slope): positive psi = camera below the face normal. A wall is
-// symmetric, so its psi is the plain elevation magnitude; a front roof (normal 45 degrees up) sees the camera
-// at elevation e: psi = 45 - e (positive when the camera is lower than the normal); the roof in the overhead
-// photo sees it at 90 - tilt: psi = 45 - (90 - tilt) (negative when the camera is above the roof normal).
-// Tops and wedge tiles use the tilt from vertical, non-negative.
+// ψ (ObsGeometry.psi) comes from the measured camera, per feature, not a constant. Convention, from the kernel
+// (lightmodel/v2/kernel.ts): in face mode the camera direction is cos ψ·n − sin ψ·t, n the outward face normal and
+// t the face tangent pointing up the slope, so positive ψ = camera below the face normal. With e the camera's
+// elevation in the unit's cross-section plane (y, z), measured from the front horizontal (e > 90 when the camera
+// is behind the feature): a face at θ has ψ = (90 − θ) − e. A vertical wall is symmetric under z → −z (its layers
+// are periodic and the kernel's face is unbounded in z), so its ψ is folded to |e|. In top mode the camera
+// direction is (−sin ψ, cos ψ) in (x, up) with x the lateral axis whose negative side is the front (the K half of
+// the wedge strip), so a top has ψ = 90 − e: positive when the camera leans to the front. Out-of-plane camera
+// directions (yaw) are outside the 2D kernel and ignored.
+//
+// Sample windows: a face's sample box spans whole layer periods, so a z window is the same as the kernel's default
+// entry over one period; z windows are therefore only set for z-dependent (ZCore) backings (none on this plate),
+// which keeps the geometry canonical. Lateral windows (wedge tiles) carry physics and are kept.
 import type { RGB } from '../../color';
 import type {
   Backing,
@@ -24,7 +30,7 @@ import {
   DEFAULT_WHITE_BASE,
 } from '../measure';
 import { BASE_Z, featureId, layoutBoxes } from './layout';
-import { cameraAngles } from './quality';
+import { cameraCentre } from './camera';
 import { verticalRatio } from './measure';
 import type {
   FeatureKind,
@@ -35,6 +41,7 @@ import type {
   PhotoId,
   PlateV3Plan,
   RawReading,
+  V3,
 } from './types';
 import { WEDGE_FAR, WEDGE_NEAR, wedgeId } from './wedge';
 
@@ -76,6 +83,7 @@ const unitRecipe = (plan: PlateV3Plan, i: number): RecipeRef => ({
   comps: plan.units[i].recipe.slots.map((s) => s - 1),
   ratios: [...plan.units[i].recipe.ratios],
 });
+const round2 = (v: number): number => Math.round(v * 100) / 100 + 0;
 const mean = (v: RGB): number => (v[0] + v[1] + v[2]) / 3;
 const scale = (v: RGB, r: RGB): RGB => [v[0] * r[0], v[1] * r[1], v[2] * r[2]];
 
@@ -128,8 +136,8 @@ class Builder {
   readonly kRecipe: RecipeRef;
   readonly wRecipe: RecipeRef;
   private byId: Record<string, Map<string, RawReading>> = {};
-  psiWall = 0;
-  psiTop = 0;
+  /** Camera centre per photo (plate mm). */
+  private centre: Partial<Record<PhotoId, V3>> = {};
 
   readonly plan: PlateV3Plan;
   readonly photos: Photos;
@@ -146,53 +154,58 @@ class Builder {
     this.wRecipe = solo(plan.refW);
     for (const p of ['F', 'T'] as const) {
       const m = photos[p];
-      if (m) this.byId[p] = new Map(m.readings.map((r) => [r.id, r]));
+      if (m) {
+        this.byId[p] = new Map(m.readings.map((r) => [r.id, r]));
+        this.centre[p] = cameraCentre(m.camera);
+      }
     }
-    if (photos.F)
-      this.psiWall =
-        opts.psiF ?? Math.abs(cameraAngles(plan, photos.F.camera).elevation);
-    if (photos.T)
-      this.psiTop =
-        opts.psiT ??
-        Math.max(0, 90 - cameraAngles(plan, photos.T.camera).elevation);
   }
 
   read(photo: PhotoId, id: string): RawReading | undefined {
     return this.byId[photo]?.get(id);
   }
 
-  get roofPsiF(): number {
-    return 45 - this.psiWall;
-  }
-  get roofPsiT(): number {
-    return this.psiTop - 45;
+  private boxes: Partial<Record<PhotoId, ReturnType<typeof layoutBoxes>>> = {};
+
+  /**
+   * Camera elevation e (degrees) in the cross-section plane of a feature box, from the front horizontal; the
+   * explicit psiF (elevation) and psiT (tilt from vertical toward the front) options override it per photo.
+   */
+  elevation(photo: PhotoId, id: string): number {
+    if (photo === 'F' && this.opts.psiF !== undefined) return this.opts.psiF;
+    if (photo === 'T' && this.opts.psiT !== undefined)
+      return 90 - this.opts.psiT;
+    const boxes = (this.boxes[photo] ??= layoutBoxes(this.plan, photo));
+    const box = boxes.find((x) => x.id === id);
+    const c = this.centre[photo];
+    if (!box || !c) return photo === 'F' ? 15 : 90;
+    const mid = (k: number) =>
+      box.corners3d.reduce((s, q) => s + q[k], 0) / box.corners3d.length;
+    return (Math.atan2(c[2] - mid(2), mid(1) - c[1]) * 180) / Math.PI;
   }
 
-  /** z window of a feature box (plate z). */
-  private win = new Map<string, { z0: number; z1: number }>();
-  zWindow(photo: PhotoId, id: string): { z0: number; z1: number } {
-    let w = this.win.get(id);
-    if (!w) {
-      const boxes = (this.boxes[photo] ??= layoutBoxes(this.plan, photo));
-      const zs = boxes.find((x) => x.id === id)!.corners3d.map((c) => c[2]);
-      this.win.set(id, (w = { z0: Math.min(...zs), z1: Math.max(...zs) }));
-    }
-    return w;
+  /** ψ of a face at theta seen from the camera of `photo` (see the header). */
+  facePsi(photo: PhotoId, id: string, theta: number): number {
+    const psi = 90 - theta - this.elevation(photo, id);
+    return round2(theta >= 90 ? Math.abs(psi) : psi);
   }
-  private boxes: Partial<Record<PhotoId, ReturnType<typeof layoutBoxes>>> = {};
+
+  /** ψ of a top (camera tilt toward the front). */
+  topPsi(id: string): number {
+    return round2(90 - this.elevation('T', id));
+  }
 
   // ---- geometries ----------------------------------------------------------------------------------------
 
   /** Bare solid core seen from the front (the references and cores): a thick slab, nothing behind. */
-  coreGeom(photo: PhotoId, id: string, psi: number): ObsGeometry {
+  coreGeom(photo: PhotoId, id: string): ObsGeometry {
     return {
       mode: 'face',
       theta: 90,
-      psi,
+      psi: this.facePsi(photo, id, 90),
       depth: this.plan.geometry.ud,
       layer: PLATE_LAYER,
       backing: { kind: 'escape' },
-      window: this.zWindow(photo, id),
     };
   }
 
@@ -201,11 +214,10 @@ class Builder {
     return {
       mode: 'face',
       theta: 90,
-      psi: this.psiWall,
+      psi: this.facePsi('F', id, 90),
       depth: this.wallDepth,
       layer: PLATE_LAYER,
       backing: wallBacking(this.plan, recipe, this.wallDepth, this.interior),
-      window: this.zWindow('F', id),
     };
   }
 
@@ -215,7 +227,7 @@ class Builder {
     return {
       mode: 'face',
       theta: 90,
-      psi: this.psiWall,
+      psi: this.facePsi('F', id, 90),
       depth: this.plan.skin,
       layer: PLATE_LAYER,
       backing: {
@@ -224,7 +236,6 @@ class Builder {
         thickness: g.ud - this.plan.skin,
         then: { kind: 'escape' },
       },
-      window: this.zWindow('F', id),
     };
   }
 
@@ -233,11 +244,10 @@ class Builder {
     return {
       mode: 'face',
       theta: 45,
-      psi: photo === 'F' ? this.roofPsiF : this.roofPsiT,
+      psi: this.facePsi(photo, id, 45),
       depth: this.wallDepth,
       layer: PLATE_LAYER,
       backing: wallBacking(this.plan, recipe, this.wallDepth, this.interior),
-      window: this.zWindow(photo, id),
     };
   }
 
@@ -252,13 +262,13 @@ class Builder {
   }
 
   /** Top shell of 1.0 mm over the tower's cavity, its floor, the K base and the paper. */
-  topGeom(recipe: RecipeRef): ObsGeometry {
+  topGeom(id: string, recipe: RecipeRef): ObsGeometry {
     const g = this.plan.geometry;
     const depth = TOP_SHELL_LAYERS * PLATE_LAYER;
     return {
       mode: 'top',
       theta: 0,
-      psi: this.psiTop,
+      psi: this.topPsi(id),
       depth,
       layer: PLATE_LAYER,
       backing: {
@@ -271,11 +281,11 @@ class Builder {
   }
 
   /** The W reference of T: a pin top, solid white all the way down to the base. */
-  pinTopGeom(): ObsGeometry {
+  pinTopGeom(id: string): ObsGeometry {
     return {
       mode: 'top',
       theta: 0,
-      psi: this.psiTop,
+      psi: this.topPsi(id),
       depth: this.plan.geometry.zTop - BASE_Z,
       layer: PLATE_LAYER,
       backing: { kind: 'escape' },
@@ -283,11 +293,11 @@ class Builder {
   }
 
   /** The K reference of T: the row base seen from above. */
-  baseKGeom(): ObsGeometry {
+  baseKGeom(id: string): ObsGeometry {
     return {
       mode: 'top',
       theta: 0,
-      psi: this.psiTop,
+      psi: this.topPsi(id),
       depth: BASE_Z,
       layer: PLATE_LAYER,
       backing: { kind: 'lambert', r: this.paperR },
@@ -308,13 +318,13 @@ class Builder {
    * A wedge tile of thickness t over the K|W half base, sampled on one half. The window is relative to the
    * K|W edge (xEdge 0; the K half lies at negative x). A bare tile (t = 0) has no recipe region.
    */
-  wedgeGeom(half: 'K' | 'W', t: number): ObsGeometry {
+  wedgeGeom(id: string, half: 'K' | 'W', t: number): ObsGeometry {
     const [x0, x1] =
       half === 'K' ? [-WEDGE_FAR, -WEDGE_NEAR] : [WEDGE_NEAR, WEDGE_FAR];
     return {
       mode: 'top',
       theta: 0,
-      psi: this.psiTop,
+      psi: this.topPsi(id),
       depth: t,
       layer: PLATE_LAYER,
       backing: this.halfBacking(half),
@@ -465,16 +475,8 @@ function buildF(b: Builder, n: number): void {
   ): ObservationV2['ref'] =>
     k && w && kRaw && wRaw
       ? {
-          k: refOf(
-            kRaw,
-            b.coreGeom('F', featureId('F', 'refK', i), b.psiWall),
-            b.kRecipe,
-          ),
-          w: refOf(
-            wRaw,
-            b.coreGeom('F', featureId('F', 'refW', i), b.psiWall),
-            b.wRecipe,
-          ),
+          k: refOf(kRaw, b.coreGeom('F', featureId('F', 'refK', i)), b.kRecipe),
+          w: refOf(wRaw, b.coreGeom('F', featureId('F', 'refW', i)), b.wRecipe),
         }
       : null;
 
@@ -630,8 +632,8 @@ function buildT(b: Builder, n: number): void {
       const ref: ObservationV2['ref'] =
         k && w
           ? {
-              k: refOf(k.lin, b.baseKGeom(), b.kRecipe),
-              w: refOf(w.lin, b.pinTopGeom(), b.wRecipe),
+              k: refOf(k.lin, b.baseKGeom(k.id), b.kRecipe),
+              w: refOf(w.lin, b.pinTopGeom(w.id), b.wRecipe),
             }
           : null;
       b.push(
@@ -642,7 +644,9 @@ function buildT(b: Builder, n: number): void {
           photo: 'T',
           recipe,
           geometry:
-            feature === 'top' ? b.topGeom(recipe) : b.roofGeom('T', id, recipe),
+            feature === 'top'
+              ? b.topGeom(id, recipe)
+              : b.roofGeom('T', id, recipe),
           raw: s.lin,
           ref,
           orient: feature === 'top' ? 'top' : 'roof',
@@ -670,8 +674,8 @@ function buildT(b: Builder, n: number): void {
         let ref: ObservationV2['ref'] = null;
         if (okK && okW)
           ref = {
-            k: refOf(okK.lin, b.wedgeGeom('K', 0), b.kRecipe),
-            w: refOf(okW.lin, b.wedgeGeom('W', 0), b.wRecipe),
+            k: refOf(okK.lin, b.wedgeGeom(okK.id, 'K', 0), b.kRecipe),
+            w: refOf(okW.lin, b.wedgeGeom(okW.id, 'W', 0), b.wRecipe),
           };
         else
           warnings.push(
@@ -683,7 +687,7 @@ function buildT(b: Builder, n: number): void {
             feature: half === 'K' ? 'wedgeK' : 'wedgeW',
             photo: 'T',
             recipe,
-            geometry: b.wedgeGeom(half, t),
+            geometry: b.wedgeGeom(id, half, t),
             raw: s.lin,
             ref,
             orient: 'top',

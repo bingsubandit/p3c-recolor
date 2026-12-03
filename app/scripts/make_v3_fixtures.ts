@@ -4,7 +4,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { RGB } from '../src/lib/color';
-import { cmykwPlan, jpegBytes, renderV3 } from '../tests/helpers/synthV3';
+import { cameraCentre } from '../src/lib/calibration/v3/camera';
+import {
+  cameraFor,
+  cmykwPlan,
+  jpegBytes,
+  renderV3,
+} from '../tests/helpers/synthV3';
 import {
   cachedPredictor,
   kernelPredictor,
@@ -29,9 +35,18 @@ const predict = cachedPredictor(
   store,
 );
 const plan = cmykwPlan();
-const colours = truthColours(plan, predict);
+// the truth sees the same cameras the renderer photographs with
+const cameras = {
+  F: cameraCentre(cameraFor(plan, 'F', {}, 1600).cam),
+  T: cameraCentre(cameraFor(plan, 'T', {}, 1600).cam),
+};
+const colours = truthColours(plan, predict, { cameras });
 
-const meta: Record<string, unknown> = { plan: 'CMYKW skin 0.42', width: 1600 };
+const meta: Record<string, unknown> = {
+  plan: 'CMYKW skin 0.42',
+  width: 1600,
+  cameras,
+};
 for (const photo of ['F', 'T'] as const) {
   const r = renderV3(plan, photo, colours, {
     width: 1600,
