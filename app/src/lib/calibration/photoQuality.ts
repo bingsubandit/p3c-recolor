@@ -20,6 +20,7 @@ import {
   type ImageLike,
   type PhotoShot,
   type Pt,
+  type RowRefs,
 } from './measure';
 import { median } from './stats';
 
@@ -37,7 +38,13 @@ export type IssueCode =
   | 'lighting-gradient'
   | 'low-contrast'
   | 'no-reference'
-  | 'reference-fallback';
+  | 'reference-fallback'
+  // v3 plate only (calibration/v3/quality.ts)
+  | 'camera-fit'
+  | 'yaw'
+  | 'top-glare'
+  | 'paper-under-plate'
+  | 'wrong-photo';
 
 export interface QualityIssue {
   code: IssueCode;
@@ -313,15 +320,51 @@ function castName(w: RGB): string {
 
 // ---- the checks -------------------------------------------------------------------------------------
 
-/** Run every photo quality check. An empty list means nothing was found (or nothing is marked yet). */
+/** One marked row as the checks see it: the feature geometry in px and which features are the references. */
+export interface QualityRow {
+  nubs: NubGeom[];
+  refs: RowRefs;
+  /** 1-based row number used in messages */
+  label: number;
+}
+
+export interface QualityOpts {
+  /** per-nub K and W bands exist (enables the band, glare and light checks) */
+  banded: boolean;
+  /** clicked paper patch, if any */
+  paper?: Pt;
+}
+
+/** Run every photo quality check on a photo of the nub plates (banded or old). */
 export function photoQuality(photo: PhotoShot): QualityIssue[] {
-  const img = photo.image;
-  const issues: QualityIssue[] = [];
   const banded =
     photo.markerZ !== undefined && (photo.kind ?? 'wall') === 'wall';
-  const rows = photo.rows
-    .map((r) => ({ row: r, nubs: rowGeometry(photo, r) }))
-    .filter((r) => r.nubs.length > 0);
+  const rows = photo.rows.map(
+    (r, i): QualityRow => ({
+      nubs: rowGeometry(photo, r),
+      refs: r.refs,
+      label: i + 1,
+    }),
+  );
+  return photoQualityFromFeatures(photo.image, rows, {
+    banded,
+    paper: photo.paper,
+  });
+}
+
+/**
+ * Run every photo quality check on a generic feature list. An empty list means nothing was found (or nothing
+ * is marked yet). The nub plates reach this through rowGeometry (see photoQuality); the v3 plate builds the
+ * same geometry from its camera model.
+ */
+export function photoQualityFromFeatures(
+  img: ImageLike,
+  allRows: QualityRow[],
+  opts: QualityOpts,
+): QualityIssue[] {
+  const { banded } = opts;
+  const issues: QualityIssue[] = [];
+  const rows = allRows.filter((r) => r.nubs.length > 0);
   if (!rows.length) return issues;
   const all = rows.flatMap((r) => r.nubs);
   const total = all.length;
@@ -358,9 +401,9 @@ export function photoQuality(photo: PhotoShot): QualityIssue[] {
       retake:
         'Step back or re-centre the plate so every nub is fully in frame. These nubs will be less accurate.',
     });
-  if (photo.paper) {
+  if (opts.paper) {
     const h = paperHalf(img);
-    const paper = { cx: photo.paper.x, cy: photo.paper.y, halfW: h, halfH: h };
+    const paper = { cx: opts.paper.x, cy: opts.paper.y, halfW: h, halfH: h };
     if (!boxStats(img, paper).inside)
       issues.push({
         code: 'cut-off',
@@ -471,20 +514,20 @@ export function photoQuality(photo: PhotoShot): QualityIssue[] {
 
   // 1b. do the row references give a usable normalization (same decision the measurement makes) ---
   const noRef: number[] = [];
-  for (const { row, nubs } of rows) {
-    if (row.refs.white === undefined && row.refs.black === undefined) continue;
+  for (const { refs, label, nubs } of rows) {
+    if (refs.white === undefined && refs.black === undefined) continue;
     const lin = (r: 'K' | 'W') => {
       const g = nubs.find((n) => n.ref === r);
       return g ? boxStats(img, g.centre).lin : undefined;
     };
-    const paper = photo.paper
-      ? samplePatch(img, photo.paper.x, photo.paper.y, paperHalf(img))
+    const paper = opts.paper
+      ? samplePatch(img, opts.paper.x, opts.paper.y, paperHalf(img))
       : undefined;
     const choice = chooseNorm({
       white: lin('W'),
       black: lin('K'),
       paper,
-      missing: row.refs.missing,
+      missing: refs.missing,
     });
     // a reference that is cut off or clipped was reported above; do not repeat it as a fallback
     const known = nubs.some(
@@ -496,14 +539,14 @@ export function photoQuality(photo: PhotoShot): QualityIssue[] {
       choice.method !== 'kw' &&
       !known &&
       // a row that has only one reference by design is not a fallback
-      row.refs.black !== undefined &&
-      row.refs.white !== undefined
+      refs.black !== undefined &&
+      refs.white !== undefined
     )
       issues.push({
         code: 'reference-fallback',
         severity: 'warn',
         nubs: uniq(nubs.filter((n) => n.ref).map((n) => n.index)),
-        message: `Row ${photo.rows.indexOf(row) + 1} cannot use both black and white reference nubs (${choice.reasons.join('; ')}); it is normalized by ${NORM_LABEL[choice.method]} instead, which is less accurate.`,
+        message: `Row ${label} cannot use both black and white reference nubs (${choice.reasons.join('; ')}); it is normalized by ${NORM_LABEL[choice.method]} instead, which is less accurate.`,
         retake:
           'Make sure the black and white reference nubs are in frame, lit like the others and not marked missing; or include a white paper in the photo and click it.',
       });
