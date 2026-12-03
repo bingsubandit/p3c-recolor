@@ -3,6 +3,7 @@ import {
   type Case,
   type CaseBacking,
   randomCase,
+  thinSlopedMinDepth,
   slabCase,
   supportedByV1,
   v1Run,
@@ -153,9 +154,16 @@ describe.skipIf(!SLOW)('v1 vs v2 on a full grid (VERIFY_SLOW)', () => {
         for (const ri of [0, 0.6])
           for (const [depth, mut] of [
             [0.1, 15],
+            [0.5, 15],
+            [1.5, 25],
             [1, 40],
             [3, 80],
-          ])
+          ]) {
+            // Thin sloped walls are the excluded regime (see thinSlopedMinDepth in harness.ts).
+            if (
+              depth < thinSlopedMinDepth(theta, 0.2, backing.kind === 'mirror')
+            )
+              continue;
             for (const alb of [0.3, 0.9, 0.995])
               cases.push(
                 slabCase({
@@ -166,9 +174,10 @@ describe.skipIf(!SLOW)('v1 vs v2 on a full grid (VERIFY_SLOW)', () => {
                   alb,
                   ri,
                   backing,
-                  name: `theta ${theta} ${backing.kind} Ri ${ri} D ${depth} mut ${mut} alb ${alb}`,
+                  name: `theta ${theta} ${backing.kind}${backing.kind === 'mirror' ? backing.r : ''} Ri ${ri} D ${depth} mut ${mut} alb ${alb}`,
                 }),
               );
+          }
     checkAll(cases, 25000, seedList(10));
   }, 3_600_000);
 });

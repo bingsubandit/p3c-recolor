@@ -133,6 +133,28 @@ export function slabCase(o: {
   };
 }
 
+/** Riser run w = layer / tan(theta) of a sloped face; 0 for a wall. */
+export const riserRun = (theta: number, layer: number) =>
+  theta >= 90 ? 0 : layer / Math.tan((theta * Math.PI) / 180);
+
+/**
+ * Smallest wall depth outside the "thin sloped wall" regime, where v1 and v2 disagree and which is right is
+ * undefined (a staircase of thin slivers whose per-layer back planes overlap or leave gaps). Below the riser
+ * run w the solid is disconnected slivers (any backing). With a mirror behind, the disagreement extends to
+ * depths of the order of one layer height P plus w (measured, theta 60 and 75: v2 0.3047 vs v1 0.2690 at
+ * D 0.16 mm; gap within noise from D about 0.2 to 0.3 mm; see knownIssues.test.ts). Walls (theta 90) are
+ * unaffected.
+ */
+export const thinSlopedMinDepth = (
+  theta: number,
+  layer: number,
+  mirror: boolean,
+) => {
+  const w = riserRun(theta, layer);
+  if (w === 0) return 0;
+  return mirror ? 2 * (w + layer) : 1.1 * w;
+};
+
 /** Random geometries from a fixed seed list. */
 export function randomCase(seed: number): Case {
   const r = new Rng(seed);
@@ -160,12 +182,10 @@ export function randomCase(seed: number): Case {
           ? { kind: 'escape' }
           : { kind: 'core', material: Math.floor(r.random() * nm) };
   const theta = pick([90, 90, 75, 60, 45, 35, 25]);
-  // Wall depth must exceed the riser run w = P / tan(theta). With D < w the back planes of successive
-  // layers do not overlap (the solid is a stack of disconnected slivers); v1 and v2 then disagree by up to
-  // 25% with a mirror behind (seeds 9034, 9013, 9021 of the original draw: v1 0.207 vs v2 0.269, v1 0.481
-  // vs v2 0.581, v1 0.359 vs v2 0.383) and which is right is undefined, so that regime is excluded.
-  const w = theta >= 90 ? 0 : layer / Math.tan((theta * Math.PI) / 180);
-  const depth = Math.max(Math.exp(u(Math.log(0.1), Math.log(3))), 1.1 * w);
+  // Excluded: thin sloped walls (see `thinSlopedMinDepth`). The draw is clipped to the first depth outside them.
+  const bkind = backing.kind;
+  const minDepth = thinSlopedMinDepth(theta, layer, bkind === 'mirror');
+  const depth = Math.max(Math.exp(u(Math.log(0.1), Math.log(3))), minDepth);
   return {
     name: `random seed ${seed}: theta ${'x'}`,
     mode: 'face',

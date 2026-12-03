@@ -42,9 +42,7 @@ const slabFor = (
   mode: 'top' | 'face' = 'top',
 ) =>
   backing.kind === 'lambert'
-    ? // Lambert returns carry an O(mu_t / mumax) bias at the default majorant (knownIssues.test.ts), so
-      // compare at a majorant well above mu_t.
-      slabCase({
+    ? slabCase({
         mode,
         theta: 0,
         depth: tau / 40,
@@ -52,7 +50,6 @@ const slabFor = (
         alb,
         ri,
         backing,
-        mumax: 1500,
       })
     : backing.kind === 'escape'
       ? slabCase({
