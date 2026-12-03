@@ -1,0 +1,593 @@
+{
+  "cases": [
+    {
+      "name": "wall90_cavity",
+      "geometry": {
+        "mode": "face",
+        "theta": 90,
+        "psi": 0,
+        "depth": 1.2,
+        "layer": 0.2,
+        "backing": {
+          "kind": "cavity",
+          "gap": 8.0,
+          "farWall": {
+            "recipe": {
+              "comps": [2],
+              "ratios": [1]
+            },
+            "depth": 1.2
+          },
+          "then": {
+            "kind": "mirror",
+            "r": 0.93
+          }
+        }
+      },
+      "stack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "farStack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "ref": {
+        "value": 0.11124766710663545,
+        "se": 0.00034447670087915606,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "wall90_mirror",
+      "geometry": {
+        "mode": "face",
+        "theta": 90,
+        "psi": 0,
+        "depth": 1.2,
+        "layer": 0.2,
+        "backing": {
+          "kind": "mirror",
+          "r": 0.93
+        }
+      },
+      "stack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.11122158549396462,
+        "se": 0.0003469204068056352,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "skin_over_K",
+      "geometry": {
+        "mode": "face",
+        "theta": 90,
+        "psi": 0,
+        "depth": 0.42,
+        "layer": 0.2,
+        "backing": {
+          "kind": "solid",
+          "material": 1,
+          "thickness": 10.0,
+          "then": {
+            "kind": "escape"
+          }
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.2211875249263808,
+        "se": 0.00040105990081456985,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "skin_over_W",
+      "geometry": {
+        "mode": "face",
+        "theta": 90,
+        "psi": 0,
+        "depth": 0.42,
+        "layer": 0.2,
+        "backing": {
+          "kind": "solid",
+          "material": 0,
+          "thickness": 10.0,
+          "then": {
+            "kind": "escape"
+          }
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.3506976394986261,
+        "se": 0.00034139692171728317,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "skin_zcore",
+      "geometry": {
+        "mode": "face",
+        "theta": 90,
+        "psi": 0,
+        "depth": 0.42,
+        "layer": 0.2,
+        "backing": {
+          "zSplit": 3.5,
+          "below": {
+            "kind": "solid",
+            "material": 1,
+            "thickness": 10.0,
+            "then": {
+              "kind": "escape"
+            }
+          },
+          "above": {
+            "kind": "solid",
+            "material": 0,
+            "thickness": 10.0,
+            "then": {
+              "kind": "escape"
+            }
+          }
+        },
+        "window": {
+          "z0": 2.0,
+          "z1": 5.0
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.2820448078733483,
+        "se": 0.0004270479003719182,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "roof45_psi30",
+      "geometry": {
+        "mode": "face",
+        "theta": 45,
+        "psi": 30,
+        "depth": 1.2,
+        "layer": 0.2,
+        "backing": {
+          "kind": "cavity",
+          "gap": 8.0,
+          "farWall": {
+            "recipe": {
+              "comps": [2],
+              "ratios": [1]
+            },
+            "depth": 1.2
+          },
+          "then": {
+            "kind": "mirror",
+            "r": 0.93
+          }
+        }
+      },
+      "stack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "farStack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "ref": {
+        "value": 0.07094871568479874,
+        "se": 0.00016065529572319742,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "roof45_psi0_mirror",
+      "geometry": {
+        "mode": "face",
+        "theta": 45,
+        "psi": 0,
+        "depth": 1.2,
+        "layer": 0.2,
+        "backing": {
+          "kind": "mirror",
+          "r": 0.93
+        }
+      },
+      "stack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.05984931270092051,
+        "se": 0.00020532387229419893,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "top_cavity_1mm",
+      "geometry": {
+        "mode": "top",
+        "theta": 0,
+        "psi": 0,
+        "depth": 1.0,
+        "layer": 0.2,
+        "backing": {
+          "kind": "cavity",
+          "gap": 6.0,
+          "farWall": {
+            "recipe": {
+              "comps": [2],
+              "ratios": [1]
+            },
+            "depth": 1.2
+          },
+          "then": {
+            "kind": "lambert",
+            "r": 0.9
+          }
+        }
+      },
+      "stack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "farStack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "ref": {
+        "value": 0.03056289732957151,
+        "se": 8.702535582656303e-05,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "top_psi45_lambert",
+      "geometry": {
+        "mode": "top",
+        "theta": 0,
+        "psi": 45,
+        "depth": 0.6,
+        "layer": 0.2,
+        "backing": {
+          "kind": "lambert",
+          "r": 0.9
+        }
+      },
+      "stack": {
+        "mat": [0, 2, 1],
+        "zend": [0.07, 0.14, 0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.03615194409134795,
+        "se": 4.8287583108297684e-05,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "top_transmit",
+      "geometry": {
+        "mode": "transmit",
+        "theta": 0,
+        "psi": 0,
+        "depth": 0.6,
+        "layer": 0.2,
+        "backing": {
+          "kind": "escape"
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.4751737749774465,
+        "se": 0.0003700628773366884,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "wedge_t0.2_K",
+      "geometry": {
+        "mode": "top",
+        "theta": 0,
+        "psi": 0,
+        "depth": 0.2,
+        "layer": 0.2,
+        "backing": {
+          "kind": "solid",
+          "material": 0,
+          "thickness": 3.0,
+          "then": {
+            "kind": "lambert",
+            "r": 0.9
+          }
+        },
+        "window": {
+          "x0": -4.0,
+          "x1": -1.7,
+          "xEdge": 0.0,
+          "left": {
+            "kind": "solid",
+            "material": 1,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          },
+          "right": {
+            "kind": "solid",
+            "material": 0,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          }
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.14206534920821173,
+        "se": 0.00027788550094776153,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "wedge_t0.2_W",
+      "geometry": {
+        "mode": "top",
+        "theta": 0,
+        "psi": 0,
+        "depth": 0.2,
+        "layer": 0.2,
+        "backing": {
+          "kind": "solid",
+          "material": 0,
+          "thickness": 3.0,
+          "then": {
+            "kind": "lambert",
+            "r": 0.9
+          }
+        },
+        "window": {
+          "x0": 1.7,
+          "x1": 4.0,
+          "xEdge": 0.0,
+          "left": {
+            "kind": "solid",
+            "material": 1,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          },
+          "right": {
+            "kind": "solid",
+            "material": 0,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          }
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.37606088995069076,
+        "se": 0.00040622552914214885,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "wedge_t1.6_K",
+      "geometry": {
+        "mode": "top",
+        "theta": 0,
+        "psi": 0,
+        "depth": 1.6,
+        "layer": 0.2,
+        "backing": {
+          "kind": "solid",
+          "material": 0,
+          "thickness": 3.0,
+          "then": {
+            "kind": "lambert",
+            "r": 0.9
+          }
+        },
+        "window": {
+          "x0": -4.0,
+          "x1": -1.7,
+          "xEdge": 0.0,
+          "left": {
+            "kind": "solid",
+            "material": 1,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          },
+          "right": {
+            "kind": "solid",
+            "material": 0,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          }
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.31688822041716186,
+        "se": 0.00029740111480467166,
+        "photons": 800000
+      }
+    },
+    {
+      "name": "wedge_t1.6_W",
+      "geometry": {
+        "mode": "top",
+        "theta": 0,
+        "psi": 0,
+        "depth": 1.6,
+        "layer": 0.2,
+        "backing": {
+          "kind": "solid",
+          "material": 0,
+          "thickness": 3.0,
+          "then": {
+            "kind": "lambert",
+            "r": 0.9
+          }
+        },
+        "window": {
+          "x0": 1.7,
+          "x1": 4.0,
+          "xEdge": 0.0,
+          "left": {
+            "kind": "solid",
+            "material": 1,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          },
+          "right": {
+            "kind": "solid",
+            "material": 0,
+            "thickness": 3.0,
+            "then": {
+              "kind": "lambert",
+              "r": 0.9
+            }
+          }
+        }
+      },
+      "stack": {
+        "mat": [3],
+        "zend": [0.2]
+      },
+      "materials": {
+        "mut": [25.0, 45.0, 10.0, 4.0],
+        "alb": [0.97, 0.35, 0.88, 0.95],
+        "g": [0.0, 0.0, 0.3, 0.1]
+      },
+      "ri": 0.6,
+      "ref": {
+        "value": 0.3213914747745802,
+        "se": 0.00021609448507296295,
+        "photons": 800000
+      }
+    }
+  ]
+}
