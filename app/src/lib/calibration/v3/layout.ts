@@ -2,7 +2,9 @@
 // All coordinates are plate coordinates in mm: x along the row, y backwards from the front, z up. The
 // geometry has no field for the unit front face; it is row-base front + UNIT_FRONT_OFFSET (14 - 8 = 6 mm on
 // the P3C plate).
+import { cameraCentre } from './camera';
 import type {
+  CameraModel,
   FeatureBox,
   FeatureKind,
   PhotoId,
@@ -42,8 +44,46 @@ const vert = (x0: number, x1: number, y: number, z0: number, z1: number) =>
 const flat = (x0: number, x1: number, y0: number, y1: number, z: number) =>
   quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
 
-/** Sample margin at the pin sides, mm (pins are 1.5 mm wide). */
+/**
+ * Sample margin at the pin sides, mm (pins are 1.5 mm wide). Against the unit and against the background it
+ * absorbs edge blur and projection error; it does not have to absorb the pin's parallax, which is computed
+ * (pinSpan).
+ */
 const PIN_MARGIN = 0.4;
+/** The margin never takes more than this fraction of the visible width from each side. */
+const PIN_MARGIN_MAX_FRAC = 0.2;
+
+/**
+ * x range of pin k's front face to sample, mm. The pin face stands PIN_SETBACK behind the unit fronts, so
+ * from a camera off to the side the neighbouring unit on the camera side hides part of it. Without a camera
+ * only the fixed margin applies (the pre-parallax rule, exact only near the image centre). With the fitted
+ * camera the visible part is computed: the ray from a face point to the camera centre crosses the unit-front
+ * plane at a point that must fall inside the gap the pin fills, i.e. between the neighbouring units.
+ */
+export function pinSpan(
+  plan: PlateV3Plan,
+  k: number,
+  camera?: CameraModel,
+): [number, number] {
+  const pinw = plan.geometry.pinw;
+  const a = pinX0(plan, k);
+  const b = a + pinw;
+  let lo = a,
+    hi = b;
+  if (camera) {
+    const c = cameraCentre(camera);
+    const y = unitFrontY(plan);
+    const denom = y + PIN_SETBACK - c[1];
+    // the camera is in front of the unit fronts for a usable photo; otherwise keep the whole face
+    if (denom > PIN_SETBACK) {
+      const t = PIN_SETBACK / denom;
+      lo = Math.max(a, (a - t * c[0]) / (1 - t));
+      hi = Math.min(b, (b - t * c[0]) / (1 - t));
+    }
+  }
+  const m = Math.min(PIN_MARGIN, PIN_MARGIN_MAX_FRAC * Math.max(hi - lo, 0));
+  return [lo + m, hi - m];
+}
 
 /** Left column and right column x ranges inside a unit (offsets from its left edge), mm. */
 export const COLUMNS = {
@@ -67,7 +107,7 @@ export const TOP_Y = [4.8, 7.2] as const;
 export const BASE_Y = [1, 5] as const;
 
 /** Boxes of photo F, per unit, then per pin (pinMid and pinLow carry the pin number in `unit`). */
-function frontBoxes(plan: PlateV3Plan): FeatureBox[] {
+function frontBoxes(plan: PlateV3Plan, camera?: CameraModel): FeatureBox[] {
   const g = plan.geometry;
   const y = unitFrontY(plan);
   const out: FeatureBox[] = [];
@@ -110,8 +150,7 @@ function frontBoxes(plan: PlateV3Plan): FeatureBox[] {
     );
   });
   for (let k = 0; k <= plan.units.length; k++) {
-    const x0 = pinX0(plan, k) + PIN_MARGIN;
-    const x1 = pinX0(plan, k) + g.pinw - PIN_MARGIN;
+    const [x0, x1] = pinSpan(plan, k, camera);
     const py = y + PIN_SETBACK;
     out.push({
       feature: 'pinMid',
@@ -201,9 +240,14 @@ function topBoxes(plan: PlateV3Plan): FeatureBox[] {
 export function layoutBoxes(
   plan: PlateV3Plan,
   photo: PhotoId,
+  camera?: CameraModel,
 ): (FeatureBox & { id: string })[] {
   const boxes =
-    photo === 'F' ? frontBoxes(plan) : photo === 'T' ? topBoxes(plan) : [];
+    photo === 'F'
+      ? frontBoxes(plan, camera)
+      : photo === 'T'
+        ? topBoxes(plan)
+        : [];
   return boxes.map((b) => ({
     ...b,
     id:

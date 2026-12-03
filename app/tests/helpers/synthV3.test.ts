@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { srgbToLinear, type RGB } from '../../src/lib/color';
-import { layoutBoxes } from '../../src/lib/calibration/v3/layout';
+import { layoutBoxes, pinX0 } from '../../src/lib/calibration/v3/layout';
 import { measureV3, verticalRatio } from '../../src/lib/calibration/v3/measure';
 import { regions } from '../../src/lib/calibration/v3/synth';
 import type { ObsGeometry, RecipeRef } from '../../src/lib/lightmodel/v2/types';
@@ -115,11 +115,37 @@ describe('renderV3 readings', () => {
     const vertical = 0.05 / 4.5;
     const r = renderV3(plan, 'F', colours, { vertical });
     const m = measureV3(plan, { id: 'F', image: r.image, clicks: r.clicks });
-    // not the row ends: there the pin sides are partly hidden by the neighbouring unit (parallax about 0.55 mm
-    // against a 0.4 mm box margin), which the renderer reproduces
-    for (const unit of [4, 9, 14])
+    // the row ends included: the pin boxes are cut to the part of each pin face the fitted camera sees
+    // (the neighbouring unit hides about 0.55 mm of it at +-120 mm; the renderer reproduces that)
+    for (const unit of [0, 4, 9, 14, 19])
       for (const v of verticalRatio(m.readings, unit)!)
-        expect(rel(v, 1.05), `unit ${unit}`).toBeLessThan(0.005);
+        expect(rel(v, 1.05), `unit ${unit}`).toBeLessThan(0.002);
+  });
+
+  it('the row-end pin boxes sample only the visible pin face (the ratio is exact at units 0 and 19)', () => {
+    const vertical = 0.05 / 4.5;
+    const r = renderV3(plan, 'F', colours, { vertical });
+    const photo = { id: 'F' as const, image: r.image, clicks: r.clicks };
+    const m = measureV3(plan, photo);
+    const fixed = layoutBoxes(plan, 'F');
+    const cut = layoutBoxes(plan, 'F', m.camera);
+    const span = (bs: typeof cut, id: string) => {
+      const c = bs.find((b) => b.id === id)!.corners3d;
+      return [c[0][0], c[1][0]];
+    };
+    for (const k of [0, 20]) {
+      const pin = pinX0(plan, k);
+      const [lo, hi] = span(cut, `F:pinMid:${k}`);
+      const [flo, fhi] = span(fixed, `F:pinMid:${k}`);
+      // the box stays on the pin face and, at the row ends, moves off the side the unit hides
+      expect(lo).toBeGreaterThanOrEqual(pin);
+      expect(hi).toBeLessThanOrEqual(pin + plan.geometry.pinw);
+      if (k === 0) expect(hi).toBeLessThan(fhi);
+      else expect(lo).toBeGreaterThan(flo);
+    }
+    for (const unit of [0, 19])
+      for (const v of verticalRatio(m.readings, unit)!)
+        expect(rel(v, 1.05), `unit ${unit}`).toBeLessThan(0.002);
   });
 
   it('a horizontal lighting gradient scales readings with image x', () => {

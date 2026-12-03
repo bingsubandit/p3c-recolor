@@ -35,7 +35,11 @@ export function measureV3(
           principal: { x: photo.image.width / 2, y: photo.image.height / 2 },
         },
   );
-  const features: (FeatureBox & { id: string })[] = layoutBoxes(plan, photo.id);
+  const features: (FeatureBox & { id: string })[] = layoutBoxes(
+    plan,
+    photo.id,
+    camera,
+  );
   const readings: RawReading[] = features.map((f) => {
     const px = quadPixels(photo.image, projectQuad(camera, f.corners3d));
     const s = statOf(px, f.stat, photo.raw);
