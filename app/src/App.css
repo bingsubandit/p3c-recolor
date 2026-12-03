@@ -64,6 +64,15 @@ main {
   font-size: 13px;
   color: #555;
 }
+.toggle .tpick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px 0 8px;
+  font-size: 13px;
+  color: #555;
+  cursor: pointer;
+}
 .toggle button.on {
   background: #2f5d62;
   color: #fff;

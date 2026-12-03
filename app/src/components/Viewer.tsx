@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { hexToLin } from '../lib/color';
 import { predictedLin } from '../lib/optimizer';
+import {
+  previewOptics,
+  transmissiveParams,
+  type OpticsSource,
+} from '../lib/previewOptics';
 import type { ColorAssignment, LoadedModel } from '../lib/types';
 
 THREE.ColorManagement.enabled = true;
@@ -36,12 +41,61 @@ interface Props {
   model: LoadedModel;
   mode: ViewMode;
   assignments: ColorAssignment[];
+  /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
+  optics?: OpticsSource;
+  transparency?: boolean;
 }
 
-export function Viewer({ model, mode, assignments }: Props) {
+/** Light checker floor behind the model so see-through parts have something to show. */
+function checkerFloor(
+  bs: THREE.Sphere,
+  zMin: number,
+): { mesh: THREE.Mesh; dispose: () => void } {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#dcdad2';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#c3c1b8';
+  g.fillRect(0, 0, 32, 32);
+  g.fillRect(32, 32, 32, 32);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 10);
+  const mat = new THREE.MeshBasicMaterial({ map: tex });
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(bs.radius * 8, bs.radius * 8),
+    mat,
+  );
+  mesh.position.set(bs.center.x, bs.center.y, zMin - bs.radius * 0.01);
+  return {
+    mesh,
+    dispose: () => {
+      tex.dispose();
+      mat.dispose();
+      mesh.geometry.dispose();
+    },
+  };
+}
+
+export function Viewer({
+  model,
+  mode,
+  assignments,
+  optics,
+  transparency = false,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const colorAttr = useRef<THREE.BufferAttribute | null>(null);
   const render = useRef<() => void>(() => {});
+  const scene = useRef<{
+    mesh: THREE.Mesh;
+    opaque: THREE.Material;
+    scene: THREE.Scene;
+    bs: THREE.Sphere;
+    zMin: number;
+  } | null>(null);
   const angles = useMemo(() => faceAngles(model.positions), [model]);
 
   useEffect(() => {
@@ -50,14 +104,16 @@ export function Viewer({ model, mode, assignments }: Props) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0xf1f0ec);
+    // the refraction buffer is blurred anyway (frosted FDM): half resolution costs little look, saves fill rate
+    renderer.transmissionResolutionScale = 0.5;
     el.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
+    const threeScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
     camera.up.set(0, 0, 1);
-    scene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.68));
+    threeScene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.68));
     const dir = new THREE.DirectionalLight(0xffffff, Math.PI * 0.32);
-    scene.add(dir, dir.target);
+    threeScene.add(dir, dir.target);
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(model.positions, 3));
@@ -70,13 +126,18 @@ export function Viewer({ model, mode, assignments }: Props) {
     colorAttr.current = ca;
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshLambertMaterial({ vertexColors: true }),
-    );
-    scene.add(mesh);
+    const opaque = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, opaque);
+    threeScene.add(mesh);
 
     const bs = geo.boundingSphere!;
+    scene.current = {
+      mesh,
+      opaque,
+      scene: threeScene,
+      bs,
+      zMin: geo.boundingBox!.min.z,
+    };
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(bs.center);
     camera.position
@@ -95,7 +156,7 @@ export function Viewer({ model, mode, assignments }: Props) {
       raf = 0;
       dir.position.copy(camera.position);
       dir.target.position.copy(controls.target);
-      renderer.render(scene, camera);
+      renderer.render(threeScene, camera);
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(draw);
@@ -119,12 +180,94 @@ export function Viewer({ model, mode, assignments }: Props) {
       ro.disconnect();
       controls.dispose();
       geo.dispose();
-      (mesh.material as THREE.Material).dispose();
+      opaque.dispose();
       renderer.dispose();
       renderer.domElement.remove();
       colorAttr.current = null;
+      scene.current = null;
     };
   }, [model]);
+
+  // Materials per region: translucent recipes get a transmissive material (own geometry group, the
+  // triangles are listed through an index buffer so the colour attribute keeps its order); all other
+  // regions stay on the single cheap Lambert material with no groups.
+  useEffect(() => {
+    const sc = scene.current;
+    if (!sc || !optics || !transparency || mode !== 'predicted') return;
+    const { mesh, opaque } = sc;
+    const geo = mesh.geometry;
+    const fallback = model.usedExtruders[0] ?? 1;
+    const mats: THREE.Material[] = [opaque];
+    const matOf = new Map<number, number>();
+    for (const a of assignments) {
+      let o;
+      try {
+        o = previewOptics(a.recipe, optics);
+      } catch {
+        continue; // recipe not covered by the optics: stay opaque
+      }
+      if (!o.translucent) continue;
+      const p = transmissiveParams(o);
+      mats.push(
+        new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          transmission: p.transmission,
+          thickness: p.thickness,
+          attenuationColor: new THREE.Color().setRGB(
+            ...p.attenuationColor,
+            THREE.LinearSRGBColorSpace,
+          ),
+          attenuationDistance: p.attenuationDistance,
+          roughness: p.roughness,
+          ior: p.ior,
+          side: THREE.DoubleSide,
+        }),
+      );
+      matOf.set(a.sourceExtruder, mats.length - 1);
+    }
+    let floor: ReturnType<typeof checkerFloor> | null = null;
+    if (matOf.size) {
+      const states = model.states;
+      const n = states.length;
+      const mi = new Uint8Array(n);
+      const counts = new Array<number>(mats.length).fill(0);
+      for (let i = 0; i < n; i++) {
+        mi[i] = matOf.get(states[i] || fallback) ?? 0;
+        counts[mi[i]]++;
+      }
+      const start = new Array<number>(mats.length).fill(0);
+      for (let k = 1; k < mats.length; k++)
+        start[k] = start[k - 1] + counts[k - 1];
+      const next = [...start];
+      const index = new Uint32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const o = next[mi[i]]++ * 3;
+        index[o] = i * 3;
+        index[o + 1] = i * 3 + 1;
+        index[o + 2] = i * 3 + 2;
+      }
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      geo.clearGroups();
+      mats.forEach((_, k) => {
+        if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
+      });
+      mesh.material = mats;
+      floor = checkerFloor(sc.bs, sc.zMin);
+      sc.scene.add(floor.mesh);
+    }
+    render.current();
+    return () => {
+      geo.setIndex(null);
+      geo.clearGroups();
+      mesh.material = opaque;
+      for (const m of mats) if (m !== opaque) m.dispose();
+      if (floor) {
+        sc.scene.remove(floor.mesh);
+        floor.dispose();
+      }
+      render.current();
+    };
+  }, [model, mode, assignments, optics, transparency]);
 
   useEffect(() => {
     const ca = colorAttr.current;

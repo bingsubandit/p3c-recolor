@@ -47,6 +47,7 @@ import {
   type InputFile,
   type SourceMesh,
 } from './lib/io';
+import { quickOptics, setHasTranslucent } from './lib/previewOptics';
 import { makeStubModel } from './lib/stubModel';
 import {
   DEFAULT_PARAMS,
@@ -119,6 +120,18 @@ export default function App() {
     () => Cal.currentCalibration() !== null,
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
+  // transparency preview: the light-model optics (calibrated ones when there are any, else the cheap
+  // TD/hex estimate; never the Monte Carlo fallback of currentModel()), on by default when a filament
+  // of the set is clearly see-through; the user's choice overrides that
+  const optics = useMemo(
+    () => (calActive ? Cal.currentModel() : quickOptics(fset)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fset, calActive, tableEpoch],
+  );
+  const [transparencyPick, setTransparencyPick] = useState<boolean | null>(
+    null,
+  );
+  const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
   const [params, setParams] = useState<OptimizerParams>(DEFAULT_PARAMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -394,7 +407,13 @@ export default function App() {
         <section className="stage">
           {model ? (
             <>
-              <Viewer model={model} mode={mode} assignments={assignments} />
+              <Viewer
+                model={model}
+                mode={mode}
+                assignments={assignments}
+                optics={optics}
+                transparency={transparency}
+              />
               {processing && <div className="processing">Processing…</div>}
               <div className="toggle">
                 <button
@@ -411,6 +430,14 @@ export default function App() {
                 >
                   Predicted print
                 </button>
+                <label className="tpick">
+                  <input
+                    type="checkbox"
+                    checked={transparency}
+                    onChange={(e) => setTransparencyPick(e.target.checked)}
+                  />
+                  Show transparency
+                </label>
               </div>
             </>
           ) : (
