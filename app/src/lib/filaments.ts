@@ -18,6 +18,7 @@ import {
   type ModelJson,
   type RecipePlan,
 } from './lightmodel/model';
+import { filamentOpaque } from './lightmodel/v2/opacity';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import {
   defaultTable,
@@ -81,7 +82,7 @@ export interface FilamentRole {
   chroma: number;
   isLightest: boolean;
   isDarkest: boolean;
-  /** dark/opaque role (black patch + black-in-colored-mixes rule) */
+  /** dark/opaque role (black patch + black-in-colored-mixes rule): dark AND opaque (lightmodel/v2/opacity.ts) */
   dark: boolean;
   /** white role (lightest, high L*, low chroma) */
   white: boolean;
@@ -104,7 +105,9 @@ export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
       chroma,
       isLightest,
       isDarkest,
-      dark: f.opaqueDark ?? (isDarkest && Ls[i] < DARK_L_MAX),
+      // opacity key (plan 2.7): a translucent black is not "dark" for the patch; the UI override stays
+      dark:
+        f.opaqueDark ?? (isDarkest && Ls[i] < DARK_L_MAX && filamentOpaque(f)),
       white:
         i === lightest && Ls[i] >= WHITE_L_MIN && chroma <= WHITE_C_MAX
           ? true
