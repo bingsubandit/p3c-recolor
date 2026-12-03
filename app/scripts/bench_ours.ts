@@ -20,6 +20,7 @@ import {
   skeletonModel,
   uncalibratedModel,
   BUILTIN_HEXES,
+  BUILTIN_TDS,
   type RecipeQuery,
 } from './benchLib.ts';
 import { predict, type Model } from '../src/lib/lightmodel/model.ts';
@@ -44,6 +45,8 @@ interface PrusaRow {
 }
 interface PrusaSet {
   name: string;
+  /** published TD (mm) by filament hex; absent = none published. Used by the prior rule only. */
+  td: Record<string, number>;
   rows: PrusaRow[];
   /** test-row indices of each CV fold */
   folds: number[][];
@@ -74,6 +77,9 @@ type Task =
 const filaments = (s: PrusaSet): string[] => [
   ...new Set(s.rows.flatMap((r) => r.hex)),
 ];
+/** TDs for a skeleton model: the prior uses the published ones, the legacy rule keeps its default. */
+const tdsOf = (s: PrusaSet, rule: 'prior' | 'legacy') =>
+  rule === 'prior' ? filaments(s).map((h) => s.td[h]) : undefined;
 const slotsOf = (s: PrusaSet, r: PrusaRow): number[] => {
   const f = filaments(s);
   return r.hex.map((h) => f.indexOf(h));
@@ -92,7 +98,7 @@ function prusaModel(
 ): Model {
   const s = job.prusa[ds];
   const hexes = filaments(s);
-  const m = skeletonModel(hexes, { rule });
+  const m = skeletonModel(hexes, { rule, td: tdsOf(s, rule) });
   alb.forEach((a, i) => (m.filaments[i].alb = a as RGB));
   return m;
 }
@@ -103,6 +109,7 @@ function run(job: Job, t: Task): unknown {
   if (t.kind === 'ledger') {
     const cal = shippedModel();
     const un = uncalibratedModel(BUILTIN_HEXES, {
+      td: BUILTIN_TDS,
       photons: 3000,
       iters: 14,
       seed: 7,
@@ -123,7 +130,7 @@ function run(job: Job, t: Task): unknown {
   if (t.kind === 'invert') {
     const hexes = filaments(s);
     return invertHexChannel(
-      skeletonModel(hexes, { rule: t.rule }),
+      skeletonModel(hexes, { rule: t.rule, td: tdsOf(s, t.rule) }),
       hexes,
       t.fil,
       t.ch,

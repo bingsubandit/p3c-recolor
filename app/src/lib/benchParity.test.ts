@@ -2,12 +2,17 @@
 // that filaments.ts needs; this keeps the two builders in step.
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_SET, modelFromSet } from './filaments';
-import { BUILTIN_HEXES, uncalibratedModel } from '../../scripts/benchLib';
+import {
+  BUILTIN_HEXES,
+  BUILTIN_TDS,
+  uncalibratedModel,
+} from '../../scripts/benchLib';
 
 describe('benchmark uncalibrated model', () => {
   it('matches filaments.ts modelFromSet', () => {
     const a = modelFromSet(BUILTIN_SET, { photons: 500, iters: 6, seed: 7 });
     const b = uncalibratedModel(BUILTIN_HEXES, {
+      td: BUILTIN_TDS,
       photons: 500,
       iters: 6,
       seed: 7,

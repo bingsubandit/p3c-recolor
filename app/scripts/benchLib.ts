@@ -3,6 +3,7 @@
 // imported without the bake worker; src/lib/benchParity.test.ts keeps the two in step.
 import tableJson from '../src/assets/recipes.json' with { type: 'json' };
 import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import { BUILTIN_PUBLISHED } from '../src/lib/publishedFilaments.ts';
 import {
   deltaE00,
   hexToLab,
@@ -51,7 +52,9 @@ const shippedTable = (tableJson as unknown as { recipes: TableRecipe[] })
 /** Hex colors of the shipped CMYKW table (the app's built-in set). */
 export const BUILTIN_HEXES = (
   tableJson as unknown as { filaments: { hex: string }[] }
-).filaments.map((f) => f.hex);
+).filaments.map((f, i) => BUILTIN_PUBLISHED[i].hex ?? f.hex);
+/** Published TDs of the built-in set (undefined = none published). */
+export const BUILTIN_TDS = BUILTIN_PUBLISHED.map((p) => p.td);
 
 export interface RecipeQuery {
   comps: number[]; // 0-based filament indices
