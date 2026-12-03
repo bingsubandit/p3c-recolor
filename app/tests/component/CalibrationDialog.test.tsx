@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import JSZip from 'jszip';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalibrationDialog } from '../../src/components/CalibrationDialog';
 import './setup';
 import { blobBytes, captureDownloads } from './helpers';
@@ -86,5 +86,58 @@ describe('CalibrationDialog', () => {
     expect(md).toContain('ONE photo');
     expect(md).toContain('Black reference on the LEFT');
     expect(md).toContain('Optional roof photo');
+  });
+  it('blocks fitting on a photo with a blocking quality issue until the user overrides it', async () => {
+    // a flat grey photo: the black reference is as bright as the white one (no real black)
+    const W = 700,
+      H = 360;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: () => {},
+      strokeRect: () => {},
+      fillText: () => {},
+      getImageData: () => ({
+        width: W,
+        height: H,
+        data: new Uint8ClampedArray(W * H * 4).fill(128),
+      }),
+    } as never);
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({ left: 0, top: 0, width: W, height: H } as DOMRect);
+    vi.stubGlobal('createImageBitmap', async () => ({
+      width: W,
+      height: H,
+      close: () => {},
+    }));
+    const user = userEvent.setup();
+    render(<CalibrationDialog onClose={() => {}} />);
+    await user.upload(
+      screen.getByLabelText('Choose photo'),
+      new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
+    );
+    const canvas = await waitFor(() => {
+      const c = document.querySelector('canvas');
+      if (!c) throw new Error('no canvas yet');
+      return c;
+    });
+    for (const [x, y] of [
+      [60, 120],
+      [640, 120],
+      [60, 300],
+      [640, 300],
+    ])
+      fireEvent.pointerDown(canvas, { clientX: x, clientY: y, pointerId: 1 });
+    const issues = await screen.findByRole('group', { name: 'Photo quality' });
+    expect(issues.textContent).toMatch(/Retake this photo before fitting/);
+    expect(issues.textContent).toMatch(/HDR/);
+    const fit = screen.getByRole('button', {
+      name: 'Fit and rebuild table',
+    }) as HTMLButtonElement;
+    await screen.findByText(/photo checks found a problem/);
+    expect(fit.disabled).toBe(true);
+    await user.click(screen.getByRole('checkbox', { name: /Fit anyway/ }));
+    expect(fit.disabled).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

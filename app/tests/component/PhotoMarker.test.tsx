@@ -9,10 +9,13 @@ import './setup';
 // A recording 2d context: `boxes` holds the strokeRect calls since the last full redraw (drawImage).
 type Box = [number, number, number, number, string];
 let boxes: Box[] = [];
+// grey level of the mock photo
+let level = 128;
 const W = 700,
   H = 360;
 beforeEach(() => {
   boxes = [];
+  level = 128;
   const ctx = {
     drawImage: () => {
       boxes = [];
@@ -24,7 +27,7 @@ beforeEach(() => {
     getImageData: () => ({
       width: W,
       height: H,
-      data: new Uint8ClampedArray(W * H * 4).fill(128),
+      data: new Uint8ClampedArray(W * H * 4).fill(level),
     }),
     strokeStyle: '',
     fillStyle: '',
@@ -99,5 +102,53 @@ describe('PhotoMarker overlay', () => {
   it('draws one box per nub on an old-design plate', async () => {
     const plan = await loadAndMark({ bands: false });
     await waitFor(() => expect(boxes).toHaveLength(plan.nubs.length));
+  });
+});
+
+describe('PhotoMarker photo quality', () => {
+  it('lists blocking issues with the retake instruction and the affected nubs', async () => {
+    level = 255; // everything overexposed
+    const onQuality = vi.fn();
+    const plan = planCalibration(undefined, { bands: false });
+    const user = userEvent.setup();
+    render(
+      <PhotoMarker
+        kind="wall"
+        plan={plan}
+        onMeasured={() => {}}
+        onQuality={onQuality}
+      />,
+    );
+    expect(screen.queryByRole('group', { name: 'Photo quality' })).toBeNull();
+    await user.upload(
+      screen.getByLabelText('Choose photo'),
+      new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
+    );
+    const canvas = await waitFor(() => {
+      const c = document.querySelector('canvas');
+      if (!c) throw new Error('no canvas yet');
+      return c;
+    });
+    for (const [x, y] of [
+      [60, 120],
+      [640, 120],
+      [60, 300],
+      [640, 300],
+    ])
+      fireEvent.pointerDown(canvas, { clientX: x, clientY: y, pointerId: 1 });
+    const list = await screen.findByRole('group', { name: 'Photo quality' });
+    expect(list.textContent).toMatch(/Retake this photo before fitting/);
+    const clipped = list.querySelector('[data-code="clipped-highlights"]')!;
+    expect(clipped.getAttribute('data-severity')).toBe('block');
+    expect(clipped.textContent).toMatch(/overexposed/);
+    expect(clipped.textContent).toMatch(/To fix: Retake in dimmer light/);
+    expect(clipped.textContent).toMatch(/Affected: nubs? \d/);
+    await waitFor(() =>
+      expect(
+        onQuality.mock.calls
+          .at(-1)![0]
+          .some((i: { severity: string }) => i.severity === 'block'),
+      ).toBe(true),
+    );
   });
 });

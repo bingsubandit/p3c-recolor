@@ -14,9 +14,15 @@ import {
   type MeasuredNub,
   type PhotoKind,
   type Pt,
+  type PhotoShot,
   type RowMeasurement,
 } from '../lib/calibration/measure';
+import {
+  photoQuality,
+  type QualityIssue,
+} from '../lib/calibration/photoQuality';
 import type { CalPlan } from '../lib/calibration/print';
+import { PhotoIssues } from './PhotoIssues';
 import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
 
@@ -74,6 +80,8 @@ export interface PhotoMarkerProps {
   bases?: { whiteBase?: RGB; blackBase?: RGB };
   /** called whenever the measured nubs change */
   onMeasured: (nubs: MeasuredNub[]) => void;
+  /** called whenever the photo quality issues change (empty without a photo) */
+  onQuality?: (issues: QualityIssue[]) => void;
   /** file button label (shown as "Replace photo" once one is loaded) */
   chooseLabel?: string;
   emptyText?: string;
@@ -86,6 +94,7 @@ export function PhotoMarker({
   plan,
   bases,
   onMeasured,
+  onQuality,
   chooseLabel = 'Choose photo',
   emptyText = 'No photo yet.',
   canvasLabel,
@@ -109,30 +118,34 @@ export function PhotoMarker({
   // banded plate, wall photo: three sample boxes per nub (K band, W band, colour); else one box
   const markerZ = kind === 'wall' && plan.bands ? bandMarkerZ(plan) : undefined;
 
+  const shot = useMemo<PhotoShot | null>(
+    () =>
+      photo && {
+        image: photo.image,
+        paper: photo.paper,
+        kind,
+        markerZ,
+        rows: photo.rows.map((m, r) => ({
+          nubIndices: rowIdx[r],
+          centers: m.centers,
+          refs: {
+            black: plan.refs[r].black,
+            white: plan.refs[r].white,
+            missing: { black: m.missingK, white: m.missingW },
+          },
+        })),
+      },
+    [photo, rowIdx, plan, kind, markerZ],
+  );
   const measures = useMemo(
     () =>
-      photo
-        ? measurePhoto(
-            {
-              image: photo.image,
-              paper: photo.paper,
-              kind,
-              markerZ,
-              rows: photo.rows.map((m, r) => ({
-                nubIndices: rowIdx[r],
-                centers: m.centers,
-                refs: {
-                  black: plan.refs[r].black,
-                  white: plan.refs[r].white,
-                  missing: { black: m.missingK, white: m.missingW },
-                },
-              })),
-            },
-            { whiteBase: white, blackBase: black },
-          )
-        : [],
-    [photo, rowIdx, plan, kind, markerZ, white, black],
+      shot ? measurePhoto(shot, { whiteBase: white, blackBase: black }) : [],
+    [shot, white, black],
   );
+  const issues = useMemo(() => (shot ? photoQuality(shot) : []), [shot]);
+  const onQualityRef = useRef(onQuality);
+  onQualityRef.current = onQuality;
+  useEffect(() => onQualityRef.current?.(issues), [issues]);
   const measured = useMemo(
     () => measures.flatMap((m) => (m && typeof m !== 'string' ? m.nubs : [])),
     [measures],
@@ -376,6 +389,7 @@ export function PhotoMarker({
             onPointerUp={onUp}
             onPointerCancel={onUp}
           />
+          <PhotoIssues issues={issues} />
           {photo.rows.map((m, r) => {
             const res = measures[r];
             const ok = res && typeof res !== 'string';

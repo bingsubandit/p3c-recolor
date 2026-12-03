@@ -387,6 +387,47 @@ export const rowSpacing = (centers: Pt[]): number => {
 const sampleBox = (img: ImageLike, b: Box) =>
   samplePatch(img, b.cx, b.cy, b.halfW, b.halfH);
 
+/** What is wrong with one banded nub's own black / white bands (a flawed nub falls back to the row references). */
+export interface BandFlaw {
+  code: 'uneven' | 'glare' | 'clipped' | 'flat';
+  text: string;
+  /** relative top-vs-bottom difference of the white band ('uneven' only) */
+  skew?: number;
+}
+
+/**
+ * Check one nub's black band K, white band Wr (and its top / bottom halves) before it is used for the
+ * per-nub two-point normalization. Shared by measureBanded and the photo quality checks (photoQuality.ts).
+ */
+export function diagnoseBands(
+  K: RGB,
+  Wr: RGB,
+  top: RGB,
+  bot: RGB,
+): BandFlaw | undefined {
+  const skew = Math.max(
+    ...top.map(
+      (v, c) => Math.abs(v - bot[c]) / Math.max(1e-6, (v + bot[c]) / 2),
+    ),
+  );
+  if (skew > W_UNIFORM_TOL)
+    return {
+      code: 'uneven',
+      skew,
+      text: `white band is unevenly lit (${(skew * 100).toFixed(0)}% top vs bottom): shadow edge?`,
+    };
+  if (K.reduce((a, v) => a + v, 0) / 3 > MAX_NUB_BLACK)
+    return { code: 'glare', text: 'black band reads too bright: glare?' };
+  if (Wr.some((v) => v >= CLIP_LIN))
+    return { code: 'clipped', text: 'white band is clipped' };
+  if (Wr.some((v, c) => v < K[c] + MIN_WK_MARGIN))
+    return {
+      code: 'flat',
+      text: 'white band is not clearly brighter than black',
+    };
+  return undefined;
+}
+
 /**
  * Measure one row of a banded plate. Every interior nub is normalized with its own black band (K) and
  * white band (W) readings: the colour patch is mapped with normalizeLin 'kw' (so a lighting gradient,
@@ -443,19 +484,8 @@ export function measureBanded(
     const Wr = sampleBox(shot.image, b.w);
     const top = sampleBox(shot.image, b.wTop);
     const bot = sampleBox(shot.image, b.wBottom);
-    const skew = Math.max(
-      ...top.map(
-        (v, c) => Math.abs(v - bot[c]) / Math.max(1e-6, (v + bot[c]) / 2),
-      ),
-    );
-    let warning: string | undefined;
-    if (skew > W_UNIFORM_TOL)
-      warning = `white band is unevenly lit (${(skew * 100).toFixed(0)}% top vs bottom): shadow edge?`;
-    else if (K.reduce((a, v) => a + v, 0) / 3 > MAX_NUB_BLACK)
-      warning = 'black band reads too bright: glare?';
-    else if (Wr.some((v) => v >= CLIP_LIN)) warning = 'white band is clipped';
-    else if (Wr.some((v, c) => v < K[c] + MIN_WK_MARGIN))
-      warning = 'white band is not clearly brighter than black';
+    const flaw = diagnoseBands(K, Wr, top, bot);
+    const warning = flaw?.text;
     if (warning) return row(`${warning}; using the row references`);
     const W = Wr.map((v, c) => v * W_BLEED * (vert ? vert[c] : 1)) as RGB;
     return {
