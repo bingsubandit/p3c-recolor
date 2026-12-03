@@ -44,10 +44,9 @@ import {
 } from '../../src/lib/palette';
 import {
   STRIP,
-  buildStrip,
+  buildStripFromPlan,
   buildStripMesh,
   planStrip,
-  stripLegendMarkdown,
 } from '../../src/lib/strip';
 import { load } from '../../src/lib/threemf/load';
 import type { Recipe } from '../../src/lib/types';
@@ -294,11 +293,6 @@ describe('strip edge cases', () => {
     expect(p.rows).toBe(Math.ceil((distinct + 2) / STRIP.perRow));
     const shared = p.nubs.find((n) => n.usedBy.length > 1);
     expect(shared).toBeTruthy();
-    const md = stripLegendMarkdown(p, 'my model');
-    expect(md).toContain('# Palette strip for my model');
-    expect(
-      md.split('\n').filter((l) => l.startsWith('| ')).length,
-    ).toBeGreaterThanOrEqual(p.nubs.length);
   });
   it('mesh has finite coordinates, a state per triangle, and all nub states', () => {
     const p = planStrip([assignmentFor(1, { slots: [1], ratios: [1] })]);
@@ -309,9 +303,9 @@ describe('strip edge cases', () => {
     expect(new Set(m.states)).toEqual(new Set([1, 2, 3, 4]));
   });
   it('strip 3mf is a valid package with project settings', async () => {
-    const { bytes } = await buildStrip([
-      assignmentFor(1, { slots: [1, 2], ratios: [0.5, 0.5] }),
-    ]);
+    const { bytes } = await buildStripFromPlan(
+      planStrip([assignmentFor(1, { slots: [1, 2], ratios: [0.5, 0.5] })]),
+    );
     const zip = await JSZip.loadAsync(bytes);
     expect(zip.file('3D/3dmodel.model')).toBeTruthy();
     expect(zip.file('Metadata/project_settings.config')).toBeTruthy();
