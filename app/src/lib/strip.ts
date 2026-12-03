@@ -43,11 +43,21 @@ export const STRIP = {
   /** black backdrop behind the back row so every row has the same dark surroundings */
   backdropThickness: 2,
   backdropGap: 1,
+  /**
+   * Banded nubs (calibration plate): a black band at the bottom (K), a white band above it (W), then the
+   * colour wall and the cone. The wall is bandedWallHeight tall in total, bands included.
+   */
+  refBandK: 3,
+  refBandW: 7,
+  bandedWallHeight: 18,
 } as const;
 
-/** z distance between the wall bottoms of consecutive rows. */
-export const TIER_STEP =
-  STRIP.wallHeight + STRIP.coneHeight + STRIP.tierClearance;
+/** z distance between the wall bottoms of consecutive rows for a wall of the given height. */
+export const tierStep = (wall: number = STRIP.wallHeight): number =>
+  wall + STRIP.coneHeight + STRIP.tierClearance;
+/** Tier step of the palette strip (plain nubs) / of the banded calibration plate. */
+export const TIER_STEP = tierStep(STRIP.wallHeight);
+export const TIER_STEP_BANDED = tierStep(STRIP.bandedWallHeight);
 const POST_SPACE = STRIP.postWidth + STRIP.postGap;
 
 export interface StripNub {
@@ -71,7 +81,24 @@ export interface StripNub {
   z0: number;
 }
 
+/**
+ * Per-nub black/white reference bands (heights in mm above the plinth top, from the bottom of the nub): K
+ * 0..kHeight, W kHeight..kHeight+wHeight, then the nub's own colour. Part colours are paint-state numbers
+ * (source extruders of plan.assignments).
+ */
+export interface StripBands {
+  kHeight: number;
+  wHeight: number;
+  /** source extruder of the black / white filament */
+  kState: number;
+  wState: number;
+}
+
 export interface StripPlan {
+  /** Height of the vertical wall of every nub, mm (default STRIP.wallHeight). */
+  wallHeight?: number;
+  /** Per-nub black/white bands; absent: every nub is one solid recipe (the palette strip, old plates). */
+  bands?: StripBands;
   nubs: StripNub[];
   cols: number;
   rows: number;
@@ -91,7 +118,11 @@ export interface StripPlan {
 }
 
 /** Grid positions (plate-centered) for rows of the given lengths; rows are left aligned on one column grid. */
-export function layoutRows(rowLens: number[]) {
+export function layoutRows(
+  rowLens: number[],
+  wallHeight: number = STRIP.wallHeight,
+) {
+  const tier = tierStep(wallHeight);
   const rows = rowLens.length;
   const cols = Math.max(1, ...rowLens);
   const pos: { row: number; col: number; x: number; y: number; z0: number }[] =
@@ -103,7 +134,7 @@ export function layoutRows(rowLens: number[]) {
         col,
         x: (col - (cols - 1) / 2) * STRIP.pitch + POST_SPACE / 2,
         y: ((rows - 1) / 2 - row) * STRIP.rowPitch,
-        z0: STRIP.baseThickness + (rows - 1 - row) * TIER_STEP,
+        z0: STRIP.baseThickness + (rows - 1 - row) * tier,
       });
   });
   return {
@@ -118,6 +149,16 @@ export function layoutRows(rowLens: number[]) {
     depth: (rows - 1) * STRIP.rowPitch + STRIP.nubDiameter + 2 * STRIP.margin,
   };
 }
+
+/** Wall height of the plan's nubs. */
+export const wallOf = (plan: Pick<StripPlan, 'wallHeight'>): number =>
+  plan.wallHeight ?? STRIP.wallHeight;
+
+/** Height above the plinth of the vertical middle of the colour wall: where the user clicks a banded nub. */
+export const bandMarkerZ = (plan: StripPlan): number =>
+  plan.bands
+    ? (plan.bands.kHeight + plan.bands.wHeight + wallOf(plan)) / 2
+    : wallOf(plan) / 2;
 
 const solo = (slot: number): Recipe => ({ slots: [slot], ratios: [1] });
 
@@ -208,7 +249,15 @@ class Soup {
   verts: number[] = [];
   tris: number[] = [];
   states: number[] = [];
+  /** Named solids in triangle order (only filled by banded plates, which export one 3mf part per solid). */
+  parts: StripPart[] = [];
+  /** Start a new part; the following triangles belong to it. */
+  begin(name: string, state: number) {
+    this.parts.push({ name, state, first: this.tris.length / 3, count: 0 });
+  }
   add(a: V3, b: V3, c: V3, state: number) {
+    const cur = this.parts[this.parts.length - 1];
+    if (cur) cur.count++;
     const i = this.verts.length / 3;
     this.verts.push(...a, ...b, ...c);
     this.tris.push(i, i + 1, i + 2);
@@ -262,10 +311,44 @@ function roundedRect(
   return out;
 }
 
-/** Vertical cylinder wall (z0..z0+wallHeight) topped with a 45 degree cone, centered at (cx, cy). */
-function roundNub(s: Soup, cx: number, cy: number, z0: number, state: number) {
+/** Closed cylinder band of the nub radius from za to zb, centered at (cx, cy). */
+function roundBand(
+  s: Soup,
+  cx: number,
+  cy: number,
+  za: number,
+  zb: number,
+  state: number,
+) {
   const r = STRIP.nubDiameter / 2,
-    zw = z0 + STRIP.wallHeight,
+    n = STRIP.segments;
+  for (let i = 0; i < n; i++) {
+    const a0 = (2 * Math.PI * i) / n,
+      a1 = (2 * Math.PI * (i + 1)) / n;
+    const x0 = cx + r * Math.cos(a0),
+      y0 = cy + r * Math.sin(a0),
+      x1 = cx + r * Math.cos(a1),
+      y1 = cy + r * Math.sin(a1);
+    s.add([x0, y0, za], [x1, y1, za], [x1, y1, zb], state);
+    s.add([x0, y0, za], [x1, y1, zb], [x0, y0, zb], state);
+    s.add([cx, cy, za], [x1, y1, za], [x0, y0, za], state);
+    s.add([cx, cy, zb], [x0, y0, zb], [x1, y1, zb], state);
+  }
+}
+
+/** Vertical cylinder wall (z0..z0+wallHeight) topped with a 45 degree cone, centered at (cx, cy). */
+function roundNub(
+  s: Soup,
+  cx: number,
+  cy: number,
+  z0: number,
+  state: number,
+  wallHeight: number = STRIP.wallHeight,
+  /** wall starts this far above z0 (the nub continues above bands printed as separate parts) */
+  from = 0,
+) {
+  const r = STRIP.nubDiameter / 2,
+    zw = z0 + wallHeight,
     zt = zw + STRIP.coneHeight,
     n = STRIP.segments;
   for (let i = 0; i < n; i++) {
@@ -275,11 +358,62 @@ function roundNub(s: Soup, cx: number, cy: number, z0: number, state: number) {
       y0 = cy + r * Math.sin(a0),
       x1 = cx + r * Math.cos(a1),
       y1 = cy + r * Math.sin(a1);
-    s.add([x0, y0, z0], [x1, y1, z0], [x1, y1, zw], state);
-    s.add([x0, y0, z0], [x1, y1, zw], [x0, y0, zw], state);
+    const za = z0 + from;
+    s.add([x0, y0, za], [x1, y1, za], [x1, y1, zw], state);
+    s.add([x0, y0, za], [x1, y1, zw], [x0, y0, zw], state);
     s.add([x0, y0, zw], [x1, y1, zw], [cx, cy, zt], state);
-    s.add([cx, cy, z0], [x1, y1, z0], [x0, y0, z0], state);
+    s.add([cx, cy, za], [x1, y1, za], [x0, y0, za], state);
   }
+}
+
+export interface StripPart {
+  name: string;
+  /** paint state = source extruder of plan.assignments */
+  state: number;
+  /** first triangle and triangle count in the mesh */
+  first: number;
+  count: number;
+}
+
+export interface NubPartBox {
+  band: 'k' | 'w' | 'colour' | 'solid';
+  /** source extruder (paint state) printing this part */
+  state: number;
+  /** mm above the plinth top (the nub's z0) */
+  from: number;
+  to: number;
+  /** the part carries the nub's cone */
+  cone: boolean;
+}
+
+/**
+ * The stacked parts of one nub, bottom to top. A plain plan has one solid part (wall + cone). With bands:
+ * K band, W band, colour wall + cone; the black reference nub stays solid black, the white one is a K band
+ * under a white wall + cone.
+ */
+export function nubParts(plan: StripPlan, nub: StripNub): NubPartBox[] {
+  const wall = wallOf(plan),
+    top = wall + STRIP.coneHeight,
+    own = nub.index + 1;
+  const b = plan.bands;
+  if (!b || nub.kind === 'black')
+    return [{ band: 'solid', state: own, from: 0, to: top, cone: true }];
+  const kTop = b.kHeight,
+    wTop = b.kHeight + b.wHeight;
+  const k: NubPartBox = {
+    band: 'k',
+    state: b.kState,
+    from: 0,
+    to: kTop,
+    cone: false,
+  };
+  if (nub.kind === 'white')
+    return [k, { band: 'solid', state: own, from: kTop, to: top, cone: true }];
+  return [
+    k,
+    { band: 'w', state: b.wState, from: kTop, to: wTop, cone: false },
+    { band: 'colour', state: own, from: wTop, to: top, cone: true },
+  ];
 }
 
 export interface StripBox {
@@ -342,7 +476,7 @@ export function stripBoxes(plan: StripPlan): StripBox[] {
         y0,
         y1: y0 + STRIP.backdropThickness,
         z0,
-        z1: z0 + STRIP.wallHeight + STRIP.coneHeight,
+        z1: z0 + wallOf(plan) + STRIP.coneHeight,
       });
     }
     if (plan.endMarkers === false) continue;
@@ -355,7 +489,7 @@ export function stripBoxes(plan: StripPlan): StripBox[] {
       y0: y - r,
       y1: y + r,
       z0,
-      z1: z0 + STRIP.wallHeight,
+      z1: z0 + wallOf(plan),
     });
   }
   for (const n of plan.nubs)
@@ -367,12 +501,14 @@ export function stripBoxes(plan: StripPlan): StripBox[] {
       y0: n.y - r,
       y1: n.y + r,
       z0: n.z0,
-      z1: n.z0 + STRIP.wallHeight + STRIP.coneHeight,
+      z1: n.z0 + wallOf(plan) + STRIP.coneHeight,
     });
   return out;
 }
 
 export interface StripMesh {
+  /** One entry per solid when the plan has bands (empty for a plain plan: one painted mesh). */
+  parts: StripPart[];
   verts: Float32Array;
   tris: Uint32Array;
   states: Uint16Array;
@@ -387,11 +523,37 @@ export function buildStripMesh(
   const s = new Soup();
   const base = plan.nubs.length + 1;
   const [bx, by] = center;
+  const banded = !!plan.bands;
+  const wall = wallOf(plan);
+  let plinths = 0;
   for (const b of stripBoxes(plan)) {
     if (b.kind === 'nub') {
       const n = plan.nubs[b.index];
-      roundNub(s, bx + n.x, by + n.y, n.z0, n.index + 1);
-    } else if (b.kind === 'base')
+      const cx = bx + n.x,
+        cy = by + n.y;
+      for (const p of nubParts(plan, n)) {
+        if (banded)
+          s.begin(
+            p.band === 'solid' || p.band === 'colour'
+              ? `nub ${n.index + 1}${p.band === 'colour' ? ' colour' : ''}`
+              : `nub ${n.index + 1} ${p.band.toUpperCase()} band`,
+            p.state,
+          );
+        if (p.cone) roundNub(s, cx, cy, n.z0, p.state, wall, p.from);
+        else roundBand(s, cx, cy, n.z0 + p.from, n.z0 + p.to, p.state);
+      }
+      continue;
+    }
+    if (banded)
+      s.begin(
+        b.kind === 'base'
+          ? 'base plate'
+          : b.kind === 'plinth'
+            ? `plinth ${++plinths}`
+            : b.kind,
+        base,
+      );
+    if (b.kind === 'base')
       prismXY(
         s,
         roundedRect(plan.width, plan.depth, STRIP.cornerRadius).map(([x, y]) =>
@@ -421,8 +583,25 @@ export function buildStripMesh(
   tris.forEach((v, i) =>
     positions.set(verts.subarray(v * 3, v * 3 + 3), i * 3),
   );
-  return { verts, tris, states: Uint16Array.from(s.states), positions };
+  return {
+    parts: s.parts,
+    verts,
+    tris,
+    states: Uint16Array.from(s.states),
+    positions,
+  };
 }
+
+/**
+ * Object and part settings written into model_settings.config of a banded plate. Bambu merges the sparse
+ * infill of touching parts and prints it with one filament (see docs/bambu-studio-notes.md), which would
+ * smear the thin black and white bands; with this many shell layers every band is solid shell in its own
+ * filament. Object and part metadata travel with the model, unlike project settings.
+ */
+export const BANDED_SETTINGS = {
+  top_shell_layers: '20',
+  bottom_shell_layers: '20',
+} as const;
 
 export interface StripResult {
   bytes: Uint8Array;
@@ -451,6 +630,9 @@ export async function buildStripFromPlan(
     nSource: base,
     paint: Array.from(mesh.states, (st) => encodePaint({ state: st })),
     dominantState: base,
+    ...(plan.bands
+      ? { parts: mesh.parts, settings: { ...BANDED_SETTINGS } }
+      : {}),
   };
   const model: LoadedModel = {
     positions: mesh.positions,

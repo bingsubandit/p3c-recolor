@@ -35,6 +35,23 @@ describe('CalibrationDialog', () => {
       ).disabled,
     ).toBe(true);
   });
+  it('explains the black/white bands, the light, and that old-design photos still work', async () => {
+    const user = userEvent.setup();
+    render(<CalibrationDialog onClose={() => {}} />);
+    const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
+    expect(dlg.textContent).toMatch(/3 mm black band/);
+    expect(dlg.textContent).toMatch(/light above the camera/);
+    expect(dlg.textContent).toMatch(/straight on/);
+    expect(dlg.textContent).toMatch(/middle of the color wall/);
+    expect(dlg.textContent).toMatch(/Photos of the old design still work/);
+    const old = screen.getByRole('checkbox', {
+      name: /old plate design/,
+    }) as HTMLInputElement;
+    expect(old.checked).toBe(false);
+    await user.click(old);
+    expect(dlg.textContent).toMatch(/10 mm wall/);
+    expect(dlg.textContent).not.toMatch(/3 mm black band/);
+  });
   it('offers an optional 45 degree roof photo whose fit needs measured cones', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });

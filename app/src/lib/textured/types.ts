@@ -74,6 +74,13 @@ export interface TexturedRaw {
   nSource: number;
   /** most frequent state (used as object extruder). */
   dominantState: number;
+  /**
+   * Export as separate 3mf parts (volumes) instead of one painted mesh: triangle ranges of `tris` with the
+   * paint state (source extruder) each part prints with. `paint` is ignored then.
+   */
+  parts?: { name: string; state: number; first: number; count: number }[];
+  /** model_settings.config metadata written on the object and on every part (parts export only). */
+  settings?: Record<string, string>;
 }
 
 export interface ConvertResult {

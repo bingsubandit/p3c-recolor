@@ -74,6 +74,10 @@ async function compute() {
     candidateRecipes({ blackInColors: true, maxBlack: 0.1 }).length,
   ];
   const cal = await buildCalibrationPrint(planCalibration());
+  // the old plate design (no reference bands) must stay byte-identical to the pre-band export
+  const calOld = await buildCalibrationPrint(
+    planCalibration(undefined, { bands: false }),
+  );
   const strip = await buildStripFromPlan(
     planStrip(RECIPES.map((r, i) => assignmentFor(i + 1, r))),
   );
@@ -82,6 +86,7 @@ async function compute() {
     pred,
     cand,
     cal: await zipDigest(cal.bytes),
+    calOld: await zipDigest(calOld.bytes),
     strip: await zipDigest(strip.bytes),
   };
 }

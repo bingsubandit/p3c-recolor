@@ -4,7 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   NORM_LABEL,
+  bandBoxes,
   measurePhoto,
+  rowSpacing,
   nubCenters,
   patchSize,
   paperHalf,
@@ -15,6 +17,7 @@ import {
   type RowMeasurement,
 } from '../lib/calibration/measure';
 import type { CalPlan } from '../lib/calibration/print';
+import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
 
 const MAX_PX = 2400;
@@ -103,6 +106,8 @@ export function PhotoMarker({
   const fileIn = useRef<HTMLInputElement>(null);
   const white = bases?.whiteBase;
   const black = bases?.blackBase;
+  // banded plate, wall photo: three sample boxes per nub (K band, W band, colour); else one box
+  const markerZ = kind === 'wall' && plan.bands ? bandMarkerZ(plan) : undefined;
 
   const measures = useMemo(
     () =>
@@ -112,6 +117,7 @@ export function PhotoMarker({
               image: photo.image,
               paper: photo.paper,
               kind,
+              markerZ,
               rows: photo.rows.map((m, r) => ({
                 nubIndices: rowIdx[r],
                 centers: m.centers,
@@ -125,7 +131,7 @@ export function PhotoMarker({
             { whiteBase: white, blackBase: black },
           )
         : [],
-    [photo, rowIdx, plan, kind, white, black],
+    [photo, rowIdx, plan, kind, markerZ, white, black],
   );
   const measured = useMemo(
     () => measures.flatMap((m) => (m && typeof m !== 'string' ? m.nubs : [])),
@@ -162,8 +168,39 @@ export function PhotoMarker({
         n,
         kind,
       );
+      const spacing = rowSpacing(m.centers);
       m.centers.forEach((p, i) => {
-        ctx.strokeStyle = i === 0 || i === n - 1 ? '#ff2d55' : '#ffd60a';
+        const end = i === 0 || i === n - 1;
+        ctx.strokeStyle = end ? '#ff2d55' : '#ffd60a';
+        if (markerZ !== undefined) {
+          const b = bandBoxes(p, spacing, markerZ);
+          // black band, white band, colour patch (labelled by the colour of the box)
+          const draw = (x: typeof b.k, c: string) => {
+            ctx.strokeStyle = c;
+            ctx.strokeRect(
+              x.cx - x.halfW,
+              x.cy - x.halfH,
+              2 * x.halfW,
+              2 * x.halfH,
+            );
+          };
+          draw(b.k, '#30d158');
+          draw(b.w, '#0a84ff');
+          draw(b.colour, end ? '#ff2d55' : '#ffd60a');
+          ctx.fillStyle = '#000';
+          ctx.fillText(
+            String(rowIdx[r][i] + 1),
+            b.colour.cx - b.colour.halfW,
+            b.colour.cy - b.colour.halfH - 3 * u,
+          );
+          ctx.fillStyle = '#ffd60a';
+          ctx.fillText(
+            String(rowIdx[r][i] + 1),
+            b.colour.cx - b.colour.halfW - u,
+            b.colour.cy - b.colour.halfH - 4 * u,
+          );
+          return;
+        }
         ctx.strokeRect(p.x - halfW, p.y - halfH, 2 * halfW, 2 * halfH);
         ctx.fillStyle = '#000';
         ctx.fillText(
@@ -179,7 +216,7 @@ export function PhotoMarker({
         );
       });
     });
-  }, [photo, rowIdx, kind]);
+  }, [photo, rowIdx, kind, markerZ]);
 
   const toImage = (e: React.PointerEvent): Pt => {
     const c = cvs.current!;
@@ -276,7 +313,9 @@ export function PhotoMarker({
   const target =
     kind === 'cone'
       ? 'the middle of the camera-facing slope of the cone of'
-      : 'the middle of the vertical wall of';
+      : markerZ !== undefined
+        ? 'the middle of the color wall (above the white band, below the cone) of'
+        : 'the middle of the vertical wall of';
   const hint = !expected
     ? 'Drag markers to fix them.'
     : expected === 'paper'
@@ -345,7 +384,10 @@ export function PhotoMarker({
                 <b>Row {r + 1}</b>{' '}
                 {ok ? (
                   <span>
-                    normalized by {NORM_LABEL[(res as RowMeasurement).method]}
+                    normalized by{' '}
+                    {(res as RowMeasurement).nubs.some((n) => n.perNub)
+                      ? `each nub's own black and white bands (${(res as RowMeasurement).nubs.filter((n) => n.perNub).length} of ${(res as RowMeasurement).nubs.length}; the rest by the row references)`
+                      : NORM_LABEL[(res as RowMeasurement).method]}
                     {(res as RowMeasurement).reasons.length > 0 &&
                       ` (fallback: ${(res as RowMeasurement).reasons.join('; ')})`}
                   </span>
@@ -354,6 +396,17 @@ export function PhotoMarker({
                 ) : (
                   <span>waiting for the first and last nub</span>
                 )}
+                {ok &&
+                  (res as RowMeasurement).verticalCorrection &&
+                  ' Light differs with height: the white band was corrected for it.'}
+                {ok &&
+                  (res as RowMeasurement).nubs
+                    .filter((n) => n.warning)
+                    .map((n) => (
+                      <div key={n.index} className="note bad" role="alert">
+                        Nub {n.index + 1}: {n.warning}
+                      </div>
+                    ))}
                 {plan.refs[r].black !== undefined && (
                   <label>
                     {' '}

@@ -132,6 +132,12 @@ export function normalizeLin(raw: RGB, mode: NormMode, a: Anchors): RGB {
 
 /** One photographed row: where its nubs are and which plan nub each position is. */
 export interface RowShot {
+  /**
+   * Banded plate: height above the plinth top of the clicked point (the middle of the colour wall). Set:
+   * every nub is normalized with its own black and white band (see measureBanded). Absent: old plate,
+   * row-level references only.
+   */
+  markerZ?: number;
   image: ImageLike;
   /** plan nub indices in left-to-right (first-to-last click) order */
   nubIndices: number[];
@@ -149,6 +155,10 @@ export interface MeasuredNub {
   norm?: NormMethod;
   whiteBase?: RGB;
   blackBase?: RGB;
+  /** banded plate: true when this nub was normalized by its own black/white bands, false for the row references */
+  perNub?: boolean;
+  /** banded plate: why this nub fell back to the row references (shadow edge, glare, ...) */
+  warning?: string;
 }
 
 export interface RowRefs {
@@ -272,6 +282,8 @@ export interface RowMeasurement {
   nubs: MeasuredNub[];
   method: NormMethod;
   reasons: string[];
+  /** banded plate: per-channel factor W(colour height) / W(band height) of the row's white nub, when it was applied */
+  verticalCorrection?: RGB;
 }
 
 /** Measure one row, choosing the normalization automatically (see chooseNorm). Throws when nothing is usable. */
@@ -280,6 +292,8 @@ export function measureRow(
   refs: RowRefs,
   bases?: { whiteBase?: RGB; blackBase?: RGB },
 ): RowMeasurement {
+  if (shot.markerZ !== undefined && (shot.kind ?? 'wall') === 'wall')
+    return measureBanded(shot, shot.markerZ, refs, bases);
   const raws = rawReadings(shot);
   const anchors = anchorsOf(shot, raws, refs, bases);
   const choice = chooseNorm({ ...anchors, missing: refs.missing });
@@ -301,6 +315,172 @@ export function measureRow(
   return { nubs, method: choice.method, reasons: choice.reasons };
 }
 
+// ---- banded plate: per-nub black / white references ---------------------------------------------------
+
+/** Sample windows in mm above the plinth top (STRIP.refBandK / refBandW set the bands: K 0-3, W 3-10, colour 10-18). */
+export const BAND_PATCH_MM = {
+  k: [0.4, 1.6],
+  w: [5.5, 7.5],
+  colour: [13, 17],
+} as const;
+/** The white band reads about 1% low (light bleeding into the black below and the colour above). */
+export const W_BLEED = 1.01;
+/** Vertical light correction applies when any channel of W(colour height)/W(band height) is off by more than this. */
+export const VERTICAL_TOL = 0.015;
+/** A nub's white patch whose top and bottom halves differ by more than this (relative) is not uniformly lit. */
+export const W_UNIFORM_TOL = 0.04;
+/** A nub's black band reading brighter than this (mean, linear) is glare, not black. */
+export const MAX_NUB_BLACK = 0.1;
+
+export interface Box {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+}
+export interface NubBoxes {
+  k: Box;
+  w: Box;
+  /** top / bottom half of the white patch (for the uniformity check) */
+  wTop: Box;
+  wBottom: Box;
+  colour: Box;
+}
+
+/**
+ * Sample boxes of one banded nub, from its clicked point (the middle of the colour wall, markerZ mm above
+ * the plinth top). Heights map to pixels with the nub pitch in pixels (spacing / STRIP.pitch mm), measured
+ * upward (smaller image y) from the click. Width: the same 40% centre column as the old plate.
+ */
+export function bandBoxes(p: Pt, spacing: number, markerZ: number): NubBoxes {
+  const pxMm = spacing / STRIP.pitch;
+  const halfW = Math.max(2, STRIP.nubDiameter * pxMm * 0.2);
+  const box = (z0: number, z1: number): Box => ({
+    cx: p.x,
+    cy: p.y - ((z0 + z1) / 2 - markerZ) * pxMm,
+    halfW,
+    halfH: Math.max(1, ((z1 - z0) / 2) * pxMm),
+  });
+  const [w0, w1] = BAND_PATCH_MM.w,
+    wm = (w0 + w1) / 2;
+  return {
+    k: box(...BAND_PATCH_MM.k),
+    w: box(w0, w1),
+    wBottom: box(w0, wm),
+    wTop: box(wm, w1),
+    colour: box(...BAND_PATCH_MM.colour),
+  };
+}
+
+/** Nub spacing in px along a row (first to last click). */
+export const rowSpacing = (centers: Pt[]): number => {
+  const n = centers.length;
+  return n > 1
+    ? Math.hypot(
+        centers[n - 1].x - centers[0].x,
+        centers[n - 1].y - centers[0].y,
+      ) /
+        (n - 1)
+    : 0;
+};
+
+const sampleBox = (img: ImageLike, b: Box) =>
+  samplePatch(img, b.cx, b.cy, b.halfW, b.halfH);
+
+/**
+ * Measure one row of a banded plate. Every interior nub is normalized with its own black band (K) and
+ * white band (W) readings: the colour patch is mapped with normalizeLin 'kw' (so a lighting gradient,
+ * soft shadow or glare cancels per nub). W is multiplied by W_BLEED, and by the vertical light ratio of the
+ * row's white nub when that is clearly not 1. A nub with a non-uniform white patch or a too bright black
+ * band falls back to the row references (the row's black / white nubs, or paper), with a warning. The
+ * reference nubs themselves are measured against the row references (they are the same material all the
+ * way up, so they have nothing of their own to normalize with).
+ */
+export function measureBanded(
+  shot: RowShot,
+  markerZ: number,
+  refs: RowRefs,
+  bases?: { whiteBase?: RGB; blackBase?: RGB },
+): RowMeasurement {
+  const spacing = rowSpacing(shot.centers);
+  const boxes = shot.centers.map((p) => bandBoxes(p, spacing, markerZ));
+  const colour = boxes.map((b) => sampleBox(shot.image, b.colour));
+  const at = (idx?: number) =>
+    idx === undefined ? -1 : shot.nubIndices.indexOf(idx);
+  const iW = at(refs.white),
+    iK = at(refs.black);
+  // row references: the reference nubs' own colour patches (all white / all black up the whole wall)
+  const anchors = anchorsOf(shot, colour, refs, bases);
+  // vertical light: W at colour height vs W at band height on the white nub
+  let vert: RGB | undefined;
+  if (iW >= 0) {
+    const wBand = sampleBox(shot.image, boxes[iW].w);
+    const ratio = colour[iW].map((v, c) => v / Math.max(1e-6, wBand[c])) as RGB;
+    if (ratio.some((r) => Math.abs(r - 1) > VERTICAL_TOL)) vert = ratio;
+  }
+  const choice = chooseNorm({ ...anchors, missing: refs.missing });
+  if (!choice.method)
+    throw new Error(
+      `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference nubs.`,
+    );
+  const whiteBase = anchors.whiteBase ?? DEFAULT_WHITE_BASE;
+  const blackBase = anchors.blackBase ?? DEFAULT_BLACK_BASE;
+  const twoPoint = choice.method === 'kw';
+  const nubs = colour.map((raw, i): MeasuredNub => {
+    const row = (warning?: string): MeasuredNub => ({
+      index: shot.nubIndices[i],
+      raw,
+      lin: normalizeLin(raw, choice.method!, anchors),
+      norm: choice.method!,
+      whiteBase,
+      blackBase,
+      perNub: false,
+      ...(warning ? { warning } : {}),
+    });
+    if (i === iW || i === iK || !twoPoint) return row();
+    const b = boxes[i];
+    const K = sampleBox(shot.image, b.k);
+    const Wr = sampleBox(shot.image, b.w);
+    const top = sampleBox(shot.image, b.wTop);
+    const bot = sampleBox(shot.image, b.wBottom);
+    const skew = Math.max(
+      ...top.map(
+        (v, c) => Math.abs(v - bot[c]) / Math.max(1e-6, (v + bot[c]) / 2),
+      ),
+    );
+    let warning: string | undefined;
+    if (skew > W_UNIFORM_TOL)
+      warning = `white band is unevenly lit (${(skew * 100).toFixed(0)}% top vs bottom): shadow edge?`;
+    else if (K.reduce((a, v) => a + v, 0) / 3 > MAX_NUB_BLACK)
+      warning = 'black band reads too bright: glare?';
+    else if (Wr.some((v) => v >= CLIP_LIN)) warning = 'white band is clipped';
+    else if (Wr.some((v, c) => v < K[c] + MIN_WK_MARGIN))
+      warning = 'white band is not clearly brighter than black';
+    if (warning) return row(`${warning}; using the row references`);
+    const W = Wr.map((v, c) => v * W_BLEED * (vert ? vert[c] : 1)) as RGB;
+    return {
+      index: shot.nubIndices[i],
+      raw,
+      lin: normalizeLin(raw, 'kw', {
+        white: W,
+        black: K,
+        whiteBase,
+        blackBase,
+      }),
+      norm: 'kw',
+      whiteBase,
+      blackBase,
+      perNub: true,
+    };
+  });
+  return {
+    nubs,
+    method: choice.method,
+    reasons: choice.reasons,
+    ...(vert ? { verticalCorrection: vert } : {}),
+  };
+}
+
 /** One photo with several rows (each with its own clicked end points and references). */
 export interface PhotoRow {
   nubIndices: number[];
@@ -313,6 +493,8 @@ export interface PhotoShot {
   paper?: Pt;
   /** default 'wall' */
   kind?: PhotoKind;
+  /** banded plate: see RowShot.markerZ (wall photos only; the roof photo always uses row references) */
+  markerZ?: number;
 }
 
 /** Measure all rows of one photo; a row that cannot be measured yields an error string. */
@@ -330,6 +512,7 @@ export function measurePhoto(
           centers: r.centers,
           paper: photo.paper,
           kind: photo.kind,
+          markerZ: photo.markerZ,
         },
         r.refs,
         bases,

@@ -18,6 +18,7 @@ import {
 import {
   STRIP,
   buildStripFromPlan,
+  wallOf,
   layoutRows,
   type StripNub,
   type StripPlan,
@@ -243,6 +244,11 @@ export interface PlanOptions {
    * color is itself being measured (e.g. a translucent black); rows then normalize on white + paper.
    */
   blackRef?: boolean;
+  /**
+   * Per-nub black/white reference bands (default true; needs a black and a white filament and a black
+   * reference). false gives the old plate design: one solid recipe per nub, 10 mm wall.
+   */
+  bands?: boolean;
 }
 
 export function planCalibration(
@@ -311,7 +317,9 @@ export function planCalibration(
     rowLens.push((hasK ? 1 : 0) + part.length + (hasW ? 1 : 0));
   }
   const n = items.length;
-  const lay = layoutRows(rowLens);
+  const banded = opts.bands !== false && hasK && hasW;
+  const wallHeight = banded ? STRIP.bandedWallHeight : STRIP.wallHeight;
+  const lay = layoutRows(rowLens, wallHeight);
   const baseSlot = darkest(av, kSlot);
   const asg = items.map((it, i) => assignmentFor(i + 1, it.recipe));
   asg.push(assignmentFor(n + 1, rec([baseSlot], [1]))); // base plate / plinth
@@ -347,6 +355,17 @@ export function planCalibration(
     available: av,
     refs,
     baseSlot,
+    wallHeight,
+    ...(banded
+      ? {
+          bands: {
+            kHeight: STRIP.refBandK,
+            wHeight: STRIP.refBandW,
+            kState: n + 1, // the base plate state prints the black filament
+            wState: refs[0].white! + 1,
+          },
+        }
+      : {}),
     // black-left / white-right references already identify each row's left end
     endMarkers: !(hasK && hasW),
     assignments: asg,
@@ -364,19 +383,28 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
   const wNub = plan.nubs.find((n) => n.kind === 'white');
   const kName = kNub ? slotName(kNub.recipe.slots[0]) : 'Black';
   const wName = wNub ? slotName(wNub.recipe.slots[0]) : 'White';
+  const banded = !!plan.bands;
   const lines = [
     `# ${getActivePrinter().builtin ? 'P3C' : getActivePrinter().name} first-time calibration print`,
     '',
-    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${STRIP.wallHeight} mm vertical wall and a 45 degree cone on top) in ${plan.rows} rows on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate. Row 1 is the back, raised row; the last row is the front row; a black backdrop stands behind row 1. Each row starts with a ${kName} reference on the LEFT and ends with a ${wName} reference on the right (when those filaments are available; otherwise a small black post marks the left end); numbers below are left to right, row 1 first.`,
+    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${wallOf(plan)} mm vertical wall and a 45 degree cone on top${banded ? `; every nub has its own ${kName} band at the bottom (${STRIP.refBandK} mm) and ${wName} band above it (${STRIP.refBandW} mm), then the color wall (${wallOf(plan) - STRIP.refBandK - STRIP.refBandW} mm) and the cone in the nub's color` : ''}) in ${plan.rows} rows on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate. Row 1 is the back, raised row; the last row is the front row; a black backdrop stands behind row 1. Each row starts with a ${kName} reference on the LEFT and ends with a ${wName} reference on the right (when those filaments are available; otherwise a small black post marks the left end); numbers below are left to right, row 1 first.`,
     '',
-    'Print with 3+ walls and the same filaments as your models. Then take ONE photo of the whole plate: straight on from the front, with the camera slightly above the plate (about 10-20 degrees), both rows fully visible. Live Photo and filters off, even light, no direct sun glare on the nubs. A sheet of white paper in frame is optional (only used if a reference nub is unusable).',
+    'Print with 3+ walls and the same filaments as your models. Then take ONE photo of the whole plate: straight on from the front, with the camera slightly above the plate (about 10-20 degrees), both rows fully visible. Live Photo and filters off, even light, no direct sun glare on the nubs. Put the light above the camera (not low in front, or the front cones shadow the back row) and shoot straight on. A sheet of white paper in frame is optional (only used if a reference nub is unusable).',
+    ...(banded
+      ? [
+          '',
+          `The black and white bands on every nub let the app correct lighting nub by nub (gradients, soft shadows, glare), so a slightly uneven light is fine; a hard shadow edge across a nub is flagged and that nub falls back to the row references. Photos of the old plate design (one solid color per nub, no bands) still work: choose "old plate design" in the dialog.`,
+          '',
+          `The plate is printed as one object of separate parts with 20 top and bottom shell layers (object and part settings), so the bands print solid in their own filament. Do not change those settings.`,
+        ]
+      : []),
     '',
     `In the app click the first and last nub of ${plan.rowLens
       .map((len, r) => {
         const start = plan.rowLens.slice(0, r).reduce((a, b) => a + b, 0);
         return `row ${r + 1} (#${start + 1} and #${start + len})`;
       })
-      .join(', then of ')}; the others are interpolated. Click the middle of the vertical wall, below the cone.`,
+      .join(', then of ')}; the others are interpolated. ${banded ? `Click the middle of the COLOR wall: above the white band and below the cone (the app then places the black, white and color sample boxes itself; drag a marker if a box is off).` : 'Click the middle of the vertical wall, below the cone.'}`,
     '',
     'Optional roof photo: take a second photo of the whole plate from about 45 degrees above the front (same lighting, both rows in frame) and click the first and last nub of each row again, this time on the camera-facing slope of the cone. It lets the app learn how sloped surfaces (roofs) really print compared with walls. Without it roofs are treated like walls.',
     '',

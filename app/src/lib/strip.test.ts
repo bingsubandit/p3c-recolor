@@ -12,6 +12,7 @@ import {
 } from './strip';
 import { load } from './threemf/load';
 import { planSlots } from './threemf/export';
+import { buildCalibrationPrint, planCalibration } from './calibration/print';
 import { bedCenter } from './textured';
 import type { ColorAssignment, Recipe } from './types';
 
@@ -200,5 +201,66 @@ describe('strip', () => {
         expect(bd[0].y0).toBeGreaterThan(back[0].y + STRIP.nubDiameter / 2);
       }
     });
+  });
+});
+
+describe('banded calibration plate export', () => {
+  it('writes one object of parts with the right filament and shell settings on object and parts', async () => {
+    const plan = planCalibration();
+    const { bytes } = await buildCalibrationPrint(plan);
+    const zip = await JSZip.loadAsync(bytes);
+    const ms = await zip
+      .file('Metadata/model_settings.config')!
+      .async('string');
+    const obj = /<object id="(\d+)">([\s\S]*?)<\/object>/.exec(ms)!;
+    const head = obj[2].slice(0, obj[2].indexOf('<part '));
+    expect(head).toContain('<metadata key="top_shell_layers" value="20"/>');
+    expect(head).toContain('<metadata key="bottom_shell_layers" value="20"/>');
+    const parts = [
+      ...obj[2].matchAll(/<part id="(\d+)"[^>]*>([\s\S]*?)<\/part>/g),
+    ].map((m) => ({
+      name: /key="name" value="([^"]*)"/.exec(m[2])![1],
+      ext: Number(/key="extruder" value="(\d+)"/.exec(m[2])![1]),
+      top: /key="top_shell_layers" value="20"/.test(m[2]),
+      bottom: /key="bottom_shell_layers" value="20"/.test(m[2]),
+    }));
+    // base plate, one plinth, backdrop, then K/W/colour parts (K nub: 1, W nub: 2, 22 interior: 3 each, x2 rows)
+    expect(parts).toHaveLength(3 + 2 * (1 + 2 + 11 * 3));
+    expect(parts.every((p) => p.top && p.bottom)).toBe(true);
+    const by = (n: string) => parts.find((p) => p.name === n)!;
+    expect(by('base plate').ext).toBe(4);
+    expect(by('backdrop').ext).toBe(4);
+    expect(by('nub 1').ext).toBe(4); // the K nub is all K
+    expect(by('nub 13 K band').ext).toBe(4);
+    expect(by('nub 13').ext).toBe(5); // white wall + cone over its K band
+    const inner = plan.nubs[1];
+    expect(by('nub 2 K band').ext).toBe(4);
+    expect(by('nub 2 W band').ext).toBe(5);
+    expect(by('nub 2 colour').ext).toBe(inner.slot);
+    const mixed = plan.nubs.find((n) => n.slot > 5)!;
+    expect(by(`nub ${mixed.index + 1} colour`).ext).toBe(mixed.slot);
+    // components reference one mesh object per part
+    const root = await zip.file('3D/3dmodel.model')!.async('string');
+    expect((root.match(/<component /g) ?? []).length).toBe(parts.length);
+    expect(root).not.toContain('paint_color');
+    // object height: back row z0 26.5 + 18 wall + 6 cone
+    const mesh = await zip.file('3D/Objects/object_1.model')!.async('string');
+    const zs = [...mesh.matchAll(/ z="([^"]*)"/g)].map((m) => Number(m[1]));
+    expect(Math.max(...zs)).toBeCloseTo(50.5, 3);
+    expect(Math.min(...zs)).toBeCloseTo(0, 3);
+  });
+  it('the old plate design still exports one painted mesh', async () => {
+    const { bytes } = await buildCalibrationPrint(
+      planCalibration(undefined, { bands: false }),
+    );
+    const zip = await JSZip.loadAsync(bytes);
+    const ms = await zip
+      .file('Metadata/model_settings.config')!
+      .async('string');
+    expect(ms).not.toContain('top_shell_layers');
+    expect((ms.match(/<part /g) ?? []).length).toBe(1);
+    expect(
+      await zip.file('3D/Objects/object_1.model')!.async('string'),
+    ).toContain('paint_color');
   });
 });
