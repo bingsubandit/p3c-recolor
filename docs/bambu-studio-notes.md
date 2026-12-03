@@ -6,7 +6,7 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
 
 - **Sub-layer mode** (`enable_mixed_color_sublayer = 1`) splits every layer of a mixed slot (except layer 0) into one sub-layer per component. Each sub-layer is ratio × layer height thick and printed at a raised Z, with flow scaled by the ratio.
   - Verified in sliced G-code (Dec 3): 10% C + 90% W at 0.08 mm layers prints C at +0.008 mm, then W at the full layer height. The minority flow is 9.8% at every layer height from 0.08 to 0.28.
-  - There is no minimum sub-layer thickness in the code. **Printed test (Dec 3):** 10% C+W and 10% K+W at 0.08–0.28 mm layers show no fading at thin sub-layers. 0.008 mm sub-layers deposit fine, and the 0.08 mm band is slightly *more* saturated than 0.20 mm (about 3–4 ΔE). K+W shows visible horizontal striping from 0.20 mm up and is smooth at ≤0.16 mm.
+  - There is no minimum sub-layer thickness in the code. **Printed test (Dec 3):** 10% C+W and 10% K+W at 0.08–0.28 mm layers show no fading at thin sub-layers. 0.008 mm sub-layers deposit fine, and the 0.08 mm band is slightly _more_ saturated than 0.20 mm (about 3–4 ΔE). K+W shows visible horizontal striping from 0.20 mm up and is smooth at ≤0.16 mm.
 - **Order within a layer:** components print in slot-ID order, so the higher slot ID is always on top. For example, white (slot 5) lands on top of cyan (slot 1) in every layer.
 - **Layer 0 is not split.** The first layer of a mixed region prints as a single filament.
 - **Sub-layer mode off:** ratios snap to p/q with q ≤ 10, and whole layers alternate by deficit round-robin (`ToolOrdering.cpp`).
@@ -20,20 +20,24 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
 - **Per-object and per-part settings** go in `Metadata/model_settings.config` as `<metadata key="..." value="..."/>` on the `<object>` or `<part>`. Bambu loads object metadata into the object config (`bbs_3mf.cpp`) and part metadata into the volume config. Examples are `layer_height`, `wall_loops`, `top_shell_layers` and `sparse_infill_density`.
 - **Height-range settings** (a different layer height per Z band of one object) go in `Metadata/layer_config_ranges.xml`:
   ```xml
-  <objects><object id="1">
-    <range min_z="0.6" max_z="4.6"><option opt_key="layer_height">0.08</option></range>
-  </object></objects>
+  <objects>
+    <object id="1">
+      <range min_z="0.6" max_z="4.6">
+        <option opt_key="layer_height">0.08</option>
+      </range>
+    </object>
+  </objects>
   ```
   The object id is the 1-based object order.
 - **Multiple plates:** plate i sits at column `i % cols`, row `i / cols`, with `cols = ceil(sqrt(n))` (rounded as in `PartPlate.hpp`). The stride is the bed size × 1.2.
 
 ## Quirks that broke our test prints
 
-1. **Prime tower vs. layer heights.** With the prime tower on, *separate objects* must all share one layer height ("The prime tower requires that all objects have the same layer heights"). One object may still change layer height with Z. For a layer-height test, use one multi-part object plus `layer_config_ranges.xml`, not one object per height.
+1. **Prime tower vs. layer heights.** With the prime tower on, _separate objects_ must all share one layer height ("The prime tower requires that all objects have the same layer heights"). One object may still change layer height with Z. For a layer-height test, use one multi-part object plus `layer_config_ranges.xml`, not one object per height.
 2. **Gyroid is invalid at 100% infill** ("gyroid doesn't work at 100% density"). Use `zig-zag` for solid swatches.
-3. **Infill is merged across touching parts.** In a multi-part object, Bambu merges the sparse infill of touching parts and prints it with *one* filament, alternating between the parts' filaments layer by layer. This still happens at 100% density, because 100% zig-zag is still "sparse infill". Walls and top/bottom shells keep each part's own filament.
+3. **Infill is merged across touching parts.** In a multi-part object, Bambu merges the sparse infill of touching parts and prints it with _one_ filament, alternating between the parts' filaments layer by layer. This still happens at 100% density, because 100% zig-zag is still "sparse infill". Walls and top/bottom shells keep each part's own filament.
    - Symptom: a black/white base where both halves alternate black and white by layer, and black or white infill inside colored tiles.
-   - Fix: make everything shell. Set `top_shell_layers` and `bottom_shell_layers` high (e.g. 20) *on the object and on each part*.
+   - Fix: make everything shell. Set `top_shell_layers` and `bottom_shell_layers` high (e.g. 20) _on the object and on each part_.
 4. **Project settings can be overridden by the user's process preset.** A setting written only into `project_settings.config` (e.g. shell layers) may not reach the slicer if the active process preset (e.g. "0.20mm CMYK") replaces it. Anything a test print depends on belongs in the object and part metadata, which travels with the model.
 5. **A `.gcode.3mf` (exported sliced plate) has no model and no object settings.** To check what was sliced, read the G-code header (`; key = value` lines give the effective settings) and the moves.
 
