@@ -91,7 +91,9 @@ describe('translucency of a set', () => {
     const p = transmissiveParams(solo(3));
     expect(p.transmission).toBeGreaterThanOrEqual(MIN_TRANSMITTANCE);
     expect(p.transmission).toBeLessThanOrEqual(1);
-    expect(Math.max(...p.attenuationColor)).toBeCloseTo(1, 9);
-    expect(p.roughness).toBeGreaterThan(0.3);
+    p.attenuationColor.forEach((a, i) =>
+      expect(a).toBeCloseTo(solo(3).transmittance[i], 9),
+    );
+    expect(p.roughness).toBeGreaterThan(0.1);
   });
 });

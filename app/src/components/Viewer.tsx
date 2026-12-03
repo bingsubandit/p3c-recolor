@@ -46,6 +46,24 @@ interface Props {
   transparency?: boolean;
 }
 
+/**
+ * three.js multiplies the transmitted light by the diffuse colour as well as by the attenuation colour.
+ * Here the attenuation colour already carries the hue, and the body colour belongs only to the
+ * (1 - transmission) diffuse share, so the transmitted term is computed with a white diffuse colour.
+ */
+function noBodyTint(m: THREE.MeshPhysicalMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <transmission_fragment>',
+      THREE.ShaderChunk.transmission_fragment.replace(
+        'material.diffuseContribution,',
+        'vec3( 1.0 ),',
+      ),
+    );
+  };
+  m.customProgramCacheKey = () => 'p3c-transmission-white';
+}
+
 /** Light checker floor behind the model so see-through parts have something to show. */
 function checkerFloor(
   bs: THREE.Sphere,
@@ -54,9 +72,9 @@ function checkerFloor(
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#dcdad2';
+  g.fillStyle = '#e9e7df';
   g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#c3c1b8';
+  g.fillStyle = '#8f8d84';
   g.fillRect(0, 0, 32, 32);
   g.fillRect(32, 32, 32, 32);
   const tex = new THREE.CanvasTexture(c);
@@ -223,6 +241,7 @@ export function Viewer({
           side: THREE.DoubleSide,
         }),
       );
+      noBodyTint(mats[mats.length - 1] as THREE.MeshPhysicalMaterial);
       matOf.set(a.sourceExtruder, mats.length - 1);
     }
     let floor: ReturnType<typeof checkerFloor> | null = null;
