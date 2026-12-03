@@ -1,0 +1,59 @@
+# Bambu Studio and P3C: notes, quirks and mistakes
+
+These are the lessons from building P3C Recolor and its test prints. They apply to Bambu Studio 2.9.2 on the P3C unless a note says otherwise. Add to this file whenever something new turns up.
+
+## How mixed filaments actually print
+
+- **Sub-layer mode** (`enable_mixed_color_sublayer = 1`) splits every layer of a mixed slot (except layer 0) into one sub-layer per component. Each sub-layer is ratio × layer height thick and printed at a raised Z, with flow scaled by the ratio.
+  - Verified in sliced G-code (Dec 3): 10% C + 90% W at 0.08 mm layers prints C at +0.008 mm, then W at the full layer height. The minority flow is 9.8% at every layer height from 0.08 to 0.28.
+  - There is no minimum sub-layer thickness in the code. Whether a 0.008 mm sub-layer prints physically is what the sub-layer thickness test is for.
+- **Order within a layer:** components print in slot-ID order, so the higher slot ID is always on top. For example, white (slot 5) lands on top of cyan (slot 1) in every layer.
+- **Layer 0 is not split.** The first layer of a mixed region prints as a single filament.
+- **Sub-layer mode off:** ratios snap to p/q with q ≤ 10, and whole layers alternate by deficit round-robin (`ToolOrdering.cpp`).
+- **Dialog limits:** at most 3 components per mix, each at least 10%. A 3mf can carry 5% steps (our exporter writes them) and Bambu slices them.
+- **Mixed slots** are numbered after the physical slots (6, 7, … on a 5-slot P3C). There are up to 24 mixed slots.
+- **Painted top faces** carry their color down `top_color_penetration_layers` (5 in our template, about 1 mm at 0.2 mm). The cap is a single filament or mixed slot, repeated in every one of those layers. Painting gives no per-layer control.
+
+## 3mf structure that Bambu accepts
+
+- Keep the template's `slice_info.config`, its Application version (`BambuStudio-02.09.02.62`) and its `filament_settings_N.config` files in every export. Without them Bambu shows the printer as a custom "project inside preset".
+- **Per-object and per-part settings** go in `Metadata/model_settings.config` as `<metadata key="..." value="..."/>` on the `<object>` or `<part>`. Bambu loads object metadata into the object config (`bbs_3mf.cpp`) and part metadata into the volume config. Examples are `layer_height`, `wall_loops`, `top_shell_layers` and `sparse_infill_density`.
+- **Height-range settings** (a different layer height per Z band of one object) go in `Metadata/layer_config_ranges.xml`:
+  ```xml
+  <objects><object id="1">
+    <range min_z="0.6" max_z="4.6"><option opt_key="layer_height">0.08</option></range>
+  </object></objects>
+  ```
+  The object id is the 1-based object order.
+- **Multiple plates:** plate i sits at column `i % cols`, row `i / cols`, with `cols = ceil(sqrt(n))` (rounded as in `PartPlate.hpp`). The stride is the bed size × 1.2.
+
+## Quirks that broke our test prints
+
+1. **Prime tower vs. layer heights.** With the prime tower on, *separate objects* must all share one layer height ("The prime tower requires that all objects have the same layer heights"). One object may still change layer height with Z. For a layer-height test, use one multi-part object plus `layer_config_ranges.xml`, not one object per height.
+2. **Gyroid is invalid at 100% infill** ("gyroid doesn't work at 100% density"). Use `zig-zag` for solid swatches.
+3. **Infill is merged across touching parts.** In a multi-part object, Bambu merges the sparse infill of touching parts and prints it with *one* filament, alternating between the parts' filaments layer by layer. This still happens at 100% density, because 100% zig-zag is still "sparse infill". Walls and top/bottom shells keep each part's own filament.
+   - Symptom: a black/white base where both halves alternate black and white by layer, and black or white infill inside colored tiles.
+   - Fix: make everything shell. Set `top_shell_layers` and `bottom_shell_layers` high (e.g. 20) *on the object and on each part*.
+4. **Project settings can be overridden by the user's process preset.** A setting written only into `project_settings.config` (e.g. shell layers) may not reach the slicer if the active process preset (e.g. "0.20mm CMYK") replaces it. Anything a test print depends on belongs in the object and part metadata, which travels with the model.
+5. **A `.gcode.3mf` (exported sliced plate) has no model and no object settings.** To check what was sliced, read the G-code header (`; key = value` lines give the effective settings) and the moves.
+
+## Checking a sliced file
+
+Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_info.config`.
+
+- `slice_info.config` gives weight, time, filaments used and `layer_filament_lists` (which filaments are active in which layer ranges). That is a quick check of bands and dividers.
+- In the G-code, `; CHANGE_LAYER`, `; Z_HEIGHT:`, `; LAYER_HEIGHT:`, `; FEATURE:` and `T<n>` (0-based slot) lines let a short script sum extrusion per tool, per Z and per feature. Count only moves with X/Y; de-retraction moves have E but no XY.
+- Look for:
+  - sub-layer Z offsets and flow ratios;
+  - one tool's "Sparse infill" spanning other parts' areas (the merged-infill quirk);
+  - the effective `top_shell_layers`, `sparse_infill_density` and similar lines in the header.
+
+`tools/gcode_check.py` does this.
+
+## Our own mistakes worth remembering
+
+- **Test prints too big.** The first sub-layer test was 41 g of solid columns. Keep tests minimal: only what the measurement needs, normal infill unless the optics need solid, and no redundant references.
+- **Layer height alone doesn't change a flush wall's color.** Don't add "layer height only" control columns.
+- **Every test needs a way to tell bands apart** in the photo, such as divider stripes. Insets or size steps confuse more than they help.
+- **Check the slice before printing.** Two of three first-draft test files had slicing problems that only showed in the G-code.
+- **The phone pipeline matters.** Turn Live Photo and filters off. Shadows crushed by processing cost 8–11 L* on dark nubs.
