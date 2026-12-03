@@ -1,6 +1,6 @@
 // Photo quality for the v3 photos (WS3): an adapter that turns the projected feature boxes into the
 // generic feature list of photoQualityFromFeatures (so every existing check runs), plus the v3-only checks.
-// "nub N" in the shared messages means unit N of the plate (1-based).
+// "nub N" in the shared messages means unit N of the plate (1-based); "pin N" a reference pin (global number, 1-based).
 import { srgbToLinear } from '../../color';
 import type { Box } from '../measure';
 import {
@@ -85,6 +85,49 @@ function halves(q: Quad3): [Quad3, Quad3] {
   ];
 }
 
+/**
+ * The reference pins of a piece as NubGeom entries (ref 'K' or 'W', index = global pin number): the pin's wall box
+ * for F, its top box for T. All of them are references; the shared checks take the median of a colour's pins.
+ */
+export function pinGeoms(
+  plan: PlateV3Plan,
+  photo: 'F' | 'T',
+  cam: CameraModel,
+  features: WithId[],
+  piece = 0,
+): NubGeom[] {
+  const byId = new Map(features.map((f) => [f.id, f]));
+  const g = plan.geometry;
+  const out: NubGeom[] = [];
+  for (const k of piecePins(plan, piece)) {
+    const pp = pinPlace(plan, k);
+    const box = byId.get(
+      `${photo}:${photo === 'F' ? 'pinMid' : 'pinTop'}:${k}`,
+    );
+    if (!box) continue;
+    const pts = [pp.x0, pp.x0 + g.pinw].flatMap((x) =>
+      [pp.y0, pp.y0 + g.ud].flatMap((y) =>
+        [1, g.zTop].map((z) => project(cam, [x, y, z] as V3)),
+      ),
+    );
+    const xs = pts.map((q) => q.x),
+      ys = pts.map((q) => q.y);
+    out.push({
+      index: k,
+      ref: pp.colour,
+      centre: boxOf(cam, box.corners3d),
+      footprint: {
+        x0: Math.min(...xs),
+        x1: Math.max(...xs),
+        y0: Math.min(...ys),
+        y1: Math.max(...ys),
+      },
+      dia: Math.max(...xs) - Math.min(...xs),
+    });
+  }
+  return out;
+}
+
 /** NubGeom-equivalent entries, one per unit of the photo's piece (see the module comment for the mapping). */
 export function unitGeoms(
   plan: PlateV3Plan,
@@ -98,7 +141,6 @@ export function unitGeoms(
   const out: NubGeom[] = [];
   const pitch = pitchPx(plan, cam);
   for (const i of plan.pieces[piece].units) {
-    const u = plan.units[i];
     const centre = byId.get(`${photo}:${front ? 'wall' : 'top'}:${i}`);
     // the references are the nearest black and white pins of the same height and orientation
     const refs = centre?.refs;
@@ -109,11 +151,8 @@ export function unitGeoms(
     const pts = unitCorners(plan, i).map((c) => project(cam, c));
     const xs = pts.map((p) => p.x),
       ys = pts.map((p) => p.y);
-    const solo = u.recipe.slots.length === 1 ? u.recipe.slots[0] : undefined;
     out.push({
       index: i,
-      // the solo K and solo W units are the piece's reference nubs
-      ref: solo === plan.refK ? 'K' : solo === plan.refW ? 'W' : undefined,
       centre: boxOf(cam, centre.corners3d),
       k: boxOf(cam, k.corners3d),
       w: boxOf(cam, w.corners3d),
@@ -175,11 +214,9 @@ export function qualityV3(
   if (photo.id === 'B') return [];
   const issues: QualityIssue[] = [];
   const nubs = unitGeoms(plan, photo.id, cam, features, photo.piece);
-  const refs = {
-    black: nubs.find((n) => n.ref === 'K')?.index,
-    white: nubs.find((n) => n.ref === 'W')?.index,
-  };
-  const rows = nubs.length ? [{ nubs, refs, label: 1 }] : [];
+  // the references are the pins: every W pin is a white and every K pin a black reference (see photoQuality)
+  const pins = pinGeoms(plan, photo.id, cam, features, photo.piece);
+  const rows = nubs.length ? [{ nubs, pins, refs: {}, label: 1 }] : [];
   issues.push(...photoQualityFromFeatures(photo.image, rows, { banded: true }));
 
   // camera fit

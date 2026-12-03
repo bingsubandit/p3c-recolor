@@ -203,7 +203,7 @@ describe('vertical light ratio', () => {
       clicks: s.clicks,
     });
     // the white pins only: every unit has one next to it
-    for (const unit of [0, 7, 10]) {
+    for (const unit of [0, 4, 8]) {
       const v = verticalRatio(plan, m.readings, unit)!;
       for (const c of v) expect(Math.abs(c / 1.05 - 1)).toBeLessThan(0.005);
     }

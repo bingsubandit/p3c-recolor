@@ -55,6 +55,8 @@ export interface QualityIssue {
   retake: string;
   /** plan nub indices (0-based, as in the plan) the issue is about; empty: the whole photo */
   nubs: number[];
+  /** v3 plate: global numbers (0-based) of the reference pins the issue is about */
+  pins?: number[];
   /** the measured quantity behind the issue, for debugging and tests */
   value?: number;
 }
@@ -306,6 +308,10 @@ const list = (nubs: number[]): string =>
     : `nubs ${nubs.map((i) => i + 1).join(', ')}`;
 const uniq = (v: number[]): number[] =>
   Array.from(new Set(v)).sort((a, b) => a - b);
+const pinList = (pins: number[]): string =>
+  pins.length === 1
+    ? `pin ${pins[0] + 1}`
+    : `pins ${pins.map((i) => i + 1).join(', ')}`;
 const pct = (f: number): string => `${Math.round(f * 100)}%`;
 
 /** Direction of a colour cast from the linear white reference. */
@@ -323,6 +329,12 @@ function castName(w: RGB): string {
 /** One marked row as the checks see it: the feature geometry in px and which features are the references. */
 export interface QualityRow {
   nubs: NubGeom[];
+  /**
+   * v3 plate: the reference pins of the row (NubGeom.ref 'K' or 'W', index = global pin number, centre = the pin's
+   * box at wall or top height). When present they replace the single reference nubs: every reference check takes
+   * the robust median of the pins of a colour and fails only when most of them fail.
+   */
+  pins?: NubGeom[];
   refs: RowRefs;
   /** 1-based row number used in messages */
   label: number;
@@ -401,6 +413,29 @@ export function photoQualityFromFeatures(
       retake:
         'Step back or re-centre the plate so every nub is fully in frame. These nubs will be less accurate.',
     });
+  // the reference pins of the rows: cut off by the frame (a block only when most of a row's pins are)
+  const pinCut: number[] = [];
+  for (const { pins = [] } of rows) {
+    const bad = pins
+      .filter(
+        (g) =>
+          visibleFraction(img, g.footprint) < QUALITY.refMinVisible ||
+          !boxStats(img, g.centre).inside,
+      )
+      .map((g) => g.index);
+    pinCut.push(...bad);
+    if (bad.length)
+      issues.push({
+        code: 'cut-off',
+        severity:
+          bad.length / pins.length >= QUALITY.majority ? 'block' : 'warn',
+        nubs: [],
+        pins: uniq(bad),
+        message: `The reference ${bad.length === 1 ? 'pin' : 'pins'} (${pinList(uniq(bad))}) ${bad.length === 1 ? 'is' : 'are'} cut off by the edge of the photo, so ${bad.length === 1 ? 'its' : 'their'} reading is wrong${bad.length / pins.length >= QUALITY.majority ? '' : '; the other pins of the colour are used'}.`,
+        retake:
+          'Retake with the whole plate in frame and some empty space beyond the first and last pin on both sides.',
+      });
+  }
   if (opts.paper) {
     const h = paperHalf(img);
     const paper = { cx: opts.paper.x, cy: opts.paper.y, halfW: h, halfH: h };
@@ -473,6 +508,46 @@ export function photoQualityFromFeatures(
       if (k.crush >= QUALITY.crushFrac) crushedK.push(g.index);
     }
   }
+  // reference pins: the median of a colour's pins is the reading; a problem is a block only when most pins have it
+  const clippedPinsW: number[] = [],
+    crushedPinsK: number[] = [];
+  for (const { pins = [] } of rows) {
+    const ws = pins.filter((g) => g.ref === 'W'),
+      ks = pins.filter((g) => g.ref === 'K');
+    for (const g of ws) {
+      const c = boxStats(img, g.centre);
+      wReads.push({ index: g.index, lin: c.lin });
+      if (c.lin.some((v) => v >= CLIP_LIN) || c.clip >= QUALITY.clipFracRef)
+        clippedPinsW.push(g.index);
+    }
+    for (const g of ks) {
+      const c = boxStats(img, g.centre);
+      kReads.push({ index: g.index, lin: c.lin });
+      if (c.crush >= QUALITY.crushFrac) crushedPinsK.push(g.index);
+    }
+    const most =
+      clippedPinsW.length / Math.max(1, ws.length) >= QUALITY.majority;
+    if (clippedPinsW.length)
+      issues.push({
+        code: 'clipped-highlights',
+        severity: most ? 'block' : 'warn',
+        nubs: [],
+        pins: uniq(clippedPinsW),
+        message: `The white reference ${clippedPinsW.length === 1 ? 'pin' : 'pins'} (${pinList(uniq(clippedPinsW))}) ${clippedPinsW.length === 1 ? 'is' : 'are'} overexposed: ${clippedPinsW.length === 1 ? 'its' : 'their'} brightest channel is at or near 255${most ? ', so the colours cannot be scaled' : '; the other white pins are used'}.`,
+        retake:
+          'Retake in dimmer light or lower the exposure (tap a white pin and slide the brightness down) so the white pins read light grey, not pure white.',
+      });
+    if (crushedPinsK.length)
+      issues.push({
+        code: 'crushed-shadows',
+        severity: 'warn',
+        nubs: [],
+        pins: uniq(crushedPinsK),
+        message: `The black reference ${crushedPinsK.length === 1 ? 'pin' : 'pins'} (${pinList(uniq(crushedPinsK))}) read${crushedPinsK.length === 1 ? 's' : ''} pure black (0): the shadows are crushed, so dark colours cannot be told apart.`,
+        retake:
+          'Retake with more light or a higher exposure so the black pins read very dark grey rather than 0.',
+      });
+  }
   if (clippedRef.length)
     issues.push({
       code: 'clipped-highlights',
@@ -514,7 +589,45 @@ export function photoQualityFromFeatures(
 
   // 1b. do the row references give a usable normalization (same decision the measurement makes) ---
   const noRef: number[] = [];
-  for (const { refs, label, nubs } of rows) {
+  for (const { refs, label, nubs, pins } of rows) {
+    if (pins?.length) {
+      // reference pins: usable = in frame and neither clipped (W) nor crushed (K); fewer than 2 of a colour is none
+      const usable = (c: 'K' | 'W') =>
+        pins.filter(
+          (g) =>
+            g.ref === c &&
+            !pinCut.includes(g.index) &&
+            !(c === 'W' ? clippedPinsW : crushedPinsK).includes(g.index),
+        );
+      const med = (gs: NubGeom[]): RGB | undefined => {
+        const r = gs.map((g) => boxStats(img, g.centre).lin);
+        return r.length >= 2
+          ? ([0, 1, 2].map((c) => medOf(r.map((v) => v[c]))) as RGB)
+          : undefined;
+      };
+      const uW = usable('W'),
+        uK = usable('K');
+      const paper = opts.paper
+        ? samplePatch(img, opts.paper.x, opts.paper.y, paperHalf(img))
+        : undefined;
+      const choice = chooseNorm({ white: med(uW), black: med(uK), paper });
+      if (!paper && (uW.length < 2 || uK.length < 2)) {
+        noRef.push(...pins.map((g) => g.index));
+        continue;
+      }
+      const known = pinCut.length || clippedPinsW.length || crushedPinsK.length;
+      if (choice.method && choice.method !== 'kw' && !known)
+        issues.push({
+          code: 'reference-fallback',
+          severity: 'warn',
+          nubs: [],
+          pins: uniq(pins.map((g) => g.index)),
+          message: `Row ${label} cannot use both the black and the white reference pins (${choice.reasons.join('; ')}); it is normalized by ${NORM_LABEL[choice.method]} instead, which is less accurate.`,
+          retake:
+            'Make sure the black and white reference pins are in frame, lit like the units and not glared; or include a white paper in the photo and click it.',
+        });
+      continue;
+    }
     if (refs.white === undefined && refs.black === undefined) continue;
     const lin = (r: 'K' | 'W') => {
       const g = nubs.find((n) => n.ref === r);
@@ -556,10 +669,12 @@ export function photoQualityFromFeatures(
       code: 'no-reference',
       severity: 'block',
       nubs: [],
-      message:
-        'No usable black or white reference in at least one row, and no paper marked, so the colours cannot be scaled.',
-      retake:
-        'Retake with the reference nubs in frame and lit like the others, or put a white sheet of paper in the photo and click it.',
+      message: rows.some((r) => r.pins?.length)
+        ? 'No usable black or white reference in at least one row (a row needs at least 2 usable reference pins of each colour), and no paper marked, so the colours cannot be scaled.'
+        : 'No usable black or white reference in at least one row, and no paper marked, so the colours cannot be scaled.',
+      retake: rows.some((r) => r.pins?.length)
+        ? 'Retake with the reference pins in frame and lit like the units, or put a white sheet of paper in the photo and click it.'
+        : 'Retake with the reference nubs in frame and lit like the others, or put a white sheet of paper in the photo and click it.',
     });
 
   // 4. white balance and phone processing, from the white / black references --------------------
@@ -570,6 +685,11 @@ export function photoQualityFromFeatures(
     const lo = Math.max(1e-6, Math.min(...w));
     const tint = Math.max(...w) / lo;
     const clipped = new Set([...clippedRef, ...clippedW]);
+    const pinsW = rows
+      .flatMap((r) => r.pins ?? [])
+      .filter((g) => g.ref === 'W');
+    if (clippedPinsW.length / Math.max(1, pinsW.length) >= QUALITY.majority)
+      clipped.add(-1);
     if (tint > QUALITY.tintWarn && !clipped.size)
       issues.push({
         code: 'white-balance',

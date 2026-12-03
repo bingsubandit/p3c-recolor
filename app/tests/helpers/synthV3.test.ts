@@ -163,9 +163,9 @@ describe('renderV3 readings', () => {
     // with a pin face recessed behind the unit fronts the visible part is computed (the old pin layout): the end
     // pins lose the side the neighbouring unit hides
     const left = pinSpan(plan, 0, m.camera, 2);
-    const right = pinSpan(plan, 11, m.camera, 2);
+    const right = pinSpan(plan, 9, m.camera, 2);
     const flat0 = pinSpan(plan, 0);
-    const flat11 = pinSpan(plan, 11);
+    const flat11 = pinSpan(plan, 9);
     expect(left[1]).toBeLessThan(flat0[1]);
     expect(right[0]).toBeGreaterThan(flat11[0]);
     expect(left[0]).toBeGreaterThanOrEqual(pinX0(plan, 0));
@@ -181,7 +181,7 @@ describe('renderV3 readings', () => {
     });
     // white pins at both ends of piece A
     const left = m.readings.find((q) => q.id === 'F:pinMid:0')!;
-    const right = m.readings.find((q) => q.id === 'F:pinMid:10')!;
+    const right = m.readings.find((q) => q.id === 'F:pinMid:8')!;
     const t = colours('F:pin:0')!;
     expect(right.lin[1] / left.lin[1]).toBeGreaterThan(1.15);
     expect(rel(left.lin[1], t[1] * 0.9)).toBeLessThan(0.1);

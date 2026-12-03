@@ -18,8 +18,9 @@ describe('pin layout comparison harness', () => {
     const clean = res.filter((r) => r.condition === 'clean');
     for (const r of clean) expect(r.all.median).toBeLessThan(2);
     // the pairs layout makes a piece longer, so its photo has fewer pixels per patch
-    expect(clean[1].pieceMm).toBeGreaterThan(130);
-    expect(clean[0].pieceMm).toBeLessThanOrEqual(130);
+    // (9 units a piece, as on the wide-pins plate)
+    expect(clean[1].pieceMm).toBeGreaterThan(clean[0].pieceMm);
+    expect(clean[1].pieceMm).toBeLessThanOrEqual(130);
     expect(clean[1].pixels.unit).toBeLessThan(clean[0].pixels.unit);
   }, 120000);
 });

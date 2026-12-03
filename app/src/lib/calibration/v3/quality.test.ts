@@ -244,10 +244,44 @@ describe('v3 quality: reused checks fire', () => {
   it('reference-fallback when the black reference is not dark', () => {
     const issues = run({ k: [140, 140, 140] });
     expect(codes(issues)).toContain('reference-fallback');
+    // reported on the reference pins, not on a unit
+    expect(
+      issues.find((i) => i.code === 'reference-fallback')!.pins!.length,
+    ).toBeGreaterThan(2);
   });
   it('no-reference when neither reference is usable', () => {
     const issues = run({ k: [170, 170, 170], w: [255, 255, 255] });
     expect(codes(issues)).toContain('no-reference');
+    expect(hasBlocking(issues)).toBe(true);
+  });
+  it('tolerates one bad reference pin: a warning that names the pin, no block', () => {
+    // a glare spot makes white pin 1 (global number 0) pure white
+    const box = layoutBoxes(plan, 'F', undefined, 0).find(
+      (b) => b.id === 'F:pinMid:0',
+    )!;
+    const px = box.corners3d.map((p) => project(sceneCamera(plan, 'F').cam, p));
+    const lo = {
+      x: Math.min(...px.map((p) => p.x)),
+      y: Math.min(...px.map((p) => p.y)),
+    };
+    const hi = {
+      x: Math.max(...px.map((p) => p.x)),
+      y: Math.max(...px.map((p) => p.y)),
+    };
+    const issues = run({}, (img) => {
+      const data = Float32Array.from(img.data as ArrayLike<number>);
+      for (let y = Math.floor(lo.y); y <= Math.ceil(hi.y); y++)
+        for (let x = Math.floor(lo.x); x <= Math.ceil(hi.x); x++)
+          for (let c = 0; c < 3; c++) data[(y * img.width + x) * 4 + c] = 255;
+      return { ...img, data };
+    });
+    const clip = issues.find(
+      (i) => i.code === 'clipped-highlights' && i.pins?.includes(0),
+    );
+    expect(clip?.severity).toBe('warn');
+    expect(clip!.pins).toEqual([0]);
+    expect(codes(issues)).not.toContain('no-reference');
+    expect(hasBlocking(issues)).toBe(false);
   });
 });
 
