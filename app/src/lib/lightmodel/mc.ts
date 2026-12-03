@@ -114,10 +114,53 @@ export function reflectSlope(
       const in1 = x1 >= j * w;
       if (!in1) {
         if (inside) {
-          const j0 = Math.floor(z / P);
+          // Find the facet where this flight actually left the solid. The flight was collision-free up
+          // to there, so a reflected photon restarts from that point (the exponential is memoryless).
+          let cx = x;
+          let cz = z;
+          let ct = 0;
+          let hitTop = false;
+          let hit = false;
+          for (let guard = 0; guard < 64; guard++) {
+            const jc = Math.floor(cz / P);
+            const tWall = ux < 0 ? (jc * w - cx) / ux : Infinity;
+            const tLay =
+              uz > 0
+                ? ((jc + 1) * P - cz) / uz
+                : uz < 0
+                  ? (jc * P - cz) / uz
+                  : Infinity;
+            if (tWall <= tLay) {
+              if (ct + tWall <= s) {
+                cx += ux * tWall;
+                cz += uz * tWall;
+                hit = true;
+              }
+              break;
+            }
+            if (ct + tLay > s) break;
+            cx += ux * tLay;
+            cz += uz * tLay;
+            ct += tLay;
+            if (uz > 0 && cx < (jc + 1) * w) {
+              hitTop = true;
+              hit = true;
+              break;
+            }
+            cz += uz > 0 ? 1e-9 : -1e-9;
+          }
           if (rng.random() < ri) {
-            if (z1 >= (j0 + 1) * P && x1 >= j0 * w) uz = -uz;
-            else ux = -ux;
+            if (hit && hitTop) {
+              x = cx;
+              z = cz - 1e-9;
+              uz = -uz;
+            } else if (hit) {
+              x = cx + 1e-9;
+              z = cz;
+              ux = -ux;
+            } else {
+              ux = -ux;
+            }
             continue;
           }
           inside = false;
@@ -134,17 +177,17 @@ export function reflectSlope(
       inside = true;
       x = x1;
       z = z1;
-      const d = x - j * w;
+      let d = x - j * w;
       let f: number;
+      if (d > D && core < 0) {
+        // Back reflector: fold the overshoot back across the plane. The flight ends at the folded
+        // point, so a real collision is still tested there (no `continue`).
+        if (rng.random() >= rback) break;
+        x = 2 * (j * w + D) - x;
+        ux = -ux;
+        d = x - j * w;
+      }
       if (d > D) {
-        if (core < 0) {
-          if (rng.random() < rback) {
-            x = 2 * (j * w + D) - x;
-            ux = -ux;
-            continue;
-          }
-          break;
-        }
         f = core;
         if (d > D + 6.0) break;
       } else {
