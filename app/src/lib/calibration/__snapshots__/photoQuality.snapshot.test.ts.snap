@@ -1,0 +1,445 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > clean 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > cleanOld 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > clipColour 1`] = `
+[
+  {
+    "code": "clipped-highlights",
+    "message": "nubs 2, 3, 4, 5, 6, 7 have highlights at or near 255 in a colour channel, so the true colour is lost.",
+    "nubs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+    ],
+    "retake": "Retake with a lower exposure so the brightest nub is not pure white; a bright reflection also does this.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > clipW 1`] = `
+[
+  {
+    "code": "clipped-highlights",
+    "message": "The white reference (nub 8) is overexposed: its brightest channel is at or near 255, so it cannot be used to scale the colours.",
+    "nubs": [
+      7,
+    ],
+    "retake": "Retake in dimmer light or lower the exposure (tap the white nub and slide the brightness down) so the white nub reads light grey, not pure white.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > clipWOld 1`] = `
+[
+  {
+    "code": "clipped-highlights",
+    "message": "The white reference (nub 8) is overexposed: its brightest channel is at or near 255, so it cannot be used to scale the colours.",
+    "nubs": [
+      7,
+    ],
+    "retake": "Retake in dimmer light or lower the exposure (tap the white nub and slide the brightness down) so the white nub reads light grey, not pure white.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > cone 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > crushK 1`] = `
+[
+  {
+    "code": "crushed-shadows",
+    "message": "The black reference (nubs 1, 2, 3, 4, 5, 6, 7, 8) reads pure black (0): the shadows are crushed, so dark colours cannot be told apart.",
+    "nubs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+    ],
+    "retake": "Retake with more light or a higher exposure so the black nub reads very dark grey rather than 0.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > cutOld 1`] = `
+[
+  {
+    "code": "cut-off",
+    "message": "The black or white reference (nub 8) is cut off by the edge of the photo, so its reading is wrong.",
+    "nubs": [
+      7,
+    ],
+    "retake": "Retake with the whole plate in frame and some empty space beyond the first and last nub on both sides.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > cutRef 1`] = `
+[
+  {
+    "code": "cut-off",
+    "message": "The black or white reference (nub 8) is cut off by the edge of the photo, so its reading is wrong.",
+    "nubs": [
+      7,
+    ],
+    "retake": "Retake with the whole plate in frame and some empty space beyond the first and last nub on both sides.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > flat 1`] = `
+[
+  {
+    "code": "reference-fallback",
+    "message": "Row 1 cannot use both black and white reference nubs (white reference is not clearly brighter than black); it is normalized by black reference nub only (offset, no brightness scale) instead, which is less accurate.",
+    "nubs": [
+      0,
+      7,
+    ],
+    "retake": "Make sure the black and white reference nubs are in frame, lit like the others and not marked missing; or include a white paper in the photo and click it.",
+    "severity": "warn",
+  },
+  {
+    "code": "processing",
+    "message": "The black reference reads 26% as bright as the white one (normally about 3%). That points to HDR, night mode or auto-brightening flattening the photo, or to a glare or reflection on the black.",
+    "nubs": [],
+    "retake": "Turn off HDR, Night mode, Live Photo and any filters and take a plain JPEG; keep the light off the front of the nubs.",
+    "severity": "block",
+    "value": 0.2603366854181492,
+  },
+  {
+    "code": "low-contrast",
+    "message": "The white band is not clearly brighter than the black band on nubs 2, 3, 4, 5, 6, 7.",
+    "nubs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+    ],
+    "retake": "Retake with brighter, even light and the exposure set so the white nub is light grey.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > glare 1`] = `
+[
+  {
+    "code": "glare",
+    "message": "Glare or a reflection lights the black band of nub 4; those nubs fall back to the row references.",
+    "nubs": [
+      3,
+    ],
+    "retake": "Retake with the light higher or to the side and the camera a little above the plate, so no lamp or window reflects off the nubs.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > gradient 1`] = `
+[
+  {
+    "code": "crushed-shadows",
+    "message": "The black reference (nubs 7, 8) reads pure black (0): the shadows are crushed, so dark colours cannot be told apart.",
+    "nubs": [
+      6,
+      7,
+    ],
+    "retake": "Retake with more light or a higher exposure so the black nub reads very dark grey rather than 0.",
+    "severity": "warn",
+  },
+  {
+    "code": "lighting-gradient",
+    "message": "The light across the plate varies 5.8 times between the brightest and darkest nub (nubs 5, 6, 7 are the dark end), more than the per-nub correction can cancel.",
+    "nubs": [
+      4,
+      5,
+      6,
+    ],
+    "retake": "Light the plate evenly: a lamp or window straight above or behind the camera, further away, with no other lamp to one side.",
+    "severity": "block",
+    "value": 5.77669042846137,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > gradientStrong 1`] = `
+[
+  {
+    "code": "crushed-shadows",
+    "message": "The black reference (nubs 6, 7, 8) reads pure black (0): the shadows are crushed, so dark colours cannot be told apart.",
+    "nubs": [
+      5,
+      6,
+      7,
+    ],
+    "retake": "Retake with more light or a higher exposure so the black nub reads very dark grey rather than 0.",
+    "severity": "warn",
+  },
+  {
+    "code": "reference-fallback",
+    "message": "Row 1 cannot use both black and white reference nubs (white reference is not clearly brighter than black); it is normalized by black reference nub only (offset, no brightness scale) instead, which is less accurate.",
+    "nubs": [
+      0,
+      7,
+    ],
+    "retake": "Make sure the black and white reference nubs are in frame, lit like the others and not marked missing; or include a white paper in the photo and click it.",
+    "severity": "warn",
+  },
+  {
+    "code": "low-contrast",
+    "message": "The white band is not clearly brighter than the black band on nub 7.",
+    "nubs": [
+      6,
+    ],
+    "retake": "Retake with brighter, even light and the exposure set so the white nub is light grey.",
+    "severity": "warn",
+  },
+  {
+    "code": "lighting-gradient",
+    "message": "The light across the plate varies 5.5 times between the brightest and darkest nub (nubs 4, 5, 6 are the dark end), more than the per-nub correction can cancel.",
+    "nubs": [
+      3,
+      4,
+      5,
+    ],
+    "retake": "Light the plate evenly: a lamp or window straight above or behind the camera, further away, with no other lamp to one side.",
+    "severity": "block",
+    "value": 5.523297470107627,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > liftedBlack 1`] = `
+[
+  {
+    "code": "processing",
+    "message": "The black reference reads 14% as bright as the white one (normally about 3%). That points to HDR, night mode or auto-brightening flattening the photo, or to a glare or reflection on the black.",
+    "nubs": [],
+    "retake": "Turn off HDR, Night mode, Live Photo and any filters and take a plain JPEG; keep the light off the front of the nubs.",
+    "severity": "warn",
+    "value": 0.1357896141431363,
+  },
+  {
+    "code": "glare",
+    "message": "Glare or a reflection lights the black band of nubs 2, 3, 4, 5, 6, 7; those nubs fall back to the row references.",
+    "nubs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+    ],
+    "retake": "Retake with the light higher or to the side and the camera a little above the plate, so no lamp or window reflects off the nubs.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > liftedBlackHeavy 1`] = `
+[
+  {
+    "code": "reference-fallback",
+    "message": "Row 1 cannot use both black and white reference nubs (black reference is not dark); it is normalized by white reference nub only (one point) instead, which is less accurate.",
+    "nubs": [
+      0,
+      7,
+    ],
+    "retake": "Make sure the black and white reference nubs are in frame, lit like the others and not marked missing; or include a white paper in the photo and click it.",
+    "severity": "warn",
+  },
+  {
+    "code": "processing",
+    "message": "The black reference reads 41% as bright as the white one (normally about 3%). That points to HDR, night mode or auto-brightening flattening the photo, or to a glare or reflection on the black.",
+    "nubs": [],
+    "retake": "Turn off HDR, Night mode, Live Photo and any filters and take a plain JPEG; keep the light off the front of the nubs.",
+    "severity": "block",
+    "value": 0.4050607168446079,
+  },
+  {
+    "code": "glare",
+    "message": "Glare or a reflection lights the black band of nubs 2, 3, 4, 5, 6, 7; those nubs fall back to the row references.",
+    "nubs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+    ],
+    "retake": "Retake with the light higher or to the side and the camera a little above the plate, so no lamp or window reflects off the nubs.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > lowRes 1`] = `
+[
+  {
+    "code": "low-resolution",
+    "message": "Each nub is only about 34 px across (the smallest sample box holds 75 pixels), too few for a steady reading.",
+    "nubs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+    ],
+    "retake": "Move the camera closer or zoom in so the plate fills the frame, and use the full resolution of the camera.",
+    "severity": "warn",
+    "value": 1.3714285714285714,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > lowResMid 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > missingBoth 1`] = `
+[
+  {
+    "code": "no-reference",
+    "message": "No usable black or white reference in at least one row, and no paper marked, so the colours cannot be scaled.",
+    "nubs": [],
+    "retake": "Retake with the reference nubs in frame and lit like the others, or put a white sheet of paper in the photo and click it.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > missingBothPaper 1`] = `
+[
+  {
+    "code": "reference-fallback",
+    "message": "Row 1 cannot use both black and white reference nubs (); it is normalized by white paper instead, which is less accurate.",
+    "nubs": [],
+    "retake": "Make sure the black and white reference nubs are in frame, lit like the others and not marked missing; or include a white paper in the photo and click it.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > noisy 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > noisyOld 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > paperOutside 1`] = `
+[
+  {
+    "code": "cut-off",
+    "message": "The white paper patch reaches past the edge of the photo.",
+    "nubs": [],
+    "retake": "Click a spot of the paper that is well inside the photo.",
+    "severity": "warn",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > smallRow 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > tint 1`] = `
+[
+  {
+    "code": "white-balance",
+    "message": "The white reference looks strongly orange or yellow (its strongest channel is 4.0 times its weakest, a neutral white would be near 1), so the colour cast is heavy.",
+    "nubs": [],
+    "retake": "Retake under white daylight-type light (a warm or coloured lamp or a coloured wall nearby causes this), or set the phone white balance by tapping the white nub or the paper.",
+    "severity": "block",
+    "value": 4.008833568050239,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > tintHeavy 1`] = `
+[
+  {
+    "code": "white-balance",
+    "message": "The white reference looks strongly orange or yellow (its strongest channel is 5.9 times its weakest, a neutral white would be near 1), so the colour cast is heavy.",
+    "nubs": [],
+    "retake": "Retake under white daylight-type light (a warm or coloured lamp or a coloured wall nearby causes this), or set the phone white balance by tapping the white nub or the paper.",
+    "severity": "block",
+    "value": 5.908317023678826,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > twoRows 1`] = `
+[
+  {
+    "code": "no-reference",
+    "message": "No usable black or white reference in at least one row, and no paper marked, so the colours cannot be scaled.",
+    "nubs": [],
+    "retake": "Retake with the reference nubs in frame and lit like the others, or put a white sheet of paper in the photo and click it.",
+    "severity": "block",
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > uneven 1`] = `
+[
+  {
+    "code": "uneven-light",
+    "message": "The white band is unevenly lit (more than 4% lighter at one end) on nub 4: a shadow edge or a strong light gradient crosses them; those nubs fall back to the row references.",
+    "nubs": [
+      3,
+    ],
+    "retake": "Retake with soft, even light from above the camera (no hard shadows, no lamp close to one side).",
+    "severity": "warn",
+    "value": 0.16666666666666666,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > unevenMany 1`] = `
+[
+  {
+    "code": "uneven-light",
+    "message": "The white band is unevenly lit (more than 4% lighter at one end) on nubs 2, 3, 4, 5, 6, 7: a shadow edge or a strong light gradient crosses them; those nubs fall back to the row references.",
+    "nubs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+    ],
+    "retake": "Retake with soft, even light from above the camera (no hard shadows, no lamp close to one side).",
+    "severity": "block",
+    "value": 1,
+  },
+  {
+    "code": "lighting-gradient",
+    "message": "The light changes strongly with height on the white nub (51% between its white band and its colour wall), more than the vertical correction can fix.",
+    "nubs": [
+      7,
+    ],
+    "retake": "Light the plate from straight above the camera so the top and bottom of the nubs get the same light; avoid a low lamp in front.",
+    "severity": "warn",
+    "value": 0.5061719416220019,
+  },
+]
+`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > unmarked 1`] = `[]`;
+
+exports[`photoQuality snapshot (pins the pre-refactor behaviour) > whiteOnly 1`] = `[]`;
