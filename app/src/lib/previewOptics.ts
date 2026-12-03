@@ -132,7 +132,7 @@ export function setHasTranslucent(
 export interface TransmissiveParams {
   transmission: number;
   thickness: number;
-  /** linear RGB, hue of the transmitted light (normalised so its largest channel is 1) */
+  /** linear RGB, the transmittance itself (so tinted translucent filaments keep their body colour and darken what is behind) */
   attenuationColor: RGB;
   attenuationDistance: number;
   roughness: number;
@@ -142,17 +142,16 @@ export interface TransmissiveParams {
 /**
  * Map optics to material parameters. `transmission` carries the overall fraction of light passing
  * (the rest is shown as the diffuse body colour, which gives the milky look of scattering plastics);
- * the attenuation colour only adds the per-channel hue, and with attenuationDistance equal to the
- * thickness the colour is applied exactly once. FDM surfaces are never glossy: roughness rises with haze.
+ * the attenuation colour is the per-channel transmittance, and with attenuationDistance equal to the
+ * thickness the colour is applied exactly once. FDM surfaces are never glossy: roughness rises with haze (slightly frosted, not blurred).
  */
 export function transmissiveParams(o: PreviewOptics): TransmissiveParams {
-  const peak = Math.max(...o.transmittance, 1e-6);
   return {
     transmission: Math.min(1, o.meanTransmittance),
     thickness: o.thickness,
-    attenuationColor: o.transmittance.map((t) => t / peak) as RGB,
+    attenuationColor: [...o.transmittance] as RGB,
     attenuationDistance: o.thickness,
-    roughness: 0.3 + 0.4 * o.haze,
+    roughness: 0.12 + 0.25 * o.haze,
     ior: 1.45,
   };
 }
