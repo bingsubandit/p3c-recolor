@@ -68,6 +68,8 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
 - `PIN_LAYOUT=pairs` (a K and a W pin in every gap) still works but fits only 7 units a piece with 3.0 mm pins; it is a comparison variant only.
 - Generator `project/calibration/generators/calplate_v3_make.py` (env `PINW`, default 3.0), app `app/src/lib/calibration/v3/plate.ts`. Run `tools/check_3mf.py` on the 3mf: OK, no warnings.
 
+- **No unused filament entries (Dec 3).** The P3C template carries 24 filament slots; the plate generator filled 15 mixed slots and left slots 21-24 empty (is_mixed 0, so Bambu listed them as four extra base filaments next to C, M, Y, K, W). `calplate_v3_make.py` now cuts every per-filament setting (`filament_*`, fan/temperature arrays, `flush_volumes_matrix`, `filament_self_index`, ...) to 5 + the mixed slots its parts use (20 for this plate), and `planSlots` in `export3mf` gets only the extruders the model uses. The 5 physical slots stay in app exports because they are the AMS loading map (slot 1-5 = the user's C, M, Y, K, W spools) and mixed components refer to them by number. `tools/check_3mf.py` warns on any slot that no volume, painted face or used mixed slot references; it must print no warnings.
+
 ## Our own mistakes worth remembering
 
 - **Test prints too big.** The first sub-layer test was 41 g of solid columns. Keep tests minimal: only what the measurement needs, normal infill unless the optics need solid, and no redundant references.

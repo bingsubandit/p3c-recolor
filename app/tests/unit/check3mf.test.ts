@@ -48,6 +48,11 @@ function boxObject(
 /** A 3mf with one build object made of the given boxes (as components of one object when there are several). */
 async function make3mf(
   boxes: [[number, number, number], [number, number, number]][],
+  filaments?: {
+    n: number;
+    mixed?: Record<number, string>;
+    extruders: number[];
+  },
 ): Promise<Uint8Array> {
   const meshes = boxes.map((b, i) => boxObject(i + 1, b[0], b[1])).join('');
   const obj =
@@ -64,6 +69,29 @@ async function make3mf(
     '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
   );
   zip.file('3D/3dmodel.model', model);
+  if (filaments) {
+    const { n, mixed = {}, extruders } = filaments;
+    const col = (f: (j: number) => string) =>
+      Array.from({ length: n }, (_, j) => f(j + 1));
+    zip.file(
+      'Metadata/project_settings.config',
+      JSON.stringify({
+        filament_colour: col(() => '#FFFFFF'),
+        filament_is_mixed: col((j) => (mixed[j] ? '1' : '0')),
+        filament_mixed_components: col((j) => mixed[j] ?? ''),
+      }),
+    );
+    const parts = boxes
+      .map(
+        (_, i) =>
+          `<part id="${i + 1}" subtype="normal_part"><metadata key="extruder" value="${extruders[i]}"/></part>`,
+      )
+      .join('');
+    zip.file(
+      'Metadata/model_settings.config',
+      `<config><object id="${boxes.length === 1 ? 1 : 100}">${parts}</object></config>`,
+    );
+  }
   return zip.generateAsync({ type: 'uint8array' });
 }
 
@@ -139,5 +167,41 @@ describe.skipIf(!hasPython())('check_3mf.py: too long to photograph', () => {
       ]),
     );
     expect(touching).toMatch(/x extent 200 mm > 130 mm/);
+  });
+});
+
+describe.skipIf(!hasPython())('check_3mf.py: unused filament slots', () => {
+  const two: [[number, number, number], [number, number, number]][] = [
+    [
+      [0, 0, 0],
+      [10, 10, 5],
+    ],
+    [
+      [20, 0, 0],
+      [30, 10, 5],
+    ],
+  ];
+
+  it('is silent when every physical and mixed slot is used (components count as used)', async () => {
+    const out = check3mf(
+      await make3mf(two, { n: 4, mixed: { 4: '1,2' }, extruders: [3, 4] }),
+    );
+    expect(out).toMatch(/^OK/);
+    expect(out).not.toMatch(/WARNING/);
+  });
+
+  it('warns about an unused mixed slot and an unused physical slot', async () => {
+    const out = check3mf(
+      await make3mf(two, {
+        n: 5,
+        mixed: { 4: '1,2', 5: '1,3' },
+        extruders: [1, 2],
+      }),
+    );
+    expect(out).toMatch(/^OK/);
+    expect(out).toMatch(/mixed filament slot 4 \(of 5\) is not used/);
+    expect(out).toMatch(/mixed filament slot 5 \(of 5\) is not used/);
+    expect(out).toMatch(/non-mixed filament slot 3 \(of 5\) is not used/);
+    expect(out).not.toMatch(/slot 1 /);
   });
 });

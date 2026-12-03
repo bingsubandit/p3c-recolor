@@ -22,7 +22,13 @@ close up" (docs/bambu-studio-notes.md, test-print design checklist). The extent 
 object are grouped into pieces of parts whose footprints (x, y bounding boxes) overlap or touch, and each piece is
 measured, so a plate of several separate pieces printed as one object is not flagged for the distance between its
 pieces, while one long row on one base is.
+
+Also a warning for every filament slot (physical or mixed) of Metadata/project_settings.config that no volume uses: a
+slot is used when a volume's extruder (its part, else its object, else 1) or a painted triangle's state names it, or
+when a used mixed slot lists it as a component. The slicer shows every entry, so unused ones only confuse.
 """
+
+import json
 
 import re, sys, zipfile, collections
 import xml.etree.ElementTree as ET
@@ -128,6 +134,93 @@ def length_warnings(oid, footprints):
     return out
 
 
+def paint_states(code):
+    """Leaf states (> 0) of a Bambu paint_color string (nibbles stored reversed; see app/src/lib/threemf/paint.ts)."""
+    pos = len(code) - 1
+    states = set()
+
+    def nib():
+        nonlocal pos
+        v = int(code[pos], 16)
+        pos -= 1
+        return v
+
+    def node():
+        c = nib()
+        sides = c & 3
+        if sides == 0:
+            if (c & 12) == 12:
+                n, k = nib(), 0
+                while n == 15:
+                    k += 1
+                    n = nib()
+                states.add(n + 15 * k + 3)
+            elif c >> 2:
+                states.add(c >> 2)
+        else:
+            for _ in range(sides + 1):
+                node()
+
+    try:
+        node()
+    except (ValueError, IndexError):
+        pass
+    return states
+
+
+def filament_warnings(z, names, models, main, meshes_of):
+    """Warn about filament slots in project_settings.config that no volume references."""
+    if "Metadata/project_settings.config" not in names:
+        return []
+    try:
+        ps = json.loads(z.read("Metadata/project_settings.config"))
+        n = len(ps["filament_colour"])
+    except (ValueError, KeyError, TypeError):
+        return []
+    mixed = ps.get("filament_is_mixed") or ["0"] * n
+    comps = ps.get("filament_mixed_components") or [""] * n
+    ms_obj = {}  # object id -> (object extruder or None, {part id: extruder})
+    if "Metadata/model_settings.config" in names:
+        ms = ET.fromstring(z.read("Metadata/model_settings.config"))
+        for o in ms.iterfind("object"):
+            ext = None
+            for m in o.iterfind("metadata"):
+                if m.get("key") == "extruder":
+                    ext = int(m.get("value"))
+            parts = {}
+            for p in o.iterfind("part"):
+                for m in p.iterfind("metadata"):
+                    if m.get("key") == "extruder":
+                        parts[p.get("id")] = int(m.get("value"))
+            ms_obj[o.get("id")] = (ext, parts)
+    used = set()
+    for o in main.iterfind("m:resources/m:object", NS):
+        oid = o.get("id")
+        oext, pext = ms_obj.get(oid, (None, {}))
+        cs = o.findall("m:components/m:component", NS)
+        vols = [(c.get(P) or "/3D/3dmodel.model", c.get("objectid")) for c in cs] or [
+            ("/3D/3dmodel.model", oid)
+        ]
+        for f, cid in vols:
+            used.add(pext.get(cid, oext if oext is not None else 1))
+            used |= meshes_of.get((f, cid), set())
+    for _ in range(n):  # a used mixed slot uses its components
+        for j in sorted(used):
+            if 1 <= j <= n and j - 1 < len(mixed) and mixed[j - 1] == "1":
+                used |= {int(x) for x in comps[j - 1].split(",") if x.strip()}
+    out = []
+    for j in range(1, n + 1):
+        if j not in used:
+            kind = (
+                "mixed" if j - 1 < len(mixed) and mixed[j - 1] == "1" else "non-mixed"
+            )
+            out.append(
+                f"{kind} filament slot {j} (of {n}) is not used by any part or painted face"
+                f" (project_settings.config lists it)"
+            )
+    return out
+
+
 def check(path):
     errs = []
     warnings = []
@@ -149,6 +242,7 @@ def check(path):
                 f"object id {i} defined in several files {fs} (Bambu will mix them up)"
             )
     meshes = {}
+    painted = {}  # (file, object id) -> paint states used by its triangles
     for (f, i), o in objs.items():
         m = o.find("m:mesh", NS)
         if m is None:
@@ -161,6 +255,11 @@ def check(path):
             tuple(int(t.get(k)) for k in ("v1", "v2", "v3"))
             for t in m.iterfind("m:triangles/m:triangle", NS)
         ]
+        st = set()
+        for t in m.iterfind("m:triangles/m:triangle", NS):
+            if t.get("paint_color"):
+                st |= paint_states(t.get("paint_color"))
+        painted[(f, i)] = st
         e, vol = mesh_errors(V, T)
         errs += [f"{f} object {i}: {x}" for x in e]
         meshes[(f, i)] = (V, T)
@@ -278,6 +377,7 @@ def check(path):
             v = {m.get("key"): m.get("value") for m in mi.iterfind("metadata")}
             if v.get("object_id") not in main_ids:
                 errs.append(f"plate instance -> missing object {v.get('object_id')}")
+    warnings += filament_warnings(z, names, models, main, painted)
     return errs, report, warnings
 
 

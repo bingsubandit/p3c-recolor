@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import type { ColorAssignment } from '../types';
-import { exportP3C } from './export';
+import { exportP3C, planSlots } from './export';
 import { load } from './load';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -221,4 +221,28 @@ describe.skipIf(!HAS_SLUG)('export', () => {
       ),
     ).toEqual([]);
   }, 60000);
+});
+
+describe('planSlots: only used extruders get slots', () => {
+  const asg = (ext: number, slots: number[], ratios: number[]) =>
+    ({
+      sourceExtruder: ext,
+      recipe: { slots, ratios },
+      previewHex: '#808080',
+    }) as unknown as ColorAssignment;
+  it('gives no mixed slot to an extruder the model does not use', () => {
+    const list = [
+      asg(1, [1, 2], [0.5, 0.5]),
+      asg(2, [1, 3], [0.9, 0.1]),
+      asg(3, [4], [1]),
+    ];
+    const all = planSlots(list, 5);
+    expect(all.mixed).toHaveLength(2);
+    const plan = planSlots(list, 5, [2, 3]);
+    expect(plan.mixed).toHaveLength(1);
+    expect(plan.total).toBe(6);
+    expect(plan.map.get(2)).toBe(6);
+    expect(plan.map.get(3)).toBe(4);
+    expect(plan.map.has(1)).toBe(false);
+  });
 });
