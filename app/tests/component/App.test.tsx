@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import JSZip from 'jszip';
 import {
@@ -197,19 +191,18 @@ describe('painted 3mf', () => {
     expect(screen.queryByRole('button', { name: 'No cap' })).toBeNull();
   });
 
-  it('Re-optimize all keeps the palette; Close model returns to the drop zone', async () => {
+  it('Re-optimize all keeps the palette; Clear model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Re-optimize all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
-    await user.click(screen.getByRole('button', { name: 'Close model' }));
+    await user.click(screen.getByRole('button', { name: 'Clear model' }));
     expect(screen.getByText(/Drop a painted \.3mf/)).toBeInTheDocument();
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 
-  it('merge / swap need two ticked rows', async () => {
+  it('merge needs two ticked rows', async () => {
     const { user, container } = await loadPainted();
     const merge = screen.getByRole('button', { name: 'Merge selected' });
-    const swap = screen.getByRole('button', { name: 'Swap recipes' });
     expect(merge).toBeDisabled();
     const boxes =
       container.querySelectorAll<HTMLInputElement>('.palette input.sel');
@@ -217,7 +210,6 @@ describe('painted 3mf', () => {
     expect(merge).toBeDisabled();
     await user.click(boxes[1]);
     expect(merge).toBeEnabled();
-    expect(swap).toBeEnabled();
     await user.click(merge);
     expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
     expect(
@@ -229,18 +221,14 @@ describe('painted 3mf', () => {
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
   });
 
-  it('opens the palette strip dialog from Print check', async () => {
-    const { user } = await loadPainted();
-    await user.click(screen.getByText('Print check'));
-    await user.click(
-      screen.getByRole('button', { name: 'Print palette strip' }),
-    );
-    const dlg = screen.getByRole('dialog', { name: 'Palette strip legend' });
-    expect(within(dlg).getByText(/nubs on a/)).toBeInTheDocument();
-    await user.click(within(dlg).getByRole('button', { name: 'Close' }));
+  it('has no separate palette strip button; the swatch flow is the project print', async () => {
+    await loadPainted();
     expect(
-      screen.queryByRole('dialog', { name: 'Palette strip legend' }),
+      screen.queryByRole('button', { name: 'Print palette strip' }),
     ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Print a swatch of this model/ }),
+    ).toBeInTheDocument();
   });
 
   it('exports a valid P3C 3mf download', async () => {
@@ -260,7 +248,7 @@ describe('painted 3mf', () => {
 
   it('loading a second model replaces the first', async () => {
     const { user, container } = await loadPainted();
-    await user.click(screen.getByRole('button', { name: 'Close model' }));
+    await user.click(screen.getByRole('button', { name: 'Clear model' }));
     await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
     expect(
       await screen.findByRole('button', {

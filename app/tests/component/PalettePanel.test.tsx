@@ -109,6 +109,8 @@ describe('PalettePanel', () => {
     await user.click(container.querySelector('.rowhead')!);
     expect(container.querySelector('.row.open')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Lock recipe' }));
+    // the lock icon button sits in the row head and does not toggle the row
+    expect(container.querySelector('.row.open')).not.toBeNull();
     expect(h.onLock).toHaveBeenCalledWith(1);
     await user.click(screen.getByRole('button', { name: 'Unmerge (2)' }));
     expect(h.onUnmerge).toHaveBeenCalledWith(1);
@@ -123,7 +125,9 @@ describe('PalettePanel', () => {
     expect(
       screen.getByRole('button', { name: 'Unlock recipe' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('locked')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Unlock recipe' }),
+    ).toHaveAttribute('aria-pressed', 'true');
     // clicking the head again collapses
     await user.click(container.querySelector('.rowhead')!);
     expect(container.querySelector('.row.open')).toBeNull();
@@ -195,4 +199,76 @@ describe('PalettePanel', () => {
       within(badges as HTMLElement).getByText('corrected'),
     ).toBeInTheDocument();
   });
+
+  it('hover reports the row to highlight; click selects it (sticky) and toggles it', async () => {
+    const user = userEvent.setup();
+    const onHover = vi.fn();
+    const onActive = vi.fn();
+    const { container } = setup2([row(), row({ id: 2, members: [2] })], {
+      onHover,
+      onActive,
+    });
+    const rows = container.querySelectorAll('.row');
+    await user.hover(rows[1]);
+    expect(onHover).toHaveBeenLastCalledWith(2);
+    await user.unhover(rows[1]);
+    expect(onHover).toHaveBeenLastCalledWith(null);
+    await user.click(rows[0].querySelector('.rowhead')!);
+    expect(onActive).toHaveBeenCalledWith(1);
+  });
+
+  it('marks the active row and hidden rows', () => {
+    const { container } = setup2([row(), row({ id: 2, members: [2] })], {
+      active: 2,
+      hidden: [1],
+    });
+    const rows = container.querySelectorAll('.row');
+    expect(rows[1].className).toContain('active');
+    expect(rows[0].className).toContain('hid');
+    expect(screen.getByRole('button', { name: 'Show color' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Hide color' }),
+    ).toBeInTheDocument();
+  });
+
+  it('the eye toggles hiding without opening the row; eye and lock are right-aligned buttons', async () => {
+    const user = userEvent.setup();
+    const onToggleHidden = vi.fn();
+    const { container } = setup2([row()], { onToggleHidden });
+    await user.click(screen.getByRole('button', { name: 'Hide color' }));
+    expect(onToggleHidden).toHaveBeenCalledWith(1);
+    expect(container.querySelector('.row.open')).toBeNull();
+    const btns = container.querySelectorAll('.rowhead > .rowbtns > button');
+    expect([...btns].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Hide color',
+      'Lock recipe',
+    ]);
+  });
+
+  it('has no swap option', () => {
+    setup([row()]);
+    expect(screen.queryByText(/swap/i)).toBeNull();
+  });
 });
+
+function setup2(
+  rows: Row[],
+  extra: Partial<React.ComponentProps<typeof PalettePanel>>,
+) {
+  return render(
+    <PalettePanel
+      rows={rows}
+      params={DEFAULT_PARAMS}
+      selected={[]}
+      onSelect={vi.fn()}
+      onPick={vi.fn()}
+      onTarget={vi.fn()}
+      onLock={vi.fn()}
+      onUnmerge={vi.fn()}
+      {...extra}
+    />,
+  );
+}

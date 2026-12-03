@@ -6,5 +6,6 @@ import { clearAll } from '../../src/lib/corrections';
 afterEach(() => {
   cleanup();
   clearAll();
+  localStorage.clear();
   vi.restoreAllMocks();
 });

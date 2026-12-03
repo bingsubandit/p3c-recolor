@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
   useMemo,
@@ -11,7 +12,7 @@ import { PalettePanel, type Row } from './components/PalettePanel';
 import { Section } from './components/Section';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
-import { StripDialog } from './components/StripDialog';
+import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
 import * as Sets from './lib/sets';
 import * as Cal from './lib/calibration/store';
@@ -28,7 +29,6 @@ import {
   solve,
   summarize,
   surfaceAreas,
-  swapRecipes,
   toggleLock,
   unmerge,
   type PaletteState,
@@ -59,6 +59,21 @@ import {
   type OptimizerParams,
 } from './lib/optimizer';
 import type { ColorAssignment, LoadedModel } from './lib/types';
+import { createAutosaver } from './lib/state/autosave';
+import {
+  PANEL_DEFAULT,
+  PANEL_MAX,
+  PANEL_MIN,
+  clampPanel,
+  clearProject,
+  loadProjectFiles,
+  loadSession,
+  saveProjectFiles,
+  saveSession,
+  type ProjectState,
+  type SessionState,
+  type StoredFile,
+} from './lib/state/session';
 
 const areasOf = (m: LoadedModel) =>
   surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
@@ -83,6 +98,7 @@ function initPalette(
   };
 }
 
+const toFile = (f: StoredFile) => new File([f.data], f.name);
 const ACCEPT = '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.png,.jpg,.jpeg,.webp,.bmp';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 
@@ -101,7 +117,16 @@ export default function App() {
   const [name, setName] = useState('model');
   const [pal, setPal] = useState<PaletteState>(() => emptyState([], {}));
   const [selected, setSelected] = useState<number[]>([]);
-  const [showStrip, setShowStrip] = useState(false);
+  const [hidden, setHidden] = useState<number[]>([]);
+  const [active, setActive] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [panelWidth, setPanelWidth] = useState(PANEL_DEFAULT);
+  // false until the stored session has been applied: nothing is autosaved before that
+  const [hydrated, setHydrated] = useState(false);
+  /** stored project state applied by the next setLoaded (restore on load) */
+  const restoreRef = useRef<ProjectState | null>(null);
+  /** the current model's files are in the project store (false for the ?stub model) */
+  const hasStoredModel = useRef(false);
   const [info, setInfo] = useState<string | null>(null);
   const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion);
   const corrFile = useRef<HTMLInputElement>(null);
@@ -147,11 +172,36 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const setLoaded = useCallback((m: LoadedModel, n: string) => {
+    const saved = restoreRef.current;
+    restoreRef.current = null;
     setModel(m);
-    setName(n.replace(/\.\w+$/i, ''));
-    setPal(initPalette(m, DEFAULT_PARAMS));
     setSelected([]);
-    setParams(DEFAULT_PARAMS);
+    const same =
+      saved &&
+      m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
+      m.usedExtruders.every((e) => saved.palette.targets[e] !== undefined);
+    if (saved && same) {
+      setName(saved.name);
+      setParams(saved.params);
+      // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
+      const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
+      setPal(
+        complete
+          ? saved.palette
+          : {
+              ...saved.palette,
+              recipes: solve(saved.palette, areasOf(m), saved.params).recipes,
+            },
+      );
+      setHidden(saved.hidden);
+      setActive(saved.active);
+    } else {
+      setName(n.replace(/\.\w+$/i, ''));
+      setPal(initPalette(m, DEFAULT_PARAMS));
+      setParams(DEFAULT_PARAMS);
+      setHidden([]);
+      setActive(null);
+    }
   }, []);
 
   const openBytes = useCallback(
@@ -160,8 +210,11 @@ export default function App() {
       setError(null);
       try {
         setLoaded(await load(bytes), n);
+        return true;
       } catch (e) {
+        restoreRef.current = null;
         setError(`Could not load model: ${(e as Error).message}`);
+        return false;
       } finally {
         setBusy(false);
       }
@@ -212,7 +265,10 @@ export default function App() {
       if (threemf) {
         setSource(null);
         setTexInfo(null);
-        await openBytes(await threemf.arrayBuffer(), threemf.name);
+        const data = await threemf.arrayBuffer();
+        hasStoredModel.current = true; // before the load: its state change schedules the first autosave
+        if (await openBytes(data, threemf.name))
+          void saveProjectFiles([{ name: threemf.name, data }]);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -234,12 +290,16 @@ export default function App() {
           })),
         );
         const src = await loadSource(inputs);
-        const p = {
+        const p = restoreRef.current?.tex ?? {
           sizeMm: DEFAULT_CONVERT.sizeMm,
           paletteSize: DEFAULT_CONVERT.paletteSize,
         };
         setSource(src);
         setTex(p);
+        hasStoredModel.current = true;
+        void saveProjectFiles(
+          inputs.map((f) => ({ name: f.name, data: f.data.slice().buffer })),
+        );
         await runTextured(src, p, main.name);
       } catch (e) {
         setError(`Could not load model: ${(e as Error).message}`);
@@ -259,13 +319,15 @@ export default function App() {
       );
       const ct = res.headers.get('content-type') ?? '';
       if (!res.ok || ct.includes('text/html')) throw new Error('not found');
-      await openBytes(await res.arrayBuffer(), 'painted_cube.3mf');
+      await openFiles([
+        new File([await res.arrayBuffer()], 'painted_cube.3mf'),
+      ]);
     } catch {
       setError(
         'No bundled example found (public/examples/painted_cube.3mf). Drop your own .3mf instead.',
       );
     }
-  }, [openBytes]);
+  }, [openFiles]);
 
   // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
   // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
@@ -284,14 +346,75 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tex.sizeMm, tex.paletteSize]);
 
+  // Startup: restore the printer setup, then the stored session (view prefs, and the last model with its
+  // per-project state). Anything unreadable falls back to a clean start; autosave starts afterwards.
+  const started = useRef(false);
   useEffect(() => {
-    void Sets.restoreSetup();
-  }, []);
+    if (started.current) return;
+    started.current = true;
+    void (async () => {
+      await Sets.restoreSetup();
+      const stub = new URLSearchParams(location.search).has('stub');
+      const sess = loadSession();
+      setPanelWidth(sess.prefs.panelWidth);
+      setMode(sess.prefs.mode);
+      setTransparencyPick(sess.prefs.transparency);
+      if (stub) setLoaded(makeStubModel(), 'stub_model.3mf');
+      else if (sess.project) {
+        const files = await loadProjectFiles();
+        if (files) {
+          restoreRef.current = sess.project;
+          await openFiles(files.map(toFile));
+          restoreRef.current = null;
+        }
+      }
+      setHydrated(true);
+    })();
+  }, [setLoaded, openFiles]);
 
+  /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
+  const snapshot = (): SessionState => ({
+    v: 1,
+    prefs: { panelWidth, mode, transparency: transparencyPick },
+    project:
+      model && hasStoredModel.current
+        ? {
+            name,
+            palette: pal,
+            params,
+            tex: source ? tex : null,
+            hidden,
+            active,
+          }
+        : null,
+  });
+  const saver = useMemo(() => createAutosaver<SessionState>(saveSession), []);
   useEffect(() => {
-    if (new URLSearchParams(location.search).has('stub'))
-      setLoaded(makeStubModel(), 'stub_model.3mf');
-  }, [setLoaded]);
+    if (hydrated) saver.schedule(snapshot());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hydrated,
+    panelWidth,
+    mode,
+    transparencyPick,
+    model,
+    name,
+    pal,
+    params,
+    tex,
+    source,
+    hidden,
+    active,
+  ]);
+  useEffect(() => {
+    const flush = () => void saver.flush();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, [saver]);
 
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
   const stale = Object.values(pal.recipes).some((r) => !hasRecipe(r));
@@ -364,6 +487,45 @@ export default function App() {
     [rowList],
   );
   const swatch = useSwatchPlan(swatchColors, tableEpoch);
+  const hiddenExtruders = useMemo(
+    () => groups.filter((g) => hidden.includes(g.id)).flatMap((g) => g.members),
+    [groups, hidden],
+  );
+  // hover wins over the sticky selection while the pointer is on a row
+  const highlightId = hover ?? active;
+  const highlight = useMemo(
+    () => groups.find((g) => g.id === highlightId)?.members ?? null,
+    [groups, highlightId],
+  );
+  // merges / unmerges change group ids: drop stored ids that are no longer rows
+  useEffect(() => {
+    if (!model) return;
+    const ids = new Set(groups.map((g) => g.id));
+    setHidden((h) =>
+      h.every((x) => ids.has(x)) ? h : h.filter((x) => ids.has(x)),
+    );
+    setActive((a) => (a === null || ids.has(a) ? a : null));
+  }, [groups, model]);
+  const toggleHidden = (id: number) =>
+    setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+  const clearModel = () => {
+    texSeq.current++;
+    saver.cancel();
+    hasStoredModel.current = false;
+    restoreRef.current = null;
+    setModel(null);
+    setPal(emptyState([], {}));
+    setSelected([]);
+    setHidden([]);
+    setActive(null);
+    setHover(null);
+    setSource(null);
+    setTexInfo(null);
+    setProcessing(false);
+    setError(null);
+    setInfo(null);
+    void clearProject();
+  };
   const select = (id: number) =>
     setSelected((s) =>
       s.includes(id) ? s.filter((x) => x !== id) : [...s.slice(-1), id],
@@ -403,7 +565,7 @@ export default function App() {
         </span>
         {usingStub && <span className="stubnote">stub 3mf I/O</span>}
       </header>
-      <main>
+      <main style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}>
         <section className="stage">
           {model ? (
             <>
@@ -413,6 +575,12 @@ export default function App() {
                 assignments={assignments}
                 optics={optics}
                 transparency={transparency}
+                hidden={hiddenExtruders}
+                highlight={highlight}
+                onPickRegion={(e) => {
+                  const g = groups.find((x) => x.members.includes(e));
+                  if (g) setActive(g.id);
+                }}
               />
               {processing && <div className="processing">Processing…</div>}
               <div className="toggle">
@@ -485,6 +653,13 @@ export default function App() {
             }}
           />
         </section>
+        <Splitter
+          value={panelWidth}
+          min={PANEL_MIN}
+          max={PANEL_MAX}
+          onChange={(w) => setPanelWidth(clampPanel(w))}
+          onReset={() => setPanelWidth(PANEL_DEFAULT)}
+        />
         <aside>
           {error && <div className="error">{error}</div>}
           {!model && <PrinterSetup />}
@@ -516,6 +691,11 @@ export default function App() {
                     apply({ ...n, recipes });
                   }}
                   onLock={(id) => setPal(toggleLock(pal, groups, id))}
+                  hidden={hidden}
+                  active={active}
+                  onActive={setActive}
+                  onHover={setHover}
+                  onToggleHidden={toggleHidden}
                   onUnmerge={(id) => {
                     setSelected([]);
                     setPal(unmerge(pal, groups, id));
@@ -532,22 +712,12 @@ export default function App() {
                   >
                     Merge selected
                   </button>
-                  <button
-                    className="ghost small"
-                    disabled={selected.length !== 2}
-                    onClick={() => {
-                      setPal(
-                        swapRecipes(pal, groups, selected[0], selected[1]),
-                      );
-                      setSelected([]);
-                    }}
-                  >
-                    Swap recipes
-                  </button>
                 </div>
                 <p className="note">
-                  Tick two rows to merge them or swap their recipes. Click a row
-                  for alternatives, lock and print adjustment.
+                  Hover a row to find it on the print, click it for alternatives
+                  and "Adjust to print". Tick two rows to merge them. The eye
+                  hides a color in the viewer; the lock keeps Re-optimize away
+                  from it.
                 </p>
               </Section>
               <Section
@@ -729,17 +899,10 @@ export default function App() {
                     <button onClick={reoptimizeAll}>Re-optimize all</button>
                     <button
                       className="ghost"
-                      onClick={() => {
-                        texSeq.current++;
-                        setModel(null);
-                        setPal(emptyState([], {}));
-                        setSelected([]);
-                        setSource(null);
-                        setTexInfo(null);
-                        setProcessing(false);
-                      }}
+                      onClick={clearModel}
+                      title="Remove the model and its colors, locks and hidden rows. Printer setup and calibration are kept."
                     >
-                      Close model
+                      Clear model
                     </button>
                   </div>
                   <p className="note">Locked colors are skipped.</p>
@@ -749,11 +912,8 @@ export default function App() {
                 title="Print check"
                 aside={Corr.count() ? `${Corr.count()} corrected` : undefined}
               >
-                <button className="ghost" onClick={() => setShowStrip(true)}>
-                  Print palette strip
-                </button>
                 <p className="note">
-                  Print a small strip with one nub per recipe, compare it with
+                  Print a swatch of this model's colors (below), compare it with
                   the preview, then use "Adjust to print" in a color row to
                   record what you actually see. Re-optimize then compensates.
                 </p>
@@ -872,13 +1032,6 @@ export default function App() {
         <CalibrationDialog
           swatch={swatch}
           onClose={() => setShowSwatchCal(false)}
-        />
-      )}
-      {showStrip && (
-        <StripDialog
-          assignments={assignments}
-          name={name}
-          onClose={() => setShowStrip(false)}
         />
       )}
       <footer>

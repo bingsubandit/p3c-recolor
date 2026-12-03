@@ -1,5 +1,5 @@
 // Palette logic: surface-area shares, merging similar colors, capping the number of mixed filaments,
-// locks and recipe swaps. Pure functions over a small PaletteState so the UI stays thin.
+// locks. Pure functions over a small PaletteState so the UI stays thin.
 import { deltaE00, hexToLab, labToHex, type Lab } from './color';
 import {
   candidateRecipes,
@@ -441,29 +441,6 @@ export function toggleLock(
   const lockedNow = g.members.some((e) => state.locked.includes(e));
   const rest = state.locked.filter((e) => !g.members.includes(e));
   return { ...state, locked: lockedNow ? rest : [...rest, g.id] };
-}
-
-/** Swap the recipes of two groups; both become locked so later re-optimizing keeps the swap. */
-export function swapRecipes(
-  state: PaletteState,
-  groups: Group[],
-  a: number,
-  b: number,
-): PaletteState {
-  const ga = rootOf(groups, a),
-    gb = rootOf(groups, b);
-  if (ga.id === gb.id) return state;
-  const recipes = { ...state.recipes };
-  const ra = state.recipes[ga.id],
-    rb = state.recipes[gb.id];
-  for (const e of ga.members) recipes[e] = rb;
-  for (const e of gb.members) recipes[e] = ra;
-  const locked = [
-    ...state.locked.filter((e) => ![...ga.members, ...gb.members].includes(e)),
-    ga.id,
-    gb.id,
-  ];
-  return { ...state, recipes, locked };
 }
 
 export function mergeManual(

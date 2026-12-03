@@ -24,7 +24,18 @@ interface Props {
   /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
   optics?: OpticsSource;
   transparency?: boolean;
+  /** source extruders whose triangles are not drawn (hidden rows) */
+  hidden?: number[];
+  /** source extruders of the hovered / selected row: everything else is dimmed */
+  highlight?: number[] | null;
+  /** click on the model (no drag): the source extruder under the pointer */
+  onPickRegion?: (extruder: number) => void;
 }
+
+/** Linear colour of the viewer background, used to fade out the regions that are not highlighted. */
+const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
+const FADE = 0.7;
+const EMPTY: number[] = [];
 
 /**
  * three.js multiplies the transmitted light by the diffuse colour as well as by the attenuation colour.
@@ -83,7 +94,12 @@ export function Viewer({
   assignments,
   optics,
   transparency = false,
+  hidden = EMPTY,
+  highlight = null,
+  onPickRegion,
 }: Props) {
+  const pickRef = useRef(onPickRegion);
+  pickRef.current = onPickRegion;
   const host = useRef<HTMLDivElement>(null);
   const colorAttr = useRef<THREE.BufferAttribute | null>(null);
   const render = useRef<() => void>(() => {});
@@ -150,6 +166,37 @@ export function Viewer({
     camera.far = bs.radius * 20;
     controls.update();
 
+    // click (not drag) on the model selects its colour row
+    const ray = new THREE.Raycaster();
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+    const onUp = (e: PointerEvent) => {
+      const d = down;
+      down = null;
+      if (
+        !d ||
+        !pickRef.current ||
+        Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4
+      )
+        return;
+      const r = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(
+        new THREE.Vector2(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        ),
+        camera,
+      );
+      const hit = ray.intersectObject(mesh, false)[0];
+      if (!hit || hit.faceIndex == null) return;
+      const tri = geo.index
+        ? Math.floor(geo.index.getX(hit.faceIndex * 3) / 3)
+        : hit.faceIndex;
+      pickRef.current(model.states[tri] || (model.usedExtruders[0] ?? 1));
+    };
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointerup', onUp);
+
     let raf = 0;
     const draw = () => {
       raf = 0;
@@ -176,6 +223,8 @@ export function Viewer({
 
     return () => {
       cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointerup', onUp);
       ro.disconnect();
       controls.dispose();
       geo.dispose();
@@ -192,16 +241,18 @@ export function Viewer({
   // regions stay on the single cheap Lambert material with no groups.
   useEffect(() => {
     const sc = scene.current;
-    if (!sc || !optics || !transparency || mode !== 'predicted') return;
+    if (!sc) return;
     const { mesh, opaque } = sc;
     const geo = mesh.geometry;
     const fallback = model.usedExtruders[0] ?? 1;
     const mats: THREE.Material[] = [opaque];
     const matOf = new Map<number, number>();
-    for (const a of assignments) {
+    const hide = new Set(hidden);
+    const wantTrans = !!optics && transparency && mode === 'predicted';
+    for (const a of wantTrans ? assignments : []) {
       let o;
       try {
-        o = previewOptics(a.recipe, optics);
+        o = previewOptics(a.recipe, optics!);
       } catch {
         continue; // recipe not covered by the optics: stay opaque
       }
@@ -226,21 +277,25 @@ export function Viewer({
       matOf.set(a.sourceExtruder, mats.length - 1);
     }
     let floor: ReturnType<typeof checkerFloor> | null = null;
-    if (matOf.size) {
+    if (matOf.size || hide.size) {
       const states = model.states;
       const n = states.length;
       const mi = new Uint8Array(n);
       const counts = new Array<number>(mats.length).fill(0);
       for (let i = 0; i < n; i++) {
-        mi[i] = matOf.get(states[i] || fallback) ?? 0;
-        counts[mi[i]]++;
+        const e = states[i] || fallback;
+        mi[i] = matOf.get(e) ?? 0;
+        if (!hide.has(e)) counts[mi[i]]++;
       }
       const start = new Array<number>(mats.length).fill(0);
       for (let k = 1; k < mats.length; k++)
         start[k] = start[k - 1] + counts[k - 1];
       const next = [...start];
-      const index = new Uint32Array(n * 3);
+      const index = new Uint32Array(
+        (start[mats.length - 1] + counts[mats.length - 1]) * 3,
+      );
       for (let i = 0; i < n; i++) {
+        if (hide.has(states[i] || fallback)) continue;
         const o = next[mi[i]]++ * 3;
         index[o] = i * 3;
         index[o + 1] = i * 3 + 1;
@@ -251,9 +306,11 @@ export function Viewer({
       mats.forEach((_, k) => {
         if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
       });
-      mesh.material = mats;
-      floor = checkerFloor(sc.bs, sc.zMin);
-      sc.scene.add(floor.mesh);
+      if (matOf.size) {
+        mesh.material = mats;
+        floor = checkerFloor(sc.bs, sc.zMin);
+        sc.scene.add(floor.mesh);
+      }
     }
     render.current();
     return () => {
@@ -267,7 +324,7 @@ export function Viewer({
       }
       render.current();
     };
-  }, [model, mode, assignments, optics, transparency]);
+  }, [model, mode, assignments, optics, transparency, hidden]);
 
   useEffect(() => {
     const ca = colorAttr.current;
@@ -287,6 +344,7 @@ export function Viewer({
         lut.set(e, t);
       }
     }
+    const dim = highlight && highlight.length ? new Set(highlight) : null;
     for (let i = 0; i < states.length; i++) {
       const e = states[i] || fallback;
       const t = lut.get(e);
@@ -307,10 +365,14 @@ export function Viewer({
         for (let c = 0; c < 3; c++)
           for (let ch = 0; ch < 3; ch++) arr[o + c * 3 + ch] = col[ch];
       }
+      if (dim && !dim.has(e)) {
+        for (let c = 0; c < 9; c++)
+          arr[o + c] = arr[o + c] * (1 - FADE) + FADE_TO[c % 3] * FADE;
+      }
     }
     ca.needsUpdate = true;
     render.current();
-  }, [model, mode, assignments, smooth]);
+  }, [model, mode, assignments, smooth, highlight]);
 
   return <div className="viewer" ref={host} />;
 }
