@@ -78,8 +78,15 @@ export interface TexturedRaw {
    * Export as separate 3mf parts (volumes) instead of one painted mesh: triangle ranges of `tris` with the
    * paint state (source extruder) each part prints with. `paint` is ignored then.
    */
-  parts?: { name: string; state: number; first: number; count: number }[];
-  /** model_settings.config metadata written on the object and on every part (parts export only). */
+  parts?: {
+    name: string;
+    state: number;
+    first: number;
+    count: number;
+    /** model_settings.config metadata of this part; replaces `settings` for it (default: `settings`). */
+    settings?: Record<string, string>;
+  }[];
+  /** model_settings.config metadata written on the object and on every part without its own `settings` (parts export only). */
   settings?: Record<string, string>;
 }
 

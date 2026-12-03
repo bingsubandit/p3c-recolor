@@ -1,0 +1,527 @@
+// Calibration plate v3: constants, recipe selection and unit plan, and the 3mf build (port of
+// calplate_v3_make.py, generalised to any filament set by roles). CMYKW reproduces the legend's 20 units.
+import { hexToLab, linToHex } from '../../color';
+import {
+  assignmentFor,
+  getRoles,
+  predictedLin,
+  recipeKey,
+  slotLabel,
+  table,
+  type Roles,
+} from '../../optimizer';
+import { getActivePrinter } from '../../printers';
+import { bedCenter } from '../../textured';
+import type { TexturedRaw } from '../../textured/types';
+import { encodePaint } from '../../threemf/paint';
+import { exportP3C, planSlots } from '../../threemf/export';
+import type { ColorAssignment, LoadedModel, Recipe } from '../../types';
+import {
+  STRIP_ROW_PITCH,
+  UNIT_Y0,
+  buildPlateParts,
+  partBounds,
+  physState,
+  type PlatePart,
+} from './mesh';
+import type { PlateGeometry, PlateV3Plan, UnitSpec, WedgeGroup } from './types';
+
+/** Constants of the generator, in mm. */
+export const GEOM = {
+  UW: 10.5,
+  UD: 8,
+  PITCH: 12,
+  PINW: 1.5,
+  Z_K0: 1,
+  Z_K1: 3.5,
+  Z_W1: 8,
+  Z_RF: 12,
+  Z_TOP: 16,
+  TILE: 8,
+  SD: 16,
+  SBASE: 1.2,
+  LINE_WIDTH: 0.42,
+  WALL_LOOPS: 3,
+  BED_FRAME: 256,
+  STRIP_Y0: 44,
+  TOWER_XY: [98, 120] as [number, number],
+  TOWER_SIZE: 60,
+} as const;
+export const WEDGE_STEPS = [0, 0.2, 0.4, 0.8, 1.6];
+/** Wedge groups per strip row (40 mm each). */
+export const GROUPS_PER_ROW = 4;
+/** Mixed slots of a printer (Bambu Studio: up to 24). */
+export const MAX_MIXED_SLOTS = 24;
+
+export interface PlanV3 extends PlateV3Plan {
+  /** Prime tower corner in plate coordinates (add geometry.origin for bed coordinates). */
+  wipeTower: { x: number; y: number };
+  mixedCount: number;
+}
+
+export interface PlanV3Options {
+  only?: number[];
+  skin?: 0.42 | 0.84;
+  /** Most units (default: what fits the bed width). */
+  units?: number;
+  /** Slot roles override (default: the active table's). */
+  roles?: Roles;
+  /** Bed width, mm (default: the active printer template's). */
+  bedX?: number;
+}
+
+type Parts = [number, number][]; // [slot, percent]
+const R = (...p: [number, number][]): Recipe => {
+  const s = [...p].sort((a, b) => a[0] - b[0]);
+  return { slots: s.map((x) => x[0]), ratios: s.map((x) => x[1] / 100) };
+};
+
+/** The 20 units of the legend (CMYKW: C=1 M=2 Y=3 K=4 W=5), left to right. */
+const C = 1,
+  M = 2,
+  Y = 3,
+  K = 4,
+  W = 5;
+const LEGEND_UNITS: Parts[] = [
+  [[C, 100]],
+  [
+    [C, 95],
+    [K, 5],
+  ],
+  [
+    [C, 80],
+    [K, 20],
+  ],
+  [[M, 100]],
+  [
+    [M, 95],
+    [K, 5],
+  ],
+  [
+    [M, 80],
+    [K, 20],
+  ],
+  [[Y, 100]],
+  [
+    [Y, 95],
+    [K, 5],
+  ],
+  [
+    [Y, 80],
+    [K, 20],
+  ],
+  [[W, 100]],
+  [
+    [K, 10],
+    [W, 90],
+  ],
+  [
+    [K, 40],
+    [W, 60],
+  ],
+  [[K, 100]],
+  [
+    [C, 40],
+    [K, 10],
+    [W, 50],
+  ],
+  [
+    [M, 40],
+    [Y, 10],
+    [W, 50],
+  ],
+  [
+    [C, 25],
+    [Y, 25],
+    [W, 50],
+  ],
+  [
+    [M, 5],
+    [W, 95],
+  ],
+  [
+    [C, 25],
+    [M, 25],
+    [Y, 50],
+  ],
+  [
+    [C, 20],
+    [M, 60],
+    [Y, 20],
+  ],
+  [
+    [C, 25],
+    [M, 75],
+  ],
+];
+
+/** Short label of a recipe: slot labels with percents (none for a solo), e.g. C95K5. */
+export const recipeLabel = (r: Recipe): string =>
+  r.slots
+    .map(
+      (s, i) =>
+        slotLabel(s) +
+        (r.slots.length > 1 ? String(Math.round(r.ratios[i] * 100)) : ''),
+    )
+    .join('');
+
+const hexOf = (slot: number): string =>
+  table.filaments?.find((f) => f.slot === slot)?.hex ?? '#808080';
+const lightness = (slot: number): number => hexToLab(hexOf(slot))[0];
+
+/** Predicted hex of a recipe; a hex mix of the filaments when the table has no entry for it. */
+function previewFor(recipe: Recipe): string {
+  try {
+    return linToHex(predictedLin(recipe, 90));
+  } catch {
+    const rgb = [0, 1, 2].map((c) =>
+      recipe.slots.reduce(
+        (a, s, i) =>
+          a +
+          parseInt(hexOf(s).slice(1 + 2 * c, 3 + 2 * c), 16) * recipe.ratios[i],
+        0,
+      ),
+    );
+    return (
+      '#' +
+      rgb
+        .map((v) => Math.round(v).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()
+    );
+  }
+}
+
+interface Selected {
+  recipes: Recipe[];
+  dark?: number;
+  white?: number;
+  refK: number;
+  refW: number;
+  refTranslucent: boolean;
+}
+
+/** Role-based recipe selection (priority order, truncated by the caller); CMYKW returns the legend list. */
+export function selectRecipes(av: number[], roles: Roles): Selected {
+  const dark = roles.dark.find((s) => av.includes(s));
+  const white =
+    roles.white !== undefined && av.includes(roles.white)
+      ? roles.white
+      : undefined;
+  const cols = av.filter((s) => s !== dark && s !== white);
+  // references: opaque dark if any, else the darkest filament (translucent as far as we know); white role, else lightest
+  const byL = [...av].sort((a, b) => lightness(a) - lightness(b));
+  const refK = dark ?? byL[0];
+  const refW = white ?? byL[byL.length - 1];
+  const refTranslucent = dark === undefined;
+  const cmykw =
+    av.join() === '1,2,3,4,5' &&
+    dark === K &&
+    white === W &&
+    roles.dark.length === 1;
+  if (cmykw)
+    return {
+      recipes: LEGEND_UNITS.map((p) => R(...p)),
+      dark,
+      white,
+      refK,
+      refW,
+      refTranslucent,
+    };
+
+  const out: Recipe[] = [];
+  const seen = new Set<string>();
+  const push = (...p: [number, number][]) => {
+    if (p.some((x) => x[0] === undefined)) return;
+    const r = R(...p);
+    const k = recipeKey(r);
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(r);
+    }
+  };
+  const n = cols.length;
+  // 1. solos of all filaments
+  for (const s of [
+    ...cols,
+    ...(white !== undefined ? [white] : []),
+    ...(dark !== undefined ? [dark] : []),
+  ])
+    push([s, 100]);
+  if (dark !== undefined) {
+    // 2. dark in each colour at 5 and 20 %
+    for (const c of cols)
+      for (const p of [5, 20]) push([c, 100 - p], [dark, p]);
+    // 3. dark in white at 10 and 40 %
+    if (white !== undefined)
+      for (const p of [10, 40]) push([dark, p], [white, 100 - p]);
+    // 4. one colour + dark + white
+    if (white !== undefined && n) push([cols[0], 40], [dark, 10], [white, 50]);
+  }
+  if (white !== undefined) {
+    // 5. tints
+    for (let i = 1; i <= n && n >= 2; i++)
+      if (cols[i % n] !== cols[(i + 1) % n])
+        push([cols[i % n], 40], [cols[(i + 1) % n], 10], [white, 50]);
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++)
+        push([cols[i], 25], [cols[j], 25], [white, 50]);
+    for (let i = 0; i < n; i++) push([cols[(i + 1) % n], 5], [white, 95]);
+  }
+  // 6. colour pairs and triples, cycling through the combinations
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      for (let k = j + 1; k < n; k++) {
+        push([cols[i], 25], [cols[j], 25], [cols[k], 50]);
+        push([cols[i], 20], [cols[j], 60], [cols[k], 20]);
+      }
+      push([cols[i], 25], [cols[j], 75]);
+    }
+  return { recipes: out, dark, white, refK, refW, refTranslucent };
+}
+
+/** Plan the plate for the given filaments (1-based slots, default all of the active set). */
+export function planCalibrationV3(
+  available?: number[],
+  opts: PlanV3Options = {},
+): PlanV3 {
+  const all = table.filaments?.length
+    ? table.filaments.map((f) => f.slot)
+    : [1, 2, 3, 4, 5];
+  const av = [...new Set(available ?? all)].sort((a, b) => a - b);
+  if (!av.length)
+    throw new Error('Calibration needs at least one usable filament');
+  const roles = opts.roles ?? getRoles();
+  const sel = selectRecipes(av, roles);
+  const printer = getActivePrinter();
+  const bedX = opts.bedX ?? bedCenter()[0] * 2;
+  const fit = Math.floor((bedX - 14.5) / GEOM.PITCH);
+  const cap = Math.max(1, Math.min(opts.units ?? fit, fit));
+  const skin = opts.skin ?? 0.42;
+
+  let recipes = sel.recipes;
+  if (opts.only) {
+    const only = opts.only;
+    recipes = recipes.filter(
+      (r) =>
+        r.slots.some((s) => only.includes(s)) ||
+        (r.slots.length === 1 &&
+          (r.slots[0] === sel.refK || r.slots[0] === sel.refW)),
+    );
+  }
+  // truncate to the cap and to the printer's mixed slots, dropping from the tail
+  const kept: Recipe[] = [];
+  let mixed = 0;
+  for (const r of recipes) {
+    if (kept.length >= cap) break;
+    if (r.slots.length > Math.max(1, printer.maxMixComponents)) continue;
+    if (r.slots.length > 1) {
+      if (mixed >= MAX_MIXED_SLOTS) continue;
+      mixed++;
+    }
+    kept.push(r);
+  }
+  if (!kept.length)
+    throw new Error('Calibration needs at least one usable recipe');
+
+  const nu = kept.length;
+  const rowL = nu * GEOM.PITCH + GEOM.PINW;
+  const rx0 = (GEOM.BED_FRAME - rowL) / 2;
+  const [cx, cy] = bedCenter();
+  const origin = { x: cx - GEOM.BED_FRAME / 2, y: cy - GEOM.BED_FRAME / 2 };
+
+  // wedge: every filament except the K-reference filament, 4 groups per strip row
+  const wslots = av.filter((s) => s !== sel.refK).slice(0, GROUPS_PER_ROW * 2);
+  const wedge: WedgeGroup[] = [];
+  const gw = GEOM.TILE * WEDGE_STEPS.length;
+  wslots.forEach((slot, i) => {
+    const row = Math.floor(i / GROUPS_PER_ROW);
+    const inRow = Math.min(
+      GROUPS_PER_ROW,
+      wslots.length - row * GROUPS_PER_ROW,
+    );
+    const sx0 = (GEOM.BED_FRAME - inRow * gw) / 2;
+    wedge.push({
+      slot,
+      x0: sx0 + (i % GROUPS_PER_ROW) * gw,
+      row,
+      tiles: [...WEDGE_STEPS],
+    });
+  });
+  const row0 = wedge.filter((w) => w.row === 0);
+  const sx0 = row0[0].x0;
+  const geometry: PlateGeometry = {
+    uw: GEOM.UW,
+    ud: GEOM.UD,
+    pitch: GEOM.PITCH,
+    pinw: GEOM.PINW,
+    zK0: GEOM.Z_K0,
+    zK1: GEOM.Z_K1,
+    zW1: GEOM.Z_W1,
+    zRF: GEOM.Z_RF,
+    zTop: GEOM.Z_TOP,
+    tile: GEOM.TILE,
+    sd: GEOM.SD,
+    sbase: GEOM.SBASE,
+    steps: WEDGE_STEPS.length,
+    lineWidth: GEOM.LINE_WIDTH,
+    wallLoops: GEOM.WALL_LOOPS,
+    rowBase: { x0: rx0 - 2.25, x1: rx0 + rowL + 2.25, y0: 8, y1: 30 },
+    stripBase: {
+      x0: sx0,
+      x1: sx0 + row0.length * gw,
+      y0: GEOM.STRIP_Y0,
+      y1: GEOM.STRIP_Y0 + GEOM.SD,
+    },
+    origin,
+  };
+
+  // source extruders: unit i -> i + 1; physical slot s -> 100 + s (references, pins, bases, wedge tiles)
+  const assignments: ColorAssignment[] = kept.map((r, i) =>
+    assignmentFor2(i + 1, r),
+  );
+  const physUsed = new Set<number>([sel.refK, sel.refW, ...wslots]);
+  for (const s of [...physUsed].sort((a, b) => a - b))
+    assignments.push(assignmentFor2(physState(s), { slots: [s], ratios: [1] }));
+  const slots = planSlots(assignments, printer.physicalSlots);
+  const units: UnitSpec[] = kept.map((r, i) => ({
+    index: i,
+    label: recipeLabel(r),
+    recipe: r,
+    slot: slots.map.get(i + 1)!,
+    x0: rx0 + GEOM.PINW + i * GEOM.PITCH,
+  }));
+  return {
+    version: 3,
+    units,
+    wedge,
+    refK: sel.refK,
+    refW: sel.refW,
+    refTranslucent: sel.refTranslucent,
+    skin,
+    geometry,
+    assignments,
+    available: av,
+    ...(opts.only ? { only: [...opts.only] } : {}),
+    wipeTower: { x: GEOM.TOWER_XY[0], y: GEOM.TOWER_XY[1] },
+    mixedCount: slots.mixed.length,
+  };
+}
+
+function assignmentFor2(source: number, recipe: Recipe): ColorAssignment {
+  try {
+    return assignmentFor(source, recipe);
+  } catch {
+    return { sourceExtruder: source, recipe, previewHex: previewFor(recipe) };
+  }
+}
+
+/** Settings on the object (everything inherits them unless a part sets its own). */
+export const OBJECT_SETTINGS: Record<string, string> = {
+  layer_height: '0.2',
+  top_shell_layers: '20',
+  bottom_shell_layers: '20',
+  top_shell_thickness: '0',
+  bottom_shell_thickness: '0',
+  sparse_infill_density: '100%',
+  sparse_infill_pattern: 'zig-zag',
+};
+export const SOLID_SETTINGS: Record<string, string> = {
+  top_shell_layers: '20',
+  bottom_shell_layers: '20',
+};
+export const TOWER_SETTINGS: Record<string, string> = {
+  wall_loops: '3',
+  sparse_infill_density: '0%',
+  top_shell_layers: '5',
+  bottom_shell_layers: '5',
+};
+
+/** Fail loudly when the prime tower would overlap a part or leave the bed. */
+export function checkTower(plan: PlanV3, parts: PlatePart[]): void {
+  const { x: ox, y: oy } = plan.geometry.origin;
+  const x0 = plan.wipeTower.x + ox,
+    y0 = plan.wipeTower.y + oy,
+    s = GEOM.TOWER_SIZE;
+  const [cx, cy] = bedCenter();
+  if (x0 < 0 || y0 < 0 || x0 + s > cx * 2 || y0 + s > cy * 2)
+    throw new Error('Prime tower does not fit on the bed');
+  for (const p of parts) {
+    const { lo, hi } = partBounds(p);
+    if (lo[0] < x0 + s && hi[0] > x0 && lo[1] < y0 + s && hi[1] > y0)
+      throw new Error(`Prime tower overlaps part "${p.name}"`);
+  }
+}
+
+export interface PlateV3Result {
+  bytes: Uint8Array;
+  plan: PlateV3Plan;
+  model: LoadedModel;
+  parts: PlatePart[];
+}
+
+/** Build the plate as a P3C project 3mf: one object of separate parts with per-part settings. */
+export async function buildCalibrationPrintV3(
+  plan: PlateV3Plan,
+): Promise<PlateV3Result> {
+  const p = plan as PlanV3;
+  const wipe = p.wipeTower ?? { x: GEOM.TOWER_XY[0], y: GEOM.TOWER_XY[1] };
+  const parts = buildPlateParts(plan);
+  checkTower({ ...p, wipeTower: wipe }, parts);
+
+  const vOut: number[] = [];
+  const tOut: number[] = [];
+  const states: number[] = [];
+  const rawParts: NonNullable<TexturedRaw['parts']> = [];
+  for (const part of parts) {
+    const base = vOut.length / 3;
+    for (const v of part.V) vOut.push(...v);
+    rawParts.push({
+      name: part.name,
+      state: part.state,
+      first: tOut.length / 3,
+      count: part.F.length,
+      settings: part.kind === 'tower' ? TOWER_SETTINGS : SOLID_SETTINGS,
+    });
+    for (const f of part.F) {
+      tOut.push(base + f[0], base + f[1], base + f[2]);
+      states.push(part.state);
+    }
+  }
+  const verts = Float32Array.from(vOut);
+  const tris = Uint32Array.from(tOut);
+  const positions = new Float32Array(tris.length * 3);
+  tris.forEach((v, i) =>
+    positions.set(verts.subarray(v * 3, v * 3 + 3), i * 3),
+  );
+  const dominant = physState(plan.refW);
+  const raw: TexturedRaw = {
+    kind: 'textured',
+    verts,
+    tris,
+    nSource: Math.max(...states),
+    paint: states.map((st) => encodePaint({ state: st })),
+    dominantState: dominant,
+    parts: rawParts,
+    settings: { ...OBJECT_SETTINGS },
+  };
+  const model: LoadedModel = {
+    positions,
+    states: Uint16Array.from(states),
+    usedExtruders: [...new Set(states)].sort((a, b) => a - b),
+    sourcePalette: plan.assignments.map((a) => a.previewHex),
+    raw,
+  };
+  const { x: ox, y: oy } = plan.geometry.origin;
+  const bytes = await exportP3C(model, plan.assignments, {
+    projectOverrides: {
+      enable_mixed_color_sublayer: '1',
+      enable_prime_tower: '1',
+      wipe_tower_x: [(wipe.x + ox).toString()],
+      wipe_tower_y: [(wipe.y + oy).toString()],
+    },
+  });
+  return { bytes, plan, model, parts };
+}
+
+export { UNIT_Y0, STRIP_ROW_PITCH };
