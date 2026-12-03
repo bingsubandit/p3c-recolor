@@ -1,6 +1,7 @@
 // Pre-registered predictions for the P3C calibration plate v3 (draft), written BEFORE any photo exists.
 // Run (from app/):  npx tsx ../data/measurements/calv3_predict.ts <outdir> [photons]
-// Writes "P3C calibration plate v3 (draft) - predictions.{md,json}" into outdir. Deterministic (fixed seeds).
+// Writes "P3C calibration plate v3 (draft) - predictions (wide pins).{md,json}" into outdir (3.0 mm pins, no bare W and K units:
+// 18 units; pass `old` as the 4th argument for the first plate's 20 units and file name). Deterministic (fixed seeds).
 // Uses scripts/benchLib.ts (shipped model_cone.json = calibrated; hex+TD prior = uncalibrated), exactly as
 // scripts/bench_ours.ts does. mc.ts is only imported, never edited. Nothing here may be tuned after writing.
 import { execSync } from 'node:child_process';
@@ -28,7 +29,8 @@ const PHOTONS = Number(process.argv[3]) || 20000;
 const SEED = 7;
 const SEED2 = 13; // repeat seed: MC noise estimate only
 const C = 0, M = 1, Y = 2, K = 3, W = 4; // 0-based filament indices
-const UNITS: [string, Record<number, number>][] = [
+const LEGACY = process.argv[4] === 'old';
+const ALL_UNITS: [string, Record<number, number>][] = [
   ['C', { [C]: 1 }], ['C95K5', { [C]: 0.95, [K]: 0.05 }], ['C80K20', { [C]: 0.8, [K]: 0.2 }],
   ['M', { [M]: 1 }], ['M95K5', { [M]: 0.95, [K]: 0.05 }], ['M80K20', { [M]: 0.8, [K]: 0.2 }],
   ['Y', { [Y]: 1 }], ['Y95K5', { [Y]: 0.95, [K]: 0.05 }], ['Y80K20', { [Y]: 0.8, [K]: 0.2 }],
@@ -38,6 +40,8 @@ const UNITS: [string, Record<number, number>][] = [
   ['M5W95', { [M]: 0.05, [W]: 0.95 }], ['C25M25Y50', { [C]: 0.25, [M]: 0.25, [Y]: 0.5 }],
   ['C20M60Y20', { [C]: 0.2, [M]: 0.6, [Y]: 0.2 }], ['C25M75', { [C]: 0.25, [M]: 0.75 }],
 ];
+// wide-pins plate: the references are the pins, so the bare W and K units are gone (units 1-18)
+const UNITS = ALL_UNITS.filter(([l]) => LEGACY || (l !== 'W' && l !== 'K'));
 const SKIN = 0.42; // mm, one 0.42 mm perimeter line
 const TOP_SHELL = 1.0; // mm flat-top shell over the cavity
 const STEPS = [0.2, 0.4, 0.8, 1.6];
@@ -103,7 +107,7 @@ for (const [mn, m] of [['cal', cal], ['uncal', unc]] as const)
   for (const patch of [true, false]) result[`${mn}_patch_${patch ? 'on' : 'off'}`] = predictModel(m, patch);
 
 const meta = {
-  title: 'P3C calibration plate v3 (draft): pre-registered predictions',
+  title: 'P3C calibration plate v3 (draft, wide pins): pre-registered predictions',
   written: '2026-12-03',
   statement: 'Written before any photo of this print exists. Locked test set: nothing may be tuned or edited after the first photo is seen.',
   model_commit: sh('git rev-parse HEAD'),
@@ -115,7 +119,7 @@ const meta = {
   normalisation: 'Model output is already white-normalised as in the ledger (lin / lin(W reference) x 0.85): the W reference is lin 0.85 = L* 93.9, hex of that. Lab D65 from linear sRGB (color.ts linToLab); hex = color.ts linToHex.',
 };
 const json = { meta, plate: { units: UNITS.map(([l]) => l) }, predictions: result };
-const base = 'P3C calibration plate v3 (draft) - predictions';
+const base = 'P3C calibration plate v3 (draft) - predictions' + (LEGACY ? '' : ' (wide pins)');
 writeFileSync(join(outDir, base + '.json'), JSON.stringify(json, null, 1));
 
 const f = (x: V) => `${x.lab[0].toFixed(1)} ${x.lab[1].toFixed(1)} ${x.lab[2].toFixed(1)} ${x.hex}`;
@@ -127,6 +131,7 @@ const names: Record<string, string> = {
 };
 let md = `# ${meta.title}\n\n` +
 `- **Model version:** git commit \`${meta.model_commit}\` (${meta.model_commit_subject}); \`mc.ts\` blob \`${meta.mc_ts_blob}\`. ${meta.mc_ts_note}\n` +
+`- **Plate:** wide-pins revision (decided Dec 3): pins 3.0 mm wide (a 1.1 mm white pin is translucent sideways), no bare W or K units, so 18 units numbered 1-18 (piece A 1-9, piece B 10-18); the K and W references of every patch are the pins (predicted as the K / W reference below). The unit predictions do not depend on pin width. This file sits next to the earlier predictions, which are unchanged.\n` +
 `- **Date:** ${meta.written}\n- **${meta.statement}**\n` +
 `- Generator \`calibration/generators/calplate_v3_make.py\`, legend \`P3C calibration plate v3 (draft) - legend.md\`. Script: \`data/measurements/calv3_predict.ts\` (json copy next to it). ${PHOTONS} photons per channel, seed ${SEED}; MC repeat-seed spread (seed 7 vs 13) max ΔE00 ${meta.mc_noise_max_dE00_seed7_vs_13}.\n` +
 `- Slot 4 = ${meta.slot4}.\n- Values: Lab D65 and sRGB hex, ${meta.normalisation}\n\n## How each quantity is predicted (read before scoring)\n\n` +

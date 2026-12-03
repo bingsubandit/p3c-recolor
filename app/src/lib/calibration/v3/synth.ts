@@ -8,7 +8,7 @@ import { coreHalves, piecePins, pinPlace } from './pins';
 import type { CameraModel, PhotoId, PinLayout, PlateV3Plan, V3 } from './types';
 
 /**
- * The CMYKW plan of the legend: pieces A and B of 11 units (each with its own bare W and K unit), the wedge strip as
+ * The CMYKW plan of the legend: pieces A and B of 9 recipe units each (the pins are the references), the wedge strip as
  * piece C. Built by the plate generator itself (planCalibrationV3 with the CMYKW roles), so the test scenes follow
  * every change of the plate geometry; plate.test.ts checks it against the generator's parity fixture.
  */

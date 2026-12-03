@@ -1,8 +1,9 @@
 # P3C calibration plate v3 (draft): three separate pieces on one bed, each photographed on its own
 # (research/calibration-print-design.md section 4; pieces <= 130 mm so they can be photographed close up):
-#   piece A: units 1-11, piece B: units 12-22 (each with its own solo W and solo K unit), piece C: C/M/Y/W wedge strip.
-# Every piece has its own 1 mm K base; pins between the units and at both ends alternate black (K, opaque) / white (W)
-# and have the unit's outer profile (flush vertical wall, 45 deg roof, flat top).
+#   piece A: units 1-9, piece B: units 10-18 (the 18 recipes; no bare W or K unit: the pins are the references),
+#   piece C: C/M/Y/W wedge strip.
+# Every piece has its own 1 mm K base; pins (3.0 mm wide: a 1.1 mm white pin is translucent sideways, TD about 5 mm)
+# between the units and at both ends alternate black (K, opaque) / white (W) and have the unit's outer profile (flush vertical wall, 45 deg roof, flat top).
 # Generator: python3 calplate_v3_make.py [outdir]     (PIN_LAYOUT=pairs for the K+W pin pair comparison variant)
 # Template: the P3C project of "P3C translucent black test v2.3mf" (Bambu Studio 2.9.2 metadata, slice_info,
 # filament_settings_N.config).  One object (id 100, parts 101+) at 0.2 mm; all coordinates are bed coordinates.
@@ -16,9 +17,8 @@ C, M, Y, K, W = 1, 2, 3, 4, 5
 PHYS_HEX = {C: '#0086D6', M: '#EC008C', Y: '#F4EE2A', K: '#000000', W: '#FFFFFF'}
 NAME = {C: 'C', M: 'M', Y: 'Y', K: 'K', W: 'W'}
 # Units left to right, per piece: (label, {slot: percent}); one-component recipes are solos (physical slots).
-# The plate has only one solo W and one solo K recipe, so piece B carries a second, bare W and K reference unit
-# (22 units from 20 recipes).  The mixed recipes keep their order, so mixed slots 6..20 are unchanged.
-SOLO_W, SOLO_K = ('W', {W: 100}), ('K', {K: 100})
+# 18 recipes in two pieces of 9; the references are the pins, so there are no bare W or K units.
+# The mixed recipes keep their order, so mixed slots 6..20 are unchanged.
 PIECE_A = [('C', {C: 100}), ('C95K5', {C: 95, K: 5}), ('C80K20', {C: 80, K: 20}),
            ('M', {M: 100}), ('M95K5', {M: 95, K: 5}), ('M80K20', {M: 80, K: 20}),
            ('Y', {Y: 100}), ('Y95K5', {Y: 95, K: 5}), ('Y80K20', {Y: 80, K: 20})]
@@ -26,7 +26,7 @@ PIECE_B = [('K10W90', {K: 10, W: 90}), ('K40W60', {K: 40, W: 60}),
            ('C40K10W50', {C: 40, K: 10, W: 50}), ('M40Y10W50', {M: 40, Y: 10, W: 50}), ('C25Y25W50', {C: 25, Y: 25, W: 50}),
            ('M5W95', {M: 5, W: 95}), ('C25M25Y50', {C: 25, M: 25, Y: 50}), ('C20M60Y20', {C: 20, M: 60, Y: 20}),
            ('C25M75', {C: 25, M: 75})]
-PIECES = [('A', [SOLO_W] + PIECE_A + [SOLO_K]), ('B', [SOLO_W] + PIECE_B + [SOLO_K])]
+PIECES = [('A', PIECE_A), ('B', PIECE_B)]
 UNITS = [u for _, us in PIECES for u in us]
 slot_of, mixed = {}, []   # unit label -> slot ; mixed slot list in slot order (slot = 5 + index + 1)
 for lab, rec in UNITS:
@@ -78,13 +78,14 @@ def add(name, slot, mesh, kind='solid'): PARTS.append((name, slot, mesh[0], mesh
 
 # plate layout (bed 256 x 256, origin front-left)
 PIN_LAYOUT = os.environ.get('PIN_LAYOUT', 'alternate')       # 'alternate' (K W K W ...) | 'pairs' (K+W between every two units)
-UW, UD, PINW = 10.5, 8.0, 1.1
+UW, UD = 10.5, 8.0
+PINW = float(os.environ.get('PINW', '3.0'))                   # pin width (2.5 mm is the least that resists leak-through)
 PPG = 2 if PIN_LAYOUT == 'pairs' else 1                      # pins per gap
 GAPW = PPG * PINW
 PITCH = UW + GAPW
-NPER = int(os.environ.get('UNITS_PER_PIECE', '11'))          # units per row piece
+NPER = int(os.environ.get('UNITS_PER_PIECE', '9'))          # units per row piece
 BASE_MARGIN = 0.6
-ROWL = NPER*PITCH + GAPW                                      # 128.7 (alternate): pin | unit | pin ... | pin
+ROWL = NPER*PITCH + GAPW                                      # 124.5 (alternate, 3.0 mm pins): pin | unit | pin ... | pin
 RX0 = (256 - ROWL) / 2
 PIECE_Y0, PIECE_DY, BASE_D = 8.0, 28.0, 22.0                  # piece base front edge, pitch, depth (units 6 mm behind the base front)
 SKIN, HALF = 0.42, UW/2

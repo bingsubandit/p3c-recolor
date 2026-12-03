@@ -82,20 +82,20 @@ describe('feature table', () => {
     expect(dropped).toEqual([]);
     const count = (f: string) => obs.filter((o) => o.feature === f).length;
     for (const f of ['wall', 'skinK', 'skinW', 'roofF'])
-      expect(count(f)).toBe(22);
-    for (const f of ['top', 'roofT']) expect(count(f)).toBe(22);
+      expect(count(f)).toBe(18);
+    for (const f of ['top', 'roofT']) expect(count(f)).toBe(18);
     expect(count('wedgeK')).toBe(16);
     expect(count('wedgeW')).toBe(16);
-    expect(obs.filter((o) => o.photo === 'F')).toHaveLength(88);
-    expect(obs.filter((o) => o.photo === 'T')).toHaveLength(76);
+    expect(obs.filter((o) => o.photo === 'F')).toHaveLength(72);
+    expect(obs.filter((o) => o.photo === 'T')).toHaveLength(68);
     // the observation knows its piece
-    expect(of('F:wall:15').piece).toBe(1);
+    expect(of('F:wall:12').piece).toBe(1);
     expect(of('F:wall:3').piece).toBe(0);
     expect(new Set(obs.map((o) => o.id)).size).toBe(obs.length);
   });
 
   it('describes a wall: 3 loops over the cavity, cores as references', () => {
-    const o = of('F:wall:3');
+    const o = of('F:wall:2');
     expect(o.recipe).toEqual({ comps: [0, 3], ratios: [0.8, 0.2] });
     expect(o.orient).toBe('wall');
     expect(o.sigma).toBe(1.2);
@@ -131,7 +131,7 @@ describe('feature table', () => {
       ['skinK', 3],
       ['skinW', 4],
     ] as const) {
-      const o = of(`F:${f}:1`);
+      const o = of(`F:${f}:0`);
       expect(o.geometry.depth).toBe(0.42);
       expect(o.geometry.backing).toEqual({
         kind: 'solid',
@@ -208,7 +208,7 @@ describe('feature table', () => {
     expect(top.ref!.k.raw).toEqual(interp(T, 'T', 'pinTop', 'K', 7, [7, 9]));
     const rt = of('T:roofT:7');
     expect(rt.ref!.w.raw).toEqual(interp(T, 'T', 'pinRoofT', 'W', 7, [6, 8]));
-    // piece B units use piece B's pins (numbered on from piece A's 12)
+    // piece B units use piece B's pins (numbered on from piece A's 10)
     const b = of('F:wall:13');
     expect(pinPlace(plan, 12 + 2).colour).toBe('W');
     expect(b.ref!.w.raw).toEqual(interp(F, 'F', 'pinMid', 'W', 13, [14, 16]));
@@ -253,7 +253,7 @@ describe('psi', () => {
     // each piece has its own camera: piece B's units are seen from where piece B's photo was taken
     const cB = cameraCentre(sceneCamera(plan, 'F', { piece: 1 }).cam);
     const q = layoutBoxes(plan, 'F', undefined, 1).find(
-      (b) => b.id === 'F:wall:15',
+      (b) => b.id === 'F:wall:12',
     )!.corners3d;
     const eB =
       (Math.atan2(
@@ -262,7 +262,7 @@ describe('psi', () => {
       ) *
         180) /
       Math.PI;
-    expect(g('F:wall:15').psi).toBeCloseTo(eB, 1);
+    expect(g('F:wall:12').psi).toBeCloseTo(eB, 1);
   });
 
   it('takes explicit angles', () => {
@@ -312,7 +312,7 @@ describe('fallbacks and flags', () => {
       plan,
       'T',
       plan.pieces[0].units.length
-        ? Array.from({ length: 12 }, (_, k) => `T:pinTop:${k}`).filter(
+        ? Array.from({ length: 10 }, (_, k) => `T:pinTop:${k}`).filter(
             (_, k) => pinPlace(plan, k).colour === 'K',
           )
         : [],
@@ -361,7 +361,7 @@ describe('fallbacks and flags', () => {
   it('builds only the photos given', () => {
     const { obs } = buildObservationsV3(plan, { T: measured(plan, 'T') });
     expect(obs.every((o) => o.photo === 'T')).toBe(true);
-    expect(obs).toHaveLength(76);
+    expect(obs).toHaveLength(68);
   });
 });
 

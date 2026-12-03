@@ -71,10 +71,10 @@ function roofQuad(
 }
 
 /**
- * Sample margin at the pin sides, mm (pins are 1.1 mm wide). The pin faces are flush with the units beside
- * them, so it only has to absorb edge blur and projection error.
+ * Sample inset from each pin edge, mm (pins are 3.0 mm wide, so the window is 2.0 mm). White is translucent
+ * sideways (TD about 5 mm), so the window stays clear of the neighbours' light as well as of edge blur.
  */
-const PIN_MARGIN = 0.15;
+const PIN_MARGIN = 0.5;
 /** The margin never takes more than this fraction of the visible width from each side. */
 const PIN_MARGIN_MAX_FRAC = 0.2;
 /**
