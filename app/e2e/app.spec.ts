@@ -83,14 +83,13 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await page.getByRole('button', { name: 'Painted colors' }).click();
   await page.getByRole('button', { name: 'Predicted print' }).click();
 
-  // strip dialog
-  await page.getByText('Print check', { exact: true }).click();
-  await page.getByRole('button', { name: 'Print palette strip' }).click();
+  // the strip dialog is gone: one project print, the swatch
   await expect(
-    page.getByRole('dialog', { name: 'Palette strip legend' }),
+    page.getByRole('button', { name: 'Print palette strip' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /Print a swatch of this model/ }),
   ).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   const { name, zip } = await exportAndUnzip(page);
   expect(name).toBe('painted_cube_P3C.3mf');
@@ -151,11 +150,11 @@ test('unsupported and corrupt files show an error and keep the app usable', asyn
   await expect(page.getByText(/Could not load model/)).toHaveCount(0);
 });
 
-test('close model returns to the drop zone', async ({ page }) => {
+test('clear model returns to the drop zone', async ({ page }) => {
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await page.getByText('Optimizer', { exact: true }).click();
-  await page.getByRole('button', { name: 'Close model' }).click();
+  await page.getByRole('button', { name: 'Clear model' }).click();
   await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
 });
 

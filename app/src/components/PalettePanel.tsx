@@ -48,7 +48,49 @@ interface Props {
   onTarget: (id: number, hex: string) => void;
   onLock: (id: number) => void;
   onUnmerge: (id: number) => void;
+  /** group ids hidden in the viewer */
+  hidden?: number[];
+  /** sticky-highlighted row */
+  active?: number | null;
+  onActive?: (id: number | null) => void;
+  /** pointer / keyboard focus over a row (null when it leaves): the viewer highlights the region */
+  onHover?: (id: number | null) => void;
+  onToggleHidden?: (id: number) => void;
 }
+
+const Eye = ({ off }: { off: boolean }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width="16"
+    height="16"
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {off && <path d="M3 3l18 18" />}
+  </svg>
+);
+const Lock = ({ on }: { on: boolean }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width="16"
+    height="16"
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d={on ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'} />
+  </svg>
+);
 
 export function PalettePanel({
   rows,
@@ -59,6 +101,11 @@ export function PalettePanel({
   onTarget,
   onLock,
   onUnmerge,
+  hidden = [],
+  active = null,
+  onActive,
+  onHover,
+  onToggleHidden,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   return (
@@ -67,16 +114,41 @@ export function PalettePanel({
         const key = recipeKey(r.recipe);
         const corrected = C.isCorrected(key);
         return (
-          <div key={r.id} className={`row ${open === r.id ? 'open' : ''}`}>
+          <div
+            key={r.id}
+            className={`row ${open === r.id ? 'open' : ''} ${active === r.id ? 'active' : ''} ${hidden.includes(r.id) ? 'hid' : ''}`}
+            onMouseEnter={() => onHover?.(r.id)}
+            onMouseLeave={() => onHover?.(null)}
+            onFocus={() => onHover?.(r.id)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                onHover?.(null);
+            }}
+          >
             <div
               className="rowhead"
-              onClick={() => setOpen(open === r.id ? null : r.id)}
+              tabIndex={0}
+              aria-expanded={open === r.id}
+              onClick={() => {
+                setOpen(open === r.id ? null : r.id);
+                onActive?.(active === r.id ? null : r.id);
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.target === e.currentTarget &&
+                  (e.key === 'Enter' || e.key === ' ')
+                ) {
+                  e.preventDefault();
+                  e.currentTarget.click();
+                }
+              }}
             >
               <input
                 type="checkbox"
                 className="sel"
                 checked={selected.includes(r.id)}
-                title="Select for merge / swap"
+                title="Select for merge"
+                aria-label={`Select color ${r.members.map((m) => '#' + m).join(' ')} for merge`}
                 onClick={(e) => e.stopPropagation()}
                 onChange={() => onSelect(r.id)}
               />
@@ -121,32 +193,53 @@ export function PalettePanel({
                       corrected
                     </span>
                   )}
-                  {r.locked && (
-                    <span
-                      className="badge lock"
-                      title="Re-optimize skips this color"
-                    >
-                      locked
-                    </span>
-                  )}
                 </div>
+              </div>
+              <div className="rowbtns" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className={`iconbtn ${hidden.includes(r.id) ? 'on' : ''}`}
+                  aria-label={
+                    hidden.includes(r.id) ? 'Show color' : 'Hide color'
+                  }
+                  aria-pressed={hidden.includes(r.id)}
+                  title={
+                    hidden.includes(r.id)
+                      ? 'Show this color in the viewer'
+                      : 'Hide this color in the viewer'
+                  }
+                  onClick={() => onToggleHidden?.(r.id)}
+                >
+                  <Eye off={hidden.includes(r.id)} />
+                </button>
+                <button
+                  type="button"
+                  className={`iconbtn ${r.locked ? 'on' : ''}`}
+                  aria-label={r.locked ? 'Unlock recipe' : 'Lock recipe'}
+                  aria-pressed={r.locked}
+                  title={
+                    r.locked
+                      ? 'Locked: Re-optimize skips this color (click to unlock)'
+                      : 'Lock recipe: Re-optimize skips this color'
+                  }
+                  onClick={() => onLock(r.id)}
+                >
+                  <Lock on={r.locked} />
+                </button>
               </div>
             </div>
             {open === r.id && (
               <>
-                <div className="rowtools">
-                  <button className="ghost small" onClick={() => onLock(r.id)}>
-                    {r.locked ? 'Unlock recipe' : 'Lock recipe'}
-                  </button>
-                  {r.members.length > 1 && (
+                {r.members.length > 1 && (
+                  <div className="rowtools">
                     <button
                       className="ghost small"
                       onClick={() => onUnmerge(r.id)}
                     >
                       Unmerge ({r.members.length})
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
                 <Adjust recipe={r.recipe} />
                 <Alternatives row={r} params={params} onPick={onPick} />
               </>

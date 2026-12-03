@@ -10,7 +10,6 @@ import {
   mergeManual,
   solve,
   surfaceAreas,
-  swapRecipes,
   toggleLock,
   unmerge,
 } from './palette';
@@ -123,14 +122,14 @@ describe('capped selection', () => {
   });
 });
 
-describe('lock and swap', () => {
-  it('re-optimize skips locked groups; swap exchanges recipes and locks both', () => {
+describe('lock', () => {
+  it('re-optimize skips locked groups', () => {
     let s = st();
     s = { ...s, recipes: solve(s, areas()).recipes };
     const [r1, r5] = [s.recipes[1], s.recipes[5]];
-    s = swapRecipes(s, buildGroups(s, areas()), 1, 5);
-    expect(s.recipes[1]).toEqual(r5);
-    expect(s.recipes[5]).toEqual(r1);
+    s = toggleLock(s, buildGroups(s, areas()), 1);
+    s = toggleLock(s, buildGroups(s, areas()), 5);
+    s = { ...s, recipes: { ...s.recipes, 1: r5, 5: r1 } };
     const again = solve(s, areas(), {}, { force: true });
     expect(again.recipes[1]).toEqual(r5);
     expect(again.recipes[5]).toEqual(r1);
