@@ -16,9 +16,10 @@ import {
   setLabDeltaHook,
   subscribeTable,
 } from './optimizer';
+import { KEYS, ls } from './state/storage';
 import type { Recipe } from './types';
 
-export const STORAGE_KEY = 'p3c-recolor.corrections.v1';
+export const STORAGE_KEY = KEYS.corrections;
 export { recipeKey };
 
 export type Observations = Record<string, RGB>;
@@ -28,17 +29,9 @@ const deltaCache = new Map<string, Lab | undefined>();
 const listeners = new Set<() => void>();
 let version = 0;
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function persist(): void {
   try {
-    const s = storage();
+    const s = ls();
     if (!s) return;
     if (obs.size === 0) s.removeItem(STORAGE_KEY);
     else s.setItem(STORAGE_KEY, JSON.stringify(toJSON()));
@@ -191,7 +184,7 @@ export function importJSON(text: string, merge = true): number {
 /** Load persisted observations (safe without localStorage or with corrupt data). */
 export function loadPersisted(): number {
   try {
-    const s = storage();
+    const s = ls();
     const t = s?.getItem(STORAGE_KEY);
     if (!t) return 0;
     const j = JSON.parse(t) as { observed?: Record<string, { lin?: unknown }> };

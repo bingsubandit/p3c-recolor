@@ -1,5 +1,6 @@
 // Active calibration: the fitted light model plus the baked recipe table built from it. Applied to the
 // optimizer at runtime, persisted (localStorage, IndexedDB when large) and exportable as JSON.
+import { KEYS, hasIdb, idbOp, ls } from '../state/storage';
 import modelJson from '../../assets/model_cone.json';
 import {
   cloneModel,
@@ -24,7 +25,7 @@ import {
   type Table,
 } from '../optimizer';
 
-export const STORAGE_KEY = 'p3c-recolor.calibration.v1';
+export const STORAGE_KEY: string = KEYS.calibration;
 /** Above this many characters the payload goes to IndexedDB instead of localStorage. */
 export const LOCALSTORAGE_LIMIT = 4_000_000;
 
@@ -237,51 +238,16 @@ export async function updateRoofWeight(
 
 // ---- persistence ----------------------------------------------------------------------------------
 
-const IDB_NAME = 'p3c-recolor';
-const IDB_STORE = 'kv';
-
-function lsGet(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-function idb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-async function idbOp<T>(
-  mode: IDBTransactionMode,
-  fn: (s: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
-  const db = await idb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const req = fn(db.transaction(IDB_STORE, mode).objectStore(IDB_STORE));
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-const hasIdb = () => typeof indexedDB !== 'undefined';
-
 async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
   const text = JSON.stringify(toFile(c));
   try {
-    const ls = lsGet();
-    if (ls && text.length <= LOCALSTORAGE_LIMIT) {
-      ls.setItem(key, text);
-      if (hasIdb()) await idbOp('readwrite', (s) => s.delete(key));
+    const store = ls();
+    if (store && text.length <= LOCALSTORAGE_LIMIT) {
+      store.setItem(key, text);
+      if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));
     } else if (hasIdb()) {
-      ls?.removeItem(key);
-      await idbOp('readwrite', (s) => s.put(text, key));
+      store?.removeItem(key);
+      await idbOp('kv', 'readwrite', (s) => s.put(text, key));
     }
   } catch {
     /* storage unavailable or full: the calibration still applies for this session */
@@ -289,8 +255,8 @@ async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
 }
 async function clearPersisted(key = activeKey): Promise<void> {
   try {
-    lsGet()?.removeItem(key);
-    if (hasIdb()) await idbOp('readwrite', (s) => s.delete(key));
+    ls()?.removeItem(key);
+    if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));
   } catch {
     /* ignore */
   }
@@ -299,9 +265,9 @@ async function clearPersisted(key = activeKey): Promise<void> {
 /** Read a stored calibration slot without activating it (null when empty or unreadable). */
 export async function loadStored(key = activeKey): Promise<Calibration | null> {
   try {
-    let text = lsGet()?.getItem(key) ?? null;
+    let text = ls()?.getItem(key) ?? null;
     if (!text && hasIdb())
-      text = ((await idbOp('readonly', (s) => s.get(key))) ?? null) as
+      text = ((await idbOp('kv', 'readonly', (s) => s.get(key))) ?? null) as
         string | null;
     return text ? parseCalibration(text) : null;
   } catch {

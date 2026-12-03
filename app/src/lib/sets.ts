@@ -42,9 +42,10 @@ import {
   setActivePrinter,
   type PrinterProfile,
 } from './printers';
+import { KEYS, lsReadJSON, lsWriteJSON } from './state/storage';
 
-export const SETUP_KEY = 'p3c-recolor.setup.v1';
-export const SET_CAL_PREFIX = 'p3c-recolor.calibration.v1.set.';
+export const SETUP_KEY = KEYS.setup;
+export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
 
 interface State {
   printers: PrinterProfile[];
@@ -93,19 +94,13 @@ export const newId = (prefix: string): string =>
 // ---- persistence ----------------------------------------------------------------------------------
 
 function persist(): void {
-  try {
-    localStorage.setItem(
-      SETUP_KEY,
-      JSON.stringify({
-        printers: state.printers,
-        sets: state.sets,
-        printerId: state.printerId,
-        setId: state.setId,
-      }),
-    );
-  } catch {
-    /* storage unavailable or full: the setup still applies for this session */
-  }
+  // storage unavailable or full: the setup still applies for this session
+  lsWriteJSON(SETUP_KEY, {
+    printers: state.printers,
+    sets: state.sets,
+    printerId: state.printerId,
+    setId: state.setId,
+  });
 }
 
 export interface SetupFile {
@@ -247,9 +242,8 @@ async function doApply(): Promise<void> {
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
   try {
-    const raw = localStorage.getItem(SETUP_KEY);
-    if (raw) {
-      const j = JSON.parse(raw) as Partial<State>;
+    const j = lsReadJSON(SETUP_KEY) as Partial<State> | null;
+    if (j) {
       state = {
         printers: (j.printers ?? []).map(cleanPrinter),
         sets: (j.sets ?? []).map(cleanSet),
@@ -258,7 +252,7 @@ export async function restoreSetup(): Promise<void> {
       };
     }
   } catch {
-    /* ignore a corrupt setup: fall back to the defaults */
+    /* ignore a malformed setup: fall back to the defaults */
   }
   await migrateLegacyCalibrations();
   await applyActive();
