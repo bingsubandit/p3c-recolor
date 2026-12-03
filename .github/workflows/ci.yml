@@ -27,6 +27,12 @@ jobs:
         run: npm run test:coverage
       - name: Light model and calibration tests (Monte Carlo, no coverage)
         run: npm run test:mc
+      - name: Accuracy benchmark (fails if ours-calibrated gets worse on the held-out check print)
+        run: python3 ../tools/bench.py --check --out ${{ runner.temp }}/bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: ${{ runner.temp }}/bench
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests
