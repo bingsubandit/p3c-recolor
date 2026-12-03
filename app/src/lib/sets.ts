@@ -5,13 +5,23 @@ import * as Cal from './calibration/store';
 import {
   calibrationOf,
   filamentId,
+  inFamily,
   loadLibrary,
   putOptics,
   saveLibrary,
+  setSharedV1,
+  setSharedV2,
   sharedOf,
+  sharedV1,
+  sharedV2,
+  sharedV2Of,
+  type Family,
   type Library,
+  type LibraryEntry,
 } from './calibration/library';
 import type { Model } from './lightmodel/model';
+import type { ModelV2 } from './lightmodel/v2/types';
+import type { FitV2Result } from './calibration/fitv2/types';
 import type { RGB } from './color';
 import {
   BUILTIN_SET,
@@ -396,7 +406,7 @@ export async function rebuildActiveTable(
       ...(any ? {} : { uncalibrated: true }),
       ...(any && !flags.every(Boolean) ? { partial: true } : {}),
     },
-    roofWeight: lib.shared?.roofWeight,
+    roofWeight: sharedV1(lib)?.roofWeight,
   });
   return built;
 }
@@ -410,33 +420,104 @@ export interface FilamentStatus {
   /** ISO date of the fit ('built-in' for the shipped CMYKW optics) */
   fittedAt?: string;
   source?: string;
+  /** family of the stored optics that the set's model uses for this filament (the set's family) */
+  family?: Family;
+  /** why the filament's stored optics are not used, e.g. a v1 filament in a set that has v2 ones */
+  note?: string;
 }
 
-/** Which filaments of a set (default: the active one) have stored optics. */
-export function calibrationStatus(
-  set: FilamentSet = activeSet(),
-): FilamentStatus[] {
-  return calibrationOf(set.filaments).map((e, i) => ({
-    slot: i + 1,
-    name: set.filaments[i].name,
-    calibrated: !!e,
-    ...(e ? { fittedAt: e.fittedAt, source: e.source } : {}),
-  }));
+/** Shown for a v1 filament in a set that has v2 ones: the set falls back to v1 until it is recalibrated. */
+export const RECALIBRATE_V3 = 'recalibrate with plate v3';
+
+export interface SetFamily {
+  family: Family;
+  /** calibrated filaments (any family) without a v2 record; non-empty when a v2 filament is held back */
+  blockedBy: number[];
+  /** a v2 record exists for at least one filament */
+  anyV2: boolean;
 }
 
 /**
- * Inputs for a set's model: the set with stored optics filled in, the shared terms and measured bases
- * to use, and which filaments were calibrated.
+ * The model family of a set (plan 2.6): v2 only when every calibrated filament has a v2 record (and at
+ * least one exists); otherwise v1. Uncalibrated filaments do not count: they come from the hex + TD prior.
+ */
+export function setFamily(
+  set: FilamentSet = activeSet(),
+  lib: Library = loadLibrary(),
+): SetFamily {
+  const e1 = calibrationOf(set.filaments, lib, 'v1');
+  const e2 = calibrationOf(set.filaments, lib, 'v2');
+  const blockedBy: number[] = [];
+  let anyV2 = false;
+  set.filaments.forEach((_, i) => {
+    if (e2[i]) anyV2 = true;
+    else if (e1[i]) blockedBy.push(i);
+  });
+  return {
+    family: anyV2 && blockedBy.length === 0 ? 'v2' : 'v1',
+    blockedBy,
+    anyV2,
+  };
+}
+
+/** Which filaments of a set (default: the active one) have stored optics, in the family the set uses. */
+export function calibrationStatus(
+  set: FilamentSet = activeSet(),
+): FilamentStatus[] {
+  const lib = loadLibrary();
+  const fam = setFamily(set, lib);
+  const entries = calibrationOf(set.filaments, lib, fam.family);
+  return set.filaments.map((f, i) => {
+    const e = entries[i];
+    const held = fam.anyV2 && fam.blockedBy.includes(i);
+    return {
+      slot: i + 1,
+      name: f.name,
+      calibrated: !!e,
+      ...(e ? { fittedAt: e.fittedAt, source: e.source } : {}),
+      family: fam.family,
+      ...(held ? { note: RECALIBRATE_V3 } : {}),
+    };
+  });
+}
+
+/**
+ * Whether "new filaments only" can run with plate v3 for `free` (0-based filaments being calibrated): the
+ * filaments kept fixed that have optics must have v2 records, since v1 and v2 optics are never mixed.
+ */
+export function newOnlyV3Check(
+  free: number[],
+  set: FilamentSet = activeSet(),
+  lib: Library = loadLibrary(),
+): { ok: true } | { ok: false; reason: string } {
+  const e1 = calibrationOf(set.filaments, lib, 'v1');
+  const e2 = calibrationOf(set.filaments, lib, 'v2');
+  const bad = set.filaments
+    .map((f, i) => (!free.includes(i) && !e2[i] && e1[i] ? f.name : null))
+    .filter((x): x is string => x !== null);
+  return bad.length === 0
+    ? { ok: true }
+    : {
+        ok: false,
+        reason: `${bad.join(', ')} ${bad.length > 1 ? 'have' : 'has'} only plate v1 optics, which cannot be combined with a v3 fit; calibrate the full v3 plate instead`,
+      };
+}
+
+/**
+ * Inputs for a set's model: the set with stored optics (of one family) filled in, the shared terms and
+ * measured bases to use, and which filaments were calibrated.
  */
 function composeInputs(
   set: FilamentSet,
+  family: Family = 'v1',
 ): [
   FilamentSet,
   Pick<BuildTableOptions, 'modelOptions'>['modelOptions'] & object,
   boolean[],
+  (LibraryEntry | undefined)[],
 ] {
   const lib = loadLibrary();
-  const entries = calibrationOf(set.filaments, lib);
+  const entries = calibrationOf(set.filaments, lib, family);
   const filled: FilamentSet = {
     ...set,
     filaments: set.filaments.map((f, i) => {
@@ -445,30 +526,71 @@ function composeInputs(
     }),
   };
   const bases = entries.map((e) => e?.base);
-  const sh = lib.shared;
+  let shared:
+    { rback?: number; ri: number; layer: number; depth: number } | undefined;
+  if (family === 'v1') {
+    const sh = sharedV1(lib);
+    if (sh)
+      shared = { rback: sh.rback, ri: sh.ri, layer: sh.layer, depth: sh.depth };
+  } else {
+    // only used to invert the prior of uncalibrated filaments; a cavity interior has no rback
+    const sh = sharedV2(lib);
+    if (sh)
+      shared = {
+        ...(sh.interior.kind === 'mirror' ? { rback: sh.interior.rback } : {}),
+        ri: sh.ri,
+        layer: sh.layer,
+        depth: sh.depth,
+      };
+  }
   return [
     filled,
-    {
-      bases,
-      ...(sh
-        ? {
-            shared: {
-              rback: sh.rback,
-              ri: sh.ri,
-              layer: sh.layer,
-              depth: sh.depth,
-            },
-          }
-        : {}),
-    },
+    { bases, ...(shared ? { shared: shared as never } : {}) },
     entries.map(Boolean),
+    entries,
   ];
 }
 
-/** The light model of a set from the library (stored optics where known, hex/TD defaults elsewhere). */
+/**
+ * The v1 light model of a set from the library (v1 optics where known, hex/TD defaults elsewhere). Always
+ * v1: use composeModelFor to get the family the set calls for.
+ */
 export function composeModel(set: FilamentSet): Model {
-  const [filled, opts] = composeInputs(set);
+  const [filled, opts] = composeInputs(set, 'v1');
   return modelFromSet(filled, opts);
+}
+
+/** The v2 model of a set whose calibrated filaments all have v2 records (see setFamily). */
+export function composeModelV2(set: FilamentSet): ModelV2 {
+  const [filled, opts, , entries] = composeInputs(set, 'v2');
+  const m1 = modelFromSet(filled, opts);
+  const sh = sharedV2(loadLibrary());
+  const hasG = entries.some((e) => e?.g !== undefined);
+  const physical = sh?.blackModel === 'physical' && !!sh.black;
+  return {
+    family: 'v2',
+    filaments: m1.filaments.map((f, i) => ({
+      mut: [...f.mut] as RGB,
+      alb: [...f.alb] as RGB,
+      ...(hasG ? { g: entries[i]?.g ?? 0 } : {}),
+    })),
+    ri: m1.ri,
+    interior: sh ? { ...sh.interior } : { kind: 'mirror', rback: m1.rback },
+    layer: m1.layer,
+    depth: m1.depth,
+    blackModel: physical ? 'physical' : 'patch',
+    ...(physical && sh?.black ? { black: { ...sh.black } } : {}),
+    ...(m1.measuredBase ? { measuredBase: m1.measuredBase } : {}),
+    ...(m1.dark ? { dark: m1.dark } : {}),
+    ...(m1.white ? { white: m1.white } : {}),
+  };
+}
+
+/** The model a set calls for: ModelV2 when every calibrated filament has v2 optics, else the v1 model. */
+export function composeModelFor(set: FilamentSet): Model | ModelV2 {
+  return setFamily(set).family === 'v2'
+    ? composeModelV2(set)
+    : composeModel(set);
 }
 
 /**
@@ -501,7 +623,64 @@ export async function recordFit(
     });
     return g;
   });
-  lib.shared = sharedOf(model, now, roofWeight ?? lib.shared?.roofWeight);
+  setSharedV1(
+    lib,
+    sharedOf(model, now, roofWeight ?? sharedV1(lib)?.roofWeight),
+  );
+  saveLibrary(lib);
+  if (stamped) {
+    state = {
+      ...state,
+      sets: state.sets.map((x) => (x.id === s.id ? { ...x, filaments } : x)),
+    };
+    persist();
+  }
+  notify();
+}
+
+/**
+ * Record a plate-v3 fit of the active set in the library as family 'v2' (v1 records stay beside them).
+ * `free` lists the 0-based filaments the fit moved (default: all). `extra.photos` says which photos were
+ * RAW; `extra.roofWeight` is kept with the v2 shared terms.
+ */
+export async function recordFitV2(
+  result: Pick<FitV2Result, 'model'>,
+  free?: number[],
+  extra: { photos?: { raw: boolean }[]; roofWeight?: number } = {},
+): Promise<void> {
+  const model = result.model;
+  const s = activeSet();
+  const lib = loadLibrary();
+  const now = new Date().toISOString();
+  const idx = free ?? s.filaments.map((_, i) => i);
+  let stamped = false;
+  const filaments = s.filaments.map((f, i) => {
+    if (!idx.includes(i) || !model.filaments[i]) return f;
+    let g = f;
+    if (!s.builtin && !f.id) {
+      g = { ...f, id: filamentId(f).replace(/^id:/, '') };
+      stamped = true;
+    }
+    const fo = model.filaments[i];
+    putOptics(lib, g, {
+      optics: fo,
+      base: model.measuredBase?.[i],
+      fittedAt: now,
+      source: 'calibration',
+      family: 'v2',
+      ...(fo.g !== undefined ? { g: fo.g } : {}),
+    });
+    return g;
+  });
+  setSharedV2(
+    lib,
+    sharedV2Of(
+      model,
+      now,
+      extra.photos,
+      extra.roofWeight ?? sharedV2(lib)?.roofWeight,
+    ),
+  );
   saveLibrary(lib);
   if (stamped) {
     state = {
@@ -516,8 +695,9 @@ export async function recordFit(
 /** Update the roof weight kept with the shared terms. */
 export function recordRoofWeight(w: number): void {
   const lib = loadLibrary();
-  if (lib.shared) {
-    lib.shared.roofWeight = w || undefined;
+  const sh = sharedV1(lib);
+  if (sh) {
+    setSharedV1(lib, { ...sh, roofWeight: w || undefined });
     saveLibrary(lib);
   }
 }
@@ -529,12 +709,14 @@ async function adoptStoredCalibration(
   source: 'migrated' = 'migrated',
 ): Promise<void> {
   const c = await Cal.loadStored(key);
-  if (!c || c.meta.uncalibrated || c.meta.partial) return;
+  // a v2 slot carries only a legacy view of its model: never record that as v1 optics
+  if (!c || c.modelV2 || c.meta.uncalibrated || c.meta.partial) return;
   if (c.model.filaments.length !== set.filaments.length) return;
   const lib: Library = loadLibrary();
   let changed = false;
   set.filaments.forEach((f, i) => {
-    if (lib.entries[filamentId(f)]) return;
+    const old = lib.entries[filamentId(f)];
+    if (old && inFamily(old, 'v1')) return;
     putOptics(lib, f, {
       optics: c.model.filaments[i],
       base: c.model.measuredBase?.[i] as RGB | undefined,
@@ -543,8 +725,8 @@ async function adoptStoredCalibration(
     });
     changed = true;
   });
-  if (!lib.shared) {
-    lib.shared = sharedOf(c.model, c.meta.fittedAt, c.roofWeight);
+  if (!sharedV1(lib)) {
+    setSharedV1(lib, sharedOf(c.model, c.meta.fittedAt, c.roofWeight));
     changed = true;
   }
   if (changed) saveLibrary(lib);
