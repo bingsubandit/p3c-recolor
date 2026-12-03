@@ -1,0 +1,16 @@
+runs/joint_g0_0.json check med 4.04 Sky:3.3 Pink:4.8 Orange:5.8 Leaf:4.0 Purple:1.9 Brown:3.0 Olive:4.8 Navy:3.3 Forest:10.0 Peach:5.0 Teal:1.6
+   blk raw Y+K 20%:6.4 Y+K 33%:7.3 Y+K 50%:4.5 C+K 20%:5.6 C+K 50%:5.1 M+K 20%:4.8 M+K 50%:8.2 C+K 5%:9.3 M+K 5%:6.2 | patched Y+K 20%:7.3 Y+K 33%:1.6 Y+K 50%:2.3 C+K 20%:2.0 C+K 50%:2.7 M+K 20%:3.2 M+K 50%:5.5 C+K 5%:4.8 M+K 5%:3.1
+runs/joint_g0_1.json check med 3.77 Sky:3.8 Pink:3.5 Orange:5.6 Leaf:3.9 Purple:2.1 Brown:2.5 Olive:3.9 Navy:7.9 Forest:6.9 Peach:2.6 Teal:1.3
+   blk raw Y+K 20%:6.5 Y+K 33%:5.8 Y+K 50%:4.3 C+K 20%:9.9 C+K 50%:8.2 M+K 20%:10.1 M+K 50%:11.5 C+K 5%:17.0 M+K 5%:12.2 | patched Y+K 20%:10.1 Y+K 33%:1.6 Y+K 50%:2.3 C+K 20%:4.7 C+K 50%:2.7 M+K 20%:4.3 M+K 50%:5.5 C+K 5%:10.2 M+K 5%:6.9
+runs/joint_g0_2.json check med 4.37 Sky:3.2 Pink:5.6 Orange:7.7 Leaf:4.1 Purple:2.2 Brown:5.0 Olive:4.2 Navy:5.5 Forest:7.5 Peach:4.4 Teal:1.6
+   blk raw Y+K 20%:8.1 Y+K 33%:5.4 Y+K 50%:4.2 C+K 20%:8.0 C+K 50%:6.9 M+K 20%:5.5 M+K 50%:8.5 C+K 5%:13.9 M+K 5%:9.1 | patched Y+K 20%:10.9 Y+K 33%:2.2 Y+K 50%:2.3 C+K 20%:4.2 C+K 50%:2.7 M+K 20%:3.6 M+K 50%:5.5 C+K 5%:6.8 M+K 5%:3.2
+runs/joint_g0_3.json check med 3.47 Sky:4.1 Pink:3.8 Orange:4.5 Leaf:3.5 Purple:1.8 Brown:2.9 Olive:2.9 Navy:4.6 Forest:7.6 Peach:2.4 Teal:1.2
+   blk raw Y+K 20%:6.6 Y+K 33%:6.6 Y+K 50%:5.2 C+K 20%:5.8 C+K 50%:5.6 M+K 20%:6.7 M+K 50%:9.1 C+K 5%:10.9 M+K 5%:8.9 | patched Y+K 20%:10.4 Y+K 33%:1.5 Y+K 50%:2.3 C+K 20%:2.9 C+K 50%:2.7 M+K 20%:3.0 M+K 50%:5.5 C+K 5%:6.3 M+K 5%:3.7
+runs/walls_g0_0.json check med 4.38 Sky:4.4 Pink:8.1 Orange:5.8 Leaf:3.6 Purple:3.6 Brown:1.9 Olive:3.3 Navy:8.7 Forest:6.2 Peach:7.0 Teal:1.4
+   blk raw Y+K 20%:8.8 Y+K 33%:9.3 Y+K 50%:7.7 C+K 20%:11.2 C+K 50%:9.3 M+K 20%:5.6 M+K 50%:8.8 C+K 5%:17.0 M+K 5%:8.1 | patched Y+K 20%:7.3 Y+K 33%:1.9 Y+K 50%:2.3 C+K 20%:4.3 C+K 50%:2.7 M+K 20%:5.7 M+K 50%:5.5 C+K 5%:11.9 M+K 5%:6.2
+runs/walls_g0_1.json check med 4.01 Sky:1.4 Pink:4.2 Orange:4.2 Leaf:3.6 Purple:4.2 Brown:2.0 Olive:4.0 Navy:12.6 Forest:8.0 Peach:1.1 Teal:1.2
+   blk raw Y+K 20%:10.4 Y+K 33%:10.4 Y+K 50%:6.9 C+K 20%:14.8 C+K 50%:10.8 M+K 20%:11.5 M+K 50%:12.3 C+K 5%:19.7 M+K 5%:13.2 | patched Y+K 20%:10.2 Y+K 33%:2.2 Y+K 50%:2.3 C+K 20%:6.8 C+K 50%:2.8 M+K 20%:5.6 M+K 50%:5.5 C+K 5%:14.7 M+K 5%:9.4
+runs/walls_g0_2.json check med 9.31 Sky:5.3 Pink:10.4 Orange:10.5 Leaf:5.6 Purple:3.2 Brown:7.9 Olive:9.8 Navy:12.0 Forest:9.3 Peach:14.3 Teal:3.3
+   blk raw Y+K 20%:7.4 Y+K 33%:7.5 Y+K 50%:5.7 C+K 20%:14.0 C+K 50%:11.0 M+K 20%:9.3 M+K 50%:10.7 C+K 5%:20.2 M+K 5%:12.7 | patched Y+K 20%:7.7 Y+K 33%:2.3 Y+K 50%:2.3 C+K 20%:6.2 C+K 50%:2.7 M+K 20%:1.7 M+K 50%:5.5 C+K 5%:14.6 M+K 5%:6.0
+runs/walls_g0_3.json check med 4.69 Sky:4.6 Pink:5.3 Orange:5.6 Leaf:3.8 Purple:2.4 Brown:5.5 Olive:2.5 Navy:12.8 Forest:12.6 Peach:4.7 Teal:2.4
+   blk raw Y+K 20%:7.1 Y+K 33%:8.1 Y+K 50%:6.2 C+K 20%:12.2 C+K 50%:10.0 M+K 20%:8.1 M+K 50%:10.1 C+K 5%:16.6 M+K 5%:10.3 | patched Y+K 20%:8.0 Y+K 33%:1.8 Y+K 50%:2.3 C+K 20%:7.2 C+K 50%:2.7 M+K 20%:4.3 M+K 50%:5.5 C+K 5%:13.3 M+K 5%:5.9

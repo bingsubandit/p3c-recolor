@@ -1,0 +1,26 @@
+== old obs 152 dropped 0
+  F:roofF:ref n 20 sigma med 1.500 min 1.500 max 1.500
+  F:skinK:ref n 20 sigma med 1.200 min 1.200 max 1.200
+  F:skinW:ref n 20 sigma med 1.200 min 1.200 max 1.200
+  F:wall:ref n 20 sigma med 1.200 min 1.200 max 1.200
+  T:roofT:ref n 20 sigma med 1.500 min 1.500 max 1.500
+  T:top:ref n 20 sigma med 1.500 min 1.500 max 1.500
+  T:wedgeK:ref n 16 sigma med 1.500 min 1.500 max 1.500
+  T:wedgeW:ref n 16 sigma med 1.500 min 1.500 max 1.500
+  ex F:wall:0 wall rec {"comps":[0],"ratios":[1]} geo {"mode":"face","theta":90,"psi":14.82,"depth":1.26,"layer":0.2,"backing":{"kind":"cavity","gap":5.48,"farWall":{"recipe":{"comps":[0],"ratios":[1]},"depth":1.26},"then":{"kind":"escape"}}} | refK {"raw":[0.03218071278041736,0.03499777838562645,0.02605415971209433],"geometry":{"mode":"face","theta":90,"psi":15.91,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}
+  ex F:skinK:0 skinK rec {"comps":[0],"ratios":[1]} geo {"mode":"face","theta":90,"psi":15.91,"depth":0.42,"layer":0.2,"backing":{"kind":"solid","material":3,"thickness":7.58,"then":{"kind":"escape"}}} | refK {"raw":[0.032208337680272967,0.035018140334333425,0.025791518488761465],"geometry":{"mode":"face","theta":90,"psi":15.91,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}
+  ex F:skinW:0 skinW rec {"comps":[0],"ratios":[1]} geo {"mode":"face","theta":90,"psi":15.4,"depth":0.42,"layer":0.2,"backing":{"kind":"solid","material":4,"thickness":7.58,"then":{"kind":"escape"}}} | refK {"raw":[0.032208337680272967,0.035018140334333425,0.025791518488761465],"geometry":{"mode":"face","theta":90,"psi":15.91,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}
+  ex F:roofF:0 roofF rec {"comps":[0],"ratios":[1]} geo {"mode":"face","theta":45,"psi":30.7,"depth":1.26,"layer":0.2,"backing":{"kind":"cavity","gap":5.48,"farWall":{"recipe":{"comps":[0],"ratios":[1]},"depth":1.26},"then":{"kind":"escape"}}} | refK {"raw":[0.023828803575305445,0.028389022882623627,0.025284997770575027],"geometry":{"mode":"face","theta":45,"psi":30.7,"depth":1.26,"layer":0.2,"backing":{"kind":"cavity","gap":5.48,"farWall":{"recipe":{"comps":[3],"ratios":[1]},"depth":1.26},"then":{"kind":"escape"}}},"recipe":{"comps":[3],"ratios
+== new obs 164 dropped 0
+  F:roofF:ref n 22 sigma med 1.500 min 1.500 max 1.500
+  F:skinK:ref n 22 sigma med 1.200 min 1.200 max 1.200
+  F:skinW:ref n 22 sigma med 1.200 min 1.200 max 1.200
+  F:wall:ref n 22 sigma med 1.200 min 1.200 max 1.200
+  T:roofT:ref n 22 sigma med 1.500 min 1.500 max 1.500
+  T:top:ref n 22 sigma med 1.500 min 1.500 max 1.500
+  T:wedgeK:ref n 16 sigma med 1.500 min 1.500 max 1.500
+  T:wedgeW:ref n 16 sigma med 1.500 min 1.500 max 1.500
+  ex F:wall:0 wall rec {"comps":[4],"ratios":[1]} geo {"mode":"face","theta":90,"psi":14.78,"depth":1.26,"layer":0.2,"backing":{"kind":"cavity","gap":5.48,"farWall":{"recipe":{"comps":[4],"ratios":[1]},"depth":1.26},"then":{"kind":"escape"}}} | refK {"raw":[0.042577244711962704,0.03904938304587822,0.021426305721445264],"geometry":{"mode":"face","theta":90,"psi":14.78,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}
+  ex F:skinK:0 skinK rec {"comps":[4],"ratios":[1]} geo {"mode":"face","theta":90,"psi":15.72,"depth":0.42,"layer":0.2,"backing":{"kind":"solid","material":3,"thickness":7.58,"then":{"kind":"escape"}}} | refK {"raw":[0.04208219935284139,0.038737564636448577,0.02156127163415134],"geometry":{"mode":"face","theta":90,"psi":15.72,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}
+  ex F:skinW:0 skinW rec {"comps":[4],"ratios":[1]} geo {"mode":"face","theta":90,"psi":15.72,"depth":0.42,"layer":0.2,"backing":{"kind":"solid","material":4,"thickness":7.58,"then":{"kind":"escape"}}} | refK {"raw":[0.04208219935284139,0.038737564636448577,0.02156127163415134],"geometry":{"mode":"face","theta":90,"psi":15.72,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}
+  ex F:roofF:0 roofF rec {"comps":[4],"ratios":[1]} geo {"mode":"face","theta":45,"psi":31.28,"depth":1.26,"layer":0.2,"backing":{"kind":"cavity","gap":5.48,"farWall":{"recipe":{"comps":[4],"ratios":[1]},"depth":1.26},"then":{"kind":"escape"}}} | refK {"raw":[0.03522316492625759,0.030779291158766004,0.0213997931368009],"geometry":{"mode":"face","theta":45,"psi":31.28,"depth":8,"layer":0.2,"backing":{"kind":"escape"}},"recipe":{"comps":[3],"ratios":[1]}}

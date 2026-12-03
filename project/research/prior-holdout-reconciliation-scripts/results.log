@@ -1,0 +1,53 @@
+holdout  base               seed7 8.21 / 16.98 / 9.42
+holdout  base               seed11 8.93 / 16.98 / 9.33
+holdout  stack              seed7 8.13 / 16.34 / 8.96
+holdout  stack              seed11 8.40 / 16.30 / 9.09
+holdout  wl85               seed7 8.37 / 16.98 / 9.16
+holdout  wl85               seed11 8.75 / 16.47 / 8.93
+holdout  legacy             seed7 8.86 / 19.54 / 10.47
+holdout  legacy             seed11 9.17 / 18.96 / 10.32
+holdout  legacy_research    seed7 9.09 / 18.11 / 9.93
+holdout  legacy_research    seed11 8.81 / 17.07 / 9.80
+fitting  research           seed7 5.52 / 11.67 / 6.64
+fitting  research           seed11 5.40 / 12.73 / 6.80
+fitting  stack              seed7 5.59 / 12.67 / 6.85
+fitting  stack              seed11 6.07 / 13.53 / 7.28
+fitting  wl85               seed7 5.94 / 12.40 / 6.94
+fitting  wl85               seed11 6.21 / 13.28 / 7.31
+holdout  research           seed7 8.59 / 15.48 / 8.98
+holdout  research           seed11 7.91 / 15.69 / 8.73
+fitting P2000/1000 seed3 7.19 / 14.89 / 8.22
+fitting P2000/1000 seed5 7.68 / 16.95 / 9.12
+fitting P2000/1000 seed7 6.38 / 15.19 / 7.89
+fitting P2000/1000 seed11 7.03 / 14.17 / 8.16
+fitting P2000/1000 seed13 7.01 / 14.25 / 7.81
+fitting P20000/8000 seed3 5.75 / 13.79 / 6.83
+fitting P20000/8000 seed5 5.84 / 13.87 / 7.10
+fitting P20000/8000 seed7 6.39 / 13.50 / 7.37
+fitting P20000/8000 seed11 6.27 / 14.23 / 7.84
+holdout  res_table      seed7 6.87 / 15.29 / 8.31
+holdout  res_table      seed11 7.10 / 15.38 / 8.16
+holdout  bench_table    seed7 7.64 / 16.56 / 8.83
+holdout  bench_table    seed11 8.13 / 16.13 / 8.74
+holdout  res_bis100k    seed7 6.66 / 15.92 / 8.32
+holdout  res_bis100k    seed11 6.80 / 15.69 / 8.20
+holdout  bench_bis100k  seed7 7.55 / 16.68 / 8.78
+holdout  bench_bis100k  seed11 8.23 / 15.83 / 8.70
+fitting  bench_bis100k  seed7 5.77 / 13.52 / 6.85
+fitting  bench_bis100k  seed11 5.40 / 13.68 / 6.87
+fitting  bench_table    seed7 6.01 / 13.85 / 7.22
+fitting  bench_table    seed11 5.64 / 13.89 / 7.19
+fitting  CRN inv=eval=2000 seed7 5.95 / 14.46 / 7.43
+fitting  CRN inv=eval=2000 seed11 6.42 / 14.04 / 7.74
+fitting  CRN inv=eval=8000 seed7 6.29 / 14.26 / 7.19
+fitting  CRN inv=eval=8000 seed11 5.77 / 14.03 / 7.15
+fitting  CRN inv=eval=20000 seed7 5.75 / 13.59 / 6.94
+inv photons   1000: solo dE00 at independent 400k check median 3.25 max 8.86; median rel. reflectance bias +11.3%
+inv photons   8000: solo dE00 at independent 400k check median 2.04 max 4.01; median rel. reflectance bias +2.6%
+inv photons  30000: solo dE00 at independent 400k check median 0.83 max 2.38; median rel. reflectance bias +2.1%
+inv photons 100000: solo dE00 at independent 400k check median 0.85 max 2.32; median rel. reflectance bias +0.6%
+holdout  bench@2k                                      8.57 / 18.60 / 10.04
+holdout  converged bench seed7                         8.59 / 16.76 / 9.19
+holdout  converged bench seed11                        7.91 / 17.01 / 9.09
+holdout  +order singles seed7                          8.42 / 16.92 / 9.26
+holdout  +order singles seed11                         7.91 / 16.83 / 9.03

@@ -1,0 +1,8 @@
+PHYS 1 {'full_gknown': (0.93, 1.98), 'nofit': (3.63, 6.31)} 352
+CUR+wedge 1 {'full_gknown': (1.16, 2.6), 'nofit': (3.63, 6.31)} 403
+CUR 1 {'full_gknown': (1.25, 2.75), 'nofit': (3.63, 6.31)} 370
+PHYS 2 {'full': (2.06, 3.19), 'full_gknown': (1.02, 2.21), 'restricted_gknown': (0.96, 2.6), 'nofit': (4.48, 8.97)} 1226
+CUR+wedge 2 {'full': (1.62, 4.36), 'full_gknown': (2.45, 3.84), 'restricted_gknown': (3.15, 5.93), 'nofit': (4.48, 8.97)} 895
+CUR 2 {'full': (2.04, 3.9), 'full_gknown': (1.46, 3.26), 'restricted_gknown': (3.2, 6.29), 'nofit': (4.48, 8.97)} 887
+PHYS 3 {'full': (2.59, 3.91), 'full_gknown': (1.38, 3.11), 'restricted_gknown': (1.62, 3.43), 'nofit': (4.22, 8.66)} 1663
+CUR+wedge 3 {'full': (1.75, 7.05), 'full_gknown': (1.81, 7.65), 'restricted_gknown': (2.19, 6.86), 'nofit': (4.22, 8.66)} 1079

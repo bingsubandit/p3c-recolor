@@ -177,7 +177,7 @@ open(OUT+'/Metadata/model_settings.config','w').write(ms)
 print('base',round(x0,1),round(x1,1),round(y0,1),round(y1,1),'tris',len(T))
 open(OUT+'/Metadata/model_settings.config','w').write(ms)
 # ---- zip ----
-dst='/mnt/project-files/full-spectrum/P3C quick black with C and M.3mf'
+dst='project/test-prints/P3C quick black with C and M.3mf'
 os.makedirs(os.path.dirname(dst),exist_ok=True)
 with zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as z:
     for root,_,files in os.walk(OUT):
@@ -185,6 +185,6 @@ with zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as z:
             p=os.path.join(root,fn); z.write(p,os.path.relpath(p,OUT))
 # legend
 if VARIANT=='swapped':
-  with open('/mnt/project-files/full-spectrum/P3C quick slot-order test - legend.md','w') as L:
+  with open('project/test-prints/P3C quick slot-order test - legend.md','w') as L:
     L.write('# P3C quick slot-order test\n\nFilament slots are reordered: 1 black, 2 yellow, 3 magenta, 4 cyan, 5 white. In sublayer mode the higher slot prints on top, so black now prints under yellow, and yellow under magenta. Map each slot to the nozzle holding that filament when you send the print. Default retraction. Nubs are roof prisms: a vertical face front and back (3 mm tall) under a 45 degree roof, so vertical and sloped surfaces can be measured separately. Photograph straight on at nub height for the vertical faces, and from about 45 degrees above for the roofs. Seven nubs (Y+K series plus pure Y, K, W; magenta dropped so only 3 filaments print). Left to right, left to right:\n\n'+'\n'.join(f'{i+1}. {lab}' for i,(e,x,lab) in enumerate(row1))+'\n')
 print('ok',VARIANT)

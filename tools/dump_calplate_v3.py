@@ -12,7 +12,7 @@ import json, sys
 GEN = (
     sys.argv[1]
     if len(sys.argv) > 1
-    else "/mnt/project-files/full-spectrum/calibration/generators/calplate_v3_make.py"
+    else "project/calibration/generators/calplate_v3_make.py"
 )
 src = open(GEN).read()
 head = src.split(
