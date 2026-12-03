@@ -20,8 +20,10 @@ const workers = Number(process.argv[2] ?? 4);
 const mini = process.argv[3] !== 'full';
 const photons = Number(process.argv[4] ?? 4000);
 const seed = Number(process.env.SEED ?? 5);
-const FIT_UNITS = [0, 6, 9, 12, 2, 10];
-const HELD_UNITS = [1, 11, 13];
+// C, Y, W, K, C80K20, K10W90 (plan units: piece A 0-10, piece B 11-21)
+const FIT_UNITS = [1, 7, 0, 10, 3, 12];
+// C95K5, K40W60, C40K10W50
+const HELD_UNITS = [2, 13, 14];
 const free = mini ? [0, 2, 3, 4] : [0, 1, 2, 3, 4];
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 
@@ -137,7 +139,6 @@ const res = await runFitV2(prior, fitObs, {
   ...(process.env.SCHEDULE
     ? { schedule: process.env.SCHEDULE.split(',').map(Number) }
     : {}),
-  ...(process.env.SPLIT === '0' ? { splitJacobian: false } : {}),
   ...(process.env.ALLOC === '0' ? { allocatePhotons: false } : {}),
   ...(process.env.MAXITER ? { maxIter: Number(process.env.MAXITER) } : {}),
   ...(process.env.VERBOSE
@@ -162,9 +163,10 @@ if (process.env.DUMP)
   );
 const de = heldDE(res.model);
 // posterior predictive sd of each held-out wall (Lab, linearised): d Lab / d natural parameters x covariance
-const cv = res.covariance!;
+const cv = res.covariance ?? { keys: [], values: [] };
 const nk = cv.keys.length;
 const predSd = held.map((o) => {
+  if (!nk) return NaN;
   const p = predictObs(res.model, o.recipe, o.geometry, {
     photons: 40000,
     seed: 99,

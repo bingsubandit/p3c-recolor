@@ -9,7 +9,7 @@ export interface FitV2Options {
   blackModel: BlackModel | 'select';
   fitG?: boolean;
   interior?: 'mirror' | 'cavity';
-  /** Per photo: linear RAW input, so gamma is fixed at 1. */
+  /** Per photo type (all pieces): linear RAW input, so gamma is fixed at 1. */
   raw?: Partial<Record<PhotoId, boolean>>;
   photons?: number;
   /**
@@ -22,8 +22,6 @@ export interface FitV2Options {
    * cost per photon), at the same total work (default true).
    */
   allocatePhotons?: boolean;
-  /** Two independent half-photon runs per prediction for an unbiased normal matrix (default true). */
-  splitJacobian?: boolean;
   /** Accepted iterations per stage. */
   maxIter?: number;
   workers?: number;
@@ -66,7 +64,10 @@ export interface DiagnosticLine {
 
 export interface FitV2Result {
   model: ModelV2;
-  /** Per-photo nuisance terms by key, e.g. 'gamma:F', 'gain:F:0', 'offset:T:1', 'sheen:F:wall', 'paper'. */
+  /**
+   * Per-photo nuisance terms by key, e.g. 'gamma:F0', 'gain:F1:0', 'offset:T0:1', 'sheen:F0:wall', 'paper'; the photo
+   * key is the photo type and the plan piece it shows (params.ts photoKey).
+   */
   nuisance: Record<string, number>;
   /** Posterior sd by parameter key (same keys as the parameter layout). */
   posteriorSd: Record<string, number>;

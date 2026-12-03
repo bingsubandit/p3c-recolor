@@ -258,6 +258,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const wantRi = !!gf?.ri;
   const wantRb = !!gf?.rback;
   const wantLam = !!gf?.lambert;
+  const lamWeight = !!inp.lambertWeight;
   const wantAny = wantMut || wantAlb || wantG || wantRi || wantRb || wantLam;
   const rback = inp.rback ?? 1;
   const mut = mats.mut;
@@ -534,13 +535,17 @@ export function runKernel(inp: KernelInput): KernelOutput {
         }
         if (L1.term === 1) break;
         const refl = L1.termR;
-        if (L1.term === 2) {
-          // Lambert paper: the reflectance weights the photon (no roulette), so the value is smooth in it and
-          // its derivative is pathwise: w * (number of paper bounces) / r.
+        if (L1.term === 2 && lamWeight) {
+          // Lambert paper, weighted: the reflectance multiplies the photon weight (no roulette), so the value is
+          // smooth in it at fixed seeds and its derivative is pathwise, w * (number of paper bounces) / r.
           if (refl <= 0) break;
           w *= refl;
           if (wantLam) sLam += 1 / refl;
-        } else if (rng.random() >= refl) break;
+        } else {
+          if (rng.random() >= refl) break;
+          // roulette: likelihood-ratio score of a survived paper bounce (absorbed photons tally nothing)
+          if (L1.term === 2 && wantLam) sLam += 1 / refl;
+        }
         if (L1.term === 0) {
           if (L1.termFlag && wantRb) sRb += 1 / refl;
           if (topMode) {

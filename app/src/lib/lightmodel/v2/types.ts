@@ -180,6 +180,12 @@ export interface KernelInput {
   /** Reflectance of mirror backings with `r` undefined (ModelV2.interior.rback). Default 1. */
   rback?: number;
   /**
+   * Lambert backings weight photons by their reflectance instead of a survival roulette: same expectation, the
+   * value is smooth in the reflectance at fixed seeds and its derivative is pathwise (lower variance). Default
+   * false (roulette).
+   */
+  lambertWeight?: boolean;
+  /**
    * Subtract the value-times-score control variate from the mu_t, Ri and g likelihood-ratio gradients (same
    * expectation, lower variance). Default true; false gives the plain estimator.
    */

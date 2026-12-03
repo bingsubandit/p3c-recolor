@@ -24,6 +24,7 @@ import {
   natural,
   nuisanceAt,
   orientOf,
+  photoKey,
   priorTerm,
   startVector,
   upperBounds,
@@ -136,8 +137,8 @@ export interface Evaluated extends LmEval {
   values: RGB[];
   /** Their Monte Carlo variances (grad passes only). */
   variances?: RGB[];
-  /** J' Cov_MC(r) J (grad passes only); see Engine.evaluate. */
-  mcInfo?: Float64Array;
+  /** Per residual row: its Monte Carlo variance from the predictions' variances (grad passes only). */
+  rowVar?: Float64Array;
   /** Per prediction and channel: sum over residual rows of (d r / d R)^2 (grad passes only). */
   sens?: Float64Array;
   /** Per prediction: kernel steps and photons of this pass (grad passes only). */
@@ -216,23 +217,19 @@ export class Engine {
   }
 
   /**
-   * Predictions at x for `photons` and a seed offset; the Jacobian only with `grad`. With `split`, every prediction
-   * runs as two independent halves of the photons: the residuals use their mean, J is the mean of the halves'
-   * Jacobians, and A = sym(J_a'J_b) is an unbiased normal matrix (J'J of a noisy J over-states the information in
-   * poorly identified directions). With `grad`, `mcInfo` = J' Cov_MC(r) J, the scatter that the Monte Carlo error
-   * of these fixed-seed predictions puts into J'r (from the kernel's own variance estimates).
+   * Predictions at x for `photons` and a seed offset; the Jacobian only with `grad`. With `grad`, `rowVar` is the
+   * Monte Carlo variance of each residual row (linearised, from the kernel's own variance estimates; predictions
+   * are independent), and `sens` the residuals' sensitivity to each prediction, for the photon allocation.
    */
   *evaluate(
     x: Float64Array,
     photons: number,
     seedOffset: number,
     grad: boolean,
-    split = false,
   ): Gen<Evaluated> {
     const { layout, n } = this;
     const model = modelAt(this.model0, layout, x);
     const nu = nuisanceAt(layout, x);
-    const halves = grad && split;
     const items: EvalItem[] = this.preds.map((p, pi) => {
       const geometry = p.lambert
         ? geometryWithPaper(p.geometry, nu.paper)
@@ -246,7 +243,6 @@ export class Engine {
       const a = this.alloc[pi];
       if (a !== 1)
         it.photons = Math.max(MIN_ITEM_PHOTONS, Math.round(photons * a));
-      if (halves) it.seed2 = ((h + seedOffset + 0x5bd1e995) >>> 0) % 0x3fffffff;
       return it;
     });
     const res: EvalItemResult[] = yield { model, items, photons, grad };
@@ -259,16 +255,15 @@ export class Engine {
     const nObs = this.obs.length;
     const m = this.m;
     const r = new Float64Array(m);
-    const Ja = new Float64Array(grad ? m * n : 0);
-    const Jb = halves ? new Float64Array(m * n) : Ja;
-    // d r_row / d R_{p,c} for the Monte Carlo information: [row, p, c, value]
+    const J = new Float64Array(grad ? m * n : 0);
+    // d r_row / d R_{p,c} for the Monte Carlo variance: [row, p, c, value]
     const dR: [number, number, number, number][] = [];
     const dE00: number[] = [];
     const dE76: number[] = [];
-    const tally = (pi: number, second: boolean) =>
-      second && halves ? res[pi].grad2 : res[pi].grad;
+    const tally = (pi: number) => res[pi].grad;
     for (let i = 0; i < nObs; i++) {
       const o = this.obs[i];
+      const pk = photoKey(o);
       const row = this.rows[i];
       const ref = o.ref;
       const out = obsResidual({
@@ -278,12 +273,12 @@ export class Engine {
         Rx: values[row.s],
         RK: row.k >= 0 ? values[row.k] : undefined,
         RW: row.w >= 0 ? values[row.w] : undefined,
-        gamma: nu.gamma(o.photo),
-        sx: nu.sheen(o.photo, o.orient),
-        sK: ref ? nu.sheen(o.photo, orientOf(ref.k.geometry)) : 0,
-        sW: ref ? nu.sheen(o.photo, orientOf(ref.w.geometry)) : 0,
-        gain: [0, 1, 2].map((c) => nu.gain(o.photo, c)) as RGB,
-        offset: [0, 1, 2].map((c) => nu.offset(o.photo, c)) as RGB,
+        gamma: nu.gamma(pk),
+        sx: nu.sheen(pk, o.orient),
+        sK: ref ? nu.sheen(pk, orientOf(ref.k.geometry)) : 0,
+        sW: ref ? nu.sheen(pk, orientOf(ref.w.geometry)) : 0,
+        gain: [0, 1, 2].map((c) => nu.gain(pk, c)) as RGB,
+        offset: [0, 1, 2].map((c) => nu.offset(pk, c)) as RGB,
       });
       for (let k = 0; k < 3; k++) r[3 * i + k] = out.r[k];
       dE76.push(
@@ -305,8 +300,7 @@ export class Engine {
             if (v !== 0) dR.push([3 * i + k, pi, c, v]);
           }
       const oc = o.orient;
-      for (const second of halves ? [false, true] : [false]) {
-        const J = second ? Jb : Ja;
+      {
         for (let j = 0; j < n; j++) {
           const d = layout.defs[j];
           const dn = dNatural(d, x[j]);
@@ -319,7 +313,7 @@ export class Engine {
                 for (const [pi, base] of preds)
                   v +=
                     dr(base + d.channel) *
-                    (tally(pi, second)?.[d.channel][d.gradKey] ?? 0) *
+                    (tally(pi)?.[d.channel][d.gradKey] ?? 0) *
                     dn;
                 break;
               case 'g':
@@ -328,28 +322,24 @@ export class Engine {
               case 'black':
                 for (const [pi, base] of preds)
                   for (let c = 0; c < 3; c++)
-                    v +=
-                      dr(base + c) *
-                      (tally(pi, second)?.[c][d.gradKey] ?? 0) *
-                      dn;
+                    v += dr(base + c) * (tally(pi)?.[c][d.gradKey] ?? 0) * dn;
                 break;
               case 'paper':
                 for (const [pi, base] of preds)
                   for (let c = 0; c < 3; c++)
-                    v +=
-                      dr(base + c) * (tally(pi, second)?.[c].lambert ?? 0) * dn;
+                    v += dr(base + c) * (tally(pi)?.[c].lambert ?? 0) * dn;
                 break;
               case 'gamma':
-                if (d.photo === o.photo) v = dr(P.gamma) * dn;
+                if (d.photo === pk) v = dr(P.gamma) * dn;
                 break;
               case 'gain':
-                if (d.photo === o.photo) v = dr(P.gain + d.channel) * dn;
+                if (d.photo === pk) v = dr(P.gain + d.channel) * dn;
                 break;
               case 'offset':
-                if (d.photo === o.photo) v = dr(P.off + d.channel) * dn;
+                if (d.photo === pk) v = dr(P.off + d.channel) * dn;
                 break;
               case 'sheen':
-                if (d.photo === o.photo) {
+                if (d.photo === pk) {
                   if (d.orient === oc) v += dr(P.sx);
                   if (ref && d.orient === orientOf(ref.k.geometry))
                     v += dr(P.sK);
@@ -369,10 +359,7 @@ export class Engine {
     for (let j = 0; j < n; j++, at++) {
       const t = priorTerm(layout.defs[j], x[j]);
       r[at] = t.r;
-      if (grad) {
-        Ja[at * n + j] = t.dr;
-        Jb[at * n + j] = t.dr;
-      }
+      if (grad) J[at * n + j] = t.dr;
     }
     // absolute-level anchor
     if (this.anchor >= 0) {
@@ -381,14 +368,13 @@ export class Engine {
       if (grad) {
         for (let c = 0; c < 3; c++)
           dR.push([at, this.anchor, c, 1 / 3 / ANCHOR_SD]);
-        for (const second of halves ? [false, true] : [false]) {
-          const J = second ? Jb : Ja;
+        {
           for (let j = 0; j < n; j++) {
             const d = layout.defs[j];
             const dn = dNatural(d, x[j]);
             let a = 0;
             for (let c = 0; c < 3; c++) {
-              const g = tally(this.anchor, second)?.[c];
+              const g = tally(this.anchor)?.[c];
               if (d.kind === 'mut' || d.kind === 'alb')
                 a += d.channel === c ? (g?.[d.gradKey] ?? 0) : 0;
               else if (
@@ -405,39 +391,16 @@ export class Engine {
         }
       }
     }
-    if (!grad) return { r, J: Ja, values, dE00, dE76, steps };
-    let J = Ja;
-    let A: Float64Array | undefined;
-    if (halves) {
-      J = new Float64Array(m * n);
-      for (let q = 0; q < J.length; q++) J[q] = 0.5 * (Ja[q] + Jb[q]);
-      A = crossNormal(Ja, Jb, m, n, this.priorRows);
-    }
-    // Monte Carlo information J' Cov(r) J with Cov(r) = D diag(var R) D' (predictions independent)
-    const h = new Float64Array(this.preds.length * 3 * n);
-    for (const [rowI, pi, c, v] of dR) {
-      const base = (pi * 3 + c) * n;
-      for (let j = 0; j < n; j++) h[base + j] += J[rowI * n + j] * v;
-    }
-    const mcInfo = new Float64Array(n * n);
-    for (let pi = 0; pi < this.preds.length; pi++)
-      for (let c = 0; c < 3; c++) {
-        const vv = res[pi].variance[c];
-        if (!(vv > 0)) continue;
-        const base = (pi * 3 + c) * n;
-        for (let a = 0; a < n; a++) {
-          const ha = h[base + a] * vv;
-          if (ha === 0) continue;
-          for (let b = 0; b < n; b++) mcInfo[a * n + b] += ha * h[base + b];
-        }
-      }
+    if (!grad) return { r, J, values, dE00, dE76, steps };
+    const rowVar = new Float64Array(m);
+    for (const [rowI, pi, c, v] of dR)
+      rowVar[rowI] += v * v * res[pi].variance[c];
     const sens = new Float64Array(this.preds.length * 3);
     for (const [, pi, c, v] of dR) sens[pi * 3 + c] += v * v;
     return {
       r,
       J,
-      ...(A ? { A } : {}),
-      mcInfo,
+      rowVar,
       sens,
       itemSteps: res.map((q) => q.steps),
       itemPhotons: items.map((it) => it.photons ?? photons),
@@ -531,7 +494,6 @@ export function* fitGen(
     Math.max(MIN_STAGE_PHOTONS, Math.round(f * photons)),
   );
   if (stages[stages.length - 1] !== photons) stages.push(photons);
-  const split = opts.splitJacobian ?? true;
   let x = x0;
   let lambda0: number | undefined;
   let iterations = 0;
@@ -541,12 +503,10 @@ export function* fitGen(
     if (allocate) {
       // per-photon variance and cost are photon-count free: the first stage measures them at its start point,
       // later stages reuse the previous stage's last evaluation
-      eng.allocate(
-        si === 0 ? yield* eng.evaluate(x, ph, 0, true, split) : fit.ev,
-      );
+      eng.allocate(si === 0 ? yield* eng.evaluate(x, ph, 0, true) : fit.ev);
     }
     fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
-      (xx) => eng.evaluate(xx, ph, 0, true, split),
+      (xx) => eng.evaluate(xx, ph, 0, true),
       x,
       {
         maxIter,
@@ -581,15 +541,23 @@ export function* fitGen(
     a.values.map((v, i) => deltaE00(linToLab(v), linToLab(b.values[i]))),
   );
 
-  // posterior: H^-1 + H^-1 M H^-1, H the Gauss-Newton information (prior rows included) and M the scatter of
-  // J'r from the Monte Carlo error of the fit's fixed-seed predictions (the optimum moves with it)
+  // posterior: H^-1 + H^-1 M H^-1, H the Gauss-Newton information (prior rows included) and M = J' Cov_MC(r) J
+  // the scatter of J'r from the Monte Carlo error of the fit's fixed-seed predictions (the optimum moves with
+  // it). Both are cross products of the rescore pair's independent Jacobians: J'J of one noisy J over-states the
+  // information in poorly identified directions (and the LM steps keep the plain J'J, whose excess there acts
+  // as a damping the fit needs).
   const n = layout.defs.length;
   const Hinv = invertSPD(
     crossNormal(a.J, b.J, a.r.length, n, eng.priorRows),
     n,
   );
-  const M = fit.ev.mcInfo;
-  const cov = M ? sandwichAdd(Hinv, M, n) : Hinv;
+  const cov = fit.ev.rowVar
+    ? sandwichAdd(
+        Hinv,
+        crossNormal(a.J, b.J, a.r.length, n, eng.priorRows, fit.ev.rowVar),
+        n,
+      )
+    : Hinv;
   const posteriorSd: Record<string, number> = {};
   layout.defs.forEach((d, j) => {
     posteriorSd[d.key] =

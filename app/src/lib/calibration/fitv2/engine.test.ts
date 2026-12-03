@@ -23,8 +23,10 @@ const log = (...a: unknown[]) => {
     appendFileSync(process.env.FIT_LOG, a.join(' ') + '\n');
 };
 
-const FIT_UNITS = [0, 6, 9, 12, 2, 10];
-const HELD_UNITS = [1, 11, 13];
+// C, Y, W, K, C80K20, K10W90 (plan units: piece A 0-10, piece B 11-21)
+const FIT_UNITS = [1, 7, 0, 10, 3, 12];
+// C95K5, K40W60, C40K10W50
+const HELD_UNITS = [2, 13, 14];
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 
 /**
@@ -78,7 +80,7 @@ describe('Jacobian', () => {
       const truth = anchorWhite(drawTruth(prior, 3), 4, 6000);
       const sim = simulateObs({
         truth,
-        units: [0, 9],
+        units: [1, 0], // C, W
         groups: [0],
         photons: 3000,
         nuisance: {
@@ -128,7 +130,8 @@ describe('Jacobian', () => {
         if (exact) expect(Math.sqrt(nd / nf), key).toBeLessThan(0.02);
         else expect(dot / Math.sqrt(na * nf), key).toBeGreaterThan(minCorr);
       };
-      for (const k of ['gamma:F', 'gain:F:0', 'offset:F:1', 'sheen:F:wall'])
+      // units C and W are on piece 0: its F photo is F0
+      for (const k of ['gamma:F0', 'gain:F0:0', 'offset:F0:1', 'sheen:F0:wall'])
         check(k, 1e-4, true);
       // the paper weights photons (no roulette), so its column is a pathwise derivative of the same CRN sample
       check('paper', 0.02, false, 0.95);
@@ -162,7 +165,7 @@ describe('fixed filaments, determinism and the worker pool', () => {
       const truth = anchorWhite(drawTruth(prior, 7), 4, 6000);
       const sim = simulateObs({
         truth,
-        units: [0, 9, 12],
+        units: [1, 0, 10], // C, W, K
         groups: [0],
         photons: 3000,
       });
@@ -269,16 +272,22 @@ describe('mini plate recovery (slow)', () => {
       const de = heldOut(res.model, truth, held);
       log(
         'gamma fit',
-        res.nuisance['gamma:F'],
-        res.nuisance['gamma:T'],
+        JSON.stringify(
+          Object.entries(res.nuisance).filter(([k]) => k.startsWith('gamma')),
+        ),
         'held-out dE00',
         de.map((v) => v.toFixed(2)).join(' '),
         res.iterations,
         res.converged,
       );
       expect(res.warnings.some((w) => /tone curve/.test(w))).toBe(true);
-      expect(Math.abs(res.nuisance['gamma:F'] - 1.12)).toBeLessThan(0.1);
-      expect(Math.abs(res.nuisance['gamma:T'] - 1.08)).toBeLessThan(0.1);
+      // every photo (one per piece and type) has its own tone curve; the simulation used one per type
+      const gammas = Object.entries(res.nuisance).filter(([k]) =>
+        k.startsWith('gamma:'),
+      );
+      expect(gammas.length).toBeGreaterThanOrEqual(4);
+      for (const [k, v] of gammas)
+        expect(Math.abs(v - (k[6] === 'F' ? 1.12 : 1.08)), k).toBeLessThan(0.1);
     },
   );
 });

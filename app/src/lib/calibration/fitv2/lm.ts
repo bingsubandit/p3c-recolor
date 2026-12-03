@@ -6,12 +6,6 @@
 export interface LmEval {
   r: Float64Array;
   J: Float64Array;
-  /**
-   * Normal matrix to use instead of J'J (n x n, row-major), e.g. the symmetrised cross product J_a'J_b of two
-   * independent noisy Jacobian estimates, which unlike J'J is not inflated by the estimator noise. The gradient
-   * is still J'r.
-   */
-  A?: Float64Array;
 }
 
 export interface LmOptions {
@@ -187,7 +181,7 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   let converged = false;
   let rejects = 0;
   const m = cur.r.length;
-  let A = cur.A ?? normalMatrix(cur.J, m, n);
+  let A = normalMatrix(cur.J, m, n);
   let g = gradient(cur.J, cur.r, n);
   while (iterations < maxIter && !converged) {
     const damped = Float64Array.from(A);
@@ -224,7 +218,7 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
       iterations++;
       lambda = Math.max(lambda / 3, 1e-9);
       rejects = 0;
-      A = cur.A ?? normalMatrix(cur.J, m, n);
+      A = normalMatrix(cur.J, m, n);
       g = gradient(cur.J, cur.r, n);
       if (rel < tolRel) converged = true;
     } else {
@@ -232,11 +226,10 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
       if (++rejects >= maxReject) {
         converged = true;
       }
-      // Without an unbiased normal matrix (cur.A), the noisy J'J over-weights poorly identified directions:
-      // pool the two Jacobians and correct the pooled one along the step with the exact residual change
-      // (Broyden), then retry. With cur.A the noise is already accounted for and only the damping grows.
+      // The cost is smooth at fixed seeds but the gradient estimates are noisy: pool the two Jacobians and
+      // correct the pooled one along the step with the exact residual change (Broyden), then retry.
       const dd = d2(xn, x);
-      if (!cur.A && dd > 0 && Number.isFinite(cn)) {
+      if (dd > 0 && Number.isFinite(cn)) {
         const Jm = new Float64Array(cur.J.length);
         for (let i = 0; i < Jm.length; i++)
           Jm[i] = 0.5 * (cur.J[i] + next.J[i]);
@@ -348,7 +341,7 @@ export function symEig(
  * noisy rows, projected onto the positive semi-definite cone (negative eigenvalues, which only noise produces,
  * are set to zero), plus J'J of the rows in `exact` (e.g. prior rows, identical in both), which keep their full
  * curvature. E[Ja'Jb] = J'J exactly when the estimation errors of Ja and Jb are independent, whereas the J'J of
- * a noisy J is inflated by the noise.
+ * a noisy J is inflated by the noise. With `weight`, row i counts weight_i times: J' W J.
  */
 export function crossNormal(
   Ja: Float64Array,
@@ -356,14 +349,17 @@ export function crossNormal(
   m: number,
   n: number,
   exact: [number, number] = [m, m],
+  weight?: Float64Array,
 ): Float64Array {
   const A = new Float64Array(n * n);
   for (let i = 0; i < m; i++) {
     if (i >= exact[0] && i < exact[1]) continue;
+    const w = weight ? weight[i] : 1;
+    if (w === 0) continue;
     const row = i * n;
     for (let a = 0; a < n; a++) {
-      const ja = Ja[row + a],
-        jb = Jb[row + a];
+      const ja = w * Ja[row + a],
+        jb = w * Jb[row + a];
       if (ja === 0 && jb === 0) continue;
       for (let b = 0; b < n; b++)
         A[a * n + b] += 0.5 * (ja * Jb[row + b] + jb * Ja[row + b]);
@@ -371,9 +367,11 @@ export function crossNormal(
   }
   const P = psdProject(A, n);
   for (let i = exact[0]; i < exact[1]; i++) {
+    const w = weight ? weight[i] : 1;
+    if (w === 0) continue;
     const row = i * n;
     for (let a = 0; a < n; a++) {
-      const ja = Ja[row + a];
+      const ja = w * Ja[row + a];
       if (ja === 0) continue;
       for (let b = 0; b < n; b++) P[a * n + b] += ja * Ja[row + b];
     }

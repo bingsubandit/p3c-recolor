@@ -20,12 +20,16 @@ import type {
 } from './types';
 
 /**
- * Woodcock majorant = MAJORANT_MARGIN x the largest mu_t among the materials a prediction actually uses. A
- * majorant far above the medium's mu_t only adds null collisions (a C-rich wall in red, mu_t about 6/mm, under a
- * global 60/mm majorant spent 9 of 10 steps on them); the margin keeps a rejection probability of at least 20 %
- * for every material, which the likelihood-ratio mu_t gradient needs (its reject branch must be sampled).
+ * Woodcock majorant = max(MAJORANT_FLOOR, MAJORANT_MARGIN x the largest mu_t among the materials a prediction
+ * actually uses). A majorant far above the media's mu_t only adds null collisions (a C-rich wall in red, mu_t
+ * about 2-6/mm, under the former global 60/mm floor spent up to 29 of 30 steps on them); the margin keeps a
+ * rejection probability of at least 20 % for every material, which the likelihood-ratio mu_t gradient needs.
+ * The floor keeps depth x majorant >= 25 on 1.26 mm walls: the kernel's back-reflector fold and Lambert return
+ * have O(mu_t / mumax) and thin-slab defects (lightmodel/verify/knownIssues.test.ts) that a majorant close to a
+ * thin, weak medium's mu_t would expose.
  */
 const MAJORANT_MARGIN = 1.25;
+const MAJORANT_FLOOR = 20;
 
 /** Kernel material indices a prediction can reach: its stacks and every solid of its backing chains. */
 function usedMaterials(
@@ -84,7 +88,7 @@ export function buildKernelInput(
 ): BuiltInput {
   const far = farRecipe(geom);
   const c = composeMaterials(m, far ? [recipe, far] : [recipe], ch, geom.layer);
-  let mumax = 1e-3;
+  let mumax = MAJORANT_FLOOR;
   for (const k of usedMaterials(geom, c.stacks))
     mumax = Math.max(mumax, MAJORANT_MARGIN * c.materials.mut[k]);
   const input: KernelInput = {
@@ -96,6 +100,8 @@ export function buildKernelInput(
     photons,
     seed: seed + ch,
     mumax,
+    // the fit's paper parameter needs a smooth, pathwise reflectance derivative
+    lambertWeight: true,
     ...(m.interior.kind === 'mirror' ? { rback: m.interior.rback } : {}),
     ...(grad ? { grad } : {}),
   };
