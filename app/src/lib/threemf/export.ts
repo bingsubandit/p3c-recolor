@@ -279,6 +279,8 @@ const isStale = (f: string) =>
 export interface ExportContext {
   printer?: PrinterProfile;
   set?: FilamentSet;
+  /** project_settings.config keys to force after the template is resized (e.g. wipe_tower_x, sub-layer mode). */
+  projectOverrides?: Record<string, string | string[]>;
 }
 
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
@@ -287,15 +289,14 @@ function writeProject(
   plan: SlotPlan,
   printer: PrinterProfile,
   set?: FilamentSet,
+  overrides?: ExportContext['projectOverrides'],
 ): void {
   const tpl = templateOf(printer);
+  const settings = buildProjectSettings(tpl, plan, set, !!printer.builtin);
+  if (overrides) Object.assign(settings, overrides);
   zip.file(
     'Metadata/project_settings.config',
-    JSON.stringify(
-      buildProjectSettings(tpl, plan, set, !!printer.builtin),
-      null,
-      4,
-    ),
+    JSON.stringify(settings, null, 4),
   );
   zip.file('Metadata/slice_info.config', tpl.sliceInfo);
   if (!printer.builtin)
@@ -325,7 +326,13 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       (s) => slotOf(s) || WHITE_SLOT,
       application,
     );
-    writeProject(zip, plan, printer, ctx?.set ?? getActiveFilamentSet());
+    writeProject(
+      zip,
+      plan,
+      printer,
+      ctx?.set ?? getActiveFilamentSet(),
+      ctx?.projectOverrides,
+    );
     return gen(zip);
   }
 
@@ -333,7 +340,13 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const zip = (raw.zip as unknown as { clone(): JSZip }).clone();
 
   // 1. project settings + template identity files
-  writeProject(zip, plan, printer, ctx?.set ?? getActiveFilamentSet());
+  writeProject(
+    zip,
+    plan,
+    printer,
+    ctx?.set ?? getActiveFilamentSet(),
+    ctx?.projectOverrides,
+  );
   // 2. paint_color remap in every model file
   const cache = new Map<string, string>();
   const fix = (s: string) => {

@@ -121,9 +121,11 @@ ${comps}
 </model>`,
   );
 
-  const set = Object.entries(raw.settings ?? {})
-    .map(([k, v]) => `<metadata key="${esc(k)}" value="${esc(v)}"/>`)
-    .join('\n    ');
+  const metaXml = (m: Record<string, string> | undefined) =>
+    Object.entries(m ?? {})
+      .map(([k, v]) => `<metadata key="${esc(k)}" value="${esc(v)}"/>`)
+      .join('\n    ');
+  const set = metaXml(raw.settings);
   const nt = parts.reduce((a, p) => a + p.count, 0);
   const partXml = parts
     .map(
@@ -137,7 +139,7 @@ ${comps}
       <metadata key="source_offset_y" value="0"/>
       <metadata key="source_offset_z" value="0"/>
       <metadata key="extruder" value="${slotOf(p.state)}"/>
-      ${set}
+      ${p.settings ? metaXml(p.settings) : set}
       <mesh_stat face_count="${p.count}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>
     </part>`,
     )
