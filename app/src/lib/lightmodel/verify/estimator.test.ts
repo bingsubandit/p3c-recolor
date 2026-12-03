@@ -3,6 +3,7 @@ import {
   type Case,
   type CaseBacking,
   randomCase,
+  thinSlopedMinDepth,
   slabCase,
   supportedByV1,
   v1Run,
@@ -50,16 +51,27 @@ const fmt = (c: ReturnType<typeof compare>) =>
 function checkAll(cases: Case[], n = N, seeds = SEEDS) {
   const ps: number[] = [];
   const fails: string[] = [];
+  const all: [number, string][] = [];
+  const seen = new Set<string>();
   for (const c of cases) {
     const r = agree(c, n, seeds);
-    ps.push(r.p);
+    // A backing that the photons never reach (thick wall) gives bit-identical estimates for every backing
+    // at the same seeds; those are one observation, not several, so count it once in the Fisher combination.
+    const key = `${r.a.mean}|${r.b.mean}`;
+    if (!seen.has(key)) ps.push(r.p);
+    seen.add(key);
+    all.push([r.p, `${c.name}: ${fmt(r)}`]);
     if (process.env.VERIFY_VERBOSE) console.log(c.name, fmt(r));
     if (r.p < ALPHA_CASE) fails.push(`${c.name}: ${fmt(r)}`);
   }
   expect(fails, 'cases where v1 and v2 disagree').toEqual([]);
   expect(
     fisherCombine(ps),
-    'combined evidence of a small systematic offset',
+    `combined evidence of a small systematic offset; lowest p:\n${all
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 8)
+      .map((x) => x[1])
+      .join('\n')}`,
   ).toBeGreaterThan(ALPHA_COMBINED);
 }
 
@@ -153,9 +165,16 @@ describe.skipIf(!SLOW)('v1 vs v2 on a full grid (VERIFY_SLOW)', () => {
         for (const ri of [0, 0.6])
           for (const [depth, mut] of [
             [0.1, 15],
+            [0.5, 15],
+            [1.5, 25],
             [1, 40],
             [3, 80],
-          ])
+          ]) {
+            // Thin sloped walls are the excluded regime (see thinSlopedMinDepth in harness.ts).
+            if (
+              depth < thinSlopedMinDepth(theta, 0.2, backing.kind === 'mirror')
+            )
+              continue;
             for (const alb of [0.3, 0.9, 0.995])
               cases.push(
                 slabCase({
@@ -166,9 +185,10 @@ describe.skipIf(!SLOW)('v1 vs v2 on a full grid (VERIFY_SLOW)', () => {
                   alb,
                   ri,
                   backing,
-                  name: `theta ${theta} ${backing.kind} Ri ${ri} D ${depth} mut ${mut} alb ${alb}`,
+                  name: `theta ${theta} ${backing.kind}${backing.kind === 'mirror' ? backing.r : ''} Ri ${ri} D ${depth} mut ${mut} alb ${alb}`,
                 }),
               );
+          }
     checkAll(cases, 25000, seedList(10));
   }, 3_600_000);
 });

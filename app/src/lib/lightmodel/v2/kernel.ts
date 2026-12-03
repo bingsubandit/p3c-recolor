@@ -572,7 +572,12 @@ export function runKernel(inp: KernelInput): KernelOutput {
             uz = ss * Math.cos(pp);
           }
           uy = ss * Math.sin(pp);
-          fd = topMode ? fz : fx - j1 * wst;
+          // The flight that crossed the plane is discarded and a fresh one starts from the plane (exact by
+          // memorylessness). Falling through would test a collision at the unfolded endpoint, which is only
+          // legitimate for a mirror fold, and add a spurious zero-length collision per return.
+          x = fx;
+          z = fz;
+          continue;
         }
         k1 = regionOf(L1, fd);
         if (k1 >= L1.n) {
