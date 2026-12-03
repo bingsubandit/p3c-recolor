@@ -261,7 +261,12 @@ class Builder {
     };
   }
 
-  /** Top shell of 1.0 mm over the tower's cavity, its floor, the K base and the paper. */
+  /**
+   * Top shell of 1.0 mm over the tower's cavity. The real column is the 6 mm cavity (z zW1 + shell to zTop - shell)
+   * over the 1 mm floor and the K|W cores (not the 10 mm down to the base the first draft assumed); the 1D backing
+   * below the floor stays the K base over the paper, as the K|W split of the cores has no 1D form (see
+   * project/research/lateral-leakage.md).
+   */
   topGeom(id: string, recipe: RecipeRef): ObsGeometry {
     const g = this.plan.geometry;
     const depth = TOP_SHELL_LAYERS * PLATE_LAYER;
@@ -273,7 +278,7 @@ class Builder {
       layer: PLATE_LAYER,
       backing: {
         kind: 'cavity',
-        gap: g.zTop - BASE_Z - 2 * depth,
+        gap: g.zTop - g.zW1 - 2 * depth,
         farWall: { recipe, depth },
         then: this.baseBacking(),
       },

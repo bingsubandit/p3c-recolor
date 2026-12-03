@@ -129,7 +129,7 @@ export function truthSurface(
   });
   const towerTop = (r: RecipeRef): Backing => ({
     kind: 'cavity',
-    gap: g.zTop - BASE - 2 * g.steps * LAYER,
+    gap: g.zTop - g.zW1 - 2 * g.steps * LAYER,
     farWall: { recipe: r, depth: g.steps * LAYER },
     then: { kind: 'solid', material: K, thickness: BASE, then: lambert },
   });

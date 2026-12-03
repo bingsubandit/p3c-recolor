@@ -5,7 +5,13 @@ import { DEFAULT_BLACK_BASE, DEFAULT_WHITE_BASE } from '../measure';
 import { cameraCentre } from './camera';
 import { layoutBoxes } from './layout';
 import { pinPlace } from './pins';
-import { buildObservationsV3, legacyToV2 } from './observations';
+import { GEOM } from './plate';
+import {
+  buildObservationsV3,
+  legacyToV2,
+  PLATE_LAYER,
+  TOP_SHELL_LAYERS,
+} from './observations';
 import { sceneCamera, cmykwPlan } from './synth';
 import type { MeasuredV3, PlateV3Plan, RawReading } from './types';
 
@@ -155,7 +161,10 @@ describe('feature table', () => {
     const tb = top.geometry.backing;
     if (!('kind' in tb) || tb.kind !== 'cavity')
       throw new Error('cavity expected');
-    expect(tb.gap).toBeCloseTo(10, 12);
+    expect(tb.gap).toBeCloseTo(6, 12);
+    // tied to the plate geometry: cavity from the top of the cores plus the floor shell to the roof less the top shell
+    const shell = TOP_SHELL_LAYERS * PLATE_LAYER;
+    expect(tb.gap).toBeCloseTo(GEOM.Z_TOP - GEOM.Z_W1 - 2 * shell, 12);
     expect(tb.then).toMatchObject({ kind: 'solid', material: 3, thickness: 1 });
     // both references are pin tops, solid all the way down to the base
     for (const r of [top.ref!.k, top.ref!.w]) {
