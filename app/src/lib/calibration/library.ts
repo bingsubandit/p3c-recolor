@@ -2,6 +2,7 @@
 // filament appears (another set, a swapped-out neighbour). The light model's optics are per filament
 // (mut, albedo per channel) plus shared terms (surface reflection, depth, layer); both live here.
 import { builtinModel, BUILTIN_SET, type SetFilament } from '../filaments';
+import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
 import type { Model } from '../lightmodel/model';
 
@@ -44,6 +45,25 @@ const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
 export function filamentId(f: SetFilament): string {
   if (f.id) return `id:${f.id}`;
   return `${norm(f.brand)}|${norm(f.name)}|${norm(f.hex)}|${f.td ?? ''}`;
+}
+
+/**
+ * Keys the shipped filaments had before their published hex/TD were set (Black #000000, White without TD):
+ * entries stored under them still belong to the built-in filament. Keyed by the current key.
+ */
+function legacyBuiltinKeys(): Map<string, string> {
+  const out = new Map<string, string>();
+  BUILTIN_SET.filaments.forEach((f, i) => {
+    const old = {
+      ...f,
+      hex: LEGACY_BUILTIN[i].hex ?? BUILTIN_PUBLISHED[i].hex ?? f.hex,
+      td: LEGACY_BUILTIN[i].td,
+    };
+    const k = filamentId(f);
+    const ok = filamentId(old);
+    if (k !== ok) out.set(k, ok);
+  });
+  return out;
 }
 
 const sameColor = (e: LibraryEntry, f: SetFilament) =>
@@ -107,6 +127,7 @@ function builtinEntries(): Record<string, LibraryEntry> {
   return out;
 }
 let builtinCache: Record<string, LibraryEntry> | null = null;
+let legacyCache: Map<string, string> | null = null;
 
 /** Stored optics of a filament (library first, then the shipped CMYKW ones), or undefined. */
 export function lookupOptics(
@@ -116,6 +137,12 @@ export function lookupOptics(
   const id = filamentId(f);
   const e = lib.entries[id];
   if (e && sameColor(e, f)) return e;
+  // optics stored under the key the shipped filament had before its published hex/TD: still its own
+  if (!e && !f.id) {
+    const old = (legacyCache ??= legacyBuiltinKeys()).get(id);
+    const l = old ? lib.entries[old] : undefined;
+    if (l) return l;
+  }
   // an id-less filament may match a shipped one by name + colour
   builtinCache ??= builtinEntries();
   const b =

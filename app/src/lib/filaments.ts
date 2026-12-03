@@ -18,6 +18,7 @@ import {
   type ModelJson,
   type RecipePlan,
 } from './lightmodel/model';
+import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import {
   defaultTable,
   type Roles,
@@ -161,7 +162,10 @@ export const BUILTIN_SET: FilamentSet = {
     brand,
     name,
     abbr,
-    hex: tableHexes[i],
+    hex: BUILTIN_PUBLISHED[i].hex ?? tableHexes[i],
+    ...(BUILTIN_PUBLISHED[i].td !== undefined
+      ? { td: BUILTIN_PUBLISHED[i].td }
+      : {}),
   })),
 };
 

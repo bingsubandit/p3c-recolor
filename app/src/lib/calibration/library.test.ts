@@ -35,6 +35,52 @@ async function fitted(_set: FilamentSet) {
 }
 
 describe('filament library', () => {
+  it('entries saved under the old builtin keys (black #000000, white without TD) still match', () => {
+    const [, , , K, W] = BUILTIN_SET.filaments;
+    expect(K.hex).toBe('#0d110e');
+    expect(K.td).toBe(0.7);
+    expect(W.td).toBe(5);
+    const entry = (f: typeof K, hex: string, td?: number) => {
+      const old = { ...f, hex, td };
+      if (td === undefined) delete old.td;
+      const id = filamentId(old);
+      return {
+        id,
+        e: {
+          id,
+          brand: f.brand,
+          name: f.name,
+          hex,
+          ...(td !== undefined ? { td } : {}),
+          optics: { mut: [7, 7, 7], alb: [0.5, 0.5, 0.5] },
+          fittedAt: '2026-01-01T00:00:00.000Z',
+          source: 'calibration',
+        },
+      };
+    };
+    const k = entry(K, '#000000');
+    const w = entry(W, '#ffffff');
+    expect(k.id).not.toBe(filamentId(K));
+    const lib = {
+      version: 1 as const,
+      entries: { [k.id]: k.e, [w.id]: w.e },
+    } as ReturnType<typeof loadLibrary>;
+    expect(lookupOptics(K, lib)?.optics.mut).toEqual([7, 7, 7]);
+    expect(lookupOptics(K, lib)?.source).toBe('calibration');
+    expect(lookupOptics(W, lib)?.optics.mut).toEqual([7, 7, 7]);
+    // a different black is not captured by the legacy key
+    expect(lookupOptics({ ...K, hex: '#111111' }, lib)).toBeUndefined();
+    // an entry under the current key wins
+    const cur = { ...k.e, id: filamentId(K), hex: K.hex, td: K.td };
+    cur.optics = { mut: [9, 9, 9], alb: [0.4, 0.4, 0.4] };
+    lib.entries[cur.id] = cur as (typeof lib.entries)[string];
+    expect(lookupOptics(K, lib)?.optics.mut).toEqual([9, 9, 9]);
+    // with an empty library the shipped optics apply
+    expect(lookupOptics(K, { version: 1, entries: {} })?.source).toBe(
+      'builtin',
+    );
+  });
+
   it('swapping one filament keeps the others optics and the shared terms', async () => {
     const set = cmy();
     await Sets.saveSet(set);

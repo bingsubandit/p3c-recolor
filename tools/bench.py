@@ -200,17 +200,37 @@ def ledger_datasets():
     return out
 
 
+def prusa_tds():
+    """Published TD by Prusa filament name (data/benchmark/prusa/filament-td.json; source recorded there)."""
+    return json.load(open(os.path.join(ROOT, "data/benchmark/prusa/filament-td.json")))[
+        "td"
+    ]
+
+
+def prusa_name(note):
+    """'3 - Prusament PLA Simply Green' -> 'Simply Green' (the key of filament-td.json)."""
+    n = re.sub(r"^\d+\s*-\s*", "", note).strip()
+    if n.startswith(("Prusament", "PLA")):
+        n = n.replace("Prusament PLA ", "").replace("PLA ", "", 1)
+    return n
+
+
 def prusa_datasets():
     out = []
+    td_by_name = prusa_tds()
     for fname, title, in_sample in (
         ("fitting-set", "Prusa fitting set (mixes)", True),
         ("holdout-set", "Prusa 15-filament holdout (mixes)", False),
     ):
         path = os.path.join(ROOT, "data/benchmark/prusa", fname + ".jsonl")
         items = []
+        td_by_hex = {}
         for i, line in enumerate(open(path)):
             r = json.loads(line)
             if len(r["combinations"]) < 2:
+                name = prusa_name(r.get("note", ""))
+                if name in td_by_name:
+                    td_by_hex[r["hex"].lower()] = td_by_name[name]
                 continue
             lab = [r["lab"]["L"], r["lab"]["a"], r["lab"]["b"]]
             items.append(
@@ -223,7 +243,7 @@ def prusa_datasets():
                        else "Filaments and mixes Prusa's constants never saw: held out for prusa. ")
                  + "ours_cal and prusa_refit are 4-fold cross-validated on the set's own mixes (each "
                  "prediction comes from a fit that excluded that mix).",
-                 angle=90, rows=items, cv=True)
+                 angle=90, rows=items, cv=True, td=td_by_hex)
         )  # fmt: skip
     return out
 
@@ -278,7 +298,7 @@ def main():
             for ds in led for it in ds["rows"]
         ]),
         prusa=[
-            dict(name=ds["name"], folds=ds["folds"],
+            dict(name=ds["name"], folds=ds["folds"], td=ds["td"],
                  rows=[dict(hex=[h for h, _ in it["parts"]], ratios=[q for _, q in it["parts"]], lab=it["lab"])
                        for it in ds["rows"]])
             for ds in prs
