@@ -12,7 +12,11 @@ import {
 } from './optimizer';
 import { linToHex } from './color';
 import { encodePaint } from './threemf/paint';
-import { exportP3C, planSlots } from './threemf/export';
+import {
+  exportP3C,
+  planSlots,
+  TEST_PRINT_PROJECT_OVERRIDES,
+} from './threemf/export';
 import { bedCenter } from './textured';
 import type { TexturedRaw } from './textured/types';
 import type { ColorAssignment, LoadedModel, Recipe } from './types';
@@ -599,6 +603,14 @@ export function buildStripMesh(
 export const BANDED_SETTINGS = {
   top_shell_layers: '20',
   bottom_shell_layers: '20',
+  sparse_infill_density: '100%',
+  sparse_infill_pattern: 'zig-zag',
+} as const;
+
+/** Settings of an unbanded strip (palette strip, old plates): solid, like every nub of a calibration print. */
+export const PLAIN_STRIP_SETTINGS = {
+  sparse_infill_density: '100%',
+  sparse_infill_pattern: 'zig-zag',
 } as const;
 
 export interface StripResult {
@@ -623,7 +635,7 @@ export async function buildStripFromPlan(
     dominantState: base,
     ...(plan.bands
       ? { parts: mesh.parts, settings: { ...BANDED_SETTINGS } }
-      : {}),
+      : { settings: { ...PLAIN_STRIP_SETTINGS } }),
   };
   const model: LoadedModel = {
     positions: mesh.positions,
@@ -632,6 +644,8 @@ export async function buildStripFromPlan(
     sourcePalette: plan.assignments.map((a) => a.previewHex),
     raw,
   };
-  const bytes = await exportP3C(model, plan.assignments);
+  const bytes = await exportP3C(model, plan.assignments, {
+    projectOverrides: { ...TEST_PRINT_PROJECT_OVERRIDES },
+  });
   return { bytes, plan, model };
 }

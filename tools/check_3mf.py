@@ -26,6 +26,11 @@ pieces, while one long row on one base is.
 Also a warning for every filament slot (physical or mixed) of Metadata/project_settings.config that no volume uses: a
 slot is used when a volume's extruder (its part, else its object, else 1) or a painted triangle's state names it, or
 when a used mixed slot lists it as a component. The slicer shows every entry, so unused ones only confuse.
+
+Calibration and test prints (file name or object name contains calibration, test, coupon, leakage, wedge or swatch):
+ERROR on flush_into_infill = 1 or flush_into_objects = 1 in project_settings.config (purge of other colours would
+mix into the solid interiors); WARNING on any part whose name says solid (core, pin, block, base, wedge) but whose
+effective sparse infill density (part, else object, else project) is below 100%. Tower parts are exempt.
 """
 
 import json
@@ -221,6 +226,57 @@ def filament_warnings(z, names, models, main, meshes_of):
     return out
 
 
+TEST_PRINT_RE = re.compile(r"calibration|test|coupon|leakage|wedge|swatch", re.I)
+SOLID_PART_RE = re.compile(r"\b(core|pin|block|base|wedge)\b", re.I)
+
+
+def density(v):
+    try:
+        return float(str(v).strip().rstrip("%"))
+    except ValueError:
+        return None
+
+
+def test_print_findings(path, z, names, ms):
+    """(errors, warnings) about purge flushing and solid parts, for calibration and test prints only."""
+    errs, warns = [], []
+    objnames = [
+        m.get("value")
+        for o in (ms.iterfind("object") if ms is not None else [])
+        for m in o.iterfind("metadata")
+        if m.get("key") == "name"
+    ]
+    label = " ".join([path.rsplit("/", 1)[-1]] + [n or "" for n in objnames])
+    if not TEST_PRINT_RE.search(label):
+        return errs, warns
+    ps = {}
+    if "Metadata/project_settings.config" in names:
+        ps = json.loads(z.read("Metadata/project_settings.config"))
+    for k in ("flush_into_infill", "flush_into_objects"):
+        if str(ps.get(k, "0")) == "1":
+            errs.append(
+                f"{k} = 1 in a calibration/test print (purge would mix other colours into the infill)"
+            )
+    proj = density(ps.get("sparse_infill_density", "0"))
+    for o in ms.iterfind("object") if ms is not None else []:
+        om = {m.get("key"): m.get("value") for m in o.iterfind("metadata")}
+        for p in o.iterfind("part"):
+            pm = {m.get("key"): m.get("value") for m in p.iterfind("metadata")}
+            nm = pm.get("name", "")
+            if not SOLID_PART_RE.search(nm) or re.search(r"tower", nm, re.I):
+                continue
+            d = density(
+                pm.get("sparse_infill_density", om.get("sparse_infill_density", ""))
+            )
+            if d is None:
+                d = proj
+            if d is None or d < 100:
+                warns.append(
+                    f"part {p.get('id')} '{nm}' is meant solid but its infill density is {d}% (< 100%)"
+                )
+    return errs, warns
+
+
 def check(path):
     errs = []
     warnings = []
@@ -373,6 +429,9 @@ def check(path):
                     errs.append(
                         f"object {oid} part {pid}: mesh_stat face_count {st.get('face_count')} != {tri_count[oid][pid]}"
                     )
+        e2, w2 = test_print_findings(path, z, names, ms)
+        errs += e2
+        warnings += w2
         for mi in ms.iterfind("plate/model_instance"):
             v = {m.get("key"): m.get("value") for m in mi.iterfind("metadata")}
             if v.get("object_id") not in main_ids:

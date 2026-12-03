@@ -233,6 +233,10 @@ export function buildTexturedPackage(
 </model>`,
   );
 
+  const metaXml = (m: Record<string, string> | undefined) =>
+    Object.entries(m ?? {})
+      .map(([k, v]) => `<metadata key="${esc(k)}" value="${esc(v)}"/>`)
+      .join('\n    ');
   const ext = slotOf(raw.dominantState);
   zip.file(
     'Metadata/model_settings.config',
@@ -241,6 +245,7 @@ export function buildTexturedPackage(
   <object id="2">
     <metadata key="name" value="textured_model"/>
     <metadata key="extruder" value="${ext}"/>
+    ${metaXml(raw.settings)}
     <metadata face_count="${nt}"/>
     <part id="1" subtype="normal_part">
       <metadata key="name" value="textured_model"/>
@@ -252,6 +257,7 @@ export function buildTexturedPackage(
       <metadata key="source_offset_y" value="0"/>
       <metadata key="source_offset_z" value="0"/>
       <metadata key="extruder" value="${ext}"/>
+      ${metaXml(raw.settings)}
       <mesh_stat face_count="${nt}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>
     </part>
   </object>

@@ -14,7 +14,11 @@ import { getActivePrinter } from '../../printers';
 import { bedCenter } from '../../textured';
 import type { TexturedRaw } from '../../textured/types';
 import { encodePaint } from '../../threemf/paint';
-import { exportP3C, planSlots } from '../../threemf/export';
+import {
+  exportP3C,
+  planSlots,
+  TEST_PRINT_PROJECT_OVERRIDES,
+} from '../../threemf/export';
 import type { ColorAssignment, LoadedModel, Recipe } from '../../types';
 import {
   BASE_THICK,
@@ -515,6 +519,8 @@ export const OBJECT_SETTINGS: Record<string, string> = {
 export const SOLID_SETTINGS: Record<string, string> = {
   top_shell_layers: '20',
   bottom_shell_layers: '20',
+  sparse_infill_density: '100%',
+  sparse_infill_pattern: 'zig-zag',
 };
 export const TOWER_SETTINGS: Record<string, string> = {
   wall_loops: '3',
@@ -601,6 +607,7 @@ export async function buildCalibrationPrintV3(
   const { x: ox, y: oy } = plan.geometry.origin;
   const bytes = await exportP3C(model, plan.assignments, {
     projectOverrides: {
+      ...TEST_PRINT_PROJECT_OVERRIDES,
       enable_mixed_color_sublayer: '1',
       enable_prime_tower: '1',
       wipe_tower_x: [(wipe.x + ox).toString()],

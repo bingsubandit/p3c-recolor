@@ -91,6 +91,20 @@ describe('strip', () => {
       5,
     ); // single row: no plinth
   });
+  it('strip prints are solid and never flush purge into infill', async () => {
+    for (const plan of [planStrip(asg(MIXES)), planCalibration()]) {
+      const { bytes } = await buildStripFromPlan(plan);
+      const zip = await JSZip.loadAsync(bytes);
+      const ps = JSON.parse(
+        await zip.file('Metadata/project_settings.config')!.async('string'),
+      );
+      expect(ps.flush_into_infill).toBe('0');
+      expect(ps.flush_into_objects).toBe('0');
+      expect(ps.flush_into_support).toBe('0');
+      const ms = await zip.file('Metadata/model_settings.config')!.async('string');
+      expect(ms).toContain('key="sparse_infill_density" value="100%"');
+    }
+  });
   it('exports a 3mf whose painted states are the slots, per nub', async () => {
     const list = asg(MIXES);
     const { bytes, plan, model } = await buildStripFromPlan(planStrip(list));

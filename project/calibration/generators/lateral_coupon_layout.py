@@ -1,31 +1,27 @@
 """Layout of the lateral-leakage test print (shared by lateral_coupon_make.py, the 1D and 3D prediction scripts).
 
 Pieces (each on its own 1.0 mm K base, 20 mm deep, 0.6 mm side margins, features 6 mm behind the base front):
-  A1  lateral series with C neighbours, W block and K block       A2  M and Y neighbours, W block, K block
-  B   vertical coupling (W skin and C skin over K|W cores)        C   translucent black (slot 4 = SUNLU TK), separate 3MF
-Feature kinds: 'blk' (solid, 20 mm), 'pin' (solid), 'unit' (the v3 probe unit: 0.42 mm recipe skin over K|W core halves,
-3-wall tower, 45 deg roof, flat top).  Every feature has the v3 outer profile (flush wall z1-9, 45 deg roof z9-13, flat
-top y4-8), 8 mm deep.  x positions are relative to the piece's first feature.
+  A   one piece: W block, C units with W pins 1.1/3/6/12 and a K pin 3, M units with a W pin 3, Y units with a W pin 3, K block
+  C   translucent black (slot 4 = SUNLU TK), separate 3MF.  (Piece B, vertical skin-over-core coupling, was dropped
+      before printing: the coupon tests side-to-side bleed only.)
+Feature kinds: 'blk' (solid, 15 mm), 'pin' (solid), 'unit' (10.5 mm wide, solid in one filament: no skin over cores, no cavity).  Every feature is a plain box: 6 mm vertical wall (z 1-7), flat top, 8 mm deep.  x positions are relative to the piece's first feature.
 """
 
-UW, UD, SKIN, HALF = 10.5, 8.0, 0.42, 5.25
-Z_BASE, Z_K1, Z_RF, Z_TOP = 1.0, 5.0, 9.0, 13.0
-MARGIN_X, BASE_D, FRONT = 0.6, 20.0, 6.0
-BLOCK_W = 20.0
+UW, UD = 6.0, 8.0                  # unit width, depth (8 mm kept: white is translucent)
+Z_BASE, Z_TOP = 1.0, 7.0            # 1 mm K base, 6 mm vertical wall, flat top at z 7
+MARGIN_X, BASE_D, FRONT = 0.6, 20.0, 6.0   # base 20 deep: 6 mm front margin, 8 mm features, 6 behind
+BLOCK_W = 15.0
 
 #   (kind, material, width)       material: W K C M Y ('K' = slot 4: opaque black, or TK in piece C)
 PIECES = {
-    'A1': [('blk', 'W', 20), ('unit', 'C'), ('pin', 'W', 1.1), ('unit', 'C'), ('pin', 'W', 3.0), ('unit', 'C'),
-           ('pin', 'W', 6.0), ('unit', 'C'), ('pin', 'W', 12.0), ('unit', 'C'), ('pin', 'K', 3.0), ('unit', 'C'),
-           ('blk', 'K', 20)],
-    'A2': [('blk', 'W', 20), ('unit', 'M'), ('pin', 'W', 3.0), ('unit', 'M'), ('pin', 'K', 3.0), ('unit', 'Y'),
-           ('pin', 'W', 3.0), ('unit', 'Y'), ('blk', 'K', 20)],
-    'B': [('blk', 'W', 20), ('pin', 'K', 3.0), ('unit', 'W'), ('unit', 'C'), ('blk', 'K', 20)],
-    'C': [('blk', 'W', 20), ('unit', 'W'), ('pin', 'K', 3.0), ('unit', 'W'), ('pin', 'K', 12.0), ('unit', 'W'),
+    'A': [('blk', 'W', BLOCK_W), ('unit', 'C'), ('pin', 'W', 1.1), ('unit', 'C'), ('pin', 'W', 3.0), ('unit', 'C'),
+          ('pin', 'W', 6.0), ('unit', 'C'), ('pin', 'W', 12.0), ('unit', 'C'), ('pin', 'K', 3.0), ('unit', 'M'),
+          ('pin', 'W', 3.0), ('unit', 'M'), ('unit', 'Y'), ('pin', 'W', 3.0), ('unit', 'Y'), ('blk', 'K', BLOCK_W)],
+    'C': [('blk', 'W', BLOCK_W), ('unit', 'W'), ('pin', 'K', 3.0), ('unit', 'W'), ('pin', 'K', 12.0), ('unit', 'W'),
           ('pin', 'K', 3.0), ('unit', 'C'), ('pin', 'K', 3.0), ('unit', 'M'), ('pin', 'K', 3.0), ('unit', 'Y'),
-          ('blk', 'K', 20)],
+          ('blk', 'K', BLOCK_W)],
 }
-PIECE_OPTICS = {'A1': 'normal', 'A2': 'normal', 'B': 'normal', 'C': 'TK'}   # what slot 4 is
+PIECE_OPTICS = {'A': 'normal', 'C': 'TK'}   # what slot 4 is
 SLOT = {'C': 1, 'M': 2, 'Y': 3, 'K': 4, 'W': 5}
 
 
@@ -35,7 +31,7 @@ def features(piece):
     P = PIECES[piece]
     for i, f in enumerate(P):
         kind, mat = f[0], f[1]
-        w = UW if kind == 'unit' else f[2]
+        w = f[2] if len(f) > 2 else UW
         cnt[(kind, mat)] = cnt.get((kind, mat), 0) + 1
         nm = lambda c: 'TK' if c == 'K' and PIECE_OPTICS[piece] == 'TK' else c   # slot 4 shows as TK in piece C
         if kind == 'unit':
@@ -76,20 +72,16 @@ def windows(piece):
                 c = (x0 + x1) / 2
                 spans = [('centre6', c - 3, c + 3)]
             for sname, a, b in spans:
-                for h in ('low', 'mid', 'top'):
+                for h in ('wall', 'top'):
                     ws.append(dict(id=f"{piece}|{f['label']}|{sname}|{h}", piece=piece, feat=f['label'], kind=k, mat=m,
                                    width=x1 - x0, span=sname, h=h, x0=a, x1=b,
                                    cls='solid_top' if h == 'top' else 'solid_wall'))
-        else:
-            kx = (x0 + 0.5, x0 + HALF - 1.0) if f['kleft'] else (x0 + HALF + 1.0, x1 - 0.5)
-            wx = (x0 + HALF + 1.0, x1 - 0.5) if f['kleft'] else (x0 + 0.5, x0 + HALF - 1.0)
-            for nm, (a, b), core in (('skinK', kx, 'K'), ('skinW', wx, 'W')):
-                ws.append(dict(id=f"{piece}|{f['label']}|{nm}", piece=piece, feat=f['label'], kind='unit', mat=m,
-                               width=UW, span=nm, h='low', x0=a, x1=b, cls='skin', core=core))
-            ws.append(dict(id=f"{piece}|{f['label']}|wall", piece=piece, feat=f['label'], kind='unit', mat=m, width=UW,
-                           span='wall', h='mid', x0=x0 + 2.0, x1=x0 + 8.5, cls='unit_wall'))
-            ws.append(dict(id=f"{piece}|{f['label']}|top", piece=piece, feat=f['label'], kind='unit', mat=m, width=UW,
-                           span='top', h='top', x0=x0 + 2.0, x1=x0 + 8.5, cls='unit_top'))
+        else:   # unit: one solid filament like a block (no skin/core or cavity), read at its centre
+            c = (x0 + x1) / 2
+            for h in ('wall', 'top'):
+                ws.append(dict(id=f"{piece}|{f['label']}|centre6|{h}", piece=piece, feat=f['label'], kind='unit', mat=m,
+                               width=x1 - x0, span='centre6', h=h, x0=c - 3, x1=c + 3,
+                               cls='solid_top' if h == 'top' else 'solid_wall'))
     return ws
 
 

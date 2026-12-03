@@ -26,3 +26,7 @@
 | T:top:15 | 50.32 -3.02 28.02 #837848 | 50.25 -3.21 27.93 #827848 | 0.18 |
 | T:top:16 | 42.43 17.24 14.63 #87594D | 42.33 16.9 14.47 #86594D | 0.23 |
 | T:top:17 | 39.78 31.66 -25.51 #7C4B88 | 39.69 31.41 -25.45 #7C4B87 | 0.13 |
+
+
+---
+Note (Dec 3, added before any photo of the corrected print): the earlier 3MF of this print had flush_into_infill = 1 and 5% sparse infill in the cores, pins and blocks (hollow, filled with purge). The corrected 3MF has per-part 100% infill and flush_into_infill/objects/support = 0, so it matches the solid-core geometry these predictions assume. The predictions were not regenerated.

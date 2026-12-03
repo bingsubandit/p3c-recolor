@@ -192,6 +192,10 @@ describe('plate v3: 3mf content', () => {
     );
     expect(ps.enable_mixed_color_sublayer).toBe('1');
     expect(ps.enable_prime_tower).toBe('1');
+    expect(ps.flush_into_infill).toBe('0');
+    expect(ps.flush_into_objects).toBe('0');
+    expect(ps.flush_into_support).toBe('0');
+    expect(ms).toContain('key="sparse_infill_density" value="100%"');
     expect(ps.wipe_tower_x).toEqual(['98']);
     expect(ps.wipe_tower_y).toEqual(['120']);
     expect(zip.file('Metadata/slice_info.config')).not.toBeNull();

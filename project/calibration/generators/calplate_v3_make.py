@@ -179,6 +179,8 @@ def resize_filaments(ps, n, N):
 ps = resize_filaments(ps, N, 5 + len(mixed))
 assert len(ps['filament_colour']) == 5 + len(mixed)
 ps['enable_prime_tower'] = '1'
+for k in ('flush_into_infill', 'flush_into_objects', 'flush_into_support'): ps[k] = '0'   # test prints never flush purge into infill, objects or support
+ps['sparse_infill_density'] = '100%'
 ps['wipe_tower_x'] = ['%g' % TOWER_XY[0]]; ps['wipe_tower_y'] = ['%g' % TOWER_XY[1]]
 keep['Metadata/project_settings.config'] = json.dumps(ps, indent=4).encode()
 
@@ -195,7 +197,8 @@ def weld(V, F):
     return nv, nf
 sub = f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" {NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n'
 pm, comps = '', ''
-SH = '      <metadata key="top_shell_layers" value="20"/>\n      <metadata key="bottom_shell_layers" value="20"/>\n'
+SH = ('      <metadata key="top_shell_layers" value="20"/>\n      <metadata key="bottom_shell_layers" value="20"/>\n'
+      '      <metadata key="sparse_infill_density" value="100%"/>\n      <metadata key="sparse_infill_pattern" value="zig-zag"/>\n')   # solid parts: 100% infill, set per part
 TW = ('      <metadata key="wall_loops" value="3"/>\n      <metadata key="sparse_infill_density" value="0%"/>\n'
       '      <metadata key="top_shell_layers" value="5"/>\n      <metadata key="bottom_shell_layers" value="5"/>\n')
 for i, (nm, slot, V, F, kind) in enumerate(PARTS):
