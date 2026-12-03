@@ -63,9 +63,9 @@ METHOD_NAMES = {
 # photon budgets: fast keeps CI under a few minutes; --full is the high-accuracy run
 CFG = {
     "fast": dict(evalPhotons=2000, invPhotons=1000, fitPhotons=500, sweeps=2,
-                 factors=[0.4, 0.7, 1.4, 2.5], prusaAngle=90),
+                 factors=[0.4, 0.7, 1.4, 2.5], prusaAngle=90, uncalPhotons=20000, uncalInvPhotons=30000),
     "full": dict(evalPhotons=4000, invPhotons=3000, fitPhotons=1500, sweeps=3,
-                 factors=[0.25, 0.5, 0.7, 1.4, 2, 4], prusaAngle=90),
+                 factors=[0.25, 0.5, 0.7, 1.4, 2, 4], prusaAngle=90, uncalPhotons=20000, uncalInvPhotons=30000),
 }  # fmt: skip
 CV_FOLDS = 4
 CV_SEED = 1

@@ -37,6 +37,14 @@ interface Cfg {
   factors: number[];
   /** camera angle for Prusa's flat swatches */
   prusaAngle: number;
+  /**
+   * photons for the uncalibrated Prusa rows (predictions / albedo inversion). Every call reuses seed 7 + c,
+   * so Monte Carlo error is shared by all rows and does not average out of the median. At 1000 photons the
+   * inversion leaves solo walls ~11% too bright (solo dE00 3.3 on the fitting-set filaments); it reaches
+   * its floor (0.8) at 30000. Chosen on Prusa's fitting set only (research/prior-holdout-reconciliation.md).
+   */
+  uncalPhotons: number;
+  uncalInvPhotons: number;
 }
 interface PrusaRow {
   hex: string[];
@@ -138,7 +146,7 @@ function run(job: Job, t: Task): unknown {
         rule: t.rule,
         level: 1,
         cap: 0.97,
-        photons: cfg.invPhotons,
+        photons: t.rule === 'prior' ? cfg.uncalInvPhotons : cfg.invPhotons,
         iters: 14,
         seed: 7,
       },
@@ -159,12 +167,15 @@ function run(job: Job, t: Task): unknown {
             slotsOf(s, r),
             r.ratios,
             cfg.prusaAngle,
-            cfg.evalPhotons,
+            cfg.uncalPhotons,
             7,
             patch,
           ),
         );
-      return { uncal: run1(true), uncal_nopatch: run1(false) };
+      const uncal = run1(true);
+      // the patch only touches recipes with a dark filament; skip the duplicate simulation otherwise
+      const patched = slotsOf(s, r).some((i) => m.dark?.includes(i));
+      return { uncal, uncal_nopatch: patched ? run1(false) : uncal };
     });
   }
   // fold: fit one extinction scale per filament on the train rows (coordinate descent), predict the test rows
