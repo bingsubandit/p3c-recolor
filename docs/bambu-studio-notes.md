@@ -60,6 +60,14 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
 
 `tools/gcode_check.py` does this.
 
+## Calibration plate v3 (revised Dec 3: wide pins)
+
+- **Pins are 3.0 mm wide**, full unit profile (flush wall, 45° roof, flat top), alternating W/K between every unit and at both ends. A 1.1 mm white pin is translucent sideways (white TD about 5 mm), so neighbouring colours leaked through it.
+- **No bare W and K units.** Each row piece has the 9 recipe units between 10 pins: 124.5 mm of row, 125.7 mm with the base margins (limit 130 mm; 3.0 mm is the widest pin that keeps 9 units, 2.5 mm the least we accept). The 18 recipes are dealt 9 per piece in the old order; no recipe moved. 130 parts, 18 towers. The wedge piece C is unchanged.
+- **The pins are the references** for every feature (skin, wall, roofF, roofT, top), read at the pin of the same height and orientation and interpolated in x; the fit's white anchor (an 8 mm W face) is pin 0's wall. The sample windows on a pin are inset 0.5 mm from each pin edge. The photo quality checks use every pin as a reference pin: the median per colour, a check fails only when most pins on a piece fail, and fewer than 2 usable pins of a colour means no reference.
+- `PIN_LAYOUT=pairs` (a K and a W pin in every gap) still works but fits only 7 units a piece with 3.0 mm pins; it is a comparison variant only.
+- Generator `project/calibration/generators/calplate_v3_make.py` (env `PINW`, default 3.0), app `app/src/lib/calibration/v3/plate.ts`. Run `tools/check_3mf.py` on the 3mf: OK, no warnings.
+
 ## Our own mistakes worth remembering
 
 - **Test prints too big.** The first sub-layer test was 41 g of solid columns. Keep tests minimal: only what the measurement needs, normal infill unless the optics need solid, and no redundant references.

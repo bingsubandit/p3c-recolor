@@ -1,24 +1,24 @@
 # P3C calibration plate v3 (draft): legend
 
-Draft for Bambu Studio 2.9.2 on the P3C. File: `P3C calibration plate v3 (draft).3mf`. Generator: `generators/calplate_v3_make.py`. Preview (top and front): `P3C calibration plate v3 (draft) - preview.png`. Design: `research/calibration-print-design.md` section 4. Pin layout study: `research/pin-layout-comparison.md`. **Not yet sliced or printed.**
+Draft for Bambu Studio 2.9.2 on the P3C. File: `P3C calibration plate v3 (draft).3mf`. Generator: `generators/calplate_v3_make.py`. Preview (top and front): `P3C calibration plate v3 (draft) - preview.png`. Design: `research/calibration-print-design.md` section 4. Pin layout study: `research/pin-layout-comparison.md`. **Not yet sliced or printed.** Revised Dec 3 (Maia): 3.0 mm pins and no bare W/K units (see Pins).
 
 The plate is **three separate pieces on one bed**, each photographed on its own (no piece is longer than 130 mm, so each can be shot close up). It replaces the earlier single 246 mm row.
 
 ## Layout (bed 256 x 256 mm, origin front-left)
 
-- **Piece A** (units 1-11) and **piece B** (units 12-22): each on its own black base, 1.0 mm thick, 129.9 x 22 mm (x 63.05-192.95; A at y 8-30, B at y 36-58). Each has 11 probe units of 10.5 x 8 mm (pitch 11.6 mm), front face 6 mm behind the base front (A y = 14, B y = 42), and 12 pins of 1.1 mm in the gaps and at both ends. Row length 128.7 mm. The base is the K reference in the overhead photo of a row piece.
+- **Piece A** (units 1-9) and **piece B** (units 10-18): each on its own black base, 1.0 mm thick, 125.7 x 22 mm (x 65.15-190.85; A at y 8-30, B at y 36-58). Each has 9 probe units of 10.5 x 8 mm (pitch 13.5 mm), front face 6 mm behind the base front (A y = 14, B y = 42), and 10 pins of 3.0 mm in the gaps and at both ends. Row length 124.5 mm. The base is the K reference in the overhead photo of a row piece.
 - **Piece C**: the wedge strip, 120 x 16 mm (x 68-188, y 64-80). Base 1.2 mm, front half K, back half W. Four groups left to right: C, M, Y, W, each with tiles bare, 0.2, 0.4, 0.8, 1.6 mm (6 mm each; they were 8 mm, to keep the strip under 130 mm).
 - Reserved for the optional photometric ladder (and a second strip row): x 68-228, y 84-100 (nothing printed).
 - Prime tower: x 98, y 120 (60 mm wide), clear of everything above (pieces end at y 80, the reserved area at y 100).
-- Height 13 mm; 154 parts in one object at 0.2 mm.
+- Height 13 mm; 130 parts in one object at 0.2 mm.
 
-### Why 22 units from 20 recipes
+### 18 units, no bare W and K
 
-The plate has only one solo W and one solo K recipe, so two pieces cannot each hold their own solo W and solo K without repeating them. The bare W and K units are therefore repeated: each row piece carries its own solo W (first unit) and solo K (last unit) next to nine of the 18 other recipes, so no piece relies on another for its references. Pieces of 10 units plus the two repeats would be 12 units and 157 mm, so the pieces hold 11 units each (9 recipes + W + K); 11 x 10.5 + 12 pins is the most that fits 130 mm with 1.1 mm pins.
+The 18 recipes are dealt 9 per piece. The earlier draft added a bare W unit and a bare K unit to each piece (22 units); they are gone, because the pins are the references (a unit's W and K references are the white and black pins beside it, of the same height and orientation) and a bare unit duplicated that. 9 x 10.5 mm of units and 10 pins of 3.0 mm make 124.5 mm, 125.7 mm with the base margins, under the 130 mm limit; 3.0 mm is the widest pin that keeps the 9 units. Without the bare units no recipe moved: the recipe order of each piece is as before, minus its W and K.
 
 ## Pins
 
-Pins are thin slices of the unit's own outer profile: a vertical wall flush with the unit fronts, the 45 degree roof and the flat top, 8 mm deep, z 1-13, 1.1 mm wide, solid. They **alternate white (W) and black (K, the opaque slot 4)** along each piece, starting with a white pin at the left end (so a piece ends with a white pin on the left and a black pin on the right; every unit, the end units included, has one black and one white pin beside it). Every wall, roof, top and skin patch therefore has black and white references **of the same height and orientation** at the next pins; the references are read at the pins and interpolated in x between the nearest same-colour pins (two positions apart) to follow a horizontal light gradient. A variant with a black and a white pin in every gap ('pairs', `PIN_LAYOUT=pairs`) is in the generator for the comparison; it is 141.9 mm long at 1.1 mm pins and not printable within the limit.
+Pins are thin slices of the unit's own outer profile: a vertical wall flush with the unit fronts, the 45 degree roof and the flat top, 8 mm deep, z 1-13, 3.0 mm wide (it was 1.1 mm: white is translucent sideways, TD about 5 mm, so a 1.1 mm white pin let the neighbouring colours show through), solid. They **alternate white (W) and black (K, the opaque slot 4)** along each piece, starting with a white pin at the left end (so a piece ends with a white pin on the left and a black pin on the right; every unit, the end units included, has one black and one white pin beside it). Every wall, roof, top and skin patch therefore has black and white references **of the same height and orientation** at the next pins; the references are read at the pins and interpolated in x between the nearest same-colour pins (two positions apart, 13.5 x 2 = 27 mm) to follow a horizontal light gradient. A variant with a black and a white pin in every gap ('pairs', `PIN_LAYOUT=pairs`) is in the generator for the comparison; with 3.0 mm pins it fits only 7 units a piece (6 mm gaps), so it is not used. The sample windows on a pin are inset 0.5 mm from each pin edge (2.0 mm of the 3.0 mm face). Every W pin and every K pin is also a reference pin for the app's photo quality checks (median of a colour's pins; a check fails only when most of them do).
 
 ## Probe unit (z from the bed)
 
@@ -37,30 +37,26 @@ Slots: 1 C, 2 M, 3 Y, 4 K (SUNLU Transparent Mist Black), 5 W; recipes are mixed
 
 | # | Piece | Unit | Recipe | Slot | x range (mm) |
 |---|---|---|---|---|---|
-| 1 | A | W | W 100% | 5 (physical) | 64.75-75.25 |
-| 2 | A | C | C 100% | 1 (physical) | 76.35-86.85 |
-| 3 | A | C95K5 | C 95% · K 5% | 6 | 87.95-98.45 |
-| 4 | A | C80K20 | C 80% · K 20% | 7 | 99.55-110.05 |
-| 5 | A | M | M 100% | 2 (physical) | 111.15-121.65 |
-| 6 | A | M95K5 | M 95% · K 5% | 8 | 122.75-133.25 |
-| 7 | A | M80K20 | M 80% · K 20% | 9 | 134.35-144.85 |
-| 8 | A | Y | Y 100% | 3 (physical) | 145.95-156.45 |
-| 9 | A | Y95K5 | Y 95% · K 5% | 10 | 157.55-168.05 |
-| 10 | A | Y80K20 | Y 80% · K 20% | 11 | 169.15-179.65 |
-| 11 | A | K | K 100% | 4 (physical) | 180.75-191.25 |
-| 12 | B | W | W 100% | 5 (physical) | 64.75-75.25 |
-| 13 | B | K10W90 | K 10% · W 90% | 12 | 76.35-86.85 |
-| 14 | B | K40W60 | K 40% · W 60% | 13 | 87.95-98.45 |
-| 15 | B | C40K10W50 | C 40% · K 10% · W 50% | 14 | 99.55-110.05 |
-| 16 | B | M40Y10W50 | M 40% · Y 10% · W 50% | 15 | 111.15-121.65 |
-| 17 | B | C25Y25W50 | C 25% · Y 25% · W 50% | 16 | 122.75-133.25 |
-| 18 | B | M5W95 | M 5% · W 95% | 17 | 134.35-144.85 |
-| 19 | B | C25M25Y50 | C 25% · M 25% · Y 50% | 18 | 145.95-156.45 |
-| 20 | B | C20M60Y20 | C 20% · M 60% · Y 20% | 19 | 157.55-168.05 |
-| 21 | B | C25M75 | C 25% · M 75% | 20 | 169.15-179.65 |
-| 22 | B | K | K 100% | 4 (physical) | 180.75-191.25 |
+| 1 | A | C | C 100% | 1 (physical) | 68.75-79.25 |
+| 2 | A | C95K5 | C 95% · K 5% | 6 | 82.25-92.75 |
+| 3 | A | C80K20 | C 80% · K 20% | 7 | 95.75-106.25 |
+| 4 | A | M | M 100% | 2 (physical) | 109.25-119.75 |
+| 5 | A | M95K5 | M 95% · K 5% | 8 | 122.75-133.25 |
+| 6 | A | M80K20 | M 80% · K 20% | 9 | 136.25-146.75 |
+| 7 | A | Y | Y 100% | 3 (physical) | 149.75-160.25 |
+| 8 | A | Y95K5 | Y 95% · K 5% | 10 | 163.25-173.75 |
+| 9 | A | Y80K20 | Y 80% · K 20% | 11 | 176.75-187.25 |
+| 10 | B | K10W90 | K 10% · W 90% | 12 | 68.75-79.25 |
+| 11 | B | K40W60 | K 40% · W 60% | 13 | 82.25-92.75 |
+| 12 | B | C40K10W50 | C 40% · K 10% · W 50% | 14 | 95.75-106.25 |
+| 13 | B | M40Y10W50 | M 40% · Y 10% · W 50% | 15 | 109.25-119.75 |
+| 14 | B | C25Y25W50 | C 25% · Y 25% · W 50% | 16 | 122.75-133.25 |
+| 15 | B | M5W95 | M 5% · W 95% | 17 | 136.25-146.75 |
+| 16 | B | C25M25Y50 | C 25% · M 25% · Y 50% | 18 | 149.75-160.25 |
+| 17 | B | C20M60Y20 | C 20% · M 60% · Y 20% | 19 | 163.25-173.75 |
+| 18 | B | C25M75 | C 25% · M 75% | 20 | 176.75-187.25 |
 
-Encoding: `filament_mixed_components` lists slot ids ascending, `filament_mixed_sublayer_ratios` the matching ratios (4 decimals), `filament_is_mixed` = 1, as in `export3mf.ts`. The 3mf has `enable_mixed_color_sublayer = 1`. **Leave sub-layer mode on.** With it off, Bambu snaps ratios to p/q with q <= 10, and 95/5 (C95K5, M95K5, Y95K5, M5W95) cannot be represented; the other recipes (80/20, 90/10, 60/40, 25/75, 1:3:1, 4:1:5, 1:1:2) can. The mixed-filament dialog allows at most 3 components of at least 10% each; the 5% components exist only in the 3mf (Bambu slices them, as in earlier tests). If Bambu Studio rewrites or rejects a recipe when you open the file, check `filament_mixed_*` in the slicer's mixed-filament dialog. Mixed slots 21-24 are empty. The repeated W and K units are solos (physical slots 5 and 4), not mixed slots.
+Encoding: `filament_mixed_components` lists slot ids ascending, `filament_mixed_sublayer_ratios` the matching ratios (4 decimals), `filament_is_mixed` = 1, as in `export3mf.ts`. The 3mf has `enable_mixed_color_sublayer = 1`. **Leave sub-layer mode on.** With it off, Bambu snaps ratios to p/q with q <= 10, and 95/5 (C95K5, M95K5, Y95K5, M5W95) cannot be represented; the other recipes (80/20, 90/10, 60/40, 25/75, 1:3:1, 4:1:5, 1:1:2) can. The mixed-filament dialog allows at most 3 components of at least 10% each; the 5% components exist only in the 3mf (Bambu slices them, as in earlier tests). If Bambu Studio rewrites or rejects a recipe when you open the file, check `filament_mixed_*` in the slicer's mixed-filament dialog. Mixed slots 21-24 are empty. There are no bare W and K units any more.
 
 ## Per-part settings to verify after slicing
 
@@ -71,7 +67,7 @@ Select a part in the object list and check its settings (they come from `model_s
 - Unit towers (`Uxx name tower`): wall loops 3, sparse infill 0%, top shell layers 5, bottom shell layers 5.
 - Prime tower on, sub-layer mode on, one layer height (0.2) for the whole plate.
 - In the slice preview: no black or white infill visible inside the cores, skins or pins; the towers are hollow behind a 3-loop face; the cavity floor is recipe colour (1.0 mm bottom shell); the skins are one continuous line per layer.
-- Gcode check: `tools/gcode_check.py` on the exported `.gcode.3mf`. Estimate from the smaller volume (0.87 of the earlier draft's, units 4 mm lower, 22 units instead of 20): about 1.6 h and 44 g (the earlier draft: about 1.8 h, 50 g). Check by slicing.
+- Gcode check: `tools/gcode_check.py` on the exported `.gcode.3mf`. Estimate from the smaller volume (0.87 of the earlier draft's, units 4 mm lower; now 18 units and 3.0 mm pins): roughly 1.6 h and 44 g or a little less. Check by slicing.
 - `tools/check_3mf.py` on the 3mf prints OK with no warnings (it now warns about any piece longer than 130 mm).
 
 ## Photos
@@ -86,7 +82,7 @@ One front (F) and one overhead (T) photo **per piece**, on white paper (5 photos
 ## Known risks
 
 - **0.42 mm skin.** A 0.42 x 5.25 mm skin must slice as one perimeter line with sub-layers. If it does not (gaps, doubled lines, no skin in the preview), fall back to a 0.84 mm skin (2 lines). The generator has `SKIN = 0.42`; change it to 0.84 and rerun. The cores step back by the same amount.
-- **Pins of 1.1 mm** are 2-3 line widths; they must slice solid. They are narrow in the photo (about 0.8 mm of usable face).
+- **Pins of 3.0 mm** are about 7 line widths; they must slice solid. In the photo they are 3.0 mm wide with 2.0 mm of usable face (0.5 mm inset each side).
 - Lateral bleed across the K|W seam in the skin (the sample inset covers it); time (assumes at most 5 tool changes per layer, check by slicing).
 - Camera tone curve; glare on tops. The optional 0.08 mm band and the photometric ladder are not in this draft.
 - Prime tower position and size are not checked by `check_3mf.py`; the app checks it against the parts.
