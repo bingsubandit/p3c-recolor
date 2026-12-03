@@ -16,16 +16,16 @@ describe('wedge boxes', () => {
       (q) => q.feature === 'wedgeW' && q.group === 1 && q.tile === 3,
     )!;
     const ys = b.corners3d.map((c) => c[1]);
-    expect(Math.min(...ys)).toBeCloseTo(44 + 8 + 1.7);
-    expect(Math.max(...ys)).toBeCloseTo(44 + 8 + 4);
+    expect(Math.min(...ys)).toBeCloseTo(64 + 8 + 1.7);
+    expect(Math.max(...ys)).toBeCloseTo(64 + 8 + 4);
     const xs = b.corners3d.map((c) => c[0]);
-    expect(Math.min(...xs)).toBeCloseTo(88 + 3 * 8 + 8 / 3);
-    expect(Math.max(...xs)).toBeCloseTo(88 + 3 * 8 + 16 / 3);
+    expect(Math.min(...xs)).toBeCloseTo(98 + 3 * 6 + 6 / 3);
+    expect(Math.max(...xs)).toBeCloseTo(98 + 3 * 6 + 12 / 3);
     expect(b.corners3d[0][2]).toBeCloseTo(1.2 + 0.8);
     const k = boxes.find(
       (q) => q.feature === 'wedgeK' && q.group === 1 && q.tile === 3,
     )!;
-    expect(Math.max(...k.corners3d.map((c) => c[1]))).toBeCloseTo(44 + 8 - 1.7);
+    expect(Math.max(...k.corners3d.map((c) => c[1]))).toBeCloseTo(64 + 8 - 1.7);
   });
   it("references are the bare tile's halves of the same group", () => {
     const b = boxes.find((q) => q.group === 2 && q.tile === 4)!;
@@ -39,14 +39,22 @@ describe('wedge boxes', () => {
     const extra = wedgeBoxes(p).filter((b) => b.group === 4);
     expect(
       Math.min(...extra.flatMap((b) => b.corners3d.map((c) => c[1]))),
-    ).toBeGreaterThan(64);
+    ).toBeGreaterThan(84);
   });
 });
 
 describe('layout', () => {
-  it('has 6 F boxes per unit plus 2 per pin, and the T boxes', () => {
-    expect(layoutBoxes(plan, 'F')).toHaveLength(20 * 6 + 21 * 2);
-    expect(layoutBoxes(plan, 'T')).toHaveLength(20 * 3 + 21 + 40);
+  it('has 4 F boxes per unit and 3 per pin, and the T boxes (2 per unit, 2 per pin, the wedge)', () => {
+    expect(layoutBoxes(plan, 'F')).toHaveLength(22 * 4 + 24 * 3);
+    expect(layoutBoxes(plan, 'T')).toHaveLength(22 * 2 + 24 * 2 + 40);
+  });
+  it('splits the boxes by piece: the wedge boxes only on the strip piece', () => {
+    expect(layoutBoxes(plan, 'F', undefined, 0)).toHaveLength(11 * 4 + 12 * 3);
+    expect(layoutBoxes(plan, 'F', undefined, 2)).toHaveLength(0);
+    expect(layoutBoxes(plan, 'T', undefined, 1)).toHaveLength(11 * 2 + 12 * 2);
+    expect(layoutBoxes(plan, 'T', undefined, 2)).toHaveLength(40);
+    for (const b of layoutBoxes(plan, 'F', undefined, 1))
+      expect(b.piece).toBe(1);
   });
   it('gives unique ids', () => {
     for (const p of ['F', 'T'] as const) {
@@ -54,8 +62,15 @@ describe('layout', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
-  it('asks for 6 clicks in F and 10 in T, all in front of the camera scheme', () => {
-    expect(clickTargets(plan, 'F')).toHaveLength(6);
-    expect(clickTargets(plan, 'T')).toHaveLength(10);
+  it('asks for 6 clicks per photo of a piece', () => {
+    for (const piece of [0, 1]) {
+      expect(clickTargets(plan, 'F', piece)).toHaveLength(6);
+      expect(clickTargets(plan, 'T', piece)).toHaveLength(6);
+    }
+    expect(clickTargets(plan, 'T', 2)).toHaveLength(6);
+    // piece B stands behind piece A
+    expect(clickTargets(plan, 'F', 1)[0][1]).toBeGreaterThan(
+      clickTargets(plan, 'F', 0)[0][1],
+    );
   });
 });

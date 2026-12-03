@@ -56,7 +56,7 @@ describe('plate v3: CMYKW parity with calplate_v3_make.py', () => {
   const plan = planCalibrationV3();
   it('has the generator parts, in order, with matching extruder, kind and AABB', async () => {
     const { parts, model } = await buildCalibrationPrintV3(plan);
-    expect(parts.length).toBe(140);
+    expect(parts.length).toBe(154);
     expect(parts.length).toBe(ref.parts.length);
     // extruder after the slot map: read it back from the 3mf
     const zip = await JSZip.loadAsync(
@@ -70,7 +70,7 @@ describe('plate v3: CMYKW parity with calplate_v3_make.py', () => {
         /<part id="\d+"[\s\S]*?<metadata key="extruder" value="(\d+)"/g,
       ),
     ].map((m) => +m[1]);
-    expect(ext.length).toBe(140);
+    expect(ext.length).toBe(154);
     parts.forEach((p, i) => {
       const r = ref.parts[i];
       expect(p.name).toBe(r.name);
@@ -100,12 +100,19 @@ describe('plate v3: CMYKW parity with calplate_v3_make.py', () => {
     expect(ps.filament_colour.length).toBe(20);
   });
 
-  it('writes the units in legend order with generator slots', () => {
-    expect(plan.units.length).toBe(20);
-    expect(plan.units[1].label).toBe('C95K5');
-    expect(plan.units[1].slot).toBe(6);
-    expect(plan.units[19].slot).toBe(20);
-    expect(plan.units[9].slot).toBe(5);
+  it('writes the units in piece order with generator slots', () => {
+    expect(plan.units.length).toBe(22);
+    expect(plan.units.map((u) => u.piece)).toEqual([
+      ...Array(11).fill(0),
+      ...Array(11).fill(1),
+    ]);
+    expect(plan.units[0].label).toBe('W');
+    expect(plan.units[0].slot).toBe(5);
+    expect(plan.units[2].label).toBe('C95K5');
+    expect(plan.units[2].slot).toBe(6);
+    expect(plan.units[20].slot).toBe(20);
+    expect(plan.units[10].slot).toBe(4);
+    expect(plan.units[21].slot).toBe(4);
     expect(plan.wedge.map((w) => w.slot)).toEqual([1, 2, 3, 5]);
     expect(plan.refTranslucent).toBe(false);
     expect([plan.wipeTower.x, plan.wipeTower.y]).toEqual(ref.towerXY);
@@ -139,7 +146,10 @@ describe('plate v3: mesh validity', () => {
     'tools/check_3mf.py passes on the export',
     async () => {
       const { bytes } = await buildCalibrationPrintV3(planCalibrationV3());
-      expect(check3mf(bytes)).toContain('object');
+      const out = check3mf(bytes);
+      expect(out).toContain('object');
+      // no piece is too long to photograph close up
+      expect(out).not.toMatch(/WARNING/);
       const two = await buildCalibrationPrintV3(
         planCalibrationV3([1, 2, 3, 4, 5], { skin: 0.84, only: [2] }),
       );
@@ -149,7 +159,7 @@ describe('plate v3: mesh validity', () => {
 });
 
 describe('plate v3: 3mf content', () => {
-  it('per-part tower settings on exactly the 20 towers; shell-20 on the rest; project overrides', async () => {
+  it('per-part tower settings on exactly the 22 towers; shell-20 on the rest; project overrides', async () => {
     const { bytes } = await buildCalibrationPrintV3(planCalibrationV3());
     const zip = await JSZip.loadAsync(bytes);
     const ms = await zip
@@ -158,18 +168,18 @@ describe('plate v3: 3mf content', () => {
     const partsXml = [...ms.matchAll(/<part id="\d+"[\s\S]*?<\/part>/g)].map(
       (m) => m[0],
     );
-    expect(partsXml.length).toBe(140);
+    expect(partsXml.length).toBe(154);
     const towers = partsXml.filter((x) =>
       x.includes('key="wall_loops" value="3"'),
     );
-    expect(towers.length).toBe(20);
+    expect(towers.length).toBe(22);
     for (const t of towers) {
       expect(t).toContain('key="name" value="U');
       expect(t).toContain('key="sparse_infill_density" value="0%"');
       expect(t).toContain('key="top_shell_layers" value="5"');
     }
     const solid = partsXml.filter((x) => !x.includes('wall_loops'));
-    expect(solid.length).toBe(120);
+    expect(solid.length).toBe(132);
     for (const s of solid) {
       expect(s).toContain('key="top_shell_layers" value="20"');
       expect(s).toContain('key="bottom_shell_layers" value="20"');
@@ -203,22 +213,26 @@ describe('plate v3: generic sets', () => {
     const plan = planCalibrationV3([1, 2, 3, 4, 5, 6, 7], {
       roles: { dark: [4], white: 5 },
     });
-    expect(plan.units.length).toBe(20);
+    expect(plan.units.length).toBe(22);
     expect(plan.mixedCount).toBeLessThanOrEqual(24);
     expect(plan.wedge.length).toBe(6);
     expect(plan.wedge.some((w) => w.row === 1)).toBe(true);
     const narrow = planCalibrationV3([1, 2, 3, 4, 5, 6, 7], {
       roles: { dark: [4], white: 5 },
-      bedX: 180,
+      bedX: 100,
     });
-    expect(narrow.units.length).toBe(Math.floor((180 - 14.5) / 12));
+    // a narrow bed shortens the pieces: 7 units of 11.6 mm pitch fit 92 mm
+    expect(narrow.units.length).toBe(14);
+    expect(
+      narrow.pieces.filter((p) => p.kind === 'row').map((p) => p.units.length),
+    ).toEqual([7, 7]);
   });
 
   it('a smaller table uses its own roles', () => {
     const t = JSON.parse(JSON.stringify(defaultTable)) as Table;
     setTable(t);
     try {
-      expect(planCalibrationV3([1, 2, 3, 4, 5]).units.length).toBe(20);
+      expect(planCalibrationV3([1, 2, 3, 4, 5]).units.length).toBe(22);
     } finally {
       resetTable();
     }
@@ -245,15 +259,13 @@ describe('plate v3: skin fallback', () => {
     const plan = planCalibrationV3(undefined, { skin: 0.84 });
     expect(plan.skin).toBe(0.84);
     const { parts } = await buildCalibrationPrintV3(plan);
-    const core = partBounds(parts.find((p) => p.name === 'U01 C K core')!);
-    const skin = partBounds(parts.find((p) => p.name === 'U01 C skin/K')!);
+    const core = partBounds(parts.find((p) => p.name === 'U02 C K core')!);
+    const skin = partBounds(parts.find((p) => p.name === 'U02 C skin/K')!);
     expect(skin.hi[1] - skin.lo[1]).toBeCloseTo(0.84, 6);
-    expect(core.lo[1]).toBeCloseTo(14, 6);
-    // the right column of the core starts behind the skin: the stepped polygon has a vertex at y0 + 0.84
-    const ys = parts
-      .find((p) => p.name === 'U01 C K core')!
-      .V.map((v) => +v[1].toFixed(3));
-    expect(ys).toContain(14.84);
+    expect(skin.lo[1]).toBeCloseTo(14, 6);
+    // the core starts behind the skin, over its whole width (no bare column)
+    expect(core.lo[1]).toBeCloseTo(14.84, 6);
+    expect(core.hi[0] - core.lo[0]).toBeCloseTo(5.25, 6);
   });
 });
 
@@ -285,7 +297,112 @@ describe('plate v3: legend', () => {
     expect(md).toMatch(/white paper/);
     expect(md).toMatch(/Photo F/);
     expect(md).toMatch(/Photo T/);
+    expect(md).toMatch(/No piece is longer than 130 mm/);
     expect(md).toMatch(/enable_mixed_color_sublayer/);
     expect(md).toMatch(/20 top and bottom shell layers/);
+    expect(md).toMatch(/One front and one overhead photo per piece/);
+  });
+});
+
+describe('plate v3: separate pieces', () => {
+  const plan = planCalibrationV3();
+  it('has two row pieces and the wedge strip, each at most 130 mm and apart', async () => {
+    const { parts } = await buildCalibrationPrintV3(plan);
+    expect(plan.pieces.map((p) => [p.id, p.kind, p.units.length])).toEqual([
+      ['A', 'row', 11],
+      ['B', 'row', 11],
+      ['C', 'wedge', 0],
+    ]);
+    const o = plan.geometry.origin;
+    for (const p of plan.pieces) {
+      expect(p.base.x1 - p.base.x0).toBeLessThanOrEqual(130);
+      expect(p.base.y1 - p.base.y0).toBeLessThanOrEqual(130);
+    }
+    // every part lies inside its piece's base footprint (plus the strip), and the pieces do not overlap
+    const box = (p: (typeof plan.pieces)[number]) => ({
+      x0: p.base.x0 + o.x,
+      x1: p.base.x1 + o.x,
+      y0: p.base.y0 + o.y,
+      y1: p.base.y1 + o.y,
+    });
+    const bs = plan.pieces.map(box);
+    for (let i = 0; i < bs.length; i++)
+      for (let j = i + 1; j < bs.length; j++)
+        expect(
+          bs[i].x0 < bs[j].x1 &&
+            bs[j].x0 < bs[i].x1 &&
+            bs[i].y0 < bs[j].y1 &&
+            bs[j].y0 < bs[i].y1,
+        ).toBe(false);
+    for (const part of parts) {
+      const { lo, hi } = partBounds(part);
+      const inside = bs.some(
+        (b) =>
+          lo[0] >= b.x0 - 1e-6 &&
+          hi[0] <= b.x1 + 1e-6 &&
+          lo[1] >= b.y0 - 1e-6 &&
+          hi[1] <= b.y1 + 1e-6,
+      );
+      expect(inside, part.name).toBe(true);
+    }
+  });
+
+  it('gives every row piece its own solo W and solo K unit and keeps the recipes', () => {
+    for (const p of plan.pieces.filter((q) => q.kind === 'row')) {
+      const solos = p.units
+        .map((i) => plan.units[i].recipe)
+        .filter((r) => r.slots.length === 1)
+        .map((r) => r.slots[0]);
+      expect(solos).toContain(plan.refW);
+      expect(solos).toContain(plan.refK);
+    }
+    const labels = plan.units.map((u) => u.label).sort();
+    // the 20 recipes of the legend, with W and K once more
+    expect(labels.filter((l) => l === 'W').length).toBe(2);
+    expect(labels.filter((l) => l === 'K').length).toBe(2);
+    expect(new Set(labels).size).toBe(20);
+  });
+
+  it('alternates black and white pins, flush with the unit fronts, with the unit profile', async () => {
+    const { parts } = await buildCalibrationPrintV3(plan);
+    const pins = parts.filter((p) => p.name.startsWith('Pin A'));
+    expect(pins.map((p) => p.name.slice(-1))).toEqual(
+      Array.from({ length: 12 }, (_, j) => (j % 2 === 0 ? 'W' : 'K')),
+    );
+    const u = plan.units[0];
+    const oy = plan.geometry.origin.y;
+    for (const p of pins) {
+      const { lo, hi } = partBounds(p);
+      expect(lo[1]).toBeCloseTo(u.y0 + oy, 6);
+      expect(hi[1]).toBeCloseTo(u.y0 + oy + plan.geometry.ud, 6);
+      expect(lo[2]).toBe(plan.geometry.zK0);
+      expect(hi[2]).toBe(plan.geometry.zTop);
+      expect(hi[0] - lo[0]).toBeCloseTo(plan.geometry.pinw, 6);
+    }
+  });
+
+  it('puts the K half of every unit next to the black pin', async () => {
+    const { parts } = await buildCalibrationPrintV3(plan);
+    const unit = plan.units[2]; // second pin pair: left pin 2 (W), right pin 3 (K)
+    const kcore = partBounds(parts.find((p) => p.name === 'U03 C95K5 K core')!);
+    expect(kcore.lo[0]).toBeCloseTo(
+      unit.x0 + plan.geometry.origin.x + plan.geometry.uw / 2,
+      6,
+    );
+    const unit2 = plan.units[3]; // left pin 3 (K): K half on the left
+    const k2 = partBounds(parts.find((p) => p.name === 'U04 C80K20 K core')!);
+    expect(k2.lo[0]).toBeCloseTo(unit2.x0 + plan.geometry.origin.x, 6);
+  });
+
+  it('the pairs layout puts a K and a W pin in every gap', () => {
+    const pairs = planCalibrationV3(undefined, {
+      pinLayout: 'pairs',
+      unitsPerPiece: 11,
+    });
+    expect(pairs.pieces[0].pinCount).toBe(24);
+    expect(pairs.geometry.pitch).toBeCloseTo(10.5 + 2.2, 9);
+    // 11 units of 10.5 mm and 12 gaps of two 1.1 mm pins: 141.9 mm, over the 130 mm limit
+    const rowL = 11 * pairs.geometry.pitch + 2.2;
+    expect(rowL).toBeCloseTo(141.9, 6);
   });
 });

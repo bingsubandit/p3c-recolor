@@ -2,6 +2,7 @@
 // caps) assembled into named parts, a port of the geometry section of calplate_v3_make.py. Plate
 // coordinates are the generator's (256 mm bed frame); `origin` moves them to bed coordinates.
 import { slotLabel } from '../../optimizer';
+import { coreHalves, pinColours, pinPlace } from './pins';
 import type { PlateGeometry, PlateV3Plan, V3 } from './types';
 
 export type Mesh = { V: V3[]; F: [number, number, number][] };
@@ -121,8 +122,9 @@ export const box = (
 export const physState = (slot: number): number => 100 + slot;
 
 /**
- * Every part of the plate in generator order: row base, per unit (K core, skin/K, W core, skin/W, tower),
- * pins, strip bases, wedge tiles. Vertices are in bed coordinates (plan.geometry.origin applied).
+ * Every part of the plate in generator order: per row piece its base K, per unit (K core, skin/K, W core, skin/W,
+ * tower; the cores stand side by side, the K one next to the black pin) and the pins (the unit's outer profile in
+ * solid K or W); then the strip bases and wedge tiles. Vertices are in bed coordinates (origin applied).
  */
 export function buildPlateParts(plan: PlateV3Plan): PlatePart[] {
   const g = plan.geometry;
@@ -141,75 +143,59 @@ export function buildPlateParts(plan: PlateV3Plan): PlatePart[] {
       V: m.V.map(([x, y, z]) => [x + ox, y + oy, z] as V3),
       F: m.F,
     });
-  const half = g.uw / 2;
   const kS = physState(plan.refK),
     wS = physState(plan.refW);
-  add(
-    'Row base K',
-    kS,
-    box(g.rowBase.x0, g.rowBase.y0, 0, g.rowBase.x1, g.rowBase.y1, 1.0),
-  );
-  const uy0 = UNIT_Y0;
-  plan.units.forEach((u, i) => {
-    const x0 = u.x0,
-      y0 = uy0,
-      tag = `U${String(i + 1).padStart(2, '0')} ${u.label}`;
-    const own = i + 1;
-    for (const [core, za, zb, cs] of [
-      ['K core', g.zK0, g.zK1, kS],
-      ['W core', g.zK1, g.zW1, wS],
-    ] as const) {
-      // stepped core: the left column reaches the front face (bare reference), the right sits behind the skin
-      const poly: P2[] = [
-        [x0, y0],
-        [x0 + half, y0],
-        [x0 + half, y0 + plan.skin],
-        [x0 + g.uw, y0 + plan.skin],
-        [x0 + g.uw, y0 + g.ud],
-        [x0, y0 + g.ud],
-      ];
+  plan.pieces.forEach((pc, pi) => {
+    if (pc.kind !== 'row') return;
+    add(
+      `Piece ${pc.id} base K`,
+      kS,
+      box(pc.base.x0, pc.base.y0, 0, pc.base.x1, pc.base.y1, BASE_THICK),
+    );
+    for (const i of pc.units) {
+      const u = plan.units[i];
+      const x0 = u.x0,
+        y0 = u.y0,
+        tag = `U${String(i + 1).padStart(2, '0')} ${u.label}`;
+      const own = i + 1;
+      const halves = coreHalves(plan, i);
+      for (const [core, cs] of [
+        ['K core', kS],
+        ['W core', wS],
+      ] as const) {
+        const [xa, xb] = halves[core[0] as 'K' | 'W'];
+        // side-by-side cores behind a full-half-width skin; no bare reference column
+        add(
+          `${tag} ${core}`,
+          cs,
+          box(xa, y0 + plan.skin, g.zK0, xb, y0 + g.ud, g.zK1),
+        );
+        add(
+          `${tag} skin/${core[0]}`,
+          own,
+          box(xa, y0, g.zK0, xb, y0 + plan.skin, g.zK1),
+        );
+      }
       add(
-        `${tag} ${core}`,
-        cs,
-        prism(poly, za, zb, (a, b, c) => [a, b, c]),
-      );
-      add(
-        `${tag} skin/${core[0]}`,
+        `${tag} tower`,
         own,
-        box(x0 + half, y0, za, x0 + g.uw, y0 + plan.skin, zb),
+        prism(profile(g, y0, g.zW1), x0, x0 + g.uw, (u2, v, w) => [w, u2, v]),
+        'tower',
       );
     }
-    // tower: profile in (y, z): vertical face, 45 degree front roof, flat top; extruded along x
-    const prof: P2[] = [
-      [y0, g.zW1],
-      [y0 + g.ud, g.zW1],
-      [y0 + g.ud, g.zTop],
-      [y0 + 4, g.zTop],
-      [y0, g.zRF],
-    ];
-    add(
-      `${tag} tower`,
-      own,
-      prism(prof, x0, x0 + g.uw, (u2, v, w) => [w, u2, v]),
-      'tower',
-    );
+    // pins: the unit's outer profile, solid K or W
+    const cols = pinColours(g.pinLayout, pc.units.length);
+    const y0 = plan.units[pc.units[0]].y0;
+    for (let j = 0; j < pc.pinCount; j++) {
+      const px = pinPlace(plan, pc.pinFirst + j).x0;
+      add(
+        `Pin ${pc.id}${String(j).padStart(2, '0')} ${cols[j]}`,
+        cols[j] === 'K' ? kS : wS,
+        prism(profile(g, y0, g.zK0), px, px + g.pinw, (u2, v, w) => [w, u2, v]),
+      );
+    }
+    void pi;
   });
-  const rx0 = plan.units.length
-    ? plan.units[0].x0 - g.pinw
-    : g.rowBase.x0 + 2.25;
-  for (let k = 0; k <= plan.units.length; k++)
-    add(
-      `Pin ${String(k).padStart(2, '0')}`,
-      wS,
-      box(
-        rx0 + k * g.pitch,
-        uy0 + 2,
-        1.0,
-        rx0 + k * g.pitch + g.pinw,
-        uy0 + g.ud,
-        g.zTop,
-      ),
-    );
   // wedge strip rows: base half K (front) / half W (back), tiles per group
   const rows = Math.max(0, ...plan.wedge.map((w) => w.row)) + 1;
   for (let r = 0; r < rows; r++) {
@@ -251,10 +237,29 @@ export function buildPlateParts(plan: PlateV3Plan): PlatePart[] {
   return parts;
 }
 
-/** Front face of the units (plate y, mm). */
-export const UNIT_Y0 = 14;
+/** Thickness of a row piece's base, mm. */
+export const BASE_THICK = 1;
 
-/** Distance between strip rows (the second row is the reserved ladder area, y 64 to 80). */
+/** Outer profile in (y, z) of a unit's face section (from zBottom up) or of a pin: vertical wall, 45 degree roof, flat top. */
+const profile = (
+  g: PlateGeometry,
+  y0: number,
+  zBottom: number,
+): [number, number][] => [
+  [y0, zBottom],
+  [y0 + g.ud, zBottom],
+  [y0 + g.ud, g.zTop],
+  [y0 + ROOF_RUN, g.zTop],
+  [y0, g.zRF],
+];
+const ROOF_RUN = 4;
+
+/** Front face of the first piece's units (plate y, mm); the others stand PIECE_PITCH_Y further back. */
+export const UNIT_Y0 = 14;
+/** Distance between the row pieces, mm. */
+export const PIECE_PITCH_Y = 28;
+
+/** Distance between strip rows (the second row is the reserved ladder area, y 84 to 100). */
 export const STRIP_ROW_PITCH = 20;
 
 export const partBounds = (p: Pick<PlatePart, 'V'>) => {

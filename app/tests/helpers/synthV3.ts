@@ -9,10 +9,10 @@ import jpeg from 'jpeg-js';
 import { linearToSrgb, type RGB } from '../../src/lib/color';
 import type { ImageLike } from '../../src/lib/calibration/measure';
 import { project } from '../../src/lib/calibration/v3/camera';
-import { unitFrontY } from '../../src/lib/calibration/v3/layout';
 import {
   exactClicks,
   lookAt,
+  pieceFrame,
   regions,
   type Region,
 } from '../../src/lib/calibration/v3/synth';
@@ -61,6 +61,8 @@ export interface RenderOpts {
   raw?: boolean;
   /** Round to 8-bit integers (default: keep floats, so noise-free renders read back exactly). */
   quantize?: boolean;
+  /** Piece the photo shows (index into plan.pieces, default 0: piece A). */
+  piece?: number;
   /** Colour of the paper around the plate (linear grey, default 0.68). */
   paper?: number;
   /** Gaussian noise (px sd) added to the returned clicks. */
@@ -81,18 +83,15 @@ export function cameraFor(
   photo: 'F' | 'T',
   c: CameraSpec = {},
   defaultWidth = 2400,
+  piece = 0,
 ): { cam: CameraModel; width: number; height: number } {
   const width = c.width ?? defaultWidth;
   const height = c.height ?? Math.round((width * 3) / 4);
   const f = c.f ?? 4000 * (width / 2400);
-  const last = plan.units[plan.units.length - 1];
-  const xc = (plan.units[0].x0 + last.x0 + plan.geometry.uw) / 2;
-  const rowLen = last.x0 + plan.geometry.uw - plan.units[0].x0 + 8;
-  const dist = (rowLen * f) / (width * 0.95);
+  const { len, target } = pieceFrame(plan, photo, piece);
+  const dist = (len * f) / (width * 0.95);
   const el = ((c.elevationDeg ?? (photo === 'F' ? 15 : 90)) * Math.PI) / 180;
   const yaw = ((c.yawDeg ?? 0) * Math.PI) / 180;
-  const target: V3 =
-    photo === 'F' ? [xc, unitFrontY(plan) + 4, 8] : [xc, 30, 1];
   const pos: V3 = [
     target[0] + dist * Math.cos(el) * Math.sin(yaw),
     target[1] - dist * Math.cos(el) * Math.cos(yaw),
@@ -183,7 +182,7 @@ function blurPlane(src: Float32Array, w: number, h: number, sigma: number) {
 
 /**
  * Render photo F or T of the plan. `colours(id)` returns the linear colour of a surface id (the ids of
- * `regions()`: F:pin:k, F:refK:i, ..., T:top:i, T:wedgeK:g:t; plus T:rowBase, T:stripBaseK, T:stripBaseW and bg);
+ * `regions()`: F:pin:k, F:skinK:i, ..., T:top:i, T:pinTop:k, T:wedgeK:g:t; plus T:rowBase, T:stripBaseK, T:stripBaseW and bg);
  * undefined leaves the surface unpainted. Encoded value = tone(gain * light * colour + offset), with
  * tone(x) = x^gamma then sRGB encoding (identity for raw), so a reading decodes to the transformed truth.
  */
@@ -198,6 +197,7 @@ export function renderV3(
     photo,
     o.camera,
     o.width ?? 2400,
+    o.piece ?? 0,
   );
   const g = plan.geometry;
   const N = width * height;
@@ -220,20 +220,26 @@ export function renderV3(
     [x0, y1, z],
   ];
   const list: Region[] = [];
+  const pc = plan.pieces[o.piece ?? 0];
   if (photo === 'T') {
-    const rb = g.rowBase,
-      sb = g.stripBase;
-    list.push({ id: 'T:rowBase', quad: flat(rb.x0, rb.x1, rb.y0, rb.y1, 1) });
-    list.push({
-      id: 'T:stripBaseK',
-      quad: flat(sb.x0, sb.x1, sb.y0, sb.y0 + g.sd / 2, g.sbase),
-    });
-    list.push({
-      id: 'T:stripBaseW',
-      quad: flat(sb.x0, sb.x1, sb.y0 + g.sd / 2, sb.y1, g.sbase),
-    });
+    const sb = g.stripBase;
+    if (pc.kind === 'row')
+      list.push({
+        id: 'T:rowBase',
+        quad: flat(pc.base.x0, pc.base.x1, pc.base.y0, pc.base.y1, 1),
+      });
+    else {
+      list.push({
+        id: 'T:stripBaseK',
+        quad: flat(sb.x0, sb.x1, sb.y0, sb.y0 + g.sd / 2, g.sbase),
+      });
+      list.push({
+        id: 'T:stripBaseW',
+        quad: flat(sb.x0, sb.x1, sb.y0 + g.sd / 2, sb.y1, g.sbase),
+      });
+    }
   }
-  list.push(...regions(plan, photo, 1));
+  list.push(...regions(plan, photo, 1, o.piece ?? 0));
 
   const [gl, gr] = o.gradient ?? [1, 1];
   const vert = o.vertical ?? 0;
@@ -303,7 +309,7 @@ export function renderV3(
     out[i * 4 + 3] = 255;
   }
 
-  let clicks = exactClicks(plan, photo, cam);
+  let clicks = exactClicks(plan, photo, cam, o.piece ?? 0);
   if (o.clickNoisePx) {
     const cr = rng((o.seed ?? 1) + 7919);
     clicks = clicks.map((c) => ({

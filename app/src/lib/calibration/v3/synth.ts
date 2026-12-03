@@ -2,80 +2,25 @@
 // WS6 renderer lands. Depends only on the WS0 types (PlateV3Plan, PlateGeometry), not on the WS1 generator.
 import type { ImageLike, Pt } from '../measure';
 import { project } from './camera';
-import { clickTargets, pinX0, unitFrontY } from './layout';
-import type { CameraModel, PhotoId, PlateV3Plan, V3 } from './types';
+import { clickTargets } from './layout';
+import { planCalibrationV3 } from './plate';
+import { coreHalves, piecePins, pinPlace } from './pins';
+import type { CameraModel, PhotoId, PinLayout, PlateV3Plan, V3 } from './types';
 
-/** The CMYKW plan of the legend: 20 units, pitch 12, x0 8.75 + 12 i; wedge groups C, M, Y, W at x 48 + 40 g. */
-export function cmykwPlan(skin: 0.42 | 0.84 = 0.42): PlateV3Plan {
-  const labels: [string, Record<number, number>][] = [
-    ['C', { 1: 1 }],
-    ['C95K5', { 1: 0.95, 4: 0.05 }],
-    ['C80K20', { 1: 0.8, 4: 0.2 }],
-    ['M', { 2: 1 }],
-    ['M95K5', { 2: 0.95, 4: 0.05 }],
-    ['M80K20', { 2: 0.8, 4: 0.2 }],
-    ['Y', { 3: 1 }],
-    ['Y95K5', { 3: 0.95, 4: 0.05 }],
-    ['Y80K20', { 3: 0.8, 4: 0.2 }],
-    ['W', { 5: 1 }],
-    ['K10W90', { 4: 0.1, 5: 0.9 }],
-    ['K40W60', { 4: 0.4, 5: 0.6 }],
-    ['K', { 4: 1 }],
-    ['C40K10W50', { 1: 0.4, 4: 0.1, 5: 0.5 }],
-    ['M40Y10W50', { 2: 0.4, 3: 0.1, 5: 0.5 }],
-    ['C25Y25W50', { 1: 0.25, 3: 0.25, 5: 0.5 }],
-    ['M5W95', { 2: 0.05, 5: 0.95 }],
-    ['C25M25Y50', { 1: 0.25, 2: 0.25, 3: 0.5 }],
-    ['C20M60Y20', { 1: 0.2, 2: 0.6, 3: 0.2 }],
-    ['C25M75', { 1: 0.25, 2: 0.75 }],
-  ];
-  let mixed = 5;
-  const units = labels.map(([label, rec], index) => {
-    const slots = Object.keys(rec).map(Number);
-    return {
-      index,
-      label,
-      recipe: { slots, ratios: slots.map((s) => rec[s]) },
-      slot: slots.length === 1 ? slots[0] : ++mixed,
-      x0: 8.75 + index * 12,
-    };
-  });
-  return {
-    version: 3,
-    units,
-    wedge: [1, 2, 3, 5].map((slot, g) => ({
-      slot,
-      x0: 48 + g * 40,
-      row: 0,
-      tiles: [0, 0.2, 0.4, 0.8, 1.6],
-    })),
-    refK: 4,
-    refW: 5,
-    refTranslucent: false,
+/**
+ * The CMYKW plan of the legend: pieces A and B of 11 units (each with its own bare W and K unit), the wedge strip as
+ * piece C. Built by the plate generator itself (planCalibrationV3 with the CMYKW roles), so the test scenes follow
+ * every change of the plate geometry; plate.test.ts checks it against the generator's parity fixture.
+ */
+export function cmykwPlan(
+  skin: 0.42 | 0.84 = 0.42,
+  o: { pinLayout?: PinLayout; pinw?: number; unitsPerPiece?: number } = {},
+): PlateV3Plan {
+  return planCalibrationV3([1, 2, 3, 4, 5], {
     skin,
-    geometry: {
-      uw: 10.5,
-      ud: 8,
-      pitch: 12,
-      pinw: 1.5,
-      zK0: 1,
-      zK1: 3.5,
-      zW1: 8,
-      zRF: 12,
-      zTop: 16,
-      tile: 8,
-      sd: 16,
-      sbase: 1.2,
-      steps: 5,
-      lineWidth: 0.42,
-      wallLoops: 3,
-      rowBase: { x0: 5, x1: 251, y0: 8, y1: 30 },
-      stripBase: { x0: 48, x1: 208, y0: 44, y1: 60 },
-      origin: { x: 0, y: 0 },
-    },
-    assignments: [],
-    available: [1, 2, 3, 4, 5],
-  };
+    roles: { dark: [4], white: 5 },
+    ...o,
+  });
 }
 
 type M3 = [V3, V3, V3];
@@ -123,23 +68,59 @@ export function lookAt(
   return { kind: 'dlt', P, rmsPx: 0 };
 }
 
+/**
+ * Centre and length (mm along x) of the area a photo of a piece frames, and the point it looks at: the front
+ * of the first unit's wall for F, the piece's base for T.
+ */
+export function pieceFrame(
+  plan: PlateV3Plan,
+  photo: 'F' | 'T',
+  piece: number,
+): { xc: number; len: number; target: V3 } {
+  const pc = plan.pieces[piece];
+  if (pc.kind === 'wedge')
+    return {
+      xc: (pc.base.x0 + pc.base.x1) / 2,
+      len: pc.base.x1 - pc.base.x0 + 8,
+      target: [(pc.base.x0 + pc.base.x1) / 2, (pc.base.y0 + pc.base.y1) / 2, 1],
+    };
+  const first = plan.units[pc.units[0]],
+    last = plan.units[pc.units[pc.units.length - 1]];
+  // the pins at both ends are part of the framed row
+  const x0 = Math.min(first.x0, pinPlace(plan, pc.pinFirst).x0);
+  const lp = pinPlace(plan, pc.pinFirst + pc.pinCount - 1);
+  const x1 = Math.max(last.x0 + plan.geometry.uw, lp.x0 + plan.geometry.pinw);
+  const xc = (x0 + x1) / 2;
+  return {
+    xc,
+    len: x1 - x0 + 8,
+    target:
+      photo === 'F'
+        ? [xc, first.y0 + 4, plan.geometry.zW1]
+        : [xc, (pc.base.y0 + pc.base.y1) / 2, 1],
+  };
+}
+
 /** A realistic F camera (about 15 degrees above, row filling the width) and a T camera straight above. */
 export function sceneCamera(
   plan: PlateV3Plan,
   photo: 'F' | 'T',
-  o: { yawDeg?: number; width?: number; height?: number; f?: number } = {},
+  o: {
+    yawDeg?: number;
+    width?: number;
+    height?: number;
+    f?: number;
+    piece?: number;
+  } = {},
 ): { cam: CameraModel; width: number; height: number } {
   const width = o.width ?? 2400,
     height = o.height ?? 1800;
   const f = o.f ?? 4000;
-  const last = plan.units[plan.units.length - 1];
-  const xc = (plan.units[0].x0 + last.x0 + plan.geometry.uw) / 2;
-  const rowLen = last.x0 + plan.geometry.uw - plan.units[0].x0 + 8;
-  const dist = (rowLen * f) / (width * 0.95);
+  const { xc, len, target } = pieceFrame(plan, photo, o.piece ?? 0);
+  const dist = (len * f) / (width * 0.95);
   if (photo === 'F') {
     const el = (15 * Math.PI) / 180,
       yaw = ((o.yawDeg ?? 0) * Math.PI) / 180;
-    const target: V3 = [xc, unitFrontY(plan) + 4, 8];
     const pos: V3 = [
       target[0] + dist * Math.cos(el) * Math.sin(yaw),
       target[1] - dist * Math.cos(el) * Math.cos(yaw),
@@ -147,9 +128,8 @@ export function sceneCamera(
     ];
     return { cam: lookAt(pos, target, f, width, height), width, height };
   }
-  const target: V3 = [xc, 30, 1];
   return {
-    cam: lookAt([xc, 30, 1 + dist], target, f, width, height, [0, 1, 0]),
+    cam: lookAt([xc, target[1], 1 + dist], target, f, width, height, [0, 1, 0]),
     width,
     height,
   };
@@ -188,99 +168,101 @@ const flatRect = (
   [x0, y1, z],
 ];
 
-/** The full intended areas of the features, in painter's order (pin faces are cut into `pinSlices` slices). */
+/**
+ * The full intended areas of the features, in painter's order, of one piece (all pieces without `piece`). Pin
+ * faces are cut into `pinSlices` slices in z. Ids: F:pin:k (pin wall), F:pinRoofF:k, F:skinK|skinW|wall|roofF:i,
+ * T:roofT:i, T:top:i, T:pinRoofT:k, T:pinTop:k, T:wedgeK|wedgeW:g:t (pin and group numbers are global).
+ */
 export function regions(
   plan: PlateV3Plan,
   photo: Exclude<PhotoId, 'B'>,
   pinSlices = 1,
+  piece?: number,
 ): Region[] {
   const g = plan.geometry;
-  const y = unitFrontY(plan);
   const out: Region[] = [];
-  const half = g.uw / 2;
-  if (photo === 'F') {
-    for (let k = 0; k <= plan.units.length; k++) {
-      const x0 = pinX0(plan, k);
-      for (let s = 0; s < pinSlices; s++) {
-        const z0 = 1 + (15 * s) / pinSlices,
-          z1 = 1 + (15 * (s + 1)) / pinSlices;
+  const ps = piece === undefined ? plan.pieces.map((_, p) => p) : [piece];
+  // a 45 degree roof over x0..x1 and the flat top, like the units' (pins have the same profile)
+  const roof = (x0: number, x1: number, y: number): V3[] => [
+    [x0, y, g.zRF],
+    [x1, y, g.zRF],
+    [x1, y + 4, g.zTop],
+    [x0, y + 4, g.zTop],
+  ];
+  for (const p of ps) {
+    const pc = plan.pieces[p];
+    if (pc.kind === 'wedge') {
+      if (photo !== 'T') continue;
+      plan.wedge.forEach((grp, gi) => {
+        const y0 = g.stripBase.y0 + grp.row * 20;
+        grp.tiles.forEach((t, ti) => {
+          const x0 = grp.x0 + ti * g.tile;
+          out.push({
+            id: `T:wedgeK:${gi}:${ti}`,
+            quad: flatRect(x0, x0 + g.tile, y0, y0 + g.sd / 2, g.sbase + t),
+          });
+          out.push({
+            id: `T:wedgeW:${gi}:${ti}`,
+            quad: flatRect(
+              x0,
+              x0 + g.tile,
+              y0 + g.sd / 2,
+              y0 + g.sd,
+              g.sbase + t,
+            ),
+          });
+        });
+      });
+      continue;
+    }
+    const y = plan.units[pc.units[0]].y0;
+    for (const k of piecePins(plan, p)) {
+      const x0 = pinPlace(plan, k).x0;
+      if (photo === 'F') {
+        for (let s = 0; s < pinSlices; s++) {
+          const z0 = g.zK0 + ((g.zRF - g.zK0) * s) / pinSlices,
+            z1 = g.zK0 + ((g.zRF - g.zK0) * (s + 1)) / pinSlices;
+          out.push({
+            id: `F:pin:${k}`,
+            quad: rect(x0, x0 + g.pinw, y, z0, z1),
+            z: (z0 + z1) / 2,
+          });
+        }
+        out.push({ id: `F:pinRoofF:${k}`, quad: roof(x0, x0 + g.pinw, y) });
+      } else {
+        out.push({ id: `T:pinRoofT:${k}`, quad: roof(x0, x0 + g.pinw, y) });
         out.push({
-          id: `F:pin:${k}`,
-          quad: rect(x0, x0 + g.pinw, y + 2, z0, z1),
-          z: (z0 + z1) / 2,
+          id: `T:pinTop:${k}`,
+          quad: flatRect(x0, x0 + g.pinw, y + 4, y + g.ud, g.zTop),
         });
       }
     }
-    plan.units.forEach((u, i) => {
-      const X = u.x0;
-      out.push({ id: `F:refK:${i}`, quad: rect(X, X + half, y, g.zK0, g.zK1) });
-      out.push({ id: `F:refW:${i}`, quad: rect(X, X + half, y, g.zK1, g.zW1) });
-      out.push({
-        id: `F:skinK:${i}`,
-        quad: rect(X + half, X + g.uw, y, g.zK0, g.zK1),
-      });
-      out.push({
-        id: `F:skinW:${i}`,
-        quad: rect(X + half, X + g.uw, y, g.zK1, g.zW1),
-      });
-      out.push({ id: `F:wall:${i}`, quad: rect(X, X + g.uw, y, g.zW1, g.zRF) });
-      out.push({
-        id: `F:roofF:${i}`,
-        quad: [
-          [X, y, g.zRF],
-          [X + g.uw, y, g.zRF],
-          [X + g.uw, y + 4, g.zTop],
-          [X, y + 4, g.zTop],
-        ],
-      });
-    });
-    return out;
+    for (const i of pc.units) {
+      const X = plan.units[i].x0;
+      if (photo === 'F') {
+        const h = coreHalves(plan, i);
+        out.push({
+          id: `F:skinK:${i}`,
+          quad: rect(h.K[0], h.K[1], y, g.zK0, g.zK1),
+        });
+        out.push({
+          id: `F:skinW:${i}`,
+          quad: rect(h.W[0], h.W[1], y, g.zK0, g.zK1),
+        });
+        out.push({
+          id: `F:wall:${i}`,
+          quad: rect(X, X + g.uw, y, g.zW1, g.zRF),
+        });
+        out.push({ id: `F:roofF:${i}`, quad: roof(X, X + g.uw, y) });
+      } else {
+        out.push({ id: `T:roofT:${i}`, quad: roof(X, X + g.uw, y) });
+        out.push({
+          id: `T:top:${i}`,
+          quad: flatRect(X, X + g.uw, y + 4, y + g.ud, g.zTop),
+        });
+      }
+    }
   }
-  plan.units.forEach((u, i) => {
-    const X = u.x0;
-    out.push({
-      id: `T:baseK:${i}`,
-      quad: flatRect(X, X + g.uw, g.rowBase.y0, y, 1),
-    });
-    out.push({
-      id: `T:roofT:${i}`,
-      quad: [
-        [X, y, g.zRF],
-        [X + g.uw, y, g.zRF],
-        [X + g.uw, y + 4, g.zTop],
-        [X, y + 4, g.zTop],
-      ],
-    });
-    out.push({
-      id: `T:top:${i}`,
-      quad: flatRect(X, X + g.uw, y + 4, y + g.ud, g.zTop),
-    });
-  });
-  for (let k = 0; k <= plan.units.length; k++)
-    out.push({
-      id: `T:refW:${k}`,
-      quad: flatRect(
-        pinX0(plan, k),
-        pinX0(plan, k) + g.pinw,
-        y + 2,
-        y + g.ud,
-        g.zTop,
-      ),
-    });
-  plan.wedge.forEach((grp, gi) => {
-    const y0 = g.stripBase.y0 + grp.row * 20;
-    grp.tiles.forEach((t, ti) => {
-      const x0 = grp.x0 + ti * g.tile;
-      out.push({
-        id: `T:wedgeK:${gi}:${ti}`,
-        quad: flatRect(x0, x0 + g.tile, y0, y0 + g.sd / 2, g.sbase + t),
-      });
-      out.push({
-        id: `T:wedgeW:${gi}:${ti}`,
-        quad: flatRect(x0, x0 + g.tile, y0 + g.sd / 2, y0 + g.sd, g.sbase + t),
-      });
-    });
-  });
   return out;
 }
 
@@ -308,6 +290,8 @@ export interface SceneOpts {
   /** colour of each region (encoded 0-255); undefined: not drawn */
   colourOf: (r: Region) => Rgb | undefined;
   pinSlices?: number;
+  /** Piece the photo shows (default 0). */
+  piece?: number;
   /** extra polygons to paint on top: world quad and colour */
   overlays?: { quad: V3[]; colour: Rgb }[];
 }
@@ -341,20 +325,27 @@ export function renderScene(
         data[k + 2] = c[2];
       }
   };
-  // plate bases
+  // plate bases of the piece
   if (photo === 'T') {
-    paint(
-      flatRect(g.rowBase.x0, g.rowBase.x1, g.rowBase.y0, g.rowBase.y1, 1),
-      [8, 8, 8],
-    );
-    const sb = g.stripBase;
-    paint(flatRect(sb.x0, sb.x1, sb.y0, sb.y0 + g.sd / 2, g.sbase), [8, 8, 8]);
-    paint(
-      flatRect(sb.x0, sb.x1, sb.y0 + g.sd / 2, sb.y1, g.sbase),
-      [200, 200, 200],
-    );
+    const pc = plan.pieces[o.piece ?? 0];
+    if (pc.kind === 'row')
+      paint(
+        flatRect(pc.base.x0, pc.base.x1, pc.base.y0, pc.base.y1, 1),
+        [8, 8, 8],
+      );
+    else {
+      const sb = g.stripBase;
+      paint(
+        flatRect(sb.x0, sb.x1, sb.y0, sb.y0 + g.sd / 2, g.sbase),
+        [8, 8, 8],
+      );
+      paint(
+        flatRect(sb.x0, sb.x1, sb.y0 + g.sd / 2, sb.y1, g.sbase),
+        [200, 200, 200],
+      );
+    }
   }
-  for (const r of regions(plan, photo, o.pinSlices ?? 1)) {
+  for (const r of regions(plan, photo, o.pinSlices ?? 1, o.piece ?? 0)) {
     const c = o.colourOf(r);
     if (c) paint(r.quad, c);
   }
@@ -382,8 +373,9 @@ export function exactClicks(
   plan: PlateV3Plan,
   photo: 'F' | 'T',
   cam: CameraModel,
+  piece = 0,
 ) {
-  return clickTargets(plan, photo).map((world) => ({
+  return clickTargets(plan, photo, piece).map((world) => ({
     world,
     px: project(cam, world),
   }));

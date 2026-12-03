@@ -70,7 +70,7 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
   - every surface type the question needs is there (vertical wall, 45° roof for banding, flat top);
   - anything printed in the filament under test has a reason to be there (no backdrop, base or nub interior in it by accident);
   - there's a base to handle the pieces by;
-  - each row is short enough (about 130 mm or less) to photograph close up;
+  - each row is short enough (about 130 mm or less) to photograph close up (a plate of several separate pieces is fine if each piece is; `tools/check_3mf.py` prints a WARNING for any piece longer than 130 mm in x or y);
   - there's a white reference in every photo;
   - removing a feature doesn't drop a measurement we still need.
 - **Check the slice before printing.** Two of three first-draft test files had slicing problems that only showed in the G-code.

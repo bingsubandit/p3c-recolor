@@ -111,7 +111,7 @@ describe('Jacobian', () => {
       };
       for (const k of ['gamma:F', 'gain:F:0', 'offset:F:1', 'sheen:F:wall'])
         check(k, 1e-4, true);
-      check('paper', 0.02, false, 0.4);
+      check('paper', 0.02, false, 0.3);
       check('alb:0:1', 0.05, false);
       check('mut:0:1', 0.1, false, 0.7);
     },

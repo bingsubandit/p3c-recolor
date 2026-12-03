@@ -11,6 +11,8 @@ import {
 } from '../photoQuality';
 import { cameraCentre, project, projectQuad } from './camera';
 import { unitCorners, unitFrontY } from './layout';
+import { pinGradient } from './measure';
+import { pinPlace, piecePins } from './pins';
 import { lumPercentile, p30Level, quadPixels } from './sample';
 import type {
   CameraModel,
@@ -33,6 +35,9 @@ export const V3_QUALITY = {
   /** Bare W half of the wedge relative to the W pin top. */
   paperLow: 0.8,
   paperHigh: 1.25,
+  /** Horizontal light gradient along a piece from the same-colour pins, fraction of the mean per 10 mm. */
+  gradientWarn: 0.03,
+  gradientBlock: 0.08,
   /** Camera elevation above the plate, degrees: F expects below, T above. */
   elevationSplit: 55,
 } as const;
@@ -48,7 +53,7 @@ const lerp3 = (a: V3, b: V3, t: number): V3 => [
 
 /** Distance in px between the front-bottom left corners of two neighbouring units. */
 function pitchPx(plan: PlateV3Plan, cam: CameraModel): number {
-  const y = unitFrontY(plan);
+  const y = unitFrontY(plan, 0);
   const a = project(cam, [plan.units[0].x0, y, 1]);
   const b = project(cam, [plan.units[0].x0 + plan.geometry.pitch, y, 1]);
   return Math.hypot(b.x - a.x, b.y - a.y);
@@ -80,22 +85,26 @@ function halves(q: Quad3): [Quad3, Quad3] {
   ];
 }
 
-/** NubGeom-equivalent entries, one per unit of the photo (see the module comment for the mapping). */
+/** NubGeom-equivalent entries, one per unit of the photo's piece (see the module comment for the mapping). */
 export function unitGeoms(
   plan: PlateV3Plan,
   photo: 'F' | 'T',
   cam: CameraModel,
   features: WithId[],
+  piece = 0,
 ): NubGeom[] {
   const byId = new Map(features.map((f) => [f.id, f]));
   const front = photo === 'F';
   const out: NubGeom[] = [];
   const pitch = pitchPx(plan, cam);
-  plan.units.forEach((u, i) => {
+  for (const i of plan.pieces[piece].units) {
+    const u = plan.units[i];
     const centre = byId.get(`${photo}:${front ? 'wall' : 'top'}:${i}`);
-    const k = byId.get(`${photo}:${front ? 'refK' : 'baseK'}:${i}`);
-    const w = byId.get(`${photo}:refW:${i}`);
-    if (!centre || !k || !w) return;
+    // the references are the nearest black and white pins of the same height and orientation
+    const refs = centre?.refs;
+    const k = refs && byId.get(refs.k);
+    const w = refs && byId.get(refs.w);
+    if (!centre || !k || !w) continue;
     const [wLow, wHigh] = halves(w.corners3d);
     const pts = unitCorners(plan, i).map((c) => project(cam, c));
     const xs = pts.map((p) => p.x),
@@ -103,12 +112,12 @@ export function unitGeoms(
     const solo = u.recipe.slots.length === 1 ? u.recipe.slots[0] : undefined;
     out.push({
       index: i,
-      // the solo K and solo W units are the plate's reference nubs (their walls are bare reference material)
+      // the solo K and solo W units are the piece's reference nubs
       ref: solo === plan.refK ? 'K' : solo === plan.refW ? 'W' : undefined,
       centre: boxOf(cam, centre.corners3d),
       k: boxOf(cam, k.corners3d),
       w: boxOf(cam, w.corners3d),
-      // for F the pin-less refW is the z 5-7 box: bottom half then top half; for T the pin top is split in y
+      // the white pin box split in two: bottom half then top half (in y for T)
       wBottom: boxOf(cam, wLow),
       wTop: boxOf(cam, wHigh),
       footprint: {
@@ -122,7 +131,7 @@ export function unitGeoms(
         Math.max(...xs) - Math.min(...xs),
       ),
     });
-  });
+  }
   return out;
 }
 
@@ -130,15 +139,20 @@ export function unitGeoms(
 export function cameraAngles(
   plan: PlateV3Plan,
   cam: CameraModel,
+  piece = 0,
 ): { yaw: number; elevation: number } {
   const c = cameraCentre(cam);
-  const first = plan.units[0],
-    last = plan.units[plan.units.length - 1];
-  const mid: V3 = [
-    (first.x0 + last.x0 + plan.geometry.uw) / 2,
-    unitFrontY(plan) + plan.geometry.ud / 2,
-    plan.geometry.zW1,
-  ];
+  const pc = plan.pieces[piece];
+  const wedge = pc.kind === 'wedge';
+  const first = plan.units[pc.units[0] ?? 0],
+    last = plan.units[pc.units[pc.units.length - 1] ?? 0];
+  const mid: V3 = wedge
+    ? [(pc.base.x0 + pc.base.x1) / 2, (pc.base.y0 + pc.base.y1) / 2, 0]
+    : [
+        (first.x0 + last.x0 + plan.geometry.uw) / 2,
+        first.y0 + plan.geometry.ud / 2,
+        plan.geometry.zW1,
+      ];
   const dx = c[0] - mid[0],
     dy = c[1] - mid[1],
     dz = c[2] - mid[2];
@@ -160,7 +174,7 @@ export function qualityV3(
 ): QualityIssue[] {
   if (photo.id === 'B') return [];
   const issues: QualityIssue[] = [];
-  const nubs = unitGeoms(plan, photo.id, cam, features);
+  const nubs = unitGeoms(plan, photo.id, cam, features, photo.piece);
   const refs = {
     black: nubs.find((n) => n.ref === 'K')?.index,
     white: nubs.find((n) => n.ref === 'W')?.index,
@@ -183,7 +197,7 @@ export function qualityV3(
     });
 
   // wrong photo and yaw
-  const { yaw, elevation } = cameraAngles(plan, cam);
+  const { yaw, elevation } = cameraAngles(plan, cam, photo.piece);
   const wrong =
     photo.id === 'F'
       ? elevation > V3_QUALITY.elevationSplit
@@ -235,31 +249,58 @@ export function qualityV3(
         'Tilt the light, not the camera, so no lamp or window reflects off the tops and roofs.',
     });
 
-  // paper under the plate (T only)
-  if (photo.id === 'T') {
-    const wedge = readings.find((r) => r.id === 'T:wedgeW:0:0');
-    const pins = readings.filter((r) => r.id.startsWith('T:refW:') && r.n > 0);
-    if (wedge?.n && pins.length) {
-      const pinLum = pins.map((r) => lumLin(r.lin)).sort((a, b) => a - b);
-      const ratio =
-        lumLin(wedge.lin) / Math.max(1e-6, pinLum[pinLum.length >> 1]);
-      if (ratio < V3_QUALITY.paperLow || ratio > V3_QUALITY.paperHigh)
+  // paper under the plate (T, row pieces): the bare white half of the wedge is not on a row piece's photo, so
+  // the wedge piece's photo compares its own bare white halves instead (they must agree across the groups)
+  if (photo.id === 'T' && plan.pieces[photo.piece].kind === 'wedge') {
+    const lums = plan.wedge
+      .map((_, g) => readings.find((r) => r.id === `T:wedgeW:${g}:0`))
+      .filter((r) => r && r.n > 0)
+      .map((r) => lumLin(r!.lin));
+    if (lums.length > 1) {
+      const ratio = Math.min(...lums) / Math.max(1e-6, Math.max(...lums));
+      if (ratio < V3_QUALITY.paperLow)
         issues.push({
           code: 'paper-under-plate',
           severity: 'warn',
           nubs: [],
           value: ratio,
-          message: `The bare white half of the wedge strip reads ${Math.round(ratio * 100)}% of the white pins. It is translucent, so whatever lies under the plate changes it.`,
+          message: `The bare white halves of the wedge strip differ by ${Math.round((1 - ratio) * 100)}% along the strip. They are translucent, so uneven paper or light under the plate changes them.`,
           retake:
-            'Lay the plate on plain white printer paper, with some paper visible around it, and retake the overhead photo.',
+            'Lay the plate on plain white printer paper, with some paper visible around it, light it evenly, and retake the overhead photo.',
         });
     }
+  }
+
+  // horizontal light gradient along the piece, from the same-colour pins (interpolated by the references)
+  if (plan.pieces[photo.piece].kind === 'row') {
+    const read = (id: string) => readings.find((r) => r.id === id);
+    const feature = photo.id === 'F' ? 'pinMid' : 'pinTop';
+    // the black pins are dark: their reading is mostly flare, so only the white pins decide
+    const g = pinGradient(
+      plan,
+      read,
+      photo.id as 'F' | 'T',
+      feature,
+      'W',
+      photo.piece,
+    );
+    if (g !== undefined && Math.abs(g) > V3_QUALITY.gradientWarn)
+      issues.push({
+        code: 'lighting-gradient',
+        severity: Math.abs(g) > V3_QUALITY.gradientBlock ? 'block' : 'warn',
+        nubs: [],
+        value: Math.abs(g),
+        message: `The light changes by ${(Math.abs(g) * 100).toFixed(1)}% per 10 mm along this piece on the white pins (${g > 0 ? 'brighter to the right' : 'darker to the right'}). The references are interpolated between the pins, which corrects a steady gradient but not a bend.`,
+        retake:
+          'Light the plate evenly from straight above the camera, with no lamp or window to one side.',
+      });
   }
 
   // vertical light from the pins (F only)
   if (photo.id === 'F') {
     const devs: number[] = [];
-    for (let k = 0; k <= plan.units.length; k++) {
+    for (const k of piecePins(plan, photo.piece)) {
+      if (pinPlace(plan, k).colour !== 'W') continue;
       const m = readings.find((r) => r.id === `F:pinMid:${k}`);
       const l = readings.find((r) => r.id === `F:pinLow:${k}`);
       if (m?.n && l?.n)

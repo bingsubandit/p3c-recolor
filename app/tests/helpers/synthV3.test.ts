@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { srgbToLinear, type RGB } from '../../src/lib/color';
-import { layoutBoxes, pinX0 } from '../../src/lib/calibration/v3/layout';
+import {
+  layoutBoxes,
+  pinSpan,
+  pinX0,
+} from '../../src/lib/calibration/v3/layout';
 import { measureV3, verticalRatio } from '../../src/lib/calibration/v3/measure';
 import { regions } from '../../src/lib/calibration/v3/synth';
 import type { ObsGeometry, RecipeRef } from '../../src/lib/lightmodel/v2/types';
@@ -32,6 +36,9 @@ const fake: Predictor = (r: RecipeRef, g: ObsGeometry): RGB => {
 const colours = truthColours(plan, fake);
 
 const rel = (a: number, b: number) => Math.abs(a / b - 1);
+/** Pieces a photo type shows (the strip piece is photographed from above only). */
+const piecesOf = (photo: 'F' | 'T'): number[] =>
+  plan.pieces.flatMap((p, i) => (p.photos.includes(photo) ? [i] : []));
 
 describe('truth surfaces', () => {
   it('every painted surface id has a recipe and geometry', () => {
@@ -56,52 +63,64 @@ describe('truth surfaces', () => {
 });
 
 describe('renderV3 readings', () => {
-  for (const photo of ['F', 'T'] as const) {
-    it(`a noise-free render measures back to the truth within 0.5 % (${photo})`, () => {
-      const r = renderV3(plan, photo, colours);
-      const m = measureV3(plan, {
-        id: photo,
-        image: r.image,
-        clicks: r.clicks,
-      });
-      expect(m.camera.rmsPx).toBeLessThan(0.05);
-      const truth = truthReadings(plan, photo, colours);
-      expect(truth.size).toBe(layoutBoxes(plan, photo).length);
-      for (const [id, t] of truth) {
-        const got = m.readings.find((q) => q.id === id)!;
-        expect(got.n, id).toBeGreaterThan(10);
-        got.lin.forEach((v, c) =>
-          expect(rel(v, t[c]), `${id}/${c}`).toBeLessThan(0.005),
+  for (const photo of ['F', 'T'] as const)
+    for (const piece of piecesOf(photo)) {
+      const tag = `${photo}, piece ${plan.pieces[piece].id}`;
+      it(`a noise-free render measures back to the truth within 0.5 % (${tag})`, () => {
+        const r = renderV3(plan, photo, colours, { piece });
+        const m = measureV3(plan, {
+          id: photo,
+          piece,
+          image: r.image,
+          clicks: r.clicks,
+        });
+        expect(m.camera.rmsPx).toBeLessThan(0.05);
+        const truth = truthReadings(plan, photo, colours, piece);
+        expect(truth.size).toBe(
+          layoutBoxes(plan, photo, undefined, piece).length,
         );
-      }
-    });
+        for (const [id, t] of truth) {
+          const got = m.readings.find((q) => q.id === id)!;
+          expect(got.n, id).toBeGreaterThan(10);
+          got.lin.forEach((v, c) =>
+            expect(rel(v, t[c]), `${id}/${c}`).toBeLessThan(0.005),
+          );
+        }
+      });
 
-    it(`gamma, gain and offset transform the truth (${photo})`, () => {
-      const gain: RGB = [1.1, 0.95, 0.9],
-        offset: RGB = [0.01, 0.005, 0.02],
-        gamma = 1.15;
-      const r = renderV3(plan, photo, colours, { gamma, gain, offset });
-      const m = measureV3(plan, {
-        id: photo,
-        image: r.image,
-        clicks: r.clicks,
+      it(`gamma, gain and offset transform the truth (${tag})`, () => {
+        const gain: RGB = [1.1, 0.95, 0.9],
+          offset: RGB = [0.01, 0.005, 0.02],
+          gamma = 1.15;
+        const r = renderV3(plan, photo, colours, {
+          gamma,
+          gain,
+          offset,
+          piece,
+        });
+        const m = measureV3(plan, {
+          id: photo,
+          piece,
+          image: r.image,
+          clicks: r.clicks,
+        });
+        for (const [id, t] of truthReadings(plan, photo, colours, piece)) {
+          const got = m.readings.find((q) => q.id === id)!;
+          got.lin.forEach((v, c) =>
+            expect(
+              rel(v, Math.pow(gain[c] * t[c] + offset[c], gamma)),
+              id,
+            ).toBeLessThan(0.005),
+          );
+        }
       });
-      for (const [id, t] of truthReadings(plan, photo, colours)) {
-        const got = m.readings.find((q) => q.id === id)!;
-        got.lin.forEach((v, c) =>
-          expect(
-            rel(v, Math.pow(gain[c] * t[c] + offset[c], gamma)),
-            id,
-          ).toBeLessThan(0.005),
-        );
-      }
-    });
-  }
+    }
 
   it('raw output decodes linearly and ignores gamma', () => {
     const r = renderV3(plan, 'F', colours, { raw: true, gamma: 1.3 });
     const m = measureV3(plan, {
       id: 'F',
+      piece: 0,
       image: r.image,
       clicks: r.clicks,
       raw: true,
@@ -111,49 +130,59 @@ describe('renderV3 readings', () => {
     got.lin.forEach((v, c) => expect(rel(v, t[c])).toBeLessThan(0.005));
   });
 
-  it('a vertical light gradient is recovered from the pins', () => {
+  it('a vertical light gradient is recovered from the white pins', () => {
     const vertical = 0.05 / 4.5;
-    const r = renderV3(plan, 'F', colours, { vertical });
-    const m = measureV3(plan, { id: 'F', image: r.image, clicks: r.clicks });
-    // the row ends included: the pin boxes are cut to the part of each pin face the fitted camera sees
-    // (the neighbouring unit hides about 0.55 mm of it at +-120 mm; the renderer reproduces that)
-    for (const unit of [0, 4, 9, 14, 19])
-      for (const v of verticalRatio(m.readings, unit)!)
-        expect(rel(v, 1.05), `unit ${unit}`).toBeLessThan(0.002);
+    // the pin walls' boxes are at z 3 (lower patches) and z 7 (wall): the light there is 1 + vertical * (z - 6)
+    const want = (1 + vertical * 1) / (1 - vertical * 3);
+    for (const piece of [0, 1]) {
+      const r = renderV3(plan, 'F', colours, { vertical, piece });
+      const m = measureV3(plan, {
+        id: 'F',
+        piece,
+        image: r.image,
+        clicks: r.clicks,
+      });
+      // the row ends included
+      for (const unit of plan.pieces[piece].units)
+        for (const v of verticalRatio(plan, m.readings, unit)!)
+          expect(rel(v, want), `unit ${unit}`).toBeLessThan(0.002);
+    }
   });
 
-  it('the row-end pin boxes sample only the visible pin face (the ratio is exact at units 0 and 19)', () => {
-    const vertical = 0.05 / 4.5;
-    const r = renderV3(plan, 'F', colours, { vertical });
-    const photo = { id: 'F' as const, image: r.image, clicks: r.clicks };
-    const m = measureV3(plan, photo);
-    const fixed = layoutBoxes(plan, 'F');
-    const cut = layoutBoxes(plan, 'F', m.camera);
-    const span = (bs: typeof cut, id: string) => {
-      const c = bs.find((b) => b.id === id)!.corners3d;
-      return [c[0][0], c[1][0]];
-    };
-    for (const k of [0, 20]) {
-      const pin = pinX0(plan, k);
-      const [lo, hi] = span(cut, `F:pinMid:${k}`);
-      const [flo, fhi] = span(fixed, `F:pinMid:${k}`);
-      // the box stays on the pin face and, at the row ends, moves off the side the unit hides
-      expect(lo).toBeGreaterThanOrEqual(pin);
-      expect(hi).toBeLessThanOrEqual(pin + plan.geometry.pinw);
-      if (k === 0) expect(hi).toBeLessThan(fhi);
-      else expect(lo).toBeGreaterThan(flo);
-    }
-    for (const unit of [0, 19])
-      for (const v of verticalRatio(m.readings, unit)!)
-        expect(rel(v, 1.05), `unit ${unit}`).toBeLessThan(0.002);
+  it('the pins are flush, so no pin face is hidden and the camera does not move the boxes', () => {
+    const r = renderV3(plan, 'F', colours, { vertical: 0.05 / 4.5 });
+    const m = measureV3(plan, {
+      id: 'F',
+      piece: 0,
+      image: r.image,
+      clicks: r.clicks,
+    });
+    const fixed = layoutBoxes(plan, 'F', undefined, 0);
+    const cut = layoutBoxes(plan, 'F', m.camera, 0);
+    expect(cut.map((b) => b.corners3d)).toEqual(fixed.map((b) => b.corners3d));
+    // with a pin face recessed behind the unit fronts the visible part is computed (the old pin layout): the end
+    // pins lose the side the neighbouring unit hides
+    const left = pinSpan(plan, 0, m.camera, 2);
+    const right = pinSpan(plan, 11, m.camera, 2);
+    const flat0 = pinSpan(plan, 0);
+    const flat11 = pinSpan(plan, 11);
+    expect(left[1]).toBeLessThan(flat0[1]);
+    expect(right[0]).toBeGreaterThan(flat11[0]);
+    expect(left[0]).toBeGreaterThanOrEqual(pinX0(plan, 0));
   });
 
   it('a horizontal lighting gradient scales readings with image x', () => {
     const r = renderV3(plan, 'F', colours, { gradient: [0.9, 1.1] });
-    const m = measureV3(plan, { id: 'F', image: r.image, clicks: r.clicks });
-    const left = m.readings.find((q) => q.id === 'F:refW:0')!;
-    const right = m.readings.find((q) => q.id === 'F:refW:19')!;
-    const t = colours('F:refW:0')!;
+    const m = measureV3(plan, {
+      id: 'F',
+      piece: 0,
+      image: r.image,
+      clicks: r.clicks,
+    });
+    // white pins at both ends of piece A
+    const left = m.readings.find((q) => q.id === 'F:pinMid:0')!;
+    const right = m.readings.find((q) => q.id === 'F:pinMid:10')!;
+    const t = colours('F:pin:0')!;
     expect(right.lin[1] / left.lin[1]).toBeGreaterThan(1.15);
     expect(rel(left.lin[1], t[1] * 0.9)).toBeLessThan(0.1);
   });
@@ -162,7 +191,12 @@ describe('renderV3 readings', () => {
     const r = renderV3(plan, 'T', colours, {
       glare: [{ feature: 'T:top:3', amount: 0.6 }],
     });
-    const m = measureV3(plan, { id: 'T', image: r.image, clicks: r.clicks });
+    const m = measureV3(plan, {
+      id: 'T',
+      piece: 0,
+      image: r.image,
+      clicks: r.clicks,
+    });
     const t = colours('T:top:3')!;
     m.readings
       .find((q) => q.id === 'T:top:3')!
@@ -178,10 +212,15 @@ describe('renderV3 readings', () => {
       clickNoisePx: 1,
     });
     const image = jpegRoundTrip(r.image, 90);
-    const m = measureV3(plan, { id: 'F', image, clicks: r.clicks });
+    const m = measureV3(plan, {
+      id: 'F',
+      piece: 0,
+      image,
+      clicks: r.clicks,
+    });
     expect(m.camera.rmsPx).toBeGreaterThan(0.1);
-    for (const id of ['F:wall:1', 'F:refW:5', 'F:skinW:7', 'F:refK:5']) {
-      const t = colours(id)!;
+    for (const id of ['F:wall:1', 'F:pinMid:4', 'F:skinW:7', 'F:skinK:7']) {
+      const t = colours(surfaceId(id))!;
       m.readings
         .find((q) => q.id === id)!
         .lin.forEach((v, c) =>
@@ -216,7 +255,12 @@ describe('renderV3 readings', () => {
     const r = renderV3(plan, 'F', colours, {
       camera: { yawDeg: 9, elevationDeg: 25, width: 1200 },
     });
-    const m = measureV3(plan, { id: 'F', image: r.image, clicks: r.clicks });
+    const m = measureV3(plan, {
+      id: 'F',
+      piece: 0,
+      image: r.image,
+      clicks: r.clicks,
+    });
     const t = colours('F:wall:4')!;
     m.readings
       .find((q) => q.id === 'F:wall:4')!
@@ -239,8 +283,8 @@ describe('kernel predictor (WS2 kernel, no WS4)', () => {
       store,
     );
     const c = truthColours(plan, p);
-    const k = c('F:refK:0')!,
-      w = c('F:refW:0')!,
+    const k = c('F:pin:1')!,
+      w = c('F:pin:0')!,
       wall = c('F:wall:0')!,
       top = c('T:top:12')!,
       wk = c('T:wedgeK:3:2')!,
@@ -252,11 +296,11 @@ describe('kernel predictor (WS2 kernel, no WS4)', () => {
     expect(ww[1]).toBeGreaterThan(wk[1]);
     const n = Object.keys(store).length;
     expect(p.misses).toBe(n);
-    c('F:refK:0');
+    c('F:pin:1');
     expect(p.misses).toBe(n);
     // a stored prediction needs no predictor
     const again = cachedPredictor(undefined, store);
-    expect(truthColours(plan, again)('F:refK:0')).toEqual(k);
+    expect(truthColours(plan, again)('F:pin:1')).toEqual(k);
     void srgbToLinear;
   });
 });
@@ -276,12 +320,13 @@ describe('checked-in fixtures', () => {
       );
       const m = measureV3(plan, {
         id: photo,
+        piece: 0,
         image: { width: dec.width, height: dec.height, data: dec.data },
         clicks: meta[photo].clicks,
       });
       expect(m.camera.rmsPx).toBeLessThan(2);
       // lighting (gradient, vertical) moves readings by about 6 %; gamma and gain by their transform
-      const id = photo === 'F' ? 'F:wall:10' : 'T:top:10';
+      const id = photo === 'F' ? 'F:wall:4' : 'T:top:4';
       const t: RGB = meta[photo].truth[id];
       const gain: RGB = meta[photo].gain;
       m.readings

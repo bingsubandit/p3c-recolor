@@ -5,7 +5,10 @@ import {
   type IssueCode,
   type QualityIssue,
 } from '../photoQuality';
+import { project } from './camera';
+import { layoutBoxes } from './layout';
 import { measureV3 } from './measure';
+import { pinPlace } from './pins';
 import { cameraAngles } from './quality';
 import {
   cmykwPlan,
@@ -29,6 +32,12 @@ interface Knobs {
   /** per-unit gain on every colour of that unit (F) */
   gain?: (unit: number) => number;
   wedgeW?: Rgb;
+  /** colour of the bare white half of the wedge group (piece C) */
+  wedgeWGroup?: (group: number) => Rgb;
+  /** per-mm gain slope along x on the pins (horizontal light gradient, 0 = none) */
+  pinSlope?: number;
+  /** piece the photo shows (default 0) */
+  piece?: number;
   yaw?: number;
   width?: number;
   height?: number;
@@ -47,21 +56,27 @@ function scene(o: Knobs = {}) {
     width: o.width,
     height: o.height,
     f: o.f,
+    piece: o.piece,
   });
   const w = o.w ?? W,
     k = o.k ?? K;
   const colourOf = (r: Region): Rgb | undefined => {
-    const [, kind, a] = r.id.split(':');
+    const [, kind, a, b] = r.id.split(':');
     const unit = Number(a);
-    const g =
-      kind === 'pin' || (kind === 'refW' && photo === 'T')
-        ? 1
-        : (o.gain?.(unit) ?? 1);
+    const isPin = kind === 'pin' || kind.startsWith('pin');
+    const slope = isPin
+      ? 1 + (o.pinSlope ?? 0) * (pinPlace(plan, unit).x0 - 128)
+      : 1;
+    const g = isPin ? slope : (o.gain?.(unit) ?? 1);
     const s = (c: Rgb): Rgb => c.map((v) => Math.min(255, v * g)) as Rgb;
     if (kind === 'wedgeK') return k;
-    if (kind === 'wedgeW') return o.wedgeW ?? [215, 215, 215];
-    if (kind === 'pin' || kind === 'refW') return kind === 'pin' ? s(w) : s(w);
-    if (kind === 'refK' || kind === 'skinK' || kind === 'baseK') return s(k);
+    if (kind === 'wedgeW')
+      return Number(b) === 0 && o.wedgeWGroup
+        ? o.wedgeWGroup(unit)
+        : (o.wedgeW ?? [215, 215, 215]);
+    // pins are K or W, alternating
+    if (isPin) return s(pinPlace(plan, unit).colour === 'K' ? k : w);
+    if (kind === 'skinK') return s(k);
     if (kind === 'skinW') return s(w);
     if (
       kind === 'wall' ||
@@ -69,8 +84,9 @@ function scene(o: Knobs = {}) {
       kind === 'roofF' ||
       kind === 'roofT'
     ) {
-      if (unit === 12) return s(k);
-      if (unit === 9) return s(w);
+      const label = plan.units[unit].label;
+      if (label === 'K') return s(k);
+      if (label === 'W') return s(w);
       return s(o.colour ?? COL);
     }
     return undefined;
@@ -78,36 +94,43 @@ function scene(o: Knobs = {}) {
   let overlays;
   if (o.topStripe) {
     const y = 18;
-    overlays = plan.units.map((u) => ({
-      quad: [
-        [u.x0, y + 1, 16],
-        [u.x0 + 10.5, y + 1, 16],
-        [u.x0 + 10.5, y + 2.6, 16],
-        [u.x0, y + 2.6, 16],
-      ] as [number, number, number][],
-      colour: [255, 255, 255] as Rgb,
-    }));
+    const z = plan.geometry.zTop;
+    overlays = plan.units
+      .filter((u) => u.piece === (o.piece ?? 0))
+      .map((u) => ({
+        quad: [
+          [u.x0, y + 1, z],
+          [u.x0 + 10.5, y + 1, z],
+          [u.x0 + 10.5, y + 2.6, z],
+          [u.x0, y + 2.6, z],
+        ] as [number, number, number][],
+        colour: [255, 255, 255] as Rgb,
+      }));
   }
   const image = renderScene(plan, photo, cam, {
     width,
     height,
     colourOf,
     overlays,
+    piece: o.piece ?? 0,
   });
   const clickPhoto = o.clickCam ?? photo;
   const clickCam =
     clickPhoto === photo
       ? cam
-      : sceneCamera(plan, clickPhoto, { width, height }).cam;
-  const clicks: ClickPoint[] = exactClicks(plan, clickPhoto, clickCam).map(
-    (c, i) => ({
-      ...c,
-      px: {
-        x: c.px.x + (o.nudge?.(i).x ?? 0),
-        y: c.px.y + (o.nudge?.(i).y ?? 0),
-      },
-    }),
-  );
+      : sceneCamera(plan, clickPhoto, { width, height, piece: o.piece }).cam;
+  const clicks: ClickPoint[] = exactClicks(
+    plan,
+    clickPhoto,
+    clickCam,
+    o.piece ?? 0,
+  ).map((c, i) => ({
+    ...c,
+    px: {
+      x: c.px.x + (o.nudge?.(i).x ?? 0),
+      y: c.px.y + (o.nudge?.(i).y ?? 0),
+    },
+  }));
   return { photo, image, clicks, cam };
 }
 
@@ -118,6 +141,7 @@ function run(
   const s = scene(o);
   const v: V3Photo = {
     id: s.photo as PhotoId,
+    piece: o.piece ?? 0,
     image: mutate ? mutate(s.image) : s.image,
     clicks: s.clicks,
   };
@@ -171,7 +195,7 @@ describe('v3 quality: reused checks fire', () => {
   it('cut-off: reference unit outside the frame blocks', () => {
     const issues = run({ width: 2400 }, (img) => {
       // crop: black out nothing, but shrink the visible frame by moving the right edge in
-      return { ...img, width: 2300, data: cropWidth(img, 2300) };
+      return { ...img, width: 2100, data: cropWidth(img, 2100) };
     });
     expect(codes(issues)).toContain('cut-off');
   });
@@ -201,9 +225,20 @@ describe('v3 quality: reused checks fire', () => {
   it('glare on the black reference, uneven light, low contrast and the lighting gradient', () => {
     expect(codes(run({ k: [120, 120, 120] }))).toContain('glare');
     expect(codes(run({ w: [20, 20, 20] }))).toContain('low-contrast');
-    const g = run({ gain: (u) => 1 - 0.035 * u });
+    const g = run({ pinSlope: -0.005 });
     expect(codes(g)).toContain('lighting-gradient');
-    const u = run({}, (img) => tint(img));
+    // a shadow edge through the middle of the white pins' lower boxes
+    const box = layoutBoxes(plan, 'F', undefined, 0).find(
+      (b) => b.feature === 'pinMid',
+    )!;
+    const mid = project(
+      sceneCamera(plan, 'F').cam,
+      box.corners3d.reduce<[number, number, number]>(
+        (a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4, a[2] + p[2] / 4],
+        [0, 0, 0],
+      ),
+    );
+    const u = run({}, (img) => tint(img, mid.y));
     expect(codes(u)).toContain('uneven-light');
   });
   it('reference-fallback when the black reference is not dark', () => {
@@ -219,7 +254,7 @@ describe('v3 quality: reused checks fire', () => {
 describe('v3 quality: v3 checks fire', () => {
   it('camera-fit warns and blocks as the clicks go off', () => {
     const warn = run({
-      nudge: (i) => (i === 1 ? { x: 16, y: 0 } : { x: 0, y: 0 }),
+      nudge: (i) => (i === 1 ? { x: 30, y: 0 } : { x: 0, y: 0 }),
     });
     const w = warn.find((i) => i.code === 'camera-fit');
     expect(w?.severity).toBe('warn');
@@ -241,6 +276,7 @@ describe('v3 quality: v3 checks fire', () => {
     const T = sceneCamera(plan, 'T');
     const asF = measureV3(plan, {
       id: 'F',
+      piece: 0,
       image: scene({ photo: 'T' }).image,
       clicks: exactClicks(plan, 'F', T.cam),
     });
@@ -248,6 +284,7 @@ describe('v3 quality: v3 checks fire', () => {
     const F = sceneCamera(plan, 'F');
     const asT = measureV3(plan, {
       id: 'T',
+      piece: 0,
       image: scene({ photo: 'F' }).image,
       clicks: exactClicks(plan, 'T', F.cam),
     });
@@ -259,10 +296,32 @@ describe('v3 quality: v3 checks fire', () => {
     // a stripe covering 40 % of the box is rejected by p30 only partly: the check still flags it
     expect(codes(issues)).toContain('top-glare');
   });
-  it('paper-under-plate: the bare W half reads dark', () => {
-    const issues = run({ photo: 'T', wedgeW: [110, 110, 110] });
+  it('paper-under-plate: a bare W half of the wedge strip reads dark (piece C)', () => {
+    const issues = run({
+      photo: 'T',
+      piece: 2,
+      wedgeWGroup: (g) => (g === 2 ? [110, 110, 110] : [215, 215, 215]),
+    });
     const i = issues.find((q) => q.code === 'paper-under-plate')!;
     expect(i.retake).toMatch(/white printer paper/);
+  });
+  it('flags a horizontal light gradient along a piece, from the white pins', () => {
+    // 4 % per 10 mm, down to the right
+    expect(codes(run({ pinSlope: -0.004 }))).toContain('lighting-gradient');
+    expect(codes(run({ pinSlope: -0.004, photo: 'T' }))).toContain(
+      'lighting-gradient',
+    );
+    // 1 % per 10 mm is interpolated away and not reported
+    expect(codes(run({ pinSlope: -0.001 }))).not.toContain('lighting-gradient');
+    const bad = run({ pinSlope: -0.012 }).find(
+      (i) => i.code === 'lighting-gradient',
+    )!;
+    expect(bad.severity).toBe('block');
+  });
+  it('a piece B photo is as clean as piece A', () => {
+    expect(run({ photo: 'F', piece: 1 })).toEqual([]);
+    expect(run({ photo: 'T', piece: 1 })).toEqual([]);
+    expect(run({ photo: 'T', piece: 2 })).toEqual([]);
   });
   it('reports camera angles', () => {
     const f = cameraAngles(plan, sceneCamera(plan, 'F', { yawDeg: 9 }).cam);
@@ -283,8 +342,8 @@ function cropWidth(img: ImageLike, w: number): ArrayLike<number> {
   return out;
 }
 
-/** Darken the upper half of the white reference band of unit 5 in image space (a shadow edge). */
-function tint(img: ImageLike): ImageLike {
+/** Darken everything above image row cutY (a shadow edge through the white pins' boxes). */
+function tint(img: ImageLike, cutY: number): ImageLike {
   const data = Float32Array.from(img.data as ArrayLike<number>);
   const { width: w, height: h } = img;
   // darken a horizontal band across the upper part of the picture over the whole width: it covers the
@@ -292,6 +351,7 @@ function tint(img: ImageLike): ImageLike {
   void h;
   for (let y = 0; y < img.height; y++)
     for (let x = 0; x < w; x++)
-      if (y < 925) for (let c = 0; c < 3; c++) data[(y * w + x) * 4 + c] *= 0.7;
+      if (y < cutY)
+        for (let c = 0; c < 3; c++) data[(y * w + x) * 4 + c] *= 0.7;
   return { ...img, data };
 }

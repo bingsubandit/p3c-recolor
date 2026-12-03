@@ -17,6 +17,8 @@ import { encodePaint } from '../../threemf/paint';
 import { exportP3C, planSlots } from '../../threemf/export';
 import type { ColorAssignment, LoadedModel, Recipe } from '../../types';
 import {
+  BASE_THICK,
+  PIECE_PITCH_Y,
   STRIP_ROW_PITCH,
   UNIT_Y0,
   buildPlateParts,
@@ -24,29 +26,47 @@ import {
   physState,
   type PlatePart,
 } from './mesh';
-import type { PlateGeometry, PlateV3Plan, UnitSpec, WedgeGroup } from './types';
+import { pinsPerGap } from './pins';
+import type {
+  PieceSpec,
+  PinLayout,
+  PlateGeometry,
+  PlateV3Plan,
+  UnitSpec,
+  WedgeGroup,
+} from './types';
 
 /** Constants of the generator, in mm. */
 export const GEOM = {
   UW: 10.5,
   UD: 8,
-  PITCH: 12,
-  PINW: 1.5,
+  /** Width of one pin. */
+  PINW: 1.1,
+  /** Lower section z 1 to 5: the K and W cores side by side; the 3-wall face is z 5 to 9, the roof 9 to 13. */
   Z_K0: 1,
-  Z_K1: 3.5,
-  Z_W1: 8,
-  Z_RF: 12,
-  Z_TOP: 16,
-  TILE: 8,
+  Z_K1: 5,
+  Z_W1: 5,
+  Z_RF: 9,
+  Z_TOP: 13,
+  TILE: 6,
   SD: 16,
   SBASE: 1.2,
   LINE_WIDTH: 0.42,
   WALL_LOOPS: 3,
   BED_FRAME: 256,
-  STRIP_Y0: 44,
+  STRIP_Y0: 64,
+  /** Base margin beside the end pins; pieces are photographed close up, so none may be longer than MAX_PIECE_MM. */
+  BASE_MARGIN: 0.6,
+  /** Base depth of a row piece; the first piece's base starts at y 8. */
+  BASE_D: 22,
+  BASE_Y0: 8,
   TOWER_XY: [98, 120] as [number, number],
   TOWER_SIZE: 60,
 } as const;
+/** Longest piece (x or y extent) that can be photographed close up, mm (docs/bambu-studio-notes.md checklist). */
+export const MAX_PIECE_MM = 130;
+/** Row pieces the bed has room for (the strip and the prime tower take the rest). */
+export const MAX_ROW_PIECES = 2;
 export const WEDGE_STEPS = [0, 0.2, 0.4, 0.8, 1.6];
 /** Wedge groups per strip row (40 mm each). */
 export const GROUPS_PER_ROW = 4;
@@ -62,8 +82,14 @@ export interface PlanV3 extends PlateV3Plan {
 export interface PlanV3Options {
   only?: number[];
   skin?: 0.42 | 0.84;
-  /** Most units (default: what fits the bed width). */
+  /** Most units in all (default: what fits the pieces). */
   units?: number;
+  /** Pins between the units: 'alternate' (one K or W pin per gap, default) or 'pairs' (a K and a W pin per gap). */
+  pinLayout?: PinLayout;
+  /** Width of one pin, mm. */
+  pinw?: number;
+  /** Units per row piece (default: as many as keep the base within MAX_PIECE_MM). */
+  unitsPerPiece?: number;
   /** Slot roles override (default: the active table's). */
   roles?: Roles;
   /** Bed width, mm (default: the active printer template's). */
@@ -76,7 +102,7 @@ const R = (...p: [number, number][]): Recipe => {
   return { slots: s.map((x) => x[0]), ratios: s.map((x) => x[1] / 100) };
 };
 
-/** The 20 units of the legend (CMYKW: C=1 M=2 Y=3 K=4 W=5), left to right. */
+/** The 18 mixed and non-reference solo units of the legend (CMYKW: C=1 M=2 Y=3 K=4 W=5), in plate order. */
 const C = 1,
   M = 2,
   Y = 3,
@@ -110,7 +136,6 @@ const LEGEND_UNITS: Parts[] = [
     [Y, 80],
     [K, 20],
   ],
-  [[W, 100]],
   [
     [K, 10],
     [W, 90],
@@ -119,7 +144,6 @@ const LEGEND_UNITS: Parts[] = [
     [K, 40],
     [W, 60],
   ],
-  [[K, 100]],
   [
     [C, 40],
     [K, 10],
@@ -295,9 +319,19 @@ export function planCalibrationV3(
   const sel = selectRecipes(av, roles);
   const printer = getActivePrinter();
   const bedX = opts.bedX ?? bedCenter()[0] * 2;
-  const fit = Math.floor((bedX - 14.5) / GEOM.PITCH);
-  const cap = Math.max(1, Math.min(opts.units ?? fit, fit));
+  const layout: PinLayout = opts.pinLayout ?? 'alternate';
+  const pinw = opts.pinw ?? GEOM.PINW;
+  const ppg = pinsPerGap(layout);
+  const gapW = ppg * pinw;
+  const pitch = GEOM.UW + gapW;
   const skin = opts.skin ?? 0.42;
+  // units per piece: the base (row + margins) stays within what can be photographed close up and within the bed
+  const limit = Math.min(MAX_PIECE_MM, bedX - 8);
+  const perPiece = Math.max(
+    1,
+    opts.unitsPerPiece ??
+      Math.floor((limit - 2 * GEOM.BASE_MARGIN - gapW) / pitch + 1e-9),
+  );
 
   let recipes = sel.recipes;
   if (opts.only) {
@@ -309,24 +343,50 @@ export function planCalibrationV3(
           (r.slots[0] === sel.refK || r.slots[0] === sel.refW)),
     );
   }
-  // truncate to the cap and to the printer's mixed slots, dropping from the tail
-  const kept: Recipe[] = [];
+  // every piece carries its own bare solo W and solo K unit (the references of its roofs and walls), so the
+  // reference solos are taken out of the list and added to each piece; the others are dealt out in order
+  const refSlots = [...new Set([sel.refW, sel.refK])];
+  const isRef = (r: Recipe) =>
+    r.slots.length === 1 && refSlots.includes(r.slots[0]);
+  const others: Recipe[] = [];
   let mixed = 0;
   for (const r of recipes) {
-    if (kept.length >= cap) break;
+    if (isRef(r)) continue;
     if (r.slots.length > Math.max(1, printer.maxMixComponents)) continue;
     if (r.slots.length > 1) {
       if (mixed >= MAX_MIXED_SLOTS) continue;
       mixed++;
     }
-    kept.push(r);
+    others.push(r);
   }
+  const room = Math.max(0, perPiece - refSlots.length);
+  const total = opts.units ?? Infinity;
+  const maxOthers = Math.min(
+    others.length,
+    MAX_ROW_PIECES * room,
+    Math.max(0, total - refSlots.length),
+  );
+  if (!others.length && !refSlots.length)
+    throw new Error('Calibration needs at least one usable recipe');
+  const dealt = others.slice(0, maxOthers);
+  const nPieces = Math.max(
+    1,
+    Math.min(MAX_ROW_PIECES, Math.ceil(dealt.length / Math.max(1, room))),
+  );
+  const chunk = Math.ceil(dealt.length / nPieces) || 0;
+  const rows: Recipe[][] = [];
+  for (let p = 0; p < nPieces; p++) {
+    const own = dealt.slice(p * chunk, (p + 1) * chunk);
+    rows.push([
+      ...(refSlots.includes(sel.refW) ? [R([sel.refW, 100])] : []),
+      ...own,
+      ...(sel.refK !== sel.refW ? [R([sel.refK, 100])] : []),
+    ]);
+  }
+  const kept = rows.flat();
   if (!kept.length)
     throw new Error('Calibration needs at least one usable recipe');
 
-  const nu = kept.length;
-  const rowL = nu * GEOM.PITCH + GEOM.PINW;
-  const rx0 = (GEOM.BED_FRAME - rowL) / 2;
   const [cx, cy] = bedCenter();
   const origin = { x: cx - GEOM.BED_FRAME / 2, y: cy - GEOM.BED_FRAME / 2 };
 
@@ -350,11 +410,17 @@ export function planCalibrationV3(
   });
   const row0 = wedge.filter((w) => w.row === 0);
   const sx0 = row0[0].x0;
+  const stripBase = {
+    x0: sx0,
+    x1: sx0 + row0.length * gw,
+    y0: GEOM.STRIP_Y0,
+    y1: GEOM.STRIP_Y0 + GEOM.SD,
+  };
   const geometry: PlateGeometry = {
     uw: GEOM.UW,
     ud: GEOM.UD,
-    pitch: GEOM.PITCH,
-    pinw: GEOM.PINW,
+    pitch,
+    pinw,
     zK0: GEOM.Z_K0,
     zK1: GEOM.Z_K1,
     zW1: GEOM.Z_W1,
@@ -366,13 +432,8 @@ export function planCalibrationV3(
     steps: WEDGE_STEPS.length,
     lineWidth: GEOM.LINE_WIDTH,
     wallLoops: GEOM.WALL_LOOPS,
-    rowBase: { x0: rx0 - 2.25, x1: rx0 + rowL + 2.25, y0: 8, y1: 30 },
-    stripBase: {
-      x0: sx0,
-      x1: sx0 + row0.length * gw,
-      y0: GEOM.STRIP_Y0,
-      y1: GEOM.STRIP_Y0 + GEOM.SD,
-    },
+    pinLayout: layout,
+    stripBase,
     origin,
   };
 
@@ -384,16 +445,56 @@ export function planCalibrationV3(
   for (const s of [...physUsed].sort((a, b) => a - b))
     assignments.push(assignmentFor2(physState(s), { slots: [s], ratios: [1] }));
   const slots = planSlots(assignments, printer.physicalSlots);
-  const units: UnitSpec[] = kept.map((r, i) => ({
-    index: i,
-    label: recipeLabel(r),
-    recipe: r,
-    slot: slots.map.get(i + 1)!,
-    x0: rx0 + GEOM.PINW + i * GEOM.PITCH,
-  }));
+  const units: UnitSpec[] = [];
+  const pieces: PieceSpec[] = [];
+  let pinFirst = 0;
+  rows.forEach((rs, p) => {
+    const rowL = rs.length * pitch + gapW;
+    const rx0 = (GEOM.BED_FRAME - rowL) / 2;
+    const by0 = GEOM.BASE_Y0 + p * PIECE_PITCH_Y;
+    const idx: number[] = [];
+    rs.forEach((r, j) => {
+      const i = units.length;
+      idx.push(i);
+      units.push({
+        index: i,
+        label: recipeLabel(r),
+        recipe: r,
+        slot: slots.map.get(i + 1)!,
+        x0: rx0 + gapW + j * pitch,
+        y0: by0 + 6,
+        piece: p,
+      });
+    });
+    pieces.push({
+      id: String.fromCharCode(65 + p),
+      kind: 'row',
+      units: idx,
+      pinFirst,
+      pinCount: (rs.length + 1) * ppg,
+      photos: ['F', 'T'],
+      base: {
+        x0: rx0 - GEOM.BASE_MARGIN,
+        x1: rx0 + rowL + GEOM.BASE_MARGIN,
+        y0: by0,
+        y1: by0 + GEOM.BASE_D,
+      },
+    });
+    pinFirst += (rs.length + 1) * ppg;
+  });
+  pieces.push({
+    id: String.fromCharCode(65 + rows.length),
+    kind: 'wedge',
+    units: [],
+    pinFirst,
+    pinCount: 0,
+    photos: ['T'],
+    base: stripBase,
+  });
   return {
     version: 3,
     units,
+    pieces,
     wedge,
     refK: sel.refK,
     refW: sel.refW,
@@ -524,4 +625,4 @@ export async function buildCalibrationPrintV3(
   return { bytes, plan, model, parts };
 }
 
-export { UNIT_Y0, STRIP_ROW_PITCH };
+export { UNIT_Y0, STRIP_ROW_PITCH, PIECE_PITCH_Y, BASE_THICK };

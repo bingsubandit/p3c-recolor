@@ -16,6 +16,9 @@ import {
 import type { V3 } from './types';
 
 const plan = cmykwPlan();
+/** Pieces a photo type shows: the two rows for F, all three for T (the wedge strip is photographed from above). */
+const piecesOf = (photo: 'F' | 'T'): number[] =>
+  plan.pieces.flatMap((p, i) => (p.photos.includes(photo) ? [i] : []));
 
 /** Distance from a point to a segment, and inside-ness against a convex polygon. */
 function marginInside(
@@ -52,94 +55,121 @@ const colourOfId = (id: string): Rgb => {
 
 describe('box placement', () => {
   for (const photo of ['F', 'T'] as const)
-    for (const yaw of photo === 'F' ? [0, 9, -9] : [0])
-      it(`every box lies inside its feature with at least 1 px margin (${photo}, yaw ${yaw})`, () => {
-        const { cam, width, height } = sceneCamera(plan, photo, {
-          yawDeg: yaw,
+    for (const piece of piecesOf(photo))
+      for (const yaw of photo === 'F' ? [0, 9, -9] : [0])
+        it(`every box lies inside its feature with at least 1 px margin (${photo}, piece ${plan.pieces[piece].id}, yaw ${yaw})`, () => {
+          const { cam, width, height } = sceneCamera(plan, photo, {
+            yawDeg: yaw,
+            piece,
+          });
+          expect(width).toBe(2400);
+          const camFit = measureV3(plan, {
+            id: photo,
+            piece,
+            image: { width, height, data: new Uint8Array(width * height * 4) },
+            clicks: exactClicks(plan, photo, cam, piece),
+          }).camera;
+          for (const c of [cam, camFit])
+            for (const b of layoutBoxes(plan, photo, undefined, piece)) {
+              const region = featureRegion(plan, photo, b.id).map((p) =>
+                project(c, p),
+              );
+              for (const corner of b.corners3d)
+                expect(
+                  marginInside(region, project(c, corner)),
+                  `${b.id}`,
+                ).toBeGreaterThanOrEqual(1);
+            }
         });
-        expect(width).toBe(2400);
-        const camFit = measureV3(plan, {
-          id: photo,
-          image: { width, height, data: new Uint8Array(width * height * 4) },
-          clicks: exactClicks(plan, photo, cam),
-        }).camera;
-        for (const c of [cam, camFit])
-          for (const b of layoutBoxes(plan, photo)) {
-            const region = featureRegion(plan, photo, b.id).map((p) =>
-              project(c, p),
-            );
-            for (const corner of b.corners3d)
-              expect(
-                marginInside(region, project(c, corner)),
-                `${b.id}`,
-              ).toBeGreaterThanOrEqual(1);
-          }
-      });
 });
 
 function paintAll(
   photo: 'F' | 'T',
   o: {
+    piece?: number;
     overlays?: { quad: V3[]; colour: Rgb }[];
     pinSlices?: number;
     colourOf?: (r: Region) => Rgb | undefined;
     yaw?: number;
   } = {},
 ) {
-  const { cam, width, height } = sceneCamera(plan, photo, { yawDeg: o.yaw });
+  const piece = o.piece ?? 0;
+  const { cam, width, height } = sceneCamera(plan, photo, {
+    yawDeg: o.yaw,
+    piece,
+  });
   const image = renderScene(plan, photo, cam, {
+    piece,
     width,
     height,
     colourOf: o.colourOf ?? ((r) => colourOfId(r.id)),
     pinSlices: o.pinSlices,
     overlays: o.overlays,
   });
-  return { cam, width, height, image, clicks: exactClicks(plan, photo, cam) };
+  return {
+    cam,
+    width,
+    height,
+    image,
+    clicks: exactClicks(plan, photo, cam, piece),
+  };
 }
 
 describe('readings', () => {
   for (const photo of ['F', 'T'] as const)
-    it(`constant-colour features read back exactly (${photo})`, () => {
-      const s = paintAll(photo);
-      const m = measureV3(plan, {
-        id: photo,
-        image: s.image,
-        clicks: s.clicks,
+    for (const piece of piecesOf(photo))
+      it(`constant-colour features read back exactly (${photo}, piece ${plan.pieces[piece].id})`, () => {
+        const s = paintAll(photo, { piece });
+        const m = measureV3(plan, {
+          id: photo,
+          piece,
+          image: s.image,
+          clicks: s.clicks,
+        });
+        expect(m.piece).toBe(piece);
+        expect(m.camera.rmsPx).toBeLessThan(0.05);
+        const boxes = layoutBoxes(plan, photo, undefined, piece);
+        expect(m.readings).toHaveLength(boxes.length);
+        for (const b of boxes) {
+          const r = m.readings.find((q) => q.id === b.id)!;
+          // pin walls carry the colour of their face; wedge and others their own
+          const key =
+            b.feature === 'pinMid' || b.feature === 'pinLow'
+              ? `F:pin:${b.unit}`
+              : b.id;
+          const want = colourOfId(key).map((v) => srgbToLinear(v / 255));
+          expect(r.n, b.id).toBeGreaterThan(20);
+          r.lin.forEach((v, c) =>
+            expect(v, `${b.id} ch${c}`).toBeCloseTo(want[c], 9),
+          );
+          expect(r.clipFrac).toBe(0);
+        }
+        if (plan.pieces[piece].kind === 'row') {
+          expect(boxes.some((b) => b.stat === 'p30')).toBe(true);
+          // the front photo has median boxes; the overhead photo reads tops and roofs with p30 only
+          expect(boxes.some((b) => b.stat === 'median')).toBe(photo === 'F');
+        }
       });
-      expect(m.camera.rmsPx).toBeLessThan(0.05);
-      const boxes = layoutBoxes(plan, photo);
-      expect(m.readings).toHaveLength(boxes.length);
-      for (const b of boxes) {
-        const r = m.readings.find((q) => q.id === b.id)!;
-        // pins carry the colour of their face; wedge and others their own
-        const key =
-          b.feature === 'pinMid' || b.feature === 'pinLow'
-            ? `F:pin:${b.unit}`
-            : b.id;
-        const want = colourOfId(key).map((v) => srgbToLinear(v / 255));
-        expect(r.n, b.id).toBeGreaterThan(20);
-        r.lin.forEach((v, c) =>
-          expect(v, `${b.id} ch${c}`).toBeCloseTo(want[c], 9),
-        );
-        expect(r.clipFrac).toBe(0);
-      }
-      expect(boxes.some((b) => b.stat === 'p30')).toBe(true);
-      expect(boxes.some((b) => b.stat === 'median')).toBe(true);
-    });
 
   it('rejects a specular stripe on a top with p30', () => {
     const unit = 3;
-    const y = 14 + 4;
+    const y = plan.units[unit].y0 + 4;
+    const z = plan.geometry.zTop;
     const stripe: V3[] = [
-      [plan.units[unit].x0, y + 1.0, 16],
-      [plan.units[unit].x0 + 10.5, y + 1.0, 16],
-      [plan.units[unit].x0 + 10.5, y + 1.0 + 0.72, 16],
-      [plan.units[unit].x0, y + 1.0 + 0.72, 16],
+      [plan.units[unit].x0, y + 1.0, z],
+      [plan.units[unit].x0 + 10.5, y + 1.0, z],
+      [plan.units[unit].x0 + 10.5, y + 1.0 + 0.72, z],
+      [plan.units[unit].x0, y + 1.0 + 0.72, z],
     ];
     const s = paintAll('T', {
       overlays: [{ quad: stripe, colour: [255, 255, 255] }],
     });
-    const m = measureV3(plan, { id: 'T', image: s.image, clicks: s.clicks });
+    const m = measureV3(plan, {
+      id: 'T',
+      piece: 0,
+      image: s.image,
+      clicks: s.clicks,
+    });
     const r = m.readings.find((q) => q.id === `T:top:${unit}`)!;
     const want = colourOfId(`T:top:${unit}`).map((v) => srgbToLinear(v / 255));
     r.lin.forEach((v, c) =>
@@ -156,7 +186,8 @@ describe('readings', () => {
 
 describe('vertical light ratio', () => {
   it('recovers a 5 % gradient with height from the pins', () => {
-    const gain = (z: number) => 1 + (0.05 * (z - 6)) / 4.5;
+    // 5 % between the lower patches' height (z 3) and the wall's (z 7)
+    const gain = (z: number) => 1 + (0.05 * (z - 3)) / 4;
     const s = paintAll('F', {
       pinSlices: 60,
       colourOf: (r) => {
@@ -165,15 +196,21 @@ describe('vertical light ratio', () => {
         return [v, v, v];
       },
     });
-    const m = measureV3(plan, { id: 'F', image: s.image, clicks: s.clicks });
-    for (const unit of [0, 7, 19]) {
-      const v = verticalRatio(m.readings, unit)!;
+    const m = measureV3(plan, {
+      id: 'F',
+      piece: 0,
+      image: s.image,
+      clicks: s.clicks,
+    });
+    // the white pins only: every unit has one next to it
+    for (const unit of [0, 7, 10]) {
+      const v = verticalRatio(plan, m.readings, unit)!;
       for (const c of v) expect(Math.abs(c / 1.05 - 1)).toBeLessThan(0.005);
     }
   });
 
   it('is undefined without readings', () => {
-    expect(verticalRatio([], 0)).toBeUndefined();
+    expect(verticalRatio(plan, [], 0)).toBeUndefined();
   });
 });
 

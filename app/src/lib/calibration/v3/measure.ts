@@ -2,20 +2,27 @@
 // references. Frozen at gate G1 (box positions, p30 statistic, click scheme); only bug fixes after that.
 import { fitCamera, projectQuad } from './camera';
 import { layoutBoxes } from './layout';
+import { adjacentPins, pinPlace, piecePins, type PinColour } from './pins';
 import { qualityV3 } from './quality';
 import { quadPixels, statOf } from './sample';
 import type {
   FeatureBox,
+  FeatureKind,
   MeasuredV3,
+  PhotoId,
   PlateV3Plan,
   RawReading,
   V3Photo,
 } from './types';
+import type { RGB } from '../../color';
 
-/** Number of clicks the scheme asks for. */
-export const CLICKS_REQUIRED: Record<'F' | 'T', number> = { F: 6, T: 10 };
+/** Number of clicks the scheme asks for, per photo of one piece (clickTargets). */
+export const CLICKS_REQUIRED: Record<'F' | 'T', number> = { F: 6, T: 6 };
 
-/** Measure one v3 photo: fit the camera from the clicks, project every box, read it. */
+/**
+ * Measure one v3 photo of one piece (photo.piece): fit the camera from the clicks, project the boxes of that
+ * piece, read them. Readings carry the plate's global unit, pin and group numbers.
+ */
 export function measureV3(
   plan: PlateV3Plan,
   photo: V3Photo,
@@ -39,6 +46,7 @@ export function measureV3(
     plan,
     photo.id,
     camera,
+    photo.piece,
   );
   const readings: RawReading[] = features.map((f) => {
     const px = quadPixels(photo.image, projectQuad(camera, f.corners3d));
@@ -53,22 +61,33 @@ export function measureV3(
     };
   });
   const issues = qualityV3(plan, photo, camera, features, readings);
-  return { camera, readings, features, issues, raw: photo.raw };
+  return {
+    piece: photo.piece,
+    camera,
+    readings,
+    features,
+    issues,
+    raw: photo.raw,
+  };
 }
 
 /**
- * Per-unit vertical light ratio from the pins: the pin's mid-height reading over its low reading (the role of
- * the banded plate's verticalCorrection), averaged over the pins on either side of the unit, per channel.
- * Multiply a reading taken at z 5-7 by this to bring it to the wall's height (z 9.5-11.5).
+ * Per-unit vertical light ratio from the white pins: the pin wall's reading at the wall's height (pinMid) over its
+ * reading at the lower patches' height (pinLow), averaged over the white pins adjacent to the unit, per channel
+ * (the role of the banded plate's verticalCorrection). Multiply a reading taken at the lower patches' height by
+ * this to bring it to the wall's height.
  */
 export function verticalRatio(
+  plan: PlateV3Plan,
   readings: RawReading[],
   unit: number,
 ): [number, number, number] | undefined {
   const get = (kind: string, k: number) =>
     readings.find((r) => r.id === `F:${kind}:${k}`);
+  const { left, right } = adjacentPins(plan, unit);
   const out: number[][] = [];
-  for (const k of [unit, unit + 1]) {
+  for (const k of [left, right]) {
+    if (pinPlace(plan, k).colour !== 'W') continue;
     const m = get('pinMid', k),
       l = get('pinLow', k);
     if (m && l && m.n && l.n && l.lin.every((v) => v > 0))
@@ -78,4 +97,122 @@ export function verticalRatio(
   return [0, 1, 2].map(
     (c) => out.reduce((s, r) => s + r[c], 0) / out.length,
   ) as [number, number, number];
+}
+
+export interface PinReference {
+  reading: RawReading;
+  /** Reading ids the value was made from, nearest to the unit first. */
+  ids: string[];
+  /** True when the unit lies outside the pins used (end of the piece): the value is extrapolated. */
+  extrapolated: boolean;
+}
+
+const mix = (a: RGB, b: RGB, t: number): RGB => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+/**
+ * The reference of a unit patch of colour K or W: the reading of the pins of that colour on the unit's piece
+ * (feature = the pin feature of the patch's height and orientation, see layout.PIN_OF), interpolated linearly in x
+ * to the unit's middle from the nearest pins on either side (same-colour pins stand two positions apart in the
+ * 'alternate' layout, so this follows a horizontal light gradient); at a piece end, extrapolated from the two
+ * nearest on one side. `usable` filters pin readings (clipped, crushed ...).
+ */
+export function pinReference(
+  plan: PlateV3Plan,
+  read: (id: string) => RawReading | undefined,
+  photo: PhotoId,
+  feature: FeatureKind,
+  colour: PinColour,
+  unit: number,
+  usable: (r: RawReading | undefined) => boolean = (r) => !!r && r.n > 0,
+): PinReference | undefined {
+  const u = plan.units[unit];
+  const x = u.x0 + plan.geometry.uw / 2;
+  const pts = piecePins(plan, u.piece)
+    .map((k) => {
+      const p = pinPlace(plan, k);
+      const id = `${photo}:${feature}:${k}`;
+      return { id, x: p.x0 + plan.geometry.pinw / 2, c: p.colour, r: read(id) };
+    })
+    .filter((p) => p.c === colour && usable(p.r)) as {
+    id: string;
+    x: number;
+    r: RawReading;
+  }[];
+  const left = pts.filter((p) => p.x <= x).sort((a, b) => b.x - a.x);
+  const right = pts.filter((p) => p.x > x).sort((a, b) => a.x - b.x);
+  let lin: RGB,
+    used: typeof pts,
+    extrapolated = false;
+  if (left.length && right.length) {
+    const [a, b] = [left[0], right[0]];
+    lin = mix(a.r.lin, b.r.lin, (x - a.x) / (b.x - a.x));
+    used = [a, b];
+  } else {
+    const side = (left.length ? left : right).slice(0, 2);
+    if (!side.length) return undefined;
+    extrapolated = true;
+    if (side.length === 1) {
+      lin = side[0].r.lin;
+      used = side;
+    } else {
+      const [a, b] = side;
+      lin = mix(a.r.lin, b.r.lin, (x - a.x) / (b.x - a.x));
+      // never below zero: a steep local trend must not flip a reference
+      if (lin.some((v) => !(v > 0))) lin = a.r.lin;
+      used = side;
+    }
+  }
+  const rs = used.map((p) => p.r);
+  return {
+    reading: {
+      id: `${photo}:${feature}:${colour}@${unit}`,
+      lin,
+      n: Math.min(...rs.map((r) => r.n)),
+      clipFrac: Math.max(...rs.map((r) => r.clipFrac)),
+      crushFrac: Math.max(...rs.map((r) => r.crushFrac)),
+      spread: Math.max(...rs.map((r) => r.spread)),
+    },
+    // nearest pin first (the geometry of the reference is taken from it)
+    ids: [...used]
+      .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))
+      .map((p) => p.id),
+    extrapolated,
+  };
+}
+
+/**
+ * Horizontal light gradient across a piece from the same-colour pins: the least-squares slope of the luminance of
+ * the pins' readings of one feature (e.g. F:pinMid for the white pins) against x, as a fraction of the mean per
+ * 10 mm. Undefined with fewer than three usable pins.
+ */
+export function pinGradient(
+  plan: PlateV3Plan,
+  read: (id: string) => RawReading | undefined,
+  photo: PhotoId,
+  feature: FeatureKind,
+  colour: PinColour,
+  piece: number,
+): number | undefined {
+  const pts = piecePins(plan, piece)
+    .map((k) => {
+      const p = pinPlace(plan, k);
+      const r = read(`${photo}:${feature}:${k}`);
+      return { x: p.x0 + plan.geometry.pinw / 2, c: p.colour, r };
+    })
+    .filter((p) => p.c === colour && p.r && p.r.n > 0)
+    .map((p) => ({ x: p.x, y: (p.r!.lin[0] + p.r!.lin[1] + p.r!.lin[2]) / 3 }));
+  if (pts.length < 3) return undefined;
+  const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+  const my = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+  let sxy = 0,
+    sxx = 0;
+  for (const p of pts) {
+    sxy += (p.x - mx) * (p.y - my);
+    sxx += (p.x - mx) ** 2;
+  }
+  return my > 0 && sxx > 0 ? ((sxy / sxx) * 10) / my : undefined;
 }
