@@ -15,13 +15,18 @@ function rng(seed: number) {
 }
 
 describe('fitCamera', () => {
-  for (const photo of ['F', 'T'] as const) {
-    it(`recovers the projection from exact clicks (${photo})`, () => {
-      const { cam } = sceneCamera(plan, photo);
-      const fit = fitCamera(exactClicks(plan, photo, cam));
+  const cases = (['F', 'T'] as const).flatMap((photo) =>
+    plan.pieces.flatMap((p, piece) =>
+      p.photos.includes(photo) ? [{ photo, piece, id: p.id }] : [],
+    ),
+  );
+  for (const { photo, piece, id } of cases) {
+    it(`recovers the projection from exact clicks (${photo}, piece ${id})`, () => {
+      const { cam } = sceneCamera(plan, photo, { piece });
+      const fit = fitCamera(exactClicks(plan, photo, cam, piece));
       expect(fit.rmsPx).toBeLessThan(0.05);
       // every box corner projects within 0.05 px of the true camera
-      for (const b of layoutBoxes(plan, photo))
+      for (const b of layoutBoxes(plan, photo, undefined, piece))
         for (const c of b.corners3d) {
           const a = project(cam, c),
             f = project(fit, c);
@@ -29,10 +34,10 @@ describe('fitCamera', () => {
         }
     });
 
-    it(`keeps box centres steady under 1 px click noise (${photo})`, () => {
-      const { cam, width, height } = sceneCamera(plan, photo);
-      const exact = exactClicks(plan, photo, cam);
-      const boxes = layoutBoxes(plan, photo);
+    it(`keeps box centres steady under 1 px click noise (${photo}, piece ${id})`, () => {
+      const { cam, width, height } = sceneCamera(plan, photo, { piece });
+      const exact = exactClicks(plan, photo, cam, piece);
+      const boxes = layoutBoxes(plan, photo, undefined, piece);
       const noise = rng(photo === 'F' ? 7 : 11);
       let worst = 0,
         sum2 = 0,
@@ -62,8 +67,7 @@ describe('fitCamera', () => {
           n++;
         }
       }
-      // every click moved by up to 1 px per axis. The plan asks for < 0.5 mm; the F scheme (6 clicks, 240 mm
-      // baseline) meets that as an RMS, but its worst case over 30 trials x 160 boxes is about 1 mm.
+      // every click moved by up to 1 px per axis; a piece is at most 130 mm, so one px is about 0.05 mm here
       expect(Math.sqrt(sum2 / n)).toBeLessThan(0.5);
       expect(worst).toBeLessThan(photo === 'F' ? 1.5 : 0.5);
     });
@@ -83,8 +87,8 @@ describe('fitCamera', () => {
     ).toThrow();
   });
 
-  it('asks for 6 clicks in F and 10 in T', () => {
-    expect(clickTargets(plan, 'F')).toHaveLength(6);
-    expect(clickTargets(plan, 'T')).toHaveLength(10);
+  it('asks for 6 clicks in F and in T, for every piece', () => {
+    for (const { photo, piece } of cases)
+      expect(clickTargets(plan, photo, piece)).toHaveLength(6);
   });
 });

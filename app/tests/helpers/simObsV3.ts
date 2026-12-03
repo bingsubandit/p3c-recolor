@@ -25,10 +25,13 @@ import type { TruthOpts } from './synthV3Truth';
 import { cameraCentre } from '../../src/lib/calibration/v3/camera';
 
 /** Camera centres of the scene cameras the simulated photos are taken with. */
-export function sceneCentres(plan: PlateV3Plan): TruthOpts['cameras'] {
+export function sceneCentres(
+  plan: PlateV3Plan,
+  piece = 0,
+): TruthOpts['cameras'] {
   return {
-    F: cameraCentre(sceneCamera(plan, 'F').cam),
-    T: cameraCentre(sceneCamera(plan, 'T').cam),
+    F: cameraCentre(sceneCamera(plan, 'F', { piece }).cam),
+    T: cameraCentre(sceneCamera(plan, 'T', { piece }).cam),
   };
 }
 
@@ -81,7 +84,7 @@ export function anchorWhite(
   photons = 20000,
 ): ModelV2 {
   const plan = cmykwPlan();
-  const s = truthSurface(plan, 'F:refW:9', { cameras: sceneCentres(plan) })!;
+  const s = truthSurface(plan, 'F:pin:0', { cameras: sceneCentres(plan) })!;
   const m = cloneModelV2(truth);
   const mean = (mm: ModelV2) => {
     const v = predictObs(mm, s.recipe, s.geometry, { photons, seed: 5 }).value;
@@ -173,55 +176,59 @@ export function simulateObs(o: SimOpts): Simulated {
     }
     return v;
   };
-  const cameras = sceneCentres(plan);
-  const measured: Partial<Record<'F' | 'T', MeasuredV3>> = {};
-  for (const photo of ['F', 'T'] as const) {
-    const boxes = layoutBoxes(plan, photo);
-    const readings: RawReading[] = [];
-    for (const b of boxes) {
-      if (b.unit !== undefined && o.units && !o.units.includes(b.unit)) {
-        // pins carry the unit index of their left neighbour; keep pins of kept units only
-        if (!b.feature.startsWith('pin')) continue;
+  // each photo shows one piece, taken with its own camera
+  const measured: Record<'F' | 'T', MeasuredV3[]> = { F: [], T: [] };
+  for (const photo of ['F', 'T'] as const)
+    plan.pieces.forEach((pc, piece) => {
+      if (!pc.photos.includes(photo)) return;
+      const cameras = sceneCentres(plan, piece);
+      const boxes = layoutBoxes(plan, photo, undefined, piece);
+      const readings: RawReading[] = [];
+      for (const b of boxes) {
+        if (b.unit !== undefined && o.units && !o.units.includes(b.unit)) {
+          // pins are numbered across the plate: keep all pins
+          if (!b.feature.startsWith('pin')) continue;
+        }
+        if (b.group !== undefined && o.groups && !o.groups.includes(b.group))
+          continue;
+        const s = truthSurface(plan, surfaceId(b.id), {
+          paper: nu.paper,
+          cameras,
+        });
+        if (!s) continue;
+        const R = truthOf(s.recipe, s.geometry);
+        const cls =
+          s.geometry.mode === 'top'
+            ? 'top'
+            : s.geometry.theta >= 80
+              ? 'wall'
+              : 'roof';
+        const gam = nu.gamma?.[photo] ?? 1;
+        const gain = nu.gain?.[photo] ?? [1, 1, 1];
+        const off = nu.offset?.[photo] ?? [0, 0, 0];
+        const sh = nu.sheen?.[photo]?.[cls] ?? 0;
+        const lin = R.map(
+          (v, c) =>
+            (gain[c] * Math.pow(Math.max(v + sh, 1e-6), gam) + off[c]) *
+            (1 + noise * gauss(r)),
+        ) as RGB;
+        readings.push({
+          id: b.id,
+          lin,
+          n: 200,
+          clipFrac: 0,
+          crushFrac: 0,
+          spread: 0.01,
+        });
       }
-      if (b.group !== undefined && o.groups && !o.groups.includes(b.group))
-        continue;
-      const s = truthSurface(plan, surfaceId(b.id), {
-        paper: nu.paper,
-        cameras,
+      measured[photo].push({
+        piece,
+        camera: sceneCamera(plan, photo, { piece }).cam,
+        readings,
+        features: boxes,
+        issues: [],
       });
-      if (!s) continue;
-      const R = truthOf(s.recipe, s.geometry);
-      const cls =
-        s.geometry.mode === 'top'
-          ? 'top'
-          : s.geometry.theta >= 80
-            ? 'wall'
-            : 'roof';
-      const gam = nu.gamma?.[photo] ?? 1;
-      const gain = nu.gain?.[photo] ?? [1, 1, 1];
-      const off = nu.offset?.[photo] ?? [0, 0, 0];
-      const sh = nu.sheen?.[photo]?.[cls] ?? 0;
-      const lin = R.map(
-        (v, c) =>
-          (gain[c] * Math.pow(Math.max(v + sh, 1e-6), gam) + off[c]) *
-          (1 + noise * gauss(r)),
-      ) as RGB;
-      readings.push({
-        id: b.id,
-        lin,
-        n: 200,
-        clipFrac: 0,
-        crushFrac: 0,
-        spread: 0.01,
-      });
-    }
-    measured[photo] = {
-      camera: sceneCamera(plan, photo).cam,
-      readings,
-      features: boxes,
-      issues: [],
-    };
-  }
+    });
   const built = buildObservationsV3(plan, measured, {
     ...(nu.paper !== undefined ? { paperR: nu.paper } : {}),
   });

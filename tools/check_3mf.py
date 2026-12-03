@@ -16,11 +16,18 @@ Checks:
     mesh_stat face_count matches the real triangle count;
   * zip has no duplicate entries.
 Prints one summary line per object: id, name, parts, triangles, bbox.
+
+Warnings (printed, exit code unchanged): an object whose x or y extent exceeds 130 mm is "too long to photograph
+close up" (docs/bambu-studio-notes.md, test-print design checklist). The extent is taken per piece: the parts of an
+object are grouped into pieces of parts whose footprints (x, y bounding boxes) overlap or touch, and each piece is
+measured, so a plate of several separate pieces printed as one object is not flagged for the distance between its
+pieces, while one long row on one base is.
 """
 
 import re, sys, zipfile, collections
 import xml.etree.ElementTree as ET
 
+MAX_PHOTO_MM = 130.0  # longest piece that can be photographed close up
 NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
 P = "{http://schemas.microsoft.com/3dmanufacturing/production/2015/06}path"
 
@@ -77,8 +84,53 @@ def mesh_errors(verts, tris):
     return errs[:10], vol
 
 
+def pieces_of(boxes, touch=0.01):
+    """Group footprints [(x0, x1, y0, y1)] into pieces of overlapping or touching ones; returns the union boxes."""
+    parent = list(range(len(boxes)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            a, b = boxes[i], boxes[j]
+            if (
+                a[0] <= b[1] + touch
+                and b[0] <= a[1] + touch
+                and a[2] <= b[3] + touch
+                and b[2] <= a[3] + touch
+            ):
+                parent[find(i)] = find(j)
+    groups = {}
+    for i, b in enumerate(boxes):
+        r = find(i)
+        g = groups.get(r)
+        groups[r] = (
+            b
+            if g is None
+            else (min(g[0], b[0]), max(g[1], b[1]), min(g[2], b[2]), max(g[3], b[3]))
+        )
+    return list(groups.values())
+
+
+def length_warnings(oid, footprints):
+    out = []
+    for x0, x1, y0, y1 in pieces_of(footprints):
+        for axis, lo, hi in (("x", x0, x1), ("y", y0, y1)):
+            if hi - lo > MAX_PHOTO_MM:
+                out.append(
+                    f"object {oid}: piece at x {x0:g}..{x1:g} y {y0:g}..{y1:g} has {axis} extent {hi - lo:g} mm"
+                    f" > {MAX_PHOTO_MM:g} mm: too long to photograph close up"
+                )
+    return out
+
+
 def check(path):
     errs = []
+    warnings = []
     z = zipfile.ZipFile(path)
     names = [i.filename for i in z.infolist()]
     for n, k in collections.Counter(names).items():
@@ -114,7 +166,7 @@ def check(path):
         meshes[(f, i)] = (V, T)
     main = models.get("/3D/3dmodel.model")
     if main is None:
-        return ["no 3D/3dmodel.model"]
+        return ["no 3D/3dmodel.model"], [], []
     tri_count = {}
     obj_bb = {}
     report = []
@@ -122,6 +174,7 @@ def check(path):
         oid = o.get("id")
         comps = o.findall("m:components/m:component", NS)
         parts = []
+        foot = []  # (x0, x1, y0, y1) of every part, component translation applied
         for c in comps:
             f = c.get(P) or "/3D/3dmodel.model"
             key = (f, c.get("objectid"))
@@ -129,8 +182,33 @@ def check(path):
                 errs.append(f"object {oid}: component {key} is not a mesh object")
                 continue
             parts.append(key)
+            ctr = [
+                float(x)
+                for x in (c.get("transform") or "1 0 0 0 1 0 0 0 1 0 0 0").split()
+            ]
+            pv = meshes[key][0]
+            if pv:
+                foot.append(
+                    (
+                        min(v[0] for v in pv) + ctr[9],
+                        max(v[0] for v in pv) + ctr[9],
+                        min(v[1] for v in pv) + ctr[10],
+                        max(v[1] for v in pv) + ctr[10],
+                    )
+                )
         if o.find("m:mesh", NS) is not None:
             parts.append(("/3D/3dmodel.model", oid))
+            pv = meshes[("/3D/3dmodel.model", oid)][0]
+            if pv:
+                foot.append(
+                    (
+                        min(v[0] for v in pv),
+                        max(v[0] for v in pv),
+                        min(v[1] for v in pv),
+                        max(v[1] for v in pv),
+                    )
+                )
+        warnings += length_warnings(oid, foot)
         V = [v for k in parts for v in meshes[k][0]]
         tri_count[oid] = {k[1]: len(meshes[k][1]) for k in parts}
         obj_bb[oid] = (
@@ -200,15 +278,17 @@ def check(path):
             v = {m.get("key"): m.get("value") for m in mi.iterfind("metadata")}
             if v.get("object_id") not in main_ids:
                 errs.append(f"plate instance -> missing object {v.get('object_id')}")
-    return errs, report
+    return errs, report, warnings
 
 
 rc = 0
 for f in sys.argv[1:]:
-    errs, report = check(f)
+    errs, report, warnings = check(f)
     print(("FAIL " if errs else "OK   ") + f)
     print("\n".join(report))
     for e in errs:
         print("  ERROR", e)
+    for w in warnings:
+        print("  WARNING", w)
     rc |= bool(errs)
 sys.exit(rc)

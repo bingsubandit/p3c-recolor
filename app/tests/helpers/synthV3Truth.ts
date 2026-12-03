@@ -4,6 +4,7 @@
 // model, or a fake for plumbing tests.
 import type { RGB } from '../../src/lib/color';
 import { layoutBoxes } from '../../src/lib/calibration/v3/layout';
+import { pinPlace } from '../../src/lib/calibration/v3/pins';
 import type { PlateV3Plan, V3 } from '../../src/lib/calibration/v3/types';
 import { runKernel } from '../../src/lib/lightmodel/v2/kernel';
 import type {
@@ -50,8 +51,8 @@ export const surfaceId = (boxId: string): string => {
 
 /**
  * Recipe and geometry of one painted surface, or undefined for ids with a fixed colour (background).
- * Ids: F:pin:k, F:refK:i, F:refW:i, F:skinK:i, F:skinW:i, F:wall:i, F:roofF:i, T:baseK:i, T:roofT:i, T:top:i,
- * T:refW:k, T:wedgeK|wedgeW:g:t, T:rowBase, T:stripBaseK, T:stripBaseW.
+ * Ids: F:pin:k, F:skinK:i, F:skinW:i, F:wall:i, F:roofF:i, T:baseK:i, T:roofT:i, T:top:i,
+ * T:pinTop:k, T:pinRoofT:k, F:pinRoofF:k, T:wedgeK|wedgeW:g:t, T:rowBase, T:stripBaseK, T:stripBaseW.
  */
 export function truthSurface(
   plan: PlateV3Plan,
@@ -68,6 +69,9 @@ export function truthSurface(
   const [photo, kind, a, b] = id.split(':');
   const i = Number(a);
   const unit = plan.units[i];
+  // pins are solid K or W (alternating, see pins.ts); a pin's id carries its global number
+  const pinSolo = () =>
+    solo(pinPlace(plan, i).colour === 'K' ? plan.refK : plan.refW);
   const elev =
     elevationOf(plan, photo as 'F' | 'T', id, o.cameras) ??
     (photo === 'F' ? elevF : elevT);
@@ -131,11 +135,10 @@ export function truthSurface(
   });
   switch (`${photo}:${kind}`) {
     case 'F:pin':
-      return face(solo(plan.refW), 90, g.pinw, escape);
-    case 'F:refK':
-      return face(solo(plan.refK), 90, g.ud, escape);
-    case 'F:refW':
-      return face(solo(plan.refW), 90, g.ud, escape);
+      return face(pinSolo(), 90, g.ud, escape);
+    case 'F:pinRoofF':
+    case 'T:pinRoofT':
+      return face(pinSolo(), 45, g.ud, escape);
     case 'F:skinK':
       return (
         unit &&
@@ -172,9 +175,9 @@ export function truthSurface(
     case 'T:baseK':
     case 'T:rowBase':
       return top(solo(plan.refK), BASE, lambert);
-    case 'T:refW':
-      // a pin: solid white from the K base (z = BASE) to the top
-      return top(solo(plan.refW), g.zTop - BASE, escape);
+    case 'T:pinTop':
+      // a pin: solid K or W from the K base (z = BASE) to the top
+      return top(pinSolo(), g.zTop - BASE, escape);
     case 'T:stripBaseK':
       return top(solo(plan.refK), g.sbase, lambert);
     case 'T:stripBaseW':
@@ -246,14 +249,13 @@ function elevationOf(
     boxCache.set(plan, { ...boxCache.get(plan), [photo]: boxes });
   }
   const box = boxes.find((b) => b.id === boxId);
-  const g = plan.geometry;
   // surfaces with no sample box (bases): their centre at the top of the row base
   const p: [number, number] = box
     ? [
         box.corners3d.reduce((s, q) => s + q[1], 0) / 4,
         box.corners3d.reduce((s, q) => s + q[2], 0) / 4,
       ]
-    : [(g.rowBase.y0 + g.rowBase.y1) / 2, BASE];
+    : [(plan.pieces[0].base.y0 + plan.pieces[0].base.y1) / 2, BASE];
   return (Math.atan2(c[2] - p[1], p[0] - c[1]) * 180) / Math.PI;
 }
 
@@ -278,9 +280,10 @@ export function truthReadings(
   plan: PlateV3Plan,
   photo: 'F' | 'T',
   colours: (id: string) => RGB | undefined,
+  piece?: number,
 ): Map<string, RGB> {
   const out = new Map<string, RGB>();
-  for (const b of layoutBoxes(plan, photo)) {
+  for (const b of layoutBoxes(plan, photo, undefined, piece)) {
     const c = colours(surfaceId(b.id));
     if (c) out.set(b.id, c);
   }

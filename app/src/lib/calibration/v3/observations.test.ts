@@ -4,6 +4,7 @@ import type { Model } from '../../lightmodel/model';
 import { DEFAULT_BLACK_BASE, DEFAULT_WHITE_BASE } from '../measure';
 import { cameraCentre } from './camera';
 import { layoutBoxes } from './layout';
+import { pinPlace } from './pins';
 import { buildObservationsV3, legacyToV2 } from './observations';
 import { sceneCamera, cmykwPlan } from './synth';
 import type { MeasuredV3, PlateV3Plan, RawReading } from './types';
@@ -14,38 +15,64 @@ const hash = (id: string): number => {
   return h;
 };
 
-/** Fabricated readings for every box of a photo: dark references, bright pins, hashed samples. */
+/**
+ * Fabricated readings for every box of a photo type, one MeasuredV3 per piece that the photo shows: dark K pins and
+ * bare wedge halves, bright W pins, hashed samples.
+ */
 function measured(
   plan: PlateV3Plan,
   photo: 'F' | 'T',
   drop: string[] = [],
   mod: (r: RawReading) => RawReading = (r) => r,
-): MeasuredV3 {
-  const { cam } = sceneCamera(plan, photo);
-  const boxes = layoutBoxes(plan, photo);
-  const readings = boxes
-    .filter((b) => !drop.includes(b.id))
-    .map((b) => {
-      const h = hash(b.id);
-      const dark =
-        b.feature === 'refK' ||
-        b.feature === 'baseK' ||
-        (b.feature === 'wedgeK' && b.tile === 0);
-      const base = dark ? 0.02 : 0.15 + (h % 1000) / 2000;
-      return mod({
-        id: b.id,
-        lin: [base, base * 1.1, base * 0.9] as [number, number, number],
-        n: 100,
-        clipFrac: 0,
-        crushFrac: 0,
-        spread: 0.02,
+): MeasuredV3[] {
+  return plan.pieces.flatMap((pc, piece) => {
+    if (!pc.photos.includes(photo)) return [];
+    const { cam } = sceneCamera(plan, photo, { piece });
+    const boxes = layoutBoxes(plan, photo, undefined, piece);
+    const readings = boxes
+      .filter((b) => !drop.includes(b.id))
+      .map((b) => {
+        const h = hash(b.id);
+        const dark =
+          (b.feature.startsWith('pin') &&
+            pinPlace(plan, b.unit ?? 0).colour === 'K') ||
+          (b.feature === 'wedgeK' && b.tile === 0);
+        const base = dark ? 0.02 : 0.15 + (h % 1000) / 2000;
+        return mod({
+          id: b.id,
+          lin: [base, base * 1.1, base * 0.9] as [number, number, number],
+          n: 100,
+          clipFrac: 0,
+          crushFrac: 0,
+          spread: 0.02,
+        });
       });
-    });
-  return { camera: cam, readings, features: boxes, issues: [] };
+    return [{ piece, camera: cam, readings, features: boxes, issues: [] }];
+  });
 }
 
 const plan = cmykwPlan();
 const both = () => ({ F: measured(plan, 'F'), T: measured(plan, 'T') });
+const reading = (ms: MeasuredV3[], id: string) =>
+  ms.flatMap((m) => m.readings).find((x) => x.id === id)!;
+/** The reference of a unit patch, by hand: the same-colour pins either side of the unit, linear in x. */
+const interp = (
+  ms: MeasuredV3[],
+  photo: 'F' | 'T',
+  feature: string,
+  colour: 'K' | 'W',
+  unit: number,
+  ids: [number, number],
+): number[] => {
+  const x = plan.units[unit].x0 + plan.geometry.uw / 2;
+  const c = (k: number) => pinPlace(plan, k).x0 + plan.geometry.pinw / 2;
+  const [a, b] = ids.map((k) => {
+    expect(pinPlace(plan, k).colour).toBe(colour);
+    return reading(ms, `${photo}:${feature}:${k}`).lin;
+  });
+  const t = (x - c(ids[0])) / (c(ids[1]) - c(ids[0]));
+  return a.map((v, i) => v + (b[i] - v) * t);
+};
 
 describe('feature table', () => {
   const { obs, dropped } = buildObservationsV3(plan, both());
@@ -55,17 +82,20 @@ describe('feature table', () => {
     expect(dropped).toEqual([]);
     const count = (f: string) => obs.filter((o) => o.feature === f).length;
     for (const f of ['wall', 'skinK', 'skinW', 'roofF'])
-      expect(count(f)).toBe(20);
-    for (const f of ['top', 'roofT']) expect(count(f)).toBe(20);
+      expect(count(f)).toBe(22);
+    for (const f of ['top', 'roofT']) expect(count(f)).toBe(22);
     expect(count('wedgeK')).toBe(16);
     expect(count('wedgeW')).toBe(16);
-    expect(obs.filter((o) => o.photo === 'F')).toHaveLength(80);
-    expect(obs.filter((o) => o.photo === 'T')).toHaveLength(72);
+    expect(obs.filter((o) => o.photo === 'F')).toHaveLength(88);
+    expect(obs.filter((o) => o.photo === 'T')).toHaveLength(76);
+    // the observation knows its piece
+    expect(of('F:wall:15').piece).toBe(1);
+    expect(of('F:wall:3').piece).toBe(0);
     expect(new Set(obs.map((o) => o.id)).size).toBe(obs.length);
   });
 
   it('describes a wall: 3 loops over the cavity, cores as references', () => {
-    const o = of('F:wall:2');
+    const o = of('F:wall:3');
     expect(o.recipe).toEqual({ comps: [0, 3], ratios: [0.8, 0.2] });
     expect(o.orient).toBe('wall');
     expect(o.sigma).toBe(1.2);
@@ -101,7 +131,7 @@ describe('feature table', () => {
       ['skinK', 3],
       ['skinW', 4],
     ] as const) {
-      const o = of(`F:${f}:0`);
+      const o = of(`F:${f}:1`);
       expect(o.geometry.depth).toBe(0.42);
       expect(o.geometry.backing).toEqual({
         kind: 'solid',
@@ -125,13 +155,14 @@ describe('feature table', () => {
     const tb = top.geometry.backing;
     if (!('kind' in tb) || tb.kind !== 'cavity')
       throw new Error('cavity expected');
-    expect(tb.gap).toBeCloseTo(13, 12);
+    expect(tb.gap).toBeCloseTo(10, 12);
     expect(tb.then).toMatchObject({ kind: 'solid', material: 3, thickness: 1 });
-    expect(top.ref!.k.geometry.backing).toMatchObject({
-      kind: 'lambert',
-      r: 0.9,
-    });
-    expect(top.ref!.w.geometry.mode).toBe('top');
+    // both references are pin tops, solid all the way down to the base
+    for (const r of [top.ref!.k, top.ref!.w]) {
+      expect(r.geometry.mode).toBe('top');
+      expect(r.geometry.depth).toBeCloseTo(13 - 1, 12);
+      expect(r.geometry.backing).toEqual({ kind: 'escape' });
+    }
     expect(of('T:roofT:4').geometry.theta).toBe(45);
     const w = of('T:wedgeW:2:3');
     expect(w.recipe).toEqual({ comps: [2], ratios: [1] });
@@ -151,52 +182,48 @@ describe('feature table', () => {
     expect(w.sigma).toBe(1.5);
   });
 
-  it('pairs references with the right readings', () => {
-    const F = both().F;
-    const r = (id: string) => F.readings.find((x) => x.id === id)!.lin;
-    const o = of('F:skinW:5');
-    expect(o.ref!.k.raw).toEqual(r('F:refK:5'));
-    expect(o.ref!.w.raw).toEqual(r('F:refW:5'));
-    // wall references are scaled by the pins' vertical ratio
+  it('pairs every patch with the pins of its own height and orientation, interpolated in x', () => {
+    const { F, T } = both();
+    // unit 5: pins 5 (K, left) and 6 (W, right); the same-colour pins are 3, 7 and 4, 8 (two apart)
+    const skinW = of('F:skinW:5');
+    expect(skinW.ref!.k.raw).toEqual(interp(F, 'F', 'pinLow', 'K', 5, [5, 7]));
+    expect(skinW.ref!.w.raw).toEqual(interp(F, 'F', 'pinLow', 'W', 5, [4, 6]));
+    // the wall's references are the pin walls at the wall's height: no vertical rescaling
     const w = of('F:wall:5');
-    const v = [0, 1, 2].map((c) => {
-      const q = [5, 6].map(
-        (k) => r(`F:pinMid:${k}`)[c] / r(`F:pinLow:${k}`)[c],
-      );
-      return (q[0] + q[1]) / 2;
+    expect(w.ref!.w.raw).toEqual(interp(F, 'F', 'pinMid', 'W', 5, [4, 6]));
+    expect(w.ref!.k.raw).toEqual(interp(F, 'F', 'pinMid', 'K', 5, [5, 7]));
+    // the front roof: pin roofs, 45 degrees, solid
+    const rf = of('F:roofF:4');
+    expect(rf.ref!.w.raw).toEqual(interp(F, 'F', 'pinRoofF', 'W', 4, [4, 6]));
+    expect(rf.ref!.k.raw).toEqual(interp(F, 'F', 'pinRoofF', 'K', 4, [3, 5]));
+    expect(rf.ref!.k.geometry).toMatchObject({
+      theta: 45,
+      backing: { kind: 'escape' },
     });
-    w.ref!.w.raw.forEach((x, c) =>
-      expect(x).toBeCloseTo(r('F:refW:5')[c] * v[c], 12),
-    );
-    // T: the white reference is the mean of the pins either side
-    const T = both().T;
-    const t = (id: string) => T.readings.find((x) => x.id === id)!.lin;
+    expect(rf.ref!.k.recipe).toEqual({ comps: [3], ratios: [1] });
+    expect(rf.ref!.w.recipe).toEqual({ comps: [4], ratios: [1] });
+    // T: the top and the overhead roof
     const top = of('T:top:7');
-    top.ref!.w.raw.forEach((x, c) =>
-      expect(x).toBeCloseTo((t('T:refW:7')[c] + t('T:refW:8')[c]) / 2, 12),
-    );
-    expect(top.ref!.k.raw).toEqual(t('T:baseK:7'));
+    expect(top.ref!.w.raw).toEqual(interp(T, 'T', 'pinTop', 'W', 7, [6, 8]));
+    expect(top.ref!.k.raw).toEqual(interp(T, 'T', 'pinTop', 'K', 7, [7, 9]));
+    const rt = of('T:roofT:7');
+    expect(rt.ref!.w.raw).toEqual(interp(T, 'T', 'pinRoofT', 'W', 7, [6, 8]));
+    // piece B units use piece B's pins (numbered on from piece A's 12)
+    const b = of('F:wall:13');
+    expect(pinPlace(plan, 12 + 2).colour).toBe('W');
+    expect(b.ref!.w.raw).toEqual(interp(F, 'F', 'pinMid', 'W', 13, [14, 16]));
     // wedge: bare tile halves of the same group
     const wd = of('T:wedgeK:1:2');
-    expect(wd.ref!.k.raw).toEqual(t('T:wedgeK:1:0'));
-    expect(wd.ref!.w.raw).toEqual(t('T:wedgeW:1:0'));
+    expect(wd.ref!.k.raw).toEqual(reading(T, 'T:wedgeK:1:0').lin);
+    expect(wd.ref!.w.raw).toEqual(reading(T, 'T:wedgeW:1:0').lin);
   });
 
-  it('references front roofs to the solo K and W roofs', () => {
-    const rf = of('F:roofF:4');
-    const F = both().F;
-    const r = (id: string) => F.readings.find((x) => x.id === id)!.lin;
-    // solo K is unit 12, solo W is unit 9
-    const ratio = (c: number, j: number) =>
-      (r(`F:pinMid:4`)[c] + r(`F:pinMid:5`)[c]) /
-      (r(`F:pinMid:${j}`)[c] + r(`F:pinMid:${j + 1}`)[c]);
-    rf.ref!.k.raw.forEach((x, c) =>
-      expect(x).toBeCloseTo(r('F:roofF:12')[c] * ratio(c, 12), 12),
-    );
-    rf.ref!.w.raw.forEach((x, c) =>
-      expect(x).toBeCloseTo(r('F:roofF:9')[c] * ratio(c, 9), 12),
-    );
-    expect(rf.ref!.k.recipe).toEqual({ comps: [3], ratios: [1] });
+  it('every unit has a black and a white pin of the same piece beside it', () => {
+    for (const o of obs.filter((x) => x.unit !== undefined && x.ref)) {
+      expect(o.ref!.k.recipe).toEqual({ comps: [3], ratios: [1] });
+      expect(o.ref!.w.recipe).toEqual({ comps: [4], ratios: [1] });
+    }
+    expect(obs.filter((o) => o.unit !== undefined && !o.ref)).toEqual([]);
   });
 });
 
@@ -218,14 +245,24 @@ describe('psi', () => {
     expect(wall).toBeCloseTo(elev('F', 'F:wall:0'), 1);
     // a front roof (normal 45 degrees up) sees the camera below its normal: psi = 45 - e > 0
     expect(g('F:roofF:0').psi).toBeCloseTo(45 - elev('F', 'F:roofF:0'), 1);
-    // the T camera is straight above y = 30, behind the units (e > 90): the top sees it leaning back
+    // the T camera is straight above the middle of the piece: the tops see it within a few degrees of their normal
     const top = g('T:top:0').psi;
-    expect(top).toBeLessThan(0);
-    expect(top).toBeGreaterThan(-3);
+    expect(Math.abs(top)).toBeLessThan(3);
     expect(top).toBeCloseTo(90 - elev('T', 'T:top:0'), 1);
-    // and the roof sees it more than 45 degrees above its normal
     expect(g('T:roofT:0').psi).toBeCloseTo(45 - elev('T', 'T:roofT:0'), 1);
-    expect(g('T:roofT:0').psi).toBeLessThan(-45);
+    // each piece has its own camera: piece B's units are seen from where piece B's photo was taken
+    const cB = cameraCentre(sceneCamera(plan, 'F', { piece: 1 }).cam);
+    const q = layoutBoxes(plan, 'F', undefined, 1).find(
+      (b) => b.id === 'F:wall:15',
+    )!.corners3d;
+    const eB =
+      (Math.atan2(
+        cB[2] - q.reduce((s, p) => s + p[2], 0) / 4,
+        q.reduce((s, p) => s + p[1], 0) / 4 - cB[1],
+      ) *
+        180) /
+      Math.PI;
+    expect(g('F:wall:15').psi).toBeCloseTo(eB, 1);
   });
 
   it('takes explicit angles', () => {
@@ -241,38 +278,51 @@ describe('psi', () => {
 });
 
 describe('fallbacks and flags', () => {
-  it('takes a neighbour K reference when a unit reading is missing', () => {
-    const F = measured(plan, 'F', ['F:refK:5']);
+  it('interpolates between the remaining same-colour pins when one is missing', () => {
+    const F = measured(plan, 'F', ['F:pinMid:5']);
     const { obs } = buildObservationsV3(plan, { F });
     const o = obs.find((x) => x.id === 'F:wall:5')!;
-    const nb = F.readings.find((r) => r.id === 'F:refK:4')!;
-    expect(o.ref!.k.raw[0]).toBeCloseTo(nb.lin[0] * 1, 0);
-    expect(o.warnings.join(' ')).toMatch(
-      /K reference taken from a neighbouring/,
-    );
-    expect(obs.find((x) => x.id === 'F:wall:6')!.warnings).toEqual([]);
+    // K pins 3 and 7 straddle unit 5 now
+    expect(o.ref!.k.raw).toEqual(interp(F, 'F', 'pinMid', 'K', 5, [3, 7]));
+    expect(o.warnings).toEqual([]);
   });
 
-  it('skips a glared K reference and takes the neighbour', () => {
+  it('extrapolates at the end of a piece and says so', () => {
+    const F = measured(plan, 'F');
+    const { obs } = buildObservationsV3(plan, { F });
+    // unit 0: pin 0 (W) and pin 1 (K); the K pins 1 and 3 are both on its right
+    const o = obs.find((x) => x.id === 'F:wall:0')!;
+    expect(o.warnings.join(' ')).toMatch(/K pin reference extrapolated/);
+    expect(o.ref!.w.raw).toEqual(interp(F, 'F', 'pinMid', 'W', 0, [0, 2]));
+    expect(obs.find((x) => x.id === 'F:wall:3')!.warnings).toEqual([]);
+  });
+
+  it('skips a glared K pin and interpolates between the next ones', () => {
     const F = measured(plan, 'F', [], (r) =>
-      r.id === 'F:refK:5' ? { ...r, lin: [0.4, 0.4, 0.4] } : r,
+      r.id === 'F:pinLow:5' ? { ...r, lin: [0.4, 0.4, 0.4] } : r,
     );
     const { obs } = buildObservationsV3(plan, { F });
     const o = obs.find((x) => x.id === 'F:skinK:5')!;
     expect(o.ref!.k.raw[0]).toBeCloseTo(0.02);
-    expect(o.warnings.join(' ')).toMatch(/neighbouring/);
+    expect(o.ref!.k.raw[0]).toBeLessThan(0.1);
   });
 
-  it('falls back to a single point when no K reference exists', () => {
+  it('falls back to a single point when no K pin reads', () => {
     const T = measured(
       plan,
       'T',
-      plan.units.map((_, i) => `T:baseK:${i}`),
+      plan.pieces[0].units.length
+        ? Array.from({ length: 12 }, (_, k) => `T:pinTop:${k}`).filter(
+            (_, k) => pinPlace(plan, k).colour === 'K',
+          )
+        : [],
     );
     const { obs } = buildObservationsV3(plan, { T });
     const o = obs.find((x) => x.id === 'T:top:3')!;
     expect(o.ref).toBeNull();
-    expect(o.warnings.join(' ')).toMatch(/no usable K reference/);
+    expect(o.warnings.join(' ')).toMatch(/no usable K pin reference/);
+    // piece B still has its pins
+    expect(obs.find((x) => x.id === 'T:top:14')!.ref).not.toBeNull();
   });
 
   it('drops observations without a reading and reports why', () => {
@@ -311,7 +361,7 @@ describe('fallbacks and flags', () => {
   it('builds only the photos given', () => {
     const { obs } = buildObservationsV3(plan, { T: measured(plan, 'T') });
     expect(obs.every((o) => o.photo === 'T')).toBe(true);
-    expect(obs).toHaveLength(72);
+    expect(obs).toHaveLength(76);
   });
 });
 

@@ -1,6 +1,7 @@
-// Writes synthetic v3 photo fixtures to tests/fixtures/files/: JPEGs of the F and T photos of the CMYKW plate, a
+// Writes synthetic v3 photo fixtures to tests/fixtures/files/: JPEGs of the F and T photos of piece A of the CMYKW plate, a
 // JSON of their click coordinates and truth readings, and the cached kernel predictions the truth came from.
-// Run: npx tsx scripts/make_v3_fixtures.ts   (about a minute; the kernel runs at 20000 photons per channel)
+// Run: a throwaway vitest file that does `await import('../scripts/make_v3_fixtures')` (the plan comes from plate.ts, which
+// needs vite's asset imports, so plain tsx cannot load it); about a minute, the kernel runs at 20000 photons per channel.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { RGB } from '../src/lib/color';
@@ -43,7 +44,8 @@ const cameras = {
 const colours = truthColours(plan, predict, { cameras });
 
 const meta: Record<string, unknown> = {
-  plan: 'CMYKW skin 0.42',
+  plan: 'CMYKW skin 0.42, piece A (0)',
+  piece: 0,
   width: 1600,
   cameras,
 };
@@ -64,7 +66,7 @@ for (const photo of ['F', 'T'] as const) {
   writeFileSync(`${out}synth_v3_${photo}.jpg`, bytes);
   meta[photo] = {
     clicks: r.clicks,
-    truth: Object.fromEntries(truthReadings(plan, photo, colours)),
+    truth: Object.fromEntries(truthReadings(plan, photo, colours, 0)),
     gamma: 1.1,
     gain: [1.05, 1, 0.95],
   };

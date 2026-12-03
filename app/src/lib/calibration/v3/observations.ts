@@ -29,9 +29,9 @@ import {
   DEFAULT_BLACK_BASE,
   DEFAULT_WHITE_BASE,
 } from '../measure';
-import { BASE_Z, featureId, layoutBoxes } from './layout';
+import { BASE_Z, PIN_OF, featureId, layoutBoxes } from './layout';
 import { cameraCentre } from './camera';
-import { verticalRatio } from './measure';
+import { pinReference } from './measure';
 import type {
   FeatureKind,
   MeasuredV3,
@@ -41,6 +41,7 @@ import type {
   PhotoId,
   PlateV3Plan,
   RawReading,
+  UnitSpec,
   V3,
 } from './types';
 import { WEDGE_FAR, WEDGE_NEAR, wedgeId } from './wedge';
@@ -76,7 +77,13 @@ export interface BuildResult {
   dropped: { id: string; reason: string }[];
 }
 
-type Photos = { F?: MeasuredV3; T?: MeasuredV3 };
+/** The measured photos: each photo shows one piece (MeasuredV3.piece), so a type may have one photo per piece. */
+type Photos = {
+  F?: MeasuredV3 | MeasuredV3[];
+  T?: MeasuredV3 | MeasuredV3[];
+};
+const listOf = (m: MeasuredV3 | MeasuredV3[] | undefined): MeasuredV3[] =>
+  m === undefined ? [] : Array.isArray(m) ? m : [m];
 
 const solo = (slot: number): RecipeRef => ({ comps: [slot - 1], ratios: [1] });
 const unitRecipe = (plan: PlateV3Plan, i: number): RecipeRef => ({
@@ -85,7 +92,6 @@ const unitRecipe = (plan: PlateV3Plan, i: number): RecipeRef => ({
 });
 const round2 = (v: number): number => Math.round(v * 100) / 100 + 0;
 const mean = (v: RGB): number => (v[0] + v[1] + v[2]) / 3;
-const scale = (v: RGB, r: RGB): RGB => [v[0] * r[0], v[1] * r[1], v[2] * r[2]];
 
 /** Reading usable as a reference: present, not clipped, and (K only) really dark unless the K is translucent. */
 function refProblem(
@@ -99,16 +105,6 @@ function refProblem(
     return 'reads too bright (glare?)';
   if (kind === 'W' && r.crushFrac > CRUSH_WARN) return 'crushed';
   return undefined;
-}
-
-/** Candidate indices ordered by distance from `i` (i first). */
-function nearest(i: number, n: number): number[] {
-  const out = [i];
-  for (let d = 1; d < n; d++) {
-    if (i - d >= 0) out.push(i - d);
-    if (i + d < n) out.push(i + d);
-  }
-  return out;
 }
 
 /** The backing behind a wall or roof recipe region of depth `depth`. */
@@ -136,8 +132,8 @@ class Builder {
   readonly kRecipe: RecipeRef;
   readonly wRecipe: RecipeRef;
   private byId: Record<string, Map<string, RawReading>> = {};
-  /** Camera centre per photo (plate mm). */
-  private centre: Partial<Record<PhotoId, V3>> = {};
+  /** Camera centre per photo type and piece (plate mm). */
+  private centre: Partial<Record<PhotoId, Map<number, V3>>> = {};
 
   readonly plan: PlateV3Plan;
   readonly photos: Photos;
@@ -153,11 +149,15 @@ class Builder {
     this.kRecipe = solo(plan.refK);
     this.wRecipe = solo(plan.refW);
     for (const p of ['F', 'T'] as const) {
-      const m = photos[p];
-      if (m) {
-        this.byId[p] = new Map(m.readings.map((r) => [r.id, r]));
-        this.centre[p] = cameraCentre(m.camera);
-      }
+      const ms = listOf(photos[p]);
+      if (!ms.length) continue;
+      // ids carry the plate's global unit and pin numbers, so the readings of all pieces share one map
+      this.byId[p] = new Map(
+        ms.flatMap((m) => m.readings.map((r) => [r.id, r] as const)),
+      );
+      this.centre[p] = new Map(
+        ms.map((m) => [m.piece, cameraCentre(m.camera)]),
+      );
     }
   }
 
@@ -177,7 +177,7 @@ class Builder {
       return 90 - this.opts.psiT;
     const boxes = (this.boxes[photo] ??= layoutBoxes(this.plan, photo));
     const box = boxes.find((x) => x.id === id);
-    const c = this.centre[photo];
+    const c = this.centre[photo]?.get(box?.piece ?? 0);
     if (!box || !c) return photo === 'F' ? 15 : 90;
     const mid = (k: number) =>
       box.corners3d.reduce((s, q) => s + q[k], 0) / box.corners3d.length;
@@ -292,18 +292,6 @@ class Builder {
     };
   }
 
-  /** The K reference of T: the row base seen from above. */
-  baseKGeom(id: string): ObsGeometry {
-    return {
-      mode: 'top',
-      theta: 0,
-      psi: this.topPsi(id),
-      depth: BASE_Z,
-      layer: PLATE_LAYER,
-      backing: { kind: 'lambert', r: this.paperR },
-    };
-  }
-
   /** The base halves of the wedge strip: 1.2 mm of the K or W reference filament over the paper. */
   halfBacking(half: 'K' | 'W'): Backing {
     return {
@@ -375,6 +363,57 @@ class Builder {
     });
   }
 
+  /** The geometry of a pin patch used as a reference: solid K or W, a face (wall or 45 degree roof) or a top. */
+  pinGeom(photo: PhotoId, id: string, feature: FeatureKind): ObsGeometry {
+    if (feature === 'pinTop') return this.pinTopGeom(id);
+    if (feature === 'pinRoofF' || feature === 'pinRoofT')
+      return {
+        ...this.coreGeom(photo, id),
+        theta: 45,
+        psi: this.facePsi(photo, id, 45),
+      };
+    return this.coreGeom(photo, id);
+  }
+
+  /**
+   * The K and W references of a unit patch: the pins of the patch's height and orientation (layout.PIN_OF), each
+   * colour interpolated in x between its nearest pins (measure.pinReference). Null with a warning when either is
+   * missing.
+   */
+  unitRef(
+    photo: 'F' | 'T',
+    feature: FeatureKind,
+    unit: number,
+    warnings: string[],
+  ): ObservationV2['ref'] {
+    const pf = PIN_OF[feature]!;
+    const get = (colour: 'K' | 'W') =>
+      pinReference(
+        this.plan,
+        (id) => this.read(photo, id),
+        photo,
+        pf,
+        colour,
+        unit,
+        (r) => !refProblem(r, colour, this.plan.refTranslucent),
+      );
+    const k = get('K'),
+      w = get('W');
+    for (const [c, r] of [
+      ['K', k],
+      ['W', w],
+    ] as const) {
+      if (!r) warnings.push(`no usable ${c} pin reference`);
+      else if (r.extrapolated)
+        warnings.push(`${c} pin reference extrapolated past the end pins`);
+    }
+    if (!k || !w) return null;
+    return {
+      k: refOf(k.reading.lin, this.pinGeom(photo, k.ids[0], pf), this.kRecipe),
+      w: refOf(w.reading.lin, this.pinGeom(photo, w.ids[0], pf), this.wRecipe),
+    };
+  }
+
   /** The sample reading of an observation, or drop it. */
   sample(photo: PhotoId, id: string): RawReading | undefined {
     const r = this.read(photo, id);
@@ -387,34 +426,6 @@ class Builder {
       return undefined;
     }
     return r;
-  }
-
-  /**
-   * A usable reference reading from the first candidate unit or pin (own first) whose reading passes, with a
-   * warning when it is not the own one.
-   */
-  pickRef(
-    photo: PhotoId,
-    kind: 'K' | 'W',
-    ids: string[][],
-    warnings: string[],
-    what: string,
-  ): RawReading | undefined {
-    for (let n = 0; n < ids.length; n++) {
-      const rs = ids[n].map((id) => this.read(photo, id));
-      const ok = rs.filter(
-        (r): r is RawReading => !refProblem(r, kind, this.plan.refTranslucent),
-      );
-      if (!ok.length) continue;
-      if (n > 0)
-        warnings.push(`${what} reference taken from a neighbouring position`);
-      const lin = [0, 1, 2].map(
-        (c) => ok.reduce((s, r) => s + r.lin[c], 0) / ok.length,
-      ) as RGB;
-      return { ...ok[0], lin };
-    }
-    warnings.push(`no usable ${what} reference`);
-    return undefined;
   }
 }
 
@@ -431,215 +442,73 @@ export function buildObservationsV3(
   opts: BuildOptions = {},
 ): BuildResult {
   const b = new Builder(plan, photos, opts);
-  const n = plan.units.length;
-  if (photos.F) buildF(b, n);
-  if (photos.T) buildT(b, n);
+  if (photos.F) buildF(b);
+  if (photos.T) buildT(b);
   return { obs: b.obs, dropped: b.dropped };
 }
 
-/** Unit index of the solo reference unit, if the plan has one. */
-function soloUnit(plan: PlateV3Plan, slot: number): number {
-  return plan.units.findIndex(
-    (u) => u.recipe.slots.length === 1 && u.recipe.slots[0] === slot,
-  );
-}
+/** Units on the pieces that have a photo of this type. */
+const photographed = (b: Builder, photo: 'F' | 'T'): UnitSpec[] => {
+  const have = new Set(listOf(b.photos[photo]).map((m) => m.piece));
+  return b.plan.units.filter((u) => have.has(u.piece));
+};
 
-function buildF(b: Builder, n: number): void {
-  const { plan } = b;
-  const F = b.photos.F!;
-  const order = (i: number) => nearest(i, n);
-  // each unit's bare-core references
-  const cores = (i: number, warnings: string[]) => {
-    const k = b.pickRef(
-      'F',
-      'K',
-      order(i).map((j) => [featureId('F', 'refK', j)]),
-      warnings,
-      'K',
-    );
-    const w = b.pickRef(
-      'F',
-      'W',
-      order(i).map((j) => [featureId('F', 'refW', j)]),
-      warnings,
-      'W',
-    );
-    return { k, w };
-  };
-  const coreRefs = (
-    i: number,
-    k: RawReading | undefined,
-    w: RawReading | undefined,
-    kRaw: RGB | undefined,
-    wRaw: RGB | undefined,
-  ): ObservationV2['ref'] =>
-    k && w && kRaw && wRaw
-      ? {
-          k: refOf(kRaw, b.coreGeom('F', featureId('F', 'refK', i)), b.kRecipe),
-          w: refOf(wRaw, b.coreGeom('F', featureId('F', 'refW', i)), b.wRecipe),
-        }
-      : null;
-
-  const lightRatio = (i: number, j: number): RGB | undefined => {
-    // horizontal light variation between two units, from the white pins at the wall's height
-    const pin = (u: number) => {
-      const rs = [u, u + 1]
-        .map((k) => b.read('F', featureId('F', 'pinMid', k)))
-        .filter(
-          (r): r is RawReading => !!r && r.n > 0 && r.clipFrac <= CLIP_WARN,
-        );
-      if (!rs.length) return undefined;
-      return [0, 1, 2].map(
-        (c) => rs.reduce((s, r) => s + r.lin[c], 0) / rs.length,
-      ) as RGB;
-    };
-    const a = pin(i),
-      d = pin(j);
-    if (!a || !d || d.some((v) => v <= 0)) return undefined;
-    return [a[0] / d[0], a[1] / d[1], a[2] / d[2]];
-  };
-  const kUnit = soloUnit(plan, plan.refK);
-  const wUnit = soloUnit(plan, plan.refW);
-
-  for (let i = 0; i < n; i++) {
-    const recipe = unitRecipe(plan, i);
-    // ---- wall: vertical ratio from the pins brings the z 5-7 references to the wall's height
-    for (const feature of ['wall', 'skinK', 'skinW'] as const) {
+/**
+ * Front photos: per unit the wall, the two skins and the front roof. Every patch is referenced to the black and
+ * white pin faces of the same height and orientation (no vertical rescaling), interpolated along the piece.
+ */
+function buildF(b: Builder): void {
+  for (const u of photographed(b, 'F')) {
+    const i = u.index;
+    const recipe = unitRecipe(b.plan, i);
+    for (const feature of ['wall', 'skinK', 'skinW', 'roofF'] as const) {
       const id = featureId('F', feature, i);
       const s = b.sample('F', id);
       if (!s) continue;
       const warnings: string[] = [];
-      const { k, w } = cores(i, warnings);
-      let kRaw = k?.lin,
-        wRaw = w?.lin;
-      if (feature === 'wall') {
-        const v = verticalRatio(F.readings, i);
-        if (v) {
-          if (kRaw) kRaw = scale(kRaw, v);
-          if (wRaw) wRaw = scale(wRaw, v);
-        } else warnings.push('no vertical light ratio from the pins');
-      }
+      const ref = b.unitRef('F', feature, i, warnings);
       b.push(
         {
           id,
           unit: i,
+          piece: u.piece,
           feature,
           photo: 'F',
           recipe,
           geometry:
             feature === 'wall'
               ? b.wallGeom(id, recipe)
-              : b.skinGeom(id, feature === 'skinK' ? 'K' : 'W'),
+              : feature === 'roofF'
+                ? b.roofGeom('F', id, recipe)
+                : b.skinGeom(id, feature === 'skinK' ? 'K' : 'W'),
           raw: s.lin,
-          ref: coreRefs(i, k, w, kRaw, wRaw),
-          orient: 'wall',
-          sigmaBase: SIGMA.face,
+          ref,
+          orient: feature === 'roofF' ? 'roof' : 'wall',
+          sigmaBase: feature === 'roofF' ? SIGMA.roof : SIGMA.face,
           warnings,
         },
         s,
       );
     }
-    {
-      // ---- front roof: the roofs of the solo K and W units, scaled to this unit by the pin ratio
-      const id = featureId('F', 'roofF', i);
-      const s = b.sample('F', id);
-      if (s) {
-        const warnings: string[] = [];
-        const rk =
-          kUnit >= 0 ? b.read('F', featureId('F', 'roofF', kUnit)) : undefined;
-        const rw =
-          wUnit >= 0 ? b.read('F', featureId('F', 'roofF', wUnit)) : undefined;
-        let ref: ObservationV2['ref'] = null;
-        if (
-          rk &&
-          rw &&
-          !refProblem(rk, 'W', true) &&
-          !refProblem(rw, 'W', true)
-        ) {
-          const rkr = lightRatio(i, kUnit);
-          const rwr = lightRatio(i, wUnit);
-          if (!rkr || !rwr)
-            warnings.push('no pin ratio to bring the roof references here');
-          const kRaw = rkr ? scale(rk.lin, rkr) : rk.lin;
-          const wRaw = rwr ? scale(rw.lin, rwr) : rw.lin;
-          ref = {
-            k: refOf(
-              kRaw,
-              b.roofGeom('F', featureId('F', 'roofF', kUnit), b.kRecipe),
-              b.kRecipe,
-            ),
-            w: refOf(
-              wRaw,
-              b.roofGeom('F', featureId('F', 'roofF', wUnit), b.wRecipe),
-              b.wRecipe,
-            ),
-          };
-        } else
-          warnings.push('no usable solo K and W roofs: single-point fallback');
-        b.push(
-          {
-            id,
-            unit: i,
-            feature: 'roofF',
-            photo: 'F',
-            recipe,
-            geometry: b.roofGeom('F', id, recipe),
-            raw: s.lin,
-            ref,
-            orient: 'roof',
-            sigmaBase: SIGMA.roof,
-            warnings,
-          },
-          s,
-        );
-      }
-    }
   }
 }
 
-function buildT(b: Builder, n: number): void {
+function buildT(b: Builder): void {
   const { plan } = b;
-  const order = (i: number) => nearest(i, n);
-  const pins = n + 1;
-  for (let i = 0; i < n; i++) {
+  for (const u of photographed(b, 'T')) {
+    const i = u.index;
     const recipe = unitRecipe(plan, i);
     for (const feature of ['top', 'roofT'] as const) {
       const id = featureId('T', feature, i);
       const s = b.sample('T', id);
       if (!s) continue;
       const warnings: string[] = [];
-      const k = b.pickRef(
-        'T',
-        'K',
-        order(i).map((j) => [featureId('T', 'baseK', j)]),
-        warnings,
-        'K',
-      );
-      // W: the pins on both sides of the unit (pin i on its left and pin i+1), then the next units' pairs
-      const w = b.pickRef(
-        'T',
-        'W',
-        order(i)
-          .filter((j) => j < pins)
-          .map((j) =>
-            [j, j + 1]
-              .filter((p) => p < pins)
-              .map((p) => featureId('T', 'refW', p)),
-          ),
-        warnings,
-        'W',
-      );
-      const ref: ObservationV2['ref'] =
-        k && w
-          ? {
-              k: refOf(k.lin, b.baseKGeom(k.id), b.kRecipe),
-              w: refOf(w.lin, b.pinTopGeom(w.id), b.wRecipe),
-            }
-          : null;
+      const ref = b.unitRef('T', feature, i, warnings);
       b.push(
         {
           id,
           unit: i,
+          piece: u.piece,
           feature,
           photo: 'T',
           recipe,
@@ -684,6 +553,7 @@ function buildT(b: Builder, n: number): void {
         b.push(
           {
             id,
+            piece: plan.pieces.findIndex((p) => p.kind === 'wedge'),
             feature: half === 'K' ? 'wedgeK' : 'wedgeW',
             photo: 'T',
             recipe,

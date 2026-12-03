@@ -3,7 +3,8 @@
 // and checks that every observation, and each of its references, describes the surface the truth paints.
 import { describe, expect, it } from 'vitest';
 import { cameraCentre } from '../../src/lib/calibration/v3/camera';
-import { layoutBoxes } from '../../src/lib/calibration/v3/layout';
+import { layoutBoxes, PIN_OF } from '../../src/lib/calibration/v3/layout';
+import { pinPlace } from '../../src/lib/calibration/v3/pins';
 import { buildObservationsV3 } from '../../src/lib/calibration/v3/observations';
 import { cmykwPlan, sceneCamera } from '../../src/lib/calibration/v3/synth';
 import type {
@@ -17,54 +18,65 @@ function measured(
   plan: PlateV3Plan,
   photo: 'F' | 'T',
   yawDeg?: number,
-): MeasuredV3 {
-  const { cam } = sceneCamera(plan, photo, { yawDeg });
-  const boxes = layoutBoxes(plan, photo);
-  return {
-    camera: cam,
-    features: boxes,
-    issues: [],
-    readings: boxes.map((b) => {
-      const dark =
-        b.feature === 'refK' ||
-        b.feature === 'baseK' ||
-        (b.feature === 'wedgeK' && b.tile === 0);
-      const v = dark ? 0.02 : 0.5;
-      return {
-        id: b.id,
-        lin: [v, v, v],
-        n: 100,
-        clipFrac: 0,
-        crushFrac: 0,
-        spread: 0.01,
-      };
-    }),
-  };
+): MeasuredV3[] {
+  return plan.pieces.flatMap((pc, piece) => {
+    if (!pc.photos.includes(photo)) return [];
+    const { cam } = sceneCamera(plan, photo, { yawDeg, piece });
+    const boxes = layoutBoxes(plan, photo, undefined, piece);
+    return [
+      {
+        piece,
+        camera: cam,
+        features: boxes,
+        issues: [],
+        readings: boxes.map((b) => {
+          const dark =
+            (b.feature.startsWith('pin') &&
+              pinPlace(plan, b.unit ?? 0).colour === 'K') ||
+            (b.feature === 'wedgeK' && b.tile === 0);
+          const v = dark ? 0.02 : 0.5;
+          return {
+            id: b.id,
+            lin: [v, v, v] as [number, number, number],
+            n: 100,
+            clipFrac: 0,
+            crushFrac: 0,
+            spread: 0.01,
+          };
+        }),
+      },
+    ];
+  });
 }
 
-/** Truth surface ids of an observation's K and W references (clean readings: the own unit's). */
+/**
+ * Truth surface ids of an observation's K and W references: the nearest pin of each colour (the geometry is the
+ * same for every pin of that kind and colour, up to the psi of its own position).
+ */
 function refIds(plan: PlateV3Plan, o: ObservationV2): [string, string] {
-  const solo = (slot: number) =>
-    plan.units.findIndex(
-      (u) => u.recipe.slots.length === 1 && u.recipe.slots[0] === slot,
-    );
   const [, , a] = o.id.split(':');
-  switch (o.feature) {
-    case 'wall':
-    case 'skinK':
-    case 'skinW':
-      return [`F:refK:${o.unit}`, `F:refW:${o.unit}`];
-    case 'roofF':
-      return [`F:roofF:${solo(plan.refK)}`, `F:roofF:${solo(plan.refW)}`];
-    case 'top':
-    case 'roofT':
-      return [`T:baseK:${o.unit}`, `T:refW:${o.unit}`];
-    case 'wedgeK':
-    case 'wedgeW':
-      return [`T:wedgeK:${a}:0`, `T:wedgeW:${a}:0`];
-    default:
-      throw new Error(`unexpected feature ${o.feature}`);
-  }
+  if (o.feature === 'wedgeK' || o.feature === 'wedgeW')
+    return [`T:wedgeK:${a}:0`, `T:wedgeW:${a}:0`];
+  const pf = PIN_OF[o.feature]!;
+  const photo = o.photo;
+  // the pins of the unit's piece, nearest first
+  const u = plan.units[o.unit!];
+  const mid = u.x0 + plan.geometry.uw / 2;
+  const pc = plan.pieces[u.piece];
+  const pins = Array.from({ length: pc.pinCount }, (_, j) => pc.pinFirst + j);
+  const pick = (colour: 'K' | 'W') =>
+    pins
+      .filter((k) => pinPlace(plan, k).colour === colour)
+      .sort(
+        (p, q) =>
+          Math.abs(pinPlace(plan, p).x0 - mid) -
+          Math.abs(pinPlace(plan, q).x0 - mid),
+      )[0];
+  const id = (k: number) =>
+    pf === 'pinLow' || pf === 'pinMid'
+      ? `${photo}:pin:${k}`
+      : `${photo}:${pf}:${k}`;
+  return [id(pick('K')), id(pick('W'))];
 }
 
 describe('observation builder and synthetic truth agree', () => {
@@ -76,14 +88,20 @@ describe('observation builder and synthetic truth agree', () => {
       const plan = cmykwPlan(skin);
       const F = measured(plan, 'F', yaw);
       const T = measured(plan, 'T');
-      const cameras: TruthOpts['cameras'] = {
-        F: cameraCentre(F.camera),
-        T: cameraCentre(T.camera),
-      };
+      // each photo shows one piece, taken with its own camera
+      const camsOf = (piece: number): TruthOpts['cameras'] => ({
+        F: cameraCentre(
+          F.find((m) => m.piece === piece)?.camera ?? F[0].camera,
+        ),
+        T: cameraCentre(
+          T.find((m) => m.piece === piece)?.camera ?? T[0].camera,
+        ),
+      });
       const { obs, dropped } = buildObservationsV3(plan, { F, T });
       expect(dropped).toEqual([]);
       expect(obs.length).toBeGreaterThan(150);
       for (const o of obs) {
+        const cameras = camsOf(o.piece!);
         const s = truthSurface(plan, surfaceId(o.id), { cameras });
         expect(s, o.id).toBeDefined();
         expect(o.recipe, o.id).toEqual(s!.recipe);
@@ -96,7 +114,15 @@ describe('observation builder and synthetic truth agree', () => {
         ] as const) {
           const t = truthSurface(plan, id, { cameras })!;
           expect(ref.recipe, `${o.id} ref ${id}`).toEqual(t.recipe);
-          expect(ref.geometry, `${o.id} ref ${id}`).toEqual(t.geometry);
+          if (id.startsWith('F:pin:') && o.feature !== 'wall') {
+            // the pin wall is one painted surface seen at the elevation of its wall-height box; a lower patch's
+            // reference (z 2 to 4) sees the camera about a degree differently: same surface, psi within 2 degrees
+            expect({ ...ref.geometry, psi: 0 }, `${o.id} ref ${id}`).toEqual({
+              ...t.geometry,
+              psi: 0,
+            });
+            expect(Math.abs(ref.geometry.psi - t.geometry.psi)).toBeLessThan(2);
+          } else expect(ref.geometry, `${o.id} ref ${id}`).toEqual(t.geometry);
         }
       }
     });
@@ -111,11 +137,14 @@ describe('observation builder and synthetic truth agree', () => {
     // the F camera is about 15 degrees up: the front roof (normal 45 degrees up) sees it about 30 degrees below
     expect(g('F:roofF:3').psi).toBeGreaterThan(25);
     expect(g('F:roofF:3').psi).toBeLessThan(35);
-    // the T camera looks straight down from y = 30, behind the unit row: the roof sees it 45+ degrees above its
-    // normal, the top sees it leaning back, and the wedge strip (y about 50) sees it leaning to the front
+    // each T camera looks straight down at the middle of its piece: for piece A (y 8 to 30, camera y = 19) the roof
+    // sees it 45+ degrees above its normal and the top, a little in front of the camera, sees it leaning to the
+    // front; on the wedge strip the K half (in front of the camera, y < 72) sees it behind and the W half ahead
     expect(g('T:roofT:3').psi).toBeLessThan(-45);
     expect(g('T:roofT:3').psi).toBeGreaterThan(-50);
-    expect(g('T:top:3').psi).toBeLessThan(0);
-    expect(g('T:wedgeK:0:2').psi).toBeGreaterThan(0);
+    expect(g('T:top:3').psi).toBeGreaterThan(0);
+    expect(g('T:top:3').psi).toBeLessThan(3);
+    expect(g('T:wedgeK:0:2').psi).toBeLessThan(0);
+    expect(g('T:wedgeW:0:2').psi).toBeGreaterThan(0);
   });
 });

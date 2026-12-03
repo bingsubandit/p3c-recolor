@@ -14,11 +14,11 @@ export type FeatureKind =
   | 'roofF'
   | 'roofT'
   | 'top'
-  | 'refK'
-  | 'refW'
   | 'pinMid'
   | 'pinLow'
-  | 'baseK'
+  | 'pinRoofF'
+  | 'pinRoofT'
+  | 'pinTop'
   | 'wedgeK'
   | 'wedgeW';
 
@@ -37,6 +37,33 @@ export interface UnitSpec {
   slot: number;
   /** Left edge of the unit on the bed, mm (plate coordinates). */
   x0: number;
+  /** Front face of the unit, mm (plate coordinates); pieces stand at different y. */
+  y0: number;
+  /** Index of the piece (plan.pieces) the unit is on. */
+  piece: number;
+}
+
+/** Pin layout between the units: one pin per gap, alternating black and white, or a black and a white pin per gap. */
+export type PinLayout = 'alternate' | 'pairs';
+
+/**
+ * One separately photographed piece of the plate: a row of units with its own base and pins, or the wedge
+ * strip. Photo F or T of a piece shows that piece only; the photo-to-piece mapping is the piece index passed
+ * to measureV3 (V3Photo.piece).
+ */
+export interface PieceSpec {
+  id: string;
+  kind: 'row' | 'wedge';
+  /** Unit indices on the piece (row), left to right. */
+  units: number[];
+  /** Global index of the piece's first pin (row); pins are numbered across pieces. */
+  pinFirst: number;
+  /** Number of pins (row). */
+  pinCount: number;
+  /** Photos that measure the piece. */
+  photos: PhotoId[];
+  /** The piece's own base (plate coordinates). */
+  base: { x0: number; x1: number; y0: number; y1: number };
 }
 
 /** A wedge-strip group: one filament, tiles of increasing thickness over a K|W half base. */
@@ -71,8 +98,9 @@ export interface PlateGeometry {
   steps: number;
   lineWidth: number;
   wallLoops: number;
-  /** Row base and strip base placement (plate coordinates). */
-  rowBase: { x0: number; x1: number; y0: number; y1: number };
+  /** Pin width and layout (pinw is the width of one pin; pitch = uw + pins per gap * pinw). */
+  pinLayout: PinLayout;
+  /** Strip base placement (plate coordinates); the row bases are in plan.pieces. */
   stripBase: { x0: number; x1: number; y0: number; y1: number };
   /** Bed-centre offset applied to plate coordinates. */
   origin: { x: number; y: number };
@@ -81,6 +109,8 @@ export interface PlateGeometry {
 export interface PlateV3Plan {
   version: 3;
   units: UnitSpec[];
+  /** The separately photographed pieces, in plate order (rows first, the wedge strip last). */
+  pieces: PieceSpec[];
   wedge: WedgeGroup[];
   /** 1-based slots of the K and W references. */
   refK: number;
@@ -99,6 +129,8 @@ export interface PlateV3Plan {
 
 export interface FeatureBox {
   feature: FeatureKind;
+  /** Plan piece the box is on (set by layoutBoxes). */
+  piece?: number;
   unit?: number;
   group?: number;
   tile?: number;
@@ -125,6 +157,8 @@ export interface ClickPoint {
 
 export interface V3Photo {
   id: PhotoId;
+  /** Index of the plan piece this photo shows. */
+  piece: number;
   image: ImageLike;
   clicks: ClickPoint[];
   /** Linear RAW input: gamma is fixed at 1. */
@@ -145,6 +179,8 @@ export interface RawReading {
 }
 
 export interface MeasuredV3 {
+  /** Index of the plan piece the photo shows. */
+  piece: number;
   camera: CameraModel;
   readings: RawReading[];
   features: FeatureBox[];
@@ -161,6 +197,8 @@ export interface ObsReference {
 export interface ObservationV2 {
   id: string;
   unit?: number;
+  /** Plan piece (and so photo) the observation comes from. */
+  piece?: number;
   feature: FeatureKind;
   photo: PhotoId;
   recipe: RecipeRef;
