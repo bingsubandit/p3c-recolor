@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   covariance,
+  crossNormal,
   invertSPD,
   lmSolve,
   normalMatrix,
   solveSPD,
+  symEig,
   type LmEval,
 } from './lm';
 
@@ -79,5 +81,67 @@ describe('LM core', () => {
       maxIter: 10,
     });
     expect(out.x[0]).toBe(2);
+  });
+});
+
+describe('noisy Jacobians', () => {
+  it('symEig reconstructs a symmetric matrix', () => {
+    const n = 4;
+    const A = Float64Array.of(
+      4,
+      1,
+      0.5,
+      0,
+      1,
+      3,
+      0.2,
+      0.1,
+      0.5,
+      0.2,
+      2,
+      -0.3,
+      0,
+      0.1,
+      -0.3,
+      1,
+    );
+    const { values, vectors } = symEig(A, n);
+    for (let a = 0; a < n; a++)
+      for (let b = 0; b < n; b++) {
+        let s = 0;
+        for (let k = 0; k < n; k++)
+          s += vectors[a * n + k] * values[k] * vectors[b * n + k];
+        expect(s).toBeCloseTo(A[a * n + b], 10);
+      }
+  });
+
+  it("the cross product of two independent noisy Jacobians is unbiased; J'J is inflated", () => {
+    // one informative column, one with zero true sensitivity: noise alone makes J'J claim information on it
+    const m = 400,
+      n = 2;
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const gauss = () =>
+      Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    const noisy = () =>
+      Float64Array.from(
+        { length: m * n },
+        (_, q) => (q % n === 0 ? 1 : 0) + 0.3 * gauss(),
+      );
+    let naive = 0,
+      cross = 0;
+    for (let rep = 0; rep < 20; rep++) {
+      const Ja = noisy(),
+        Jb = noisy();
+      const J = Float64Array.from(Ja, (v, q) => (v + Jb[q]) / 2);
+      naive += normalMatrix(J, m, n)[3] / 20;
+      cross += crossNormal(Ja, Jb, m, n)[3] / 20;
+    }
+    // true information on the second column is 0; J'J of the mean Jacobian has m * 0.3^2 / 2 = 18 from noise
+    expect(naive).toBeGreaterThan(15);
+    expect(cross).toBeLessThan(3);
   });
 });

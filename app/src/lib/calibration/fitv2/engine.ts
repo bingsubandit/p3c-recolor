@@ -7,7 +7,7 @@ import { WHITE_LEVEL } from '../../filaments';
 import type { Backing, ModelV2, ObsGeometry } from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
-import { covariance, lmGen, type LmEval } from './lm';
+import { crossNormal, invertSPD, lmGen, type LmEval } from './lm';
 import { NPRIM, obsResidual, P } from './obsfn';
 import {
   buildLayout,
@@ -18,12 +18,32 @@ import {
   natural,
   nuisanceAt,
   orientOf,
+  photoKey,
   priorTerm,
   startVector,
   upperBounds,
   type Layout,
 } from './params';
 import type { FitProgress, FitV2Options, FitV2Result } from './types';
+
+/** H + H M H for symmetric n x n H and M. */
+function sandwichAdd(H: Float64Array, M: Float64Array, n: number) {
+  const HM = new Float64Array(n * n);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < n; k++) {
+      const h = H[i * n + k];
+      if (h === 0) continue;
+      for (let j = 0; j < n; j++) HM[i * n + j] += h * M[k * n + j];
+    }
+  const out = Float64Array.from(H);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < n; k++) {
+      const v = HM[i * n + k];
+      if (v === 0) continue;
+      for (let j = 0; j < n; j++) out[i * n + j] += v * H[k * n + j];
+    }
+  return out;
+}
 
 /** Default estimator photons per channel and prediction. */
 export const DEFAULT_PHOTONS = 4000;
@@ -32,7 +52,6 @@ export const DEFAULT_MAX_ITER = 12;
 export const RESCORE_FACTOR = 3;
 /** Anchor of the absolute level: bare W face at 90 degrees reads about WHITE_LEVEL. */
 export const ANCHOR_SD = 0.03;
-const PAPER_FD = 0.02;
 
 type Gen<T> = Generator<EvalRequest, T, EvalItemResult[]>;
 
@@ -97,6 +116,8 @@ interface Row {
 export interface Evaluated extends LmEval {
   /** Prediction values by unique prediction. */
   values: RGB[];
+  /** Per residual row: its Monte Carlo variance from the predictions' variances (grad passes only). */
+  rowVar?: Float64Array;
   /** Per observation. */
   dE00: number[];
   dE76: number[];
@@ -120,6 +141,8 @@ export class Engine {
   readonly obs: ObservationV2[];
   steps = 0;
   passes = 0;
+  /** Residual rows of the priors (exact: no Monte Carlo noise). */
+  readonly priorRows: [number, number];
 
   constructor(model0: ModelV2, obs: ObservationV2[], layout: Layout) {
     this.model0 = model0;
@@ -161,9 +184,14 @@ export class Engine {
     this.anchor = anchor;
     this.n = layout.defs.length;
     this.m = 3 * obs.length + this.n + (anchor >= 0 ? 1 : 0);
+    this.priorRows = [3 * obs.length, 3 * obs.length + this.n];
   }
 
-  /** Predictions at x for `photons` and a seed offset; the Jacobian only with `grad`. */
+  /**
+   * Predictions at x for `photons` and a seed offset; the Jacobian only with `grad`. With `grad`, `rowVar` is the
+   * Monte Carlo variance of each residual row (linearised, from the kernel's own variance estimates; predictions
+   * are independent).
+   */
   *evaluate(
     x: Float64Array,
     photons: number,
@@ -173,23 +201,13 @@ export class Engine {
     const { layout, n } = this;
     const model = modelAt(this.model0, layout, x);
     const nu = nuisanceAt(layout, x);
-    const paperFree = layout.hasPaper;
-    const items: EvalItem[] = this.preds.map((p) => {
-      const geometry = geomHasLambert(p.geometry)
+    const items: EvalItem[] = this.preds.map((p) => ({
+      recipe: p.recipe,
+      geometry: p.lambert
         ? geometryWithPaper(p.geometry, nu.paper)
-        : p.geometry;
-      const it: EvalItem = {
-        recipe: p.recipe,
-        geometry,
-        seed: ((fnv(p.key) + seedOffset) >>> 0) % 0x3fffffff,
-      };
-      if (grad && paperFree && p.lambert)
-        it.fd = {
-          geometry: geometryWithPaper(p.geometry, nu.paper + PAPER_FD),
-          delta: PAPER_FD,
-        };
-      return it;
-    });
+        : p.geometry,
+      seed: ((fnv(p.key) + seedOffset) >>> 0) % 0x3fffffff,
+    }));
     const res: EvalItemResult[] = yield { model, items, photons, grad };
     let steps = 0;
     for (const r of res) steps += r.steps;
@@ -198,12 +216,17 @@ export class Engine {
     const values = res.map((r) => r.value);
 
     const nObs = this.obs.length;
-    const r = new Float64Array(this.m);
-    const J = new Float64Array(grad ? this.m * n : 0);
+    const m = this.m;
+    const r = new Float64Array(m);
+    const J = new Float64Array(grad ? m * n : 0);
+    // d r_row / d R_{p,c} for the Monte Carlo variance: [row, p, c, value]
+    const dR: [number, number, number, number][] = [];
     const dE00: number[] = [];
     const dE76: number[] = [];
+    const tally = (pi: number) => res[pi].grad;
     for (let i = 0; i < nObs; i++) {
       const o = this.obs[i];
+      const pk = photoKey(o);
       const row = this.rows[i];
       const ref = o.ref;
       const out = obsResidual({
@@ -213,12 +236,12 @@ export class Engine {
         Rx: values[row.s],
         RK: row.k >= 0 ? values[row.k] : undefined,
         RW: row.w >= 0 ? values[row.w] : undefined,
-        gamma: nu.gamma(o.photo),
-        sx: nu.sheen(o.photo, o.orient),
-        sK: ref ? nu.sheen(o.photo, orientOf(ref.k.geometry)) : 0,
-        sW: ref ? nu.sheen(o.photo, orientOf(ref.w.geometry)) : 0,
-        gain: [0, 1, 2].map((c) => nu.gain(o.photo, c)) as RGB,
-        offset: [0, 1, 2].map((c) => nu.offset(o.photo, c)) as RGB,
+        gamma: nu.gamma(pk),
+        sx: nu.sheen(pk, o.orient),
+        sK: ref ? nu.sheen(pk, orientOf(ref.k.geometry)) : 0,
+        sW: ref ? nu.sheen(pk, orientOf(ref.w.geometry)) : 0,
+        gain: [0, 1, 2].map((c) => nu.gain(pk, c)) as RGB,
+        offset: [0, 1, 2].map((c) => nu.offset(pk, c)) as RGB,
       });
       for (let k = 0; k < 3; k++) r[3 * i + k] = out.r[k];
       dE76.push(
@@ -233,54 +256,64 @@ export class Engine {
       const preds: [number, number][] = [[row.s, P.Rx]];
       if (row.k >= 0) preds.push([row.k, P.RK]);
       if (row.w >= 0) preds.push([row.w, P.RW]);
-      const oc = o.orient;
-      for (let j = 0; j < n; j++) {
-        const d = layout.defs[j];
-        const dn = dNatural(d, x[j]);
-        for (let k = 0; k < 3; k++) {
-          const dr = (p: number) => out.dr[k * NPRIM + p];
-          let v = 0;
-          switch (d.kind) {
-            case 'mut':
-            case 'alb':
-              for (const [pi, base] of preds)
-                v +=
-                  dr(base + d.channel) *
-                  (res[pi].grad?.[d.channel][d.gradKey] ?? 0) *
-                  dn;
-              break;
-            case 'g':
-            case 'ri':
-            case 'rback':
-            case 'black':
-              for (const [pi, base] of preds)
-                for (let c = 0; c < 3; c++)
-                  v += dr(base + c) * (res[pi].grad?.[c][d.gradKey] ?? 0) * dn;
-              break;
-            case 'paper':
-              for (const [pi, base] of preds)
-                for (let c = 0; c < 3; c++)
-                  v += dr(base + c) * (res[pi].dPaper?.[c] ?? 0) * dn;
-              break;
-            case 'gamma':
-              if (d.photo === o.photo) v = dr(P.gamma) * dn;
-              break;
-            case 'gain':
-              if (d.photo === o.photo) v = dr(P.gain + d.channel) * dn;
-              break;
-            case 'offset':
-              if (d.photo === o.photo) v = dr(P.off + d.channel) * dn;
-              break;
-            case 'sheen':
-              if (d.photo === o.photo) {
-                if (d.orient === oc) v += dr(P.sx);
-                if (ref && d.orient === orientOf(ref.k.geometry)) v += dr(P.sK);
-                if (ref && d.orient === orientOf(ref.w.geometry)) v += dr(P.sW);
-                v *= dn;
-              }
-              break;
+      for (let k = 0; k < 3; k++)
+        for (const [pi, base] of preds)
+          for (let c = 0; c < 3; c++) {
+            const v = out.dr[k * NPRIM + base + c];
+            if (v !== 0) dR.push([3 * i + k, pi, c, v]);
           }
-          J[(3 * i + k) * n + j] = v;
+      const oc = o.orient;
+      {
+        for (let j = 0; j < n; j++) {
+          const d = layout.defs[j];
+          const dn = dNatural(d, x[j]);
+          for (let k = 0; k < 3; k++) {
+            const dr = (p: number) => out.dr[k * NPRIM + p];
+            let v = 0;
+            switch (d.kind) {
+              case 'mut':
+              case 'alb':
+                for (const [pi, base] of preds)
+                  v +=
+                    dr(base + d.channel) *
+                    (tally(pi)?.[d.channel][d.gradKey] ?? 0) *
+                    dn;
+                break;
+              case 'g':
+              case 'ri':
+              case 'rback':
+              case 'black':
+                for (const [pi, base] of preds)
+                  for (let c = 0; c < 3; c++)
+                    v += dr(base + c) * (tally(pi)?.[c][d.gradKey] ?? 0) * dn;
+                break;
+              case 'paper':
+                for (const [pi, base] of preds)
+                  for (let c = 0; c < 3; c++)
+                    v += dr(base + c) * (tally(pi)?.[c].lambert ?? 0) * dn;
+                break;
+              case 'gamma':
+                if (d.photo === pk) v = dr(P.gamma) * dn;
+                break;
+              case 'gain':
+                if (d.photo === pk) v = dr(P.gain + d.channel) * dn;
+                break;
+              case 'offset':
+                if (d.photo === pk) v = dr(P.off + d.channel) * dn;
+                break;
+              case 'sheen':
+                if (d.photo === pk) {
+                  if (d.orient === oc) v += dr(P.sx);
+                  if (ref && d.orient === orientOf(ref.k.geometry))
+                    v += dr(P.sK);
+                  if (ref && d.orient === orientOf(ref.w.geometry))
+                    v += dr(P.sW);
+                  v *= dn;
+                }
+                break;
+            }
+            J[(3 * i + k) * n + j] = v;
+          }
         }
       }
     }
@@ -296,29 +329,44 @@ export class Engine {
       const v = values[this.anchor];
       r[at] = ((v[0] + v[1] + v[2]) / 3 - WHITE_LEVEL) / ANCHOR_SD;
       if (grad) {
-        for (let j = 0; j < n; j++) {
-          const d = layout.defs[j];
-          const dn = dNatural(d, x[j]);
-          let a = 0;
-          for (let c = 0; c < 3; c++) {
-            const g = res[this.anchor].grad?.[c];
-            if (!g) continue;
-            if (d.kind === 'mut' || d.kind === 'alb')
-              a += d.channel === c ? (g[d.gradKey] ?? 0) : 0;
-            else if (
-              d.kind === 'g' ||
-              d.kind === 'ri' ||
-              d.kind === 'rback' ||
-              d.kind === 'black'
-            )
-              a += g[d.gradKey] ?? 0;
-            else if (d.kind === 'paper') a += res[this.anchor].dPaper?.[c] ?? 0;
+        for (let c = 0; c < 3; c++)
+          dR.push([at, this.anchor, c, 1 / 3 / ANCHOR_SD]);
+        {
+          for (let j = 0; j < n; j++) {
+            const d = layout.defs[j];
+            const dn = dNatural(d, x[j]);
+            let a = 0;
+            for (let c = 0; c < 3; c++) {
+              const g = tally(this.anchor)?.[c];
+              if (d.kind === 'mut' || d.kind === 'alb')
+                a += d.channel === c ? (g?.[d.gradKey] ?? 0) : 0;
+              else if (
+                d.kind === 'g' ||
+                d.kind === 'ri' ||
+                d.kind === 'rback' ||
+                d.kind === 'black'
+              )
+                a += g?.[d.gradKey] ?? 0;
+              else if (d.kind === 'paper') a += g?.lambert ?? 0;
+            }
+            J[at * n + j] = (a / 3 / ANCHOR_SD) * dn;
           }
-          J[at * n + j] = (a / 3 / ANCHOR_SD) * dn;
         }
       }
     }
-    return { r, J, values, dE00, dE76, steps };
+    if (!grad) return { r, J, values, dE00, dE76, steps };
+    const rowVar = new Float64Array(m);
+    for (const [rowI, pi, c, v] of dR)
+      rowVar[rowI] += v * v * res[pi].variance[c];
+    return {
+      r,
+      J,
+      rowVar,
+      values,
+      dE00,
+      dE76,
+      steps,
+    };
   }
 }
 
@@ -357,8 +405,8 @@ export function* fitGen(
       ...p,
     });
 
-  const fit = yield* lmGen<EvalRequest, EvalItemResult[]>(
-    (x) => eng.evaluate(x, photons, 0, true),
+  const fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
+    (xx) => eng.evaluate(xx, photons, 0, true),
     x0,
     {
       maxIter,
@@ -378,23 +426,38 @@ export function* fitGen(
   if (!fit.converged)
     warnings.push(`The fit stopped at the iteration limit (${maxIter}).`);
 
-  // posterior from the Jacobian at the optimum (prior rows included)
-  const cov = covariance(fit.J, fit.r.length, layout.defs.length);
-  const posteriorSd: Record<string, number> = {};
-  layout.defs.forEach((d, j) => {
-    posteriorSd[d.key] =
-      Math.sqrt(Math.max(cov[j * layout.defs.length + j], 0)) *
-      Math.abs(dNatural(d, fit.x[j]));
-  });
-
-  // re-score at RESCORE_FACTOR x photons with seeds independent of the fit, twice for the MC floor
+  // re-score at RESCORE_FACTOR x photons with seeds independent of the fit, twice: the MC floor, and two
+  // independent Jacobians whose cross product is an unbiased normal matrix for the posterior
   report({ stage: 'rescore', iter: 0, cost: fit.cost });
   const hi = photons * RESCORE_FACTOR;
-  const a = yield* eng.evaluate(fit.x, hi, 7919, false);
-  const b = yield* eng.evaluate(fit.x, hi, 104729, false);
+  const a = yield* eng.evaluate(fit.x, hi, 7919, true);
+  const b = yield* eng.evaluate(fit.x, hi, 104729, true);
   const floor = median(
     a.values.map((v, i) => deltaE00(linToLab(v), linToLab(b.values[i]))),
   );
+
+  // posterior: H^-1 + H^-1 M H^-1, H the Gauss-Newton information (prior rows included) and M = J' Cov_MC(r) J
+  // the scatter of J'r from the Monte Carlo error of the fit's fixed-seed predictions (the optimum moves with
+  // it). Both are cross products of the rescore pair's independent Jacobians: J'J of one noisy J over-states the
+  // information in poorly identified directions (and the LM steps keep the plain J'J, whose excess there acts
+  // as a damping the fit needs).
+  const n = layout.defs.length;
+  const Hinv = invertSPD(
+    crossNormal(a.J, b.J, a.r.length, n, eng.priorRows),
+    n,
+  );
+  const cov = fit.ev.rowVar
+    ? sandwichAdd(
+        Hinv,
+        crossNormal(a.J, b.J, a.r.length, n, eng.priorRows, fit.ev.rowVar),
+        n,
+      )
+    : Hinv;
+  const posteriorSd: Record<string, number> = {};
+  layout.defs.forEach((d, j) => {
+    posteriorSd[d.key] =
+      Math.sqrt(Math.max(cov[j * n + j], 0)) * Math.abs(dNatural(d, fit.x[j]));
+  });
   const residuals = obs.map((o, i) => ({
     id: o.id,
     dE00: a.dE00[i],
@@ -417,5 +480,18 @@ export function* fitGen(
     params: Object.fromEntries(
       layout.defs.map((d, j) => [d.key, natural(d, fit.x[j])]),
     ),
+    covariance: {
+      keys: layout.defs.map((d) => d.key),
+      // natural units: scaled by d natural / d u on both sides
+      values: Array.from(cov, (v, q) => {
+        const i = Math.floor(q / n),
+          j = q % n;
+        return (
+          v *
+          dNatural(layout.defs[i], fit.x[i]) *
+          dNatural(layout.defs[j], fit.x[j])
+        );
+      }),
+    },
   };
 }
