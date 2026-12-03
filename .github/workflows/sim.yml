@@ -1,0 +1,80 @@
+name: Simulation batch
+# Runs long simulations (ablations, identifiability checks, fits) on GitHub's runners instead of
+# the dev machine. Start it with workflow_dispatch on any branch that holds the script:
+#   gh api -X POST repos/OWNER/REPO/actions/workflows/sim.yml/dispatches -f ref=BRANCH \
+#     -f inputs[command]='npx vitest run -c sims/vitest.sims.config.ts sims/x.sim.ts' \
+#     -f inputs[variants]='["GEO=old","GEO=new"]'
+# Each variant is one parallel job. "KEY=VALUE KEY2=VALUE2" pairs become environment variables,
+# SIM_VARIANT holds the whole string and SIM_OUT a directory whose contents are uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Shell command, run in app/
+        required: true
+      variants:
+        description: JSON array of "KEY=VALUE ..." strings, one job each
+        required: false
+        default: '[""]'
+      python:
+        description: Extra pip packages (space separated), empty for none
+        required: false
+        default: ""
+      label:
+        description: Name for the uploaded results
+        required: false
+        default: sim
+      timeout:
+        description: Minutes per job (max 360)
+        required: false
+        default: "180"
+permissions:
+  contents: read
+jobs:
+  run:
+    name: ${{ inputs.label }} [${{ matrix.variant }}]
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(inputs.timeout) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(inputs.variants) }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - if: inputs.python != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: inputs.python != ''
+        run: pip install ${{ inputs.python }}
+      - name: Run
+        env:
+          SIM_VARIANT: ${{ matrix.variant }}
+          SIM_COMMAND: ${{ inputs.command }}
+        run: |
+          export SIM_OUT="$RUNNER_TEMP/sim-out"
+          mkdir -p "$SIM_OUT"
+          for kv in $SIM_VARIANT; do export "$kv"; done
+          echo "cores: $(nproc)"
+          bash -c "$SIM_COMMAND" 2>&1 | tee "$SIM_OUT/console.log"
+          exit "${PIPESTATUS[0]}"
+      - id: name
+        if: always()
+        env:
+          V: ${{ matrix.variant }}
+        run: echo "slug=$(echo "${V:-default}" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.label }}-${{ steps.name.outputs.slug }}
+          path: ${{ runner.temp }}/sim-out
+          retention-days: 14
