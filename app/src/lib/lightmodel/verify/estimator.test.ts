@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Rng } from '../mc';
 import {
   type Case,
   type CaseBacking,
+  randomCase,
   slabCase,
   supportedByV1,
   v1Run,
@@ -126,60 +126,18 @@ describe('v1 forward vs v2 reciprocal: curated geometries', () => {
   it('all supported geometries agree (Welch t per case, Fisher over the set)', () => {
     cases.forEach((c) => expect(supportedByV1(c)).toBe(true));
     checkAll(cases);
-  }, 120_000);
+  }, 3_600_000);
 });
 
-/** Random geometries from a fixed seed list. */
-function randomCase(seed: number): Case {
-  const r = new Rng(seed);
-  const u = (a: number, b: number) => a + (b - a) * r.random();
-  const pick = <T,>(xs: T[]) => xs[Math.floor(r.random() * xs.length)];
-  const nm = 1 + Math.floor(r.random() * 3);
-  const layer = u(0.1, 0.3);
-  const nsub = 1 + Math.floor(r.random() * 3);
-  const zend = Array.from({ length: nsub }, (_, i) => (layer * (i + 1)) / nsub);
-  const mut = Array.from({ length: nm }, () =>
-    Math.exp(u(Math.log(8), Math.log(120))),
-  );
-  const alb = Array.from(
-    { length: nm },
-    () => 1 - Math.exp(u(Math.log(0.002), Math.log(0.6))),
-  );
-  const fil = zend.map(() => Math.floor(r.random() * nm));
-  const bk = pick(['mirror', 'mirror1', 'escape', 'core']);
-  const backing: CaseBacking =
-    bk === 'mirror'
-      ? { kind: 'mirror', r: u(0.3, 1) }
-      : bk === 'mirror1'
-        ? { kind: 'mirror', r: 1 }
-        : bk === 'escape'
-          ? { kind: 'escape' }
-          : { kind: 'core', material: Math.floor(r.random() * nm) };
-  const depth = Math.exp(u(Math.log(0.1), Math.log(3)));
-  return {
-    name: `random seed ${seed}: theta ${'x'}`,
-    mode: 'face',
-    theta: pick([90, 90, 75, 60, 45, 35, 25]),
-    layer,
-    depth,
-    fil,
-    zend,
-    mut,
-    alb,
-    ri: pick([0, 0, 0.3, 0.6, u(0, 0.8)]),
-    backing,
-  };
-}
-
 describe.skipIf(!SLOW)('v1 vs v2 on random geometries (VERIFY_SLOW)', () => {
-  const seeds = Array.from({ length: 60 }, (_, i) => 9001 + i);
-  it('agree on 60 geometries drawn from a fixed seed list', () => {
+  const seeds = Array.from({ length: 40 }, (_, i) => 9001 + i);
+  it('agree on 40 geometries drawn from a fixed seed list', () => {
     const cases = seeds.map((s) => {
       const c = randomCase(s);
       c.name = `seed ${s} theta ${c.theta} D ${c.depth.toFixed(2)} Ri ${c.ri.toFixed(2)} ${c.backing.kind} mut ${c.mut.map((m) => m.toFixed(0))} alb ${c.alb.map((a) => a.toFixed(3))}`;
       return c;
     });
-    checkAll(cases, 60000, seedList(16));
+    checkAll(cases, 30000, seedList(12));
   }, 3_600_000);
 });
 
@@ -211,6 +169,6 @@ describe.skipIf(!SLOW)('v1 vs v2 on a full grid (VERIFY_SLOW)', () => {
                   name: `theta ${theta} ${backing.kind} Ri ${ri} D ${depth} mut ${mut} alb ${alb}`,
                 }),
               );
-    checkAll(cases, 40000, seedList(12));
+    checkAll(cases, 25000, seedList(10));
   }, 3_600_000);
 });

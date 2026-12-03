@@ -182,9 +182,15 @@ export function compare(
 }
 
 /** One-sample comparison of per-seed estimates with an exactly known value. */
-export function compareToValue(a: ArrayLike<number>, ref: number): Comparison {
+export function compareToValue(
+  a: ArrayLike<number>,
+  ref: number,
+  /** Relative uncertainty of the reference itself (e.g. adding-doubling stream discretisation). */
+  refRelErr = 0,
+): Comparison {
   const sa = summarise(a);
-  const t = (sa.mean - ref) / sa.se;
+  const se = Math.sqrt(sa.se ** 2 + (refRelErr * ref) ** 2);
+  const t = (sa.mean - ref) / se;
   const df = a.length - 1;
   return {
     a: sa,
@@ -192,7 +198,7 @@ export function compareToValue(a: ArrayLike<number>, ref: number): Comparison {
     diff: sa.mean - ref,
     t,
     df,
-    p: sa.se === 0 ? (sa.mean === ref ? 1 : 0) : studentTTwoSided(t, df),
+    p: se === 0 ? (sa.mean === ref ? 1 : 0) : studentTTwoSided(t, df),
   };
 }
 
