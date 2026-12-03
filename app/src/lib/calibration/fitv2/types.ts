@@ -12,17 +12,6 @@ export interface FitV2Options {
   /** Per photo type (all pieces): linear RAW input, so gamma is fixed at 1. */
   raw?: Partial<Record<PhotoId, boolean>>;
   photons?: number;
-  /**
-   * Photon schedule: fractions of `photons` for successive LM stages, each warm-started from the last (default
-   * [0.25, 1]). The final stage always runs at `photons`.
-   */
-  schedule?: number[];
-  /**
-   * Spread the photons over the predictions by Neyman allocation (variance per photon x residual sensitivity /
-   * cost per photon), at the same total work (default true).
-   */
-  allocatePhotons?: boolean;
-  /** Accepted iterations per stage. */
   maxIter?: number;
   workers?: number;
   signal?: AbortSignal;

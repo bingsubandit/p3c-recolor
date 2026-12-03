@@ -12,7 +12,6 @@ import {
   invertSPD,
   lmGen,
   type LmEval,
-  type LmResult,
 } from './lm';
 import { NPRIM, obsResidual, P } from './obsfn';
 import {
@@ -32,10 +31,6 @@ import {
 } from './params';
 import type { FitProgress, FitV2Options, FitV2Result } from './types';
 
-/** Photon schedule of the fit stages, as fractions of the photons (the last stage is always the full count). */
-export const DEFAULT_SCHEDULE = [0.25, 1];
-const MIN_STAGE_PHOTONS = 200;
-
 /** H + H M H for symmetric n x n H and M. */
 function sandwichAdd(H: Float64Array, M: Float64Array, n: number) {
   const HM = new Float64Array(n * n);
@@ -54,15 +49,6 @@ function sandwichAdd(H: Float64Array, M: Float64Array, n: number) {
     }
   return out;
 }
-
-/**
- * Neyman allocation of photons across predictions stays within [ALLOC_MIN, ALLOC_MAX] x the base count: dark
- * predictions cost about 10 kernel steps per photon and white slabs about 600, so the cheap, noisy ones can take
- * many more photons; the floor keeps every gradient estimate usable.
- */
-export const ALLOC_MIN = 0.25;
-export const ALLOC_MAX = 16;
-const MIN_ITEM_PHOTONS = 100;
 
 /** Default estimator photons per channel and prediction. */
 export const DEFAULT_PHOTONS = 4000;
@@ -135,15 +121,8 @@ interface Row {
 export interface Evaluated extends LmEval {
   /** Prediction values by unique prediction. */
   values: RGB[];
-  /** Their Monte Carlo variances (grad passes only). */
-  variances?: RGB[];
   /** Per residual row: its Monte Carlo variance from the predictions' variances (grad passes only). */
   rowVar?: Float64Array;
-  /** Per prediction and channel: sum over residual rows of (d r / d R)^2 (grad passes only). */
-  sens?: Float64Array;
-  /** Per prediction: kernel steps and photons of this pass (grad passes only). */
-  itemSteps?: number[];
-  itemPhotons?: number[];
   /** Per observation. */
   dE00: number[];
   dE76: number[];
@@ -167,8 +146,6 @@ export class Engine {
   readonly obs: ObservationV2[];
   steps = 0;
   passes = 0;
-  /** Photon multiplier per prediction (see allocate). */
-  alloc: Float64Array;
   /** Residual rows of the priors (exact: no Monte Carlo noise). */
   readonly priorRows: [number, number];
 
@@ -212,14 +189,13 @@ export class Engine {
     this.anchor = anchor;
     this.n = layout.defs.length;
     this.m = 3 * obs.length + this.n + (anchor >= 0 ? 1 : 0);
-    this.alloc = new Float64Array(this.preds.length).fill(1);
     this.priorRows = [3 * obs.length, 3 * obs.length + this.n];
   }
 
   /**
    * Predictions at x for `photons` and a seed offset; the Jacobian only with `grad`. With `grad`, `rowVar` is the
    * Monte Carlo variance of each residual row (linearised, from the kernel's own variance estimates; predictions
-   * are independent), and `sens` the residuals' sensitivity to each prediction, for the photon allocation.
+   * are independent).
    */
   *evaluate(
     x: Float64Array,
@@ -230,21 +206,11 @@ export class Engine {
     const { layout, n } = this;
     const model = modelAt(this.model0, layout, x);
     const nu = nuisanceAt(layout, x);
-    const items: EvalItem[] = this.preds.map((p, pi) => {
-      const geometry = p.lambert
-        ? geometryWithPaper(p.geometry, nu.paper)
-        : p.geometry;
-      const h = fnv(p.key);
-      const it: EvalItem = {
-        recipe: p.recipe,
-        geometry,
-        seed: ((h + seedOffset) >>> 0) % 0x3fffffff,
-      };
-      const a = this.alloc[pi];
-      if (a !== 1)
-        it.photons = Math.max(MIN_ITEM_PHOTONS, Math.round(photons * a));
-      return it;
-    });
+    const items: EvalItem[] = this.preds.map((p) => ({
+      recipe: p.recipe,
+      geometry: p.lambert ? geometryWithPaper(p.geometry, nu.paper) : p.geometry,
+      seed: ((fnv(p.key) + seedOffset) >>> 0) % 0x3fffffff,
+    }));
     const res: EvalItemResult[] = yield { model, items, photons, grad };
     let steps = 0;
     for (const r of res) steps += r.steps;
@@ -395,62 +361,17 @@ export class Engine {
     const rowVar = new Float64Array(m);
     for (const [rowI, pi, c, v] of dR)
       rowVar[rowI] += v * v * res[pi].variance[c];
-    const sens = new Float64Array(this.preds.length * 3);
-    for (const [, pi, c, v] of dR) sens[pi * 3 + c] += v * v;
     return {
       r,
       J,
       rowVar,
-      sens,
-      itemSteps: res.map((q) => q.steps),
-      itemPhotons: items.map((it) => it.photons ?? photons),
       values,
-      variances: res.map((q) => q.variance),
       dE00,
       dE76,
       steps,
     };
   }
 
-  /**
-   * Spread the photons over the predictions to minimise the Monte Carlo variance of the residuals for the same
-   * kernel work: prediction p gets N_p proportional to sqrt(a_p / c_p), a_p = sum_c (per-photon variance x
-   * residual sensitivity), c_p = steps per photon (Neyman allocation). Dark references (noisy in Lab, cheap)
-   * get more photons, long-path white slabs fewer. Kept within [ALLOC_MIN, ALLOC_MAX] x the base count.
-   */
-  allocate(ev: Evaluated): void {
-    const { sens, itemSteps, itemPhotons, variances } = ev;
-    if (!sens || !itemSteps || !itemPhotons || !variances) return;
-    const np = this.preds.length;
-    const a = new Float64Array(np);
-    const c = new Float64Array(np);
-    for (let p = 0; p < np; p++) {
-      const N = itemPhotons[p];
-      for (let ch = 0; ch < 3; ch++)
-        a[p] += variances[p][ch] * N * sens[p * 3 + ch];
-      c[p] = Math.max(itemSteps[p] / N, 1e-9);
-    }
-    // relative to the current base: work-neutral normalisation of sqrt(a / c)
-    const raw = Float64Array.from(a, (ap, p) => Math.sqrt(ap / c[p]));
-    let work = 0,
-      wraw = 0;
-    for (let p = 0; p < np; p++) {
-      work += c[p];
-      wraw += c[p] * raw[p];
-    }
-    if (!(wraw > 0)) return;
-    // iterate the clamp so the total work stays that of the uniform allocation
-    let k = work / wraw;
-    for (let it = 0; it < 20; it++) {
-      let w = 0;
-      for (let p = 0; p < np; p++)
-        w += c[p] * Math.min(ALLOC_MAX, Math.max(ALLOC_MIN, k * raw[p]));
-      if (Math.abs(w / work - 1) < 1e-3) break;
-      k *= work / w;
-    }
-    for (let p = 0; p < np; p++)
-      this.alloc[p] = Math.min(ALLOC_MAX, Math.max(ALLOC_MIN, k * raw[p]));
-  }
 }
 
 export interface ResolvedOptions {
@@ -488,44 +409,22 @@ export function* fitGen(
       ...p,
     });
 
-  // Photon schedule: the early iterations only need the direction, so they run at a fraction of the photons;
-  // the last stage runs at the full count, and its fixed-seed optimum is the result.
-  const stages = (opts.schedule ?? DEFAULT_SCHEDULE).map((f) =>
-    Math.max(MIN_STAGE_PHOTONS, Math.round(f * photons)),
+  const fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
+    (xx) => eng.evaluate(xx, photons, 0, true),
+    x0,
+    {
+      maxIter,
+      lo: lowerBounds(layout),
+      hi: upperBounds(layout),
+      onTrial: (t) =>
+        report({
+          stage: 'fit',
+          iter: t.iter,
+          cost: t.cost,
+          lambda: t.lambda,
+        }),
+    },
   );
-  if (stages[stages.length - 1] !== photons) stages.push(photons);
-  let x = x0;
-  let lambda0: number | undefined;
-  let iterations = 0;
-  let fit!: LmResult<Evaluated>;
-  const allocate = opts.allocatePhotons ?? true;
-  for (const [si, ph] of stages.entries()) {
-    if (allocate) {
-      // per-photon variance and cost are photon-count free: the first stage measures them at its start point,
-      // later stages reuse the previous stage's last evaluation
-      eng.allocate(si === 0 ? yield* eng.evaluate(x, ph, 0, true) : fit.ev);
-    }
-    fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
-      (xx) => eng.evaluate(xx, ph, 0, true),
-      x,
-      {
-        maxIter,
-        ...(lambda0 !== undefined ? { lambda0 } : {}),
-        lo: lowerBounds(layout),
-        hi: upperBounds(layout),
-        onTrial: (t) =>
-          report({
-            stage: 'fit',
-            iter: iterations + t.iter,
-            cost: t.cost,
-            lambda: t.lambda,
-          }),
-      },
-    );
-    x = fit.x;
-    lambda0 = fit.lambda;
-    iterations += fit.iterations;
-  }
   const fitPasses = eng.passes;
   const fitSteps = eng.steps;
   if (!fit.converged)
@@ -578,7 +477,7 @@ export function* fitGen(
     warnings,
     work: { photonSteps: eng.steps, passes: eng.passes },
     cost: fit.cost,
-    iterations,
+    iterations: fit.iterations,
     converged: fit.converged,
     mcFloor: floor,
     fitWork: { photonSteps: fitSteps, passes: fitPasses },

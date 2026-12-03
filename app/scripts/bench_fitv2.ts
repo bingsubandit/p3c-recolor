@@ -1,6 +1,6 @@
 // Recovery, wall time and work counter of the v2 fit on a synthetic CMYKW plate (WS7).
 // Run: node --import tsx --import ./scripts/rawImports.mjs scripts/bench_fitv2.ts [workers=4] [mini|full] [photons=4000]
-//   env SEED (truth draw, default 5), SCHEDULE (e.g. "0.25,1"), SPLIT=0, ALLOC=0, MAXITER
+//   env SEED (truth draw, default 5), MAXITER, VERBOSE, DUMP (json path), PRIOR_ONLY
 // mini: units C, Y, W, K, C80K20, K10W90 and wedges C, W (free C, Y, K, W); full: every unit and wedge.
 // Held out: the walls of units C95K5, K40W60 and C40K10W50 (mini only; the full plate fits them) and the walls
 // of recipes that are on neither plate. Coverage: fitted mu_t within 2 posterior sd of the truth.
@@ -136,10 +136,6 @@ const res = await runFitV2(prior, fitObs, {
   raw: { F: true, T: true },
   photons,
   workers,
-  ...(process.env.SCHEDULE
-    ? { schedule: process.env.SCHEDULE.split(',').map(Number) }
-    : {}),
-  ...(process.env.ALLOC === '0' ? { allocatePhotons: false } : {}),
   ...(process.env.MAXITER ? { maxIter: Number(process.env.MAXITER) } : {}),
   ...(process.env.VERBOSE
     ? {

@@ -24,9 +24,10 @@ import type {
  * actually uses). A majorant far above the media's mu_t only adds null collisions (a C-rich wall in red, mu_t
  * about 2-6/mm, under the former global 60/mm floor spent up to 29 of 30 steps on them); the margin keeps a
  * rejection probability of at least 20 % for every material, which the likelihood-ratio mu_t gradient needs.
- * The floor keeps depth x majorant >= 25 on 1.26 mm walls: the kernel's back-reflector fold and Lambert return
- * have O(mu_t / mumax) and thin-slab defects (lightmodel/verify/knownIssues.test.ts) that a majorant close to a
- * thin, weak medium's mu_t would expose.
+ * The floor is a workaround, not physics: it keeps depth x majorant >= 25 on 1.26 mm walls, because the kernel's
+ * Lambert return (an extra collision) and thin-slab mirror fold have O(mu_t / mumax) defects
+ * (lightmodel/verify/knownIssues.test.ts) that a majorant close to a thin, weak medium's mu_t would expose. Once
+ * those are fixed the floor can drop to the margin rule alone.
  */
 const MAJORANT_MARGIN = 1.25;
 const MAJORANT_FLOOR = 20;

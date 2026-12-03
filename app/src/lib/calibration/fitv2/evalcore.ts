@@ -13,8 +13,6 @@ export interface EvalItem {
   recipe: RecipeRef;
   geometry: ObsGeometry;
   seed: number;
-  /** Photons of this item (default: the request's). */
-  photons?: number;
 }
 
 /** One batch: predictions of `items` for `model`. */
@@ -36,7 +34,7 @@ export interface EvalItemResult {
 export function evalRequest(req: EvalRequest): EvalItemResult[] {
   return req.items.map((it) => {
     const p = predictObs(req.model, it.recipe, it.geometry, {
-      photons: it.photons ?? req.photons,
+      photons: req.photons,
       seed: it.seed,
       grad: req.grad,
     });
