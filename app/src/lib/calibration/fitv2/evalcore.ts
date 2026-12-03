@@ -13,8 +13,13 @@ export interface EvalItem {
   recipe: RecipeRef;
   geometry: ObsGeometry;
   seed: number;
-  /** Second geometry (the paper reflectance moved by `delta`): the item also returns the difference quotient. */
-  fd?: { geometry: ObsGeometry; delta: number };
+  /** Photons of this item (default: the request's). */
+  photons?: number;
+  /**
+   * Split the photons into two independent half runs (seeds `seed` and `seed2`): the value is their mean, and the
+   * two halves' gradients come back separately, so the engine can form an unbiased normal matrix J_a' J_b.
+   */
+  seed2?: number;
 }
 
 /** One batch: predictions of `items` for `model`. */
@@ -27,33 +32,49 @@ export interface EvalRequest {
 
 export interface EvalItemResult {
   value: RGB;
+  /** Monte Carlo variance of `value`, per channel. */
+  variance: RGB;
   grad?: [GradTally, GradTally, GradTally];
-  /** d value / d paper, per channel. */
-  dPaper?: RGB;
+  /** Split items: the second half's gradient (`grad` is the first half's). */
+  grad2?: [GradTally, GradTally, GradTally];
   steps: number;
+}
+
+/** One run of an item: value, variance and gradient. */
+function runItem(
+  req: EvalRequest,
+  it: EvalItem,
+  photons: number,
+  seed: number,
+): Omit<EvalItemResult, 'grad2'> {
+  const p = predictObs(req.model, it.recipe, it.geometry, {
+    photons,
+    seed,
+    grad: req.grad,
+  });
+  const out: EvalItemResult = {
+    value: p.value,
+    variance: p.variance ?? [0, 0, 0],
+    steps: p.steps ?? 0,
+  };
+  if (p.grad) out.grad = p.grad;
+  return out;
 }
 
 export function evalRequest(req: EvalRequest): EvalItemResult[] {
   return req.items.map((it) => {
-    const p = predictObs(req.model, it.recipe, it.geometry, {
-      photons: req.photons,
-      seed: it.seed,
-      grad: req.grad,
-    });
-    let steps = p.steps ?? 0;
-    const out: EvalItemResult = { value: p.value, steps };
-    if (p.grad) out.grad = p.grad;
-    if (it.fd) {
-      const q = predictObs(req.model, it.recipe, it.fd.geometry, {
-        photons: req.photons,
-        seed: it.seed,
-      });
-      steps += q.steps ?? 0;
-      out.steps = steps;
-      out.dPaper = [0, 1, 2].map(
-        (c) => (q.value[c] - p.value[c]) / it.fd!.delta,
-      ) as RGB;
-    }
+    const photons = it.photons ?? req.photons;
+    if (it.seed2 === undefined) return runItem(req, it, photons, it.seed);
+    const half = Math.max(1, Math.round(photons / 2));
+    const a = runItem(req, it, half, it.seed);
+    const b = runItem(req, it, half, it.seed2);
+    const out: EvalItemResult = {
+      value: a.value.map((v, c) => (v + b.value[c]) / 2) as RGB,
+      variance: a.variance.map((v, c) => (v + b.variance[c]) / 4) as RGB,
+      steps: a.steps + b.steps,
+    };
+    if (a.grad) out.grad = a.grad;
+    if (b.grad) out.grad2 = b.grad;
     return out;
   });
 }

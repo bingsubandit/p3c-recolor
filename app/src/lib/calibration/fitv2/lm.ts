@@ -6,6 +6,12 @@
 export interface LmEval {
   r: Float64Array;
   J: Float64Array;
+  /**
+   * Normal matrix to use instead of J'J (n x n, row-major), e.g. the symmetrised cross product J_a'J_b of two
+   * independent noisy Jacobian estimates, which unlike J'J is not inflated by the estimator noise. The gradient
+   * is still J'r.
+   */
+  A?: Float64Array;
 }
 
 export interface LmOptions {
@@ -32,7 +38,11 @@ export interface LmOptions {
   }) => void;
 }
 
-export interface LmResult {
+export interface LmResult<E extends LmEval = LmEval> {
+  /** The evaluation at x. */
+  ev: E;
+  /** Damping at the end. */
+  lambda: number;
   x: Float64Array;
   /** 0.5 * |r|^2 at x. */
   cost: number;
@@ -155,11 +165,11 @@ const d2 = (a: Float64Array, b: Float64Array): number => {
 };
 
 /** Damped Gauss-Newton with Marquardt (diagonal) scaling; accepts only steps that lower the cost. */
-export function* lmGen<Req, Res>(
-  evalAt: (x: Float64Array) => Generator<Req, LmEval, Res>,
+export function* lmGen<Req, Res, E extends LmEval = LmEval>(
+  evalAt: (x: Float64Array) => Generator<Req, E, Res>,
   x0: Float64Array,
   opts: LmOptions = {},
-): Generator<Req, LmResult, Res> {
+): Generator<Req, LmResult<E>, Res> {
   const n = x0.length;
   const maxIter = opts.maxIter ?? 12;
   const tolRel = opts.tolRel ?? 1e-3;
@@ -167,7 +177,8 @@ export function* lmGen<Req, Res>(
   const maxStep = opts.maxStep ?? 2;
   const maxReject = opts.maxReject ?? 8;
   let x = Float64Array.from(x0);
-  let cur = yield* evalAt(x);
+  let cur: E = yield* evalAt(x);
+  let last: E = cur;
   let c = cost(cur.r);
   let passes = 1;
   let lambda = opts.lambda0 ?? 1e-2;
@@ -176,7 +187,7 @@ export function* lmGen<Req, Res>(
   let converged = false;
   let rejects = 0;
   const m = cur.r.length;
-  let A = normalMatrix(cur.J, m, n);
+  let A = cur.A ?? normalMatrix(cur.J, m, n);
   let g = gradient(cur.J, cur.r, n);
   while (iterations < maxIter && !converged) {
     const damped = Float64Array.from(A);
@@ -207,12 +218,13 @@ export function* lmGen<Req, Res>(
       const rel = (c - cn) / Math.max(c, 1e-300);
       x = xn;
       cur = next;
+      last = next;
       c = cn;
       costHistory.push(c);
       iterations++;
       lambda = Math.max(lambda / 3, 1e-9);
       rejects = 0;
-      A = normalMatrix(cur.J, m, n);
+      A = cur.A ?? normalMatrix(cur.J, m, n);
       g = gradient(cur.J, cur.r, n);
       if (rel < tolRel) converged = true;
     } else {
@@ -220,10 +232,11 @@ export function* lmGen<Req, Res>(
       if (++rejects >= maxReject) {
         converged = true;
       }
-      // The cost is smooth at fixed seeds but the gradient estimates are noisy: pool the two Jacobians and
-      // correct the pooled one along the step with the exact residual change (Broyden), then retry.
+      // Without an unbiased normal matrix (cur.A), the noisy J'J over-weights poorly identified directions:
+      // pool the two Jacobians and correct the pooled one along the step with the exact residual change
+      // (Broyden), then retry. With cur.A the noise is already accounted for and only the damping grows.
       const dd = d2(xn, x);
-      if (dd > 0 && Number.isFinite(cn)) {
+      if (!cur.A && dd > 0 && Number.isFinite(cn)) {
         const Jm = new Float64Array(cur.J.length);
         for (let i = 0; i < Jm.length; i++)
           Jm[i] = 0.5 * (cur.J[i] + next.J[i]);
@@ -234,13 +247,15 @@ export function* lmGen<Req, Res>(
           if (e !== 0)
             for (let a = 0; a < n; a++) Jm[i * n + a] += e * (xn[a] - x[a]);
         }
-        cur = { r: cur.r, J: Jm };
+        cur = { ...cur, r: cur.r, J: Jm };
         A = normalMatrix(cur.J, m, n);
         g = gradient(cur.J, cur.r, n);
       }
     }
   }
   return {
+    ev: last,
+    lambda,
     x,
     cost: c,
     r: cur.r,
@@ -274,4 +289,111 @@ export function lmSolve(
 /** Posterior covariance (J'J)^-1 of the final Jacobian (prior rows included). */
 export function covariance(J: Float64Array, m: number, n: number) {
   return invertSPD(normalMatrix(J, m, n), n);
+}
+
+/** Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations: A = V diag(values) V'. */
+export function symEig(
+  A: Float64Array,
+  n: number,
+): { values: Float64Array; vectors: Float64Array } {
+  const a = Float64Array.from(A);
+  const v = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) v[i * n + i] = 1;
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0,
+      diag = 0;
+    for (let p = 0; p < n; p++) {
+      diag += a[p * n + p] ** 2;
+      for (let q = p + 1; q < n; q++) off += a[p * n + q] ** 2;
+    }
+    if (off <= 1e-30 * Math.max(diag, 1e-300)) break;
+    for (let p = 0; p < n; p++)
+      for (let q = p + 1; q < n; q++) {
+        const apq = a[p * n + q];
+        if (apq === 0) continue;
+        const theta = (a[q * n + q] - a[p * n + p]) / (2 * apq);
+        const t =
+          Math.sign(theta || 1) /
+          (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const c = 1 / Math.sqrt(t * t + 1),
+          s = t * c;
+        for (let k = 0; k < n; k++) {
+          const akp = a[k * n + p],
+            akq = a[k * n + q];
+          a[k * n + p] = c * akp - s * akq;
+          a[k * n + q] = s * akp + c * akq;
+        }
+        for (let k = 0; k < n; k++) {
+          const apk = a[p * n + k],
+            aqk = a[q * n + k];
+          a[p * n + k] = c * apk - s * aqk;
+          a[q * n + k] = s * apk + c * aqk;
+        }
+        for (let k = 0; k < n; k++) {
+          const vkp = v[k * n + p],
+            vkq = v[k * n + q];
+          v[k * n + p] = c * vkp - s * vkq;
+          v[k * n + q] = s * vkp + c * vkq;
+        }
+      }
+  }
+  return {
+    values: Float64Array.from({ length: n }, (_, i) => a[i * n + i]),
+    vectors: v,
+  };
+}
+
+/**
+ * Unbiased normal matrix from two independent Jacobian estimates of the same rows: (Ja'Jb + Jb'Ja) / 2 over the
+ * noisy rows, projected onto the positive semi-definite cone (negative eigenvalues, which only noise produces,
+ * are set to zero), plus J'J of the rows in `exact` (e.g. prior rows, identical in both), which keep their full
+ * curvature. E[Ja'Jb] = J'J exactly when the estimation errors of Ja and Jb are independent, whereas the J'J of
+ * a noisy J is inflated by the noise.
+ */
+export function crossNormal(
+  Ja: Float64Array,
+  Jb: Float64Array,
+  m: number,
+  n: number,
+  exact: [number, number] = [m, m],
+): Float64Array {
+  const A = new Float64Array(n * n);
+  for (let i = 0; i < m; i++) {
+    if (i >= exact[0] && i < exact[1]) continue;
+    const row = i * n;
+    for (let a = 0; a < n; a++) {
+      const ja = Ja[row + a],
+        jb = Jb[row + a];
+      if (ja === 0 && jb === 0) continue;
+      for (let b = 0; b < n; b++)
+        A[a * n + b] += 0.5 * (ja * Jb[row + b] + jb * Ja[row + b]);
+    }
+  }
+  const P = psdProject(A, n);
+  for (let i = exact[0]; i < exact[1]; i++) {
+    const row = i * n;
+    for (let a = 0; a < n; a++) {
+      const ja = Ja[row + a];
+      if (ja === 0) continue;
+      for (let b = 0; b < n; b++) P[a * n + b] += ja * Ja[row + b];
+    }
+  }
+  return P;
+}
+
+/** Nearest positive semi-definite matrix (in Frobenius norm) of a symmetric matrix. */
+export function psdProject(A: Float64Array, n: number): Float64Array {
+  const { values, vectors } = symEig(A, n);
+  if (values.every((x) => x >= 0)) return A;
+  const out = new Float64Array(n * n);
+  for (let k = 0; k < n; k++) {
+    const l = values[k];
+    if (l <= 0) continue;
+    for (let a = 0; a < n; a++) {
+      const va = vectors[a * n + k] * l;
+      if (va === 0) continue;
+      for (let b = 0; b < n; b++) out[a * n + b] += va * vectors[b * n + k];
+    }
+  }
+  return out;
 }

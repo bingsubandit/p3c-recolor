@@ -2,6 +2,8 @@ import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab } from '../../color';
 import { predictObs } from '../../lightmodel/v2/predict';
+import type { ModelV2 } from '../../lightmodel/v2/types';
+import type { ObservationV2 } from '../v3/types';
 import {
   anchorWhite,
   drawTruth,
@@ -24,6 +26,23 @@ const log = (...a: unknown[]) => {
 const FIT_UNITS = [0, 6, 9, 12, 2, 10];
 const HELD_UNITS = [1, 11, 13];
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
+
+/**
+ * Held-out dE00 of the fitted model against the truth, both predicted with the same seed (common random numbers):
+ * two independent 20000-photon runs differ by about 0.8 dE00 on these walls at the truth parameters, which is
+ * estimator noise, not fit error.
+ */
+function heldOut(
+  model: ModelV2,
+  truth: ModelV2,
+  held: ObservationV2[],
+): number[] {
+  const at = (m: ModelV2, o: ObservationV2) =>
+    linToLab(
+      predictObs(m, o.recipe, o.geometry, { photons: 40000, seed: 99 }).value,
+    );
+  return held.map((o) => deltaE00(at(model, o), at(truth, o)));
+}
 
 function miniPlate(
   seed: number,
@@ -111,7 +130,8 @@ describe('Jacobian', () => {
       };
       for (const k of ['gamma:F', 'gain:F:0', 'offset:F:1', 'sheen:F:wall'])
         check(k, 1e-4, true);
-      check('paper', 0.02, false, 0.3);
+      // the paper weights photons (no roulette), so its column is a pathwise derivative of the same CRN sample
+      check('paper', 0.02, false, 0.95);
       check('alb:0:1', 0.05, false);
       check('mut:0:1', 0.1, false, 0.7);
     },
@@ -186,7 +206,7 @@ describe('mini plate recovery (slow)', () => {
     'gamma known: held-out walls and parameters',
     { timeout: 1_800_000 },
     async () => {
-      const { prior, truth, sim, fitObs, held } = miniPlate(5, {
+      const { prior, truth, fitObs, held } = miniPlate(5, {
         gain: { F: [1.05, 1, 0.95], T: [1, 1.02, 0.98] },
         offset: { F: [0.004, 0.003, 0.002] },
       });
@@ -197,17 +217,7 @@ describe('mini plate recovery (slow)', () => {
         photons: DEFAULT_PHOTONS,
         workers: 4,
       });
-      const de = held.map((o) =>
-        deltaE00(
-          linToLab(
-            predictObs(res.model, o.recipe, o.geometry, {
-              photons: 20000,
-              seed: 99,
-            }).value,
-          ),
-          linToLab(sim.truthOf(o.recipe, o.geometry, 20000)),
-        ),
-      );
+      const de = heldOut(res.model, truth, held);
       let within = 0,
         total = 0;
       for (const f of [0, 2, 3, 4])
@@ -246,7 +256,7 @@ describe('mini plate recovery (slow)', () => {
     'gamma free: converges, warns, recovers gamma',
     { timeout: 1_800_000 },
     async () => {
-      const { prior, sim, fitObs, held } = miniPlate(5, {
+      const { prior, truth, fitObs, held } = miniPlate(5, {
         gamma: { F: 1.12, T: 1.08 },
         gain: { F: [1.05, 1, 0.95] },
       });
@@ -256,17 +266,7 @@ describe('mini plate recovery (slow)', () => {
         photons: DEFAULT_PHOTONS,
         workers: 4,
       });
-      const de = held.map((o) =>
-        deltaE00(
-          linToLab(
-            predictObs(res.model, o.recipe, o.geometry, {
-              photons: 20000,
-              seed: 99,
-            }).value,
-          ),
-          linToLab(sim.truthOf(o.recipe, o.geometry, 20000)),
-        ),
-      );
+      const de = heldOut(res.model, truth, held);
       log(
         'gamma fit',
         res.nuisance['gamma:F'],

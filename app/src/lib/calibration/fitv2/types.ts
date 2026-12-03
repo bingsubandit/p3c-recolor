@@ -12,6 +12,19 @@ export interface FitV2Options {
   /** Per photo: linear RAW input, so gamma is fixed at 1. */
   raw?: Partial<Record<PhotoId, boolean>>;
   photons?: number;
+  /**
+   * Photon schedule: fractions of `photons` for successive LM stages, each warm-started from the last (default
+   * [0.25, 1]). The final stage always runs at `photons`.
+   */
+  schedule?: number[];
+  /**
+   * Spread the photons over the predictions by Neyman allocation (variance per photon x residual sensitivity /
+   * cost per photon), at the same total work (default true).
+   */
+  allocatePhotons?: boolean;
+  /** Two independent half-photon runs per prediction for an unbiased normal matrix (default true). */
+  splitJacobian?: boolean;
+  /** Accepted iterations per stage. */
   maxIter?: number;
   workers?: number;
   signal?: AbortSignal;
@@ -70,6 +83,8 @@ export interface FitV2Result {
   mcFloor?: number;
   /** Work of the fit loop alone, before the re-score. */
   fitWork?: { photonSteps: number; passes: number };
+  /** Posterior covariance in natural units, row-major over `keys` (posteriorSd is the root of its diagonal). */
+  covariance?: { keys: string[]; values: number[] };
   /** Natural value of every fitted parameter by key (the keys of posteriorSd). */
   params?: Record<string, number>;
 }

@@ -257,7 +257,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const wantG = !!gf?.g;
   const wantRi = !!gf?.ri;
   const wantRb = !!gf?.rback;
-  const wantAny = wantMut || wantAlb || wantG || wantRi || wantRb;
+  const wantLam = !!gf?.lambert;
+  const wantAny = wantMut || wantAlb || wantG || wantRi || wantRb || wantLam;
   const rback = inp.rback ?? 1;
   const mut = mats.mut;
   const alb = mats.alb;
@@ -305,13 +306,30 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const sG = new Float64Array(nm);
   let sRi = 0;
   let sRb = 0;
+  let sLam = 0;
   const tMut = new Float64Array(nm);
   const tAlb = new Float64Array(nm);
   const tG = new Float64Array(nm);
   let tRi = 0;
   let tRb = 0;
+  let tLam = 0;
+  // Control variate of the score-function estimators (mu_t, Ri, g): the score of a whole path has zero mean
+  // whatever the path's fate, so sum_i (w_i - b wgt_i) s_i estimates the same gradient for any constant b.
+  // u tallies sum_i wgt_i s_i over every photon that entered; b is the variance-minimising constant
+  // sum w wgt s^2 / sum wgt^2 s^2 (from the same photons: an O(1/N) bias, far below the noise). Albedo
+  // derivatives are pathwise (w carries prod a), so they have no such baseline; nor has rback, whose
+  // absorption score is not tallied.
+  const cv = inp.baseline !== false;
+  const nb = 2 * nm + 1;
+  const cvU = new Float64Array(nb);
+  const cvA = new Float64Array(nb);
+  const cvB = new Float64Array(nb);
   let tot = 0;
   let norm = 0;
+  // second moments for the variance of the ratio estimator tot / norm
+  let sWW = 0;
+  let sWG = 0;
+  let sGG = 0;
   let steps = 0;
 
   const rng = new Rng(inp.seed);
@@ -377,6 +395,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
       sG.fill(0);
       sRi = 0;
       sRb = 0;
+      sLam = 0;
     }
     let escaped = false;
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -514,8 +533,14 @@ export function runKernel(inp: KernelInput): KernelOutput {
           break;
         }
         if (L1.term === 1) break;
-        const refl = L1.term === 0 ? L1.termR : L1.termR;
-        if (rng.random() >= refl) break;
+        const refl = L1.termR;
+        if (L1.term === 2) {
+          // Lambert paper: the reflectance weights the photon (no roulette), so the value is smooth in it and
+          // its derivative is pathwise: w * (number of paper bounces) / r.
+          if (refl <= 0) break;
+          w *= refl;
+          if (wantLam) sLam += 1 / refl;
+        } else if (rng.random() >= refl) break;
         if (L1.term === 0) {
           if (L1.termFlag && wantRb) sRb += 1 / refl;
           if (topMode) {
@@ -592,7 +617,20 @@ export function runKernel(inp: KernelInput): KernelOutput {
       uy = HG[1];
       uz = HG[2];
     }
+    if (cv && wantAny) {
+      const we = escaped ? w : 0;
+      for (let q = 0; q < nb; q++) {
+        const sc = q < nm ? sMut[q] : q < 2 * nm ? sG[q - nm] : sRi;
+        if (sc === 0) continue;
+        cvU[q] += wgt * sc;
+        cvA[q] += we * wgt * sc * sc;
+        cvB[q] += wgt * wgt * sc * sc;
+      }
+    }
+    sGG += wgt * wgt;
     if (escaped) {
+      sWW += w * w;
+      sWG += w * wgt;
       tot += w;
       if (wantAny) {
         for (let m = 0; m < nm; m++) {
@@ -602,18 +640,28 @@ export function runKernel(inp: KernelInput): KernelOutput {
         }
         tRi += w * sRi;
         tRb += w * sRb;
+        tLam += w * sLam;
       }
     }
   }
   const nrm = Math.max(norm, 1e-12);
-  const out: KernelOutput = { value: tot / nrm, steps };
+  const value = tot / nrm;
+  // delta-method variance of a ratio of sums: sum (w_i - value wgt_i)^2 / norm^2
+  const variance = Math.max(
+    (sWW - 2 * value * sWG + value * value * sGG) / (nrm * nrm),
+    0,
+  );
+  const out: KernelOutput = { value, variance, steps };
   if (wantAny) {
-    const sc = (a: Float64Array) => a.map((v) => v / nrm);
-    if (wantMut) out.dMut = sc(tMut);
-    if (wantAlb) out.dAlb = sc(tAlb);
-    if (wantG) out.dG = sc(tG);
-    if (wantRi) out.dRi = tRi / nrm;
+    // t - b u for control-variate slot q
+    const corr = (t: number, q: number) =>
+      cv && cvB[q] > 0 ? t - (cvA[q] / cvB[q]) * cvU[q] : t;
+    if (wantMut) out.dMut = tMut.map((v, m) => corr(v, m) / nrm);
+    if (wantAlb) out.dAlb = tAlb.map((v) => v / nrm);
+    if (wantG) out.dG = tG.map((v, m) => corr(v, nm + m) / nrm);
+    if (wantRi) out.dRi = corr(tRi, 2 * nm) / nrm;
     if (wantRb) out.dRback = tRb / nrm;
+    if (wantLam) out.dLambert = tLam / nrm;
   }
   return out;
 }

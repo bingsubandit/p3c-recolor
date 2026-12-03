@@ -136,6 +136,8 @@ export type GradTally = Record<ParamKey, number>;
 /** Value per channel, plus optional per-channel gradients (same channel order as `value`). */
 export interface Prediction {
   value: RGB;
+  /** Monte Carlo variance of each channel's value. */
+  variance?: RGB;
   grad?: [GradTally, GradTally, GradTally];
   /** Kernel photon steps spent on this prediction (all channels, including finite-difference runs). */
   steps?: number;
@@ -160,6 +162,8 @@ export interface KernelGradFlags {
   g: boolean;
   ri: boolean;
   rback: boolean;
+  /** Derivative w.r.t. the reflectance of every lambert backing (one shared paper). */
+  lambert?: boolean;
 }
 
 export interface KernelInput {
@@ -175,17 +179,25 @@ export interface KernelInput {
   farStack?: KernelStack;
   /** Reflectance of mirror backings with `r` undefined (ModelV2.interior.rback). Default 1. */
   rback?: number;
+  /**
+   * Subtract the value-times-score control variate from the mu_t, Ri and g likelihood-ratio gradients (same
+   * expectation, lower variance). Default true; false gives the plain estimator.
+   */
+  baseline?: boolean;
   /** Woodcock majorant, 1/mm. Default max(60, max mu_t). Fix it when finite-differencing near the maximum. */
   mumax?: number;
 }
 
 export interface KernelOutput {
   value: number;
+  /** Monte Carlo variance of `value` (delta method over the photons). */
+  variance?: number;
   dMut?: Float64Array;
   dAlb?: Float64Array;
   dG?: Float64Array;
   dRi?: number;
   dRback?: number;
+  dLambert?: number;
   /** Photon steps, for the work counter. */
   steps: number;
 }
