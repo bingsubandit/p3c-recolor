@@ -382,7 +382,7 @@
   "cand": [822, 1038],
   "cal": {
     "3D/3dmodel.model": "708df4f4af9e81d9295ed97e0c414559aeea0020",
-    "3D/Objects/object_1.model": "1101fcfbdd5deb094ab57fc520d40342870dde27",
+    "3D/Objects/object_1.model": "349429cafa4efae29d79ec3e479d3b15f423f762",
     "3D/_rels/3dmodel.model.rels": "059235be196802a7c94e0764dcb1db09db0e3402",
     "Metadata/filament_settings_1.config": "02c247b9c5878621910589cc9370d9b376a91d11",
     "Metadata/filament_settings_2.config": "941fd75c1b0185de575cf6170fa8b37722fcd445",
@@ -394,7 +394,7 @@
   },
   "calOld": {
     "3D/3dmodel.model": "59296929bd2f63158cd92add530c485659c7c7bc",
-    "3D/Objects/object_1.model": "ef395469b1c151f7b644e0c2395f8ac58db70921",
+    "3D/Objects/object_1.model": "b57d91b8638e1b2f97ae66a496692258ffc4db23",
     "3D/_rels/3dmodel.model.rels": "059235be196802a7c94e0764dcb1db09db0e3402",
     "Metadata/filament_settings_1.config": "02c247b9c5878621910589cc9370d9b376a91d11",
     "Metadata/filament_settings_2.config": "941fd75c1b0185de575cf6170fa8b37722fcd445",
@@ -406,7 +406,7 @@
   },
   "strip": {
     "3D/3dmodel.model": "59296929bd2f63158cd92add530c485659c7c7bc",
-    "3D/Objects/object_1.model": "5c322d0bd389102e17f75a6467d197757f677444",
+    "3D/Objects/object_1.model": "ffe1070d46ca3fae2f39681bca549bba91e113af",
     "3D/_rels/3dmodel.model.rels": "059235be196802a7c94e0764dcb1db09db0e3402",
     "Metadata/filament_settings_1.config": "02c247b9c5878621910589cc9370d9b376a91d11",
     "Metadata/filament_settings_2.config": "941fd75c1b0185de575cf6170fa8b37722fcd445",

@@ -29,6 +29,47 @@ const esc = (t: string) =>
 const hex8 = (n: number) => n.toString(16).padStart(8, '0');
 
 /**
+ * Write triangles first..first+count of raw as an indexed mesh, merging vertices that print to the same
+ * coordinates. Writing each triangle with its own three vertices (a "triangle soup") leaves every edge open,
+ * and Bambu Studio then reports the object as broken and repairs it.
+ */
+export function weldedMeshXml(
+  verts: ArrayLike<number>,
+  tris: ArrayLike<number>,
+  first: number,
+  count: number,
+  triAttr: (t: number) => string = () => '',
+): string[] {
+  const index = new Map<string, number>();
+  const vOut: string[] = [];
+  const tOut: string[] = [];
+  const id = (v: number) => {
+    const key = `x="${f32(verts[v * 3])}" y="${f32(verts[v * 3 + 1])}" z="${f32(verts[v * 3 + 2])}"`;
+    let i = index.get(key);
+    if (i === undefined) {
+      i = vOut.length;
+      index.set(key, i);
+      vOut.push(`     <vertex ${key}/>`);
+    }
+    return i;
+  };
+  for (let t = first; t < first + count; t++) {
+    const a = id(tris[t * 3]),
+      b = id(tris[t * 3 + 1]),
+      c = id(tris[t * 3 + 2]);
+    if (a === b || b === c || a === c) continue;
+    tOut.push(`     <triangle v1="${a}" v2="${b}" v3="${c}"${triAttr(t)}/>`);
+  }
+  return [
+    '    <vertices>',
+    ...vOut,
+    '    </vertices>\n    <triangles>',
+    ...tOut,
+    '    </triangles>',
+  ];
+}
+
+/**
  * Multi-part variant: one object made of N components (3D/Objects/object_1.model holds one mesh object
  * per part, the root object references them), with an extruder and the shared settings on the object and
  * on every part in model_settings.config. Same layout Bambu Studio writes for an object with several parts.
@@ -46,21 +87,10 @@ function buildPartsPackage(
   ];
   parts.forEach((p, k) => {
     obj.push(
-      `  <object id="${k + 1}" p:UUID="${hex8(k + 1)}-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>\n    <vertices>`,
+      `  <object id="${k + 1}" p:UUID="${hex8(k + 1)}-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>`,
+      ...weldedMeshXml(raw.verts, raw.tris, p.first, p.count),
+      '   </mesh>\n  </object>',
     );
-    for (let t = 0; t < p.count; t++)
-      for (let c = 0; c < 3; c++) {
-        const v = raw.tris[(p.first + t) * 3 + c] * 3;
-        obj.push(
-          `     <vertex x="${f32(raw.verts[v])}" y="${f32(raw.verts[v + 1])}" z="${f32(raw.verts[v + 2])}"/>`,
-        );
-      }
-    obj.push('    </vertices>\n    <triangles>');
-    for (let t = 0; t < p.count; t++)
-      obj.push(
-        `     <triangle v1="${t * 3}" v2="${t * 3 + 1}" v3="${t * 3 + 2}"/>`,
-      );
-    obj.push('    </triangles>\n   </mesh>\n  </object>');
   });
   obj.push(' </resources>\n <build/>\n</model>');
   zip.file('3D/Objects/object_1.model', obj.join('\n'));
@@ -159,8 +189,7 @@ export function buildTexturedPackage(
   if (raw.parts)
     return buildPartsPackage({ ...raw, parts: raw.parts }, slotOf, application);
   const zip = new JSZip();
-  const nv = raw.verts.length / 3,
-    nt = raw.tris.length / 3;
+  const nt = raw.tris.length / 3;
 
   const cache = new Map<string, string>();
   const fix = (s: string) => {
@@ -174,22 +203,13 @@ export function buildTexturedPackage(
 
   const obj: string[] = [];
   obj.push(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n  <object id="1" p:UUID="00000001-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>\n    <vertices>`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n  <object id="1" p:UUID="00000001-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>`,
+    ...weldedMeshXml(raw.verts, raw.tris, 0, nt, (t) => {
+      const p = fix(raw.paint[t]);
+      return p ? ` paint_color="${p}"` : '';
+    }),
   );
-  for (let i = 0; i < nv; i++)
-    obj.push(
-      `     <vertex x="${f32(raw.verts[i * 3])}" y="${f32(raw.verts[i * 3 + 1])}" z="${f32(raw.verts[i * 3 + 2])}"/>`,
-    );
-  obj.push('    </vertices>\n    <triangles>');
-  for (let t = 0; t < nt; t++) {
-    const p = fix(raw.paint[t]);
-    obj.push(
-      `     <triangle v1="${raw.tris[t * 3]}" v2="${raw.tris[t * 3 + 1]}" v3="${raw.tris[t * 3 + 2]}"${p ? ` paint_color="${p}"` : ''}/>`,
-    );
-  }
-  obj.push(
-    '    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>',
-  );
+  obj.push('   </mesh>\n  </object>\n </resources>\n <build/>\n</model>');
   zip.file('3D/Objects/object_1.model', obj.join('\n'));
 
   zip.file(
