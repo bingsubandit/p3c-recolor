@@ -681,3 +681,76 @@ describe('fit from synthetic calibration observations', () => {
     resetTable();
   }, 60000);
 });
+
+// ---- calibrate new filaments only ----------------------------------------------------------------
+
+describe('new-filaments plate', () => {
+  it('holds only recipes with the new filament (plus the row references)', () => {
+    const plan = planCalibration(undefined, { only: [3] }); // new yellow
+    const interior = plan.nubs.filter((n) => n.role !== 'ref');
+    expect(interior.length).toBeGreaterThan(0);
+    for (const n of interior) expect(n.recipe.slots).toContain(3);
+    const keys = interior.map((n) => n.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    // solo, white ramp 25/50/75, black doses 5/10/20/50, 50/50 and 80/20 with calibrated C and M
+    expect(interior).toHaveLength(1 + 3 + 4 + 2 * 2);
+    // every row keeps its black and white references
+    expect(
+      plan.refs.every((r) => r.black !== undefined && r.white !== undefined),
+    ).toBe(true);
+    expect(plan.bands).toBeTruthy();
+  });
+  it('is much smaller than the full plate; a new black needs 10 interior nubs', () => {
+    const full = planCalibration();
+    const k = planCalibration(undefined, { only: [4] });
+    const interiorK = k.nubs.filter((n) => n.role !== 'ref');
+    expect(interiorK.map((n) => n.label).length).toBe(4 + 3 * 2); // K+W doses, pairs with C, M, Y
+    expect(k.nubs.length).toBeLessThan(full.nubs.length);
+    console.log(
+      'new black plate nubs',
+      k.nubs.length,
+      'full',
+      full.nubs.length,
+    );
+  });
+
+  it('fitting with the other filaments fixed recovers a perturbed yellow', () => {
+    const plan = planCalibration(undefined, { only: [3] });
+    const truth = cloneModel(defaultModel);
+    truth.filaments[2].mut = truth.filaments[2].mut.map(
+      (x, i) => x * [2.5, 0.4, 0.4][i],
+    ) as RGB;
+    const measured = plan.nubs.map((n, i) => ({
+      index: n.index,
+      raw: [0, 0, 0] as RGB,
+      lin: predict(
+        truth,
+        n.recipe.slots.map((s) => s - 1),
+        n.recipe.ratios,
+        90,
+        6000,
+        100 + i,
+      ) as RGB,
+    }));
+    const obs = buildObservations(plan, measured);
+    const start = cloneModel(defaultModel);
+    const res = fitAll(start, obs, {
+      photons: 1200,
+      rounds: 2,
+      invertIters: 10,
+      finalPhotons: 2400,
+      free: [2],
+    });
+    // fixed filaments and shared terms are untouched
+    for (const f of [0, 1, 3, 4])
+      expect(res.model.filaments[f]).toEqual(defaultModel.filaments[f]);
+    expect(res.model.rback).toBe(defaultModel.rback);
+    expect(res.model.depth).toBe(defaultModel.depth);
+    // yellow moved toward the truth in its red channel
+    const dist = (m: typeof truth) =>
+      Math.abs(Math.log(m.filaments[2].mut[0] / truth.filaments[2].mut[0]));
+    expect(dist(res.model)).toBeLessThan(dist(defaultModel));
+    const s = summarizeFit(obs, res);
+    expect(s.after).toBeLessThan(s.before);
+  }, 120_000);
+});

@@ -214,6 +214,54 @@ export function genericInterior(
   return out;
 }
 
+/**
+ * Interior for calibrating only `only` (1-based slots) while the other available filaments are known:
+ * per new filament its solo (a white/dark one is already a row reference), ramps with the white
+ * (25/50/75 %) and with the dark filament (5/10/20/50 %, with the white for a new dark one), and 50/50
+ * and 80/20 pairs with each already-calibrated colour. Duplicates dropped.
+ */
+export function newFilamentsInterior(
+  available: number[],
+  only: number[],
+  dark: number | undefined,
+  white: number | undefined,
+): Item[] {
+  const isNew = (s: number) => only.includes(s);
+  const known = available.filter((s) => !isNew(s) && s !== dark && s !== white);
+  const out: Item[] = [];
+  const seen = new Set<string>();
+  const add = (it: Item) => {
+    const k = recipeKey(it.recipe);
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(it);
+    }
+  };
+  for (const f of available.filter(isNew)) {
+    const isRef = f === dark || f === white;
+    if (!isRef) add(solo(f));
+    if (f === dark) {
+      if (white !== undefined)
+        for (const k of [0.05, 0.1, 0.2, 0.5])
+          add({ recipe: mix(f, k, white), role: 'black-mix' });
+    } else if (f !== white) {
+      if (white !== undefined)
+        for (const w of [0.25, 0.5, 0.75])
+          add({ recipe: mix(f, 1 - w, white), role: 'white-mix' });
+      if (dark !== undefined)
+        for (const k of [0.05, 0.1, 0.2, 0.5])
+          add({ recipe: mix(dark, k, f), role: 'black-mix' });
+    }
+    for (const c of known)
+      for (const rf of [0.5, 0.8])
+        add({ recipe: pair(...ord(f, c, rf)), role: 'pair' });
+  }
+  return out;
+}
+/** Arguments of pair() with ascending slots: a (fraction ra) and b (1 - ra). */
+const ord = (a: number, b: number, ra: number): [number, number, number] =>
+  a < b ? [a, b, ra] : [b, a, 1 - ra];
+
 /** The available filament that prints darkest (black when present): base plate / plinth color. */
 function darkest(available: number[], black?: number): number {
   if (black !== undefined && available.includes(black)) return black;
@@ -249,6 +297,11 @@ export interface PlanOptions {
    * reference). false gives the old plate design: one solid recipe per nub, 10 mm wall.
    */
   bands?: boolean;
+  /**
+   * Calibrate only these filaments (1-based slots; the rest are taken as already calibrated): the
+   * interior holds just the recipes containing them (see newFilamentsInterior). References stay.
+   */
+  only?: number[];
 }
 
 export function planCalibration(
@@ -276,15 +329,22 @@ export function planCalibration(
             role: recipe.slots.length === 1 ? 'solo' : 'pair',
           }),
         )
-    : opts.quick
-      ? av.filter((s) => s !== kSlot && s !== wSlot).map((s) => solo(s))
-      : cmykw
-        ? interior(av, opts.blackRef === false)
-        : genericInterior(
-            av,
-            opts.blackRef === false ? undefined : kSlot,
-            wSlot,
-          );
+    : opts.only
+      ? newFilamentsInterior(
+          av,
+          opts.only.filter((s) => av.includes(s)),
+          opts.blackRef === false ? undefined : kSlot,
+          wSlot,
+        )
+      : opts.quick
+        ? av.filter((s) => s !== kSlot && s !== wSlot).map((s) => solo(s))
+        : cmykw
+          ? interior(av, opts.blackRef === false)
+          : genericInterior(
+              av,
+              opts.blackRef === false ? undefined : kSlot,
+              wSlot,
+            );
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const hasK = kSlot !== undefined && opts.blackRef !== false,
@@ -293,7 +353,10 @@ export function planCalibration(
   const partCap = Math.max(1, CAL_PER_ROW - (hasK ? 1 : 0) - (hasW ? 1 : 0));
   const nRows = Math.min(
     CAL_MAX_ROWS,
-    Math.max(opts.quick ? 1 : 2, Math.ceil(inner.length / partCap)),
+    Math.max(
+      opts.quick || (opts.only && inner.length <= partCap) ? 1 : 2,
+      Math.ceil(inner.length / partCap),
+    ),
   );
   if (!opts.interior) inner.length = Math.min(inner.length, nRows * partCap);
   const half = Math.ceil(inner.length / nRows);

@@ -19,6 +19,7 @@ import {
 import { parseTemplate3mf, profileFromTemplate } from '../lib/printers';
 import * as Sets from '../lib/sets';
 import { saveFile } from '../lib/download';
+import { CalibrationStatus } from './CalibrationStatus';
 import { Section } from './Section';
 
 const workersNow = () =>
@@ -41,6 +42,17 @@ export function PrinterSetup({ photons: bakePhotons }: { photons?: number }) {
       lastId.current = set.id;
       setDraft(set);
     }
+    // a fit stamps stable ids on the stored filaments; keep them in the draft so the next edit retains them
+    setDraft((d) =>
+      d.filaments.some((f, i) => f.id !== set.filaments[i]?.id)
+        ? {
+            ...d,
+            filaments: d.filaments.map((f, i) =>
+              set.filaments[i]?.id ? { ...f, id: set.filaments[i].id } : f,
+            ),
+          }
+        : d,
+    );
   }, [set]);
   const [msg, setMsg] = useState<string | null>(null);
   const [upload, setUpload] = useState(false);
@@ -360,6 +372,7 @@ export function PrinterSetup({ photons: bakePhotons }: { photons?: number }) {
         </div>
       ))}
 
+      <CalibrationStatus filaments={Sets.calibrationStatus(set)} />
       <p className="note" data-testid="table-status">
         {set.builtin
           ? calibrated
@@ -367,9 +380,11 @@ export function PrinterSetup({ photons: bakePhotons }: { photons?: number }) {
             : 'Color table: fitted built-in table.'
           : quick
             ? `Color table: instant estimate (linear mix of the hex colors, ${plan.count} recipes). Uncalibrated: rebuild it for light-transport predictions.`
-            : calibrated?.meta.uncalibrated
-              ? `Color table: ${plan.count} recipes baked from default optics (hex + TD). Uncalibrated: predictions are estimates until you calibrate.`
-              : 'Color table: from your calibration.'}
+            : calibrated?.meta.partial
+              ? `Color table: ${plan.count} recipes from your calibrated filaments plus default optics for the rest. Open Calibrate and print the new filaments only.`
+              : calibrated?.meta.uncalibrated
+                ? `Color table: ${plan.count} recipes baked from default optics (hex + TD). Uncalibrated: predictions are estimates until you calibrate.`
+                : 'Color table: from your calibration.'}
       </p>
       {!set.builtin && (
         <>

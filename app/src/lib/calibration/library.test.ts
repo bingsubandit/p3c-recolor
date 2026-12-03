@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BUILTIN_SET, PRESETS, type FilamentSet } from '../filaments';
+import * as Sets from '../sets';
+import * as Cal from './store';
+import { LIBRARY_KEY, filamentId, loadLibrary, lookupOptics } from './library';
+import { cloneModel } from '../lightmodel/model';
+
+const mem = new Map<string, string>();
+(globalThis as { localStorage?: unknown }).localStorage = {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, v),
+  removeItem: (k: string) => void mem.delete(k),
+};
+beforeEach(() => mem.clear());
+afterEach(async () => {
+  await Sets.resetSetupForTests();
+});
+
+const cmy = (): FilamentSet =>
+  JSON.parse(
+    JSON.stringify({ ...PRESETS.find((p) => p.id === 'cmy')!, id: 'lib-cmy' }),
+  ) as FilamentSet;
+
+/** a distinctive "fitted" model for a 3-filament set */
+async function fitted(set: FilamentSet) {
+  const m = cloneModel(Cal.currentModel());
+  m.filaments.forEach((f, i) => {
+    f.mut = [3 + i, 4 + i, 5 + i];
+    f.alb = [0.5 + i / 20, 0.6, 0.7];
+  });
+  m.rback = 0.123;
+  m.depth = 4.5;
+  await Sets.recordFit(m);
+  return m;
+}
+
+describe('filament library', () => {
+  it('swapping one filament keeps the others optics and the shared terms', async () => {
+    const set = cmy();
+    await Sets.saveSet(set);
+    const m = await fitted(set);
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
+    const swapped: FilamentSet = {
+      ...Sets.activeSet(),
+      filaments: Sets.activeSet().filaments.map((f, i) =>
+        i === 2 ? { ...f, name: 'Other yellow', hex: '#FFD500' } : f,
+      ),
+    };
+    // a hex change makes it a different filament; renames alone keep the id'd filament
+    await Sets.saveSet(swapped);
+    const st = Sets.calibrationStatus();
+    expect(st.map((f) => f.calibrated)).toEqual([true, true, false]);
+    const model = Sets.composeModel(Sets.activeSet());
+    expect(model.filaments[0]).toEqual(m.filaments[0]);
+    expect(model.filaments[1]).toEqual(m.filaments[1]);
+    expect(model.filaments[2]).not.toEqual(m.filaments[2]);
+    expect(model.rback).toBe(0.123);
+    expect(model.depth).toBe(4.5);
+    // the new filament starts from hex + TD defaults
+    expect(model.filaments[2].mut[0]).toBeCloseTo(
+      Sets.composeModel({
+        ...swapped,
+        filaments: [swapped.filaments[2]],
+      }).filaments[0].mut[0],
+      6,
+    );
+  }, 60_000);
+
+  it('a rename keeps a calibrated filament; another set reusing a filament picks up its optics', async () => {
+    const set = cmy();
+    await Sets.saveSet(set);
+    const m = await fitted(set);
+    const cur = Sets.activeSet();
+    await Sets.saveSet({
+      ...cur,
+      filaments: cur.filaments.map((f, i) =>
+        i === 0 ? { ...f, name: 'Renamed' } : f,
+      ),
+    });
+    expect(Sets.calibrationStatus()[0].calibrated).toBe(true);
+    const other: FilamentSet = {
+      id: 'lib-other',
+      name: 'Other',
+      filaments: [{ ...Sets.activeSet().filaments[1], slot: 1 }],
+    };
+    expect(Sets.calibrationStatus(other)[0].calibrated).toBe(true);
+    expect(lookupOptics(other.filaments[0])?.optics.mut).toEqual(
+      m.filaments[1].mut,
+    );
+    // an unrelated filament is not calibrated
+    expect(
+      Sets.calibrationStatus({
+        ...other,
+        filaments: [{ slot: 1, name: 'Mystery', hex: '#123456' }],
+      })[0].calibrated,
+    ).toBe(false);
+  });
+
+  it('re-bakes the table from the kept optics after a swap', async () => {
+    const set = cmy();
+    await Sets.saveSet(set);
+    const m = await fitted(set);
+    const cur = Sets.activeSet();
+    await Sets.saveSet({
+      ...cur,
+      filaments: cur.filaments.map((f, i) =>
+        i === 1 ? { ...f, hex: '#FF00FF' } : f,
+      ),
+    });
+    expect(Sets.isQuickTable()).toBe(true);
+    const b = await Sets.rebuildActiveTable({ photons: 100, workers: 1 });
+    expect(b.table.uncalibrated).toBeUndefined();
+    const cal = Cal.currentCalibration()!;
+    expect(cal.meta.partial).toBe(true);
+    expect(cal.model.filaments[0]).toEqual(m.filaments[0]);
+    expect(cal.model.filaments[2]).toEqual(m.filaments[2]);
+    expect(cal.model.rback).toBe(0.123);
+  }, 120_000);
+
+  it('migrates the old per-set calibration into the library without losing it', async () => {
+    const m = cloneModel(Cal.defaultModel);
+    m.filaments[3].mut = [9, 9, 9];
+    m.rback = 0.321;
+    const legacy = Cal.toFile({
+      model: m,
+      table: Cal.currentTable(),
+      meta: { fittedAt: '2026-01-02T00:00:00.000Z', before: 6, after: 2 },
+      roofWeight: 0.4,
+    });
+    localStorage.setItem(Cal.STORAGE_KEY, JSON.stringify(legacy));
+    expect(loadLibrary().entries).toEqual({});
+    await Sets.restoreSetup();
+    const lib = loadLibrary();
+    const k = lookupOptics(BUILTIN_SET.filaments[3], lib)!;
+    expect(k.source).toBe('migrated');
+    expect(k.optics.mut).toEqual([9, 9, 9]);
+    expect(k.fittedAt).toBe('2026-01-02T00:00:00.000Z');
+    expect(Object.keys(lib.entries)).toHaveLength(5);
+    expect(lib.shared?.rback).toBe(0.321);
+    expect(lib.shared?.roofWeight).toBe(0.4);
+    // the legacy slot is still there and still active
+    expect(localStorage.getItem(Cal.STORAGE_KEY)).toBe(JSON.stringify(legacy));
+    expect(Cal.currentModel().filaments[3].mut).toEqual([9, 9, 9]);
+    // a copy of CMYKW with a swapped black keeps the migrated C, M, Y, W
+    const copy = await Sets.copySet(BUILTIN_SET, 'copy');
+    await Sets.saveSet({
+      ...copy,
+      filaments: copy.filaments.map((f, i) =>
+        i === 3 ? { ...f, name: 'Other black', hex: '#111111' } : f,
+      ),
+    });
+    expect(Sets.calibrationStatus().map((f) => f.calibrated)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true,
+    ]);
+    expect(filamentId(BUILTIN_SET.filaments[0])).toBeTruthy();
+    expect(mem.has(LIBRARY_KEY)).toBe(true);
+  }, 120_000);
+});

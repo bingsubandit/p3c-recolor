@@ -45,6 +45,7 @@ const mem = new Map<string, string>();
 };
 
 afterEach(async () => {
+  mem.clear(); // includes the filament library
   await Sets.resetSetupForTests();
 });
 

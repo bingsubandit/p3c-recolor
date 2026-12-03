@@ -28,6 +28,12 @@ import {
 export interface SetFilament {
   /** 1-based physical slot (= position in the set) */
   slot: number;
+  /**
+   * Stable identity for the filament library (calibration/library.ts), stamped when the filament is
+   * first calibrated so a later rename keeps its optics. Absent: identity is brand + name + hex + TD.
+   */
+  id?: string;
+  brand?: string;
   name: string;
   /** short label for recipe text (optional; derived from the name when absent) */
   abbr?: string;
@@ -138,13 +144,14 @@ export const BUILTIN_SET: FilamentSet = {
   name: 'CMYKW (Cyan, Magenta, Yellow, Black, White)',
   builtin: true,
   filaments: [
-    ['Cyan', 'C'],
-    ['Magenta', 'M'],
-    ['Yellow', 'Y'],
-    ['Black', 'K'],
-    ['White', 'W'],
-  ].map(([name, abbr], i) => ({
+    ['Cyan', 'C', 'Snapmaker'],
+    ['Magenta', 'M', 'Snapmaker'],
+    ['Yellow', 'Y', 'Snapmaker'],
+    ['Black', 'K', 'Overture'],
+    ['White', 'W', 'Bambu'],
+  ].map(([name, abbr, brand], i) => ({
     slot: i + 1,
+    brand,
     name,
     abbr,
     hex: tableHexes[i],
@@ -230,6 +237,10 @@ export interface ModelFromSetOptions {
   iters?: number;
   /** MC seed of the bake (default 7): inversion and bake then see the same noise */
   seed?: number;
+  /** shared (non-filament) terms to use instead of the shipped ones: reflection, depth, layer, ... */
+  shared?: Pick<Model, 'rback' | 'ri' | 'layer' | 'depth'>;
+  /** measured base colors (white-normalised linear) of filaments that carry `optics`; default from hex */
+  bases?: (RGB | undefined)[];
 }
 
 /**
@@ -254,10 +265,10 @@ function* modelSteps(
         : (Array(3).fill(muFromTd(f.td)) as RGB),
       alb: f.optics ? [...f.optics.alb] : ([0.9, 0.9, 0.9] as RGB),
     })),
-    rback: BASE.rback,
-    ri: BASE.ri,
-    layer: BASE.layer,
-    depth: BASE.depth,
+    rback: opts.shared?.rback ?? BASE.rback,
+    ri: opts.shared?.ri ?? BASE.ri,
+    layer: opts.shared?.layer ?? BASE.layer,
+    depth: opts.shared?.depth ?? BASE.depth,
     dark: roles.flatMap((r, i) => (r.dark ? [i] : [])),
     white: roles.flatMap((r, i) => (r.white ? [i] : [])),
   };
@@ -269,7 +280,7 @@ function* modelSteps(
     const target = hexToLin(f.hex).map((v) =>
       Math.max(0.02, v * WHITE_LEVEL),
     ) as RGB;
-    base.push(target);
+    base.push(f.optics && opts.bases?.[i] ? opts.bases[i]! : target);
     if (f.optics) continue;
     for (let c = 0; c < 3; c++) {
       model.filaments[i].alb[c] = invertChannel(
@@ -403,6 +414,10 @@ export interface BuildTableOptions extends Pick<
   onOptics?: (done: number, total: number) => void;
   /** model override (e.g. a fitted calibration model); default: modelFromSet */
   model?: Model;
+  /** shared terms / measured bases for the default model (see ModelFromSetOptions) */
+  modelOptions?: Pick<ModelFromSetOptions, 'shared' | 'bases'>;
+  /** label the table as baked from default optics even with a model (no calibrated filament in it) */
+  uncalibrated?: boolean;
 }
 export interface BuiltTable {
   table: Table;
@@ -423,6 +438,7 @@ export async function buildSetTable(
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {
+      ...opts.modelOptions,
       photons,
       onProgress: opts.onOptics,
       signal: opts.signal,
@@ -435,10 +451,12 @@ export async function buildSetTable(
     signal: opts.signal,
   });
   const stamp = new Date().toISOString().slice(0, 10);
+  const calibrated =
+    !opts.uncalibrated && (!!opts.model || set.filaments.some((f) => f.optics));
   const table: Table = {
-    version: `${stamp} ${opts.model ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes)`,
+    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes)`,
     ...tableMeta(set),
-    ...(opts.model ? {} : { uncalibrated: true }),
+    ...(calibrated ? {} : { uncalibrated: true }),
     angles_deg: rt.angles_deg,
     recipes: rt.recipes as unknown as TableRecipe[],
   };

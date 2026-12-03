@@ -29,6 +29,8 @@ import {
   swatchLegendMarkdown,
   type SwatchPlan,
 } from '../lib/calibration/swatch';
+import * as Sets from '../lib/sets';
+import { CalibrationStatus } from './CalibrationStatus';
 import { PhotoMarker } from './PhotoMarker';
 import {
   hasBlocking,
@@ -62,19 +64,42 @@ export function CalibrationDialog({
   /** Project swatch plate (a calibration plate whose nubs are the model's palette mixes). */
   swatch?: SwatchPlan | null;
 }) {
-  const [quick, setQuick] = useState(false);
+  // which plate: auto = new filaments only when some (not all) filaments are calibrated, else full
+  const [plateChoice, setPlateChoice] = useState<
+    'auto' | 'full' | 'quick' | 'new'
+  >('auto');
   // photos of the old plate design (no per-nub black/white bands) still work
   const [oldPlate, setOldPlate] = useState(false);
   // the plate depends on the active filament set (table swaps change it)
   const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
-  const plan = useMemo(
-    () =>
-      swatch
-        ? swatch.plan
-        : planCalibration(undefined, { quick, bands: !oldPlate }),
+  useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  const statuses = Sets.calibrationStatus();
+  const uncalibrated = statuses.filter((f) => !f.calibrated).map((f) => f.slot);
+  const canNew =
+    uncalibrated.length > 0 && uncalibrated.length < statuses.length;
+  const plate =
+    plateChoice === 'auto' ? (canNew ? 'new' : 'full') : plateChoice;
+  const quick = plate === 'quick';
+  const newOnly = plate === 'new' && canNew;
+  const onlyKey = newOnly ? uncalibrated.join() : '';
+  const plans = useMemo(
+    () => ({
+      full: planCalibration(undefined, { bands: !oldPlate }),
+      quick: planCalibration(undefined, { quick: true, bands: !oldPlate }),
+      new: newOnly
+        ? planCalibration(undefined, { only: uncalibrated, bands: !oldPlate })
+        : null,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [quick, oldPlate, epoch, swatch],
+    [oldPlate, epoch, onlyKey],
   );
+  const plan = swatch
+    ? swatch.plan
+    : newOnly
+      ? plans.new!
+      : quick
+        ? plans.quick
+        : plans.full;
   const rowLens = plan.rowLens;
   const [measured, setMeasured] = useState<MeasuredNub[]>([]);
   const [roofMeasured, setRoofMeasured] = useState<MeasuredNub[]>([]);
@@ -165,6 +190,7 @@ export function CalibrationDialog({
   ) => {
     const f = fitRoofWeight(roofObs);
     setRoofFit(f);
+    Sets.recordRoofWeight(f.weight);
     await updateRoofWeight(f.weight, {
       n: f.n,
       wall: f.wall,
@@ -202,6 +228,8 @@ export function CalibrationDialog({
             rounds: quick ? 0 : 2,
             invertIters: 14,
             finalPhotons: 6000,
+            // calibrated filaments stay fixed when only the new ones were printed
+            ...(newOnly ? { free: uncalibrated.map((s) => s - 1) } : {}),
           },
           photons: defaultPhotons(workers),
           workers,
@@ -215,10 +243,17 @@ export function CalibrationDialog({
         },
       );
       setSummary(res.summary);
+      // the filaments this fit moved become calibrated in the filament library
+      const moved = [...new Set(obs.flatMap((o) => o.slots))].filter(
+        (f) => !newOnly || uncalibrated.includes(f + 1),
+      );
+      await Sets.recordFit(res.fit.model, moved);
+      const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
       await applyCalibration({
         model: res.fit.model,
         table: res.table as unknown as Table,
         meta: {
+          ...(allDone ? {} : { partial: true }),
           fittedAt: new Date().toISOString(),
           before: res.summary.before,
           after: res.summary.after,
@@ -241,7 +276,15 @@ export function CalibrationDialog({
       setStage(null);
       abort.current = null;
     }
-  }, [plan, measured, roofMeasured, workers, quick]);
+  }, [
+    plan,
+    measured,
+    roofMeasured,
+    workers,
+    quick,
+    newOnly,
+    uncalibrated.join(),
+  ]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -273,7 +316,10 @@ export function CalibrationDialog({
 
   const nMeasured = measured.length;
   const nRoof = buildRoofObservations(plan, roofMeasured).length;
-  const canFit = nMeasured >= 10 && !busy && photoOk;
+  const canFit =
+    nMeasured >= (newOnly ? Math.min(6, plan.nubs.length) : 10) &&
+    !busy &&
+    photoOk;
   return (
     <div className="overlay" onClick={busy ? undefined : onClose}>
       <div
@@ -315,17 +361,28 @@ export function CalibrationDialog({
           aria-label="Plate"
           hidden={!!swatch}
         >
+          {canNew && (
+            <label>
+              <input
+                type="radio"
+                name="calplate"
+                checked={newOnly}
+                disabled={busy}
+                onChange={() => setPlateChoice('new')}
+              />{' '}
+              New filaments only ({plans.new?.nubs.length} nubs)
+            </label>
+          )}
           <label>
             <input
               type="radio"
               name="calplate"
-              checked={!quick}
+              checked={plate === 'full'}
               disabled={busy}
-              onChange={() => {
-                setQuick(false);
-              }}
+              onChange={() => setPlateChoice('full')}
             />{' '}
-            Full plate (best accuracy)
+            Full plate, all filaments ({plans.full.nubs.length} nubs, best
+            accuracy)
           </label>
           <label>
             <input
@@ -333,18 +390,19 @@ export function CalibrationDialog({
               name="calplate"
               checked={quick}
               disabled={busy}
-              onChange={() => {
-                setQuick(true);
-              }}
+              onChange={() => setPlateChoice('quick')}
             />{' '}
-            Quick start (solo colors only)
+            Quick start, solo colors only ({plans.quick.nubs.length} nubs)
           </label>
         </div>
+        {!swatch && <CalibrationStatus filaments={statuses} />}
         {!swatch && (
           <p className="note">
-            {quick
-              ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
-              : `${plan.nubs.length} round nubs in ${rowLens.length} rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
+            {newOnly
+              ? `${plan.nubs.length} round nubs: only recipes containing the new filament(s) (${uncalibrated.map((s) => slotName(s)).join(', ')}): solo, ramps with white and black, and pairs with the calibrated colors, between the usual black and white references. The calibrated filaments keep their fitted optics and are held fixed in the fit.`
+              : quick
+                ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
+                : `${plan.nubs.length} round nubs in ${rowLens.length} rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
             {plan.bands
               ? 'Nubs are 12 mm cylinders, 18 mm of wall plus a cone on top: a 3 mm black band at the bottom, a 7 mm white band above it, then the color. Every nub is normalized with its own black and white band, which cancels uneven light. '
               : 'Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. '}
@@ -398,7 +456,7 @@ export function CalibrationDialog({
             'Click the middle of the color wall (above the white band, below the cone); the black, white and color sample boxes are drawn from there and can be dragged. A nub whose white band is shadowed or whose black band is glared is flagged and uses the row references.'}
         </p>
         <PhotoMarker
-          key={`wall-${quick ? 'quick' : 'full'}-${oldPlate ? 'old' : 'banded'}`}
+          key={`wall-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
           kind="wall"
           plan={plan}
           bases={bases}
@@ -417,7 +475,7 @@ export function CalibrationDialog({
           the button below.
         </p>
         <PhotoMarker
-          key={`roof-${quick ? 'quick' : 'full'}-${oldPlate ? 'old' : 'banded'}`}
+          key={`roof-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
           kind="cone"
           plan={plan}
           bases={bases}
