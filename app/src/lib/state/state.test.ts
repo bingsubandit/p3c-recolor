@@ -1,0 +1,236 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { createAutosaver } from './autosave';
+import { migrate } from './migrate';
+import {
+  PANEL_DEFAULT,
+  PANEL_MAX,
+  PANEL_MIN,
+  SESSION_VERSION,
+  clearProject,
+  emptySession,
+  loadProjectFiles,
+  loadSession,
+  parseSession,
+  saveProjectFiles,
+  saveSession,
+  type SessionState,
+} from './session';
+import { KEYS } from './storage';
+
+const mem = new Map<string, string>();
+(globalThis as { localStorage?: unknown }).localStorage = {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, v),
+  removeItem: (k: string) => void mem.delete(k),
+};
+beforeEach(() => mem.clear());
+afterEach(() => {
+  removeFakeIdb();
+  vi.useRealTimers();
+});
+
+const project = () => ({
+  name: 'cube',
+  palette: {
+    targets: { 1: '#FF0000', 2: '#00FF00' },
+    recipes: {
+      1: { slots: [1], ratios: [1] },
+      2: { slots: [2, 3], ratios: [0.5, 0.5] },
+    },
+    locked: [2],
+    threshold: 3,
+    links: [[1, 2]] as [number, number][],
+    separated: [],
+    cap: 4,
+  },
+  params: { maxBlack: 0.1, simplicityPenalty: 2, blackInColors: true },
+  tex: { sizeMm: 80, paletteSize: 6 },
+  hidden: [2],
+  active: 1,
+});
+const full = (): SessionState => ({
+  v: SESSION_VERSION,
+  prefs: { panelWidth: 500, mode: 'painted', transparency: false },
+  project: project(),
+});
+
+describe('migrate', () => {
+  const migs = {
+    1: (o: Record<string, unknown>) => ({ ...o, b: 'added-in-2' }),
+    2: (o: Record<string, unknown>) => ({ c: o.b, a: o.a }),
+  };
+  it('runs the chain from the stored version to the current one', () => {
+    expect(migrate({ v: 1, a: 1 }, 3, migs)).toEqual({
+      v: 3,
+      c: 'added-in-2',
+      a: 1,
+    });
+    expect(migrate({ v: 2, b: 'x', a: 1 }, 3, migs)).toEqual({
+      v: 3,
+      c: 'x',
+      a: 1,
+    });
+    expect(migrate({ v: 3, z: 1 }, 3, migs)).toEqual({ v: 3, z: 1 });
+  });
+  it.each([
+    ['not an object', 'text'],
+    ['array', []],
+    ['null', null],
+    ['no version', { a: 1 }],
+    ['version 0', { v: 0 }],
+    ['float version', { v: 1.5 }],
+    ['future version', { v: 4 }],
+  ])('rejects %s', (_n, raw) => expect(migrate(raw, 3, migs)).toBeNull());
+  it('rejects a missing step and a throwing step', () => {
+    expect(migrate({ v: 1 }, 3, { 1: migs[1] })).toBeNull();
+    expect(
+      migrate({ v: 1 }, 2, {
+        1: () => {
+          throw new Error('boom');
+        },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('session round trip', () => {
+  it('saves and restores prefs and project', () => {
+    expect(saveSession(full())).toBe(true);
+    expect(loadSession()).toEqual(full());
+  });
+  it('defaults when nothing is stored', () => {
+    expect(loadSession()).toEqual(emptySession());
+  });
+  it('survives JSON key stringification of numeric ids', () => {
+    saveSession(full());
+    const back = loadSession().project!;
+    expect(back.palette.recipes[2].slots).toEqual([2, 3]);
+    expect(back.palette.locked).toEqual([2]);
+  });
+});
+
+describe('corrupt or odd data starts clean and never throws', () => {
+  it.each([
+    ['not json', '{nope'],
+    ['empty object', '{}'],
+    ['array', '[]'],
+    ['future version', JSON.stringify({ v: 99, prefs: {} })],
+    ['string', '"hi"'],
+  ])('%s', (_n, text) => {
+    mem.set(KEYS.session, text);
+    expect(loadSession()).toEqual(emptySession());
+  });
+  it('clamps the panel width and drops bad fields individually', () => {
+    const s = parseSession({
+      v: 1,
+      prefs: { panelWidth: 99999, mode: 'sideways', transparency: 'yes' },
+      project: { name: 'x', palette: { targets: { 1: 'red' } } },
+    });
+    expect(s.prefs).toEqual({
+      panelWidth: PANEL_MAX,
+      mode: 'predicted',
+      transparency: null,
+    });
+    expect(s.project).toBeNull(); // palette without a valid colour is unusable
+    expect(
+      parseSession({ v: 1, prefs: { panelWidth: 1 } }).prefs.panelWidth,
+    ).toBe(PANEL_MIN);
+    expect(
+      parseSession({ v: 1, prefs: { panelWidth: NaN } }).prefs.panelWidth,
+    ).toBe(PANEL_DEFAULT);
+  });
+  it('sanitises recipes, locks and params inside an otherwise valid project', () => {
+    const p = project() as unknown as Record<string, unknown>;
+    (p.palette as Record<string, unknown>).recipes = {
+      1: { slots: [1], ratios: [1] },
+      2: { slots: [1, 2], ratios: [1] }, // length mismatch
+      x: { slots: [1], ratios: [1] },
+    };
+    (p.palette as Record<string, unknown>).locked = [1, 'a', 2.5];
+    p.params = { maxBlack: 'lots' };
+    p.hidden = 'nope';
+    const got = parseSession({ v: 1, prefs: {}, project: p }).project!;
+    expect(Object.keys(got.palette.recipes)).toEqual(['1']);
+    expect(got.palette.locked).toEqual([1]);
+    expect(got.params.maxBlack).toBe(0.05);
+    expect(got.hidden).toEqual([]);
+  });
+});
+
+describe('project files (IndexedDB)', () => {
+  it('round trips file bytes and clearProject removes them with the project, keeping prefs', async () => {
+    const { stores } = installFakeIdb();
+    const data = new Uint8Array([1, 2, 3]).buffer;
+    expect(await saveProjectFiles([{ name: 'a.3mf', data }])).toBe(true);
+    const back = await loadProjectFiles();
+    expect(back?.[0].name).toBe('a.3mf');
+    expect(new Uint8Array(back![0].data)).toEqual(new Uint8Array([1, 2, 3]));
+    saveSession(full());
+    await clearProject();
+    expect(await loadProjectFiles()).toBeNull();
+    expect(stores.get('blobs')!.size).toBe(0);
+    const s = loadSession();
+    expect(s.project).toBeNull();
+    expect(s.prefs.panelWidth).toBe(500);
+  });
+  it('is null for malformed blobs and when IndexedDB is missing', async () => {
+    const { stores } = installFakeIdb();
+    await saveProjectFiles([{ name: 'a', data: new ArrayBuffer(1) }]);
+    stores.get('blobs')!.set('project-files', [{ name: 5 }]);
+    expect(await loadProjectFiles()).toBeNull();
+    removeFakeIdb();
+    expect(await loadProjectFiles()).toBeNull();
+    expect(await saveProjectFiles([])).toBe(false);
+    await expect(clearProject()).resolves.toBeUndefined();
+  });
+});
+
+describe('autosave', () => {
+  it('debounces, keeps the latest value, flushes and cancels', async () => {
+    vi.useFakeTimers();
+    const write = vi.fn();
+    const a = createAutosaver<number>(write, 100);
+    a.schedule(1);
+    a.schedule(2);
+    vi.advanceTimersByTime(99);
+    expect(write).not.toHaveBeenCalled();
+    a.schedule(3);
+    vi.advanceTimersByTime(99);
+    expect(write).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    await a.flush();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith(3);
+    a.schedule(4);
+    await a.flush();
+    expect(write).toHaveBeenLastCalledWith(4);
+    a.schedule(5);
+    a.cancel();
+    vi.advanceTimersByTime(1000);
+    await a.flush();
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+  it('a failing write does not stop later ones', async () => {
+    const write = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('quota'))
+      .mockResolvedValue(undefined);
+    const a = createAutosaver<number>(write, 0);
+    a.schedule(1);
+    await a.flush();
+    a.schedule(2);
+    await a.flush();
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('legacy keys', () => {
+  it('stay registered unchanged so stored calibrations, setups and corrections keep loading', () => {
+    expect(KEYS.calibration).toBe('p3c-recolor.calibration.v1');
+    expect(KEYS.calibrationSetPrefix).toBe('p3c-recolor.calibration.v1.set.');
+    expect(KEYS.setup).toBe('p3c-recolor.setup.v1');
+    expect(KEYS.corrections).toBe('p3c-recolor.corrections.v1');
+    expect(KEYS.library).toBe('p3c-recolor.filament-library.v1');
+  });
+});

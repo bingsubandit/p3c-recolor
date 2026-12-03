@@ -1,0 +1,221 @@
+// Session state: what a desktop app would restore on relaunch. One versioned, serialisable schema:
+//
+//   localStorage  KEYS.session  { v, prefs, project }     small JSON, debounced autosave
+//   IndexedDB     blobs/project-files                    the loaded model's file bytes (large)
+//
+// `prefs` are global (survive "Clear model"); `project` is per loaded model (cleared with it).
+// Printer/filament setup, calibration, library and corrections are global and have their own keys
+// (see KEYS); they are not part of this envelope. Docs: docs/state.md.
+import type { OptimizerParams } from '../optimizer';
+import { DEFAULT_PARAMS } from '../optimizer';
+import type { PaletteState } from '../palette';
+import type { Recipe } from '../types';
+import { migrate, type Migrations } from './migrate';
+import {
+  KEYS,
+  idbDelete,
+  idbGet,
+  idbPut,
+  lsReadJSON,
+  lsWriteJSON,
+} from './storage';
+
+export const SESSION_VERSION = 1;
+export const PANEL_MIN = 280;
+export const PANEL_MAX = 720;
+export const PANEL_DEFAULT = 380;
+
+export type ViewMode = 'painted' | 'predicted';
+
+export interface Prefs {
+  /** side panel width in px */
+  panelWidth: number;
+  mode: ViewMode;
+  /** null = automatic (on when a filament is see-through) */
+  transparency: boolean | null;
+}
+
+export interface ProjectState {
+  /** display / export base name */
+  name: string;
+  palette: PaletteState;
+  params: OptimizerParams;
+  /** textured-model conversion settings (null for painted 3mf) */
+  tex: { sizeMm: number; paletteSize: number } | null;
+  /** group ids hidden in the viewer */
+  hidden: number[];
+  /** group id of the sticky-highlighted row */
+  active: number | null;
+}
+
+export interface SessionState {
+  v: number;
+  prefs: Prefs;
+  project: ProjectState | null;
+}
+
+export const defaultPrefs = (): Prefs => ({
+  panelWidth: PANEL_DEFAULT,
+  mode: 'predicted',
+  transparency: null,
+});
+export const emptySession = (): SessionState => ({
+  v: SESSION_VERSION,
+  prefs: defaultPrefs(),
+  project: null,
+});
+
+/** Upgrades by the version they start from (none yet: v1 is the first schema). */
+export const SESSION_MIGRATIONS: Migrations = {};
+
+// ---- sanitising: anything read back is untrusted ----------------------------------------------------
+
+const isObj = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x);
+const isNum = (x: unknown): x is number =>
+  typeof x === 'number' && Number.isFinite(x);
+const intList = (x: unknown): number[] =>
+  Array.isArray(x) ? x.filter((n): n is number => Number.isInteger(n)) : [];
+export const clampPanel = (w: number): number =>
+  Math.min(PANEL_MAX, Math.max(PANEL_MIN, Math.round(w)));
+
+function cleanRecipe(x: unknown): Recipe | null {
+  if (!isObj(x) || !Array.isArray(x.slots) || !Array.isArray(x.ratios))
+    return null;
+  const slots = x.slots;
+  const ratios = x.ratios;
+  if (
+    slots.length < 1 ||
+    slots.length > 3 ||
+    slots.length !== ratios.length ||
+    !slots.every((n) => Number.isInteger(n) && n >= 1) ||
+    !ratios.every((n) => isNum(n) && n >= 0)
+  )
+    return null;
+  return { slots: [...slots] as number[], ratios: [...ratios] as number[] };
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+export function cleanPalette(x: unknown): PaletteState | null {
+  if (!isObj(x) || !isObj(x.targets)) return null;
+  const targets: Record<number, string> = {};
+  for (const [k, v] of Object.entries(x.targets))
+    if (Number.isInteger(+k) && typeof v === 'string' && HEX.test(v))
+      targets[+k] = v;
+  if (!Object.keys(targets).length) return null;
+  const recipes: Record<number, Recipe> = {};
+  if (isObj(x.recipes))
+    for (const [k, v] of Object.entries(x.recipes)) {
+      const r = cleanRecipe(v);
+      if (r && Number.isInteger(+k)) recipes[+k] = r;
+    }
+  const links = Array.isArray(x.links)
+    ? x.links.filter(
+        (l): l is [number, number] =>
+          Array.isArray(l) &&
+          l.length === 2 &&
+          Number.isInteger(l[0]) &&
+          Number.isInteger(l[1]),
+      )
+    : [];
+  return {
+    targets,
+    recipes,
+    locked: intList(x.locked),
+    threshold: isNum(x.threshold) ? Math.max(0, x.threshold) : 0,
+    links,
+    separated: intList(x.separated),
+    cap: isNum(x.cap) ? Math.max(0, Math.floor(x.cap)) : null,
+  };
+}
+
+function cleanParams(x: unknown): OptimizerParams {
+  const o = isObj(x) ? x : {};
+  return {
+    maxBlack: isNum(o.maxBlack) ? o.maxBlack : DEFAULT_PARAMS.maxBlack,
+    simplicityPenalty: isNum(o.simplicityPenalty)
+      ? o.simplicityPenalty
+      : DEFAULT_PARAMS.simplicityPenalty,
+    blackInColors:
+      typeof o.blackInColors === 'boolean'
+        ? o.blackInColors
+        : DEFAULT_PARAMS.blackInColors,
+  };
+}
+
+function cleanPrefs(x: unknown): Prefs {
+  const o = isObj(x) ? x : {};
+  const d = defaultPrefs();
+  return {
+    panelWidth: isNum(o.panelWidth) ? clampPanel(o.panelWidth) : d.panelWidth,
+    mode: o.mode === 'painted' || o.mode === 'predicted' ? o.mode : d.mode,
+    transparency: typeof o.transparency === 'boolean' ? o.transparency : null,
+  };
+}
+
+function cleanProject(x: unknown): ProjectState | null {
+  if (!isObj(x)) return null;
+  const palette = cleanPalette(x.palette);
+  if (!palette || typeof x.name !== 'string') return null;
+  const t = isObj(x.tex) ? x.tex : null;
+  return {
+    name: x.name,
+    palette,
+    params: cleanParams(x.params),
+    tex:
+      t && isNum(t.sizeMm) && isNum(t.paletteSize)
+        ? { sizeMm: t.sizeMm, paletteSize: t.paletteSize }
+        : null,
+    hidden: intList(x.hidden),
+    active: Number.isInteger(x.active) ? (x.active as number) : null,
+  };
+}
+
+/** Parse + migrate + sanitise stored data. Anything unusable gives a clean session (never throws). */
+export function parseSession(raw: unknown): SessionState {
+  const m = migrate(raw, SESSION_VERSION, SESSION_MIGRATIONS);
+  if (!m) return emptySession();
+  return {
+    v: SESSION_VERSION,
+    prefs: cleanPrefs(m.prefs),
+    project: cleanProject(m.project),
+  };
+}
+
+// ---- persistence ----------------------------------------------------------------------------------
+
+export const loadSession = (): SessionState =>
+  parseSession(lsReadJSON(KEYS.session));
+
+export const saveSession = (s: SessionState): boolean =>
+  lsWriteJSON(KEYS.session, s);
+
+/** One file of the loaded model (a .3mf, or a .glb / .obj / .mtl / texture ... set). */
+export interface StoredFile {
+  name: string;
+  data: ArrayBuffer;
+}
+const FILES_KEY = 'project-files';
+
+export const saveProjectFiles = (files: StoredFile[]): Promise<boolean> =>
+  idbPut('blobs', FILES_KEY, files);
+
+export async function loadProjectFiles(): Promise<StoredFile[] | null> {
+  const f = await idbGet<unknown>('blobs', FILES_KEY);
+  if (!Array.isArray(f) || !f.length) return null;
+  const ok = f.every(
+    (x) =>
+      isObj(x) && typeof x.name === 'string' && x.data instanceof ArrayBuffer,
+  );
+  return ok ? (f as StoredFile[]) : null;
+}
+
+/**
+ * Forget the loaded model: its files and per-project state. Prefs, printer setup, calibration, library
+ * and corrections are global and stay.
+ */
+export async function clearProject(): Promise<void> {
+  saveSession({ ...loadSession(), project: null });
+  await idbDelete('blobs', FILES_KEY);
+}

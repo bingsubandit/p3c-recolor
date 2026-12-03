@@ -1,6 +1,7 @@
 // Filament library: fitted optics stored per filament identity, so a calibration is reused wherever the
 // filament appears (another set, a swapped-out neighbour). The light model's optics are per filament
 // (mut, albedo per channel) plus shared terms (surface reflection, depth, layer); both live here.
+import { KEYS, ls } from '../state/storage';
 import { builtinModel, BUILTIN_SET, type SetFilament } from '../filaments';
 import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
@@ -12,7 +13,7 @@ import type {
   ModelV2,
 } from '../lightmodel/v2/types';
 
-export const LIBRARY_KEY = 'p3c-recolor.filament-library.v1';
+export const LIBRARY_KEY = KEYS.library;
 
 export type OpticsSource = 'calibration' | 'migrated' | 'builtin' | 'import';
 /**
@@ -112,14 +113,6 @@ function legacyBuiltinKeys(): Map<string, string> {
 
 const sameColor = (e: LibraryEntry, f: SetFilament) =>
   norm(e.hex) === norm(f.hex) && (e.td ?? null) === (f.td ?? null);
-
-function ls(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 export function loadLibrary(): Library {
   try {
