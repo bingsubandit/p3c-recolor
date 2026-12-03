@@ -21,6 +21,16 @@ A public, in-browser tool that recolours multicolour models (painted 3mf files a
    - Guide the user through it and adapt to their conditions: lighting, phone camera, print quality.
    - Design the print and the photo process to cancel or measure those conditions, rather than assuming ideal ones.
 
+## Principle: no band-aids
+
+Non-physical overrides exist only to cover a model limitation. If the limitation can be fixed properly, fix it and remove the override (Maia, Dec 3). Current band-aids, each to be removed once the physical model doesn't need it:
+
+- **The black patch** (`app/src/lib/lightmodel/model.ts`): in a coloured mix, black is simulated 3× stronger, with a 5% floor.
+- **The black-in-colours rule** (`app/src/lib/optimizer.ts`): by default the optimizer keeps black out of coloured mixes (`blackInColors` off, `maxBlack`).
+- **The "opaque dark" filament role** (`app/src/lib/filaments.ts`): it marks which filament the two rules above apply to.
+
+The benchmark reports scores with each band-aid on and off, so it's clear when one can go. User by-eye corrections (`corrections.ts`) are a feature, not a band-aid: they record what the user actually saw.
+
 ## Success
 
 The predicted preview is one the user can trust. Concretely:
