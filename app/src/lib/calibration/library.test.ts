@@ -22,7 +22,7 @@ const cmy = (): FilamentSet =>
   ) as FilamentSet;
 
 /** a distinctive "fitted" model for a 3-filament set */
-async function fitted(set: FilamentSet) {
+async function fitted(_set: FilamentSet) {
   const m = cloneModel(Cal.currentModel());
   m.filaments.forEach((f, i) => {
     f.mut = [3 + i, 4 + i, 5 + i];

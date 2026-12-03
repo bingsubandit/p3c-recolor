@@ -228,7 +228,7 @@ async function doApply(): Promise<void> {
     let cached: Model | null = null;
     await Cal.switchCalibration(calKey(s), {
       table: quickTable(s, p.maxMixComponents),
-      model: () => (cached ??= modelFromSet(...composeInputs(s))),
+      model: () => (cached ??= composeModel(s)),
     });
   }
   notify();
@@ -467,7 +467,8 @@ function composeInputs(
 
 /** The light model of a set from the library (stored optics where known, hex/TD defaults elsewhere). */
 export function composeModel(set: FilamentSet): Model {
-  return modelFromSet(...composeInputs(set));
+  const [filled, opts] = composeInputs(set);
+  return modelFromSet(filled, opts);
 }
 
 /**
