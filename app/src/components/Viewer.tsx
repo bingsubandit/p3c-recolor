@@ -8,6 +8,7 @@ import {
   transmissiveParams,
   type OpticsSource,
 } from '../lib/previewOptics';
+import { smoothNormals } from '../lib/smoothNormals';
 import type { ColorAssignment, LoadedModel } from '../lib/types';
 
 THREE.ColorManagement.enabled = true;
@@ -15,27 +16,6 @@ THREE.ColorManagement.enabled = true;
 export type ViewMode = 'painted' | 'predicted';
 
 const LUT_STEPS = 81; // 10..90 deg, 1 deg steps
-
-function faceAngles(positions: Float32Array): Float32Array {
-  const n = positions.length / 9;
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const o = i * 9;
-    const ux = positions[o + 3] - positions[o],
-      uy = positions[o + 4] - positions[o + 1],
-      uz = positions[o + 5] - positions[o + 2];
-    const vx = positions[o + 6] - positions[o],
-      vy = positions[o + 7] - positions[o + 1],
-      vz = positions[o + 8] - positions[o + 2];
-    const nx = uy * vz - uz * vy,
-      ny = uz * vx - ux * vz,
-      nzr = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nzr) || 1;
-    const a = (Math.acos(Math.min(1, Math.abs(nzr / len))) * 180) / Math.PI;
-    out[i] = Math.min(90, Math.max(10, a));
-  }
-  return out;
-}
 
 interface Props {
   model: LoadedModel;
@@ -114,7 +94,8 @@ export function Viewer({
     bs: THREE.Sphere;
     zMin: number;
   } | null>(null);
-  const angles = useMemo(() => faceAngles(model.positions), [model]);
+  // crease-aware smoothed vertex normals: shading and the angle-dependent colour vary smoothly over curved surfaces
+  const smooth = useMemo(() => smoothNormals(model.positions), [model]);
 
   useEffect(() => {
     const el = host.current!;
@@ -135,7 +116,7 @@ export function Viewer({
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(model.positions, 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('normal', new THREE.BufferAttribute(smooth.normals, 3));
     const ca = new THREE.BufferAttribute(
       new Float32Array(model.positions.length),
       3,
@@ -204,7 +185,7 @@ export function Viewer({
       colorAttr.current = null;
       scene.current = null;
     };
-  }, [model]);
+  }, [model, smooth]);
 
   // Materials per region: translucent recipes get a transmissive material (own geometry group, the
   // triangles are listed through an index buffer so the colour attribute keeps its order); all other
@@ -309,27 +290,27 @@ export function Viewer({
     for (let i = 0; i < states.length; i++) {
       const e = states[i] || fallback;
       const t = lut.get(e);
-      let r: number, g: number, b: number;
-      if (mode === 'predicted' && t) {
-        const k = Math.round(angles[i] - 10) * 3;
-        r = t[k];
-        g = t[k + 1];
-        b = t[k + 2];
-      } else {
-        const c =
-          rgbOf.get(e) ?? hexToLin(model.sourcePalette[e - 1] ?? '#cccccc');
-        r = c[0];
-        g = c[1];
-        b = c[2];
-      }
       const o = i * 9;
-      arr[o] = arr[o + 3] = arr[o + 6] = r;
-      arr[o + 1] = arr[o + 4] = arr[o + 7] = g;
-      arr[o + 2] = arr[o + 5] = arr[o + 8] = b;
+      if (mode === 'predicted' && t) {
+        // per corner: the LUT is sampled at the smoothed normal's angle, interpolating between steps
+        for (let c = 0; c < 3; c++) {
+          const f = Math.min(90, Math.max(10, smooth.tilt[i * 3 + c])) - 10;
+          const k0 = Math.min(LUT_STEPS - 2, Math.floor(f));
+          const w = f - k0;
+          for (let ch = 0; ch < 3; ch++)
+            arr[o + c * 3 + ch] =
+              t[k0 * 3 + ch] * (1 - w) + t[(k0 + 1) * 3 + ch] * w;
+        }
+      } else {
+        const col =
+          rgbOf.get(e) ?? hexToLin(model.sourcePalette[e - 1] ?? '#cccccc');
+        for (let c = 0; c < 3; c++)
+          for (let ch = 0; ch < 3; ch++) arr[o + c * 3 + ch] = col[ch];
+      }
     }
     ca.needsUpdate = true;
     render.current();
-  }, [model, mode, assignments, angles]);
+  }, [model, mode, assignments, smooth]);
 
   return <div className="viewer" ref={host} />;
 }
