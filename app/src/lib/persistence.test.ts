@@ -1,9 +1,9 @@
 // WS9: model families in the library, sets and calibration store; migration of v1 data.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PRESETS, type FilamentSet } from '../filaments';
-import { builtinModel } from '../filaments';
-import * as Sets from '../sets';
-import * as Cal from './store';
+import { PRESETS, type FilamentSet } from './filaments';
+import { builtinModel } from './filaments';
+import * as Sets from './sets';
+import * as Cal from './calibration/store';
 import {
   LIBRARY_KEY,
   filamentId,
@@ -14,10 +14,10 @@ import {
   sharedV2,
   upgradeLibrary,
   type Library,
-} from './library';
-import { cloneModel } from '../lightmodel/model';
-import { v1ToV2 } from '../lightmodel/v2/model';
-import type { ModelV2 } from '../lightmodel/v2/types';
+} from './calibration/library';
+import { cloneModel } from './lightmodel/model';
+import { v1ToV2 } from './lightmodel/v2/model';
+import type { ModelV2 } from './lightmodel/v2/types';
 
 const mem = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
