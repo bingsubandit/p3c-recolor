@@ -28,16 +28,22 @@ import {
 
 // WebGL is not available in jsdom: replace the three.js viewer with a stub.
 vi.mock('../../src/components/Viewer', () => ({
-  Viewer: (p: { mode: string; assignments: unknown[] }) => (
+  Viewer: (p: {
+    mode: string;
+    assignments: unknown[];
+    transparency?: boolean;
+  }) => (
     <div
       data-testid="viewer"
       data-mode={p.mode}
+      data-transparency={String(!!p.transparency)}
       data-assignments={p.assignments.length}
     />
   ),
 }));
 
 import App from '../../src/App';
+import * as Sets from '../../src/lib/sets';
 
 beforeAll(() => installNodeImageDecoder());
 let dl: ReturnType<typeof captureDownloads>;
@@ -329,4 +335,57 @@ describe('textured import', () => {
       timeout: 3000,
     });
   }, 30000);
+});
+
+describe('Show transparency toggle', () => {
+  afterEach(async () => {
+    await Sets.resetSetupForTests();
+  });
+
+  it('is off for the opaque built-in set and can be switched on', async () => {
+    const { user } = await loadPainted();
+    const box = screen.getByRole('checkbox', { name: 'Show transparency' });
+    expect(box).not.toBeChecked();
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-transparency',
+      'false',
+    );
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-transparency',
+      'true',
+    );
+  });
+
+  it('defaults to on when the filament set has a clear filament, and can be switched off', async () => {
+    await Sets.saveSet({
+      id: 'cmyk-clear',
+      name: 'CMYK + clear',
+      filaments: [
+        ['Cyan', '#0086D6', 3],
+        ['Magenta', '#EC008C', 3],
+        ['Yellow', '#F4EE2A', 3],
+        ['Black', '#111111', 0.5],
+        ['Clear', '#F4F4F4', 80],
+      ].map(([name, hex, td], i) => ({
+        slot: i + 1,
+        name: name as string,
+        hex: hex as string,
+        td: td as number,
+      })),
+    });
+    const { user } = await loadPainted();
+    const box = screen.getByRole('checkbox', { name: 'Show transparency' });
+    expect(box).toBeChecked();
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-transparency',
+      'true',
+    );
+    await user.click(box);
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-transparency',
+      'false',
+    );
+  });
 });
