@@ -35,9 +35,9 @@ export interface LayoutSpec {
 
 export const LAYOUTS: LayoutSpec[] = [
   { name: 'alternate (pin 1.1 mm)', pinLayout: 'alternate', pinw: 1.1 },
-  { name: 'pairs (pin 1.1 mm, 141.9 mm piece)', pinLayout: 'pairs', pinw: 1.1 },
+  { name: 'pairs (pin 1.1 mm)', pinLayout: 'pairs', pinw: 1.1 },
   {
-    name: 'pairs (pin 0.55 mm, 128.7 mm piece)',
+    name: 'pairs (pin 0.55 mm)',
     pinLayout: 'pairs',
     pinw: 0.55,
   },
@@ -136,7 +136,7 @@ export async function runComparison(o: {
     const plan: PlateV3Plan = cmykwPlan(0.42, {
       pinLayout: L.pinLayout,
       pinw: L.pinw,
-      unitsPerPiece: 11,
+      unitsPerPiece: 9,
     });
     for (const C of o.conditions ?? CONDITIONS) {
       const errs: number[] = [];

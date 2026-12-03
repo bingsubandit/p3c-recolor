@@ -99,7 +99,7 @@ describe('observation builder and synthetic truth agree', () => {
       });
       const { obs, dropped } = buildObservationsV3(plan, { F, T });
       expect(dropped).toEqual([]);
-      expect(obs.length).toBeGreaterThan(150);
+      expect(obs.length).toBeGreaterThan(130);
       for (const o of obs) {
         const cameras = camsOf(o.piece!);
         const s = truthSurface(plan, surfaceId(o.id), { cameras });

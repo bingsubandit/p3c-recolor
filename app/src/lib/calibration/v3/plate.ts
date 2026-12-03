@@ -40,8 +40,8 @@ import type {
 export const GEOM = {
   UW: 10.5,
   UD: 8,
-  /** Width of one pin. */
-  PINW: 1.1,
+  /** Width of one pin: a 1.1 mm white pin is translucent sideways (white TD about 5 mm), so 3.0 mm; never below 2.5. */
+  PINW: 3.0,
   /** Lower section z 1 to 5: the K and W cores side by side; the 3-wall face is z 5 to 9, the roof 9 to 13. */
   Z_K0: 1,
   Z_K1: 5,
@@ -336,15 +336,10 @@ export function planCalibrationV3(
   let recipes = sel.recipes;
   if (opts.only) {
     const only = opts.only;
-    recipes = recipes.filter(
-      (r) =>
-        r.slots.some((s) => only.includes(s)) ||
-        (r.slots.length === 1 &&
-          (r.slots[0] === sel.refK || r.slots[0] === sel.refW)),
-    );
+    recipes = recipes.filter((r) => r.slots.some((s) => only.includes(s)));
   }
-  // every piece carries its own bare solo W and solo K unit (the references of its roofs and walls), so the
-  // reference solos are taken out of the list and added to each piece; the others are dealt out in order
+  // the references are the pins, so the reference solos (the bare W and K units of the earlier plate) are left out;
+  // the other recipes are dealt out in order
   const refSlots = [...new Set([sel.refW, sel.refK])];
   const isRef = (r: Recipe) =>
     r.slots.length === 1 && refSlots.includes(r.slots[0]);
@@ -359,14 +354,10 @@ export function planCalibrationV3(
     }
     others.push(r);
   }
-  const room = Math.max(0, perPiece - refSlots.length);
+  const room = perPiece;
   const total = opts.units ?? Infinity;
-  const maxOthers = Math.min(
-    others.length,
-    MAX_ROW_PIECES * room,
-    Math.max(0, total - refSlots.length),
-  );
-  if (!others.length && !refSlots.length)
+  const maxOthers = Math.min(others.length, MAX_ROW_PIECES * room, total);
+  if (!others.length)
     throw new Error('Calibration needs at least one usable recipe');
   const dealt = others.slice(0, maxOthers);
   const nPieces = Math.max(
@@ -375,14 +366,8 @@ export function planCalibrationV3(
   );
   const chunk = Math.ceil(dealt.length / nPieces) || 0;
   const rows: Recipe[][] = [];
-  for (let p = 0; p < nPieces; p++) {
-    const own = dealt.slice(p * chunk, (p + 1) * chunk);
-    rows.push([
-      ...(refSlots.includes(sel.refW) ? [R([sel.refW, 100])] : []),
-      ...own,
-      ...(sel.refK !== sel.refW ? [R([sel.refK, 100])] : []),
-    ]);
-  }
+  for (let p = 0; p < nPieces; p++)
+    rows.push(dealt.slice(p * chunk, (p + 1) * chunk));
   const kept = rows.flat();
   if (!kept.length)
     throw new Error('Calibration needs at least one usable recipe');
