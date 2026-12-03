@@ -66,5 +66,12 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
 - **Layer height alone doesn't change a flush wall's color.** Don't add "layer height only" control columns.
 - **Every test needs a way to tell bands apart** in the photo, such as divider stripes. Insets or size steps confuse more than they help.
 - **Hand-merged 3mf files broke (Dec 3).** Splicing the TK wedge into the app's nub plate reused object ids 1 and 2. Never merge 3mf files without running `tools/check_3mf.py` on the result.
+- **Test-print design checklist (Dec 3, TK test v2 took three rounds).** Before sending a redesign, check each item:
+  - every surface type the question needs is there (vertical wall, 45° roof for banding, flat top);
+  - anything printed in the filament under test has a reason to be there (no backdrop, base or nub interior in it by accident);
+  - there's a base to handle the pieces by;
+  - each row is short enough (about 130 mm or less) to photograph close up;
+  - there's a white reference in every photo;
+  - removing a feature doesn't drop a measurement we still need.
 - **Check the slice before printing.** Two of three first-draft test files had slicing problems that only showed in the G-code.
 - **The phone pipeline matters.** Turn Live Photo and filters off. Shadows crushed by processing cost 8–11 L* on dark nubs.
