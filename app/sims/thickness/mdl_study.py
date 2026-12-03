@@ -3,7 +3,7 @@ import json, math, numpy as np, zlib
 
 C,M,Y,K,W=0,1,2,3,4
 FN='CMYKW'
-J=json.load(open('/home/claude/fs-app/app/src/assets/model_cone.json'))
+J=json.load(open(__import__('pathlib').Path(__file__).resolve().parents[2]/'src/assets/model_cone.json'))
 # ---- parameters ----
 PN=[f'lmu_{FN[f]}{"rgb"[c]}' for f in range(5) for c in range(3)]+[f'lalb_{FN[f]}{"rgb"[c]}' for f in range(5) for c in range(3)]
 PN+=[f'g_{FN[f]}' for f in range(5)]+['Ri','Rb','dK','hW','hC','dC']
