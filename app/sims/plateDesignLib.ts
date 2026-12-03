@@ -2,19 +2,39 @@
 // filters that model removed features, truths with black-model terms, and the held-out recipe set.
 // Nothing here touches the plate generator or the app: plans are assembled from the generator's own CMYKW plan.
 import type { Recipe } from '../src/lib/types';
-import type { ObservationV2, PieceSpec, PlateV3Plan, UnitSpec } from '../src/lib/calibration/v3/types';
+import type {
+  ObservationV2,
+  PieceSpec,
+  PlateV3Plan,
+  UnitSpec,
+} from '../src/lib/calibration/v3/types';
 import { PIECE_PITCH_Y } from '../src/lib/calibration/v3/mesh';
 import { GEOM, recipeLabel } from '../src/lib/calibration/v3/plate';
 import { pinsPerGap } from '../src/lib/calibration/v3/pins';
 import { backingFor } from '../src/lib/lightmodel/v2/backing';
 import { cloneModelV2 } from '../src/lib/lightmodel/v2/model';
-import type { ModelV2, ObsGeometry, PrintGeometry, RecipeRef } from '../src/lib/lightmodel/v2/types';
-import { anchorWhite, cmykwPlan, drawTruth, gauss, rng } from '../tests/helpers/simObsV3';
+import type {
+  ModelV2,
+  ObsGeometry,
+  PrintGeometry,
+  RecipeRef,
+} from '../src/lib/lightmodel/v2/types';
+import {
+  anchorWhite,
+  cmykwPlan,
+  drawTruth,
+  gauss,
+  rng,
+} from '../tests/helpers/simObsV3';
 
 export type Design = 'a' | 'b' | "b'" | 'c' | 'd' | "e'" | 'f';
 export const DESIGNS: Design[] = ['a', 'b', "b'", 'c', 'd', "e'", 'f'];
 
-const C = 1, M = 2, Y = 3, K = 4, W = 5;
+const C = 1,
+  M = 2,
+  Y = 3,
+  K = 4,
+  W = 5;
 type Parts = [number, number][];
 const R = (...p: Parts): Recipe => {
   const s = [...p].sort((a, b) => a[0] - b[0]);
@@ -23,13 +43,33 @@ const R = (...p: Parts): Recipe => {
 
 /** Recipes of design e' (researcher's list), in plate order: 3 solos, 9 K mixes, 6 tints, 9 CMY mixes = 27. */
 export const E_RECIPES: Recipe[] = [
-  R([C, 100]), R([M, 100]), R([Y, 100]),
-  R([C, 95], [K, 5]), R([M, 95], [K, 5]), R([Y, 95], [K, 5]), R([M, 80], [K, 20]), R([Y, 80], [K, 20]),
-  R([K, 10], [W, 90]), R([K, 40], [W, 60]), R([C, 40], [K, 10], [W, 50]), R([M, 45], [Y, 45], [K, 10]),
-  R([Y, 50], [W, 50]), R([Y, 15], [W, 85]), R([C, 20], [W, 80]), R([M, 5], [W, 95]),
-  R([M, 40], [Y, 10], [W, 50]), R([C, 25], [Y, 25], [W, 50]),
-  R([C, 25], [M, 75]), R([C, 75], [M, 25]), R([C, 50], [Y, 50]), R([C, 25], [Y, 75]), R([M, 50], [Y, 50]),
-  R([M, 25], [Y, 75]), R([C, 25], [M, 25], [Y, 50]), R([C, 20], [M, 60], [Y, 20]), R([C, 35], [M, 35], [Y, 30]),
+  R([C, 100]),
+  R([M, 100]),
+  R([Y, 100]),
+  R([C, 95], [K, 5]),
+  R([M, 95], [K, 5]),
+  R([Y, 95], [K, 5]),
+  R([M, 80], [K, 20]),
+  R([Y, 80], [K, 20]),
+  R([K, 10], [W, 90]),
+  R([K, 40], [W, 60]),
+  R([C, 40], [K, 10], [W, 50]),
+  R([M, 45], [Y, 45], [K, 10]),
+  R([Y, 50], [W, 50]),
+  R([Y, 15], [W, 85]),
+  R([C, 20], [W, 80]),
+  R([M, 5], [W, 95]),
+  R([M, 40], [Y, 10], [W, 50]),
+  R([C, 25], [Y, 25], [W, 50]),
+  R([C, 25], [M, 75]),
+  R([C, 75], [M, 25]),
+  R([C, 50], [Y, 50]),
+  R([C, 25], [Y, 75]),
+  R([M, 50], [Y, 50]),
+  R([M, 25], [Y, 75]),
+  R([C, 25], [M, 25], [Y, 50]),
+  R([C, 20], [M, 60], [Y, 20]),
+  R([C, 35], [M, 35], [Y, 30]),
 ];
 
 /** The plate's recipe units (from the generator's CMYKW plan). */
@@ -39,7 +79,10 @@ const currentUnits = (): Recipe[] => cmykwPlan().units.map((u) => u.recipe);
 export function designRecipes(d: Design): Recipe[] {
   if (d === "e'") return E_RECIPES;
   const cur = currentUnits();
-  if (d === 'f') return cur.map((r) => (recipeLabel(r) === 'C80K20' ? R([Y, 30], [W, 70]) : r));
+  if (d === 'f')
+    return cur.map((r) =>
+      recipeLabel(r) === 'C80K20' ? R([Y, 30], [W, 70]) : r,
+    );
   return cur;
 }
 
@@ -67,7 +110,15 @@ export function designPlan(d: Design): PlateV3Plan {
     rs.forEach((r, j) => {
       const i = units.length;
       idx.push(i);
-      units.push({ index: i, label: recipeLabel(r), recipe: r, slot: i + 1, x0: rx0 + gapW + j * g0.pitch, y0: by0 + 6, piece: p });
+      units.push({
+        index: i,
+        label: recipeLabel(r),
+        recipe: r,
+        slot: i + 1,
+        x0: rx0 + gapW + j * g0.pitch,
+        y0: by0 + 6,
+        piece: p,
+      });
     });
     pieces.push({
       id: String.fromCharCode(65 + p),
@@ -76,11 +127,24 @@ export function designPlan(d: Design): PlateV3Plan {
       pinFirst,
       pinCount: (rs.length + 1) * ppg,
       photos: ['F', 'T'],
-      base: { x0: rx0 - GEOM.BASE_MARGIN, x1: rx0 + rowL + GEOM.BASE_MARGIN, y0: by0, y1: by0 + GEOM.BASE_D },
+      base: {
+        x0: rx0 - GEOM.BASE_MARGIN,
+        x1: rx0 + rowL + GEOM.BASE_MARGIN,
+        y0: by0,
+        y1: by0 + GEOM.BASE_D,
+      },
     });
     pinFirst += (rs.length + 1) * ppg;
   }
-  pieces.push({ id: String.fromCharCode(65 + nPieces), kind: 'wedge', units: [], pinFirst, pinCount: 0, photos: ['T'], base: g0.stripBase });
+  pieces.push({
+    id: String.fromCharCode(65 + nPieces),
+    kind: 'wedge',
+    units: [],
+    pinFirst,
+    pinCount: 0,
+    photos: ['T'],
+    base: g0.stripBase,
+  });
   return { ...base, units, pieces, geometry };
 }
 
@@ -144,33 +208,53 @@ export function makeTruth(prior: ModelV2, t: number): ModelV2 {
 }
 
 const key = (r: RecipeRef): string => {
-  const o = r.comps.map((c, i) => [c, Math.round(r.ratios[i] * 100)] as const).sort((a, b) => a[0] - b[0]);
+  const o = r.comps
+    .map((c, i) => [c, Math.round(r.ratios[i] * 100)] as const)
+    .sort((a, b) => a[0] - b[0]);
   return o.map(([c, p]) => `${c}:${p}`).join(',');
 };
 
 /** Held-out recipes: 200 on a 5 % grid, at most 3 components, none in any design: 120 random, 40 pastels, 40 darks. */
-export function heldOutRecipes(): { recipe: RecipeRef; cls: 'random' | 'pastel' | 'dark' }[] {
+export function heldOutRecipes(): {
+  recipe: RecipeRef;
+  cls: 'random' | 'pastel' | 'dark';
+}[] {
   const excl = new Set<string>();
   for (const d of DESIGNS)
-    for (const r of designRecipes(d)) excl.add(key({ comps: r.slots.map((s) => s - 1), ratios: r.ratios }));
+    for (const r of designRecipes(d))
+      excl.add(key({ comps: r.slots.map((s) => s - 1), ratios: r.ratios }));
   const grid: RecipeRef[] = [];
   const idx = [0, 1, 2, 3, 4];
   for (let a = 0; a < 5; a++)
     for (let b = a + 1; b < 5; b++) {
-      for (let p = 1; p < 20; p++) grid.push({ comps: [a, b], ratios: [p / 20, 1 - p / 20] });
+      for (let p = 1; p < 20; p++)
+        grid.push({ comps: [a, b], ratios: [p / 20, 1 - p / 20] });
       for (let c = b + 1; c < 5; c++)
         for (let p = 1; p < 19; p++)
-          for (let q = 1; q < 20 - p; q++) grid.push({ comps: [a, b, c], ratios: [p / 20, q / 20, (20 - p - q) / 20] });
+          for (let q = 1; q < 20 - p; q++)
+            grid.push({
+              comps: [a, b, c],
+              ratios: [p / 20, q / 20, (20 - p - q) / 20],
+            });
     }
   void idx;
   const frac = (r: RecipeRef, c: number) => r.ratios[r.comps.indexOf(c)] ?? 0;
   const pool = grid.filter((r) => !excl.has(key(r)));
-  const pastel = pool.filter((r) => frac(r, 4) >= 0.6 - 1e-9 && frac(r, 3) <= 0.1 + 1e-9 && r.comps.some((c) => c < 3));
+  const pastel = pool.filter(
+    (r) =>
+      frac(r, 4) >= 0.6 - 1e-9 &&
+      frac(r, 3) <= 0.1 + 1e-9 &&
+      r.comps.some((c) => c < 3),
+  );
   const dark = pool.filter((r) => frac(r, 3) >= 0.25 - 1e-9);
   const rand = rng(777);
   const used = new Set<string>();
   const out: { recipe: RecipeRef; cls: 'random' | 'pastel' | 'dark' }[] = [];
-  const draw = (from: RecipeRef[], n: number, cls: 'random' | 'pastel' | 'dark') => {
+  const draw = (
+    from: RecipeRef[],
+    n: number,
+    cls: 'random' | 'pastel' | 'dark',
+  ) => {
     let got = 0;
     while (got < n) {
       const r = from[Math.floor(rand() * from.length)];
@@ -198,9 +282,32 @@ export const SCORE_PRINT: PrintGeometry = {
 };
 
 /** Wall (3 loops over infill) and top (5 layers over infill) geometries of a recipe. */
-export function scoreGeometries(m: ModelV2, recipe: RecipeRef): { kind: 'wall' | 'top'; geometry: ObsGeometry }[] {
+export function scoreGeometries(
+  m: ModelV2,
+  recipe: RecipeRef,
+): { kind: 'wall' | 'top'; geometry: ObsGeometry }[] {
   return [
-    { kind: 'wall', geometry: { mode: 'face', theta: 90, psi: 0, depth: 3 * 0.42, layer: 0.2, backing: backingFor(SCORE_PRINT, 'wall', recipe, m.interior) } },
-    { kind: 'top', geometry: { mode: 'top', theta: 0, psi: 0, depth: 5 * 0.2, layer: 0.2, backing: backingFor(SCORE_PRINT, 'top', recipe, m.interior) } },
+    {
+      kind: 'wall',
+      geometry: {
+        mode: 'face',
+        theta: 90,
+        psi: 0,
+        depth: 3 * 0.42,
+        layer: 0.2,
+        backing: backingFor(SCORE_PRINT, 'wall', recipe, m.interior),
+      },
+    },
+    {
+      kind: 'top',
+      geometry: {
+        mode: 'top',
+        theta: 0,
+        psi: 0,
+        depth: 5 * 0.2,
+        layer: 0.2,
+        backing: backingFor(SCORE_PRINT, 'top', recipe, m.interior),
+      },
+    },
   ];
 }
