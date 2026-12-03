@@ -1,0 +1,206 @@
+// Contracts for the v2 light model (WS0). Types only: no runtime code lives here.
+// Consumed by lightmodel/v2/* (kernel, materials, backings, predict), calibration/v3/* and calibration/fitv2/*.
+import type { RGB } from '../../color';
+
+/** 0-based filament index into ModelV2.filaments. */
+export type MaterialRef = number;
+
+/** A recipe over 0-based filament indices; ratios sum to 1. */
+export interface RecipeRef {
+  comps: number[];
+  ratios: number[];
+}
+
+/** What lies behind a recipe region, along the depth axis. */
+export type Backing =
+  /** Legacy mirror. `r` undefined means ModelV2.interior.rback. */
+  | { kind: 'mirror'; r?: number }
+  /** Nothing behind: photons that reach it leave. */
+  | { kind: 'escape' }
+  /** Paper or bed under a top-down slab. */
+  | { kind: 'lambert'; r: number }
+  /** A solid slab of one material (K or W core, base). */
+  | { kind: 'solid'; material: MaterialRef; thickness: number; then: Backing }
+  /** Free-flight gap, then a far wall (its own recipe and depth), then `then`. */
+  | {
+      kind: 'cavity';
+      gap: number;
+      farWall: { recipe: RecipeRef; depth: number };
+      then: Backing;
+    }
+  /** Homogenised infill: mu_t_eff = density * mu_t, same albedo and g. Experimental until WS14. */
+  | {
+      kind: 'infill';
+      density: number;
+      recipe: RecipeRef;
+      thickness: number;
+      then: Backing;
+    };
+
+/** Skin columns: K core below zSplit (mm), W core above. */
+export interface ZCore {
+  zSplit: number;
+  below: Backing;
+  above: Backing;
+}
+
+/** Window restricting where photons enter, in z (faces) or x relative to a lateral K|W boundary (tops). */
+export type ObsWindow =
+  | { z0: number; z1: number }
+  | {
+      x0: number;
+      x1: number;
+      xEdge: number;
+      left: Backing;
+      right: Backing;
+    };
+
+/** Describes one predicted surface. Shared by the kernel, plate layout, observation builder and bake. */
+export interface ObsGeometry {
+  /** 'transmit' counts bottom escapes (optional backlit photo B). */
+  mode: 'face' | 'top' | 'transmit';
+  /** Face angle to horizontal: 90 wall, 45 roof, 0 flat (mode 'top' implies 0). */
+  theta: number;
+  /** Camera tilt from the face normal, degrees, in the cross-section plane. Yaw is ignored. */
+  psi: number;
+  /** Recipe thickness, mm (skin 0.42*n, wall loops*lineWidth, top shell, wedge t). */
+  depth: number;
+  /** Layer height, mm. */
+  layer: number;
+  backing: Backing | ZCore;
+  window?: ObsWindow;
+}
+
+export type BlackModel = 'patch' | 'physical';
+
+/** Dose and dispersal terms of the physical black model (mm per layer visit; dispersal fractions). */
+export interface BlackParams {
+  dK: number;
+  dC: number;
+  hW: number;
+  hC: number;
+}
+
+export interface FilamentOpticsV2 {
+  mut: RGB;
+  alb: RGB;
+  /** Henyey-Greenstein asymmetry; undefined means 0. */
+  g?: number;
+}
+
+export type InteriorModel =
+  | { kind: 'mirror'; rback: number }
+  /** Physical backings (wall loops, cavity or infill, far wall, whatever lies beyond). */
+  | { kind: 'cavity' };
+
+export interface ModelV2 {
+  family: 'v2';
+  filaments: FilamentOpticsV2[];
+  ri: number;
+  interior: InteriorModel;
+  /** Defaults for table bakes. */
+  layer: number;
+  /** Wall depth: wall loops * lineWidth, mm. */
+  depth: number;
+  blackModel: BlackModel;
+  /** Present only with blackModel 'physical'. */
+  black?: BlackParams;
+  measuredBase?: RGB[];
+  /** 0-based dark / white filament indices (roles). */
+  dark?: number[];
+  white?: number[];
+  /** Estimator photon count. */
+  photons?: number;
+}
+
+/** Print settings that affect colour for translucent filaments (WS4 backingFor, WS10). */
+export interface PrintGeometry {
+  wallLoops: number;
+  lineWidth: number;
+  infillDensity: number;
+  topShellLayers: number;
+  bottomShellLayers: number;
+  layer: number;
+  partThickness?: number;
+}
+
+/**
+ * Parameter key for gradients: 'mut:<filament>', 'alb:<filament>', 'g:<filament>', 'ri', 'rback',
+ * 'dK', 'dC', 'hW', 'hC'. Per channel, since mut and alb are per channel.
+ */
+export type ParamKey = string;
+
+/** Sparse derivative of one channel's value: param key -> d value / d param. */
+export type GradTally = Record<ParamKey, number>;
+
+/** Value per channel, plus optional per-channel gradients (same channel order as `value`). */
+export interface Prediction {
+  value: RGB;
+  grad?: [GradTally, GradTally, GradTally];
+}
+
+/** One channel's materials for the kernel; index = material id. */
+export interface KernelMaterials {
+  mut: Float64Array;
+  alb: Float64Array;
+  g: Float64Array;
+}
+
+/** Sub-layer stack, bottom to top; zend is the upper z of each sub-layer. */
+export interface KernelStack {
+  mat: Int32Array;
+  zend: Float64Array;
+}
+
+export interface KernelGradFlags {
+  mut: boolean;
+  alb: boolean;
+  g: boolean;
+  ri: boolean;
+  rback: boolean;
+}
+
+export interface KernelInput {
+  /** Resolved: backings reference kernel material indices. */
+  geometry: ObsGeometry;
+  stack: KernelStack;
+  materials: KernelMaterials;
+  ri: number;
+  photons: number;
+  seed: number;
+  grad?: KernelGradFlags;
+}
+
+export interface KernelOutput {
+  value: number;
+  dMut?: Float64Array;
+  dAlb?: Float64Array;
+  dG?: Float64Array;
+  dRi?: number;
+  dRback?: number;
+  /** Photon steps, for the work counter. */
+  steps: number;
+}
+
+/**
+ * For each virtual (dispersed) material index: its linear dependence on base materials,
+ * so kernel gradients can be chain-ruled back to base mu_t, albedo and g.
+ */
+export type DerivedMap = Record<
+  number,
+  { base: MaterialRef; weight: number }[]
+>;
+
+/** Shared terms stored per family in the library (WS9). */
+export interface SharedTermsV2 {
+  ri: number;
+  interior: InteriorModel;
+  blackModel: BlackModel;
+  black?: BlackParams;
+  layer: number;
+  depth: number;
+  /** ISO timestamp. */
+  fittedAt: string;
+  plate: 'v3';
+  photos: { raw: boolean }[];
+}
