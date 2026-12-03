@@ -16,7 +16,7 @@ Question (Maia): today each recipe is seen on its vertical faces only as a 0.42 
    - **Normal filaments (opaque, or translucent like today's C/M/Y):** every candidate section lowers the linearised prediction sd by 8–22%. Re-photographing the features already on the plate (same number of extra observations) lowers it by 7–14%. So almost all of the gain is just more data. The thickness itself adds 0–3 percentage points:
      - 2-loop skins: −16%, against −14% for repeating the 0.42 mm skins.
      - 1-loop wall: −8%, against −7% for repeating the 3-loop wall.
-   - One full nonlinear fit agrees: held-out median ΔE00 was 1.96 for the current unit and 2.01 with 2-loop skins.
+   - The nonlinear fits agree (GitHub reruns, 3 truths per set, §10): mean held-out median ΔE00 on S was 1.90 for the current unit, 1.81 with 2-loop skins, 1.80 for the repeat control and 1.78 with a 1-loop wall. All differences are inside the truth-to-truth spread (0.15–0.9 within a design).
    - Each 4 mm section costs about **+0.45–0.8 h and +6–14 g** on a 1.7 h, 42 g plate.
    - The only thickness-specific signal is for **black-in-colour dispersal**: 2-loop skins raise λ(hC) from 628 to 1180, against 772 for the repeat control. If a later fit leaves hC open, 2-loop skins are the variant to add (+0.47 h, +14 g).
 2. **Very clear filaments (μt ≲ 1/mm, e.g. SUNLU translucent black at μt ≈ 0.43/mm): this is where thickness matters, and it belongs on an optional add-on plate.**
@@ -180,9 +180,9 @@ Reading:
 - **Thick features (2.5 mm, solid)** help translucent-black K+W targets more than the thin ones: 1.13 → 0.89 / 0.96 against 0.96 for the repeat control. For S they add nothing specific.
 - **Absolute level.** All predictive sds are about 1 Lab (about 0.6 ΔE00). With the tone curve known, the plate's statistical uncertainty is already below the structural and camera errors seen in real data (tk-blind-test: 4–10 ΔE00).
 
-### Nonlinear check (1 truth per set)
+### Nonlinear check
 
-The runs were stopped when the dev machine became overloaded (§8). Held-out ΔE00 median / p90:
+**Update Dec 3: 3 truths per design were run on GitHub (§10).** The table below is the original single-truth local run (truth 1, with the category breakdown); the three-truth summary is in §10 and supersedes its "noisy" caveat. Held-out ΔE00 median / p90, truth 1, local:
 
 | Set | Design | all | 1–2 loops | 4–6 loops | infill | solid | thin fin | black-in-colour | K+W |
 |---|---|---|---|---|---|---|---|---|---|
@@ -194,7 +194,7 @@ The runs were stopped when the dev machine became overloaded (§8). Held-out ΔE
 | TK | +2.5 mm skins +solid (main) | 3.06 / 5.57 | 2.57 | 2.93 | 3.52 | 3.34 | 3.69 | 2.81 | 3.60 |
 | TK | add-on D (full) | 2.13 / 4.00 | 2.04 | 2.06 | 2.29 | 2.23 | 2.29 | 1.99 | 2.48 |
 
-- With one truth, the medians are noisy by ±0.3–0.5 (study §3.4).
+- With one truth, the medians are noisy by ±0.3–0.5 (study §3.4). The 3-truth reruns confirm it (§10): per-truth medians of one design range up to 1.9 ΔE00.
 - None of the richer designs beat V0 here. The two thick-feature designs ended at the same χ²/obs as V0 (about 1.5, not fully converged), but with larger errors in *g* (*g*_C −0.4 to −0.5, *g*_K −0.45).
 - Thick, translucent features are the most nonlinear observations. With a 7-iteration Broyden fit started from the base-point Jacobian, they **add valleys faster than they add information**.
 - Practical consequence: if thick or clear features are added anywhere, the app's fit (WS7) needs re-linearisation (fresh MC Jacobians) and more iterations for them. Otherwise they can hurt.
@@ -290,7 +290,7 @@ Rule of thumb:
 
   The add-on's wide clear tiles, solid sections and clear mixes are the observations that test those. A thickness series on the opaque main plate does not.
 
-**Very translucent CMY (TT):** the full-plate Jacobian for this set was stopped before it finished (§8). From §3–4, the main plate's 0.42 mm skin and ≤ 1.6 mm wedge are **degenerate** for μt ≈ 0.4/mm absorbing channels (correlation 0.98). A user with such C, M or Y should get the same add-on, built around that filament: solo and 50% mixes, 2.5 mm skins, solid section, thick wedge to 10 mm.
+**Very translucent CMY (TT):** the full-plate Jacobian for this set is not analysed yet (§8, §10). From §3–4, the main plate's 0.42 mm skin and ≤ 1.6 mm wedge are **degenerate** for μt ≈ 0.4/mm absorbing channels (correlation 0.98). A user with such C, M or Y should get the same add-on, built around that filament: solo and 50% mixes, 2.5 mm skins, solid section, thick wedge to 10 mm.
 
 **Detection on the main plate (no tick box needed).**
 
@@ -347,16 +347,8 @@ A 1-loop wall could share height with the 3-loop wall as two half-width towers (
 ## 8. Caveats and what was not done
 
 - **One base point per set, and linearised.** Absolute numbers will move; the ranking against the repeat controls is the robust part.
-- **Nonlinear runs.**
-  - One truth per design only (S: V0 and +2-loop; TK: V0, +2.5 mm skins + solid, add-on D). The repeat-control and 1-loop nonlinear runs were not done.
-  - The local runs were stopped on request (dev machine overloaded).
-  - Moving them to the GitHub sim workflow needed a push to a `sim/thickness` branch. That push was refused by the permission system because this task was scoped to no repo changes, so it is not done.
-  - `gh_run.py` in the scripts folder is the ready entry point:
-    ```
-    JOB=sim SET=TK TRUTHS=1,2,3 DESIGNS=V0,REP042,SK252SOL,ADDD
-    JOB=jac SET=TT WT_LIGHT=1
-    ```
-- **The TT (very clear CMY) full-plate Jacobian was stopped before it finished.** TT conclusions rest on the two-parameter thickness analysis (§4) and the contrast table (§3).
+- **Nonlinear runs.** Done on GitHub (workflow run 47163111824, branch `sim/thickness`): S and TK, designs V0, repeat control, 1-loop wall, and 2-loop skins (S) or 2.5 mm skins + solid and add-on D (TK), truths 1–3 (§10). Not run: S with 2.5 mm skins + solid or add-on D; TK with 2-loop skins; the 3-loop-skin, solid-only, BOTH and add-on C/E designs; any TT fit. The category breakdown (1–2 loops, K+W, ...) exists only for the local truth-1 runs, because the artifacts holding the per-case errors could not be downloaded (§10).
+- **The TT (very clear CMY) full-plate Jacobian** was rerun on GitHub (job succeeded, 12 min) but its artifact `jac_TT.pkl` could not be downloaded in this session (proxy denies the artifact blob host), so the linear TT analysis is **still not done**. TT conclusions rest on the two-parameter thickness analysis (§4) and the contrast table (§3).
 - The study's 1D geometry ignores lateral bleed in 5.25 mm columns and lateral transport in clear slabs. The latter is the TK blind test's main misfit and favours wide add-on tiles (≥ 10 mm backing patches) over narrow ones.
 - Infill targets use the app's homogenised-infill assumption, which no v3 or variant feature tests (WS14).
 - The camera tone curve is assumed known (RAW or ladder). With free γ, every design stalls at 1.6–2.5 ΔE00 (design study §3.4), and none of this matters.
@@ -369,9 +361,74 @@ A 1-loop wall could share height with the 3-loop wall as two half-width towers (
   - `kern.py`: fixed kernel (from `tools/kernel_ref.py`) + cavT + 90° fast path;
   - `mdl_study.py`, `wm.py`: model and spec wrapper;
   - `feats2.py`: features and targets.
-- **Jacobians:** `jac2.py` → `jac_S.pkl`, `jac_TK.pkl`.
+- **Jacobians:** `jac2.py` → `jac_S.pkl`, `jac_TK.pkl` (`jac_TT.pkl` not retrieved, §10).
+- **GitHub reruns (§10):** `sim3_gh.log`, `sim3_merged_rows.json`, `gh_timing.md`, `gh_jobs.json`.
 - **Linear analysis:** `fis2.py`, `designs.py`, `an2.py` → `an2_*.txt` / `.json`; `solosd.py`; `detect.py`.
 - **Hiding contrast and thickness pairs:** `sat.py`, `sat_an.py` → `sat.pkl`, `sat_an.txt`.
 - **Nonlinear fits:** `sim3.py`, `runsim3.py`, `gh_run.py` → `sim3_*.jsonl` / `.log`.
 - **Cost:** `cost2.py`.
 - **Majorant check:** `mutest.py`.
+
+## 10. GitHub reruns (Dec 3)
+
+Workflow `sim.yml`, label `thickness`, branch `sim/thickness`, run 47163111824, 11 jobs (10 nonlinear, 1 Jacobian), all succeeded, 17:30–17:52Z. Entry point `gh_run.py`. Truth-1 lines for TK V0, TK 2.5 mm skins + solid, TK add-on D and S 2-loop skins are the earlier local ones; S V0 truth 1 was rerun on GitHub (GitHub 1.85 / 4.68, local 1.96 / 4.71 for the same truth, so a rerun is not bit-identical; the GitHub value is used).
+
+**Data caveat.** The artifact blob host is blocked in this session (403 from the agent proxy), so the per-case jsonl files were not available. Numbers below come from each job's console log (median and p90 to 2 decimals, seconds, no category breakdown). Files: `sim3_gh.log`, `sim3_merged_rows.json`.
+
+### Held-out ΔE00, median / p90 per truth, then mean and range over truths 1–3
+
+| Set | Design | obs | truth 1 | truth 2 | truth 3 | mean median (range) | mean p90 (range) | uncalibrated median |
+|---|---|---|---|---|---|---|---|---|
+| S | V0 | 148 | 1.85 / 4.68 | 1.85 / 4.60 | 2.00 / 6.33 | **1.90** (1.85–2.00) | **5.20** (4.60–6.33) | 6.90 |
+| S | repeat 0.42 skins (control) | 184 | 2.05 / 4.57 | 1.38 / 3.52 | 1.98 / 5.38 | 1.80 (1.38–2.05) | 4.49 (3.52–5.38) | 6.90 |
+| S | +2-loop skins | 184 | 2.01 / 5.29 | 1.57 / 3.91 | 1.86 / 7.44 | 1.81 (1.57–2.01) | 5.55 (3.91–7.44) | 6.90 |
+| S | +1-loop wall | 168 | 2.28 / 7.48 | 1.49 / 3.88 | 1.57 / 4.16 | 1.78 (1.49–2.28) | 5.17 (3.88–7.48) | 6.90 |
+| TK | V0 | 160 | 1.74 / 3.52 | 1.13 / 2.50 | 1.79 / 3.53 | **1.55** (1.13–1.79) | **3.18** (2.50–3.53) | 6.30 |
+| TK | repeat 0.42 skins (control) | 200 | 1.47 / 3.85 | 1.58 / 2.93 | 2.31 / 5.34 | 1.79 (1.47–2.31) | 4.04 (2.93–5.34) | 6.30 |
+| TK | +1-loop wall | 180 | 1.28 / 2.91 | 1.34 / 3.49 | 2.18 / 4.74 | 1.60 (1.28–2.18) | 3.71 (2.91–4.74) | 6.30 |
+| TK | +2.5 mm skins +solid | 220 | 3.06 / 5.57 | 1.16 / 2.23 | 2.05 / 4.93 | 2.09 (1.16–3.06) | 4.24 (2.23–5.57) | 6.30 |
+| TK | add-on D (full) | 272 | 2.13 / 4.00 | 1.14 / 2.38 | 2.20 / 5.53 | 1.82 (1.14–2.20) | 3.97 (2.38–5.53) | 6.30 |
+
+Reading:
+
+- **No thickness variant beats V0 by more than the truth-to-truth spread.** On S the four designs have mean medians 1.78–1.90 (spread within a design up to 0.9). On TK, V0 is the best (1.55), the 1-loop wall ties it (1.60), the repeat control is at 1.79, add-on D at 1.82 and the thick-on-every-unit design worst at 2.09. The p90 of 2.5 mm skins + solid and add-on D is worse than V0 on every truth except truth 2.
+- **Repeats do as well as new thicknesses** (control 1.80 on S, 1.79 on TK), as the linear analysis said.
+- **The linear gain of 15–25% is not realised by this fit**, as §2 suspected with one truth. This is a statement about the 7-iteration Broyden fit started from the base-point Jacobian, not about the information content.
+- The nonlinear data do not test the K+W claim for add-on D (no category breakdown from the logs), so the add-on recommendation rests on the linear study and the TK blind-test structure argument, unchanged.
+
+### TT (very clear CMY) Jacobian
+
+The Jacobian job succeeded (732 specs, 44742 tasks, 709 s) but `jac_TT.pkl` is in the blocked artifact store. The linear TT analysis (`an2.py` on TT) and the check of the add-on recommendation for TT are **not done**. To finish: allow the host `productionresultssa1.blob.core.windows.net` for the session, or run the job again on the dev box.
+
+### Timing: GitHub (hosted runner) vs local (4-core box at load about 15)
+
+Seconds. Wall = jobs API `completed_at − started_at`. Setup = checkout, Python and pip install (before the run step). In-run overhead = run step minus design fits (import, JIT, un-fitted truth evaluation, about 60 s per truth). Tail = artifact upload and cleanup. Fits = sum of the in-script seconds per design.
+
+| Job | Wall | Setup | In-run overhead | Fits | Tail | Fit seconds per design and truth | Local (truth 1) |
+|---|---|---|---|---|---|---|---|
+| jac SET=TT WT_LIGHT=1 | 730 | 17 | 709 | 0 | 4 |  | - |
+
+| sim SET=S DESIGNS=C1 TRUTHS=1,2,3 | 596 | 26 | 133 | 433 | 4 | +1-loop wall t1 134 s, +1-loop wall t2 129 s, +1-loop wall t3 170 s | - |
+
+| sim SET=S DESIGNS=REP042 TRUTHS=1,2,3 | 806 | 21 | 186 | 595 | 4 | control: t1 186 s, control: t2 174 s, control: t3 235 s | - |
+
+| sim SET=S DESIGNS=SK084 TRUTHS=2,3 | 656 | 20 | 130 | 503 | 3 | +2-loop skin t2 215 s, +2-loop skin t3 288 s | - |
+
+| sim SET=S DESIGNS=V0 TRUTHS=1 | 284 | 20 | 63 | 197 | 4 | V0 t1 197 s | V0 current t1 476 s |
+
+| sim SET=S DESIGNS=V0 TRUTHS=2,3 | 641 | 21 | 151 | 464 | 5 | V0 t2 204 s, V0 t3 260 s | - |
+
+| sim SET=TK DESIGNS=ADDD TRUTHS=2,3 | 1304 | 22 | 211 | 1066 | 5 | D t2 529 s, D t3 537 s | - |
+
+| sim SET=TK DESIGNS=C1 TRUTHS=1,2,3 | 789 | 17 | 183 | 584 | 5 | +1-loop wall t1 200 s, +1-loop wall t2 185 s, +1-loop wall t3 199 s | - |
+
+| sim SET=TK DESIGNS=REP042 TRUTHS=1,2,3 | 1170 | 22 | 270 | 874 | 4 | control: t1 306 s, control: t2 279 s, control: t3 289 s | - |
+
+| sim SET=TK DESIGNS=SK252SOL TRUTHS=2,3 | 987 | 20 | 180 | 783 | 4 | +2.5 mm skin t2 375 s, +2.5 mm skin t3 408 s | - |
+
+| sim SET=TK DESIGNS=V0 TRUTHS=2,3 | 792 | 31 | 180 | 576 | 5 | V0 t2 287 s, V0 t3 289 s | - |
+
+
+- Jacobian job: 730 s wall, of which 709 s in the run step (no sub-timings printed).
+- Same design, GitHub against local (different truths, so indicative): S V0 197 / 204 / 260 vs local 476 (2.4×); S 2-loop skins 215 / 288 vs 654 (2.3–3.0×); TK V0 287 / 289 vs 1222 (4.2×); TK 2.5 mm skins + solid 375 / 408 vs 1228 (3.0–3.3×); TK add-on D 529 / 537 vs 1083 (2.0×). The local box was heavily loaded, so these are best cases for GitHub.
+- Setup is 17–31 s per job and the tail 3–5 s, so overhead outside the fits is mainly the per-truth un-fitted evaluation, not the runner. The slowest job (TK add-on D, 2 truths) took 1304 s wall, i.e. all 11 jobs in parallel finished in 22 min, against 6075 s (1.7 h) of fit time alone if run one after another.

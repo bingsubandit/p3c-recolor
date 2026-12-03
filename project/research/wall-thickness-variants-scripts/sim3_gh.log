@@ -1,0 +1,23 @@
+S 1 +1-loop wall/cavity 168 med 2.28 p90 7.48 nofit 6.60 134 s
+S 1 V0 current 148 med 1.85 p90 4.68 nofit 6.60 197 s
+S 1 control: repeat 0.42 skins 184 med 2.05 p90 4.57 nofit 6.60 186 s
+S 2 +1-loop wall/cavity 168 med 1.49 p90 3.88 nofit 7.54 129 s
+S 2 +2-loop skins K/W 184 med 1.57 p90 3.91 nofit 7.54 215 s
+S 2 V0 current 148 med 1.85 p90 4.60 nofit 7.54 204 s
+S 2 control: repeat 0.42 skins 184 med 1.38 p90 3.52 nofit 7.54 174 s
+S 3 +1-loop wall/cavity 168 med 1.57 p90 4.16 nofit 6.57 170 s
+S 3 +2-loop skins K/W 184 med 1.86 p90 7.44 nofit 6.57 288 s
+S 3 V0 current 148 med 2.00 p90 6.33 nofit 6.57 260 s
+S 3 control: repeat 0.42 skins 184 med 1.98 p90 5.38 nofit 6.57 235 s
+TK 1 +1-loop wall/cavity 180 med 1.28 p90 2.91 nofit 5.09 200 s
+TK 1 control: repeat 0.42 skins 200 med 1.47 p90 3.85 nofit 5.09 306 s
+TK 2 +1-loop wall/cavity 180 med 1.34 p90 3.49 nofit 7.18 185 s
+TK 2 +2.5 mm skins +solid 220 med 1.16 p90 2.23 nofit 7.18 375 s
+TK 2 D full add-on 272 med 1.14 p90 2.38 nofit 7.18 529 s
+TK 2 V0 current 160 med 1.13 p90 2.50 nofit 7.18 287 s
+TK 2 control: repeat 0.42 skins 200 med 1.58 p90 2.93 nofit 7.18 279 s
+TK 3 +1-loop wall/cavity 180 med 2.18 p90 4.74 nofit 6.63 199 s
+TK 3 +2.5 mm skins +solid 220 med 2.05 p90 4.93 nofit 6.63 408 s
+TK 3 D full add-on 272 med 2.20 p90 5.53 nofit 6.63 537 s
+TK 3 V0 current 160 med 1.79 p90 3.53 nofit 6.63 289 s
+TK 3 control: repeat 0.42 skins 200 med 2.31 p90 5.34 nofit 6.63 289 s
