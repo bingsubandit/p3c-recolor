@@ -1,0 +1,40 @@
+# P3C Recolor: project goals
+
+Agreed with Maia on Dec 3, 2026. This is the overall target. Specific decisions (the P3C, Bambu Studio, the switch-count slider) are steps toward it, not the goal itself.
+
+## What we're building
+
+A public, in-browser tool that recolours multicolour models (painted 3mf files and textured models) with mixed filaments. It predicts how each mix will really look and exports a 3mf ready to slice.
+
+## The overall target
+
+1. **Generalize to any filaments.** Any combination of filaments, of any colour and any transparency. This is why we use a physical light model (extinction and albedo per filament and channel) rather than the simpler hex-colour mixers.
+2. **Handle transparency, including extreme cases.** For example, CMYK plus a clear filament, or CMYK sets where the colours themselves are very see-through.
+   - Not every filament has to be useful in mixes. A clear filament may rarely help as a mix component.
+   - Models with transparent parts must still be supported and predicted correctly.
+3. **Be accurate across many different filaments.**
+   - **Before calibration:** a best-effort prediction from published data only (the hex colour and the TD, or transmission distance).
+   - **After calibration:** this is where the accuracy really shines.
+4. **Beat the existing methods on accuracy.** These are Bambu's FilamentMixer, Prusa ColorMix, FullSpectrum and similar tools. Comparisons use the same swatches and the same scoring (median and p90 ΔE00 on held-out mixes).
+5. **Guided, dynamic, well-designed calibration.**
+   - Optimize accuracy against print time and filament cost.
+   - Guide the user through it and adapt to their conditions: lighting, phone camera, print quality.
+   - Design the print and the photo process to cancel or measure those conditions, rather than assuming ideal ones.
+
+## Success
+
+The predicted preview is one the user can trust. Concretely:
+
+- After calibration, median ΔE00 of 5 or less on mixes the model wasn't fitted to.
+- A clear margin over the existing methods on the same data.
+- A sensible prediction before calibration from published data alone.
+
+## Current scope (version 1)
+
+- Maia's Bambu P3C with Bambu Studio 2.9.2. The code already supports other printers and filament sets.
+- Calibration from phone photos, with no colorimeter.
+- Two kinds of print are planned:
+  - a general calibration plate, for first-time setup;
+  - a project-specific swatch print of the model's own mixes, to preview them and adjust by eye.
+
+Related: `docs/bambu-studio-notes.md` (slicer quirks), `data/measurements/` (every measured swatch).
