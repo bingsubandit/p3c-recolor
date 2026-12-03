@@ -9,7 +9,7 @@ export interface FitV2Options {
   blackModel: BlackModel | 'select';
   fitG?: boolean;
   interior?: 'mirror' | 'cavity';
-  /** Per photo: linear RAW input, so gamma is fixed at 1. */
+  /** Per photo type (all pieces): linear RAW input, so gamma is fixed at 1. */
   raw?: Partial<Record<PhotoId, boolean>>;
   photons?: number;
   maxIter?: number;
@@ -53,7 +53,10 @@ export interface DiagnosticLine {
 
 export interface FitV2Result {
   model: ModelV2;
-  /** Per-photo nuisance terms by key, e.g. 'gamma:F', 'gain:F:0', 'offset:T:1', 'sheen:F:wall', 'paper'. */
+  /**
+   * Per-photo nuisance terms by key, e.g. 'gamma:F0', 'gain:F1:0', 'offset:T0:1', 'sheen:F0:wall', 'paper'; the photo
+   * key is the photo type and the plan piece it shows (params.ts photoKey).
+   */
   nuisance: Record<string, number>;
   /** Posterior sd by parameter key (same keys as the parameter layout). */
   posteriorSd: Record<string, number>;
@@ -70,6 +73,8 @@ export interface FitV2Result {
   mcFloor?: number;
   /** Work of the fit loop alone, before the re-score. */
   fitWork?: { photonSteps: number; passes: number };
+  /** Posterior covariance in natural units, row-major over `keys` (posteriorSd is the root of its diagonal). */
+  covariance?: { keys: string[]; values: number[] };
   /** Natural value of every fitted parameter by key (the keys of posteriorSd). */
   params?: Record<string, number>;
 }

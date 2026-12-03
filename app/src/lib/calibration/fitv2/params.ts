@@ -4,7 +4,8 @@
 // Keys (also the keys of FitV2Result.posteriorSd and .nuisance, in natural units):
 //   mut:<f>:<c>  alb:<f>:<c>  g:<f>  ri  rback  dK dC hW hC
 //   gamma:<P>  gain:<P>:<c>  offset:<P>:<c>  sheen:<P>:<wall|roof|top>  paper
-// f is the 0-based filament, c the channel 0..2, P the photo id.
+// f is the 0-based filament, c the channel 0..2, P the photo key (photoKey: the photo type and the plan piece it
+// shows, e.g. F0, F1, T2): every photo gets its own tone curve, gain, offset and sheen.
 import type { ModelV2 } from '../../lightmodel/v2/types';
 import type { ObservationV2, Orient, PhotoId } from '../v3/types';
 import type { FitV2Options } from './types';
@@ -30,7 +31,8 @@ export interface ParamDef {
   filament?: number;
   /** Colour channel for mut / alb / gain / offset; -1 when the parameter acts on all channels. */
   channel: number;
-  photo?: PhotoId;
+  /** Photo key (photoKey). */
+  photo?: string;
   orient?: Orient;
   transform: Transform;
   /** Natural range of 'logit' parameters. */
@@ -112,9 +114,9 @@ export interface Layout {
   defs: ParamDef[];
   index: Map<string, number>;
   /** Nuisance values of photos / classes that are not parameters (RAW gamma = 1). */
-  fixedGamma: Partial<Record<PhotoId, number>>;
-  /** Photos in the observation set. */
-  photos: PhotoId[];
+  fixedGamma: Record<string, number>;
+  /** Photo keys in the observation set. */
+  photos: string[];
   /** Resolved structure. */
   blackModel: 'patch' | 'physical';
   interior: 'mirror' | 'cavity';
@@ -123,6 +125,13 @@ export interface Layout {
   hasPaper: boolean;
   warnings: string[];
 }
+
+/**
+ * Key of the photo an observation was measured in: its type and, for the pieced v3 plate, the piece the photo
+ * shows (each piece is photographed on its own, so each photo has its own camera nuisance terms).
+ */
+export const photoKey = (o: { photo: PhotoId; piece?: number }): string =>
+  o.piece === undefined ? o.photo : `${o.photo}${o.piece}`;
 
 /** Orientation class of a reference or sample geometry. */
 export function orientOf(g: { mode: string; theta: number }): Orient {
@@ -173,7 +182,7 @@ export function buildLayout(
   const free = opts.free ?? Array.from({ length: nF }, (_, i) => i);
   const interior = opts.interior ?? model0.interior.kind;
   const fitG = !!opts.fitG;
-  const photos = [...new Set(obs.map((o) => o.photo))].sort();
+  const photos = [...new Set(obs.map(photoKey))].sort();
 
   for (const f of free) {
     const fo = model0.filaments[f];
@@ -277,7 +286,7 @@ export function buildLayout(
   // nuisance terms of the photos present
   const fixedGamma: Layout['fixedGamma'] = {};
   for (const p of photos) {
-    if (opts.raw?.[p]) fixedGamma[p] = 1;
+    if (opts.raw?.[p[0] as PhotoId]) fixedGamma[p] = 1;
     else {
       defs.push(
         def({
@@ -322,7 +331,7 @@ export function buildLayout(
     }
     const classes = new Set<Orient>();
     for (const o of obs) {
-      if (o.photo !== p) continue;
+      if (photoKey(o) !== p) continue;
       classes.add(o.orient);
       if (o.ref) {
         classes.add(orientOf(o.ref.k.geometry));
@@ -427,10 +436,10 @@ export function modelAt(
 }
 
 export interface NuisanceAt {
-  gamma: (p: PhotoId) => number;
-  gain: (p: PhotoId, c: number) => number;
-  offset: (p: PhotoId, c: number) => number;
-  sheen: (p: PhotoId, o: Orient) => number;
+  gamma: (p: string) => number;
+  gain: (p: string, c: number) => number;
+  offset: (p: string, c: number) => number;
+  sheen: (p: string, o: Orient) => number;
   paper: number;
   /** Natural value by key, for the result. */
   record: Record<string, number>;

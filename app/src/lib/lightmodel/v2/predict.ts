@@ -10,6 +10,7 @@ import type {
   KernelGradFlags,
   KernelInput,
   KernelMaterials,
+  KernelStack,
   DerivedMap,
   ModelV2,
   ObsGeometry,
@@ -18,7 +19,44 @@ import type {
   RecipeRef,
 } from './types';
 
-const MUMAX_FLOOR = 60;
+/**
+ * Woodcock majorant = max(MAJORANT_FLOOR, MAJORANT_MARGIN x the largest mu_t among the materials a prediction
+ * actually uses). A majorant far above the media's mu_t only adds null collisions (a C-rich wall in red, mu_t
+ * about 2-6/mm, under the former global 60/mm floor spent up to 29 of 30 steps on them); the margin keeps a
+ * rejection probability of at least 20 % for every material, which the likelihood-ratio mu_t gradient needs.
+ * The floor is a workaround, not physics: it keeps depth x majorant >= 25 on 1.26 mm walls, because the kernel's
+ * Lambert return (an extra collision) and thin-slab mirror fold have O(mu_t / mumax) defects
+ * (lightmodel/verify/knownIssues.test.ts) that a majorant close to a thin, weak medium's mu_t would expose. Once
+ * those are fixed the floor can drop to the margin rule alone.
+ */
+const MAJORANT_MARGIN = 1.25;
+const MAJORANT_FLOOR = 20;
+
+/** Kernel material indices a prediction can reach: its stacks and every solid of its backing chains. */
+function usedMaterials(
+  geom: ObsGeometry,
+  stacks: readonly KernelStack[],
+): Set<number> {
+  const out = new Set<number>();
+  for (const st of stacks) for (const m of st.mat) out.add(m);
+  const walk = (b: unknown): void => {
+    if (!b || typeof b !== 'object') return;
+    const o = b as Record<string, unknown>;
+    if ('zSplit' in o) {
+      walk(o.below);
+      walk(o.above);
+      return;
+    }
+    if (o.kind === 'solid') out.add(o.material as number);
+    walk(o.then);
+  };
+  walk(geom.backing);
+  if (geom.window && 'xEdge' in geom.window) {
+    walk(geom.window.left);
+    walk(geom.window.right);
+  }
+  return out;
+}
 /** Finite-difference half steps of the stack-geometry terms (common random numbers, fixed majorant). */
 const FD_STEP: Record<keyof typeof NO_BLACK, number> = {
   dK: 0.0007,
@@ -39,7 +77,7 @@ export interface BuiltInput {
   nBase: number;
 }
 
-/** Kernel input of one channel. The majorant is fixed over the base optics so finite differences stay CRN. */
+/** Kernel input of one channel (finite differences pass the base run's majorant to stay CRN). */
 export function buildKernelInput(
   m: ModelV2,
   recipe: RecipeRef,
@@ -51,8 +89,9 @@ export function buildKernelInput(
 ): BuiltInput {
   const far = farRecipe(geom);
   const c = composeMaterials(m, far ? [recipe, far] : [recipe], ch, geom.layer);
-  let mumax = MUMAX_FLOOR;
-  for (const f of m.filaments) mumax = Math.max(mumax, f.mut[ch]);
+  let mumax = MAJORANT_FLOOR;
+  for (const k of usedMaterials(geom, c.stacks))
+    mumax = Math.max(mumax, MAJORANT_MARGIN * c.materials.mut[k]);
   const input: KernelInput = {
     geometry: geom,
     stack: c.stacks[0],
@@ -62,6 +101,8 @@ export function buildKernelInput(
     photons,
     seed: seed + ch,
     mumax,
+    // the fit's paper parameter needs a smooth, pathwise reflectance derivative
+    lambertWeight: true,
     ...(m.interior.kind === 'mirror' ? { rback: m.interior.rback } : {}),
     ...(grad ? { grad } : {}),
   };
@@ -79,7 +120,7 @@ function baseArrays(m: ModelV2, ch: number): KernelMaterials {
 /**
  * Prediction of one observation geometry, per channel (seed + channel). With `grad`, also the derivatives of
  * every channel's value, w.r.t. the natural parameters 'mut:<f>', 'alb:<f>', 'g:<f>', 'ri', 'rback' (mirror
- * interior only) from the same Monte Carlo run (chain-ruled through virtual materials), and 'dK', 'dC', 'hW',
+ * interior only), 'lambert' (the reflectance of the paper, every lambert backing) from the same Monte Carlo run (chain-ruled through virtual materials), and 'dK', 'dC', 'hW',
  * 'hC' (physical black model only) by central finite differences with common random numbers.
  */
 export function predictObs(
@@ -89,6 +130,7 @@ export function predictObs(
   opts: { photons: number; seed: number; grad?: boolean },
 ): Prediction {
   const value: RGB = [0, 0, 0];
+  const variance: RGB = [0, 0, 0];
   let steps = 0;
   const grads: [GradTally, GradTally, GradTally] = [{}, {}, {}];
   const flags: KernelGradFlags | undefined = opts.grad
@@ -98,6 +140,7 @@ export function predictObs(
         g: true,
         ri: true,
         rback: m.interior.kind === 'mirror',
+        lambert: true,
       }
     : undefined;
   const fdKeys: (keyof typeof NO_BLACK)[] =
@@ -116,6 +159,7 @@ export function predictObs(
     );
     const out = runKernel(b.input);
     value[ch] = out.value;
+    variance[ch] = out.variance ?? 0;
     steps += out.steps;
     if (!opts.grad) continue;
     const base = baseArrays(m, ch);
@@ -139,6 +183,7 @@ export function predictObs(
     }
     t.ri = out.dRi ?? 0;
     if (flags?.rback) t.rback = out.dRback ?? 0;
+    t.lambert = out.dLambert ?? 0;
     for (const k of fdKeys) {
       const p0 = (m.black ?? NO_BLACK)[k];
       const lo = Math.max(0, p0 - FD_STEP[k]);
@@ -146,16 +191,19 @@ export function predictObs(
       const at = (p: number) => {
         const mm = cloneModelV2(m);
         mm.black = { ...(m.black ?? NO_BLACK), [k]: p };
-        const o = runKernel(
-          buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed).input,
-        );
+        // same majorant as the base run, so the difference stays CRN
+        const o = runKernel({
+          ...buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed)
+            .input,
+          mumax: b.input.mumax,
+        });
         steps += o.steps;
         return o.value;
       };
       t[k] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
     }
   }
-  return { value, steps, ...(opts.grad ? { grad: grads } : {}) };
+  return { value, variance, steps, ...(opts.grad ? { grad: grads } : {}) };
 }
 
 /**
