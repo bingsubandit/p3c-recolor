@@ -3,6 +3,17 @@
 // CMYKW set and the P3C profile are always available and are not stored.
 import * as Cal from './calibration/store';
 import {
+  calibrationOf,
+  filamentId,
+  loadLibrary,
+  putOptics,
+  saveLibrary,
+  sharedOf,
+  type Library,
+} from './calibration/library';
+import type { Model } from './lightmodel/model';
+import type { RGB } from './color';
+import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
   buildSetTable,
@@ -124,6 +135,8 @@ function cleanSet(x: unknown): FilamentSet {
         slot: 0,
         name: f.name,
         hex: f.hex,
+        ...(typeof f.id === 'string' ? { id: f.id } : {}),
+        ...(typeof f.brand === 'string' ? { brand: f.brand } : {}),
         ...(typeof f.abbr === 'string' ? { abbr: f.abbr } : {}),
         ...(typeof f.td === 'number' ? { td: f.td } : {}),
         ...(typeof f.opaqueDark === 'boolean'
@@ -209,11 +222,15 @@ async function doApply(): Promise<void> {
   setActivePrinter(p);
   setActiveFilamentSet(s);
   if (s.builtin) await Cal.switchCalibration(Cal.STORAGE_KEY, null);
-  else
+  else {
+    // the set's optics when it has no stored calibration: stored per-filament optics where the library
+    // has them, hex/TD defaults for the rest (computed once, on first use)
+    let cached: Model | null = null;
     await Cal.switchCalibration(calKey(s), {
       table: quickTable(s, p.maxMixComponents),
-      model: () => modelFromSet(s),
+      model: () => (cached ??= modelFromSet(...composeInputs(s))),
     });
+  }
   notify();
 }
 
@@ -233,6 +250,7 @@ export async function restoreSetup(): Promise<void> {
   } catch {
     /* ignore a corrupt setup: fall back to the defaults */
   }
+  await migrateLegacyCalibrations();
   await applyActive();
 }
 
@@ -271,12 +289,33 @@ export async function saveSet(set: FilamentSet, select = true): Promise<void> {
   persist();
   const opticsChanged =
     !prev || opticsSignature(prev) !== opticsSignature(next);
-  if (opticsChanged) await Cal.dropCalibration(SET_CAL_PREFIX + next.id);
+  if (opticsChanged) {
+    // keep what the old calibration measured for the filaments that did not change: it is recorded in
+    // the library (and found again by identity), then the stored table is dropped and re-baked from
+    // the composed optics (unchanged filaments + shared terms kept, changed/new ones default)
+    if (prev) await adoptStoredCalibration(prev);
+    await Cal.dropCalibration(SET_CAL_PREFIX + next.id);
+  }
   if (state.setId === next.id) {
     await applyActive();
+    if (opticsChanged && calibrationStatus(next).some((f) => f.calibrated))
+      scheduleRebake(next.id);
     return;
   }
   notify();
+}
+
+let rebakeTimer: ReturnType<typeof setTimeout> | undefined;
+/** Re-bake the active set's table shortly after the last edit (browser only; tests call rebuildActiveTable). */
+function scheduleRebake(setId: string): void {
+  clearTimeout(rebakeTimer);
+  if (typeof Worker === 'undefined') return;
+  rebakeTimer = setTimeout(() => {
+    if (state.setId === setId)
+      void rebuildActiveTable().catch(() => {
+        /* the instant estimate stays; the user can rebuild from the setup panel */
+      });
+  }, 1500);
 }
 
 /** Copy a set (built-in or preset) as a new editable custom set and select it. */
@@ -340,16 +379,183 @@ export async function rebuildActiveTable(
   const s = activeSet();
   if (s.builtin) throw new Error('The built-in set already has a fitted table');
   const p = activePrinter();
-  const built = await buildSetTable(s, {
+  const [filled, modelOptions, flags] = composeInputs(s);
+  const any = flags.some(Boolean);
+  const built = await buildSetTable(filled, {
     maxComponents: p.maxMixComponents,
+    modelOptions,
+    uncalibrated: !any,
     ...opts,
   });
+  const lib = loadLibrary();
   await Cal.applyCalibration({
     model: built.model,
     table: built.table,
-    meta: { fittedAt: new Date().toISOString(), uncalibrated: true },
+    meta: {
+      fittedAt: new Date().toISOString(),
+      ...(any ? {} : { uncalibrated: true }),
+      ...(any && !flags.every(Boolean) ? { partial: true } : {}),
+    },
+    roofWeight: lib.shared?.roofWeight,
   });
   return built;
+}
+
+// ---- per-filament calibration ---------------------------------------------------------------------
+
+export interface FilamentStatus {
+  slot: number;
+  name: string;
+  calibrated: boolean;
+  /** ISO date of the fit ('built-in' for the shipped CMYKW optics) */
+  fittedAt?: string;
+  source?: string;
+}
+
+/** Which filaments of a set (default: the active one) have stored optics. */
+export function calibrationStatus(
+  set: FilamentSet = activeSet(),
+): FilamentStatus[] {
+  return calibrationOf(set.filaments).map((e, i) => ({
+    slot: i + 1,
+    name: set.filaments[i].name,
+    calibrated: !!e,
+    ...(e ? { fittedAt: e.fittedAt, source: e.source } : {}),
+  }));
+}
+
+/**
+ * Inputs for a set's model: the set with stored optics filled in, the shared terms and measured bases
+ * to use, and which filaments were calibrated.
+ */
+function composeInputs(
+  set: FilamentSet,
+): [
+  FilamentSet,
+  Pick<BuildTableOptions, 'modelOptions'>['modelOptions'] & object,
+  boolean[],
+] {
+  const lib = loadLibrary();
+  const entries = calibrationOf(set.filaments, lib);
+  const filled: FilamentSet = {
+    ...set,
+    filaments: set.filaments.map((f, i) => {
+      const e = entries[i];
+      return e ? { ...f, optics: e.optics } : f;
+    }),
+  };
+  const bases = entries.map((e) => e?.base);
+  const sh = lib.shared;
+  return [
+    filled,
+    {
+      bases,
+      ...(sh
+        ? {
+            shared: {
+              rback: sh.rback,
+              ri: sh.ri,
+              layer: sh.layer,
+              depth: sh.depth,
+            },
+          }
+        : {}),
+    },
+    entries.map(Boolean),
+  ];
+}
+
+/** The light model of a set from the library (stored optics where known, hex/TD defaults elsewhere). */
+export function composeModel(set: FilamentSet): Model {
+  return modelFromSet(...composeInputs(set));
+}
+
+/**
+ * Record fitted optics of the active set in the library. `free` lists the 0-based filaments that the
+ * fit actually moved (default: every filament in the model); shared terms are always recorded. Filaments
+ * of a custom set get a stable id so a later rename keeps their optics.
+ */
+export async function recordFit(
+  model: Model,
+  free?: number[],
+  roofWeight?: number,
+): Promise<void> {
+  const s = activeSet();
+  const lib = loadLibrary();
+  const now = new Date().toISOString();
+  const idx = free ?? s.filaments.map((_, i) => i);
+  let stamped = false;
+  const filaments = s.filaments.map((f, i) => {
+    if (!idx.includes(i) || !model.filaments[i]) return f;
+    let g = f;
+    if (!s.builtin && !f.id) {
+      g = { ...f, id: filamentId(f).replace(/^id:/, '') };
+      stamped = true;
+    }
+    putOptics(lib, g, {
+      optics: model.filaments[i],
+      base: model.measuredBase?.[i] as RGB | undefined,
+      fittedAt: now,
+      source: 'calibration',
+    });
+    return g;
+  });
+  lib.shared = sharedOf(model, now, roofWeight ?? lib.shared?.roofWeight);
+  saveLibrary(lib);
+  if (stamped) {
+    state = {
+      ...state,
+      sets: state.sets.map((x) => (x.id === s.id ? { ...x, filaments } : x)),
+    };
+    persist();
+  }
+  notify();
+}
+
+/** Update the roof weight kept with the shared terms. */
+export function recordRoofWeight(w: number): void {
+  const lib = loadLibrary();
+  if (lib.shared) {
+    lib.shared.roofWeight = w || undefined;
+    saveLibrary(lib);
+  }
+}
+
+/** Record a set's stored (fitted, complete) calibration into the library; never overwrites an entry. */
+async function adoptStoredCalibration(
+  set: FilamentSet,
+  key = set.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + set.id,
+  source: 'migrated' = 'migrated',
+): Promise<void> {
+  const c = await Cal.loadStored(key);
+  if (!c || c.meta.uncalibrated || c.meta.partial) return;
+  if (c.model.filaments.length !== set.filaments.length) return;
+  const lib: Library = loadLibrary();
+  let changed = false;
+  set.filaments.forEach((f, i) => {
+    if (lib.entries[filamentId(f)]) return;
+    putOptics(lib, f, {
+      optics: c.model.filaments[i],
+      base: c.model.measuredBase?.[i] as RGB | undefined,
+      fittedAt: c.meta.fittedAt,
+      source,
+    });
+    changed = true;
+  });
+  if (!lib.shared) {
+    lib.shared = sharedOf(c.model, c.meta.fittedAt, c.roofWeight);
+    changed = true;
+  }
+  if (changed) saveLibrary(lib);
+}
+
+/**
+ * Carry calibrations stored in the old per-set slots (the built-in CMYKW key and each custom set's key)
+ * into the filament library. The old slots stay where they are, so nothing is lost.
+ */
+export async function migrateLegacyCalibrations(): Promise<void> {
+  for (const set of [BUILTIN_SET, ...state.sets])
+    await adoptStoredCalibration(set);
 }
 
 /** Whether the active set is using only the instant linear-mix estimate (no baked table yet). */

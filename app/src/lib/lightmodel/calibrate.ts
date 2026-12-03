@@ -28,6 +28,11 @@ export interface FitOptions {
   finalPhotons?: number;
   /** bisection iterations for albedo inversion */
   invertIters?: number;
+  /**
+   * 0-based filaments allowed to change (fitAll); the others keep their optics. Observations that
+   * involve a fixed filament still constrain the free ones. Default: every filament in the observations.
+   */
+  free?: number[];
   /** keep albedo fixed instead of re-inverting from the pure observation */
   fixedAlbedo?: boolean;
   onProgress?: (fraction: number, objective: number) => void;
@@ -216,9 +221,10 @@ export function fitAll(
   opts: FitOptions = {},
 ): FitResult {
   const used = new Set(observations.flatMap((o) => o.slots));
+  const free = opts.free ? new Set(opts.free) : null;
   return fitCore(
     model,
-    [...used].sort((a, b) => a - b),
+    [...used].filter((f) => !free || free.has(f)).sort((a, b) => a - b),
     observations,
     opts,
   );

@@ -31,6 +31,8 @@ export interface CalibrationMeta {
   nObservations?: number;
   /** the table was baked from default optics (hex/TD), not from measurements */
   uncalibrated?: boolean;
+  /** some filaments of the set still have default (hex/TD) optics; see calibration/library.ts */
+  partial?: boolean;
   /** roof fit: median dE00 of the cone observations if roofs print like walls / raw 45 deg / fitted */
   roof?: { n: number; wall: number; raw: number; fitted: number };
 }
@@ -271,17 +273,23 @@ async function clearPersisted(key = activeKey): Promise<void> {
   }
 }
 
-/** Restore a persisted calibration (call once at startup). Returns whether one was applied. */
-export async function restoreCalibration(key = activeKey): Promise<boolean> {
+/** Read a stored calibration slot without activating it (null when empty or unreadable). */
+export async function loadStored(key = activeKey): Promise<Calibration | null> {
   try {
     let text = lsGet()?.getItem(key) ?? null;
     if (!text && hasIdb())
       text = ((await idbOp('readonly', (s) => s.get(key))) ?? null) as
         string | null;
-    if (!text) return false;
-    await applyCalibration(parseCalibration(text), false);
-    return true;
+    return text ? parseCalibration(text) : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Restore a persisted calibration (call once at startup). Returns whether one was applied. */
+export async function restoreCalibration(key = activeKey): Promise<boolean> {
+  const c = await loadStored(key);
+  if (!c) return false;
+  await applyCalibration(c, false);
+  return true;
 }
