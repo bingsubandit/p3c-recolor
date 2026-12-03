@@ -2,6 +2,7 @@
 """Dump the parts of the v3 calibration plate (geometry section of calplate_v3_make.py) as JSON.
 
 Usage: dump_calplate_v3.py [GENERATOR.py] > app/tests/fixtures/calplate_v3_parts.json
+       then app/node_modules/.bin/sudsy format app/tests/fixtures/calplate_v3_parts.json
 The generator's geometry and recipe section is executed as is (everything before its 3mf writing
 section); the output is the parity reference for app/src/lib/calibration/v3/plate.test.ts.
 """
