@@ -6,7 +6,7 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
 
 - **Sub-layer mode** (`enable_mixed_color_sublayer = 1`) splits every layer of a mixed slot (except layer 0) into one sub-layer per component. Each sub-layer is ratio × layer height thick and printed at a raised Z, with flow scaled by the ratio.
   - Verified in sliced G-code (Dec 3): 10% C + 90% W at 0.08 mm layers prints C at +0.008 mm, then W at the full layer height. The minority flow is 9.8% at every layer height from 0.08 to 0.28.
-  - There is no minimum sub-layer thickness in the code. Whether a 0.008 mm sub-layer prints physically is what the sub-layer thickness test is for.
+  - There is no minimum sub-layer thickness in the code. **Printed test (Dec 3):** 10% C+W and 10% K+W at 0.08–0.28 mm layers show no fading at thin sub-layers. 0.008 mm sub-layers deposit fine, and the 0.08 mm band is slightly *more* saturated than 0.20 mm (about 3–4 ΔE). K+W shows visible horizontal striping from 0.20 mm up and is smooth at ≤0.16 mm.
 - **Order within a layer:** components print in slot-ID order, so the higher slot ID is always on top. For example, white (slot 5) lands on top of cyan (slot 1) in every layer.
 - **Layer 0 is not split.** The first layer of a mixed region prints as a single filament.
 - **Sub-layer mode off:** ratios snap to p/q with q ≤ 10, and whole layers alternate by deficit round-robin (`ToolOrdering.cpp`).
