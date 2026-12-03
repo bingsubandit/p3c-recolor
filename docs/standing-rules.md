@@ -1,0 +1,79 @@
+# Standing rules and decisions (Maia)
+
+Folded in from the old project memory (Dec 3 2026). Current state of the work: `project/handoff-2026-12-03.md`. Facts that git history already records (commit hashes, per-day status) are left out. Each rule keeps its reason, so a future session can judge edge cases.
+
+## Project goal
+
+Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolors multicolour 3MF and textured models with mixed filaments, calibrates by eye from a photo, and exports a 3MF for Bambu Studio. Full text: `docs/goals.md`.
+
+- Generalise to ANY filament combination, any colour and transparency (CMYK plus clear, very translucent CMYK). Why: Maia found plans too P3C-specific. This is the reason for the physical light model.
+- Transparent model parts must be supported even if clear is rarely useful in mixes. Input is per-part or per-palette-colour transparency (clear or tinted, plus attenuation). Surface alpha only is out of scope. Clear-through sections are printable: any closed-mesh part gets its own slot through its volume; only painting and textures are surface-limited (about 1 mm). Clear parts need per-part 100% infill or all-walls.
+- Best-effort pre-calibration from published hex plus TD; accuracy shines after calibration.
+- Must beat Bambu FilamentMixer, Prusa ColorMix and FullSpectrum in accuracy (`data/benchmark/results.md`).
+- Calibration is guided, dynamic, optimised for accuracy against print time and cost, and robust to lighting, phones and photo quality. Design it from first principles: one print that isolates each optical behaviour (extinction vs albedo via black/white backing and thickness wedges), not just chosen recipes.
+- No band-aids: the black patch, the black-in-colours optimiser rule and the opaque-dark role exist only for model limits. Solve them in the physics and remove them; benchmark reports show results with and without each.
+
+## Maia's decisions
+
+- V1 targets the P3C with Bambu Studio. Built first for her, designed for more printers and presets later. Recolor only. Client-side in the browser strongly preferred. Black is allowed but controlled by the optimiser. Calibration by eye from a photo (no colorimeter), depth up to the user. One switch-count slider (no exact purge or time math). Palette swaps re-solve automatically. Done means a preview she can trust.
+- The light simulation (Monte Carlo wall slice) is the colour model, chosen over per-channel Yule-Nielsen on a real print.
+- Faces steeper than 30 degrees are treated as walls (45 degree roofs look like walls). Two prints: a general calibration strip for first-time setup, and a project-specific palette print for by-eye adjustment.
+- Work autonomously through the plan; report results, do not block on her. Real-model test step skipped; slug print deferred, site first.
+- Sea slug (third-party) is scrubbed from git history: keep it only in gitignored `reference/samples/` (tests skip when absent). The bundled example is a self-made painted cube.
+- Every sudsy bug gets a minimal repro in `project/sudsy-bugs/README.md`. Unit, component and e2e tests are all wanted.
+- Default colour process ("0.20mm CMYK" on P3C): 0.2 mm layers, 3 walls arachne, 5% infill, top 5 / bottom 3, prime volume Saving. Flush into infill off for calibration prints. Use as calibration defaults.
+- Keep tests small: a full plate of about 2 h is too long.
+
+## Printer and filament setup
+
+- Bambu Lab P3C (5 nozzle heads, no 6th), Bambu Studio 2.9.2. Slots: 1 Cyan (Snapmaker CMYK PLA), 2 Magenta, 3 Yellow, 4 Black, 5 Bambu White.
+- Slot 4 is Overture opaque black. SUNLU Transparent Mist Black (no published TD) is swapped into slot 4 at times, since there is no 6th head. Say which black a print used; remind Maia of opaque Overture black in slot 4 for calibration prints.
+- Bambu sub-layer mechanics: with `enable_mixed_color_sublayer` each layer is split per component, higher slot on top, no minimum height in code. Sublayer off snaps ratios to p/q (q <= 10). Details and quirks: `docs/bambu-studio-notes.md`. Add every new Bambu quirk or test-print mistake there.
+- Keep the template's `slice_info.config`, Application version (02.09.02.62) and `filament_settings_*.config` in every export, otherwise Bambu Studio shows a custom "project inside preset" printer.
+
+## Print design rules
+
+- Every test or calibration print is split into pieces of at most 130 mm, each on its own base with its own white and black references. Never one long row. Why: close-up photos give pixels per patch, and the lighting gradient along a long row (up to 26%) hurts accuracy. Brief every design or generator agent with the checklist in `docs/bambu-studio-notes.md` ("Test-print design checklist") and check the result against it.
+- Test prints are minimal: only new variants, no repeats, plain rounded-rectangle base fitted to the pieces.
+- Plate v3: two 10-unit pieces plus a separate wedge piece; reference pins have the unit's full outline and alternate black and white; skin-over-K and skin-over-W side by side; flat faces kept over round (a same-angle black pin cancels sheen); an optional add-on plate for very clear filaments. Do not print v3 until the information-loss question in the handoff is resolved.
+- Slicing: in a multi-part object Bambu merges infill of touching parts into one filament even at 100%; set top/bottom shell layers high (about 20) for swatches. With the prime tower on, separate objects share one layer height; use one multi-part object plus `layer_config_ranges.xml` for layer-height tests.
+
+## 3MF validation rule
+
+Run `python3 tools/check_3mf.py FILE` on every 3MF before giving it to Maia (app export, hand-built or merged). It must print OK, then still verify the slice. Why: a hand splice reused object ids across model files, so Bambu pulled the nub mesh into the wedge object, and the app exporter wrote triangle soup with open edges. The checker also warns for any piece longer than 130 mm.
+
+## Evaluation protocol (honest evaluation)
+
+Never score a change on data used to fit it or to choose it (model family, constants, thresholds, hand rules). Why: the pre-calibration prior was reported on sets that had influenced its design, so the 6.8 holdout figure was optimistic; the shipped benchmark gave 8.6, worse than Prusa's 7.8.
+
+- Fit and select on Prusa's fitting set only, with cross-validation by filament inside it.
+- Locked test sets: the Prusa holdout, our calibration check print, the model test print, the translucent black prints. Score once per change, at the end, report as it comes out.
+- If a test set influenced a decision, say so and stop calling it held out. The holdout, check print and model test print are NOT clean for the muPrior rule; the TK prints are not held out for the black-patch question.
+- New prints are fresh test sets: pre-register predictions before photos arrive (plate v3 predictions are in `project/calibration/`).
+- Brief every research or implementation agent with this rule.
+- Fit black's optics excluding nubs at <= 10% black (dose-floor region); model the floor separately as a minimum effective dose.
+
+## Calibration photo protocol
+
+- Live Photo and phone filters off, ideally RAW/ProRAW, white paper in frame (also under the overhead photo). Why: iPhone processing crushes shadows; unfiltered dark nubs measured 8-11 L* lighter. Lamp photos have strong left-right falloff, so normalise by the baseplate next to each nub or per-row K+W references.
+- Observed physics worth remembering: black dominates in every mix (even 5% makes 3 walls effectively opaque); filaments are translucent top-down (wedge results in `project/calibration/wedge-results/`); retraction is a minor contributor to the low-dose floor.
+
+## Measurement ledger rule
+
+Every swatch measurement from every test print goes into `data/measurements/README.md` + `measurements.json` (scripts in `data/measurements/scripts/`, overlay images in `project/measurements/overlays/`) in the same turn it is measured, with per-swatch values and the normalisation method, not just summaries. Why: the calibration-check 3.6/3.3 pass used paper normalisation whose per-nub values were never saved, so it could not be reproduced (stored W-nub values give 11.0/5.7). Commit after each update.
+
+## Long runs on GitHub
+
+Ablations, identifiability checks, slow test sets and fits over about 10 min run on GitHub Actions free runners, not the 4-core dev box. Why: three agents' simulations put load at 13-16 and made everything 3-4x slower. Put the script in `app/sims/<name>.sim.ts` on a branch, push, dispatch `.github/workflows/sim.yml` with one variant per job (6 h max); how-to in `app/sims/README.md`. Nightly physics verify is `verify-nightly.yml`, one job per test file. Brief every agent that runs simulations with this.
+
+## Delegation
+
+See `CLAUDE.md` (agent rules). The owner's reasons: save the orchestrator's tokens; implementation, debugging, CI fixing, pushing, dispatching and monitoring runs and log reading are not the lead's work. Hard research and planning go to Opus, implementation to Sonnet, mechanical work to Haiku.
+
+## Site roadmap facts still true
+
+- Built (see git log for detail): first-time calibration with photo measure and in-browser fit and rebake, generalised printer and filament setup (`PrinterSetup`, `filaments.ts`, `printers.ts`, `sets.ts`), banded calibration plate with per-nub normalisation, unit, component and e2e suites, CI and Pages.
+- Run `sudsy check` from the repo root before pushing (CI also checks `docs/` and `tools/`).
+- Open: transparency in mix targets and the optimiser, adaptive calibration design, lighting and phone robustness study, plan workstreams WS8, WS10 to WS14 (`project/research/plate-v3-app-plan.md`).
+- The OpenPrintTag database (github.com/OpenPrintTag/openprinttag-database) has about 126 entries with TD and could seed starting TD guesses for presets; SUNLU Mist Black is not in it.
+- Prior art: spoolmix (`project/spoolmix-deep-dive.md`), community findings (`project/community-research.md`).

@@ -1,0 +1,21 @@
+CR
+CG
+CB
+MR
+MG
+MB
+YR
+YG
+YB
+KR
+KG
+KB
+WR
+WG
+WB
+walls cond 16.7 sv min 1.574
+  sd(log mu): CR:0.15 CG:0.12 CB:0.14 MR:0.16 MG:0.13 MB:0.11 YR:0.11 YG:0.07 YB:0.63 KR:0.22 KG:0.15 KB:0.21 WR:0.14 WG:0.10 WB:0.15
+wedge cond 7518.3 sv min 0.004
+  sd(log mu): CR:0.18 CG:0.08 CB:0.09 MR:0.08 MG:0.23 MB:0.08 YR:0.08 YG:0.07 YB:251.31 KR:0.35 KG:0.26 KB:0.28 WR:0.14 WG:0.10 WB:0.12
+walls+wedge cond 19.2 sv min 1.768
+  sd(log mu): CR:0.11 CG:0.06 CB:0.07 MR:0.07 MG:0.10 MB:0.06 YR:0.06 YG:0.04 YB:0.56 KR:0.15 KG:0.11 KB:0.13 WR:0.09 WG:0.07 WB:0.09

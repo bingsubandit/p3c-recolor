@@ -13,7 +13,7 @@ Conventions:
 - Files: `P3C model test print.3mf`; `P3C model test print - legend.md`
 - Photos: IMG_2751 (overhead, the only photo used for normalized values); per-row close-ups IMG_2748 (row 1), IMG_2744 (row 2), IMG_2749 (row 3), raw sRGB only
 - Normalization: IMG_2751: raw sRGB medians (samples.json); lin/Lab derived with photofit.py norm() (white nub x0.85 in the same row: r1_5, r2_13, r3_13). Per-row photos: raw sRGB only.
-- Sources: `/mnt/project-files/full-spectrum/P3C model test print - legend.md`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/samples.json`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/samples2.json`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/photofit.py (norm, items)`
+- Sources: `project/test-prints/P3C model test print - legend.md`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/samples.json`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/samples2.json`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/photofit.py (norm, items)`
 
 The per-row photo reads 0,0,0 for the K nub (row 1 #4), so that value is clipped and unusable. No predictions are stored per swatch for this print. Fit residuals in /tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/models/res2/*.json (train field) are in-sample refits and are not copied. Notes: model test 2, CV median dE on mixes sim per-channel 6.5; Y+K 2/5/10% L* 34/36/31 (notes).
 
@@ -66,7 +66,7 @@ Row numbers follow the legend (nub order left to right). Row 1 is the back, row 
 - Files: `P3C low-dose test - default.3mf`; `P3C low-dose test - lowretract.3mf`; `P3C low-dose test - legend.md`
 - Photos: none recorded in stored data or notes
 - Normalization: n/a
-- Sources: `/mnt/project-files/full-spectrum/P3C low-dose test - legend.md`
+- Sources: `project/test-prints/P3C low-dose test - legend.md`
 
 Both files: 39 nubs (3 rows x 13). Nothing stored per swatch, and the notes do not record a photo result for these full files.
 
@@ -117,7 +117,7 @@ Both files: 39 nubs (3 rows x 13). Nothing stored per swatch, and the notes do n
 - Files: `P3C quick low-dose test - default.3mf`; `P3C quick low-dose test - lowretract.3mf`; `P3C quick low-dose test - legend.md`
 - Photos: default: IMG_2752/IMG_2753 lamp photos (per notes). lowretract: IMG_2758 top-down (per notes)
 - Normalization: lamp: normalized to the baseplate per nub (/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/lamp/fitd2.py). Printed values were not saved to a file.
-- Sources: `/mnt/project-files/full-spectrum/P3C quick low-dose test - legend.md`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/lamp/fitd2.py (script, output not stored)`; `notes: /tmp/claude/memory/team/silo/full-spectrum-project.md`
+- Sources: `project/test-prints/P3C quick low-dose test - legend.md`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/lamp/fitd2.py (script, output not stored)`; `notes: /tmp/claude/memory/team/silo/full-spectrum-project.md`
 
 Per-swatch L* values exist only as stdout of lamp/fitd2.py (not saved) and as ranges in the notes.
 
@@ -142,7 +142,7 @@ Per-swatch L* values exist only as stdout of lamp/fitd2.py (not saved) and as ra
 - Files: `P3C quick slot-order test.3mf (slots K,Y,M,C,W)`; `P3C quick slot-order control (normal order).3mf`; `P3C quick slot-order test - legend.md`
 - Photos: IMG_2759-IMG_2763 (per notes; no photo IDs in the upload manifest)
 - Normalization: n/a
-- Sources: `/mnt/project-files/full-spectrum/P3C quick slot-order test - legend.md`; `notes: /tmp/claude/memory/team/silo/full-spectrum-project.md`
+- Sources: `project/test-prints/P3C quick slot-order test - legend.md`; `notes: /tmp/claude/memory/team/silo/full-spectrum-project.md`
 
 The control file is presumed to have the same nub list as the swapped file (the legend describes the swapped file; the interior legend uses the control strip as its hollow references). No per-swatch numbers are stored. The notes give only the dE 3-10 range.
 
@@ -161,7 +161,7 @@ The control file is presumed to have the same nub list as the swapped file (the 
 - Files: `P3C calibration check.3mf`; `P3C calibration check - legend.md`
 - Photos: two uploads, hash IDs 36f2a2e2 and 72ee7a28; the legend results cite IMG_2774 (whole strip, side photo) and IMG_2775 (close-up). The upload manifest does not give the mapping.
 - Normalization: val/measure.py, linear RGB: W only = divide by the W nub x0.9; W+K = linear map that sends the K nub to the K base and the W nub to the W base. Paper-normalized medians behind the legend pass figures (paper only 3.6, paper+K 3.3) are not stored per nub.
-- Sources: `/mnt/project-files/full-spectrum/P3C calibration check - legend.md (predictions, results section)`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val/results.json (measured Lab, dE arrays)`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val/measure.py (normalization, prev predictions)`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val_cone.json, /tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val_single.json (copies of face and alt predictions)`
+- Sources: `project/test-prints/P3C calibration check - legend.md (predictions, results section)`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val/results.json (measured Lab, dE arrays)`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val/measure.py (normalization, prev predictions)`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val_cone.json, /tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/val_single.json (copies of face and alt predictions)`
 
 Stored dE medians (vs legend face prediction): 36f2a2e2|W only 11.38, 36f2a2e2|W+K 11.01, 72ee7a28|W only 6.24, 72ee7a28|W+K 5.71. These do not match the legend pass figures (3.3 to 3.6). The per-nub values in val/results.json use the W-nub normalization, which is a different method from the paper normalization in the legend. The per-nub paper-normalized values (neutralK.py) are not saved. K reference L 17.6 vs 16.7 (legend). W nub unusable (cut off at frame edge, legend).
 
@@ -188,7 +188,7 @@ Stored ΔE00 vs the alt-model and previous-model predictions, and the W-only nor
 - Files: `P3C quick black with C and M.3mf`; `P3C quick black with C and M - legend.md`
 - Photos: IMG_2768 front view (corrected unfiltered re-export); the first filtered export is superseded
 - Normalization: paper-normalized Lab (per joint/engine.py comment)
-- Sources: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/joint/engine.py (BLK_LAB)`; `/mnt/project-files/full-spectrum/P3C quick black with C and M - legend.md`; `notes: /tmp/claude/memory/team/silo/calibration-photo-protocol.md`
+- Sources: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/joint/engine.py (BLK_LAB)`; `project/test-prints/P3C quick black with C and M - legend.md`; `notes: /tmp/claude/memory/team/silo/calibration-photo-protocol.md`
 
 Predictions exist only for 20% and 50% (L* only). Notes: Y+K 20/50% predicted 36/28, measured about 21/16 (print-1 Y+K, not in this print).
 
@@ -206,7 +206,7 @@ Predictions exist only for 20% and 50% (L* only). Notes: Y+K 20/50% predicted 36
 - Files: `P3C quick interior test.3mf`; `P3C quick interior test - legend.md`
 - Photos: visual assessment only (Maia, notes)
 - Normalization: n/a
-- Sources: `/mnt/project-files/full-spectrum/P3C quick interior test - legend.md`; `notes: full-spectrum-project.md`
+- Sources: `project/test-prints/P3C quick interior test - legend.md`; `notes: full-spectrum-project.md`
 
 Result by eye: the interior prediction failed. No numbers are stored for this print.
 
@@ -221,10 +221,10 @@ Result by eye: the interior prediction failed. No numbers are stored for this pr
 
 ## 8. P3C translucent black test. Date: 2026-12-02 (file 23:05)
 
-- Files: `P3C translucent black test.3mf`; `/mnt/project-files/full-spectrum/calibration/P3C translucent black test - legend.md`
+- Files: `P3C translucent black test.3mf`; `project/calibration/P3C translucent black test - legend.md`
 - Photos: none recorded
 - Normalization: n/a
-- Sources: `/mnt/project-files/full-spectrum/calibration/P3C translucent black test - legend.md`
+- Sources: `project/calibration/P3C translucent black test - legend.md`
 
 No photo result is recorded for this print. The "predicted hex" column is the prediction for OPAQUE black, per the legend.
 
@@ -258,10 +258,10 @@ No photo result is recorded for this print. The "predicted hex" column is the pr
 
 ## 9. P3C sub-layer thickness test. Date: 2026-12-02 (file 23:58)
 
-- Files: `/mnt/project-files/full-spectrum/calibration/P3C sublayer thickness test.3mf`; `/mnt/project-files/full-spectrum/calibration/P3C sublayer thickness test.md`
+- Files: `project/calibration/P3C sublayer thickness test.3mf`; `project/calibration/P3C sublayer thickness test.md`
 - Photos: IMG_2784 (per notes)
 - Normalization: n/a
-- Sources: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/sublayer/layout.json (nub names and positions)`; `/mnt/project-files/full-spectrum/calibration/P3C sublayer thickness test.md`
+- Sources: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/sublayer/layout.json (nub names and positions)`; `project/calibration/P3C sublayer thickness test.md`
 
 Per-band numbers are not stored. The memory notes give only the summary: no fading to 0.008 mm, 0.08 band ~3-4 dE more saturated than 0.20, K+W striping from 0.20 mm up.
 
@@ -286,10 +286,10 @@ Per-band numbers are not stored. The memory notes give only the summary: no fadi
 
 ## 10. P3C top-down translucency wedge. Date: 2026-12-03 (file 01:00)
 
-- Files: `/mnt/project-files/full-spectrum/calibration/P3C top-down translucency wedge.3mf`; `/mnt/project-files/full-spectrum/calibration/P3C top-down translucency wedge.md`
+- Files: `project/calibration/P3C top-down translucency wedge.3mf`; `project/calibration/P3C top-down translucency wedge.md`
 - Photos: 3 top-down photos: p1, p2, p3 in /tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/wedgephoto/ (presumed IMG_2785, IMG_2786, IMG_2787 in that order; notes list IMG_2785-2787, no mapping recorded)
 - Normalization: linear RGB per half, median of 10th-50th luminance percentile pixels in each box (p30). No paper normalization. Quad run (median) is in p1-p3_res.json.
-- Sources: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/joint/wedge_lin.json`; `/mnt/project-files/full-spectrum/calibration/wedge-results/res2_p30.json`; `/mnt/project-files/full-spectrum/calibration/wedge-results/p*_res.json, summary.json`; `/mnt/project-files/full-spectrum/calibration/wedge-results/README.md`
+- Sources: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/joint/wedge_lin.json`; `project/calibration/wedge-results/res2_p30.json`; `project/calibration/wedge-results/p*_res.json, summary.json`; `project/calibration/wedge-results/README.md`
 
 The dE column is the ΔE00 between over-white and over-black halves (measured). The model predicted the same quantity at 0.2/0.4/0.6 mm (and 1.0 mm, which is not a tile). Black hides at 0.2 mm; magnitude of model error reported in the wedge README.
 
@@ -335,7 +335,7 @@ Model predicted 0.2/0.4/0.6 mm only; the 1.0 mm column in the legend has no matc
 
 ## 11. P3C translucent black test v2 (SUNLU Transparent Mist Black in slot 4). Date: 2026-12-03
 
-- Files: `/mnt/project-files/full-spectrum/calibration/P3C translucent black test v2 - legend.md` (generator `calibration/generators/tk2_make.py`)
+- Files: `project/calibration/P3C translucent black test v2 - legend.md` (generator `calibration/generators/tk2_make.py`)
 - Photos (originals with EXIF, byte-identical to the display copies): row B top-down IMG_2793 (0ee92a49), row B ~45 deg IMG_2792 (584a6502), row B side IMG_2791 (33414bf0), row A top-down IMG_2790 (e593bd78), row A ~45 deg IMG_2789 (733404fe), row A side IMG_2788 (c387d498); sharp wedge IMG_2796 (bd07b46f), IMG_2797 (1d759c05), IMG_2798 (54aebdd8). Blurry wedge IMG_2794 (cf7c8e04) and IMG_2795 (af99363e): unusable, not measured. Hearth ids in `scripts/tk2_measure.py` / `tk2_wedge.py`.
 - Row A is rotated 180 deg in every photo. Photo order left to right (verified from the image content): C+K35, C+K20, C+K10, C+K5 (4 blue nubs), K50+W, K35+W, K20+W, K10+W, K5+W (5 greys, darkest to lightest), then two dark nubs, then W. The left dark nub is opaque and dark: K solid (12 walls); the right one is see-through and silvery: K 3 walls. Row B is in legend order (M+K5..35, Y+K5..35, Navy, Forest, W). Verified by colour: 4 magentas getting more purple/darker to the right, 4 yellows getting more olive, blue, green, white.
 - Method: EXIF-transposed full-resolution photos, hand-placed boxes (overlays in `overlays/tk2_*_overlay.png`; geometry in `scripts/tk2_geom.py`, `tk2_wgeom.py`). Each stat is the mean of the 10th-50th luminance percentile pixels (glare-resistant, because this filament is glossy) and also the median; reported Lab uses the percentile stat unless a column says median. sRGB stat -> linear -> normalization -> Lab (colorlib/mlib formulas, D65).
@@ -488,7 +488,7 @@ Blurry wedge photos: IMG_2795 (af99363e) edge width 24.3-34.5 px and IMG_2794 (c
 - Calibration check: the stored per-nub Lab (val/results.json) uses W-nub normalization, and its medians (11.0 and 5.7 for W+K) do not match the paper-normalized figures in the legend (3.3 and 3.6). The per-nub paper-normalized values behind those figures are not saved. The upload IDs are not mapped to IMG names. K and W reference nubs are not stored.
 - Sub-layer thickness: per-band numbers are not stored or in the notes. Only the summary (no fading; 0.08 band ~3-4 dE; K+W striping from 0.20 mm) is recorded. IMG_2784 is named only in the notes.
 - Translucent black test (the earlier "with wedge" version): no photo result recorded (predictions only). The v2 print is measured in section 11.
-- Banded calibration plate (/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/calprint, /mnt/project-files/full-spectrum/calibration/P3C calibration plate (banded).3mf, Dec 3): designed, not yet printed or measured (site-roadmap notes say on hold).
+- Banded calibration plate (/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/calprint, project/calibration/P3C calibration plate (banded).3mf, Dec 3): designed, not yet printed or measured (site-roadmap notes say on hold).
 - Top-down wedge: the photo-to-p1/p2/p3 mapping (IMG_2785-2787) is presumed. Two ΔE methods are stored (p30 and quad median); the legend predictions cover 0.2/0.4/0.6 mm only.
 - Photos with no numbers anywhere: IMG_2743, IMG_2745, IMG_2747 (uploaded Dec 1, not referenced by any stored script or note), IMG_2754 (side photo of Y+K domes, notes only; print not named), IMG_2758 (top-down, notes only).
 - Excluded on purpose: the Prusa dataset (third-party); the Bambu Lithophane CMYKW chart photo (not one of the P3C test prints; notes list L* at 25% black, e.g. K+W 58/86, Y+K 45/72); the sea-slug H2C print (no measurements).

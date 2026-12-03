@@ -1,0 +1,13 @@
+obj at truth (data, prior) (np.float64(540.7327668007914), np.float64(14.302836028287098))
+  it0 obj 697.3 lam 0.00333
+  it1 obj 600.5 lam 0.00111
+  it2 obj 600.5 lam 0.00444
+  it3 obj 556.4 lam 0.00148
+  it4 obj 556.4 lam 0.00593
+  it5 obj 556.4 lam 0.0237
+  it6 obj 556.4 lam 0.0948
+obj at fit (np.float64(548.08602691757), np.float64(8.319960800977196))
+  it0 obj 540.7 lam 0.04
+  it1 obj 540.7 lam 0.16
+  it2 obj 540.7 lam 0.64
+obj after fit started at truth (np.float64(540.7327668007914), np.float64(14.302836028287098))

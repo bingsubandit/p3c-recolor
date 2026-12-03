@@ -1,0 +1,44 @@
+== GEO pins15: obs 140 params 71 photos F0,F1,T0,T1,T2; kinds {"mut":15,"alb":15,"ri":1,"gain":15,"offset":15,"sheen":9,"paper":1}
+(b) per-piece nuisance (as built) [71 params]: bench set abs med 3.05 rms 3.37 | rel med 2.67 rms 3.13 || design-like set abs rms 3.57 | rel rms 3.04
+(a) one shared nuisance set [48 params]: bench set abs med 3.05 rms 3.37 | rel med 2.67 rms 3.13 || design-like set abs rms 3.57 | rel rms 3.04
+(a) + no sheen [44 params]: bench set abs med 3.05 rms 3.37 | rel med 2.67 rms 3.13 || design-like set abs rms 3.57 | rel rms 3.04
+(a) + no black/rback patch params [48 params]: bench set abs med 3.05 rms 3.37 | rel med 2.67 rms 3.13 || design-like set abs rms 3.57 | rel rms 3.04
+(a) + no paper [47 params]: bench set abs med 3.04 rms 3.37 | rel med 2.67 rms 3.13 || design-like set abs rms 3.57 | rel rms 3.04
+(a) + design-like params (no black, rback, paper) [47 params]: bench set abs med 3.04 rms 3.37 | rel med 2.67 rms 3.13 || design-like set abs rms 3.57 | rel rms 3.04
+  design-like wall: abs rms 3.50 rel rms 3.22
+  design-like wallK: abs rms 3.17 rel rms 2.33
+  design-like roof: abs rms 2.94 rel rms 2.61
+  design-like top: abs rms 4.56 rel rms 3.57
+== GEO old: obs 152 params 48 photos F,T; kinds {"mut":15,"alb":15,"ri":1,"gain":6,"offset":6,"sheen":4,"paper":1}
+== GEO new: obs 164 params 71 photos F0,F1,T0,T1,T2; kinds {"mut":15,"alb":15,"ri":1,"gain":15,"offset":15,"sheen":9,"paper":1}
+(b) per-piece nuisance (as built) [48 params]: bench set abs med 1.44 rms 1.68 | rel med 0.56 rms 0.62 || design-like set abs rms 1.98 | rel rms 0.59
+(a) one shared nuisance set [48 params]: bench set abs med 1.44 rms 1.68 | rel med 0.56 rms 0.62 || design-like set abs rms 1.98 | rel rms 0.59
+(a) + no sheen [44 params]: bench set abs med 1.44 rms 1.67 | rel med 0.56 rms 0.62 || design-like set abs rms 1.97 | rel rms 0.59
+(a) + no black/rback patch params [48 params]: bench set abs med 1.44 rms 1.68 | rel med 0.56 rms 0.62 || design-like set abs rms 1.98 | rel rms 0.59
+(a) + no paper [47 params]: bench set abs med 1.43 rms 1.66 | rel med 0.55 rms 0.61 || design-like set abs rms 1.96 | rel rms 0.59
+(a) + design-like params (no black, rback, paper) [47 params]: bench set abs med 1.43 rms 1.66 | rel med 0.55 rms 0.61 || design-like set abs rms 1.96 | rel rms 0.59
+  design-like wall: abs rms 1.58 rel rms 0.63
+  design-like wallK: abs rms 2.21 rel rms 0.50
+  design-like roof: abs rms 1.72 rel rms 0.64
+  design-like top: abs rms 2.71 rel rms 0.55
+(b) per-piece nuisance (as built) [71 params]: bench set abs med 2.87 rms 2.97 | rel med 1.93 rms 2.06 || design-like set abs rms 3.13 | rel rms 2.09
+(a) one shared nuisance set [48 params]: bench set abs med 2.87 rms 2.97 | rel med 1.93 rms 2.06 || design-like set abs rms 3.13 | rel rms 2.09
+(a) + no sheen [44 params]: bench set abs med 2.87 rms 2.97 | rel med 1.93 rms 2.06 || design-like set abs rms 3.13 | rel rms 2.09
+(a) + no black/rback patch params [48 params]: bench set abs med 2.87 rms 2.97 | rel med 1.93 rms 2.06 || design-like set abs rms 3.13 | rel rms 2.09
+(a) + no paper [47 params]: bench set abs med 2.87 rms 2.96 | rel med 1.93 rms 2.06 || design-like set abs rms 3.13 | rel rms 2.09
+(a) + design-like params (no black, rback, paper) [47 params]: bench set abs med 2.87 rms 2.96 | rel med 1.93 rms 2.06 || design-like set abs rms 3.13 | rel rms 2.09
+  design-like wall: abs rms 2.92 rel rms 2.06
+  design-like wallK: abs rms 3.07 rel rms 1.74
+  design-like roof: abs rms 2.67 rel rms 1.80
+  design-like top: abs rms 4.03 rel rms 2.67
+== GEO tall: obs 164 params 71 photos F0,F1,T0,T1,T2; kinds {"mut":15,"alb":15,"ri":1,"gain":15,"offset":15,"sheen":9,"paper":1}
+(b) per-piece nuisance (as built) [71 params]: bench set abs med 2.95 rms 2.93 | rel med 1.25 rms 1.53 || design-like set abs rms 3.07 | rel rms 1.58
+(a) one shared nuisance set [48 params]: bench set abs med 2.95 rms 2.93 | rel med 1.25 rms 1.53 || design-like set abs rms 3.07 | rel rms 1.58
+(a) + no sheen [44 params]: bench set abs med 2.95 rms 2.93 | rel med 1.25 rms 1.53 || design-like set abs rms 3.07 | rel rms 1.58
+(a) + no black/rback patch params [48 params]: bench set abs med 2.95 rms 2.93 | rel med 1.25 rms 1.53 || design-like set abs rms 3.07 | rel rms 1.58
+(a) + no paper [47 params]: bench set abs med 2.95 rms 2.92 | rel med 1.25 rms 1.53 || design-like set abs rms 3.06 | rel rms 1.58
+(a) + design-like params (no black, rback, paper) [47 params]: bench set abs med 2.95 rms 2.92 | rel med 1.25 rms 1.53 || design-like set abs rms 3.06 | rel rms 1.58
+  design-like wall: abs rms 2.95 rel rms 1.63
+  design-like wallK: abs rms 2.93 rel rms 1.19
+  design-like roof: abs rms 2.59 rel rms 1.33
+  design-like top: abs rms 3.82 rel rms 1.98

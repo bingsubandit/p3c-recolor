@@ -3,7 +3,7 @@ from mlib import *
 import json, re
 S=2016/2000
 names=['Sky','Pink','Orange','Leaf','Purple','Brown','Olive','Navy','Forest','Peach','Teal','K ref','W ref']
-leg=open('/mnt/project-files/full-spectrum/P3C calibration check - legend.md').read()
+leg=open('project/test-prints/P3C calibration check - legend.md').read()
 pred={};alt={}
 for l in leg.split('\n'):
     c=l.split('|')

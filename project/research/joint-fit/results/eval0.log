@@ -1,0 +1,36 @@
+shipped walls med/mean 5.02 7.36 | wedge p1 med76 8.94 med00 4.73 | check engine 3.98 app 3.8
+shipped_reinv walls med/mean 5.46 7.22 | wedge p1 med76 8.82 med00 4.83 | check engine 3.93 app 4.07
+(0, 0, 'mu')
+(0, 0, 'alb')
+(0, 1, 'mu')
+(0, 1, 'alb')
+(0, 2, 'mu')
+(0, 2, 'alb')
+(1, 0, 'mu')
+(1, 0, 'alb')
+(1, 1, 'mu')
+(1, 1, 'alb')
+(1, 2, 'mu')
+(1, 2, 'alb')
+(2, 0, 'mu')
+(2, 0, 'alb')
+(2, 1, 'mu')
+(2, 1, 'alb')
+(2, 2, 'mu')
+(2, 2, 'alb')
+(3, 0, 'mu')
+(3, 0, 'alb')
+(3, 1, 'mu')
+(3, 1, 'alb')
+(3, 2, 'mu')
+(3, 2, 'alb')
+(4, 0, 'mu')
+(4, 0, 'alb')
+(4, 1, 'mu')
+(4, 1, 'alb')
+(4, 2, 'mu')
+(4, 2, 'alb')
+walls cond 39947 smallest sv [4.290e+00 3.137e+00 1.354e+00 6.000e-03 2.000e-03]
+CR:sd0.09/r+0.86 CG:sd0.04/r+0.58 CB:sd0.05/r+0.03 MR:sd0.06/r+0.55 MG:sd0.06/r+0.63 MB:sd0.04/r+0.65 YR:sd0.04/r-0.00 YG:sd0.03/r+0.11 YB:sd0.12/r+0.24 KR:sd0.07/r+0.14 KG:sd0.04/r+0.06 KB:sd0.07/r+0.13 WR:sd0.04/r-0.00 WG:sd0.03/r-0.02 WB:sd0.05/r+0.03
+walls+wedge cond 34408 smallest sv [7.015e+00 6.208e+00 2.732e+00 8.000e-03 3.000e-03]
+CR:sd0.05/r+0.78 CG:sd0.02/r+0.44 CB:sd0.03/r-0.05 MR:sd0.02/r+0.11 MG:sd0.04/r+0.46 MB:sd0.02/r+0.54 YR:sd0.02/r-0.00 YG:sd0.02/r+0.29 YB:sd0.12/r+0.24 KR:sd0.04/r+0.08 KG:sd0.03/r+0.14 KB:sd0.03/r+0.27 WR:sd0.03/r-0.00 WG:sd0.02/r-0.14 WB:sd0.03/r-0.03
