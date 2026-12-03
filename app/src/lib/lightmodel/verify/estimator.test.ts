@@ -51,16 +51,22 @@ const fmt = (c: ReturnType<typeof compare>) =>
 function checkAll(cases: Case[], n = N, seeds = SEEDS) {
   const ps: number[] = [];
   const fails: string[] = [];
+  const all: [number, string][] = [];
   for (const c of cases) {
     const r = agree(c, n, seeds);
     ps.push(r.p);
+    all.push([r.p, `${c.name}: ${fmt(r)}`]);
     if (process.env.VERIFY_VERBOSE) console.log(c.name, fmt(r));
     if (r.p < ALPHA_CASE) fails.push(`${c.name}: ${fmt(r)}`);
   }
   expect(fails, 'cases where v1 and v2 disagree').toEqual([]);
   expect(
     fisherCombine(ps),
-    'combined evidence of a small systematic offset',
+    `combined evidence of a small systematic offset; lowest p:\n${all
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 8)
+      .map((x) => x[1])
+      .join('\n')}`,
   ).toBeGreaterThan(ALPHA_COMBINED);
 }
 
