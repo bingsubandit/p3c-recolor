@@ -137,6 +137,8 @@ export type GradTally = Record<ParamKey, number>;
 export interface Prediction {
   value: RGB;
   grad?: [GradTally, GradTally, GradTally];
+  /** Kernel photon steps spent on this prediction (all channels, including finite-difference runs). */
+  steps?: number;
 }
 
 /** One channel's materials for the kernel; index = material id. */

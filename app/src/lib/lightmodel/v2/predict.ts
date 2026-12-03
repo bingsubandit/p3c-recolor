@@ -89,6 +89,7 @@ export function predictObs(
   opts: { photons: number; seed: number; grad?: boolean },
 ): Prediction {
   const value: RGB = [0, 0, 0];
+  let steps = 0;
   const grads: [GradTally, GradTally, GradTally] = [{}, {}, {}];
   const flags: KernelGradFlags | undefined = opts.grad
     ? {
@@ -115,6 +116,7 @@ export function predictObs(
     );
     const out = runKernel(b.input);
     value[ch] = out.value;
+    steps += out.steps;
     if (!opts.grad) continue;
     const base = baseArrays(m, ch);
     const nb = b.nBase;
@@ -144,14 +146,16 @@ export function predictObs(
       const at = (p: number) => {
         const mm = cloneModelV2(m);
         mm.black = { ...(m.black ?? NO_BLACK), [k]: p };
-        return runKernel(
+        const o = runKernel(
           buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed).input,
-        ).value;
+        );
+        steps += o.steps;
+        return o.value;
       };
       t[k] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
     }
   }
-  return { value, ...(opts.grad ? { grad: grads } : {}) };
+  return { value, steps, ...(opts.grad ? { grad: grads } : {}) };
 }
 
 /**

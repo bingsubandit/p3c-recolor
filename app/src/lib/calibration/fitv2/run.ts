@@ -1,0 +1,72 @@
+// Entry points of the v2 fit (WS7): runFitV2 on a worker pool (browser Worker, node worker_threads, or the
+// calling thread) and fitV2Sync for node and tests.
+import type { ModelV2 } from '../../lightmodel/v2/types';
+import type { ObservationV2 } from '../v3/types';
+import { fitGen } from './engine';
+import { evalRequest } from './evalcore';
+import FitWorker from './fit.worker?worker&inline';
+import { nodeWorkerPool } from './nodepool';
+import { inThreadPool, workerPool, type EvalPool } from './pool';
+import type { FitV2Options, FitV2Result } from './types';
+
+export type { FitProgress, FitV2Options, FitV2Result } from './types';
+
+/** Synchronous fit on the calling thread (node, tests). */
+export function fitV2Sync(
+  model0: ModelV2,
+  obs: ObservationV2[],
+  opts: FitV2Options,
+): FitV2Result {
+  const gen = fitGen(model0, obs, opts);
+  let step = gen.next();
+  while (!step.done) {
+    if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    step = gen.next(evalRequest(step.value));
+  }
+  return step.value;
+}
+
+/** Worker count: explicit, else hardwareConcurrency - 1 (1..8) in the browser, none in node. */
+export function defaultWorkers(): number {
+  if (typeof Worker === 'undefined') return 0;
+  const hw =
+    typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+  return Math.max(1, Math.min(8, hw - 1));
+}
+
+async function makePool(workers: number): Promise<EvalPool> {
+  if (workers <= 0) return inThreadPool();
+  if (typeof Worker !== 'undefined')
+    return workerPool(() => {
+      const w = new FitWorker();
+      return {
+        post: (job) => w.postMessage(job),
+        onReply: (cb, onError) => {
+          w.onmessage = (e) => cb(e.data);
+          w.onerror = (e) => onError(e.error ?? new Error(e.message));
+        },
+        terminate: () => w.terminate(),
+      };
+    }, workers);
+  return nodeWorkerPool(workers);
+}
+
+/** Fit a ModelV2 and the per-photo nuisance terms to the observations. */
+export async function runFitV2(
+  model0: ModelV2,
+  obs: ObservationV2[],
+  opts: FitV2Options,
+): Promise<FitV2Result> {
+  const pool = await makePool(opts.workers ?? defaultWorkers());
+  try {
+    const gen = fitGen(model0, obs, opts);
+    let step = gen.next();
+    while (!step.done) {
+      if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      step = gen.next(await pool.run(step.value, opts.signal));
+    }
+    return step.value;
+  } finally {
+    pool.close();
+  }
+}

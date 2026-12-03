@@ -62,4 +62,14 @@ export interface FitV2Result {
   selection?: SelectionReport;
   warnings: string[];
   work: { photonSteps: number; passes: number };
+  /** 0.5 * |residuals|^2 of the fit objective (priors included) at the optimum. */
+  cost?: number;
+  iterations?: number;
+  converged?: boolean;
+  /** Median dE00 between two independent-seed evaluations of the same prediction at the re-score photons. */
+  mcFloor?: number;
+  /** Work of the fit loop alone, before the re-score. */
+  fitWork?: { photonSteps: number; passes: number };
+  /** Natural value of every fitted parameter by key (the keys of posteriorSd). */
+  params?: Record<string, number>;
 }
