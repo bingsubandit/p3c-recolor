@@ -333,6 +333,150 @@ The dE column is the ΔE00 between over-white and over-black halves (measured). 
 
 Model predicted 0.2/0.4/0.6 mm only; the 1.0 mm column in the legend has no matching tile. Full linear RGB per half per photo is in `measurements.json`.
 
+## 11. P3C translucent black test v2 (SUNLU Transparent Mist Black in slot 4). Date: 2026-12-03
+
+- Files: `/mnt/project-files/full-spectrum/calibration/P3C translucent black test v2 - legend.md` (generator `calibration/generators/tk2_make.py`)
+- Photos (originals with EXIF, byte-identical to the display copies): row B top-down IMG_2793 (0ee92a49), row B ~45 deg IMG_2792 (584a6502), row B side IMG_2791 (33414bf0), row A top-down IMG_2790 (e593bd78), row A ~45 deg IMG_2789 (733404fe), row A side IMG_2788 (c387d498); sharp wedge IMG_2796 (bd07b46f), IMG_2797 (1d759c05), IMG_2798 (54aebdd8). Blurry wedge IMG_2794 (cf7c8e04) and IMG_2795 (af99363e): unusable, not measured. Hearth ids in `scripts/tk2_measure.py` / `tk2_wedge.py`.
+- Row A is rotated 180 deg in every photo. Photo order left to right (verified from the image content): C+K35, C+K20, C+K10, C+K5 (4 blue nubs), K50+W, K35+W, K20+W, K10+W, K5+W (5 greys, darkest to lightest), then two dark nubs, then W. The left dark nub is opaque and dark: K solid (12 walls); the right one is see-through and silvery: K 3 walls. Row B is in legend order (M+K5..35, Y+K5..35, Navy, Forest, W). Verified by colour: 4 magentas getting more purple/darker to the right, 4 yellows getting more olive, blue, green, white.
+- Method: EXIF-transposed full-resolution photos, hand-placed boxes (overlays in `overlays/tk2_*_overlay.png`; geometry in `scripts/tk2_geom.py`, `tk2_wgeom.py`). Each stat is the mean of the 10th-50th luminance percentile pixels (glare-resistant, because this filament is glossy) and also the median; reported Lab uses the percentile stat unless a column says median. sRGB stat -> linear -> normalization -> Lab (colorlib/mlib formulas, D65).
+- Regions: wall = mid-wall box on side and 45 deg photos (both averaged below); slope = cone box on 45 deg photos; flat top = top box on the top-down photos (row B top-down is actually about 35 deg oblique, row A about 25 deg).
+- Normalization (primary): lin / lin(white-reference nub, same region type, same photo, same stat) x 0.85, as in the slot-order tests. Alternatives stored in measurements.json for every nub: local white base box x0.85 (box on the base in front of the nub) and local white paper box x0.9. The white nub is far from some nubs, so the lighting gradient across a row is absorbed only by the local base/paper variants; the base and paper are horizontal surfaces and the wall is vertical, so on the wall their absolute level differs (W-nub wall / base: 0.5-0.9, see photo quality). Wedge: paper only (box above the wedge at the same x) x0.9, no W-nub exists there.
+
+### Wall Lab per nub (W-nub normalized, 10-50 pct), average of side and 45 deg photos
+
+| # | Row | Nub | Recipe | side Lab | 45 deg Lab | mean Lab | dE side vs 45 | median-stat mean Lab | mean linear RGB |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | B | M+K5 | M 95% K 5% | 53.9 61.6 -10.1 | 51.6 57.7 -9.8 | 52.8 59.7 -9.9 | 2.5 | 53.4 59.4 -10.4 | 0.649, 0.070, 0.282 |
+| 2 | B | M+K10 | M 90% K 10% | 53.0 60.5 -10.3 | 50.8 55.5 -10.3 | 51.9 58.0 -10.3 | 2.6 | 52.5 57.6 -11.0 | 0.615, 0.070, 0.275 |
+| 3 | B | M+K20 | M 80% K 20% | 51.9 55.6 -11.4 | 50.5 50.5 -11.7 | 51.2 53.0 -11.6 | 2.1 | 52.0 53.0 -12.4 | 0.553, 0.080, 0.275 |
+| 4 | B | M+K35 | M 65% K 35% | 48.9 47.9 -11.3 | 47.3 45.6 -11.9 | 48.1 46.8 -11.6 | 1.8 | 49.0 47.6 -11.9 | 0.448, 0.078, 0.242 |
+| 5 | B | Y+K5 | Y 95% K 5% | 82.2 -4.7 76.9 | 79.8 -6.1 77.3 | 81.0 -5.4 77.1 | 1.8 | 81.8 -5.2 77.9 | 0.784, 0.583, 0.016 |
+| 6 | B | Y+K10 | Y 90% K 10% | 82.6 -5.7 77.9 | 79.9 -6.9 77.4 | 81.2 -6.3 77.7 | 2.0 | 82.3 -6.2 78.5 | 0.779, 0.590, 0.015 |
+| 7 | B | Y+K20 | Y 80% K 20% | 79.0 -7.4 70.8 | 76.4 -9.3 72.0 | 77.7 -8.4 71.4 | 2.1 | 78.8 -8.3 72.1 | 0.666, 0.538, 0.025 |
+| 8 | B | Y+K35 | Y 65% K 35% | 74.9 -8.8 64.3 | 72.7 -10.7 65.6 | 73.8 -9.8 64.9 | 2.0 | 75.3 -9.5 65.9 | 0.562, 0.479, 0.033 |
+| 9 | B | Navy C85M10K5 | C 85% M 10% K 5% | 53.2 12.6 -53.4 | 51.7 11.5 -49.5 | 52.5 12.1 -51.5 | 1.8 | 53.4 12.3 -52.0 | 0.067, 0.200, 0.672 |
+| 10 | B | Forest C55Y40K5 | C 55% Y 40% K 5% | 69.5 -42.9 41.9 | 65.2 -39.2 39.6 | 67.3 -41.0 40.8 | 3.7 | 68.2 -41.0 41.4 | 0.150, 0.465, 0.095 |
+| 11 | B | W | W 100% | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 0.0 | 93.9 -0.0 0.0 | 0.850, 0.850, 0.850 |
+| 12 | A (rot. 180) | C+K35 | C 65% K 35% | 69.2 -5.4 -41.1 | 71.3 -5.5 -40.5 | 70.2 -5.5 -40.8 | 1.6 | 70.9 -5.2 -41.0 | 0.117, 0.448, 0.916 |
+| 13 | A (rot. 180) | C+K20 | C 80% K 20% | 67.6 -0.7 -51.0 | 70.2 -2.0 -49.4 | 68.9 -1.4 -50.2 | 2.1 | 70.5 -1.6 -50.0 | 0.076, 0.421, 1.033 |
+| 14 | A (rot. 180) | C+K10 | C 90% K 10% | 67.9 3.6 -58.2 | 70.5 -0.2 -53.7 | 69.2 1.7 -56.0 | 2.5 | 70.8 0.9 -55.5 | 0.061, 0.421, 1.142 |
+| 15 | A (rot. 180) | C+K5 | C 95% K 5% | 68.0 2.7 -57.7 | 70.1 0.7 -55.1 | 69.0 1.7 -56.4 | 1.8 | 71.1 0.9 -56.3 | 0.057, 0.418, 1.143 |
+| 16 | A (rot. 180) | K50+W | K 50% W 50% | 76.8 2.1 -10.2 | 80.5 1.6 -11.2 | 78.7 1.9 -10.7 | 2.8 | 81.1 1.9 -11.4 | 0.505, 0.543, 0.677 |
+| 17 | A (rot. 180) | K35+W | K 35% W 65% | 81.5 2.0 -8.2 | 83.1 1.7 -8.7 | 82.3 1.9 -8.4 | 1.2 | 84.2 1.8 -8.9 | 0.581, 0.605, 0.718 |
+| 18 | A (rot. 180) | K20+W | K 20% W 80% | 86.9 1.2 -5.4 | 88.0 1.4 -6.4 | 87.5 1.3 -5.9 | 1.1 | 89.4 1.5 -7.1 | 0.688, 0.707, 0.793 |
+| 19 | A (rot. 180) | K10+W | K 10% W 90% | 90.5 0.2 -2.3 | 91.8 1.3 -3.5 | 91.2 0.8 -2.9 | 2.0 | 91.9 1.2 -3.6 | 0.780, 0.787, 0.832 |
+| 20 | A (rot. 180) | K5+W | K 5% W 95% | 90.6 1.0 -3.9 | 91.0 1.3 -3.7 | 90.8 1.1 -3.8 | 0.5 | 91.3 1.2 -4.2 | 0.771, 0.777, 0.838 |
+| 21 | A (rot. 180) | K solid (12 walls) | K 100% translucent, 12 walls (legend nub 3) | 50.5 2.0 -9.1 | 35.8 1.7 -6.8 | 43.1 1.9 -7.9 | 13.6 | 49.5 2.0 -9.1 | 0.129, 0.138, 0.180 |
+| 22 | A (rot. 180) | K (3 walls) | K 100% translucent, 3 walls (legend nub 2) | 72.1 2.7 -10.8 | 58.2 1.7 -7.9 | 65.2 2.2 -9.4 | 11.6 | 70.2 2.8 -10.2 | 0.330, 0.347, 0.437 |
+| 23 | A (rot. 180) | W | W 100% | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 0.0 | 93.9 -0.0 0.0 | 0.850, 0.850, 0.850 |
+
+W rows are the reference (L 93.9 by construction). Row A nub order here is the photo order (rotated), not legend order.
+
+### Slope (45 deg photos) and flat top (top-down photos), W-nub normalized, 10-50 pct
+
+| Row | Nub | slope Lab | slope lin RGB | flat-top Lab | flat-top lin RGB |
+|---|---|---|---|---|---|
+| B | M+K5 | 47.1 53.9 -11.7 | 0.486, 0.057, 0.233 | 42.7 52.6 -11.9 | 0.406, 0.041, 0.193 |
+| B | M+K10 | 47.5 55.9 -12.5 | 0.507, 0.054, 0.242 | 45.1 54.1 -10.8 | 0.458, 0.047, 0.209 |
+| B | M+K20 | 47.7 51.4 -12.8 | 0.474, 0.066, 0.246 | 40.9 48.1 -10.5 | 0.354, 0.043, 0.171 |
+| B | M+K35 | 45.9 43.0 -13.9 | 0.379, 0.076, 0.234 | 40.0 39.8 -11.7 | 0.289, 0.054, 0.169 |
+| B | Y+K5 | 76.3 -10.7 74.7 | 0.616, 0.521, 0.009 | 73.4 -9.6 69.6 | 0.563, 0.471, 0.016 |
+| B | Y+K10 | 76.9 -10.5 76.3 | 0.632, 0.531, 0.005 | 73.2 -9.7 72.2 | 0.563, 0.469, 0.008 |
+| B | Y+K20 | 71.2 -12.3 68.7 | 0.494, 0.446, 0.012 | 65.4 -10.6 62.5 | 0.407, 0.360, 0.014 |
+| B | Y+K35 | 67.9 -12.9 61.5 | 0.424, 0.401, 0.024 | 56.6 -10.9 52.2 | 0.277, 0.259, 0.018 |
+| B | Navy C85M10K5 | 43.6 13.8 -47.8 | 0.048, 0.128, 0.472 | 40.7 10.6 -43.0 | 0.040, 0.113, 0.385 |
+| B | Forest C55Y40K5 | 60.0 -39.4 43.5 | 0.112, 0.355, 0.049 | 53.9 -36.1 39.2 | 0.087, 0.277, 0.041 |
+| A | C+K35 | 58.4 -5.0 -33.6 | 0.081, 0.287, 0.570 | 57.6 -4.5 -32.1 | 0.089, 0.277, 0.539 |
+| A | C+K20 | 62.7 -3.3 -39.2 | 0.091, 0.337, 0.721 | 59.6 -2.9 -38.4 | 0.078, 0.298, 0.648 |
+| A | C+K10 | 61.3 -2.7 -43.6 | 0.059, 0.320, 0.752 | 59.7 -1.1 -41.9 | 0.073, 0.297, 0.697 |
+| A | C+K5 | 60.8 -1.9 -45.3 | 0.052, 0.314, 0.765 | 61.3 -2.2 -40.5 | 0.083, 0.318, 0.710 |
+| A | K50+W | 84.2 1.0 -8.8 | 0.602, 0.645, 0.765 | 85.1 1.1 -9.4 | 0.617, 0.663, 0.792 |
+| A | K35+W | 89.5 1.3 -7.5 | 0.719, 0.751, 0.865 | 88.6 1.1 -7.5 | 0.698, 0.732, 0.843 |
+| A | K20+W | 92.5 0.6 -4.9 | 0.792, 0.818, 0.893 | 92.9 0.8 -5.6 | 0.800, 0.828, 0.917 |
+| A | K10+W | 93.4 0.8 -2.8 | 0.832, 0.837, 0.883 | 94.7 0.7 -3.0 | 0.858, 0.867, 0.916 |
+| A | K5+W | 92.2 0.6 -3.0 | 0.798, 0.810, 0.858 | 91.0 0.3 -2.3 | 0.774, 0.785, 0.819 |
+| A | K solid (12 walls) | 37.0 2.7 -5.7 | 0.095, 0.093, 0.117 | 33.4 2.2 -4.9 | 0.077, 0.075, 0.093 |
+| A | K (3 walls) | 37.8 2.7 -3.4 | 0.104, 0.097, 0.113 | 45.7 2.5 -4.1 | 0.153, 0.147, 0.171 |
+
+Per-photo values (and the median stat, base- and paper-normalized variants) are in `measurements.json`.
+
+### Findings (computed from the tables above)
+
+- Darkening of the colours by 35% translucent black (wall, mean of 2 photos, K5 -> K35): M: L 52.8 -> 48.1, dE00 (K5 to K35) 6.2; Y: L 81.0 -> 73.8, dE00 (K5 to K35) 6.7; C: L 69.0 -> 70.2, dE00 (K5 to K35) 3.2. Cyan barely changes in L but loses chroma (C* falls); magenta and yellow darken by only 5-7 L.
+- Grey ramp K50+W..K5+W wall L: K50 78.7, K35 82.3, K20 87.5, K10 91.2, K5 90.8. Translucent black is a much weaker darkener than the opaque black of the model test (K50+W there read L about 30); on a 3-wall nub the white infill shows through.
+- K solid (12 walls) vs K (3 walls), wall L 10-50 pct: side 50.5 vs 72.1, 45 deg 35.8 vs 58.2; flat top 33.4 vs 45.7; slope (45 deg) 37.0 vs 37.8. The 3-wall nub is lighter by about 12-22 L on walls and top, i.e. light reaching the white infill is a large share of its colour; on the slope they agree. Both nubs are mirror-like and reflect the white paper, so wall values change a lot with view (dE side vs 45: 13.6 and 11.6) and the percentile stat is a lower bound (median-stat is higher, see table).
+- Navy (C85 M10 K5) wall Lab 52.5 12.1 -51.5 (flat top darker: 40.7 10.6 -43.0); Forest (C55 Y40 K5) wall Lab 67.3 -41.0 40.8 (flat top 53.9 -36.1 39.2). Navy is a mid blue-violet rather than a dark navy (L above 50), so the 5% translucent K does not make it dark.
+- Region types are not interchangeable: for the colour nubs (M, Y, Navy, Forest) the flat top and slope read darker than the wall (e.g. Y+K35 L 56.6 top / 67.9 slope / 73.8 wall), for the grey ramp the top and slope read slightly lighter than the wall, and for K the top and wall differ by 12-22 L between the solid and 3-wall nubs. Compare surfaces only within the same region type and view.
+
+### Wedge (IMG_2796, IMG_2797, IMG_2798; sharp)
+
+Layout verified: tiles left to right 4.8, 3.2, 2.4, 1.6, 1.2, 0.8, 0.6, 0.4, 0.2 mm, then the bare (0 mm) end; backing strips far to near are Y, M, C, W (rotated relative to the legend order front-to-back Y, M, C, W). Method: box 60x16 thumb px per tile x strip (several zig-zag infill periods), 10th-50th percentile mean and median, normalized to white paper above the wedge x0.9. Lab (mean of IMG_2796 and IMG_2797; IMG_2798 listed in measurements.json and in the dE table):
+
+| Tile mm | Y strip Lab | M strip Lab | C strip Lab | W strip Lab |
+|---|---|---|---|---|
+| 4.8 | 26.4 0.1 1.3 | 21.2 0.8 -1.2 | 20.5 0.5 -1.4 | 21.5 0.5 -1.9 |
+| 3.2 | 33.4 -0.3 5.0 | 24.9 1.5 -1.3 | 26.9 0.5 -2.4 | 30.9 0.2 -1.8 |
+| 2.4 | 41.5 -1.2 9.1 | 30.3 2.9 -0.9 | 34.4 0.1 -3.5 | 40.3 -0.2 -1.6 |
+| 1.6 | 51.9 -2.0 19.0 | 38.3 7.4 -0.5 | 44.4 -0.8 -7.0 | 52.3 -0.4 -1.8 |
+| 1.2 | 53.2 -2.8 29.0 | 39.5 13.3 -1.1 | 46.2 -1.6 -11.3 | 56.9 -0.3 -2.5 |
+| 0.8 | 59.3 -3.6 42.5 | 40.6 24.4 -2.1 | 49.0 -2.8 -19.0 | 65.1 -0.9 -1.8 |
+| 0.6 | 65.2 -4.1 48.0 | 48.0 27.0 -1.4 | 52.2 -4.2 -19.2 | 69.8 -1.2 -0.6 |
+| 0.4 | 68.0 -3.8 55.4 | 44.4 34.9 -2.2 | 52.5 -3.8 -28.0 | 75.0 -1.3 -1.0 |
+| 0.2 | 71.8 -3.1 68.5 | 42.8 46.1 -1.5 | 52.0 -3.3 -34.6 | 79.7 -1.4 -0.0 |
+| bare | 80.6 -4.5 78.3 | 47.7 54.0 -1.6 | 57.8 -3.0 -42.6 | 90.7 -1.8 0.8 |
+
+dE00 between each colour strip and the white strip on the same tile (paper-normalized Lab, 10-50 pct). mean of IMG_2796/2797 +- photo-to-photo spread (their difference), IMG_2798 separately (it has some glare and a different angle), mean of all 3:
+
+| Tile mm | Y-W mean2 +- spread | Y-W IMG_2798 | Y-W mean3 | M-W mean2 +- spread | M-W IMG_2798 | M-W mean3 | C-W mean2 +- spread | C-W IMG_2798 | C-W mean3 |
+|---|---|---|---|---|---|---|---|---|---|
+| 4.8 | 4.7 +- 3.0 | 5.1 | 4.9 | 1.7 +- 0.3 | 1.2 | 1.5 | 1.2 +- 0.5 | 0.7 | 1.0 |
+| 3.2 | 6.8 +- 0.6 | 9.5 | 7.7 | 4.9 +- 1.2 | 3.4 | 4.4 | 3.1 +- 0.5 | 2.0 | 2.7 |
+| 2.4 | 9.5 +- 0.0 | 15.0 | 11.3 | 9.4 +- 0.1 | 9.3 | 9.4 | 5.4 +- 0.5 | 4.3 | 5.0 |
+| 1.6 | 15.4 +- 0.3 | 23.3 | 18.1 | 16.6 +- 1.1 | 17.8 | 17.0 | 9.1 +- 2.8 | 8.8 | 9.0 |
+| 1.2 | 21.1 +- 0.5 | 27.0 | 23.1 | 22.8 +- 4.5 | 26.6 | 24.1 | 12.7 +- 4.5 | 12.7 | 12.7 |
+| 0.8 | 24.6 +- 2.8 | 31.5 | 26.9 | 31.3 +- 0.6 | 34.9 | 32.5 | 18.9 +- 4.3 | 18.3 | 18.7 |
+| 0.6 | 24.1 +- 0.3 | 30.2 | 26.1 | 27.7 +- 1.8 | 35.5 | 30.3 | 20.1 +- 2.9 | 23.8 | 21.3 |
+| 0.4 | 26.5 +- 1.2 | 29.7 | 27.6 | 35.9 +- 5.5 | 36.1 | 36.0 | 24.9 +- 3.7 | 25.4 | 25.1 |
+| 0.2 | 28.1 +- 1.3 | 30.1 | 28.8 | 39.9 +- 6.4 | 37.7 | 39.2 | 30.1 +- 2.0 | 30.8 | 30.3 |
+| bare (reference) | 29.1 +- 1.2 | 29.7 | 29.3 | 41.0 +- 8.0 | 46.1 | 42.7 | 33.4 +- 1.3 | 33.2 | 33.3 |
+
+Per-channel linear reflectance ratio tile / bare strip (R, G, B; paper-normalized lin, mean of IMG_2796 and IMG_2797). Where the bare strip is dark in a channel (Y in B, M in G, C in R) the denominator is tiny and the ratio exceeds 1 because the translucent black scatters light into that channel; read those cells as "tile adds light":
+
+| Tile mm | Y strip | M strip | C strip | W strip |
+|---|---|---|---|---|
+| 4.8 | 0.06, 0.08, 4.84 | 0.06, 0.57, 0.20 | 0.77, 0.11, 0.05 | 0.04, 0.04, 0.05 |
+| 3.2 | 0.11, 0.14, 6.61 | 0.09, 0.76, 0.26 | 1.24, 0.18, 0.08 | 0.08, 0.08, 0.09 |
+| 2.4 | 0.17, 0.21, 9.17 | 0.14, 1.08, 0.37 | 1.92, 0.29, 0.14 | 0.15, 0.15, 0.16 |
+| 1.6 | 0.30, 0.35, 11.27 | 0.25, 1.64, 0.58 | 2.96, 0.51, 0.26 | 0.26, 0.26, 0.28 |
+| 1.2 | 0.33, 0.37, 7.75 | 0.32, 1.62, 0.64 | 2.82, 0.57, 0.32 | 0.31, 0.32, 0.35 |
+| 0.8 | 0.44, 0.48, 5.66 | 0.44, 1.43, 0.70 | 2.50, 0.66, 0.45 | 0.43, 0.44, 0.47 |
+| 0.6 | 0.56, 0.60, 5.95 | 0.63, 2.08, 0.99 | 2.74, 0.77, 0.51 | 0.51, 0.52, 0.53 |
+| 0.4 | 0.64, 0.66, 4.48 | 0.64, 1.44, 0.86 | 1.96, 0.79, 0.63 | 0.61, 0.62, 0.64 |
+| 0.2 | 0.76, 0.75, 1.38 | 0.74, 0.91, 0.78 | 1.22, 0.78, 0.71 | 0.72, 0.72, 0.73 |
+
+In-person observation (Maia, Dec 3): backing colour is not visible at 4.8 mm, very faintly visible at 3.2 mm, clearly visible at 2.4 mm.
+Noise floor (4 non-overlapping 26 px sub-boxes on the 4.8 mm tile, per strip, paper-normalized): sub-box dE00 pairs mean/max, IMG_2796: Y 5.15/9.79, M 2.5/4.77, C 1.87/2.74, W 1.26/1.82; IMG_2797: Y 8.03/15.34, M 4.67/8.45, C 1.81/2.65, W 1.85/3.03; IMG_2798: Y 3.42/6.1, M 1.27/2.29, C 1.54/2.79, W 1.8/3.03. The M and Y numbers are inflated by a position gradient across the tile (the yellow-row left box reads L 35-44 vs 25 elsewhere), not by random noise; the quiet C and W rows give a floor of about dE 1.3-1.9 (relative sd of linear RGB 9-15%, L sd about 1.5). Sensor range is not the limit: 4.8 mm tile sRGB is 44-60, no crushed or clipped pixels.
+
+### Photo quality (photoQuality.ts logic ported to Python, same thresholds)
+
+| Photo | nub px (warn <50) | blur (edge width / nub dia; warn >0.09) | white tint max/min (warn >1.5) | base lum spread (warn >2) | W nub (wall or top) / base lum | max clipped fraction in any box | notes |
+|---|---|---|---|---|---|---|---|
+| IMG_2793 (0ee92a49) | 193 | 0.049 (ok) | 1.18 | 1.15 | 0.89 | 0.0 |  |
+| IMG_2792 (584a6502) | 193 | 0.043 (ok) | 1.36 | 1.21 | 0.66 | 0.002 |  |
+| IMG_2791 (33414bf0) | 193 | 0.053 (ok) | 1.38 | 1.21 | 0.74 | 0.315 | boxes with more than 5% clipped pixels: {"base": [[11, 0.25]], "paper": [[10, 0.15], [11, 0.32]]} |
+| IMG_2790 (e593bd78) | 151 | 0.026 (ok) | 1.26 | 1.68 | 1.34 | 0.009 |  |
+| IMG_2789 (733404fe) | 151 | 0.02 (ok) | 1.47 | 1.15 | 0.53 | 0.052 | boxes with more than 5% clipped pixels: {"slope": [[10, 0.05]]} |
+| IMG_2788 (c387d498) | 151 | 0.029 (ok) | 1.51 | 1.2 | 0.78 | 0.023 | white tint at warn level (warm light) |
+
+### Does the wedge resolve the 3.2 mm tile?
+
+Colour-strip vs white-strip dE00 on the 3.2 mm tile is Y 6.8, M 4.9, C 3.1 (IMG_2796/2797 mean; spread 0.6/1.2/0.5), versus 4.7/1.7/1.2 on the 4.8 mm tile (the Y value at 4.8 is raised by the gradient noted above), and a floor of about 1.3-1.9 dE from repeated sub-boxes on the quiet 4.8 mm strips. So the photos do resolve the faint colour at 3.2 mm for Y (about 4x the floor) and M (about 3x), but only marginally for C (about 1.5-2x the floor, spread between photos comparable to the signal). At 2.4 mm every strip is 5-15 dE, clearly above the floor. This matches Maia's observation (invisible at 4.8, very faint at 3.2, clear at 2.4): the faint 3.2 mm colour is a signal of a few dE00 in dark tones (L 25-33), which the camera does capture (no crushed or clipped pixels, sRGB 44-85) but at the noise level of the infill-line texture, so a single 3.2 mm number should not be used alone. IMG_2798 (different angle, some glare) gives Y 9.5, M 3.4, C 2.0 at 3.2 mm and 4.8 mm values 5.1/1.2/0.7: it does not resolve the thick tiles better than the other two on this measure (Y higher, M and C lower).
+
+No blocking issues on the six nub photos. Warnings: warm white tint of 1.5 (IMG_2788) and 1.47 (IMG_2789) at the limit; paper/base boxes beside the white nub of IMG_2791 are partly clipped (that photo is over-bright at the right end, so the paper-normalized variant there is not reliable; the W-nub variant is unaffected); the K nubs (glossy) pick up reflections of the white paper and base, visible as the large side-vs-45 deg differences. Row B top-down and row A top-down photos are not truly top-down (25-35 deg tilt), so flat-top values include some wall/slope foreshortening.
+
+Blurry wedge photos: IMG_2795 (af99363e) edge width 24.3-34.5 px and IMG_2794 (cf7c8e04) 19.9-27.9 px (10-90% rise estimate per 110 thumb px window over the wedge), against a strip pitch of about 74 px (4 mm): 0.27-0.47 of a strip, where the sharp wedge photos IMG_2796/2797/2798 give 3-7 px (0.05-0.12 of a strip). The focus is on the paper edge and background. UNUSABLE for measurement; not measured, no region usable (even the least blurred, leftmost windows, smear the strips by a quarter of their width and the tile steps are unreadable). Recorded as unusable in measurements.json.
+
+
 ## Gaps
 
 - Model test print: no stored model prediction per swatch. The per-row photos (IMG_2748/2744/2749) are the only second photo set and are not named in the notes; they are taken to be of this print from the scratchpad sample2.py.
@@ -343,7 +487,7 @@ Model predicted 0.2/0.4/0.6 mm only; the 1.0 mm column in the legend has no matc
 - Quick black with C and M: 5% predictions were not recorded. The first filtered pass values are only in the notes (superseded).
 - Calibration check: the stored per-nub Lab (val/results.json) uses W-nub normalization, and its medians (11.0 and 5.7 for W+K) do not match the paper-normalized figures in the legend (3.3 and 3.6). The per-nub paper-normalized values behind those figures are not saved. The upload IDs are not mapped to IMG names. K and W reference nubs are not stored.
 - Sub-layer thickness: per-band numbers are not stored or in the notes. Only the summary (no fading; 0.08 band ~3-4 dE; K+W striping from 0.20 mm) is recorded. IMG_2784 is named only in the notes.
-- Translucent black test: no photo result recorded (predictions only).
+- Translucent black test (the earlier "with wedge" version): no photo result recorded (predictions only). The v2 print is measured in section 11.
 - Banded calibration plate (/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/calprint, /mnt/project-files/full-spectrum/calibration/P3C calibration plate (banded).3mf, Dec 3): designed, not yet printed or measured (site-roadmap notes say on hold).
 - Top-down wedge: the photo-to-p1/p2/p3 mapping (IMG_2785-2787) is presumed. Two ΔE methods are stored (p30 and quad median); the legend predictions cover 0.2/0.4/0.6 mm only.
 - Photos with no numbers anywhere: IMG_2743, IMG_2745, IMG_2747 (uploaded Dec 1, not referenced by any stored script or note), IMG_2754 (side photo of Y+K domes, notes only; print not named), IMG_2758 (top-down, notes only).
