@@ -1,4 +1,4 @@
-// "Project palette strip": a small printable plate with one round nub (cylinder wall + 45 degree cone) per distinct recipe of the
+// Printable plate engine: a small printable plate with one round nub (cylinder wall + 45 degree cone) per distinct recipe of the
 // current assignments (plus pure White and Black references), so the user can see what each mix really
 // prints like. Built as one painted mesh and exported through the normal P3C pipeline, so the slot layout
 // (pure -> physical slot, mixes -> 6, 7, ... in first-appearance order) matches the model export.
@@ -8,8 +8,6 @@ import {
   predictedLin,
   recipeKey,
   getRoles,
-  recipeText,
-  slotLabel,
   table,
 } from './optimizer';
 import { linToHex } from './color';
@@ -609,13 +607,6 @@ export interface StripResult {
   model: LoadedModel;
 }
 
-/** Build the strip 3mf (P3C project) for the given model assignments. */
-export async function buildStrip(
-  assignments: ColorAssignment[],
-): Promise<StripResult> {
-  return buildStripFromPlan(planStrip(assignments));
-}
-
 /** Build the 3mf for any strip plan (used by the calibration print as well). */
 export async function buildStripFromPlan(
   plan: StripPlan,
@@ -643,38 +634,4 @@ export async function buildStripFromPlan(
   };
   const bytes = await exportP3C(model, plan.assignments);
   return { bytes, plan, model };
-}
-
-const fmtLab = (l: Lab) => l.map((v) => v.toFixed(1)).join(', ');
-
-export function stripLegendMarkdown(plan: StripPlan, name = 'model'): string {
-  const lines = [
-    `# Palette strip for ${name}`,
-    '',
-    'Nubs run left to right, then row by row (row 1 is the back, raised row; row 2 is in front; a small black post marks the left end of each row). Colors are the predicted print color of the vertical face (corrected where an observed color was entered).',
-    '',
-    '| # | Row, col | Recipe | Filament slot | Hex | Lab | Used by model colors |',
-    '|---|---|---|---|---|---|---|',
-  ];
-  for (const n of plan.nubs) {
-    const label =
-      n.kind === 'white'
-        ? 'White reference'
-        : n.kind === 'black'
-          ? 'Black reference'
-          : recipeText(n.recipe);
-    const slot =
-      n.recipe.slots.length > 1
-        ? `${n.slot} (mix ${n.recipe.slots.map((s) => slotLabel(s)).join('+')})`
-        : String(n.slot);
-    lines.push(
-      `| ${n.index + 1} | ${n.row + 1}, ${n.col + 1} | ${label} | ${slot} | ${n.hex} | ${fmtLab(n.lab)} | ${n.usedBy.length ? n.usedBy.map((e) => '#' + e).join(' ') : '-'} |`,
-    );
-  }
-  lines.push(
-    '',
-    `Plate: ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm, ${plan.nubs.length} nubs.`,
-    '',
-  );
-  return lines.join('\n');
 }

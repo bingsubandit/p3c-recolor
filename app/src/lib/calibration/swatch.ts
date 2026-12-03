@@ -125,7 +125,7 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
   const head = [
     "# Project swatch print: this model's colors",
     '',
-    `Each nub is the mix the app chose for one palette color (${s.entries.length} mixes on a ${s.plan.width.toFixed(0)} x ${s.plan.depth.toFixed(0)} mm plate; every row also has black and white reference nubs). Print it with the same filaments as your model, photograph it as described below and load the photo in the app's calibration dialog ("Photograph a printed swatch") to compare each measured color with its prediction and refine the model.`,
+    `Each nub is the mix the app chose for one palette color (${s.entries.length} mixes on a ${s.plan.width.toFixed(0)} x ${s.plan.depth.toFixed(0)} mm plate; every row also has black and white reference nubs). Print it with the same filaments as your model, photograph it as described below and load the photo in the app's calibration dialog ("Photograph a printed swatch") to compare each measured color with its prediction and refine the model. Without a photo, compare the nubs with the preview by eye and use "Adjust to print" in the model's color rows to record what you see.`,
     '',
     '| # | Palette color | Target hex | Recipe | Predicted hex |',
     '|---|---|---|---|---|',

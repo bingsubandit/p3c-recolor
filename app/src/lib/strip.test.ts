@@ -4,11 +4,10 @@ import { assignmentFor } from './optimizer';
 import {
   STRIP,
   TIER_STEP,
-  buildStrip,
+  buildStripFromPlan,
   buildStripMesh,
   planStrip,
   stripBoxes,
-  stripLegendMarkdown,
 } from './strip';
 import { load } from './threemf/load';
 import { planSlots } from './threemf/export';
@@ -94,7 +93,7 @@ describe('strip', () => {
   });
   it('exports a 3mf whose painted states are the slots, per nub', async () => {
     const list = asg(MIXES);
-    const { bytes, plan, model } = await buildStrip(list);
+    const { bytes, plan, model } = await buildStripFromPlan(planStrip(list));
     const re = await load(bytes);
     expect(re.states.length).toBe(model.states.length);
     const nubStates = new Map<number, Set<number>>();
@@ -117,14 +116,6 @@ describe('strip', () => {
     expect(s.filament_colour).toHaveLength(5 + 3);
     expect(s.filament_mixed_components[5]).toBe('1,3');
   });
-  it('legend lists nubs in order with recipe, hex and Lab', () => {
-    const md = stripLegendMarkdown(planStrip(asg(MIXES)), 'x');
-    expect(md).toContain('White reference');
-    expect(md).toContain('post marks the left end');
-    expect(md.split('\n').filter((l) => /^\| \d+ \|/.test(l))).toHaveLength(6);
-    expect(md).toMatch(/#[0-9A-F]{6}/);
-  });
-
   describe('geometry', () => {
     const many = Array.from({ length: 16 }, (_, i) =>
       rec([1, 3], [(i + 1) / 20, 1 - (i + 1) / 20]),
