@@ -39,6 +39,21 @@ export function surfaceAreas(
   return out;
 }
 
+/** Optional see-through setting of a SOLID PART group (opaque when absent). Input only: nothing reads it yet. */
+export interface Transparency {
+  kind: 'clear' | 'tinted';
+  /** tint colour for kind 'tinted' */
+  tintHex?: string;
+  /** attenuation length in mm */
+  attenuationMm?: number;
+  thicknessMm?: number | 'auto';
+  background?: 'white' | 'black' | 'backlit' | 'scene';
+}
+
+export type SetTransparencyResult =
+  | { ok: true; state: PaletteState }
+  | { ok: false; reason: 'paint-group' | 'unknown-extruder' | 'invalid' };
+
 export interface PaletteState {
   /** Source (target) color per extruder. */
   targets: Record<number, string>;
@@ -54,6 +69,8 @@ export interface PaletteState {
   separated: number[];
   /** Max number of distinct multi-slot recipes; null = no cap. */
   cap: number | null;
+  /** Transparency per extruder (members of a group share it); only for 'part' groups; absent = opaque. */
+  transparency?: Record<number, Transparency>;
 }
 
 export interface Group {
@@ -422,6 +439,44 @@ export function setRecipe(
   const recipes = { ...state.recipes };
   for (const e of g.members) recipes[e] = recipe;
   return { ...state, recipes };
+}
+
+/**
+ * Set (or with `undefined` clear) the transparency of the group of `ext`. Allowed only when every member is a
+ * 'part' extruder in `kinds` (LoadedModel.groupKinds); paint colours are surface-limited and get a typed
+ * rejection (ok: false), never a silent drop.
+ */
+export function setTransparency(
+  state: PaletteState,
+  groups: Group[],
+  kinds: Record<number, 'part' | 'paint'> | undefined,
+  ext: number,
+  t: Transparency | undefined,
+): SetTransparencyResult {
+  const g = groups.find((x) => x.members.includes(ext));
+  if (!g) return { ok: false, reason: 'unknown-extruder' };
+  if (t === undefined) {
+    const rest = { ...state.transparency };
+    for (const e of g.members) delete rest[e];
+    const { transparency: _old, ...base } = state;
+    return {
+      ok: true,
+      state: Object.keys(rest).length ? { ...base, transparency: rest } : base,
+    };
+  }
+  if (!g.members.every((e) => kinds?.[e] === 'part'))
+    return { ok: false, reason: 'paint-group' };
+  if (
+    (t.kind !== 'clear' && t.kind !== 'tinted') ||
+    (t.attenuationMm !== undefined &&
+      !(Number.isFinite(t.attenuationMm) && t.attenuationMm > 0)) ||
+    (typeof t.thicknessMm === 'number' &&
+      !(Number.isFinite(t.thicknessMm) && t.thicknessMm > 0))
+  )
+    return { ok: false, reason: 'invalid' };
+  const transparency = { ...state.transparency };
+  for (const e of g.members) transparency[e] = t;
+  return { ok: true, state: { ...state, transparency } };
 }
 
 export function setTarget(

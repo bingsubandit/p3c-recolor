@@ -8,6 +8,7 @@ import {
   distinctMixed,
   emptyState,
   mergeManual,
+  setTransparency,
   solve,
   surfaceAreas,
   toggleLock,
@@ -135,5 +136,45 @@ describe('lock', () => {
     expect(again.recipes[5]).toEqual(r1);
     expect(again.recipes[3]).toEqual(optimizeColor(TARGETS[3]).best.recipe);
     expect(assignmentFor(1, again.recipes[1]).recipe).toEqual(r5);
+  });
+});
+
+describe('setTransparency', () => {
+  const st = emptyState([1, 2, 3], {
+    1: '#FF0000',
+    2: '#FF0001',
+    3: '#0000FF',
+  });
+  const kinds = { 1: 'part', 2: 'part', 3: 'paint' } as const;
+  const groups = buildGroups(mergeManual(st, 1, 2), {});
+  const t = { kind: 'clear' as const, attenuationMm: 5 };
+  it('sets on a part group, shared by its members, and clears again', () => {
+    const merged = mergeManual(st, 1, 2);
+    const r = setTransparency(merged, groups, kinds, 2, t);
+    expect(r.ok && r.state.transparency).toEqual({ 1: t, 2: t });
+    if (!r.ok) throw new Error('unreachable');
+    const c = setTransparency(r.state, groups, kinds, 1, undefined);
+    expect(c.ok && c.state.transparency).toBeUndefined();
+    expect(c.ok && c.state).toEqual(merged);
+  });
+  it('rejects paint groups, unknown extruders and invalid input with a typed result', () => {
+    expect(setTransparency(st, groups, kinds, 3, t)).toEqual({
+      ok: false,
+      reason: 'paint-group',
+    });
+    expect(setTransparency(st, groups, undefined, 1, t)).toEqual({
+      ok: false,
+      reason: 'paint-group',
+    });
+    expect(setTransparency(st, groups, kinds, 7, t)).toEqual({
+      ok: false,
+      reason: 'unknown-extruder',
+    });
+    expect(
+      setTransparency(st, groups, kinds, 1, {
+        kind: 'clear',
+        attenuationMm: -1,
+      }),
+    ).toEqual({ ok: false, reason: 'invalid' });
   });
 });
