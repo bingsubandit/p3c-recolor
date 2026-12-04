@@ -1,0 +1,12 @@
+{
+ "meta": {
+  "modelId": "bambu-p3c",
+  "model": "Bambu Lab P3C",
+  "printerPreset": "Bambu Lab P3C 0.4 nozzle",
+  "process": "0.20mm High Quality @BBL P3C",
+  "studioTag": "v02.09.02.62",
+  "studioCommit": "23a33758933e712c6041e1f8f135f7d6b50004aa",
+  "generator": "tools/build_printer_templates.py"
+ },
+ "keys": {}
+}

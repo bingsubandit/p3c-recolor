@@ -173,19 +173,22 @@ export function buildProjectSettings(
       continue;
     }
     if (k === 'flush_volumes_matrix') {
-      if (v.length !== n * n) {
+      // one n x n matrix per extruder (dual-nozzle models write two)
+      const blocks = v.length / (n * n);
+      if (!Number.isInteger(blocks) || blocks < 1) {
         out[k] = v;
         continue;
       }
       const m: string[] = [];
-      for (let i = 0; i < N; i++)
-        for (let j = 0; j < N; j++) {
-          const ti = tIdx(i);
-          let tj = tIdx(j);
-          // same template filament for two different slots: use another template pair, not the (0) diagonal
-          if (i !== j && ti === tj) tj = (ti + 1) % n;
-          m.push(i !== j && n === 1 ? '280' : v[ti * n + tj]);
-        }
+      for (let b = 0; b < blocks; b++)
+        for (let i = 0; i < N; i++)
+          for (let j = 0; j < N; j++) {
+            const ti = tIdx(i);
+            let tj = tIdx(j);
+            // same template filament for two different slots: use another template pair, not the (0) diagonal
+            if (i !== j && ti === tj) tj = (ti + 1) % n;
+            m.push(i !== j && n === 1 ? '280' : v[b * n * n + ti * n + tj]);
+          }
       out[k] = m;
     } else if (
       (k === 'different_settings_to_system' || k === 'inherits_group') &&
@@ -307,7 +310,13 @@ function writeProject(
   overrides?: ExportContext['projectOverrides'],
 ): void {
   const tpl = templateOf(printer);
-  const settings = buildProjectSettings(tpl, plan, set, !!printer.builtin);
+  const settings = buildProjectSettings(
+    tpl,
+    plan,
+    set,
+    // bundled templates are P3C-shaped (29 filament slots), uploaded ones are read generically
+    !!printer.builtin || !printer.template,
+  );
   if (overrides) Object.assign(settings, overrides);
   zip.file(
     'Metadata/project_settings.config',
