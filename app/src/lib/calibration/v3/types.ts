@@ -86,6 +86,9 @@ export interface PlateGeometry {
   ud: number;
   pitch: number;
   pinw: number;
+  /** Pin widths by colour, mm: a white pin is wide (translucent sideways), a black one narrow (opaque). `pinw` is the black width. */
+  pinwK: number;
+  pinwW: number;
   /** z levels: K core bottom/top, W core top, roof start, top. */
   zK0: number;
   zK1: number;
@@ -99,7 +102,7 @@ export interface PlateGeometry {
   steps: number;
   lineWidth: number;
   wallLoops: number;
-  /** Pin width and layout (pinw is the width of one pin; pitch = uw + pins per gap * pinw). */
+  /** Pin layout. pitch is the mean unit pitch (uw + the mean width of the pins in a gap): unit x positions follow the pin widths (pins.ts rowOffsets). */
   pinLayout: PinLayout;
   /** Strip base placement (plate coordinates); the row bases are in plan.pieces. */
   stripBase: { x0: number; x1: number; y0: number; y1: number };

@@ -1,3 +1,5 @@
+> Superseded by the geometry A' legend (`P3C calibration plate v3 (draft, geometry A') - legend.md`): 16 units in two pieces of 8, 6 mm white and 3 mm black pins. The tables below describe the earlier 18-unit, 3 mm plate.
+
 # P3C calibration plate v3 (draft): legend
 
 Draft for Bambu Studio 2.9.2 on the P3C. File: `P3C calibration plate v3 (draft).3mf`. Generator: `generators/calplate_v3_make.py`. Preview (top and front): `P3C calibration plate v3 (draft) - preview.png`. Design: `research/calibration-print-design.md` section 4. Pin layout study: `research/pin-layout-comparison.md`. **Not yet sliced or printed.** Revised Dec 3 (Maia): 3.0 mm pins and no bare W/K units (see Pins).

@@ -45,13 +45,13 @@ describe('wedge boxes', () => {
 
 describe('layout', () => {
   it('has 4 F boxes per unit and 3 per pin, and the T boxes (2 per unit, 2 per pin, the wedge)', () => {
-    expect(layoutBoxes(plan, 'F')).toHaveLength(18 * 4 + 20 * 3);
-    expect(layoutBoxes(plan, 'T')).toHaveLength(18 * 2 + 20 * 2 + 40);
+    expect(layoutBoxes(plan, 'F')).toHaveLength(16 * 4 + 18 * 3);
+    expect(layoutBoxes(plan, 'T')).toHaveLength(16 * 2 + 18 * 2 + 40);
   });
   it('splits the boxes by piece: the wedge boxes only on the strip piece', () => {
-    expect(layoutBoxes(plan, 'F', undefined, 0)).toHaveLength(9 * 4 + 10 * 3);
+    expect(layoutBoxes(plan, 'F', undefined, 0)).toHaveLength(8 * 4 + 9 * 3);
     expect(layoutBoxes(plan, 'F', undefined, 2)).toHaveLength(0);
-    expect(layoutBoxes(plan, 'T', undefined, 1)).toHaveLength(9 * 2 + 10 * 2);
+    expect(layoutBoxes(plan, 'T', undefined, 1)).toHaveLength(8 * 2 + 9 * 2);
     expect(layoutBoxes(plan, 'T', undefined, 2)).toHaveLength(40);
     for (const b of layoutBoxes(plan, 'F', undefined, 1))
       expect(b.piece).toBe(1);

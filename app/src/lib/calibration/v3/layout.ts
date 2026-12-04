@@ -99,7 +99,7 @@ export function pinSpan(
   setback = PIN_SETBACK,
 ): [number, number] {
   const a = pinPlace(plan, k).x0;
-  const b = a + plan.geometry.pinw;
+  const b = a + pinPlace(plan, k).w;
   let lo = a,
     hi = b;
   if (camera && setback > 0) {
@@ -369,7 +369,7 @@ export function clickTargets(
     [rb.x1, rb.y1, BASE_Z],
     [rb.x0, rb.y1, BASE_Z],
     [p0.x0, y + ROOF_RUN, g.zTop],
-    [p1.x0 + g.pinw, y + ROOF_RUN, g.zTop],
+    [p1.x0 + p1.w, y + ROOF_RUN, g.zTop],
   ];
 }
 

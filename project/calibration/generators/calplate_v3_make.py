@@ -17,15 +17,14 @@ C, M, Y, K, W = 1, 2, 3, 4, 5
 PHYS_HEX = {C: '#0086D6', M: '#EC008C', Y: '#F4EE2A', K: '#000000', W: '#FFFFFF'}
 NAME = {C: 'C', M: 'M', Y: 'Y', K: 'K', W: 'W'}
 # Units left to right, per piece: (label, {slot: percent}); one-component recipes are solos (physical slots).
-# 18 recipes in two pieces of 9; the references are the pins, so there are no bare W or K units.
-# The mixed recipes keep their order, so mixed slots 6..20 are unchanged.
-PIECE_A = [('C', {C: 100}), ('C95K5', {C: 95, K: 5}), ('C80K20', {C: 80, K: 20}),
-           ('M', {M: 100}), ('M95K5', {M: 95, K: 5}), ('M80K20', {M: 80, K: 20}),
-           ('Y', {Y: 100}), ('Y95K5', {Y: 95, K: 5}), ('Y80K20', {Y: 80, K: 20})]
-PIECE_B = [('K10W90', {K: 10, W: 90}), ('K40W60', {K: 40, W: 60}),
-           ('C40K10W50', {C: 40, K: 10, W: 50}), ('M40Y10W50', {M: 40, Y: 10, W: 50}), ('C25Y25W50', {C: 25, Y: 25, W: 50}),
-           ('M5W95', {M: 5, W: 95}), ('C25M25Y50', {C: 25, M: 25, Y: 50}), ('C20M60Y20', {C: 20, M: 60, Y: 20}),
-           ('C25M75', {C: 25, M: 75})]
+# Geometry A' (Maia, Dec 4): 16 recipes in two pieces of 8 (design f of plate-v3-unit-design.md minus M95K5 and Y95K5);
+# the references are the pins, so there are no bare W or K units. Mixed slots 6..18 follow this order.
+PIECE_A = [('C', {C: 100}), ('C95K5', {C: 95, K: 5}), ('M', {M: 100}), ('M80K20', {M: 80, K: 20}),
+           ('Y', {Y: 100}), ('Y80K20', {Y: 80, K: 20}),
+           ('K10W90', {K: 10, W: 90}), ('K40W60', {K: 40, W: 60})]
+PIECE_B = [('C40K10W50', {C: 40, K: 10, W: 50}), ('M40Y10W50', {M: 40, Y: 10, W: 50}), ('C25Y25W50', {C: 25, Y: 25, W: 50}),
+           ('Y30W70', {Y: 30, W: 70}), ('M5W95', {M: 5, W: 95}), ('C25M25Y50', {C: 25, M: 25, Y: 50}),
+           ('C20M60Y20', {C: 20, M: 60, Y: 20}), ('C25M75', {C: 25, M: 75})]
 PIECES = [('A', PIECE_A), ('B', PIECE_B)]
 UNITS = [u for _, us in PIECES for u in us]
 slot_of, mixed = {}, []   # unit label -> slot ; mixed slot list in slot order (slot = 5 + index + 1)
@@ -79,30 +78,37 @@ def add(name, slot, mesh, kind='solid'): PARTS.append((name, slot, mesh[0], mesh
 # plate layout (bed 256 x 256, origin front-left)
 PIN_LAYOUT = os.environ.get('PIN_LAYOUT', 'alternate')       # 'alternate' (K W K W ...) | 'pairs' (K+W between every two units)
 UW, UD = 10.5, 8.0
-PINW = float(os.environ.get('PINW', '3.0'))                   # pin width (2.5 mm is the least that resists leak-through)
+PINW = {'K': float(os.environ.get('PINW_K', '3.0')), 'W': float(os.environ.get('PINW_W', '6.0'))}   # black pins are opaque (narrow), white ones translucent sideways (wide)
 PPG = 2 if PIN_LAYOUT == 'pairs' else 1                      # pins per gap
-GAPW = PPG * PINW
-PITCH = UW + GAPW
-NPER = int(os.environ.get('UNITS_PER_PIECE', '9'))          # units per row piece
+NPER = int(os.environ.get('UNITS_PER_PIECE', '8'))          # units per row piece
 BASE_MARGIN = 0.6
-ROWL = NPER*PITCH + GAPW                                      # 124.5 (alternate, 3.0 mm pins): pin | unit | pin ... | pin
-RX0 = (256 - ROWL) / 2
 PIECE_Y0, PIECE_DY, BASE_D = 8.0, 28.0, 22.0                  # piece base front edge, pitch, depth (units 6 mm behind the base front)
 SKIN, HALF = 0.42, UW/2
 Z_K0, Z_K1, Z_W1, Z_T0, Z_RF, Z_TOP = 1.0, 5.0, 5.0, 5.0, 9.0, 13.0   # lower section z1-5 (K|W cores side by side), face z5-9, roof z9-13
 def pin_colours(n_units):   # colour of every pin of a piece, left to right
     if PIN_LAYOUT == 'pairs': return [c for _ in range(n_units + 1) for c in (K, W)]
     return [W if j % 2 == 0 else K for j in range(n_units + 1)]
+def row_offsets(n_units):   # (pin [x, w, colour] list, unit left edges, row length), from the first pin's left edge
+    pins, units, x = [], [], 0.0
+    cols = pin_colours(n_units)
+    for k, c in enumerate(cols):
+        w = PINW['K' if c == K else 'W']; pins.append((x, w, c)); x += w
+        if k % PPG == PPG - 1 and k < len(cols) - 1: units.append(x); x += UW
+    return pins, units, x
+ROWL = row_offsets(NPER)[2]                                   # 127.2 - 1.2 = 126.0 (alternate, 8 units): 5 W pins x 6 + 4 K pins x 3 + 8 x 10.5
+RX0 = (256 - ROWL) / 2
 UNIT_X0, PIN_X0 = {}, {}                                      # unit number -> left edge ; (piece, pin) -> left edge
 PIECE_BASES = []
 uno = 0
 for pi, (pid, units) in enumerate(PIECES):
     by0 = PIECE_Y0 + pi*PIECE_DY; uy0 = by0 + 6.0
+    OFF_PINS, OFF_UNITS, ROWL = row_offsets(len(units))
+    RX0 = (256 - ROWL) / 2
     PIECE_BASES.append((RX0 - BASE_MARGIN, by0, RX0 + ROWL + BASE_MARGIN, by0 + BASE_D))
     add(f'Piece {pid} base K', K, box(RX0 - BASE_MARGIN, by0, 0, RX0 + ROWL + BASE_MARGIN, by0 + BASE_D, 1.0))
     for i, (lab, rec) in enumerate(units):
         uno += 1
-        x0 = RX0 + GAPW + i*PITCH; s = slot_of[lab]; tag = f'U{uno:02d} {lab}'; y0 = uy0
+        x0 = RX0 + OFF_UNITS[i]; s = slot_of[lab]; tag = f'U{uno:02d} {lab}'; y0 = uy0
         UNIT_X0[uno] = (x0, y0)
         # lower section z1-5: K core and W core side by side (the K half next to the black pin), each behind a 0.42 mm
         # recipe skin over its half of the unit front; no bare reference column
@@ -117,10 +123,10 @@ for pi, (pid, units) in enumerate(PIECES):
         add(f'{tag} tower', s, prism(prof, x0, x0+UW, lambda u, v, w: (w, u, v)), 'tower')
     # pins: the unit's outer profile (flush wall z1-9, 45 deg roof, flat top), solid K or W, 8 mm deep like the units
     prof = [(uy0, Z_K0), (uy0+UD, Z_K0), (uy0+UD, Z_TOP), (uy0+4, Z_TOP), (uy0, Z_RF)]
-    for j, c in enumerate(pin_colours(len(units))):
-        px = RX0 + (j // PPG)*PITCH + (j % PPG)*PINW
+    for j, (ox, pw, c) in enumerate(OFF_PINS):
+        px = RX0 + ox
         PIN_X0[(pid, j)] = px
-        add(f'Pin {pid}{j:02d} {NAME[c]}', c, prism(prof, px, px+PINW, lambda u, v, w: (w, u, v)))
+        add(f'Pin {pid}{j:02d} {NAME[c]}', c, prism(prof, px, px+pw, lambda u, v, w: (w, u, v)))
 
 # wedge strip (piece C): C | M | Y | W, tiles bare/0.2/0.4/0.8/1.6, 6 x 16 mm, base 1.2 mm half W (back) / half K (front)
 TILE, SD, SBASE = 6.0, 16.0, 1.2
@@ -231,3 +237,11 @@ xs = [v[0] for p in PARTS for v in p[2]]; ys = [v[1] for p in PARTS for v in p[2
 print('wrote', OUT, 'parts', len(PARTS), 'mixed slots', len(mixed))
 print('extent x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f' % (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)))
 print('piece bases', [(round(b[2]-b[0], 2), round(b[3]-b[1], 2)) for b in PIECE_BASES], '; strip', SW, 'x', SD, 'at', (SX0, SY0), '; ladder area', LADDER_RESERVED, '; tower corner', TOWER_XY)
+
+if os.environ.get('FIXTURE_JSON'):   # parity fixture for app/tests/fixtures/calplate_v3_parts.json
+    def bb(V): return [[round(min(v[k] for v in V), 4) for k in range(3)], [round(max(v[k] for v in V), 4) for k in range(3)]]
+    json.dump({'generator': 'calplate_v3_make.py', 'towerXY': list(TOWER_XY),
+               'parts': [{'name': nm, 'slot': slot, 'kind': kind, 'min': bb(V)[0], 'max': bb(V)[1], 'faces': len(F)} for nm, slot, V, F, kind in PARTS],
+               'mixed': [{'slot': 6 + k, 'label': lab, 'components': ','.join(str(x) for x, _ in sorted(rec.items())),
+                          'ratios': ','.join('%.4f' % (p/100) for _, p in sorted(rec.items()))} for k, (lab, rec) in enumerate(mixed)]},
+              open(os.environ['FIXTURE_JSON'], 'w'), indent=2)

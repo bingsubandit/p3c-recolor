@@ -71,7 +71,7 @@ const interp = (
   ids: [number, number],
 ): number[] => {
   const x = plan.units[unit].x0 + plan.geometry.uw / 2;
-  const c = (k: number) => pinPlace(plan, k).x0 + plan.geometry.pinw / 2;
+  const c = (k: number) => pinPlace(plan, k).x0 + pinPlace(plan, k).w / 2;
   const [a, b] = ids.map((k) => {
     expect(pinPlace(plan, k).colour).toBe(colour);
     return reading(ms, `${photo}:${feature}:${k}`).lin;
@@ -88,12 +88,12 @@ describe('feature table', () => {
     expect(dropped).toEqual([]);
     const count = (f: string) => obs.filter((o) => o.feature === f).length;
     for (const f of ['wall', 'skinK', 'skinW', 'roofF'])
-      expect(count(f)).toBe(18);
-    for (const f of ['top', 'roofT']) expect(count(f)).toBe(18);
+      expect(count(f)).toBe(16);
+    for (const f of ['top', 'roofT']) expect(count(f)).toBe(16);
     expect(count('wedgeK')).toBe(16);
     expect(count('wedgeW')).toBe(16);
-    expect(obs.filter((o) => o.photo === 'F')).toHaveLength(72);
-    expect(obs.filter((o) => o.photo === 'T')).toHaveLength(68);
+    expect(obs.filter((o) => o.photo === 'F')).toHaveLength(64);
+    expect(obs.filter((o) => o.photo === 'T')).toHaveLength(64);
     // the observation knows its piece
     expect(of('F:wall:12').piece).toBe(1);
     expect(of('F:wall:3').piece).toBe(0);
@@ -101,8 +101,8 @@ describe('feature table', () => {
   });
 
   it('describes a wall: 3 loops over the cavity, cores as references', () => {
-    const o = of('F:wall:2');
-    expect(o.recipe).toEqual({ comps: [0, 3], ratios: [0.8, 0.2] });
+    const o = of('F:wall:3'); // M80K20
+    expect(o.recipe).toEqual({ comps: [1, 3], ratios: [0.8, 0.2] });
     expect(o.orient).toBe('wall');
     expect(o.sigma).toBe(1.2);
     expect(o.geometry).toMatchObject({
@@ -111,7 +111,7 @@ describe('feature table', () => {
       layer: 0.2,
       backing: {
         kind: 'cavity',
-        farWall: { recipe: { comps: [0, 3], ratios: [0.8, 0.2] } },
+        farWall: { recipe: { comps: [1, 3], ratios: [0.8, 0.2] } },
         then: { kind: 'escape' },
       },
     });
@@ -214,13 +214,13 @@ describe('feature table', () => {
     // T: the top and the overhead roof
     const top = of('T:top:7');
     expect(top.ref!.w.raw).toEqual(interp(T, 'T', 'pinTop', 'W', 7, [6, 8]));
-    expect(top.ref!.k.raw).toEqual(interp(T, 'T', 'pinTop', 'K', 7, [7, 9]));
+    expect(top.ref!.k.raw).toEqual(interp(T, 'T', 'pinTop', 'K', 7, [7, 5]));
     const rt = of('T:roofT:7');
     expect(rt.ref!.w.raw).toEqual(interp(T, 'T', 'pinRoofT', 'W', 7, [6, 8]));
-    // piece B units use piece B's pins (numbered on from piece A's 10)
+    // piece B units use piece B's pins (numbered on from piece A's 9)
     const b = of('F:wall:13');
-    expect(pinPlace(plan, 12 + 2).colour).toBe('W');
-    expect(b.ref!.w.raw).toEqual(interp(F, 'F', 'pinMid', 'W', 13, [14, 16]));
+    expect(pinPlace(plan, 9 + 4).colour).toBe('W');
+    expect(b.ref!.w.raw).toEqual(interp(F, 'F', 'pinMid', 'W', 13, [13, 15]));
     // wedge: bare tile halves of the same group
     const wd = of('T:wedgeK:1:2');
     expect(wd.ref!.k.raw).toEqual(reading(T, 'T:wedgeK:1:0').lin);
@@ -370,7 +370,7 @@ describe('fallbacks and flags', () => {
   it('builds only the photos given', () => {
     const { obs } = buildObservationsV3(plan, { T: measured(plan, 'T') });
     expect(obs.every((o) => o.photo === 'T')).toBe(true);
-    expect(obs).toHaveLength(68);
+    expect(obs).toHaveLength(64);
   });
 });
 

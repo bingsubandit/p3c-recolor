@@ -56,7 +56,7 @@ describe('plate v3: CMYKW parity with calplate_v3_make.py', () => {
   const plan = planCalibrationV3();
   it('has the generator parts, in order, with matching extruder, kind and AABB', async () => {
     const { parts, model } = await buildCalibrationPrintV3(plan);
-    expect(parts.length).toBe(130);
+    expect(parts.length).toBe(118);
     expect(parts.length).toBe(ref.parts.length);
     // extruder after the slot map: read it back from the 3mf
     const zip = await JSZip.loadAsync(
@@ -70,7 +70,7 @@ describe('plate v3: CMYKW parity with calplate_v3_make.py', () => {
         /<part id="\d+"[\s\S]*?<metadata key="extruder" value="(\d+)"/g,
       ),
     ].map((m) => +m[1]);
-    expect(ext.length).toBe(130);
+    expect(ext.length).toBe(118);
     parts.forEach((p, i) => {
       const r = ref.parts[i];
       expect(p.name).toBe(r.name);
@@ -85,33 +85,33 @@ describe('plate v3: CMYKW parity with calplate_v3_make.py', () => {
     expect(model.usedExtruders.length).toBeGreaterThan(5);
   });
 
-  it('writes mixed slots 6-20 with identical component and ratio strings', async () => {
+  it('writes mixed slots 6-18 with identical component and ratio strings', async () => {
     const { bytes } = await buildCalibrationPrintV3(plan);
     const zip = await JSZip.loadAsync(bytes);
     const ps = JSON.parse(
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
-    expect(ref.mixed.length).toBe(15);
+    expect(ref.mixed.length).toBe(13);
     for (const m of ref.mixed) {
       expect(ps.filament_is_mixed[m.slot - 1]).toBe('1');
       expect(ps.filament_mixed_components[m.slot - 1]).toBe(m.components);
       expect(ps.filament_mixed_sublayer_ratios[m.slot - 1]).toBe(m.ratios);
     }
-    expect(ps.filament_colour.length).toBe(20);
+    expect(ps.filament_colour.length).toBe(18);
   });
 
   it('writes the units in piece order with generator slots', () => {
-    // 18 recipes, 9 per piece: the references are the pins, so there are no bare W and K units
-    expect(plan.units.length).toBe(18);
+    // geometry A': 16 recipes, 8 per piece: the references are the pins, so there are no bare W and K units
+    expect(plan.units.length).toBe(16);
     expect(plan.units.map((u) => u.piece)).toEqual([
-      ...Array(9).fill(0),
-      ...Array(9).fill(1),
+      ...Array(8).fill(0),
+      ...Array(8).fill(1),
     ]);
     expect(plan.units[0].label).toBe('C');
     expect(plan.units[0].slot).toBe(1);
     expect(plan.units[1].label).toBe('C95K5');
     expect(plan.units[1].slot).toBe(6);
-    expect(plan.units[17].slot).toBe(20);
+    expect(plan.units[15].slot).toBe(18);
     expect(plan.wedge.map((w) => w.slot)).toEqual([1, 2, 3, 5]);
     expect(plan.refTranslucent).toBe(false);
     expect([plan.wipeTower.x, plan.wipeTower.y]).toEqual(ref.towerXY);
@@ -158,7 +158,7 @@ describe('plate v3: mesh validity', () => {
 });
 
 describe('plate v3: 3mf content', () => {
-  it('per-part tower settings on exactly the 18 towers; shell-20 on the rest; project overrides', async () => {
+  it('per-part tower settings on exactly the 16 towers; shell-20 on the rest; project overrides', async () => {
     const { bytes } = await buildCalibrationPrintV3(planCalibrationV3());
     const zip = await JSZip.loadAsync(bytes);
     const ms = await zip
@@ -167,18 +167,18 @@ describe('plate v3: 3mf content', () => {
     const partsXml = [...ms.matchAll(/<part id="\d+"[\s\S]*?<\/part>/g)].map(
       (m) => m[0],
     );
-    expect(partsXml.length).toBe(130);
+    expect(partsXml.length).toBe(118);
     const towers = partsXml.filter((x) =>
       x.includes('key="wall_loops" value="3"'),
     );
-    expect(towers.length).toBe(18);
+    expect(towers.length).toBe(16);
     for (const t of towers) {
       expect(t).toContain('key="name" value="U');
       expect(t).toContain('key="sparse_infill_density" value="0%"');
       expect(t).toContain('key="top_shell_layers" value="5"');
     }
     const solid = partsXml.filter((x) => !x.includes('wall_loops'));
-    expect(solid.length).toBe(112);
+    expect(solid.length).toBe(102);
     for (const s of solid) {
       expect(s).toContain('key="top_shell_layers" value="20"');
       expect(s).toContain('key="bottom_shell_layers" value="20"');
@@ -216,7 +216,7 @@ describe('plate v3: generic sets', () => {
     const plan = planCalibrationV3([1, 2, 3, 4, 5, 6, 7], {
       roles: { dark: [4], white: 5 },
     });
-    expect(plan.units.length).toBe(18);
+    expect(plan.units.length).toBe(16);
     expect(plan.mixedCount).toBeLessThanOrEqual(24);
     expect(plan.wedge.length).toBe(6);
     expect(plan.wedge.some((w) => w.row === 1)).toBe(true);
@@ -224,18 +224,18 @@ describe('plate v3: generic sets', () => {
       roles: { dark: [4], white: 5 },
       bedX: 100,
     });
-    // a narrow bed shortens the pieces: 6 units of 13.5 mm pitch fit 92 mm
-    expect(narrow.units.length).toBe(12);
+    // a narrow bed shortens the pieces: 5 units between 6 and 3 mm pins (80.7 mm) fit 92 mm, 6 (97.2 mm) do not
+    expect(narrow.units.length).toBe(10);
     expect(
       narrow.pieces.filter((p) => p.kind === 'row').map((p) => p.units.length),
-    ).toEqual([6, 6]);
+    ).toEqual([5, 5]);
   });
 
   it('a smaller table uses its own roles', () => {
     const t = JSON.parse(JSON.stringify(defaultTable)) as Table;
     setTable(t);
     try {
-      expect(planCalibrationV3([1, 2, 3, 4, 5]).units.length).toBe(18);
+      expect(planCalibrationV3([1, 2, 3, 4, 5]).units.length).toBe(16);
     } finally {
       resetTable();
     }
@@ -312,8 +312,8 @@ describe('plate v3: separate pieces', () => {
   it('has two row pieces and the wedge strip, each at most 130 mm and apart', async () => {
     const { parts } = await buildCalibrationPrintV3(plan);
     expect(plan.pieces.map((p) => [p.id, p.kind, p.units.length])).toEqual([
-      ['A', 'row', 9],
-      ['B', 'row', 9],
+      ['A', 'row', 8],
+      ['B', 'row', 8],
       ['C', 'wedge', 0],
     ]);
     const o = plan.geometry.origin;
@@ -350,9 +350,9 @@ describe('plate v3: separate pieces', () => {
     }
   });
 
-  it('has no bare W or K unit (the pins are the references) and keeps the other 18 recipes in order', () => {
+  it('has no bare W or K unit (the pins are the references) and keeps the other 16 recipes in order', () => {
     for (const p of plan.pieces.filter((q) => q.kind === 'row')) {
-      expect(p.units.length).toBe(9);
+      expect(p.units.length).toBe(8);
       for (const i of p.units) {
         const r = plan.units[i].recipe;
         expect(
@@ -361,16 +361,39 @@ describe('plate v3: separate pieces', () => {
       }
     }
     const labels = plan.units.map((u) => u.label);
-    expect(labels.slice(0, 3)).toEqual(['C', 'C95K5', 'C80K20']);
-    expect(labels[9]).toBe('K10W90');
-    expect(new Set(labels).size).toBe(18);
+    // geometry A': design f (C80K20 replaced by Y30W70) without M95K5 and Y95K5
+    expect(labels).toEqual([
+      'C',
+      'C95K5',
+      'M',
+      'M80K20',
+      'Y',
+      'Y80K20',
+      'K10W90',
+      'K40W60',
+      'C40K10W50',
+      'M40Y10W50',
+      'C25Y25W50',
+      'Y30W70',
+      'M5W95',
+      'C25M25Y50',
+      'C20M60Y20',
+      'C25M75',
+    ]);
+    expect(new Set(labels).size).toBe(16);
   });
 
-  it('has 3 mm pins and each piece is at most 130 mm', () => {
-    expect(plan.geometry.pinw).toBe(3);
+  it('has 6 mm white and 3 mm black pins and each piece is at most 130 mm', () => {
+    expect(plan.geometry.pinwW).toBe(6);
+    expect(plan.geometry.pinwK).toBe(3);
     for (const p of plan.pieces.filter((q) => q.kind === 'row')) {
-      expect(p.pinCount).toBe(10);
-      expect(p.base.x1 - p.base.x0).toBeCloseTo(9 * 13.5 + 3 + 1.2, 6);
+      expect(p.pinCount).toBe(9);
+      // 8 units, 5 white and 4 black pins, 2 x 0.6 mm margin
+      expect(p.base.x1 - p.base.x0).toBeCloseTo(
+        8 * 10.5 + 5 * 6 + 4 * 3 + 1.2,
+        6,
+      );
+      expect(p.base.x1 - p.base.x0).toBeCloseTo(127.2, 6);
     }
   });
 
@@ -378,7 +401,7 @@ describe('plate v3: separate pieces', () => {
     const { parts } = await buildCalibrationPrintV3(plan);
     const pins = parts.filter((p) => p.name.startsWith('Pin A'));
     expect(pins.map((p) => p.name.slice(-1))).toEqual(
-      Array.from({ length: 10 }, (_, j) => (j % 2 === 0 ? 'W' : 'K')),
+      Array.from({ length: 9 }, (_, j) => (j % 2 === 0 ? 'W' : 'K')),
     );
     const u = plan.units[0];
     const oy = plan.geometry.origin.y;
@@ -388,7 +411,10 @@ describe('plate v3: separate pieces', () => {
       expect(hi[1]).toBeCloseTo(u.y0 + oy + plan.geometry.ud, 6);
       expect(lo[2]).toBe(plan.geometry.zK0);
       expect(hi[2]).toBe(plan.geometry.zTop);
-      expect(hi[0] - lo[0]).toBeCloseTo(plan.geometry.pinw, 6);
+      expect(hi[0] - lo[0]).toBeCloseTo(
+        p.name.endsWith('W') ? plan.geometry.pinwW : plan.geometry.pinwK,
+        6,
+      );
     }
   });
 
@@ -406,13 +432,13 @@ describe('plate v3: separate pieces', () => {
   });
 
   it('the pairs layout puts a K and a W pin in every gap', () => {
-    // two 3.0 mm pins per gap: 9 units would be 154.5 mm, so the planner fits 7 units per piece
+    // a 3 mm K and a 6 mm W pin per gap (9 mm): 8 units would be 156 mm, so the planner fits 6 units per piece
     const pairs = planCalibrationV3(undefined, { pinLayout: 'pairs' });
-    expect(pairs.pieces[0].units.length).toBe(7);
-    expect(pairs.pieces[0].pinCount).toBe(16);
-    expect(pairs.geometry.pitch).toBeCloseTo(10.5 + 6, 9);
-    const rowL = 7 * pairs.geometry.pitch + 6;
-    expect(rowL).toBeCloseTo(121.5, 6);
+    expect(pairs.pieces[0].units.length).toBe(6);
+    expect(pairs.pieces[0].pinCount).toBe(14);
+    expect(pairs.geometry.pitch).toBeCloseTo(10.5 + 9, 9);
+    const rowL = 6 * pairs.geometry.pitch + 9;
+    expect(rowL).toBeCloseTo(126, 6);
     expect(
       pairs.pieces[0].base.x1 - pairs.pieces[0].base.x0,
     ).toBeLessThanOrEqual(130);

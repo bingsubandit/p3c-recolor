@@ -191,7 +191,12 @@ export function buildPlateParts(plan: PlateV3Plan): PlatePart[] {
       add(
         `Pin ${pc.id}${String(j).padStart(2, '0')} ${cols[j]}`,
         cols[j] === 'K' ? kS : wS,
-        prism(profile(g, y0, g.zK0), px, px + g.pinw, (u2, v, w) => [w, u2, v]),
+        prism(
+          profile(g, y0, g.zK0),
+          px,
+          px + pinPlace(plan, pc.pinFirst + j).w,
+          (u2, v, w) => [w, u2, v],
+        ),
       );
     }
     void pi;
