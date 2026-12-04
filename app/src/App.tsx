@@ -58,6 +58,7 @@ import {
   FALLBACK_THICKNESS_MM,
   autoThickness,
   resolveSeeThroughSlot,
+  cachedSeeThroughColor,
   seeThroughColor,
   seeThroughFilaments,
 } from './lib/seeThrough';
@@ -509,10 +510,14 @@ export default function App() {
     });
   const reoptimizeAll = () => apply(pal, true);
 
-  // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque)
-  const seeInfo = useMemo(() => {
+  // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque). The
+  // colour is a Monte Carlo estimate (up to a few hundred ms for a thick clear part): it is computed one at a
+  // time after the paint (effect below) and read from the cache here; until then `hex` is undefined.
+  const [seeTick, setSeeTick] = useState(0);
+  const seeData = useMemo(() => {
     const out = new Map<number, NonNullable<Row['seeThrough']>>();
-    if (!model || stale) return out;
+    const pending: (() => void)[] = [];
+    if (!model || stale) return { out, pending };
     const candidates = seeThroughFilaments(fset.filaments).map((f) => ({
       slot: f.slot,
       name: f.name,
@@ -529,31 +534,38 @@ export default function App() {
       const mm = auto
         ? (autoThickness(model, g.members)?.mm ?? FALLBACK_THICKNESS_MM)
         : (t.thicknessMm as number);
-      const c = seeThroughColor(
-        t,
-        mm,
-        fset.filaments.find((f) => f.slot === slot),
-      );
-      out.set(g.id, { candidates, slot, thicknessMm: mm, auto, hex: c.hex });
+      const fil = fset.filaments.find((f) => f.slot === slot);
+      const c = cachedSeeThroughColor(t, mm, fil);
+      if (!c) pending.push(() => void seeThroughColor(t, mm, fil));
+      out.set(g.id, {
+        candidates,
+        slot,
+        thicknessMm: mm,
+        auto,
+        hex: c?.hex,
+        lin: c?.lin,
+      });
     }
-    return out;
+    return { out, pending };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, groups, pal.transparency, fset, stale]);
+  }, [model, groups, pal.transparency, fset, stale, seeTick]);
+  const seeInfo = seeData.out;
+  useEffect(() => {
+    if (!seeData.pending.length) return;
+    const h = setTimeout(() => {
+      seeData.pending[0]();
+      setSeeTick((n) => n + 1);
+    }, 30);
+    return () => clearTimeout(h);
+  }, [seeData]);
   const seeColors = useMemo(() => {
     const out: Record<number, RGB> = {};
     for (const g of groups) {
-      const i = seeInfo.get(g.id);
-      const t = pal.transparency?.[g.id];
-      if (!i || i.slot === undefined || !t || !i.thicknessMm) continue;
-      const c = seeThroughColor(
-        t,
-        i.thicknessMm,
-        fset.filaments.find((f) => f.slot === i.slot),
-      );
-      for (const e of g.members) out[e] = c.lin;
+      const lin = seeInfo.get(g.id)?.lin;
+      if (lin) for (const e of g.members) out[e] = lin;
     }
     return Object.keys(out).length ? out : undefined;
-  }, [groups, seeInfo, pal.transparency, fset]);
+  }, [groups, seeInfo]);
   const seeExtruders = useMemo(
     () =>
       groups
@@ -605,9 +617,10 @@ export default function App() {
             : ('paint' as const),
           transparency: pal.transparency?.[g.id],
           ...(see ? { seeThrough: see } : {}),
-          previewHex: printed
-            ? (see.hex as string)
-            : assignmentFor(g.id, recipe).previewHex,
+          previewHex:
+            printed && see.hex
+              ? see.hex
+              : assignmentFor(g.id, recipe).previewHex,
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
         };

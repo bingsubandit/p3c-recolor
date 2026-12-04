@@ -39,8 +39,10 @@ export interface SeeInfo {
   /** thickness used for the estimate, mm, and whether it was measured from the mesh ('auto') */
   thicknessMm?: number;
   auto?: boolean;
-  /** estimated colour of the part (undefined without a filament) */
+  /** estimated colour of the part (undefined without a filament, or while it is still being calculated) */
   hex?: string;
+  /** the same in linear light, for the viewer */
+  lin?: [number, number, number];
 }
 
 export type LayerOrder = 'model' | 'area' | 'match';
@@ -631,7 +633,12 @@ function SeeThrough({
           Add a clear or tinted filament to print this see-through.
         </p>
       )}
-      {t && info?.slot !== undefined && (
+      {t && info?.slot !== undefined && !info.hex && (
+        <p className="note" role="status">
+          Calculating the estimate…
+        </p>
+      )}
+      {t && info?.slot !== undefined && info.hex && (
         <p className="note">
           <span
             className="sw"
