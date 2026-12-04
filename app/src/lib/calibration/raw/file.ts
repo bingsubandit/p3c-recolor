@@ -1,4 +1,5 @@
 import { decodeDng, type DngResult } from './dng';
+import { applyOrientation } from './orient';
 
 /** A DNG by name or MIME type (browsers rarely know the type, so the extension decides). */
 export const isDngFile = (f: { name: string; type?: string }): boolean =>
@@ -14,10 +15,12 @@ async function readBuffer(f: Blob): Promise<ArrayBuffer> {
   });
 }
 
-/** Read and decode a DNG file (throws DngError with a user-facing message). */
+/** Read and decode a DNG file, rotated upright by its Orientation tag (throws DngError with a user-facing message). */
 export async function readDngFile(
   f: Blob,
   maxDim?: number,
 ): Promise<DngResult> {
-  return decodeDng(await readBuffer(f), { maxDim });
+  const r = decodeDng(await readBuffer(f), { maxDim });
+  // upright for display and clicking; patch medians do not depend on it
+  return { ...r, image: applyOrientation(r.image, r.orientation) };
 }

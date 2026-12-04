@@ -18,7 +18,7 @@
 // DELIBERATELY IGNORED (the point of RAW is linear light): BaselineExposure, BaselineExposureOffset,
 // tone curves (ProfileToneCurve, ToneCurve), ProfileGainTableMap / Smart-HDR gain maps,
 // ForwardMatrix, ProfileHueSatMap, DefaultCrop / ActiveArea (the whole sensor image is kept),
-// NoiseProfile and opcode lists. The result carries the list of tags used.
+// NoiseProfile and opcode lists. Orientation is returned, not applied (raw/orient.ts, raw/file.ts). The result carries the list of tags used.
 import { DngError } from './errors';
 import { decodeLosslessJpeg } from './losslessJpeg';
 import { Tiff, type Ifd } from './tiff';
@@ -34,6 +34,8 @@ export interface DngResult {
   /** AsShotNeutral (camera RGB of a neutral patch), [1,1,1] when absent */
   whiteBalance: [number, number, number];
   layout: 'linear' | 'bayer';
+  /** TIFF Orientation (1-8, 1 when absent): `image` is as the sensor wrote it; see `applyOrientation` */
+  orientation: number;
   /** size of the full sensor image before downsampling */
   sourceSize: { width: number; height: number };
   /** DNG tags that fed the numbers */
@@ -400,15 +402,7 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
         samples = j.data;
       else if (j.components * j.width === tw * spp && j.height === chunkH)
         samples = j.data; // component-interleaved pairs along the row (2-component CFA)
-      else if (j.components === 4 && j.height * 2 === chunkH && spp === 1) {
-        // 4-component CFA: each JPEG pixel is a 2x2 quad
-        samples = new Uint16Array(expect);
-        for (let y = 0; y < j.height; y++)
-          for (let x = 0; x < j.width; x++)
-            for (let c = 0; c < 4; c++)
-              samples[(2 * y + (c >> 1)) * tw + 2 * x + (c & 1)] =
-                j.data[(y * j.width + x) * 4 + c];
-      } else throw new DngError('unsupported-format', 'JPEG component layout');
+      else throw new DngError('unsupported-format', 'JPEG component layout');
     } else {
       if (bitsPer !== 8 && bitsPer !== 16)
         throw new DngError('unsupported-format', `${bitsPer}-bit uncompressed`);
@@ -467,6 +461,8 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     data[p * 4 + 3] = 255;
   }
 
+  const ori = meta(274)[0] >= 1 && meta(274)[0] <= 8 ? meta(274)[0] : 1;
+  if (meta(274).length) used.add('Orientation');
   const ignored = Object.entries(IGNORABLE)
     .filter(([, tag]) => t.has(raw, tag) || t.has(ifd0, tag))
     .map(([name]) => name);
@@ -475,6 +471,7 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     linear: true,
     whiteBalance: neutral,
     layout,
+    orientation: ori,
     sourceSize: { width: W, height: H },
     tagsUsed: [...used].sort(),
     tagsIgnored: ignored,

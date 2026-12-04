@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeDng } from './dng';
+import { readDngFile } from './file';
+import { orientedPos } from './orient';
 
 const fx = (n: string) =>
   readFileSync(
@@ -43,5 +45,24 @@ describe('real ProRAW crop (iPhone 12 Pro, CC0 raw.pixls.us)', () => {
     );
     // McCamy (reference) vs our CCT formula moves the matrix slightly
     expect(worst).toBeLessThan(0.004);
+  });
+
+  it('reports Orientation 6 (LibRaw flip 6, portrait) and readDngFile turns it upright', async () => {
+    expect(r.orientation).toBe(6);
+    expect(r.tagsUsed).toContain('Orientation');
+    const up = (await readDngFile(new Blob([b]))).image;
+    expect([up.width, up.height]).toEqual([32, 48]);
+    for (const [x, y] of [
+      [0, 0],
+      [47, 0],
+      [5, 20],
+      [47, 31],
+    ]) {
+      const [nx, ny] = orientedPos(6, x, y, 48, 32);
+      for (let c = 0; c < 4; c++)
+        expect(up.dataF32[(ny * 32 + nx) * 4 + c]).toBe(
+          r.image.dataF32[(y * 48 + x) * 4 + c],
+        );
+    }
   });
 });

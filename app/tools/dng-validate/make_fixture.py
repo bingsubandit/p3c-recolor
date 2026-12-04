@@ -39,6 +39,7 @@ ents = [
     (262, 3, [34892]),
     (277, 3, [3]),
     (284, 3, [1]),
+    (274, 3, [6]),  # Orientation: the real file is portrait, LibRaw flip=6
     (273, 4, []),
     (278, 4, [H]),
     (279, 4, []),

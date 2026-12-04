@@ -11,7 +11,7 @@ export interface DngSpec {
   rowsPerStrip?: number;
   /** 1 none, 7 lossless JPEG, or any other number to fake an unsupported compression */
   compression?: number;
-  /** JPEG components for Bayer: 1 (one sample per pixel), 2 (pairs across a row) or 4 (2x2 quads) */
+  /** JPEG components for Bayer: 1 (one sample per pixel), 2 (pairs across a row) or 4 (four samples across a row, as LibRaw and tifffile read it) */
   jpegComponents?: 1 | 2 | 4;
   predictor?: number;
   restart?: number;
@@ -172,18 +172,7 @@ export function writeDng(spec: DngSpec): ArrayBuffer {
         let jd: ArrayLike<number> = s;
         let jw = tw;
         let jh = h;
-        if (bayer && jc === 2) jw = tw / 2;
-        if (bayer && jc === 4) {
-          jw = tw / 2;
-          jh = h / 2;
-          const q = new Uint16Array(s.length);
-          for (let y = 0; y < jh; y++)
-            for (let x = 0; x < jw; x++)
-              for (let c = 0; c < 4; c++)
-                q[(y * jw + x) * 4 + c] =
-                  s[(2 * y + (c >> 1)) * tw + 2 * x + (c & 1)];
-          jd = q;
-        }
+        if (bayer && jc > 1) jw = tw / jc;
         chunks.push(
           encodeLosslessJpeg(
             jd,

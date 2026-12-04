@@ -9,6 +9,7 @@ import { DngError, DNG_USER_MESSAGE, decodeDng } from './dng';
 import { linearToSrgb, srgbToLinear } from '../../color';
 import { samplePatch, type ImageLike } from '../measure';
 import { boxStats } from '../photoQuality';
+import { applyOrientation, orientedPos } from './orient';
 
 const WL = 4095;
 // a known linear ramp over the image: level 0..1 along x, offset by channel
@@ -428,6 +429,32 @@ describe('decodeDng failures', () => {
       decodeDng(writeDng({ ...base, compression: 7, chunkBytes: jpg })),
     ).toThrow(expect.objectContaining({ code: 'unsupported-compression' }));
   });
+  it('a 4-component JPEG laid out as 2x2 quads (no real file does) is unsupported-format with its user message', () => {
+    // 16x8 Bayer tile coded as an 8x4 JPEG with 4 components: neither one sample per pixel nor 4 across a row
+    const jpg = encodeLosslessJpeg(new Uint16Array(8 * 4 * 4), 8, 4, 4, 12, 1);
+    let err: unknown;
+    try {
+      decodeDng(
+        writeDng({
+          width: 16,
+          height: 8,
+          layout: 'bayer',
+          tile: { w: 16, h: 8 },
+          precision: 12,
+          value: () => 100,
+          compression: 7,
+          chunkBytes: jpg,
+        }),
+      );
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(DngError);
+    expect((err as DngError).code).toBe('unsupported-format');
+    expect((err as DngError).message).toBe(
+      DNG_USER_MESSAGE['unsupported-format'],
+    );
+  });
   it('not a TIFF at all', () => {
     expect(() => decodeDng(new Uint8Array(64).fill(7).buffer)).toThrow(
       expect.objectContaining({ code: 'not-dng' }),
@@ -480,5 +507,174 @@ describe('float path through the measurement code', () => {
     const a = samplePatch(plain, 10, 10, 2);
     expect(samplePatch(flagless, 10, 10, 2)).toEqual(a);
     expect(a[0]).toBeCloseTo(srgbToLinear(data[(10 * W + 10) * 4] / 255), 12);
+  });
+});
+
+describe('Orientation', () => {
+  // 3 x 2 image, every pixel distinct: R = column, G = row, A = 1; (x, y) -> id y * 3 + x
+  const W = 3;
+  const H = 2;
+  const src = () => {
+    const dataF32 = new Float32Array(W * H * 4);
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        dataF32.set([x / 10, y / 10, 0.5, 1], i);
+        data.set([x * 10, y * 10, 128, 255], i);
+      }
+    return { width: W, height: H, data, dataF32, linear: true as const };
+  };
+  // expected oriented image as rows of [x, y] source ids, from the EXIF definition of each value
+  const expected: Record<number, [number, number][][]> = {
+    1: [
+      [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+      ],
+      [
+        [0, 1],
+        [1, 1],
+        [2, 1],
+      ],
+    ],
+    2: [
+      [
+        [2, 0],
+        [1, 0],
+        [0, 0],
+      ],
+      [
+        [2, 1],
+        [1, 1],
+        [0, 1],
+      ],
+    ],
+    3: [
+      [
+        [2, 1],
+        [1, 1],
+        [0, 1],
+      ],
+      [
+        [2, 0],
+        [1, 0],
+        [0, 0],
+      ],
+    ],
+    4: [
+      [
+        [0, 1],
+        [1, 1],
+        [2, 1],
+      ],
+      [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+      ],
+    ],
+    5: [
+      [
+        [0, 0],
+        [0, 1],
+      ],
+      [
+        [1, 0],
+        [1, 1],
+      ],
+      [
+        [2, 0],
+        [2, 1],
+      ],
+    ],
+    6: [
+      [
+        [0, 1],
+        [0, 0],
+      ],
+      [
+        [1, 1],
+        [1, 0],
+      ],
+      [
+        [2, 1],
+        [2, 0],
+      ],
+    ],
+    7: [
+      [
+        [2, 1],
+        [2, 0],
+      ],
+      [
+        [1, 1],
+        [1, 0],
+      ],
+      [
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+    8: [
+      [
+        [2, 0],
+        [2, 1],
+      ],
+      [
+        [1, 0],
+        [1, 1],
+      ],
+      [
+        [0, 0],
+        [0, 1],
+      ],
+    ],
+  };
+  for (let o = 1; o <= 8; o++)
+    it(`orientation ${o} moves float and 8-bit pixels as EXIF defines`, () => {
+      const r = applyOrientation(src(), o);
+      const rows = expected[o];
+      expect([r.height, r.width]).toEqual([rows.length, rows[0].length]);
+      rows.forEach((row, ny) =>
+        row.forEach(([x, y], nx) => {
+          const i = (ny * r.width + nx) * 4;
+          expect(Array.from(r.dataF32.slice(i, i + 4))).toEqual(
+            Array.from(
+              src().dataF32.slice((y * W + x) * 4, (y * W + x) * 4 + 4),
+            ),
+          );
+          expect(
+            Array.from((r.data as Uint8ClampedArray).slice(i, i + 4)),
+          ).toEqual([x * 10, y * 10, 128, 255]);
+          expect(orientedPos(o, x, y, W, H)).toEqual([nx, ny]);
+        }),
+      );
+    });
+  it('a patch median is the same after orientation (only the position moves)', () => {
+    const base = src();
+    for (let o = 1; o <= 8; o++) {
+      const r = applyOrientation(base, o);
+      const [nx, ny] = orientedPos(o, 2, 1, W, H);
+      expect(samplePatch(r, nx, ny, 0)).toEqual(samplePatch(base, 2, 1, 0));
+    }
+  });
+  it('decodeDng returns the tag (1 when absent or invalid) and leaves the pixels as written', () => {
+    const spec: DngSpec = {
+      width: 4,
+      height: 2,
+      layout: 'linear',
+      value: (x) => x * 1000,
+    };
+    expect(decodeDng(writeDng(spec)).orientation).toBe(1);
+    for (const o of [1, 3, 6, 8]) {
+      const r = decodeDng(writeDng({ ...spec, extra: [[274, 3, [o]]] }));
+      expect(r.orientation).toBe(o);
+      expect([r.image.width, r.image.height]).toEqual([4, 2]);
+    }
+    expect(
+      decodeDng(writeDng({ ...spec, extra: [[274, 3, [9]]] })).orientation,
+    ).toBe(1);
   });
 });
