@@ -39,6 +39,8 @@ FACES = {
     "4front": ("4", "front", 6.0, (400, 572, 665), (1600, 572, 665)),
     "5front": ("5", "front", 6.0, (300, 527, 596), (1600, 503, 585)),
     "5top": ("5", "top", 8.0, (300, 596, 668), (1600, 585, 648)),
+    "6front": ("6", "front", 6.0, (300, 500, 585), (1600, 545, 625)),
+    "6top": ("6", "top", 8.0, (300, 585, 632), (1600, 625, 675)),
 }
 FEATS = LAY.features("A")
 LM = FEATS[-1]["x1"]
@@ -202,9 +204,12 @@ def lm_fit(res, p0, iters=60):
 
 
 def fit_face(im, key):
-    n, face, V, a, b = FACES[key]
+    n, face, V, a, b = FACES[key][:5]
+    sa, sb = (
+        FACES[key][5] if len(FACES[key]) > 5 else (a, b)
+    )  # optional other line for the colour segmentation (exploratory JPG fronts)
     line = (a, b)
-    runs = segment(im, line)
+    runs = segment(im, (sa, sb))
     al = align(runs)
     bds = boundaries(al)
 

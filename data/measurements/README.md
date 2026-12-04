@@ -593,7 +593,7 @@ IMG_2743 (d69d1a23) and IMG_2747 (a57b1564) are row 3 photographed from the othe
 ## Lateral-bleed coupon A (photos, 2026-12-04)
 
 - Print: `project/test-prints/lateral-leakage/print-A/P3C lateral leakage coupon A.3mf`, slot 4 = Overture opaque black (Maia). Pre-registered protocol: `project/test-prints/lateral-leakage/predictions.md`.
-- Photos (iPhone 16 main camera, Lightroom DNG, GPS stripped with `scripts/strip_gps_dng.py`): `data/photos/APC_0001.dng`, `APC_0002.dng` (overhead; top face), `APC_0004.dng` (side, wall), `APC_0005.dng` (oblique, wall and top). Decode: app reader (`bleed_decode.ts`), Bayer 2x2 binned, BlackLevel 528, WhiteLevel 4095, AsShotNeutral about (0.45, 1, 0.545), ColorMatrix1/2 interpolated, Bradford to D65, linear sRGB, Orientation 6 (rotate 90 deg), whole sensor kept (bottom 96 rows of the decoded image are the black margin outside the 4032 px active area); no tone curve or BaselineExposure.
+- Photos (iPhone 16 main camera, Lightroom DNG, GPS stripped with `scripts/strip_gps_dng.py`): `data/photos/APC_0001.dng`, `APC_0002.dng` (overhead; top face), `APC_0004.dng` (side, wall), `APC_0005.dng` and `APC_0006.dng` (oblique, wall and top). Decode: app reader (`bleed_decode.ts`), Bayer 2x2 binned, BlackLevel 528, WhiteLevel 4095, AsShotNeutral about (0.45, 1, 0.545), ColorMatrix1/2 interpolated, Bradford to D65, linear sRGB, Orientation 6 (rotate 90 deg), whole sensor kept (bottom 96 rows of the decoded image are the black margin outside the 4032 px active area); no tone curve or BaselineExposure.
 - Method: `scripts/bleed_run.sh` (decode, `bleed_analyze.py`, `bleed_verdict.py`, dE00 from `app/src/lib/color.ts`). Face homographies from the four outer corners (hand-read edge columns, refined by LM on detected unit boundaries); window pixel centres inside the mapped window; median linear RGB. Normalisation: per channel x (1D value of the W block window / reading of the W block window of the same photo and face). D1 = dE00(normalised, 1D), D3 = dE00(normalised, 3D on the 1D scale). `readable` = at least 30 px and every pixel centre at least 2 px inside its own part. Unit windows (centre6 = the whole 6 mm unit) touch the part edge, so they are not readable and are listed as measured only.
 - Machine-readable: `measurements.json` (print "Lateral-bleed coupon A", one entry per window and face), `data/measurements/bleedA_verdict.json`, `bleedA_analysis.json`; overlays `project/measurements/overlays/bleedA_APC_000N_windows.png`.
 
@@ -721,3 +721,117 @@ IMG_2743 (d69d1a23) and IMG_2747 (a57b1564) are row 3 photographed from the othe
 | W pin 6 [C\|C]\|inset    | 1568 | 7.67        | yes      | 0.4011 0.4165 0.3705 | 1.1445 1.3003 1.3257 | 10.44 | 11.34 | 3.14         |
 | Y unit 1\|centre6        | 1914 | 0.01        | no       | 0.2657 0.2052 0.0041 | 0.7582 0.6407 0.0148 | 9.45  | 8.91  | 5.79         |
 | Y unit 2\|centre6        | 1916 | 0.06        | no       | 0.2080 0.1733 0.0049 | 0.5935 0.5409 0.0176 | 5.21  | 5.57  | 2.06         |
+
+### 6front (APC_0006 (oblique, wall + top), front face; px/mm along 15.1, across 13.8; boundary fit rms 3.7 px)
+
+| Window                   | px   | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ---- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 4869 | 0.01        | no       | 0.0113 0.0554 0.1082 | 0.0718 0.3775 0.8120 | 11.79 | 8.45  | 3.47         |
+| C unit 2\|centre6        | 4884 | 0.01        | no       | 0.0143 0.0619 0.1222 | 0.0912 0.4215 0.9165 | 14.04 | 10.86 | 3.45         |
+| C unit 3\|centre6        | 4902 | 0.00        | no       | 0.0176 0.0703 0.1356 | 0.1121 0.4792 1.0171 | 16.81 | 13.51 | 3.65         |
+| C unit 4\|centre6        | 4925 | 0.01        | no       | 0.0178 0.0764 0.1481 | 0.1135 0.5202 1.1109 | 18.67 | 15.30 | 3.73         |
+| C unit 5\|centre6        | 4961 | 0.01        | no       | 0.0242 0.0761 0.1401 | 0.1541 0.5183 1.0513 | 18.39 | 17.78 | 2.53         |
+| K block\|centre6         | 5050 | 13.59       | yes      | 0.0043 0.0038 0.0044 | 0.0274 0.0259 0.0331 | 3.54  | 3.38  | 0.39         |
+| K pin 3 [C\|M]\|inset    | 1650 | 7.50        | yes      | 0.0145 0.0147 0.0162 | 0.0925 0.1002 0.1215 | 16.14 | 16.26 | 0.33         |
+| M unit 1\|centre6        | 4984 | 0.01        | no       | 0.1005 0.0212 0.0484 | 0.6398 0.1442 0.3630 | 14.06 | 14.09 | 0.39         |
+| M unit 2\|centre6        | 5002 | 0.00        | no       | 0.1106 0.0212 0.0465 | 0.7040 0.1445 0.3489 | 15.19 | 12.25 | 3.61         |
+| W block\|centre6         | 4849 | 13.40       | yes      | 0.1336 0.1267 0.1132 | 0.8504 0.8630 0.8493 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 647  | 2.23        | yes      | 0.0810 0.1098 0.1429 | 0.5155 0.7481 1.0723 | 16.18 | 5.03  | 13.82        |
+| W pin 12 [C\|C]\|centre3 | 2471 | 13.48       | yes      | 0.2358 0.2309 0.1978 | 1.5013 1.5727 1.4837 | 13.56 | 13.60 | 0.14         |
+| W pin 12 [C\|C]\|inset   | 9069 | 7.48        | yes      | 0.2214 0.2239 0.1978 | 1.4099 1.5252 1.4842 | 12.89 | 13.28 | 1.43         |
+| W pin 3 [C\|C]\|inset    | 1630 | 7.42        | yes      | 0.1451 0.1600 0.1608 | 0.9238 1.0902 1.2065 | 9.19  | 7.47  | 6.20         |
+| W pin 3 [M\|M]\|inset    | 1666 | 7.52        | yes      | 0.1830 0.1602 0.1584 | 1.1650 1.0912 1.1887 | 9.63  | 8.54  | 7.12         |
+| W pin 3 [Y\|Y]\|inset    | 1673 | 7.52        | yes      | 0.1620 0.1494 0.1198 | 1.0312 1.0175 0.8987 | 6.42  | 5.59  | 2.47         |
+| W pin 6 [C\|C]\|centre3  | 2462 | 13.44       | yes      | 0.1959 0.1987 0.1795 | 1.2473 1.3538 1.3466 | 10.33 | 10.59 | 1.77         |
+| W pin 6 [C\|C]\|inset    | 4089 | 7.47        | yes      | 0.1869 0.1944 0.1806 | 1.1899 1.3246 1.3547 | 10.32 | 10.58 | 3.10         |
+| Y unit 1\|centre6        | 5009 | 0.00        | no       | 0.1519 0.1061 0.0019 | 0.9671 0.7231 0.0142 | 10.48 | 10.16 | 6.15         |
+| Y unit 2\|centre6        | 5031 | 0.01        | no       | 0.1008 0.0826 0.0019 | 0.6419 0.5627 0.0143 | 10.95 | 5.33  | 9.71         |
+
+### 6top (APC_0006 (oblique, wall + top), top face; px/mm along 14.7, across 6.0; boundary fit rms 1.7 px)
+
+| Window                   | px   | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ---- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 1264 | 0.02        | no       | 0.0332 0.0993 0.1790 | 0.1252 0.4079 0.8346 | 13.93 | 11.76 | 2.60         |
+| C unit 2\|centre6        | 1264 | 0.03        | no       | 0.0348 0.1084 0.1956 | 0.1311 0.4452 0.9119 | 15.86 | 13.78 | 2.56         |
+| C unit 3\|centre6        | 1269 | 0.01        | no       | 0.0385 0.1226 0.2186 | 0.1452 0.5036 1.0193 | 18.56 | 16.28 | 2.69         |
+| C unit 4\|centre6        | 1277 | 0.04        | no       | 0.0436 0.1393 0.2471 | 0.1645 0.5722 1.1524 | 21.37 | 18.99 | 2.75         |
+| C unit 5\|centre6        | 1278 | 0.02        | no       | 0.0437 0.1368 0.2390 | 0.1647 0.5619 1.1145 | 20.95 | 21.25 | 0.51         |
+| K block\|centre6         | 1308 | 16.47       | yes      | 0.0219 0.0206 0.0224 | 0.0826 0.0845 0.1046 | 14.59 | 14.32 | 0.85         |
+| K pin 3 [C\|M]\|inset    | 429  | 7.37        | yes      | 0.0283 0.0282 0.0297 | 0.1067 0.1160 0.1387 | 18.87 | 18.69 | 0.87         |
+| M unit 1\|centre6        | 1294 | 0.01        | no       | 0.1934 0.0481 0.0976 | 0.7289 0.1975 0.4550 | 20.61 | 20.55 | 0.47         |
+| M unit 2\|centre6        | 1299 | 0.02        | no       | 0.1919 0.0448 0.0897 | 0.7231 0.1841 0.4181 | 19.71 | 16.64 | 4.15         |
+| W block\|centre6         | 1254 | 16.24       | yes      | 0.2115 0.2026 0.1813 | 0.7970 0.8320 0.8454 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 169  | 1.83        | no       | 0.1569 0.1963 0.2301 | 0.5914 0.8061 1.0730 | 11.85 | 5.77  | 13.25        |
+| W pin 12 [C\|C]\|centre3 | 644  | 16.34       | yes      | 0.3680 0.3649 0.3100 | 1.3871 1.4989 1.4458 | 13.46 | 13.54 | 0.19         |
+| W pin 12 [C\|C]\|inset   | 2346 | 7.20        | yes      | 0.3555 0.3591 0.3122 | 1.3399 1.4750 1.4559 | 12.98 | 13.54 | 1.49         |
+| W pin 3 [C\|C]\|inset    | 426  | 6.32        | yes      | 0.2364 0.2608 0.2561 | 0.8910 1.0711 1.1943 | 8.28  | 7.97  | 6.12         |
+| W pin 3 [M\|M]\|inset    | 431  | 7.17        | yes      | 0.3060 0.2742 0.2623 | 1.1531 1.1261 1.2233 | 9.26  | 10.07 | 7.43         |
+| W pin 3 [Y\|Y]\|inset    | 434  | 6.52        | yes      | 0.2622 0.2480 0.2012 | 0.9881 1.0184 0.9385 | 6.81  | 6.49  | 2.66         |
+| W pin 6 [C\|C]\|centre3  | 641  | 16.30       | yes      | 0.3127 0.3176 0.2833 | 1.1784 1.3046 1.3210 | 10.22 | 10.74 | 1.91         |
+| W pin 6 [C\|C]\|inset    | 1058 | 6.86        | yes      | 0.3016 0.3138 0.2843 | 1.1368 1.2886 1.3257 | 10.20 | 11.01 | 3.14         |
+| Y unit 1\|centre6        | 1300 | 0.01        | no       | 0.2383 0.1846 0.0071 | 0.8979 0.7582 0.0329 | 12.68 | 11.91 | 5.79         |
+| Y unit 2\|centre6        | 1306 | 0.01        | no       | 0.1914 0.1583 0.0088 | 0.7213 0.6503 0.0411 | 8.44  | 8.60  | 2.06         |
+
+## Lateral-bleed coupon A: EXPLORATORY (post hoc, data already seen, cannot confirm or reject the pre-registration)
+
+Made after the pre-registered result (INCONCLUSIVE, controls fail). Same windows and masks, nothing moved or tuned; tables are exploratory, there is no verdict here. Lighting correction: per channel, divide the reading by the white paper beside the strip at the same position along the strip (patch 26 px wide, shifted right of the strip), relative to the paper beside the W block; the W block is then set to its 1D value. The paper is a different plane from the pins, so this is an approximation. The correction uses no pin reading. Black is a separate model issue (K controls are not expected to pass from lighting alone). JPG faces (IMG_2800, IMG_2801) are Display P3 JPEG converted to linear sRGB, tone-mapped by the phone, so they are less trustworthy than RAW.
+
+### Lighting flatness: W 12 mm centre3 control (D1 vs 1D) and K readings, before (norm) and after (corr) the paper correction
+
+| Face   | W12c3 / W block (r g b) | paper(55 mm)/paper(7.5 mm) (r g b) | W12c3 D1 norm -> corr | K pin D1 norm -> corr | K block D1 norm -> corr |
+| ------ | ----------------------- | ---------------------------------- | --------------------- | --------------------- | ----------------------- |
+| 1top   | 1.302 1.330 1.287       | 1.198 1.211 1.158                  | 6.7 -> 2.2            | 4.3 -> 5.3            | 5.1 -> 3.9              |
+| 2top   | 1.039 1.049 1.017       | 0.961 0.979 0.940                  | 2.2 -> 1.7            | 3.8 -> 5.7            | 5.8 -> 3.3              |
+| 4front | 1.655 1.726 1.653       | 1.425 1.500 1.517                  | 12.5 -> 4.2           | 18.3 -> 14.4          | 4.1 -> 4.9              |
+| 5front | 1.723 1.820 1.743       | 1.509 1.620 1.604                  | 13.7 -> 3.2           | 17.1 -> 12.8          | 4.8 -> 5.9              |
+| 5top   | 1.689 1.760 1.668       | 1.505 1.588 1.576                  | 13.0 -> 3.4           | 15.0 -> 11.2          | 9.0 -> 13.3             |
+| 6front | 1.766 1.822 1.747       | 1.776 1.815 1.785                  | 13.6 -> 1.5           | 16.1 -> 9.5           | 3.5 -> 2.9              |
+| 6top   | 1.739 1.802 1.711       | 1.734 1.796 1.740                  | 13.5 -> 1.1           | 18.9 -> 12.0          | 14.6 -> 12.9            |
+| 7front | 1.044 1.001 1.011       | 1.078 1.078 1.080                  | 2.5 -> 2.8            | 7.8 -> 8.0            | 9.1 -> 9.0              |
+| 7top   | 1.043 1.052 1.059       | 1.078 1.078 1.080                  | 1.2 -> 0.7            | 2.3 -> 2.5            | 9.2 -> 9.2              |
+| 8front | 0.767 0.761 0.769       | 1.078 1.078 1.068                  | 6.0 -> 7.7            | 8.5 -> 8.6            | 9.9 -> 9.9              |
+| 8top   | 1.041 1.051 1.044       | 1.066 1.066 1.068                  | 1.3 -> 0.8            | 3.4 -> 3.5            | 9.2 -> 9.2              |
+
+### Corrected D1 / D3 of the W pins per face (D1 vs 1D, D3 vs 3D), mean and sd over the 7 RAW faces, and over the 4 JPG faces
+
+| Window | pre-registered predicted D1 | 1top | 2top | 4front | 5front | 5top | 6front | 6top | 7front | 7top | 8front | 8top | RAW mean D1 +- sd | RAW mean D3 +- sd | JPG mean D1 / D3 | closer to |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| W pin 1.1 [C|C] inset | 13.82 | 13.5 / 0.6 | 13.2 / 1.0 | 13.7 / 1.1 | 14.6 / 1.7 | 10.0 / 4.2 | 14.6 / 2.3 | 9.9 / 4.9 | 24.0 / 9.9 | 16.1 / 3.4 | 23.7 / 10.2 | 15.7 / 3.0 | 12.8 +- 2.0 | 2.3 +- 1.7 | 19.9 / 6.6 | 3D |
+| W pin 3 [C|C] inset | 6.2 | 5.6 / 1.3 | 6.1 / 1.4 | 4.3 / 3.2 | 4.7 / 2.5 | 2.5 / 4.2 | 5.3 / 1.9 | 3.8 / 2.4 | 13.1 / 7.2 | 7.7 / 1.6 | 13.9 / 8.3 | 7.7 / 1.8 | 4.6 +- 1.2 | 2.4 +- 1.0 | 10.6 / 4.7 | 3D |
+| W pin 6 [C|C] inset | 3.1 | 3.3 / 1.6 | 3.0 / 1.4 | 2.3 / 3.9 | 1.5 / 2.9 | 2.5 / 5.0 | 2.8 / 2.4 | 1.0 / 2.6 | 8.9 / 6.1 | 3.6 / 0.6 | 10.4 / 7.8 | 3.5 / 0.5 | 2.4 +- 0.8 | 2.8 +- 1.2 | 6.6 / 3.8 | 1D |
+| W pin 12 [C|C] inset | 1.43 | 2.4 / 2.3 | 1.9 / 1.9 | 2.9 / 3.6 | 1.8 / 2.4 | 2.5 / 3.7 | 2.1 / 1.5 | 0.9 / 1.1 | 4.2 / 3.4 | 1.8 / 0.5 | 8.8 / 8.0 | 1.3 / 0.5 | 2.1 +- 0.6 | 2.4 +- 1.0 | 4.0 / 3.1 | 1D |
+| W pin 3 [M|M] inset | 7.12 | 6.8 / 2.6 | 7.4 / 1.8 | 6.8 / 3.1 | 6.8 / 3.8 | 4.1 / 5.8 | 8.2 / 2.8 | 6.8 / 1.7 | 18.2 / 11.1 | 10.0 / 2.7 | 22.8 / 17.6 | 10.2 / 2.8 | 6.7 +- 1.3 | 3.1 +- 1.4 | 15.3 / 8.6 | 3D |
+| W pin 3 [Y|Y] inset | 2.47 | 3.7 / 2.4 | 3.9 / 2.7 | 2.2 / 3.2 | 1.9 / 3.2 | 2.2 / 4.0 | 5.5 / 4.0 | 4.8 / 3.6 | 10.0 / 7.6 | 5.6 / 4.1 | 16.8 / 15.2 | 5.6 / 3.5 | 3.5 +- 1.4 | 3.3 +- 0.6 | 9.5 / 7.6 | 3D |
+| W pin 6 [C|C] centre3 | 3.1 | 2.5 / 1.5 | 2.2 / 1.4 | 2.7 / 4.0 | 2.0 / 3.4 | 3.4 / 5.0 | 2.2 / 2.6 | 0.8 / 2.5 | 6.5 / 5.0 | 2.7 / 0.9 | 8.3 / 7.0 | 2.7 / 1.3 | 2.3 +- 0.8 | 2.9 +- 1.3 | 5.1 / 3.6 | 1D |
+| W pin 12 [C|C] centre3 | 1.43 | 2.2 / 2.2 | 1.7 / 1.8 | 4.2 / 4.3 | 3.2 / 3.3 | 3.4 / 3.5 | 1.5 / 1.5 | 1.1 / 1.2 | 2.8 / 2.8 | 0.7 / 0.5 | 7.7 / 7.7 | 0.8 / 0.8 | 2.5 +- 1.1 | 2.6 +- 1.1 | 3.0 / 3.0 | 1D |
+
+### Channel ratios inside the pins (raw reading, relative to the W block of the same photo: independent of the overall light level, sensitive only to colour casts of the lighting)
+
+rho_rg = (r/g)_pin / (r/g)_Wblock, rho_gb likewise. 1D value is 1.00 for all pins (plain white); 3D is from the 3D model. Mean +- sd over the 7 RAW faces; the 4 JPG faces in the last column.
+
+| Pin | rho_rg measured RAW | rho_rg 3D | rho_gb measured RAW | rho_gb 3D | JPG rho_rg / rho_gb |
+|---|---|---|---|---|---|
+| W pin 1.1 [C|C] inset | 0.729 +- 0.035 | 0.752 | 0.735 +- 0.036 | 0.759 | 0.554 / 0.630 |
+| W pin 3 [C|C] inset | 0.869 +- 0.022 | 0.895 | 0.903 +- 0.014 | 0.897 | 0.822 / 0.823 |
+| W pin 6 [C|C] inset | 0.916 +- 0.015 | 0.949 | 0.977 +- 0.014 | 0.950 | 0.910 / 0.903 |
+| W pin 12 [C|C] inset | 0.944 +- 0.016 | 0.976 | 1.019 +- 0.011 | 0.977 | 0.978 / 0.964 |
+| W pin 3 [M|M] inset | 1.074 +- 0.008 | 1.081 | 0.918 +- 0.017 | 0.906 | 1.209 / 0.829 |
+| W pin 3 [Y|Y] inset | 1.019 +- 0.008 | 1.043 | 1.103 +- 0.010 | 1.038 | 1.093 / 1.195 |
+| W pin 6 [C|C] centre3 | 0.936 +- 0.012 | 0.968 | 0.999 +- 0.011 | 0.971 | 0.935 / 0.931 |
+| W pin 12 [C|C] centre3 | 0.967 +- 0.014 | 0.997 | 1.044 +- 0.009 | 0.997 | 1.008 / 0.995 |
+
+### W pin 3 mm [Y|Y] (pre-registered cell: much darker than both models on the overhead photos)
+
+| Face   | raw pin / W block (r g b) | paper at the pin / paper at the W block (r g b) | corrected D1 / D3 | 3D ratio (r g b)  |
+| ------ | ------------------------- | ----------------------------------------------- | ----------------- | ----------------- |
+| 1top   | 0.699 0.685 0.628         | 0.649 0.659 0.645                               | 3.7 / 2.4         | 0.999 0.958 0.923 |
+| 2top   | 0.595 0.577 0.528         | 0.589 0.580 0.572                               | 3.9 / 2.7         | 0.999 0.958 0.923 |
+| 4front | 1.026 1.018 0.929         | 0.945 0.935 0.873                               | 2.2 / 3.2         | 0.996 0.963 0.924 |
+| 5front | 1.071 1.051 0.945         | 0.980 0.966 0.876                               | 1.9 / 3.2         | 0.996 0.963 0.924 |
+| 5top   | 1.067 1.051 0.945         | 0.983 0.955 0.866                               | 2.2 / 4.0         | 0.999 0.958 0.923 |
+| 6front | 1.213 1.179 1.058         | 1.433 1.415 1.380                               | 5.5 / 4.0         | 0.996 0.963 0.924 |
+| 6top   | 1.240 1.224 1.110         | 1.420 1.409 1.373                               | 4.8 / 3.6         | 0.999 0.958 0.923 |
+| 7front | 0.942 0.803 0.640         | 1.049 1.021 0.997                               | 10.0 / 7.6        | 0.996 0.963 0.924 |
+| 7top   | 0.981 0.950 0.834         | 1.049 1.021 0.997                               | 5.6 / 4.1         | 0.999 0.958 0.923 |
+| 8front | 0.588 0.516 0.418         | 1.030 1.045 1.008                               | 16.8 / 15.2       | 0.996 0.963 0.924 |
+| 8top   | 0.974 0.949 0.822         | 1.019 1.033 0.997                               | 5.6 / 3.5         | 0.999 0.958 0.923 |
