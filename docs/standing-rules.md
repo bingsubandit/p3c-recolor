@@ -66,7 +66,7 @@ Every swatch measurement from every test print goes into `data/measurements/READ
 
 - PNG/JPG/3MF/PKL/NPZ/TGZ/ZIP/GLB/WEBP are Git LFS (see `.gitattributes`); every clone needs `git lfs install`.
 - History was rewritten on 2026-12-04. Old to new commit map: `project/commit-map-pre-lfs.txt`. The backup mirror at `/home/user/lfs-backup.git` is ephemeral.
-- Workflows check out with `lfs: true`.
+- Workflows do not check out with `lfs: true` (GitHub free LFS bandwidth is 1 GiB/month; a full pull is 67 MiB per job). `ci.yml` and `pages.yml` check out with `lfs: false` and then run `git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"` (about 1 MB), the only LFS files the app, its tests and the build read. `sim.yml` and `verify-nightly.yml` pull no LFS files (their scripts and verify tests read only JSON). If a job reads other LFS files (for example `project/...`), add that directory to `--include` (comma-separated) in the workflow's pull step; a missing pull shows up as a pointer file.
 
 ## Long runs on GitHub
 

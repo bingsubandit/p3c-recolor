@@ -19,7 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
