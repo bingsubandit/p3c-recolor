@@ -11,7 +11,7 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
 - **Layer 0 is not split.** The first layer of a mixed region prints as a single filament.
 - **Sub-layer mode off:** ratios snap to p/q with q ≤ 10, and whole layers alternate by deficit round-robin (`ToolOrdering.cpp`).
 - **Dialog limits:** at most 3 components per mix, each at least 10%. A 3mf can carry 5% steps (our exporter writes them) and Bambu slices them.
-- **Mixed slots** are numbered after the physical slots (6, 7, … on a 5-slot P3C). There are up to 24 mixed slots.
+- **Mixed slots** are numbered after the physical slots (6, 7, … on a 5-slot P3C). There are up to 24 mixed slots. Studio's own limit is 32 physical plus 64 mixed (Model.hpp 718-720); the app stays at 24 (`MAX_MIXED_SLOTS`, `printers/slots.ts`). The old calibration plate drops the mixes beyond 24 distinct ones, last in its priority list first (a 7-filament set wants 39), and says so in the dialog.
 - **Painted top faces** carry their color down `top_color_penetration_layers` (5 in our template, about 1 mm at 0.2 mm). The cap is a single filament or mixed slot, repeated in every one of those layers. Painting gives no per-layer control.
 
 ## 3mf structure that Bambu accepts

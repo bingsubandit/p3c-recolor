@@ -10,6 +10,13 @@ import type { PrinterModel } from './catalogue';
  */
 export const MAX_PHYSICAL_FILAMENTS = 32;
 
+/**
+ * Most mixed slots (blended filaments) one print may use. Bambu Studio's own limit is 32 physical plus 64
+ * mixed filaments (BambuStudio Model.hpp lines 718-720 at tag v02.09.02.62); the app stays at 24, the
+ * count its exporter and Bambu's mixed-filament dialog have been checked with (docs/bambu-studio-notes.md).
+ */
+export const MAX_MIXED_SLOTS = 24;
+
 /** Tool heads or rack nozzles are the slots; other printers feed filaments through swap units (AMS). */
 const holdsToolsInMachine = (m: PrinterModel): boolean =>
   m.architecture === 'tool-changer' || m.architecture === 'nozzle-rack';

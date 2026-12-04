@@ -28,6 +28,7 @@ import {
 } from '../strip';
 import { planSlots } from '../threemf/export';
 import { getActivePrinter } from '../printers';
+import { MAX_MIXED_SLOTS } from '../printers/slots';
 import { activeSet } from '../sets';
 import { PHOTO_PROTOCOL, blackSlotReminder } from './photoText';
 import type { Recipe } from '../types';
@@ -52,6 +53,11 @@ export interface CalPlan extends StripPlan {
   available: number[];
   /** Plan nub indices of each row's own references (absent when that filament is not available). */
   refs: { black?: number; white?: number }[];
+  /**
+   * Set when the plate had to leave out mixes so it stays within Bambu Studio's mixed-slot limit:
+   * `wanted` distinct mixes were planned, `kept` are on the plate (the rest were dropped, last first).
+   */
+  mixedBudget?: { wanted: number; kept: number; limit: number };
 }
 
 const rec = (slots: number[], ratios: number[]): Recipe => ({ slots, ratios });
@@ -346,7 +352,7 @@ export function planCalibration(
       ? roles.white
       : undefined;
   const cmykw = isCmykwShape(all);
-  const inner = opts.interior
+  const planned = opts.interior
     ? opts.interior
         .filter((r) => r.slots.every((x) => av.includes(x)))
         .map(
@@ -371,6 +377,7 @@ export function planCalibration(
               opts.blackRef === false ? undefined : kSlot,
               wSlot,
             );
+  const inner = planned;
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const hasK = kSlot !== undefined && opts.blackRef !== false,
@@ -386,6 +393,35 @@ export function planCalibration(
     ),
   );
   if (!opts.interior) inner.length = Math.min(inner.length, nRows * partCap);
+  // one mixed slot per distinct mix: keep every solo, then mixes in list order up to Bambu Studio's limit.
+  // (A project swatch brings its own capacity and indexes its entries by position, so it is left alone.)
+  let wantedMix = 0;
+  let mixedBudget: CalPlan['mixedBudget'];
+  if (!opts.interior) {
+    const seenMix = new Set<string>();
+    const wanted = new Set<string>();
+    for (const it of planned)
+      if (it.recipe.slots.length > 1) wanted.add(recipeKey(it.recipe));
+    wantedMix = wanted.size;
+    const kept = inner.filter((it) => {
+      if (it.recipe.slots.length < 2) return true;
+      const k = recipeKey(it.recipe);
+      if (seenMix.has(k)) return true;
+      if (seenMix.size >= MAX_MIXED_SLOTS) return false;
+      seenMix.add(k);
+      return true;
+    });
+    if (kept.length < inner.length) {
+      inner.length = 0;
+      inner.push(...kept);
+    }
+    if (wantedMix > MAX_MIXED_SLOTS)
+      mixedBudget = {
+        wanted: wantedMix,
+        kept: seenMix.size,
+        limit: MAX_MIXED_SLOTS,
+      };
+  }
   const half = Math.ceil(inner.length / nRows);
   const items: Item[] = [];
   const rowLens: number[] = [];
@@ -449,6 +485,7 @@ export function planCalibration(
     perRow: lay.cols,
     available: av,
     refs,
+    ...(mixedBudget ? { mixedBudget } : {}),
     baseSlot,
     wallHeight,
     ...(banded

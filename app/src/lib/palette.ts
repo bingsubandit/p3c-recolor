@@ -11,7 +11,9 @@ import {
 } from './optimizer';
 import type { Recipe } from './types';
 
-export const MAX_CAP = 24;
+import { MAX_MIXED_SLOTS } from './printers/slots';
+
+export const MAX_CAP = MAX_MIXED_SLOTS;
 
 /** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
 export function surfaceAreas(

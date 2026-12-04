@@ -444,6 +444,13 @@ export function CalibrationDialog({
           </label>
         </div>
         {!swatch && <CalibrationStatus filaments={statuses} />}
+        {!swatch && plan.mixedBudget && (
+          <p className="note bad" data-testid="mixed-budget-note">
+            Your set needs more mixed colors than Bambu Studio allows in one
+            print, so this plate tests {plan.mixedBudget.kept} of{' '}
+            {plan.mixedBudget.wanted} mixes.
+          </p>
+        )}
         {!swatch && (
           <p className="note">
             {newOnly

@@ -46,6 +46,7 @@ import {
 } from './printers';
 import { findPrinterModel } from './printers/catalogue';
 import {
+  MAX_PHYSICAL_FILAMENTS,
   maxFilaments,
   physicalSlotsFor,
   profileForModel,
@@ -101,6 +102,10 @@ export function setupProblems(): string[] {
   if (m && n > maxFilaments(m))
     out.push(
       `The ${m.name} takes up to ${maxFilaments(m)} filaments, this set has ${n}. Remove some or choose another printer.`,
+    );
+  if (n > MAX_PHYSICAL_FILAMENTS)
+    out.push(
+      `Bambu Studio takes at most ${MAX_PHYSICAL_FILAMENTS} filaments in one project, this set has ${n}. Remove some.`,
     );
   return out;
 }
