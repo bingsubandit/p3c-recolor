@@ -191,11 +191,7 @@ export interface BlackTruth {
  * valid range). t = 7 is misspecified: the seed-11 draw with Henyey-Greenstein g = 0.3 in every filament, which the
  * fit (g fixed at 0) cannot represent.
  */
-export function makeTruth(
-  prior: ModelV2,
-  t: number,
-  rescore = false,
-): ModelV2 {
+export function makeTruth(prior: ModelV2, t: number, rescore = false): ModelV2 {
   // rescore (confirmatory): truths 1-6 are seeds 17-22, truth 7 is misspecified on the new seed 23
   const seed = rescore ? 16 + t : t === 7 ? 11 : 10 + t;
   const base = drawTruth(prior, seed);
@@ -228,14 +224,15 @@ const key = (r: RecipeRef): string => {
 };
 
 /** Held-out recipes: 200 on a 5 % grid, at most 3 components, none in any design: 120 random, 40 pastels, 40 darks. */
-export function heldOutRecipes(rescore = false): {
+export function heldOutRecipes(
+  rescore = false,
+): {
   recipe: RecipeRef;
   cls: 'random' | 'pastel' | 'dark';
 }[] {
   const excl = new Set<string>();
   // confirmatory set: also disjoint from the old held-out set; drawn from a new seed (888)
-  if (rescore)
-    for (const h of heldOutRecipes(false)) excl.add(key(h.recipe));
+  if (rescore) for (const h of heldOutRecipes(false)) excl.add(key(h.recipe));
   for (const d of DESIGNS)
     for (const r of designRecipes(d))
       excl.add(key({ comps: r.slots.map((s) => s - 1), ratios: r.ratios }));
