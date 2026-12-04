@@ -84,7 +84,7 @@ See `CLAUDE.md` (agent rules). The owner's reasons: save the orchestrator's toke
 ## Site roadmap facts still true
 
 - Built (see git log for detail): first-time calibration with photo measure and in-browser fit and rebake, generalised printer and filament setup (`PrinterSetup`, `filaments.ts`, `printers.ts`, `sets.ts`), banded calibration plate with per-nub normalisation, unit, component and e2e suites, CI and Pages.
-- Run `sudsy check` from the repo root before pushing (CI also checks `docs/` and `tools/`).
+- Run `sudsy check` from the repo root before pushing (CI runs sudsy 0.0.4 over the whole repo; only gitignored output, `**/*.config`, the crash repro and the size-budgeted `openprinttag.json` are excluded, each with its reason in `sudsy.yaml`).
 - Open: transparency in mix targets and the optimiser, adaptive calibration design, lighting and phone robustness study, plan workstreams WS8, WS10 to WS14 (`project/research/plate-v3-app-plan.md`).
 - The OpenPrintTag database (github.com/OpenPrintTag/openprinttag-database) has about 126 entries with TD and could seed starting TD guesses for presets; SUNLU Mist Black is not in it.
 - Prior art: spoolmix (`project/spoolmix-deep-dive.md`), community findings (`project/community-research.md`).
