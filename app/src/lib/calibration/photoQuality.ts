@@ -23,6 +23,7 @@ import {
   type RowRefs,
 } from './measure';
 import { median } from './stats';
+import { LOW_CONTRAST_MESSAGE } from './referenceContrast';
 
 export type Severity = 'block' | 'warn';
 export type IssueCode =
@@ -596,6 +597,7 @@ export function photoQualityFromFeatures(
 
   // 1b. do the row references give a usable normalization (same decision the measurement makes) ---
   const noRef: number[] = [];
+  let lowContrastRef = false;
   for (const { refs, label, nubs, pins } of rows) {
     if (pins?.length) {
       // reference pins: usable = in frame and neither clipped (W) nor crushed (K); fewer than 2 of a colour is none
@@ -618,6 +620,11 @@ export function photoQualityFromFeatures(
         ? samplePatch(img, opts.paper.x, opts.paper.y, paperHalf(img))
         : undefined;
       const choice = chooseNorm({ white: med(uW), black: med(uK), paper });
+      if (choice.refusal) {
+        lowContrastRef = true;
+        noRef.push(...pins.map((g) => g.index));
+        continue;
+      }
       if (!paper && (uW.length < 2 || uK.length < 2)) {
         noRef.push(...pins.map((g) => g.index));
         continue;
@@ -654,6 +661,7 @@ export function photoQualityFromFeatures(
       (n) =>
         n.ref && (refCut.includes(n.index) || clippedRef.includes(n.index)),
     );
+    if (choice.refusal) lowContrastRef = true;
     if (!choice.method) noRef.push(...nubs.map((n) => n.index));
     else if (
       choice.method !== 'kw' &&
@@ -676,9 +684,11 @@ export function photoQualityFromFeatures(
       code: 'no-reference',
       severity: 'block',
       nubs: [],
-      message: rows.some((r) => r.pins?.length)
-        ? 'No usable black or white reference in at least one row (a row needs at least 2 usable reference pins of each colour), and no paper marked, so the colours cannot be scaled.'
-        : 'No usable black or white reference in at least one row, and no paper marked, so the colours cannot be scaled.',
+      message: lowContrastRef
+        ? LOW_CONTRAST_MESSAGE
+        : rows.some((r) => r.pins?.length)
+          ? 'No usable black or white reference in at least one row (a row needs at least 2 usable reference pins of each colour), and no paper marked, so the colours cannot be scaled.'
+          : 'No usable black or white reference in at least one row, and no paper marked, so the colours cannot be scaled.',
       retake: rows.some((r) => r.pins?.length)
         ? 'Retake with the reference pins in frame and lit like the units, or put a white sheet of paper in the photo and click it.'
         : 'Retake with the reference nubs in frame and lit like the others, or put a white sheet of paper in the photo and click it.',

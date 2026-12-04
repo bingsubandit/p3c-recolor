@@ -48,6 +48,27 @@ describe('CalibrationDialog photo and slot text', () => {
     );
   });
 
+  it('tells a set without a dark or light reference to mark white paper', () => {
+    current = {
+      id: 'cmy',
+      name: 'CMY',
+      filaments: translucentBlack.filaments.slice(0, 3),
+    };
+    render(<CalibrationDialog onClose={() => {}} />);
+    expect(screen.getByTestId('low-contrast-note').textContent).toMatch(
+      /Mark white paper in the photo/,
+    );
+  });
+
+  it('shows no such note for the CMYKW set and the Mist set', () => {
+    render(<CalibrationDialog onClose={() => {}} />);
+    expect(screen.queryByTestId('low-contrast-note')).toBeNull();
+    cleanup();
+    current = translucentBlack;
+    render(<CalibrationDialog onClose={() => {}} />);
+    expect(screen.queryByTestId('low-contrast-note')).toBeNull();
+  });
+
   it('asks for an opaque black in the slot of a translucent black', () => {
     current = translucentBlack;
     render(<CalibrationDialog onClose={() => {}} />);

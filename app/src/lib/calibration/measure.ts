@@ -4,6 +4,11 @@ import { srgbToLinear, type RGB } from '../color';
 import { median } from './stats';
 import { encodedToLinearSrgb, type PhotoColorSpace } from './photoDecode';
 import { STRIP } from '../strip';
+import {
+  MIN_REFERENCE_CONTRAST,
+  REQUIRE_PAPER_WHEN_LOW_CONTRAST,
+  minReferenceContrast,
+} from './referenceContrast';
 
 export interface ImageLike {
   width: number;
@@ -248,6 +253,8 @@ export function measureShot(
 export const CLIP_LIN = srgbToLinear(0.98);
 /** A white reference must exceed the black one by this much (linear) in every channel. */
 export const MIN_WK_MARGIN = 0.05;
+/** See chooseNorm: false keeps the legacy fallback for a white reference that is not brighter than black. */
+export const REFUSE_WHEN_WHITE_NOT_BRIGHTER = false;
 /** A black reference reading brighter than this (mean, linear) is not black. */
 const MAX_BLACK_MEAN = 0.25;
 
@@ -263,6 +270,8 @@ export interface NormChoice {
   method: NormMethod | null;
   /** why a better method was not used */
   reasons: string[];
+  /** set when no method is returned because the black and white references are too alike and no paper is marked */
+  refusal?: 'low-contrast';
 }
 
 /** Pick the normalization for one row from its raw reference readings (two-point unless a reference is unusable). */
@@ -271,10 +280,13 @@ export function chooseNorm(a: {
   black?: RGB;
   paper?: RGB;
   missing?: { black?: boolean; white?: boolean };
+  /** measure anyway in the old offset-only mode (the quality check still blocks the fit until overridden) */
+  keepLowContrast?: boolean;
 }): NormChoice {
   const reasons: string[] = [];
   let w = a.white,
     k = a.black;
+  let lowContrast = false;
   if (a.missing?.white && w) {
     reasons.push('white reference marked missing');
     w = undefined;
@@ -290,15 +302,26 @@ export function chooseNorm(a: {
   if (w && k && w.some((v, c) => v < k![c] + MIN_WK_MARGIN)) {
     reasons.push('white reference is not clearly brighter than black');
     w = undefined;
+    // legacy: a white that is not brighter than black at all keeps the old offset-only mode and its
+    // 'reference-fallback' warning (pinned by photoQuality.snapshot.test.ts); flip to refuse it as well
+    if (REFUSE_WHEN_WHITE_NOT_BRIGHTER) lowContrast = true;
   }
   if (k && k.reduce((x, y) => x + y, 0) / 3 > MAX_BLACK_MEAN) {
     reasons.push('black reference is not dark');
     k = undefined;
   }
+  if (w && k && minReferenceContrast(w, k) < MIN_REFERENCE_CONTRAST) {
+    reasons.push('black and white references are too alike');
+    w = undefined;
+    lowContrast = true;
+  }
   if (w && k) return { method: 'kw', reasons };
   if (!a.white && !a.missing?.white) reasons.push('no white reference nub');
   if (!a.black && !a.missing?.black) reasons.push('no black reference nub');
   if (a.paper) return { method: 'paper', reasons };
+  // no silent offset-only fallback for references that are too alike (REQUIRE_PAPER_WHEN_LOW_CONTRAST)
+  if (lowContrast && REQUIRE_PAPER_WHEN_LOW_CONTRAST && !a.keepLowContrast)
+    return { method: null, reasons, refusal: 'low-contrast' };
   if (w) return { method: 'white', reasons };
   if (k) return { method: 'black', reasons };
   return { method: null, reasons };
@@ -308,6 +331,8 @@ export interface RowMeasurement {
   nubs: MeasuredNub[];
   method: NormMethod;
   reasons: string[];
+  /** the references are too alike and no paper is marked: numbers are kept only so the user can override the block */
+  refusal?: 'low-contrast';
   /** banded plate: per-channel factor W(colour height) / W(band height) of the row's white nub, when it was applied */
   verticalCorrection?: RGB;
 }
@@ -322,7 +347,11 @@ export function measureRow(
     return measureBanded(shot, shot.markerZ, refs, bases);
   const raws = rawReadings(shot);
   const anchors = anchorsOf(shot, raws, refs, bases);
-  const choice = chooseNorm({ ...anchors, missing: refs.missing });
+  const strict = chooseNorm({ ...anchors, missing: refs.missing });
+  // refused: the quality check blocks the fit with LOW_CONTRAST_MESSAGE; "Fit anyway" (an explicit user choice) can still use the offset-only numbers
+  const choice = strict.refusal
+    ? chooseNorm({ ...anchors, missing: refs.missing, keepLowContrast: true })
+    : strict;
   if (!choice.method)
     throw new Error(
       `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference nubs.`,
@@ -338,7 +367,12 @@ export function measureRow(
     whiteBase,
     blackBase,
   }));
-  return { nubs, method: choice.method, reasons: choice.reasons };
+  return {
+    nubs,
+    method: choice.method,
+    reasons: choice.reasons,
+    ...(strict.refusal ? { refusal: strict.refusal } : {}),
+  };
 }
 
 // ---- banded plate: per-nub black / white references ---------------------------------------------------
@@ -485,7 +519,11 @@ export function measureBanded(
     const ratio = colour[iW].map((v, c) => v / Math.max(1e-6, wBand[c])) as RGB;
     if (ratio.some((r) => Math.abs(r - 1) > VERTICAL_TOL)) vert = ratio;
   }
-  const choice = chooseNorm({ ...anchors, missing: refs.missing });
+  const strict = chooseNorm({ ...anchors, missing: refs.missing });
+  // refused: the quality check blocks the fit with LOW_CONTRAST_MESSAGE; "Fit anyway" (an explicit user choice) can still use the offset-only numbers
+  const choice = strict.refusal
+    ? chooseNorm({ ...anchors, missing: refs.missing, keepLowContrast: true })
+    : strict;
   if (!choice.method)
     throw new Error(
       `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference nubs.`,
@@ -533,6 +571,7 @@ export function measureBanded(
     nubs,
     method: choice.method,
     reasons: choice.reasons,
+    ...(strict.refusal ? { refusal: strict.refusal } : {}),
     ...(vert ? { verticalCorrection: vert } : {}),
   };
 }
