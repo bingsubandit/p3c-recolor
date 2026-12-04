@@ -150,7 +150,7 @@ describe('painted 3mf', () => {
     expect(screen.getByText(/3 colors/)).toBeInTheDocument();
     for (const e of ['#1', '#2', '#3'])
       expect(screen.getByText(e)).toBeInTheDocument();
-    expect(screen.getAllByText(/Match: /).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText(/% match/).length).toBeGreaterThanOrEqual(3);
     expect(
       screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
     ).toBeInTheDocument();

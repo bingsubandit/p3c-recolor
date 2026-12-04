@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
   PalettePanel,
-  deNote,
+  matchPercent,
   matchWord,
   type Row,
 } from '../../src/components/PalettePanel';
@@ -46,22 +46,23 @@ function setup(rows: Row[], selected: number[] = []) {
   return { h, ...r };
 }
 
-describe('deNote', () => {
+describe('matchPercent', () => {
   it.each([
-    [0, 'excellent match'],
-    [2, 'excellent match'],
-    [2.1, 'close match'],
-    [4, 'close match'],
-    [5, 'noticeable difference'],
-    [6, 'noticeable difference'],
-    [6.1, 'out of reach'],
-    [40, 'out of reach'],
-  ])('ΔE %s -> %s', (de, label) => expect(deNote(de).label).toBe(label));
+    [0, 100],
+    [1.6, 92],
+    [2, 90],
+    [4, 80],
+    [6, 70],
+    [20, 0],
+    [40, 0],
+    [-1, 100],
+  ])('ΔE %s -> %s%%', (de, pct) => expect(matchPercent(de)).toBe(pct));
 });
 
 describe('matchWord', () => {
   it.each([
     [0, 'close', false],
+    [2.1, 'close', false],
     [4, 'close', false],
     [4.1, 'fair', false],
     [6, 'fair', false],
@@ -84,13 +85,13 @@ describe('PalettePanel', () => {
       row({ id: 3, members: [3], area: 0.0004, recipe: R2, de: 3 }),
     ]);
     expect(screen.getByText('#1 #4')).toBeInTheDocument();
-    expect(screen.getByText(/Match: far/)).toBeInTheDocument();
+    expect(screen.getByText(/63% match/)).toBeInTheDocument();
     expect(screen.getByLabelText('out of reach')).toBeInTheDocument();
-    expect(screen.getAllByText(/Match: close/)).toHaveLength(2);
-    // the number stays in the tooltip
-    expect(screen.getByText(/Match: far/)).toHaveAttribute(
+    expect(screen.getAllByText(/(98|85)% match/)).toHaveLength(2);
+    // the tooltip explains the percentage
+    expect(screen.getByText(/63% match/)).toHaveAttribute(
       'title',
-      expect.stringContaining('ΔE 7.5'),
+      expect.stringContaining('100% is identical'),
     );
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('1.2%')).toBeInTheDocument();
