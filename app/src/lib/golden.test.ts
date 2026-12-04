@@ -1,5 +1,10 @@
 // Golden comparison: the built-in CMYKW / P3C path must give identical results to the pre-generalization
 // code. Regenerate (only on purpose) with UPDATE_GOLDEN=1 npx vitest run src/lib/golden.test.ts
+// Hashes of Metadata/model_settings.config and Metadata/project_settings.config in cal, calOld and strip were
+// updated on purpose for commit ac5eabe (test prints: flush_into_infill and flush_into_support 1 -> 0 in project
+// settings, per-part sparse_infill_density 100% and sparse_infill_pattern zig-zag in model settings). Verified key
+// by key against 88962e5: no other key changed; 3dmodel.model, object models, filament settings, slice_info and
+// the optimizer / prediction blocks are unchanged.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
