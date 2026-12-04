@@ -10,7 +10,7 @@ Every agent, whatever its model, follows these. The roles are in `.claude/agents
 ## Who does what
 
 - **Lead (Opus)** only orchestrates: designs, high-level decisions, review of results. No implementation, no manual work. The hardest research goes to the `researcher` agent (Opus).
-- **Implementation** goes to `implementer` agents (Sonnet), one step of work each (a feature or a batch of related fixes), in its own worktree.
+- **Implementation** goes to `implementer` agents (Sonnet), one step of work each (a feature or a batch of related fixes), in its own fresh clone of the remote (see "Git workflow").
 - **Mechanical or manual work** goes to `runner` agents (Haiku), to save tokens. This includes: collecting results, dispatching and monitoring GitHub runs, reading logs, running test suites and reporting, moving files, data collection. A Sonnet agent starts a Haiku `runner` for these itself (Agent tool, foreground, one at a time) rather than doing them. Doing a quick known grep or edit yourself is fine; anything long, repetitive or log-heavy is not.
 - **Hard research and planning** go to `researcher` (Opus), which returns a conclusion and a plan, not code.
 - Escalate up, never sideways: a runner that needs judgement stops and reports to the implementer; an implementer that needs a design decision stops and reports to the lead. Agents start no agent type other than those three.
@@ -32,6 +32,18 @@ Goal (one sentence); files and areas in scope; what is out of scope; how to veri
   Co-Authored-By: Claude <Model> <noreply@anthropic.com>
   Claude-Session: https://claude.ai/code/session_01FAPLGS3YXYj7pQmWnSWn9P
   ```
+
+## Git workflow (Maia, Dec 4: "You can push everything to main, no one is looking at the site or anything else.")
+
+Single-person repo: no branch-then-merge process, no pull requests, no merge runners for single branches. Applies to every kind of change (docs, data, sims, code, UI).
+
+- Work in a FRESH CLONE of the remote, never in `/home/user/p3c-recolor` (stale, differently-rooted history).
+- Run local checks first: `npx tsc --noEmit` and `npx vitest run` for code changes, `npx @sudsylint/sudsy@0.0.4 check`, `python3 tools/check_3mf.py` for 3MFs.
+- Then `git fetch origin main`, rebase or merge the newest origin/main into your work, and push straight to main with a plain `git push origin HEAD:main`. Never force-push main, never rewrite published history.
+- If the push is rejected because main moved: fetch, rebase/merge, re-run the quick checks that could be affected, push again (retry once, then report).
+- CI and the Pages deploy run on main; the agent (or a runner) checks the CI result on main later. If red, fix forward at once or revert.
+- Branches are still fine for experiments that must not touch main: sim branches (GitHub Actions dispatches from a pushed ref) and scratch work.
+- Long simulations still go to GitHub Actions, dispatched from a branch or main.
 
 ## Working habits
 

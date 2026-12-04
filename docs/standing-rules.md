@@ -75,11 +75,11 @@ Every swatch measurement from every test print goes into `data/measurements/READ
 
 ## Long runs on GitHub
 
-Ablations, identifiability checks, slow test sets and fits over about 10 min run on GitHub Actions free runners, not the 4-core dev box. Why: three agents' simulations put load at 13-16 and made everything 3-4x slower. Put the script in `app/sims/<name>.sim.ts` on a branch, push, dispatch `.github/workflows/sim.yml` with one variant per job (6 h max); how-to in `app/sims/README.md`. Nightly physics verify is `verify-nightly.yml`, one job per test file. Brief every agent that runs simulations with this.
+Ablations, identifiability checks, slow test sets and fits over about 10 min run on GitHub Actions free runners, not the 4-core dev box. Why: three agents' simulations put load at 13-16 and made everything 3-4x slower. Put the script in `app/sims/<name>.sim.ts` on a branch (Actions dispatches from a pushed ref; everything else goes straight to main, `CLAUDE.md` "Git workflow"), push, dispatch `.github/workflows/sim.yml` with one variant per job (6 h max); how-to in `app/sims/README.md`. Nightly physics verify is `verify-nightly.yml`, one job per test file. Brief every agent that runs simulations with this.
 
 ## Delegation
 
-See `CLAUDE.md` (agent rules). The owner's reasons: save the orchestrator's tokens; implementation, debugging, CI fixing, pushing, dispatching and monitoring runs and log reading are not the lead's work. Hard research and planning go to Opus, implementation to Sonnet, mechanical work to Haiku.
+See `CLAUDE.md` (agent rules, including "Git workflow": fresh clone, push straight to main). The owner's reasons: save the orchestrator's tokens; implementation, debugging, CI fixing, pushing, dispatching and monitoring runs and log reading are not the lead's work. Hard research and planning go to Opus, implementation to Sonnet, mechanical work to Haiku.
 
 ## Site roadmap facts still true
 
