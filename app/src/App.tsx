@@ -508,6 +508,20 @@ export default function App() {
   }, [groups, model]);
   const toggleHidden = (id: number) =>
     setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = setTimeout(() => setConfirmClear(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirmClear]);
+  const onClearClick = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setConfirmClear(false);
+    clearModel();
+  };
   const clearModel = () => {
     texSeq.current++;
     saver.cancel();
@@ -564,6 +578,20 @@ export default function App() {
           Match painted colors to your {nFil} filaments and preview the print
         </span>
         {usingStub && <span className="stubnote">stub 3mf I/O</span>}
+        {model && (
+          <div className="modelbar">
+            <span className="modelname" title={name}>
+              {name}
+            </span>
+            <button
+              className="ghost"
+              onClick={onClearClick}
+              title="Remove the model and its colors, locks and hidden rows. Printer setup and calibration are kept."
+            >
+              {confirmClear ? 'Really clear?' : 'Clear model'}
+            </button>
+          </div>
+        )}
       </header>
       <main style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}>
         <section className="stage">
@@ -897,13 +925,6 @@ export default function App() {
                   </label>
                   <div className="actions">
                     <button onClick={reoptimizeAll}>Re-optimize all</button>
-                    <button
-                      className="ghost"
-                      onClick={clearModel}
-                      title="Remove the model and its colors, locks and hidden rows. Printer setup and calibration are kept."
-                    >
-                      Clear model
-                    </button>
                   </div>
                   <p className="note">Locked colors are skipped.</p>
                 </div>

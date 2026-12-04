@@ -153,8 +153,8 @@ test('unsupported and corrupt files show an error and keep the app usable', asyn
 test('clear model returns to the drop zone', async ({ page }) => {
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
-  await page.getByText('Optimizer', { exact: true }).click();
   await page.getByRole('button', { name: 'Clear model' }).click();
+  await page.getByRole('button', { name: 'Really clear?' }).click();
   await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
 });
 

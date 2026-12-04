@@ -196,8 +196,18 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('button', { name: 'Re-optimize all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    await user.click(screen.getByRole('button', { name: 'Really clear?' }));
     expect(screen.getByText(/Drop a painted \.3mf/)).toBeInTheDocument();
     expect(screen.queryByTestId('viewer')).toBeNull();
+  });
+
+  it('Clear model needs a second click to confirm', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+    expect(
+      screen.getByRole('button', { name: 'Really clear?' }),
+    ).toBeInTheDocument();
   });
 
   it('merge needs two ticked rows', async () => {
@@ -249,6 +259,7 @@ describe('painted 3mf', () => {
   it('loading a second model replaces the first', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    await user.click(screen.getByRole('button', { name: 'Really clear?' }));
     await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
     expect(
       await screen.findByRole('button', {
