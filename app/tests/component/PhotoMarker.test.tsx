@@ -152,3 +152,42 @@ describe('PhotoMarker photo quality', () => {
     );
   });
 });
+
+describe('PhotoMarker colour space', () => {
+  it('asks for a Display P3 canvas when the browser supports it and tags the pixels', async () => {
+    const ctx = {
+      drawImage: () => {},
+      strokeRect: () => {},
+      fillText: () => {},
+      getContextAttributes: () => ({ colorSpace: 'display-p3' }),
+      getImageData: vi.fn((..._a: unknown[]) => ({
+        width: W,
+        height: H,
+        data: new Uint8ClampedArray(W * H * 4).fill(128),
+      })),
+    };
+    const spy = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(ctx as never);
+    const user = userEvent.setup();
+    render(
+      <PhotoMarker
+        kind="wall"
+        plan={planCalibration(undefined, { bands: false })}
+        onMeasured={() => {}}
+      />,
+    );
+    await user.upload(
+      screen.getByLabelText('Choose photo'),
+      new File(['x'], 'p3.jpg', { type: 'image/jpeg' }),
+    );
+    await waitFor(() => expect(ctx.getImageData).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledWith(
+      '2d',
+      expect.objectContaining({ colorSpace: 'display-p3' }),
+    );
+    expect(ctx.getImageData.mock.calls[0][4]).toEqual({
+      colorSpace: 'display-p3',
+    });
+  });
+});
