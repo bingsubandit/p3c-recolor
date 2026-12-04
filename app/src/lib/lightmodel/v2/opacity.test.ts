@@ -29,6 +29,13 @@ describe('opacity', () => {
     expect(filamentOpaque({ td: 2.5 })).toBe(true);
     expect(filamentOpaque({})).toBe(true);
   });
+  it('declared clear or tinted transparency is translucent, with or without TD', () => {
+    expect(filamentOpaque({ transparency: { kind: 'clear' } })).toBe(false);
+    expect(filamentOpaque({ transparency: { kind: 'tinted' } })).toBe(false);
+    expect(filamentOpaque({ td: 1, transparency: { kind: 'tinted' } })).toBe(
+      false,
+    );
+  });
 });
 
 describe('filamentRoles dark role keyed to opacity', () => {

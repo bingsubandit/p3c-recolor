@@ -107,6 +107,12 @@ export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
     minL = Math.min(...Ls);
   const lightest = Ls.indexOf(maxL),
     darkest = Ls.indexOf(minL);
+  // white role: the lightest NON-see-through filament (a clear or tinted one is never a white reference)
+  let whiteIdx = -1;
+  fs.forEach((f, i) => {
+    if (f.transparency || (whiteIdx >= 0 && Ls[i] <= Ls[whiteIdx])) return;
+    whiteIdx = i;
+  });
   return fs.map((f, i) => {
     const chroma = Math.hypot(labs[i][1], labs[i][2]);
     const isLightest = fs.length > 1 && i === lightest;
@@ -119,12 +125,21 @@ export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
       // opacity key (plan 2.7): a translucent black is not "dark" for the patch; the UI override stays
       dark:
         f.opaqueDark ?? (isDarkest && Ls[i] < DARK_L_MAX && filamentOpaque(f)),
-      white:
-        i === lightest && Ls[i] >= WHITE_L_MIN && chroma <= WHITE_C_MAX
-          ? true
-          : false,
+      white: i === whiteIdx && Ls[i] >= WHITE_L_MIN && chroma <= WHITE_C_MAX,
     };
   });
+}
+
+/**
+ * 1-based slot that stands in for an unmapped colour in an export: the white role, else the first
+ * filament that is not see-through, else slot 1 (an all-clear set has nothing better).
+ */
+export function fallbackSlot(set: FilamentSet | undefined): number {
+  if (!set) return 1;
+  const w = setRoles(set).white;
+  if (w !== undefined) return w;
+  const f = set.filaments.find((x) => filamentOpaque(x));
+  return (f ?? set.filaments[0])?.slot ?? 1;
 }
 
 /** 1-based slot roles for the optimizer table. */
