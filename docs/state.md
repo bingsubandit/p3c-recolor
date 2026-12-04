@@ -41,6 +41,9 @@ parsed again on restore, so the JSON stays small and the loaders remain the sing
 
 - v3: filaments of the stored setup (`p3c-recolor.setup.v1`, `sets.ts` `cleanSet`) may carry `material` and `transparency` (kind clear / tinted, attenuationMm), written by the filament picker. Both optional and without effect on predictions; older sets load unchanged. The session envelope is unchanged, so the v2 to v3 migration is the identity.
 
+- Filament library (`p3c-recolor.filament-library.v1`, `calibration/library.ts`): entries and the kept `other` record may carry `printer` (catalogue model id of the printer the fit was made on, `printerKey` in `printers.ts`). Absent = P3C, because every calibration made before the field existed was made on the P3C. It is optional, so the library `version` stays 2 and no migration step runs: old files load unchanged and read as P3C (test in `lib/setMessages.test.ts`). `recordFit` and `recordFitV2` write the active printer; the trust chip and the dialog say "Calibrated on a P3C, not on this printer" only when a calibrated filament's printer differs from the active printer. Nothing in the UI marks a printer as verified.
+- Filament `material` (v3 above) now has two effects until material presets are mapped (`lib/materials.ts`): export refuses a set with a non-PLA filament (`EXPORT_NON_PLA = false`), and recipes never mix filaments of different materials (`recipePlanFor`, and the calibration plates only print recipes the table holds).
+
 ## Rules
 
 - The envelope is `{ v, ... }`. `SESSION_VERSION` is the current version; `SESSION_MIGRATIONS[n]` upgrades v`n`

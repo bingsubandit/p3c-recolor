@@ -27,7 +27,8 @@ import {
   type StripResult,
 } from '../strip';
 import { planSlots } from '../threemf/export';
-import { getActivePrinter } from '../printers';
+import { getActiveFilamentSet, getActivePrinter } from '../printers';
+import { recipeSameMaterial } from '../materials';
 import { MAX_MIXED_SLOTS } from '../printers/slots';
 import { activeSet } from '../sets';
 import { PHOTO_PROTOCOL, blackSlotReminder } from './photoText';
@@ -377,7 +378,10 @@ export function planCalibration(
               opts.blackRef === false ? undefined : kSlot,
               wSlot,
             );
-  const inner = planned;
+  // a mix across materials is never baked, so it is not printed are not printed
+  const inner = planned.filter((it) =>
+    recipeSameMaterial(getActiveFilamentSet()?.filaments, it.recipe.slots),
+  );
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const hasK = kSlot !== undefined && opts.blackRef !== false,

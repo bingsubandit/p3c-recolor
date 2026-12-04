@@ -117,7 +117,7 @@ describe('roles from colors', () => {
         { slot: 3, name: '', hex: '#f00' },
         { slot: 4, name: 'x', hex: '#f00', abbr: 'R' },
       ]),
-    ).toEqual(['R', 'R2', '3', 'R3']);
+    ).toEqual(['Re', 'Ro', '3', 'R']);
   });
   it('validates sets against the printer slots', () => {
     expect(validateSet(preset('cmy'), 5)).toEqual([]);

@@ -48,6 +48,11 @@ export interface PrinterProfile {
 /** The exporter writes up to 3 components per mixed slot; the catalogue has no per-model limit. */
 export const MAX_MIX_COMPONENTS = 3;
 export const P3C_ID = 'bambu-p3c';
+/**
+ * Identity of the machine a profile stands for, kept with every saved calibration: the catalogue model id,
+ * else the profile's own id (an uploaded template of an unknown printer). Absent on an old calibration = P3C.
+ */
+export const printerKey = (p: PrinterProfile): string => p.modelId ?? p.id;
 export const P3C_PROFILE: PrinterProfile = {
   id: P3C_ID,
   name: 'Bambu Lab P3C',

@@ -36,6 +36,53 @@ describe('CalibrationDialog', () => {
       await Sets.resetSetupForTests();
     }
   });
+  it('a single filament gets a plain sentence instead of a plate error', async () => {
+    await Sets.saveSet({
+      id: 'one',
+      name: 'One',
+      filaments: [{ slot: 1, name: 'Red', hex: '#d02020' }],
+    });
+    try {
+      render(<CalibrationDialog onClose={() => {}} />);
+      expect(screen.getByTestId('set-note-single').textContent).toBe(
+        'Add at least a second filament to calibrate mixes.',
+      );
+    } finally {
+      await Sets.resetSetupForTests();
+    }
+  });
+  it('lists plain notes for a PETG and see-through set in the check-the-set area', async () => {
+    await Sets.saveSet({
+      id: 'petg',
+      name: 'PETG set',
+      filaments: [
+        { slot: 1, name: 'White', hex: '#f4f4f4', td: 5 },
+        {
+          slot: 2,
+          name: 'Black PETG',
+          hex: '#101010',
+          td: 0.7,
+          material: 'PETG',
+        },
+        {
+          slot: 3,
+          name: 'Clear PETG',
+          hex: '#f0f0f0',
+          material: 'PETG',
+          transparency: { kind: 'clear' },
+        },
+      ],
+    });
+    try {
+      render(<CalibrationDialog onClose={() => {}} />);
+      const area = screen.getByTestId('set-notes').textContent!;
+      expect(area).toContain('Clear PETG is clear or see-through');
+      expect(area).toContain('Export is blocked');
+      expect(area).not.toMatch(/\brole\b/i);
+    } finally {
+      await Sets.resetSetupForTests();
+    }
+  });
   it('describes the one-photo, side-view workflow without a normalization choice', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });

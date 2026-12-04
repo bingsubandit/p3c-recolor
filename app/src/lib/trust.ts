@@ -27,6 +27,8 @@ export function trustState(
     edited?: boolean;
     /** a catalogue printer other than the P3C: the shipped and fitted calibrations were made on a P3C */
     otherPrinter?: boolean;
+    /** short name of the printer the calibrations were made on (default 'P3C'); only read with otherPrinter */
+    calibratedOn?: string;
   } = {},
 ): Trust {
   const est = filaments.filter((f) => !f.calibrated).map((f) => f.slot);
@@ -55,9 +57,8 @@ export function trustState(
   if (opts.otherPrinter && est.length < filaments.length)
     return {
       kind: 'partial',
-      label: 'Calibrated on a P3C, not on this printer',
-      detail:
-        'The measurements of these filaments were made on a P3C. Another printer can lay the colours down a little differently, so treat the preview as an estimate until you calibrate on this printer.',
+      label: `Calibrated on a ${opts.calibratedOn ?? 'P3C'}, not on this printer`,
+      detail: `The measurements of these filaments were made on a ${opts.calibratedOn ?? 'P3C'}. Another printer can lay the colours down a little differently, so treat the preview as an estimate until you calibrate on this printer.`,
       estimatedSlots: est,
     };
   if (opts.edited && !est.length)
