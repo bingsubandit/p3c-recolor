@@ -5,7 +5,7 @@ import { DARK_L_MAX, filamentRoles, type FilamentSet } from '../filaments';
 
 /** Photo protocol: what every calibration or swatch photo must follow. */
 export const PHOTO_PROTOCOL =
-  'Photo protocol: turn Live Photo and every phone filter or beauty / HDR mode off; use even light with no direct glare on the nubs, and keep the light above the camera. A sheet of white paper must be in the frame (it anchors the white level), also in the overhead photo. RAW (ProRAW or DNG) is preferred when your phone offers it: RAW support in the app is coming, so for now use the unprocessed JPEG; phone processing crushes shadows and makes dark nubs read too light.';
+  'Photo protocol: turn Live Photo and every phone filter or beauty / HDR mode off; use even light and avoid direct sun glare on the nubs, and keep the light above the camera. A sheet of white paper must be in the frame (it anchors the white level), also in the overhead photo. RAW (ProRAW or DNG) is preferred when your phone offers it: RAW support in the app is coming, so for now use the unprocessed JPEG; phone processing crushes shadows and makes dark nubs read too light.';
 
 export interface BlackSlotReminder {
   /** 1-based slot of the black / darkest filament; absent for a set without a dark filament */
