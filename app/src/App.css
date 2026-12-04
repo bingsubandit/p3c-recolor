@@ -1,3 +1,6 @@
+[hidden] {
+  display: none !important;
+}
 .app {
   display: flex;
   flex-direction: column;
@@ -622,5 +625,111 @@ aside {
 @media (max-width: 1100px) {
   main {
     grid-template-columns: 1fr 6px var(--panel-w, 340px);
+  }
+}
+
+/* persistent top bar: trust chip and Export stay in view */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #fff;
+  align-items: center;
+}
+header .spacer {
+  flex: 1;
+}
+header .exportbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header button.primary {
+  width: auto;
+  padding: 8px 16px;
+}
+.trust {
+  position: relative;
+}
+.trust > button {
+  border-radius: 14px;
+  padding: 4px 12px;
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+.trust.estimate > button,
+.trust.partial > button {
+  background: #fff3d6;
+  color: #7a5200;
+  border-color: #e6c46b;
+}
+.trust.calibrated > button {
+  background: #e0f1e4;
+  color: #1f5a2c;
+  border-color: #8cc79a;
+}
+.trust.stale > button {
+  background: #fde8e6;
+  color: #9a2a1e;
+  border-color: #e3a8a1;
+}
+.trust .pop {
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 320px;
+  background: #fff;
+  border: 1px solid #d6d3cb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  line-height: 1.45;
+  z-index: 30;
+}
+.trust .pop p {
+  margin: 0 0 6px;
+}
+.badge .unreach {
+  color: #9a2a1e;
+}
+@media (max-width: 700px) {
+  header {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 8px 12px;
+  }
+  header h1 {
+    white-space: nowrap;
+  }
+  header .sub {
+    display: none;
+  }
+  header .spacer {
+    display: none;
+  }
+  .trust {
+    flex: 1;
+    min-width: 0;
+  }
+  .trust > button {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .trust .pop {
+    right: auto;
+    left: 0;
+    width: min(320px, 90vw);
+  }
+  header .exportbar {
+    flex-basis: 100%;
+  }
+  header .exportbar button.primary {
+    width: 100%;
+  }
+  header button.primary {
+    padding: 6px 10px;
   }
 }

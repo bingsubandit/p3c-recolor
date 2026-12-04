@@ -30,11 +30,31 @@ export function deNote(de: number): { label: string; cls: string } {
   return { label: 'out of reach', cls: 'bad' };
 }
 
+/** Plain-words match quality of a row (the number stays in the tooltip). */
+export function matchWord(de: number): {
+  word: 'close' | 'fair' | 'far';
+  cls: string;
+  unreachable: boolean;
+} {
+  if (de <= 4) return { word: 'close', cls: 'good', unreachable: false };
+  if (de <= 6) return { word: 'fair', cls: 'warn', unreachable: false };
+  return { word: 'far', cls: 'bad', unreachable: true };
+}
+
 function Badge({ de }: { de: number }) {
-  const n = deNote(de);
+  const m = matchWord(de);
   return (
-    <span className={`badge ${n.cls}`} title={n.label}>
-      ΔE {de.toFixed(1)} · {n.label}
+    <span
+      className={`badge ${m.cls}`}
+      title={`ΔE ${de.toFixed(1)} between the painted color and the predicted print: ${deNote(de).label}${m.unreachable ? '. The set cannot reach this color; the closest mix is shown.' : ''}`}
+    >
+      Match: {m.word}
+      {m.unreachable && (
+        <b className="unreach" aria-label="out of reach">
+          {' '}
+          !
+        </b>
+      )}
     </span>
   );
 }

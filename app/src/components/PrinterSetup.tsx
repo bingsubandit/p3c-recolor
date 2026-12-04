@@ -1,3 +1,4 @@
+import { isDebug } from '../lib/debug';
 import {
   useCallback,
   useEffect,
@@ -307,21 +308,27 @@ export function PrinterSetup({ photons: bakePhotons }: { photons?: number }) {
                   })
                 }
               />
-              <label
-                className="dark"
-                title="Dark / opaque: black-in-colored-mixes rule and black patch apply"
-              >
-                <input
-                  type="checkbox"
-                  aria-label={`Dark or opaque filament ${i + 1}`}
-                  checked={roles[i]?.dark ?? false}
-                  onChange={(e) => setFil(i, { opaqueDark: e.target.checked })}
-                />
-                dark
-              </label>
-              <span className="role">
-                {roles[i]?.white ? 'white' : roles[i]?.dark ? 'dark' : ''}
-              </span>
+              {isDebug() && (
+                <>
+                  <label
+                    className="dark"
+                    title="Dark / opaque: black-in-colored-mixes rule and black patch apply"
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={`Dark or opaque filament ${i + 1}`}
+                      checked={roles[i]?.dark ?? false}
+                      onChange={(e) =>
+                        setFil(i, { opaqueDark: e.target.checked })
+                      }
+                    />
+                    dark
+                  </label>
+                  <span className="role">
+                    {roles[i]?.white ? 'white' : roles[i]?.dark ? 'dark' : ''}
+                  </span>
+                </>
+              )}
               <button
                 className="ghost small"
                 aria-label={`Remove filament ${i + 1}`}

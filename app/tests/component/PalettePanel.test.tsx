@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PalettePanel,
   deNote,
+  matchWord,
   type Row,
 } from '../../src/components/PalettePanel';
 import * as C from '../../src/lib/corrections';
@@ -58,6 +59,18 @@ describe('deNote', () => {
   ])('ΔE %s -> %s', (de, label) => expect(deNote(de).label).toBe(label));
 });
 
+describe('matchWord', () => {
+  it.each([
+    [0, 'close', false],
+    [4, 'close', false],
+    [4.1, 'fair', false],
+    [6, 'fair', false],
+    [6.1, 'far', true],
+  ])('ΔE %s -> %s', (de, word, unreachable) =>
+    expect(matchWord(de)).toMatchObject({ word, unreachable }),
+  );
+});
+
 describe('PalettePanel', () => {
   it('renders nothing for no rows', () => {
     const { container } = setup([]);
@@ -71,8 +84,14 @@ describe('PalettePanel', () => {
       row({ id: 3, members: [3], area: 0.0004, recipe: R2, de: 3 }),
     ]);
     expect(screen.getByText('#1 #4')).toBeInTheDocument();
-    expect(screen.getByText(/ΔE 7\.5 · out of reach/)).toBeInTheDocument();
-    expect(screen.getByText(/ΔE 0\.4 · excellent match/)).toBeInTheDocument();
+    expect(screen.getByText(/Match: far/)).toBeInTheDocument();
+    expect(screen.getByLabelText('out of reach')).toBeInTheDocument();
+    expect(screen.getAllByText(/Match: close/)).toHaveLength(2);
+    // the number stays in the tooltip
+    expect(screen.getByText(/Match: far/)).toHaveAttribute(
+      'title',
+      expect.stringContaining('ΔE 7.5'),
+    );
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('1.2%')).toBeInTheDocument();
     expect(screen.getByText('<0.1%')).toBeInTheDocument();

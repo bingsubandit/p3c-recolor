@@ -12,6 +12,7 @@ import './setup';
 let dl: ReturnType<typeof captureDownloads>;
 beforeEach(async () => {
   localStorage.clear();
+  window.history.pushState({}, '', '/');
   dl = captureDownloads();
   await Sets.resetSetupForTests();
 });
@@ -40,7 +41,14 @@ describe('PrinterSetup', () => {
     );
   });
 
-  it('switches to the CMY preset, edits the list and keeps the roles in sync', async () => {
+  it('hides the dark checkbox and role text unless ?debug', () => {
+    render(<PrinterSetup />);
+    expect(screen.queryByLabelText('Dark or opaque filament 1')).toBeNull();
+    expect(screen.queryByText('white')).toBeNull();
+  });
+
+  it('switches to the CMY preset, edits the list and keeps the roles in sync (?debug)', async () => {
+    window.history.pushState({}, '', '/?debug');
     const user = userEvent.setup();
     render(<PrinterSetup />);
     await choosePreset(user, /^CMY \(3\)/);

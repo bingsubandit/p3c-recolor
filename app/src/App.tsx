@@ -14,6 +14,9 @@ import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
+import { TrustChip } from './components/TrustChip';
+import { trustState } from './lib/trust';
+import { isDebug } from './lib/debug';
 import * as Sets from './lib/sets';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
@@ -143,6 +146,14 @@ export default function App() {
   const calActive = useSyncExternalStore(
     Cal.subscribe,
     () => Cal.currentCalibration() !== null,
+  );
+  // ?debug shows the controls hidden from the normal UI (model-limit workarounds); their values stay
+  // at the defaults otherwise
+  const debug = isDebug();
+  const trust = useMemo(
+    () => trustState(Sets.calibrationStatus()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fset, calActive, tableEpoch],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
   // transparency preview: the light-model optics (calibrated ones when there are any, else the cheap
@@ -564,6 +575,24 @@ export default function App() {
           Match painted colors to your {nFil} filaments and preview the print
         </span>
         {usingStub && <span className="stubnote">stub 3mf I/O</span>}
+        <span className="spacer" />
+        <TrustChip trust={trust} />
+        {model && (
+          <div className="exportbar">
+            <button
+              className="primary"
+              disabled={setupProblems.length > 0 || stale}
+              title={
+                setupProblems[0] ??
+                `Open in Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`
+              }
+              onClick={() => void doExport()}
+            >
+              Export {name}
+              {exportSuffix}.3mf
+            </button>
+          </div>
+        )}
       </header>
       <main style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}>
         <section className="stage">
@@ -841,40 +870,44 @@ export default function App() {
               )}
               <Section title="Optimizer">
                 <div className="controls">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={params.blackInColors}
-                      onChange={(e) =>
-                        setParams({
-                          ...params,
-                          blackInColors: e.target.checked,
-                        })
-                      }
-                    />
-                    Allow black in colored mixes{' '}
-                    <span className="hint">
-                      (less accurate; black is always used for grays)
-                    </span>
-                  </label>
-                  {params.blackInColors && (
-                    <label>
-                      Max black in colors:{' '}
-                      <b>{Math.round(params.maxBlack * 100)}%</b>
-                      <input
-                        type="range"
-                        min={0}
-                        max={20}
-                        step={1}
-                        value={Math.round(params.maxBlack * 100)}
-                        onChange={(e) =>
-                          setParams({
-                            ...params,
-                            maxBlack: +e.target.value / 100,
-                          })
-                        }
-                      />
-                    </label>
+                  {debug && (
+                    <>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={params.blackInColors}
+                          onChange={(e) =>
+                            setParams({
+                              ...params,
+                              blackInColors: e.target.checked,
+                            })
+                          }
+                        />
+                        Allow black in colored mixes{' '}
+                        <span className="hint">
+                          (less accurate; black is always used for grays)
+                        </span>
+                      </label>
+                      {params.blackInColors && (
+                        <label>
+                          Max black in colors:{' '}
+                          <b>{Math.round(params.maxBlack * 100)}%</b>
+                          <input
+                            type="range"
+                            min={0}
+                            max={20}
+                            step={1}
+                            value={Math.round(params.maxBlack * 100)}
+                            onChange={(e) =>
+                              setParams({
+                                ...params,
+                                maxBlack: +e.target.value / 100,
+                              })
+                            }
+                          />
+                        </label>
+                      )}
+                    </>
                   )}
                   <label>
                     <span className="two">
@@ -995,21 +1028,6 @@ export default function App() {
                 name={name}
                 onPhotograph={() => setShowSwatchCal(true)}
               />
-              <div className="panel">
-                <button
-                  className="primary"
-                  disabled={setupProblems.length > 0 || stale}
-                  title={setupProblems[0]}
-                  onClick={() => void doExport()}
-                >
-                  Export {name}
-                  {exportSuffix}.3mf
-                </button>
-                <p className="note">
-                  Open in Bambu Studio with the {printer.name} profile. Mixed
-                  filaments are set up automatically.
-                </p>
-              </div>
             </>
           ) : (
             <p className="note intro">
@@ -1035,7 +1053,8 @@ export default function App() {
         />
       )}
       <footer>
-        Color table {TABLE_VERSION}. Predictions assume 3+ walls and{' '}
+        {debug && `Color table ${TABLE_VERSION}. `}Predictions assume 3+ walls
+        and{' '}
         {fset.builtin
           ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
           : Cal.currentCalibration() &&

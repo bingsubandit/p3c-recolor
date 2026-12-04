@@ -142,7 +142,7 @@ describe('painted 3mf', () => {
     expect(screen.getByText(/3 colors/)).toBeInTheDocument();
     for (const e of ['#1', '#2', '#3'])
       expect(screen.getByText(e)).toBeInTheDocument();
-    expect(screen.getAllByText(/ΔE \d/).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText(/Match: /).length).toBeGreaterThanOrEqual(3);
     expect(
       screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
     ).toBeInTheDocument();
@@ -165,7 +165,26 @@ describe('painted 3mf', () => {
     );
   });
 
-  it('"Allow black in colored mixes" reveals the max-black slider', async () => {
+  it('hides the black controls and the table version unless ?debug', async () => {
+    await loadPainted();
+    expect(
+      screen.queryByRole('checkbox', { name: /Allow black in colored mixes/ }),
+    ).toBeNull();
+    expect(screen.queryByText(/Max black in colors/)).toBeNull();
+    expect(screen.queryByText(/Color table v?\d/)).toBeNull();
+  });
+
+  it('shows the estimate chip and Export in the top bar', async () => {
+    const { container } = await loadPainted();
+    const header = container.querySelector('header')!;
+    expect(header).toContainElement(screen.getByTestId('trust-chip'));
+    expect(header).toContainElement(
+      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
+    );
+  });
+
+  it('"Allow black in colored mixes" reveals the max-black slider (?debug)', async () => {
+    window.history.pushState({}, '', '/?debug');
     const { user } = await loadPainted();
     const box = screen.getByRole('checkbox', {
       name: /Allow black in colored mixes/,

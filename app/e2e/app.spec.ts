@@ -80,12 +80,11 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.locator('canvas')).toBeVisible();
 
-  // black-in-colors option reveals the slider
+  // the black controls are hidden unless ?debug
   await page.getByText('Optimizer', { exact: true }).click();
-  await page
-    .getByRole('checkbox', { name: /Allow black in colored mixes/ })
-    .check();
-  await expect(page.getByText(/Max black in colors/)).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
+  ).toHaveCount(0);
 
   // view toggle
   await page.getByRole('button', { name: 'Painted colors' }).click();
@@ -110,6 +109,39 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   expect(errs).toEqual([]);
 });
 
+test('?debug shows the hidden black controls (black-in-colors reveals the slider)', async ({ page }) => {
+  const errs = watchErrors(page);
+  await page.goto('/?debug');
+  await upload(page, ['painted_cube.3mf']);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page.getByText('Optimizer', { exact: true }).click();
+  await page
+    .getByRole('checkbox', { name: /Allow black in colored mixes/ })
+    .check();
+  await expect(page.getByText(/Max black in colors/)).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('Export and the trust chip are in the top bar, visible at 1440x900 without scrolling', async ({ page }) => {
+  const errs = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await upload(page, ['painted_cube.3mf']);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  const exp = page.getByRole('button', { name: /^Export painted_cube/ });
+  await expect(exp).toBeInViewport();
+  const box = await exp.boundingBox();
+  expect(box!.y + box!.height).toBeLessThan(80);
+  const chip = page.getByTestId('trust-chip');
+  await expect(chip).toBeInViewport();
+  await expect(chip).toContainText('Calibrated for this printer');
+  await chip.getByRole('button').click();
+  await expect(
+    page.getByRole('dialog', { name: 'About the preview' }),
+  ).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
 test('swatch dialog shows the paper rule and the opaque-black slot reminder', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
@@ -123,6 +155,9 @@ test('swatch dialog shows the paper rule and the opaque-black slot reminder', as
     'Put an opaque black in slot 4',
   );
   await expect(dialog).toContainText('white paper must be in the frame');
+  // a swatch photo has one plate: the full plate / quick start choice stays hidden
+  await expect(dialog.getByRole('radio', { name: /Full plate/ })).toBeHidden();
+  await expect(dialog.getByRole('radio', { name: /Quick start/ })).toBeHidden();
   expect(errs).toEqual([]);
 });
 
