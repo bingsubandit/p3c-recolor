@@ -1,0 +1,152 @@
+// Transparent closed-mesh PART (docs/transparency-model.md): a filament optics PRIOR for clear or tinted filaments
+// and a prediction of a part of a given thickness over a white, black, backlit or scene background, using the
+// existing v2 kernel. UNCALIBRATED and UNVALIDATED against prints. Surface alpha is out of scope. Nothing here
+// is called by the optimiser, preview or export, so every existing prediction is unchanged.
+import { hexToLin, type RGB } from '../../color';
+import type { Transparency } from '../../palette';
+import { runKernel } from './kernel';
+import type {
+  FilamentOpticsV2,
+  KernelInput,
+  ModelV2,
+  Prediction,
+} from './types';
+
+/** Scattering floor of every transparent filament, 1/mm: 14/TD at the TD 100 of Prusament / Overture clear PETG. */
+export const CLEAR_MUS = 0.14;
+/** Attenuation length used when a tinted filament gives none, mm. A guess, to be replaced by a measurement. */
+export const DEFAULT_ATTENUATION_MM = 5;
+/** Lowest transmittance at one attenuation length (a channel of the tint that is exactly 0). */
+export const MIN_TINT_T = 0.01;
+/** Backings of the "white" and "black" backgrounds: the measured white and black bases of the plate (opacity.ts). */
+export const BACKGROUND_R = { white: 0.85, black: 0.022 } as const;
+/** Reflectance of the 'scene' background when the caller gives none: a mid grey. Assumption. */
+export const DEFAULT_SCENE_R = 0.18;
+const LAYER = 0.2;
+
+export type PartBackground = NonNullable<Transparency['background']>;
+
+/**
+ * Optics prior of a clear or tinted filament. Tint colour = white-normalised linear transmittance T_c of a slab one
+ * attenuation length L thick; Beer-Lambert in linear light then gives mu_a,c = -ln(T_c) / L (T_c floored at
+ * MIN_TINT_T). Clear = T_c 1 (no absorption). Every channel gets the same scattering floor CLEAR_MUS.
+ * mut = mu_a + mu_s, alb = mu_s / mut, g = 0.
+ */
+export function transparentOptics(
+  t: Pick<Transparency, 'kind' | 'tintHex' | 'attenuationMm'>,
+  fallbackHex?: string,
+): FilamentOpticsV2 {
+  const L =
+    t.attenuationMm !== undefined && t.attenuationMm > 0
+      ? t.attenuationMm
+      : DEFAULT_ATTENUATION_MM;
+  const hex = t.kind === 'tinted' ? (t.tintHex ?? fallbackHex) : undefined;
+  const tint: RGB = hex ? hexToLin(hex) : [1, 1, 1];
+  const mut: RGB = [0, 0, 0];
+  const alb: RGB = [0, 0, 0];
+  for (let c = 0; c < 3; c++) {
+    const mua = -Math.log(Math.min(1, Math.max(MIN_TINT_T, tint[c]))) / L;
+    mut[c] = mua + CLEAR_MUS;
+    alb[c] = CLEAR_MUS / mut[c];
+  }
+  return { mut, alb, g: 0 };
+}
+
+export type ThicknessResult =
+  | { ok: true; mm: number }
+  | { ok: false; reason: 'auto-not-implemented' | 'invalid' };
+
+/**
+ * Thickness of a part, mm. A number is used as is. 'auto' (or absent) needs the caller's `autoMm` (a local
+ * thickness measured from the mesh); no mesh helper exists yet, so without it the result is
+ * { ok: false, reason: 'auto-not-implemented' }.
+ */
+export function resolvePartThickness(
+  thicknessMm: number | 'auto' | undefined,
+  autoMm?: number,
+): ThicknessResult {
+  const v =
+    thicknessMm === undefined || thicknessMm === 'auto' ? autoMm : thicknessMm;
+  if (v === undefined) return { ok: false, reason: 'auto-not-implemented' };
+  return v > 0 && Number.isFinite(v)
+    ? { ok: true, mm: v }
+    : { ok: false, reason: 'invalid' };
+}
+
+export interface PartOptions {
+  photons: number;
+  seed?: number;
+  /** Overrides transparency.thicknessMm. */
+  thicknessMm?: number | 'auto';
+  /** Overrides transparency.background; default 'white'. */
+  background?: PartBackground;
+  /** Local thickness from the mesh, used for 'auto'. */
+  autoThicknessMm?: number;
+  /** Reflectance of the 'scene' background (default DEFAULT_SCENE_R). */
+  sceneReflectance?: number;
+  /** Calibrated optics (replace the prior). */
+  optics?: FilamentOpticsV2;
+  /** Hex used as tint when a tinted part has no tintHex (the filament's own hex). */
+  fallbackHex?: string;
+}
+
+/**
+ * Appearance of a transparent part of thickness t seen along its thickness (flat slab, mode 'top') over a
+ * background: 'white' / 'black' (Lambert backings), 'scene' (Lambert at sceneReflectance) or 'backlit' (the
+ * fraction of a diffuse backlight that leaves through the far face, 'transmit' mode). Same Prediction shape as
+ * predictObs: linear RGB value and Monte Carlo variance per channel. Uses the model's index ratio `ri`.
+ * UNCALIBRATED: see docs/transparency-model.md. Throws when the thickness cannot be resolved.
+ */
+export function predictPart(
+  m: Pick<ModelV2, 'ri'>,
+  t: Transparency,
+  opts: PartOptions,
+): Prediction {
+  const th = resolvePartThickness(
+    opts.thicknessMm ?? t.thicknessMm,
+    opts.autoThicknessMm,
+  );
+  if (!th.ok) throw new Error(`predictPart: thickness ${th.reason}`);
+  const bg = opts.background ?? t.background ?? 'white';
+  const o = opts.optics ?? transparentOptics(t, opts.fallbackHex);
+  const back =
+    bg === 'backlit'
+      ? ({ kind: 'escape' } as const)
+      : {
+          kind: 'lambert' as const,
+          r:
+            bg === 'scene'
+              ? (opts.sceneReflectance ?? DEFAULT_SCENE_R)
+              : BACKGROUND_R[bg],
+        };
+  const value: RGB = [0, 0, 0];
+  const variance: RGB = [0, 0, 0];
+  let steps = 0;
+  for (let c = 0; c < 3; c++) {
+    const inp: KernelInput = {
+      geometry: {
+        mode: bg === 'backlit' ? 'transmit' : 'top',
+        theta: 0,
+        psi: 0,
+        depth: th.mm,
+        layer: LAYER,
+        backing: back,
+      },
+      stack: { mat: Int32Array.of(0), zend: Float64Array.of(LAYER) },
+      materials: {
+        mut: Float64Array.of(o.mut[c]),
+        alb: Float64Array.of(o.alb[c]),
+        g: Float64Array.of(o.g ?? 0),
+      },
+      ri: m.ri,
+      photons: opts.photons,
+      seed: (opts.seed ?? 7) + c,
+      lambertWeight: true,
+    };
+    const out = runKernel(inp);
+    value[c] = out.value;
+    variance[c] = out.variance ?? 0;
+    steps += out.steps;
+  }
+  return { value, variance, steps };
+}
