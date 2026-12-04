@@ -10,4 +10,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx @sudsylint/sudsy check --format github
+      - run: npx @sudsylint/sudsy@0.0.4 check --format github
