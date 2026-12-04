@@ -38,4 +38,4 @@ Validated against independent implementations (`app/tools/dng-validate/`, run by
 - Speed (Node, includes ~130 MB runtime): 12 MP 1.5 to 1.9 s, peak RSS 210 to 300 MB; 50 MP Pixel 8 Pro 3.3 s, peak RSS 279 MB.
 - Regression fixture: `app/tests/fixtures/dng/iphone12pro-crop.dng` (48x32 crop, 12 KB, Apple iPhone 12 Pro IMG_1361.DNG from raw.pixls.us, CC0), test `raw/dng.real.test.ts`.
 
-Not yet: iPhone 16 Pro style JPEG XL DNG (no public sample found), a device test with Maia's photo. Open: the v3 sampler (`calibration/v3/sample.ts`) still reads 8-bit data and has its own `raw` flag; it does not use the float path yet.
+Not yet: iPhone 16 Pro style JPEG XL DNG (no public sample found), a device test with Maia's photo. The v3 sampler (`calibration/v3/sample.ts`) reads `ImageLike.dataF32` (linear sRGB floats, unclamped) when the image is `linear`; clip, crush and the p30 ordering use the sRGB-encoded copy of the floats so they match the 8-bit path (tests in `v3/sample.test.ts`). 8-bit images keep the old path and the `raw` flag of the photo.

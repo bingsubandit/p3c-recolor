@@ -1,14 +1,23 @@
 // Pixel sampling inside projected quads (WS3). Pixel (i, j) has its centre at (i + 0.5, j + 0.5).
-import { srgbToLinear, type RGB } from '../../color';
+import { linearToSrgb, srgbToLinear, type RGB } from '../../color';
 import type { ImageLike, Pt } from '../measure';
 import { QUALITY } from '../photoQuality';
 import { median } from '../stats';
 
 export interface QuadPixels {
-  /** encoded values (0-255) of the pixels whose centre is inside the quad, 3 per pixel */
+  /**
+   * 3 per pixel: encoded values (0-255) from the 8-bit data, or, when `linear` is set, linear-light floats
+   * (0-1, unclamped) from `ImageLike.dataF32` (RAW-decoded, linear sRGB).
+   */
   rgb: number[];
   n: number;
+  /** `rgb` holds linear floats (the image's `linear` + `dataF32`); `enc` then has the sRGB-encoded 0-255 copy */
+  linear?: boolean;
+  /** linear input only: sRGB-encoded 0-255 values of `rgb`, used for ordering, clip and crush levels */
+  enc?: number[];
 }
+
+const toEnc = (v: number): number => linearToSrgb(v) * 255;
 
 /** Pixels whose centre lies inside the convex quad (either winding), clamped to the image. */
 export function quadPixels(img: ImageLike, q: Pt[]): QuadPixels {
@@ -23,6 +32,7 @@ export function quadPixels(img: ImageLike, q: Pt[]): QuadPixels {
     return s + (p.x * n.y - n.x * p.y);
   }, 0);
   const sgn = area >= 0 ? 1 : -1;
+  const f32 = img.linear ? img.dataF32 : undefined;
   const rgb: number[] = [];
   let n = 0;
   for (let y = y0; y <= y1; y++)
@@ -38,9 +48,11 @@ export function quadPixels(img: ImageLike, q: Pt[]): QuadPixels {
       }
       if (!inside) continue;
       const k = (y * img.width + x) * 4;
-      rgb.push(img.data[k], img.data[k + 1], img.data[k + 2]);
+      const src = f32 ?? img.data;
+      rgb.push(src[k], src[k + 1], src[k + 2]);
       n++;
     }
+  if (f32) return { rgb, n, linear: true, enc: rgb.map(toEnc) };
   return { rgb, n };
 }
 
@@ -63,8 +75,9 @@ export interface Stat {
 /** Order of the pixels by luminance (indices into the pixel list). */
 function lumOrder(px: QuadPixels): { order: number[]; lum: number[] } {
   const l: number[] = [];
+  const e = px.enc ?? px.rgb;
   for (let i = 0; i < px.n; i++)
-    l.push(lum(px.rgb[3 * i], px.rgb[3 * i + 1], px.rgb[3 * i + 2]));
+    l.push(lum(e[3 * i], e[3 * i + 1], e[3 * i + 2]));
   const order = l.map((_, i) => i).sort((a, b) => l[a] - l[b]);
   return { order, lum: l };
 }
@@ -83,8 +96,9 @@ export function statOf(
   if (!n) return { lin: [0, 0, 0], n: 0, clipFrac: 0, crushFrac: 0, spread: 0 };
   let clip = 0,
     crush = 0;
+  const e = px.enc ?? px.rgb;
   for (let i = 0; i < n; i++) {
-    const m = Math.max(px.rgb[3 * i], px.rgb[3 * i + 1], px.rgb[3 * i + 2]);
+    const m = Math.max(e[3 * i], e[3 * i + 1], e[3 * i + 2]);
     if (m >= QUALITY.clipLevel) clip++;
     if (m <= QUALITY.crushLevel) crush++;
   }
@@ -93,19 +107,25 @@ export function statOf(
   const med = q(0.5);
   const spread = (q(0.84) - q(0.16)) / 2 / Math.max(1e-6, med);
   let lin: RGB;
+  // linear float input: statistics are taken in the encoded copy, exactly as for 8-bit data, then decoded as
+  // sRGB (the median of the linear values equals the decoded median of the encoded ones)
+  const dec = (v: number) =>
+    px.linear ? srgbToLinear(v / 255) : decode(v, raw);
   if (stat === 'median') {
-    lin = [0, 1, 2].map((c) =>
-      decode(
+    if (px.linear)
+      lin = [0, 1, 2].map((c) =>
         median(Array.from({ length: n }, (_, i) => px.rgb[3 * i + c])),
-        raw,
-      ),
-    ) as RGB;
+      ) as RGB;
+    else
+      lin = [0, 1, 2].map((c) =>
+        dec(median(Array.from({ length: n }, (_, i) => e[3 * i + c]))),
+      ) as RGB;
   } else {
     const a = Math.floor(n * 0.1);
     const b = Math.max(a + 1, Math.floor(n * 0.5));
     const sel = order.slice(a, b);
     lin = [0, 1, 2].map((c) =>
-      decode(sel.reduce((s, i) => s + px.rgb[3 * i + c], 0) / sel.length, raw),
+      dec(sel.reduce((s, i) => s + e[3 * i + c], 0) / sel.length),
     ) as RGB;
   }
   return { lin, n, clipFrac: clip / n, crushFrac: crush / n, spread };
