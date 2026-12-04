@@ -27,6 +27,10 @@ import {
   type TableRecipe,
 } from './optimizer';
 
+export interface FilamentTransparency {
+  kind: 'clear' | 'tinted';
+  attenuationMm?: number;
+}
 export interface SetFilament {
   /** 1-based physical slot (= position in the set) */
   slot: number;
@@ -42,6 +46,13 @@ export interface SetFilament {
   hex: string;
   /** transmission distance in mm (Bambu/HueForge TD); sets the default translucency */
   td?: number;
+  /** material type ('PLA', 'PETG', ...); stored for the filament picker and later the export preset. No effect on predictions. */
+  material?: string;
+  /**
+   * See-through kind and attenuation length (mm) set in the custom filament editor. Stored input only (like
+   * palette transparency): the optics still come from hex + TD or the calibration.
+   */
+  transparency?: FilamentTransparency;
   /** force the "dark / opaque" role on or off; undefined = the darkest filament when L* < 25 */
   opaqueDark?: boolean;
   /** optional fitted optics (per channel r,g,b); overrides the hex/TD default for this filament */
@@ -229,6 +240,11 @@ export function validateSet(
     if (!f.name.trim()) out.push(`Filament ${i + 1}: name is empty.`);
     if (f.td !== undefined && !(f.td > 0))
       out.push(`Filament ${i + 1}: TD must be positive.`);
+    if (
+      f.transparency?.attenuationMm !== undefined &&
+      !(f.transparency.attenuationMm > 0)
+    )
+      out.push(`Filament ${i + 1}: attenuation must be positive.`);
   });
   return out;
 }

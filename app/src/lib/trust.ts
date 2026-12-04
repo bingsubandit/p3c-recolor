@@ -18,7 +18,16 @@ export interface Trust {
  */
 export function trustState(
   filaments: FilamentStatus[],
-  opts: { stale?: boolean } = {},
+  opts: {
+    stale?: boolean;
+    /**
+     * The set was edited (a custom set that was not fitted as a whole): filaments that still match a
+     * stored calibration reuse its optics, but the set itself is never reported as calibrated.
+     */
+    edited?: boolean;
+    /** a catalogue printer other than the P3C: the shipped and fitted calibrations were made on a P3C */
+    otherPrinter?: boolean;
+  } = {},
 ): Trust {
   const est = filaments.filter((f) => !f.calibrated).map((f) => f.slot);
   const fitted = filaments
@@ -33,19 +42,37 @@ export function trustState(
         'A filament in this set is not the one the calibration was made for. The preview falls back to estimates for it until you calibrate again.',
       estimatedSlots: est,
     };
+  const editedNote = opts.edited
+    ? ' You changed this set, so it counts as calibrated only for filaments that match an earlier measurement.'
+    : '';
   if (!filaments.length || est.length === filaments.length)
     return {
       kind: 'estimate',
       label: 'Estimate only (published colour + TD)',
-      detail:
-        'The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look, but real prints can differ. Calibrate for this printer and these filaments to make it accurate.',
+      detail: `The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look, but real prints can differ. Calibrate for this printer and these filaments to make it accurate.${editedNote}`,
       estimatedSlots: est,
+    };
+  if (opts.otherPrinter && est.length < filaments.length)
+    return {
+      kind: 'partial',
+      label: 'Calibrated on a P3C, not on this printer',
+      detail:
+        'The measurements of these filaments were made on a P3C. Another printer can lay the colours down a little differently, so treat the preview as an estimate until you calibrate on this printer.',
+      estimatedSlots: est,
+    };
+  if (opts.edited && !est.length)
+    return {
+      kind: 'partial',
+      label: 'Edited set: not calibrated as a whole',
+      detail:
+        'Every filament matches an earlier measurement and reuses it, but this exact set has not been calibrated together. Calibrate it to confirm the preview.',
+      estimatedSlots: [],
     };
   if (est.length)
     return {
       kind: 'partial',
       label: `Partly calibrated: ${est.length} filament${est.length === 1 ? '' : 's'} estimated`,
-      detail: `Calibrated filaments use measured optics; slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD. Mixes with the estimated filaments are less certain.`,
+      detail: `Calibrated filaments use measured optics; slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD. Mixes with the estimated filaments are less certain.${editedNote}`,
       estimatedSlots: est,
     };
   const date = fitted.length

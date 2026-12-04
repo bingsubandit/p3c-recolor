@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PrinterSetup } from '../../src/components/PrinterSetup';
+import { setRoles } from '../../src/lib/filaments';
 import { slotLabel } from '../../src/lib/optimizer';
 import * as Sets from '../../src/lib/sets';
 import { syntheticTemplate } from '../templateHelper';
@@ -18,21 +19,33 @@ beforeEach(async () => {
 });
 afterEach(() => dl.restore());
 
-const choosePreset = async (
-  user: ReturnType<typeof userEvent.setup>,
-  name: RegExp,
-) => {
-  const sel = screen.getByLabelText('Preset') as HTMLSelectElement;
-  const opt = [...sel.options].find((o) => name.test(o.textContent ?? ''))!;
-  await user.selectOptions(sel, opt.value);
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Pick a starting point (or saved set) from the Sets menu. */
+const chooseSet = async (user: User, name: RegExp) => {
+  if (!screen.queryByRole('menu'))
+    await user.click(screen.getByRole('button', { name: 'Sets…' }));
+  await user.click(screen.getByRole('menuitem', { name }));
+};
+
+/** Open the picker of a slot and go to the custom editor. */
+const openCustom = async (user: User, slot: number) => {
+  await user.click(
+    screen.getByRole('button', { name: new RegExp(`^Slot ${slot}:`) }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Custom filament…' }));
 };
 
 describe('PrinterSetup', () => {
   it('shows the built-in P3C + CMYKW by default', () => {
     render(<PrinterSetup />);
-    expect(screen.getByLabelText('Printer profile')).toHaveValue('bambu-p3c');
-    expect(screen.getByLabelText('Filament set')).toHaveValue('cmykw');
-    expect(screen.getByText(/Built-in CMYKW set/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Printer model')).toHaveValue('bambu-p3c');
+    expect(screen.getByTestId('set-name')).toHaveTextContent(/Calibrated set/);
+    expect(screen.getByTestId('filament-count')).toHaveTextContent('5');
+    expect(screen.getAllByRole('button', { name: /^Slot \d:/ })).toHaveLength(
+      5,
+    );
+    expect(screen.getByText(/This set is calibrated/)).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Rebuild color table' }),
     ).toBeNull();
@@ -41,70 +54,146 @@ describe('PrinterSetup', () => {
     );
   });
 
-  it('hides the dark checkbox and role text unless ?debug', () => {
+  it('hides the dark checkbox and role text unless ?debug', async () => {
+    const user = userEvent.setup();
     render(<PrinterSetup />);
-    expect(screen.queryByLabelText('Dark or opaque filament 1')).toBeNull();
-    expect(screen.queryByText('white')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Slot 4:/ }));
+    expect(screen.queryByLabelText('Dark or opaque filament 4')).toBeNull();
+    expect(screen.queryByText(/dark|opaque|white role/i)).toBeNull();
   });
 
   it('switches to the CMY preset, edits the list and keeps the roles in sync (?debug)', async () => {
     window.history.pushState({}, '', '/?debug');
     const user = userEvent.setup();
     render(<PrinterSetup />);
-    await choosePreset(user, /^CMY \(3\)/);
+    await chooseSet(user, /^CMY \(3\)/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(3));
-    expect(screen.getByLabelText('Name of filament 3')).toHaveValue('Yellow');
+    expect(
+      screen.getByRole('button', { name: /^Slot 3: Yellow/ }),
+    ).toBeVisible();
     expect(screen.getByTestId('table-status')).toHaveTextContent(
       /instant estimate/,
     );
     expect(slotLabel(3)).toBe('Y');
-    // add a white filament: it gets the white role
-    await user.click(screen.getByRole('button', { name: 'Add filament' }));
+    // add a white filament with the stepper: the picker opens for the new slot
+    await user.click(screen.getByRole('button', { name: 'More filaments' }));
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
-    fireEvent.change(screen.getByLabelText('Color of filament 4'), {
+    await user.click(screen.getByRole('button', { name: 'Custom filament…' }));
+    fireEvent.change(screen.getByLabelText('Filament colour'), {
       target: { value: '#ffffff' },
     });
-    await user.clear(screen.getByLabelText('Name of filament 4'));
-    await user.type(screen.getByLabelText('Name of filament 4'), 'Snow');
-    await user.type(screen.getByLabelText('TD of filament 4'), '4');
+    await user.type(screen.getByLabelText('Filament name'), 'Snow');
+    await user.type(screen.getByLabelText('Filament TD'), '4');
+    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
     await waitFor(() =>
       expect(Sets.activeSet().filaments[3]).toMatchObject({
         name: 'Snow',
         hex: '#ffffff',
         td: 4,
+        material: 'PLA',
       }),
     );
-    expect(screen.getAllByText('white')).toHaveLength(1);
-    // toggle dark on the first filament
+    expect(setRoles(Sets.activeSet()).white).toBe(4);
+    // toggle dark on the first filament (?debug only)
+    await user.click(screen.getByRole('button', { name: /^Slot 1:/ }));
     await user.click(screen.getByLabelText('Dark or opaque filament 1'));
     await waitFor(() =>
       expect(Sets.activeSet().filaments[0].opaqueDark).toBe(true),
     );
-    expect(screen.getAllByText('dark').length).toBeGreaterThan(1);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     // remove it again
-    await user.click(screen.getByLabelText('Remove filament 4'));
+    await user.click(screen.getByRole('button', { name: 'Fewer filaments' }));
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(3));
-    await user.type(screen.getByLabelText('Set name'), '!');
-    await waitFor(() => expect(Sets.activeSet().name).toMatch(/!$/));
   });
 
-  it('customizes a copy of the built-in set and can delete it', async () => {
+  it('editing a slot of the built-in set forks a custom copy; the set can be deleted again', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup />);
-    await user.click(screen.getByRole('button', { name: /Customize a copy/ }));
+    await openCustom(user, 5);
+    await user.clear(screen.getByLabelText('Filament name'));
+    await user.type(screen.getByLabelText('Filament name'), 'Snow');
+    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
     await waitFor(() => expect(Sets.activeSet().builtin).toBeUndefined());
     expect(Sets.activeSet().filaments).toHaveLength(5);
-    await user.click(screen.getByRole('button', { name: 'Delete set' }));
+    expect(Sets.activeSet().filaments[4].name).toBe('Snow');
+    expect(Sets.allSets()[0].filaments[4].name).toBe('White');
+    expect(screen.getByTestId('set-name')).toHaveTextContent(/Your set/);
+    await user.click(screen.getByRole('button', { name: 'Sets…' }));
+    await user.click(screen.getByRole('button', { name: /^Delete set/ }));
     await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw'));
+  });
+
+  it('picking a database filament fills the slot with brand, material, colour and TD', async () => {
+    const user = userEvent.setup();
+    render(<PrinterSetup />);
+    await user.click(screen.getByRole('button', { name: /^Slot 2:/ }));
+    await user.type(screen.getByLabelText('Search filaments'), 'prusament');
+    await user.click(screen.getByLabelText('Has TD'));
+    const first = (
+      await screen.findAllByRole('button', { name: /^Prusament/ })
+    )[0];
+    expect(first).toBeVisible();
+    await user.click(first);
+    await waitFor(() => expect(Sets.activeSet().builtin).toBeUndefined());
+    const f = Sets.activeSet().filaments[1];
+    expect(f.brand).toBe('Prusament');
+    expect(f.td).toBeGreaterThan(0);
+    expect(f.hex).toMatch(/^#[0-9a-f]{6}$/);
+    expect(f.material).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('the stepper is bounded by the model and notes counts above the shipped heads', async () => {
+    const user = userEvent.setup();
+    render(<PrinterSetup />);
+    expect(screen.queryByTestId('above-shipped')).toBeNull();
+    const more = screen.getByRole('button', { name: 'More filaments' });
+    await user.click(more);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByTestId('above-shipped')).toHaveTextContent(
+      /comes with 5 print heads/,
+    );
+    expect(Sets.activePrinter().physicalSlots).toBe(6);
+    await user.click(more);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('filament-count')).toHaveTextContent('7'),
+    );
+    expect(more).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Fewer filaments' }));
+    await user.click(screen.getByRole('button', { name: 'Fewer filaments' }));
+    await waitFor(() => expect(Sets.activePrinter().id).toBe('bambu-p3c'));
+    expect(screen.queryByTestId('above-shipped')).toBeNull();
+  });
+
+  it('choosing another printer model shows its plain-language switch note', async () => {
+    const user = userEvent.setup();
+    render(<PrinterSetup />);
+    expect(screen.getByTestId('switch-note')).toHaveTextContent(
+      /own print head/,
+    );
+    await user.selectOptions(
+      screen.getByLabelText('Printer model'),
+      'bambu-x1-carbon',
+    );
+    await waitFor(() =>
+      expect(Sets.activePrinter().modelId).toBe('bambu-x1-carbon'),
+    );
+    expect(screen.getByTestId('switch-note')).toHaveTextContent(
+      /One nozzle prints every colour/,
+    );
+    expect(screen.queryByText(/verified/i)).toBeNull();
+    // the set is untouched and still fits
+    expect(Sets.activeSet().id).toBe('cmykw');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('adds a printer from an uploaded template and validates the filament count', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup />);
-    await user.click(
-      screen.getByRole('button', {
-        name: /Add printer from Bambu Studio project/,
-      }),
+    await user.selectOptions(
+      screen.getByLabelText('Printer model'),
+      'Other / upload my project…',
     );
     const bytes = await syntheticTemplate(2, 'Tiny 0.4 nozzle');
     const file = new File([bytes as BlobPart], 'empty.3mf');
@@ -114,15 +203,14 @@ describe('PrinterSetup', () => {
     );
     expect(Sets.activePrinter().physicalSlots).toBe(2);
     expect(
-      await screen.findByText(/Template: Tiny 0.4 nozzle/),
+      await screen.findByText(/Your project: Tiny 0.4 nozzle/),
     ).toBeInTheDocument();
     // CMYKW (5) does not fit 2 slots
     expect(await screen.findByRole('alert')).toHaveTextContent(/do not fit/);
     // raise the slot count
-    fireEvent.change(
-      screen.getByLabelText('Physical slots (heads / AMS slots)'),
-      { target: { value: '5' } },
-    );
+    fireEvent.change(screen.getByLabelText('Filament slots'), {
+      target: { value: '5' },
+    });
     await waitFor(() => expect(Sets.activePrinter().physicalSlots).toBe(5));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Remove printer' }));
@@ -132,7 +220,10 @@ describe('PrinterSetup', () => {
   it('reports an unreadable template', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup />);
-    await user.click(screen.getByRole('button', { name: /Add printer from/ }));
+    await user.selectOptions(
+      screen.getByLabelText('Printer model'),
+      'Other / upload my project…',
+    );
     await user.upload(
       screen.getByLabelText('Printer template 3mf'),
       new File(['nope'], 'bad.3mf'),
@@ -146,7 +237,7 @@ describe('PrinterSetup', () => {
   it('rebuilds the color table with progress and labels it uncalibrated', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup photons={150} />);
-    await choosePreset(user, /^CMY \(3\)/);
+    await chooseSet(user, /^CMY \(3\)/);
     await screen.findAllByText(/231 recipes/);
     await user.click(
       screen.getByRole('button', { name: 'Rebuild color table' }),
@@ -165,7 +256,7 @@ describe('PrinterSetup', () => {
   it('exports and imports the setup as JSON', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup />);
-    await choosePreset(user, /^RGB \+ White/);
+    await chooseSet(user, /^RGB \+ White/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
     await user.click(screen.getByRole('button', { name: 'Save setup…' }));
     await waitFor(() => expect(dl.saved).toHaveLength(1));
@@ -186,12 +277,45 @@ describe('PrinterSetup', () => {
     expect(await screen.findByText(/Could not import/)).toBeInTheDocument();
   });
 
-  it('selecting the built-in preset returns to CMYKW', async () => {
+  it('selecting the calibrated set returns to CMYKW', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup />);
-    await choosePreset(user, /^CMY \(3\)/);
+    await chooseSet(user, /^CMY \(3\)/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(3));
-    await choosePreset(user, /^CMYKW \(/);
+    await chooseSet(user, /^Calibrated CMYKW/);
     await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw'));
+  });
+
+  it('a non-CMYKW set (RGB + White) fills the list and leaves the P3C profile alone', async () => {
+    const user = userEvent.setup();
+    render(<PrinterSetup />);
+    await chooseSet(user, /^RGB \+ White/);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /^Slot \d:/ })).toHaveLength(
+        4,
+      ),
+    );
+    expect(screen.getByRole('button', { name: /^Slot 3: Blue/ })).toBeVisible();
+    expect(Sets.activePrinter()).toMatchObject({ id: 'bambu-p3c' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a custom filament keeps its see-through kind and attenuation', async () => {
+    const user = userEvent.setup();
+    render(<PrinterSetup />);
+    await openCustom(user, 1);
+    await user.type(screen.getByLabelText('Filament name'), 'Smoke');
+    await user.selectOptions(
+      screen.getByLabelText('Filament see-through'),
+      'tinted',
+    );
+    await user.type(screen.getByLabelText('Filament attenuation'), '1.5');
+    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
+    await waitFor(() =>
+      expect(Sets.activeSet().filaments[0].transparency).toEqual({
+        kind: 'tinted',
+        attenuationMm: 1.5,
+      }),
+    );
   });
 });

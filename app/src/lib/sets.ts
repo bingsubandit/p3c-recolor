@@ -35,6 +35,7 @@ import {
   type BuildTableOptions,
   type BuiltTable,
   type FilamentSet,
+  type SetFilament,
 } from './filaments';
 import {
   MAX_MIX_COMPONENTS,
@@ -43,6 +44,12 @@ import {
   setActivePrinter,
   type PrinterProfile,
 } from './printers';
+import { findPrinterModel } from './printers/catalogue';
+import {
+  maxFilaments,
+  physicalSlotsFor,
+  profileForModel,
+} from './printers/slots';
 import { KEYS, lsReadJSON, lsWriteJSON } from './state/storage';
 
 export const SETUP_KEY = KEYS.setup;
@@ -85,8 +92,18 @@ const calKey = (s: FilamentSet) =>
   s.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + s.id;
 
 /** Problems that block exporting with the active printer + set (empty = fine). */
-export const setupProblems = (): string[] =>
-  validateSet(activeSet(), activePrinter().physicalSlots);
+export function setupProblems(): string[] {
+  const p = activePrinter();
+  const out = validateSet(activeSet(), p.physicalSlots);
+  // a catalogue model has a most filaments it can use (an uploaded template sets its own slot count)
+  const m = !p.template && p.modelId ? findPrinterModel(p.modelId) : undefined;
+  const n = activeSet().filaments.length;
+  if (m && n > maxFilaments(m))
+    out.push(
+      `The ${m.name} takes up to ${maxFilaments(m)} filaments, this set has ${n}. Remove some or choose another printer.`,
+    );
+  return out;
+}
 
 let counter = 0;
 export const newId = (prefix: string): string =>
@@ -145,6 +162,21 @@ function cleanSet(x: unknown): FilamentSet {
         ...(typeof f.brand === 'string' ? { brand: f.brand } : {}),
         ...(typeof f.abbr === 'string' ? { abbr: f.abbr } : {}),
         ...(typeof f.td === 'number' ? { td: f.td } : {}),
+        ...(typeof f.material === 'string' && f.material
+          ? { material: f.material }
+          : {}),
+        ...(isObj(f.transparency) &&
+        (f.transparency.kind === 'clear' || f.transparency.kind === 'tinted')
+          ? {
+              transparency: {
+                kind: f.transparency.kind,
+                ...(typeof f.transparency.attenuationMm === 'number' &&
+                f.transparency.attenuationMm > 0
+                  ? { attenuationMm: f.transparency.attenuationMm }
+                  : {}),
+              },
+            }
+          : {}),
         ...(typeof f.opaqueDark === 'boolean'
           ? { opaqueDark: f.opaqueDark }
           : {}),
@@ -274,6 +306,78 @@ export async function selectPrinter(id: string): Promise<void> {
   state = { ...state, printerId: id };
   persist();
   await applyActive();
+}
+
+/**
+ * Choose a catalogue model. The profile keeps the set's filament count (the P3C with 5 or fewer filaments
+ * is the unchanged built-in profile). Choosing a model never edits the set.
+ */
+export async function selectModel(
+  modelId: string,
+  count = activeSet().filaments.length,
+): Promise<void> {
+  const m = findPrinterModel(modelId);
+  if (!m) return;
+  const prof = profileForModel(m, count, P3C_PROFILE);
+  if (prof === P3C_PROFILE) return selectPrinter(P3C_PROFILE.id);
+  await addPrinter(prof, true);
+}
+
+/**
+ * Edit the active set: the built-in (calibrated) set is locked, so the first edit forks a custom copy
+ * (named after it) that becomes the active set. Returns the saved set.
+ */
+export async function editActiveSet(
+  edit: (filaments: SetFilament[]) => SetFilament[],
+): Promise<FilamentSet> {
+  const cur = activeSet();
+  const base: FilamentSet = cur.builtin
+    ? {
+        ...cur,
+        id: newId('set'),
+        builtin: undefined,
+        name: 'My filaments (from CMYKW)',
+      }
+    : cur;
+  const next = {
+    ...base,
+    filaments: edit(base.filaments.map((f) => ({ ...f }))),
+  };
+  await saveSet(next, true);
+  return activeSet();
+}
+
+/**
+ * Set the number of filaments: the new ones are placeholders for the picker, the last ones are dropped.
+ * The printer profile follows (physical slots = the shipped count or the filament count, whichever is more),
+ * except for an uploaded template, whose slot count is the user's own setting.
+ */
+export async function setFilamentCount(n: number): Promise<void> {
+  const k = Math.max(1, Math.floor(n));
+  await editActiveSet((fs) =>
+    k <= fs.length
+      ? fs.slice(0, k)
+      : [
+          ...fs,
+          ...Array.from({ length: k - fs.length }, (_, i) => ({
+            slot: fs.length + i + 1,
+            name: `Filament ${fs.length + i + 1}`,
+            hex: '#808080',
+          })),
+        ],
+  );
+  await followFilamentCount();
+}
+
+/** Keep a catalogue-model profile's physical slots in step with the active set's filament count. */
+export async function followFilamentCount(): Promise<void> {
+  const p = activePrinter();
+  if (p.template) return;
+  const m = findPrinterModel(p.modelId ?? P3C_PROFILE.id);
+  if (!m) return;
+  const n = activeSet().filaments.length;
+  if (physicalSlotsFor(m, n) === p.physicalSlots) return;
+  await selectModel(m.id, n);
 }
 
 /** What a change to a filament list does to a stored calibration: any optics-relevant edit invalidates it. */

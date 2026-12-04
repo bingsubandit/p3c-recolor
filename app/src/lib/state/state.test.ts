@@ -6,6 +6,7 @@ import {
   PANEL_DEFAULT,
   PANEL_MAX,
   PANEL_MIN,
+  SESSION_MIGRATIONS,
   SESSION_VERSION,
   clearProject,
   emptySession,
@@ -55,12 +56,44 @@ const full = (): SessionState => ({
   project: project(),
 });
 
+describe('session v2 -> v3 (filament material)', () => {
+  const v2 = {
+    v: 2,
+    prefs: { panelWidth: 450, mode: 'painted', transparency: true },
+    project: project(),
+  };
+  it('upgrades a stored v2 session unchanged; the version moves to 3', () => {
+    const s = parseSession(JSON.parse(JSON.stringify(v2)));
+    expect(s.v).toBe(3);
+    expect(s.prefs).toEqual(v2.prefs);
+    expect(s.project).toEqual(project());
+  });
+  it('upgrades v1 through both steps', () => {
+    const s = parseSession({ v: 1, prefs: {}, project: project() });
+    expect(s.v).toBe(3);
+    expect(s.project!.name).toBe('cube');
+  });
+  it('rejects a future version and keeps the clean session', () => {
+    expect(parseSession({ v: 4, prefs: {}, project: project() })).toEqual(
+      emptySession(),
+    );
+  });
+  it('the migration step is pure and only moves the version', () => {
+    const before = JSON.stringify(v2);
+    expect(migrate(JSON.parse(before), 3, SESSION_MIGRATIONS)).toEqual({
+      ...v2,
+      v: 3,
+    });
+    expect(JSON.stringify(v2)).toBe(before);
+  });
+});
+
 describe('session v1 -> v2 (transparency)', () => {
   const v1 = { v: 1, prefs: { panelWidth: 400 }, project: project() };
   it('upgrades a stored v1 session; groups stay opaque', () => {
     const s = parseSession(JSON.parse(JSON.stringify(v1)));
     expect(s.v).toBe(SESSION_VERSION);
-    expect(SESSION_VERSION).toBe(2);
+    expect(SESSION_VERSION).toBe(3);
     expect(s.project!.palette.transparency).toBeUndefined();
     expect(s.project!.palette.recipes).toEqual(project().palette.recipes);
     expect(s.prefs.panelWidth).toBe(400);

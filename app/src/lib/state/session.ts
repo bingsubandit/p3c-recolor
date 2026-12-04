@@ -20,7 +20,7 @@ import {
   lsWriteJSON,
 } from './storage';
 
-export const SESSION_VERSION = 2;
+export const SESSION_VERSION = 3;
 export const PANEL_MIN = 280;
 export const PANEL_MAX = 720;
 export const PANEL_DEFAULT = 380;
@@ -67,9 +67,14 @@ export const emptySession = (): SessionState => ({
 
 /**
  * Upgrades by the version they start from. v1 -> v2: palettes may carry `transparency` per extruder; v1 had
- * none, so nothing to rewrite (every group stays opaque).
+ * none, so nothing to rewrite (every group stays opaque). v2 -> v3: filaments of the stored setup gain an
+ * optional `material` and `transparency` (sets.ts `cleanSet` reads them); the session envelope itself is
+ * unchanged, so the step only moves the version.
  */
-export const SESSION_MIGRATIONS: Migrations = { 1: (old) => ({ ...old }) };
+export const SESSION_MIGRATIONS: Migrations = {
+  1: (old) => ({ ...old }),
+  2: (old) => ({ ...old }),
+};
 
 // ---- sanitising: anything read back is untrusted ----------------------------------------------------
 

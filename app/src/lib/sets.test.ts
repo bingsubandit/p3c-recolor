@@ -545,3 +545,113 @@ describe('default stays the default', () => {
     expect(defaultTable.filaments).toHaveLength(5);
   });
 });
+
+describe('filament material and see-through kind in the stored setup', () => {
+  const stored = (filaments: unknown[]) =>
+    JSON.stringify({
+      printers: [],
+      sets: [{ id: 's1', name: 'Mine', filaments }],
+      printerId: 'bambu-p3c',
+      setId: 's1',
+    });
+
+  it('an older stored set without material or transparency loads and behaves as before', async () => {
+    mem.set(
+      Sets.SETUP_KEY,
+      stored([
+        { name: 'A', hex: '#ff0000', td: 2 },
+        { name: 'B', hex: '#0000ff' },
+      ]),
+    );
+    await Sets.restoreSetup();
+    const fs = Sets.activeSet().filaments;
+    expect(fs).toHaveLength(2);
+    expect(fs[0].material).toBeUndefined();
+    expect(fs[0].transparency).toBeUndefined();
+    expect(fs[0]).toMatchObject({ name: 'A', hex: '#ff0000', td: 2, slot: 1 });
+    expect(Sets.setupProblems()).toEqual([]);
+  });
+
+  it('keeps a stored material and transparency, drops bad ones', async () => {
+    mem.set(
+      Sets.SETUP_KEY,
+      stored([
+        {
+          name: 'A',
+          hex: '#ff0000',
+          material: 'PETG',
+          transparency: { kind: 'tinted', attenuationMm: 1.5 },
+        },
+        {
+          name: 'B',
+          hex: '#0000ff',
+          material: '',
+          transparency: { kind: 'glass', attenuationMm: -1 },
+        },
+      ]),
+    );
+    await Sets.restoreSetup();
+    const fs = Sets.activeSet().filaments;
+    expect(fs[0].material).toBe('PETG');
+    expect(fs[0].transparency).toEqual({ kind: 'tinted', attenuationMm: 1.5 });
+    expect(fs[1].material).toBeUndefined();
+    expect(fs[1].transparency).toBeUndefined();
+  });
+
+  it('material and transparency survive a save and restore', async () => {
+    await Sets.editActiveSet((fs) =>
+      fs.map((f, i) =>
+        i === 0
+          ? {
+              ...f,
+              material: 'PLA',
+              transparency: { kind: 'clear' as const, attenuationMm: 4 },
+            }
+          : f,
+      ),
+    );
+    await Sets.restoreSetup();
+    expect(Sets.activeSet().filaments[0]).toMatchObject({
+      material: 'PLA',
+      transparency: { kind: 'clear', attenuationMm: 4 },
+    });
+  });
+});
+
+describe('printer model and filament count', () => {
+  it('editing the built-in set forks a custom copy and leaves the built-in untouched', async () => {
+    const before = JSON.stringify(BUILTIN_SET);
+    const s = await Sets.editActiveSet((fs) =>
+      fs.map((f, i) => (i === 4 ? { ...f, name: 'Other white' } : f)),
+    );
+    expect(s.builtin).toBeUndefined();
+    expect(s.id).not.toBe('cmykw');
+    expect(s.filaments[4].name).toBe('Other white');
+    expect(JSON.stringify(BUILTIN_SET)).toBe(before);
+    expect(Sets.allSets()[0].id).toBe('cmykw');
+  });
+
+  it('the P3C goes to 7 filaments (stored profile) and back to 5 (built-in profile)', async () => {
+    await Sets.setFilamentCount(7);
+    expect(Sets.activeSet().filaments).toHaveLength(7);
+    expect(Sets.activePrinter()).toMatchObject({
+      modelId: 'bambu-p3c',
+      physicalSlots: 7,
+    });
+    expect(Sets.setupProblems()).toEqual([]);
+    await Sets.setFilamentCount(5);
+    expect(Sets.activePrinter()).toBe(P3C_PROFILE);
+  });
+
+  it('fewer than 5 filaments keep the 5 physical P3C slots (mixed slots after them)', async () => {
+    await Sets.setFilamentCount(3);
+    expect(Sets.activePrinter()).toBe(P3C_PROFILE);
+  });
+
+  it('a model with a bound reports a set that is too big', async () => {
+    await Sets.setFilamentCount(7);
+    await Sets.selectModel('bambu-a1-mini');
+    expect(Sets.activePrinter().modelId).toBe('bambu-a1-mini');
+    expect(Sets.setupProblems().join(' ')).toMatch(/takes up to 4/);
+  });
+});
