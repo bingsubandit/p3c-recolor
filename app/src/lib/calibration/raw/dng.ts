@@ -16,7 +16,7 @@
 // D65, then to LINEAR sRGB. Without a ColorMatrix only the white balance is applied.
 //
 // DELIBERATELY IGNORED (the point of RAW is linear light): BaselineExposure, BaselineExposureOffset,
-// tone curves (ProfileToneCurve, ToneCurve), ProfileGainTableMap / Smart-HDR gain maps, LinearizationTable,
+// tone curves (ProfileToneCurve, ToneCurve), ProfileGainTableMap / Smart-HDR gain maps,
 // ForwardMatrix, ProfileHueSatMap, DefaultCrop / ActiveArea (the whole sensor image is kept),
 // NoiseProfile and opcode lists. The result carries the list of tags used.
 import { DngError } from './errors';
@@ -74,6 +74,8 @@ const T = {
   camCal2: 50724,
   analogBalance: 50727,
   asShotNeutral: 50728,
+  asShotWhiteXY: 50729,
+  linTable: 50712,
   illum1: 50778,
   illum2: 50779,
 } as const;
@@ -83,7 +85,6 @@ const IGNORABLE: Record<string, number> = {
   ProfileToneCurve: 50940,
   ProfileGainTableMap: 52525,
   ProfileGainTableMap2: 52544,
-  LinearizationTable: 50712,
   ForwardMatrix1: 50964,
   ForwardMatrix2: 50965,
   ProfileHueSatMapData1: 50938,
@@ -184,18 +185,18 @@ function xyToCct(x: number, y: number): number {
 
 /** Camera RGB (raw, before white balance) to linear sRGB, plus the tags that went into it. */
 function colourMatrix(
-  t: Tiff,
   meta: (tag: number) => number[],
   neutral: [number, number, number],
   used: Set<string>,
-): M3 {
+  whiteXY: number[],
+): { mat: M3; neutral: [number, number, number] } {
   const cm1 = meta(T.colorMatrix1);
   const cm2 = meta(T.colorMatrix2);
   const diag = (v: number[]): M3 => [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]];
   if (cm1.length !== 9 && cm2.length !== 9) {
     // no colour matrix: white balance only, camera RGB taken as sRGB primaries
     const g = neutral[1];
-    return diag(neutral.map((n) => g / n));
+    return { mat: diag(neutral.map((n) => g / n)), neutral };
   }
   const m1 = (cm1.length === 9 ? cm1 : cm2) as M3;
   const m2 = (cm2.length === 9 ? cm2 : cm1) as M3;
@@ -208,8 +209,9 @@ function colourMatrix(
   if (ab.length === 3) used.add('AnalogBalance');
   if (cc1.length === 9) used.add('CameraCalibration1');
   if (cc2.length === 9) used.add('CameraCalibration2');
-  let t1 = kelvin(t.first(t.ifds[0], T.illum1, 21));
-  let t2 = kelvin(t.first(t.ifds[0], T.illum2, 21));
+  // the illuminants live next to the matrices: in the raw IFD or IFD0, like every other DNG tag
+  let t1 = kelvin(meta(T.illum1)[0] ?? 21);
+  let t2 = kelvin(meta(T.illum2)[0] ?? 21);
   let a = m1,
     b = m2,
     ca = cc1.length === 9 ? (cc1 as M3) : undefined,
@@ -231,6 +233,13 @@ function colourMatrix(
       ca && cb ? blend(w, ca, cb) : (ca ?? cb ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]);
     return mul(abM, mul(cc as M3, cm));
   };
+  if (whiteXY.length === 2) {
+    // AsShotWhiteXY instead of AsShotNeutral (Pixel 8 Pro): the camera neutral follows from the matrix at that temperature
+    const [x, y] = whiteXY;
+    const nc = apply(forT(xyToCct(x, y)), [x / y, 1, (1 - x - y) / y]);
+    neutral = [nc[0] / nc[1], 1, nc[2] / nc[1]];
+    used.add('AsShotWhiteXY');
+  }
   // iterate the as-shot white: camera neutral -> XYZ -> xy -> temperature -> matrix
   let T_ = t2;
   let xyz2cam = forT(T_);
@@ -246,7 +255,10 @@ function colourMatrix(
   const cam2xyz = inv(xyz2cam);
   const white = apply(cam2xyz, neutral);
   const wn = white.map((v) => v / white[1]);
-  return mul(XYZ_TO_SRGB, mul(adaptation(wn, D65), cam2xyz));
+  return {
+    mat: mul(XYZ_TO_SRGB, mul(adaptation(wn, D65), cam2xyz)),
+    neutral,
+  };
 }
 
 /** Pick the full-resolution raw IFD (ProRAW and most phones keep a JPEG preview in IFD0). */
@@ -328,12 +340,22 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
   if (wl.length !== spp) wl = new Array(spp).fill(wl[0] ?? dfltWhite);
 
   const nb = meta(T.asShotNeutral);
-  const neutral: [number, number, number] =
-    nb.length === 3 && nb.every((v) => v > 0)
-      ? [nb[0], nb[1], nb[2]]
-      : [1, 1, 1];
+  const haveNeutral = nb.length === 3 && nb.every((v) => v > 0);
+  const neutral0: [number, number, number] = haveNeutral
+    ? [nb[0], nb[1], nb[2]]
+    : [1, 1, 1];
   if (nb.length === 3) used.add('AsShotNeutral');
-  const mat = colourMatrix(t, meta, neutral, used);
+  const xy = meta(T.asShotWhiteXY);
+  const { mat, neutral } = colourMatrix(
+    meta,
+    neutral0,
+    used,
+    haveNeutral || xy.length !== 2 || !(xy[1] > 0) ? [] : xy,
+  );
+
+  // LinearizationTable (Apple ProRAW stores 12-bit codes that this table maps to linear 16-bit)
+  const lin = meta(T.linTable);
+  if (lin.length) used.add('LinearizationTable');
 
   // geometry: tiles or strips
   const tiled = t.has(raw, T.tileW);
@@ -397,6 +419,11 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
       for (let i = 0; i < samples.length; i++)
         samples[i] =
           bitsPer === 8 ? dv.getUint8(i) : dv.getUint16(i * 2, t.little);
+    }
+    if (lin.length) {
+      const top = lin.length - 1;
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = lin[samples[i] > top ? top : samples[i]];
     }
     const yEnd = Math.min(chunkH, H - y0);
     const xEnd = Math.min(tw, W - x0);

@@ -205,6 +205,89 @@ describe('decodeDng LinearRaw', () => {
     expect(plain.tagsIgnored).toEqual([]);
   });
 
+  it('reads both CalibrationIlluminants from the raw SubIFD like the matrices (regression: IFD0 only)', () => {
+    // found by comparing with an independent numpy implementation (app/tools/dng-validate)
+    const spec: DngSpec = {
+      width: 8,
+      height: 8,
+      layout: 'linear',
+      value: ramp(8, 8),
+      white: WL,
+      neutral: [0.5, 1, 0.62],
+      cm1: [0.9, -0.3, -0.1, -0.4, 1.2, 0.15, -0.05, 0.2, 0.7],
+      cm2: [0.6, -0.1, -0.2, -0.35, 1.05, 0.3, -0.1, 0.1, 0.9],
+      illum1: 21,
+      illum2: 17,
+    };
+    const flat = decodeDng(writeDng(spec));
+    const sub = decodeDng(writeDng({ ...spec, subIfd: true }));
+    expect(Array.from(sub.image.dataF32)).toEqual(
+      Array.from(flat.image.dataF32),
+    );
+    // the two matrices really differ, so a lost illuminant would show
+    const oneIllum = decodeDng(writeDng({ ...spec, illum2: 21 }));
+    expect(Math.abs(px(oneIllum, 3, 3, 0) - px(flat, 3, 3, 0))).toBeGreaterThan(
+      1e-3,
+    );
+  });
+
+  it('applies a LinearizationTable before the black and white levels (Apple ProRAW)', () => {
+    const table = Array.from({ length: 4096 }, (_, i) =>
+      Math.min(65535, Math.round(i * 10 + (i * i) / 1000)),
+    );
+    const r = decodeDng(
+      writeDng({
+        width: 6,
+        height: 4,
+        layout: 'linear',
+        value: (x, y, c) => 100 + x * 400 + y * 30 + c * 7,
+        precision: 12,
+        compression: 7,
+        white: 65535,
+        black: [100, 100, 100],
+        extra: [[50712, 3, table]],
+      }),
+    );
+    for (const [x, y, c] of [
+      [0, 0, 0],
+      [5, 3, 2],
+      [3, 1, 1],
+    ]) {
+      const code = 100 + x * 400 + y * 30 + c * 7;
+      expect(px(r, x, y, c)).toBeCloseTo(
+        (table[code] - 100) / (65535 - 100),
+        6,
+      );
+    }
+    expect(r.tagsUsed).toContain('LinearizationTable');
+    expect(r.tagsIgnored).not.toContain('LinearizationTable');
+  });
+
+  it('derives the white balance from AsShotWhiteXY when AsShotNeutral is missing (Pixel 8 Pro)', () => {
+    const cm = [0.9, -0.3, -0.1, -0.4, 1.2, 0.15, -0.05, 0.2, 0.7];
+    const xy = [0.3127, 0.329];
+    const white = [xy[0] / xy[1], 1, (1 - xy[0] - xy[1]) / xy[1]];
+    const cam = [0, 1, 2].map((i) =>
+      cm.slice(i * 3, i * 3 + 3).reduce((a, v, k) => a + v * white[k], 0),
+    );
+    const r = decodeDng(
+      writeDng({
+        width: 4,
+        height: 4,
+        layout: 'linear',
+        white: 65535,
+        cm1: cm,
+        illum1: 21,
+        value: (_x, _y, c) => Math.round((cam[c] * 40000) / Math.max(...cam)),
+        extra: [[50729, 5, xy]],
+      }),
+    );
+    expect(r.tagsUsed).toContain('AsShotWhiteXY');
+    const g = [0, 1, 2].map((c) => px(r, 1, 1, c));
+    expect(g[0]).toBeCloseTo(g[1], 2);
+    expect(g[2]).toBeCloseTo(g[1], 2);
+  });
+
   it('box-downsamples while decoding to maxDim', () => {
     const W2 = 64,
       H2 = 32;

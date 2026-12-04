@@ -12,11 +12,11 @@ The photo step accepts `.dng` besides normal photos. RAW is linear light, so the
 
 ## Tags used
 
-BlackLevel (with BlackLevelRepeatDim), WhiteLevel, AsShotNeutral (white balance), ColorMatrix1/2 (interpolated by the as-shot colour temperature), CameraCalibration1/2, AnalogBalance, CalibrationIlluminant1/2, CFAPattern, CFARepeatPatternDim. Camera RGB goes through the matrix to XYZ, is Bradford-adapted from the as-shot white to D65, then to linear sRGB. Without a ColorMatrix only the white balance applies. `decodeDng` returns the list of tags actually used.
+BlackLevel (with BlackLevelRepeatDim), WhiteLevel, LinearizationTable (Apple ProRAW: 12-bit codes to linear 16 bit, applied before black/white), AsShotNeutral or AsShotWhiteXY (white balance), ColorMatrix1/2 (interpolated by the as-shot colour temperature), CameraCalibration1/2, AnalogBalance, CalibrationIlluminant1/2, CFAPattern, CFARepeatPatternDim. Camera RGB goes through the matrix to XYZ, is Bradford-adapted from the as-shot white to D65, then to linear sRGB. Without a ColorMatrix only the white balance applies. `decodeDng` returns the list of tags actually used.
 
 ## Deliberately ignored
 
-BaselineExposure(Offset), tone curves, ProfileGainTableMap (Smart-HDR gain), LinearizationTable, ForwardMatrix, hue/sat maps, DefaultCrop and ActiveArea (whole sensor image kept), opcode lists. These shape the look of the picture, not the light the sensor measured; the calibration normalises by the black and white reference nubs. The result lists which of them were present. Note the AsShotNeutral white balance is applied; the K/W normalisation removes any remaining cast.
+BaselineExposure(Offset), tone curves, ProfileGainTableMap (Smart-HDR gain), ForwardMatrix, hue/sat maps, DefaultCrop and ActiveArea (whole sensor image kept), Orientation (the pixels come out as the sensor wrote them; a portrait ProRAW is rotated 90 degrees against the preview, LibRaw `flip`), opcode lists. These shape the look of the picture, not the light the sensor measured; the calibration normalises by the black and white reference nubs. The result lists which of them were present. Note the AsShotNeutral white balance is applied; the K/W normalisation removes any remaining cast.
 
 ## Unsupported (clear error, never garbage)
 
@@ -28,4 +28,13 @@ ProRAW, 12 MP (not 48 MP), compression JPEG Lossless (Most Compatible). Live Pho
 
 ## Status
 
-Tested only on synthetic DNGs written by `app/tests/helpers/dngWriter.ts` (own lossless-JPEG encoder), so encoder and decoder share an author. No real ProRAW or phone DNG has been decoded yet; a device test with Maia's photo is the next step. Open: the v3 sampler (`calibration/v3/sample.ts`) still reads 8-bit data and has its own `raw` flag; it does not use the float path yet.
+Validated against independent implementations (`app/tools/dng-validate/`, run by hand, needs Python with rawpy, tifffile, imagecodecs, numpy, colour-science):
+
+- Decoder: our own synthetic DNGs read with LibRaw (rawpy) and tifffile+imagecodecs; samples identical, colour step within 3e-4 of a numpy implementation of the DNG spec.
+- Encoder: DNGs written by libjpeg-turbo lossless (imagecodecs) with a separate Python TIFF container, known random pixels, 20 layouts (LinearRaw and Bayer, 1/2/4 JPEG components, predictors 1 to 7, 8/12/14/16 bit, tiles and strips, both byte orders): exact to float32 rounding.
+- Real files (raw.pixls.us, CC0): 11 phone DNGs (iPhone 8, SE, XS, 12 Pro ProRAW; Pixel 3a, 4a, 6 Pro, 7 Pro, 8 Pro 50 MP; Galaxy S22 and S23 Ultra) decode; against LibRaw (best 3x3 fit, which removes matrix choices) the median difference is 0.0000 and the max at most 0.07 (colour-matrix edge pixels). Real ProRAW needed the LinearizationTable (12-bit codes, otherwise about 40x too dark); a Pixel 8 Pro file has AsShotWhiteXY instead of AsShotNeutral; both were bugs found this way and are fixed.
+- Real Bayer DNGs use 2 JPEG components across the row (iPhone, Pixel); phone LinearRaw (ProRAW, Samsung) uses 3 components. Not seen in real files: 4-component Bayer, restart intervals. A restart interval that is not a multiple of the row width is valid T.81 and decodes here, but libjpeg-turbo and LibRaw reject it. The 4-component "2x2 quad" layout of the test writer (JPEG half width and half height) is NOT what LibRaw and tifffile read (they read 4 samples across the row, which this reader also accepts); the quad branch has no real-world example.
+- Speed (Node, includes ~130 MB runtime): 12 MP 1.5 to 1.9 s, peak RSS 210 to 300 MB; 50 MP Pixel 8 Pro 3.3 s, peak RSS 279 MB.
+- Regression fixture: `app/tests/fixtures/dng/iphone12pro-crop.dng` (48x32 crop, 12 KB, Apple iPhone 12 Pro IMG_1361.DNG from raw.pixls.us, CC0), test `raw/dng.real.test.ts`.
+
+Not yet: iPhone 16 Pro style JPEG XL DNG (no public sample found), a device test with Maia's photo. Open: the v3 sampler (`calibration/v3/sample.ts`) still reads 8-bit data and has its own `raw` flag; it does not use the float path yet. Orientation is not exposed by `decodeDng`.
