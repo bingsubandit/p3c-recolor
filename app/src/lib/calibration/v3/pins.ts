@@ -22,11 +22,52 @@ export function pinColours(layout: PinLayout, n: number): PinColour[] {
   return out;
 }
 
+/** Width of a pin of the given colour, mm. */
+export const pinWidth = (
+  g: { pinwK: number; pinwW: number },
+  c: PinColour,
+): number => (c === 'K' ? g.pinwK : g.pinwW);
+
+export interface RowOffsets {
+  /** Per pin: left edge from the left edge of the row's first pin, and width. */
+  pins: { x: number; w: number; colour: PinColour }[];
+  /** Left edge of every unit from the same origin. */
+  units: number[];
+  /** Length of the row (first pin edge to last pin edge). */
+  length: number;
+}
+
+/** Positions along a row of n units: pins (widths by colour) in the gaps and at both ends, units between them. */
+export function rowOffsets(
+  g: { pinwK: number; pinwW: number; uw: number },
+  layout: PinLayout,
+  n: number,
+): RowOffsets {
+  const cols = pinColours(layout, n);
+  const ppg = pinsPerGap(layout);
+  const pins: RowOffsets['pins'] = [];
+  const units: number[] = [];
+  let x = 0;
+  cols.forEach((c, k) => {
+    const w = pinWidth(g, c);
+    pins.push({ x, w, colour: c });
+    x += w;
+    // a unit follows the last pin of every gap except the final one
+    if (k % ppg === ppg - 1 && k < cols.length - 1) {
+      units.push(x);
+      x += g.uw;
+    }
+  });
+  return { pins, units, length: x };
+}
+
 export interface PinPlace {
   piece: number;
   /** Index within the piece. */
   local: number;
   colour: PinColour;
+  /** Width of the pin, mm. */
+  w: number;
   /** Left edge, mm (plate coordinates). */
   x0: number;
   /** Front face y of the units of the piece. */
@@ -36,19 +77,20 @@ export interface PinPlace {
 /** Where pin k (global index) stands. */
 export function pinPlace(plan: PlateV3Plan, k: number): PinPlace {
   const g = plan.geometry;
-  const ppg = pinsPerGap(g.pinLayout);
   for (let p = 0; p < plan.pieces.length; p++) {
     const pc = plan.pieces[p];
     if (pc.kind !== 'row' || k < pc.pinFirst || k >= pc.pinFirst + pc.pinCount)
       continue;
     const local = k - pc.pinFirst;
     const first = plan.units[pc.units[0]];
-    const gap = Math.floor(local / ppg);
+    const off = rowOffsets(g, g.pinLayout, pc.units.length);
+    const pin = off.pins[local];
     return {
       piece: p,
       local,
-      colour: pinColours(g.pinLayout, pc.units.length)[local],
-      x0: first.x0 - ppg * g.pinw + gap * g.pitch + (local % ppg) * g.pinw,
+      colour: pin.colour,
+      w: pin.w,
+      x0: first.x0 - off.units[0] + pin.x,
       y0: first.y0,
     };
   }

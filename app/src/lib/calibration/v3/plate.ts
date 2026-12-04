@@ -1,5 +1,5 @@
 // Calibration plate v3: constants, recipe selection and unit plan, and the 3mf build (port of
-// calplate_v3_make.py, generalised to any filament set by roles). CMYKW reproduces the legend's 20 units.
+// calplate_v3_make.py, generalised to any filament set by roles). CMYKW gives geometry A': 16 units in two pieces of 8.
 import { hexToLab, hexToLin, linToHex } from '../../color';
 import { chooseReferencePair } from '../referenceContrast';
 import {
@@ -34,7 +34,7 @@ import {
   physState,
   type PlatePart,
 } from './mesh';
-import { pinsPerGap } from './pins';
+import { rowOffsets } from './pins';
 import type {
   PieceSpec,
   PinLayout,
@@ -53,8 +53,9 @@ export const NO_MIX_MESSAGE =
 export const GEOM = {
   UW: 10.5,
   UD: 8,
-  /** Width of one pin: a 1.1 mm white pin is translucent sideways (white TD about 5 mm), so 3.0 mm; never below 2.5. */
-  PINW: 3.0,
+  /** Width of a black pin (opaque, so narrow) and of a white pin: white is translucent sideways (TD about 5 mm), so 6 mm (geometry A', Dec 4). */
+  PINW_K: 3.0,
+  PINW_W: 6.0,
   /** Lower section z 1 to 5: the K and W cores side by side; the 3-wall face is z 5 to 9, the roof 9 to 13. */
   Z_K0: 1,
   Z_K1: 5,
@@ -99,8 +100,11 @@ export interface PlanV3Options {
   units?: number;
   /** Pins between the units: 'alternate' (one K or W pin per gap, default) or 'pairs' (a K and a W pin per gap). */
   pinLayout?: PinLayout;
-  /** Width of one pin, mm. */
+  /** Width of every pin, mm (overrides pinwK and pinwW). */
   pinw?: number;
+  /** Width of a black / a white pin, mm (default GEOM.PINW_K / PINW_W). */
+  pinwK?: number;
+  pinwW?: number;
   /** Units per row piece (default: as many as keep the base within MAX_PIECE_MM). */
   unitsPerPiece?: number;
   /** Slot roles override (default: the active table's). */
@@ -115,7 +119,7 @@ const R = (...p: [number, number][]): Recipe => {
   return { slots: s.map((x) => x[0]), ratios: s.map((x) => x[1] / 100) };
 };
 
-/** The 18 mixed and non-reference solo units of the legend (CMYKW: C=1 M=2 Y=3 K=4 W=5), in plate order. */
+/** The 16 mixed and non-reference solo units of geometry A' (design f of plate-v3-unit-design.md minus M95K5 and Y95K5) (CMYKW: C=1 M=2 Y=3 K=4 W=5), in plate order. */
 const C = 1,
   M = 2,
   Y = 3,
@@ -127,24 +131,12 @@ const LEGEND_UNITS: Parts[] = [
     [C, 95],
     [K, 5],
   ],
-  [
-    [C, 80],
-    [K, 20],
-  ],
   [[M, 100]],
-  [
-    [M, 95],
-    [K, 5],
-  ],
   [
     [M, 80],
     [K, 20],
   ],
   [[Y, 100]],
-  [
-    [Y, 95],
-    [K, 5],
-  ],
   [
     [Y, 80],
     [K, 20],
@@ -171,6 +163,10 @@ const LEGEND_UNITS: Parts[] = [
     [C, 25],
     [Y, 25],
     [W, 50],
+  ],
+  [
+    [Y, 30],
+    [W, 70],
   ],
   [
     [M, 5],
@@ -375,18 +371,20 @@ export function planCalibrationV3(
   const bed = getActiveBed();
   const bedX = opts.bedX ?? bed.size[0];
   const layout: PinLayout = opts.pinLayout ?? 'alternate';
-  const pinw = opts.pinw ?? GEOM.PINW;
-  const ppg = pinsPerGap(layout);
-  const gapW = ppg * pinw;
-  const pitch = GEOM.UW + gapW;
+  const pinwK = opts.pinwK ?? opts.pinw ?? GEOM.PINW_K;
+  const pinwW = opts.pinwW ?? opts.pinw ?? GEOM.PINW_W;
+  const pinw = pinwK;
+  const dims = { pinwK, pinwW, uw: GEOM.UW };
   const skin = opts.skin ?? 0.42;
   // units per piece: the base (row + margins) stays within what can be photographed close up and within the bed
   const limit = Math.min(MAX_PIECE_MM, bedX - 8);
-  const perPiece = Math.max(
-    1,
-    opts.unitsPerPiece ??
-      Math.floor((limit - 2 * GEOM.BASE_MARGIN - gapW) / pitch + 1e-9),
-  );
+  let fit = 1;
+  while (
+    rowOffsets(dims, layout, fit + 1).length + 2 * GEOM.BASE_MARGIN <=
+    limit + 1e-9
+  )
+    fit++;
+  const perPiece = Math.max(1, opts.unitsPerPiece ?? fit);
 
   let recipes = sel.recipes;
   if (opts.only) {
@@ -456,8 +454,10 @@ export function planCalibrationV3(
   const geometry: PlateGeometry = {
     uw: GEOM.UW,
     ud: GEOM.UD,
-    pitch,
+    pitch: GEOM.UW + (pinwK + pinwW) / (layout === 'pairs' ? 1 : 2),
     pinw,
+    pinwK,
+    pinwW,
     zK0: GEOM.Z_K0,
     zK1: GEOM.Z_K1,
     zW1: GEOM.Z_W1,
@@ -486,7 +486,8 @@ export function planCalibrationV3(
   const pieces: PieceSpec[] = [];
   let pinFirst = 0;
   rows.forEach((rs, p) => {
-    const rowL = rs.length * pitch + gapW;
+    const off = rowOffsets(dims, layout, rs.length);
+    const rowL = off.length;
     const rx0 = (GEOM.BED_FRAME - rowL) / 2;
     const by0 = GEOM.BASE_Y0 + p * PIECE_PITCH_Y;
     const idx: number[] = [];
@@ -498,7 +499,7 @@ export function planCalibrationV3(
         label: recipeLabel(r),
         recipe: r,
         slot: slots.map.get(i + 1)!,
-        x0: rx0 + gapW + j * pitch,
+        x0: rx0 + off.units[j],
         y0: by0 + 6,
         piece: p,
       });
@@ -508,7 +509,7 @@ export function planCalibrationV3(
       kind: 'row',
       units: idx,
       pinFirst,
-      pinCount: (rs.length + 1) * ppg,
+      pinCount: off.pins.length,
       photos: ['F', 'T'],
       base: {
         x0: rx0 - GEOM.BASE_MARGIN,
@@ -517,7 +518,7 @@ export function planCalibrationV3(
         y1: by0 + GEOM.BASE_D,
       },
     });
-    pinFirst += (rs.length + 1) * ppg;
+    pinFirst += off.pins.length;
   });
   pieces.push({
     id: String.fromCharCode(65 + rows.length),

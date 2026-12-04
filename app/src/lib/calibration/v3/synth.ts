@@ -89,7 +89,7 @@ export function pieceFrame(
   // the pins at both ends are part of the framed row
   const x0 = Math.min(first.x0, pinPlace(plan, pc.pinFirst).x0);
   const lp = pinPlace(plan, pc.pinFirst + pc.pinCount - 1);
-  const x1 = Math.max(last.x0 + plan.geometry.uw, lp.x0 + plan.geometry.pinw);
+  const x1 = Math.max(last.x0 + plan.geometry.uw, lp.x0 + lp.w);
   const xc = (x0 + x1) / 2;
   return {
     xc,
@@ -217,23 +217,25 @@ export function regions(
     }
     const y = plan.units[pc.units[0]].y0;
     for (const k of piecePins(plan, p)) {
-      const x0 = pinPlace(plan, k).x0;
+      const pp = pinPlace(plan, k),
+        x0 = pp.x0,
+        x1 = x0 + pp.w;
       if (photo === 'F') {
         for (let s = 0; s < pinSlices; s++) {
           const z0 = g.zK0 + ((g.zRF - g.zK0) * s) / pinSlices,
             z1 = g.zK0 + ((g.zRF - g.zK0) * (s + 1)) / pinSlices;
           out.push({
             id: `F:pin:${k}`,
-            quad: rect(x0, x0 + g.pinw, y, z0, z1),
+            quad: rect(x0, x1, y, z0, z1),
             z: (z0 + z1) / 2,
           });
         }
-        out.push({ id: `F:pinRoofF:${k}`, quad: roof(x0, x0 + g.pinw, y) });
+        out.push({ id: `F:pinRoofF:${k}`, quad: roof(x0, x1, y) });
       } else {
-        out.push({ id: `T:pinRoofT:${k}`, quad: roof(x0, x0 + g.pinw, y) });
+        out.push({ id: `T:pinRoofT:${k}`, quad: roof(x0, x1, y) });
         out.push({
           id: `T:pinTop:${k}`,
-          quad: flatRect(x0, x0 + g.pinw, y + 4, y + g.ud, g.zTop),
+          quad: flatRect(x0, x1, y + 4, y + g.ud, g.zTop),
         });
       }
     }

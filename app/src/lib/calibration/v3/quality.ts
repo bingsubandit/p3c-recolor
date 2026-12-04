@@ -105,7 +105,7 @@ export function pinGeoms(
       `${photo}:${photo === 'F' ? 'pinMid' : 'pinTop'}:${k}`,
     );
     if (!box) continue;
-    const pts = [pp.x0, pp.x0 + g.pinw].flatMap((x) =>
+    const pts = [pp.x0, pp.x0 + pp.w].flatMap((x) =>
       [pp.y0, pp.y0 + g.ud].flatMap((y) =>
         [1, g.zTop].map((z) => project(cam, [x, y, z] as V3)),
       ),
