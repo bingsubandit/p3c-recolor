@@ -1,1 +1,4 @@
-{"check_print_ours_cal_median_max": 4.1, "note": "ours_cal median dE00 on the 11 held-out check-print mixes; prior value 3.6 plus 0.5 slack"}
+{
+  "check_print_ours_cal_median_max": 4.1,
+  "note": "ours_cal median dE00 on the 11 held-out check-print mixes; prior value 3.6 plus 0.5 slack"
+}

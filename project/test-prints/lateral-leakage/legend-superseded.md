@@ -1,7 +1,7 @@
 # SUPERSEDED legend (first geometry: pieces A1, A2, B, C with skin over K|W cores, 13 mm tall). Kept for the record; the current legend is legend.md.
 
-
 Files (Bambu Studio 2.9.2, P3C; generator `project/calibration/generators/lateral_coupon_make.py`, layout `lateral_coupon_layout.py`, preview `preview.png`):
+
 - `P3C lateral leakage coupon (A1 A2 B).3mf`: pieces A1, A2, B on one bed. **Slots: 1 C, 2 M, 3 Y, 4 Overture opaque K, 5 Bambu W.**
 - `P3C lateral leakage coupon C (translucent black, slot 4 swapped).3mf`: optional piece C. **Swap SUNLU Transparent Mist Black into slot 4** (the printer has 5 heads); everything else as above. Print it later, separately.
 

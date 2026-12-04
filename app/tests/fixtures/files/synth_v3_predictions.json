@@ -1,1 +1,287 @@
-{"[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.679730728386542,0.6501029415129725,0.5783327934491911],"[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.6700264617877778,0.6464004115725553,0.5737759202675089],"[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.005727889445502621,0.005336140164862929,0.005520575989750843],"[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.004829519971644336,0.004499463322490151,0.004687004399254498],"[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.03217648791167054,0.27945724156931695,0.36971145734964966],"[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.033724621220980876,0.303553368593196,0.3806879343478218],"[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.032415011583344006,0.2901738967490367,0.37728202672532185],"[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.03264865120313379,0.29259124494310595,0.37831787284406276],"[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.025504293154085325,0.15276713083495747,0.21311296960836168],"[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.026020908727159616,0.15408754711851858,0.2134560240814742],"[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.02569939876733315,0.15344660491174605,0.2144450862109042],"[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.020251666814577875,0.106965318081396,0.14364667765187733],"[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.3637640171591097,0.0254692022537264,0.20939582902177245],"[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.3879295180069728,0.026399924008415128,0.21454880360573536],"[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.3774357989708345,0.025086212442026405,0.21257101224394293],"[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.3786625184122267,0.0248848704974593,0.21561149341611277],"[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.12229305930467822,0.015795751850843726,0.08680002198927897],"[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.12237122069120053,0.015876810470439335,0.08681401823310249],"[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.12245728936723128,0.015740242974469413,0.08751223610367803],"[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.06903595462648335,0.009852889449434448,0.049684068631421656],"[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.37467520193541914,0.3252868827229161,0.035490602327706275],"[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.4494217311919614,0.3544227374276859,0.03961540268019836],"[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.4201134171932996,0.33973636931206824,0.03631074590536851],"[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.4314026618527659,0.34516556240563173,0.03774850467297981],"[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.10480226541675092,0.10244917724035803,0.01942233207236369],"[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.10495347258147102,0.10245971726701938,0.019701333961435124],"[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.10487540472364888,0.10269032348039908,0.019660515707646847],"[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.06251272940740552,0.05815941271985916,0.012398824310332174],"[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.27789697372153194,0.26998235087939493,0.2652773274616939],"[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.27794271227898354,0.2699853048164241,0.2653320089130306],"[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.2773631291078153,0.2701752866962769,0.2651051864908706],"[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.3933193369869779,0.38992073406513467,0.3787623832550629],"[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.13544350342586597,0.13085019047027216,0.12780408501757848],"[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]":[0.13544350342586597,0.13085019047027216,0.12780408501757848],"[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.13472028580141474,0.13104179649097047,0.12779445950207674],"[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.24595770762453487,0.2424257325287396,0.23906620024085729],"[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"lambert\",\"r\":0.9}}]":[0.005562896639999884,0.005236217599999887,0.005444326399999882],"[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.6872880085880544,0.6601462926649678,0.5907116209311284],"[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":12,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.671211160988336,0.6491462369853955,0.5785667205567347],"[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.004812637562966738,0.0046329443630566845,0.004733692316333125],"[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":12,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]":[0.00554630284404151,0.005240586088372034,0.005446043010186526],"[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.03550697491466556,0.310284924381502,0.39184138489447745],"[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.031186233107812683,0.2863825522270561,0.3737498248152505],"[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.017113613408483046,0.08973662088857208,0.10821050437326048],"[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.012902068754086504,0.05564065391207472,0.0748349334449166],"[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.3982111489361082,0.027694961187493185,0.22673305895521573],"[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.37229383966653234,0.024447840544623792,0.21343297383715856],"[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.021153075037824383,0.006650635478312718,0.016705151193500058],"[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.007799779690193015,0.005447712332719252,0.006839329282508235],"[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.4452692152972489,0.363451833002756,0.041579707232243183],"[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.4189330647559056,0.3377405036992676,0.037161723480428066],"[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.019371042420955113,0.020217758212300305,0.007338258879854382],"[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.007578225031410878,0.007190085716214027,0.0057779866566740985],"[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.46493985680293864,0.45431046614144566,0.43485792113020666],"[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.5114520355247133,0.5069444380940326,0.4799729408681013],"[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]":[0.3531440522977836,0.34564560618241075,0.33351202495937043],"[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]":[0.4197631910149131,0.4158810531531904,0.3990131908503463]}
+{
+  "[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.679730728386542,
+    0.6501029415129725,
+    0.5783327934491911
+  ],
+  "[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.6700264617877778,
+    0.6464004115725553,
+    0.5737759202675089
+  ],
+  "[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.005727889445502621,
+    0.005336140164862929,
+    0.005520575989750843
+  ],
+  "[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.004829519971644336,
+    0.004499463322490151,
+    0.004687004399254498
+  ],
+  "[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.03217648791167054,
+    0.27945724156931695,
+    0.36971145734964966
+  ],
+  "[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.033724621220980876,
+    0.303553368593196,
+    0.3806879343478218
+  ],
+  "[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.032415011583344006,
+    0.2901738967490367,
+    0.37728202672532185
+  ],
+  "[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.03264865120313379,
+    0.29259124494310595,
+    0.37831787284406276
+  ],
+  "[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.025504293154085325,
+    0.15276713083495747,
+    0.21311296960836168
+  ],
+  "[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.026020908727159616,
+    0.15408754711851858,
+    0.2134560240814742
+  ],
+  "[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.02569939876733315,
+    0.15344660491174605,
+    0.2144450862109042
+  ],
+  "[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.020251666814577875,
+    0.106965318081396,
+    0.14364667765187733
+  ],
+  "[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3637640171591097,
+    0.0254692022537264,
+    0.20939582902177245
+  ],
+  "[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3879295180069728,
+    0.026399924008415128,
+    0.21454880360573536
+  ],
+  "[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3774357989708345,
+    0.025086212442026405,
+    0.21257101224394293
+  ],
+  "[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3786625184122267,
+    0.0248848704974593,
+    0.21561149341611277
+  ],
+  "[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.12229305930467822,
+    0.015795751850843726,
+    0.08680002198927897
+  ],
+  "[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.12237122069120053,
+    0.015876810470439335,
+    0.08681401823310249
+  ],
+  "[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.12245728936723128,
+    0.015740242974469413,
+    0.08751223610367803
+  ],
+  "[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.06903595462648335,
+    0.009852889449434448,
+    0.049684068631421656
+  ],
+  "[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.37467520193541914,
+    0.3252868827229161,
+    0.035490602327706275
+  ],
+  "[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.4494217311919614,
+    0.3544227374276859,
+    0.03961540268019836
+  ],
+  "[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.4201134171932996,
+    0.33973636931206824,
+    0.03631074590536851
+  ],
+  "[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.4314026618527659,
+    0.34516556240563173,
+    0.03774850467297981
+  ],
+  "[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.10480226541675092,
+    0.10244917724035803,
+    0.01942233207236369
+  ],
+  "[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.10495347258147102,
+    0.10245971726701938,
+    0.019701333961435124
+  ],
+  "[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.10487540472364888,
+    0.10269032348039908,
+    0.019660515707646847
+  ],
+  "[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.06251272940740552,
+    0.05815941271985916,
+    0.012398824310332174
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.27789697372153194,
+    0.26998235087939493,
+    0.2652773274616939
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.27794271227898354,
+    0.2699853048164241,
+    0.2653320089130306
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.2773631291078153,
+    0.2701752866962769,
+    0.2651051864908706
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3933193369869779,
+    0.38992073406513467,
+    0.3787623832550629
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":3,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.13544350342586597,
+    0.13085019047027216,
+    0.12780408501757848
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":90,\"psi\":15.73,\"depth\":0.42,\"layer\":0.2,\"backing\":{\"kind\":\"solid\",\"material\":4,\"thickness\":7.58,\"then\":{\"kind\":\"escape\"}}}]": [
+    0.13544350342586597,
+    0.13085019047027216,
+    0.12780408501757848
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":90,\"psi\":14.78,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.13472028580141474,
+    0.13104179649097047,
+    0.12779445950207674
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":45,\"psi\":31.31,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.24595770762453487,
+    0.2424257325287396,
+    0.23906620024085729
+  ],
+  "[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"lambert\",\"r\":0.9}}]": [
+    0.005562896639999884,
+    0.005236217599999887,
+    0.005444326399999882
+  ],
+  "[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.6872880085880544,
+    0.6601462926649678,
+    0.5907116209311284
+  ],
+  "[{\"comps\":[4],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":12,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.671211160988336,
+    0.6491462369853955,
+    0.5785667205567347
+  ],
+  "[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.004812637562966738,
+    0.0046329443630566845,
+    0.004733692316333125
+  ],
+  "[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":12,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]": [
+    0.00554630284404151,
+    0.005240586088372034,
+    0.005446043010186526
+  ],
+  "[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.03550697491466556,
+    0.310284924381502,
+    0.39184138489447745
+  ],
+  "[{\"comps\":[0],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[0],\"ratios\":[1]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.031186233107812683,
+    0.2863825522270561,
+    0.3737498248152505
+  ],
+  "[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.017113613408483046,
+    0.08973662088857208,
+    0.10821050437326048
+  ],
+  "[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.012902068754086504,
+    0.05564065391207472,
+    0.0748349334449166
+  ],
+  "[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3982111489361082,
+    0.027694961187493185,
+    0.22673305895521573
+  ],
+  "[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.37229383966653234,
+    0.024447840544623792,
+    0.21343297383715856
+  ],
+  "[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.021153075037824383,
+    0.006650635478312718,
+    0.016705151193500058
+  ],
+  "[{\"comps\":[1,3],\"ratios\":[0.8,0.2]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[1,3],\"ratios\":[0.8,0.2]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.007799779690193015,
+    0.005447712332719252,
+    0.006839329282508235
+  ],
+  "[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.4452692152972489,
+    0.363451833002756,
+    0.041579707232243183
+  ],
+  "[{\"comps\":[2],\"ratios\":[1]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[2],\"ratios\":[1]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.4189330647559056,
+    0.3377405036992676,
+    0.037161723480428066
+  ],
+  "[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.019371042420955113,
+    0.020217758212300305,
+    0.007338258879854382
+  ],
+  "[{\"comps\":[2,3],\"ratios\":[0.8,0.2]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[2,3],\"ratios\":[0.8,0.2]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.007578225031410878,
+    0.007190085716214027,
+    0.0057779866566740985
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.46493985680293864,
+    0.45431046614144566,
+    0.43485792113020666
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.5114520355247133,
+    0.5069444380940326,
+    0.4799729408681013
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45.76,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]": [
+    0.3531440522977836,
+    0.34564560618241075,
+    0.33351202495937043
+  ],
+  "[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"top\",\"theta\":0,\"psi\":0.26,\"depth\":1,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":6,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1},\"then\":{\"kind\":\"solid\",\"material\":3,\"thickness\":1,\"then\":{\"kind\":\"lambert\",\"r\":0.9}}}}]": [
+    0.4197631910149131,
+    0.4158810531531904,
+    0.3990131908503463
+  ]
+}

@@ -3,9 +3,11 @@ every solid->air and solid->gap boundary, specular; entry in the 19.47 deg camer
 through the outer surface counted; Lambert paper below z=0; implicit capture + roulette).
 Geometry = union of axis-aligned boxes painted in order on a rectilinear grid (exact for box geometry).
 Materials: 0 outside air (escape), 1 internal gap (cavity), >=2 solids."""
+
 import math, numpy as np, numba
 
-COSC = math.cos(math.radians(19.47)); SIN2 = 1 - COSC * COSC
+COSC = math.cos(math.radians(19.47))
+SIN2 = 1 - COSC * COSC
 
 
 class Geo:
@@ -29,8 +31,10 @@ class Geo:
         n = [len(e) - 1 for e in E]
         mat = np.zeros(n, np.int8)
         c = [0.5 * (e[1:] + e[:-1]) for e in E]
-        for (x0, x1, y0, y1, z0, z1, m) in self.boxes:
-            ix = (c[0] > x0) & (c[0] < x1); iy = (c[1] > y0) & (c[1] < y1); iz = (c[2] > z0) & (c[2] < z1)
+        for x0, x1, y0, y1, z0, z1, m in self.boxes:
+            ix = (c[0] > x0) & (c[0] < x1)
+            iy = (c[1] > y0) & (c[1] < y1)
+            iz = (c[2] > z0) & (c[2] < z1)
             mat[np.ix_(ix, iy, iz)] = m
         nm = max(n)
         EE = np.full((3, nm + 1), np.inf)
@@ -57,21 +61,35 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
     face (2*axis + 1 if the exit is towards +axis)."""
     np.random.seed(seed)
     nr = rects.shape[0]
-    esc = np.zeros((nr, nb, 6)); cnt = np.zeros((nr, nb)); lost = 0.0
-    p = np.zeros(3); d = np.zeros(3); idx = np.zeros(3, np.int64)
+    esc = np.zeros((nr, nb, 6))
+    cnt = np.zeros((nr, nb))
+    lost = 0.0
+    p = np.zeros(3)
+    d = np.zeros(3)
+    idx = np.zeros(3, np.int64)
     for r in range(nr):
-        ax = int(rects[r, 0]); sg = rects[r, 1]; cpl = rects[r, 2]
-        ua = int(rects[r, 3]); u0 = rects[r, 4]; u1 = rects[r, 5]
-        va = int(rects[r, 6]); v0 = rects[r, 7]; v1 = rects[r, 8]
+        ax = int(rects[r, 0])
+        sg = rects[r, 1]
+        cpl = rects[r, 2]
+        ua = int(rects[r, 3])
+        u0 = rects[r, 4]
+        u1 = rects[r, 5]
+        va = int(rects[r, 6])
+        v0 = rects[r, 7]
+        v1 = rects[r, 8]
         for it in range(N):
             fu = np.random.random()
             b = min(nb - 1, int(fu * nb))
             p[ua] = u0 + (u1 - u0) * fu
             p[va] = v0 + (v1 - v0) * np.random.random()
             p[ax] = cpl + sg * 1e-7
-            s2 = SIN2 * np.random.random(); c0 = math.sqrt(1 - s2); r0 = math.sqrt(s2)
+            s2 = SIN2 * np.random.random()
+            c0 = math.sqrt(1 - s2)
+            r0 = math.sqrt(s2)
             ph = 2 * math.pi * np.random.random()
-            d[ax] = sg * c0; d[ua] = r0 * math.cos(ph); d[va] = r0 * math.sin(ph)
+            d[ax] = sg * c0
+            d[ua] = r0 * math.cos(ph)
+            d[va] = r0 * math.sin(ph)
             for a in range(3):
                 idx[a] = _find(E[a], n[a] + 1, p[a])
             cnt[r, b] += 1
@@ -80,7 +98,8 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
             for step in range(2000000):
                 m = mat[idx[0], idx[1], idx[2]]
                 mt = mu[m]
-                tb = 1e30; ab = -1
+                tb = 1e30
+                ab = -1
                 for a in range(3):
                     if d[a] > 0:
                         t = (E[a, idx[a] + 1] - p[a]) / d[a]
@@ -89,7 +108,8 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
                     else:
                         t = 1e30
                     if t < tb:
-                        tb = t; ab = a
+                        tb = t
+                        ab = a
                 if tb < 0:
                     tb = 0.0
                 if mt * tb > tau:
@@ -103,8 +123,12 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
                         else:
                             w = 0.0
                             break
-                    ct = 2 * np.random.random() - 1; st = math.sqrt(1 - ct * ct); ph = 2 * math.pi * np.random.random()
-                    d[0] = st * math.cos(ph); d[1] = st * math.sin(ph); d[2] = ct
+                    ct = 2 * np.random.random() - 1
+                    st = math.sqrt(1 - ct * ct)
+                    ph = 2 * math.pi * np.random.random()
+                    d[0] = st * math.cos(ph)
+                    d[1] = st * math.sin(ph)
+                    d[2] = ct
                     tau = -math.log(1 - np.random.random())
                     continue
                 tau -= mt * tb
@@ -122,8 +146,12 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
                     elif ab == 2 and not up:
                         # paper under the base
                         if np.random.random() < rp:
-                            cc = math.sqrt(np.random.random()); ss = math.sqrt(1 - cc * cc); ph = 2 * math.pi * np.random.random()
-                            d[2] = cc; d[0] = ss * math.cos(ph); d[1] = ss * math.sin(ph)
+                            cc = math.sqrt(np.random.random())
+                            ss = math.sqrt(1 - cc * cc)
+                            ph = 2 * math.pi * np.random.random()
+                            d[2] = cc
+                            d[0] = ss * math.cos(ph)
+                            d[1] = ss * math.sin(ph)
                             continue
                         w = 0.0
                         break
@@ -131,7 +159,9 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
                         lost += w
                         w = 0.0
                         break
-                jj0 = idx[0]; jj1 = idx[1]; jj2 = idx[2]
+                jj0 = idx[0]
+                jj1 = idx[1]
+                jj2 = idx[2]
                 if ab == 0:
                     jj0 = ni
                 elif ab == 1:
@@ -159,7 +189,13 @@ def run(E, n, mat, per, mu, alb, ri, rp, rects, nb, N, seed):
 
 def lab(rgb):
     rgb = np.asarray(rgb, float)
-    M = np.array([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]])
+    M = np.array(
+        [
+            [0.4124564, 0.3575761, 0.1804375],
+            [0.2126729, 0.7151522, 0.0721750],
+            [0.0193339, 0.1191920, 0.9503041],
+        ]
+    )
     X = M @ rgb
     Wn = M @ np.ones(3)
     t = X / Wn
@@ -168,26 +204,54 @@ def lab(rgb):
 
 
 def de00(l1, l2):
-    L1, a1, b1 = l1; L2, a2, b2 = l2
-    C1 = math.hypot(a1, b1); C2 = math.hypot(a2, b2); Cb = (C1 + C2) / 2
-    G = 0.5 * (1 - math.sqrt(Cb ** 7 / (Cb ** 7 + 25 ** 7)))
+    L1, a1, b1 = l1
+    L2, a2, b2 = l2
+    C1 = math.hypot(a1, b1)
+    C2 = math.hypot(a2, b2)
+    Cb = (C1 + C2) / 2
+    G = 0.5 * (1 - math.sqrt(Cb**7 / (Cb**7 + 25**7)))
     a1p, a2p = (1 + G) * a1, (1 + G) * a2
     C1p, C2p = math.hypot(a1p, b1), math.hypot(a2p, b2)
-    h1 = math.degrees(math.atan2(b1, a1p)) % 360; h2 = math.degrees(math.atan2(b2, a2p)) % 360
-    dL = L2 - L1; dC = C2p - C1p
-    dh = 0 if C1p * C2p == 0 else (h2 - h1 if abs(h2 - h1) <= 180 else (h2 - h1 - 360 if h2 > h1 else h2 - h1 + 360))
+    h1 = math.degrees(math.atan2(b1, a1p)) % 360
+    h2 = math.degrees(math.atan2(b2, a2p)) % 360
+    dL = L2 - L1
+    dC = C2p - C1p
+    dh = (
+        0
+        if C1p * C2p == 0
+        else (
+            h2 - h1
+            if abs(h2 - h1) <= 180
+            else (h2 - h1 - 360 if h2 > h1 else h2 - h1 + 360)
+        )
+    )
     dH = 2 * math.sqrt(C1p * C2p) * math.sin(math.radians(dh / 2))
-    Lb = (L1 + L2) / 2; Cbp = (C1p + C2p) / 2
+    Lb = (L1 + L2) / 2
+    Cbp = (C1p + C2p) / 2
     if C1p * C2p == 0:
         hb = h1 + h2
     elif abs(h1 - h2) <= 180:
         hb = (h1 + h2) / 2
     else:
         hb = (h1 + h2 + 360) / 2 if h1 + h2 < 360 else (h1 + h2 - 360) / 2
-    T = 1 - 0.17 * math.cos(math.radians(hb - 30)) + 0.24 * math.cos(math.radians(2 * hb)) + 0.32 * math.cos(math.radians(3 * hb + 6)) - 0.2 * math.cos(math.radians(4 * hb - 63))
-    SL = 1 + 0.015 * (Lb - 50) ** 2 / math.sqrt(20 + (Lb - 50) ** 2); SC = 1 + 0.045 * Cbp; SH = 1 + 0.015 * Cbp * T
-    RT = -2 * math.sin(math.radians(60 * math.exp(-(((hb - 275) / 25) ** 2)))) * math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7))
-    return math.sqrt((dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH))
+    T = (
+        1
+        - 0.17 * math.cos(math.radians(hb - 30))
+        + 0.24 * math.cos(math.radians(2 * hb))
+        + 0.32 * math.cos(math.radians(3 * hb + 6))
+        - 0.2 * math.cos(math.radians(4 * hb - 63))
+    )
+    SL = 1 + 0.015 * (Lb - 50) ** 2 / math.sqrt(20 + (Lb - 50) ** 2)
+    SC = 1 + 0.045 * Cbp
+    SH = 1 + 0.015 * Cbp * T
+    RT = (
+        -2
+        * math.sin(math.radians(60 * math.exp(-(((hb - 275) / 25) ** 2))))
+        * math.sqrt(Cbp**7 / (Cbp**7 + 25**7))
+    )
+    return math.sqrt(
+        (dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH)
+    )
 
 
 def dE(r1, r2):

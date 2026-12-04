@@ -18,9 +18,9 @@
 Primary window: W pin, inset window, wall mid height (z 6-8); red channel; ratio = pin / W block of the same piece and height.
 
 | W pin beside C | 1D red ratio | 3D red ratio | midpoint |
-|---|---|---|---|
-| 1.1 mm | 1.000 | 0.558 | 0.779 |
-| 3 mm | 1.000 | 0.804 | 0.902 |
+| -------------- | ------------ | ------------ | -------- |
+| 1.1 mm         | 1.000        | 0.558        | 0.779    |
+| 3 mm           | 1.000        | 0.804        | 0.902    |
 
 Claims also tested (no pass/fail threshold, scored as measured): W pins of 3 mm beside M and Y read less dark than beside C; 6 and 12 mm pins approach 1.0; K pins (opaque) read like the K block; a 0.42 mm W skin over K vs over W core differ in the 3D prediction by the amount shown in the skin rows of piece B.
 
@@ -199,6 +199,6 @@ Each cell: 1D hex (ratio r g b) | 3D hex (ratio r g b). Linear RGB in prediction
 | TK block | centre6 | mid | 114.0-120.0 | #494A4C (0.078 0.079 0.084) | #545454 (0.103 0.103 0.102) |
 | TK block | centre6 | top | 114.0-120.0 | #454247 (0.074 0.066 0.074) | #535353 (0.106 0.104 0.101) |
 
-
 ---
+
 Note (Dec 3): the earlier 3MF of this print had flush_into_infill = 1 and 5% sparse infill in cores, pins and blocks. The 3MF files now have 100% per-part infill and no flushing, so they match the solid geometry assumed here. This file is superseded by predictions.md (solid single-filament units, one smaller piece, piece B dropped); the A1/A2 entries here are unchanged. No photo existed when the geometry changed.

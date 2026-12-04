@@ -49,4 +49,3 @@ Rows run left to right as seen from the front of the plate (lowest X first). Bla
 11. M+W 50/50
 12. Y+W 50/50
 13. W reference
-

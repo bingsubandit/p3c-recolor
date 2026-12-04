@@ -48,7 +48,7 @@ def hg(ux, uy, uz, gg):
 @numba.njit(cache=True)
 def nearest(x, z, ux, uz, P, w, tmax):
     """Nearest staircase facet along the ray within tmax: returns (t, kind) kind 1 riser, 2 tread, 0 none."""
-    if w == 0.0:   # vertical wall: the only facet is the plane x = 0 (fast path, identical result)
+    if w == 0.0:  # vertical wall: the only facet is the plane x = 0 (fast path, identical result)
         if ux != 0.0:
             t = -x / ux
             if t > 1e-12 and t <= tmax:
@@ -465,4 +465,3 @@ def call(case, N, seed):
         N,
         seed,
     )
-
