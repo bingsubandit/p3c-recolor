@@ -33,6 +33,11 @@ import {
 } from '../lib/calibration/swatch';
 import * as Sets from '../lib/sets';
 import {
+  LOW_CONTRAST_MESSAGE,
+  REQUIRE_PAPER_WHEN_LOW_CONTRAST,
+  setNeedsPaper,
+} from '../lib/calibration/referenceContrast';
+import {
   PHOTO_PROTOCOL,
   blackSlotReminder,
 } from '../lib/calibration/photoText';
@@ -108,6 +113,9 @@ export function CalibrationDialog({
         : plans.full;
   const rowLens = plan.rowLens;
   const reminder = blackSlotReminder(Sets.activeSet());
+  const needsPaper = REQUIRE_PAPER_WHEN_LOW_CONTRAST
+    ? setNeedsPaper(Sets.activeSet())
+    : false;
   // a swatch is several pieces, each photographed and marked on its own (local nub numbers, offset to global)
   const pieces = useMemo(() => splitPieces(plan), [plan]);
   const [wallBy, setWallBy] = useState<MeasuredNub[][]>([]);
@@ -393,6 +401,11 @@ export function CalibrationDialog({
             {swatch.dropped.length > 0 &&
               ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
             Fitting needs at least 10 measured nubs (references count).
+          </p>
+        )}
+        {needsPaper && (
+          <p className="note bad" data-testid="low-contrast-note">
+            {LOW_CONTRAST_MESSAGE}
           </p>
         )}
         {reminder.text && (

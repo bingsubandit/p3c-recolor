@@ -1,6 +1,7 @@
 // Calibration plate v3: constants, recipe selection and unit plan, and the 3mf build (port of
 // calplate_v3_make.py, generalised to any filament set by roles). CMYKW reproduces the legend's 20 units.
-import { hexToLab, linToHex } from '../../color';
+import { hexToLab, hexToLin, linToHex } from '../../color';
+import { chooseReferencePair } from '../referenceContrast';
 import {
   assignmentFor,
   getRoles,
@@ -241,8 +242,19 @@ export function selectRecipes(av: number[], roles: Roles): Selected {
   const cols = av.filter((s) => s !== dark && s !== white);
   // references: opaque dark if any, else the darkest filament (translucent as far as we know); white role, else lightest
   const byL = [...av].sort((a, b) => lightness(a) - lightness(b));
-  const refK = dark ?? byL[0];
-  const refW = white ?? byL[byL.length - 1];
+  // keep the lightness pick whenever it has enough linear-light contrast (a real black and white always
+  // does); otherwise the pair with the largest minimum per-channel contrast (referenceContrast.ts)
+  const defK = dark ?? byL[0];
+  const defW = white ?? byL[byL.length - 1];
+  const picked = chooseReferencePair(
+    av.map((s) => hexToLin(hexOf(s))),
+    av.indexOf(defK),
+    av.indexOf(defW),
+    dark !== undefined,
+    white !== undefined,
+  );
+  const refK = av[picked.k];
+  const refW = av[picked.w];
   const refTranslucent = dark === undefined;
   const cmykw =
     av.join() === '1,2,3,4,5' &&
