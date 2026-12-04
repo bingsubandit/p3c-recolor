@@ -1,0 +1,138 @@
+{
+  "source": {
+    "repo": "https://github.com/bambulab/BambuStudio",
+    "tag": "v02.09.02.62",
+    "commit": "23a33758933e712c6041e1f8f135f7d6b50004aa"
+  },
+  "generator": "tools/build_printer_catalogue.py",
+  "models": [
+    {
+      "name": "Bambu Lab X1 Carbon",
+      "modelId": "BL-P001",
+      "settingId": "GM001",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X1C",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "250"
+    },
+    {
+      "name": "Bambu Lab X1",
+      "modelId": "BL-P002",
+      "settingId": "GM003",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X1",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "250"
+    },
+    {
+      "name": "Bambu Lab X1E",
+      "modelId": "C13",
+      "settingId": "GM026",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X1C",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "250"
+    },
+    {
+      "name": "Bambu Lab P1P",
+      "modelId": "C11",
+      "settingId": "GM013",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P1P",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "250"
+    },
+    {
+      "name": "Bambu Lab P1S",
+      "modelId": "C12",
+      "settingId": "GM014",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P1S 0.4 nozzle",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "250"
+    },
+    {
+      "name": "Bambu Lab A1 mini",
+      "modelId": "N1",
+      "settingId": "GM020",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL A1M",
+      "printableArea": ["0x0", "180x0", "180x180", "0x180"],
+      "printableHeight": "180"
+    },
+    {
+      "name": "Bambu Lab A1",
+      "modelId": "N2S",
+      "settingId": "GM030",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL A1",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "256"
+    },
+    {
+      "name": "Bambu Lab H2D",
+      "modelId": "O1D",
+      "settingId": "GM033",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2D",
+      "printableArea": ["0x0", "350x0", "350x320", "0x320"],
+      "printableHeight": "325"
+    },
+    {
+      "name": "Bambu Lab H2D Pro",
+      "modelId": "O1E",
+      "settingId": "GM051",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2DP",
+      "printableArea": ["0x0", "350x0", "350x320", "0x320"],
+      "printableHeight": "325"
+    },
+    {
+      "name": "Bambu Lab H2S",
+      "modelId": "O1S",
+      "settingId": "GM037",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2S",
+      "printableArea": ["0x0", "340x0", "340x320", "0x320"],
+      "printableHeight": "340"
+    },
+    {
+      "name": "Bambu Lab P2S",
+      "modelId": "N7",
+      "settingId": "GM049",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P2S",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "256"
+    },
+    {
+      "name": "Bambu Lab H2C",
+      "modelId": "O1C2",
+      "settingId": "GM041",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2C",
+      "printableArea": ["0x0", "330x0", "330x320", "0x320"],
+      "printableHeight": "325"
+    },
+    {
+      "name": "Bambu Lab X2D",
+      "modelId": "N6",
+      "settingId": "GM045",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X2D 0.4 nozzle",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256 "],
+      "printableHeight": "261"
+    },
+    {
+      "name": "Bambu Lab A2L",
+      "modelId": "N9",
+      "settingId": "GM056",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL A2L 0.4 nozzle",
+      "printableArea": ["0x0", "330x0", "330x320", "0x320"],
+      "printableHeight": "325"
+    },
+    {
+      "name": "Bambu Lab H3C",
+      "modelId": "N10",
+      "settingId": "GM060",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H3C",
+      "printableArea": ["0x0", "330x0", "330x320", "0x320"],
+      "printableHeight": "325"
+    },
+    {
+      "name": "Bambu Lab P3C",
+      "modelId": "N11",
+      "settingId": "GM065",
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P3C",
+      "printableArea": ["0x0", "256x0", "256x256", "0x256"],
+      "printableHeight": "260"
+    }
+  ]
+}
