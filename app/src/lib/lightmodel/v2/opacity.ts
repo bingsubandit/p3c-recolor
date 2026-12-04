@@ -91,7 +91,10 @@ export const isOpaque = (m: ModelV2 | Model, f: number): boolean =>
 export function filamentOpaque(f: {
   td?: number;
   optics?: { mut: RGB; alb: RGB };
+  transparency?: { kind: 'clear' | 'tinted' };
 }): boolean {
   if (f.optics) return opticsHidingContrast(f.optics) < OPACITY_DE_MAX;
+  // declared see-through (clear or tinted): translucent whatever the TD (a missing TD is not "opaque")
+  if (f.transparency) return false;
   return !(f.td !== undefined && f.td > OPAQUE_TD_MAX);
 }

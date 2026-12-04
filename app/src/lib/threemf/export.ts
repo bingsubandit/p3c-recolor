@@ -16,7 +16,7 @@ import {
   type ProjectTemplate,
   type Settings,
 } from '../printers';
-import type { FilamentSet } from '../filaments';
+import { fallbackSlot, type FilamentSet } from '../filaments';
 
 export { TEMPLATE_APPLICATION };
 
@@ -338,8 +338,9 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     printer.physicalSlots,
     model.usedExtruders,
   );
-  // unmapped colors fall back to the white filament (any filament for sets without white)
-  const WHITE_SLOT = getRoles().white ?? 1;
+  // unmapped colors fall back to the white filament (else the first non-see-through filament)
+  const WHITE_SLOT =
+    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet());
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
   const gen = (z: JSZip) =>
     z.generateAsync({
