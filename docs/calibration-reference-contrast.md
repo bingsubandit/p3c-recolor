@@ -47,3 +47,7 @@ whose exposure is unknown without paper, so they cannot be put on a paper-white 
 
 - The contrast is relative to each channel's own white level. A very dark channel of the light reference
   (yellow's blue, about 0.02) still has little absolute signal; this rule does not catch it.
+
+## v3 paper path (implemented)
+
+When `referenceMode(plan, hexOf)` (`calibration/v3/paper.ts`) says 'paper' (K and W of the plan fail the absolute-contrast gate above), `measureV3(plan, photo, { reference: 'paper', anchor })` divides every reading by the white-paper reading at the same plate x (strip beside the piece, `V3Photo.paper`, read in cells, interpolated, end slope extended) and scales so the anchor reads its predicted value. The observation builder then gives those observations no pin pair (`ref: null`, the single-point fallback). With a usable pair the pin path is unchanged. Not built: the dialog that marks the strip, the choice of anchor and its predicted value (the model's job).

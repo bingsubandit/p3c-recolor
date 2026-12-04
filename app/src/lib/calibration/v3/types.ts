@@ -4,6 +4,7 @@ import type { ColorAssignment, Recipe } from '../../types';
 import type { ObsGeometry, RecipeRef } from '../../lightmodel/v2/types';
 import type { ImageLike, Pt } from '../measure';
 import type { QualityIssue } from '../photoQuality';
+import type { PaperNormalisation, PaperStrip } from './paper';
 
 export type V3 = [number, number, number];
 
@@ -166,6 +167,8 @@ export interface V3Photo {
   clicks: ClickPoint[];
   /** Linear RAW input: gamma is fixed at 1. */
   raw?: boolean;
+  /** White paper beside the piece (paper reference path, see paper.ts). */
+  paper?: PaperStrip;
 }
 
 export interface RawReading {
@@ -189,6 +192,8 @@ export interface MeasuredV3 {
   features: FeatureBox[];
   issues: QualityIssue[];
   raw?: boolean;
+  /** Set when the readings were divided by the paper beside the piece (paper.ts); the pin pair is then not used. */
+  normalisation?: PaperNormalisation;
 }
 
 export interface ObsReference {

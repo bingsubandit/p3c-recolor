@@ -391,6 +391,14 @@ class Builder {
     unit: number,
     warnings: string[],
   ): ObservationV2['ref'] {
+    // paper path: the readings are already corrected by the paper, there is no pin pair (single-point fallback)
+    const piece = this.plan.units[unit].piece;
+    if (
+      listOf(this.photos[photo]).some(
+        (m) => m.piece === piece && m.normalisation,
+      )
+    )
+      return null;
     const pf = PIN_OF[feature]!;
     const get = (colour: 'K' | 'W') =>
       pinReference(

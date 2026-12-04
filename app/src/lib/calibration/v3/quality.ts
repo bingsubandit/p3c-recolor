@@ -267,7 +267,8 @@ export function qualityV3(
       continue;
     const px = quadPixels(photo.image, projectQuad(cam, f.corners3d));
     if (px.n < 8) continue;
-    const dec = (v: number) => (photo.raw ? v / 255 : srgbToLinear(v / 255));
+    const dec = (v: number) =>
+      photo.raw && !px.linear ? v / 255 : srgbToLinear(v / 255);
     const ratio =
       dec(lumPercentile(px, 0.9)) / Math.max(1e-6, dec(p30Level(px)));
     worst = Math.max(worst, ratio);
