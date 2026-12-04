@@ -3,6 +3,7 @@
 import { fitCamera, projectQuad } from './camera';
 import { layoutBoxes } from './layout';
 import { adjacentPins, pinPlace, piecePins, type PinColour } from './pins';
+import { paperNormalise, readPaperStrip, type PaperAnchor } from './paper';
 import { qualityV3 } from './quality';
 import { quadPixels, statOf } from './sample';
 import type {
@@ -32,6 +33,12 @@ export function measureV3(
      * 'dlt': the free 11-parameter camera, for cropped photos.
      */
     camera?: 'pinhole' | 'dlt';
+    /**
+     * 'pair' (default): raw readings, the pins are the references. 'paper': readings are divided by the paper beside
+     * the piece (photo.paper, required) and scaled so the anchor reads its predicted value (see paper.ts).
+     */
+    reference?: 'pair' | 'paper';
+    anchor?: PaperAnchor;
   } = {},
 ): MeasuredV3 {
   const camera = fitCamera(
@@ -61,7 +68,7 @@ export function measureV3(
     };
   });
   const issues = qualityV3(plan, photo, camera, features, readings);
-  return {
+  const measured: MeasuredV3 = {
     piece: photo.piece,
     camera,
     readings,
@@ -69,6 +76,16 @@ export function measureV3(
     issues,
     raw: photo.raw,
   };
+  if (opts.reference !== 'paper') return measured;
+  if (!photo.paper)
+    throw new Error(
+      'Mark the white paper beside the piece: these filaments have no usable black and white reference.',
+    );
+  return paperNormalise(
+    measured,
+    readPaperStrip(photo.image, photo.paper, camera),
+    opts.anchor,
+  );
 }
 
 /**
