@@ -1,6 +1,9 @@
 // Shared contract between the 3mf library (src/lib/threemf/) and the app/optimizer.
 // Do not change without telling the lead.
 
+/** See LoadedModel.groupKinds. */
+export type GroupKind = 'part' | 'paint';
+
 /** A painted model loaded from a Bambu/Orca 3mf. */
 export interface LoadedModel {
   /** Flattened render geometry in world mm (build transforms applied). Each triangle has 3 vertices (non-indexed). */
@@ -11,6 +14,10 @@ export interface LoadedModel {
   sourcePalette: string[];
   /** Which source extruders actually appear on the model (after resolving state 0 to part/object extruder). Sorted ascending. */
   usedExtruders: number[];
+  /** Part id per render triangle (one id per emitted mesh instance; paint sub-triangles share their parent's id). Optional: absent for generated models. */
+  partIds?: Uint32Array; // length = triCount
+  /** Per used source extruder: 'part' = every triangle of it lies in a closed (watertight, consistently oriented) mesh part that carries no face paint, so it can be printed through its volume; 'paint' = surface colour only (face painting, textured import, open meshes). Absent = treat every extruder as 'paint'. */
+  groupKinds?: Record<number, GroupKind>;
   /** Opaque handle the exporter needs (raw zip, parsed XML, etc). */
   raw: unknown;
 }

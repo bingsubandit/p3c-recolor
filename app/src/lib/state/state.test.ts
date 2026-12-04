@@ -55,6 +55,42 @@ const full = (): SessionState => ({
   project: project(),
 });
 
+describe('session v1 -> v2 (transparency)', () => {
+  const v1 = { v: 1, prefs: { panelWidth: 400 }, project: project() };
+  it('upgrades a stored v1 session; groups stay opaque', () => {
+    const s = parseSession(JSON.parse(JSON.stringify(v1)));
+    expect(s.v).toBe(SESSION_VERSION);
+    expect(SESSION_VERSION).toBe(2);
+    expect(s.project!.palette.transparency).toBeUndefined();
+    expect(s.project!.palette.recipes).toEqual(project().palette.recipes);
+    expect(s.prefs.panelWidth).toBe(400);
+  });
+  it('round-trips transparency and sanitises bad entries', () => {
+    const p = project();
+    const good = {
+      kind: 'tinted',
+      tintHex: '#112233',
+      attenuationMm: 2,
+      thicknessMm: 'auto',
+      background: 'white',
+    };
+    const raw = {
+      v: 2,
+      prefs: {},
+      project: {
+        ...p,
+        palette: {
+          ...p.palette,
+          transparency: { 1: good, 2: { kind: 'glass' }, 9: { kind: 'clear' } },
+        },
+      },
+    };
+    const s = parseSession(JSON.parse(JSON.stringify(raw)));
+    expect(s.project!.palette.transparency).toEqual({ 1: good });
+    expect(parseSession(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+});
+
 describe('migrate', () => {
   const migs = {
     1: (o: Record<string, unknown>) => ({ ...o, b: 'added-in-2' }),

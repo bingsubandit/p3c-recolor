@@ -25,9 +25,19 @@ version fields and upgrade paths).
 (`null` = automatic).
 
 `project` (one loaded model, removed with it): `name`, `palette` (targets, recipes, locks, merges, threshold,
-cap), `params`, `tex` (textured conversion settings), `hidden` (group ids hidden in the viewer), `active`
+cap, optional `transparency` per extruder, v2), `params`, `tex` (textured conversion settings), `hidden` (group ids hidden in the viewer), `active`
 (sticky-highlighted row). The model itself is not in the JSON: its file bytes live in IndexedDB and are
 parsed again on restore, so the JSON stays small and the loaders remain the single source of geometry.
+
+## Versions
+
+- v1: first schema.
+- v2: `palette.transparency?: Record<extruder, Transparency>` (kind clear / tinted, tintHex, attenuationMm,
+  thicknessMm, background). Absent = opaque. Only 'part' groups (`LoadedModel.groupKinds`: every triangle in a
+  closed, unpainted mesh part) may have it; `setTransparency` in `palette.ts` returns a typed `{ ok: false,
+  reason }` for paint groups. Input only for now: optics, optimiser, preview and export ignore it. The v1 to v2
+  migration is the identity (v1 sessions are all opaque); stored entries for unknown extruders or with a bad
+  kind are dropped on read.
 
 ## Rules
 

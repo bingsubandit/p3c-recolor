@@ -8,7 +8,7 @@
 // (see KEYS); they are not part of this envelope. Docs: docs/state.md.
 import type { OptimizerParams } from '../optimizer';
 import { DEFAULT_PARAMS } from '../optimizer';
-import type { PaletteState } from '../palette';
+import type { PaletteState, Transparency } from '../palette';
 import type { Recipe } from '../types';
 import { migrate, type Migrations } from './migrate';
 import {
@@ -20,7 +20,7 @@ import {
   lsWriteJSON,
 } from './storage';
 
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 2;
 export const PANEL_MIN = 280;
 export const PANEL_MAX = 720;
 export const PANEL_DEFAULT = 380;
@@ -65,8 +65,11 @@ export const emptySession = (): SessionState => ({
   project: null,
 });
 
-/** Upgrades by the version they start from (none yet: v1 is the first schema). */
-export const SESSION_MIGRATIONS: Migrations = {};
+/**
+ * Upgrades by the version they start from. v1 -> v2: palettes may carry `transparency` per extruder; v1 had
+ * none, so nothing to rewrite (every group stays opaque).
+ */
+export const SESSION_MIGRATIONS: Migrations = { 1: (old) => ({ ...old }) };
 
 // ---- sanitising: anything read back is untrusted ----------------------------------------------------
 
@@ -97,6 +100,23 @@ function cleanRecipe(x: unknown): Recipe | null {
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+const BACKGROUNDS = ['white', 'black', 'backlit', 'scene'] as const;
+
+function cleanTransparency(x: unknown): Transparency | null {
+  if (!isObj(x) || (x.kind !== 'clear' && x.kind !== 'tinted')) return null;
+  const t: Transparency = { kind: x.kind };
+  if (typeof x.tintHex === 'string' && HEX.test(x.tintHex))
+    t.tintHex = x.tintHex;
+  if (isNum(x.attenuationMm) && x.attenuationMm > 0)
+    t.attenuationMm = x.attenuationMm;
+  if (x.thicknessMm === 'auto') t.thicknessMm = 'auto';
+  else if (isNum(x.thicknessMm) && x.thicknessMm > 0)
+    t.thicknessMm = x.thicknessMm;
+  const bg = BACKGROUNDS.find((b) => b === x.background);
+  if (bg) t.background = bg;
+  return t;
+}
+
 export function cleanPalette(x: unknown): PaletteState | null {
   if (!isObj(x) || !isObj(x.targets)) return null;
   const targets: Record<number, string> = {};
@@ -119,9 +139,16 @@ export function cleanPalette(x: unknown): PaletteState | null {
           Number.isInteger(l[1]),
       )
     : [];
+  const transparency: Record<number, Transparency> = {};
+  if (isObj(x.transparency))
+    for (const [k, v] of Object.entries(x.transparency)) {
+      const t = cleanTransparency(v);
+      if (t && Number.isInteger(+k) && +k in targets) transparency[+k] = t;
+    }
   return {
     targets,
     recipes,
+    ...(Object.keys(transparency).length ? { transparency } : {}),
     locked: intList(x.locked),
     threshold: isNum(x.threshold) ? Math.max(0, x.threshold) : 0,
     links,
