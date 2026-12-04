@@ -4,7 +4,14 @@ import {
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
 
-export function PhotoIssues({ issues }: { issues: QualityIssue[] }) {
+export function PhotoIssues({
+  issues,
+  labelOffset = 0,
+}: {
+  issues: QualityIssue[];
+  /** added to the nub numbers shown (a piece of a larger plan) */
+  labelOffset?: number;
+}) {
   if (!issues.length) return null;
   return (
     <div className="quality" role="group" aria-label="Photo quality">
@@ -30,7 +37,7 @@ export function PhotoIssues({ issues }: { issues: QualityIssue[] }) {
                 {' '}
                 <span className="affected">
                   Affected: nub{i.nubs.length > 1 ? 's' : ''}{' '}
-                  {i.nubs.map((n) => n + 1).join(', ')}.
+                  {i.nubs.map((n) => n + 1 + labelOffset).join(', ')}.
                 </span>
               </>
             )}

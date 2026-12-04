@@ -270,7 +270,7 @@ function Adjust({ recipe }: { recipe: Recipe }) {
         <label
           className="sw"
           style={{ background: linToHex(lin) }}
-          title="Pick the color you actually see on the printed strip"
+          title="Pick the color you actually see on the printed swatch"
         >
           <input
             type="color"
