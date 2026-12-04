@@ -1,0 +1,4 @@
+scurve | -0.4 | norm white | seed 21 | input dE00 med 4.74 p90 6.56 | pred dE00 wall med 4.30 p90 7.85 top med 4.30 p90 8.78 | max|dlogMut| 1.37 max|dAlb| 0.262 [1088s]
+scurve | -0.2 | norm white | seed 21 | input dE00 med 2.30 p90 3.14 | pred dE00 wall med 2.43 p90 7.60 top med 2.29 p90 8.90 | max|dlogMut| 1.04 max|dAlb| 0.216 [1635s]
+scurve | 0.2 | norm white | seed 21 | input dE00 med 2.14 p90 2.90 | pred dE00 wall med 2.60 p90 4.44 top med 4.44 p90 7.58 | max|dlogMut| 0.78 max|dAlb| 0.297 [2175s]
+scurve | 0.4 | norm white | seed 21 | input dE00 med 4.20 p90 5.59 | pred dE00 wall med 3.68 p90 7.10 top med 3.60 p90 7.37 | max|dlogMut| 1.96 max|dAlb| 0.864 [2645s]

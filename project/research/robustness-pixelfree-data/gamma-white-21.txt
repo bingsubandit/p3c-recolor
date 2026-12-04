@@ -1,0 +1,4 @@
+gamma | 0.85 | norm white | seed 21 | input dE00 med 3.58 p90 4.83 | pred dE00 wall med 3.71 p90 10.76 top med 3.99 p90 10.63 | max|dlogMut| 1.37 max|dAlb| 0.257 [920s]
+gamma | 0.92 | norm white | seed 21 | input dE00 med 1.81 p90 2.44 | pred dE00 wall med 2.14 p90 7.40 top med 1.85 p90 7.44 | max|dlogMut| 1.04 max|dAlb| 0.213 [1372s]
+gamma | 1.08 | norm white | seed 21 | input dE00 med 1.70 p90 2.18 | pred dE00 wall med 1.39 p90 3.12 top med 1.48 p90 3.24 | max|dlogMut| 0.75 max|dAlb| 0.282 [1797s]
+gamma | 1.15 | norm white | seed 21 | input dE00 med 3.05 p90 3.91 | pred dE00 wall med 2.66 p90 5.39 top med 3.61 p90 6.16 | max|dlogMut| 0.51 max|dAlb| 0.163 [2220s]

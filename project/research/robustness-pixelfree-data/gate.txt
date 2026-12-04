@@ -1,0 +1,14 @@
+observations: 28
+[525s] ref fit seed 11 done
+refit(seed 11) vs shipped model_cone.json: pred dE00 (wall | top): med 3.38 p90 6.13 | med 3.57 p90 6.33
+seed 21 vs ref seed: med 6.46 p90 9.74 | med 6.62 p90 13.64; vs shipped: med 3.31 p90 5.51 | med 3.98 p90 7.67
+seed 22 vs ref seed: med 2.68 p90 5.57 | med 3.30 p90 7.85; vs shipped: med 4.08 p90 5.94 | med 4.33 p90 7.22
+seed 23 vs ref seed: med 6.37 p90 10.24 | med 6.54 p90 11.60; vs shipped: med 4.18 p90 8.09 | med 4.20 p90 7.48
+seed 24 vs ref seed: med 5.88 p90 9.56 | med 4.70 p90 9.48; vs shipped: med 2.78 p90 5.31 | med 3.73 p90 5.63
+seed 25 vs ref seed: med 2.66 p90 6.06 | med 4.99 p90 10.85; vs shipped: med 3.57 p90 6.46 | med 4.78 p90 8.44
+optics, refit(ref seed) vs shipped: dlogMut / dAlb per filament (C M Y K W), channels r g b
+  F0 dlogMut 0.000 -0.075 -0.069  dAlb -0.056 -0.017 -0.001
+  F1 dlogMut -0.511 0.190 -0.692  dAlb -0.024 0.017 -0.072
+  F2 dlogMut -0.464 0.583 0.000  dAlb -0.000 0.005 0.007
+  F3 dlogMut -0.316 -0.176 0.000  dAlb -0.004 0.030 -0.002
+  F4 dlogMut -0.258 -0.189 -0.112  dAlb 0.001 0.000 -0.000
