@@ -22,6 +22,10 @@ import {
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
 import type { CalPlan } from '../lib/calibration/print';
+import {
+  supportsDisplayP3Canvas,
+  type PhotoColorSpace,
+} from '../lib/calibration/photoDecode';
 import { PhotoIssues } from './PhotoIssues';
 import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
@@ -55,13 +59,20 @@ async function loadShot(file: File, rows: number): Promise<Photo> {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * s);
   canvas.height = Math.round(bmp.height * s);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  // Display P3 canvas where supported, so saturated colours of a P3 photo are not clipped to sRGB
+  const colorSpace: PhotoColorSpace = supportsDisplayP3Canvas()
+    ? 'display-p3'
+    : 'srgb';
+  const ctx = canvas.getContext('2d', {
+    willReadFrequently: true,
+    colorSpace,
+  })!;
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = ctx.getImageData(0, 0, canvas.width, canvas.height, { colorSpace });
   return {
     name: file.name,
-    image: { width: d.width, height: d.height, data: d.data },
+    image: { width: d.width, height: d.height, data: d.data, colorSpace },
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),
   };
@@ -106,6 +117,8 @@ export interface PhotoMarkerProps {
   emptyText?: string;
   /** accessible name of the canvas */
   canvasLabel?: string;
+  /** added to the nub numbers shown (a piece of a larger plan numbers its nubs from its first one) */
+  labelOffset?: number;
 }
 
 export function PhotoMarker({
@@ -117,6 +130,7 @@ export function PhotoMarker({
   chooseLabel = 'Choose photo',
   emptyText = 'No photo yet.',
   canvasLabel,
+  labelOffset = 0,
 }: PhotoMarkerProps) {
   const rowLens = plan.rowLens;
   const rowIdx = useMemo(
@@ -221,13 +235,13 @@ export function PhotoMarker({
           draw(b.colour, end ? '#ff2d55' : '#ffd60a');
           ctx.fillStyle = '#000';
           ctx.fillText(
-            String(rowIdx[r][i] + 1),
+            String(rowIdx[r][i] + 1 + labelOffset),
             b.colour.cx - b.colour.halfW,
             b.colour.cy - b.colour.halfH - 3 * u,
           );
           ctx.fillStyle = '#ffd60a';
           ctx.fillText(
-            String(rowIdx[r][i] + 1),
+            String(rowIdx[r][i] + 1 + labelOffset),
             b.colour.cx - b.colour.halfW - u,
             b.colour.cy - b.colour.halfH - 4 * u,
           );
@@ -236,19 +250,19 @@ export function PhotoMarker({
         ctx.strokeRect(p.x - halfW, p.y - halfH, 2 * halfW, 2 * halfH);
         ctx.fillStyle = '#000';
         ctx.fillText(
-          String(rowIdx[r][i] + 1),
+          String(rowIdx[r][i] + 1 + labelOffset),
           p.x - halfW,
           p.y - halfH - 3 * u,
         );
         ctx.fillStyle = '#ffd60a';
         ctx.fillText(
-          String(rowIdx[r][i] + 1),
+          String(rowIdx[r][i] + 1 + labelOffset),
           p.x - halfW - u,
           p.y - halfH - 4 * u,
         );
       });
     });
-  }, [photo, rowIdx, kind, markerZ]);
+  }, [photo, rowIdx, kind, markerZ, labelOffset]);
 
   const toImage = (e: React.PointerEvent): Pt => {
     const c = cvs.current!;
@@ -343,7 +357,8 @@ export function PhotoMarker({
     }
   };
 
-  const lastOf = (r: number) => rowIdx[r][rowIdx[r].length - 1] + 1;
+  const lastOf = (r: number) =>
+    rowIdx[r][rowIdx[r].length - 1] + 1 + labelOffset;
   const target =
     kind === 'cone'
       ? 'the middle of the camera-facing slope of the cone of'
@@ -356,7 +371,7 @@ export function PhotoMarker({
       ? 'Click the white paper.'
       : `Click ${target} nub ${
           expected.kind === 'first'
-            ? rowIdx[expected.row][0] + 1
+            ? rowIdx[expected.row][0] + 1 + labelOffset
             : lastOf(expected.row)
         } (the ${expected.kind} of row ${expected.row + 1}).`;
   const pickLabel = (p: Pick) =>
@@ -410,7 +425,7 @@ export function PhotoMarker({
             onPointerUp={onUp}
             onPointerCancel={onUp}
           />
-          <PhotoIssues issues={issues} />
+          <PhotoIssues issues={issues} labelOffset={labelOffset} />
           {photo.rows.map((m, r) => {
             const res = measures[r];
             const ok = res && typeof res !== 'string';
@@ -439,7 +454,7 @@ export function PhotoMarker({
                     .filter((n) => n.warning)
                     .map((n) => (
                       <div key={n.index} className="note bad" role="alert">
-                        Nub {n.index + 1}: {n.warning}
+                        Nub {n.index + 1 + labelOffset}: {n.warning}
                       </div>
                     ))}
                 {plan.refs[r].black !== undefined && (

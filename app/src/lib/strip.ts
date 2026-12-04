@@ -96,6 +96,46 @@ export interface StripBands {
   wState: number;
 }
 
+/** One separately printed base of a strip plan: consecutive rows on their own plate. */
+export interface StripPiece {
+  firstRow: number;
+  rows: number;
+  /** center of the piece's base on the plate, mm */
+  cx: number;
+  cy: number;
+  width: number;
+  depth: number;
+}
+
+/** Gap between pieces on the bed, mm. */
+export const PIECE_GAP = 6;
+/** Pieces of at most this many mm (x and y): close-up photos, see docs/bambu-studio-notes.md. */
+export const MAX_PIECE_MM = 130;
+/** Most nubs per row on a piece no wider than maxWidth mm. */
+export const nubsPerRow = (maxWidth: number): number =>
+  Math.max(
+    1,
+    Math.floor(
+      (maxWidth - STRIP.nubDiameter - POST_SPACE - 2 * STRIP.margin) /
+        STRIP.pitch,
+    ) + 1,
+  );
+
+/** The pieces of a plan (one piece with every row when the plan has none). */
+export const piecesOf = (
+  plan: Pick<StripPlan, 'pieces' | 'rows' | 'width' | 'depth'>,
+): StripPiece[] =>
+  plan.pieces ?? [
+    {
+      firstRow: 0,
+      rows: plan.rows,
+      cx: 0,
+      cy: 0,
+      width: plan.width,
+      depth: plan.depth,
+    },
+  ];
+
 export interface StripPlan {
   /** Height of the vertical wall of every nub, mm (default STRIP.wallHeight). */
   wallHeight?: number;
@@ -108,6 +148,11 @@ export interface StripPlan {
   depth: number;
   /** Nubs per row; row 0 is the back (highest) row, the last row is in front. */
   rowLens: number[];
+  /**
+   * Separate bases (pieces), each a few consecutive rows with its own plinths, backdrop and posts; absent:
+   * one piece holding every row. Row numbers stay global; width / depth are those of the whole layout.
+   */
+  pieces?: StripPiece[];
   /** Filament slot of the base / plinth (black, or the darkest available). */
   baseSlot: number;
   /**
@@ -119,36 +164,71 @@ export interface StripPlan {
   assignments: ColorAssignment[];
 }
 
-/** Grid positions (plate-centered) for rows of the given lengths; rows are left aligned on one column grid. */
+/**
+ * Grid positions (plate-centered) for rows of the given lengths; rows are left aligned on one column grid.
+ * With rowsPerPiece the rows are split into pieces of that many rows, each its own base laid out like a
+ * plate (centered, z restarting), the pieces stacked in y with PIECE_GAP between them.
+ */
 export function layoutRows(
   rowLens: number[],
   wallHeight: number = STRIP.wallHeight,
+  rowsPerPiece?: number,
 ) {
   const tier = tierStep(wallHeight);
-  const rows = rowLens.length;
-  const cols = Math.max(1, ...rowLens);
+  const nPieces = rowsPerPiece ? Math.ceil(rowLens.length / rowsPerPiece) : 1;
+  const per = rowsPerPiece ?? Math.max(1, rowLens.length);
+  const pieces: StripPiece[] = [];
+  for (let k = 0; k < nPieces; k++) {
+    const lens = rowLens.slice(k * per, (k + 1) * per);
+    const cols = Math.max(1, ...lens);
+    pieces.push({
+      firstRow: k * per,
+      rows: lens.length,
+      cx: 0,
+      cy: 0,
+      width:
+        (cols - 1) * STRIP.pitch +
+        STRIP.nubDiameter +
+        POST_SPACE +
+        2 * STRIP.margin,
+      depth:
+        (lens.length - 1) * STRIP.rowPitch +
+        STRIP.nubDiameter +
+        2 * STRIP.margin,
+    });
+  }
+  const total =
+    pieces.reduce((a, p) => a + p.depth, 0) + PIECE_GAP * (nPieces - 1);
+  let top = total / 2; // pieces from the +y edge downwards
+  for (const p of pieces) {
+    p.cy = top - p.depth / 2;
+    top -= p.depth + PIECE_GAP;
+  }
   const pos: { row: number; col: number; x: number; y: number; z0: number }[] =
     [];
   rowLens.forEach((len, row) => {
+    const pc = pieces[Math.floor(row / per)];
+    const local = row - pc.firstRow;
+    const cols = Math.max(
+      1,
+      ...rowLens.slice(pc.firstRow, pc.firstRow + pc.rows),
+    );
     for (let col = 0; col < len; col++)
       pos.push({
         row,
         col,
-        x: (col - (cols - 1) / 2) * STRIP.pitch + POST_SPACE / 2,
-        y: ((rows - 1) / 2 - row) * STRIP.rowPitch,
-        z0: STRIP.baseThickness + (rows - 1 - row) * tier,
+        x: pc.cx + (col - (cols - 1) / 2) * STRIP.pitch + POST_SPACE / 2,
+        y: pc.cy + ((pc.rows - 1) / 2 - local) * STRIP.rowPitch,
+        z0: STRIP.baseThickness + (pc.rows - 1 - local) * tier,
       });
   });
   return {
     pos,
-    cols,
-    rows,
-    width:
-      (cols - 1) * STRIP.pitch +
-      STRIP.nubDiameter +
-      POST_SPACE +
-      2 * STRIP.margin,
-    depth: (rows - 1) * STRIP.rowPitch + STRIP.nubDiameter + 2 * STRIP.margin,
+    cols: Math.max(1, ...rowLens),
+    rows: rowLens.length,
+    pieces,
+    width: Math.max(...pieces.map((p) => p.width)),
+    depth: total,
   };
 }
 
@@ -437,62 +517,68 @@ export interface StripBox {
 export function stripBoxes(plan: StripPlan): StripBox[] {
   const out: StripBox[] = [];
   const bt = STRIP.baseThickness,
-    r = STRIP.nubDiameter / 2,
-    hw = plan.width / 2,
-    hd = plan.depth / 2;
-  out.push({
-    kind: 'base',
-    index: -1,
-    x0: -hw,
-    x1: hw,
-    y0: -hd,
-    y1: hd,
-    z0: 0,
-    z1: bt,
-  });
-  for (let row = 0; row < plan.rows; row++) {
-    const mine = plan.nubs.filter((n) => n.row === row);
-    if (!mine.length) continue;
-    const y = mine[0].y,
-      z0 = mine[0].z0;
-    if (row < plan.rows - 1)
+    r = STRIP.nubDiameter / 2;
+  for (const pc of piecesOf(plan)) {
+    const hw = pc.width / 2,
+      hd = pc.depth / 2,
+      last = pc.firstRow + pc.rows - 1;
+    out.push({
+      kind: 'base',
+      index: -1,
+      x0: pc.cx - hw,
+      x1: pc.cx + hw,
+      y0: pc.cy - hd,
+      y1: pc.cy + hd,
+      z0: 0,
+      z1: bt,
+    });
+    for (let row = pc.firstRow; row <= last; row++) {
+      const mine = plan.nubs.filter((n) => n.row === row);
+      if (!mine.length) continue;
+      const y = mine[0].y,
+        z0 = mine[0].z0;
+      if (row < last)
+        out.push({
+          kind: 'plinth',
+          index: -1,
+          x0: pc.cx - hw + 1.5,
+          x1: pc.cx + hw - 1.5,
+          y0: y - r - STRIP.ledge,
+          // touches the next (higher) plinth, or ends inside the plate edge for the top row
+          y1:
+            row === pc.firstRow
+              ? y + r + STRIP.margin - 1.5
+              : y + r + STRIP.plinthGap,
+          z0: bt,
+          z1: z0,
+        });
+      if (row === pc.firstRow) {
+        // backdrop: as tall as the back row's cone tips, standing on the back row's plinth
+        const y0 = y + r + STRIP.backdropGap;
+        out.push({
+          kind: 'backdrop',
+          index: -1,
+          x0: pc.cx - hw + 1.5,
+          x1: pc.cx + hw - 1.5,
+          y0,
+          y1: y0 + STRIP.backdropThickness,
+          z0,
+          z1: z0 + wallOf(plan) + STRIP.coneHeight,
+        });
+      }
+      if (plan.endMarkers === false) continue;
+      const left = Math.min(...mine.map((n) => n.x)) - r - STRIP.postGap;
       out.push({
-        kind: 'plinth',
+        kind: 'post',
         index: -1,
-        x0: -hw + 1.5,
-        x1: hw - 1.5,
-        y0: y - r - STRIP.ledge,
-        // touches the next (higher) plinth, or ends inside the plate edge for the top row
-        y1: row === 0 ? y + r + STRIP.margin - 1.5 : y + r + STRIP.plinthGap,
-        z0: bt,
-        z1: z0,
-      });
-    if (row === 0) {
-      // backdrop: as tall as the back row's cone tips, standing on the back row's plinth
-      const y0 = y + r + STRIP.backdropGap;
-      out.push({
-        kind: 'backdrop',
-        index: -1,
-        x0: -hw + 1.5,
-        x1: hw - 1.5,
-        y0,
-        y1: y0 + STRIP.backdropThickness,
+        x0: left - STRIP.postWidth,
+        x1: left,
+        y0: y - r,
+        y1: y + r,
         z0,
-        z1: z0 + wallOf(plan) + STRIP.coneHeight,
+        z1: z0 + wallOf(plan),
       });
     }
-    if (plan.endMarkers === false) continue;
-    const left = Math.min(...mine.map((n) => n.x)) - r - STRIP.postGap;
-    out.push({
-      kind: 'post',
-      index: -1,
-      x0: left - STRIP.postWidth,
-      x1: left,
-      y0: y - r,
-      y1: y + r,
-      z0,
-      z1: z0 + wallOf(plan),
-    });
   }
   for (const n of plan.nubs)
     out.push({
@@ -558,8 +644,12 @@ export function buildStripMesh(
     if (b.kind === 'base')
       prismXY(
         s,
-        roundedRect(plan.width, plan.depth, STRIP.cornerRadius).map(([x, y]) =>
-          [x + bx, y + by] as [number, number],
+        roundedRect(b.x1 - b.x0, b.y1 - b.y0, STRIP.cornerRadius).map(
+          ([x, y]) =>
+            [x + bx + (b.x0 + b.x1) / 2, y + by + (b.y0 + b.y1) / 2] as [
+              number,
+              number,
+            ],
         ),
         b.z0,
         b.z1,

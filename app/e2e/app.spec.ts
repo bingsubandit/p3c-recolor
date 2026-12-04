@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,13 @@ async function exportAndUnzip(page: Page) {
     page.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }).click(),
   ]);
   const path = await download.path();
+  // standing rule: every exported 3MF passes tools/check_3mf.py
+  const out = execFileSync(
+    'python3',
+    [join(FIX, '..', '..', '..', '..', 'tools', 'check_3mf.py'), path],
+    { encoding: 'utf8' },
+  );
+  expect(out).toMatch(/OK/);
   const zip = await JSZip.loadAsync(readFileSync(path));
   return { name: download.suggestedFilename(), zip };
 }
@@ -99,6 +107,22 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
     await zip.file('Metadata/project_settings.config')!.async('string'),
   );
   expect(cfg.filament_colour.length).toBeGreaterThanOrEqual(5);
+  expect(errs).toEqual([]);
+});
+
+test('swatch dialog shows the paper rule and the opaque-black slot reminder', async ({ page }) => {
+  const errs = watchErrors(page);
+  await page.goto('/');
+  await upload(page, ['painted_cube.3mf']);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page
+    .getByRole('button', { name: /Photograph a printed swatch/ })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Calibrate' });
+  await expect(dialog.getByTestId('black-slot-reminder')).toContainText(
+    'Put an opaque black in slot 4',
+  );
+  await expect(dialog).toContainText('white paper must be in the frame');
   expect(errs).toEqual([]);
 });
 

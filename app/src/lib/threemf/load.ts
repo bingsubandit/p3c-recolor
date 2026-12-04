@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { LoadedModel, LoadFn } from '../types';
+import type { GroupKind, LoadedModel, LoadFn } from '../types';
 import { decodePaint, expandPaint, type PaintNode, type Vec3 } from './paint';
 
 /** Handle stored in LoadedModel.raw and consumed by export.ts. */
@@ -9,7 +9,7 @@ export interface RawModel {
   nSource: number;
 }
 
-interface Mesh {
+export interface Mesh {
   verts: Float64Array; // xyz
   tris: Int32Array; // 3 per triangle
   paint: (string | undefined)[];
@@ -185,6 +185,57 @@ export function parseModelSettings(
   return out;
 }
 
+/**
+ * True when the mesh is a closed solid: after welding coincident vertices every edge is used by exactly two
+ * triangles, once in each direction (so also consistently oriented). Degenerate or empty meshes are open.
+ */
+export function isClosedMesh(mesh: Mesh): boolean {
+  const hit = closedCache.get(mesh);
+  if (hit !== undefined) return hit;
+  const r = closedMeshUncached(mesh);
+  closedCache.set(mesh, r);
+  return r;
+}
+const closedCache = new WeakMap<Mesh, boolean>();
+function closedMeshUncached(mesh: Mesh): boolean {
+  const nt = mesh.tris.length / 3;
+  if (nt < 4) return false;
+  const weld = new Map<string, number>();
+  const nv = mesh.verts.length / 3;
+  const id = new Int32Array(nv);
+  const q = (x: number) => Math.round(x * 1e4);
+  for (let i = 0; i < nv; i++) {
+    const k = `${q(mesh.verts[i * 3])},${q(mesh.verts[i * 3 + 1])},${q(mesh.verts[i * 3 + 2])}`;
+    let w = weld.get(k);
+    if (w === undefined) {
+      w = weld.size;
+      weld.set(k, w);
+    }
+    id[i] = w;
+  }
+  // net[min*N+max] = +1 for the forward direction, -1 for the reverse; count tracks the uses.
+  const net = new Map<number, number>();
+  const cnt = new Map<number, number>();
+  const N = weld.size + 1;
+  for (let t = 0; t < nt; t++) {
+    const v = [
+      id[mesh.tris[t * 3]],
+      id[mesh.tris[t * 3 + 1]],
+      id[mesh.tris[t * 3 + 2]],
+    ];
+    if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) return false;
+    for (let k = 0; k < 3; k++) {
+      const a = v[k],
+        b = v[(k + 1) % 3];
+      const key = Math.min(a, b) * N + Math.max(a, b);
+      net.set(key, (net.get(key) ?? 0) + (a < b ? 1 : -1));
+      cnt.set(key, (cnt.get(key) ?? 0) + 1);
+    }
+  }
+  for (const [key, c] of cnt) if (c !== 2 || net.get(key) !== 0) return false;
+  return true;
+}
+
 const DEFAULT_PALETTE = ['#0086D6', '#EC008C', '#F4EE2A', '#000000', '#FFFFFF'];
 
 function normPath(p: string): string {
@@ -237,10 +288,16 @@ export const load: LoadFn = async (bytes) => {
   let cap = 1 << 20;
   let pos = new Float32Array(cap * 9);
   let st = new Uint16Array(cap);
+  let pid = new Uint32Array(cap);
   let n = 0;
+  let curPart = 0;
+  let nextPart = 0;
+  // extruder -> false once any triangle of it is not from a closed, unpainted mesh
+  const solid = new Map<number, boolean>();
   const used = new Set<number>();
   const treeCache = new Map<string, PaintNode>();
 
+  let curSolid = false;
   const push = (a: Vec3, b: Vec3, c: Vec3, s: number) => {
     if (n === cap) {
       cap *= 2;
@@ -250,6 +307,9 @@ export const load: LoadFn = async (bytes) => {
       const ns = new Uint16Array(cap);
       ns.set(st);
       st = ns;
+      const nq = new Uint32Array(cap);
+      nq.set(pid);
+      pid = nq;
     }
     const o = n * 9;
     pos[o] = a[0];
@@ -261,8 +321,11 @@ export const load: LoadFn = async (bytes) => {
     pos[o + 6] = c[0];
     pos[o + 7] = c[1];
     pos[o + 8] = c[2];
+    pid[n] = curPart;
     st[n++] = s;
     used.add(s);
+    if (!curSolid) solid.set(s, false);
+    else if (!solid.has(s)) solid.set(s, true);
   };
 
   const emitMesh = (mesh: Mesh, m: number[], ext: number) => {
@@ -271,6 +334,8 @@ export const load: LoadFn = async (bytes) => {
       m[1] * (m[3] * m[8] - m[5] * m[6]) +
       m[2] * (m[3] * m[7] - m[4] * m[6]);
     const flip = det < 0;
+    curPart = nextPart++;
+    curSolid = !mesh.paint.some(Boolean) && isClosedMesh(mesh);
     const nv = mesh.verts.length / 3;
     const wv = new Float64Array(nv * 3);
     for (let i = 0; i < nv; i++) {
@@ -341,9 +406,14 @@ export const load: LoadFn = async (bytes) => {
     await emitObject(root, item.objectId, item.m, s?.objExtruder ?? 1, s, 0);
   }
 
+  const groupKinds: Record<number, GroupKind> = {};
+  for (const e of used) groupKinds[e] = solid.get(e) ? 'part' : 'paint';
+
   return {
     positions: pos.slice(0, n * 9),
     states: st.slice(0, n),
+    partIds: pid.slice(0, n),
+    groupKinds,
     sourcePalette,
     usedExtruders: [...used].sort((a, b) => a - b),
     raw: { zip, nSource: sourcePalette.length } satisfies RawModel,
