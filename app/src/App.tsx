@@ -156,6 +156,8 @@ export default function App() {
     [fset, calActive, tableEpoch],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
+  // narrow screens show one of the two side columns at a time
+  const [tab, setTab] = useState<'colors' | 'setup'>('colors');
   // transparency preview: the light-model optics (calibrated ones when there are any, else the cheap
   // TD/hex estimate; never the Monte Carlo fallback of currentModel()), on by default when a filament
   // of the set is clearly see-through; the user's choice overrides that
@@ -594,7 +596,45 @@ export default function App() {
           </div>
         )}
       </header>
-      <main style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}>
+      <main
+        data-tab={tab}
+        style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
+      >
+        <div className="tabs" role="tablist" aria-label="Side panels">
+          <button
+            role="tab"
+            aria-selected={tab === 'colors'}
+            className={tab === 'colors' ? 'on' : ''}
+            onClick={() => setTab('colors')}
+          >
+            {model ? 'Colors' : 'Start'}
+          </button>
+          <button
+            role="tab"
+            aria-selected={tab === 'setup'}
+            className={tab === 'setup' ? 'on' : ''}
+            onClick={() => setTab('setup')}
+          >
+            Printer
+          </button>
+        </div>
+        <aside className="left">
+          <PrinterSetup />
+          <Section
+            title="Calibration"
+            defaultOpen={!model}
+            aside={calActive ? 'custom' : undefined}
+          >
+            <button className="ghost" onClick={() => setShowCal(true)}>
+              Calibrate for my filaments…
+            </button>
+            <p className="note">
+              First-time setup: print a plate of reference mixes, photograph it,
+              and refit the color model to your filaments. Existing colors keep
+              their recipes; use "Re-optimize all" to apply the new table.
+            </p>
+          </Section>
+        </aside>
         <section className="stage">
           {model ? (
             <>
@@ -689,9 +729,8 @@ export default function App() {
           onChange={(w) => setPanelWidth(clampPanel(w))}
           onReset={() => setPanelWidth(PANEL_DEFAULT)}
         />
-        <aside>
+        <aside className="right">
           {error && <div className="error">{error}</div>}
-          {!model && <PrinterSetup />}
           {model ? (
             <>
               <Section
@@ -748,80 +787,6 @@ export default function App() {
                   hides a color in the viewer; the lock keeps Re-optimize away
                   from it.
                 </p>
-              </Section>
-              <Section
-                title="Merge and limit"
-                defaultOpen
-                aside={
-                  pal.threshold > 0 || pal.cap !== null ? 'active' : undefined
-                }
-              >
-                <div className="controls">
-                  <label>
-                    Merge colors closer than ΔE:{' '}
-                    <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
-                    <input
-                      type="range"
-                      min={0}
-                      max={20}
-                      step={0.5}
-                      value={pal.threshold}
-                      aria-label="Merge colors closer than ΔE"
-                      onChange={(e) =>
-                        apply({ ...pal, threshold: +e.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Max mixed filaments
-                    <span className="inline">
-                      <input
-                        type="number"
-                        min={0}
-                        max={MAX_CAP}
-                        step={1}
-                        placeholder="no cap"
-                        value={pal.cap ?? ''}
-                        aria-label="Max mixed filaments"
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          apply({
-                            ...pal,
-                            cap:
-                              v === ''
-                                ? null
-                                : Math.max(
-                                    0,
-                                    Math.min(MAX_CAP, Math.floor(+v)),
-                                  ),
-                          });
-                        }}
-                      />
-                      {pal.cap !== null && (
-                        <button
-                          className="ghost small"
-                          onClick={() => apply({ ...pal, cap: null })}
-                        >
-                          No cap
-                        </button>
-                      )}
-                    </span>
-                  </label>
-                  {summary && (
-                    <p className="note cost">
-                      {summary.mixedCount} mixed filament
-                      {summary.mixedCount === 1 ? '' : 's'}
-                      {pal.cap !== null && summary.mixedCount > pal.cap
-                        ? ` (over the cap of ${pal.cap}; locked or hand-picked colors)`
-                        : ''}
-                      . Total area-weighted ΔE00:{' '}
-                      <b>{summary.cost.toFixed(2)}</b>
-                      {summary.cost - summary.uncappedCost > 0.005 && (
-                        <> (best possible {summary.uncappedCost.toFixed(2)})</>
-                      )}
-                    </p>
-                  )}
-                </div>
               </Section>
               {source && (
                 <Section title="Textured model" defaultOpen>
@@ -928,6 +893,81 @@ export default function App() {
                       }
                     />
                   </label>
+                  <details className="advanced">
+                    <summary>
+                      Advanced
+                      {(pal.threshold > 0 || pal.cap !== null) && (
+                        <span className="aside"> (in use)</span>
+                      )}
+                    </summary>
+                    <label>
+                      Merge colors closer than ΔE:{' '}
+                      <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
+                      <input
+                        type="range"
+                        min={0}
+                        max={20}
+                        step={0.5}
+                        value={pal.threshold}
+                        aria-label="Merge colors closer than ΔE"
+                        onChange={(e) =>
+                          apply({ ...pal, threshold: +e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Max mixed filaments
+                      <span className="inline">
+                        <input
+                          type="number"
+                          min={0}
+                          max={MAX_CAP}
+                          step={1}
+                          placeholder="no cap"
+                          value={pal.cap ?? ''}
+                          aria-label="Max mixed filaments"
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            apply({
+                              ...pal,
+                              cap:
+                                v === ''
+                                  ? null
+                                  : Math.max(
+                                      0,
+                                      Math.min(MAX_CAP, Math.floor(+v)),
+                                    ),
+                            });
+                          }}
+                        />
+                        {pal.cap !== null && (
+                          <button
+                            className="ghost small"
+                            onClick={() => apply({ ...pal, cap: null })}
+                          >
+                            No cap
+                          </button>
+                        )}
+                      </span>
+                    </label>
+                    {summary && (
+                      <p className="note cost">
+                        {summary.mixedCount} mixed filament
+                        {summary.mixedCount === 1 ? '' : 's'}
+                        {pal.cap !== null && summary.mixedCount > pal.cap
+                          ? ` (over the cap of ${pal.cap}; locked or hand-picked colors)`
+                          : ''}
+                        . Total area-weighted ΔE00:{' '}
+                        <b>{summary.cost.toFixed(2)}</b>
+                        {summary.cost - summary.uncappedCost > 0.005 && (
+                          <>
+                            {' '}
+                            (best possible {summary.uncappedCost.toFixed(2)})
+                          </>
+                        )}
+                      </p>
+                    )}
+                  </details>
                   <div className="actions">
                     <button onClick={reoptimizeAll}>Re-optimize all</button>
                     <button
@@ -1008,21 +1048,6 @@ export default function App() {
                   }}
                 />
               </Section>
-              <PrinterSetup />
-              <Section
-                title="Calibration"
-                aside={calActive ? 'custom' : undefined}
-              >
-                <button className="ghost" onClick={() => setShowCal(true)}>
-                  Calibrate for my filaments…
-                </button>
-                <p className="note">
-                  First-time setup: print a plate of reference mixes, photograph
-                  it, and refit the color model to your filaments. Existing
-                  colors keep their recipes; use "Re-optimize all" to apply the
-                  new table.
-                </p>
-              </Section>
               <SwatchPrint
                 swatch={stale ? null : swatch}
                 name={name}
@@ -1037,11 +1062,6 @@ export default function App() {
                 : fset.filaments.map((f) => f.name).join(', ')}{' '}
               filaments.
             </p>
-          )}
-          {!model && (
-            <button className="ghost" onClick={() => setShowCal(true)}>
-              Calibrate for my filaments…
-            </button>
           )}
         </aside>
       </main>

@@ -733,3 +733,150 @@ header button.primary {
     padding: 6px 10px;
   }
 }
+
+/* stage 2: three columns (printer | viewer | colors) */
+main {
+  grid-template-columns: 300px 1fr 6px var(--panel-w, 380px);
+}
+aside.left {
+  border-right: 1px solid #e4e2dc;
+}
+.tabs {
+  display: none;
+}
+details.advanced {
+  margin-bottom: 12px;
+}
+details.advanced > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #2f5d62;
+  margin-bottom: 8px;
+}
+@media (max-width: 1100px) {
+  main {
+    grid-template-columns: 260px 1fr 6px var(--panel-w, 340px);
+  }
+}
+
+/* narrow screens: viewer on top (50vh), side columns as tabs, Export sticky at the bottom */
+@media (max-width: 899px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  .stage {
+    order: 1;
+    height: 50vh;
+    min-height: 280px;
+    flex: none;
+  }
+  .splitter {
+    display: none;
+  }
+  .tabs {
+    order: 2;
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px 0;
+    background: #fff;
+    border-bottom: 1px solid #e4e2dc;
+  }
+  .tabs button {
+    flex: 1;
+    background: transparent;
+    color: #555;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    padding: 10px;
+    font-size: 14px;
+  }
+  .tabs button.on {
+    color: #2f5d62;
+    border-bottom-color: #2f5d62;
+    font-weight: 600;
+  }
+  aside {
+    overflow: visible;
+    border: 0;
+  }
+  aside.left {
+    order: 3;
+  }
+  aside.right {
+    order: 4;
+  }
+  main[data-tab="colors"] aside.left,
+  main[data-tab="setup"] aside.right {
+    display: none;
+  }
+  .toggle {
+    right: 12px;
+    flex-wrap: wrap;
+  }
+  .toggle button {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .toggle .tpick {
+    flex-basis: 100%;
+    padding: 6px 8px 4px;
+  }
+  .drop {
+    inset: 12px;
+    padding: 12px;
+    text-align: center;
+  }
+  .drop .big {
+    font-size: 16px;
+  }
+  .iconbtn {
+    width: 40px;
+    height: 40px;
+  }
+  header .exportbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    padding: 10px 12px;
+    background: #fff;
+    border-top: 1px solid #e4e2dc;
+    box-shadow: 0 -2px 8px #0001;
+  }
+  header .exportbar button.primary {
+    padding: 12px 10px;
+  }
+  footer {
+    padding-bottom: 84px;
+  }
+}
+
+@media (max-width: 899px) {
+  .trust > button {
+    white-space: normal;
+    text-overflow: clip;
+    text-align: left;
+    line-height: 1.25;
+    padding: 5px 12px;
+  }
+}
+@media (max-width: 899px) {
+  /* the popover spans the header instead of hanging off the chip (it ran off the right edge) */
+  .trust {
+    position: static;
+  }
+  .trust .pop {
+    left: 12px;
+    right: 12px;
+    top: 100%;
+    width: auto;
+    margin-top: 4px;
+  }
+}
