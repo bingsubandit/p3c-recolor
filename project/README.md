@@ -11,8 +11,9 @@ Files imported on Dec 3 2026 from the old shared project-files folder, so the re
 - `calibration/`: plates (banded, v3 draft with pre-registered predictions), top-down wedge, translucent black tests, `generators/`, `wedge-results/`.
 - `test-prints/`: earlier P3C test prints (.3mf) with their legends.
 - `measurements/overlays/`: photo overlay images for the ledger (the ledger itself is `data/measurements/`).
-- `prototypes/`: early Python model and test-print generators (hard-coded paths were rewritten to `project/...`; run from the repo root).
-- `screens/`, `site/ui-2026-12-03/`: screenshots.
+- `prototypes/`: early Python model and test-print generators (hard-coded paths were rewritten to `project/...`; run from the repo root). Dead ones were removed on Dec 4, see `cleanup-2026-12-04.md`.
+- `site/`: UI screenshots by date.
+- `cleanup-2026-12-04.md`: list of deleted files and how to restore them.
 - `sudsy-bugs/`: minimal repros of sudsy bugs.
 
 ## Already in the repo (repo copy is the source of truth)
