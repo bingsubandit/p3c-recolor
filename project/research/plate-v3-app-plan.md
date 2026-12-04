@@ -1104,3 +1104,7 @@ Each agent:
 - runs `npm test`, `npm run test:mc` (their area) and `tsc -b`;
 - does not edit files owned by another workstream, except at the seams listed under "Edit";
 - states in the PR which acceptance tests were added and their runtime.
+
+## Note (Dec 4): plate v3 geometry
+
+Maia chose geometry A' (W pins 6 mm, K pins 3 mm, 8 units per piece, 16 recipes); see `project/research/plate-v3-unit-design.md`, "Decision of Dec 4". Workstreams that touch the plate generator or the plate fit (pin layout, piece length, recipe list, skin-over-W sigma) take these values; the confirmatory re-score precedes any print.
