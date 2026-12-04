@@ -85,22 +85,7 @@ def main():
         r1, r3 = d1[:7], d3[:7]
         near = "3D" if np.mean(r3) < np.mean(r1) else "1D"
         o.append(
-            "| %s %s | %.2f | %s | %.1f +- %.1f | %.1f +- %.1f | %.1f / %.1f | %s |"
-            % (
-                k,
-                sp,
-                PRED.get(k, 0.14 if sp == "centre3" and "12" in k else 1.77),
-                " ".join("%.1f/%.1f" % (a, b) for a, b in zip(d1, d3)) + " |",
-                np.mean(r1),
-                np.std(r1, ddof=1),
-                np.mean(r3),
-                np.std(r3, ddof=1),
-                np.mean(d1[7:]),
-                np.mean(d3[7:]),
-                near,
-            )
-            if False
-            else "| %s %s | %s | %s | %.1f +- %.1f | %.1f +- %.1f | %.1f / %.1f | %s |"
+            "| %s %s | %s | %s | %.1f +- %.1f | %.1f +- %.1f | %.1f / %.1f | %s |"
             % (
                 k,
                 sp,
