@@ -102,6 +102,22 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   expect(errs).toEqual([]);
 });
 
+test('swatch dialog shows the paper rule and the opaque-black slot reminder', async ({ page }) => {
+  const errs = watchErrors(page);
+  await page.goto('/');
+  await upload(page, ['painted_cube.3mf']);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page
+    .getByRole('button', { name: /Photograph a printed swatch/ })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Calibrate' });
+  await expect(dialog.getByTestId('black-slot-reminder')).toContainText(
+    'Put an opaque black in slot 4',
+  );
+  await expect(dialog).toContainText('white paper must be in the frame');
+  expect(errs).toEqual([]);
+});
+
 for (const [kind, files] of Object.entries(TEXTURED)) {
   test(`textured ${kind}: clusters shown and export works`, async ({ page }) => {
     const errs = watchErrors(page);

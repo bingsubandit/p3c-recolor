@@ -20,6 +20,7 @@ import {
 } from '../lib/optimizer';
 import {
   buildCalibrationPrint,
+  splitPieces,
   calibrationLegendMarkdown,
   planCalibration,
 } from '../lib/calibration/print';
@@ -30,6 +31,10 @@ import {
   type SwatchPlan,
 } from '../lib/calibration/swatch';
 import * as Sets from '../lib/sets';
+import {
+  PHOTO_PROTOCOL,
+  blackSlotReminder,
+} from '../lib/calibration/photoText';
 import { CalibrationStatus } from './CalibrationStatus';
 import { PhotoMarker } from './PhotoMarker';
 import {
@@ -101,12 +106,44 @@ export function CalibrationDialog({
         ? plans.quick
         : plans.full;
   const rowLens = plan.rowLens;
-  const [measured, setMeasured] = useState<MeasuredNub[]>([]);
-  const [roofMeasured, setRoofMeasured] = useState<MeasuredNub[]>([]);
+  const reminder = blackSlotReminder(Sets.activeSet());
+  // a swatch is several pieces, each photographed and marked on its own (local nub numbers, offset to global)
+  const pieces = useMemo(() => splitPieces(plan), [plan]);
+  const [wallBy, setWallBy] = useState<MeasuredNub[][]>([]);
+  const [roofBy, setRoofBy] = useState<MeasuredNub[][]>([]);
+  const [wallIssuesBy, setWallIssuesBy] = useState<QualityIssue[][]>([]);
+  const [roofIssuesBy, setRoofIssuesBy] = useState<QualityIssue[][]>([]);
+  const globalMeasured = (by: MeasuredNub[][]) =>
+    pieces.flatMap((pc, k) =>
+      (by[k] ?? []).map((m) => ({ ...m, index: m.index + pc.offset })),
+    );
+  const globalIssues = (by: QualityIssue[][]) =>
+    pieces.flatMap((pc, k) =>
+      (by[k] ?? []).map((i) => ({
+        ...i,
+        nubs: i.nubs.map((n) => n + pc.offset),
+      })),
+    );
+  const setAt =
+    <T,>(set: (f: (a: T[]) => T[]) => void, k: number) =>
+    (v: T) =>
+      set((a) => {
+        const b = a.slice();
+        b[k] = v;
+        return b;
+      });
+  const measured = useMemo(() => globalMeasured(wallBy), [wallBy, pieces]);
+  const roofMeasured = useMemo(() => globalMeasured(roofBy), [roofBy, pieces]);
+  const wallIssues = useMemo(
+    () => globalIssues(wallIssuesBy),
+    [wallIssuesBy, pieces],
+  );
+  const roofIssues = useMemo(
+    () => globalIssues(roofIssuesBy),
+    [roofIssuesBy, pieces],
+  );
   const [roofFit, setRoofFit] = useState<RoofFit | null>(null);
   // photo quality: a blocking issue stops fitting until the user overrides it for exactly these issues
-  const [wallIssues, setWallIssues] = useState<QualityIssue[]>([]);
-  const [roofIssues, setRoofIssues] = useState<QualityIssue[]>([]);
   const [overrideKey, setOverrideKey] = useState('');
   const blockKey = [wallIssues, roofIssues]
     .map((l) =>
@@ -347,12 +384,22 @@ export function CalibrationDialog({
         {swatch && (
           <p className="note">
             {swatch.entries.length} mixes from your palette, plus black and
-            white references in every row, on a {plan.width.toFixed(0)} x{' '}
-            {plan.depth.toFixed(0)} mm plate. Photograph it below; the measured
-            colors are compared with the predictions and can refine the model.
+            white references in every row, on {pieces.length} separate piece
+            {pieces.length === 1 ? '' : 's'} (each at most 130 mm, own base and
+            own references; {plan.width.toFixed(0)} x {plan.depth.toFixed(0)} mm
+            in all). Photograph each piece below; the measured colors are
+            compared with the predictions and can refine the model.
             {swatch.dropped.length > 0 &&
               ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
             Fitting needs at least 10 measured nubs (references count).
+          </p>
+        )}
+        {reminder.text && (
+          <p
+            className={reminder.translucent ? 'note bad' : 'note'}
+            data-testid="black-slot-reminder"
+          >
+            {reminder.text}
           </p>
         )}
         <div
@@ -414,6 +461,13 @@ export function CalibrationDialog({
           </p>
         )}
         {!swatch && (
+          <p className="note" data-testid="legacy-plate-note">
+            This first-time plate is the legacy plate: one wide plate (
+            {plan.width.toFixed(0)} mm) that does not follow the 130 mm piece
+            rule. Plate v3, split into small pieces, will replace it.
+          </p>
+        )}
+        {!swatch && (
           <label>
             <input
               type="checkbox"
@@ -442,27 +496,40 @@ export function CalibrationDialog({
 
         <h4>2. Photograph and mark</h4>
         <p className="note">
-          Take ONE photo of the whole plate from the front and a little above
-          (about 10-20 degrees), so every row is fully visible. Turn Live Photo
-          and filters off, use even light and avoid direct sun glare on the
-          nubs; an unprocessed JPEG is best. Keep the light above the camera
+          {pieces.length > 1
+            ? 'Take ONE photo per piece (each piece has its own base and its own black and white references), '
+            : 'Take ONE photo of the whole plate '}
+          from the front and a little above (about 10-20 degrees), so every row
+          is fully visible. {PHOTO_PROTOCOL} Keep the light above the camera
           (low light in front casts the front cones onto the back row) and shoot
-          straight on, not from the side. A white paper in frame is optional: it
-          is only used if a reference nub turns out unusable. Then click the
-          first and last nub of row 1 (the back row on the full plate), then the
-          first and last nub of row 2 if there is one; the rows may sit at
-          different heights.{' '}
+          straight on, not from the side. Then click the first and last nub of
+          row 1 (the back row), then the first and last nub of row 2 if there is
+          one; the rows may sit at different heights.{' '}
           {plan.bands &&
             'Click the middle of the color wall (above the white band, below the cone); the black, white and color sample boxes are drawn from there and can be dragged. A nub whose white band is shadowed or whose black band is glared is flagged and uses the row references.'}
         </p>
-        <PhotoMarker
-          key={`wall-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
-          kind="wall"
-          plan={plan}
-          bases={bases}
-          onMeasured={setMeasured}
-          onQuality={setWallIssues}
-        />
+        {pieces.map((pc, k) => (
+          <div key={`wall-${k}`}>
+            {pieces.length > 1 && (
+              <h5>
+                Piece {k + 1} of {pieces.length}: nubs {pc.offset + 1} to{' '}
+                {pc.offset + pc.plan.nubs.length}
+              </h5>
+            )}
+            <PhotoMarker
+              key={`wall-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
+              kind="wall"
+              plan={pc.plan}
+              bases={bases}
+              labelOffset={pc.offset}
+              onMeasured={setAt(setWallBy, k)}
+              onQuality={setAt(setWallIssuesBy, k)}
+              canvasLabel={
+                pieces.length > 1 ? `Photo of piece ${k + 1}` : undefined
+              }
+            />
+          </div>
+        ))}
         <h4>Roofs (optional): photograph from 45 degrees</h4>
         <p className="note">
           Every nub has a 45 degree cone on top. A second photo taken from about
@@ -474,17 +541,31 @@ export function CalibrationDialog({
           the main fit; the roof weight is fitted afterwards, or on its own with
           the button below.
         </p>
-        <PhotoMarker
-          key={`roof-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
-          kind="cone"
-          plan={plan}
-          bases={bases}
-          onMeasured={setRoofMeasured}
-          onQuality={setRoofIssues}
-          chooseLabel="Choose 45 degree photo"
-          emptyText="No roof photo (optional)."
-          canvasLabel="Roof photo"
-        />
+        {pieces.map((pc, k) => (
+          <div key={`roof-${k}`}>
+            {pieces.length > 1 && (
+              <h5>
+                Piece {k + 1} of {pieces.length}
+              </h5>
+            )}
+            <PhotoMarker
+              key={`roof-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
+              kind="cone"
+              plan={pc.plan}
+              bases={bases}
+              labelOffset={pc.offset}
+              onMeasured={setAt(setRoofBy, k)}
+              onQuality={setAt(setRoofIssuesBy, k)}
+              chooseLabel="Choose 45 degree photo"
+              emptyText="No roof photo (optional)."
+              canvasLabel={
+                pieces.length > 1
+                  ? `Roof photo of piece ${k + 1}`
+                  : 'Roof photo'
+              }
+            />
+          </div>
+        ))}
         <div className="actions wrap">
           <button
             className="ghost"

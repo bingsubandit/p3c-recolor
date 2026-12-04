@@ -20,12 +20,16 @@ import {
   buildStripFromPlan,
   wallOf,
   layoutRows,
+  nubsPerRow,
+  piecesOf,
   type StripNub,
   type StripPlan,
   type StripResult,
 } from '../strip';
 import { planSlots } from '../threemf/export';
 import { getActivePrinter } from '../printers';
+import { activeSet } from '../sets';
+import { PHOTO_PROTOCOL, blackSlotReminder } from './photoText';
 import type { Recipe } from '../types';
 
 // Slot roles of the CMYKW interior list (the built-in set): C, M, Y colored, K black, W white.
@@ -160,6 +164,9 @@ function interior(available: number[], noBlack = false): Item[] {
 export const CAL_PER_ROW = STRIP.perRow;
 /** Most rows of nubs on a plate (the back row is the highest; more rows would not fit one photo). */
 export const CAL_MAX_ROWS = 4;
+/** Rows on one piece of a piece-split plate (both rows fit one photo), and most pieces on a plate. */
+export const CAL_PIECE_ROWS = 2;
+export const CAL_MAX_PIECES = 4;
 export const ALL_FILAMENTS = [1, 2, 3, 4, 5];
 
 /** Slots of the active filament set (1..n). */
@@ -302,6 +309,25 @@ export interface PlanOptions {
    * interior holds just the recipes containing them (see newFilamentsInterior). References stay.
    */
   only?: number[];
+  /**
+   * Split the plate into separate pieces (own base, plinths, backdrop, own K and W references in every row)
+   * no wider than this many mm, CAL_PIECE_ROWS rows each, up to CAL_MAX_PIECES pieces. Absent: the legacy
+   * single plate (13 nubs per row, up to CAL_MAX_ROWS rows).
+   */
+  maxPieceWidth?: number;
+}
+
+/** Nubs per row and most rows of a plan made with these options. */
+export function plateShape(maxPieceWidth?: number): {
+  perRow: number;
+  maxRows: number;
+} {
+  return maxPieceWidth
+    ? {
+        perRow: Math.min(CAL_PER_ROW, nubsPerRow(maxPieceWidth)),
+        maxRows: CAL_PIECE_ROWS * CAL_MAX_PIECES,
+      }
+    : { perRow: CAL_PER_ROW, maxRows: CAL_MAX_ROWS };
 }
 
 export function planCalibration(
@@ -350,9 +376,10 @@ export function planCalibration(
   const hasK = kSlot !== undefined && opts.blackRef !== false,
     hasW = wSlot !== undefined;
   // nubs between the references of one row; more rows (up to CAL_MAX_ROWS) when the list does not fit two
-  const partCap = Math.max(1, CAL_PER_ROW - (hasK ? 1 : 0) - (hasW ? 1 : 0));
+  const shape = plateShape(opts.maxPieceWidth);
+  const partCap = Math.max(1, shape.perRow - (hasK ? 1 : 0) - (hasW ? 1 : 0));
   const nRows = Math.min(
-    CAL_MAX_ROWS,
+    shape.maxRows,
     Math.max(
       opts.quick || (opts.only && inner.length <= partCap) ? 1 : 2,
       Math.ceil(inner.length / partCap),
@@ -382,7 +409,11 @@ export function planCalibration(
   const n = items.length;
   const banded = opts.bands !== false && hasK && hasW;
   const wallHeight = banded ? STRIP.bandedWallHeight : STRIP.wallHeight;
-  const lay = layoutRows(rowLens, wallHeight);
+  const lay = layoutRows(
+    rowLens,
+    wallHeight,
+    opts.maxPieceWidth ? CAL_PIECE_ROWS : undefined,
+  );
   const baseSlot = darkest(av, kSlot);
   const asg = items.map((it, i) => assignmentFor(i + 1, it.recipe));
   asg.push(assignmentFor(n + 1, rec([baseSlot], [1]))); // base plate / plinth
@@ -414,6 +445,7 @@ export function planCalibration(
     cols: lay.cols,
     rows: lay.rows,
     rowLens,
+    ...(opts.maxPieceWidth ? { pieces: lay.pieces } : {}),
     perRow: lay.cols,
     available: av,
     refs,
@@ -437,6 +469,50 @@ export function planCalibration(
   };
 }
 
+/** One piece of a plan as a plan of its own (local nub indices and rows), for one photo. */
+export interface PlanPiece {
+  plan: CalPlan;
+  /** global nub index = local index + offset */
+  offset: number;
+}
+
+/**
+ * The plan split by piece: one entry per piece, each a complete plan (own rows, refs, K and W references)
+ * to photograph and mark on its own. A plan without pieces is returned as is (offset 0).
+ */
+export function splitPieces(plan: CalPlan): PlanPiece[] {
+  const pcs = piecesOf(plan);
+  if (!plan.pieces || pcs.length < 2) return [{ plan, offset: 0 }];
+  return pcs.map((pc) => {
+    const rows = [...Array(pc.rows).keys()].map((i) => pc.firstRow + i);
+    const nubs = plan.nubs.filter((n) => rows.includes(n.row));
+    const offset = nubs[0].index;
+    const rowOff = pc.firstRow;
+    return {
+      offset,
+      plan: {
+        ...plan,
+        nubs: nubs.map((n) => ({
+          ...n,
+          index: n.index - offset,
+          row: n.row - rowOff,
+        })),
+        rows: pc.rows,
+        rowLens: plan.rowLens.slice(rowOff, rowOff + pc.rows),
+        refs: plan.refs.slice(rowOff, rowOff + pc.rows).map((r) => ({
+          black: r.black === undefined ? undefined : r.black - offset,
+          white: r.white === undefined ? undefined : r.white - offset,
+        })),
+        pieces: undefined,
+        width: pc.width,
+        depth: pc.depth,
+        cols: Math.max(1, ...plan.rowLens.slice(rowOff, rowOff + pc.rows)),
+        perRow: Math.max(1, ...plan.rowLens.slice(rowOff, rowOff + pc.rows)),
+      },
+    };
+  });
+}
+
 export const buildCalibrationPrint = (
   plan: CalPlan = planCalibration(),
 ): Promise<StripResult> => buildStripFromPlan(plan);
@@ -447,12 +523,15 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
   const kName = kNub ? slotName(kNub.recipe.slots[0]) : 'Black';
   const wName = wNub ? slotName(wNub.recipe.slots[0]) : 'White';
   const banded = !!plan.bands;
+  const pieces = piecesOf(plan);
   const lines = [
     `# ${getActivePrinter().builtin ? 'P3C' : getActivePrinter().name} first-time calibration print`,
     '',
-    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${wallOf(plan)} mm vertical wall and a 45 degree cone on top${banded ? `; every nub has its own ${kName} band at the bottom (${STRIP.refBandK} mm) and ${wName} band above it (${STRIP.refBandW} mm), then the color wall (${wallOf(plan) - STRIP.refBandK - STRIP.refBandW} mm) and the cone in the nub's color` : ''}) in ${plan.rows} rows on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate. Row 1 is the back, raised row; the last row is the front row; a black backdrop stands behind row 1. Each row starts with a ${kName} reference on the LEFT and ends with a ${wName} reference on the right (when those filaments are available; otherwise a small black post marks the left end); numbers below are left to right, row 1 first.`,
+    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${wallOf(plan)} mm vertical wall and a 45 degree cone on top${banded ? `; every nub has its own ${kName} band at the bottom (${STRIP.refBandK} mm) and ${wName} band above it (${STRIP.refBandW} mm), then the color wall (${wallOf(plan) - STRIP.refBandK - STRIP.refBandW} mm) and the cone in the nub's color` : ''}) in ${plan.rows} rows on ${pieces.length > 1 ? `${pieces.length} separate pieces (each ${pieces.map((p) => `${p.width.toFixed(0)} x ${p.depth.toFixed(0)}`).join(', ')} mm, own base, own ${kName} and ${wName} references)` : `a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate`}. Row 1 is the back, raised row; the last row is the front row; a black backdrop stands behind row 1. Each row starts with a ${kName} reference on the LEFT and ends with a ${wName} reference on the right (when those filaments are available; otherwise a small black post marks the left end); numbers below are left to right, row 1 first.`,
     '',
-    'Print with 3+ walls and the same filaments as your models. Then take ONE photo of the whole plate: straight on from the front, with the camera slightly above the plate (about 10-20 degrees), both rows fully visible. Live Photo and filters off, even light, no direct sun glare on the nubs. Put the light above the camera (not low in front, or the front cones shadow the back row) and shoot straight on. A sheet of white paper in frame is optional (only used if a reference nub is unusable).',
+    `Print with 3+ walls and the same filaments as your models. ${blackSlotReminder(activeSet()).text}`,
+    '',
+    `${pieces.length > 1 ? 'Take ONE photo per piece' : 'Then take ONE photo of the whole plate'}: straight on from the front, with the camera slightly above (about 10-20 degrees), ${pieces.length > 1 ? 'both rows of the piece' : 'both rows'} fully visible. ${PHOTO_PROTOCOL} Put the light above the camera (not low in front, or the front cones shadow the back row) and shoot straight on.`,
     ...(banded
       ? [
           '',
@@ -462,16 +541,25 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
         ]
       : []),
     '',
-    `In the app click the first and last nub of ${plan.rowLens
-      .map((len, r) => {
-        const start = plan.rowLens.slice(0, r).reduce((a, b) => a + b, 0);
-        return `row ${r + 1} (#${start + 1} and #${start + len})`;
+    `In the app ${pieces.length > 1 ? 'load the photo of each piece in its own slot and click ' : 'click '}the first and last nub of ${pieces
+      .map((pc) => {
+        const rows = plan.rowLens
+          .map((len, r) => {
+            const start = plan.rowLens.slice(0, r).reduce((x, y) => x + y, 0);
+            return { r, text: `row ${r - pc.firstRow + 1} (#${start + 1} and #${start + len})` };
+          })
+          .filter((x) => x.r >= pc.firstRow && x.r < pc.firstRow + pc.rows)
+          .map((x) => x.text)
+          .join(', then of ');
+        return pieces.length > 1
+          ? `piece ${pieces.indexOf(pc) + 1}: ${rows}`
+          : rows;
       })
-      .join(', then of ')}; the others are interpolated. ${banded ? `Click the middle of the COLOR wall: above the white band and below the cone (the app then places the black, white and color sample boxes itself; drag a marker if a box is off).` : 'Click the middle of the vertical wall, below the cone.'}`,
+      .join('; ')}; the others are interpolated. ${banded ? `Click the middle of the COLOR wall: above the white band and below the cone (the app then places the black, white and color sample boxes itself; drag a marker if a box is off).` : 'Click the middle of the vertical wall, below the cone.'}`,
     '',
-    'Optional roof photo: take a second photo of the whole plate from about 45 degrees above the front (same lighting, both rows in frame) and click the first and last nub of each row again, this time on the camera-facing slope of the cone. It lets the app learn how sloped surfaces (roofs) really print compared with walls. Without it roofs are treated like walls.',
+    'Optional roof photo: take a second photo of the whole plate (of each piece) from about 45 degrees above the front (same lighting, both rows in frame) and click the first and last nub of each row again, this time on the camera-facing slope of the cone. It lets the app learn how sloped surfaces (roofs) really print compared with walls. Without it roofs are treated like walls.',
     '',
-    '| # | Row, col | Recipe | Filament slot | Predicted hex |',
+    `| # | ${pieces.length > 1 ? 'Piece, row, col' : 'Row, col'} | Recipe | Filament slot | Predicted hex |`,
     '|---|---|---|---|---|',
   ];
   for (const n of plan.nubs) {
@@ -480,7 +568,7 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
         ? `${n.slot} (mix ${n.recipe.slots.map((s) => slotLabel(s)).join('+')})`
         : String(n.slot);
     lines.push(
-      `| ${n.index + 1} | ${n.row + 1}, ${n.col + 1} | ${n.label} | ${slot} | ${n.hex} |`,
+      `| ${n.index + 1} | ${pieces.length > 1 ? `${pieces.findIndex((pc) => n.row >= pc.firstRow && n.row < pc.firstRow + pc.rows) + 1}, ${n.row - pieces.find((pc) => n.row >= pc.firstRow && n.row < pc.firstRow + pc.rows)!.firstRow + 1}` : n.row + 1}, ${n.col + 1} | ${n.label} | ${slot} | ${n.hex} |`,
     );
   }
   lines.push(

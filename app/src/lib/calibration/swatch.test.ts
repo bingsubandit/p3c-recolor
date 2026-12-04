@@ -1,9 +1,12 @@
 import JSZip from 'jszip';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assignmentFor, predictedLin } from '../optimizer';
 import { linToHex } from '../color';
+import { MAX_PIECE_MM, piecesOf, stripBoxes } from '../strip';
 import type { Recipe } from '../types';
 import { buildObservations } from './observations';
 import {
@@ -149,12 +152,121 @@ describe('project swatch plan', () => {
     expect(s.plan.assignments[0]).toEqual(
       assignmentFor(1, s.plan.nubs[0].recipe),
     );
-    const dir = process.env.SWATCH_OUT;
-    if (dir) {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(`${dir}/swatch.3mf`, bytes);
-      writeFileSync(`${dir}/swatch_legend.md`, swatchLegendMarkdown(s));
-      execFileSync('python3', ['../tools/check_3mf.py', `${dir}/swatch.3mf`]);
+    // SWATCH_OUT keeps the files; the checker always runs (on a temp dir otherwise)
+    const dir =
+      process.env.SWATCH_OUT ?? mkdtempSync(join(tmpdir(), 'swatch-'));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/swatch.3mf`, bytes);
+    writeFileSync(`${dir}/swatch_legend.md`, swatchLegendMarkdown(s));
+    const out = execFileSync(
+      'python3',
+      ['../tools/check_3mf.py', `${dir}/swatch.3mf`],
+      {
+        encoding: 'utf8',
+      },
+    );
+    expect(out).toContain('OK');
+    expect(out).not.toMatch(/too long|WARN/i);
+  });
+});
+
+/** Footprint (x, y extent) of the boxes of one piece: base, plinths, backdrop, posts and nubs of its rows. */
+const pieceExtent = (
+  s: NonNullable<ReturnType<typeof planSwatch>>,
+  k: number,
+) => {
+  const pc = piecesOf(s.plan)[k];
+  const inPiece = (b: ReturnType<typeof stripBoxes>[number]) =>
+    b.x0 >= pc.cx - pc.width / 2 - 1e-6 &&
+    b.x1 <= pc.cx + pc.width / 2 + 1e-6 &&
+    b.y0 >= pc.cy - pc.depth / 2 - 1e-6 &&
+    b.y1 <= pc.cy + pc.depth / 2 + 1e-6;
+  const boxes = stripBoxes(s.plan).filter(inPiece);
+  return {
+    n: boxes.length,
+    w:
+      Math.max(...boxes.map((b) => b.x1)) - Math.min(...boxes.map((b) => b.x0)),
+    d:
+      Math.max(...boxes.map((b) => b.y1)) - Math.min(...boxes.map((b) => b.y0)),
+  };
+};
+
+/** A palette of n distinct mixes (not reference solos). */
+const manyColors = (n: number): SwatchColor[] =>
+  [1, 2, 3]
+    .flatMap((c) =>
+      Array.from({ length: 19 }, (_, i) => {
+        const f = (i + 1) * 5;
+        return r([c, 5], [f / 100, (100 - f) / 100]);
+      }),
+    )
+    .slice(0, n)
+    .map((rc, i) => col(i + 1, rc));
+
+describe('swatch pieces (130 mm rule)', () => {
+  it('is split into pieces of at most 130 mm, each row with its own K and W', () => {
+    const s = planSwatch(manyColors(40))!;
+    const pcs = piecesOf(s.plan);
+    expect(pcs.length).toBeGreaterThan(1);
+    for (const [k, pc] of pcs.entries()) {
+      expect(pc.width).toBeLessThanOrEqual(MAX_PIECE_MM);
+      expect(pc.depth).toBeLessThanOrEqual(MAX_PIECE_MM);
+      // the geometry really lies inside the piece's own base
+      const e = pieceExtent(s, k);
+      expect(e.w).toBeLessThanOrEqual(MAX_PIECE_MM);
+      expect(e.d).toBeLessThanOrEqual(MAX_PIECE_MM);
+      for (let row = pc.firstRow; row < pc.firstRow + pc.rows; row++) {
+        const ref = s.plan.refs[row];
+        expect(ref.black).toBeDefined();
+        expect(ref.white).toBeDefined();
+        expect(s.plan.nubs[ref.black!].row).toBe(row);
+        expect(s.plan.nubs[ref.white!].row).toBe(row);
+      }
     }
+    // pieces do not overlap each other
+    for (let i = 1; i < pcs.length; i++)
+      expect(
+        pcs[i - 1].cy - pcs[i - 1].depth / 2 - (pcs[i].cy + pcs[i].depth / 2),
+      ).toBeGreaterThan(0);
+    expect(s.plan.width).toBeLessThanOrEqual(MAX_PIECE_MM);
+    expect(Math.max(...s.plan.rowLens)).toBeLessThanOrEqual(8);
+    // photo-marker view: every piece is a complete plan with local numbers
+    expect(s.plan.nubs).toHaveLength(s.entries.length + 2 * s.plan.rows);
+  });
+
+  it('holds the same number of mixes in total across the pieces as it reports', () => {
+    const cap = swatchCapacity();
+    expect(cap).toBe(8 * 6);
+    const s = planSwatch(manyColors(cap + 5))!;
+    expect(s.entries).toHaveLength(cap);
+    expect(s.dropped).toHaveLength(5);
+    expect(piecesOf(s.plan)).toHaveLength(4);
+    for (const pc of piecesOf(s.plan)) expect(pc.rows).toBe(2);
+  });
+
+  it('exports a valid 3mf for a multi-piece swatch (check_3mf.py, no long-piece warning)', async () => {
+    const s = planSwatch(manyColors(40))!;
+    const { bytes } = await buildSwatchPrint(s);
+    expect(await meshProblems(bytes)).toEqual([]);
+    const dir = mkdtempSync(join(tmpdir(), 'swatch-pieces-'));
+    writeFileSync(`${dir}/swatch.3mf`, bytes);
+    const out = execFileSync(
+      'python3',
+      ['../tools/check_3mf.py', `${dir}/swatch.3mf`],
+      {
+        encoding: 'utf8',
+      },
+    );
+    expect(out).toContain('OK');
+    expect(out).not.toMatch(/too long/i);
+  });
+
+  it('legend says pieces, one photo per piece, paper required and the black slot', () => {
+    const md = swatchLegendMarkdown(planSwatch(manyColors(40))!);
+    expect(md).toMatch(/separate piece/);
+    expect(md).toMatch(/piece 2: row 1/);
+    expect(md).toMatch(/white paper must be in the frame/);
+    expect(md).toMatch(/Put an opaque black in slot 4/);
+    expect(md).not.toMatch(/optional \(only used if/);
   });
 });

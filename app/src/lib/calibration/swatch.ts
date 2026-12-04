@@ -10,10 +10,10 @@ import {
   slotName,
 } from '../optimizer';
 import type { Recipe } from '../types';
+import { MAX_PIECE_MM, piecesOf } from '../strip';
 import {
-  CAL_MAX_ROWS,
-  CAL_PER_ROW,
   activeSlots,
+  plateShape,
   buildCalibrationPrint,
   calibrationLegendMarkdown,
   planCalibration,
@@ -56,12 +56,13 @@ const colorName = (c: SwatchColor): string =>
     ? `Colors ${c.members.join(', ')}`
     : `Color ${c.id}`;
 
-/** Most distinct recipes the plate holds: CAL_MAX_ROWS rows of CAL_PER_ROW nubs minus each row's references. */
+/** Most distinct recipes the swatch holds: its rows (CAL_PIECE_ROWS per piece, CAL_MAX_PIECES pieces) of nubs per row minus each row's references. */
 export function swatchCapacity(available: number[] = activeSlots()): number {
   const roles = getRoles();
   const hasK = roles.dark.some((s) => available.includes(s));
   const hasW = roles.white !== undefined && available.includes(roles.white);
-  return CAL_MAX_ROWS * (CAL_PER_ROW - (hasK ? 1 : 0) - (hasW ? 1 : 0));
+  const { perRow, maxRows } = plateShape(MAX_PIECE_MM);
+  return maxRows * (perRow - (hasK ? 1 : 0) - (hasW ? 1 : 0));
 }
 
 /**
@@ -100,6 +101,7 @@ export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
   if (!groups.length) return null;
   const plan = planCalibration(available, {
     interior: groups.map((g) => g[0].recipe),
+    maxPieceWidth: MAX_PIECE_MM,
   });
   // interior nubs are the non-reference ones, in order
   const interior = plan.nubs.filter(
@@ -125,7 +127,7 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
   const head = [
     "# Project swatch print: this model's colors",
     '',
-    `Each nub is the mix the app chose for one palette color (${s.entries.length} mixes on a ${s.plan.width.toFixed(0)} x ${s.plan.depth.toFixed(0)} mm plate; every row also has black and white reference nubs). Print it with the same filaments as your model, photograph it as described below and load the photo in the app's calibration dialog ("Photograph a printed swatch") to compare each measured color with its prediction and refine the model. Without a photo, compare the nubs with the preview by eye and use "Adjust to print" in the model's color rows to record what you see.`,
+    `Each nub is the mix the app chose for one palette color (${s.entries.length} mixes on ${piecesOf(s.plan).length} separate piece(s), each at most ${MAX_PIECE_MM} mm wide and deep: ${piecesOf(s.plan).map((p) => `${p.width.toFixed(0)} x ${p.depth.toFixed(0)} mm`).join(', ')}; every row of every piece has its own black and white reference nubs). Print it with the same filaments as your model, photograph EACH piece as described below (one photo per piece) and load the photos in the app's calibration dialog ("Photograph a printed swatch") to compare each measured color with its prediction and refine the model. Without a photo, compare the nubs with the preview by eye and use "Adjust to print" in the model's color rows to record what you see.`,
     '',
     '| # | Palette color | Target hex | Recipe | Predicted hex |',
     '|---|---|---|---|---|',

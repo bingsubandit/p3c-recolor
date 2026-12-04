@@ -271,3 +271,36 @@ describe('banded calibration plate export', () => {
     ).toContain('paint_color');
   });
 });
+
+describe('piece layout', () => {
+  it('legacy layout (no pieces) keeps one base: 13 nubs per row are 193 mm wide', () => {
+    const plan = planCalibration();
+    expect(plan.pieces).toBeUndefined();
+    expect(plan.rowLens).toEqual([13, 13]);
+    expect(plan.width).toBe(12 * 14 + 12 + 5 + 8);
+  });
+
+  it('maxPieceWidth 130 gives 8 nubs per row, 2 rows per piece, a piece at most 123 mm wide', () => {
+    const interior = Array.from({ length: 19 }, (_, i) =>
+      rec([1, 5], [(i + 1) / 20, 1 - (i + 1) / 20]),
+    );
+    const plan = planCalibration(undefined, { interior, maxPieceWidth: 130 });
+    expect(plan.rowLens.every((n) => n <= 8)).toBe(true);
+    expect(plan.pieces).toHaveLength(Math.ceil(plan.rows / 2));
+    for (const pc of plan.pieces!) {
+      const longest = Math.max(
+        ...plan.rowLens.slice(pc.firstRow, pc.firstRow + pc.rows),
+      );
+      expect(pc.width).toBe((longest - 1) * 14 + 12 + 5 + 8);
+      expect(pc.width).toBeLessThanOrEqual(7 * 14 + 12 + 5 + 8);
+    }
+    // every nub sits inside its piece
+    for (const n of plan.nubs) {
+      const pc = plan.pieces!.find(
+        (p) => n.row >= p.firstRow && n.row < p.firstRow + p.rows,
+      )!;
+      expect(Math.abs(n.x - pc.cx)).toBeLessThan(pc.width / 2);
+      expect(Math.abs(n.y - pc.cy)).toBeLessThan(pc.depth / 2);
+    }
+  });
+});
