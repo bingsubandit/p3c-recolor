@@ -3,19 +3,23 @@
 import { MAX_MIX_COMPONENTS, P3C_ID, type PrinterProfile } from '../printers';
 import type { PrinterModel } from './catalogue';
 
-/** Filaments assumed for a printer with a swap unit (AMS) the catalogue has no data about: one unit. */
-export const DEFAULT_SWAP_SLOTS = 4;
+/**
+ * Bambu Studio's own limit on physical filaments in a project (BambuStudio Model.hpp lines 718-720 at the
+ * pinned tag v02.09.02.62). Bounds the stepper for a model whose swap units (AMS) the catalogue has no data
+ * about; nothing is assumed about how many units are connected.
+ */
+export const MAX_PHYSICAL_FILAMENTS = 32;
 
 /** Tool heads or rack nozzles are the slots; other printers feed filaments through swap units (AMS). */
 const holdsToolsInMachine = (m: PrinterModel): boolean =>
   m.architecture === 'tool-changer' || m.architecture === 'nozzle-rack';
 
-/** Most filaments the printer can use at once: hot slots for tool changers and racks, else its swap units. */
+/** Most filaments the printer can use at once: hot slots for tool changers and racks, else its known swap units, else Studio's limit. */
 export function maxFilaments(m: PrinterModel): number {
   if (holdsToolsInMachine(m)) return m.hotSlots.max;
   if (m.swapSlots?.length)
     return m.swapSlots.reduce((n, u) => n + u.slotsPerUnit * u.maxUnits, 0);
-  return DEFAULT_SWAP_SLOTS;
+  return MAX_PHYSICAL_FILAMENTS;
 }
 
 /** Filaments the printer ships with (heads for a tool changer); null when the catalogue does not know. */
@@ -48,8 +52,8 @@ export function aboveShippedNote(m: PrinterModel, n: number): string | null {
       ? `The ${m.name.replace(/^Bambu Lab /, '')} comes with ${shipped} print heads. More than ${shipped} filaments only works if you have fitted extra heads.`
       : null;
   }
-  if (!holdsToolsInMachine(m)) {
-    const unit = m.swapSlots?.[0]?.slotsPerUnit ?? DEFAULT_SWAP_SLOTS;
+  if (!holdsToolsInMachine(m) && m.swapSlots?.length) {
+    const unit = m.swapSlots[0].slotsPerUnit;
     return n > unit
       ? `More than ${unit} filaments needs more than one filament unit (AMS) connected.`
       : null;

@@ -130,7 +130,7 @@ export function FilamentPicker({
               ref={search}
               type="search"
               aria-label="Search filaments"
-              placeholder="Search brand, name or colour (for example “Prusament galaxy black”)"
+              placeholder="Search brand, name or colour"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

@@ -1224,8 +1224,10 @@ button.linkbtn {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: 90px;
+    bottom: 104px;
     width: auto;
+    max-height: calc(100dvh - 104px - 80px);
+    padding-bottom: 14px;
   }
 }
 details.setupadv {
@@ -1241,4 +1243,13 @@ details.setupadv > summary {
 /* dialogs sit above the sticky top bar and the phone Export bar */
 .overlay {
   z-index: 40;
+}
+.calstatus ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.calstatus li .slotno {
+  display: inline-block;
 }

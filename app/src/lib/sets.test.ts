@@ -649,9 +649,16 @@ describe('printer model and filament count', () => {
   });
 
   it('a model with a bound reports a set that is too big', async () => {
-    await Sets.setFilamentCount(7);
-    await Sets.selectModel('bambu-a1-mini');
-    expect(Sets.activePrinter().modelId).toBe('bambu-a1-mini');
-    expect(Sets.setupProblems().join(' ')).toMatch(/takes up to 4/);
+    await Sets.selectModel('bambu-x1-carbon');
+    await Sets.editActiveSet((fs) => [
+      ...fs,
+      ...Array.from({ length: 12 }, (_, i) => ({
+        slot: 6 + i,
+        name: `F${i}`,
+        hex: '#808080',
+      })),
+    ]);
+    expect(Sets.activeSet().filaments).toHaveLength(17);
+    expect(Sets.setupProblems().join(' ')).toMatch(/takes up to 16/);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { P3C_PROFILE } from '../printers';
 import { findPrinterModel, listPrinterModels } from './catalogue';
 import {
-  DEFAULT_SWAP_SLOTS,
+  MAX_PHYSICAL_FILAMENTS,
   aboveShippedNote,
   maxFilaments,
   physicalSlotsFor,
@@ -18,9 +18,9 @@ describe('filament slots of a catalogue model', () => {
     expect(shippedFilaments(m('bambu-p3c'))).toBe(5);
     expect(maxFilaments(m('bambu-p3c'))).toBe(7);
   });
-  it('printers fed by AMS units use the unit capacity, or one unit when unknown', () => {
+  it("printers fed by AMS units use the unit capacity; without data only Studio's limit of 32 applies", () => {
     expect(maxFilaments(m('bambu-x1-carbon'))).toBe(16);
-    expect(maxFilaments(m('bambu-a1'))).toBe(DEFAULT_SWAP_SLOTS);
+    expect(maxFilaments(m('bambu-a1'))).toBe(MAX_PHYSICAL_FILAMENTS);
     expect(shippedFilaments(m('bambu-x1-carbon'))).toBeNull();
   });
   it('every model gives a plain-language note and a positive bound', () => {
@@ -43,6 +43,8 @@ describe('filament slots of a catalogue model', () => {
     expect(aboveShippedNote(m('bambu-x1-carbon'), 4)).toBeNull();
     expect(aboveShippedNote(m('bambu-x1-carbon'), 5)).toMatch(/more than one/);
     expect(aboveShippedNote(m('bambu-h2c'), 7)).toBeNull();
+    // no swap data for the A1: no assumption, so no note
+    expect(aboveShippedNote(m('bambu-a1'), 20)).toBeNull();
   });
   it('the P3C with up to 5 filaments is the unchanged built-in profile', () => {
     expect(profileForModel(m('bambu-p3c'), 5, P3C_PROFILE)).toBe(P3C_PROFILE);
