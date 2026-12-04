@@ -3,6 +3,7 @@
 Collected from stored files only. No photo was re-measured and no value was invented. Machine-readable version: `measurements.json` in this folder.
 
 Conventions:
+
 - `srgb` = raw median sRGB (0-255) of a patch as stored.
 - `lin` = linear RGB. `lab` = CIELAB (D65). Lab is derived from linear RGB with the project formula, except the calibration check and quick black rows, whose Lab is stored (val/results.json and joint/engine.py).
 - ΔE is ΔE00. For the calibration check it is measured Lab vs the legend's face prediction. For the wedge it is the ΔE between the over-white and over-black halves of a tile (measured). Blank means no measured-vs-predicted pair is stored.
@@ -15,49 +16,49 @@ Conventions:
 - Normalization: IMG_2751: raw sRGB medians (samples.json); lin/Lab derived with photofit.py norm() (white nub x0.85 in the same row: r1_5, r2_13, r3_13). Per-row photos: raw sRGB only.
 - Sources: `project/test-prints/P3C model test print - legend.md`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/samples.json`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/samples2.json`; `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/photofit.py (norm, items)`
 
-The per-row photo reads 0,0,0 for the K nub (row 1 #4), so that value is clipped and unusable. No predictions are stored per swatch for this print. Fit residuals in /tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/models/res2/*.json (train field) are in-sample refits and are not copied. Notes: model test 2, CV median dE on mixes sim per-channel 6.5; Y+K 2/5/10% L* 34/36/31 (notes).
+The per-row photo reads 0,0,0 for the K nub (row 1 #4), so that value is clipped and unusable. No predictions are stored per swatch for this print. Fit residuals in /tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/models/res2/_.json (train field) are in-sample refits and are not copied. Notes: model test 2, CV median dE on mixes sim per-channel 6.5; Y+K 2/5/10% L_ 34/36/31 (notes).
 
-| # | Row | Recipe | IMG_2751 sRGB | IMG_2751 Lab (derived) | Per-row photo sRGB (IMG_2748/2744/2749) | Predicted | ΔE |
-|---|---|---|---|---|---|---|---|
-| 1 | Row 1 (back) | C | 43,102,142 | 60.2 -1.1 -45.6 | 29,118,183 |  |  |
-| 2 | Row 1 (back) | M | 142,47,79 | 50.2 55.9 -4.4 | 117,34,96 |  |  |
-| 3 | Row 1 (back) | Y | 170,143,42 | 83.8 -3.4 68.2 | 163,144,4 |  |  |
-| 4 | Row 1 (back) | K | 26,25,24 | 16.7 0.7 -2.1 | 0,0,0 |  |  |
-| 5 | Row 1 (back) | W | 169,164,150 | 93.9 0.0 -0.0 | 144,157,171 |  |  |
-| 6 | Row 1 (back) | C wall over white core | 70,132,154 | 74.2 -12.5 -33.6 | 35,107,145 |  |  |
-| 7 | Row 1 (back) | C wall over black core | 46,68,81 | 41.8 -3.3 -20.3 | 7,39,62 |  |  |
-| 8 | Row 1 (back) | M wall over white core | 155,62,103 | 57.6 56.6 -14.6 | 99,28,79 |  |  |
-| 9 | Row 1 (back) | M wall over black core | 80,48,69 | 37.3 24.6 -15.6 | 38,17,48 |  |  |
-| 10 | Row 1 (back) | Y wall over white core | 173,158,46 | 89.7 -12.0 71.8 | 123,122,16 |  |  |
-| 11 | Row 1 (back) | Y wall over black core | 83.5,87,36 | 51.8 -13.6 34.4 | 90,101,96.5 |  |  |
-| 12 | Row 1 (back) | W wall over black core | 132,135,135 | 79.1 0.2 -10.1 | 110,129.5,152 |  |  |
-| 13 | Row 1 (back) | Y 2 walls over black core | 131,128,35 | 73.6 -15.9 60.5 | 127,146,167 |  |  |
-| 14 | Row 2 (middle) | Y+K 2%K | 60,59,30 | 33.8 -5.4 18.6 | 162,178,190.5 |  |  |
-| 15 | Row 2 (middle) | Y+K 5%K | 67,63,31 | 36.2 -4.2 21.1 | 137,148,149 |  |  |
-| 16 | Row 2 (middle) | Y+K 10%K | 56,54,30 | 31.2 -3.9 15.2 | 116,126,100 |  |  |
-| 17 | Row 2 (middle) | Y+K 20%K | 36,37,26 | 21.5 -2.8 5.2 | 52.5,62,57 |  |  |
-| 18 | Row 2 (middle) | Y+K 33%K | 28,30,27 | 17.4 -0.9 -1.7 | 40,49,50 |  |  |
-| 19 | Row 2 (middle) | Y+K 50%K | 27.5,27.5,27 | 16.3 1.1 -3.5 | 27,35,41 |  |  |
-| 20 | Row 2 (middle) | K+W 5%K | 108,111,116 | 62.0 3.3 -13.7 | 141,163,194 |  |  |
-| 21 | Row 2 (middle) | K+W 10%K | 102,106,109 | 59.3 2.2 -12.1 | 133,155,188 |  |  |
-| 22 | Row 2 (middle) | K+W 20%K | 75,77,81 | 44.5 2.8 -10.9 | 92,111,141 |  |  |
-| 23 | Row 2 (middle) | K+W 33%K | 62,65,68 | 37.9 1.7 -9.6 | 62,79,105 |  |  |
-| 24 | Row 2 (middle) | K+W 50%K | 50,51,55 | 30.3 2.8 -9.2 | 33,47,70 |  |  |
-| 25 | Row 2 (middle) | C+M+Y equal | 86,76,49 | 44.1 0.3 16.5 | 56.5,57,35 |  |  |
-| 26 | Row 2 (middle) | W reference | 181,179,160 | 93.9 0.0 -0.0 | 183,198,213 |  |  |
-| 27 | Row 3 (front) | C+Y 25/75 | 98,131,35 | 69.0 -34.9 54.2 | 83,124,8 |  |  |
-| 28 | Row 3 (front) | C+Y 50/50 | 80,126,39 | 65.7 -40.0 47.6 | 57,113,22 |  |  |
-| 29 | Row 3 (front) | C+Y 75/25 | 64,119,52 | 62.0 -40.3 33.1 | 28,97,35 |  |  |
-| 30 | Row 3 (front) | C+M 25/75 | 86,53,90 | 40.1 31.2 -32.2 | 43,23,80 |  |  |
-| 31 | Row 3 (front) | C+M 50/50 | 69,59,102 | 40.8 25.0 -42.3 | 23,28,82 |  |  |
-| 32 | Row 3 (front) | C+M 75/25 | 54,66,113 | 42.9 19.9 -49.1 | 2,32.5,87 |  |  |
-| 33 | Row 3 (front) | M+Y 25/75 | 161.5,86,37 | 61.0 32.9 46.5 | 106,43,1 |  |  |
-| 34 | Row 3 (front) | M+Y 50/50 | 153,65,37 | 53.5 43.1 37.7 | 98,23,2 |  |  |
-| 35 | Row 3 (front) | M+Y 75/25 | 146,56,45 | 50.0 46.3 25.9 | 87,13,7 |  |  |
-| 36 | Row 3 (front) | C+W 50/50 | 87,130,149 | 71.9 -4.4 -34.7 | 29,92,124 |  |  |
-| 37 | Row 3 (front) | M+W 50/50 | 150,82,111.5 | 60.4 42.8 -19.4 | 93,48,87 |  |  |
-| 38 | Row 3 (front) | Y+W 50/50 | 174,153,53 | 84.9 -6.7 61.8 | 121,123,69 |  |  |
-| 39 | Row 3 (front) | W reference | 176,171,148 | 93.9 0.0 -0.0 | 132,149,160 |  |  |
+| #   | Row            | Recipe                    | IMG_2751 sRGB | IMG_2751 Lab (derived) | Per-row photo sRGB (IMG_2748/2744/2749) | Predicted | ΔE  |
+| --- | -------------- | ------------------------- | ------------- | ---------------------- | --------------------------------------- | --------- | --- |
+| 1   | Row 1 (back)   | C                         | 43,102,142    | 60.2 -1.1 -45.6        | 29,118,183                              |           |     |
+| 2   | Row 1 (back)   | M                         | 142,47,79     | 50.2 55.9 -4.4         | 117,34,96                               |           |     |
+| 3   | Row 1 (back)   | Y                         | 170,143,42    | 83.8 -3.4 68.2         | 163,144,4                               |           |     |
+| 4   | Row 1 (back)   | K                         | 26,25,24      | 16.7 0.7 -2.1          | 0,0,0                                   |           |     |
+| 5   | Row 1 (back)   | W                         | 169,164,150   | 93.9 0.0 -0.0          | 144,157,171                             |           |     |
+| 6   | Row 1 (back)   | C wall over white core    | 70,132,154    | 74.2 -12.5 -33.6       | 35,107,145                              |           |     |
+| 7   | Row 1 (back)   | C wall over black core    | 46,68,81      | 41.8 -3.3 -20.3        | 7,39,62                                 |           |     |
+| 8   | Row 1 (back)   | M wall over white core    | 155,62,103    | 57.6 56.6 -14.6        | 99,28,79                                |           |     |
+| 9   | Row 1 (back)   | M wall over black core    | 80,48,69      | 37.3 24.6 -15.6        | 38,17,48                                |           |     |
+| 10  | Row 1 (back)   | Y wall over white core    | 173,158,46    | 89.7 -12.0 71.8        | 123,122,16                              |           |     |
+| 11  | Row 1 (back)   | Y wall over black core    | 83.5,87,36    | 51.8 -13.6 34.4        | 90,101,96.5                             |           |     |
+| 12  | Row 1 (back)   | W wall over black core    | 132,135,135   | 79.1 0.2 -10.1         | 110,129.5,152                           |           |     |
+| 13  | Row 1 (back)   | Y 2 walls over black core | 131,128,35    | 73.6 -15.9 60.5        | 127,146,167                             |           |     |
+| 14  | Row 2 (middle) | Y+K 2%K                   | 60,59,30      | 33.8 -5.4 18.6         | 162,178,190.5                           |           |     |
+| 15  | Row 2 (middle) | Y+K 5%K                   | 67,63,31      | 36.2 -4.2 21.1         | 137,148,149                             |           |     |
+| 16  | Row 2 (middle) | Y+K 10%K                  | 56,54,30      | 31.2 -3.9 15.2         | 116,126,100                             |           |     |
+| 17  | Row 2 (middle) | Y+K 20%K                  | 36,37,26      | 21.5 -2.8 5.2          | 52.5,62,57                              |           |     |
+| 18  | Row 2 (middle) | Y+K 33%K                  | 28,30,27      | 17.4 -0.9 -1.7         | 40,49,50                                |           |     |
+| 19  | Row 2 (middle) | Y+K 50%K                  | 27.5,27.5,27  | 16.3 1.1 -3.5          | 27,35,41                                |           |     |
+| 20  | Row 2 (middle) | K+W 5%K                   | 108,111,116   | 62.0 3.3 -13.7         | 141,163,194                             |           |     |
+| 21  | Row 2 (middle) | K+W 10%K                  | 102,106,109   | 59.3 2.2 -12.1         | 133,155,188                             |           |     |
+| 22  | Row 2 (middle) | K+W 20%K                  | 75,77,81      | 44.5 2.8 -10.9         | 92,111,141                              |           |     |
+| 23  | Row 2 (middle) | K+W 33%K                  | 62,65,68      | 37.9 1.7 -9.6          | 62,79,105                               |           |     |
+| 24  | Row 2 (middle) | K+W 50%K                  | 50,51,55      | 30.3 2.8 -9.2          | 33,47,70                                |           |     |
+| 25  | Row 2 (middle) | C+M+Y equal               | 86,76,49      | 44.1 0.3 16.5          | 56.5,57,35                              |           |     |
+| 26  | Row 2 (middle) | W reference               | 181,179,160   | 93.9 0.0 -0.0          | 183,198,213                             |           |     |
+| 27  | Row 3 (front)  | C+Y 25/75                 | 98,131,35     | 69.0 -34.9 54.2        | 83,124,8                                |           |     |
+| 28  | Row 3 (front)  | C+Y 50/50                 | 80,126,39     | 65.7 -40.0 47.6        | 57,113,22                               |           |     |
+| 29  | Row 3 (front)  | C+Y 75/25                 | 64,119,52     | 62.0 -40.3 33.1        | 28,97,35                                |           |     |
+| 30  | Row 3 (front)  | C+M 25/75                 | 86,53,90      | 40.1 31.2 -32.2        | 43,23,80                                |           |     |
+| 31  | Row 3 (front)  | C+M 50/50                 | 69,59,102     | 40.8 25.0 -42.3        | 23,28,82                                |           |     |
+| 32  | Row 3 (front)  | C+M 75/25                 | 54,66,113     | 42.9 19.9 -49.1        | 2,32.5,87                               |           |     |
+| 33  | Row 3 (front)  | M+Y 25/75                 | 161.5,86,37   | 61.0 32.9 46.5         | 106,43,1                                |           |     |
+| 34  | Row 3 (front)  | M+Y 50/50                 | 153,65,37     | 53.5 43.1 37.7         | 98,23,2                                 |           |     |
+| 35  | Row 3 (front)  | M+Y 75/25                 | 146,56,45     | 50.0 46.3 25.9         | 87,13,7                                 |           |     |
+| 36  | Row 3 (front)  | C+W 50/50                 | 87,130,149    | 71.9 -4.4 -34.7        | 29,92,124                               |           |     |
+| 37  | Row 3 (front)  | M+W 50/50                 | 150,82,111.5  | 60.4 42.8 -19.4        | 93,48,87                                |           |     |
+| 38  | Row 3 (front)  | Y+W 50/50                 | 174,153,53    | 84.9 -6.7 61.8         | 121,123,69                              |           |     |
+| 39  | Row 3 (front)  | W reference               | 176,171,148   | 93.9 0.0 -0.0          | 132,149,160                             |           |     |
 
 Row numbers follow the legend (nub order left to right). Row 1 is the back, row 3 the front. Predictions and ΔE are not stored for this print.
 
@@ -70,47 +71,47 @@ Row numbers follow the legend (nub order left to right). Row 1 is the back, row 
 
 Both files: 39 nubs (3 rows x 13). Nothing stored per swatch, and the notes do not record a photo result for these full files.
 
-| # | Row | Recipe | Measured (default) | Measured (lowretract) | Notes |
-|---|---|---|---|---|---|
-| 1 | Row 1 (back) | Y+K 2%K | not stored | not stored | none |
-| 2 | Row 1 (back) | Y+K 5%K | not stored | not stored | none |
-| 3 | Row 1 (back) | Y+K 10%K | not stored | not stored | none |
-| 4 | Row 1 (back) | Y+K 20%K | not stored | not stored | none |
-| 5 | Row 1 (back) | W+K 2%K | not stored | not stored | none |
-| 6 | Row 1 (back) | W+K 5%K | not stored | not stored | none |
-| 7 | Row 1 (back) | W+K 10%K | not stored | not stored | none |
-| 8 | Row 1 (back) | W+K 20%K | not stored | not stored | none |
-| 9 | Row 1 (back) | C | not stored | not stored | none |
-| 10 | Row 1 (back) | M | not stored | not stored | none |
-| 11 | Row 1 (back) | Y | not stored | not stored | none |
-| 12 | Row 1 (back) | K | not stored | not stored | none |
-| 13 | Row 1 (back) | W | not stored | not stored | none |
-| 14 | Row 2 (middle) | W+M 2%M | not stored | not stored | none |
-| 15 | Row 2 (middle) | W+M 5%M | not stored | not stored | none |
-| 16 | Row 2 (middle) | W+M 10%M | not stored | not stored | none |
-| 17 | Row 2 (middle) | W+M 20%M | not stored | not stored | none |
-| 18 | Row 2 (middle) | W+C 2%C | not stored | not stored | none |
-| 19 | Row 2 (middle) | W+C 5%C | not stored | not stored | none |
-| 20 | Row 2 (middle) | W+C 10%C | not stored | not stored | none |
-| 21 | Row 2 (middle) | W+C 20%C | not stored | not stored | none |
-| 22 | Row 2 (middle) | Y+C 2%C | not stored | not stored | none |
-| 23 | Row 2 (middle) | Y+C 5%C | not stored | not stored | none |
-| 24 | Row 2 (middle) | Y+C 10%C | not stored | not stored | none |
-| 25 | Row 2 (middle) | Y+C 20%C | not stored | not stored | none |
-| 26 | Row 2 (middle) | W reference | not stored | not stored | none |
-| 27 | Row 3 (front) | C+M 2%M | not stored | not stored | none |
-| 28 | Row 3 (front) | C+M 5%M | not stored | not stored | none |
-| 29 | Row 3 (front) | C+M 10%M | not stored | not stored | none |
-| 30 | Row 3 (front) | C+M 20%M | not stored | not stored | none |
-| 31 | Row 3 (front) | C | not stored | not stored | none |
-| 32 | Row 3 (front) | M | not stored | not stored | none |
-| 33 | Row 3 (front) | Y | not stored | not stored | none |
-| 34 | Row 3 (front) | K | not stored | not stored | none |
-| 35 | Row 3 (front) | W | not stored | not stored | none |
-| 36 | Row 3 (front) | W | not stored | not stored | none |
-| 37 | Row 3 (front) | Y | not stored | not stored | none |
-| 38 | Row 3 (front) | W | not stored | not stored | none |
-| 39 | Row 3 (front) | Y | not stored | not stored | none |
+| #   | Row            | Recipe      | Measured (default) | Measured (lowretract) | Notes |
+| --- | -------------- | ----------- | ------------------ | --------------------- | ----- |
+| 1   | Row 1 (back)   | Y+K 2%K     | not stored         | not stored            | none  |
+| 2   | Row 1 (back)   | Y+K 5%K     | not stored         | not stored            | none  |
+| 3   | Row 1 (back)   | Y+K 10%K    | not stored         | not stored            | none  |
+| 4   | Row 1 (back)   | Y+K 20%K    | not stored         | not stored            | none  |
+| 5   | Row 1 (back)   | W+K 2%K     | not stored         | not stored            | none  |
+| 6   | Row 1 (back)   | W+K 5%K     | not stored         | not stored            | none  |
+| 7   | Row 1 (back)   | W+K 10%K    | not stored         | not stored            | none  |
+| 8   | Row 1 (back)   | W+K 20%K    | not stored         | not stored            | none  |
+| 9   | Row 1 (back)   | C           | not stored         | not stored            | none  |
+| 10  | Row 1 (back)   | M           | not stored         | not stored            | none  |
+| 11  | Row 1 (back)   | Y           | not stored         | not stored            | none  |
+| 12  | Row 1 (back)   | K           | not stored         | not stored            | none  |
+| 13  | Row 1 (back)   | W           | not stored         | not stored            | none  |
+| 14  | Row 2 (middle) | W+M 2%M     | not stored         | not stored            | none  |
+| 15  | Row 2 (middle) | W+M 5%M     | not stored         | not stored            | none  |
+| 16  | Row 2 (middle) | W+M 10%M    | not stored         | not stored            | none  |
+| 17  | Row 2 (middle) | W+M 20%M    | not stored         | not stored            | none  |
+| 18  | Row 2 (middle) | W+C 2%C     | not stored         | not stored            | none  |
+| 19  | Row 2 (middle) | W+C 5%C     | not stored         | not stored            | none  |
+| 20  | Row 2 (middle) | W+C 10%C    | not stored         | not stored            | none  |
+| 21  | Row 2 (middle) | W+C 20%C    | not stored         | not stored            | none  |
+| 22  | Row 2 (middle) | Y+C 2%C     | not stored         | not stored            | none  |
+| 23  | Row 2 (middle) | Y+C 5%C     | not stored         | not stored            | none  |
+| 24  | Row 2 (middle) | Y+C 10%C    | not stored         | not stored            | none  |
+| 25  | Row 2 (middle) | Y+C 20%C    | not stored         | not stored            | none  |
+| 26  | Row 2 (middle) | W reference | not stored         | not stored            | none  |
+| 27  | Row 3 (front)  | C+M 2%M     | not stored         | not stored            | none  |
+| 28  | Row 3 (front)  | C+M 5%M     | not stored         | not stored            | none  |
+| 29  | Row 3 (front)  | C+M 10%M    | not stored         | not stored            | none  |
+| 30  | Row 3 (front)  | C+M 20%M    | not stored         | not stored            | none  |
+| 31  | Row 3 (front)  | C           | not stored         | not stored            | none  |
+| 32  | Row 3 (front)  | M           | not stored         | not stored            | none  |
+| 33  | Row 3 (front)  | Y           | not stored         | not stored            | none  |
+| 34  | Row 3 (front)  | K           | not stored         | not stored            | none  |
+| 35  | Row 3 (front)  | W           | not stored         | not stored            | none  |
+| 36  | Row 3 (front)  | W           | not stored         | not stored            | none  |
+| 37  | Row 3 (front)  | Y           | not stored         | not stored            | none  |
+| 38  | Row 3 (front)  | W           | not stored         | not stored            | none  |
+| 39  | Row 3 (front)  | Y           | not stored         | not stored            | none  |
 
 ## 3. P3C quick low-dose test (default and lowretract). Date: 2026-12-01 (files 21:04 / 21:07)
 
@@ -121,21 +122,21 @@ Both files: 39 nubs (3 rows x 13). Nothing stored per swatch, and the notes do n
 
 Per-swatch L* values exist only as stdout of lamp/fitd2.py (not saved) and as ranges in the notes.
 
-| # | Recipe | Measured | lowretract note | default note |
-|---|---|---|---|---|
-| 1 | Y+K 2%K | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | lamp photo IMG_2752 (presumed c37f041d upload): L* about 9-14 across Y+K 2/5/10%, 2% slightly darker than 5% (notes) |
-| 2 | Y+K 5%K | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | lamp photo: 5 vs 10% dE 1.5-2.5 (notes) |
-| 3 | Y+K 10%K | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | lamp photo: 5 vs 10% dE 1.5-2.5 (notes) |
-| 4 | Y+K 20%K | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | no per-swatch note |
-| 5 | W+M 2%M | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3 | lamp photo: 2 vs 5% dE 1-2, looked identical by eye (notes) |
-| 6 | W+M 5%M | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3 | lamp photo: 5/10/20% clearly distinct, dE 6-8.5 (notes) |
-| 7 | W+M 10%M | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3 | lamp photo: 5/10/20% clearly distinct, dE 6-8.5 (notes) |
-| 8 | W+M 20%M | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3 | lamp photo: 5/10/20% clearly distinct, dE 6-8.5 (notes) |
-| 9 | Y | stored: no; notes | no per-swatch note | no per-swatch note |
-| 10 | K | stored: no; notes | no per-swatch note | no per-swatch note |
-| 11 | W | stored: no; notes | no per-swatch note | no per-swatch note |
-| 12 | M | stored: no; notes | no per-swatch note | no per-swatch note |
-| 13 | W | stored: no; notes | no per-swatch note | no per-swatch note |
+| #   | Recipe   | Measured          | lowretract note                                                                 | default note                                                                                                         |
+| --- | -------- | ----------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1   | Y+K 2%K  | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | lamp photo IMG_2752 (presumed c37f041d upload): L* about 9-14 across Y+K 2/5/10%, 2% slightly darker than 5% (notes) |
+| 2   | Y+K 5%K  | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | lamp photo: 5 vs 10% dE 1.5-2.5 (notes)                                                                              |
+| 3   | Y+K 10%K | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | lamp photo: 5 vs 10% dE 1.5-2.5 (notes)                                                                              |
+| 4   | Y+K 20%K | stored: no; notes | top-down IMG_2758 (notes): Y+K 2%/5% dE 10/6.5 vs default, 10/20% little change | no per-swatch note                                                                                                   |
+| 5   | W+M 2%M  | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3                                    | lamp photo: 2 vs 5% dE 1-2, looked identical by eye (notes)                                                          |
+| 6   | W+M 5%M  | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3                                    | lamp photo: 5/10/20% clearly distinct, dE 6-8.5 (notes)                                                              |
+| 7   | W+M 10%M | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3                                    | lamp photo: 5/10/20% clearly distinct, dE 6-8.5 (notes)                                                              |
+| 8   | W+M 20%M | stored: no; notes | top-down IMG_2758 (notes): W+M control dE<=3                                    | lamp photo: 5/10/20% clearly distinct, dE 6-8.5 (notes)                                                              |
+| 9   | Y        | stored: no; notes | no per-swatch note                                                              | no per-swatch note                                                                                                   |
+| 10  | K        | stored: no; notes | no per-swatch note                                                              | no per-swatch note                                                                                                   |
+| 11  | W        | stored: no; notes | no per-swatch note                                                              | no per-swatch note                                                                                                   |
+| 12  | M        | stored: no; notes | no per-swatch note                                                              | no per-swatch note                                                                                                   |
+| 13  | W        | stored: no; notes | no per-swatch note                                                              | no per-swatch note                                                                                                   |
 
 ## 4. P3C quick slot-order tests (swapped and normal-order control). Date: 2026-12-01 (files 22:45)
 
@@ -146,15 +147,15 @@ Per-swatch L* values exist only as stdout of lamp/fitd2.py (not saved) and as ra
 
 The control file is presumed to have the same nub list as the swapped file (the legend describes the swapped file; the interior legend uses the control strip as its hollow references). No per-swatch numbers are stored. The notes give only the dE 3-10 range.
 
-| # | Recipe | Measured | Swapped (note) | Control (note) |
-|---|---|---|---|---|
-| 1 | Y+K 2%K | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
-| 2 | Y+K 5%K | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
-| 3 | Y+K 10%K | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
-| 4 | Y+K 20%K | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
-| 5 | Y | not stored | no per-swatch numbers | control strip: the hollow reference for interior test (notes) |
-| 6 | K | not stored | no per-swatch numbers | control strip: the hollow reference for interior test (notes) |
-| 7 | W | not stored | no per-swatch numbers | control strip: the hollow reference for interior test (notes) |
+| #   | Recipe   | Measured   | Swapped (note)                                                                                                                | Control (note)                                                |
+| --- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 1   | Y+K 2%K  | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
+| 2   | Y+K 5%K  | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
+| 3   | Y+K 10%K | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
+| 4   | Y+K 20%K | not stored | swapped vs control (notes): Y+K slightly lighter and yellower, dE 3-10, mostly on roofs and top-down; ~none on vertical faces | control strip: the hollow reference for interior test (notes) |
+| 5   | Y        | not stored | no per-swatch numbers                                                                                                         | control strip: the hollow reference for interior test (notes) |
+| 6   | K        | not stored | no per-swatch numbers                                                                                                         | control strip: the hollow reference for interior test (notes) |
+| 7   | W        | not stored | no per-swatch numbers                                                                                                         | control strip: the hollow reference for interior test (notes) |
 
 ## 5. P3C calibration check (11 unseen mixes plus K and W references). Date: 2026-12-02 (file 05:49; legend 17:55)
 
@@ -165,21 +166,21 @@ The control file is presumed to have the same nub list as the swapped file (the 
 
 Stored dE medians (vs legend face prediction): 36f2a2e2|W only 11.38, 36f2a2e2|W+K 11.01, 72ee7a28|W only 6.24, 72ee7a28|W+K 5.71. These do not match the legend pass figures (3.3 to 3.6). The per-nub values in val/results.json use the W-nub normalization, which is a different method from the paper normalization in the legend. The per-nub paper-normalized values (neutralK.py) are not saved. K reference L 17.6 vs 16.7 (legend). W nub unusable (cut off at frame edge, legend).
 
-| # | Mix | Pred face L a b | Pred roof | Pred alt face | Meas Lab, upload 36f2a2e2 (W+K) | ΔE face | Meas Lab, upload 72ee7a28 (W+K) | ΔE face |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Sky C25 W75 | 80, -15, -16 | 81, -13, -15 | 82, -5, -17 | 98.2 -9.1 -29.3 | 14.15 | 74.1 -9.2 -16.5 | 6.19 |
-| 2 | Pink M20 W80 | 69, 38, -18 | 71, 30, -17 | 78, 23, -7 | 90.2 35.6 -20.6 | 14.84 | 65.1 32.8 -8.8 | 5.71 |
-| 3 | Orange M30 Y70 | 59, 33, 40 | 61, 27, 44 | 63, 32, 42 | 71.4 42.5 61.0 | 12.12 | 59.0 46.4 48.4 | 4.97 |
-| 4 | Leaf C35 Y65 | 68, -37, 48 | 71, -38, 54 | 68, -32, 43 | 81.4 -44.1 66.1 | 11.01 | 63.8 -36.0 52.6 | 3.92 |
-| 5 | Purple C40 M60 | 39, 25, -37 | 38, 28, -40 | 42, 23, -28 | 48.9 35.0 -47.9 | 10.13 | 34.6 21.9 -27.9 | 5.61 |
-| 6 | Brown C15 M35 Y50 | 50, 10, 27 | 52, 10, 32 | 54, 11, 23 | 61.1 14.1 30.7 | 10.84 | 42.2 15.9 24.5 | 9.23 |
-| 7 | Olive C20 M10 Y70 | 58, -10, 36 | 62, -12, 43 | 62, -13, 39 | 72.9 -9.1 47.9 | 13.02 | 52.4 -5.4 40.2 | 6.56 |
-| 8 | Navy C85 M10 K5 | 27, 3, -22 | 22, 6, -21 | 19, -6, -4 | 31.2 0.3 -13.2 | 5.92 | 22.9 0.0 -7.0 | 9.72 |
-| 9 | Forest C55 Y40 K5 | 30, -3, -2 | 23, -2, -3 | 23, -7, 3 | 35.9 -9.1 3.8 | 9.42 | 25.6 -5.1 3.7 | 6.58 |
-| 10 | Peach M10 Y30 W60 | 70, 20, 43 | 73, 12, 32 | 79, 11, 26 | 89.8 14.1 45.2 | 14.42 | 72.4 19.9 38.9 | 2.5 |
-| 11 | Teal C80 Y20 | 60, -41, 30 | 60, -41, 38 | 57, -29, 6 | 69.2 -46.8 34.2 | 7.89 | 61.4 -42.4 33.3 | 1.73 |
-| 12 | K reference K100 | - | - | - | not stored (K ref L 17.6 in notes) |  |  |  |
-| 13 | W reference W100 | - | - | - | not usable (W cut off) |  |  |  |
+| #   | Mix               | Pred face L a b | Pred roof    | Pred alt face | Meas Lab, upload 36f2a2e2 (W+K)    | ΔE face | Meas Lab, upload 72ee7a28 (W+K) | ΔE face |
+| --- | ----------------- | --------------- | ------------ | ------------- | ---------------------------------- | ------- | ------------------------------- | ------- |
+| 1   | Sky C25 W75       | 80, -15, -16    | 81, -13, -15 | 82, -5, -17   | 98.2 -9.1 -29.3                    | 14.15   | 74.1 -9.2 -16.5                 | 6.19    |
+| 2   | Pink M20 W80      | 69, 38, -18     | 71, 30, -17  | 78, 23, -7    | 90.2 35.6 -20.6                    | 14.84   | 65.1 32.8 -8.8                  | 5.71    |
+| 3   | Orange M30 Y70    | 59, 33, 40      | 61, 27, 44   | 63, 32, 42    | 71.4 42.5 61.0                     | 12.12   | 59.0 46.4 48.4                  | 4.97    |
+| 4   | Leaf C35 Y65      | 68, -37, 48     | 71, -38, 54  | 68, -32, 43   | 81.4 -44.1 66.1                    | 11.01   | 63.8 -36.0 52.6                 | 3.92    |
+| 5   | Purple C40 M60    | 39, 25, -37     | 38, 28, -40  | 42, 23, -28   | 48.9 35.0 -47.9                    | 10.13   | 34.6 21.9 -27.9                 | 5.61    |
+| 6   | Brown C15 M35 Y50 | 50, 10, 27      | 52, 10, 32   | 54, 11, 23    | 61.1 14.1 30.7                     | 10.84   | 42.2 15.9 24.5                  | 9.23    |
+| 7   | Olive C20 M10 Y70 | 58, -10, 36     | 62, -12, 43  | 62, -13, 39   | 72.9 -9.1 47.9                     | 13.02   | 52.4 -5.4 40.2                  | 6.56    |
+| 8   | Navy C85 M10 K5   | 27, 3, -22      | 22, 6, -21   | 19, -6, -4    | 31.2 0.3 -13.2                     | 5.92    | 22.9 0.0 -7.0                   | 9.72    |
+| 9   | Forest C55 Y40 K5 | 30, -3, -2      | 23, -2, -3   | 23, -7, 3     | 35.9 -9.1 3.8                      | 9.42    | 25.6 -5.1 3.7                   | 6.58    |
+| 10  | Peach M10 Y30 W60 | 70, 20, 43      | 73, 12, 32   | 79, 11, 26    | 89.8 14.1 45.2                     | 14.42   | 72.4 19.9 38.9                  | 2.5     |
+| 11  | Teal C80 Y20      | 60, -41, 30     | 60, -41, 38  | 57, -29, 6    | 69.2 -46.8 34.2                    | 7.89    | 61.4 -42.4 33.3                 | 1.73    |
+| 12  | K reference K100  | -               | -            | -             | not stored (K ref L 17.6 in notes) |         |                                 |         |
+| 13  | W reference W100  | -               | -            | -             | not usable (W cut off)             |         |                                 |         |
 
 Stored ΔE00 vs the alt-model and previous-model predictions, and the W-only normalization, are in `measurements.json`.
 
@@ -192,14 +193,14 @@ Stored ΔE00 vs the alt-model and previous-model predictions, and the W-only nor
 
 Predictions exist only for 20% and 50% (L* only). Notes: Y+K 20/50% predicted 36/28, measured about 21/16 (print-1 Y+K, not in this print).
 
-| # | Recipe | Measured Lab (corrected re-export) | Predicted L* (legend) | Notes |
-|---|---|---|---|---|
-| 1 | C+K 5%K | 19.0 -3.0 -5.2 | none recorded | first filtered pass L* 8.9 (notes, superseded) |
-| 2 | C+K 20%K | 18.6 -1.3 -2.7 | 26 | first filtered pass L* 7.4 (notes, superseded) |
-| 3 | C+K 50%K | 13.3 -1.0 -0.5 | 19 | first filtered pass L* 3.3 (notes, superseded) |
-| 4 | M+K 5%K | 23.5 7.3 -4.1 | none recorded | first filtered pass L* 12.5 (notes, superseded) |
-| 5 | M+K 20%K | 19.6 3.1 -1.1 | 25 | first filtered pass L* 7.8 (notes, superseded) |
-| 6 | M+K 50%K | 8.8 -0.3 1.1 | 21 | first filtered pass L* 0.6 (notes, superseded) |
+| #   | Recipe   | Measured Lab (corrected re-export) | Predicted L* (legend) | Notes                                           |
+| --- | -------- | ---------------------------------- | --------------------- | ----------------------------------------------- |
+| 1   | C+K 5%K  | 19.0 -3.0 -5.2                     | none recorded         | first filtered pass L* 8.9 (notes, superseded)  |
+| 2   | C+K 20%K | 18.6 -1.3 -2.7                     | 26                    | first filtered pass L* 7.4 (notes, superseded)  |
+| 3   | C+K 50%K | 13.3 -1.0 -0.5                     | 19                    | first filtered pass L* 3.3 (notes, superseded)  |
+| 4   | M+K 5%K  | 23.5 7.3 -4.1                      | none recorded         | first filtered pass L* 12.5 (notes, superseded) |
+| 5   | M+K 20%K | 19.6 3.1 -1.1                      | 25                    | first filtered pass L* 7.8 (notes, superseded)  |
+| 6   | M+K 50%K | 8.8 -0.3 1.1                       | 21                    | first filtered pass L* 0.6 (notes, superseded)  |
 
 ## 7. P3C quick interior test. Date: 2026-12-02 (file 00:37)
 
@@ -210,14 +211,14 @@ Predictions exist only for 20% and 50% (L* only). Notes: Y+K 20/50% predicted 36
 
 Result by eye: the interior prediction failed. No numbers are stored for this print.
 
-| # | Recipe | Measured | Outcome (notes) |
-|---|---|---|---|
-| 1 | Y+K 5%K, solid (100% infill in same mix) | by eye only | looks the same as white interior and fin front-lit (Maia, by eye); pred: nub 1 same or slightly darker than Y+K 5% hollow (control strip) |
-| 2 | Y+K 5%K, white interior (3 walls, 100% white infill) | by eye only | same as solid front-lit (by eye); differs only when backlit; pred: nub 2 clearly lighter and yellower than Y+K 5% hollow (failed) |
-| 3 | Y+K 5%K, thin fin 1.2 mm solid mix | by eye only | same as solid front-lit (by eye); no prediction recorded for nub 3 |
-| 4 | W+K 10%K, hollow | by eye only | same as fin (by eye); pred: nubs 4 and 5 look almost the same |
-| 5 | W+K 10%K, thin fin | by eye only | same as hollow (by eye); pred: nubs 4 and 5 look almost the same |
-| 6 | Y, white interior | by eye only | same as plain Y hollow (by eye, notes); pred: nub 6 brighter yellow than Y hollow (failed) |
+| #   | Recipe                                               | Measured    | Outcome (notes)                                                                                                                           |
+| --- | ---------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Y+K 5%K, solid (100% infill in same mix)             | by eye only | looks the same as white interior and fin front-lit (Maia, by eye); pred: nub 1 same or slightly darker than Y+K 5% hollow (control strip) |
+| 2   | Y+K 5%K, white interior (3 walls, 100% white infill) | by eye only | same as solid front-lit (by eye); differs only when backlit; pred: nub 2 clearly lighter and yellower than Y+K 5% hollow (failed)         |
+| 3   | Y+K 5%K, thin fin 1.2 mm solid mix                   | by eye only | same as solid front-lit (by eye); no prediction recorded for nub 3                                                                        |
+| 4   | W+K 10%K, hollow                                     | by eye only | same as fin (by eye); pred: nubs 4 and 5 look almost the same                                                                             |
+| 5   | W+K 10%K, thin fin                                   | by eye only | same as hollow (by eye); pred: nubs 4 and 5 look almost the same                                                                          |
+| 6   | Y, white interior                                    | by eye only | same as plain Y hollow (by eye, notes); pred: nub 6 brighter yellow than Y hollow (failed)                                                |
 
 ## 8. P3C translucent black test. Date: 2026-12-02 (file 23:05)
 
@@ -228,33 +229,33 @@ Result by eye: the interior prediction failed. No numbers are stored for this pr
 
 No photo result is recorded for this print. The "predicted hex" column is the prediction for OPAQUE black, per the legend.
 
-| # | Row, col | Recipe | Filament slot | Predicted hex (opaque black) | Measured |
-|---|---|---|---|---|---|
-| 1 | Row 1 col 1 | K 100% | 4 | #252B30 | not recorded |
-| 2 | Row 1 col 2 | K 5% · W 95% | 6 (mix K+W) | #7777A3 | not recorded |
-| 3 | Row 1 col 3 | K 10% · W 90% | 7 (mix K+W) | #64728B | not recorded |
-| 4 | Row 1 col 4 | K 20% · W 80% | 8 (mix K+W) | #586378 | not recorded |
-| 5 | Row 1 col 5 | K 35% · W 65% | 9 (mix K+W) | #4C5E65 | not recorded |
-| 6 | Row 1 col 6 | K 50% · W 50% | 10 (mix K+W) | #3C4558 | not recorded |
-| 7 | Row 1 col 7 | C 85% · M 10% · K 5% | 11 (mix C+M+K) | #2E4163 | not recorded |
-| 8 | Row 1 col 8 | C 55% · Y 40% · K 5% | 12 (mix C+Y+K) | #41494B | not recorded |
-| 9 | Row 1 col 9 | C 100% | 1 | #3E92DF | not recorded |
-| 10 | Row 1 col 10 | M 100% | 2 | #B64B86 | not recorded |
-| 11 | Row 1 col 11 | Y 100% | 3 | #E8D14C | not recorded |
-| 12 | Row 1 col 12 | C 95% · K 5% | 13 (mix C+K) | #2D4769 | not recorded |
-| 13 | Row 1 col 13 | W 100% | 5 | #ECE8ED | not recorded |
-| 14 | Row 2 col 1 | C 90% · K 10% | 14 (mix C+K) | #2D3C59 | not recorded |
-| 15 | Row 2 col 2 | C 80% · K 20% | 15 (mix C+K) | #26353C | not recorded |
-| 16 | Row 2 col 3 | C 65% · K 35% | 16 (mix C+K) | #252B30 | not recorded |
-| 17 | Row 2 col 4 | M 95% · K 5% | 17 (mix M+K) | #3D4052 | not recorded |
-| 18 | Row 2 col 5 | M 90% · K 10% | 18 (mix M+K) | #343C46 | not recorded |
-| 19 | Row 2 col 6 | M 80% · K 20% | 19 (mix M+K) | #2A313A | not recorded |
-| 20 | Row 2 col 7 | M 65% · K 35% | 20 (mix M+K) | #252B30 | not recorded |
-| 21 | Row 2 col 8 | Y 95% · K 5% | 21 (mix Y+K) | #565A49 | not recorded |
-| 22 | Row 2 col 9 | Y 90% · K 10% | 22 (mix Y+K) | #444944 | not recorded |
-| 23 | Row 2 col 10 | Y 80% · K 20% | 23 (mix Y+K) | #3A3C3E | not recorded |
-| 24 | Row 2 col 11 | Y 65% · K 35% | 24 (mix Y+K) | #252B30 | not recorded |
-| 25 | Row 2 col 12 | W 100% | 5 | #ECE8ED | not recorded |
+| #   | Row, col     | Recipe               | Filament slot  | Predicted hex (opaque black) | Measured     |
+| --- | ------------ | -------------------- | -------------- | ---------------------------- | ------------ |
+| 1   | Row 1 col 1  | K 100%               | 4              | #252B30                      | not recorded |
+| 2   | Row 1 col 2  | K 5% · W 95%         | 6 (mix K+W)    | #7777A3                      | not recorded |
+| 3   | Row 1 col 3  | K 10% · W 90%        | 7 (mix K+W)    | #64728B                      | not recorded |
+| 4   | Row 1 col 4  | K 20% · W 80%        | 8 (mix K+W)    | #586378                      | not recorded |
+| 5   | Row 1 col 5  | K 35% · W 65%        | 9 (mix K+W)    | #4C5E65                      | not recorded |
+| 6   | Row 1 col 6  | K 50% · W 50%        | 10 (mix K+W)   | #3C4558                      | not recorded |
+| 7   | Row 1 col 7  | C 85% · M 10% · K 5% | 11 (mix C+M+K) | #2E4163                      | not recorded |
+| 8   | Row 1 col 8  | C 55% · Y 40% · K 5% | 12 (mix C+Y+K) | #41494B                      | not recorded |
+| 9   | Row 1 col 9  | C 100%               | 1              | #3E92DF                      | not recorded |
+| 10  | Row 1 col 10 | M 100%               | 2              | #B64B86                      | not recorded |
+| 11  | Row 1 col 11 | Y 100%               | 3              | #E8D14C                      | not recorded |
+| 12  | Row 1 col 12 | C 95% · K 5%         | 13 (mix C+K)   | #2D4769                      | not recorded |
+| 13  | Row 1 col 13 | W 100%               | 5              | #ECE8ED                      | not recorded |
+| 14  | Row 2 col 1  | C 90% · K 10%        | 14 (mix C+K)   | #2D3C59                      | not recorded |
+| 15  | Row 2 col 2  | C 80% · K 20%        | 15 (mix C+K)   | #26353C                      | not recorded |
+| 16  | Row 2 col 3  | C 65% · K 35%        | 16 (mix C+K)   | #252B30                      | not recorded |
+| 17  | Row 2 col 4  | M 95% · K 5%         | 17 (mix M+K)   | #3D4052                      | not recorded |
+| 18  | Row 2 col 5  | M 90% · K 10%        | 18 (mix M+K)   | #343C46                      | not recorded |
+| 19  | Row 2 col 6  | M 80% · K 20%        | 19 (mix M+K)   | #2A313A                      | not recorded |
+| 20  | Row 2 col 7  | M 65% · K 35%        | 20 (mix M+K)   | #252B30                      | not recorded |
+| 21  | Row 2 col 8  | Y 95% · K 5%         | 21 (mix Y+K)   | #565A49                      | not recorded |
+| 22  | Row 2 col 9  | Y 90% · K 10%        | 22 (mix Y+K)   | #444944                      | not recorded |
+| 23  | Row 2 col 10 | Y 80% · K 20%        | 23 (mix Y+K)   | #3A3C3E                      | not recorded |
+| 24  | Row 2 col 11 | Y 65% · K 35%        | 24 (mix Y+K)   | #252B30                      | not recorded |
+| 25  | Row 2 col 12 | W 100%               | 5              | #ECE8ED                      | not recorded |
 
 ## 9. P3C sub-layer thickness test. Date: 2026-12-02 (file 23:58)
 
@@ -265,24 +266,24 @@ No photo result is recorded for this print. The "predicted hex" column is the pr
 
 Per-band numbers are not stored. The memory notes give only the summary: no fading to 0.008 mm, 0.08 band ~3-4 dE more saturated than 0.20, K+W striping from 0.20 mm up.
 
-| # | Recipe | Slot | Measured | Notes |
-|---|---|---|---|---|
-| 1 | Solo Cyan 0.20 | slot 1 | not stored | reference |
-| 2 | C10+W90 0.08 | slot 6 | not stored | 0.08 band ~3-4 dE more saturated than 0.20 (notes); no fading down to 0.008 mm sub-layers (notes) |
-| 3 | C10+W90 0.12 | slot 6 | not stored | no fading (notes) |
-| 4 | C10+W90 0.16 | slot 6 | not stored | no fading (notes) |
-| 5 | C10+W90 0.20 | slot 6 | not stored | no fading (notes) |
-| 6 | C10+W90 0.24 | slot 6 | not stored | no fading (notes) |
-| 7 | C10+W90 0.28 | slot 6 | not stored | no fading (notes) |
-| 8 | Solo White 0.20 | slot 5 | not stored | reference |
-| 9 | Solo Black 0.20 | slot 4 | not stored | reference |
-| 10 | K10+W90 0.08 | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes) |
-| 11 | K10+W90 0.12 | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes) |
-| 12 | K10+W90 0.16 | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes) |
-| 13 | K10+W90 0.20 | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes) |
-| 14 | K10+W90 0.24 | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes) |
-| 15 | K10+W90 0.28 | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes) |
-| 16 | Solo White 0.20 | slot 5 | not stored | reference |
+| #   | Recipe          | Slot   | Measured   | Notes                                                                                             |
+| --- | --------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------- |
+| 1   | Solo Cyan 0.20  | slot 1 | not stored | reference                                                                                         |
+| 2   | C10+W90 0.08    | slot 6 | not stored | 0.08 band ~3-4 dE more saturated than 0.20 (notes); no fading down to 0.008 mm sub-layers (notes) |
+| 3   | C10+W90 0.12    | slot 6 | not stored | no fading (notes)                                                                                 |
+| 4   | C10+W90 0.16    | slot 6 | not stored | no fading (notes)                                                                                 |
+| 5   | C10+W90 0.20    | slot 6 | not stored | no fading (notes)                                                                                 |
+| 6   | C10+W90 0.24    | slot 6 | not stored | no fading (notes)                                                                                 |
+| 7   | C10+W90 0.28    | slot 6 | not stored | no fading (notes)                                                                                 |
+| 8   | Solo White 0.20 | slot 5 | not stored | reference                                                                                         |
+| 9   | Solo Black 0.20 | slot 4 | not stored | reference                                                                                         |
+| 10  | K10+W90 0.08    | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes)                             |
+| 11  | K10+W90 0.12    | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes)                             |
+| 12  | K10+W90 0.16    | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes)                             |
+| 13  | K10+W90 0.20    | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes)                             |
+| 14  | K10+W90 0.24    | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes)                             |
+| 15  | K10+W90 0.28    | slot 7 | not stored | smooth at 0.08-0.16 mm, horizontal striping at 0.20 mm and up (notes)                             |
+| 16  | Solo White 0.20 | slot 5 | not stored | reference                                                                                         |
 
 ## 10. P3C top-down translucency wedge. Date: 2026-12-03 (file 01:00)
 
@@ -293,43 +294,43 @@ Per-band numbers are not stored. The memory notes give only the summary: no fadi
 
 The dE column is the ΔE00 between over-white and over-black halves (measured). The model predicted the same quantity at 0.2/0.4/0.6 mm (and 1.0 mm, which is not a tile). Black hides at 0.2 mm; magnitude of model error reported in the wedge README.
 
-| Filament | Tile | ΔE halves, p30 mean ± sd (p1/p2/p3) | per photo p1 / p2 / p3 | ΔE halves, quad median (mean) | Model ΔE (pre-registered) |
-|---|---|---|---|---|---|
-| Cyan | bare base (reference) | 68.6 ± 6.5 | 61.2 / 73.6 / 71 | - |  |
-| Cyan | 0.2 mm | 48.8 ± 6.1 | 43.3 / 55.3 / 47.9 | 46.4 | 40 |
-| Cyan | 0.4 mm | 33.2 ± 1.7 | 31.9 / 35.1 / 32.6 | 33.1 | 25 |
-| Cyan | 0.6 mm | 23.3 ± 4 | 18.9 / 26.5 / 24.6 | 24 | 16 |
-| Cyan | 0.8 mm | 17.4 ± 1.2 | 17.9 / 18.2 / 16 | 16.3 |  |
-| Cyan | 1.2 mm | 7.1 ± 1.8 | 5 / 8.3 / 7.9 | 7.9 |  |
-| Cyan | 1.6 mm | 5.3 ± 2.2 | 3.5 / 4.6 / 7.8 | 5.3 |  |
-| Magenta | bare base (reference) | 71.6 ± 6.6 | 64.3 / 73.2 / 77.2 | - |  |
-| Magenta | 0.2 mm | 38.9 ± 0.3 | 38.6 / 38.9 / 39.1 | 36.3 | 62 |
-| Magenta | 0.4 mm | 21.9 ± 2.6 | 21.3 / 19.7 / 24.8 | 22.7 | 46 |
-| Magenta | 0.6 mm | 17.5 ± 0.9 | 16.5 / 17.8 / 18.1 | 16.5 | 35 |
-| Magenta | 0.8 mm | 11.6 ± 0.6 | 11.4 / 11.1 / 12.3 | 12.1 |  |
-| Magenta | 1.2 mm | 7 ± 0.4 | 6.7 / 6.8 / 7.4 | 7.1 |  |
-| Magenta | 1.6 mm | 4.6 ± 0.5 | 5.1 / 4.4 / 4.2 | 4.3 |  |
-| Yellow | bare base (reference) | 69.9 ± 1.9 | 67.8 / 70.8 / 71.2 | - |  |
-| Yellow | 0.2 mm | 58.2 ± 3.7 | 54.2 / 61.5 / 58.8 | 46.7 | 54 |
-| Yellow | 0.4 mm | 40.8 ± 3.5 | 37.8 / 40 / 44.6 | 36.9 | 34 |
-| Yellow | 0.6 mm | 32.8 ± 1.7 | 31 / 33.3 / 34.2 | 28.6 | 25 |
-| Yellow | 0.8 mm | 24.4 ± 3.1 | 22.1 / 23.1 / 27.9 | 23.9 |  |
-| Yellow | 1.2 mm | 18.2 ± 3.2 | 16.1 / 16.6 / 21.9 | 16 |  |
-| Yellow | 1.6 mm | 11.7 ± 2.1 | 9.4 / 12.5 / 13.3 | 10.7 |  |
-| White | bare base (reference) | 67.3 ± 5.7 | 67.7 / 61.4 / 72.7 | - |  |
-| White | 0.2 mm | 30.8 ± 2 | 31 / 28.8 / 32.7 | 26.1 | 31 |
-| White | 0.4 mm | 17 ± 2.9 | 19 / 13.7 / 18.4 | 16.7 | 20 |
-| White | 0.6 mm | 11.5 ± 0.8 | 11.3 / 10.8 / 12.3 | 11 | 15 |
-| White | 0.8 mm | 9.4 ± 1 | 9.2 / 8.5 / 10.5 | 9.1 |  |
-| White | 1.2 mm | 6.1 ± 0.8 | 6 / 5.4 / 7 | 5.9 |  |
-| White | 1.6 mm | 4.2 ± 0.4 | 3.9 / 4.1 / 4.7 | 4.1 |  |
-| Black | bare base (reference) | 75.3 ± 7.9 | 66.7 / 77.1 / 82.1 | - |  |
-| Black | 0.2 mm | 0.4 ± 0.3 | 0.8 / 0.3 / 0.2 | 0.9 | 0.4 |
-| Black | 0.4 mm | 2.1 ± 0.7 | 2.8 / 1.4 / 2.1 | 2.7 |  |
-| Black | 0.6 mm | 0.8 ± 0.7 | 0.6 / 1.6 / 0.3 | 0.8 |  |
-| Black | 0.8 mm | 1.2 ± 0.7 | 1 / 0.6 / 2 | 1.5 |  |
-| Black | 1.2 mm | 0.7 ± 0.4 | 0.7 / 0.4 / 1.1 | 1 |  |
-| Black | 1.6 mm | 1 ± 0.5 | 0.4 / 1.3 / 1.3 | 1.7 |  |
+| Filament | Tile                  | ΔE halves, p30 mean ± sd (p1/p2/p3) | per photo p1 / p2 / p3 | ΔE halves, quad median (mean) | Model ΔE (pre-registered) |
+| -------- | --------------------- | ----------------------------------- | ---------------------- | ----------------------------- | ------------------------- |
+| Cyan     | bare base (reference) | 68.6 ± 6.5                          | 61.2 / 73.6 / 71       | -                             |                           |
+| Cyan     | 0.2 mm                | 48.8 ± 6.1                          | 43.3 / 55.3 / 47.9     | 46.4                          | 40                        |
+| Cyan     | 0.4 mm                | 33.2 ± 1.7                          | 31.9 / 35.1 / 32.6     | 33.1                          | 25                        |
+| Cyan     | 0.6 mm                | 23.3 ± 4                            | 18.9 / 26.5 / 24.6     | 24                            | 16                        |
+| Cyan     | 0.8 mm                | 17.4 ± 1.2                          | 17.9 / 18.2 / 16       | 16.3                          |                           |
+| Cyan     | 1.2 mm                | 7.1 ± 1.8                           | 5 / 8.3 / 7.9          | 7.9                           |                           |
+| Cyan     | 1.6 mm                | 5.3 ± 2.2                           | 3.5 / 4.6 / 7.8        | 5.3                           |                           |
+| Magenta  | bare base (reference) | 71.6 ± 6.6                          | 64.3 / 73.2 / 77.2     | -                             |                           |
+| Magenta  | 0.2 mm                | 38.9 ± 0.3                          | 38.6 / 38.9 / 39.1     | 36.3                          | 62                        |
+| Magenta  | 0.4 mm                | 21.9 ± 2.6                          | 21.3 / 19.7 / 24.8     | 22.7                          | 46                        |
+| Magenta  | 0.6 mm                | 17.5 ± 0.9                          | 16.5 / 17.8 / 18.1     | 16.5                          | 35                        |
+| Magenta  | 0.8 mm                | 11.6 ± 0.6                          | 11.4 / 11.1 / 12.3     | 12.1                          |                           |
+| Magenta  | 1.2 mm                | 7 ± 0.4                             | 6.7 / 6.8 / 7.4        | 7.1                           |                           |
+| Magenta  | 1.6 mm                | 4.6 ± 0.5                           | 5.1 / 4.4 / 4.2        | 4.3                           |                           |
+| Yellow   | bare base (reference) | 69.9 ± 1.9                          | 67.8 / 70.8 / 71.2     | -                             |                           |
+| Yellow   | 0.2 mm                | 58.2 ± 3.7                          | 54.2 / 61.5 / 58.8     | 46.7                          | 54                        |
+| Yellow   | 0.4 mm                | 40.8 ± 3.5                          | 37.8 / 40 / 44.6       | 36.9                          | 34                        |
+| Yellow   | 0.6 mm                | 32.8 ± 1.7                          | 31 / 33.3 / 34.2       | 28.6                          | 25                        |
+| Yellow   | 0.8 mm                | 24.4 ± 3.1                          | 22.1 / 23.1 / 27.9     | 23.9                          |                           |
+| Yellow   | 1.2 mm                | 18.2 ± 3.2                          | 16.1 / 16.6 / 21.9     | 16                            |                           |
+| Yellow   | 1.6 mm                | 11.7 ± 2.1                          | 9.4 / 12.5 / 13.3      | 10.7                          |                           |
+| White    | bare base (reference) | 67.3 ± 5.7                          | 67.7 / 61.4 / 72.7     | -                             |                           |
+| White    | 0.2 mm                | 30.8 ± 2                            | 31 / 28.8 / 32.7       | 26.1                          | 31                        |
+| White    | 0.4 mm                | 17 ± 2.9                            | 19 / 13.7 / 18.4       | 16.7                          | 20                        |
+| White    | 0.6 mm                | 11.5 ± 0.8                          | 11.3 / 10.8 / 12.3     | 11                            | 15                        |
+| White    | 0.8 mm                | 9.4 ± 1                             | 9.2 / 8.5 / 10.5       | 9.1                           |                           |
+| White    | 1.2 mm                | 6.1 ± 0.8                           | 6 / 5.4 / 7            | 5.9                           |                           |
+| White    | 1.6 mm                | 4.2 ± 0.4                           | 3.9 / 4.1 / 4.7        | 4.1                           |                           |
+| Black    | bare base (reference) | 75.3 ± 7.9                          | 66.7 / 77.1 / 82.1     | -                             |                           |
+| Black    | 0.2 mm                | 0.4 ± 0.3                           | 0.8 / 0.3 / 0.2        | 0.9                           | 0.4                       |
+| Black    | 0.4 mm                | 2.1 ± 0.7                           | 2.8 / 1.4 / 2.1        | 2.7                           |                           |
+| Black    | 0.6 mm                | 0.8 ± 0.7                           | 0.6 / 1.6 / 0.3        | 0.8                           |                           |
+| Black    | 0.8 mm                | 1.2 ± 0.7                           | 1 / 0.6 / 2            | 1.5                           |                           |
+| Black    | 1.2 mm                | 0.7 ± 0.4                           | 0.7 / 0.4 / 1.1        | 1                             |                           |
+| Black    | 1.6 mm                | 1 ± 0.5                             | 0.4 / 1.3 / 1.3        | 1.7                           |                           |
 
 Model predicted 0.2/0.4/0.6 mm only; the 1.0 mm column in the legend has no matching tile. Full linear RGB per half per photo is in `measurements.json`.
 
@@ -344,59 +345,59 @@ Model predicted 0.2/0.4/0.6 mm only; the 1.0 mm column in the legend has no matc
 
 ### Wall Lab per nub (W-nub normalized, 10-50 pct), average of side and 45 deg photos
 
-| # | Row | Nub | Recipe | side Lab | 45 deg Lab | mean Lab | dE side vs 45 | median-stat mean Lab | mean linear RGB |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | B | M+K5 | M 95% K 5% | 53.9 61.6 -10.1 | 51.6 57.7 -9.8 | 52.8 59.7 -9.9 | 2.5 | 53.4 59.4 -10.4 | 0.649, 0.070, 0.282 |
-| 2 | B | M+K10 | M 90% K 10% | 53.0 60.5 -10.3 | 50.8 55.5 -10.3 | 51.9 58.0 -10.3 | 2.6 | 52.5 57.6 -11.0 | 0.615, 0.070, 0.275 |
-| 3 | B | M+K20 | M 80% K 20% | 51.9 55.6 -11.4 | 50.5 50.5 -11.7 | 51.2 53.0 -11.6 | 2.1 | 52.0 53.0 -12.4 | 0.553, 0.080, 0.275 |
-| 4 | B | M+K35 | M 65% K 35% | 48.9 47.9 -11.3 | 47.3 45.6 -11.9 | 48.1 46.8 -11.6 | 1.8 | 49.0 47.6 -11.9 | 0.448, 0.078, 0.242 |
-| 5 | B | Y+K5 | Y 95% K 5% | 82.2 -4.7 76.9 | 79.8 -6.1 77.3 | 81.0 -5.4 77.1 | 1.8 | 81.8 -5.2 77.9 | 0.784, 0.583, 0.016 |
-| 6 | B | Y+K10 | Y 90% K 10% | 82.6 -5.7 77.9 | 79.9 -6.9 77.4 | 81.2 -6.3 77.7 | 2.0 | 82.3 -6.2 78.5 | 0.779, 0.590, 0.015 |
-| 7 | B | Y+K20 | Y 80% K 20% | 79.0 -7.4 70.8 | 76.4 -9.3 72.0 | 77.7 -8.4 71.4 | 2.1 | 78.8 -8.3 72.1 | 0.666, 0.538, 0.025 |
-| 8 | B | Y+K35 | Y 65% K 35% | 74.9 -8.8 64.3 | 72.7 -10.7 65.6 | 73.8 -9.8 64.9 | 2.0 | 75.3 -9.5 65.9 | 0.562, 0.479, 0.033 |
-| 9 | B | Navy C85M10K5 | C 85% M 10% K 5% | 53.2 12.6 -53.4 | 51.7 11.5 -49.5 | 52.5 12.1 -51.5 | 1.8 | 53.4 12.3 -52.0 | 0.067, 0.200, 0.672 |
-| 10 | B | Forest C55Y40K5 | C 55% Y 40% K 5% | 69.5 -42.9 41.9 | 65.2 -39.2 39.6 | 67.3 -41.0 40.8 | 3.7 | 68.2 -41.0 41.4 | 0.150, 0.465, 0.095 |
-| 11 | B | W | W 100% | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 0.0 | 93.9 -0.0 0.0 | 0.850, 0.850, 0.850 |
-| 12 | A (rot. 180) | C+K35 | C 65% K 35% | 69.2 -5.4 -41.1 | 71.3 -5.5 -40.5 | 70.2 -5.5 -40.8 | 1.6 | 70.9 -5.2 -41.0 | 0.117, 0.448, 0.916 |
-| 13 | A (rot. 180) | C+K20 | C 80% K 20% | 67.6 -0.7 -51.0 | 70.2 -2.0 -49.4 | 68.9 -1.4 -50.2 | 2.1 | 70.5 -1.6 -50.0 | 0.076, 0.421, 1.033 |
-| 14 | A (rot. 180) | C+K10 | C 90% K 10% | 67.9 3.6 -58.2 | 70.5 -0.2 -53.7 | 69.2 1.7 -56.0 | 2.5 | 70.8 0.9 -55.5 | 0.061, 0.421, 1.142 |
-| 15 | A (rot. 180) | C+K5 | C 95% K 5% | 68.0 2.7 -57.7 | 70.1 0.7 -55.1 | 69.0 1.7 -56.4 | 1.8 | 71.1 0.9 -56.3 | 0.057, 0.418, 1.143 |
-| 16 | A (rot. 180) | K50+W | K 50% W 50% | 76.8 2.1 -10.2 | 80.5 1.6 -11.2 | 78.7 1.9 -10.7 | 2.8 | 81.1 1.9 -11.4 | 0.505, 0.543, 0.677 |
-| 17 | A (rot. 180) | K35+W | K 35% W 65% | 81.5 2.0 -8.2 | 83.1 1.7 -8.7 | 82.3 1.9 -8.4 | 1.2 | 84.2 1.8 -8.9 | 0.581, 0.605, 0.718 |
-| 18 | A (rot. 180) | K20+W | K 20% W 80% | 86.9 1.2 -5.4 | 88.0 1.4 -6.4 | 87.5 1.3 -5.9 | 1.1 | 89.4 1.5 -7.1 | 0.688, 0.707, 0.793 |
-| 19 | A (rot. 180) | K10+W | K 10% W 90% | 90.5 0.2 -2.3 | 91.8 1.3 -3.5 | 91.2 0.8 -2.9 | 2.0 | 91.9 1.2 -3.6 | 0.780, 0.787, 0.832 |
-| 20 | A (rot. 180) | K5+W | K 5% W 95% | 90.6 1.0 -3.9 | 91.0 1.3 -3.7 | 90.8 1.1 -3.8 | 0.5 | 91.3 1.2 -4.2 | 0.771, 0.777, 0.838 |
-| 21 | A (rot. 180) | K solid (12 walls) | K 100% translucent, 12 walls (legend nub 3) | 50.5 2.0 -9.1 | 35.8 1.7 -6.8 | 43.1 1.9 -7.9 | 13.6 | 49.5 2.0 -9.1 | 0.129, 0.138, 0.180 |
-| 22 | A (rot. 180) | K (3 walls) | K 100% translucent, 3 walls (legend nub 2) | 72.1 2.7 -10.8 | 58.2 1.7 -7.9 | 65.2 2.2 -9.4 | 11.6 | 70.2 2.8 -10.2 | 0.330, 0.347, 0.437 |
-| 23 | A (rot. 180) | W | W 100% | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 93.9 -0.0 0.0 | 0.0 | 93.9 -0.0 0.0 | 0.850, 0.850, 0.850 |
+| #   | Row          | Nub                | Recipe                                      | side Lab        | 45 deg Lab      | mean Lab        | dE side vs 45 | median-stat mean Lab | mean linear RGB     |
+| --- | ------------ | ------------------ | ------------------------------------------- | --------------- | --------------- | --------------- | ------------- | -------------------- | ------------------- |
+| 1   | B            | M+K5               | M 95% K 5%                                  | 53.9 61.6 -10.1 | 51.6 57.7 -9.8  | 52.8 59.7 -9.9  | 2.5           | 53.4 59.4 -10.4      | 0.649, 0.070, 0.282 |
+| 2   | B            | M+K10              | M 90% K 10%                                 | 53.0 60.5 -10.3 | 50.8 55.5 -10.3 | 51.9 58.0 -10.3 | 2.6           | 52.5 57.6 -11.0      | 0.615, 0.070, 0.275 |
+| 3   | B            | M+K20              | M 80% K 20%                                 | 51.9 55.6 -11.4 | 50.5 50.5 -11.7 | 51.2 53.0 -11.6 | 2.1           | 52.0 53.0 -12.4      | 0.553, 0.080, 0.275 |
+| 4   | B            | M+K35              | M 65% K 35%                                 | 48.9 47.9 -11.3 | 47.3 45.6 -11.9 | 48.1 46.8 -11.6 | 1.8           | 49.0 47.6 -11.9      | 0.448, 0.078, 0.242 |
+| 5   | B            | Y+K5               | Y 95% K 5%                                  | 82.2 -4.7 76.9  | 79.8 -6.1 77.3  | 81.0 -5.4 77.1  | 1.8           | 81.8 -5.2 77.9       | 0.784, 0.583, 0.016 |
+| 6   | B            | Y+K10              | Y 90% K 10%                                 | 82.6 -5.7 77.9  | 79.9 -6.9 77.4  | 81.2 -6.3 77.7  | 2.0           | 82.3 -6.2 78.5       | 0.779, 0.590, 0.015 |
+| 7   | B            | Y+K20              | Y 80% K 20%                                 | 79.0 -7.4 70.8  | 76.4 -9.3 72.0  | 77.7 -8.4 71.4  | 2.1           | 78.8 -8.3 72.1       | 0.666, 0.538, 0.025 |
+| 8   | B            | Y+K35              | Y 65% K 35%                                 | 74.9 -8.8 64.3  | 72.7 -10.7 65.6 | 73.8 -9.8 64.9  | 2.0           | 75.3 -9.5 65.9       | 0.562, 0.479, 0.033 |
+| 9   | B            | Navy C85M10K5      | C 85% M 10% K 5%                            | 53.2 12.6 -53.4 | 51.7 11.5 -49.5 | 52.5 12.1 -51.5 | 1.8           | 53.4 12.3 -52.0      | 0.067, 0.200, 0.672 |
+| 10  | B            | Forest C55Y40K5    | C 55% Y 40% K 5%                            | 69.5 -42.9 41.9 | 65.2 -39.2 39.6 | 67.3 -41.0 40.8 | 3.7           | 68.2 -41.0 41.4      | 0.150, 0.465, 0.095 |
+| 11  | B            | W                  | W 100%                                      | 93.9 -0.0 0.0   | 93.9 -0.0 0.0   | 93.9 -0.0 0.0   | 0.0           | 93.9 -0.0 0.0        | 0.850, 0.850, 0.850 |
+| 12  | A (rot. 180) | C+K35              | C 65% K 35%                                 | 69.2 -5.4 -41.1 | 71.3 -5.5 -40.5 | 70.2 -5.5 -40.8 | 1.6           | 70.9 -5.2 -41.0      | 0.117, 0.448, 0.916 |
+| 13  | A (rot. 180) | C+K20              | C 80% K 20%                                 | 67.6 -0.7 -51.0 | 70.2 -2.0 -49.4 | 68.9 -1.4 -50.2 | 2.1           | 70.5 -1.6 -50.0      | 0.076, 0.421, 1.033 |
+| 14  | A (rot. 180) | C+K10              | C 90% K 10%                                 | 67.9 3.6 -58.2  | 70.5 -0.2 -53.7 | 69.2 1.7 -56.0  | 2.5           | 70.8 0.9 -55.5       | 0.061, 0.421, 1.142 |
+| 15  | A (rot. 180) | C+K5               | C 95% K 5%                                  | 68.0 2.7 -57.7  | 70.1 0.7 -55.1  | 69.0 1.7 -56.4  | 1.8           | 71.1 0.9 -56.3       | 0.057, 0.418, 1.143 |
+| 16  | A (rot. 180) | K50+W              | K 50% W 50%                                 | 76.8 2.1 -10.2  | 80.5 1.6 -11.2  | 78.7 1.9 -10.7  | 2.8           | 81.1 1.9 -11.4       | 0.505, 0.543, 0.677 |
+| 17  | A (rot. 180) | K35+W              | K 35% W 65%                                 | 81.5 2.0 -8.2   | 83.1 1.7 -8.7   | 82.3 1.9 -8.4   | 1.2           | 84.2 1.8 -8.9        | 0.581, 0.605, 0.718 |
+| 18  | A (rot. 180) | K20+W              | K 20% W 80%                                 | 86.9 1.2 -5.4   | 88.0 1.4 -6.4   | 87.5 1.3 -5.9   | 1.1           | 89.4 1.5 -7.1        | 0.688, 0.707, 0.793 |
+| 19  | A (rot. 180) | K10+W              | K 10% W 90%                                 | 90.5 0.2 -2.3   | 91.8 1.3 -3.5   | 91.2 0.8 -2.9   | 2.0           | 91.9 1.2 -3.6        | 0.780, 0.787, 0.832 |
+| 20  | A (rot. 180) | K5+W               | K 5% W 95%                                  | 90.6 1.0 -3.9   | 91.0 1.3 -3.7   | 90.8 1.1 -3.8   | 0.5           | 91.3 1.2 -4.2        | 0.771, 0.777, 0.838 |
+| 21  | A (rot. 180) | K solid (12 walls) | K 100% translucent, 12 walls (legend nub 3) | 50.5 2.0 -9.1   | 35.8 1.7 -6.8   | 43.1 1.9 -7.9   | 13.6          | 49.5 2.0 -9.1        | 0.129, 0.138, 0.180 |
+| 22  | A (rot. 180) | K (3 walls)        | K 100% translucent, 3 walls (legend nub 2)  | 72.1 2.7 -10.8  | 58.2 1.7 -7.9   | 65.2 2.2 -9.4   | 11.6          | 70.2 2.8 -10.2       | 0.330, 0.347, 0.437 |
+| 23  | A (rot. 180) | W                  | W 100%                                      | 93.9 -0.0 0.0   | 93.9 -0.0 0.0   | 93.9 -0.0 0.0   | 0.0           | 93.9 -0.0 0.0        | 0.850, 0.850, 0.850 |
 
 W rows are the reference (L 93.9 by construction). Row A nub order here is the photo order (rotated), not legend order.
 
 ### Slope (45 deg photos) and flat top (top-down photos), W-nub normalized, 10-50 pct
 
-| Row | Nub | slope Lab | slope lin RGB | flat-top Lab | flat-top lin RGB |
-|---|---|---|---|---|---|
-| B | M+K5 | 47.1 53.9 -11.7 | 0.486, 0.057, 0.233 | 42.7 52.6 -11.9 | 0.406, 0.041, 0.193 |
-| B | M+K10 | 47.5 55.9 -12.5 | 0.507, 0.054, 0.242 | 45.1 54.1 -10.8 | 0.458, 0.047, 0.209 |
-| B | M+K20 | 47.7 51.4 -12.8 | 0.474, 0.066, 0.246 | 40.9 48.1 -10.5 | 0.354, 0.043, 0.171 |
-| B | M+K35 | 45.9 43.0 -13.9 | 0.379, 0.076, 0.234 | 40.0 39.8 -11.7 | 0.289, 0.054, 0.169 |
-| B | Y+K5 | 76.3 -10.7 74.7 | 0.616, 0.521, 0.009 | 73.4 -9.6 69.6 | 0.563, 0.471, 0.016 |
-| B | Y+K10 | 76.9 -10.5 76.3 | 0.632, 0.531, 0.005 | 73.2 -9.7 72.2 | 0.563, 0.469, 0.008 |
-| B | Y+K20 | 71.2 -12.3 68.7 | 0.494, 0.446, 0.012 | 65.4 -10.6 62.5 | 0.407, 0.360, 0.014 |
-| B | Y+K35 | 67.9 -12.9 61.5 | 0.424, 0.401, 0.024 | 56.6 -10.9 52.2 | 0.277, 0.259, 0.018 |
-| B | Navy C85M10K5 | 43.6 13.8 -47.8 | 0.048, 0.128, 0.472 | 40.7 10.6 -43.0 | 0.040, 0.113, 0.385 |
-| B | Forest C55Y40K5 | 60.0 -39.4 43.5 | 0.112, 0.355, 0.049 | 53.9 -36.1 39.2 | 0.087, 0.277, 0.041 |
-| A | C+K35 | 58.4 -5.0 -33.6 | 0.081, 0.287, 0.570 | 57.6 -4.5 -32.1 | 0.089, 0.277, 0.539 |
-| A | C+K20 | 62.7 -3.3 -39.2 | 0.091, 0.337, 0.721 | 59.6 -2.9 -38.4 | 0.078, 0.298, 0.648 |
-| A | C+K10 | 61.3 -2.7 -43.6 | 0.059, 0.320, 0.752 | 59.7 -1.1 -41.9 | 0.073, 0.297, 0.697 |
-| A | C+K5 | 60.8 -1.9 -45.3 | 0.052, 0.314, 0.765 | 61.3 -2.2 -40.5 | 0.083, 0.318, 0.710 |
-| A | K50+W | 84.2 1.0 -8.8 | 0.602, 0.645, 0.765 | 85.1 1.1 -9.4 | 0.617, 0.663, 0.792 |
-| A | K35+W | 89.5 1.3 -7.5 | 0.719, 0.751, 0.865 | 88.6 1.1 -7.5 | 0.698, 0.732, 0.843 |
-| A | K20+W | 92.5 0.6 -4.9 | 0.792, 0.818, 0.893 | 92.9 0.8 -5.6 | 0.800, 0.828, 0.917 |
-| A | K10+W | 93.4 0.8 -2.8 | 0.832, 0.837, 0.883 | 94.7 0.7 -3.0 | 0.858, 0.867, 0.916 |
-| A | K5+W | 92.2 0.6 -3.0 | 0.798, 0.810, 0.858 | 91.0 0.3 -2.3 | 0.774, 0.785, 0.819 |
-| A | K solid (12 walls) | 37.0 2.7 -5.7 | 0.095, 0.093, 0.117 | 33.4 2.2 -4.9 | 0.077, 0.075, 0.093 |
-| A | K (3 walls) | 37.8 2.7 -3.4 | 0.104, 0.097, 0.113 | 45.7 2.5 -4.1 | 0.153, 0.147, 0.171 |
+| Row | Nub                | slope Lab       | slope lin RGB       | flat-top Lab    | flat-top lin RGB    |
+| --- | ------------------ | --------------- | ------------------- | --------------- | ------------------- |
+| B   | M+K5               | 47.1 53.9 -11.7 | 0.486, 0.057, 0.233 | 42.7 52.6 -11.9 | 0.406, 0.041, 0.193 |
+| B   | M+K10              | 47.5 55.9 -12.5 | 0.507, 0.054, 0.242 | 45.1 54.1 -10.8 | 0.458, 0.047, 0.209 |
+| B   | M+K20              | 47.7 51.4 -12.8 | 0.474, 0.066, 0.246 | 40.9 48.1 -10.5 | 0.354, 0.043, 0.171 |
+| B   | M+K35              | 45.9 43.0 -13.9 | 0.379, 0.076, 0.234 | 40.0 39.8 -11.7 | 0.289, 0.054, 0.169 |
+| B   | Y+K5               | 76.3 -10.7 74.7 | 0.616, 0.521, 0.009 | 73.4 -9.6 69.6  | 0.563, 0.471, 0.016 |
+| B   | Y+K10              | 76.9 -10.5 76.3 | 0.632, 0.531, 0.005 | 73.2 -9.7 72.2  | 0.563, 0.469, 0.008 |
+| B   | Y+K20              | 71.2 -12.3 68.7 | 0.494, 0.446, 0.012 | 65.4 -10.6 62.5 | 0.407, 0.360, 0.014 |
+| B   | Y+K35              | 67.9 -12.9 61.5 | 0.424, 0.401, 0.024 | 56.6 -10.9 52.2 | 0.277, 0.259, 0.018 |
+| B   | Navy C85M10K5      | 43.6 13.8 -47.8 | 0.048, 0.128, 0.472 | 40.7 10.6 -43.0 | 0.040, 0.113, 0.385 |
+| B   | Forest C55Y40K5    | 60.0 -39.4 43.5 | 0.112, 0.355, 0.049 | 53.9 -36.1 39.2 | 0.087, 0.277, 0.041 |
+| A   | C+K35              | 58.4 -5.0 -33.6 | 0.081, 0.287, 0.570 | 57.6 -4.5 -32.1 | 0.089, 0.277, 0.539 |
+| A   | C+K20              | 62.7 -3.3 -39.2 | 0.091, 0.337, 0.721 | 59.6 -2.9 -38.4 | 0.078, 0.298, 0.648 |
+| A   | C+K10              | 61.3 -2.7 -43.6 | 0.059, 0.320, 0.752 | 59.7 -1.1 -41.9 | 0.073, 0.297, 0.697 |
+| A   | C+K5               | 60.8 -1.9 -45.3 | 0.052, 0.314, 0.765 | 61.3 -2.2 -40.5 | 0.083, 0.318, 0.710 |
+| A   | K50+W              | 84.2 1.0 -8.8   | 0.602, 0.645, 0.765 | 85.1 1.1 -9.4   | 0.617, 0.663, 0.792 |
+| A   | K35+W              | 89.5 1.3 -7.5   | 0.719, 0.751, 0.865 | 88.6 1.1 -7.5   | 0.698, 0.732, 0.843 |
+| A   | K20+W              | 92.5 0.6 -4.9   | 0.792, 0.818, 0.893 | 92.9 0.8 -5.6   | 0.800, 0.828, 0.917 |
+| A   | K10+W              | 93.4 0.8 -2.8   | 0.832, 0.837, 0.883 | 94.7 0.7 -3.0   | 0.858, 0.867, 0.916 |
+| A   | K5+W               | 92.2 0.6 -3.0   | 0.798, 0.810, 0.858 | 91.0 0.3 -2.3   | 0.774, 0.785, 0.819 |
+| A   | K solid (12 walls) | 37.0 2.7 -5.7   | 0.095, 0.093, 0.117 | 33.4 2.2 -4.9   | 0.077, 0.075, 0.093 |
+| A   | K (3 walls)        | 37.8 2.7 -3.4   | 0.104, 0.097, 0.113 | 45.7 2.5 -4.1   | 0.153, 0.147, 0.171 |
 
 Per-photo values (and the median stat, base- and paper-normalized variants) are in `measurements.json`.
 
@@ -412,61 +413,61 @@ Per-photo values (and the median stat, base- and paper-normalized variants) are 
 
 Layout verified: tiles left to right 4.8, 3.2, 2.4, 1.6, 1.2, 0.8, 0.6, 0.4, 0.2 mm, then the bare (0 mm) end; backing strips far to near are Y, M, C, W (rotated relative to the legend order front-to-back Y, M, C, W). Method: box 60x16 thumb px per tile x strip (several zig-zag infill periods), 10th-50th percentile mean and median, normalized to white paper above the wedge x0.9. Lab (mean of IMG_2796 and IMG_2797; IMG_2798 listed in measurements.json and in the dE table):
 
-| Tile mm | Y strip Lab | M strip Lab | C strip Lab | W strip Lab |
-|---|---|---|---|---|
-| 4.8 | 26.4 0.1 1.3 | 21.2 0.8 -1.2 | 20.5 0.5 -1.4 | 21.5 0.5 -1.9 |
-| 3.2 | 33.4 -0.3 5.0 | 24.9 1.5 -1.3 | 26.9 0.5 -2.4 | 30.9 0.2 -1.8 |
-| 2.4 | 41.5 -1.2 9.1 | 30.3 2.9 -0.9 | 34.4 0.1 -3.5 | 40.3 -0.2 -1.6 |
-| 1.6 | 51.9 -2.0 19.0 | 38.3 7.4 -0.5 | 44.4 -0.8 -7.0 | 52.3 -0.4 -1.8 |
-| 1.2 | 53.2 -2.8 29.0 | 39.5 13.3 -1.1 | 46.2 -1.6 -11.3 | 56.9 -0.3 -2.5 |
-| 0.8 | 59.3 -3.6 42.5 | 40.6 24.4 -2.1 | 49.0 -2.8 -19.0 | 65.1 -0.9 -1.8 |
-| 0.6 | 65.2 -4.1 48.0 | 48.0 27.0 -1.4 | 52.2 -4.2 -19.2 | 69.8 -1.2 -0.6 |
-| 0.4 | 68.0 -3.8 55.4 | 44.4 34.9 -2.2 | 52.5 -3.8 -28.0 | 75.0 -1.3 -1.0 |
-| 0.2 | 71.8 -3.1 68.5 | 42.8 46.1 -1.5 | 52.0 -3.3 -34.6 | 79.7 -1.4 -0.0 |
-| bare | 80.6 -4.5 78.3 | 47.7 54.0 -1.6 | 57.8 -3.0 -42.6 | 90.7 -1.8 0.8 |
+| Tile mm | Y strip Lab    | M strip Lab    | C strip Lab     | W strip Lab    |
+| ------- | -------------- | -------------- | --------------- | -------------- |
+| 4.8     | 26.4 0.1 1.3   | 21.2 0.8 -1.2  | 20.5 0.5 -1.4   | 21.5 0.5 -1.9  |
+| 3.2     | 33.4 -0.3 5.0  | 24.9 1.5 -1.3  | 26.9 0.5 -2.4   | 30.9 0.2 -1.8  |
+| 2.4     | 41.5 -1.2 9.1  | 30.3 2.9 -0.9  | 34.4 0.1 -3.5   | 40.3 -0.2 -1.6 |
+| 1.6     | 51.9 -2.0 19.0 | 38.3 7.4 -0.5  | 44.4 -0.8 -7.0  | 52.3 -0.4 -1.8 |
+| 1.2     | 53.2 -2.8 29.0 | 39.5 13.3 -1.1 | 46.2 -1.6 -11.3 | 56.9 -0.3 -2.5 |
+| 0.8     | 59.3 -3.6 42.5 | 40.6 24.4 -2.1 | 49.0 -2.8 -19.0 | 65.1 -0.9 -1.8 |
+| 0.6     | 65.2 -4.1 48.0 | 48.0 27.0 -1.4 | 52.2 -4.2 -19.2 | 69.8 -1.2 -0.6 |
+| 0.4     | 68.0 -3.8 55.4 | 44.4 34.9 -2.2 | 52.5 -3.8 -28.0 | 75.0 -1.3 -1.0 |
+| 0.2     | 71.8 -3.1 68.5 | 42.8 46.1 -1.5 | 52.0 -3.3 -34.6 | 79.7 -1.4 -0.0 |
+| bare    | 80.6 -4.5 78.3 | 47.7 54.0 -1.6 | 57.8 -3.0 -42.6 | 90.7 -1.8 0.8  |
 
 dE00 between each colour strip and the white strip on the same tile (paper-normalized Lab, 10-50 pct). mean of IMG_2796/2797 +- photo-to-photo spread (their difference), IMG_2798 separately (it has some glare and a different angle), mean of all 3:
 
-| Tile mm | Y-W mean2 +- spread | Y-W IMG_2798 | Y-W mean3 | M-W mean2 +- spread | M-W IMG_2798 | M-W mean3 | C-W mean2 +- spread | C-W IMG_2798 | C-W mean3 |
-|---|---|---|---|---|---|---|---|---|---|
-| 4.8 | 4.7 +- 3.0 | 5.1 | 4.9 | 1.7 +- 0.3 | 1.2 | 1.5 | 1.2 +- 0.5 | 0.7 | 1.0 |
-| 3.2 | 6.8 +- 0.6 | 9.5 | 7.7 | 4.9 +- 1.2 | 3.4 | 4.4 | 3.1 +- 0.5 | 2.0 | 2.7 |
-| 2.4 | 9.5 +- 0.0 | 15.0 | 11.3 | 9.4 +- 0.1 | 9.3 | 9.4 | 5.4 +- 0.5 | 4.3 | 5.0 |
-| 1.6 | 15.4 +- 0.3 | 23.3 | 18.1 | 16.6 +- 1.1 | 17.8 | 17.0 | 9.1 +- 2.8 | 8.8 | 9.0 |
-| 1.2 | 21.1 +- 0.5 | 27.0 | 23.1 | 22.8 +- 4.5 | 26.6 | 24.1 | 12.7 +- 4.5 | 12.7 | 12.7 |
-| 0.8 | 24.6 +- 2.8 | 31.5 | 26.9 | 31.3 +- 0.6 | 34.9 | 32.5 | 18.9 +- 4.3 | 18.3 | 18.7 |
-| 0.6 | 24.1 +- 0.3 | 30.2 | 26.1 | 27.7 +- 1.8 | 35.5 | 30.3 | 20.1 +- 2.9 | 23.8 | 21.3 |
-| 0.4 | 26.5 +- 1.2 | 29.7 | 27.6 | 35.9 +- 5.5 | 36.1 | 36.0 | 24.9 +- 3.7 | 25.4 | 25.1 |
-| 0.2 | 28.1 +- 1.3 | 30.1 | 28.8 | 39.9 +- 6.4 | 37.7 | 39.2 | 30.1 +- 2.0 | 30.8 | 30.3 |
-| bare (reference) | 29.1 +- 1.2 | 29.7 | 29.3 | 41.0 +- 8.0 | 46.1 | 42.7 | 33.4 +- 1.3 | 33.2 | 33.3 |
+| Tile mm          | Y-W mean2 +- spread | Y-W IMG_2798 | Y-W mean3 | M-W mean2 +- spread | M-W IMG_2798 | M-W mean3 | C-W mean2 +- spread | C-W IMG_2798 | C-W mean3 |
+| ---------------- | ------------------- | ------------ | --------- | ------------------- | ------------ | --------- | ------------------- | ------------ | --------- |
+| 4.8              | 4.7 +- 3.0          | 5.1          | 4.9       | 1.7 +- 0.3          | 1.2          | 1.5       | 1.2 +- 0.5          | 0.7          | 1.0       |
+| 3.2              | 6.8 +- 0.6          | 9.5          | 7.7       | 4.9 +- 1.2          | 3.4          | 4.4       | 3.1 +- 0.5          | 2.0          | 2.7       |
+| 2.4              | 9.5 +- 0.0          | 15.0         | 11.3      | 9.4 +- 0.1          | 9.3          | 9.4       | 5.4 +- 0.5          | 4.3          | 5.0       |
+| 1.6              | 15.4 +- 0.3         | 23.3         | 18.1      | 16.6 +- 1.1         | 17.8         | 17.0      | 9.1 +- 2.8          | 8.8          | 9.0       |
+| 1.2              | 21.1 +- 0.5         | 27.0         | 23.1      | 22.8 +- 4.5         | 26.6         | 24.1      | 12.7 +- 4.5         | 12.7         | 12.7      |
+| 0.8              | 24.6 +- 2.8         | 31.5         | 26.9      | 31.3 +- 0.6         | 34.9         | 32.5      | 18.9 +- 4.3         | 18.3         | 18.7      |
+| 0.6              | 24.1 +- 0.3         | 30.2         | 26.1      | 27.7 +- 1.8         | 35.5         | 30.3      | 20.1 +- 2.9         | 23.8         | 21.3      |
+| 0.4              | 26.5 +- 1.2         | 29.7         | 27.6      | 35.9 +- 5.5         | 36.1         | 36.0      | 24.9 +- 3.7         | 25.4         | 25.1      |
+| 0.2              | 28.1 +- 1.3         | 30.1         | 28.8      | 39.9 +- 6.4         | 37.7         | 39.2      | 30.1 +- 2.0         | 30.8         | 30.3      |
+| bare (reference) | 29.1 +- 1.2         | 29.7         | 29.3      | 41.0 +- 8.0         | 46.1         | 42.7      | 33.4 +- 1.3         | 33.2         | 33.3      |
 
 Per-channel linear reflectance ratio tile / bare strip (R, G, B; paper-normalized lin, mean of IMG_2796 and IMG_2797). Where the bare strip is dark in a channel (Y in B, M in G, C in R) the denominator is tiny and the ratio exceeds 1 because the translucent black scatters light into that channel; read those cells as "tile adds light":
 
-| Tile mm | Y strip | M strip | C strip | W strip |
-|---|---|---|---|---|
-| 4.8 | 0.06, 0.08, 4.84 | 0.06, 0.57, 0.20 | 0.77, 0.11, 0.05 | 0.04, 0.04, 0.05 |
-| 3.2 | 0.11, 0.14, 6.61 | 0.09, 0.76, 0.26 | 1.24, 0.18, 0.08 | 0.08, 0.08, 0.09 |
-| 2.4 | 0.17, 0.21, 9.17 | 0.14, 1.08, 0.37 | 1.92, 0.29, 0.14 | 0.15, 0.15, 0.16 |
-| 1.6 | 0.30, 0.35, 11.27 | 0.25, 1.64, 0.58 | 2.96, 0.51, 0.26 | 0.26, 0.26, 0.28 |
-| 1.2 | 0.33, 0.37, 7.75 | 0.32, 1.62, 0.64 | 2.82, 0.57, 0.32 | 0.31, 0.32, 0.35 |
-| 0.8 | 0.44, 0.48, 5.66 | 0.44, 1.43, 0.70 | 2.50, 0.66, 0.45 | 0.43, 0.44, 0.47 |
-| 0.6 | 0.56, 0.60, 5.95 | 0.63, 2.08, 0.99 | 2.74, 0.77, 0.51 | 0.51, 0.52, 0.53 |
-| 0.4 | 0.64, 0.66, 4.48 | 0.64, 1.44, 0.86 | 1.96, 0.79, 0.63 | 0.61, 0.62, 0.64 |
-| 0.2 | 0.76, 0.75, 1.38 | 0.74, 0.91, 0.78 | 1.22, 0.78, 0.71 | 0.72, 0.72, 0.73 |
+| Tile mm | Y strip           | M strip          | C strip          | W strip          |
+| ------- | ----------------- | ---------------- | ---------------- | ---------------- |
+| 4.8     | 0.06, 0.08, 4.84  | 0.06, 0.57, 0.20 | 0.77, 0.11, 0.05 | 0.04, 0.04, 0.05 |
+| 3.2     | 0.11, 0.14, 6.61  | 0.09, 0.76, 0.26 | 1.24, 0.18, 0.08 | 0.08, 0.08, 0.09 |
+| 2.4     | 0.17, 0.21, 9.17  | 0.14, 1.08, 0.37 | 1.92, 0.29, 0.14 | 0.15, 0.15, 0.16 |
+| 1.6     | 0.30, 0.35, 11.27 | 0.25, 1.64, 0.58 | 2.96, 0.51, 0.26 | 0.26, 0.26, 0.28 |
+| 1.2     | 0.33, 0.37, 7.75  | 0.32, 1.62, 0.64 | 2.82, 0.57, 0.32 | 0.31, 0.32, 0.35 |
+| 0.8     | 0.44, 0.48, 5.66  | 0.44, 1.43, 0.70 | 2.50, 0.66, 0.45 | 0.43, 0.44, 0.47 |
+| 0.6     | 0.56, 0.60, 5.95  | 0.63, 2.08, 0.99 | 2.74, 0.77, 0.51 | 0.51, 0.52, 0.53 |
+| 0.4     | 0.64, 0.66, 4.48  | 0.64, 1.44, 0.86 | 1.96, 0.79, 0.63 | 0.61, 0.62, 0.64 |
+| 0.2     | 0.76, 0.75, 1.38  | 0.74, 0.91, 0.78 | 1.22, 0.78, 0.71 | 0.72, 0.72, 0.73 |
 
 In-person observation (Maia, Dec 3): backing colour is not visible at 4.8 mm, very faintly visible at 3.2 mm, clearly visible at 2.4 mm.
 Noise floor (4 non-overlapping 26 px sub-boxes on the 4.8 mm tile, per strip, paper-normalized): sub-box dE00 pairs mean/max, IMG_2796: Y 5.15/9.79, M 2.5/4.77, C 1.87/2.74, W 1.26/1.82; IMG_2797: Y 8.03/15.34, M 4.67/8.45, C 1.81/2.65, W 1.85/3.03; IMG_2798: Y 3.42/6.1, M 1.27/2.29, C 1.54/2.79, W 1.8/3.03. The M and Y numbers are inflated by a position gradient across the tile (the yellow-row left box reads L 35-44 vs 25 elsewhere), not by random noise; the quiet C and W rows give a floor of about dE 1.3-1.9 (relative sd of linear RGB 9-15%, L sd about 1.5). Sensor range is not the limit: 4.8 mm tile sRGB is 44-60, no crushed or clipped pixels.
 
 ### Photo quality (photoQuality.ts logic ported to Python, same thresholds)
 
-| Photo | nub px (warn <50) | blur (edge width / nub dia; warn >0.09) | white tint max/min (warn >1.5) | base lum spread (warn >2) | W nub (wall or top) / base lum | max clipped fraction in any box | notes |
-|---|---|---|---|---|---|---|---|
-| IMG_2793 (0ee92a49) | 193 | 0.049 (ok) | 1.18 | 1.15 | 0.89 | 0.0 |  |
-| IMG_2792 (584a6502) | 193 | 0.043 (ok) | 1.36 | 1.21 | 0.66 | 0.002 |  |
-| IMG_2791 (33414bf0) | 193 | 0.053 (ok) | 1.38 | 1.21 | 0.74 | 0.315 | boxes with more than 5% clipped pixels: {"base": [[11, 0.25]], "paper": [[10, 0.15], [11, 0.32]]} |
-| IMG_2790 (e593bd78) | 151 | 0.026 (ok) | 1.26 | 1.68 | 1.34 | 0.009 |  |
-| IMG_2789 (733404fe) | 151 | 0.02 (ok) | 1.47 | 1.15 | 0.53 | 0.052 | boxes with more than 5% clipped pixels: {"slope": [[10, 0.05]]} |
-| IMG_2788 (c387d498) | 151 | 0.029 (ok) | 1.51 | 1.2 | 0.78 | 0.023 | white tint at warn level (warm light) |
+| Photo               | nub px (warn <50) | blur (edge width / nub dia; warn >0.09) | white tint max/min (warn >1.5) | base lum spread (warn >2) | W nub (wall or top) / base lum | max clipped fraction in any box | notes                                                                                             |
+| ------------------- | ----------------- | --------------------------------------- | ------------------------------ | ------------------------- | ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| IMG_2793 (0ee92a49) | 193               | 0.049 (ok)                              | 1.18                           | 1.15                      | 0.89                           | 0.0                             |                                                                                                   |
+| IMG_2792 (584a6502) | 193               | 0.043 (ok)                              | 1.36                           | 1.21                      | 0.66                           | 0.002                           |                                                                                                   |
+| IMG_2791 (33414bf0) | 193               | 0.053 (ok)                              | 1.38                           | 1.21                      | 0.74                           | 0.315                           | boxes with more than 5% clipped pixels: {"base": [[11, 0.25]], "paper": [[10, 0.15], [11, 0.32]]} |
+| IMG_2790 (e593bd78) | 151               | 0.026 (ok)                              | 1.26                           | 1.68                      | 1.34                           | 0.009                           |                                                                                                   |
+| IMG_2789 (733404fe) | 151               | 0.02 (ok)                               | 1.47                           | 1.15                      | 0.53                           | 0.052                           | boxes with more than 5% clipped pixels: {"slope": [[10, 0.05]]}                                   |
+| IMG_2788 (c387d498) | 151               | 0.029 (ok)                              | 1.51                           | 1.2                       | 0.78                           | 0.023                           | white tint at warn level (warm light)                                                             |
 
 ### Does the wedge resolve the 3.2 mm tile?
 
@@ -475,7 +476,6 @@ Colour-strip vs white-strip dE00 on the 3.2 mm tile is Y 6.8, M 4.9, C 3.1 (IMG_
 No blocking issues on the six nub photos. Warnings: warm white tint of 1.5 (IMG_2788) and 1.47 (IMG_2789) at the limit; paper/base boxes beside the white nub of IMG_2791 are partly clipped (that photo is over-bright at the right end, so the paper-normalized variant there is not reliable; the W-nub variant is unaffected); the K nubs (glossy) pick up reflections of the white paper and base, visible as the large side-vs-45 deg differences. Row B top-down and row A top-down photos are not truly top-down (25-35 deg tilt), so flat-top values include some wall/slope foreshortening.
 
 Blurry wedge photos: IMG_2795 (af99363e) edge width 24.3-34.5 px and IMG_2794 (cf7c8e04) 19.9-27.9 px (10-90% rise estimate per 110 thumb px window over the wedge), against a strip pitch of about 74 px (4 mm): 0.27-0.47 of a strip, where the sharp wedge photos IMG_2796/2797/2798 give 3-7 px (0.05-0.12 of a strip). The focus is on the paper edge and background. UNUSABLE for measurement; not measured, no region usable (even the least blurred, leftmost windows, smear the strips by a quarter of their width and the tile steps are unreadable). Recorded as unusable in measurements.json.
-
 
 ## Gaps
 
@@ -493,23 +493,22 @@ Blurry wedge photos: IMG_2795 (af99363e) edge width 24.3-34.5 px and IMG_2794 (c
 - Photos with no numbers anywhere: IMG_2743, IMG_2745, IMG_2747 (uploaded Dec 1, not referenced by any stored script or note), IMG_2754 (side photo of Y+K domes, notes only; print not named), IMG_2758 (top-down, notes only).
 - Excluded on purpose: the Prusa dataset (third-party); the Bambu Lithophane CMYKW chart photo (not one of the P3C test prints; notes list L* at 25% black, e.g. K+W 58/86, Y+K 45/72); the sea-slug H2C print (no measurements).
 
-
 ## Sub-layer thickness test (Dec 3) — per-band values
+
 Photo IMG_2784 (straight on, columns upright). Median of each band's centre; linear RGB normalised to the paper beside each band × 0.85 (light brightened toward the bottom of the frame). Band 6 (0.28 mm) excluded: the paper beside it is in shadow. Source: this thread's measurement (script inline, values copied here).
 
-| Column | Layer height | 10% sub-layer | norm lin R, G, B | raw Lab | within-band RGB std |
-|---|---|---|---|---|---|
-| C10+W90 | 0.08 | 0.008 | 0.371, 0.567, 0.660 | 69.9, -8.4, -7.5 | ~10 |
-| C10+W90 | 0.12 | 0.012 | 0.392, 0.566, 0.649 | 71.9, -7.7, -6.6 | ~10 |
-| C10+W90 | 0.16 | 0.016 | 0.419, 0.597, 0.659 | 74.4, -8.3, -5.1 | ~7 |
-| C10+W90 | 0.20 | 0.020 | 0.428, 0.600, 0.654 | 75.5, -8.5, -4.6 | ~8 |
-| C10+W90 | 0.24 | 0.024 | 0.440, 0.598, 0.643 | 77.0, -8.0, -3.9 | ~7 |
-| K10+W90 | 0.08 | 0.008 | 0.168, 0.188, 0.215 | 44.5, -1.0, -2.9 | ~8 |
-| K10+W90 | 0.12 | 0.012 | 0.155, 0.173, 0.197 | 44.1, -1.1, -2.9 | ~8 |
-| K10+W90 | 0.16 | 0.016 | 0.173, 0.192, 0.218 | 46.9, -1.0, -2.9 | ~8 |
-| K10+W90 | 0.20 | 0.020 | 0.176, 0.187, 0.212 | 47.1, -0.3, -2.6 | ~21 (striped) |
-| K10+W90 | 0.24 | 0.024 | 0.198, 0.213, 0.236 | 51.0, -0.9, -2.2 | ~26 (striped) |
-
+| Column  | Layer height | 10% sub-layer | norm lin R, G, B    | raw Lab          | within-band RGB std |
+| ------- | ------------ | ------------- | ------------------- | ---------------- | ------------------- |
+| C10+W90 | 0.08         | 0.008         | 0.371, 0.567, 0.660 | 69.9, -8.4, -7.5 | ~10                 |
+| C10+W90 | 0.12         | 0.012         | 0.392, 0.566, 0.649 | 71.9, -7.7, -6.6 | ~10                 |
+| C10+W90 | 0.16         | 0.016         | 0.419, 0.597, 0.659 | 74.4, -8.3, -5.1 | ~7                  |
+| C10+W90 | 0.20         | 0.020         | 0.428, 0.600, 0.654 | 75.5, -8.5, -4.6 | ~8                  |
+| C10+W90 | 0.24         | 0.024         | 0.440, 0.598, 0.643 | 77.0, -8.0, -3.9 | ~7                  |
+| K10+W90 | 0.08         | 0.008         | 0.168, 0.188, 0.215 | 44.5, -1.0, -2.9 | ~8                  |
+| K10+W90 | 0.12         | 0.012         | 0.155, 0.173, 0.197 | 44.1, -1.1, -2.9 | ~8                  |
+| K10+W90 | 0.16         | 0.016         | 0.173, 0.192, 0.218 | 46.9, -1.0, -2.9 | ~8                  |
+| K10+W90 | 0.20         | 0.020         | 0.176, 0.187, 0.212 | 47.1, -0.3, -2.6 | ~21 (striped)       |
+| K10+W90 | 0.24         | 0.024         | 0.198, 0.213, 0.236 | 51.0, -0.9, -2.2 | ~26 (striped)       |
 
 ## Re-measurement of gaps (Dec 3, from the original photos)
 
@@ -521,12 +520,12 @@ Photo ids: the hearth files are byte-identical to the earlier uploads, so the IM
 
 Photo c70d9b10 (= IMG_2774, whole strip). Face box 44x24 px at y=1008 (original geometry), paper box 100x40 px below the base plate, plain median, linear RGB, face/paper x0.9. Median ΔE00 vs the legend face predictions:
 
-| Normalization | Main model | Alt model | Legend figure |
-|---|---|---|---|
-| paper only | 3.55 | 6.05 | 3.6 / 6.1 |
-| paper + K anchor (K nub mapped to K base 16.7) | 3.27 | 5.36 | 3.3 / 5.4 |
-| W nub only (stored method) | 11.38 | 11.37 | stored 11.38 |
-| W nub + K | 10.95 | 10.42 | stored 11.01 |
+| Normalization                                  | Main model | Alt model | Legend figure |
+| ---------------------------------------------- | ---------- | --------- | ------------- |
+| paper only                                     | 3.55       | 6.05      | 3.6 / 6.1     |
+| paper + K anchor (K nub mapped to K base 16.7) | 3.27       | 5.36      | 3.3 / 5.4     |
+| W nub only (stored method)                     | 11.38      | 11.37     | stored 11.38  |
+| W nub + K                                      | 10.95      | 10.42     | stored 11.01  |
 
 K nub L under paper normalization: 17.6 (legend: 17.6). So the 3.6/3.3 pass is reproduced, and the stored W-nub values are reproduced too (the W nub is cut off at the frame edge, so W-nub normalization is invalid for this photo, which explains 11.0). With the 10th-50th percentile sampler instead of the median the result is 3.9 / 3.05 but K reads L 10.9 (percentile biases dark nubs low), so the median is the right statistic for this check. Sensitivity: moving the paper box between 100 and 200 px below the plate gives 3.7-4.1 / 3.4-3.8.
 
@@ -534,21 +533,21 @@ Photo 403c3c6f (= IMG_2775, close-up): paper normalization fails as the legend s
 
 Per-nub values (Lab, ΔE per nub, for paper, paper+K, W-nub, W+K) are in `measurements.json` (print "P3C calibration check", date 2026-12-03). Paper-normalized Lab per nub, photo c70d9b10, paper only / paper+K:
 
-| # | Mix | paper only Lab | ΔE face | paper+K Lab | ΔE face |
-|---|---|---|---|---|---|
-| 1 | Sky | 81.0 -12.7 -13.2 | 2.1 | 81.0 -12.7 -13.4 | 2.06 |
-| 2 | Pink | 73.4 26.8 -6.0 | 7.87 | 73.4 27.0 -6.3 | 7.68 |
-| 3 | Orange | 57.9 35.8 51.8 | 4.54 | 57.8 36.3 49.7 | 3.65 |
-| 4 | Leaf | 65.4 -36.1 55.5 | 3.49 | 65.3 -35.9 53.8 | 3.15 |
-| 5 | Purple | 38.2 24.2 -30.8 | 3.27 | 37.9 25.0 -31.8 | 3.03 |
-| 6 | Brown | 48.6 11.4 28.8 | 1.74 | 48.5 12.0 26.9 | 2.22 |
-| 7 | Olive | 58.6 -7.1 42.4 | 3.55 | 58.5 -6.8 40.7 | 3.27 |
-| 8 | Navy | 25.6 -2.1 -5.2 | 11.59 | 25.0 -0.8 -7.9 | 8.98 |
-| 9 | Forest | 29.8 -8.5 7.2 | 9.49 | 29.4 -7.5 4.4 | 7.41 |
-| 10 | Peach | 74.4 12.3 43.4 | 6.22 | 74.4 12.6 42.5 | 5.91 |
-| 11 | Teal | 58.0 -40.6 32.8 | 2.19 | 57.9 -40.4 31.4 | 2.04 |
-| 12 | K ref | 17.6 -1.5 2.9 |  | 16.7 0.7 -2.1 |  |
-| 13 | W ref | 82.2 -1.5 9.1 |  | 82.2 -1.4 8.8 |  |
+| #   | Mix    | paper only Lab   | ΔE face | paper+K Lab      | ΔE face |
+| --- | ------ | ---------------- | ------- | ---------------- | ------- |
+| 1   | Sky    | 81.0 -12.7 -13.2 | 2.1     | 81.0 -12.7 -13.4 | 2.06    |
+| 2   | Pink   | 73.4 26.8 -6.0   | 7.87    | 73.4 27.0 -6.3   | 7.68    |
+| 3   | Orange | 57.9 35.8 51.8   | 4.54    | 57.8 36.3 49.7   | 3.65    |
+| 4   | Leaf   | 65.4 -36.1 55.5  | 3.49    | 65.3 -35.9 53.8  | 3.15    |
+| 5   | Purple | 38.2 24.2 -30.8  | 3.27    | 37.9 25.0 -31.8  | 3.03    |
+| 6   | Brown  | 48.6 11.4 28.8   | 1.74    | 48.5 12.0 26.9   | 2.22    |
+| 7   | Olive  | 58.6 -7.1 42.4   | 3.55    | 58.5 -6.8 40.7   | 3.27    |
+| 8   | Navy   | 25.6 -2.1 -5.2   | 11.59   | 25.0 -0.8 -7.9   | 8.98    |
+| 9   | Forest | 29.8 -8.5 7.2    | 9.49    | 29.4 -7.5 4.4    | 7.41    |
+| 10  | Peach  | 74.4 12.3 43.4   | 6.22    | 74.4 12.6 42.5   | 5.91    |
+| 11  | Teal   | 58.0 -40.6 32.8  | 2.19    | 57.9 -40.4 31.4  | 2.04    |
+| 12  | K ref  | 17.6 -1.5 2.9    |         | 16.7 0.7 -2.1    |         |
+| 13  | W ref  | 82.2 -1.5 9.1    |         | 82.2 -1.4 8.8    |         |
 
 Row 13 (W ref) is the cut-off W nub and is not a valid reference (its Lab is not meaningful). Per-nub ΔE matches the legend's worst cases (Navy 11.6, Forest 9.5, Pink 7.9, Peach 6.2, Teal 2.2). Overlays: `overlays/cal_c70d9b10_overlay_origgeom.png` (the boxes used), `overlays/cal_403c3c6f_overlay_final.png`.
 
@@ -556,12 +555,12 @@ Row 13 (W ref) is the cut-off W nub and is not a valid reference (its Lab is not
 
 Photos c872e4bc and ef9bcd10, 48x28 px box on each dome top, illumination from the baseplate gaps between domes (quadratic fit), then normalized so the mean of the two W nubs = 0.85 linear (the fitd2.py method, reconstructed). Lab per nub is in the JSON; L* of the series:
 
-| Nub | lamp 1 (c872e4bc) L* | lamp 2 (ef9bcd10) L* |
-|---|---|---|
-| Y+K 2% | 13.7 | 6.3 |
-| Y+K 5% | 13.9 | 10.3 |
-| Y+K 10% | 11.6 | 10.1 |
-| Y+K 20% | 5.4 | 5.8 |
+| Nub                     | lamp 1 (c872e4bc) L*      | lamp 2 (ef9bcd10) L*      |
+| ----------------------- | ------------------------- | ------------------------- |
+| Y+K 2%                  | 13.7                      | 6.3                       |
+| Y+K 5%                  | 13.9                      | 10.3                      |
+| Y+K 10%                 | 11.6                      | 10.1                      |
+| Y+K 20%                 | 5.4                       | 5.8                       |
 | W+M 2% / 5% / 10% / 20% | 83.5 / 82.0 / 75.4 / 69.5 | 80.9 / 80.3 / 75.0 / 70.8 |
 
 Consistent with the notes: Y+K 2/5/10% L* about 6-14, 5% not darker than 2% in lamp 1 (lamp 2 shows 2% darker), dE 5 vs 10% 2.8 / 1.4 (notes 1.5-2.5); W+M 2 vs 5% dE 1.2 / 0.6, then 6.3 / 5.0 and 5.0 / 3.9 (notes 6-8.5). Lamp 2 is darker overall (its falloff fit is worse), so use lamp 1 as primary. Which of the two photos is IMG_2752 vs IMG_2753 is unknown. Overlays: `overlays/lamp_*_overlay.png`.
@@ -590,3 +589,135 @@ IMG_2743 (d69d1a23) and IMG_2747 (a57b1564) are row 3 photographed from the othe
 - Quick low-dose lowretract IMG_2758: the file cannot be identified (see C).
 - Slot-order swapped/control assignment (see E).
 - Calibration check IMG_2775 W-nub values differ from the earlier stored 6.2 / 5.7 depending on box placement; neither is a valid normalization.
+
+## Lateral-bleed coupon A (photos, 2026-12-04)
+
+- Print: `project/test-prints/lateral-leakage/print-A/P3C lateral leakage coupon A.3mf`, slot 4 = Overture opaque black (Maia). Pre-registered protocol: `project/test-prints/lateral-leakage/predictions.md`.
+- Photos (iPhone 16 main camera, Lightroom DNG, GPS stripped with `scripts/strip_gps_dng.py`): `data/photos/APC_0001.dng`, `APC_0002.dng` (overhead; top face), `APC_0004.dng` (side, wall), `APC_0005.dng` (oblique, wall and top). Decode: app reader (`bleed_decode.ts`), Bayer 2x2 binned, BlackLevel 528, WhiteLevel 4095, AsShotNeutral about (0.45, 1, 0.545), ColorMatrix1/2 interpolated, Bradford to D65, linear sRGB, Orientation 6 (rotate 90 deg), whole sensor kept (bottom 96 rows of the decoded image are the black margin outside the 4032 px active area); no tone curve or BaselineExposure.
+- Method: `scripts/bleed_run.sh` (decode, `bleed_analyze.py`, `bleed_verdict.py`, dE00 from `app/src/lib/color.ts`). Face homographies from the four outer corners (hand-read edge columns, refined by LM on detected unit boundaries); window pixel centres inside the mapped window; median linear RGB. Normalisation: per channel x (1D value of the W block window / reading of the W block window of the same photo and face). D1 = dE00(normalised, 1D), D3 = dE00(normalised, 3D on the 1D scale). `readable` = at least 30 px and every pixel centre at least 2 px inside its own part. Unit windows (centre6 = the whole 6 mm unit) touch the part edge, so they are not readable and are listed as measured only.
+- Machine-readable: `measurements.json` (print "Lateral-bleed coupon A", one entry per window and face), `data/measurements/bleedA_verdict.json`, `bleedA_analysis.json`; overlays `project/measurements/overlays/bleedA_APC_000N_windows.png`.
+
+### 1top (APC_0001 (overhead), top face; px/mm along 15.2, across 11.8; boundary fit rms 2.3 px)
+
+| Window                   | px   | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ---- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 2626 | 0.02        | no       | 0.0386 0.1321 0.2373 | 0.0959 0.3556 0.7379 | 10.86 | 8.79  | 2.60         |
+| C unit 2\|centre6        | 2619 | 0.00        | no       | 0.0428 0.1416 0.2554 | 0.1063 0.3811 0.7941 | 12.41 | 10.36 | 2.56         |
+| C unit 3\|centre6        | 2606 | 0.01        | no       | 0.0499 0.1585 0.2781 | 0.1238 0.4268 0.8649 | 14.90 | 12.62 | 2.69         |
+| C unit 4\|centre6        | 2596 | 0.02        | no       | 0.0485 0.1611 0.2835 | 0.1204 0.4337 0.8817 | 15.26 | 12.89 | 2.75         |
+| C unit 5\|centre6        | 2569 | 0.02        | no       | 0.0289 0.1163 0.2134 | 0.0717 0.3130 0.6635 | 8.05  | 8.40  | 0.51         |
+| K block\|centre6         | 2540 | 32.46       | yes      | 0.0044 0.0037 0.0040 | 0.0109 0.0100 0.0126 | 5.08  | 4.86  | 0.85         |
+| K pin 3 [C\|M]\|inset    | 855  | 7.56        | yes      | 0.0117 0.0111 0.0125 | 0.0291 0.0299 0.0387 | 4.42  | 3.75  | 0.87         |
+| M unit 1\|centre6        | 2575 | 0.02        | no       | 0.1584 0.0300 0.0743 | 0.3932 0.0808 0.2310 | 3.67  | 3.67  | 0.47         |
+| M unit 2\|centre6        | 2562 | 0.00        | no       | 0.1469 0.0258 0.0649 | 0.3646 0.0696 0.2019 | 1.61  | 3.06  | 4.15         |
+| W block\|centre6         | 2637 | 32.84       | yes      | 0.3210 0.3091 0.2719 | 0.7970 0.8320 0.8454 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 346  | 2.30        | yes      | 0.2085 0.2677 0.3073 | 0.5177 0.7206 0.9556 | 12.12 | 3.22  | 13.25        |
+| W pin 12 [C\|C]\|centre3 | 1301 | 32.66       | yes      | 0.4175 0.4111 0.3499 | 1.0365 1.1068 1.0880 | 6.68  | 6.77  | 0.19         |
+| W pin 12 [C\|C]\|inset   | 4751 | 7.58        | yes      | 0.4026 0.4054 0.3488 | 0.9996 1.0914 1.0846 | 6.48  | 7.04  | 1.49         |
+| W pin 3 [C\|C]\|inset    | 877  | 7.65        | yes      | 0.3423 0.3696 0.3536 | 0.8499 0.9951 1.0995 | 6.60  | 6.31  | 6.12         |
+| W pin 3 [M\|M]\|inset    | 862  | 7.54        | yes      | 0.2680 0.2426 0.2303 | 0.6653 0.6532 0.7161 | 7.28  | 2.49  | 7.43         |
+| W pin 3 [Y\|Y]\|inset    | 850  | 7.48        | yes      | 0.2244 0.2116 0.1709 | 0.5571 0.5698 0.5314 | 9.31  | 7.98  | 2.66         |
+| W pin 6 [C\|C]\|centre3  | 1304 | 22.83       | yes      | 0.4182 0.4254 0.3738 | 1.0382 1.1451 1.1624 | 7.41  | 7.89  | 1.91         |
+| W pin 6 [C\|C]\|inset    | 2155 | 7.63        | yes      | 0.4043 0.4194 0.3745 | 1.0038 1.1291 1.1645 | 7.37  | 8.11  | 3.14         |
+| Y unit 1\|centre6        | 2547 | 0.01        | no       | 0.1803 0.1425 0.0000 | 0.4477 0.3837 0.0000 | 5.73  | 7.37  | 5.79         |
+| Y unit 2\|centre6        | 2552 | 0.01        | no       | 0.1446 0.1219 0.0000 | 0.3589 0.3283 0.0000 | 8.34  | 8.57  | 2.06         |
+
+### 2top (APC_0002 (overhead), top face; px/mm along 13.2, across 12.1; boundary fit rms 2.2 px)
+
+| Window                   | px   | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ---- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 2386 | 0.02        | no       | 0.0496 0.1495 0.2601 | 0.1087 0.3520 0.7117 | 10.65 | 8.56  | 2.60         |
+| C unit 2\|centre6        | 2370 | 0.00        | no       | 0.0541 0.1594 0.2767 | 0.1186 0.3751 0.7572 | 12.07 | 10.02 | 2.56         |
+| C unit 3\|centre6        | 2357 | 0.02        | no       | 0.0576 0.1672 0.2868 | 0.1263 0.3936 0.7850 | 13.12 | 10.84 | 2.69         |
+| C unit 4\|centre6        | 2298 | 0.00        | no       | 0.0445 0.1517 0.2681 | 0.0976 0.3572 0.7338 | 10.95 | 8.64  | 2.75         |
+| C unit 5\|centre6        | 2276 | 0.00        | no       | 0.0291 0.1088 0.1970 | 0.0638 0.2561 0.5391 | 3.67  | 4.07  | 0.51         |
+| K block\|centre6         | 2210 | 33.12       | yes      | 0.0044 0.0036 0.0040 | 0.0096 0.0086 0.0110 | 5.84  | 5.64  | 0.85         |
+| K pin 3 [C\|M]\|inset    | 758  | 6.52        | yes      | 0.0119 0.0111 0.0122 | 0.0260 0.0261 0.0335 | 3.65  | 2.92  | 0.87         |
+| M unit 1\|centre6        | 2266 | 0.00        | no       | 0.1453 0.0282 0.0690 | 0.3186 0.0663 0.1888 | 1.18  | 1.38  | 0.47         |
+| M unit 2\|centre6        | 2255 | 0.01        | no       | 0.1397 0.0251 0.0627 | 0.3064 0.0590 0.1717 | 1.87  | 5.40  | 4.15         |
+| W block\|centre6         | 2412 | 33.96       | yes      | 0.3633 0.3535 0.3089 | 0.7970 0.8320 0.8454 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 313  | 2.03        | yes      | 0.2284 0.2915 0.3359 | 0.5010 0.6861 0.9194 | 12.46 | 2.21  | 13.25        |
+| W pin 12 [C\|C]\|centre3 | 1149 | 33.92       | yes      | 0.3774 0.3708 0.3140 | 0.8280 0.8729 0.8594 | 2.17  | 2.29  | 0.19         |
+| W pin 12 [C\|C]\|inset   | 4219 | 6.57        | yes      | 0.3655 0.3667 0.3158 | 0.8017 0.8631 0.8642 | 1.96  | 2.50  | 1.49         |
+| W pin 3 [C\|C]\|inset    | 777  | 6.69        | yes      | 0.3568 0.3890 0.3718 | 0.7826 0.9156 1.0175 | 5.76  | 4.46  | 6.12         |
+| W pin 3 [M\|M]\|inset    | 746  | 6.47        | yes      | 0.2492 0.2242 0.2126 | 0.5468 0.5279 0.5818 | 11.18 | 6.75  | 7.43         |
+| W pin 3 [Y\|Y]\|inset    | 746  | 6.39        | yes      | 0.2163 0.2042 0.1636 | 0.4744 0.4806 0.4477 | 12.73 | 11.49 | 2.66         |
+| W pin 6 [C\|C]\|centre3  | 1162 | 19.97       | yes      | 0.4084 0.4183 0.3642 | 0.8959 0.9846 0.9967 | 4.34  | 4.78  | 1.91         |
+| W pin 6 [C\|C]\|inset    | 1943 | 6.67        | yes      | 0.3959 0.4106 0.3649 | 0.8685 0.9666 0.9988 | 4.21  | 4.77  | 3.14         |
+| Y unit 1\|centre6        | 2232 | 0.00        | no       | 0.1754 0.1381 0.0000 | 0.3847 0.3252 0.0000 | 8.43  | 9.91  | 5.79         |
+| Y unit 2\|centre6        | 2211 | 0.04        | no       | 0.1424 0.1191 0.0000 | 0.3123 0.2805 0.0000 | 11.48 | 11.59 | 2.06         |
+
+### 4front (APC_0004 (side, wall view), front face; px/mm along 15.1, across 15.5; boundary fit rms 3.7 px)
+
+| Window                   | px    | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ----- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 5347  | 0.01        | no       | 0.0128 0.0648 0.1271 | 0.0660 0.3565 0.7885 | 10.52 | 7.17  | 3.47         |
+| C unit 2\|centre6        | 5381  | 0.00        | no       | 0.0154 0.0716 0.1404 | 0.0793 0.3943 0.8709 | 12.62 | 9.40  | 3.45         |
+| C unit 3\|centre6        | 5423  | 0.01        | no       | 0.0215 0.0847 0.1591 | 0.1106 0.4659 0.9870 | 16.19 | 12.88 | 3.65         |
+| C unit 4\|centre6        | 5570  | 0.00        | no       | 0.0247 0.0952 0.1764 | 0.1268 0.5240 1.0947 | 18.76 | 15.42 | 3.73         |
+| C unit 5\|centre6        | 5659  | 0.00        | no       | 0.0282 0.0867 0.1560 | 0.1448 0.4773 0.9678 | 16.57 | 15.96 | 2.53         |
+| K block\|centre6         | 5976  | 16.14       | yes      | 0.0043 0.0035 0.0040 | 0.0219 0.0192 0.0250 | 4.06  | 3.74  | 0.39         |
+| K pin 3 [C\|M]\|inset    | 1892  | 7.64        | yes      | 0.0198 0.0203 0.0231 | 0.1020 0.1118 0.1431 | 18.17 | 18.29 | 0.33         |
+| M unit 1\|centre6        | 5701  | 0.01        | no       | 0.1163 0.0263 0.0560 | 0.5979 0.1450 0.3475 | 13.22 | 13.22 | 0.39         |
+| M unit 2\|centre6        | 5841  | 0.00        | no       | 0.1167 0.0223 0.0491 | 0.6000 0.1225 0.3046 | 11.41 | 8.74  | 3.61         |
+| W block\|centre6         | 5300  | 15.10       | yes      | 0.1654 0.1568 0.1369 | 0.8504 0.8630 0.8493 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 716   | 2.20        | yes      | 0.1000 0.1362 0.1669 | 0.5145 0.7494 1.0356 | 15.42 | 4.21  | 13.82        |
+| W pin 12 [C\|C]\|centre3 | 2806  | 15.66       | yes      | 0.2738 0.2705 0.2264 | 1.4080 1.4886 1.4043 | 12.45 | 12.48 | 0.14         |
+| W pin 12 [C\|C]\|inset   | 10288 | 7.53        | yes      | 0.2575 0.2618 0.2264 | 1.3242 1.4410 1.4043 | 11.75 | 12.10 | 1.43         |
+| W pin 3 [C\|C]\|inset    | 1803  | 7.37        | yes      | 0.1768 0.1956 0.1918 | 0.9092 1.0765 1.1897 | 9.05  | 7.21  | 6.20         |
+| W pin 3 [M\|M]\|inset    | 1916  | 7.71        | yes      | 0.1988 0.1756 0.1702 | 1.0223 0.9665 1.0562 | 7.95  | 5.82  | 7.12         |
+| W pin 3 [Y\|Y]\|inset    | 1966  | 7.79        | yes      | 0.1694 0.1594 0.1272 | 0.8713 0.8770 0.7894 | 4.30  | 3.11  | 2.47         |
+| W pin 6 [C\|C]\|centre3  | 2727  | 15.77       | yes      | 0.2347 0.2410 0.2131 | 1.2071 1.3264 1.3221 | 10.07 | 10.25 | 1.77         |
+| W pin 6 [C\|C]\|inset    | 4558  | 7.41        | yes      | 0.2244 0.2359 0.2135 | 1.1538 1.2982 1.3245 | 10.07 | 10.25 | 3.10         |
+| Y unit 1\|centre6        | 5871  | 0.01        | no       | 0.1558 0.1098 0.0018 | 0.8014 0.6045 0.0114 | 8.40  | 6.52  | 6.15         |
+| Y unit 2\|centre6        | 5921  | 0.02        | no       | 0.1100 0.0901 0.0031 | 0.5656 0.4957 0.0195 | 11.02 | 3.27  | 9.71         |
+
+### 5front (APC_0005 (side, oblique wall + top), front face; px/mm along 16.1, across 12.8; boundary fit rms 4.0 px)
+
+| Window                   | px   | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ---- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 4859 | 0.01        | no       | 0.0118 0.0570 0.1135 | 0.0699 0.3670 0.8188 | 11.10 | 7.80  | 3.47         |
+| C unit 2\|centre6        | 4870 | 0.02        | no       | 0.0137 0.0631 0.1255 | 0.0808 0.4060 0.9059 | 13.26 | 10.07 | 3.45         |
+| C unit 3\|centre6        | 4883 | 0.01        | no       | 0.0197 0.0747 0.1427 | 0.1162 0.4809 1.0295 | 16.86 | 13.59 | 3.65         |
+| C unit 4\|centre6        | 4910 | 0.01        | no       | 0.0208 0.0819 0.1544 | 0.1226 0.5268 1.1143 | 18.91 | 15.56 | 3.73         |
+| C unit 5\|centre6        | 4939 | 0.01        | no       | 0.0301 0.0810 0.1438 | 0.1778 0.5211 1.0379 | 18.45 | 17.94 | 2.53         |
+| K block\|centre6         | 5035 | 12.62       | yes      | 0.0041 0.0033 0.0040 | 0.0245 0.0213 0.0292 | 4.79  | 4.51  | 0.39         |
+| K pin 3 [C\|M]\|inset    | 1654 | 8.06        | yes      | 0.0157 0.0163 0.0185 | 0.0929 0.1046 0.1338 | 17.05 | 17.18 | 0.33         |
+| M unit 1\|centre6        | 4978 | 0.00        | no       | 0.1006 0.0225 0.0493 | 0.5937 0.1445 0.3557 | 13.20 | 13.21 | 0.39         |
+| M unit 2\|centre6        | 4984 | 0.00        | no       | 0.1071 0.0204 0.0452 | 0.6326 0.1314 0.3260 | 12.85 | 10.13 | 3.61         |
+| W block\|centre6         | 4844 | 12.47       | yes      | 0.1440 0.1341 0.1177 | 0.8504 0.8630 0.8493 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 641  | 2.36        | yes      | 0.0871 0.1195 0.1510 | 0.5141 0.7690 1.0896 | 16.07 | 5.19  | 13.82        |
+| W pin 12 [C\|C]\|centre3 | 2460 | 12.55       | yes      | 0.2482 0.2440 0.2052 | 1.4655 1.5703 1.4806 | 13.71 | 13.74 | 0.14         |
+| W pin 12 [C\|C]\|inset   | 9027 | 8.02        | yes      | 0.2322 0.2351 0.2046 | 1.3707 1.5128 1.4766 | 12.95 | 13.25 | 1.43         |
+| W pin 3 [C\|C]\|inset    | 1629 | 7.90        | yes      | 0.1546 0.1740 0.1726 | 0.9128 1.1196 1.2454 | 10.31 | 8.36  | 6.20         |
+| W pin 3 [M\|M]\|inset    | 1633 | 8.56        | yes      | 0.1799 0.1554 0.1513 | 1.0620 1.0001 1.0915 | 8.39  | 6.59  | 7.12         |
+| W pin 3 [Y\|Y]\|inset    | 1663 | 8.14        | yes      | 0.1542 0.1407 0.1113 | 0.9107 0.9058 0.8034 | 5.03  | 3.72  | 2.47         |
+| W pin 6 [C\|C]\|centre3  | 2443 | 12.52       | yes      | 0.2113 0.2143 0.1902 | 1.2474 1.3788 1.3720 | 10.97 | 11.15 | 1.77         |
+| W pin 6 [C\|C]\|inset    | 4081 | 7.94        | yes      | 0.2011 0.2093 0.1914 | 1.1870 1.3467 1.3811 | 10.97 | 11.09 | 3.10         |
+| Y unit 1\|centre6        | 4988 | 0.00        | no       | 0.1475 0.1004 0.0032 | 0.8706 0.6458 0.0234 | 8.43  | 7.46  | 6.15         |
+| Y unit 2\|centre6        | 5002 | 0.00        | no       | 0.0936 0.0766 0.0028 | 0.5529 0.4930 0.0204 | 11.41 | 3.27  | 9.71         |
+
+### 5top (APC_0005 (side, oblique wall + top), top face; px/mm along 15.9, across 8.2; boundary fit rms 2.6 px)
+
+| Window                   | px   | min edge px | readable | raw lin RGB          | normalised lin RGB   | D1    | D3    | predicted D1 |
+| ------------------------ | ---- | ----------- | -------- | -------------------- | -------------------- | ----- | ----- | ------------ |
+| C unit 1\|centre6        | 1860 | 0.01        | no       | 0.0399 0.1260 0.2285 | 0.1138 0.3933 0.8176 | 13.12 | 10.96 | 2.60         |
+| C unit 2\|centre6        | 1873 | 0.01        | no       | 0.0420 0.1381 0.2482 | 0.1200 0.4311 0.8882 | 15.14 | 13.09 | 2.56         |
+| C unit 3\|centre6        | 1869 | 0.03        | no       | 0.0463 0.1562 0.2802 | 0.1321 0.4878 1.0025 | 17.88 | 15.60 | 2.69         |
+| C unit 4\|centre6        | 1889 | 0.00        | no       | 0.0498 0.1754 0.3131 | 0.1420 0.5476 1.1202 | 20.43 | 18.07 | 2.75         |
+| C unit 5\|centre6        | 1897 | 0.01        | no       | 0.0480 0.1597 0.2853 | 0.1369 0.4987 1.0210 | 18.36 | 18.67 | 0.51         |
+| K block\|centre6         | 1927 | 22.30       | yes      | 0.0181 0.0179 0.0187 | 0.0517 0.0558 0.0669 | 9.04  | 8.80  | 0.85         |
+| K pin 3 [C\|M]\|inset    | 628  | 7.82        | yes      | 0.0292 0.0285 0.0301 | 0.0832 0.0891 0.1077 | 14.98 | 14.77 | 0.87         |
+| M unit 1\|centre6        | 1902 | 0.04        | no       | 0.2258 0.0517 0.1104 | 0.6442 0.1613 0.3949 | 17.05 | 16.99 | 0.47         |
+| M unit 2\|centre6        | 1910 | 0.01        | no       | 0.2144 0.0469 0.0998 | 0.6117 0.1466 0.3571 | 15.27 | 12.51 | 4.15         |
+| W block\|centre6         | 1855 | 22.05       | yes      | 0.2793 0.2665 0.2363 | 0.7970 0.8320 0.8454 | 0.00  | 0.00  | 0.00         |
+| W pin 1.1 [C\|C]\|inset  | 245  | 2.09        | yes      | 0.2014 0.2573 0.2987 | 0.5746 0.8034 1.0689 | 12.04 | 5.65  | 13.25        |
+| W pin 12 [C\|C]\|centre3 | 951  | 22.36       | yes      | 0.4719 0.4691 0.3941 | 1.3466 1.4645 1.4101 | 13.04 | 13.12 | 0.19         |
+| W pin 12 [C\|C]\|inset   | 3468 | 7.90        | yes      | 0.4576 0.4610 0.3936 | 1.3058 1.4395 1.4084 | 12.57 | 13.16 | 1.49         |
+| W pin 3 [C\|C]\|inset    | 634  | 7.18        | yes      | 0.3180 0.3446 0.3360 | 0.9075 1.0759 1.2022 | 8.19  | 8.00  | 6.12         |
+| W pin 3 [M\|M]\|inset    | 637  | 7.56        | yes      | 0.3562 0.3180 0.3005 | 1.0163 0.9927 1.0754 | 7.10  | 7.35  | 7.43         |
+| W pin 3 [Y\|Y]\|inset    | 637  | 6.96        | yes      | 0.2980 0.2800 0.2232 | 0.8503 0.8742 0.7985 | 5.49  | 4.37  | 2.66         |
+| W pin 6 [C\|C]\|centre3  | 950  | 22.14       | yes      | 0.4136 0.4226 0.3682 | 1.1801 1.3194 1.3174 | 10.67 | 11.23 | 1.91         |
+| W pin 6 [C\|C]\|inset    | 1568 | 7.67        | yes      | 0.4011 0.4165 0.3705 | 1.1445 1.3003 1.3257 | 10.44 | 11.34 | 3.14         |
+| Y unit 1\|centre6        | 1914 | 0.01        | no       | 0.2657 0.2052 0.0041 | 0.7582 0.6407 0.0148 | 9.45  | 8.91  | 5.79         |
+| Y unit 2\|centre6        | 1916 | 0.06        | no       | 0.2080 0.1733 0.0049 | 0.5935 0.5409 0.0176 | 5.21  | 5.57  | 2.06         |

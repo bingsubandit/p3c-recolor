@@ -33831,5 +33831,4405 @@
    "measurements/scripts/tk2_measure.py, tk2_wedge.py, tk2_build.py (Dec 3)"
   ],
   "note": "Backing colour not visible at 4.8 mm, very faintly visible at 3.2 mm, clearly visible at 2.4 mm."
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "C unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.038625,
+    0.132105,
+    0.237304
+   ],
+   "lin_normalised": [
+    0.095893,
+    0.355647,
+    0.737937
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04723,
+    0.23807,
+    0.63737
+   ]
+  },
+  "dE": 10.863,
+  "dE_D3": 8.791,
+  "predicted_D1": 2.6,
+  "window_pixels": 2626,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "C unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.042806,
+    0.141554,
+    0.255363
+   ],
+   "lin_normalised": [
+    0.106272,
+    0.381084,
+    0.794097
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04698,
+    0.23709,
+    0.63803
+   ]
+  },
+  "dE": 12.414,
+  "dE_D3": 10.364,
+  "predicted_D1": 2.56,
+  "window_pixels": 2619,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "C unit 3|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.049873,
+    0.158517,
+    0.278118
+   ],
+   "lin_normalised": [
+    0.123818,
+    0.426751,
+    0.864856
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04781,
+    0.23978,
+    0.63617
+   ]
+  },
+  "dE": 14.9,
+  "dE_D3": 12.622,
+  "predicted_D1": 2.69,
+  "window_pixels": 2606,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "C unit 4|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.048505,
+    0.161089,
+    0.283525
+   ],
+   "lin_normalised": [
+    0.12042,
+    0.433676,
+    0.881672
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04795,
+    0.24098,
+    0.63591
+   ]
+  },
+  "dE": 15.255,
+  "dE_D3": 12.887,
+  "predicted_D1": 2.75,
+  "window_pixels": 2596,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "C unit 5|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.028885,
+    0.116282,
+    0.21338
+   ],
+   "lin_normalised": [
+    0.071712,
+    0.313048,
+    0.663543
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04415,
+    0.21418,
+    0.53995
+   ]
+  },
+  "dE": 8.046,
+  "dE_D3": 8.402,
+  "predicted_D1": 0.51,
+  "window_pixels": 2569,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "K block|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.004393,
+    0.003712,
+    0.004044
+   ],
+   "lin_normalised": [
+    0.010906,
+    0.009992,
+    0.012576
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.02001,
+    0.02112,
+    0.02307
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02006,
+    0.02121,
+    0.02439
+   ]
+  },
+  "dE": 5.077,
+  "dE_D3": 4.863,
+  "predicted_D1": 0.85,
+  "window_pixels": 2540,
+  "min_edge_px": 32.46,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "K pin 3 [C|M]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.011722,
+    0.011096,
+    0.012453
+   ],
+   "lin_normalised": [
+    0.029102,
+    0.029872,
+    0.038726
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.02001,
+    0.02112,
+    0.02307
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02007,
+    0.0212,
+    0.0244
+   ]
+  },
+  "dE": 4.417,
+  "dE_D3": 3.755,
+  "predicted_D1": 0.87,
+  "window_pixels": 855,
+  "min_edge_px": 7.56,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "M unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.158364,
+    0.030022,
+    0.074292
+   ],
+   "lin_normalised": [
+    0.393161,
+    0.080823,
+    0.231023
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.34235,
+    0.06126,
+    0.19294
+   ],
+   "lin_3d_on_1d_scale": [
+    0.34681,
+    0.06101,
+    0.18857
+   ]
+  },
+  "dE": 3.668,
+  "dE_D3": 3.667,
+  "predicted_D1": 0.47,
+  "window_pixels": 2575,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "M unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.146872,
+    0.02585,
+    0.064941
+   ],
+   "lin_normalised": [
+    0.36463,
+    0.069591,
+    0.201944
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.34235,
+    0.06126,
+    0.19294
+   ],
+   "lin_3d_on_1d_scale": [
+    0.42669,
+    0.06475,
+    0.18965
+   ]
+  },
+  "dE": 1.612,
+  "dE_D3": 3.055,
+  "predicted_D1": 4.15,
+  "window_pixels": 2562,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W block|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.321041,
+    0.309058,
+    0.271868
+   ],
+   "lin_normalised": [
+    0.79703,
+    0.83203,
+    0.84542
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79703,
+    0.83203,
+    0.84542
+   ]
+  },
+  "dE": 0,
+  "dE_D3": 0,
+  "predicted_D1": 0.0,
+  "window_pixels": 2637,
+  "min_edge_px": 32.84,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 1.1 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.208524,
+    0.267665,
+    0.307286
+   ],
+   "lin_normalised": [
+    0.517692,
+    0.720593,
+    0.955558
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.44881,
+    0.62341,
+    0.83419
+   ]
+  },
+  "dE": 12.117,
+  "dE_D3": 3.217,
+  "predicted_D1": 13.25,
+  "window_pixels": 346,
+  "min_edge_px": 2.3,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 12 [C|C]|centre3|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.417511,
+    0.411125,
+    0.349874
+   ],
+   "lin_normalised": [
+    1.036533,
+    1.106808,
+    1.087995
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79243,
+    0.82962,
+    0.84547
+   ]
+  },
+  "dE": 6.678,
+  "dE_D3": 6.766,
+  "predicted_D1": 0.19,
+  "window_pixels": 1301,
+  "min_edge_px": 32.66,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 12 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.402636,
+    0.405385,
+    0.348785
+   ],
+   "lin_normalised": [
+    0.999602,
+    1.091355,
+    1.084608
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.76065,
+    0.81371,
+    0.84629
+   ]
+  },
+  "dE": 6.476,
+  "dE_D3": 7.045,
+  "predicted_D1": 1.49,
+  "window_pixels": 4751,
+  "min_edge_px": 7.58,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 3 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.342334,
+    0.369621,
+    0.35358
+   ],
+   "lin_normalised": [
+    0.849893,
+    0.995074,
+    1.099518
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.64338,
+    0.75014,
+    0.84977
+   ]
+  },
+  "dE": 6.597,
+  "dE_D3": 6.312,
+  "predicted_D1": 6.12,
+  "window_pixels": 877,
+  "min_edge_px": 7.65,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 3 [M|M]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.267999,
+    0.242629,
+    0.230276
+   ],
+   "lin_normalised": [
+    0.665346,
+    0.653193,
+    0.716082
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.73685,
+    0.71188,
+    0.79823
+   ]
+  },
+  "dE": 7.277,
+  "dE_D3": 2.494,
+  "predicted_D1": 7.43,
+  "window_pixels": 862,
+  "min_edge_px": 7.54,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 3 [Y|Y]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.224402,
+    0.211635,
+    0.17087
+   ],
+   "lin_normalised": [
+    0.557111,
+    0.569752,
+    0.53135
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79619,
+    0.79683,
+    0.78002
+   ]
+  },
+  "dE": 9.311,
+  "dE_D3": 7.978,
+  "predicted_D1": 2.66,
+  "window_pixels": 850,
+  "min_edge_px": 7.48,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 6 [C|C]|centre3|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.418201,
+    0.425356,
+    0.373816
+   ],
+   "lin_normalised": [
+    1.038245,
+    1.14512,
+    1.162444
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.7507,
+    0.80985,
+    0.84755
+   ]
+  },
+  "dE": 7.405,
+  "dE_D3": 7.891,
+  "predicted_D1": 1.91,
+  "window_pixels": 1304,
+  "min_edge_px": 22.83,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "W pin 6 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.404344,
+    0.419396,
+    0.374472
+   ],
+   "lin_normalised": [
+    1.003844,
+    1.129076,
+    1.164485
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.71999,
+    0.79237,
+    0.84783
+   ]
+  },
+  "dE": 7.366,
+  "dE_D3": 8.108,
+  "predicted_D1": 3.14,
+  "window_pixels": 2155,
+  "min_edge_px": 7.63,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "Y unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.180322,
+    0.142533,
+    0.0
+   ],
+   "lin_normalised": [
+    0.447676,
+    0.383719,
+    0.0
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.50351,
+    0.46629,
+    0.05904
+   ],
+   "lin_3d_on_1d_scale": [
+    0.63209,
+    0.46461,
+    0.06319
+   ]
+  },
+  "dE": 5.731,
+  "dE_D3": 7.371,
+  "predicted_D1": 5.79,
+  "window_pixels": 2547,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0001 (overhead)",
+  "face": "1top",
+  "swatch": "Y unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.144579,
+    0.121937,
+    0.0
+   ],
+   "lin_normalised": [
+    0.358939,
+    0.328271,
+    0.0
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.50351,
+    0.46629,
+    0.05904
+   ],
+   "lin_3d_on_1d_scale": [
+    0.53942,
+    0.45754,
+    0.06299
+   ]
+  },
+  "dE": 8.343,
+  "dE_D3": 8.572,
+  "predicted_D1": 2.06,
+  "window_pixels": 2552,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0001.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0001_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "C unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.049571,
+    0.149536,
+    0.260055
+   ],
+   "lin_normalised": [
+    0.108743,
+    0.351999,
+    0.711741
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04723,
+    0.23807,
+    0.63737
+   ]
+  },
+  "dE": 10.65,
+  "dE_D3": 8.558,
+  "predicted_D1": 2.6,
+  "window_pixels": 2386,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "C unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.054052,
+    0.159366,
+    0.276668
+   ],
+   "lin_normalised": [
+    0.118574,
+    0.375138,
+    0.757209
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04698,
+    0.23709,
+    0.63803
+   ]
+  },
+  "dE": 12.07,
+  "dE_D3": 10.016,
+  "predicted_D1": 2.56,
+  "window_pixels": 2370,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "C unit 3|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.057574,
+    0.167209,
+    0.28682
+   ],
+   "lin_normalised": [
+    0.126299,
+    0.3936,
+    0.784994
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04781,
+    0.23978,
+    0.63617
+   ]
+  },
+  "dE": 13.124,
+  "dE_D3": 10.842,
+  "predicted_D1": 2.69,
+  "window_pixels": 2357,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "C unit 4|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.044506,
+    0.151739,
+    0.268114
+   ],
+   "lin_normalised": [
+    0.097632,
+    0.357185,
+    0.733799
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04795,
+    0.24098,
+    0.63591
+   ]
+  },
+  "dE": 10.952,
+  "dE_D3": 8.637,
+  "predicted_D1": 2.75,
+  "window_pixels": 2298,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "C unit 5|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.029083,
+    0.108816,
+    0.196984
+   ],
+   "lin_normalised": [
+    0.0638,
+    0.256146,
+    0.539124
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04415,
+    0.21418,
+    0.53995
+   ]
+  },
+  "dE": 3.671,
+  "dE_D3": 4.074,
+  "predicted_D1": 0.51,
+  "window_pixels": 2276,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "K block|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.004388,
+    0.00365,
+    0.004025
+   ],
+   "lin_normalised": [
+    0.009626,
+    0.008591,
+    0.011016
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.02001,
+    0.02112,
+    0.02307
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02006,
+    0.02121,
+    0.02439
+   ]
+  },
+  "dE": 5.838,
+  "dE_D3": 5.639,
+  "predicted_D1": 0.85,
+  "window_pixels": 2210,
+  "min_edge_px": 33.12,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "K pin 3 [C|M]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.011857,
+    0.011076,
+    0.012227
+   ],
+   "lin_normalised": [
+    0.02601,
+    0.026073,
+    0.033464
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.02001,
+    0.02112,
+    0.02307
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02007,
+    0.0212,
+    0.0244
+   ]
+  },
+  "dE": 3.652,
+  "dE_D3": 2.915,
+  "predicted_D1": 0.87,
+  "window_pixels": 758,
+  "min_edge_px": 6.52,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "M unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.145253,
+    0.028169,
+    0.068992
+   ],
+   "lin_normalised": [
+    0.318641,
+    0.066307,
+    0.188823
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.34235,
+    0.06126,
+    0.19294
+   ],
+   "lin_3d_on_1d_scale": [
+    0.34681,
+    0.06101,
+    0.18857
+   ]
+  },
+  "dE": 1.184,
+  "dE_D3": 1.382,
+  "predicted_D1": 0.47,
+  "window_pixels": 2266,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "M unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.139688,
+    0.025053,
+    0.062741
+   ],
+   "lin_normalised": [
+    0.306433,
+    0.058973,
+    0.171714
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.34235,
+    0.06126,
+    0.19294
+   ],
+   "lin_3d_on_1d_scale": [
+    0.42669,
+    0.06475,
+    0.18965
+   ]
+  },
+  "dE": 1.867,
+  "dE_D3": 5.398,
+  "predicted_D1": 4.15,
+  "window_pixels": 2255,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W block|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.363327,
+    0.353463,
+    0.308898
+   ],
+   "lin_normalised": [
+    0.79703,
+    0.83203,
+    0.84542
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79703,
+    0.83203,
+    0.84542
+   ]
+  },
+  "dE": 0.0,
+  "dE_D3": 0.0,
+  "predicted_D1": 0.0,
+  "window_pixels": 2412,
+  "min_edge_px": 33.96,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 1.1 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.22838,
+    0.29145,
+    0.335947
+   ],
+   "lin_normalised": [
+    0.500997,
+    0.686055,
+    0.919449
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.44881,
+    0.62341,
+    0.83419
+   ]
+  },
+  "dE": 12.463,
+  "dE_D3": 2.211,
+  "predicted_D1": 13.25,
+  "window_pixels": 313,
+  "min_edge_px": 2.03,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 12 [C|C]|centre3|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.377439,
+    0.370841,
+    0.314
+   ],
+   "lin_normalised": [
+    0.827986,
+    0.872936,
+    0.859383
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79243,
+    0.82962,
+    0.84547
+   ]
+  },
+  "dE": 2.175,
+  "dE_D3": 2.295,
+  "predicted_D1": 0.19,
+  "window_pixels": 1149,
+  "min_edge_px": 33.92,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 12 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.365454,
+    0.366659,
+    0.31577
+   ],
+   "lin_normalised": [
+    0.801696,
+    0.863093,
+    0.864228
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.76065,
+    0.81371,
+    0.84629
+   ]
+  },
+  "dE": 1.956,
+  "dE_D3": 2.495,
+  "predicted_D1": 1.49,
+  "window_pixels": 4219,
+  "min_edge_px": 6.57,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 3 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.356752,
+    0.388955,
+    0.371763
+   ],
+   "lin_normalised": [
+    0.782607,
+    0.915575,
+    1.017474
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.64338,
+    0.75014,
+    0.84977
+   ]
+  },
+  "dE": 5.758,
+  "dE_D3": 4.462,
+  "predicted_D1": 6.12,
+  "window_pixels": 777,
+  "min_edge_px": 6.69,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 3 [M|M]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.249244,
+    0.224244,
+    0.212561
+   ],
+   "lin_normalised": [
+    0.546766,
+    0.527857,
+    0.581757
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.73685,
+    0.71188,
+    0.79823
+   ]
+  },
+  "dE": 11.177,
+  "dE_D3": 6.751,
+  "predicted_D1": 7.43,
+  "window_pixels": 746,
+  "min_edge_px": 6.47,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 3 [Y|Y]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.216266,
+    0.204153,
+    0.163588
+   ],
+   "lin_normalised": [
+    0.474423,
+    0.480563,
+    0.447723
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79619,
+    0.79683,
+    0.78002
+   ]
+  },
+  "dE": 12.733,
+  "dE_D3": 11.495,
+  "predicted_D1": 2.66,
+  "window_pixels": 746,
+  "min_edge_px": 6.39,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 6 [C|C]|centre3|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.408404,
+    0.41829,
+    0.364156
+   ],
+   "lin_normalised": [
+    0.895914,
+    0.984628,
+    0.996654
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.7507,
+    0.80985,
+    0.84755
+   ]
+  },
+  "dE": 4.341,
+  "dE_D3": 4.781,
+  "predicted_D1": 1.91,
+  "window_pixels": 1162,
+  "min_edge_px": 19.97,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "W pin 6 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.395923,
+    0.410612,
+    0.364935
+   ],
+   "lin_normalised": [
+    0.868535,
+    0.966555,
+    0.998788
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.71999,
+    0.79237,
+    0.84783
+   ]
+  },
+  "dE": 4.206,
+  "dE_D3": 4.769,
+  "predicted_D1": 3.14,
+  "window_pixels": 1943,
+  "min_edge_px": 6.67,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "Y unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.175387,
+    0.138148,
+    0.0
+   ],
+   "lin_normalised": [
+    0.384746,
+    0.325191,
+    0.0
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.50351,
+    0.46629,
+    0.05904
+   ],
+   "lin_3d_on_1d_scale": [
+    0.63209,
+    0.46461,
+    0.06319
+   ]
+  },
+  "dE": 8.426,
+  "dE_D3": 9.906,
+  "predicted_D1": 5.79,
+  "window_pixels": 2232,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0002 (overhead)",
+  "face": "2top",
+  "swatch": "Y unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.142352,
+    0.119148,
+    0.0
+   ],
+   "lin_normalised": [
+    0.312278,
+    0.280468,
+    0.0
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.50351,
+    0.46629,
+    0.05904
+   ],
+   "lin_3d_on_1d_scale": [
+    0.53942,
+    0.45754,
+    0.06299
+   ]
+  },
+  "dE": 11.484,
+  "dE_D3": 11.587,
+  "predicted_D1": 2.06,
+  "window_pixels": 2211,
+  "min_edge_px": 0.04,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0002.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0002_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "C unit 1|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.012831,
+    0.064779,
+    0.127098
+   ],
+   "lin_normalised": [
+    0.065983,
+    0.356523,
+    0.78852
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.05181,
+    0.25882,
+    0.63443
+   ]
+  },
+  "dE": 10.521,
+  "dE_D3": 7.173,
+  "predicted_D1": 3.47,
+  "window_pixels": 5347,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "C unit 2|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.015418,
+    0.071642,
+    0.140385
+   ],
+   "lin_normalised": [
+    0.079285,
+    0.394299,
+    0.870948
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.0516,
+    0.25849,
+    0.63475
+   ]
+  },
+  "dE": 12.621,
+  "dE_D3": 9.402,
+  "predicted_D1": 3.45,
+  "window_pixels": 5381,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "C unit 3|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.021498,
+    0.084659,
+    0.159083
+   ],
+   "lin_normalised": [
+    0.110551,
+    0.465937,
+    0.986955
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.05244,
+    0.26084,
+    0.63346
+   ]
+  },
+  "dE": 16.187,
+  "dE_D3": 12.877,
+  "predicted_D1": 3.65,
+  "window_pixels": 5423,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "C unit 4|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.024664,
+    0.095206,
+    0.176449
+   ],
+   "lin_normalised": [
+    0.126831,
+    0.523985,
+    1.09469
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.05258,
+    0.26164,
+    0.63351
+   ]
+  },
+  "dE": 18.763,
+  "dE_D3": 15.417,
+  "predicted_D1": 3.73,
+  "window_pixels": 5570,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "C unit 5|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.028163,
+    0.086726,
+    0.155992
+   ],
+   "lin_normalised": [
+    0.144821,
+    0.477312,
+    0.967775
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04842,
+    0.2333,
+    0.54382
+   ]
+  },
+  "dE": 16.568,
+  "dE_D3": 15.962,
+  "predicted_D1": 2.53,
+  "window_pixels": 5659,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "K block|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.004267,
+    0.003493,
+    0.004037
+   ],
+   "lin_normalised": [
+    0.021942,
+    0.019225,
+    0.025047
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.0215,
+    0.02259,
+    0.02503
+   ],
+   "lin_3d_on_1d_scale": [
+    0.0215,
+    0.02205,
+    0.02441
+   ]
+  },
+  "dE": 4.061,
+  "dE_D3": 3.737,
+  "predicted_D1": 0.39,
+  "window_pixels": 5976,
+  "min_edge_px": 16.14,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "K pin 3 [C|M]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.019842,
+    0.020309,
+    0.023063
+   ],
+   "lin_normalised": [
+    0.102031,
+    0.111776,
+    0.143082
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.0215,
+    0.02259,
+    0.02503
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02157,
+    0.02219,
+    0.02445
+   ]
+  },
+  "dE": 18.17,
+  "dE_D3": 18.291,
+  "predicted_D1": 0.33,
+  "window_pixels": 1892,
+  "min_edge_px": 7.64,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "M unit 1|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.11628,
+    0.026347,
+    0.056016
+   ],
+   "lin_normalised": [
+    0.597941,
+    0.145009,
+    0.347523
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.39169,
+    0.06136,
+    0.19567
+   ],
+   "lin_3d_on_1d_scale": [
+    0.38411,
+    0.06369,
+    0.19397
+   ]
+  },
+  "dE": 13.218,
+  "dE_D3": 13.225,
+  "predicted_D1": 0.39,
+  "window_pixels": 5701,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "M unit 2|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.116675,
+    0.022255,
+    0.049095
+   ],
+   "lin_normalised": [
+    0.599973,
+    0.122482,
+    0.304586
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.39169,
+    0.06136,
+    0.19567
+   ],
+   "lin_3d_on_1d_scale": [
+    0.46465,
+    0.06809,
+    0.19462
+   ]
+  },
+  "dE": 11.412,
+  "dE_D3": 8.738,
+  "predicted_D1": 3.61,
+  "window_pixels": 5841,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W block|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.165376,
+    0.156798,
+    0.136902
+   ],
+   "lin_normalised": [
+    0.85041,
+    0.86297,
+    0.84934
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.85041,
+    0.86297,
+    0.84934
+   ]
+  },
+  "dE": 0,
+  "dE_D3": 0,
+  "predicted_D1": 0.0,
+  "window_pixels": 5300,
+  "min_edge_px": 15.1,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 1.1 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.100045,
+    0.136163,
+    0.166924
+   ],
+   "lin_normalised": [
+    0.514461,
+    0.749401,
+    1.035599
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.48506,
+    0.6551,
+    0.83409
+   ]
+  },
+  "dE": 15.42,
+  "dE_D3": 4.215,
+  "predicted_D1": 13.82,
+  "window_pixels": 716,
+  "min_edge_px": 2.2,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 12 [C|C]|centre3|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.273814,
+    0.270469,
+    0.226357
+   ],
+   "lin_normalised": [
+    1.408026,
+    1.488581,
+    1.404324
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.8469,
+    0.86151,
+    0.84905
+   ]
+  },
+  "dE": 12.447,
+  "dE_D3": 12.48,
+  "predicted_D1": 0.14,
+  "window_pixels": 2806,
+  "min_edge_px": 15.66,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 12 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.257507,
+    0.26183,
+    0.22635
+   ],
+   "lin_normalised": [
+    1.324169,
+    1.441035,
+    1.404279
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.81607,
+    0.84605,
+    0.84957
+   ]
+  },
+  "dE": 11.752,
+  "dE_D3": 12.097,
+  "predicted_D1": 1.43,
+  "window_pixels": 10288,
+  "min_edge_px": 7.53,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 3 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.176802,
+    0.195587,
+    0.191757
+   ],
+   "lin_normalised": [
+    0.909166,
+    1.076454,
+    1.189661
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.69698,
+    0.78517,
+    0.85108
+   ]
+  },
+  "dE": 9.046,
+  "dE_D3": 7.206,
+  "predicted_D1": 6.2,
+  "window_pixels": 1803,
+  "min_edge_px": 7.37,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 3 [M|M]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.198794,
+    0.175616,
+    0.170244
+   ],
+   "lin_normalised": [
+    1.022254,
+    0.966537,
+    1.056195
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79279,
+    0.74551,
+    0.80404
+   ]
+  },
+  "dE": 7.95,
+  "dE_D3": 5.819,
+  "predicted_D1": 7.12,
+  "window_pixels": 1916,
+  "min_edge_px": 7.71,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 3 [Y|Y]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.169442,
+    0.159354,
+    0.127245
+   ],
+   "lin_normalised": [
+    0.871315,
+    0.87704,
+    0.789428
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.84662,
+    0.83067,
+    0.78513
+   ]
+  },
+  "dE": 4.304,
+  "dE_D3": 3.108,
+  "predicted_D1": 2.47,
+  "window_pixels": 1966,
+  "min_edge_px": 7.79,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 6 [C|C]|centre3|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.234733,
+    0.241008,
+    0.21311
+   ],
+   "lin_normalised": [
+    1.207059,
+    1.326436,
+    1.322137
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.80849,
+    0.84379,
+    0.85063
+   ]
+  },
+  "dE": 10.074,
+  "dE_D3": 10.248,
+  "predicted_D1": 1.77,
+  "window_pixels": 2727,
+  "min_edge_px": 15.77,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "W pin 6 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.224384,
+    0.235878,
+    0.213483
+   ],
+   "lin_normalised": [
+    1.153841,
+    1.298205,
+    1.324451
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.77603,
+    0.82608,
+    0.85056
+   ]
+  },
+  "dE": 10.075,
+  "dE_D3": 10.254,
+  "predicted_D1": 3.1,
+  "window_pixels": 4558,
+  "min_edge_px": 7.41,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "Y unit 1|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.155843,
+    0.109828,
+    0.001831
+   ],
+   "lin_normalised": [
+    0.801386,
+    0.604461,
+    0.011357
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85654,
+    0.51031,
+    0.06312
+   ],
+   "lin_3d_on_1d_scale": [
+    0.66793,
+    0.49108,
+    0.06332
+   ]
+  },
+  "dE": 8.397,
+  "dE_D3": 6.522,
+  "predicted_D1": 6.15,
+  "window_pixels": 5871,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0004 (side, wall view)",
+  "face": "4front",
+  "swatch": "Y unit 2|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.109996,
+    0.090065,
+    0.00314
+   ],
+   "lin_normalised": [
+    0.565627,
+    0.495689,
+    0.019481
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85654,
+    0.51031,
+    0.06312
+   ],
+   "lin_3d_on_1d_scale": [
+    0.57585,
+    0.48312,
+    0.06296
+   ]
+  },
+  "dE": 11.02,
+  "dE_D3": 3.265,
+  "predicted_D1": 9.71,
+  "window_pixels": 5921,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0004.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0004_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "C unit 1|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.011841,
+    0.057035,
+    0.113486
+   ],
+   "lin_normalised": [
+    0.069909,
+    0.367041,
+    0.81884
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.05181,
+    0.25882,
+    0.63443
+   ]
+  },
+  "dE": 11.098,
+  "dE_D3": 7.799,
+  "predicted_D1": 3.47,
+  "window_pixels": 4859,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "C unit 2|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.01369,
+    0.063089,
+    0.125546
+   ],
+   "lin_normalised": [
+    0.080823,
+    0.406006,
+    0.905854
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.0516,
+    0.25849,
+    0.63475
+   ]
+  },
+  "dE": 13.26,
+  "dE_D3": 10.067,
+  "predicted_D1": 3.45,
+  "window_pixels": 4870,
+  "min_edge_px": 0.02,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "C unit 3|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.019683,
+    0.07472,
+    0.142678
+   ],
+   "lin_normalised": [
+    0.11621,
+    0.480853,
+    1.029473
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.05244,
+    0.26084,
+    0.63346
+   ]
+  },
+  "dE": 16.864,
+  "dE_D3": 13.594,
+  "predicted_D1": 3.65,
+  "window_pixels": 4883,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "C unit 4|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.020771,
+    0.081864,
+    0.15443
+   ],
+   "lin_normalised": [
+    0.122629,
+    0.526829,
+    1.114267
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.05258,
+    0.26164,
+    0.63351
+   ]
+  },
+  "dE": 18.906,
+  "dE_D3": 15.558,
+  "predicted_D1": 3.73,
+  "window_pixels": 4910,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "C unit 5|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.030112,
+    0.080971,
+    0.143849
+   ],
+   "lin_normalised": [
+    0.177777,
+    0.521081,
+    1.037917
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04466,
+    0.22254,
+    0.64449
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04842,
+    0.2333,
+    0.54382
+   ]
+  },
+  "dE": 18.446,
+  "dE_D3": 17.939,
+  "predicted_D1": 2.53,
+  "window_pixels": 4939,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "K block|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.004142,
+    0.003313,
+    0.004047
+   ],
+   "lin_normalised": [
+    0.024456,
+    0.02132,
+    0.0292
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.0215,
+    0.02259,
+    0.02503
+   ],
+   "lin_3d_on_1d_scale": [
+    0.0215,
+    0.02205,
+    0.02441
+   ]
+  },
+  "dE": 4.788,
+  "dE_D3": 4.509,
+  "predicted_D1": 0.39,
+  "window_pixels": 5035,
+  "min_edge_px": 12.62,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "K pin 3 [C|M]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.01574,
+    0.016259,
+    0.018541
+   ],
+   "lin_normalised": [
+    0.092929,
+    0.104635,
+    0.133776
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.0215,
+    0.02259,
+    0.02503
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02157,
+    0.02219,
+    0.02445
+   ]
+  },
+  "dE": 17.05,
+  "dE_D3": 17.182,
+  "predicted_D1": 0.33,
+  "window_pixels": 1654,
+  "min_edge_px": 8.06,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "M unit 1|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.100569,
+    0.022455,
+    0.049304
+   ],
+   "lin_normalised": [
+    0.593749,
+    0.144508,
+    0.355745
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.39169,
+    0.06136,
+    0.19567
+   ],
+   "lin_3d_on_1d_scale": [
+    0.38411,
+    0.06369,
+    0.19397
+   ]
+  },
+  "dE": 13.2,
+  "dE_D3": 13.211,
+  "predicted_D1": 0.39,
+  "window_pixels": 4978,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "M unit 2|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.10715,
+    0.020423,
+    0.045187
+   ],
+   "lin_normalised": [
+    0.632604,
+    0.131428,
+    0.326037
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.39169,
+    0.06136,
+    0.19567
+   ],
+   "lin_3d_on_1d_scale": [
+    0.46465,
+    0.06809,
+    0.19462
+   ]
+  },
+  "dE": 12.851,
+  "dE_D3": 10.131,
+  "predicted_D1": 3.61,
+  "window_pixels": 4984,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W block|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.144042,
+    0.134097,
+    0.117713
+   ],
+   "lin_normalised": [
+    0.85041,
+    0.86297,
+    0.84934
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.85041,
+    0.86297,
+    0.84934
+   ]
+  },
+  "dE": 0,
+  "dE_D3": 0,
+  "predicted_D1": 0.0,
+  "window_pixels": 4844,
+  "min_edge_px": 12.47,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 1.1 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.087083,
+    0.119501,
+    0.151007
+   ],
+   "lin_normalised": [
+    0.51413,
+    0.769037,
+    1.089569
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.48506,
+    0.6551,
+    0.83409
+   ]
+  },
+  "dE": 16.075,
+  "dE_D3": 5.191,
+  "predicted_D1": 13.82,
+  "window_pixels": 641,
+  "min_edge_px": 2.36,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 12 [C|C]|centre3|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.248226,
+    0.244007,
+    0.205204
+   ],
+   "lin_normalised": [
+    1.465509,
+    1.570284,
+    1.480614
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.8469,
+    0.86151,
+    0.84905
+   ]
+  },
+  "dE": 13.708,
+  "dE_D3": 13.737,
+  "predicted_D1": 0.14,
+  "window_pixels": 2460,
+  "min_edge_px": 12.55,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 12 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.23217,
+    0.235081,
+    0.204642
+   ],
+   "lin_normalised": [
+    1.370715,
+    1.512843,
+    1.476559
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.81607,
+    0.84605,
+    0.84957
+   ]
+  },
+  "dE": 12.952,
+  "dE_D3": 13.253,
+  "predicted_D1": 1.43,
+  "window_pixels": 9027,
+  "min_edge_px": 8.02,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 3 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.154606,
+    0.173978,
+    0.172605
+   ],
+   "lin_normalised": [
+    0.912784,
+    1.119622,
+    1.245404
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.69698,
+    0.78517,
+    0.85108
+   ]
+  },
+  "dE": 10.306,
+  "dE_D3": 8.36,
+  "predicted_D1": 6.2,
+  "window_pixels": 1629,
+  "min_edge_px": 7.9,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 3 [M|M]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.179884,
+    0.155408,
+    0.151281
+   ],
+   "lin_normalised": [
+    1.062023,
+    1.000113,
+    1.09154
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79279,
+    0.74551,
+    0.80404
+   ]
+  },
+  "dE": 8.389,
+  "dE_D3": 6.587,
+  "predicted_D1": 7.12,
+  "window_pixels": 1633,
+  "min_edge_px": 8.56,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 3 [Y|Y]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.154246,
+    0.140749,
+    0.111345
+   ],
+   "lin_normalised": [
+    0.910657,
+    0.905779,
+    0.803391
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.84662,
+    0.83067,
+    0.78513
+   ]
+  },
+  "dE": 5.029,
+  "dE_D3": 3.716,
+  "predicted_D1": 2.47,
+  "window_pixels": 1663,
+  "min_edge_px": 8.14,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 6 [C|C]|centre3|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.211278,
+    0.214259,
+    0.19015
+   ],
+   "lin_normalised": [
+    1.247367,
+    1.378842,
+    1.371997
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.80849,
+    0.84379,
+    0.85063
+   ]
+  },
+  "dE": 10.966,
+  "dE_D3": 11.148,
+  "predicted_D1": 1.77,
+  "window_pixels": 2443,
+  "min_edge_px": 12.52,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "W pin 6 [C|C]|inset|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.201051,
+    0.209261,
+    0.191415
+   ],
+   "lin_normalised": [
+    1.186991,
+    1.34668,
+    1.381123
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85041,
+    0.86297,
+    0.84934
+   ],
+   "lin_3d_on_1d_scale": [
+    0.77603,
+    0.82608,
+    0.85056
+   ]
+  },
+  "dE": 10.967,
+  "dE_D3": 11.094,
+  "predicted_D1": 3.1,
+  "window_pixels": 4081,
+  "min_edge_px": 7.94,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "Y unit 1|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.147457,
+    0.100353,
+    0.003249
+   ],
+   "lin_normalised": [
+    0.870575,
+    0.645812,
+    0.023446
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85654,
+    0.51031,
+    0.06312
+   ],
+   "lin_3d_on_1d_scale": [
+    0.66793,
+    0.49108,
+    0.06332
+   ]
+  },
+  "dE": 8.432,
+  "dE_D3": 7.464,
+  "predicted_D1": 6.15,
+  "window_pixels": 4988,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5front",
+  "swatch": "Y unit 2|centre6|wall",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.093645,
+    0.076606,
+    0.002826
+   ],
+   "lin_normalised": [
+    0.552871,
+    0.492989,
+    0.020393
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.85654,
+    0.51031,
+    0.06312
+   ],
+   "lin_3d_on_1d_scale": [
+    0.57585,
+    0.48312,
+    0.06296
+   ]
+  },
+  "dE": 11.412,
+  "dE_D3": 3.272,
+  "predicted_D1": 9.71,
+  "window_pixels": 5002,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "C unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.039866,
+    0.125976,
+    0.228482
+   ],
+   "lin_normalised": [
+    0.11376,
+    0.393315,
+    0.817556
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04723,
+    0.23807,
+    0.63737
+   ]
+  },
+  "dE": 13.124,
+  "dE_D3": 10.965,
+  "predicted_D1": 2.6,
+  "window_pixels": 1860,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "C unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.042039,
+    0.138077,
+    0.248214
+   ],
+   "lin_normalised": [
+    0.119959,
+    0.431095,
+    0.888163
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04698,
+    0.23709,
+    0.63803
+   ]
+  },
+  "dE": 15.14,
+  "dE_D3": 13.085,
+  "predicted_D1": 2.56,
+  "window_pixels": 1873,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "C unit 3|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.046291,
+    0.156235,
+    0.280176
+   ],
+   "lin_normalised": [
+    0.132094,
+    0.487788,
+    1.002527
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04781,
+    0.23978,
+    0.63617
+   ]
+  },
+  "dE": 17.876,
+  "dE_D3": 15.596,
+  "predicted_D1": 2.69,
+  "window_pixels": 1869,
+  "min_edge_px": 0.03,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "C unit 4|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.04978,
+    0.175388,
+    0.31305
+   ],
+   "lin_normalised": [
+    0.142049,
+    0.547586,
+    1.12016
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04795,
+    0.24098,
+    0.63591
+   ]
+  },
+  "dE": 20.427,
+  "dE_D3": 18.067,
+  "predicted_D1": 2.75,
+  "window_pixels": 1889,
+  "min_edge_px": 0.0,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "C unit 5|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.047991,
+    0.159735,
+    0.285328
+   ],
+   "lin_normalised": [
+    0.136945,
+    0.498714,
+    1.020964
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.04433,
+    0.21777,
+    0.53185
+   ],
+   "lin_3d_on_1d_scale": [
+    0.04415,
+    0.21418,
+    0.53995
+   ]
+  },
+  "dE": 18.361,
+  "dE_D3": 18.666,
+  "predicted_D1": 0.51,
+  "window_pixels": 1897,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "K block|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.018104,
+    0.017885,
+    0.018692
+   ],
+   "lin_normalised": [
+    0.051661,
+    0.055839,
+    0.066886
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.02001,
+    0.02112,
+    0.02307
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02006,
+    0.02121,
+    0.02439
+   ]
+  },
+  "dE": 9.045,
+  "dE_D3": 8.805,
+  "predicted_D1": 0.85,
+  "window_pixels": 1927,
+  "min_edge_px": 22.3,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "K pin 3 [C|M]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.02917,
+    0.028542,
+    0.030101
+   ],
+   "lin_normalised": [
+    0.083238,
+    0.089112,
+    0.107707
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.02001,
+    0.02112,
+    0.02307
+   ],
+   "lin_3d_on_1d_scale": [
+    0.02007,
+    0.0212,
+    0.0244
+   ]
+  },
+  "dE": 14.981,
+  "dE_D3": 14.766,
+  "predicted_D1": 0.87,
+  "window_pixels": 628,
+  "min_edge_px": 7.82,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "M unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.225763,
+    0.051674,
+    0.110368
+   ],
+   "lin_normalised": [
+    0.644226,
+    0.161334,
+    0.394918
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.34235,
+    0.06126,
+    0.19294
+   ],
+   "lin_3d_on_1d_scale": [
+    0.34681,
+    0.06101,
+    0.18857
+   ]
+  },
+  "dE": 17.049,
+  "dE_D3": 16.992,
+  "predicted_D1": 0.47,
+  "window_pixels": 1902,
+  "min_edge_px": 0.04,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "M unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.214351,
+    0.046942,
+    0.099806
+   ],
+   "lin_normalised": [
+    0.611662,
+    0.146559,
+    0.357128
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.34235,
+    0.06126,
+    0.19294
+   ],
+   "lin_3d_on_1d_scale": [
+    0.42669,
+    0.06475,
+    0.18965
+   ]
+  },
+  "dE": 15.272,
+  "dE_D3": 12.509,
+  "predicted_D1": 4.15,
+  "window_pixels": 1910,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W block|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.279312,
+    0.266493,
+    0.236269
+   ],
+   "lin_normalised": [
+    0.79703,
+    0.83203,
+    0.84542
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79703,
+    0.83203,
+    0.84542
+   ]
+  },
+  "dE": 0,
+  "dE_D3": 0,
+  "predicted_D1": 0.0,
+  "window_pixels": 1855,
+  "min_edge_px": 22.05,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 1.1 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.201367,
+    0.257313,
+    0.298724
+   ],
+   "lin_normalised": [
+    0.574609,
+    0.803369,
+    1.068897
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.44881,
+    0.62341,
+    0.83419
+   ]
+  },
+  "dE": 12.036,
+  "dE_D3": 5.648,
+  "predicted_D1": 13.25,
+  "window_pixels": 245,
+  "min_edge_px": 2.09,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 12 [C|C]|centre3|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.471893,
+    0.469076,
+    0.39409
+   ],
+   "lin_normalised": [
+    1.346569,
+    1.464523,
+    1.410138
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79243,
+    0.82962,
+    0.84547
+   ]
+  },
+  "dE": 13.041,
+  "dE_D3": 13.125,
+  "predicted_D1": 0.19,
+  "window_pixels": 951,
+  "min_edge_px": 22.36,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 12 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.457588,
+    0.461047,
+    0.393596
+   ],
+   "lin_normalised": [
+    1.30575,
+    1.439455,
+    1.408369
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.76065,
+    0.81371,
+    0.84629
+   ]
+  },
+  "dE": 12.572,
+  "dE_D3": 13.165,
+  "predicted_D1": 1.49,
+  "window_pixels": 3468,
+  "min_edge_px": 7.9,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 3 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.318035,
+    0.344599,
+    0.335976
+   ],
+   "lin_normalised": [
+    0.907528,
+    1.075887,
+    1.202191
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.64338,
+    0.75014,
+    0.84977
+   ]
+  },
+  "dE": 8.189,
+  "dE_D3": 8.004,
+  "predicted_D1": 6.12,
+  "window_pixels": 634,
+  "min_edge_px": 7.18,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 3 [M|M]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.356161,
+    0.317962,
+    0.300546
+   ],
+   "lin_normalised": [
+    1.016322,
+    0.992722,
+    1.075416
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.73685,
+    0.71188,
+    0.79823
+   ]
+  },
+  "dE": 7.097,
+  "dE_D3": 7.348,
+  "predicted_D1": 7.43,
+  "window_pixels": 637,
+  "min_edge_px": 7.56,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 3 [Y|Y]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.297978,
+    0.280002,
+    0.223152
+   ],
+   "lin_normalised": [
+    0.850294,
+    0.874205,
+    0.798484
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.79619,
+    0.79683,
+    0.78002
+   ]
+  },
+  "dE": 5.492,
+  "dE_D3": 4.366,
+  "predicted_D1": 2.66,
+  "window_pixels": 637,
+  "min_edge_px": 6.96,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 6 [C|C]|centre3|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.413572,
+    0.422606,
+    0.368165
+   ],
+   "lin_normalised": [
+    1.180148,
+    1.319435,
+    1.317371
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.7507,
+    0.80985,
+    0.84755
+   ]
+  },
+  "dE": 10.672,
+  "dE_D3": 11.235,
+  "predicted_D1": 1.91,
+  "window_pixels": 950,
+  "min_edge_px": 22.14,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "W pin 6 [C|C]|inset|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.401082,
+    0.416482,
+    0.370504
+   ],
+   "lin_normalised": [
+    1.144506,
+    1.300316,
+    1.325742
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.79703,
+    0.83203,
+    0.84542
+   ],
+   "lin_3d_on_1d_scale": [
+    0.71999,
+    0.79237,
+    0.84783
+   ]
+  },
+  "dE": 10.441,
+  "dE_D3": 11.335,
+  "predicted_D1": 3.14,
+  "window_pixels": 1568,
+  "min_edge_px": 7.67,
+  "readable": true,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "Y unit 1|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.265696,
+    0.205209,
+    0.004136
+   ],
+   "lin_normalised": [
+    0.758177,
+    0.640692,
+    0.014799
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.50351,
+    0.46629,
+    0.05904
+   ],
+   "lin_3d_on_1d_scale": [
+    0.63209,
+    0.46461,
+    0.06319
+   ]
+  },
+  "dE": 9.454,
+  "dE_D3": 8.907,
+  "predicted_D1": 5.79,
+  "window_pixels": 1914,
+  "min_edge_px": 0.01,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
+ },
+ {
+  "print": "Lateral-bleed coupon A",
+  "date": "2026-12-04",
+  "photo": "APC_0005 (side, oblique wall + top)",
+  "face": "5top",
+  "swatch": "Y unit 2|centre6|top",
+  "recipe": null,
+  "measured": {
+   "lin": [
+    0.20797,
+    0.173254,
+    0.004913
+   ],
+   "lin_normalised": [
+    0.593453,
+    0.540923,
+    0.017579
+   ]
+  },
+  "predicted": {
+   "lin_1d": [
+    0.50351,
+    0.46629,
+    0.05904
+   ],
+   "lin_3d_on_1d_scale": [
+    0.53942,
+    0.45754,
+    0.06299
+   ]
+  },
+  "dE": 5.214,
+  "dE_D3": 5.565,
+  "predicted_D1": 2.06,
+  "window_pixels": 1916,
+  "min_edge_px": 0.06,
+  "readable": false,
+  "normalisation": "per channel x (1D value of the W block window / median linear RGB of the W block window of the same photo and face)",
+  "source": [
+   "data/photos/APC_0005.dng (GPS stripped)",
+   "data/measurements/scripts/bleed_run.sh -> bleed_decode.ts, bleed_analyze.py, bleed_verdict.py",
+   "project/measurements/overlays/bleedA_APC_0005_windows.png"
+  ]
  }
 ]
