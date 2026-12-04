@@ -49,10 +49,19 @@ import {
   summarize,
   surfaceAreas,
   toggleLock,
+  type SeeThroughSlotFn,
   unmerge,
   type PaletteState,
 } from './lib/palette';
 import { Viewer, type ViewMode } from './components/Viewer';
+import {
+  FALLBACK_THICKNESS_MM,
+  autoThickness,
+  resolveSeeThroughSlot,
+  seeThroughColor,
+  seeThroughFilaments,
+} from './lib/seeThrough';
+import type { RGB } from './lib/color';
 import {
   DEFAULT_CONVERT,
   convertSource,
@@ -102,6 +111,7 @@ function initPalette(
   m: LoadedModel,
   params: OptimizerParams,
   keep?: PaletteState,
+  seeThroughSlot?: SeeThroughSlotFn,
 ): PaletteState {
   const targets: Record<number, string> = {};
   for (const e of m.usedExtruders)
@@ -110,10 +120,13 @@ function initPalette(
     ...emptyState(m.usedExtruders, targets),
     threshold: keep?.threshold ?? 0,
     cap: keep?.cap ?? null,
+    // see-through settings belong to the extruders, so they survive a re-solve
+    ...(keep?.transparency ? { transparency: keep.transparency } : {}),
   };
   return {
     ...base,
-    recipes: solve(base, areasOf(m), params, { force: true }).recipes,
+    recipes: solve(base, areasOf(m), params, { force: true, seeThroughSlot })
+      .recipes,
   };
 }
 
@@ -203,6 +216,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, calActive, tableEpoch],
   );
+  // clear or tinted filament a see-through group prints in (a ref, so callbacks made once see the set)
+  const seeSlot: SeeThroughSlotFn = (t) =>
+    resolveSeeThroughSlot(t, fset.filaments);
+  const seeSlotRef = useRef(seeSlot);
+  seeSlotRef.current = seeSlot;
+  const seeFn: SeeThroughSlotFn = useCallback((t) => seeSlotRef.current(t), []);
   const [transparencyPick, setTransparencyPick] = useState<boolean | null>(
     null,
   );
@@ -221,38 +240,43 @@ export default function App() {
   const texSeq = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const setLoaded = useCallback((m: LoadedModel, n: string) => {
-    const saved = restoreRef.current;
-    restoreRef.current = null;
-    setModel(m);
-    setSelected([]);
-    const same =
-      saved &&
-      m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
-      m.usedExtruders.every((e) => saved.palette.targets[e] !== undefined);
-    if (saved && same) {
-      setName(saved.name);
-      setParams(saved.params);
-      // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
-      const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
-      setPal(
-        complete
-          ? saved.palette
-          : {
-              ...saved.palette,
-              recipes: solve(saved.palette, areasOf(m), saved.params).recipes,
-            },
-      );
-      setHidden(saved.hidden);
-      setActive(saved.active);
-    } else {
-      setName(n.replace(/\.\w+$/i, ''));
-      setPal(initPalette(m, DEFAULT_PARAMS));
-      setParams(DEFAULT_PARAMS);
-      setHidden([]);
-      setActive(null);
-    }
-  }, []);
+  const setLoaded = useCallback(
+    (m: LoadedModel, n: string) => {
+      const saved = restoreRef.current;
+      restoreRef.current = null;
+      setModel(m);
+      setSelected([]);
+      const same =
+        saved &&
+        m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
+        m.usedExtruders.every((e) => saved.palette.targets[e] !== undefined);
+      if (saved && same) {
+        setName(saved.name);
+        setParams(saved.params);
+        // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
+        const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
+        setPal(
+          complete
+            ? saved.palette
+            : {
+                ...saved.palette,
+                recipes: solve(saved.palette, areasOf(m), saved.params, {
+                  seeThroughSlot: seeFn,
+                }).recipes,
+              },
+        );
+        setHidden(saved.hidden);
+        setActive(saved.active);
+      } else {
+        setName(n.replace(/\.\w+$/i, ''));
+        setPal(initPalette(m, DEFAULT_PARAMS, undefined, seeFn));
+        setParams(DEFAULT_PARAMS);
+        setHidden([]);
+        setActive(null);
+      }
+    },
+    [seeFn],
+  );
 
   const openBytes = useCallback(
     async (bytes: ArrayBuffer, n: string) => {
@@ -285,7 +309,7 @@ export default function App() {
         if (n !== undefined) setLoaded(r.model, n);
         else {
           setModel(r.model);
-          setPal((p) => initPalette(r.model, params, p));
+          setPal((p) => initPalette(r.model, params, p, seeFn));
           setSelected([]);
         }
         setTexInfo({
@@ -299,7 +323,7 @@ export default function App() {
         if (seq === texSeq.current) setProcessing(false);
       }
     },
-    [setLoaded, params],
+    [setLoaded, params, seeFn],
   );
 
   const openFiles = useCallback(
@@ -469,7 +493,7 @@ export default function App() {
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
   const stale = Object.values(pal.recipes).some((r) => !hasRecipe(r));
   useEffect(() => {
-    if (stale && model) setPal(initPalette(model, params, pal));
+    if (stale && model) setPal(initPalette(model, params, pal, seeFn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, model]);
 
@@ -478,13 +502,97 @@ export default function App() {
 
   /** Apply a new palette state and (re)solve the groups that need a recipe. */
   const apply = (next: PaletteState, force = false) =>
-    setPal({ ...next, recipes: solve(next, areas, params, { force }).recipes });
+    setPal({
+      ...next,
+      recipes: solve(next, areas, params, { force, seeThroughSlot: seeFn })
+        .recipes,
+    });
   const reoptimizeAll = () => apply(pal, true);
+
+  // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque)
+  const seeInfo = useMemo(() => {
+    const out = new Map<number, NonNullable<Row['seeThrough']>>();
+    if (!model || stale) return out;
+    const candidates = seeThroughFilaments(fset.filaments).map((f) => ({
+      slot: f.slot,
+      name: f.name,
+    }));
+    for (const g of groups) {
+      const t = pal.transparency?.[g.id];
+      if (!t) continue;
+      const slot = seeFn(t);
+      if (slot === undefined) {
+        out.set(g.id, { candidates });
+        continue;
+      }
+      const auto = typeof t.thicknessMm !== 'number';
+      const mm = auto
+        ? (autoThickness(model, g.members)?.mm ?? FALLBACK_THICKNESS_MM)
+        : (t.thicknessMm as number);
+      const c = seeThroughColor(
+        t,
+        mm,
+        fset.filaments.find((f) => f.slot === slot),
+      );
+      out.set(g.id, { candidates, slot, thicknessMm: mm, auto, hex: c.hex });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, groups, pal.transparency, fset, stale]);
+  const seeColors = useMemo(() => {
+    const out: Record<number, RGB> = {};
+    for (const g of groups) {
+      const i = seeInfo.get(g.id);
+      const t = pal.transparency?.[g.id];
+      if (!i || i.slot === undefined || !t || !i.thicknessMm) continue;
+      const c = seeThroughColor(
+        t,
+        i.thicknessMm,
+        fset.filaments.find((f) => f.slot === i.slot),
+      );
+      for (const e of g.members) out[e] = c.lin;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }, [groups, seeInfo, pal.transparency, fset]);
+  const seeExtruders = useMemo(
+    () =>
+      groups
+        .filter((g) => seeInfo.get(g.id)?.slot !== undefined)
+        .flatMap((g) => g.members),
+    [groups, seeInfo],
+  );
+
+  // a changed filament set can change which slot a see-through group takes (or leave it with none): re-solve those
+  const seeMismatch = useMemo(() => {
+    if (stale) return false;
+    return groups.some((g) => {
+      const t = pal.transparency?.[g.id];
+      const r = pal.recipes[g.id];
+      if (!t || !r) return false;
+      const slot = seeFn(t);
+      const single = r.slots.length === 1 ? r.slots[0] : undefined;
+      return slot !== undefined
+        ? single !== slot
+        : single !== undefined &&
+            fset.filaments.some((f) => f.slot === single && f.transparency);
+    });
+  }, [groups, pal, stale, fset, seeFn]);
+  useEffect(() => {
+    if (!seeMismatch) return;
+    const recipes = { ...pal.recipes };
+    for (const g of groups)
+      if (pal.transparency?.[g.id])
+        for (const e of g.members) delete recipes[e];
+    apply({ ...pal, recipes });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seeMismatch]);
 
   const rowList: Row[] = useMemo(
     () =>
       (stale ? [] : groups).map((g) => {
         const recipe = pal.recipes[g.id];
+        const see = seeInfo.get(g.id);
+        const printed = see?.slot !== undefined;
         return {
           id: g.id,
           members: g.members,
@@ -496,12 +604,16 @@ export default function App() {
             ? ('part' as const)
             : ('paint' as const),
           transparency: pal.transparency?.[g.id],
-          previewHex: assignmentFor(g.id, recipe).previewHex,
-          de: groupDe(g, pal, areas, recipe),
+          ...(see ? { seeThrough: see } : {}),
+          previewHex: printed
+            ? (see.hex as string)
+            : assignmentFor(g.id, recipe).previewHex,
+          // a see-through part is not matched to its painted colour
+          de: printed ? 0 : groupDe(g, pal, areas, recipe),
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, areas, corrVersion, tableEpoch, stale, model],
+    [groups, pal, areas, corrVersion, tableEpoch, stale, model, seeInfo],
   );
   const assignments: ColorAssignment[] = useMemo(
     () =>
@@ -516,7 +628,7 @@ export default function App() {
     [groups, pal, corrVersion, tableEpoch, stale],
   );
   const summary = useMemo(
-    () => (model && !stale ? summarize(pal, areas, params) : null),
+    () => (model && !stale ? summarize(pal, areas, params, seeFn) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       pal,
@@ -527,6 +639,7 @@ export default function App() {
       corrVersion,
       tableEpoch,
       stale,
+      fset,
     ],
   );
   const swatchColors = useMemo(
@@ -602,6 +715,7 @@ export default function App() {
               recipe: r.recipe,
               de: r.de,
               transparency: r.transparency,
+              seeThroughSlot: r.seeThrough?.slot,
             })),
             trust,
             notes,
@@ -615,7 +729,9 @@ export default function App() {
     setShowChecklist(false);
     setError(null);
     try {
-      const bytes = await exportP3C(model, assignments);
+      const bytes = await exportP3C(model, assignments, {
+        seeThroughExtruders: seeExtruders,
+      });
       const r = await saveFile(
         `${name}${exportSuffix}.3mf`,
         bytes,
@@ -709,6 +825,7 @@ export default function App() {
                 assignments={assignments}
                 optics={optics}
                 transparency={transparency}
+                seeThrough={seeColors}
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 onPickRegion={(e) => {
@@ -843,7 +960,17 @@ export default function App() {
                       id,
                       t,
                     );
-                    if (r.ok) setPal(r.state);
+                    if (!r.ok) return;
+                    // the group changes between optimised and one single slot: solve it again
+                    const g = groups.find((x) => x.members.includes(id));
+                    const recipes = { ...r.state.recipes };
+                    const was = pal.transparency?.[id]?.kind;
+                    if (
+                      g &&
+                      (!t || !was || seeFn(t) !== seeFn(pal.transparency![id]))
+                    )
+                      for (const e of g.members) delete recipes[e];
+                    apply({ ...r.state, recipes });
                   }}
                   onUnmerge={(id) => {
                     setSelected([]);

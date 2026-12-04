@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import JSZip from 'jszip';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -62,7 +64,7 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(rows).toHaveCount(3);
 });
 
-test('layers: a solid part can be marked see-through (preview only)', async ({ page }) => {
+test('layers: a see-through part without a clear filament says what to add and exports opaque', async ({ page }) => {
   await page.goto('/');
   await upload(page, 'unpainted_cube.3mf');
   const rows = page.locator('.palette .row');
@@ -70,11 +72,79 @@ test('layers: a solid part can be marked see-through (preview only)', async ({ p
   await rows.first().locator('.rowhead').click();
   await expect(page.getByText('solid part')).toBeVisible();
   await page.getByLabel('See-through', { exact: true }).selectOption('clear');
-  await expect(page.getByText('see-through (preview only)')).toBeVisible();
-  await expect(page.getByText(/Preview only for now/)).toBeVisible();
+  await expect(page.getByText('see-through (no filament)')).toBeVisible();
+  await expect(
+    page.getByText('Add a clear or tinted filament to print this see-through.'),
+  ).toBeVisible();
   // the export checklist warns that the print stays opaque
   await page.getByRole('button', { name: /^Export unpainted_cube/ }).click();
-  await expect(page.getByTestId('cl-see-through')).toContainText('opaque');
+  await expect(page.getByTestId('cl-see-through-none')).toContainText('opaque');
+});
+
+const CLEAR_SETUP = JSON.stringify({
+  printers: [],
+  sets: [
+    {
+      id: 'e2e-clear',
+      name: 'CMYK + clear',
+      filaments: [
+        ['Cyan', '#0086D6', 3],
+        ['Magenta', '#EC008C', 3],
+        ['Yellow', '#F4EE2A', 3],
+        ['Black', '#111111', 0.5],
+        ['Clear', '#F4F4F4', 80],
+      ].map(([name, hex, td], i) => ({
+        slot: i + 1,
+        name,
+        hex,
+        td,
+        ...(i === 4
+          ? { transparency: { kind: 'clear', attenuationMm: 20 } }
+          : {}),
+      })),
+    },
+  ],
+  printerId: 'bambu-p3c',
+  setId: 'e2e-clear',
+});
+
+test('layers: a see-through part is exported with its own 100% infill in the clear filament', async ({ page }) => {
+  await page.addInitScript((setup) => {
+    if (!localStorage.getItem('seeded')) {
+      localStorage.setItem('seeded', '1');
+      localStorage.setItem('p3c-recolor.setup.v1', setup);
+    }
+  }, CLEAR_SETUP);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await upload(page, 'unpainted_cube.3mf');
+  const rows = page.locator('.palette .row');
+  await expect(rows).toHaveCount(1);
+  await rows.first().locator('.rowhead').click();
+  await page.getByLabel('See-through', { exact: true }).selectOption('clear');
+  await expect(page.getByText('see-through (estimate)')).toBeVisible();
+  await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
+  await page.getByRole('button', { name: /^Export unpainted_cube/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'Before you export' });
+  await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dlg
+      .getByRole('button', { name: /^Download unpainted_cube_P3C\.3mf$/ })
+      .click(),
+  ]);
+  const path = await download.path();
+  const out = execFileSync(
+    'python3',
+    [join(FIX, '..', '..', '..', '..', 'tools', 'check_3mf.py'), path],
+    { encoding: 'utf8' },
+  );
+  expect(out).toMatch(/OK/);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const ms = await zip.file('Metadata/model_settings.config')!.async('string');
+  expect(ms).toContain('key="sparse_infill_density" value="100%"');
+  expect(ms).toContain('key="sparse_infill_pattern" value="zig-zag"');
+  expect(ms).toContain('key="extruder" value="5"');
 });
 
 test('export checklist opens before export, lists slots and settings, and the download is a valid 3MF', async ({ page }) => {

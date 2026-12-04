@@ -72,7 +72,7 @@ export function setNotes(
   if (see.length)
     out.push({
       id: 'see-through',
-      text: `${list(see.map((f) => f.name))} ${see.length > 1 ? 'are' : 'is'} clear or see-through. ${see.length > 1 ? 'They are' : 'It is'} calibrated as a colour and never used as a reference. The preview does not use see-through settings yet.`,
+      text: `${list(see.map((f) => f.name))} ${see.length > 1 ? 'are' : 'is'} clear or see-through. ${see.length > 1 ? 'They are' : 'It is'} calibrated as a colour and never used as a reference. Mark a solid part see-through to print it in ${see.length > 1 ? 'one of them' : 'it'}.`,
     });
   const other = nonPlaFilaments(fs);
   if (other.length)

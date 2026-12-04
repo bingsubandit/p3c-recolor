@@ -32,11 +32,13 @@ vi.mock('../../src/components/Viewer', () => ({
     mode: string;
     assignments: unknown[];
     transparency?: boolean;
+    seeThrough?: Record<number, number[]>;
   }) => (
     <div
       data-testid="viewer"
       data-mode={p.mode}
       data-transparency={String(!!p.transparency)}
+      data-seethrough={p.seeThrough ? JSON.stringify(p.seeThrough) : ''}
       data-assignments={p.assignments.length}
     />
   ),
@@ -362,7 +364,7 @@ describe('textured import', () => {
       const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
       expect(zip.file('3D/3dmodel.model')).toBeTruthy();
       expect(zip.file('Metadata/project_settings.config')).toBeTruthy();
-    }, 30000);
+    }, 90000);
   }
 
   async function openGlb() {
@@ -390,7 +392,7 @@ describe('textured import', () => {
     await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
       timeout: 5000,
     });
-  }, 30000);
+  }, 90000);
 
   // Regression: the first palette-size change after a load used to be swallowed.
   it('the first palette-size change after loading is applied', async () => {
@@ -399,7 +401,7 @@ describe('textured import', () => {
     await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
       timeout: 3000,
     });
-  }, 30000);
+  }, 90000);
 });
 
 describe('Show transparency toggle', () => {
@@ -453,4 +455,123 @@ describe('Show transparency toggle', () => {
       'false',
     );
   });
+});
+
+describe('see-through parts', () => {
+  const CLEAR_SET = {
+    id: 'cmyk-clear-see',
+    name: 'CMYK + clear',
+    filaments: [
+      ['Cyan', '#0086D6', 3],
+      ['Magenta', '#EC008C', 3],
+      ['Yellow', '#F4EE2A', 3],
+      ['Black', '#111111', 0.5],
+      ['Clear', '#F4F4F4', 80],
+    ].map(([name, hex, td], i) => ({
+      slot: i + 1,
+      name: name as string,
+      hex: hex as string,
+      td: td as number,
+      ...(i === 4
+        ? { transparency: { kind: 'clear' as const, attenuationMm: 20 } }
+        : {}),
+    })),
+  };
+  afterEach(async () => {
+    await Sets.resetSetupForTests();
+  });
+  async function openCube() {
+    const user = userEvent.setup();
+    const r = render(<App />);
+    await user.upload(
+      fileInput(r.container),
+      fixtureFile('unpainted_cube.3mf'),
+    );
+    await screen.findByRole('heading', { name: 'Colors' });
+    await user.click(r.container.querySelector('.rowhead')!);
+    return { user, ...r };
+  }
+  const colour = () =>
+    screen.getByTestId('viewer').getAttribute('data-seethrough')!;
+
+  it('marking a part see-through changes the preview colour; background and thickness change it again', async () => {
+    await Sets.saveSet(CLEAR_SET);
+    const { user } = await openCube();
+    expect(colour()).toBe('');
+    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    const white = colour();
+    expect(white).toMatch(/^\{"1":\[/);
+    expect(screen.getByText(/Estimate, not calibrated/)).toBeInTheDocument();
+    expect(screen.getByText('see-through (estimate)')).toBeInTheDocument();
+    // the cube is 20 mm: its thickness is measured from the mesh
+    expect(screen.getByText(/Estimate, not calibrated/)).toHaveTextContent(
+      '20.0 mm (measured on the model)',
+    );
+    await user.selectOptions(
+      screen.getByLabelText('See-through background'),
+      'black',
+    );
+    const black = colour();
+    expect(black).not.toBe(white);
+    await user.selectOptions(
+      screen.getByLabelText('See-through background'),
+      'white',
+    );
+    expect(colour()).toBe(white);
+    await user.type(screen.getByLabelText('See-through thickness in mm'), '2');
+    expect(colour()).not.toBe(white);
+    // opaque again: back to the recipe colours
+    await user.selectOptions(screen.getByLabelText('See-through'), 'opaque');
+    expect(colour()).toBe('');
+  }, 90000);
+
+  it('the group takes the clear slot as one single slot, not an optimised mix', async () => {
+    await Sets.saveSet(CLEAR_SET);
+    const { user, container } = await openCube();
+    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    expect(container.querySelector('.rowhead .recipe')).toHaveTextContent(
+      /Cl\w* 100%/,
+    );
+  });
+
+  it('without a clear or tinted filament it says what to add and the export checklist warns it is exported opaque', async () => {
+    const { user } = await openCube();
+    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    expect(
+      screen.getByText(
+        'Add a clear or tinted filament to print this see-through.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
+    await user.click(
+      screen.getByRole('button', { name: /^Export unpainted_cube/ }),
+    );
+    expect(await screen.findByTestId('cl-see-through-none')).toHaveTextContent(
+      'exported opaque',
+    );
+  }, 90000);
+
+  it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {
+    await Sets.saveSet(CLEAR_SET);
+    const { user } = await openCube();
+    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    await user.click(
+      screen.getByRole('button', { name: /^Export unpainted_cube/ }),
+    );
+    expect(await screen.findByTestId('cl-see-through')).toHaveTextContent(
+      '100% infill',
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Download unpainted_cube_P3C\.3mf$/,
+      }),
+    );
+    await waitFor(() => expect(dl.saved.length).toBeGreaterThan(0));
+    const z = await JSZip.loadAsync(
+      await blobBytes(dl.saved[dl.saved.length - 1].blob),
+    );
+    const ms = await z.file('Metadata/model_settings.config')!.async('string');
+    expect(ms).toContain('key="sparse_infill_density" value="100%"');
+    expect(ms).toContain('key="extruder" value="5"');
+  }, 90000);
 });

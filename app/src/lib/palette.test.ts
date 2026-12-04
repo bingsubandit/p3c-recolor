@@ -11,6 +11,7 @@ import {
   mergeMany,
   setTransparency,
   solve,
+  summarize,
   surfaceAreas,
   toggleLock,
   unmerge,
@@ -193,5 +194,70 @@ describe('mergeMany', () => {
   it('fewer than two ids changes nothing', () => {
     const st = emptyState([1, 3], TARGETS);
     expect(mergeMany(st, [1]).links).toEqual([]);
+  });
+});
+
+describe('see-through groups and the optimiser', () => {
+  const t = { kind: 'clear' as const };
+  const slotOf = (x: { kind: string }) => (x.kind === 'clear' ? 5 : undefined);
+  const withSee = (): PaletteState => ({
+    ...st(),
+    transparency: { 3: t, 4: t },
+  });
+  it('a see-through group takes its one slot and is not optimised', () => {
+    const base = solve(st(), areas(), {}, { force: true });
+    const r = solve(
+      withSee(),
+      areas(),
+      {},
+      { force: true, seeThroughSlot: slotOf },
+    );
+    for (const e of [3, 4])
+      expect(r.recipes[e]).toEqual({ slots: [5], ratios: [1] });
+    // every other group is solved exactly as without see-through
+    for (const e of [1, 2, 5, 6, 7, 8, 9, 10])
+      expect(r.recipes[e]).toEqual(base.recipes[e]);
+  });
+  it('a locked group that is see-through still takes the slot', () => {
+    const s = {
+      ...withSee(),
+      locked: [3],
+      recipes: { 3: { slots: [1], ratios: [1] } },
+    };
+    const r = solve(s, areas(), {}, { seeThroughSlot: slotOf });
+    expect(r.recipes[3]).toEqual({ slots: [5], ratios: [1] });
+  });
+  it('without a slot (no clear filament) the group is optimised like an opaque one', () => {
+    const base = solve(st(), areas(), {}, { force: true });
+    const r = solve(
+      withSee(),
+      areas(),
+      {},
+      { force: true, seeThroughSlot: () => undefined },
+    );
+    expect(r.recipes).toEqual(base.recipes);
+    // and without the option at all
+    expect(solve(withSee(), areas(), {}, { force: true }).recipes).toEqual(
+      base.recipes,
+    );
+  });
+  it('the cap counts only the other groups and the see-through slot is no mix', () => {
+    const s = { ...withSee(), cap: 1 };
+    const r = solve(s, areas(), {}, { seeThroughSlot: slotOf });
+    expect(distinctMixed(Object.values(r.recipes)).length).toBeLessThanOrEqual(
+      1,
+    );
+    expect(r.recipes[3]).toEqual({ slots: [5], ratios: [1] });
+  });
+  it('the cost leaves see-through groups out', () => {
+    const r = solve(
+      withSee(),
+      areas(),
+      {},
+      { force: true, seeThroughSlot: slotOf },
+    );
+    const all = summarize({ ...withSee(), recipes: r.recipes }, areas(), {});
+    // counted as opaque colours the clear recipe would add its large distance to the targets
+    expect(r.cost).toBeLessThan(all.cost);
   });
 });

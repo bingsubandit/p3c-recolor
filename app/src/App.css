@@ -1313,8 +1313,25 @@ details.setupadv > summary {
 .seethrough .attn input {
   width: 56px;
 }
+.seethrough .attn input.wide {
+  width: 92px;
+}
 .seethrough .note {
   margin: 6px 0 0;
+}
+.seethrough .adjhead + .adjhead {
+  margin-top: 6px;
+}
+.seethrough .note.warn {
+  color: #8a4b00;
+}
+.seethrough .note .sw {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: -2px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
 }
 
 /* export checklist */

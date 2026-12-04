@@ -24,8 +24,23 @@ export interface Row {
   locked: boolean;
   /** 'part': a solid part printed through its volume (can be see-through); 'paint': surface colour only. Absent = paint. */
   kind?: 'part' | 'paint';
-  /** see-through setting of a solid part (absent = opaque); saved with the project, not used by the preview or export yet */
+  /** see-through setting of a solid part (absent = opaque) */
   transparency?: Transparency;
+  /** what the see-through setting resolves to (present whenever `transparency` is) */
+  seeThrough?: SeeInfo;
+}
+
+/** Resolved see-through setting of a layer: the filament it prints in, the thickness used and the estimated colour. */
+export interface SeeInfo {
+  /** clear or tinted filaments of the active set the part could print in */
+  candidates: { slot: number; name: string }[];
+  /** slot the part prints in; undefined = the set has no clear or tinted filament, so the part stays opaque */
+  slot?: number;
+  /** thickness used for the estimate, mm, and whether it was measured from the mesh ('auto') */
+  thicknessMm?: number;
+  auto?: boolean;
+  /** estimated colour of the part (undefined without a filament) */
+  hex?: string;
 }
 
 export type LayerOrder = 'model' | 'area' | 'match';
@@ -280,7 +295,7 @@ export function PalettePanel({
                     {recipeText(r.recipe)}
                   </div>
                   <div className="badges">
-                    <Badge de={r.de} />
+                    {!r.seeThrough && <Badge de={r.de} />}
                     <span className="share" title="Share of surface area">
                       {fmtPct(r.area)}
                     </span>
@@ -295,9 +310,15 @@ export function PalettePanel({
                     {r.transparency && (
                       <span
                         className="badge part"
-                        title="See-through is saved with the project but not used by the preview or the export yet"
+                        title={
+                          r.seeThrough?.slot !== undefined
+                            ? 'Printed through its volume in a clear or tinted filament. The color shown is an estimate, not calibrated.'
+                            : 'The set has no clear or tinted filament, so this part is exported opaque.'
+                        }
                       >
-                        see-through (preview only)
+                        {r.seeThrough?.slot !== undefined
+                          ? 'see-through (estimate)'
+                          : 'see-through (no filament)'}
                       </span>
                     )}
                     {corrected && (
@@ -358,8 +379,12 @@ export function PalettePanel({
                   {r.kind === 'part' && onTransparency && (
                     <SeeThrough row={r} onChange={onTransparency} />
                   )}
-                  <Adjust recipe={r.recipe} />
-                  <Alternatives row={r} params={params} onPick={onPick} />
+                  {r.seeThrough?.slot === undefined && (
+                    <>
+                      <Adjust recipe={r.recipe} />
+                      <Alternatives row={r} params={params} onPick={onPick} />
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -479,7 +504,7 @@ function Alternatives({
   );
 }
 
-/** See-through setting of a solid part. Preview only: saved with the project, nothing reads it yet. */
+/** See-through setting of a solid part: filament, thickness and what it is seen over. */
 function SeeThrough({
   row,
   onChange,
@@ -488,6 +513,7 @@ function SeeThrough({
   onChange: (id: number, t: Transparency | undefined) => void;
 }) {
   const t = row.transparency;
+  const info = row.seeThrough;
   const kind = t?.kind ?? 'opaque';
   return (
     <div className="seethrough">
@@ -539,10 +565,88 @@ function SeeThrough({
           </label>
         )}
       </div>
+      {t && (
+        <div className="adjhead">
+          <label className="attn">
+            Thickness
+            <input
+              type="number"
+              min={0.1}
+              step={0.5}
+              className="wide"
+              aria-label="See-through thickness in mm"
+              placeholder={
+                info?.thicknessMm !== undefined
+                  ? `auto (${info.thicknessMm.toFixed(1)})`
+                  : 'auto'
+              }
+              value={typeof t.thicknessMm === 'number' ? t.thicknessMm : ''}
+              onChange={(e) => {
+                const v = e.target.value === '' ? 'auto' : +e.target.value;
+                if (v === 'auto' || v > 0)
+                  onChange(row.id, { ...t, thicknessMm: v });
+              }}
+            />
+            mm
+          </label>
+          <label className="attn">
+            Seen over
+            <select
+              aria-label="See-through background"
+              value={t.background ?? 'white'}
+              onChange={(e) =>
+                onChange(row.id, {
+                  ...t,
+                  background: e.target.value as 'white' | 'black' | 'backlit',
+                })
+              }
+            >
+              <option value="white">White</option>
+              <option value="black">Black</option>
+              <option value="backlit">Backlit</option>
+            </select>
+          </label>
+          {info && info.candidates.length > 1 && (
+            <label className="attn">
+              Print in
+              <select
+                aria-label="See-through filament"
+                value={info.slot ?? ''}
+                onChange={(e) =>
+                  onChange(row.id, { ...t, slot: +e.target.value })
+                }
+              >
+                {info.candidates.map((c) => (
+                  <option key={c.slot} value={c.slot}>
+                    {c.slot}: {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {t && info?.slot === undefined && (
+        <p className="note warn" role="status">
+          Add a clear or tinted filament to print this see-through.
+        </p>
+      )}
+      {t && info?.slot !== undefined && (
+        <p className="note">
+          <span
+            className="sw"
+            style={{ background: info.hex }}
+            aria-hidden="true"
+          />{' '}
+          Estimate, not calibrated: about {(info.thicknessMm ?? 0).toFixed(1)}{' '}
+          mm {info.auto ? '(measured on the model) ' : ''}of this filament over{' '}
+          {t.background === 'backlit' ? 'a lamp' : (t.background ?? 'white')}.
+        </p>
+      )}
       <p className="note">
-        Preview only for now: this is saved with the project, but the preview
-        and the exported print still treat this part as opaque. A see-through
-        part needs 100% infill when it is printed.
+        {t
+          ? 'The part is printed through its volume with 100% infill in the clear or tinted filament. The color shown for it is an estimate, not calibrated.'
+          : 'Pick Clear or Tinted to print this part see-through.'}
       </p>
     </div>
   );

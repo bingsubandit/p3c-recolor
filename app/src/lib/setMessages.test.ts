@@ -286,7 +286,7 @@ describe('set notes (plain language)', () => {
     ]);
     const n = setNotes(s, { calibratedOn: P3C_ID });
     expect(n.map((x) => x.id)).toEqual(['see-through', 'material', 'printer']);
-    expect(n[0].text).toContain('does not use see-through settings yet');
+    expect(n[0].text).toContain('Mark a solid part see-through');
     expect(n[1].text).toContain('Export is blocked');
     expect(n[2].text).toBe(
       'Calibration was done on a P3C. Another printer can lay the colours down a little differently.',
