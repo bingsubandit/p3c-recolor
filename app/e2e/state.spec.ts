@@ -77,8 +77,8 @@ test('state survives a reload; clearing the model survives a reload too', async 
   expect(await panelWidth(page)).toBe(w0 + 48);
 
   // clear the model: gone after a reload, the panel width (a global pref) stays
-  await page.getByText('Optimizer', { exact: true }).click();
   await page.getByRole('button', { name: 'Clear model' }).click();
+  await page.getByRole('button', { name: 'Really clear?' }).click();
   await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
   await saved(page, (s) => s.project === null);
   await page.reload();
