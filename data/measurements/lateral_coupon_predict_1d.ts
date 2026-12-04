@@ -11,35 +11,75 @@
 // Piece C has slot 4 = SUNLU translucent black: the model's K optics are replaced by the TK values of the lateral-leakage
 // study (mut 0.434 0.385 0.434, albedo 0.59 0.58 0.59).
 import { readFileSync, writeFileSync } from 'node:fs';
-import { shippedModel, labOfLin, deltaE00 } from '../../app/scripts/benchLib.ts';
-import { channelArrays, stack, type Model } from '../../app/src/lib/lightmodel/model.ts';
+import {
+  shippedModel,
+  labOfLin,
+  deltaE00,
+} from '../../app/scripts/benchLib.ts';
+import {
+  channelArrays,
+  stack,
+  type Model,
+} from '../../app/src/lib/lightmodel/model.ts';
 import { Rng, reflectSlope } from '../../app/src/lib/lightmodel/mc.ts';
 import { linToHex, type RGB } from '../../app/src/lib/color.ts';
 
 const [winFile, outFile] = [process.argv[2], process.argv[3]];
 const PHOTONS = Number(process.argv[4]) || 100000;
-const SEED = 7, SEED2 = 13;
+const SEED = 7,
+  SEED2 = 13;
 const IDX: Record<string, number> = { C: 0, M: 1, Y: 2, K: 3, W: 4 };
-const SKIN = 0.42, TOP_SHELL = 1.0, UD = 8.0;
+const SKIN = 0.42,
+  TOP_SHELL = 1.0,
+  UD = 8.0;
 
 const shipped = shippedModel();
 const tk: Model = {
   ...shipped,
   filaments: shipped.filaments.map((f, i) =>
-    i === 3 ? { mut: [0.434, 0.385, 0.434] as RGB, alb: [0.59, 0.58, 0.59] as RGB } : f),
+    i === 3
+      ? { mut: [0.434, 0.385, 0.434] as RGB, alb: [0.59, 0.58, 0.59] as RGB }
+      : f,
+  ),
 };
 
-function sim(m: Model, f: number, theta: number, depth: number, core: number, seed: number): RGB {
+function sim(
+  m: Model,
+  f: number,
+  theta: number,
+  depth: number,
+  core: number,
+  seed: number,
+): RGB {
   const { fil, zend } = stack([f], [1], m.layer);
   const out: RGB = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
     const { mut, alb } = channelArrays(m, c);
-    out[c] = reflectSlope(fil, zend, m.layer, depth, core, mut, alb, m.rback, PHOTONS, new Rng(seed + c), m.ri, theta);
+    out[c] = reflectSlope(
+      fil,
+      zend,
+      m.layer,
+      depth,
+      core,
+      mut,
+      alb,
+      m.rback,
+      PHOTONS,
+      new Rng(seed + c),
+      m.ri,
+      theta,
+    );
   }
   return out;
 }
 
-interface Win { id: string; piece: string; cls: string; mat: string; core?: string }
+interface Win {
+  id: string;
+  piece: string;
+  cls: string;
+  mat: string;
+  core?: string;
+}
 const wins: Win[] = Object.values(JSON.parse(readFileSync(winFile, 'utf8')));
 const cache = new Map<string, { lin: RGB; noise: number }>();
 function predict(w: Win) {
@@ -49,12 +89,17 @@ function predict(w: Win) {
   let r = cache.get(key);
   if (!r) {
     const run = (s: number): RGB =>
-      w.cls === 'solid_wall' ? sim(m, f, 90, UD, f, s)
-      : w.cls === 'solid_top' ? sim(m, f, 10, UD, f, s)
-      : w.cls === 'unit_wall' ? sim(m, f, 90, m.depth, -1, s)
-      : w.cls === 'unit_top' ? sim(m, f, 10, TOP_SHELL, -1, s)
-      : sim(m, f, 90, SKIN, IDX[w.core!], s);
-    const a = run(SEED), b = run(SEED2);
+      w.cls === 'solid_wall'
+        ? sim(m, f, 90, UD, f, s)
+        : w.cls === 'solid_top'
+          ? sim(m, f, 10, UD, f, s)
+          : w.cls === 'unit_wall'
+            ? sim(m, f, 90, m.depth, -1, s)
+            : w.cls === 'unit_top'
+              ? sim(m, f, 10, TOP_SHELL, -1, s)
+              : sim(m, f, 90, SKIN, IDX[w.core!], s);
+    const a = run(SEED),
+      b = run(SEED2);
     r = { lin: a, noise: deltaE00(labOfLin(a), labOfLin(b)) };
     cache.set(key, r);
   }
@@ -65,7 +110,34 @@ let maxNoise = 0;
 for (const w of wins) {
   const r = predict(w);
   maxNoise = Math.max(maxNoise, r.noise);
-  out[w.id] = { lin: r.lin.map((x) => +x.toFixed(5)), hex: linToHex(r.lin), lab: labOfLin(r.lin).map((x) => +x.toFixed(2)) };
+  out[w.id] = {
+    lin: r.lin.map((x) => +x.toFixed(5)),
+    hex: linToHex(r.lin),
+    lab: labOfLin(r.lin).map((x) => +x.toFixed(2)),
+  };
 }
-writeFileSync(outFile, JSON.stringify({ meta: { photons: PHOTONS, seed: SEED, mc_noise_max_dE00_seed7_vs_13: +maxNoise.toFixed(2), keys: cache.size }, windows: out }, null, 1));
-console.log('wrote', outFile, wins.length, 'windows,', cache.size, 'sims, max noise dE00', maxNoise.toFixed(2));
+writeFileSync(
+  outFile,
+  JSON.stringify(
+    {
+      meta: {
+        photons: PHOTONS,
+        seed: SEED,
+        mc_noise_max_dE00_seed7_vs_13: +maxNoise.toFixed(2),
+        keys: cache.size,
+      },
+      windows: out,
+    },
+    null,
+    1,
+  ),
+);
+console.log(
+  'wrote',
+  outFile,
+  wins.length,
+  'windows,',
+  cache.size,
+  'sims, max noise dE00',
+  maxNoise.toFixed(2),
+);

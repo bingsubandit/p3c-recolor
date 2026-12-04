@@ -6,17 +6,17 @@ Date: 2026-12-03. Data: measurements ledger section 11 (`measurements/README.md`
 
 Mixes are scored as wall ΔE00 against measured on 19 mixes the fit never saw: the K+W ramp (5), C+K (4), M+K (4), Y+K (4), Navy and Forest.
 
-| Method | No black patch: median / p90 | Black patch on: median / p90 |
-|---|---|---|
-| **Blind fit (primary): TK fitted to the wedge and the two K nubs** | **5.0 / 10.3** | 9.1 / 25.4 |
-| Blind fit, wedge only | 5.2 / 11.3 | 9.3 / 25.7 |
-| Blind fit, white-strip wedge cells only | 4.5 / 9.9 | 7.6 / 25.7 |
-| Prior: TK from hex #000000 + TD 5 mm (C, M, Y, W calibrated) | 18.7 / 27.0 | 24.2 / 45.5 |
-| Prior: TK from hex #000000 + default TD 2.15 mm | 24.2 / 35.2 | 31.5 / 51.7 |
-| Fully uncalibrated (all five from hex, TK TD 5) | 14.5 / 26.1 | 24.5 / 45.8 |
-| Shipped optics, TK treated as the old opaque K | 37.2 / 47.1 | 43.1 / 55.1 |
-| Bambu FilamentMixer, K = #000000 / #1A1A1A | 12.2 / 24.0 · 10.0 / 20.8 | (no patch) |
-| Prusa ColorMix (published), K = #000000 / #1A1A1A | 16.1 / 38.0 · 14.4 / 30.2 | (no patch) |
+| Method                                                             | No black patch: median / p90 | Black patch on: median / p90 |
+| ------------------------------------------------------------------ | ---------------------------- | ---------------------------- |
+| **Blind fit (primary): TK fitted to the wedge and the two K nubs** | **5.0 / 10.3**               | 9.1 / 25.4                   |
+| Blind fit, wedge only                                              | 5.2 / 11.3                   | 9.3 / 25.7                   |
+| Blind fit, white-strip wedge cells only                            | 4.5 / 9.9                    | 7.6 / 25.7                   |
+| Prior: TK from hex #000000 + TD 5 mm (C, M, Y, W calibrated)       | 18.7 / 27.0                  | 24.2 / 45.5                  |
+| Prior: TK from hex #000000 + default TD 2.15 mm                    | 24.2 / 35.2                  | 31.5 / 51.7                  |
+| Fully uncalibrated (all five from hex, TK TD 5)                    | 14.5 / 26.1                  | 24.5 / 45.8                  |
+| Shipped optics, TK treated as the old opaque K                     | 37.2 / 47.1                  | 43.1 / 55.1                  |
+| Bambu FilamentMixer, K = #000000 / #1A1A1A                         | 12.2 / 24.0 · 10.0 / 20.8    | (no patch)                   |
+| Prusa ColorMix (published), K = #000000 / #1A1A1A                  | 16.1 / 38.0 · 14.4 / 30.2    | (no patch)                   |
 
 - The black patch hurts every variant. It is not needed for TK; it should not be applied to a translucent black.
 - Primary fit by family (no patch, median ΔE00): Y+K 3.2, Navy and Forest 4.0, M+K 5.0, K+W 6.8, C+K 9.9.
@@ -43,12 +43,12 @@ Mixes are scored as wall ΔE00 against measured on 19 mixes the fit never saw: t
 
 ## Fitted TK optics
 
-| Fit | μt R / G / B (1/mm) | albedo R / G / B | μa = μt(1−a) (1/mm) | Wedge ΔE00 median / p90 (36 tiles) |
-|---|---|---|---|---|
-| **Primary (wedge + K nubs)** | **0.434 / 0.385 / 0.434** | **0.591 / 0.578 / 0.588** | 0.18 / 0.16 / 0.18 | 4.4 / 7.9 |
-| Wedge only | 0.390 / 0.251 / 0.369 | 0.526 / 0.405 / 0.493 | 0.18 / 0.15 / 0.19 | 5.6 / 9.5 |
-| W-strip cells only | 0.223 / 0.277 / 0.202 | 0.228 / 0.368 / 0.253 | 0.17 / 0.17 / 0.15 | 4.7 / 10.5 |
-| Shipped opaque K (for scale) | 41 / 77 / 16 | 0.27 / 0.30 / 0.34 | | |
+| Fit                          | μt R / G / B (1/mm)       | albedo R / G / B          | μa = μt(1−a) (1/mm) | Wedge ΔE00 median / p90 (36 tiles) |
+| ---------------------------- | ------------------------- | ------------------------- | ------------------- | ---------------------------------- |
+| **Primary (wedge + K nubs)** | **0.434 / 0.385 / 0.434** | **0.591 / 0.578 / 0.588** | 0.18 / 0.16 / 0.18  | 4.4 / 7.9                          |
+| Wedge only                   | 0.390 / 0.251 / 0.369     | 0.526 / 0.405 / 0.493     | 0.18 / 0.15 / 0.19  | 5.6 / 9.5                          |
+| W-strip cells only           | 0.223 / 0.277 / 0.202     | 0.228 / 0.368 / 0.253     | 0.17 / 0.17 / 0.15  | 4.7 / 10.5                         |
+| Shipped opaque K (for scale) | 41 / 77 / 16              | 0.27 / 0.30 / 0.34        |                     |                                    |
 
 - **What the optics say:** TK is about 100 times clearer than the old black.
   - Absorption is about 0.17/mm in every fit. That is the robust number.
@@ -60,17 +60,17 @@ Mixes are scored as wall ΔE00 against measured on 19 mixes the fit never saw: t
 
 Primary fit, ΔE00 predicted vs measured, per tile:
 
-| Tile mm | Y | M | C | W | Pred / meas L (W strip) | Colour-vs-W contrast pred / meas (Y, M, C) |
-|---|---|---|---|---|---|---|
-| 0.2 | 4.5 | 4.1 | 3.2 | 1.7 | 81.3 / 79.7 | 25/28, 43/36, 29/30 |
-| 0.4 | 3.4 | 3.5 | 2.4 | 2.7 | 74.1 / 74.9 | 23/26, 41/33, 27/25 |
-| 0.6 | 4.0 | 7.4 | 4.5 | 3.0 | 68.3 / 69.7 | 22/24, 39/27, 24/20 |
-| 0.8 | 2.9 | 2.9 | 3.9 | 4.3 | 63.1 / 65.1 | 20/25, 37/32, 23/19 |
-| 1.2 | 2.9 | 6.7 | 5.9 | 5.7 | 55.0 / 56.9 | 17/21, 31/23, 18/13 |
-| 1.6 | 6.8 | 8.2 | 6.8 | 6.0 | 49.0 / 52.3 | 14/16, 26/17, 14/9 |
-| 2.4 | 3.8 | 8.1 | 4.8 | 3.3 | 40.4 / 40.4 | 9/9, 16/9, 8/5 |
-| 3.2 | 2.0 | 7.7 | 6.0 | 4.5 | 35.3 / 30.9 | 5.5/6.7, 8.5/4.9, 4.7/3.1 |
-| 4.8 | 3.5 | 8.2 | 8.4 | 7.1 | 30.8 / 21.6 | 2.3/4.7, 3.9/0.9, 1.9/0.9 |
+| Tile mm | Y   | M   | C   | W   | Pred / meas L (W strip) | Colour-vs-W contrast pred / meas (Y, M, C) |
+| ------- | --- | --- | --- | --- | ----------------------- | ------------------------------------------ |
+| 0.2     | 4.5 | 4.1 | 3.2 | 1.7 | 81.3 / 79.7             | 25/28, 43/36, 29/30                        |
+| 0.4     | 3.4 | 3.5 | 2.4 | 2.7 | 74.1 / 74.9             | 23/26, 41/33, 27/25                        |
+| 0.6     | 4.0 | 7.4 | 4.5 | 3.0 | 68.3 / 69.7             | 22/24, 39/27, 24/20                        |
+| 0.8     | 2.9 | 2.9 | 3.9 | 4.3 | 63.1 / 65.1             | 20/25, 37/32, 23/19                        |
+| 1.2     | 2.9 | 6.7 | 5.9 | 5.7 | 55.0 / 56.9             | 17/21, 31/23, 18/13                        |
+| 1.6     | 6.8 | 8.2 | 6.8 | 6.0 | 49.0 / 52.3             | 14/16, 26/17, 14/9                         |
+| 2.4     | 3.8 | 8.1 | 4.8 | 3.3 | 40.4 / 40.4             | 9/9, 16/9, 8/5                             |
+| 3.2     | 2.0 | 7.7 | 6.0 | 4.5 | 35.3 / 30.9             | 5.5/6.7, 8.5/4.9, 4.7/3.1                  |
+| 4.8     | 3.5 | 8.2 | 8.4 | 7.1 | 30.8 / 21.6             | 2.3/4.7, 3.9/0.9, 1.9/0.9                  |
 
 Mean ΔE00 by thickness: 3.6 for thin tiles (0.2–0.8 mm), 5.8 for mid tiles (1.2–2.4 mm) and 5.9 for thick tiles (3.2–4.8 mm).
 
@@ -85,11 +85,11 @@ Mean ΔE00 by thickness: 3.6 for thin tiles (0.2–0.8 mm), 5.8 for mid tiles (1
 
 All values are linear RGB, W-nub normalised.
 
-| | Model, primary fit | Measured, mean of side and 45° photos |
-|---|---|---|
-| K solid (12 walls) | 0.068 0.068 0.070 (L 31) | 0.129 0.138 0.180 (L 44; side 50.5, 45° 35.8) |
+|                       | Model, primary fit       | Measured, mean of side and 45° photos         |
+| --------------------- | ------------------------ | --------------------------------------------- |
+| K solid (12 walls)    | 0.068 0.068 0.070 (L 31) | 0.129 0.138 0.180 (L 44; side 50.5, 45° 35.8) |
 | K 3-wall, rback 0.896 | 0.293 0.312 0.290 (L 62) | 0.330 0.347 0.437 (L 66; side 72.1, 45° 58.2) |
-| 3-wall minus solid | 0.225 0.244 0.220 | 0.201 0.209 0.257 |
+| 3-wall minus solid    | 0.225 0.244 0.220        | 0.201 0.209 0.257                             |
 
 - **The difference is predicted.** In linear terms, where an additive gloss term cancels, the model's 3-wall minus solid difference matches the measured one within about 15 %. The model under-predicts it only in blue.
 - **Gloss level:** both measured nubs sit about 0.06 to 0.11 above the model in every channel. That is the mirror-like gloss reflecting the white paper and base, as noted in the ledger. It is consistent with the view swing of 12 to 14 ΔE.
@@ -101,27 +101,27 @@ All values are linear RGB, W-nub normalised.
 
 ## Mix residuals (primary fit)
 
-| Nub | Measured wall Lab | Predicted Lab, no patch | ΔE00, no patch | ΔE00, patch | Prior TD5, no patch | Shipped opaque K, patch | Bambu #000000 |
-|---|---|---|---|---|---|---|---|
-| K5+W | 90.8 1.1 -3.8 | 90.5 -0.0 0.1 | 4.0 | 4.0 | 9.7 | 32.2 | 9.6 |
-| K10+W | 91.2 0.8 -2.9 | 88.7 -0.4 -0.5 | 3.1 | 3.1 | 14.0 | 37.1 | 8.6 |
-| K20+W | 87.5 1.3 -5.9 | 85.2 -1.5 0.3 | 6.8 | 6.8 | 18.7 | 39.9 | 9.4 |
-| K35+W | 82.3 1.9 -8.4 | 78.9 -3.3 0.4 | 10.2 | 10.2 | 24.2 | 42.9 | 14.7 |
-| K50+W | 78.7 1.9 -10.7 | 73.2 -2.5 -0.7 | 10.5 | 10.5 | 29.7 | 47.0 | 23.3 |
-| C+K5 | 69.0 1.7 -56.4 | 58.3 -1.9 -43.5 | 9.3 | 10.0 | 15.1 | 43.3 | 17.3 |
-| C+K10 | 69.2 1.7 -56.0 | 57.9 -3.6 -40.8 | 9.8 | 12.3 | 19.2 | 46.1 | 20.7 |
-| C+K20 | 68.9 -1.4 -50.2 | 57.5 -6.7 -36.0 | 10.1 | 16.2 | 25.4 | 49.6 | 26.9 |
-| C+K35 | 70.2 -5.5 -40.8 | 56.1 -10.2 -29.1 | 12.6 | 25.1 | 33.3 | 53.4 | 38.4 |
-| M+K5 | 52.8 59.7 -9.9 | 47.8 50.8 -8.1 | 5.6 | 6.5 | 12.1 | 32.2 | 7.0 |
-| M+K10 | 51.9 58.0 -10.3 | 47.4 50.1 -8.9 | 5.1 | 7.2 | 15.1 | 33.4 | 8.5 |
-| M+K20 | 51.2 53.0 -11.6 | 46.4 49.2 -9.3 | 5.0 | 9.1 | 18.7 | 35.8 | 12.2 |
-| M+K35 | 48.1 46.8 -11.6 | 44.7 46.8 -12.6 | 3.3 | 33.2 | 20.6 | 34.4 | 15.4 |
-| Y+K5 | 81.0 -5.4 77.1 | 81.0 -5.8 64.0 | 3.2 | 5.2 | 10.4 | 45.6 | 11.6 |
-| Y+K10 | 81.2 -6.3 77.7 | 79.9 -7.8 63.3 | 3.9 | 8.0 | 16.0 | 52.1 | 11.5 |
-| Y+K20 | 77.7 -8.4 71.4 | 76.2 -7.9 59.8 | 3.2 | 10.8 | 20.5 | 62.1 | 12.6 |
-| Y+K35 | 73.8 -9.8 64.9 | 72.5 -10.8 57.0 | 2.7 | 26.6 | 26.4 | 62.6 | 18.1 |
-| Navy C85M10K5 | 52.5 12.1 -51.5 | 48.7 11.1 -48.9 | 3.8 | 4.4 | 7.0 | 23.8 | 11.6 |
-| Forest C55Y40K5 | 67.3 -41.0 40.8 | 62.4 -39.4 40.1 | 4.1 | 5.9 | 9.0 | 43.1 | 7.7 |
+| Nub             | Measured wall Lab | Predicted Lab, no patch | ΔE00, no patch | ΔE00, patch | Prior TD5, no patch | Shipped opaque K, patch | Bambu #000000 |
+| --------------- | ----------------- | ----------------------- | -------------- | ----------- | ------------------- | ----------------------- | ------------- |
+| K5+W            | 90.8 1.1 -3.8     | 90.5 -0.0 0.1           | 4.0            | 4.0         | 9.7                 | 32.2                    | 9.6           |
+| K10+W           | 91.2 0.8 -2.9     | 88.7 -0.4 -0.5          | 3.1            | 3.1         | 14.0                | 37.1                    | 8.6           |
+| K20+W           | 87.5 1.3 -5.9     | 85.2 -1.5 0.3           | 6.8            | 6.8         | 18.7                | 39.9                    | 9.4           |
+| K35+W           | 82.3 1.9 -8.4     | 78.9 -3.3 0.4           | 10.2           | 10.2        | 24.2                | 42.9                    | 14.7          |
+| K50+W           | 78.7 1.9 -10.7    | 73.2 -2.5 -0.7          | 10.5           | 10.5        | 29.7                | 47.0                    | 23.3          |
+| C+K5            | 69.0 1.7 -56.4    | 58.3 -1.9 -43.5         | 9.3            | 10.0        | 15.1                | 43.3                    | 17.3          |
+| C+K10           | 69.2 1.7 -56.0    | 57.9 -3.6 -40.8         | 9.8            | 12.3        | 19.2                | 46.1                    | 20.7          |
+| C+K20           | 68.9 -1.4 -50.2   | 57.5 -6.7 -36.0         | 10.1           | 16.2        | 25.4                | 49.6                    | 26.9          |
+| C+K35           | 70.2 -5.5 -40.8   | 56.1 -10.2 -29.1        | 12.6           | 25.1        | 33.3                | 53.4                    | 38.4          |
+| M+K5            | 52.8 59.7 -9.9    | 47.8 50.8 -8.1          | 5.6            | 6.5         | 12.1                | 32.2                    | 7.0           |
+| M+K10           | 51.9 58.0 -10.3   | 47.4 50.1 -8.9          | 5.1            | 7.2         | 15.1                | 33.4                    | 8.5           |
+| M+K20           | 51.2 53.0 -11.6   | 46.4 49.2 -9.3          | 5.0            | 9.1         | 18.7                | 35.8                    | 12.2          |
+| M+K35           | 48.1 46.8 -11.6   | 44.7 46.8 -12.6         | 3.3            | 33.2        | 20.6                | 34.4                    | 15.4          |
+| Y+K5            | 81.0 -5.4 77.1    | 81.0 -5.8 64.0          | 3.2            | 5.2         | 10.4                | 45.6                    | 11.6          |
+| Y+K10           | 81.2 -6.3 77.7    | 79.9 -7.8 63.3          | 3.9            | 8.0         | 16.0                | 52.1                    | 11.5          |
+| Y+K20           | 77.7 -8.4 71.4    | 76.2 -7.9 59.8          | 3.2            | 10.8        | 20.5                | 62.1                    | 12.6          |
+| Y+K35           | 73.8 -9.8 64.9    | 72.5 -10.8 57.0         | 2.7            | 26.6        | 26.4                | 62.6                    | 18.1          |
+| Navy C85M10K5   | 52.5 12.1 -51.5   | 48.7 11.1 -48.9         | 3.8            | 4.4         | 7.0                 | 23.8                    | 11.6          |
+| Forest C55Y40K5 | 67.3 -41.0 40.8   | 62.4 -39.4 40.1         | 4.1            | 5.9         | 9.0                 | 43.1                    | 7.7           |
 
 **Residual patterns:**
 
@@ -138,12 +138,14 @@ All values are linear RGB, W-nub normalised.
 
 These are the most likely missing pieces, ranked. Diagnostic refits were TK-only, on the wedge, with numba Monte Carlo.
 
-1. **Lateral and in-plane light transport in a clear slab, or photo veiling glare.** This is the main wedge misfit. Colour strips wash out and dark channels gain light under TK, far more than the model allows. Things that did *not* fix it:
+1. **Lateral and in-plane light transport in a clear slab, or photo veiling glare.** This is the main wedge misfit. Colour strips wash out and dark channels gain light under TK, far more than the model allows. Things that did _not_ fix it:
+
    - Forward scattering, HG g = 0.8: loss 8.24 against 8.15 isotropic.
    - Angle-dependent Fresnel with total internal reflection at the top in place of constant Ri = 0.6: 8.74. This one is weak evidence: the red channel barely moved from its starting point.
    - An additive surface-reflection offset: loss 7.26, but the fitted offset is not neutral (0.039, 0.025 and 0.004 in R, G, B), so it is not a clean gloss term.
 
    The 4 mm strips may simply be too narrow for a filament with a mean free path of millimetres. Lens flare between adjacent strips in dark tones is also possible. These data cannot separate the two. A wedge with ≥10 mm backing patches, or a K|W checker at two scales, would.
+
 2. **Wavelength-dependent scattering ("mist"):** TK reads blue in walls and in K+W, but grey in transmission. This needs μs(λ) higher in blue, which a walls-plus-wedge joint fit could constrain. The protocol (wedge and K nubs only) cannot.
 3. **Gloss and specular reflection** sets the level on the K nubs (+0.06 to 0.11 linear, view-dependent). It is irrelevant for the matte mixes. A gloss term matters for pure-TK parts, and for measuring them.
 4. **Interior geometry** instead of a fixed rback. It is the dominant term for pure-TK parts and secondary (about 3 ΔE) for mixes. rback 0.896 happens to fit the 3-wall nub, but that is not a reason to trust it.

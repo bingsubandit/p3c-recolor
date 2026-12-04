@@ -10,11 +10,13 @@ Status: research and recommendation only. No `src` changes. Scripts and raw resu
 colour cone.** Per-nub two-point normalisation removes almost all of the error from lighting gradients
 along the row, from soft shadows and from specular sheen. In the harsh mixed scenario it cuts the median
 error from ΔE00 4.7 to 1.2 and the 90th percentile from 14 to 2.7. The price:
+
 - nubs grow from 16 to 24 mm and the plate from 34.5 to 50.5 mm tall,
 - about 16 g of K + W go into the bands,
 - tool changes stay about the same.
 
 Two physical effects set the band sizes:
+
 - **Lateral light bleed** inside the walls. The W band must be at least about 7 mm tall, and the colour
   patch must sit at least 3 mm away from the W edge.
 - **Lens glare (halo)** from the bright W band onto the K patch. The K band must be about 3 mm tall, with
@@ -27,12 +29,12 @@ same colour as the colour section, so the top edge of the colour section has no 
 
 All heights are measured from the plinth top (the wall bottom, `z0`).
 
-| Part | Height (mm) | Content | Sample patch (camera-facing column, 40% of the diameter wide, as today) |
-|---|---|---|---|
-| K band | 0 – 3.0 | solo K (slot 4) | z 0.4 – 1.6 (at least 1.4 mm below the W edge) |
-| W band | 3.0 – 10.0 | solo W (slot 5) | z 5.5 – 7.5 (2.5 mm from both edges) |
-| Colour wall | 10.0 – 18.0 | the recipe | z 13.0 – 17.0 (3 mm above the W edge, 1 mm below the cone) |
-| Cone | 18.0 – 24.0 | the recipe (45°, unchanged) | roof photo, as today |
+| Part        | Height (mm) | Content                     | Sample patch (camera-facing column, 40% of the diameter wide, as today) |
+| ----------- | ----------- | --------------------------- | ----------------------------------------------------------------------- |
+| K band      | 0 – 3.0     | solo K (slot 4)             | z 0.4 – 1.6 (at least 1.4 mm below the W edge)                          |
+| W band      | 3.0 – 10.0  | solo W (slot 5)             | z 5.5 – 7.5 (2.5 mm from both edges)                                    |
+| Colour wall | 10.0 – 18.0 | the recipe                  | z 13.0 – 17.0 (3 mm above the W edge, 1 mm below the cone)              |
+| Cone        | 18.0 – 24.0 | the recipe (45°, unchanged) | roof photo, as today                                                    |
 
 - `STRIP.wallHeight` 10 → 18 (with new `refBandK` = 3 and `refBandW` = 7), `coneHeight` 6 (unchanged).
 - Nub diameter 12, pitch 14 and row pitch 14.5 are unchanged, so the **plate footprint is unchanged**
@@ -70,6 +72,7 @@ All heights are measured from the plinth top (the wall bottom, `z0`).
 
 **Engine.** `bandmc.py` is a 3D random walk with Woodcock tracking. It uses the shipped fitted optics
 (`app/src/assets/model_cone.json`):
+
 - per-filament, per-RGB μt and albedo,
 - Ri 0.6 at the face,
 - a 1.2 mm shell with the Rback 0.896 back reflector,
@@ -90,23 +93,23 @@ per 0.5 mm window. Dark greys (K50W50) are noisier, and 0.5 mm windows alias the
 
 ### 2a. Colour read at distance d from a K or W edge, vs a semi-infinite wall (dY % / ΔE00)
 
-| Colour \| neighbour | 0.5–1 mm | 1–1.5 | 1.5–2 | 2–3 | 3–4 | 4–6 |
-|---|---|---|---|---|---|---|
-| W \| K | −16.4 / 5.7 | −6.9 / 3.1 | −5.1 / 1.9 | −0.8 / 1.3 | −1.2 / 1.1 | −0.1 / 0.3 |
-| C20W80 (pale) \| K | −9.6 / 2.9 | −2.4 / 1.2 | −2.5 / 0.6 | −0.3 / 0.4 | +0.1 / 0.3 | −0.2 / 0.2 |
-| M40Y10W50 (pale) \| K | −13.2 / 5.0 | −1.7 / 2.4 | −6.0 / 1.5 | −0.4 / 0.5 | −0.7 / 0.3 | +0.4 / 0.1 |
-| K5W95 (pale grey) \| K | −2.3 / 0.6 | +0.1 / 0.4 | +0.4 / 1.1 | +1.1 / 0.3 | +2.2 / 0.5 | +1.3 / 0.6 |
-| C100 (sat.) \| K | −14.6 / 3.9 | −8.3 / 2.1 | −2.9 / 0.9 | −0.6 / 0.5 | +1.8 / 0.7 | +0.2 / 0.1 |
-| M90Y10 (sat.) \| K | −18.0 / 5.4 | −11.8 / 3.8 | −6.5 / 1.9 | −3.1 / 0.9 | −1.9 / 0.5 | −0.2 / 0.4 |
-| Y100 (sat.) \| K | −16.5 / 5.8 | −7.5 / 2.7 | −4.1 / 2.0 | −1.8 / 0.6 | +0.1 / 0.1 | −0.1 / 0.1 |
-| C25M75 (sat.) \| K | −5.4 / 1.9 | −1.8 / 0.6 | −1.7 / 0.9 | +0.7 / 0.3 | −0.1 / 0.3 | +1.0 / 0.4 |
-| K50W50 (grey) \| K | noisy | noisy | noisy | +1.2 / 1.0 | +1.6 / 0.3 | −0.6 / 1.2 |
-| C20W80 \| W | +3.0 / 1.0 | +1.4 / 0.7 | −0.3 / 0.4 | +0.6 / 0.6 | −0.6 / 0.5 | 0.0 / 0.3 |
-| M40Y10W50 \| W | −0.7 / 1.1 | +3.9 / 0.9 | −2.4 / 0.7 | +0.7 / 0.7 | −0.3 / 0.1 | −0.8 / 0.4 |
-| C100 \| W | +6.3 / 1.8 | +3.4 / 1.1 | +2.2 / 0.5 | +1.3 / 0.5 | +0.7 / 0.2 | +0.7 / 0.2 |
-| M90Y10 \| W | +3.3 / 1.0 | +2.7 / 0.9 | −0.6 / 0.2 | −0.2 / 0.2 | +0.1 / 0.1 | −0.6 / 0.2 |
-| Y100 \| W | +1.2 / 0.7 | +1.3 / 0.3 | +2.3 / 0.8 | +0.5 / 0.4 | +0.4 / 0.5 | +0.2 / 0.2 |
-| C25M75 \| W | +7.4 / 2.0 | +1.3 / 0.7 | +2.1 / 0.4 | −0.1 / 0.3 | 0.0 / 0.1 | −0.4 / 0.1 |
+| Colour \| neighbour    | 0.5–1 mm    | 1–1.5       | 1.5–2      | 2–3        | 3–4        | 4–6        |
+| ---------------------- | ----------- | ----------- | ---------- | ---------- | ---------- | ---------- |
+| W \| K                 | −16.4 / 5.7 | −6.9 / 3.1  | −5.1 / 1.9 | −0.8 / 1.3 | −1.2 / 1.1 | −0.1 / 0.3 |
+| C20W80 (pale) \| K     | −9.6 / 2.9  | −2.4 / 1.2  | −2.5 / 0.6 | −0.3 / 0.4 | +0.1 / 0.3 | −0.2 / 0.2 |
+| M40Y10W50 (pale) \| K  | −13.2 / 5.0 | −1.7 / 2.4  | −6.0 / 1.5 | −0.4 / 0.5 | −0.7 / 0.3 | +0.4 / 0.1 |
+| K5W95 (pale grey) \| K | −2.3 / 0.6  | +0.1 / 0.4  | +0.4 / 1.1 | +1.1 / 0.3 | +2.2 / 0.5 | +1.3 / 0.6 |
+| C100 (sat.) \| K       | −14.6 / 3.9 | −8.3 / 2.1  | −2.9 / 0.9 | −0.6 / 0.5 | +1.8 / 0.7 | +0.2 / 0.1 |
+| M90Y10 (sat.) \| K     | −18.0 / 5.4 | −11.8 / 3.8 | −6.5 / 1.9 | −3.1 / 0.9 | −1.9 / 0.5 | −0.2 / 0.4 |
+| Y100 (sat.) \| K       | −16.5 / 5.8 | −7.5 / 2.7  | −4.1 / 2.0 | −1.8 / 0.6 | +0.1 / 0.1 | −0.1 / 0.1 |
+| C25M75 (sat.) \| K     | −5.4 / 1.9  | −1.8 / 0.6  | −1.7 / 0.9 | +0.7 / 0.3 | −0.1 / 0.3 | +1.0 / 0.4 |
+| K50W50 (grey) \| K     | noisy       | noisy       | noisy      | +1.2 / 1.0 | +1.6 / 0.3 | −0.6 / 1.2 |
+| C20W80 \| W            | +3.0 / 1.0  | +1.4 / 0.7  | −0.3 / 0.4 | +0.6 / 0.6 | −0.6 / 0.5 | 0.0 / 0.3  |
+| M40Y10W50 \| W         | −0.7 / 1.1  | +3.9 / 0.9  | −2.4 / 0.7 | +0.7 / 0.7 | −0.3 / 0.1 | −0.8 / 0.4 |
+| C100 \| W              | +6.3 / 1.8  | +3.4 / 1.1  | +2.2 / 0.5 | +1.3 / 0.5 | +0.7 / 0.2 | +0.7 / 0.2 |
+| M90Y10 \| W            | +3.3 / 1.0  | +2.7 / 0.9  | −0.6 / 0.2 | −0.2 / 0.2 | +0.1 / 0.1 | −0.6 / 0.2 |
+| Y100 \| W              | +1.2 / 0.7  | +1.3 / 0.3  | +2.3 / 0.8 | +0.5 / 0.4 | +0.4 / 0.5 | +0.2 / 0.2 |
+| C25M75 \| W            | +7.4 / 2.0  | +1.3 / 0.7  | +2.1 / 0.4 | −0.1 / 0.3 | 0.0 / 0.1  | −0.4 / 0.1 |
 
 **Reference bands themselves.**
 
@@ -129,12 +132,12 @@ about 1% at 2–3 mm and to the noise at 3–4 mm. White, which has the longest 
 Patch means are taken from full-stack MC runs (`e2.py`), K/W normalised, and compared with the
 semi-infinite truth.
 
-| Design | W band reads | Normalised colour ΔE00 (C100 / C20W80 / M90Y10 / others) |
-|---|---|---|
-| **today**: colour on the black plinth, patch 2–8 mm; W ref nub reads −0.6% | — | 0.36 / 0.30 / 0.19; K5W95 0.46, Y100 0.09, K50W50 0.25 |
-| K3 **W5** C7 (W patch 4.5–6.5, C 10–14) | −1.7 … −3.4% | 0.74 / 0.47 / 0.68; K5W95 1.05, Y100 0.48, K50W50 0.61 |
-| **K2–3 W7 C8 (recommended)**, W patch centre, C 3–7 mm above the W edge | −0.6 … −1.3% | **0.39 / 0.10 / 0.26** |
-| K3 W5 C7 W4 (W above and below the colour, interpolated) | −2.3 … −3.6% | 0.76 / 0.49 / 0.72 |
+| Design                                                                     | W band reads | Normalised colour ΔE00 (C100 / C20W80 / M90Y10 / others) |
+| -------------------------------------------------------------------------- | ------------ | -------------------------------------------------------- |
+| **today**: colour on the black plinth, patch 2–8 mm; W ref nub reads −0.6% | —            | 0.36 / 0.30 / 0.19; K5W95 0.46, Y100 0.09, K50W50 0.25   |
+| K3 **W5** C7 (W patch 4.5–6.5, C 10–14)                                    | −1.7 … −3.4% | 0.74 / 0.47 / 0.68; K5W95 1.05, Y100 0.48, K50W50 0.61   |
+| **K2–3 W7 C8 (recommended)**, W patch centre, C 3–7 mm above the W edge    | −0.6 … −1.3% | **0.39 / 0.10 / 0.26**                                   |
+| K3 W5 C7 W4 (W above and below the colour, interpolated)                   | −2.3 … −3.6% | 0.76 / 0.49 / 0.72                                       |
 
 So a 5 mm W band doubles the bleed error compared with today, because its patch is only 2.5 mm from a
 sink on both sides. 7 mm brings it back to today's level. The roughly −1% that remains is mostly common
@@ -145,20 +148,21 @@ to all colours: fold it into a fixed W band factor (×1.01). The colour-dependen
 Modelled as a 1 mm wide notch, 0.6 or 1.0 mm deep, between colour and W. Light reaching the air gap is
 taken as lost. Read at distance d from the groove edge (dY %, windows 0.5–1, 1–1.5, 1.5–2, 2–3 mm):
 
-| Colour side | Plain W edge | Groove 0.6 mm | Groove 1.0 mm |
-|---|---|---|---|
-| C100 | +6.3, +3.4, +2.2, +1.3 | −14.1, −7.1, −1.2, −2.3 | −14.4, −7.2, −1.5, −2.7 |
-| M90Y10 | +3.3, +2.7, −0.6, −0.2 | −17.8, −10.1, −6.6, −3.2 | −19.7, −11.2, −7.3, −3.5 |
-| W side (next to C100) | −9.4, −4.8, −2.0, −0.9 | −14.0, −7.0, −2.8, −1.2 | −14.7, −7.0, −3.0, −1.6 |
+| Colour side           | Plain W edge           | Groove 0.6 mm            | Groove 1.0 mm            |
+| --------------------- | ---------------------- | ------------------------ | ------------------------ |
+| C100                  | +6.3, +3.4, +2.2, +1.3 | −14.1, −7.1, −1.2, −2.3  | −14.4, −7.2, −1.5, −2.7  |
+| M90Y10                | +3.3, +2.7, −0.6, −0.2 | −17.8, −10.1, −6.6, −3.2 | −19.7, −11.2, −7.3, −3.5 |
+| W side (next to C100) | −9.4, −4.8, −2.0, −0.9 | −14.0, −7.0, −2.8, −1.2  | −14.7, −7.0, −3.0, −1.6  |
 
 A groove turns both sides into a sink, like a K band, and adds an unmeasurable shadow line. It is not
 needed as a fiducial either, because the K/W edge is far sharper. **No groove.** The vertical boundary
-that *helps* is one with the same material, which is why the colour section goes directly under its own
+that _helps_ is one with the same material, which is why the colour section goes directly under its own
 cone.
 
 ## 3. Correction power (synthetic photos)
 
 **Simulation** (`synth.py`). Front view of a 13-nub row at 0.1 mm/px.
+
 - Scene radiance: E(x,z)·ρ + specular.
 - Camera: glare PSF (core + a halo of 2–6% with σ 0.5–2 mm + a halo of 1–4% with σ 8–25 mm) + a uniform
   veil of up to 1% of the mean, then a phone-style contrast S-curve in the encoded domain, 8-bit, noise
@@ -168,6 +172,7 @@ cone.
 - 30 random scenes per scenario, 11 colours each.
 
 **Scenarios.**
+
 - **gx**: a row gradient of up to ±27% end to end plus up to ±15% curvature.
 - **shadow**: a soft shadow edge, 20–50% deep with a 4–20 mm penumbra, at a random angle.
 - **glare**: see the camera model above.
@@ -176,27 +181,28 @@ cone.
 - **gz**: a vertical gradient (brighter higher), 0.3 and 1 %/mm.
 - **all**: every effect together, with gz from −0.3 to +1 %/mm.
 
-| ΔE00 median / p90 | today (row-end refs) | 4 row-end refs, interpolated along x | **per-nub (rec.)** | per-nub + vertical-ratio correction |
-|---|---|---|---|---|
-| row gradient (gx) | 1.76 / 5.94 | 0.54 / 1.27 | **0.17 / 0.36** | 0.17 / 0.37 |
-| local soft shadow | 1.72 / 11.1 | 2.13 / 5.39 | **0.23 / 1.87** | 0.23 / 1.84 |
-| glare + veil, K band 2 mm (K patch 1 mm from W) | 0.25 / 0.55 | 0.19 / 0.39 | 0.52 / 1.38 | — |
-| glare + veil, **K band 3 mm** (K patch ≥1.4 mm from W) | 0.25 / 0.55 | — | **0.27 / 0.56** | — |
-| specular sheen | 0.22 / 0.50 | — | **0.19 / 0.33** | 0.19 / 0.37 |
-| tone curve | 0.36 / 1.00 | — | 0.35 / 1.01 | 0.35 / 1.01 |
-| vertical gradient 0.3 %/mm | 0.19 / 0.33 | — | 0.58 / 0.72 | **0.22 / 0.43** |
-| vertical gradient 1 %/mm | 0.18 / 0.64 | — | 1.83 / 2.04 | **0.42 / 0.53** |
-| **all combined** | **4.73 / 14.1** | 3.00 / 6.04 | **1.22 / 2.66** (K3) | 1.16 / 3.43 (K2) |
+| ΔE00 median / p90                                      | today (row-end refs) | 4 row-end refs, interpolated along x | **per-nub (rec.)**   | per-nub + vertical-ratio correction |
+| ------------------------------------------------------ | -------------------- | ------------------------------------ | -------------------- | ----------------------------------- |
+| row gradient (gx)                                      | 1.76 / 5.94          | 0.54 / 1.27                          | **0.17 / 0.36**      | 0.17 / 0.37                         |
+| local soft shadow                                      | 1.72 / 11.1          | 2.13 / 5.39                          | **0.23 / 1.87**      | 0.23 / 1.84                         |
+| glare + veil, K band 2 mm (K patch 1 mm from W)        | 0.25 / 0.55          | 0.19 / 0.39                          | 0.52 / 1.38          | —                                   |
+| glare + veil, **K band 3 mm** (K patch ≥1.4 mm from W) | 0.25 / 0.55          | —                                    | **0.27 / 0.56**      | —                                   |
+| specular sheen                                         | 0.22 / 0.50          | —                                    | **0.19 / 0.33**      | 0.19 / 0.37                         |
+| tone curve                                             | 0.36 / 1.00          | —                                    | 0.35 / 1.01          | 0.35 / 1.01                         |
+| vertical gradient 0.3 %/mm                             | 0.19 / 0.33          | —                                    | 0.58 / 0.72          | **0.22 / 0.43**                     |
+| vertical gradient 1 %/mm                               | 0.18 / 0.64          | —                                    | 1.83 / 2.04          | **0.42 / 0.53**                     |
+| **all combined**                                       | **4.73 / 14.1**      | 3.00 / 6.04                          | **1.22 / 2.66** (K3) | 1.16 / 3.43 (K2)                    |
 
 Row-gradient sensitivity (end-to-end gradient → median / p90):
 
-| Gradient | today | per-nub |
-|---|---|---|
-| 10% | 0.74 / 1.54 | 0.16 / 0.39 |
-| 20% | 1.33 / 2.99 | 0.16 / 0.31 |
-| 40% | 2.37 / 5.70 | 0.16 / 0.31 |
+| Gradient | today       | per-nub     |
+| -------- | ----------- | ----------- |
+| 10%      | 0.74 / 1.54 | 0.16 / 0.39 |
+| 20%      | 1.33 / 2.99 | 0.16 / 0.31 |
+| 40%      | 2.37 / 5.70 | 0.16 / 0.31 |
 
 **Findings.**
+
 - **What per-nub fixes**: gradients and curvature along the row, broad shadows, specular sheen (it adds
   the same amount to all bands of a nub's column, so `kw` subtracts it), and veiling haze.
 - **What it does not fix**:
@@ -221,6 +227,7 @@ Row-gradient sensitivity (end-to-end gradient → median / p90):
 - **Glare** is the reason for the 3 mm K band. Its patch must stay at least 1.4 mm from the bright W.
 
 **Expected accuracy gain.** Bleed and photo effects combined, per nub:
+
 - **Typical home photo** (moderate gradient, a little glare): median ΔE00 from about 1–2 to about 0.4–0.6.
 - **Bad photos** (side window, shadow over part of the row): p90 from about 6–14 to about 2–3.
 
@@ -231,6 +238,7 @@ rectangle (12 × 7 mm), on a black plinth and backdrop. Interior colours vary (d
 against black), so the W band is the one feature that is identical on every nub.
 
 **Browser algorithm** (canvas `getImageData`, typed arrays, < 100 ms at 2 MP):
+
 1. Downscale to about 1200 px wide. Compute linear luminance Y and chroma.
 2. Make a mask of "W-like" pixels: Y above an Otsu threshold of the image, low chroma (|a|,|b| small after a
    rough grey-world white balance).
@@ -238,7 +246,7 @@ against black), so the W band is the one feature that is identical on every nub.
    cos(elevation), from 1.3 to 2.2, and areas within a factor of 2 of the median blob.
 4. Group blobs into rows: RANSAC a line through the centroids, then check equal spacing (pitch/width =
    14/12). The plan says how many nubs each row has and which rows have the end refs.
-   - The right-end W ref shows as a *tall* W blob (W from 3 mm to the cone).
+   - The right-end W ref shows as a _tall_ W blob (W from 3 mm to the cone).
    - The left-end K nub shows as a missing W blob.
    - Together they give orientation and identity, so the marker post is not needed.
 5. Per blob, refine edges on the full-resolution image:
@@ -269,14 +277,14 @@ Computed with `cost.py` on 2 rows × 13 nubs (the current CMYKW calibration plat
 backdrop). Tool changes are counted per layer as distinct filaments minus 1 (lower bound) to distinct
 filaments (upper bound).
 
-| | today | recommended |
-|---|---|---|
-| plate height | 34.5 mm | 50.5 mm |
-| layers (0.2 mm) | 172 | 252 |
-| tool changes per plate | 640 – 812 | 630 – 882 |
-| band filament (26 nubs) | — | K 4.9 g + W 11.5 g at ~45% effective fill (K 10.9 g + W 25.5 g if solid) |
-| colour filament | — | −3.3 g (wall 10 → 8 mm of colour) |
-| taller plinth + backdrop (K) | — | about +27 cm³ envelope → about 6–10 g K at typical plinth infill |
+|                              | today     | recommended                                                              |
+| ---------------------------- | --------- | ------------------------------------------------------------------------ |
+| plate height                 | 34.5 mm   | 50.5 mm                                                                  |
+| layers (0.2 mm)              | 172       | 252                                                                      |
+| tool changes per plate       | 640 – 812 | 630 – 882                                                                |
+| band filament (26 nubs)      | —         | K 4.9 g + W 11.5 g at ~45% effective fill (K 10.9 g + W 25.5 g if solid) |
+| colour filament              | —         | −3.3 g (wall 10 → 8 mm of colour)                                        |
+| taller plinth + backdrop (K) | —         | about +27 cm³ envelope → about 6–10 g K at typical plinth infill         |
 
 **Why tool changes do not grow.** In band layers every nub prints only K, or only W. K layers need just
 K, because the plinth and backdrop are K too. W layers need W + K (the plinth or backdrop in the same

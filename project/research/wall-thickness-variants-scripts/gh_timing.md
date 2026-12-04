@@ -1,4 +1,4 @@
-| jac SET=TT WT_LIGHT=1 | 730 | 17 | 709 | 0 | 4 |  | - |
+| jac SET=TT WT_LIGHT=1 | 730 | 17 | 709 | 0 | 4 | | - |
 | sim SET=S DESIGNS=C1 TRUTHS=1,2,3 | 596 | 26 | 133 | 433 | 4 | +1-loop wall t1 134 s, +1-loop wall t2 129 s, +1-loop wall t3 170 s | - |
 | sim SET=S DESIGNS=REP042 TRUTHS=1,2,3 | 806 | 21 | 186 | 595 | 4 | control: t1 186 s, control: t2 174 s, control: t3 235 s | - |
 | sim SET=S DESIGNS=SK084 TRUTHS=2,3 | 656 | 20 | 130 | 503 | 3 | +2-loop skin t2 215 s, +2-loop skin t3 288 s | - |

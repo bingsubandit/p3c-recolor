@@ -58,12 +58,12 @@ converged:false rows: [('a', 7), ('b', 2), ('c', 1), ('d', 1), ('f', 1)]
 a: mean med (1-6) = 4.295, mean p90 (1-6) = 8.944, mean floor (1-6) = 0.363
 
 design | mean med | diff vs a (neg=better) | (i) beats a by > floor | (ii) truths med<a (of 6) | (ii) pass >=5 | mean p90 | p90 diff vs a | (iii-a) mean p90 <= a | (iii-b) truths p90<=a (of 6) | med truth7 vs a
-b | 4.532 | 0.237 | FAIL (-0.237 > 0.363) | 1 | FAIL | 8.996 | 0.051 | FAIL | 2/6 | 1.118 | 
-b' | 5.651 | 1.355 | FAIL (-1.355 > 0.363) | 1 | FAIL | 10.578 | 1.633 | FAIL | 1/6 | 3.283 | 
-c | 4.216 | -0.079 | FAIL (0.079 > 0.363) | 4 | FAIL | 8.305 | -0.640 | PASS | 3/6 | 2.403 | 
-d | 5.610 | 1.315 | FAIL (-1.315 > 0.363) | 2 | FAIL | 11.018 | 2.073 | FAIL | 2/6 | 4.382 | 
-e' | 5.632 | 1.337 | FAIL (-1.337 > 0.363) | 2 | FAIL | 10.902 | 1.957 | FAIL | 1/6 | 1.897 | 
-f | 3.627 | -0.669 | PASS (0.669 > 0.363) | 5 | PASS | 7.583 | -1.362 | PASS | 4/6 | 0.594 | 
+b | 4.532 | 0.237 | FAIL (-0.237 > 0.363) | 1 | FAIL | 8.996 | 0.051 | FAIL | 2/6 | 1.118 |
+b' | 5.651 | 1.355 | FAIL (-1.355 > 0.363) | 1 | FAIL | 10.578 | 1.633 | FAIL | 1/6 | 3.283 |
+c | 4.216 | -0.079 | FAIL (0.079 > 0.363) | 4 | FAIL | 8.305 | -0.640 | PASS | 3/6 | 2.403 |
+d | 5.610 | 1.315 | FAIL (-1.315 > 0.363) | 2 | FAIL | 11.018 | 2.073 | FAIL | 2/6 | 4.382 |
+e' | 5.632 | 1.337 | FAIL (-1.337 > 0.363) | 2 | FAIL | 10.902 | 1.957 | FAIL | 1/6 | 1.897 |
+f | 3.627 | -0.669 | PASS (0.669 > 0.363) | 5 | PASS | 7.583 | -1.362 | PASS | 4/6 | 0.594 |
 
 Overall (README: all three must hold). p90 reading (iii) is ambiguous in README; both readings shown: (iii-a) mean-based, (iii-b) per-truth count, not gated.
 

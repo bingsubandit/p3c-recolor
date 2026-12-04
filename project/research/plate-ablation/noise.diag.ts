@@ -1,18 +1,39 @@
 // Identifiability decomposition of the full plate: linearised posterior predictive sd at the truth.
 // Phase 1 (cached per GEO): cross-J pair at 16000 photons. Phase 2: variants of nuisance sharing, metric, held-out set,
 // parameter set. env GEO = new | pins15 | tall | old ; OUT log path.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { it } from 'vitest';
 import { linToLab } from '../src/lib/color';
 import { predictObs } from '../src/lib/lightmodel/v2/predict';
-import { anchorWhite, drawTruth, priorModel, simulateObs, cmykwPlan } from '../tests/helpers/simObsV3';
+import {
+  anchorWhite,
+  drawTruth,
+  priorModel,
+  simulateObs,
+  cmykwPlan,
+} from '../tests/helpers/simObsV3';
 import { Engine } from '../src/lib/calibration/fitv2/engine';
-import { buildLayout, startVector, unconstrained, dNatural, priorTerm } from '../src/lib/calibration/fitv2/params';
+import {
+  buildLayout,
+  startVector,
+  unconstrained,
+  dNatural,
+  priorTerm,
+} from '../src/lib/calibration/fitv2/params';
 import { crossNormal, invertSPD } from '../src/lib/calibration/fitv2/lm';
 import { nodeWorkerPool } from '../src/lib/calibration/fitv2/nodepool';
 
 const GEO = process.env.GEO ?? 'new';
-const log = (...a: unknown[]) => appendFileSync(process.env.OUT ?? 'scratch_tmp/ident2.log', a.join(' ') + '\n');
+const log = (...a: unknown[]) =>
+  appendFileSync(
+    process.env.OUT ?? 'scratch_tmp/ident2.log',
+    a.join(' ') + '\n',
+  );
 
 // deterministic random
 function rng(seed: number) {
@@ -29,16 +50,30 @@ function rng(seed: number) {
 it('noise', async () => {
   const prior = priorModel();
   const truth = anchorWhite(drawTruth(prior, 5));
-  const NU = { gain: { F: [1.05, 1, 0.95], T: [1, 1.02, 0.98] }, offset: { F: [0.004, 0.003, 0.002] } } as any;
+  const NU = {
+    gain: { F: [1.05, 1, 0.95], T: [1, 1.02, 0.98] },
+    offset: { F: [0.004, 0.003, 0.002] },
+  } as any;
   let plan: any;
-  if (GEO === 'pins15') plan = cmykwPlan(0.42, { pinw: 1.5, pinLayout: 'pairs' });
+  if (GEO === 'pins15')
+    plan = cmykwPlan(0.42, { pinw: 1.5, pinLayout: 'pairs' });
   else if (GEO === 'tall') {
     plan = cmykwPlan();
     plan.geometry = { ...plan.geometry, zK1: 8, zW1: 8, zRF: 12, zTop: 16 };
   } else plan = GEO === 'old' ? undefined : cmykwPlan();
-  const sim = simulateObs({ truth, photons: 8000, noise: 0.004, nuisance: NU, ...(plan ? { plan } : {}) });
+  const sim = simulateObs({
+    truth,
+    photons: 8000,
+    noise: 0.004,
+    nuisance: NU,
+    ...(plan ? { plan } : {}),
+  });
   const fitObs = sim.obs;
-  const lay = buildLayout(prior, fitObs, { blackModel: 'patch', raw: { F: true, T: true }, free: [0, 1, 2, 3, 4] });
+  const lay = buildLayout(prior, fitObs, {
+    blackModel: 'patch',
+    raw: { F: true, T: true },
+    free: [0, 1, 2, 3, 4],
+  });
   const n = lay.defs.length;
   const eng = new Engine(prior, fitObs, lay);
   const xt = Float64Array.from(startVector(lay));
@@ -68,20 +103,42 @@ it('noise', async () => {
       while (!s.done) s = g.next(await pool.run(s.value));
       return s.value;
     };
-    const ea = await run(16000, 11), eb = await run(16000, 12);
+    const ea = await run(16000, 11),
+      eb = await run(16000, 12);
     pool.close();
     Ja = ea.J;
     Jb = eb.J;
-    writeFileSync(cache, JSON.stringify({ a: Array.from(Ja), b: Array.from(Jb) }));
+    writeFileSync(
+      cache,
+      JSON.stringify({ a: Array.from(Ja), b: Array.from(Jb) }),
+    );
   }
   const nObs = fitObs.length;
   const feats = [...new Set(fitObs.map((o) => o.feature))];
-  const colSets: [string, (k: string) => boolean][] = [['all', () => true], ['mut:4', (k) => k.startsWith('mut:4')], ['alb:4', (k) => k.startsWith('alb:4')], ['mut:3', (k) => k.startsWith('mut:3')], ['ri', (k) => k === 'ri'], ['mut other', (k) => /^mut:[012]/.test(k)]];
+  const colSets: [string, (k: string) => boolean][] = [
+    ['all', () => true],
+    ['mut:4', (k) => k.startsWith('mut:4')],
+    ['alb:4', (k) => k.startsWith('alb:4')],
+    ['mut:3', (k) => k.startsWith('mut:3')],
+    ['ri', (k) => k === 'ri'],
+    ['mut other', (k) => /^mut:[012]/.test(k)],
+  ];
   const keys = lay.defs.map((d) => d.key);
   for (const f of feats) {
     const parts = colSets.map(([nm, sel]) => {
-      let dd = 0, ss = 0;
-      fitObs.forEach((o, i) => { if (o.feature !== f) return; for (let r = 3 * i; r < 3 * i + 3; r++) for (let j = 0; j < n; j++) if (sel(keys[j])) { const a = Ja[r * n + j], b = Jb[r * n + j]; dd += (a - b) ** 2; ss += (a + b) ** 2; } });
+      let dd = 0,
+        ss = 0;
+      fitObs.forEach((o, i) => {
+        if (o.feature !== f) return;
+        for (let r = 3 * i; r < 3 * i + 3; r++)
+          for (let j = 0; j < n; j++)
+            if (sel(keys[j])) {
+              const a = Ja[r * n + j],
+                b = Jb[r * n + j];
+              dd += (a - b) ** 2;
+              ss += (a + b) ** 2;
+            }
+      });
       return `${nm} ${Math.sqrt(dd / Math.max(ss, 1e-30)).toFixed(2)} (|J| ${Math.sqrt(ss / 4).toFixed(1)})`;
     });
     log(`${GEO} ${f}: noise/signal ${parts.join(' | ')}`);

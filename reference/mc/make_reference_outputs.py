@@ -6,6 +6,7 @@ Keeps the parity cases (slots, ratios, angle) of the existing file and recompute
 every case's `lin` (patch off, stack ascending slot = bottom, 2 x 40000 photons averaged per channel).
 app/src/lib/lightmodel/parity.test.ts compares the TypeScript kernel against this file.
 """
+
 import json
 import os
 import sys
@@ -22,7 +23,9 @@ ref_path = os.path.join(HERE, "reference_outputs.json")
 ref = json.load(open(ref_path))
 mu = np.array(model["mut"])
 alb = np.array(model["albedo"])
-ref.update(mu=model["mut"], albedo=model["albedo"], Rback=model["rback"], Ri=model["ri"])
+ref.update(
+    mu=model["mut"], albedo=model["albedo"], Rback=model["rback"], Ri=model["ri"]
+)
 LH, D = ref["layer_mm"], ref["depth_mm"]
 for case in ref["cases"]:
     order = sorted(range(len(case["slots0"])), key=lambda i: case["slots0"][i])
@@ -33,8 +36,20 @@ for case in ref["cases"]:
         float(
             np.mean(
                 [
-                    R(fil, z, LH, D, -1, np.ascontiguousarray(mu[:, c]), np.ascontiguousarray(alb[:, c]),
-                      ref["Rback"], 40000, seed + c, ref["Ri"], float(case["angle"]))
+                    R(
+                        fil,
+                        z,
+                        LH,
+                        D,
+                        -1,
+                        np.ascontiguousarray(mu[:, c]),
+                        np.ascontiguousarray(alb[:, c]),
+                        ref["Rback"],
+                        40000,
+                        seed + c,
+                        ref["Ri"],
+                        float(case["angle"]),
+                    )
                     for seed in (1, 2)
                 ]
             )

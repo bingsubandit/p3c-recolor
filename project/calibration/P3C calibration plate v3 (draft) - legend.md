@@ -24,12 +24,12 @@ Pins are thin slices of the unit's own outer profile: a vertical wall flush with
 
 ## Probe unit (z from the bed)
 
-| z (mm) | Left half (x 0-5.25) | Right half (x 5.25-10.5) |
-|---|---|---|
-| 1.0-5.0 | the K or the W half, see below: a 0.42 mm recipe skin (y 0-0.42) over a solid core | the other half |
-| 5-9 | recipe tower, vertical face (3 walls over a cavity); wall box z 6-8, x 2-8.5 | same part |
-| 9-13 | 45 degree roof over the front 4 mm (y 0-4), recipe | same part |
-| 13 | flat top over the back 4 mm (y 4-8), 1.0 mm shell over the cavity | same part |
+| z (mm)  | Left half (x 0-5.25)                                                               | Right half (x 5.25-10.5) |
+| ------- | ---------------------------------------------------------------------------------- | ------------------------ |
+| 1.0-5.0 | the K or the W half, see below: a 0.42 mm recipe skin (y 0-0.42) over a solid core | the other half           |
+| 5-9     | recipe tower, vertical face (3 walls over a cavity); wall box z 6-8, x 2-8.5       | same part                |
+| 9-13    | 45 degree roof over the front 4 mm (y 0-4), recipe                                 | same part                |
+| 13      | flat top over the back 4 mm (y 4-8), 1.0 mm shell over the cavity                  | same part                |
 
 In the lower section the two halves sit side by side at the same height: one half is a 0.42 mm skin over a **K core**, the other a skin over a **W core**; the K half is the one next to the black pin (on the left for units whose left pin is black, on the right otherwise; in the 'pairs' layout always on the right). There is no bare reference column. The skin sample boxes are z 2-4 and stay 1 mm (kernel estimate: reading on either side of the K|W seam changes by under 0.3 dE00 beyond 0.5 mm from the seam) mm away from the K|W seam in the middle of the unit and 0.5 mm from the outer edge.
 
@@ -37,26 +37,26 @@ In the lower section the two halves sit side by side at the same height: one hal
 
 Slots: 1 C, 2 M, 3 Y, 4 K (Overture opaque black), 5 W; recipes are mixed slots 6-20 (ratios by slot order, as in `filament_mixed_*`; the slot numbers are the same as in the earlier draft). The x range is the unit's left and right edge.
 
-| # | Piece | Unit | Recipe | Slot | x range (mm) |
-|---|---|---|---|---|---|
-| 1 | A | C | C 100% | 1 (physical) | 68.75-79.25 |
-| 2 | A | C95K5 | C 95% · K 5% | 6 | 82.25-92.75 |
-| 3 | A | C80K20 | C 80% · K 20% | 7 | 95.75-106.25 |
-| 4 | A | M | M 100% | 2 (physical) | 109.25-119.75 |
-| 5 | A | M95K5 | M 95% · K 5% | 8 | 122.75-133.25 |
-| 6 | A | M80K20 | M 80% · K 20% | 9 | 136.25-146.75 |
-| 7 | A | Y | Y 100% | 3 (physical) | 149.75-160.25 |
-| 8 | A | Y95K5 | Y 95% · K 5% | 10 | 163.25-173.75 |
-| 9 | A | Y80K20 | Y 80% · K 20% | 11 | 176.75-187.25 |
-| 10 | B | K10W90 | K 10% · W 90% | 12 | 68.75-79.25 |
-| 11 | B | K40W60 | K 40% · W 60% | 13 | 82.25-92.75 |
-| 12 | B | C40K10W50 | C 40% · K 10% · W 50% | 14 | 95.75-106.25 |
-| 13 | B | M40Y10W50 | M 40% · Y 10% · W 50% | 15 | 109.25-119.75 |
-| 14 | B | C25Y25W50 | C 25% · Y 25% · W 50% | 16 | 122.75-133.25 |
-| 15 | B | M5W95 | M 5% · W 95% | 17 | 136.25-146.75 |
-| 16 | B | C25M25Y50 | C 25% · M 25% · Y 50% | 18 | 149.75-160.25 |
-| 17 | B | C20M60Y20 | C 20% · M 60% · Y 20% | 19 | 163.25-173.75 |
-| 18 | B | C25M75 | C 25% · M 75% | 20 | 176.75-187.25 |
+| #   | Piece | Unit      | Recipe                | Slot         | x range (mm)  |
+| --- | ----- | --------- | --------------------- | ------------ | ------------- |
+| 1   | A     | C         | C 100%                | 1 (physical) | 68.75-79.25   |
+| 2   | A     | C95K5     | C 95% · K 5%          | 6            | 82.25-92.75   |
+| 3   | A     | C80K20    | C 80% · K 20%         | 7            | 95.75-106.25  |
+| 4   | A     | M         | M 100%                | 2 (physical) | 109.25-119.75 |
+| 5   | A     | M95K5     | M 95% · K 5%          | 8            | 122.75-133.25 |
+| 6   | A     | M80K20    | M 80% · K 20%         | 9            | 136.25-146.75 |
+| 7   | A     | Y         | Y 100%                | 3 (physical) | 149.75-160.25 |
+| 8   | A     | Y95K5     | Y 95% · K 5%          | 10           | 163.25-173.75 |
+| 9   | A     | Y80K20    | Y 80% · K 20%         | 11           | 176.75-187.25 |
+| 10  | B     | K10W90    | K 10% · W 90%         | 12           | 68.75-79.25   |
+| 11  | B     | K40W60    | K 40% · W 60%         | 13           | 82.25-92.75   |
+| 12  | B     | C40K10W50 | C 40% · K 10% · W 50% | 14           | 95.75-106.25  |
+| 13  | B     | M40Y10W50 | M 40% · Y 10% · W 50% | 15           | 109.25-119.75 |
+| 14  | B     | C25Y25W50 | C 25% · Y 25% · W 50% | 16           | 122.75-133.25 |
+| 15  | B     | M5W95     | M 5% · W 95%          | 17           | 136.25-146.75 |
+| 16  | B     | C25M25Y50 | C 25% · M 25% · Y 50% | 18           | 149.75-160.25 |
+| 17  | B     | C20M60Y20 | C 20% · M 60% · Y 20% | 19           | 163.25-173.75 |
+| 18  | B     | C25M75    | C 25% · M 75%         | 20           | 176.75-187.25 |
 
 Encoding: `filament_mixed_components` lists slot ids ascending, `filament_mixed_sublayer_ratios` the matching ratios (4 decimals), `filament_is_mixed` = 1, as in `export3mf.ts`. The 3mf has `enable_mixed_color_sublayer = 1`. **Leave sub-layer mode on.** With it off, Bambu snaps ratios to p/q with q <= 10, and 95/5 (C95K5, M95K5, Y95K5, M5W95) cannot be represented; the other recipes (80/20, 90/10, 60/40, 25/75, 1:3:1, 4:1:5, 1:1:2) can. The mixed-filament dialog allows at most 3 components of at least 10% each; the 5% components exist only in the 3mf (Bambu slices them, as in earlier tests). If Bambu Studio rewrites or rejects a recipe when you open the file, check `filament_mixed_*` in the slicer's mixed-filament dialog. The file has exactly 20 filament entries (5 physical, mixed slots 6-20), all used; the template's unused slots 21-24 are removed. There are no bare W and K units any more.
 

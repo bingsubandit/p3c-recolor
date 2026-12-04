@@ -1,16 +1,16 @@
 # Pre-calibration prior: published hex + TD → (μt, albedo)
 
-*P3C Recolor research note, 2026-12-03. Goal 3 (best-effort accuracy before calibration, from published data only) and goal 4 (beat existing methods). Scripts: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/research/prior/` (scratchpad, not durable). The app code was not changed.*
+_P3C Recolor research note, 2026-12-03. Goal 3 (best-effort accuracy before calibration, from published data only) and goal 4 (beat existing methods). Scripts: `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/research/prior/` (scratchpad, not durable). The app code was not changed._
 
 ## 1. Result in one paragraph
 
-The uncalibrated prior gets a lot better with one change to the extinction rule. The albedo inversion stays as it is. Today the rule is grey `μt = 14 / TD`, with TD 2.15 when it is missing. The new rule is grey `μt = 3.06 · (TD/2.5)^-0.4 · (1.02 − max_c lin(hex))^-0.375`, with TD 2.5 when it is missing, plus a dark floor `μt ≥ 14/TD` for filaments with L* < 25. A filament whose brightest linear channel is near full scale (white, orange, yellow, pink) is a *strong* scatterer, even when its TD is high. TD by itself is a weak and partly misleading predictor. The constants were fitted on Prusa's fitting set only, which is Prusa's own protocol. Five filament names also appear in the holdout; with them excluded from the fit, the holdout median is 7.4–7.7, still below 7.8. Our two P3C prints were never used for fitting:
+The uncalibrated prior gets a lot better with one change to the extinction rule. The albedo inversion stays as it is. Today the rule is grey `μt = 14 / TD`, with TD 2.15 when it is missing. The new rule is grey `μt = 3.06 · (TD/2.5)^-0.4 · (1.02 − max_c lin(hex))^-0.375`, with TD 2.5 when it is missing, plus a dark floor `μt ≥ 14/TD` for filaments with L* < 25. A filament whose brightest linear channel is near full scale (white, orange, yellow, pink) is a _strong_ scatterer, even when its TD is high. TD by itself is a weak and partly misleading predictor. The constants were fitted on Prusa's fitting set only, which is Prusa's own protocol. Five filament names also appear in the holdout; with them excluded from the fit, the holdout median is 7.4–7.7, still below 7.8. Our two P3C prints were never used for fitting:
 
-| Data set (held out) | Prusa ColorMix zero-shot | App prior today | **Proposed prior** |
-|---|---|---|---|
-| Prusa holdout, 97 mixes, 15 filaments: median / p90 ΔE00 | 7.8 / 15.3 | 8.7 / 17.0 | **6.8–7.1 / 15.2–15.4** |
-| Our calibration check print, 11 mixes: median / p90 | 11.0 / 30.0 (absolute Lab); 7.8 / 26.1 (scaled to our white = 0.85) | 9.2–9.8 / 17–18 | **5.8–7.6 / 8.7–10.9** |
-| P3C model test print, 24 mixes (same five filaments): median / p90 | 16.2 / 46.8 (abs); 14.8 / 42.9 (scaled) | 8.3–9.6 / 15–19 | **7.4–8.2 / 10.7–12.0** |
+| Data set (held out)                                                | Prusa ColorMix zero-shot                                            | App prior today | **Proposed prior**      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------- | ----------------------- |
+| Prusa holdout, 97 mixes, 15 filaments: median / p90 ΔE00           | 7.8 / 15.3                                                          | 8.7 / 17.0      | **6.8–7.1 / 15.2–15.4** |
+| Our calibration check print, 11 mixes: median / p90                | 11.0 / 30.0 (absolute Lab); 7.8 / 26.1 (scaled to our white = 0.85) | 9.2–9.8 / 17–18 | **5.8–7.6 / 8.7–10.9**  |
+| P3C model test print, 24 mixes (same five filaments): median / p90 | 16.2 / 46.8 (abs); 14.8 / 42.9 (scaled)                             | 8.3–9.6 / 15–19 | **7.4–8.2 / 10.7–12.0** |
 
 Ranges are two Monte Carlo seeds at 20 000 photons, plus the app path at 3000 photons (Section 5).
 
@@ -36,30 +36,30 @@ Ranges are two Monte Carlo seeds at 20 000 photons, plus the app path at 3000 ph
 
 All rows are at 3000 photons, seed 7, unless marked. That setting carries about ±0.4 noise in the median (see Section 6).
 
-| Idea | Prusa fitting set | Prusa holdout | Check print | Verdict |
-|---|---|---|---|---|
-| App today (14/TD, default 2.15) | 7.0 | 8.3 (8.7 @20k) | 9.9 | baseline |
-| TD→μ constant K = 7 / 28 | 7.4 / 7.1 | 8.5 / 8.6 | 9.6 / 12.7 | no gain |
-| Default TD 1.0 / 4.0 | 7.0 / 7.2 | 9.0 / 8.5 | 15.2 / 9.3 | check print is very sensitive to the CMY default |
-| Default TD from a hex regression (log TD = −1.01 + 0.021 L* + 0.013 C*, fitted on 378 HueForge PLA entries; leave-one-brand-out error 0.67 in log TD vs 0.79 for a constant) | 7.1 | 7.4 | **18.4** | helps Prusa, breaks the check print: the Snapmaker CMY get predicted TDs of 3–8 and become far too weak |
-| Per-channel μt from hex, μ_c ∝ (t_c/t_max)^−γ, γ = 0.25 / 0.5 / 1 | 6.5 / 7.3 / 8.4 | 8.6 / 9.0 / 10.5 | 12–15 | **worse**: "dark channels absorb more" through μt does not help |
-| Grey scattering μs = K/TD, per-channel absorption μa inverted from hex (μt = μs + μa) | 7.2–9.2 | 8.7–9.0 | 11–14 | **worse** |
-| TD as a diffusion constraint, μt·√(3(1−a_best)) = c/TD, solved by fixed point | 6.2–10 | 7.9–14 | 8.6–15 | unstable; it makes blacks translucent (μ ≈ 3) |
-| Darken or saturate the hex target (×0.8, ×0.9, power 1.1–1.25) | 7.3–8.0 | 8.3–8.7 | 9.8–10.9 | no gain. Published Prusament hexes are about 10 % lighter than the measured prints (median ΔE 4.4, down to 2.8 after ×0.9), but the check print is white-normalised, so a global darkening cancels |
-| Oracle: per-filament grey μ fitted on the scored set itself (in-sample upper bound) | 4.2 | 4.8 | – | the per-filament μ matters a lot. The fitted μ is noisy (Azure Blue 0.9 / 6.4 / 1.7 across three prints), and L*, C* and TD explain little of it |
-| log μ = linear(log TD, L*, C*) fitted on the fitting set | 6.8 | 8.8 | 9.6 | no transfer |
-| **log μ = b0 + b1·log(TD/2.5) + b3·log(1.02 − t_max)**, fitted on the fitting set (`fit3.py`) | 5.4 (fit) | **6.8** | **7.6** | **works**, and transfers both ways |
-| Same, fitted on the holdout and scored on the fitting set (reverse check) | **5.2** | 7.4 (fit) | 7.1 | same coefficients within noise |
-| Same, strict PFclean fit | 5.1 | **7.4–7.7** | 6.5–7.4 | still beats Prusa on the holdout under the strict protocol |
-| Adding t_min as a feature | 5.4 | 7.3 | 6.8 | coefficient fitted to 0; not needed |
-| Winning family alone, on the model test print (20k photons) | | | | **Y+K row fails: median 15.4 vs 7.9 today**, because black gets μ 5 |
-| **+ dark floor μ ≥ 14/TD (TD 2.15 if missing) when L* < 25** (20k, 2 seeds) | 4.9–5.4 | 6.8–7.1 (no holdout filament has L* < 25) | 7.6 / p90 10.6–10.9 | **fixes black.** Model test print 7.4–8.2 / p90 11.6–12.0; Y+K 8.1–9.1, K+W 9.2–10.7 |
+| Idea                                                                                                                                                                         | Prusa fitting set | Prusa holdout                             | Check print         | Verdict                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App today (14/TD, default 2.15)                                                                                                                                              | 7.0               | 8.3 (8.7 @20k)                            | 9.9                 | baseline                                                                                                                                                                                           |
+| TD→μ constant K = 7 / 28                                                                                                                                                     | 7.4 / 7.1         | 8.5 / 8.6                                 | 9.6 / 12.7          | no gain                                                                                                                                                                                            |
+| Default TD 1.0 / 4.0                                                                                                                                                         | 7.0 / 7.2         | 9.0 / 8.5                                 | 15.2 / 9.3          | check print is very sensitive to the CMY default                                                                                                                                                   |
+| Default TD from a hex regression (log TD = −1.01 + 0.021 L* + 0.013 C*, fitted on 378 HueForge PLA entries; leave-one-brand-out error 0.67 in log TD vs 0.79 for a constant) | 7.1               | 7.4                                       | **18.4**            | helps Prusa, breaks the check print: the Snapmaker CMY get predicted TDs of 3–8 and become far too weak                                                                                            |
+| Per-channel μt from hex, μ_c ∝ (t_c/t_max)^−γ, γ = 0.25 / 0.5 / 1                                                                                                            | 6.5 / 7.3 / 8.4   | 8.6 / 9.0 / 10.5                          | 12–15               | **worse**: "dark channels absorb more" through μt does not help                                                                                                                                    |
+| Grey scattering μs = K/TD, per-channel absorption μa inverted from hex (μt = μs + μa)                                                                                        | 7.2–9.2           | 8.7–9.0                                   | 11–14               | **worse**                                                                                                                                                                                          |
+| TD as a diffusion constraint, μt·√(3(1−a_best)) = c/TD, solved by fixed point                                                                                                | 6.2–10            | 7.9–14                                    | 8.6–15              | unstable; it makes blacks translucent (μ ≈ 3)                                                                                                                                                      |
+| Darken or saturate the hex target (×0.8, ×0.9, power 1.1–1.25)                                                                                                               | 7.3–8.0           | 8.3–8.7                                   | 9.8–10.9            | no gain. Published Prusament hexes are about 10 % lighter than the measured prints (median ΔE 4.4, down to 2.8 after ×0.9), but the check print is white-normalised, so a global darkening cancels |
+| Oracle: per-filament grey μ fitted on the scored set itself (in-sample upper bound)                                                                                          | 4.2               | 4.8                                       | –                   | the per-filament μ matters a lot. The fitted μ is noisy (Azure Blue 0.9 / 6.4 / 1.7 across three prints), and L*, C* and TD explain little of it                                                   |
+| log μ = linear(log TD, L*, C*) fitted on the fitting set                                                                                                                     | 6.8               | 8.8                                       | 9.6                 | no transfer                                                                                                                                                                                        |
+| **log μ = b0 + b1·log(TD/2.5) + b3·log(1.02 − t_max)**, fitted on the fitting set (`fit3.py`)                                                                                | 5.4 (fit)         | **6.8**                                   | **7.6**             | **works**, and transfers both ways                                                                                                                                                                 |
+| Same, fitted on the holdout and scored on the fitting set (reverse check)                                                                                                    | **5.2**           | 7.4 (fit)                                 | 7.1                 | same coefficients within noise                                                                                                                                                                     |
+| Same, strict PFclean fit                                                                                                                                                     | 5.1               | **7.4–7.7**                               | 6.5–7.4             | still beats Prusa on the holdout under the strict protocol                                                                                                                                         |
+| Adding t_min as a feature                                                                                                                                                    | 5.4               | 7.3                                       | 6.8                 | coefficient fitted to 0; not needed                                                                                                                                                                |
+| Winning family alone, on the model test print (20k photons)                                                                                                                  |                   |                                           |                     | **Y+K row fails: median 15.4 vs 7.9 today**, because black gets μ 5                                                                                                                                |
+| **+ dark floor μ ≥ 14/TD (TD 2.15 if missing) when L* < 25** (20k, 2 seeds)                                                                                                  | 4.9–5.4           | 6.8–7.1 (no holdout filament has L* < 25) | 7.6 / p90 10.6–10.9 | **fixes black.** Model test print 7.4–8.2 / p90 11.6–12.0; Y+K 8.1–9.1, K+W 9.2–10.7                                                                                                               |
 
 **Why the t_max feature works.** In the holdout, the worst filaments under the old prior were Prusa Orange (median ΔE 13 vs Prusa's 7), Gravity Grey and Galaxy Purple.
 
 - Orange's TD is 6.6, so 14/TD = 2.1. That makes it almost transparent in the wall, and every orange mix comes out with far too little a*. The oracle wants μ ≈ 9.
-- TD meters see the colour a filament *transmits*. A saturated orange transmits red freely, so its TD is high, yet it scatters strongly. Whites behave the same way: TD 5, but the oracle μ is 8–13, and the calibrated W is 6–10.
-- `1 − max channel` measures how much the filament's most-transmitted channel is absorbed. A near-full-scale channel means low absorption with strong scattering, so μt has to be *high* to give that reflectance in a 1.2 mm wall.
+- TD meters see the colour a filament _transmits_. A saturated orange transmits red freely, so its TD is high, yet it scatters strongly. Whites behave the same way: TD 5, but the oracle μ is 8–13, and the calibrated W is 6–10.
+- `1 − max channel` measures how much the filament's most-transmitted channel is absorbed. A near-full-scale channel means low absorption with strong scattering, so μt has to be _high_ to give that reflectance in a 1.2 mm wall.
 - With the new rule, the shipped CMYKW set gets μ = C 4.55, M 5.81, Y 6.88, W 10.06. The calibrated `model_cone.json` values are C 2.9–4.6, M 1.8–9.6, Y 4.8–86, W 6–10, so the rule lands in the right range from published data alone.
 - The exception is black. The rule alone gives it μ 5.1, against 16–77 calibrated, and the Y+K mixes collapse. TD meters saturate for near-black filaments, so for L* < 25 the old 14/TD (≥ 20 for a TD of 0.7 or less) is kept as a floor. Black then gets 20, as it does today.
 
@@ -70,20 +70,23 @@ Replace the grey-μt rule. Everything else in `modelSteps` stays the same: per-c
 ```ts
 /** Reference TD (mm): used when a filament has no published TD; also the UI placeholder. */
 export const DEFAULT_TD = 2.5;
-export const MU_A = 3.06;        // 1/mm at TD = DEFAULT_TD and t_max = 0
-export const MU_TD_POW = 0.4;    // mu ∝ TD^-0.4
-export const MU_TMAX_POW = 0.375;// mu ∝ (1.02 - t_max)^-0.375
+export const MU_A = 3.06; // 1/mm at TD = DEFAULT_TD and t_max = 0
+export const MU_TD_POW = 0.4; // mu ∝ TD^-0.4
+export const MU_TMAX_POW = 0.375; // mu ∝ (1.02 - t_max)^-0.375
 export const MU_TMAX_OFF = 1.02;
 export const MU_MAX = 250;
 
 /** Grey extinction (1/mm) prior from published data. t_max = brightest linear sRGB channel of the hex. */
 export function muPrior(hex: string, td: number | undefined): number {
-  const tmax = Math.max(...hexToLin(hex));                       // 0..1
+  const tmax = Math.max(...hexToLin(hex)); // 0..1
   const tdEff = td && td > 0 ? td : DEFAULT_TD;
-  let mu = MU_A * Math.pow(tdEff / DEFAULT_TD, -MU_TD_POW) * Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
-  if (hexToLab(hex)[0] < DARK_L_MAX)                             // dark floor (DARK_L_MAX = 25, already in filaments.ts)
+  let mu =
+    MU_A *
+    Math.pow(tdEff / DEFAULT_TD, -MU_TD_POW) *
+    Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
+  if (hexToLab(hex)[0] < DARK_L_MAX) // dark floor (DARK_L_MAX = 25, already in filaments.ts)
     mu = Math.max(mu, 14 / (td && td > 0 ? td : 2.15));
-  if (td && td > 10) mu = Math.min(mu, 14 / td);                 // guard: clear/very translucent (unvalidated, see §6)
+  if (td && td > 10) mu = Math.min(mu, 14 / td); // guard: clear/very translucent (unvalidated, see §6)
   return Math.min(MU_MAX, mu);
 }
 ```
@@ -101,14 +104,14 @@ export function muPrior(hex: string, td: number | undefined): number {
 
 **Expected benchmark after the change**, same inputs and scoring as Section 1:
 
-| Benchmark | Median | p90 | Prusa |
-|---|---|---|---|
-| Prusa holdout | ≈ 6.8–7.1 | ≈ 15.2 | 7.8 / 15.3 |
-| Check print, app path at 3000 photons (`app_check.ts`) | 5.8 | 8.7 | was 9.8 / 17.1 |
-| Check print, 20 000 photons | 7.6 | 10.6–10.9 | 7.8 (scaled) / 11.0 (abs) |
-| Model test print, app path at 3000 photons | 7.6 | 10.7 | was 8.3 / 18.9 |
-| Model test print, 20 000 photons | 7.4–8.2 | 11.6–12.0 | 14.8–16.2 |
-| Prusa fitting set (in-sample for the constants) | ≈ 4.9–5.4 | ≈ 11–12 | 6.7, in-sample for Prusa |
+| Benchmark                                              | Median    | p90       | Prusa                     |
+| ------------------------------------------------------ | --------- | --------- | ------------------------- |
+| Prusa holdout                                          | ≈ 6.8–7.1 | ≈ 15.2    | 7.8 / 15.3                |
+| Check print, app path at 3000 photons (`app_check.ts`) | 5.8       | 8.7       | was 9.8 / 17.1            |
+| Check print, 20 000 photons                            | 7.6       | 10.6–10.9 | 7.8 (scaled) / 11.0 (abs) |
+| Model test print, app path at 3000 photons             | 7.6       | 10.7      | was 8.3 / 18.9            |
+| Model test print, 20 000 photons                       | 7.4–8.2   | 11.6–12.0 | 14.8–16.2                 |
+| Prusa fitting set (in-sample for the constants)        | ≈ 4.9–5.4 | ≈ 11–12   | 6.7, in-sample for Prusa  |
 
 If the benchmark harness uses a different layer height for Prusa's swatches, or applies the black patch to them, expect up to ±0.5 movement on the Prusa numbers.
 
@@ -125,17 +128,17 @@ If the benchmark harness uses a different layer height for Prusa's swatches, or 
 
 All scripts are in `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/research/prior/`:
 
-| File | What it is |
-|---|---|
-| `mcc.c`, `lib.py` | C port of the forward model and its Python wrapper |
-| `soltab.npz`, `mktab.py` | solo-wall inversion table |
-| `data.py` | Prusa fitting and holdout sets with TDs, our check print, model test print |
-| `ev.py`, `priors.py` | evaluation and candidate priors |
-| `oracle.py` | per-filament oracle fit |
-| `fit3.py` | the winning family's fit |
-| `seeds.py` | two-seed scoring at 20 000 photons |
-| `app_check.ts` | runs the proposed prior through the app's own TS code |
-| `prusa_ck.py` | Prusa ColorMix on our prints |
-| `pubhex.py`, `hexcorr.py` | published-hex vs measured-hex analysis |
-| `tdreg.py` | TD-from-hex regression |
-| `dl_opt/` (one level up) | clone of the OpenPrintTag database |
+| File                      | What it is                                                                 |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `mcc.c`, `lib.py`         | C port of the forward model and its Python wrapper                         |
+| `soltab.npz`, `mktab.py`  | solo-wall inversion table                                                  |
+| `data.py`                 | Prusa fitting and holdout sets with TDs, our check print, model test print |
+| `ev.py`, `priors.py`      | evaluation and candidate priors                                            |
+| `oracle.py`               | per-filament oracle fit                                                    |
+| `fit3.py`                 | the winning family's fit                                                   |
+| `seeds.py`                | two-seed scoring at 20 000 photons                                         |
+| `app_check.ts`            | runs the proposed prior through the app's own TS code                      |
+| `prusa_ck.py`             | Prusa ColorMix on our prints                                               |
+| `pubhex.py`, `hexcorr.py` | published-hex vs measured-hex analysis                                     |
+| `tdreg.py`                | TD-from-hex regression                                                     |
+| `dl_opt/` (one level up)  | clone of the OpenPrintTag database                                         |

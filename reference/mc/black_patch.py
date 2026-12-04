@@ -9,9 +9,11 @@ Result: median dE on >10% black mixes 13.1 -> 4.4; on <=10% black mixes 14.0 -> 
 Caveat: the training photos used different phone processing. Refit BOOST and FLOOR when
 unfiltered reshoots of the older strips come in. Fit script: scratchpad models/kboost.py.
 """
+
 BOOST = 3.0
 FLOOR = 0.05
 BLACK, WHITE = 3, 4
+
 
 def effective_ratios(comps, ratios):
     """comps: filament slot indices (0=C,1=M,2=Y,3=K,4=W); ratios sum to 1."""
