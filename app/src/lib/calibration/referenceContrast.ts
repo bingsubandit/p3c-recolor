@@ -14,6 +14,14 @@ import { filamentRoles, type FilamentSet } from '../filaments';
  * amplified at most 3x (3 % in the normalised value). So c >= 1/3.
  */
 export const MAX_NOISE_AMPLIFICATION = 3;
+/**
+ * REVISION for hex-derived priors (set choice, v3 pair, dialog note): ABSOLUTE contrast c_abs = W_c - K_c with
+ * linear reflectances relative to a perfect white (paper white = 1.0), so a channel where W is nearly dark
+ * (yellow's blue, ~0.02) cannot pass. Noise of 1 % of paper white gives amplification 1 / c_abs. The limit
+ * is unchanged and was not tuned: 3x, i.e. c_abs >= 1/3 in every channel. The relative form above stays for
+ * raw photo readings (chooseNorm), whose exposure is unknown without paper.
+ */
+export const MIN_ABSOLUTE_CONTRAST = 1 / MAX_NOISE_AMPLIFICATION;
 export const MIN_REFERENCE_CONTRAST = 1 / MAX_NOISE_AMPLIFICATION;
 
 /**
@@ -42,6 +50,13 @@ export function noiseAmplification(contrast: number): number {
   return contrast > 0 ? 1 / contrast : Infinity;
 }
 
+/** Per-channel absolute contrast W_c - K_c of linear reflectances (paper white = 1). */
+export function absoluteContrast(w: RGB, k: RGB): RGB {
+  return w.map((v, c) => v - k[c]) as RGB;
+}
+export const minAbsoluteContrast = (w: RGB, k: RGB): number =>
+  Math.min(...absoluteContrast(w, k));
+
 export const hasEnoughContrast = (w: RGB, k: RGB): boolean =>
   minReferenceContrast(w, k) >= MIN_REFERENCE_CONTRAST;
 
@@ -59,9 +74,9 @@ export function chooseReferencePair(
   fixedW = false,
 ): { k: number; w: number; contrast: number } {
   const score = (k: number, w: number) =>
-    k === w ? -Infinity : minReferenceContrast(lins[w], lins[k]);
+    k === w ? -Infinity : minAbsoluteContrast(lins[w], lins[k]);
   const cur = score(defK, defW);
-  if (cur >= MIN_REFERENCE_CONTRAST || (fixedK && fixedW))
+  if (cur >= MIN_ABSOLUTE_CONTRAST || (fixedK && fixedW))
     return { k: defK, w: defW, contrast: cur };
   let best = { k: defK, w: defW, contrast: cur };
   for (let k = 0; k < lins.length; k++) {
@@ -105,5 +120,5 @@ export function setReferencePair(
 /** True when the set has no pair of references with enough contrast (the photo then needs white paper). */
 export function setNeedsPaper(set: FilamentSet): boolean {
   const p = setReferencePair(set);
-  return !!p && p.contrast < MIN_REFERENCE_CONTRAST;
+  return !!p && p.contrast < MIN_ABSOLUTE_CONTRAST;
 }

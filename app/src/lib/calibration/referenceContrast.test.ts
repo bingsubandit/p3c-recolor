@@ -7,7 +7,10 @@ import { chooseNorm, measureRow, type RowShot } from './measure';
 import {
   LOW_CONTRAST_MESSAGE,
   MAX_NOISE_AMPLIFICATION,
+  MIN_ABSOLUTE_CONTRAST,
   MIN_REFERENCE_CONTRAST,
+  absoluteContrast,
+  minAbsoluteContrast,
   chooseReferencePair,
   hasEnoughContrast,
   minReferenceContrast,
@@ -110,28 +113,53 @@ describe('v3 reference selection', () => {
           p.filaments.findIndex((f) => f.hex === '#000000') + 1,
         );
   });
+  it('a translucent-black (Mist) set and every preset keep their references and need no paper', () => {
+    const mist = mk('mist', [
+      C,
+      M,
+      Y,
+      ['Mist Black', '#101010'],
+      ['White', '#f5f5f5'],
+    ]);
+    expect(refsOf(mist)).toEqual({ k: 4, w: 5 });
+    expect(setNeedsPaper(mist)).toBe(false);
+    for (const p of PRESETS.filter((q) => q.filaments.length >= 5))
+      expect(setNeedsPaper(p)).toBe(false);
+  });
   it('CMYW: the white stays and the dark end is the colour with the largest minimum contrast', () => {
     const { k, w } = refsOf(SETS.CMYW);
     expect(w).toBe(4);
     const fs = SETS.CMYW.filaments;
     const score = (s: number) =>
-      minReferenceContrast(hexToLin('#FFFFFF'), hexToLin(fs[s - 1].hex));
+      minAbsoluteContrast(hexToLin('#FFFFFF'), hexToLin(fs[s - 1].hex));
     const best = Math.max(score(1), score(2), score(3));
     expect(score(k)).toBe(best);
     // cyan is the best dark end but its blue (0.33) sits just under the fixed 1/3 limit
     expect(best).toBeGreaterThan(0.3);
+    expect(best).toBeLessThan(MIN_ABSOLUTE_CONTRAST);
   });
   it('CMY: the pair with the largest minimum contrast beats the lightness pick', () => {
     const { k, w } = refsOf(SETS.CMY);
     const fs = SETS.CMY.filaments.map((f) => hexToLin(f.hex));
-    const c = minReferenceContrast(fs[w - 1], fs[k - 1]);
-    const lightnessPick = minReferenceContrast(fs[1], fs[0]);
+    const c = minAbsoluteContrast(fs[w - 1], fs[k - 1]);
+    const lightnessPick = minAbsoluteContrast(fs[1], fs[0]);
     expect(c).toBeGreaterThan(lightnessPick);
     expect(k).not.toBe(w);
   });
+  it('CMYK: yellow as the light reference passes relative but fails absolute contrast in blue', () => {
+    const y = hexToLin(Y[1]),
+      k = hexToLin(K[1]);
+    expect(minReferenceContrast(y, k)).toBeGreaterThan(0.99);
+    expect(minAbsoluteContrast(y, k)).toBeLessThan(0.05);
+    expect(absoluteContrast(y, k)[2]).toBeLessThan(MIN_ABSOLUTE_CONTRAST);
+    expect(refsOf(SETS.CMYK).k).toBe(4);
+    expect(setReferencePair(SETS.CMYK)!.contrast).toBeLessThan(
+      MIN_ABSOLUTE_CONTRAST,
+    );
+  });
   it('set-level helper: only sets without a usable reference need paper', () => {
     expect(setNeedsPaper(SETS.CMYKW)).toBe(false);
-    expect(setNeedsPaper(SETS.CMYK)).toBe(false);
+    expect(setNeedsPaper(SETS.CMYK)).toBe(true);
     expect(setNeedsPaper(SETS.RGBKW)).toBe(false);
     expect(setNeedsPaper(SETS.CMYW)).toBe(true);
     expect(setNeedsPaper(SETS.CMY)).toBe(true);
@@ -142,7 +170,7 @@ describe('v3 reference selection', () => {
       const p = setReferencePair(set)!;
       const fs = set.filaments.map((f) => hexToLin(f.hex));
       console.log(
-        `${name}: K=${p.k + 1} W=${p.w + 1} min contrast ${p.contrast.toFixed(3)} amplification ${noiseAmplification(p.contrast).toFixed(2)}x; per channel ${referenceContrast(fs[p.w], fs[p.k]).map((v) => v.toFixed(3)).join(' ')}`,
+        `${name}: K=${p.k + 1} W=${p.w + 1} min absolute contrast ${p.contrast.toFixed(3)} amplification ${noiseAmplification(p.contrast).toFixed(2)}x; per channel ${absoluteContrast(fs[p.w], fs[p.k]).map((v) => v.toFixed(3)).join(' ')}`,
       );
     }
   });

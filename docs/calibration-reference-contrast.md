@@ -15,6 +15,17 @@ a lower bound. c <= 0 (the light reference is not lighter in that channel) means
 Limit: a 1 % pixel noise may be amplified at most 3x (3 % in the normalised value), so c >= 1/3 in EVERY
 channel (`MAX_NOISE_AMPLIFICATION = 3`, `MIN_REFERENCE_CONTRAST = 1/3`).
 
+## Revision: ABSOLUTE contrast for hex-derived reference priors (lead review of 9caa405)
+
+The relative contrast c = (W - K) / W hides a channel in which W itself is almost dark (yellow as the light
+reference has about 0.02 blue: relative contrast 1.0 against black, yet the blue normalisation is mostly
+camera noise, which is partly absolute). New definition, used for the reference PRIORS (v3 pair selection,
+`setNeedsPaper`, the dialog note): c_abs = W_c - K_c, with linear-light reflectances relative to a perfect
+white (paper white = 1.0). A noise of 1 % of paper white on x moves q by 0.01 / c_abs, so the amplification
+is 1 / c_abs. The limit is UNCHANGED and was not tuned: amplification <= 3x, i.e. W_c - K_c >= 1/3 in every
+channel (`MIN_ABSOLUTE_CONTRAST`). The relative form (above) stays for raw photo readings in `chooseNorm`,
+whose exposure is unknown without paper, so they cannot be put on a paper-white scale.
+
 ## What uses it
 
 - v3 plate (`selectRecipes`): keeps the lightness pick (dark role, white role, else darkest / lightest) when it
