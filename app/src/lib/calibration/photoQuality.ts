@@ -138,6 +138,8 @@ export function boxStats(img: ImageLike, b: Box): BoxStats {
   const y0 = Math.max(0, Math.floor(b.cy - b.halfH));
   const y1 = Math.min(img.height - 1, Math.ceil(b.cy + b.halfH));
   const ch: number[][] = [[], [], []];
+  const f32 = img.linear ? img.dataF32 : undefined;
+  const lins: number[][] = [[], [], []];
   let clip = 0,
     crush = 0,
     n = 0;
@@ -150,6 +152,7 @@ export function boxStats(img: ImageLike, b: Box): BoxStats {
       ch[0].push(r);
       ch[1].push(g);
       ch[2].push(bl);
+      if (f32) for (let c = 0; c < 3; c++) lins[c].push(f32[i + c]);
       if (Math.max(r, g, bl) >= QUALITY.clipLevel) clip++;
       if (Math.max(r, g, bl) <= QUALITY.crushLevel) crush++;
       n++;
@@ -162,7 +165,11 @@ export function boxStats(img: ImageLike, b: Box): BoxStats {
   return {
     n,
     inside,
-    lin: n ? (ch.map((v) => srgbToLinear(median(v) / 255)) as RGB) : [0, 0, 0],
+    lin: !n
+      ? [0, 0, 0]
+      : f32
+        ? (lins.map((v) => median(v)) as RGB)
+        : (ch.map((v) => srgbToLinear(median(v) / 255)) as RGB),
     clip: n ? clip / n : 0,
     crush: n ? crush / n : 0,
   };

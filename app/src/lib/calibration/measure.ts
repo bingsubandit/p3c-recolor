@@ -9,6 +9,12 @@ export interface ImageLike {
   height: number;
   /** RGBA, 8 bit */
   data: ArrayLike<number>;
+  /**
+   * RAW photos: the pixels are already linear. `dataF32` is RGBA linear-light floats (0..1, same pixel
+   * grid as `data`); patch reading then skips the sRGB curve. `data` stays as an sRGB 8-bit display copy.
+   */
+  linear?: true;
+  dataF32?: ArrayLike<number>;
 }
 export interface Pt {
   x: number;
@@ -37,11 +43,13 @@ export function samplePatch(
   const y0 = Math.max(0, Math.floor(cy - halfH));
   const y1 = Math.min(img.height - 1, Math.ceil(cy + halfH));
   const ch: number[][] = [[], [], []];
+  const f32 = img.linear ? img.dataF32 : undefined;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const i = (y * img.width + x) * 4;
-      for (let c = 0; c < 3; c++) ch[c].push(img.data[i + c]);
+      for (let c = 0; c < 3; c++) ch[c].push((f32 ?? img.data)[i + c]);
     }
+  if (f32) return ch.map((v) => median(v)) as RGB;
   return ch.map((v) => srgbToLinear(median(v) / 255)) as RGB;
 }
 

@@ -1,0 +1,401 @@
+import { describe, expect, it } from 'vitest';
+import {
+  writeDng,
+  encodeLosslessJpeg,
+  type DngSpec,
+} from '../../../../tests/helpers/dngWriter';
+import { decodeLosslessJpeg } from './losslessJpeg';
+import { DngError, DNG_USER_MESSAGE, decodeDng } from './dng';
+import { linearToSrgb, srgbToLinear } from '../../color';
+import { samplePatch, type ImageLike } from '../measure';
+import { boxStats } from '../photoQuality';
+
+const WL = 4095;
+// a known linear ramp over the image: level 0..1 along x, offset by channel
+const level = (x: number, y: number, c: number, w: number, h: number) =>
+  Math.min(
+    1,
+    Math.max(0, (x / (w - 1)) * 0.8 + (y / (h - 1)) * 0.15 + c * 0.02),
+  );
+const ramp =
+  (w: number, h: number, black = 0) =>
+  (x: number, y: number, c: number) =>
+    Math.round(black + level(x, y, c, w, h) * (WL - black));
+const px = (
+  r: { image: { dataF32: Float32Array; width: number } },
+  x: number,
+  y: number,
+  c: number,
+) => r.image.dataF32[(y * r.image.width + x) * 4 + c];
+const step = 1 / WL;
+
+describe('lossless JPEG', () => {
+  for (const pred of [1, 2, 3, 4, 5, 6, 7])
+    it(`round-trips predictor ${pred}`, () => {
+      const w = 13,
+        h = 9,
+        nc = 3;
+      const d = Uint16Array.from(
+        { length: w * h * nc },
+        (_, i) => (i * 2654435761) % 4096,
+      );
+      const j = decodeLosslessJpeg(encodeLosslessJpeg(d, w, h, nc, 12, pred));
+      expect([j.width, j.height, j.components, j.precision]).toEqual([
+        w,
+        h,
+        nc,
+        12,
+      ]);
+      expect(Array.from(j.data)).toEqual(Array.from(d));
+    });
+  it('handles restart intervals and 16-bit extremes', () => {
+    const w = 10,
+      h = 6;
+    const d = Uint16Array.from({ length: w * h }, (_, i) =>
+      i % 2 ? 0 : 65535,
+    );
+    const j = decodeLosslessJpeg(encodeLosslessJpeg(d, w, h, 1, 16, 4, 7));
+    expect(Array.from(j.data)).toEqual(Array.from(d));
+  });
+  it('rejects baseline JPEG as an unsupported compression', () => {
+    const bad = Uint8Array.from([
+      0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0, 0xff, 0xd9,
+    ]);
+    expect(() => decodeLosslessJpeg(bad)).toThrow(DngError);
+  });
+});
+
+describe('decodeDng LinearRaw', () => {
+  const W = 40,
+    H = 30;
+  for (const little of [true, false])
+    for (const comp of [1, 7])
+      for (const tiled of [true, false])
+        it(`${little ? 'LE' : 'BE'} ${comp === 7 ? 'lossless JPEG' : 'uncompressed'} ${tiled ? 'tiles' : 'strips'} round-trips the ramp`, () => {
+          const spec: DngSpec = {
+            width: W,
+            height: H,
+            layout: 'linear',
+            little,
+            compression: comp,
+            precision: 12,
+            white: WL,
+            predictor: 6,
+            value: ramp(W, H),
+            tile: tiled ? { w: 16, h: 16 } : undefined,
+            rowsPerStrip: 7,
+          };
+          const r = decodeDng(writeDng(spec));
+          expect(r.layout).toBe('linear');
+          expect(r.linear).toBe(true);
+          expect([r.image.width, r.image.height]).toEqual([W, H]);
+          let worst = 0;
+          for (let y = 0; y < H; y++)
+            for (let x = 0; x < W; x++)
+              for (let c = 0; c < 3; c++)
+                worst = Math.max(
+                  worst,
+                  Math.abs(px(r, x, y, c) - level(x, y, c, W, H)),
+                );
+          expect(worst).toBeLessThanOrEqual(step / 2 + 1e-6);
+        });
+
+  it('applies black level (per channel) and white level', () => {
+    const black = [100, 200, 300];
+    const r = decodeDng(
+      writeDng({
+        width: 8,
+        height: 8,
+        layout: 'linear',
+        white: 3000,
+        black,
+        value: (_x, _y, c) => [100, 1650, 3000][c], // 0, 0.5 and 1 after scaling
+      }),
+    );
+    expect(px(r, 3, 3, 0)).toBeCloseTo(0, 6);
+    expect(px(r, 3, 3, 1)).toBeCloseTo((1650 - 200) / 2800, 6);
+    expect(px(r, 3, 3, 2)).toBeCloseTo(1, 6);
+    expect(r.tagsUsed).toEqual(
+      expect.arrayContaining(['BlackLevel', 'WhiteLevel']),
+    );
+  });
+
+  it('applies the as-shot white balance when there is no colour matrix', () => {
+    const n = [0.5, 1, 0.8];
+    const r = decodeDng(
+      writeDng({
+        width: 6,
+        height: 6,
+        layout: 'linear',
+        neutral: n,
+        value: (_x, _y, c) => Math.round(n[c] * 20000),
+      }),
+    );
+    for (let c = 0; c < 3; c++)
+      expect(px(r, 2, 2, c)).toBeCloseTo(20000 / 65535, 3);
+    expect(r.whiteBalance[0]).toBeCloseTo(0.5, 4);
+    expect(r.tagsUsed).toContain('AsShotNeutral');
+  });
+
+  it('maps camera RGB to linear sRGB through ColorMatrix1 (D65)', () => {
+    // sRGB linear -> XYZ(D65); a made-up camera: XYZ -> cam
+    const toXyz = [
+      0.4124564, 0.3575761, 0.1804375, 0.2126729, 0.7151522, 0.072175,
+      0.0193339, 0.119192, 0.9503041,
+    ];
+    const cm = [0.9, 0.1, 0, -0.1, 1.1, 0.05, 0, 0.1, 0.85];
+    const mulv = (m: number[], v: number[]) =>
+      [0, 1, 2].map(
+        (i) => m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2],
+      );
+    const colours = [
+      [0.2, 0.5, 0.1],
+      [0.6, 0.1, 0.1],
+      [0.05, 0.1, 0.7],
+      [0.3, 0.3, 0.3],
+    ];
+    const cam = colours.map((s) => mulv(cm, mulv(toXyz, s)));
+    const neutral = mulv(cm, mulv(toXyz, [1, 1, 1]));
+    const r = decodeDng(
+      writeDng({
+        width: 4,
+        height: 4,
+        layout: 'linear',
+        cm1: cm,
+        illum1: 21,
+        neutral,
+        value: (x, _y, c) => Math.round(cam[x][c] * 30000),
+      }),
+    );
+    colours.forEach((s, x) => {
+      for (let c = 0; c < 3; c++)
+        expect(px(r, x, 1, c)).toBeCloseTo((s[c] * 30000) / 65535, 3);
+    });
+    expect(r.tagsUsed).toContain('ColorMatrix1');
+  });
+
+  it('picks the SubIFD raw image behind a preview, and lists ignored tone tags without applying them', () => {
+    const base: DngSpec = {
+      width: 12,
+      height: 10,
+      layout: 'linear',
+      value: ramp(12, 10),
+      white: WL,
+      compression: 7,
+      precision: 12,
+    };
+    const plain = decodeDng(writeDng(base));
+    const r = decodeDng(
+      writeDng({
+        ...base,
+        subIfd: true,
+        extra: [
+          [50730, 5, [1.5]],
+          [52525, 1, [1, 2, 3, 4, 5, 6, 7, 8]],
+        ],
+      }),
+    );
+    expect([r.image.width, r.image.height]).toEqual([12, 10]);
+    expect(Array.from(r.image.dataF32)).toEqual(
+      Array.from(plain.image.dataF32),
+    );
+    expect(r.tagsIgnored).toEqual(
+      expect.arrayContaining(['BaselineExposure', 'ProfileGainTableMap']),
+    );
+    expect(plain.tagsIgnored).toEqual([]);
+  });
+
+  it('box-downsamples while decoding to maxDim', () => {
+    const W2 = 64,
+      H2 = 32;
+    const spec: DngSpec = {
+      width: W2,
+      height: H2,
+      layout: 'linear',
+      value: ramp(W2, H2),
+      white: WL,
+      tile: { w: 16, h: 16 },
+      compression: 7,
+      precision: 12,
+    };
+    const full = decodeDng(writeDng(spec));
+    const small = decodeDng(writeDng(spec), { maxDim: 16 });
+    expect([small.image.width, small.image.height]).toEqual([16, 8]);
+    expect(small.sourceSize).toEqual({ width: 64, height: 32 });
+    for (let c = 0; c < 3; c++) {
+      let m = 0;
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 4; i++) m += px(full, 4 + i, 4 + j, c) / 16;
+      expect(px(small, 1, 1, c)).toBeCloseTo(m, 5);
+    }
+  });
+});
+
+describe('decodeDng Bayer', () => {
+  const W = 32,
+    H = 24;
+  // flat scene colour per 8 px block; RGGB mosaic samples the matching channel
+  const scene = (x: number, y: number) =>
+    [
+      [0.1, 0.4, 0.8],
+      [0.7, 0.2, 0.3],
+      [0.5, 0.5, 0.5],
+      [0.05, 0.9, 0.2],
+    ][((x >> 3) + 2 * (y >> 3)) % 4];
+  const cfa = [0, 1, 1, 2];
+  const val = (x: number, y: number) =>
+    Math.round(scene(x, y)[cfa[(y & 1) * 2 + (x & 1)]] * WL);
+  const check = (r: ReturnType<typeof decodeDng>) => {
+    expect([r.image.width, r.image.height]).toEqual([W / 2, H / 2]);
+    expect(r.layout).toBe('bayer');
+    for (let oy = 0; oy < H / 2; oy++)
+      for (let ox = 0; ox < W / 2; ox++)
+        for (let c = 0; c < 3; c++)
+          expect(px(r, ox, oy, c)).toBeCloseTo(scene(ox * 2, oy * 2)[c], 3);
+  };
+  for (const little of [true, false])
+    for (const [name, extra] of [
+      ['uncompressed tiles', { tile: { w: 16, h: 8 } }],
+      ['uncompressed strips', { rowsPerStrip: 6 }],
+      [
+        'JPEG 1 component tiles',
+        { compression: 7, tile: { w: 16, h: 8 }, jpegComponents: 1 },
+      ],
+      [
+        'JPEG 2 component strips',
+        { compression: 7, rowsPerStrip: 8, jpegComponents: 2 },
+      ],
+      [
+        'JPEG 4 component tiles',
+        { compression: 7, tile: { w: 16, h: 8 }, jpegComponents: 4 },
+      ],
+    ] as [string, Partial<DngSpec>][])
+      it(`${little ? 'LE' : 'BE'} ${name}`, () => {
+        check(
+          decodeDng(
+            writeDng({
+              width: W,
+              height: H,
+              layout: 'bayer',
+              little,
+              white: WL,
+              precision: 12,
+              value: val,
+              ...extra,
+            }),
+          ),
+        );
+      });
+  it('honours the CFA pattern and a 2x2 black level', () => {
+    const grbg = [1, 0, 2, 1];
+    const r = decodeDng(
+      writeDng({
+        width: 8,
+        height: 8,
+        layout: 'bayer',
+        cfa: grbg,
+        black: [64, 64, 64, 64],
+        blackDim: [2, 2],
+        white: WL,
+        value: (x, y) =>
+          [64 + 1000, 64 + 2000, 64 + 3000, 64 + 1000][(y & 1) * 2 + (x & 1)],
+      }),
+    );
+    // positions: (0,0)=G 1000, (1,0)=R 2000, (0,1)=B 3000, (1,1)=G 1000
+    const d = WL - 64;
+    expect(px(r, 1, 1, 0)).toBeCloseTo(2000 / d, 5);
+    expect(px(r, 1, 1, 1)).toBeCloseTo(1000 / d, 5);
+    expect(px(r, 1, 1, 2)).toBeCloseTo(3000 / d, 5);
+  });
+});
+
+describe('decodeDng failures', () => {
+  const base: DngSpec = {
+    width: 8,
+    height: 8,
+    layout: 'linear',
+    value: () => 1000,
+  };
+  for (const [name, comp] of [
+    ['JPEG XL (52546)', 52546],
+    ['lossy DNG (34892)', 34892],
+    ['deflate (8)', 8],
+  ] as const)
+    it(`${name} gives a typed, user-readable error`, () => {
+      let err: unknown;
+      try {
+        decodeDng(writeDng({ ...base, compression: comp }));
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(DngError);
+      expect((err as DngError).code).toBe('unsupported-compression');
+      expect((err as DngError).message).toBe(
+        DNG_USER_MESSAGE['unsupported-compression'],
+      );
+      expect((err as DngError).message).toContain(
+        'JPEG Lossless (Most Compatible)',
+      );
+    });
+  it('baseline JPEG inside a DNG tile is unsupported compression', () => {
+    const jpg = Uint8Array.from([
+      0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0, 0xff, 0xd9,
+    ]);
+    expect(() =>
+      decodeDng(writeDng({ ...base, compression: 7, chunkBytes: jpg })),
+    ).toThrow(expect.objectContaining({ code: 'unsupported-compression' }));
+  });
+  it('not a TIFF at all', () => {
+    expect(() => decodeDng(new Uint8Array(64).fill(7).buffer)).toThrow(
+      expect.objectContaining({ code: 'not-dng' }),
+    );
+  });
+  it('a truncated file fails as corrupt, not as garbage', () => {
+    const b = writeDng({ ...base, compression: 7 });
+    expect(() => decodeDng(b.slice(0, 40))).toThrow(DngError);
+  });
+  it('a corrupt JPEG body fails as corrupt', () => {
+    const jpg = encodeLosslessJpeg(new Uint16Array(8 * 8 * 3), 8, 8, 3, 16, 1);
+    const bad = jpg.slice(0, 40);
+    expect(() =>
+      decodeDng(writeDng({ ...base, compression: 7, chunkBytes: bad })),
+    ).toThrow(DngError);
+  });
+});
+
+describe('float path through the measurement code', () => {
+  const W = 20,
+    H = 20;
+  const lin = new Float32Array(W * H * 4);
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    const v = 0.1 + 0.8 * ((i % W) / W);
+    for (let c = 0; c < 3; c++) {
+      lin[i * 4 + c] = v;
+      data[i * 4 + c] = Math.round(255 * linearToSrgb(v));
+    }
+    lin[i * 4 + 3] = 1;
+    data[i * 4 + 3] = 255;
+  }
+  it('reads linear floats directly, with no sRGB curve', () => {
+    const img: ImageLike = {
+      width: W,
+      height: H,
+      data,
+      dataF32: lin,
+      linear: true,
+    };
+    const got = samplePatch(img, 10, 10, 0);
+    expect(got[0]).toBeCloseTo(lin[(10 * W + 10) * 4], 6);
+    expect(
+      boxStats(img, { cx: 10, cy: 10, halfW: 0, halfH: 0 }).lin[1],
+    ).toBeCloseTo(lin[(10 * W + 10) * 4], 6);
+  });
+  it('an 8-bit image (or one without the linear flag) is read exactly as before', () => {
+    const plain: ImageLike = { width: W, height: H, data };
+    const flagless: ImageLike = { width: W, height: H, data, dataF32: lin };
+    const a = samplePatch(plain, 10, 10, 2);
+    expect(samplePatch(flagless, 10, 10, 2)).toEqual(a);
+    expect(a[0]).toBeCloseTo(srgbToLinear(data[(10 * W + 10) * 4] / 255), 12);
+  });
+});

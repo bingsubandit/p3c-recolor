@@ -25,6 +25,7 @@ import type { CalPlan } from '../lib/calibration/print';
 import { PhotoIssues } from './PhotoIssues';
 import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
+import { isDngFile, readDngFile } from '../lib/calibration/raw/file';
 
 const MAX_PX = 2400;
 
@@ -61,6 +62,24 @@ async function loadShot(file: File, rows: number): Promise<Photo> {
   return {
     name: file.name,
     image: { width: d.width, height: d.height, data: d.data },
+    canvas,
+    rows: Array.from({ length: rows }, () => ({ centers: [] })),
+  };
+}
+
+/** RAW path: a DNG is decoded to linear floats (no sRGB curve downstream); the canvas shows an sRGB copy. */
+async function loadDngShot(file: File, rows: number): Promise<Photo> {
+  const { image } = await readDngFile(file, MAX_PX);
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const id = ctx.createImageData(image.width, image.height);
+  id.data.set(image.data as Uint8ClampedArray);
+  ctx.putImageData(id, 0, 0);
+  return {
+    name: file.name,
+    image,
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),
   };
@@ -315,7 +334,9 @@ export function PhotoMarker({
     if (!f) return;
     setErr(null);
     try {
-      setPhoto(await loadShot(f, rowLens.length));
+      setPhoto(
+        await (isDngFile(f) ? loadDngShot : loadShot)(f, rowLens.length),
+      );
       setPick(null);
     } catch (e) {
       setErr(`Failed: ${(e as Error).message ?? String(e)}`);
@@ -369,7 +390,7 @@ export function PhotoMarker({
       <input
         ref={fileIn}
         type="file"
-        accept="image/*"
+        accept="image/*,.dng,image/x-adobe-dng"
         aria-label={chooseLabel}
         hidden
         onChange={(e) => {
