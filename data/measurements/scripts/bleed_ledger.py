@@ -2,6 +2,8 @@
 Usage (repo root): python3 -I data/measurements/scripts/bleed_ledger.py VERDICT.json ANALYSIS.json"""
 
 import json
+import os
+import subprocess
 import sys
 
 MARK = "## Lateral-bleed coupon A"
@@ -22,6 +24,26 @@ SRC = [
 
 def f3(v):
     return " ".join("%.4f" % x for x in v)
+
+
+def write_ledger(led, path):
+    """Write the ledger without ever leaving a half-written file: dump to a temp file, format it
+    in the repo's sudsy layout (needs npx and, the first time, the network; a failure only warns and
+    leaves valid unformatted JSON that `sudsy format` fixes later), then replace the real file."""
+    tmp = path + ".tmp.json"
+    with open(tmp, "w") as fh:
+        json.dump(led, fh, indent=1)
+    try:
+        subprocess.run(
+            ["npx", "@sudsylint/sudsy@0.0.4", "format", tmp], check=True, timeout=300
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        print(
+            "WARNING: sudsy format failed (%s); wrote unformatted JSON, run `npx @sudsylint/sudsy@0.0.4 format %s`"
+            % (e, path),
+            file=sys.stderr,
+        )
+    os.replace(tmp, path)
 
 
 def main():
@@ -80,7 +102,7 @@ def main():
                     source=["data/measurements/scripts/bleed_exploratory.py"],
                 )
             )
-    json.dump(led, open("data/measurements/measurements.json", "w"), indent=1)
+    write_ledger(led, "data/measurements/measurements.json")
     txt = open("data/measurements/README.md").read()
     if MARK in txt:
         txt = txt[: txt.index(MARK)].rstrip() + "\n"
