@@ -27,3 +27,4 @@ Fixed in `project/research/plate-v3-unit-design.md` "Decision of Dec 4"; this no
 - Pin width: the study's observation model is 1D and has no pin-width parameter, so the 6 mm W / 3 mm K pins of A' are not represented; pin observations are as the study defined them (same set per pin, 9 pins per 8-unit piece).
 - Accept rule (A' = f16 against a, mean over truths 1-6, truth 7 reported only): (i) mean median(f16) - mean median(a) <= mean floor; (ii) mean p90(f16) <= mean p90(a). A non-converged f16 fit is a failure for its truth and fails the rule; a non-converged a fit is kept as printed and flagged; nothing is dropped. f18 is printed for information. Implemented in `app/sims/plate_design_accept.mjs` (reads the RESULT lines).
 - Scored once, reported as it comes out; nothing else is changed in the study's scripts.
+- The two new sim files were reformatted with sudsy (whitespace, line breaks, one quote style) before dispatch; no change to the rule, seeds or logic.
