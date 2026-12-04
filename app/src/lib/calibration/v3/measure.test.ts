@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { linearToSrgb, srgbToLinear } from '../../color';
 import { project } from './camera';
 import { layoutBoxes } from './layout';
-import { measureV3, verticalRatio } from './measure';
+import { measureV3, pinReference, verticalRatio } from './measure';
+import { pinPlace } from './pins';
 import {
   cmykwPlan,
   exactClicks,
@@ -226,5 +227,37 @@ describe('regions', () => {
         expect(ids.has(key), b.id).toBe(true);
       }
     }
+  });
+});
+
+describe('pinReference centres', () => {
+  it("uses each pin's own width: a 6 mm W pin beside a 3 mm K pin on a linear gradient", () => {
+    // geometry A': W pins are 6 mm, K pins 3 mm, so their centres sit x0 + 3 and x0 + 1.5; taking x0 + pinw / 2 for
+    // every pin put the white centres 1.5 mm off, 3 % of the reading at this 2 %/mm gradient
+    const grad = (x: number): number => 0.2 * (1 + 0.02 * (x - 100));
+    const read = (id: string) => {
+      const k = Number(id.split(':').pop());
+      const p = pinPlace(plan, k);
+      const v = grad(p.x0 + p.w / 2);
+      return {
+        id,
+        lin: [v, v, v] as [number, number, number],
+        n: 100,
+        clipFrac: 0,
+        crushFrac: 0,
+        spread: 0,
+      };
+    };
+    for (const [colour, unit] of [
+      ['W', 1],
+      ['K', 2],
+    ] as const) {
+      const ref = pinReference(plan, read, 'F', 'pinMid', colour, unit)!;
+      expect(ref.extrapolated).toBe(false);
+      const want = grad(plan.units[unit].x0 + plan.geometry.uw / 2);
+      expect(Math.abs(ref.reading.lin[0] / want - 1)).toBeLessThan(0.01);
+    }
+    expect(pinPlace(plan, 0).w).toBe(6);
+    expect(pinPlace(plan, 1).w).toBe(3);
   });
 });

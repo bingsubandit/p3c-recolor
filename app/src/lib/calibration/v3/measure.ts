@@ -152,7 +152,7 @@ export function pinReference(
     .map((k) => {
       const p = pinPlace(plan, k);
       const id = `${photo}:${feature}:${k}`;
-      return { id, x: p.x0 + plan.geometry.pinw / 2, c: p.colour, r: read(id) };
+      return { id, x: p.x0 + p.w / 2, c: p.colour, r: read(id) };
     })
     .filter((p) => p.c === colour && usable(p.r)) as {
     id: string;
@@ -218,7 +218,7 @@ export function pinGradient(
     .map((k) => {
       const p = pinPlace(plan, k);
       const r = read(`${photo}:${feature}:${k}`);
-      return { x: p.x0 + plan.geometry.pinw / 2, c: p.colour, r };
+      return { x: p.x0 + p.w / 2, c: p.colour, r };
     })
     .filter((p) => p.c === colour && p.r && p.r.n > 0)
     .map((p) => ({ x: p.x, y: (p.r!.lin[0] + p.r!.lin[1] + p.r!.lin[2]) / 3 }));

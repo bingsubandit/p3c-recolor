@@ -71,9 +71,7 @@ const interp = (
   ids: [number, number],
 ): number[] => {
   const x = plan.units[unit].x0 + plan.geometry.uw / 2;
-  // TODO(measure.ts, feat/v3-paper-raw): pinReference still takes the pin centre as x0 + geometry.pinw / 2 (pinw is
-  // the 3 mm black width), 1.5 mm off for a 6 mm white pin; use pinPlace(plan, k).w / 2 in both places.
-  const c = (k: number) => pinPlace(plan, k).x0 + plan.geometry.pinw / 2;
+  const c = (k: number) => pinPlace(plan, k).x0 + pinPlace(plan, k).w / 2;
   const [a, b] = ids.map((k) => {
     expect(pinPlace(plan, k).colour).toBe(colour);
     return reading(ms, `${photo}:${feature}:${k}`).lin;
