@@ -59,19 +59,18 @@ export function orderRows(rows: Row[], order: LayerOrder): Row[] {
   return out;
 }
 
-export function deNote(de: number): { label: string; cls: string } {
-  if (de <= 2) return { label: 'excellent match', cls: 'ok' };
-  if (de <= 4) return { label: 'close match', cls: 'good' };
-  if (de <= 6) return { label: 'noticeable difference', cls: 'warn' };
-  return { label: 'out of reach', cls: 'bad' };
+/** Match as a percentage: 100 at dE 0, 0 at dE 20 or more. */
+export function matchPercent(de: number): number {
+  return Math.min(100, Math.max(0, Math.round(100 - 5 * de)));
 }
 
-/** Plain-words match quality of a row (the number stays in the tooltip). */
+/** Colour class and out-of-reach flag of a row's match. */
 export function matchWord(de: number): {
   word: 'close' | 'fair' | 'far';
-  cls: string;
+  cls: 'ok' | 'good' | 'warn' | 'bad';
   unreachable: boolean;
 } {
+  if (de <= 2) return { word: 'close', cls: 'ok', unreachable: false };
   if (de <= 4) return { word: 'close', cls: 'good', unreachable: false };
   if (de <= 6) return { word: 'fair', cls: 'warn', unreachable: false };
   return { word: 'far', cls: 'bad', unreachable: true };
@@ -82,9 +81,9 @@ function Badge({ de }: { de: number }) {
   return (
     <span
       className={`badge ${m.cls}`}
-      title={`ΔE ${de.toFixed(1)} between the painted color and the predicted print: ${deNote(de).label}${m.unreachable ? '. The set cannot reach this color; the closest mix is shown.' : ''}`}
+      title={`How close the printed colour should look to the target. 100% is identical; ΔE is the underlying colour distance.${m.unreachable ? ' The set cannot reach this color; the closest mix is shown.' : ''}`}
     >
-      Match: {m.word}
+      {matchPercent(de)}% match · <small>ΔE {de.toFixed(1)}</small>
       {m.unreachable && (
         <b className="unreach" aria-label="out of reach">
           {' '}
