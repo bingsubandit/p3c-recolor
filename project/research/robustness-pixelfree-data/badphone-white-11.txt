@@ -1,0 +1,1 @@
+badphone | wb 5 + 0.5 EV + S 0.3 + gamma 1.1 + lift 5 | norm white | seed 11 | input dE00 med 3.68 p90 4.97 | pred dE00 wall med 4.22 p90 6.39 top med 3.83 p90 8.07 | max|dlogMut| 1.16 max|dAlb| 0.399 [1179s]

@@ -1,0 +1,5 @@
+raw, all 39 swatches (no normalisation) dE00: n=39 median 1.86 p90 3.19 max 3.39
+raw, swatches with chroma > 20 (stored): n=20 median 2.94 p90 3.29 max 3.39
+median chroma stored 43.97 -> corrected 52.73 (chroma change > 0 = stored value undercounts chroma: 20/20 swatches)
+after white normalisation, the 28 fit observations dE00: n=28 median 1.89 p90 4.02 max 4.45
+normalised chroma median 39.87 -> 44.78; chroma up for 28/28
