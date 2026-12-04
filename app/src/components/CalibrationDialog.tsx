@@ -1,3 +1,4 @@
+import { isDebug } from '../lib/debug';
 import {
   useCallback,
   useEffect,
@@ -530,76 +531,80 @@ export function CalibrationDialog({
             />
           </div>
         ))}
-        <h4>Roofs (optional): photograph from 45 degrees</h4>
-        <p className="note">
-          Every nub has a 45 degree cone on top. A second photo taken from about
-          45 degrees above the front (same lighting, the whole plate in frame)
-          shows how sloped surfaces really print compared with walls. Click the
-          first and last nub of each row as before, but on the camera-facing
-          slope of the cone. This is optional: without it roofs are treated like
-          walls (above 30 degrees). The wall photo above is still required for
-          the main fit; the roof weight is fitted afterwards, or on its own with
-          the button below.
-        </p>
-        {pieces.map((pc, k) => (
-          <div key={`roof-${k}`}>
-            {pieces.length > 1 && (
-              <h5>
-                Piece {k + 1} of {pieces.length}
-              </h5>
+        {isDebug() && (
+          <>
+            <h4>Roofs (optional): photograph from 45 degrees</h4>
+            <p className="note">
+              Every nub has a 45 degree cone on top. A second photo taken from
+              about 45 degrees above the front (same lighting, the whole plate
+              in frame) shows how sloped surfaces really print compared with
+              walls. Click the first and last nub of each row as before, but on
+              the camera-facing slope of the cone. This is optional: without it
+              roofs are treated like walls (above 30 degrees). The wall photo
+              above is still required for the main fit; the roof weight is
+              fitted afterwards, or on its own with the button below.
+            </p>
+            {pieces.map((pc, k) => (
+              <div key={`roof-${k}`}>
+                {pieces.length > 1 && (
+                  <h5>
+                    Piece {k + 1} of {pieces.length}
+                  </h5>
+                )}
+                <PhotoMarker
+                  key={`roof-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
+                  kind="cone"
+                  plan={pc.plan}
+                  bases={bases}
+                  labelOffset={pc.offset}
+                  onMeasured={setAt(setRoofBy, k)}
+                  onQuality={setAt(setRoofIssuesBy, k)}
+                  chooseLabel="Choose 45 degree photo"
+                  emptyText="No roof photo (optional)."
+                  canvasLabel={
+                    pieces.length > 1
+                      ? `Roof photo of piece ${k + 1}`
+                      : 'Roof photo'
+                  }
+                />
+              </div>
+            ))}
+            <div className="actions wrap">
+              <button
+                className="ghost"
+                disabled={busy || nRoof < 3 || !photoOk}
+                onClick={() => void fitRoofOnly()}
+              >
+                Fit roof weight
+              </button>
+            </div>
+            {roofFit && (
+              <table className="legend" aria-label="Roof fit">
+                <thead>
+                  <tr>
+                    <th>Roof model ({roofFit.n} cones)</th>
+                    <th>Median dE00</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Roof = wall (weight 0, current default)</td>
+                    <td>{roofFit.wall.toFixed(1)}</td>
+                  </tr>
+                  <tr>
+                    <td>Raw 45 degree model (weight 1)</td>
+                    <td>{roofFit.raw.toFixed(1)}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <b>Fitted (weight {roofFit.weight.toFixed(2)})</b>
+                    </td>
+                    <td>{roofFit.fitted.toFixed(1)}</td>
+                  </tr>
+                </tbody>
+              </table>
             )}
-            <PhotoMarker
-              key={`roof-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
-              kind="cone"
-              plan={pc.plan}
-              bases={bases}
-              labelOffset={pc.offset}
-              onMeasured={setAt(setRoofBy, k)}
-              onQuality={setAt(setRoofIssuesBy, k)}
-              chooseLabel="Choose 45 degree photo"
-              emptyText="No roof photo (optional)."
-              canvasLabel={
-                pieces.length > 1
-                  ? `Roof photo of piece ${k + 1}`
-                  : 'Roof photo'
-              }
-            />
-          </div>
-        ))}
-        <div className="actions wrap">
-          <button
-            className="ghost"
-            disabled={busy || nRoof < 3 || !photoOk}
-            onClick={() => void fitRoofOnly()}
-          >
-            Fit roof weight
-          </button>
-        </div>
-        {roofFit && (
-          <table className="legend" aria-label="Roof fit">
-            <thead>
-              <tr>
-                <th>Roof model ({roofFit.n} cones)</th>
-                <th>Median dE00</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Roof = wall (weight 0, current default)</td>
-                <td>{roofFit.wall.toFixed(1)}</td>
-              </tr>
-              <tr>
-                <td>Raw 45 degree model (weight 1)</td>
-                <td>{roofFit.raw.toFixed(1)}</td>
-              </tr>
-              <tr>
-                <td>
-                  <b>Fitted (weight {roofFit.weight.toFixed(2)})</b>
-                </td>
-                <td>{roofFit.fitted.toFixed(1)}</td>
-              </tr>
-            </tbody>
-          </table>
+          </>
         )}
 
         {measured.length > 0 && (

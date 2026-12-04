@@ -13,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   dl.restore();
+  window.history.pushState({}, '', '/');
   delete (window as unknown as { claude?: unknown }).claude;
 });
 
@@ -52,7 +53,17 @@ describe('CalibrationDialog', () => {
     expect(dlg.textContent).toMatch(/10 mm wall/);
     expect(dlg.textContent).not.toMatch(/3 mm black band/);
   });
-  it('offers an optional 45 degree roof photo whose fit needs measured cones', () => {
+  it('hides the roof photo and roof fit unless ?debug', () => {
+    render(<CalibrationDialog onClose={() => {}} />);
+    const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
+    expect(dlg.textContent).not.toMatch(/Roofs \(optional\)/);
+    expect(screen.queryByLabelText('Choose 45 degree photo')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Fit roof weight' }),
+    ).toBeNull();
+  });
+  it('offers an optional 45 degree roof photo whose fit needs measured cones (?debug)', () => {
+    window.history.pushState({}, '', '/?debug');
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
     expect(dlg.textContent).toMatch(/Roofs \(optional\)/);

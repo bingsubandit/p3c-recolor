@@ -198,7 +198,20 @@ describe('painted 3mf', () => {
     expect(screen.queryByText(/Max black in colors/)).toBeNull();
   });
 
-  it('Merge and limit: max mixed filaments cap and "No cap" reset', async () => {
+  it('merge and cap controls sit in a closed Advanced fold under the switch slider', async () => {
+    const { container } = await loadPainted();
+    const fold =
+      container.querySelector<HTMLDetailsElement>('details.advanced')!;
+    expect(fold).not.toBeNull();
+    expect(fold.open).toBe(false);
+    expect(fold.textContent).toMatch(/Advanced/);
+    expect(
+      fold.querySelector('input[aria-label="Max mixed filaments"]'),
+    ).not.toBeNull();
+    expect(screen.queryByText('Merge and limit')).toBeNull();
+  });
+
+  it('Advanced: max mixed filaments cap and "No cap" reset', async () => {
     const { user } = await loadPainted();
     const cap = screen.getByRole('spinbutton', { name: 'Max mixed filaments' });
     await user.type(cap, '0');
