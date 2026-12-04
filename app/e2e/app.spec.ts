@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,13 @@ async function exportAndUnzip(page: Page) {
     page.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }).click(),
   ]);
   const path = await download.path();
+  // standing rule: every exported 3MF passes tools/check_3mf.py
+  const out = execFileSync(
+    'python3',
+    [join(FIX, '..', '..', '..', '..', 'tools', 'check_3mf.py'), path],
+    { encoding: 'utf8' },
+  );
+  expect(out).toMatch(/OK/);
   const zip = await JSZip.loadAsync(readFileSync(path));
   return { name: download.suggestedFilename(), zip };
 }
