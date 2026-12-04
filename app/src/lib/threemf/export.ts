@@ -159,8 +159,15 @@ export function buildProjectSettings(
   const N = plan.total;
   const P = plan.physical;
   // template filament whose values every mixed slot copies (the P3C template: its 6th, the first mixed one)
-  const mixedIdx = Math.min(P, n - 1);
-  const tIdx = (i: number) => (i < P ? Math.min(i, n - 1) : mixedIdx);
+  const tMixed = (T.filament_is_mixed as string[] | undefined) ?? [];
+  const firstMixed = tMixed.findIndex((m) => m === '1');
+  // physical template slots (the P3C template: 5; its entries after them are mixed ones)
+  const tPhys = firstMixed > 0 ? firstMixed : n;
+  // slots beyond the template's physical ones copy its last PHYSICAL entry, never a mixed one
+  const extra = P > tPhys;
+  const mixedIdx = extra ? tPhys : Math.min(P, n - 1);
+  const tIdx = (i: number) =>
+    i < P ? Math.min(i, extra ? tPhys - 1 : n - 1) : mixedIdx;
   const perFilament = (k: string, v: unknown[]) =>
     v.length >= n &&
     v.length % n === 0 &&
@@ -255,6 +262,12 @@ export function buildProjectSettings(
           : def,
       );
 
+  // extra physical slots copied a physical template entry: make sure they are plain
+  for (let i = tPhys; i < P; i++) {
+    (out.filament_is_mixed as string[])[i] = '0';
+    (out.filament_mixed_components as string[])[i] = '';
+    (out.filament_mixed_sublayer_ratios as string[])[i] = '';
+  }
   plan.mixed.forEach((a, k) => {
     const j = P + k;
     const pairs = a.recipe.slots
