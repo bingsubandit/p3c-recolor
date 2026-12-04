@@ -1,9 +1,0 @@
-  it0 obj 752.7 lam 0.00333
-  it1 obj 678.5 lam 0.00111
-  it2 obj 663.4 lam 0.00037
-  it3 obj 587.9 lam 0.000123
-  it4 obj 587.9 lam 0.000494
-  it5 obj 587.9 lam 0.00198
-  it6 obj 587.9 lam 0.0079
-gamma known: med 0.9305767979616224 p90 1.9768769712644392 rms 1.1770444142021623
-{'g_C': np.float64(-0.243), 'g_M': np.float64(0.235), 'g_Y': np.float64(0.076), 'g_K': np.float64(-0.527), 'g_W': np.float64(-0.035), 'Ri': np.float64(-0.118), 'Rb': np.float64(0.0), 'dK': np.float64(0.002), 'hW': np.float64(0.003), 'hC': np.float64(0.008), 'dC': np.float64(0.003), 'gamF': np.float64(0.0), 'gamT': np.float64(0.0), 'gamB': np.float64(0.0), 'sWall': np.float64(0.002), 'sRoof': np.float64(0.001), 'sTop': np.float64(0.001)}
