@@ -1,0 +1,165 @@
+// Plain-language checklist shown before an export: which filaments to load in which slots, which print
+// settings the file carries, what to look at in Bambu Studio, and warnings (estimated colours, colours the
+// set cannot reach, settings the print ignores). Pure: no UI and no light model, so it is cheap to test.
+import { filamentRoles, type SetFilament } from './filaments';
+import { exportBlockMessage } from './materials';
+import type { Transparency } from './palette';
+import type { SetNote } from './setNotes';
+import type { Trust } from './trust';
+import type { Recipe } from './types';
+
+export interface ChecklistLayer {
+  /** group id (smallest member extruder) */
+  id: number;
+  recipe: Recipe;
+  /** colour difference between the painted colour and the predicted print */
+  de: number;
+  transparency?: Transparency;
+}
+
+export interface ChecklistInput {
+  filaments: readonly SetFilament[];
+  printerName: string;
+  /** project settings of the printer template (what the exported file carries) */
+  settings: Record<string, unknown>;
+  layers: readonly ChecklistLayer[];
+  trust: Trust;
+  notes: readonly SetNote[];
+}
+
+export interface SlotLine {
+  slot: number;
+  name: string;
+  brand?: string;
+  hex: string;
+  /** number of colour layers whose recipe uses this slot */
+  usedBy: number;
+  /** extra advice for this slot (opaque black), when any */
+  hint?: string;
+}
+
+export interface ChecklistWarning {
+  id: string;
+  text: string;
+  /** 'stop': the export is refused; 'warn': the print can differ from the preview; 'info': good to know */
+  level: 'stop' | 'warn' | 'info';
+}
+
+export interface Checklist {
+  slots: SlotLine[];
+  /** number of mixed colours Bambu Studio will list after the loaded filaments */
+  mixedCount: number;
+  settings: { label: string; value: string }[];
+  /** things to look at in Bambu Studio after opening the file */
+  studioSteps: string[];
+  warnings: ChecklistWarning[];
+}
+
+const first = (v: unknown): string | undefined => {
+  const x = Array.isArray(v) ? v[0] : v;
+  return x === undefined || x === null || x === '' ? undefined : String(x);
+};
+
+/** The print settings the file carries, read from the printer template (nothing is invented). */
+export function settingLines(
+  settings: Record<string, unknown>,
+): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = [];
+  const add = (label: string, value: string | undefined) =>
+    value !== undefined && out.push({ label, value });
+  const num = (k: string, unit: string) => {
+    const v = first(settings[k]);
+    return v === undefined ? undefined : `${v}${unit}`;
+  };
+  add('Print profile', first(settings.print_settings_id));
+  add('Layer height', num('layer_height', ' mm'));
+  add('Walls', num('wall_loops', ''));
+  add('Infill', first(settings.sparse_infill_density));
+  add('Top layers', num('top_shell_layers', ''));
+  add('Bottom layers', num('bottom_shell_layers', ''));
+  const sub = first(settings.enable_mixed_color_sublayer);
+  if (sub !== undefined)
+    add('Mixed colors by sub-layers', sub === '1' ? 'on' : 'off');
+  add('Prime volume', first(settings.prime_volume_mode));
+  return out;
+}
+
+export function buildChecklist(inp: ChecklistInput): Checklist {
+  const roles = inp.filaments.length ? filamentRoles(inp.filaments) : [];
+  const count = new Map<number, number>();
+  for (const l of inp.layers)
+    for (const s of l.recipe.slots) count.set(s, (count.get(s) ?? 0) + 1);
+  const slots: SlotLine[] = inp.filaments.map((f, i) => {
+    const usedBy = count.get(i + 1) ?? 0;
+    return {
+      slot: i + 1,
+      name: f.name,
+      brand: f.brand,
+      hex: f.hex,
+      usedBy,
+      hint:
+        usedBy > 0 && roles[i]?.dark
+          ? 'Load an opaque black here. A see-through black prints lighter than the preview shows.'
+          : undefined,
+    };
+  });
+  const key = (r: Recipe) => r.slots.join(',') + '|' + r.ratios.join(',');
+  const mixedCount = new Set(
+    inp.layers
+      .filter((l) => l.recipe.slots.length > 1)
+      .map((l) => key(l.recipe)),
+  ).size;
+
+  const warnings: ChecklistWarning[] = [];
+  const blocked = exportBlockMessage(inp.filaments);
+  if (blocked) warnings.push({ id: 'blocked', text: blocked, level: 'stop' });
+  if (inp.trust.kind !== 'calibrated')
+    warnings.push({
+      id: 'trust',
+      text: `${inp.trust.label}. ${inp.trust.detail}`,
+      level: 'warn',
+    });
+  const far = inp.layers.filter((l) => l.de > 6);
+  if (far.length)
+    warnings.push({
+      id: 'far',
+      text: `${far.length === 1 ? '1 color is' : `${far.length} colors are`} far from the painted color (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed, as the preview shows.`,
+      level: 'warn',
+    });
+  const see = inp.layers.filter((l) => l.transparency);
+  if (see.length)
+    warnings.push({
+      id: 'see-through',
+      text: `${see.length === 1 ? '1 layer is' : `${see.length} layers are`} marked see-through (${see.map((l) => '#' + l.id).join(', ')}). That is a preview setting only: the exported print is opaque there.`,
+      level: 'warn',
+    });
+  for (const n of inp.notes)
+    if (
+      n.id === 'no-black' ||
+      n.id === 'see-through' ||
+      (n.id === 'material' && !blocked)
+    )
+      warnings.push({ id: 'note-' + n.id, text: n.text, level: 'info' });
+  if (inp.layers.length === 0)
+    warnings.push({
+      id: 'empty',
+      text: 'There are no colors to export.',
+      level: 'stop',
+    });
+
+  const studioSteps = [
+    `Open the file in Bambu Studio. It should show the ${inp.printerName} and the print profile above, not a custom printer.`,
+    mixedCount > 0
+      ? `The filament list should show your ${inp.filaments.length} spools, then ${mixedCount} mixed color${mixedCount === 1 ? '' : 's'} added by this file. Leave them as they are.`
+      : `The filament list should show your ${inp.filaments.length} spools.`,
+    'Check that the spool loaded in each slot is the one listed above, in the same order.',
+    'Slice and look at the layer preview: mixed colors appear as thin stripes of their filaments in each layer.',
+  ];
+  return {
+    slots,
+    mixedCount,
+    settings: settingLines(inp.settings),
+    studioSteps,
+    warnings,
+  };
+}

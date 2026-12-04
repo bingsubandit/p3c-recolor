@@ -47,7 +47,13 @@ const upload = (page: Page, files: string[]) =>
 async function exportAndUnzip(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }).click(),
+    (async () => {
+      // Export opens the checklist; its Download button saves the file
+      await page.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }).click();
+      await page
+        .getByRole('button', { name: /^Download .*_P3C\.3mf$/ })
+        .click();
+    })(),
   ]);
   const path = await download.path();
   // standing rule: every exported 3MF passes tools/check_3mf.py

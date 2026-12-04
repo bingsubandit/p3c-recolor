@@ -10,6 +10,8 @@ import {
 import './App.css';
 import { PalettePanel, type Row } from './components/PalettePanel';
 import { Section } from './components/Section';
+import { ExportChecklist } from './components/ExportChecklist';
+import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { Splitter } from './components/Splitter';
@@ -25,7 +27,12 @@ import {
 } from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import * as Sets from './lib/sets';
-import { P3C_ID, printerComparable, printerKey } from './lib/printers';
+import {
+  P3C_ID,
+  printerComparable,
+  printerKey,
+  templateOf,
+} from './lib/printers';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
@@ -34,7 +41,8 @@ import {
   buildGroups,
   emptyState,
   groupDe,
-  mergeManual,
+  mergeMany,
+  setTransparency,
   setRecipe,
   setTarget,
   solve,
@@ -143,6 +151,7 @@ export default function App() {
   const corrFile = useRef<HTMLInputElement>(null);
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
+  const [showChecklist, setShowChecklist] = useState(false);
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
@@ -483,12 +492,16 @@ export default function App() {
           target: g.target,
           recipe,
           locked: g.locked,
+          kind: g.members.every((e) => model?.groupKinds?.[e] === 'part')
+            ? ('part' as const)
+            : ('paint' as const),
+          transparency: pal.transparency?.[g.id],
           previewHex: assignmentFor(g.id, recipe).previewHex,
           de: groupDe(g, pal, areas, recipe),
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, areas, corrVersion, tableEpoch, stale],
+    [groups, pal, areas, corrVersion, tableEpoch, stale, model],
   );
   const assignments: ColorAssignment[] = useMemo(
     () =>
@@ -569,7 +582,7 @@ export default function App() {
   };
   const select = (id: number) =>
     setSelected((s) =>
-      s.includes(id) ? s.filter((x) => x !== id) : [...s.slice(-1), id],
+      s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
     );
 
   // the P3C keeps its file name; other printers are named after the profile
@@ -577,8 +590,29 @@ export default function App() {
     printer.builtin || (!printer.template && printer.modelId === P3C_ID)
       ? '_P3C'
       : '_' + printer.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const checklist = useMemo(
+    () =>
+      showChecklist
+        ? buildChecklist({
+            filaments: fset.filaments,
+            printerName: printer.name,
+            settings: templateOf(printer).settings as Record<string, unknown>,
+            layers: rowList.map((r) => ({
+              id: r.id,
+              recipe: r.recipe,
+              de: r.de,
+              transparency: r.transparency,
+            })),
+            trust,
+            notes,
+          })
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showChecklist, fset, printer, rowList, trust, notes],
+  );
   const doExport = async () => {
     if (!model) return;
+    setShowChecklist(false);
     setError(null);
     try {
       const bytes = await exportP3C(model, assignments);
@@ -619,7 +653,7 @@ export default function App() {
                 setupProblems[0] ??
                 `Open in Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`
               }
-              onClick={() => void doExport()}
+              onClick={() => setShowChecklist(true)}
             >
               Export {name}
               {exportSuffix}.3mf
@@ -795,28 +829,33 @@ export default function App() {
                   onActive={setActive}
                   onHover={setHover}
                   onToggleHidden={toggleHidden}
+                  onShowAll={() => setHidden([])}
+                  onClearSelection={() => setSelected([])}
+                  onMerge={() => {
+                    apply(mergeMany(pal, selected));
+                    setSelected([]);
+                  }}
+                  onTransparency={(id, t) => {
+                    const r = setTransparency(
+                      pal,
+                      groups,
+                      model.groupKinds,
+                      id,
+                      t,
+                    );
+                    if (r.ok) setPal(r.state);
+                  }}
                   onUnmerge={(id) => {
                     setSelected([]);
                     setPal(unmerge(pal, groups, id));
                   }}
                 />
-                <div className="actions wrap">
-                  <button
-                    className="ghost small"
-                    disabled={selected.length !== 2}
-                    onClick={() => {
-                      apply(mergeManual(pal, selected[0], selected[1]));
-                      setSelected([]);
-                    }}
-                  >
-                    Merge selected
-                  </button>
-                </div>
                 <p className="note">
-                  Hover a row to find it on the print, click it for alternatives
-                  and "Adjust to print". Tick two rows to merge them. The eye
-                  hides a color in the viewer; the lock keeps Re-optimize away
-                  from it.
+                  Hover a layer to find it on the print, or click a region on
+                  the model to jump to its layer. Open a layer for alternatives
+                  and "Adjust to print". Tick two or more layers to merge them.
+                  The eye hides a color in the viewer; the lock keeps
+                  Re-optimize away from it.
                 </p>
               </Section>
               {source && (
@@ -1096,6 +1135,14 @@ export default function App() {
           )}
         </aside>
       </main>
+      {checklist && model && (
+        <ExportChecklist
+          list={checklist}
+          fileName={`${name}${exportSuffix}.3mf`}
+          onExport={() => void doExport()}
+          onClose={() => setShowChecklist(false)}
+        />
+      )}
       {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
       {showSwatchCal && swatch && (
         <CalibrationDialog

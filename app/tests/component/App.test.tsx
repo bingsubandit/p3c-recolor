@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import JSZip from 'jszip';
 import {
@@ -268,6 +274,13 @@ describe('painted 3mf', () => {
     await user.click(
       screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
     );
+    // Export first opens the checklist; the download is its button
+    expect(dl.saved).toHaveLength(0);
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Download painted_cube_P3C.3mf',
+      }),
+    );
     await waitFor(() => expect(dl.saved).toHaveLength(1));
     expect(dl.saved[0].filename).toBe('painted_cube_P3C.3mf');
     const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
@@ -276,6 +289,35 @@ describe('painted 3mf', () => {
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
     expect(cfg.filament_colour.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('Export opens the checklist with the slots and settings; Cancel exports nothing', async () => {
+    const { user } = await loadPainted();
+    await user.click(
+      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
+    );
+    const dlg = await screen.findByRole('dialog', {
+      name: 'Before you export',
+    });
+    expect(
+      within(dlg).getByRole('list', { name: 'Filaments to load' }).children,
+    ).toHaveLength(5);
+    expect(within(dlg).getByText('Layer height')).toBeInTheDocument();
+    expect(within(dlg).getByText('0.2 mm')).toBeInTheDocument();
+    await user.click(within(dlg).getAllByRole('button', { name: 'Cancel' })[0]);
+    expect(
+      screen.queryByRole('dialog', { name: 'Before you export' }),
+    ).toBeNull();
+    expect(dl.saved).toHaveLength(0);
+  });
+
+  it('three ticked layers merge into one', async () => {
+    const { user, container } = await loadPainted();
+    const boxes =
+      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    for (const b of boxes) await user.click(b);
+    await user.click(screen.getByRole('button', { name: 'Merge selected' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(1);
   });
 
   it('loading a second model replaces the first', async () => {
@@ -311,6 +353,9 @@ describe('textured import', () => {
       expect(screen.getByLabelText(/Size \(longest side/)).toHaveValue(80);
       await user.click(
         screen.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: /^Download .*_P3C\.3mf$/ }),
       );
       await waitFor(() => expect(dl.saved).toHaveLength(1));
       expect(dl.saved[0].filename).toMatch(/_P3C\.3mf$/);

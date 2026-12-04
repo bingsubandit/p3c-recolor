@@ -1253,3 +1253,157 @@ details.setupadv > summary {
 .calstatus li .slotno {
   display: inline-block;
 }
+
+/* colour layers v2 */
+.layerbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 2px 2px 6px;
+  font-size: 12px;
+  color: #555;
+}
+.layercount {
+  flex: 1;
+}
+.orderpick select {
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.mergebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 2px 0;
+}
+.mergebar .note {
+  margin: 0;
+}
+.badge.part {
+  background: #e9eef6;
+  color: #34506f;
+}
+.seethrough {
+  background: #faf9f6;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 6px;
+}
+.seethrough .adjhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seethrough .attn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.seethrough .attn input {
+  width: 56px;
+}
+.seethrough .note {
+  margin: 6px 0 0;
+}
+
+/* export checklist */
+.dialog.checklist h4 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.cl-warn {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.cl-warn li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f1f0ea;
+}
+.cl-warn li.warn {
+  background: #fdf1d8;
+}
+.cl-warn li.stop {
+  background: #fbe0dc;
+}
+.cl-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.cl-slots li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.cl-slots li.unused {
+  opacity: 0.55;
+}
+.cl-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.cl-name small {
+  color: #6b6a63;
+}
+.cl-name small.hint {
+  color: #8a5a00;
+}
+.cl-use {
+  font-size: 12px;
+  color: #6b6a63;
+  text-align: right;
+}
+.cl-settings {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 4px 16px;
+  font-size: 13px;
+}
+.cl-settings div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #efede7;
+  padding: 2px 0;
+}
+.cl-settings dt {
+  color: #6b6a63;
+}
+.cl-settings dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cl-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.layercount {
+  flex-basis: 100%;
+}
+.dialog.checklist .actions {
+  margin-top: 14px;
+}

@@ -267,6 +267,103 @@ describe('PalettePanel', () => {
     ]);
   });
 
+  it('a solid part has a see-through control (preview only); a paint color has none', async () => {
+    const user = userEvent.setup();
+    const onTransparency = vi.fn();
+    const { container } = setup2(
+      [row({ kind: 'part' }), row({ id: 2, members: [2], kind: 'paint' })],
+      { onTransparency, active: 1 },
+    );
+    expect(container.querySelectorAll('.seethrough')).toHaveLength(1);
+    expect(screen.getByText(/Preview only for now/)).toBeInTheDocument();
+    expect(screen.getByText('solid part')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    expect(onTransparency).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ kind: 'clear' }),
+    );
+  });
+
+  it('shows the see-through badge and clears the setting with Opaque', async () => {
+    const user = userEvent.setup();
+    const onTransparency = vi.fn();
+    setup2([row({ kind: 'part', transparency: { kind: 'tinted' } })], {
+      onTransparency,
+      active: 1,
+    });
+    expect(screen.getByText('see-through (preview only)')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('See-through'), 'opaque');
+    expect(onTransparency).toHaveBeenCalledWith(1, undefined);
+  });
+
+  it('a region picked in the viewer (active) opens its layer', () => {
+    const { container } = setup2([row(), row({ id: 2, members: [2] })], {
+      active: 2,
+    });
+    expect(container.querySelector('.row[data-layer="2"].open')).not.toBeNull();
+    expect(container.querySelector('.row[data-layer="1"].open')).toBeNull();
+  });
+
+  it('orders the layers by size or by worst match without touching the rows', async () => {
+    const user = userEvent.setup();
+    const rows = [
+      row({ id: 1, area: 0.1, de: 1 }),
+      row({ id: 2, members: [2], area: 0.6, de: 3 }),
+      row({ id: 3, members: [3], area: 0.3, de: 9 }),
+    ];
+    const { container } = setup2(rows, {});
+    const ids = () =>
+      [...container.querySelectorAll('.row')].map((r) =>
+        r.getAttribute('data-layer'),
+      );
+    expect(ids()).toEqual(['1', '2', '3']);
+    await user.selectOptions(
+      screen.getByLabelText('Order of the layers'),
+      'area',
+    );
+    expect(ids()).toEqual(['2', '3', '1']);
+    await user.selectOptions(
+      screen.getByLabelText('Order of the layers'),
+      'match',
+    );
+    expect(ids()).toEqual(['3', '2', '1']);
+    expect(
+      screen.getByText(/1 far from the painted color/),
+    ).toBeInTheDocument();
+  });
+
+  it('merge bar: needs two ticked layers, Show all appears when something is hidden', async () => {
+    const user = userEvent.setup();
+    const onMerge = vi.fn();
+    const onShowAll = vi.fn();
+    const { rerender } = setup2([row(), row({ id: 2, members: [2] })], {
+      onMerge,
+      onShowAll,
+      hidden: [1],
+      selected: [1],
+    });
+    expect(
+      screen.getByRole('button', { name: 'Merge selected' }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(onShowAll).toHaveBeenCalled();
+    rerender(
+      <PalettePanel
+        rows={[row(), row({ id: 2, members: [2] })]}
+        params={DEFAULT_PARAMS}
+        selected={[1, 2]}
+        onSelect={vi.fn()}
+        onPick={vi.fn()}
+        onTarget={vi.fn()}
+        onLock={vi.fn()}
+        onUnmerge={vi.fn()}
+        onMerge={onMerge}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Merge selected' }));
+    expect(onMerge).toHaveBeenCalled();
+  });
+
   it('has no swap option', () => {
     setup([row()]);
     expect(screen.queryByText(/swap/i)).toBeNull();
