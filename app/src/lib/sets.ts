@@ -37,6 +37,7 @@ import {
   type FilamentSet,
 } from './filaments';
 import {
+  MAX_MIX_COMPONENTS,
   P3C_PROFILE,
   setActiveFilamentSet,
   setActivePrinter,
@@ -176,8 +177,12 @@ function cleanPrinter(x: unknown): PrinterProfile {
     physicalSlots: Math.max(1, Math.floor(x.physicalSlots)),
     maxMixComponents:
       typeof x.maxMixComponents === 'number'
-        ? Math.max(1, Math.min(3, Math.floor(x.maxMixComponents)))
-        : 3,
+        ? Math.max(
+            1,
+            Math.min(MAX_MIX_COMPONENTS, Math.floor(x.maxMixComponents)),
+          )
+        : MAX_MIX_COMPONENTS,
+    ...(typeof x.modelId === 'string' ? { modelId: x.modelId } : {}),
     ...(t ? { template: t } : {}),
     ...(isObj(x.info)
       ? { info: x.info as unknown as PrinterProfile['info'] }

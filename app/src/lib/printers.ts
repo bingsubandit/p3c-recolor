@@ -4,6 +4,7 @@
 // their own printer/preset in Bambu Studio and we reuse its settings and identity files.
 import JSZip from 'jszip';
 import type { FilamentSet } from './filaments';
+import { bedOf, type BedParams } from './printers/bed';
 import p3cSettings from '../assets/p3c_project_settings.json';
 import p3cSliceInfo from '../assets/p3c_template/slice_info.config?raw';
 import p3cFilament1 from '../assets/p3c_template/filament_settings_1.config?raw';
@@ -33,6 +34,8 @@ export interface PrinterProfile {
   physicalSlots: number;
   /** most components one mixed slot may combine (Bambu Studio export supports 3) */
   maxMixComponents: number;
+  /** catalogue model (src/lib/printers/catalogue.json) whose bed the calibration and export use; absent: the P3C bed */
+  modelId?: string;
   /** built-in profiles use the bundled P3C template */
   builtin?: boolean;
   /** uploaded project template (absent for the built-in P3C) */
@@ -41,12 +44,15 @@ export interface PrinterProfile {
   info?: TemplateInfo;
 }
 
+/** The exporter writes up to 3 components per mixed slot; the catalogue has no per-model limit. */
+export const MAX_MIX_COMPONENTS = 3;
 export const P3C_ID = 'bambu-p3c';
 export const P3C_PROFILE: PrinterProfile = {
   id: P3C_ID,
   name: 'Bambu Lab P3C',
   physicalSlots: 5,
-  maxMixComponents: 3,
+  maxMixComponents: MAX_MIX_COMPONENTS,
+  modelId: P3C_ID,
   builtin: true,
 };
 
@@ -157,7 +163,7 @@ export function profileFromTemplate(
     id,
     name,
     physicalSlots: Math.max(1, Math.floor(physicalSlots)),
-    maxMixComponents: 3,
+    maxMixComponents: MAX_MIX_COMPONENTS,
     template: t.template,
     info: t.info,
   };
@@ -177,3 +183,5 @@ export const getActivePrinter = (): PrinterProfile => active;
 export function setActivePrinter(p: PrinterProfile): void {
   active = p;
 }
+/** Bed of the active printer (centre, usable box, exclude areas). */
+export const getActiveBed = (): BedParams => bedOf(active);

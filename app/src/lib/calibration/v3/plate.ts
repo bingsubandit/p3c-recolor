@@ -11,7 +11,8 @@ import {
   type Roles,
 } from '../../optimizer';
 import { getActivePrinter } from '../../printers';
-import { bedCenter } from '../../textured';
+import { getActiveBed } from '../../printers';
+import type { Box } from '../../printers/catalogue';
 import type { TexturedRaw } from '../../textured/types';
 import { encodePaint } from '../../threemf/paint';
 import {
@@ -96,7 +97,7 @@ export interface PlanV3Options {
   unitsPerPiece?: number;
   /** Slot roles override (default: the active table's). */
   roles?: Roles;
-  /** Bed width, mm (default: the active printer template's). */
+  /** Bed width, mm (default: the usable width of the active printer's bed). */
   bedX?: number;
 }
 
@@ -308,6 +309,33 @@ export function selectRecipes(av: number[], roles: Roles): Selected {
   return { recipes: out, dark, white, refK, refW, refTranslucent };
 }
 
+/**
+ * Bed coordinates of the generator's frame origin. The layout is drawn in a BED_FRAME mm frame centred on the bed
+ * centre (the P3C: origin 0, 0). On a bed whose usable box is smaller or off-centre the frame is shifted the least
+ * that puts the layout (pieces, strips and prime tower, in frame coordinates) inside the usable box, which already
+ * excludes the bed_exclude_area boxes.
+ */
+export function frameOrigin(usable: Box): { x: number; y: number } {
+  const half = GEOM.BED_FRAME / 2;
+  const cx = (usable[0] + usable[2]) / 2,
+    cy = (usable[1] + usable[3]) / 2;
+  const ext = {
+    x: [half - MAX_PIECE_MM / 2, half + MAX_PIECE_MM / 2],
+    y: [GEOM.BASE_Y0, GEOM.TOWER_XY[1] + GEOM.TOWER_SIZE],
+  };
+  const fit = (ideal: number, lo: number, hi: number, e: number[]) => {
+    const a = lo - e[0],
+      b = hi - e[1];
+    if (a > b + 1e-9)
+      throw new Error('The plate does not fit the usable area of this bed');
+    return Math.min(Math.max(ideal, a), b);
+  };
+  return {
+    x: fit(cx - half, usable[0], usable[2], ext.x),
+    y: fit(cy - half, usable[1], usable[3], ext.y),
+  };
+}
+
 /** Plan the plate for the given filaments (1-based slots, default all of the active set). */
 export function planCalibrationV3(
   available?: number[],
@@ -322,7 +350,8 @@ export function planCalibrationV3(
   const roles = opts.roles ?? getRoles();
   const sel = selectRecipes(av, roles);
   const printer = getActivePrinter();
-  const bedX = opts.bedX ?? bedCenter()[0] * 2;
+  const bed = getActiveBed();
+  const bedX = opts.bedX ?? bed.size[0];
   const layout: PinLayout = opts.pinLayout ?? 'alternate';
   const pinw = opts.pinw ?? GEOM.PINW;
   const ppg = pinsPerGap(layout);
@@ -376,8 +405,7 @@ export function planCalibrationV3(
   if (!kept.length)
     throw new Error('Calibration needs at least one usable recipe');
 
-  const [cx, cy] = bedCenter();
-  const origin = { x: cx - GEOM.BED_FRAME / 2, y: cy - GEOM.BED_FRAME / 2 };
+  const origin = frameOrigin(bed.usable);
 
   // wedge: every filament except the K-reference filament, 4 groups per strip row
   const wslots = av.filter((s) => s !== sel.refK).slice(0, GROUPS_PER_ROW * 2);
@@ -535,8 +563,8 @@ export function checkTower(plan: PlanV3, parts: PlatePart[]): void {
   const x0 = plan.wipeTower.x + ox,
     y0 = plan.wipeTower.y + oy,
     s = GEOM.TOWER_SIZE;
-  const [cx, cy] = bedCenter();
-  if (x0 < 0 || y0 < 0 || x0 + s > cx * 2 || y0 + s > cy * 2)
+  const [ux0, uy0, ux1, uy1] = getActiveBed().usable;
+  if (x0 < ux0 || y0 < uy0 || x0 + s > ux1 || y0 + s > uy1)
     throw new Error('Prime tower does not fit on the bed');
   for (const p of parts) {
     const { lo, hi } = partBounds(p);
