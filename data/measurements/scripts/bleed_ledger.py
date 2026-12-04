@@ -11,6 +11,7 @@ PHOTO = {
     "2": "APC_0002 (overhead)",
     "4": "APC_0004 (side, wall view)",
     "5": "APC_0005 (side, oblique wall + top)",
+    "6": "APC_0006 (oblique, wall + top)",
 }
 SRC = [
     "data/photos/APC_000%s.dng (GPS stripped)",
@@ -27,7 +28,7 @@ def main():
     ver = json.load(open(sys.argv[1]))
     ana = json.load(open(sys.argv[2]))
     led = json.load(open("data/measurements/measurements.json"))
-    led = [e for e in led if e.get("print") != PRINT]
+    led = [e for e in led if e.get("print") not in (PRINT, PRINT + " (exploratory)")]
     for r in ver["rows"]:
         n = r["photo"]
         led.append(
@@ -53,6 +54,32 @@ def main():
                 source=[SRC[0] % n, SRC[1], SRC[2] % n],
             )
         )
+    expl = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else None
+    if expl:
+        for r in expl["rows"]:
+            led.append(
+                dict(
+                    print=PRINT + " (exploratory)",
+                    date="2026-12-04",
+                    photo=r["label"],
+                    face=r["face"],
+                    swatch=r["id"].split("|", 1)[1],
+                    recipe=None,
+                    measured=dict(
+                        lin=[round(x, 6) for x in r["raw"]],
+                        lin_normalised=[round(x, 6) for x in r["norm"]],
+                        lin_light_corrected=[round(x, 6) for x in r["corr"]],
+                    ),
+                    predicted=dict(lin_1d=r["lin_1d"], lin_3d_on_1d_scale=r["lin_3d"]),
+                    dE=r["D1_corr"],
+                    dE_D3=r["D3_corr"],
+                    dE_D1_uncorrected=r["D1_norm"],
+                    window_pixels=r["npx"],
+                    exploratory=True,
+                    normalisation="EXPLORATORY post hoc: W block set to its 1D value, then divided by the white paper beside the strip at the same position (relative to the paper beside the W block)",
+                    source=["data/measurements/scripts/bleed_exploratory.py"],
+                )
+            )
     json.dump(led, open("data/measurements/measurements.json", "w"), indent=1)
     txt = open("data/measurements/README.md").read()
     if MARK in txt:
@@ -62,7 +89,7 @@ def main():
         MARK + " (photos, 2026-12-04)",
         "",
         "- Print: `project/test-prints/lateral-leakage/print-A/P3C lateral leakage coupon A.3mf`, slot 4 = Overture opaque black (Maia). Pre-registered protocol: `project/test-prints/lateral-leakage/predictions.md`.",
-        "- Photos (iPhone 16 main camera, Lightroom DNG, GPS stripped with `scripts/strip_gps_dng.py`): `data/photos/APC_0001.dng`, `APC_0002.dng` (overhead; top face), `APC_0004.dng` (side, wall), `APC_0005.dng` (oblique, wall and top). Decode: app reader (`bleed_decode.ts`), Bayer 2x2 binned, BlackLevel 528, WhiteLevel 4095, AsShotNeutral about (0.45, 1, 0.545), ColorMatrix1/2 interpolated, Bradford to D65, linear sRGB, Orientation 6 (rotate 90 deg), whole sensor kept (bottom 96 rows of the decoded image are the black margin outside the 4032 px active area); no tone curve or BaselineExposure.",
+        "- Photos (iPhone 16 main camera, Lightroom DNG, GPS stripped with `scripts/strip_gps_dng.py`): `data/photos/APC_0001.dng`, `APC_0002.dng` (overhead; top face), `APC_0004.dng` (side, wall), `APC_0005.dng` and `APC_0006.dng` (oblique, wall and top). Decode: app reader (`bleed_decode.ts`), Bayer 2x2 binned, BlackLevel 528, WhiteLevel 4095, AsShotNeutral about (0.45, 1, 0.545), ColorMatrix1/2 interpolated, Bradford to D65, linear sRGB, Orientation 6 (rotate 90 deg), whole sensor kept (bottom 96 rows of the decoded image are the black margin outside the 4032 px active area); no tone curve or BaselineExposure.",
         "- Method: `scripts/bleed_run.sh` (decode, `bleed_analyze.py`, `bleed_verdict.py`, dE00 from `app/src/lib/color.ts`). Face homographies from the four outer corners (hand-read edge columns, refined by LM on detected unit boundaries); window pixel centres inside the mapped window; median linear RGB. Normalisation: per channel x (1D value of the W block window / reading of the W block window of the same photo and face). D1 = dE00(normalised, 1D), D3 = dE00(normalised, 3D on the 1D scale). `readable` = at least 30 px and every pixel centre at least 2 px inside its own part. Unit windows (centre6 = the whole 6 mm unit) touch the part edge, so they are not readable and are listed as measured only.",
         '- Machine-readable: `measurements.json` (print "%s", one entry per window and face), `data/measurements/bleedA_verdict.json`, `bleedA_analysis.json`; overlays `project/measurements/overlays/bleedA_APC_000N_windows.png`.'
         % PRINT,
@@ -100,7 +127,8 @@ def main():
                     )
                 )
         o.append("")
-    open("data/measurements/README.md", "w").write(txt + "\n".join(o))
+    extra = open(sys.argv[4]).read() if len(sys.argv) > 4 else ""
+    open("data/measurements/README.md", "w").write(txt + "\n".join(o) + "\n" + extra)
 
 
 if __name__ == "__main__":
