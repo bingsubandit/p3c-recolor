@@ -22,6 +22,8 @@ head = head.replace(
     "OUTDIR = sys.argv[1] if len(sys.argv) > 1 else", "OUTDIR = None or"
 )
 ns = {}
+# runs a patched head of our own generator source, not external input
+# sudsy-disable-next-line no-eval
 exec(compile(head, GEN, "exec"), ns)
 parts = []
 for name, slot, V, F, kind in ns["PARTS"]:

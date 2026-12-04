@@ -101,7 +101,9 @@ describe('strip', () => {
       expect(ps.flush_into_infill).toBe('0');
       expect(ps.flush_into_objects).toBe('0');
       expect(ps.flush_into_support).toBe('0');
-      const ms = await zip.file('Metadata/model_settings.config')!.async('string');
+      const ms = await zip
+        .file('Metadata/model_settings.config')!
+        .async('string');
       expect(ms).toContain('key="sparse_infill_density" value="100%"');
     }
   });
