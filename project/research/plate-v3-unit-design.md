@@ -1,6 +1,6 @@
 # Plate v3 unit and recipe design study
 
-**PROVISIONAL. NO DESIGN IS CHOSEN.** This document reports what the study's accept rule gives. The lateral-bleed result is in and is inconclusive (pre-registered; exploratory analysis only, see `project/handoff-2026-12-04.md` section 8); the box-geometry kernel is backlog. The p90 reading of the accept rule is still to be fixed BEFORE any re-score.
+**Status: geometry A' chosen by Maia Dec 4; recipes/accept-rule reading fixed; confirmatory re-score pending.** The lateral-bleed result is in and is inconclusive (pre-registered; exploratory analysis only, see `project/handoff-2026-12-04.md` section 8); the box-geometry kernel is backlog. The results tables below are the study as run and are unchanged. The decision is recorded in the section "Decision of Dec 4" at the end.
 
 ## Question
 
@@ -144,3 +144,13 @@ The `sd` runs give the linearised predictive sd of the held-out colours from Jac
 
 - No design is chosen. Re-score after the lateral-bleed coupon result and a box-geometry kernel.
 - Fix the p90 reading (mean over truths vs per-truth count) before re-scoring.
+
+## Decision of Dec 4
+
+Maia: "Let's do A. Although we want the calibration print to not be too costly, it's worse if it's inaccurate, since that ruins every future real print."
+
+- **Geometry A'**: W reference pins 6 mm, K pins 3 mm, alternating (keeps the alternating-pin rule), 8 units per piece, two unit pieces plus the wedge piece. Reason: the exploratory bleed result (`data/measurements/README.md`, "Lateral-bleed coupon A") shows 3 mm W pins are tinted by their neighbours (1D bias 4.6-6.7 dE00 at 3 mm beside C/M, 12.8 at 1.1 mm, indistinguishable from the 1D value from 6 mm). The box kernel is backlog, so the plate must be 1D-safe.
+- **Piece length**: 8 units x 10.5 mm (GEOM.UW) = 84, 9 pins ending in W pins (5 W x 6 + 4 K x 3 = 42), base margins 2 x 0.6 = 1.2: 127.2 mm, under the 130 mm limit. This equals the stated "115.2 + 4 x 3" (115.2 = 84 + 5 x 6 + 1.2), so the stated arithmetic is right. Generator note: `plate.ts` has one `PINW` (3.0), so unequal W and K pin widths need a generator change.
+- **Recipes: design f minus M95K5 and Y95K5 = 16 recipes** (f = the current plate with C80K20 replaced by Y30W70). Chosen on principle before any scoring: C95K5 and K10W90 stay as dose-floor probes, M80K20 and Y80K20 stay for black optics above 10%. Roof, top and skin observations are all kept (designs b, b', c, d failed the accept rule). Skin-over-W carries a known 1D bias of 2.5-3.5 dE00 (`project/research/lateral-leakage.md`); its fit sigma is decided from that simulation and written down before photos.
+- **Accept-rule reading (fixed from principle)**: criterion (iii-a) is the mean over truths 1-6 of p90, "mean p90(design) <= mean p90(a)"; criteria (i) and (ii) as already written. Rationale: (i) is already a mean, (ii) already handles consistency across truths, a per-truth count threshold was never stated, and one draw's p90 is very noisy (design a's own p90 ranges 5.423 to 14.385). Under this reading f passes all three on the existing data (diff -0.669 vs floor 0.363; 5/6 truths; p90 diff -1.362). Because the reading was fixed after seeing results, f is the best of 6 designs on the same truths, and (f,1) did not converge, f still gets one confirmatory re-score.
+- **Confirmatory re-score protocol (committed before dispatch)**: designs a (as printed), f18 and f16-A'; fresh truth seeds 17-22 plus one misspecified truth (HG g = 0.3); new held-out mixes (none in any design); new scoring seeds; 64k photons. Rule: A' (f16) must be non-inferior to a (mean median not worse than a by more than the mean floor; mean p90 not worse than a), since the 1D sim cannot see the benefit of wider pins. Non-converged fits are reported and counted as failures for that truth, not dropped. One `sim.yml` dispatch on branch `sim/design-v3` (tip 9d1a257), about 21 jobs. Results are scored once and reported as they come out.
