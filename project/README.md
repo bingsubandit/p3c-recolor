@@ -1,10 +1,10 @@
 # project/
 
-Files imported on Dec 3 2026 from the old shared project-files folder, so the repo is self-contained. Start with `handoff-2026-12-03.md`.
+Files imported on Dec 3 2026 from the old shared project-files folder, so the repo is self-contained. Start with `handoff-2026-12-04.md`.
 
 ## Map
 
-- `handoff-2026-12-03.md`: current state and open work.
+- `handoff-2026-12-04.md`: current state and open work (`handoff-2026-12-03.md` is the older one).
 - `community-research.md`, `spoolmix-deep-dive.md`: prior art.
 - `research/`: reports (`*.md`) and their script folders (`*-scripts/`, `joint-fit/`, `flat-surfaces/`).
 - `research/plate-ablation/`: plate v3 information-loss diagnostic logs and `*.diag.ts` scripts (large Jacobian JSONs skipped, regenerable).
