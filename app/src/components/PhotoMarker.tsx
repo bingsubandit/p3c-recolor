@@ -22,6 +22,10 @@ import {
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
 import type { CalPlan } from '../lib/calibration/print';
+import {
+  supportsDisplayP3Canvas,
+  type PhotoColorSpace,
+} from '../lib/calibration/photoDecode';
 import { PhotoIssues } from './PhotoIssues';
 import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
@@ -54,13 +58,20 @@ async function loadShot(file: File, rows: number): Promise<Photo> {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * s);
   canvas.height = Math.round(bmp.height * s);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  // Display P3 canvas where supported, so saturated colours of a P3 photo are not clipped to sRGB
+  const colorSpace: PhotoColorSpace = supportsDisplayP3Canvas()
+    ? 'display-p3'
+    : 'srgb';
+  const ctx = canvas.getContext('2d', {
+    willReadFrequently: true,
+    colorSpace,
+  })!;
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = ctx.getImageData(0, 0, canvas.width, canvas.height, { colorSpace });
   return {
     name: file.name,
-    image: { width: d.width, height: d.height, data: d.data },
+    image: { width: d.width, height: d.height, data: d.data, colorSpace },
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),
   };

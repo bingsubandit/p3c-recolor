@@ -2,6 +2,7 @@
 // row's own black/white reference nubs (two-point; automatic fallbacks) so the numbers are comparable with the light model's white-normalised predictions.
 import { srgbToLinear, type RGB } from '../color';
 import { median } from './stats';
+import { encodedToLinearSrgb, type PhotoColorSpace } from './photoDecode';
 import { STRIP } from '../strip';
 
 export interface ImageLike {
@@ -9,6 +10,8 @@ export interface ImageLike {
   height: number;
   /** RGBA, 8 bit */
   data: ArrayLike<number>;
+  /** colour space of `data` (default sRGB) */
+  colorSpace?: PhotoColorSpace;
 }
 export interface Pt {
   x: number;
@@ -37,6 +40,21 @@ export function samplePatch(
   const y0 = Math.max(0, Math.floor(cy - halfH));
   const y1 = Math.min(img.height - 1, Math.ceil(cy + halfH));
   const ch: number[][] = [[], [], []];
+  if (img.colorSpace && img.colorSpace !== 'srgb') {
+    // convert each pixel to linear sRGB (float, unclamped), then take the median per channel
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = (y * img.width + x) * 4;
+        const l = encodedToLinearSrgb(
+          img.data[i],
+          img.data[i + 1],
+          img.data[i + 2],
+          img.colorSpace,
+        );
+        for (let c = 0; c < 3; c++) ch[c].push(l[c]);
+      }
+    return ch.map((v) => median(v)) as RGB;
+  }
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const i = (y * img.width + x) * 4;
