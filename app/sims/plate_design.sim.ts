@@ -1,5 +1,5 @@
 // Plate v3 unit and recipe design study (project/research/plate-v3-unit-design.md).
-// env DESIGN = a | b | b' | c | d | e' | f, TRUTH = 1..7 (1-6: seeds 11-16; 7: misspecified, g = 0.3), BLACK = physical | patch,
+// env DESIGN = a | b | b' | c | d | e' | f (= f18) | f16 (= f16-A'), RESCORE = 1 for the confirmatory re-score, TRUTH = 1..7 (1-6: seeds 11-16; 7: misspecified, g = 0.3), BLACK = physical | patch,
 // RUN_RUN = fit (default: fit, then score held-out recipes against the truth) | sd (linearised predictive sd of the held-out
 // colours from a pair of 64000-photon Jacobians), SMOKE = 1 for a small end-to-end check.
 // Every result is printed as one `RESULT {json}` line (artifact downloads are blocked here) and also written to $SIM_OUT.
@@ -31,14 +31,18 @@ import {
 } from './plateDesignLib';
 
 // DESIGN names without the prime also work (bp = b', ep = e')
-const DESIGN = (process.env.DESIGN ?? 'a').replace(
-  /^([be])p$/,
-  "$1'",
-) as Design;
+const DESIGN = (process.env.DESIGN ?? 'a')
+  .replace(/^([be])p$/, "$1'")
+  .replace(/^f18$/, 'f') as Design;
 const TRUTH = Number(process.env.TRUTH ?? 1);
 const BLACK = (process.env.BLACK ?? 'physical') as 'physical' | 'patch';
 const RUN_MODE = process.env.RUN ?? 'fit';
 const SMOKE = !!process.env.SMOKE;
+// RESCORE=1: confirmatory re-score (README "Confirmatory re-score"): truth seeds 17-23, new held-out recipes, new
+// scoring seeds, 64000 photons for the simulated observations and the scored predictions.
+const RESCORE = !!process.env.RESCORE;
+const OBS_PHOTONS = RESCORE ? 64000 : 8000;
+const SCORE_PHOTONS = RESCORE ? 64000 : 40000;
 const OUT = process.env.SIM_OUT ?? 'scratch_tmp';
 const emit = (o: object) => {
   const s = `RESULT ${JSON.stringify(o)}`;
@@ -64,18 +68,18 @@ const NU = {
 function setup() {
   if (!DESIGNS.includes(DESIGN)) throw new Error(`bad DESIGN ${DESIGN}`);
   const prior = priorModel();
-  const truth = makeTruth(prior, TRUTH);
+  const truth = makeTruth(prior, TRUTH, RESCORE);
   const plan = designPlan(DESIGN);
   const sim = simulateObs({
     plan,
     truth,
-    photons: SMOKE ? 2000 : 8000,
+    photons: SMOKE ? 2000 : OBS_PHOTONS,
     noise: 0.004,
     nuisance: NU,
-    seed: 100 + TRUTH,
+    seed: (RESCORE ? 200 : 100) + TRUTH,
   });
   const fitObs = sim.obs.filter((o) => keepObs(DESIGN, o));
-  let held = heldOutRecipes();
+  let held = heldOutRecipes(RESCORE);
   if (SMOKE) held = held.filter((_, i) => i % 20 === 0);
   const items = held.flatMap((h) =>
     scoreGeometries(truth, h.recipe).map((g) => ({ ...h, ...g })),
@@ -88,6 +92,7 @@ const tag = () => ({
   truth: TRUTH,
   black: BLACK,
   smoke: SMOKE,
+  rescore: RESCORE,
 });
 const byClass = <T extends { cls: string; kind: string }>(
   items: T[],
@@ -129,11 +134,11 @@ if (RUN_MODE === 'fit')
     const at = (m: ModelV2, it_: (typeof items)[number], seed: number) =>
       linToLab(
         predictObs(m, it_.recipe, it_.geometry, {
-          photons: SMOKE ? 4000 : 40000,
+          photons: SMOKE ? 4000 : SCORE_PHOTONS,
           seed,
         }).value,
       );
-    const seeds = [99, 100];
+    const seeds = RESCORE ? [199, 200] : [99, 100];
     const de = seeds.map((s) =>
       items.map((x) => deltaE00(at(res.model, x, s), at(truth, x, s))),
     );

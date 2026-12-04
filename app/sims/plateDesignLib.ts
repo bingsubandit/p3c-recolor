@@ -27,8 +27,8 @@ import {
   rng,
 } from '../tests/helpers/simObsV3';
 
-export type Design = 'a' | 'b' | "b'" | 'c' | 'd' | "e'" | 'f';
-export const DESIGNS: Design[] = ['a', 'b', "b'", 'c', 'd', "e'", 'f'];
+export type Design = 'a' | 'b' | "b'" | 'c' | 'd' | "e'" | 'f' | 'f16';
+export const DESIGNS: Design[] = ['a', 'b', "b'", 'c', 'd', "e'", 'f', 'f16'];
 
 const C = 1,
   M = 2,
@@ -79,6 +79,11 @@ const currentUnits = (): Recipe[] => cmykwPlan().units.map((u) => u.recipe);
 export function designRecipes(d: Design): Recipe[] {
   if (d === "e'") return E_RECIPES;
   const cur = currentUnits();
+  if (d === 'f16')
+    // f minus M95K5 and Y95K5 (geometry A': 8 units per piece)
+    return designRecipes('f').filter(
+      (r) => !['M95K5', 'Y95K5'].includes(recipeLabel(r)),
+    );
   if (d === 'f')
     return cur.map((r) =>
       recipeLabel(r) === 'C80K20' ? R([Y, 30], [W, 70]) : r,
@@ -91,7 +96,9 @@ export function designPlan(d: Design): PlateV3Plan {
   const base = cmykwPlan();
   const recipes = designRecipes(d);
   const eNew = d === "e'";
-  const perPiece = 9;
+  // f16 is geometry A' (8 units per piece). The 1D observation model does not depend on pin width, so the 6 mm W / 3 mm K
+  // pins of A' are not represented here: pin observations are as the study defined them (one per pin, same kernel).
+  const perPiece = d === 'f16' ? 8 : 9;
   const nPieces = Math.ceil(recipes.length / perPiece);
   const g0 = base.geometry;
   // e': units 10 mm tall, no roof; wall z 5..10 (box z 6..8 as before), flat top at z 10
@@ -158,6 +165,7 @@ export function keepObs(d: Design, o: ObservationV2): boolean {
   switch (d) {
     case 'a':
     case 'f':
+    case 'f16':
       return true;
     case 'b':
       return !(mix && (roof || top));
@@ -183,8 +191,13 @@ export interface BlackTruth {
  * valid range). t = 7 is misspecified: the seed-11 draw with Henyey-Greenstein g = 0.3 in every filament, which the
  * fit (g fixed at 0) cannot represent.
  */
-export function makeTruth(prior: ModelV2, t: number): ModelV2 {
-  const seed = t === 7 ? 11 : 10 + t;
+export function makeTruth(
+  prior: ModelV2,
+  t: number,
+  rescore = false,
+): ModelV2 {
+  // rescore (confirmatory): truths 1-6 are seeds 17-22, truth 7 is misspecified on the new seed 23
+  const seed = rescore ? 16 + t : t === 7 ? 11 : 10 + t;
   const base = drawTruth(prior, seed);
   const r = rng(9000 + seed);
   const trunc = (mean: number, sd: number, lo: number, hi: number) => {
@@ -215,11 +228,14 @@ const key = (r: RecipeRef): string => {
 };
 
 /** Held-out recipes: 200 on a 5 % grid, at most 3 components, none in any design: 120 random, 40 pastels, 40 darks. */
-export function heldOutRecipes(): {
+export function heldOutRecipes(rescore = false): {
   recipe: RecipeRef;
   cls: 'random' | 'pastel' | 'dark';
 }[] {
   const excl = new Set<string>();
+  // confirmatory set: also disjoint from the old held-out set; drawn from a new seed (888)
+  if (rescore)
+    for (const h of heldOutRecipes(false)) excl.add(key(h.recipe));
   for (const d of DESIGNS)
     for (const r of designRecipes(d))
       excl.add(key({ comps: r.slots.map((s) => s - 1), ratios: r.ratios }));
@@ -247,7 +263,7 @@ export function heldOutRecipes(): {
       r.comps.some((c) => c < 3),
   );
   const dark = pool.filter((r) => frac(r, 3) >= 0.25 - 1e-9);
-  const rand = rng(777);
+  const rand = rng(rescore ? 888 : 777);
   const used = new Set<string>();
   const out: { recipe: RecipeRef; cls: 'random' | 'pastel' | 'dark' }[] = [];
   const draw = (
