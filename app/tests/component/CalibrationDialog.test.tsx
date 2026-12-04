@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalibrationDialog } from '../../src/components/CalibrationDialog';
+import { PRESETS } from '../../src/lib/filaments';
+import * as Sets from '../../src/lib/sets';
 import './setup';
 import { blobBytes, captureDownloads } from './helpers';
 
@@ -18,6 +20,22 @@ afterEach(() => {
 });
 
 describe('CalibrationDialog', () => {
+  it('says so when a big set has more mixes than Bambu Studio allows', async () => {
+    const { container } = render(<CalibrationDialog onClose={() => {}} />);
+    expect(screen.queryByTestId('mixed-budget-note')).toBeNull();
+    container.remove();
+    await Sets.saveSet(
+      JSON.parse(JSON.stringify(PRESETS.find((p) => p.id === 'cmykw-extra')!)),
+    );
+    try {
+      render(<CalibrationDialog onClose={() => {}} />);
+      expect(screen.getByTestId('mixed-budget-note').textContent).toBe(
+        'Your set needs more mixed colors than Bambu Studio allows in one print, so this plate tests 24 of 39 mixes.',
+      );
+    } finally {
+      await Sets.resetSetupForTests();
+    }
+  });
   it('describes the one-photo, side-view workflow without a normalization choice', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
