@@ -68,7 +68,7 @@ Finding while fixing it: in the laterally infinite 1D kernel the gap length has 
 
 ## How to rerun
 
-All scripts are Python 3 with numpy (numba is used by `mc3d.py` if present). They carry two absolute paths from the scratch area: `plate.py` reads `/home/claude/fs-app/app/src/assets/model_cone.json`, and `validate.py`/`validate2.py` read `/home/claude/fs-app/app/tests/fixtures/kernel_v2_ref.json` and import `/home/claude/fs-app/tools/kernel_ref.py`. Edit these to your checkout first.
+All scripts are Python 3 with numpy (numba is used by `mc3d.py` if present). They find the repo root from their own location (`Path(__file__).resolve().parents[3]`, override with the env var `REPO_ROOT`) and read `app/src/assets/model_cone.json`, `app/tests/fixtures/kernel_v2_ref.json` and `tools/kernel_ref.py` relative to it, so they run from any checkout.
 
 - `mc3d.py`: the 3D MC (`Geo` painter of boxes, `run`). `plate.py`: the v3 row geometry (`row(P)` with pin width P), the filament sets `normal`, `TK`, `TT`, and the slab references.
 - `validate.py`, `validate2.py`: reproduce `kernel_ref.py` at g=0 (the 0.2397/0.2399 and 0.3608/0.3605 check). `timing.py`: photons per second.

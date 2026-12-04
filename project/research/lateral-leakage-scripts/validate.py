@@ -1,7 +1,10 @@
 import json, sys, time, numpy as np
-sys.path.insert(0, '.')
+import os
+from pathlib import Path
+REPO_ROOT = Path(os.environ.get('REPO_ROOT') or Path(__file__).resolve().parents[3])
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mc3d import Geo, run
-d = json.load(open('/home/claude/fs-app/app/tests/fixtures/kernel_v2_ref.json'))['cases']
+d = json.load(open(REPO_ROOT / 'app/tests/fixtures/kernel_v2_ref.json'))['cases']
 cs = {c['name']: c for c in d}
 for name, core in (('skin_over_K', 1), ('skin_over_W', 0)):
     c = cs[name]; m = c['materials']
