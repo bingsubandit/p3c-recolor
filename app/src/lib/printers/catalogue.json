@@ -1,0 +1,1231 @@
+{
+  "source": {
+    "repo": "https://github.com/bambulab/BambuStudio",
+    "tag": "v02.09.02.62",
+    "commit": "23a33758933e712c6041e1f8f135f7d6b50004aa"
+  },
+  "generator": "tools/build_printer_catalogue.py",
+  "models": [
+    {
+      "id": "bambu-x1-carbon",
+      "name": "Bambu Lab X1 Carbon",
+      "modelId": "BL-P001",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab X1 Carbon 0.2 nozzle",
+          "settingId": "GM002"
+        },
+        "0.4": {
+          "preset": "Bambu Lab X1 Carbon 0.4 nozzle",
+          "settingId": "GM001"
+        },
+        "0.6": {
+          "preset": "Bambu Lab X1 Carbon 0.6 nozzle",
+          "settingId": "GM005"
+        },
+        "0.8": {
+          "preset": "Bambu Lab X1 Carbon 0.8 nozzle",
+          "settingId": "GM004"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [[0, 0, 18, 28]],
+        "extruderPrintableAreas": [],
+        "usableBox": [18, 0, 256, 256],
+        "printableHeight": 250
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": [
+        {
+          "kind": "AMS",
+          "slotsPerUnit": 4,
+          "maxUnits": 4
+        }
+      ],
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X1C",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-x1",
+      "name": "Bambu Lab X1",
+      "modelId": "BL-P002",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab X1 0.2 nozzle",
+          "settingId": "GM008"
+        },
+        "0.4": {
+          "preset": "Bambu Lab X1 0.4 nozzle",
+          "settingId": "GM003"
+        },
+        "0.6": {
+          "preset": "Bambu Lab X1 0.6 nozzle",
+          "settingId": "GM006"
+        },
+        "0.8": {
+          "preset": "Bambu Lab X1 0.8 nozzle",
+          "settingId": "GM007"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [[0, 0, 18, 28]],
+        "extruderPrintableAreas": [],
+        "usableBox": [18, 0, 256, 256],
+        "printableHeight": 250
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": [
+        {
+          "kind": "AMS",
+          "slotsPerUnit": 4,
+          "maxUnits": 4
+        }
+      ],
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X1",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-x1e",
+      "name": "Bambu Lab X1E",
+      "modelId": "C13",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab X1E 0.2 nozzle",
+          "settingId": "GM025"
+        },
+        "0.4": {
+          "preset": "Bambu Lab X1E 0.4 nozzle",
+          "settingId": "GM026"
+        },
+        "0.6": {
+          "preset": "Bambu Lab X1E 0.6 nozzle",
+          "settingId": "GM027"
+        },
+        "0.8": {
+          "preset": "Bambu Lab X1E 0.8 nozzle",
+          "settingId": "GM028"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [[0, 0, 18, 28]],
+        "extruderPrintableAreas": [],
+        "usableBox": [18, 0, 256, 256],
+        "printableHeight": 250
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": [
+        {
+          "kind": "AMS",
+          "slotsPerUnit": 4,
+          "maxUnits": 4
+        }
+      ],
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X1C",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PPS",
+        "PPS-CF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-p1p",
+      "name": "Bambu Lab P1P",
+      "modelId": "C11",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab P1P 0.2 nozzle",
+          "settingId": "GM010"
+        },
+        "0.4": {
+          "preset": "Bambu Lab P1P 0.4 nozzle",
+          "settingId": "GM013"
+        },
+        "0.6": {
+          "preset": "Bambu Lab P1P 0.6 nozzle",
+          "settingId": "GM011"
+        },
+        "0.8": {
+          "preset": "Bambu Lab P1P 0.8 nozzle",
+          "settingId": "GM012"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [[0, 0, 18, 28]],
+        "extruderPrintableAreas": [],
+        "usableBox": [18, 0, 256, 256],
+        "printableHeight": 250
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": [
+        {
+          "kind": "AMS",
+          "slotsPerUnit": 4,
+          "maxUnits": 4
+        }
+      ],
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P1P",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-p1s",
+      "name": "Bambu Lab P1S",
+      "modelId": "C12",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab P1S 0.2 nozzle",
+          "settingId": "GM015"
+        },
+        "0.4": {
+          "preset": "Bambu Lab P1S 0.4 nozzle",
+          "settingId": "GM014"
+        },
+        "0.6": {
+          "preset": "Bambu Lab P1S 0.6 nozzle",
+          "settingId": "GM016"
+        },
+        "0.8": {
+          "preset": "Bambu Lab P1S 0.8 nozzle",
+          "settingId": "GM017"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [[0, 0, 18, 28]],
+        "extruderPrintableAreas": [],
+        "usableBox": [18, 0, 256, 256],
+        "printableHeight": 250
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": [
+        {
+          "kind": "AMS",
+          "slotsPerUnit": 4,
+          "maxUnits": 4
+        }
+      ],
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P1S 0.4 nozzle",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-a1-mini",
+      "name": "Bambu Lab A1 mini",
+      "modelId": "N1",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab A1 mini 0.2 nozzle",
+          "settingId": "GM021"
+        },
+        "0.4": {
+          "preset": "Bambu Lab A1 mini 0.4 nozzle",
+          "settingId": "GM020"
+        },
+        "0.6": {
+          "preset": "Bambu Lab A1 mini 0.6 nozzle",
+          "settingId": "GM022"
+        },
+        "0.8": {
+          "preset": "Bambu Lab A1 mini 0.8 nozzle",
+          "settingId": "GM023"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 180, 180],
+        "size": [180, 180],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 180, 180],
+        "printableHeight": 180
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL A1M",
+      "filamentTypes": [
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-a1",
+      "name": "Bambu Lab A1",
+      "modelId": "N2S",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab A1 0.2 nozzle",
+          "settingId": "GM029"
+        },
+        "0.4": {
+          "preset": "Bambu Lab A1 0.4 nozzle",
+          "settingId": "GM030"
+        },
+        "0.6": {
+          "preset": "Bambu Lab A1 0.6 nozzle",
+          "settingId": "GM031"
+        },
+        "0.8": {
+          "preset": "Bambu Lab A1 0.8 nozzle",
+          "settingId": "GM032"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 256, 256],
+        "printableHeight": 256
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL A1",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-h2d",
+      "name": "Bambu Lab H2D",
+      "modelId": "O1D",
+      "family": "BBL-3DP",
+      "architecture": "dual-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab H2D 0.2 nozzle",
+          "settingId": "GM034"
+        },
+        "0.4": {
+          "preset": "Bambu Lab H2D 0.4 nozzle",
+          "settingId": "GM033"
+        },
+        "0.6": {
+          "preset": "Bambu Lab H2D 0.6 nozzle",
+          "settingId": "GM035"
+        },
+        "0.8": {
+          "preset": "Bambu Lab H2D 0.8 nozzle",
+          "settingId": "GM036"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 350, 320],
+        "size": [350, 320],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [[0, 0, 325, 320], [25, 0, 350, 320]],
+        "usableBox": [25, 0, 325, 320],
+        "printableHeight": 325
+      },
+      "extruderMaxNozzleCount": [1, 1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 2,
+        "max": 2
+      },
+      "swapSlots": [
+        {
+          "kind": "AMS 2 Pro",
+          "slotsPerUnit": 4,
+          "maxUnits": 4
+        },
+        {
+          "kind": "AMS HT",
+          "slotsPerUnit": 1,
+          "maxUnits": 8
+        }
+      ],
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2D",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PPS",
+        "PPS-CF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-h2d-pro",
+      "name": "Bambu Lab H2D Pro",
+      "modelId": "O1E",
+      "family": "BBL-3DP",
+      "architecture": "dual-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab H2D Pro 0.2 nozzle",
+          "settingId": "GM052"
+        },
+        "0.4": {
+          "preset": "Bambu Lab H2D Pro 0.4 nozzle",
+          "settingId": "GM051"
+        },
+        "0.6": {
+          "preset": "Bambu Lab H2D Pro 0.6 nozzle",
+          "settingId": "GM053"
+        },
+        "0.8": {
+          "preset": "Bambu Lab H2D Pro 0.8 nozzle",
+          "settingId": "GM054"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 350, 320],
+        "size": [350, 320],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [[0, 0, 325, 320], [25, 0, 350, 320]],
+        "usableBox": [25, 0, 325, 320],
+        "printableHeight": 325
+      },
+      "extruderMaxNozzleCount": [1, 1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 2,
+        "max": 2
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2DP",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PPS",
+        "PPS-CF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-h2s",
+      "name": "Bambu Lab H2S",
+      "modelId": "O1S",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab H2S 0.2 nozzle",
+          "settingId": "GM038"
+        },
+        "0.4": {
+          "preset": "Bambu Lab H2S 0.4 nozzle",
+          "settingId": "GM037"
+        },
+        "0.6": {
+          "preset": "Bambu Lab H2S 0.6 nozzle",
+          "settingId": "GM039"
+        },
+        "0.8": {
+          "preset": "Bambu Lab H2S 0.8 nozzle",
+          "settingId": "GM040"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 340, 320],
+        "size": [340, 320],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 340, 320],
+        "printableHeight": 340
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2S",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PPS",
+        "PPS-CF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-p2s",
+      "name": "Bambu Lab P2S",
+      "modelId": "N7",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab P2S 0.2 nozzle",
+          "settingId": "GM000"
+        },
+        "0.4": {
+          "preset": "Bambu Lab P2S 0.4 nozzle",
+          "settingId": "GM049"
+        },
+        "0.6": {
+          "preset": "Bambu Lab P2S 0.6 nozzle",
+          "settingId": "GM009"
+        },
+        "0.8": {
+          "preset": "Bambu Lab P2S 0.8 nozzle",
+          "settingId": "GM018"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 256, 256],
+        "printableHeight": 256
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P2S",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-h2c",
+      "name": "Bambu Lab H2C",
+      "modelId": "O1C2",
+      "family": "BBL-3DP",
+      "architecture": "nozzle-rack",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab H2C 0.2 nozzle",
+          "settingId": "GM042"
+        },
+        "0.4": {
+          "preset": "Bambu Lab H2C 0.4 nozzle",
+          "settingId": "GM041"
+        },
+        "0.6": {
+          "preset": "Bambu Lab H2C 0.6 nozzle",
+          "settingId": "GM043"
+        },
+        "0.8": {
+          "preset": "Bambu Lab H2C 0.8 nozzle",
+          "settingId": "GM044"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 330, 320],
+        "size": [330, 320],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [[0, 0, 325, 320], [25, 0, 330, 320]],
+        "usableBox": [25, 0, 325, 320],
+        "printableHeight": 325
+      },
+      "extruderMaxNozzleCount": [1, 6],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": null,
+        "max": 7
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H2C",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PPS",
+        "PPS-CF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-x2d",
+      "name": "Bambu Lab X2D",
+      "modelId": "N6",
+      "family": "BBL-3DP",
+      "architecture": "dual-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab X2D 0.2 nozzle",
+          "settingId": "GM046"
+        },
+        "0.4": {
+          "preset": "Bambu Lab X2D 0.4 nozzle",
+          "settingId": "GM045"
+        },
+        "0.6": {
+          "preset": "Bambu Lab X2D 0.6 nozzle",
+          "settingId": "GM047"
+        },
+        "0.8": {
+          "preset": "Bambu Lab X2D 0.8 nozzle",
+          "settingId": "GM048"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [[0, 0, 256, 256], [20.5, 0, 256, 256]],
+        "usableBox": [20.5, 0, 256, 256],
+        "printableHeight": 261
+      },
+      "extruderMaxNozzleCount": [1, 1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 2,
+        "max": 2
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL X2D 0.4 nozzle",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-a2l",
+      "name": "Bambu Lab A2L",
+      "modelId": "N9",
+      "family": "BBL-3DP",
+      "architecture": "single-nozzle",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab A2L 0.2 nozzle",
+          "settingId": "GM055"
+        },
+        "0.4": {
+          "preset": "Bambu Lab A2L 0.4 nozzle",
+          "settingId": "GM056"
+        },
+        "0.6": {
+          "preset": "Bambu Lab A2L 0.6 nozzle",
+          "settingId": "GM057"
+        },
+        "0.8": {
+          "preset": "Bambu Lab A2L 0.8 nozzle",
+          "settingId": "GM058"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 330, 320],
+        "size": [330, 320],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 330, 320],
+        "printableHeight": 325
+      },
+      "extruderMaxNozzleCount": [1],
+      "handleHotendAsExtruder": false,
+      "hotSlots": {
+        "shipped": 1,
+        "max": 1
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL A2L 0.4 nozzle",
+      "filamentTypes": [
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-h3c",
+      "name": "Bambu Lab H3C",
+      "modelId": "N10",
+      "family": "BBL-3DP",
+      "architecture": "tool-changer",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab H3C 0.2 nozzle",
+          "settingId": "GM061"
+        },
+        "0.4": {
+          "preset": "Bambu Lab H3C 0.4 nozzle",
+          "settingId": "GM060"
+        },
+        "0.6": {
+          "preset": "Bambu Lab H3C 0.6 nozzle",
+          "settingId": "GM062"
+        },
+        "0.8": {
+          "preset": "Bambu Lab H3C 0.8 nozzle",
+          "settingId": "GM063"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 330, 320],
+        "size": [330, 320],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 330, 320],
+        "printableHeight": 325
+      },
+      "extruderMaxNozzleCount": [9],
+      "handleHotendAsExtruder": true,
+      "hotSlots": {
+        "shipped": null,
+        "max": 9
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL H3C",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PPS",
+        "PPS-CF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    },
+    {
+      "id": "bambu-p3c",
+      "name": "Bambu Lab P3C",
+      "modelId": "N11",
+      "family": "BBL-3DP",
+      "architecture": "tool-changer",
+      "nozzleDiameters": ["0.2", "0.4", "0.6", "0.8"],
+      "nozzles": {
+        "0.2": {
+          "preset": "Bambu Lab P3C 0.2 nozzle",
+          "settingId": "GM064"
+        },
+        "0.4": {
+          "preset": "Bambu Lab P3C 0.4 nozzle",
+          "settingId": "GM065"
+        },
+        "0.6": {
+          "preset": "Bambu Lab P3C 0.6 nozzle",
+          "settingId": "GM066"
+        },
+        "0.8": {
+          "preset": "Bambu Lab P3C 0.8 nozzle",
+          "settingId": "GM067"
+        }
+      },
+      "bed": {
+        "bbox": [0, 0, 256, 256],
+        "size": [256, 256],
+        "excludeAreas": [],
+        "extruderPrintableAreas": [],
+        "usableBox": [0, 0, 256, 256],
+        "printableHeight": 260
+      },
+      "extruderMaxNozzleCount": [7],
+      "handleHotendAsExtruder": true,
+      "hotSlots": {
+        "shipped": 5,
+        "max": 7
+      },
+      "swapSlots": null,
+      "defaultFilamentPreset": "Bambu PLA Basic @BBL P3C",
+      "filamentTypes": [
+        "ABS",
+        "ABS-GF",
+        "ASA",
+        "ASA-AERO",
+        "ASA-CF",
+        "BVOH",
+        "EVA",
+        "HIPS",
+        "PA",
+        "PA-CF",
+        "PA-GF",
+        "PA6-CF",
+        "PC",
+        "PCTG",
+        "PE",
+        "PE-CF",
+        "PET-CF",
+        "PETG",
+        "PETG-CF",
+        "PHA",
+        "PLA",
+        "PLA-AERO",
+        "PLA-CF",
+        "PP",
+        "PP-CF",
+        "PP-GF",
+        "PPA-CF",
+        "PPA-GF",
+        "PVA",
+        "TPU",
+        "TPU-AMS"
+      ]
+    }
+  ]
+}
