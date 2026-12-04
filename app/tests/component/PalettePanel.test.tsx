@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PalettePanel,
   deNote,
+  matchPercent,
   type Row,
 } from '../../src/components/PalettePanel';
 import * as C from '../../src/lib/corrections';
@@ -45,17 +46,32 @@ function setup(rows: Row[], selected: number[] = []) {
   return { h, ...r };
 }
 
+describe('matchPercent', () => {
+  it.each([
+    [0, 100],
+    [1.6, 92],
+    [2, 90],
+    [4, 80],
+    [6, 70],
+    [20, 0],
+    [40, 0],
+    [-1, 100],
+  ])('ΔE %s -> %s%%', (de, pct) => expect(matchPercent(de)).toBe(pct));
+});
+
 describe('deNote', () => {
   it.each([
-    [0, 'excellent match'],
-    [2, 'excellent match'],
-    [2.1, 'close match'],
-    [4, 'close match'],
-    [5, 'noticeable difference'],
-    [6, 'noticeable difference'],
-    [6.1, 'out of reach'],
-    [40, 'out of reach'],
-  ])('ΔE %s -> %s', (de, label) => expect(deNote(de).label).toBe(label));
+    [0, '100% match', 'ok'],
+    [2, '90% match', 'ok'],
+    [2.1, '90% match', 'good'],
+    [4, '80% match', 'good'],
+    [5, '75% match', 'warn'],
+    [6, '70% match', 'warn'],
+    [6.1, '70% match', 'bad'],
+    [40, '0% match', 'bad'],
+  ])('ΔE %s -> %s (%s)', (de, label, cls) => {
+    expect(deNote(de)).toEqual({ label, cls });
+  });
 });
 
 describe('PalettePanel', () => {
@@ -71,8 +87,8 @@ describe('PalettePanel', () => {
       row({ id: 3, members: [3], area: 0.0004, recipe: R2, de: 3 }),
     ]);
     expect(screen.getByText('#1 #4')).toBeInTheDocument();
-    expect(screen.getByText(/ΔE 7\.5 · out of reach/)).toBeInTheDocument();
-    expect(screen.getByText(/ΔE 0\.4 · excellent match/)).toBeInTheDocument();
+    expect(screen.getByText(/63% match/)).toBeInTheDocument();
+    expect(screen.getByText(/98% match/)).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('1.2%')).toBeInTheDocument();
     expect(screen.getByText('<0.1%')).toBeInTheDocument();

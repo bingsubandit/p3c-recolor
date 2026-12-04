@@ -23,18 +23,26 @@ export interface Row {
   locked: boolean;
 }
 
+export function matchPercent(de: number): number {
+  return Math.min(100, Math.max(0, Math.round(100 - 5 * de)));
+}
+
 export function deNote(de: number): { label: string; cls: string } {
-  if (de <= 2) return { label: 'excellent match', cls: 'ok' };
-  if (de <= 4) return { label: 'close match', cls: 'good' };
-  if (de <= 6) return { label: 'noticeable difference', cls: 'warn' };
-  return { label: 'out of reach', cls: 'bad' };
+  const label = `${matchPercent(de)}% match`;
+  if (de <= 2) return { label, cls: 'ok' };
+  if (de <= 4) return { label, cls: 'good' };
+  if (de <= 6) return { label, cls: 'warn' };
+  return { label, cls: 'bad' };
 }
 
 function Badge({ de }: { de: number }) {
   const n = deNote(de);
   return (
-    <span className={`badge ${n.cls}`} title={n.label}>
-      ΔE {de.toFixed(1)} · {n.label}
+    <span
+      className={`badge ${n.cls}`}
+      title="How close the printed colour should look to the target. 100% is identical; ΔE is the underlying colour distance."
+    >
+      {n.label} · <small>ΔE {de.toFixed(1)}</small>
     </span>
   );
 }
