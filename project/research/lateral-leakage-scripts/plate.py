@@ -1,8 +1,11 @@
 """Plate v3 row geometry (alternate pins) and filament sets for the lateral-leakage study."""
 import json, numpy as np
+import os
+from pathlib import Path
+REPO_ROOT = Path(os.environ.get('REPO_ROOT') or Path(__file__).resolve().parents[3])
 from mc3d import Geo
 
-CONE = json.load(open('/home/claude/fs-app/app/src/assets/model_cone.json'))
+CONE = json.load(open(REPO_ROOT / 'app/src/assets/model_cone.json'))
 UW, UD, SKIN, WALL, SHELL = 10.5, 8.0, 0.42, 1.26, 1.0
 AIR, GAP, KM, WM, RM = 0, 1, 2, 3, 4
 IDX = {'C': 0, 'M': 1, 'Y': 2, 'K': 3, 'W': 4}
