@@ -15,4 +15,4 @@ W block 15 | C unit 6 | W pin 1.1 | C unit | W pin 3 | C unit | W pin 6 | C unit
 Live Photo and filters off, RAW/ProRAW if possible, white paper under and in frame. One straight-on wall photo (camera level, piece fills the frame width), one overhead shot (flat tops). Same light for both; even light, no strong left-right falloff. Write down which black was in slot 4.
 
 ## Predictions
-`project/test-prints/lateral-leakage/predictions.md` / `.json`. WARNING: these were computed for the earlier geometry (pieces A1/A2/B/C, 13 mm tall, 20 mm blocks, 10.5 mm units over K|W cores). They do not cover this 7 mm solid coupon (windows list for it: `scripts/windows.json`, ids `A|...`, 68 windows). Regenerate with `scripts/predict_3d.py` and commit BEFORE any photo is looked at.
+`project/test-prints/lateral-leakage/predictions.md` / `.json`: pre-registered 2026-12-04 for this geometry (68 windows: 40 on A, 28 on optional piece C), with the pass/fail table. The older geometry is in `predictions-superseded.*`.

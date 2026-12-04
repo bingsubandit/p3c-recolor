@@ -1,91 +1,64 @@
-# Lateral-leakage test print: legend
+# Lateral-leakage test print: legend (current coupon)
 
-Files (Bambu Studio 2.9.2, P3C; generator `project/calibration/generators/lateral_coupon_make.py`, layout `lateral_coupon_layout.py`, preview `preview.png`):
-- `P3C lateral leakage coupon (A1 A2 B).3mf`: pieces A1, A2, B on one bed. **Slots: 1 C, 2 M, 3 Y, 4 Overture opaque K, 5 Bambu W.**
-- `P3C lateral leakage coupon C (translucent black, slot 4 swapped).3mf`: optional piece C. **Swap SUNLU Transparent Mist Black into slot 4** (the printer has 5 heads); everything else as above. Print it later, separately.
+The earlier four-piece geometry (A1, A2, B, C with skin over K|W cores, 13 mm tall) is superseded: its legend is `legend-superseded.md`, its predictions `predictions-superseded.md/json`.
 
-Study: `project/research/lateral-leakage.md`. Pre-registered predictions: `predictions.md` / `predictions.json` (written before any photo).
+Files (Bambu Studio 2.9.2, P3C; generator `project/calibration/generators/lateral_coupon_make.py`, layout `lateral_coupon_layout.py`, print instructions `print-A/PRINT-INSTRUCTIONS.md`, preview `preview.png` may show the old geometry):
+- `P3C lateral leakage coupon A.3mf` (also in `print-A/`): coupon A, one piece. **Slots: 1 C (Snapmaker CMYK PLA), 2 M, 3 Y, 4 Overture opaque K, 5 Bambu White.**
+- `P3C lateral leakage coupon C (translucent black, slot 4 swapped).3mf`: optional piece C. **Swap SUNLU Transparent Mist Black into slot 4**; print separately, later.
+
+Study: `project/research/lateral-leakage.md`. Pre-registered predictions and the pass/fail table: `predictions.md` / `predictions.json` (written before any photo).
 
 ## What it tests
 
-1. **White pins read darker than a wide white block** depending on width and neighbour: W pins 1.1, 3, 6, 12 mm between C units (A1), 3 mm between M units and between Y units (A2); the 20 mm W block is the infinite-white reference. The red channel beside cyan is the headline number (pin/block red ratio).
-2. **Black pins are fine at any width:** K 3 mm pins (A1 between C, A2 between M and Y, B) read like the 20 mm K block.
-3. **Vertical coupling:** piece B: a 0.42 mm W skin (and a C skin) over a K core and over a W core, side by side as in v3 (z 1-5, K half left), next to the W and K blocks. Skin windows z 2-4.
-4. **Piece C (optional):** translucent black TK pins of 3 and 12 mm between W units, a TK 3 mm pin beside C, between C and M, between M and Y, and a 20 mm TK block. The base and K halves are TK too (slot 4).
+Does light leaking sideways between neighbouring features change a narrow feature's colour enough that the 1D (laterally infinite) kernel is wrong, so that the box kernel is needed? Every feature is solid single filament (no skin, no core, no cavity), 8 mm deep, 6 mm vertical wall (z 1-7), flat top at z 7, on a 1 mm K base; the whole piece is 7 mm high.
 
-Every feature has the v3 outer profile (flush wall z 1-9, 45 degree roof z 9-13, flat top y 4-8; the whole print is 13 mm high, base 1 mm), 8 mm deep, pins and fronts flush. Pins and blocks are solid; units are 3-wall towers over K|W cores. Windows: low z 2-4, mid z 6-8, top = flat top y 4.8-7.2; unit wall x 2-8.5 of the unit, skin windows 0.5 mm from the unit edge and 1.0 mm from the K|W seam.
+1. W pins of 1.1, 3, 6 and 12 mm between C units (width dependence), a W pin of 3 mm between M units and between Y units (neighbour dependence). The 15 mm W block is the wide-white reference.
+2. A K pin of 3 mm between C and M units: opaque black should read like the 15 mm K block (control).
+3. Units are 6 mm solid blocks read at their centre. Windows: wall = z 2-6 on the front face, top = y 2.8-5.2 of the flat top; pins have a 0.5 mm inset from each edge (0.15 mm for the 1.1 mm pin); 12 mm pin also has a centre 3 mm window (control, predicted at the W block value).
 
-## Layout (bed 256 x 256 mm, origin front-left)
+## Layout of piece A (bed 256 x 256 mm, base 116.3 x 20 mm, x 69.85-186.15, y 8-28; features start y 14; 19 parts including the base)
 
-### Piece A1 (129.3 x 20.0 mm base, x 63.35-192.65, y 8-28; features start y 14)
-
-| # | Feature | Slot | x range (bed mm) | Tests |
+| # | Feature | Slot | x range (bed mm) | Width (mm) |
 |---|---|---|---|---|
-| 1 | W block | 5 | 63.95-83.95 | reference: 20 mm solid block, read at its centre 6 mm |
-| 2 | C unit 1 | 1 | 83.95-94.45 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 3 | W pin 1.1 [C|C] | 5 | 94.45-95.55 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 4 | C unit 2 | 1 | 95.55-106.05 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 5 | W pin 3 [C|C] | 5 | 106.05-109.05 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 6 | C unit 3 | 1 | 109.05-119.55 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 7 | W pin 6 [C|C] | 5 | 119.55-125.55 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 8 | C unit 4 | 1 | 125.55-136.05 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 9 | W pin 12 [C|C] | 5 | 136.05-148.05 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 10 | C unit 5 | 1 | 148.05-158.55 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 11 | K pin 3 [C|C] | 4 (opaque K) | 158.55-161.55 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 12 | C unit 6 | 1 | 161.55-172.05 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 13 | K block | 4 (opaque K) | 172.05-192.05 | reference: 20 mm solid block, read at its centre 6 mm |
+| 1 | W block | 5 (White) | 70.45-85.45 | 15 |
+| 2 | C unit 1 | 1 (Cyan) | 85.45-91.45 | 6 |
+| 3 | W pin 1.1 [C\|C] | 5 (White) | 91.45-92.55 | 1.1 |
+| 4 | C unit 2 | 1 (Cyan) | 92.55-98.55 | 6 |
+| 5 | W pin 3 [C\|C] | 5 (White) | 98.55-101.55 | 3 |
+| 6 | C unit 3 | 1 (Cyan) | 101.55-107.55 | 6 |
+| 7 | W pin 6 [C\|C] | 5 (White) | 107.55-113.55 | 6 |
+| 8 | C unit 4 | 1 (Cyan) | 113.55-119.55 | 6 |
+| 9 | W pin 12 [C\|C] | 5 (White) | 119.55-131.55 | 12 |
+| 10 | C unit 5 | 1 (Cyan) | 131.55-137.55 | 6 |
+| 11 | K pin 3 [C\|M] | 4 (opaque K) | 137.55-140.55 | 3 |
+| 12 | M unit 1 | 2 (Magenta) | 140.55-146.55 | 6 |
+| 13 | W pin 3 [M\|M] | 5 (White) | 146.55-149.55 | 3 |
+| 14 | M unit 2 | 2 (Magenta) | 149.55-155.55 | 6 |
+| 15 | Y unit 1 | 3 (Yellow) | 155.55-161.55 | 6 |
+| 16 | W pin 3 [Y\|Y] | 5 (White) | 161.55-164.55 | 3 |
+| 17 | Y unit 2 | 3 (Yellow) | 164.55-170.55 | 6 |
+| 18 | K block | 4 (opaque K) | 170.55-185.55 | 15 |
 
-### Piece A2 (92.2 x 20.0 mm base, x 81.90-174.10, y 36-56; features start y 42)
+## Layout of optional piece C (base 91.2 x 20 mm, centred on the bed)
 
-| # | Feature | Slot | x range (bed mm) | Tests |
+Translucent black pins (3 and 12 mm) between W units, beside C, between C and M, between M and Y; 15 mm TK block. Predictions for its 28 windows are in `predictions.md`.
+
+| # | Feature | Slot | x range (bed mm) | Width (mm) |
 |---|---|---|---|---|
-| 1 | W block | 5 | 82.50-102.50 | reference: 20 mm solid block, read at its centre 6 mm |
-| 2 | M unit 1 | 2 | 102.50-113.00 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 3 | W pin 3 [M|M] | 5 | 113.00-116.00 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 4 | M unit 2 | 2 | 116.00-126.50 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 5 | K pin 3 [M|Y] | 4 (opaque K) | 126.50-129.50 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 6 | Y unit 1 | 3 | 129.50-140.00 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 7 | W pin 3 [Y|Y] | 5 | 140.00-143.00 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 8 | Y unit 2 | 3 | 143.00-153.50 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 9 | K block | 4 (opaque K) | 153.50-173.50 | reference: 20 mm solid block, read at its centre 6 mm |
-
-### Piece B (65.2 x 20.0 mm base, x 95.40-160.60, y 64-84; features start y 70)
-
-| # | Feature | Slot | x range (bed mm) | Tests |
-|---|---|---|---|---|
-| 1 | W block | 5 | 96.00-116.00 | reference: 20 mm solid block, read at its centre 6 mm |
-| 2 | K pin 3 [W|W] | 4 (opaque K) | 116.00-119.00 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 3 | W unit 1 | 5 | 119.00-129.50 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 4 | C unit 1 | 1 | 129.50-140.00 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 5 | K block | 4 (opaque K) | 140.00-160.00 | reference: 20 mm solid block, read at its centre 6 mm |
-
-### Piece C (128.2 x 20.0 mm base, x 63.90-192.10, y 8-28; features start y 14)
-
-| # | Feature | Slot | x range (bed mm) | Tests |
-|---|---|---|---|---|
-| 1 | W block | 5 | 64.50-84.50 | reference: 20 mm solid block, read at its centre 6 mm |
-| 2 | W unit 1 | 5 | 84.50-95.00 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 3 | TK pin 3 [W|W] | 4 (TK) | 95.00-98.00 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 4 | W unit 2 | 5 | 98.00-108.50 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 5 | TK pin 12 [W|W] | 4 (TK) | 108.50-120.50 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 6 | W unit 3 | 5 | 120.50-131.00 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 7 | TK pin 3 [W|C] | 4 (TK) | 131.00-134.00 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 8 | C unit 1 | 1 | 134.00-144.50 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 9 | TK pin 3 [C|M] | 4 (TK) | 144.50-147.50 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 10 | M unit 1 | 2 | 147.50-158.00 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 11 | TK pin 3 [M|Y] | 4 (TK) | 158.00-161.00 | solid pin, v3 outer profile; window inset 0.5 mm (0.15 mm for 1.1 mm) |
-| 12 | Y unit 1 | 3 | 161.00-171.50 | v3 probe unit: skin over K|W cores (K half left), wall, flat top |
-| 13 | TK block | 4 (TK) | 171.50-191.50 | reference: 20 mm solid block, read at its centre 6 mm |
-
-Piece sizes (base): A1 129.3 x 20, A2 92.2 x 20, B 65.2 x 20, C 128.2 x 20 mm (all at most 130). Pieces at y 8, 36, 64 (file 1). Prime tower at x 98, y 120. Spec change from the brief: A needed two pieces (A1 + A2) because C, M and Y series do not fit 130 mm; a 3 mm K divider separates the M and Y units in A2 and a K 3 mm pin separates the W block from the W unit in B (so the two whites can be told apart); piece C also carries the C|M|Y trio with TK 3 mm pins so that slots 1-3 are used (no unused filament entries). Height is the v3 profile (13 mm from the bed, 12 above the base) rather than 10 mm, to match the study's geometry exactly.
+| 1 | W block | 5 (White) | 83.00-98.00 | 15 |
+| 2 | W unit 1 | 5 (White) | 98.00-104.00 | 6 |
+| 3 | TK pin 3 [W\|W] | 4 (TK, swapped) | 104.00-107.00 | 3 |
+| 4 | W unit 2 | 5 (White) | 107.00-113.00 | 6 |
+| 5 | TK pin 12 [W\|W] | 4 (TK, swapped) | 113.00-125.00 | 12 |
+| 6 | W unit 3 | 5 (White) | 125.00-131.00 | 6 |
+| 7 | TK pin 3 [W\|C] | 4 (TK, swapped) | 131.00-134.00 | 3 |
+| 8 | C unit 1 | 1 (Cyan) | 134.00-140.00 | 6 |
+| 9 | TK pin 3 [C\|M] | 4 (TK, swapped) | 140.00-143.00 | 3 |
+| 10 | M unit 1 | 2 (Magenta) | 143.00-149.00 | 6 |
+| 11 | TK pin 3 [M\|Y] | 4 (TK, swapped) | 149.00-152.00 | 3 |
+| 12 | Y unit 1 | 3 (Yellow) | 152.00-158.00 | 6 |
+| 13 | TK block | 4 (TK, swapped) | 158.00-173.00 | 15 |
 
 ## Photos
 
-- Each piece on its own, white paper under it and in frame, Live Photo and filters off, RAW/ProRAW if possible.
-- **Straight-on wall photo** (camera level with the wall, perpendicular, the piece filling the frame width), then an **overhead shot** (flat tops and base), both with white paper in frame.
-- Same lighting and exposure for all pieces if you can; the pin/W-block ratio cancels exposure but not gradients, so keep the light even.
-- Say which black was in slot 4.
-
-## Print notes
-
-Estimated (not sliced: no Bambu Studio here): file 1 about 34 g of filament (K 17 g, W 12 g, C 3 g, M 0.9 g, Y 0.9 g) plus prime tower, roughly 2-3 h; file 2 about 15 g plus tower, roughly 1.5-2 h. Slice and check in Bambu Studio before printing (`tools/check_3mf.py` prints OK, no warnings, on both files).
+White paper under the piece and in frame, Live Photo and filters off, RAW/ProRAW if possible. One straight-on wall photo (camera level, perpendicular, piece fills the frame width) and one overhead shot (flat tops), same light, no strong left-right falloff. Say which black was in slot 4. Readings are normalised to the W block of the same photo (rule in `predictions.md`).

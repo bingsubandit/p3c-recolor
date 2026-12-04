@@ -1,3 +1,5 @@
+> **SUPERSEDED (old geometry A1/A2/B/C, 13 mm tall, skin over K|W cores). Kept unchanged below for the record; do not use it for the current coupon. Current: `predictions.md`.**
+
 # Lateral-leakage test print: pre-registered predictions
 
 - **Commit:** `ca7e0e9` (predictions and coupon files are in the commit that adds this file; the model/scripts state they were computed from is this commit's parent tree plus the files listed here).
