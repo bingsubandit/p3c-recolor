@@ -16,10 +16,16 @@ import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
+import { ExportBlockedError } from './lib/materials';
 import { trustState } from './lib/trust';
+import {
+  calibratedElsewhere,
+  printerShortName,
+  setNotes,
+} from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import * as Sets from './lib/sets';
-import { P3C_ID } from './lib/printers';
+import { P3C_ID, printerComparable, printerKey } from './lib/printers';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
@@ -152,11 +158,20 @@ export default function App() {
   // ?debug shows the controls hidden from the normal UI (model-limit workarounds); their values stay
   // at the defaults otherwise
   const debug = isDebug();
+  // printer the calibrations were made on, when it is not this one (older calibrations count as P3C)
+  const calibratedOn = printerComparable(printer)
+    ? calibratedElsewhere(Sets.calibrationStatus(), printerKey(printer))
+    : undefined;
+  const notes = useMemo(
+    () => setNotes(fset, { calibratedOn }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fset, calibratedOn],
+  );
   const trust = useMemo(
     () =>
       trustState(Sets.calibrationStatus(), {
-        otherPrinter:
-          !printer.template && !!printer.modelId && printer.modelId !== P3C_ID,
+        otherPrinter: !!calibratedOn,
+        calibratedOn: calibratedOn && printerShortName(calibratedOn),
         // an edited set is never reported as calibrated unless it was fitted as a whole
         edited:
           !fset.builtin &&
@@ -166,7 +181,7 @@ export default function App() {
           })(),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fset, calActive, tableEpoch, printer],
+    [fset, calActive, tableEpoch, printer, calibratedOn],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
   // narrow screens show one of the two side columns at a time
@@ -578,7 +593,9 @@ export default function App() {
       setError(
         er.code === 'declined'
           ? 'Export cancelled.'
-          : `Export failed: ${er.message ?? String(e)}`,
+          : e instanceof ExportBlockedError
+            ? e.message
+            : `Export failed: ${er.message ?? String(e)}`,
       );
     }
   };
@@ -592,7 +609,7 @@ export default function App() {
         </span>
         {usingStub && <span className="stubnote">stub 3mf I/O</span>}
         <span className="spacer" />
-        <TrustChip trust={trust} />
+        <TrustChip trust={trust} notes={notes} />
         {model && (
           <div className="exportbar">
             <button

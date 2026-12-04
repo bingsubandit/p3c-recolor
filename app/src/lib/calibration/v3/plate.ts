@@ -11,7 +11,8 @@ import {
   table,
   type Roles,
 } from '../../optimizer';
-import { getActivePrinter } from '../../printers';
+import { getActiveFilamentSet, getActivePrinter } from '../../printers';
+import { recipeSameMaterial } from '../../materials';
 import { MAX_MIXED_SLOTS } from '../../printers/slots';
 import { getActiveBed } from '../../printers';
 import type { Box } from '../../printers/catalogue';
@@ -43,7 +44,12 @@ import type {
   WedgeGroup,
 } from './types';
 
+/** Plain wording when the set leaves nothing to calibrate (a single filament, or no mix that can be printed). */
+export const NO_MIX_MESSAGE =
+  'Add at least a second filament to calibrate mixes.';
+
 /** Constants of the generator, in mm. */
+
 export const GEOM = {
   UW: 10.5,
   UD: 8,
@@ -362,6 +368,9 @@ export function planCalibrationV3(
     throw new Error('Calibration needs at least one usable filament');
   const roles = opts.roles ?? getRoles();
   const sel = selectRecipes(av, roles);
+  // a mix across materials is never baked, so it is not printed are not printed
+  const setFs = getActiveFilamentSet()?.filaments;
+  sel.recipes = sel.recipes.filter((r) => recipeSameMaterial(setFs, r.slots));
   const printer = getActivePrinter();
   const bed = getActiveBed();
   const bedX = opts.bedX ?? bed.size[0];
@@ -403,8 +412,7 @@ export function planCalibrationV3(
   const room = perPiece;
   const total = opts.units ?? Infinity;
   const maxOthers = Math.min(others.length, MAX_ROW_PIECES * room, total);
-  if (!others.length)
-    throw new Error('Calibration needs at least one usable recipe');
+  if (!others.length) throw new Error(NO_MIX_MESSAGE);
   const dealt = others.slice(0, maxOthers);
   const nPieces = Math.max(
     1,
@@ -415,8 +423,7 @@ export function planCalibrationV3(
   for (let p = 0; p < nPieces; p++)
     rows.push(dealt.slice(p * chunk, (p + 1) * chunk));
   const kept = rows.flat();
-  if (!kept.length)
-    throw new Error('Calibration needs at least one usable recipe');
+  if (!kept.length) throw new Error(NO_MIX_MESSAGE);
 
   const origin = frameOrigin(bed.usable);
 

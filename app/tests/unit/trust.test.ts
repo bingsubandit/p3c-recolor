@@ -86,4 +86,16 @@ describe('trustState', () => {
       'estimate',
     );
   });
+
+  it('names the printer the calibration was made on when it is not a P3C', () => {
+    const t = trustState([f(1, true, '2026-12-01')], {
+      otherPrinter: true,
+      calibratedOn: 'X1 Carbon',
+    });
+    expect(t.label).toBe('Calibrated on a X1 Carbon, not on this printer');
+    // no mismatch: calibrated for this printer, whichever printer that is
+    expect(trustState([f(1, true, '2026-12-01')]).label).toContain(
+      'Calibrated for this printer and these filaments',
+    );
+  });
 });

@@ -41,6 +41,12 @@ import {
   PHOTO_PROTOCOL,
   blackSlotReminder,
 } from '../lib/calibration/photoText';
+import {
+  calibratedElsewhere,
+  setNotes,
+  SINGLE_FILAMENT_MESSAGE,
+} from '../lib/setNotes';
+import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
 import { PhotoMarker } from './PhotoMarker';
 import {
@@ -67,7 +73,7 @@ import {
   updateRoofWeight,
 } from '../lib/calibration/store';
 
-export function CalibrationDialog({
+function CalibrationDialogInner({
   onClose,
   swatch,
 }: {
@@ -113,6 +119,12 @@ export function CalibrationDialog({
         : plans.full;
   const rowLens = plan.rowLens;
   const reminder = blackSlotReminder(Sets.activeSet());
+  // plain notes about the set; the low-contrast text has its own paragraph below
+  const notes = setNotes(Sets.activeSet(), {
+    calibratedOn: printerComparable(Sets.activePrinter())
+      ? calibratedElsewhere(statuses, printerKey(Sets.activePrinter()))
+      : undefined,
+  }).filter((n) => n.id !== 'paper');
   const needsPaper = REQUIRE_PAPER_WHEN_LOW_CONTRAST
     ? setNeedsPaper(Sets.activeSet())
     : false;
@@ -407,6 +419,19 @@ export function CalibrationDialog({
           <p className="note bad" data-testid="low-contrast-note">
             {LOW_CONTRAST_MESSAGE}
           </p>
+        )}
+        {notes.length > 0 && (
+          <div data-testid="set-notes">
+            {notes.map((n) => (
+              <p
+                key={n.id}
+                className={n.bad ? 'note bad' : 'note'}
+                data-testid={`set-note-${n.id}`}
+              >
+                {n.text}
+              </p>
+            ))}
+          </div>
         )}
         {reminder.text && (
           <p
@@ -797,4 +822,34 @@ export function CalibrationDialog({
       </div>
     </div>
   );
+}
+
+/** The dialog; a set of one filament has no mixes to calibrate, so it only says so. */
+export function CalibrationDialog(props: {
+  onClose: () => void;
+  swatch?: SwatchPlan | null;
+}) {
+  useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  if (Sets.activeSet().filaments.length < 2)
+    return (
+      <div className="overlay" onClick={props.onClose}>
+        <div
+          className="dialog cal"
+          role="dialog"
+          aria-label="Calibrate"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="dhead">
+            <h3>First-time calibration</h3>
+            <button className="ghost small" onClick={props.onClose}>
+              Close
+            </button>
+          </div>
+          <p className="note bad" data-testid="set-note-single">
+            {SINGLE_FILAMENT_MESSAGE}
+          </p>
+        </div>
+      </div>
+    );
+  return <CalibrationDialogInner {...props} />;
 }

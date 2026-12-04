@@ -20,6 +20,7 @@ import {
 } from './lightmodel/model';
 import { filamentOpaque } from './lightmodel/v2/opacity';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
+import { materialOf, sameMaterial } from './materials';
 import {
   defaultTable,
   type Roles,
@@ -150,15 +151,50 @@ export function setRoles(set: FilamentSet): Roles {
   return { dark, ...(wi >= 0 ? { white: set.filaments[wi].slot } : {}) };
 }
 
-/** Short unique labels: first letters of the name, disambiguated. */
+/** First word of a filament name, letters and digits only. */
+const firstWord = (f: SetFilament) =>
+  f.name
+    .replace(/[^A-Za-z0-9 ]/g, '')
+    .trim()
+    .split(/\s+/)[0] ?? '';
+
+/**
+ * Short unique labels, readable at a glance: the explicit abbreviation if the filament has one, else the
+ * initial of its name (K for black, the usual CMYK letter). When initials collide (two blues, a clear
+ * next to a cyan) the colliding filaments get the shortest name prefix that tells them apart (Bl, Br; Cl),
+ * and only identical names fall back to a number.
+ */
 export function abbreviations(fs: readonly SetFilament[]): string[] {
-  const used = new Set<string>();
-  return fs.map((f, i) => {
-    let a = f.abbr?.trim();
-    if (!a) {
-      const letters = f.name.replace(/[^A-Za-z0-9 ]/g, '').trim();
-      a = (letters.split(/\s+/)[0]?.[0] ?? String(i + 1)).toUpperCase();
+  const base = fs.map((f, i) => {
+    const a = f.abbr?.trim();
+    if (a) return a;
+    if (/\bblack\b/i.test(f.name)) return 'K';
+    return (firstWord(f)[0] ?? String(i + 1)).toUpperCase();
+  });
+  const auto = fs.map((f) => !f.abbr?.trim() && firstWord(f).length > 1);
+  const out = [...base];
+  const clash = (i: number) =>
+    base.some((b, j) => j !== i && b.toLowerCase() === base[i].toLowerCase());
+  const group = fs.map((_, i) => i).filter((i) => auto[i] && clash(i));
+  if (group.length) {
+    const fixed = new Set(
+      base.filter((_, i) => !group.includes(i)).map((b) => b.toLowerCase()),
+    );
+    const longest = Math.max(...group.map((i) => firstWord(fs[i]).length));
+    for (let len = 2; len <= longest; len++) {
+      const labels = group.map((i) => {
+        const w = firstWord(fs[i]);
+        return w[0].toUpperCase() + w.slice(1, len).toLowerCase();
+      });
+      const low = labels.map((l) => l.toLowerCase());
+      if (new Set(low).size === low.length && !low.some((l) => fixed.has(l))) {
+        group.forEach((i, k) => (out[i] = labels[k]));
+        break;
+      }
     }
+  }
+  const used = new Set<string>();
+  return out.map((a) => {
     let u = a,
       k = 2;
     while (used.has(u)) u = a + k++;
@@ -430,10 +466,16 @@ export function photonsFor(
 }
 export { defaultPhotons };
 
-export const recipePlanFor = (
+export function recipePlanFor(
   set: FilamentSet,
   maxComponents = MAX_COMPONENTS,
-): RecipePlan => planRecipes(set.filaments.length, maxComponents);
+): RecipePlan {
+  const plan = planRecipes(set.filaments.length, maxComponents);
+  // a recipe only combines filaments of the same material (materials.ts); all-PLA sets are untouched
+  if (new Set(set.filaments.map(materialOf)).size < 2) return plan;
+  const specs = plan.specs.filter((s) => sameMaterial(set.filaments, s.comps));
+  return { ...plan, specs, count: specs.length };
+}
 
 /**
  * Instant stand-in table: linear mixing of the hex colors (no light transport), same recipe grid.

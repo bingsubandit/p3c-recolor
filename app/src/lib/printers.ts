@@ -4,6 +4,7 @@
 // their own printer/preset in Bambu Studio and we reuse its settings and identity files.
 import JSZip from 'jszip';
 import type { FilamentSet } from './filaments';
+import { PRINTER_CATALOGUE } from './printers/catalogue';
 import { bedOf, type BedParams } from './printers/bed';
 import { modelTemplateFile } from './printers/templates';
 import p3cSettings from '../assets/p3c_project_settings.json';
@@ -48,6 +49,36 @@ export interface PrinterProfile {
 /** The exporter writes up to 3 components per mixed slot; the catalogue has no per-model limit. */
 export const MAX_MIX_COMPONENTS = 3;
 export const P3C_ID = 'bambu-p3c';
+/**
+ * Catalogue model id of an uploaded template, from its printer_model (model name) or printer_settings_id
+ * (a nozzle preset name or Bambu setting id); undefined when it matches no catalogue model.
+ */
+export function catalogueIdOfTemplate(settings: Settings): string | undefined {
+  const model = str(settings.printer_model);
+  const preset = str(settings.printer_settings_id);
+  return PRINTER_CATALOGUE.models.find(
+    (m) =>
+      (model !== undefined && m.name === model) ||
+      (preset !== undefined &&
+        Object.values(m.nozzles).some(
+          (n) => n.preset === preset || n.settingId === preset,
+        )),
+  )?.id;
+}
+
+/**
+ * Identity of the machine a profile stands for, kept with every saved calibration: the catalogue model id
+ * (also for an uploaded template that matches a catalogue model), else `custom:<profile id>`. Absent on an
+ * old calibration = P3C.
+ */
+export const printerKey = (p: PrinterProfile): string =>
+  p.modelId ??
+  (p.template ? catalogueIdOfTemplate(p.template.settings) : undefined) ??
+  (p.template ? `custom:${p.id}` : p.id);
+
+/** False for an uploaded template that matches no catalogue model: nothing can be said about printer mismatch. */
+export const printerComparable = (p: PrinterProfile): boolean =>
+  !printerKey(p).startsWith('custom:');
 export const P3C_PROFILE: PrinterProfile = {
   id: P3C_ID,
   name: 'Bambu Lab P3C',

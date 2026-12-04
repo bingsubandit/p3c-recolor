@@ -5,6 +5,7 @@ import { KEYS, ls } from '../state/storage';
 import { builtinModel, BUILTIN_SET, type SetFilament } from '../filaments';
 import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
+import { P3C_ID } from '../printers';
 import type { Model } from '../lightmodel/model';
 import type {
   BlackModel,
@@ -31,6 +32,8 @@ export interface FamilyRecord {
   base?: RGB;
   fittedAt: string;
   source: OpticsSource;
+  /** printer the fit was made on (its catalogue model id); absent = P3C (every older entry) */
+  printer?: string;
 }
 
 export interface LibraryEntry {
@@ -46,6 +49,8 @@ export interface LibraryEntry {
   /** ISO date of the fit (the shipped model: 'built-in') */
   fittedAt: string;
   source: OpticsSource;
+  /** printer the fit was made on (catalogue model id); absent = P3C, the only printer before this field existed */
+  printer?: string;
   /** family of the fields above; absent = 'v1' (every entry written before v2) */
   family?: Family;
   /** v2 only: Henyey-Greenstein asymmetry */
@@ -146,6 +151,9 @@ export function upgradeLibrary(j: Library): Library {
   };
 }
 
+/** Printer a stored entry was fitted on: its own id, or the P3C for an entry from before the field. */
+export const entryPrinter = (e: LibraryEntry): string => e.printer ?? P3C_ID;
+
 export const sharedV1 = (lib: Library): SharedTerms | undefined =>
   lib.sharedByFamily?.v1 ?? lib.shared;
 export const sharedV2 = (lib: Library): SharedTermsV2 | undefined =>
@@ -198,7 +206,7 @@ export function inFamily(
   if ((e.family ?? 'v1') === family) return e;
   const o = e.other;
   if (!o || (o.family ?? 'v1') !== family) return undefined;
-  const { other: _drop, g: _g, ...head } = e;
+  const { other: _drop, g: _g, printer: _p, ...head } = e;
   return { ...head, ...o, family };
 }
 
@@ -240,6 +248,8 @@ export interface Putting {
   base?: RGB;
   fittedAt: string;
   source: OpticsSource;
+  /** printer the fit was made on (catalogue model id); default: not recorded (= P3C) */
+  printer?: string;
   /** family of the fit (default 'v1') */
   family?: Family;
   /** v2: Henyey-Greenstein asymmetry */
@@ -284,6 +294,7 @@ export function putOptics(
     ...(p.base ? { base: [...p.base] as RGB } : {}),
     fittedAt: p.fittedAt,
     source: p.source,
+    ...(p.printer ? { printer: p.printer } : {}),
     ...(fam === 'v2' ? { family: 'v2' as const } : {}),
     ...(fam === 'v2' && p.g !== undefined ? { g: p.g } : {}),
     ...(other ? { other } : {}),

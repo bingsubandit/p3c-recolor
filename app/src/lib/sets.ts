@@ -4,6 +4,7 @@
 import * as Cal from './calibration/store';
 import {
   calibrationOf,
+  entryPrinter,
   filamentId,
   inFamily,
   loadLibrary,
@@ -40,6 +41,7 @@ import {
 import {
   MAX_MIX_COMPONENTS,
   P3C_PROFILE,
+  printerKey,
   setActiveFilamentSet,
   setActivePrinter,
   type PrinterProfile,
@@ -530,6 +532,8 @@ export interface FilamentStatus {
   source?: string;
   /** family of the stored optics that the set's model uses for this filament (the set's family) */
   family?: Family;
+  /** printer the stored optics were fitted on (catalogue model id; the P3C for the shipped and older ones) */
+  printer?: string;
   /** why the filament's stored optics are not used, e.g. a v1 filament in a set that has v2 ones */
   note?: string;
 }
@@ -582,7 +586,9 @@ export function calibrationStatus(
       slot: i + 1,
       name: f.name,
       calibrated: !!e,
-      ...(e ? { fittedAt: e.fittedAt, source: e.source } : {}),
+      ...(e
+        ? { fittedAt: e.fittedAt, source: e.source, printer: entryPrinter(e) }
+        : {}),
       family: fam.family,
       ...(held ? { note: RECALIBRATE_V3 } : {}),
     };
@@ -728,6 +734,7 @@ export async function recordFit(
       base: model.measuredBase?.[i] as RGB | undefined,
       fittedAt: now,
       source: 'calibration',
+      printer: printerKey(activePrinter()),
     });
     return g;
   });
@@ -775,6 +782,7 @@ export async function recordFitV2(
       base: model.measuredBase?.[i],
       fittedAt: now,
       source: 'calibration',
+      printer: printerKey(activePrinter()),
       family: 'v2',
       ...(fo.g !== undefined ? { g: fo.g } : {}),
     });
