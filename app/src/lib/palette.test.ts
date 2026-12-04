@@ -8,6 +8,7 @@ import {
   distinctMixed,
   emptyState,
   mergeManual,
+  mergeMany,
   setTransparency,
   solve,
   surfaceAreas,
@@ -176,5 +177,21 @@ describe('setTransparency', () => {
         attenuationMm: -1,
       }),
     ).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('mergeMany', () => {
+  it('links every extruder to the first, so three colors become one group', () => {
+    const st = mergeMany(
+      { ...emptyState([1, 3, 5], TARGETS), threshold: 0 },
+      [1, 3, 5],
+    );
+    const g = buildGroups(st, {});
+    expect(g).toHaveLength(1);
+    expect(g[0].members).toEqual([1, 3, 5]);
+  });
+  it('fewer than two ids changes nothing', () => {
+    const st = emptyState([1, 3], TARGETS);
+    expect(mergeMany(st, [1]).links).toEqual([]);
   });
 });

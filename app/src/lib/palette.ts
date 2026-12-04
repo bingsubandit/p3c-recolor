@@ -509,6 +509,16 @@ export function mergeManual(
   return { ...state, links: [...state.links, [a, b]], separated };
 }
 
+/** Merge several groups (ids = extruders from the same or different groups) into one, linking each to the first. */
+export function mergeMany(
+  state: PaletteState,
+  ids: readonly number[],
+): PaletteState {
+  let out = state;
+  for (let i = 1; i < ids.length; i++) out = mergeManual(out, ids[0], ids[i]);
+  return out;
+}
+
 /** Split a group back into single colors: drops manual links and excludes members from auto-merge. */
 export function unmerge(
   state: PaletteState,

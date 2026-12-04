@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { hexToLin, linToHex } from '../lib/color';
 import * as C from '../lib/corrections';
 import {
@@ -8,6 +8,7 @@ import {
   recipeText,
   type OptimizerParams,
 } from '../lib/optimizer';
+import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
 
 export interface Row {
@@ -21,6 +22,24 @@ export interface Row {
   previewHex: string;
   de: number;
   locked: boolean;
+  /** 'part': a solid part printed through its volume (can be see-through); 'paint': surface colour only. Absent = paint. */
+  kind?: 'part' | 'paint';
+  /** see-through setting of a solid part (absent = opaque); saved with the project, not used by the preview or export yet */
+  transparency?: Transparency;
+}
+
+export type LayerOrder = 'model' | 'area' | 'match';
+const ORDERS: { id: LayerOrder; label: string }[] = [
+  { id: 'model', label: 'Model order' },
+  { id: 'area', label: 'Largest first' },
+  { id: 'match', label: 'Worst match first' },
+];
+/** Display order of the layers (a copy; the list itself is never reordered in the saved project). */
+export function orderRows(rows: Row[], order: LayerOrder): Row[] {
+  const out = [...rows];
+  if (order === 'area') out.sort((a, b) => b.area - a.area);
+  else if (order === 'match') out.sort((a, b) => b.de - a.de);
+  return out;
 }
 
 export function deNote(de: number): { label: string; cls: string } {
@@ -76,6 +95,14 @@ interface Props {
   /** pointer / keyboard focus over a row (null when it leaves): the viewer highlights the region */
   onHover?: (id: number | null) => void;
   onToggleHidden?: (id: number) => void;
+  /** merge the ticked rows into one layer (the button shows only when this is given) */
+  onMerge?: () => void;
+  /** untick every row */
+  onClearSelection?: () => void;
+  /** show every hidden layer again */
+  onShowAll?: () => void;
+  /** set (or with undefined clear) the see-through setting of a solid-part layer */
+  onTransparency?: (id: number, t: Transparency | undefined) => void;
 }
 
 const Eye = ({ off }: { off: boolean }) => (
@@ -126,147 +153,241 @@ export function PalettePanel({
   onActive,
   onHover,
   onToggleHidden,
+  onMerge,
+  onClearSelection,
+  onShowAll,
+  onTransparency,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
+  const [order, setOrder] = useState<LayerOrder>('model');
+  const listRef = useRef<HTMLDivElement>(null);
+  // a region picked in the viewer opens its layer and brings it into view
+  useEffect(() => {
+    if (active === null) return;
+    setOpen(active);
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-layer="${active}"]`)
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [active]);
+  const shown = useMemo(() => orderRows(rows, order), [rows, order]);
+  const far = rows.filter((r) => matchWord(r.de).unreachable).length;
   return (
     <div className="palette">
-      {rows.map((r) => {
-        const key = recipeKey(r.recipe);
-        const corrected = C.isCorrected(key);
-        return (
-          <div
-            key={r.id}
-            className={`row ${open === r.id ? 'open' : ''} ${active === r.id ? 'active' : ''} ${hidden.includes(r.id) ? 'hid' : ''}`}
-            onMouseEnter={() => onHover?.(r.id)}
-            onMouseLeave={() => onHover?.(null)}
-            onFocus={() => onHover?.(r.id)}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null))
-                onHover?.(null);
-            }}
-          >
+      <div className="layerbar">
+        <span className="layercount">
+          {rows.length} layer{rows.length === 1 ? '' : 's'}
+          {far > 0 && (
+            <b className="unreach" title="Colors the set cannot reach">
+              {' '}
+              · {far} far from the painted color
+            </b>
+          )}
+        </span>
+        {rows.length > 1 && (
+          <label className="orderpick">
+            <span className="vh">Order of the layers</span>
+            <select
+              aria-label="Order of the layers"
+              value={order}
+              onChange={(e) => setOrder(e.target.value as LayerOrder)}
+            >
+              {ORDERS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {onShowAll && hidden.length > 0 && (
+          <button className="ghost small" onClick={onShowAll}>
+            Show all
+          </button>
+        )}
+      </div>
+      <div ref={listRef}>
+        {shown.map((r) => {
+          const key = recipeKey(r.recipe);
+          const corrected = C.isCorrected(key);
+          return (
             <div
-              className="rowhead"
-              tabIndex={0}
-              aria-expanded={open === r.id}
-              onClick={() => {
-                setOpen(open === r.id ? null : r.id);
-                onActive?.(active === r.id ? null : r.id);
-              }}
-              onKeyDown={(e) => {
-                if (
-                  e.target === e.currentTarget &&
-                  (e.key === 'Enter' || e.key === ' ')
-                ) {
-                  e.preventDefault();
-                  e.currentTarget.click();
-                }
+              key={r.id}
+              data-layer={r.id}
+              className={`row ${open === r.id ? 'open' : ''} ${active === r.id ? 'active' : ''} ${hidden.includes(r.id) ? 'hid' : ''}`}
+              onMouseEnter={() => onHover?.(r.id)}
+              onMouseLeave={() => onHover?.(null)}
+              onFocus={() => onHover?.(r.id)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                  onHover?.(null);
               }}
             >
-              <input
-                type="checkbox"
-                className="sel"
-                checked={selected.includes(r.id)}
-                title="Select for merge"
-                aria-label={`Select color ${r.members.map((m) => '#' + m).join(' ')} for merge`}
-                onClick={(e) => e.stopPropagation()}
-                onChange={() => onSelect(r.id)}
-              />
-              <div className="sw-pair">
-                <label
-                  className="sw big"
-                  style={{ background: r.target }}
-                  title="Target color (click to edit)"
+              <div
+                className="rowhead"
+                tabIndex={0}
+                aria-expanded={open === r.id}
+                onClick={() => {
+                  setOpen(open === r.id ? null : r.id);
+                  onActive?.(active === r.id ? null : r.id);
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.target === e.currentTarget &&
+                    (e.key === 'Enter' || e.key === ' ')
+                  ) {
+                    e.preventDefault();
+                    e.currentTarget.click();
+                  }
+                }}
+              >
+                <input
+                  type="checkbox"
+                  className="sel"
+                  checked={selected.includes(r.id)}
+                  title="Select for merge"
+                  aria-label={`Select color ${r.members.map((m) => '#' + m).join(' ')} for merge`}
                   onClick={(e) => e.stopPropagation()}
-                >
-                  <input
-                    type="color"
-                    value={r.target}
-                    onChange={(e) =>
-                      onTarget(r.id, e.target.value.toUpperCase())
+                  onChange={() => onSelect(r.id)}
+                />
+                <div className="sw-pair">
+                  <label
+                    className="sw big"
+                    style={{ background: r.target }}
+                    title="Target color (click to edit)"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="color"
+                      value={r.target}
+                      onChange={(e) =>
+                        onTarget(r.id, e.target.value.toUpperCase())
+                      }
+                    />
+                  </label>
+                  <span
+                    className="sw big"
+                    style={{ background: r.previewHex }}
+                    title={
+                      corrected ? 'Observed print color' : 'Predicted print'
                     }
                   />
-                </label>
-                <span
-                  className="sw big"
-                  style={{ background: r.previewHex }}
-                  title={corrected ? 'Observed print color' : 'Predicted print'}
-                />
-              </div>
-              <div className="rowtext">
-                <div className="recipe">
-                  <span className="ext">
-                    {r.members.map((m) => '#' + m).join(' ')}
-                  </span>{' '}
-                  {recipeText(r.recipe)}
                 </div>
-                <div className="badges">
-                  <Badge de={r.de} />
-                  <span className="share" title="Share of surface area">
-                    {fmtPct(r.area)}
-                  </span>
-                  {corrected && (
-                    <span
-                      className="badge corr"
-                      title="Uses a color you entered after printing"
-                    >
-                      corrected
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="rowbtns" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  className={`iconbtn ${hidden.includes(r.id) ? 'on' : ''}`}
-                  aria-label={
-                    hidden.includes(r.id) ? 'Show color' : 'Hide color'
-                  }
-                  aria-pressed={hidden.includes(r.id)}
-                  title={
-                    hidden.includes(r.id)
-                      ? 'Show this color in the viewer'
-                      : 'Hide this color in the viewer'
-                  }
-                  onClick={() => onToggleHidden?.(r.id)}
-                >
-                  <Eye off={hidden.includes(r.id)} />
-                </button>
-                <button
-                  type="button"
-                  className={`iconbtn ${r.locked ? 'on' : ''}`}
-                  aria-label={r.locked ? 'Unlock recipe' : 'Lock recipe'}
-                  aria-pressed={r.locked}
-                  title={
-                    r.locked
-                      ? 'Locked: Re-optimize skips this color (click to unlock)'
-                      : 'Lock recipe: Re-optimize skips this color'
-                  }
-                  onClick={() => onLock(r.id)}
-                >
-                  <Lock on={r.locked} />
-                </button>
-              </div>
-            </div>
-            {open === r.id && (
-              <>
-                {r.members.length > 1 && (
-                  <div className="rowtools">
-                    <button
-                      className="ghost small"
-                      onClick={() => onUnmerge(r.id)}
-                    >
-                      Unmerge ({r.members.length})
-                    </button>
+                <div className="rowtext">
+                  <div className="recipe">
+                    <span className="ext">
+                      {r.members.map((m) => '#' + m).join(' ')}
+                    </span>{' '}
+                    {recipeText(r.recipe)}
                   </div>
-                )}
-                <Adjust recipe={r.recipe} />
-                <Alternatives row={r} params={params} onPick={onPick} />
-              </>
-            )}
-          </div>
-        );
-      })}
+                  <div className="badges">
+                    <Badge de={r.de} />
+                    <span className="share" title="Share of surface area">
+                      {fmtPct(r.area)}
+                    </span>
+                    {r.kind === 'part' && (
+                      <span
+                        className="badge part"
+                        title="A solid part: it is printed through its volume, not only on the surface"
+                      >
+                        solid part
+                      </span>
+                    )}
+                    {r.transparency && (
+                      <span
+                        className="badge part"
+                        title="See-through is saved with the project but not used by the preview or the export yet"
+                      >
+                        see-through (preview only)
+                      </span>
+                    )}
+                    {corrected && (
+                      <span
+                        className="badge corr"
+                        title="Uses a color you entered after printing"
+                      >
+                        corrected
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="rowbtns" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    className={`iconbtn ${hidden.includes(r.id) ? 'on' : ''}`}
+                    aria-label={
+                      hidden.includes(r.id) ? 'Show color' : 'Hide color'
+                    }
+                    aria-pressed={hidden.includes(r.id)}
+                    title={
+                      hidden.includes(r.id)
+                        ? 'Show this color in the viewer'
+                        : 'Hide this color in the viewer'
+                    }
+                    onClick={() => onToggleHidden?.(r.id)}
+                  >
+                    <Eye off={hidden.includes(r.id)} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`iconbtn ${r.locked ? 'on' : ''}`}
+                    aria-label={r.locked ? 'Unlock recipe' : 'Lock recipe'}
+                    aria-pressed={r.locked}
+                    title={
+                      r.locked
+                        ? 'Locked: Re-optimize skips this color (click to unlock)'
+                        : 'Lock recipe: Re-optimize skips this color'
+                    }
+                    onClick={() => onLock(r.id)}
+                  >
+                    <Lock on={r.locked} />
+                  </button>
+                </div>
+              </div>
+              {open === r.id && (
+                <>
+                  {r.members.length > 1 && (
+                    <div className="rowtools">
+                      <button
+                        className="ghost small"
+                        onClick={() => onUnmerge(r.id)}
+                      >
+                        Unmerge ({r.members.length})
+                      </button>
+                    </div>
+                  )}
+                  {r.kind === 'part' && onTransparency && (
+                    <SeeThrough row={r} onChange={onTransparency} />
+                  )}
+                  <Adjust recipe={r.recipe} />
+                  <Alternatives row={r} params={params} onPick={onPick} />
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {onMerge && (
+        <div className="mergebar">
+          <button
+            className="ghost small"
+            disabled={selected.length < 2}
+            onClick={onMerge}
+            title="Print the ticked colors as one color"
+          >
+            Merge selected
+          </button>
+          {selected.length > 0 && (
+            <>
+              <span className="note">{selected.length} ticked</span>
+              {onClearSelection && (
+                <button className="ghost small" onClick={onClearSelection}>
+                  Untick all
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -355,5 +476,74 @@ function Alternatives({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** See-through setting of a solid part. Preview only: saved with the project, nothing reads it yet. */
+function SeeThrough({
+  row,
+  onChange,
+}: {
+  row: Row;
+  onChange: (id: number, t: Transparency | undefined) => void;
+}) {
+  const t = row.transparency;
+  const kind = t?.kind ?? 'opaque';
+  return (
+    <div className="seethrough">
+      <div className="adjhead">
+        <span className="lab">See-through</span>
+        <select
+          aria-label="See-through"
+          value={kind}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === 'opaque') onChange(row.id, undefined);
+            else
+              onChange(row.id, {
+                ...t,
+                kind: v as 'clear' | 'tinted',
+                attenuationMm: t?.attenuationMm ?? 5,
+              });
+          }}
+        >
+          <option value="opaque">Opaque</option>
+          <option value="clear">Clear</option>
+          <option value="tinted">Tinted</option>
+        </select>
+        {t?.kind === 'tinted' && (
+          <input
+            type="color"
+            aria-label="See-through tint"
+            value={(t.tintHex ?? '#88aacc').toLowerCase()}
+            onChange={(e) =>
+              onChange(row.id, { ...t, tintHex: e.target.value.toUpperCase() })
+            }
+          />
+        )}
+        {t && (
+          <label className="attn">
+            Light passes about
+            <input
+              type="number"
+              min={0.1}
+              step={0.5}
+              aria-label="See-through distance in mm"
+              value={t.attenuationMm ?? 5}
+              onChange={(e) => {
+                const v = +e.target.value;
+                if (v > 0) onChange(row.id, { ...t, attenuationMm: v });
+              }}
+            />
+            mm
+          </label>
+        )}
+      </div>
+      <p className="note">
+        Preview only for now: this is saved with the project, but the preview
+        and the exported print still treat this part as opaque. A see-through
+        part needs 100% infill when it is printed.
+      </p>
+    </div>
   );
 }
