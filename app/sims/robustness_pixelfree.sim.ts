@@ -31,6 +31,8 @@ const FACTOR = process.env.FACTOR ?? 'gate';
 const OUT = process.env.SIM_OUT ?? resolve(process.cwd(), 'sims-out');
 const FIT_PHOTONS = Number(process.env.FIT_PHOTONS ?? 4000);
 const PRED_PHOTONS = Number(process.env.PRED_PHOTONS ?? 20000);
+const SEED = Number(process.env.SEED ?? 11);
+const NORM = (process.env.NORM ?? 'white') as NormKind;
 const REF_SEED = 11;
 const NOISE_SEEDS = [21, 22, 23, 24, 25];
 const ANGLES = [90, 10]; // 90 = wall, 10 = top face (the model's flattest baked angle)
@@ -58,7 +60,7 @@ const cases = (): Case[] => {
         c('exposure', `${e} EV`, exposure(e)),
       );
     case 'wb':
-      return [-10, -5, -2, -1, 1, 2, 5, 10].map((d) =>
+      return [-10, -5, -1, 1, 5, 10].map((d) =>
         c('wb', `${d} deg`, whiteBalance(d)),
       );
     case 'p3':
@@ -97,7 +99,7 @@ it(`robustness pixel-free: ${FACTOR}`, () => {
     console.log(s);
     log.push(s);
   };
-  const norms: NormKind[] = ['white', 'kw1'];
+  const norms: NormKind[] = [NORM];
   const result: Record<string, unknown> = { FACTOR, FIT_PHOTONS, PRED_PHOTONS };
 
   if (FACTOR === 'gate') {
@@ -145,8 +147,8 @@ it(`robustness pixel-free: ${FACTOR}`, () => {
     };
     result.ref = ref;
   } else {
-    const obs0 = observations(sw, identity, 'white');
-    const ref = runFit(start, obs0, REF_SEED, fo);
+    const obs0 = observations(sw, identity, NORM);
+    const ref = runFit(start, obs0, SEED, fo); // paired: reference and perturbed fits share the seed
     const pRef = predictAll(ref, recipes, ANGLES, PRED_PHOTONS);
     const rows: unknown[] = [];
     for (const k of cases())
@@ -157,7 +159,7 @@ it(`robustness pixel-free: ${FACTOR}`, () => {
         const dIn = obs.map((o, i) =>
           deltaE00(linToLab(o.measuredLin), linToLab(base[i].measuredLin)),
         );
-        const m = runFit(start, obs, REF_SEED, fo);
+        const m = runFit(start, obs, SEED, fo);
         const d = deltaTable(
           predictAll(m, recipes, ANGLES, PRED_PHOTONS),
           pRef,
@@ -175,15 +177,18 @@ it(`robustness pixel-free: ${FACTOR}`, () => {
         };
         rows.push(row);
         say(
-          `${k.name} | ${k.size} | norm ${norm} | input dE00 med ${f2(row.inputMedian)} p90 ${f2(row.inputP90)} | pred dE00 wall med ${f2(row.wall[0])} p90 ${f2(row.wall[1])} top med ${f2(row.top[0])} p90 ${f2(row.top[1])} | max|dlogMut| ${f2(Math.max(...od.flatMap((o) => o.dlogMut.map(Math.abs))))} max|dAlb| ${f3(Math.max(...od.flatMap((o) => o.dAlb.map(Math.abs))))} [${((Date.now() - t0) / 1000) | 0}s]`,
+          `${k.name} | ${k.size} | norm ${norm} | seed ${SEED} | input dE00 med ${f2(row.inputMedian)} p90 ${f2(row.inputP90)} | pred dE00 wall med ${f2(row.wall[0])} p90 ${f2(row.wall[1])} top med ${f2(row.top[0])} p90 ${f2(row.top[1])} | max|dlogMut| ${f2(Math.max(...od.flatMap((o) => o.dlogMut.map(Math.abs))))} max|dAlb| ${f3(Math.max(...od.flatMap((o) => o.dAlb.map(Math.abs))))} [${((Date.now() - t0) / 1000) | 0}s]`,
         );
       }
     result.rows = rows;
     result.ref = ref;
   }
   writeFileSync(
-    resolve(OUT, `${FACTOR}.json`),
+    resolve(OUT, `${FACTOR}-${NORM}-${SEED}.json`),
     JSON.stringify(result, null, 1),
   );
-  writeFileSync(resolve(OUT, `${FACTOR}.txt`), log.join('\n') + '\n');
+  writeFileSync(
+    resolve(OUT, `${FACTOR}-${NORM}-${SEED}.txt`),
+    log.join('\n') + '\n',
+  );
 });
