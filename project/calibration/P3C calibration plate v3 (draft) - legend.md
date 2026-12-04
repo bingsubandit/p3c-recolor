@@ -33,7 +33,7 @@ In the lower section the two halves sit side by side at the same height: one hal
 
 ## Recipes, left to right
 
-Slots: 1 C, 2 M, 3 Y, 4 K (SUNLU Transparent Mist Black), 5 W; recipes are mixed slots 6-20 (ratios by slot order, as in `filament_mixed_*`; the slot numbers are the same as in the earlier draft). The x range is the unit's left and right edge.
+Slots: 1 C, 2 M, 3 Y, 4 K (Overture opaque black), 5 W; recipes are mixed slots 6-20 (ratios by slot order, as in `filament_mixed_*`; the slot numbers are the same as in the earlier draft). The x range is the unit's left and right edge.
 
 | # | Piece | Unit | Recipe | Slot | x range (mm) |
 |---|---|---|---|---|---|
