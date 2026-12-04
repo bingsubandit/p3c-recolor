@@ -62,6 +62,12 @@ Never score a change on data used to fit it or to choose it (model family, const
 
 Every swatch measurement from every test print goes into `data/measurements/README.md` + `measurements.json` (scripts in `data/measurements/scripts/`, overlay images in `project/measurements/overlays/`) in the same turn it is measured, with per-swatch values and the normalisation method, not just summaries. Why: the calibration-check 3.6/3.3 pass used paper normalisation whose per-nub values were never saved, so it could not be reproduced (stored W-nub values give 11.0/5.7). Commit after each update.
 
+## Git
+
+- PNG/JPG/3MF/PKL/NPZ/TGZ/ZIP/GLB/WEBP are Git LFS (see `.gitattributes`); every clone needs `git lfs install`.
+- History was rewritten on 2026-12-04. Old to new commit map: `project/commit-map-pre-lfs.txt`. The backup mirror at `/home/user/lfs-backup.git` is ephemeral.
+- Workflows check out with `lfs: true`.
+
 ## Long runs on GitHub
 
 Ablations, identifiability checks, slow test sets and fits over about 10 min run on GitHub Actions free runners, not the 4-core dev box. Why: three agents' simulations put load at 13-16 and made everything 3-4x slower. Put the script in `app/sims/<name>.sim.ts` on a branch, push, dispatch `.github/workflows/sim.yml` with one variant per job (6 h max); how-to in `app/sims/README.md`. Nightly physics verify is `verify-nightly.yml`, one job per test file. Brief every agent that runs simulations with this.
