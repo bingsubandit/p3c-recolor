@@ -24,6 +24,12 @@ interface Props {
   /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
   optics?: OpticsSource;
   transparency?: boolean;
+  /**
+   * Estimated colour (linear RGB) of see-through parts by source extruder (predictPart over the chosen
+   * background). Shown flat in predicted mode, instead of the recipe's wall colour, and never drawn
+   * through the transmissive material.
+   */
+  seeThrough?: Record<number, [number, number, number]>;
   /** source extruders whose triangles are not drawn (hidden rows) */
   hidden?: number[];
   /** source extruders of the hovered / selected row: everything else is dimmed */
@@ -94,6 +100,7 @@ export function Viewer({
   assignments,
   optics,
   transparency = false,
+  seeThrough,
   hidden = EMPTY,
   highlight = null,
   onPickRegion,
@@ -250,6 +257,7 @@ export function Viewer({
     const hide = new Set(hidden);
     const wantTrans = !!optics && transparency && mode === 'predicted';
     for (const a of wantTrans ? assignments : []) {
+      if (seeThrough?.[a.sourceExtruder]) continue;
       let o;
       try {
         o = previewOptics(a.recipe, optics!);
@@ -324,7 +332,7 @@ export function Viewer({
       }
       render.current();
     };
-  }, [model, mode, assignments, optics, transparency, hidden]);
+  }, [model, mode, assignments, optics, transparency, hidden, seeThrough]);
 
   useEffect(() => {
     const ca = colorAttr.current;
@@ -337,7 +345,12 @@ export function Viewer({
     for (const e of new Set([...model.usedExtruders, fallback])) {
       rgbOf.set(e, hexToLin(model.sourcePalette[e - 1] ?? '#cccccc'));
       const a = assignments.find((x) => x.sourceExtruder === e);
-      if (mode === 'predicted' && a) {
+      const flat = seeThrough?.[e];
+      if (mode === 'predicted' && flat) {
+        const t = new Float32Array(LUT_STEPS * 3);
+        for (let k = 0; k < LUT_STEPS; k++) t.set(flat, k * 3);
+        lut.set(e, t);
+      } else if (mode === 'predicted' && a) {
         const t = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++)
           t.set(predictedLin(a.recipe, 10 + k), k * 3);
@@ -372,7 +385,7 @@ export function Viewer({
     }
     ca.needsUpdate = true;
     render.current();
-  }, [model, mode, assignments, smooth, highlight]);
+  }, [model, mode, assignments, smooth, highlight, seeThrough]);
 
   return <div className="viewer" ref={host} />;
 }

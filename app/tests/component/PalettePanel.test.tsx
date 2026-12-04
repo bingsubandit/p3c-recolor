@@ -267,7 +267,7 @@ describe('PalettePanel', () => {
     ]);
   });
 
-  it('a solid part has a see-through control (preview only); a paint color has none', async () => {
+  it('a solid part has a see-through control; a paint color has none', async () => {
     const user = userEvent.setup();
     const onTransparency = vi.fn();
     const { container } = setup2(
@@ -275,7 +275,8 @@ describe('PalettePanel', () => {
       { onTransparency, active: 1 },
     );
     expect(container.querySelectorAll('.seethrough')).toHaveLength(1);
-    expect(screen.getByText(/Preview only for now/)).toBeInTheDocument();
+    expect(screen.getByText(/Pick Clear or Tinted/)).toBeInTheDocument();
+    expect(screen.queryByText(/Preview only for now/)).toBeNull();
     expect(screen.getByText('solid part')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
     expect(onTransparency).toHaveBeenCalledWith(
@@ -284,16 +285,113 @@ describe('PalettePanel', () => {
     );
   });
 
+  const info = (over: Partial<NonNullable<Row['seeThrough']>> = {}) => ({
+    candidates: [{ slot: 5, name: 'Clear PETG' }],
+    slot: 5,
+    thicknessMm: 12.3,
+    auto: true,
+    hex: '#C8CCD0',
+    ...over,
+  });
+
   it('shows the see-through badge and clears the setting with Opaque', async () => {
     const user = userEvent.setup();
     const onTransparency = vi.fn();
-    setup2([row({ kind: 'part', transparency: { kind: 'tinted' } })], {
-      onTransparency,
-      active: 1,
-    });
-    expect(screen.getByText('see-through (preview only)')).toBeInTheDocument();
+    setup2(
+      [
+        row({
+          kind: 'part',
+          transparency: { kind: 'tinted' },
+          seeThrough: info(),
+        }),
+      ],
+      { onTransparency, active: 1 },
+    );
+    expect(screen.getByText('see-through (estimate)')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('See-through'), 'opaque');
     expect(onTransparency).toHaveBeenCalledWith(1, undefined);
+  });
+
+  it('labels the see-through colour as an estimate and shows the measured thickness', () => {
+    setup2(
+      [
+        row({
+          kind: 'part',
+          transparency: { kind: 'clear', thicknessMm: 'auto' },
+          seeThrough: info(),
+        }),
+      ],
+      { onTransparency: vi.fn(), active: 1 },
+    );
+    expect(screen.getByText(/Estimate, not calibrated/)).toHaveTextContent(
+      '12.3 mm (measured on the model)',
+    );
+    expect(
+      screen.getByLabelText('See-through thickness in mm'),
+    ).toHaveAttribute('placeholder', 'auto (12.3)');
+    // no match badge for a part that is not matched to its painted colour
+    expect(screen.queryByText(/^Match:/)).toBeNull();
+  });
+
+  it('thickness, background and filament edits go to the setting', async () => {
+    const user = userEvent.setup();
+    const onTransparency = vi.fn();
+    setup2(
+      [
+        row({
+          kind: 'part',
+          transparency: { kind: 'clear' },
+          seeThrough: info({
+            candidates: [
+              { slot: 5, name: 'Clear PETG' },
+              { slot: 6, name: 'Clear PLA' },
+            ],
+          }),
+        }),
+      ],
+      { onTransparency, active: 1 },
+    );
+    await user.type(screen.getByLabelText('See-through thickness in mm'), '3');
+    expect(onTransparency).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ thicknessMm: 3 }),
+    );
+    await user.selectOptions(
+      screen.getByLabelText('See-through background'),
+      'black',
+    );
+    expect(onTransparency).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ background: 'black' }),
+    );
+    await user.selectOptions(
+      screen.getByLabelText('See-through filament'),
+      '6',
+    );
+    expect(onTransparency).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ slot: 6 }),
+    );
+  });
+
+  it('without a clear or tinted filament it says so, plainly, and stays opaque', () => {
+    setup2(
+      [
+        row({
+          kind: 'part',
+          transparency: { kind: 'clear' },
+          seeThrough: { candidates: [] },
+        }),
+      ],
+      { onTransparency: vi.fn(), active: 1 },
+    );
+    expect(
+      screen.getByText(
+        'Add a clear or tinted filament to print this see-through.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('see-through (no filament)')).toBeInTheDocument();
+    expect(screen.queryByText(/Estimate, not calibrated/)).toBeNull();
   });
 
   it('a region picked in the viewer (active) opens its layer', () => {

@@ -122,6 +122,28 @@ describe('session v1 -> v2 (transparency)', () => {
     expect(s.project!.palette.transparency).toEqual({ 1: good });
     expect(parseSession(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
+  it('keeps the filament slot of a see-through setting and drops a bad one', () => {
+    const p = project();
+    const mk = (slot: unknown) =>
+      parseSession(
+        JSON.parse(
+          JSON.stringify({
+            v: 2,
+            prefs: {},
+            project: {
+              ...p,
+              palette: {
+                ...p.palette,
+                transparency: { 1: { kind: 'clear', slot } },
+              },
+            },
+          }),
+        ),
+      ).project!.palette.transparency;
+    expect(mk(5)).toEqual({ 1: { kind: 'clear', slot: 5 } });
+    expect(mk(-1)).toEqual({ 1: { kind: 'clear' } });
+    expect(mk('x')).toEqual({ 1: { kind: 'clear' } });
+  });
 });
 
 describe('migrate', () => {

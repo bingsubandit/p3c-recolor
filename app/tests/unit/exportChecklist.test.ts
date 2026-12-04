@@ -61,7 +61,7 @@ describe('export checklist', () => {
     expect(c.warnings).toEqual([]);
   });
 
-  it('warns about estimates, far colors and preview-only see-through', () => {
+  it('warns about estimates, far colors and a see-through layer without a clear filament (exported opaque)', () => {
     const c = buildChecklist({
       ...base,
       trust: estimate,
@@ -72,11 +72,33 @@ describe('export checklist', () => {
       ],
     });
     const ids = c.warnings.map((w) => w.id);
-    expect(ids).toEqual(['trust', 'far', 'see-through']);
+    expect(ids).toEqual(['trust', 'far', 'see-through-none']);
     expect(c.warnings.find((w) => w.id === 'far')!.text).toContain('#2');
-    expect(c.warnings.find((w) => w.id === 'see-through')!.text).toContain(
-      'opaque',
-    );
+    const t = c.warnings.find((w) => w.id === 'see-through-none')!.text;
+    expect(t).toContain('exported opaque');
+    expect(t).toContain('Add a clear or tinted filament');
+    expect(c.studioSteps.join(' ')).not.toContain('see-through');
+  });
+
+  it('a see-through layer with a filament says its infill and that the color is an estimate', () => {
+    const c = buildChecklist({
+      ...base,
+      layers: [
+        layer(1, [1]),
+        {
+          ...layer(3, [5]),
+          transparency: { kind: 'clear' as const },
+          seeThroughSlot: 5,
+        },
+      ],
+    });
+    const w = c.warnings.find((x) => x.id === 'see-through')!;
+    expect(w.text).toContain('100% infill');
+    expect(w.text).toContain('Check the infill in Studio');
+    expect(w.text).toContain('estimate, not calibrated');
+    expect(w.text).not.toContain('preview setting only');
+    expect(c.warnings.find((x) => x.id === 'see-through-none')).toBeUndefined();
+    expect(c.studioSteps.join(' ')).toContain('100%');
   });
 
   it('refuses a set with a non-PLA filament and says so first', () => {

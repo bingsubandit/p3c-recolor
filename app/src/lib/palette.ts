@@ -41,7 +41,10 @@ export function surfaceAreas(
   return out;
 }
 
-/** Optional see-through setting of a SOLID PART group (opaque when absent). Input only: nothing reads it yet. */
+/**
+ * Optional see-through setting of a SOLID PART group (opaque when absent). The preview colour comes from
+ * predictPart (seeThrough.ts) and the export prints the part in a clear or tinted filament at 100% infill.
+ */
 export interface Transparency {
   kind: 'clear' | 'tinted';
   /** tint colour for kind 'tinted' */
@@ -50,6 +53,8 @@ export interface Transparency {
   attenuationMm?: number;
   thicknessMm?: number | 'auto';
   background?: 'white' | 'black' | 'backlit' | 'scene';
+  /** clear or tinted filament slot (1-based) the user picked; absent = the first one of this kind in the set */
+  slot?: number;
 }
 
 export type SetTransparencyResult =
@@ -248,9 +253,27 @@ function memberDe(
   return s / w;
 }
 
+/**
+ * Slot (1-based) a see-through setting prints in, or undefined when the set has no clear or tinted filament for
+ * it. A group with a slot is not optimised: it takes that single slot and is left out of the cost.
+ */
+export type SeeThroughSlotFn = (t: Transparency) => number | undefined;
+
 export interface SolveOptions {
   /** Re-optimize every unlocked group, even ones that already have a consistent recipe. */
   force?: boolean;
+  /** see-through groups take a single slot and skip the optimiser (see SeeThroughSlotFn) */
+  seeThroughSlot?: SeeThroughSlotFn;
+}
+
+/** Slot of a see-through group (every member shares the setting), or undefined for an opaque one. */
+export function groupSeeThroughSlot(
+  state: PaletteState,
+  g: Group,
+  slotOf?: SeeThroughSlotFn,
+): number | undefined {
+  const t = state.transparency?.[g.id];
+  return t && slotOf ? slotOf(t) : undefined;
 }
 
 /**
@@ -275,6 +298,11 @@ export function solve(
   const chosen = new Map<number, Recipe>(); // group id -> recipe
   const free: Group[] = [];
   for (const g of groups) {
+    const see = groupSeeThroughSlot(state, g, opts.seeThroughSlot);
+    if (see !== undefined) {
+      chosen.set(g.id, { slots: [see], ratios: [1] });
+      continue;
+    }
     const have = g.members.map((e) => state.recipes[e]);
     const own = g.locked
       ? have[g.members.findIndex((e) => state.locked.includes(e))]
@@ -314,7 +342,10 @@ export function solve(
   const recipes: Record<number, Recipe> = {};
   for (const g of groups)
     for (const e of g.members) recipes[e] = chosen.get(g.id)!;
-  return { recipes, ...summarize({ ...state, recipes }, areas, p) };
+  return {
+    recipes,
+    ...summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot),
+  };
 }
 
 /** Cost / mix-count summary of the current recipes (used by the UI and by solve). */
@@ -322,8 +353,12 @@ export function summarize(
   state: PaletteState,
   areas: Record<number, number>,
   params: Partial<OptimizerParams> = DEFAULT_PARAMS,
+  seeThroughSlot?: SeeThroughSlotFn,
 ): Omit<Solution, 'recipes'> {
-  const groups = buildGroups(state, areas);
+  // see-through groups are not matched to a painted colour: they are left out of the costs
+  const groups = buildGroups(state, areas).filter(
+    (g) => groupSeeThroughSlot(state, g, seeThroughSlot) === undefined,
+  );
   const cost = totalCost(groups, state, areas, state.recipes);
   const best = bestPossible(groups, state, areas, params);
   const uncappedCost = groups.reduce((s, g, i) => s + g.area * best[i], 0);
@@ -473,7 +508,8 @@ export function setTransparency(
     (t.attenuationMm !== undefined &&
       !(Number.isFinite(t.attenuationMm) && t.attenuationMm > 0)) ||
     (typeof t.thicknessMm === 'number' &&
-      !(Number.isFinite(t.thicknessMm) && t.thicknessMm > 0))
+      !(Number.isFinite(t.thicknessMm) && t.thicknessMm > 0)) ||
+    (t.slot !== undefined && !(Number.isInteger(t.slot) && t.slot > 0))
   )
     return { ok: false, reason: 'invalid' };
   const transparency = { ...state.transparency };

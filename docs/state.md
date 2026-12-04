@@ -33,9 +33,9 @@ parsed again on restore, so the JSON stays small and the loaders remain the sing
 
 - v1: first schema.
 - v2: `palette.transparency?: Record<extruder, Transparency>` (kind clear / tinted, tintHex, attenuationMm,
-  thicknessMm, background). Absent = opaque. Only 'part' groups (`LoadedModel.groupKinds`: every triangle in a
+  thicknessMm, background, slot). Absent = opaque. Only 'part' groups (`LoadedModel.groupKinds`: every triangle in a
   closed, unpainted mesh part) may have it; `setTransparency` in `palette.ts` returns a typed `{ ok: false,
-  reason }` for paint groups. Input only for now: optics, optimiser, preview and export ignore it. The v1 to v2
+  reason }` for paint groups. Used by the preview, the optimiser and the export (`docs/transparency-model.md`, section Wiring); optional `slot` = the clear or tinted filament the user picked (1-based, dropped when not a positive integer). The v1 to v2
   migration is the identity (v1 sessions are all opaque); stored entries for unknown extruders or with a bad
   kind are dropped on read.
 

@@ -18,6 +18,11 @@ import {
 } from '../printers';
 import { fallbackSlot, type FilamentSet } from '../filaments';
 import { ExportBlockedError, exportBlockMessage } from '../materials';
+import {
+  SEE_THROUGH_INFILL_PATTERN,
+  SEE_THROUGH_INFILL_PCT,
+  SEE_THROUGH_SHELL_LAYERS,
+} from '../seeThrough';
 
 export { TEMPLATE_APPLICATION };
 
@@ -313,6 +318,88 @@ export interface ExportContext {
   set?: FilamentSet;
   /** project_settings.config keys to force after the template is resized (e.g. wipe_tower_x, sub-layer mode). */
   projectOverrides?: Record<string, string | string[]>;
+  /**
+   * Source extruders of see-through groups that print in a clear or tinted filament slot (their assignments carry
+   * that single slot). Every part of these extruders gets its own 100% infill setting (see markSeeThroughParts).
+   */
+  seeThroughExtruders?: readonly number[];
+}
+
+/**
+ * Part-level settings written on a see-through part: the keys the swatch and calibration prints use (100% zig-zag
+ * infill, shells high enough that the whole part is shell, see SEE_THROUGH_SHELL_LAYERS).
+ */
+export const SEE_THROUGH_PART_SETTINGS: Record<string, string> = {
+  sparse_infill_density: `${SEE_THROUGH_INFILL_PCT}%`,
+  sparse_infill_pattern: SEE_THROUGH_INFILL_PATTERN,
+  top_shell_layers: String(SEE_THROUGH_SHELL_LAYERS),
+  bottom_shell_layers: String(SEE_THROUGH_SHELL_LAYERS),
+};
+
+/** `<metadata key=.. value=../>` lines for `settings`, replacing any line of the same key already in `body`. */
+function withMetadata(
+  body: string,
+  settings: Record<string, string>,
+  indent: string,
+): string {
+  let out = body;
+  const add: string[] = [];
+  for (const [k, v] of Object.entries(settings)) {
+    const re = new RegExp(`<metadata key="${k}" value="[^"]*"\\s*/>`);
+    if (re.test(out))
+      out = out.replace(re, `<metadata key="${k}" value="${v}"/>`);
+    else add.push(`${indent}<metadata key="${k}" value="${v}"/>`);
+  }
+  return add.length
+    ? out.replace(/\s*$/, '') + '\n' + add.join('\n') + '\n'
+    : out;
+}
+
+/**
+ * Write the see-through infill setting (SEE_THROUGH_PART_SETTINGS) on every part whose SOURCE extruder is in
+ * `extruders`, in the text of Metadata/model_settings.config (call it BEFORE the extruder remap). A part without
+ * its own extruder uses its object's (default 1). An object without parts gets the setting on the object itself.
+ * Returns the new text; the number of marked parts is in `marked`.
+ */
+export function markSeeThroughParts(
+  ms: string,
+  extruders: ReadonlySet<number>,
+): { text: string; marked: number } {
+  let marked = 0;
+  const text = ms.replace(
+    /<object id="([^"]*)">([\s\S]*?)<\/object>/g,
+    (whole, id: string, body: string) => {
+      const firstPart = body.indexOf('<part ');
+      const head = firstPart < 0 ? body : body.slice(0, firstPart);
+      const em = /<metadata key="extruder" value="(\d+)"/.exec(head);
+      const objExt = em ? parseInt(em[1], 10) : 1;
+      if (firstPart < 0) {
+        if (!extruders.has(objExt)) return whole;
+        marked++;
+        return `<object id="${id}">${withMetadata(body, SEE_THROUGH_PART_SETTINGS, '    ')}</object>`;
+      }
+      const rest = body
+        .slice(firstPart)
+        .replace(
+          /<part\b([^>]*?)(\/>|>([\s\S]*?)<\/part>)/g,
+          (pw, attrs: string, _tail: string, inner: string | undefined) => {
+            const pe = /<metadata key="extruder" value="(\d+)"/.exec(
+              inner ?? '',
+            );
+            if (!extruders.has(pe ? parseInt(pe[1], 10) : objExt)) return pw;
+            marked++;
+            const content = withMetadata(
+              inner ?? '\n',
+              SEE_THROUGH_PART_SETTINGS,
+              '      ',
+            );
+            return `<part${attrs}>${content}    </part>`;
+          },
+        );
+      return `<object id="${id}">${head}${rest}</object>`;
+    },
+  );
+  return { text, marked };
 }
 
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
@@ -385,7 +472,12 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   }
 
   const raw = model.raw as RawModel;
-  const zip = (raw.zip as unknown as { clone(): JSZip }).clone();
+  // A real copy: JSZip's clone() shares the file table, so editing the clone edited the loaded model and a second
+  // export (after changing a colour or a see-through setting) started from the first export's files.
+  const zip = new JSZip();
+  for (const [name, f] of Object.entries(raw.zip.files))
+    if (f.dir) zip.file(name, null, { dir: true, date: f.date });
+    else zip.file(name, await f.async('uint8array'), { date: f.date });
 
   // 1. project settings + template identity files
   writeProject(
@@ -424,6 +516,9 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const msFile = zip.file('Metadata/model_settings.config');
   if (msFile) {
     let ms = await msFile.async('string');
+    // see-through parts: their own 100% infill (source extruder numbers, so before the remap)
+    if (ctx?.seeThroughExtruders?.length)
+      ms = markSeeThroughParts(ms, new Set(ctx.seeThroughExtruders)).text;
     ms = ms.replace(
       /<metadata key="extruder" value="(\d+)"/g,
       (_m, v: string) =>
@@ -444,7 +539,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       },
     );
     zip.file('Metadata/model_settings.config', ms);
-  } else if (slotOf(1) !== 1) {
+  } else if (slotOf(1) !== 1 || ctx?.seeThroughExtruders?.includes(1)) {
     // No model_settings: objects default to extruder 1, so record the remapped slot explicitly.
     const root = (await zip.file('3D/3dmodel.model')?.async('string')) ?? '';
     const build = /<build\b[\s\S]*?<\/build>/.exec(root)?.[0] ?? '';
@@ -452,16 +547,20 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       ...new Set([...build.matchAll(/objectid="([^"]*)"/g)].map((x) => x[1])),
     ];
     const slot = slotOf(1) || WHITE_SLOT;
-    const objs = ids
+    // written with source extruder 1, marked, then remapped like the file path above
+    let text = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${ids
       .map(
         (id) =>
-          `  <object id="${id}">\n    <metadata key="extruder" value="${slot}"/>\n  </object>\n`,
+          `  <object id="${id}">\n    <metadata key="extruder" value="1"/>\n  </object>\n`,
       )
-      .join('');
-    zip.file(
-      'Metadata/model_settings.config',
-      `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${objs}</config>\n`,
+      .join('')}</config>\n`;
+    if (ctx?.seeThroughExtruders?.includes(1))
+      text = markSeeThroughParts(text, new Set([1])).text;
+    text = text.replace(
+      /<metadata key="extruder" value="1"/g,
+      `<metadata key="extruder" value="${slot}"`,
     );
+    zip.file('Metadata/model_settings.config', text);
   }
 
   // 4. slicer version in the root model

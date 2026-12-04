@@ -119,6 +119,7 @@ function cleanTransparency(x: unknown): Transparency | null {
     t.thicknessMm = x.thicknessMm;
   const bg = BACKGROUNDS.find((b) => b === x.background);
   if (bg) t.background = bg;
+  if (isNum(x.slot) && Number.isInteger(x.slot) && x.slot > 0) t.slot = x.slot;
   return t;
 }
 

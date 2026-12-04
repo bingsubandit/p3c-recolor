@@ -4,6 +4,10 @@
 import { filamentRoles, type SetFilament } from './filaments';
 import { exportBlockMessage } from './materials';
 import type { Transparency } from './palette';
+import {
+  SEE_THROUGH_ESTIMATE_LABEL,
+  SEE_THROUGH_INFILL_PCT,
+} from './seeThrough';
 import type { SetNote } from './setNotes';
 import type { Trust } from './trust';
 import type { Recipe } from './types';
@@ -15,6 +19,8 @@ export interface ChecklistLayer {
   /** colour difference between the painted colour and the predicted print */
   de: number;
   transparency?: Transparency;
+  /** slot (1-based) the see-through part prints in; absent for a see-through layer = no clear or tinted filament, exported opaque */
+  seeThroughSlot?: number;
 }
 
 export interface ChecklistInput {
@@ -126,11 +132,22 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       text: `${far.length === 1 ? '1 color is' : `${far.length} colors are`} far from the painted color (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed, as the preview shows.`,
       level: 'warn',
     });
-  const see = inp.layers.filter((l) => l.transparency);
-  if (see.length)
+  const ids = (l: readonly ChecklistLayer[]) =>
+    l.map((x) => '#' + x.id).join(', ');
+  const layersAre = (n: number) => (n === 1 ? '1 layer is' : `${n} layers are`);
+  const seen = inp.layers.filter((l) => l.transparency);
+  const printed = seen.filter((l) => l.seeThroughSlot !== undefined);
+  const opaque = seen.filter((l) => l.seeThroughSlot === undefined);
+  if (printed.length)
     warnings.push({
       id: 'see-through',
-      text: `${see.length === 1 ? '1 layer is' : `${see.length} layers are`} marked see-through (${see.map((l) => '#' + l.id).join(', ')}). That is a preview setting only: the exported print is opaque there.`,
+      text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The color shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
+      level: 'warn',
+    });
+  if (opaque.length)
+    warnings.push({
+      id: 'see-through-none',
+      text: `${layersAre(opaque.length)} marked see-through (${ids(opaque)}) but this set has no clear or tinted filament, so ${opaque.length === 1 ? 'it is' : 'they are'} exported opaque. Add a clear or tinted filament to print ${opaque.length === 1 ? 'it' : 'them'} see-through.`,
       level: 'warn',
     });
   for (const n of inp.notes)
@@ -155,6 +172,10 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     'Check that the spool loaded in each slot is the one listed above, in the same order.',
     'Slice and look at the layer preview: mixed colors appear as thin stripes of their filaments in each layer.',
   ];
+  if (printed.length)
+    studioSteps.push(
+      `Select each see-through part (${ids(printed)}) and check that its infill reads ${SEE_THROUGH_INFILL_PCT}% and that it prints in its own clear or tinted filament.`,
+    );
   return {
     slots,
     mixedCount,
