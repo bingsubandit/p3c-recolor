@@ -18,7 +18,7 @@ from pathlib import Path
 
 def index(bbl: Path, kind: str) -> dict:
     out = {}
-    for p in (bbl / kind).glob("*.json"):
+    for p in (bbl / kind).rglob("*.json"):  # filament presets sit in per-family folders
         try:
             d = json.loads(p.read_text())
         except ValueError:

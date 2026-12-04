@@ -5,6 +5,7 @@
 import JSZip from 'jszip';
 import type { FilamentSet } from './filaments';
 import { bedOf, type BedParams } from './printers/bed';
+import { modelTemplateFile } from './printers/templates';
 import p3cSettings from '../assets/p3c_project_settings.json';
 import p3cSliceInfo from '../assets/p3c_template/slice_info.config?raw';
 import p3cFilament1 from '../assets/p3c_template/filament_settings_1.config?raw';
@@ -66,8 +67,30 @@ export const P3C_TEMPLATE: ProjectTemplate = {
   application: TEMPLATE_APPLICATION,
 };
 
+const modelTemplates = new Map<string, ProjectTemplate>();
+/**
+ * Template of a catalogue model: the P3C template with the model's machine and process keys laid over it
+ * (printable_area, bed_exclude_area, printer_model, printer_settings_id, nozzle data, gcode...). The P3C
+ * and an unknown model id give the P3C template itself.
+ */
+export function modelTemplate(modelId?: string): ProjectTemplate {
+  const f =
+    modelId && modelId !== P3C_ID ? modelTemplateFile(modelId) : undefined;
+  if (!f) return P3C_TEMPLATE;
+  let t = modelTemplates.get(modelId!);
+  if (!t) {
+    t = {
+      ...P3C_TEMPLATE,
+      settings: { ...P3C_TEMPLATE.settings, ...f.keys },
+    };
+    modelTemplates.set(modelId!, t);
+  }
+  return t;
+}
+
+/** An uploaded template keeps its own; else the active catalogue model's; else the P3C's. */
 export const templateOf = (p: PrinterProfile): ProjectTemplate =>
-  p.template ?? P3C_TEMPLATE;
+  p.template ?? modelTemplate(p.modelId);
 
 export interface TemplateInfo {
   /** printer preset name (printer_settings_id) */
