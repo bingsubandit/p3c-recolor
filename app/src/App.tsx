@@ -1,3 +1,4 @@
+import { getTemplateNotice, subscribeTemplateNotice } from './lib/printers';
 import {
   type CSSProperties,
   useCallback,
@@ -139,6 +140,10 @@ export default function App() {
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  const templateNotice = useSyncExternalStore(
+    subscribeTemplateNotice,
+    getTemplateNotice,
+  );
   const printer = Sets.activePrinter();
   const fset = Sets.activeSet();
   const nFil = fset.filaments.length;
@@ -731,6 +736,7 @@ export default function App() {
         />
         <aside className="right">
           {error && <div className="error">{error}</div>}
+          {templateNotice && <div className="error">{templateNotice}</div>}
           {model ? (
             <>
               <Section

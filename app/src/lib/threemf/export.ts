@@ -12,6 +12,7 @@ import {
   getActiveFilamentSet,
   getActivePrinter,
   templateOf,
+  ensureTemplate,
   type PrinterProfile,
   type ProjectTemplate,
   type Settings,
@@ -332,6 +333,7 @@ function writeProject(
 
 export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const printer = ctx?.printer ?? getActivePrinter();
+  await ensureTemplate(printer);
   const application = templateOf(printer).application;
   const plan = planSlots(
     assignments,

@@ -5,7 +5,7 @@
 import JSZip from 'jszip';
 import type { FilamentSet } from './filaments';
 import { bedOf, type BedParams } from './printers/bed';
-import { modelTemplateFile } from './printers/templates';
+import { loadModelTemplateFile, modelTemplateFile } from './printers/templates';
 import p3cSettings from '../assets/p3c_project_settings.json';
 import p3cSliceInfo from '../assets/p3c_template/slice_info.config?raw';
 import p3cFilament1 from '../assets/p3c_template/filament_settings_1.config?raw';
@@ -70,8 +70,9 @@ export const P3C_TEMPLATE: ProjectTemplate = {
 const modelTemplates = new Map<string, ProjectTemplate>();
 /**
  * Template of a catalogue model: the P3C template with the model's machine and process keys laid over it
- * (printable_area, bed_exclude_area, printer_model, printer_settings_id, nozzle data, gcode...). The P3C
- * and an unknown model id give the P3C template itself.
+ * (printable_area, bed_exclude_area, printer_model, printer_settings_id, nozzle data, gcode...). The P3C,
+ * an unknown model id and a model whose template is not loaded yet (see `ensureTemplate`) give the P3C
+ * template itself. Stays synchronous so the P3C path is unchanged.
  */
 export function modelTemplate(modelId?: string): ProjectTemplate {
   const f =
@@ -91,6 +92,43 @@ export function modelTemplate(modelId?: string): ProjectTemplate {
 /** An uploaded template keeps its own; else the active catalogue model's; else the P3C's. */
 export const templateOf = (p: PrinterProfile): ProjectTemplate =>
   p.template ?? modelTemplate(p.modelId);
+
+let notice: string | null = null;
+const noticeSubs = new Set<() => void>();
+/** Message for the user when a picked printer's data could not be loaded and the P3C's is used instead. */
+export const getTemplateNotice = (): string | null => notice;
+export const subscribeTemplateNotice = (fn: () => void): (() => void) => {
+  noticeSubs.add(fn);
+  return () => void noticeSubs.delete(fn);
+};
+function setNotice(m: string | null): void {
+  if (m === notice) return;
+  notice = m;
+  noticeSubs.forEach((f) => f());
+}
+
+/**
+ * Loads the template of the profile's catalogue model (lazy chunk; the P3C and uploaded templates need
+ * none). On failure or an unknown model the P3C template is used and a notice is set; the notice is cleared
+ * once a printer loads fine.
+ */
+export async function ensureTemplate(p: PrinterProfile): Promise<void> {
+  if (p.template || !p.modelId || p.modelId === P3C_ID) {
+    setNotice(null);
+    return;
+  }
+  let ok = false;
+  try {
+    ok = !!(await loadModelTemplateFile(p.modelId));
+  } catch {
+    ok = false;
+  }
+  setNotice(
+    ok
+      ? null
+      : `The settings for ${p.name} could not be loaded, so the Bambu Lab P3C settings are used for now. Check your connection and select the printer again.`,
+  );
+}
 
 export interface TemplateInfo {
   /** printer preset name (printer_settings_id) */

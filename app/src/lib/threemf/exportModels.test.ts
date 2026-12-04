@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { check3mf, hasPython, meshProblems } from '../../../tests/check3mf';
 import p3cSettings from '../../assets/p3c_project_settings.json';
 import {
@@ -18,7 +18,11 @@ import {
 } from '../printers';
 import { listPrinterModels, PRINTER_CATALOGUE } from '../printers/catalogue';
 import pins from '../printers/profile-pins.json';
-import { modelTemplateFile, templateModelIds } from '../printers/templates';
+import {
+  loadModelTemplateFile,
+  modelTemplateFile,
+  templateModelIds,
+} from '../printers/templates';
 import type { ColorAssignment } from '../types';
 import { buildProjectSettings, exportP3C, planSlots } from './export';
 import { load } from './load';
@@ -58,6 +62,11 @@ const corners = ([x0, y0, x1, y1]: number[]) => [
 const arr = (v: unknown): string[] => v as string[];
 
 describe('per-model templates follow the catalogue', () => {
+  // templates load lazily; the synchronous lookups below need them in memory
+  beforeAll(async () => {
+    await Promise.all(templateModelIds().map(loadModelTemplateFile));
+  });
+
   it('has a template for every catalogue model, pinned to the catalogue tag', () => {
     expect(templateModelIds().sort()).toEqual(models.map((m) => m.id).sort());
     for (const m of models) {

@@ -41,6 +41,7 @@ import {
   P3C_PROFILE,
   setActiveFilamentSet,
   setActivePrinter,
+  ensureTemplate,
   type PrinterProfile,
 } from './printers';
 import { KEYS, lsReadJSON, lsWriteJSON } from './state/storage';
@@ -229,6 +230,7 @@ function applyActive(): Promise<void> {
 async function doApply(): Promise<void> {
   const p = activePrinter();
   const s = activeSet();
+  await ensureTemplate(p);
   setActivePrinter(p);
   setActiveFilamentSet(s);
   if (s.builtin) await Cal.switchCalibration(Cal.STORAGE_KEY, null);
