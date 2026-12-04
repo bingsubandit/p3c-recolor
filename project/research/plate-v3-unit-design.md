@@ -1,6 +1,6 @@
 # Plate v3 unit and recipe design study
 
-**PROVISIONAL. NO DESIGN IS CHOSEN.** This document reports what the study's accept rule gives. The decision is held until the lateral-bleed coupon result and a box-geometry kernel (paused by Maia) can re-score the designs. The p90 reading of the accept rule must be fixed BEFORE that re-scoring.
+**PROVISIONAL. NO DESIGN IS CHOSEN.** This document reports what the study's accept rule gives. The lateral-bleed result is in and is inconclusive (pre-registered; exploratory analysis only, see `project/handoff-2026-12-04.md` section 8); the box-geometry kernel is backlog. The p90 reading of the accept rule is still to be fixed BEFORE any re-score.
 
 ## Question
 

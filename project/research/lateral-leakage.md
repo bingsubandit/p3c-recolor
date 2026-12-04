@@ -2,6 +2,8 @@
 
 Dec 3, 2026. Scripts and result text: `lateral-leakage-scripts/`.
 
+**Status (Dec 4, 2026):** the bleed coupon A result is in: the pre-registered test is INCONCLUSIVE (controls failed in every photo), and the exploratory analysis only weakly supports the box kernel on thin white pins (`data/measurements/README.md`, "Lateral-bleed coupon A"; `project/handoff-2026-12-04.md` section 8). Maia moved the box-geometry kernel to the BACKLOG as an optimisation. The study below is unchanged.
+
 ## Conclusion
 
 Neighbour light transport is not negligible on plate v3, so the 1D, laterally infinite kernel must model it. W pins are the worst. 3 mm is not enough: 5-7 ΔE00 off next to C, M and K mixes, and about 12 mm would be needed. Vertical coupling (base below, tower above) is as large as the lateral part and does not shrink with width. The recommendation is patch-specific box geometry in the kernel, not a width rule or an edge correction.
