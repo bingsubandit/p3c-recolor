@@ -46,7 +46,7 @@ import {
   setNotes,
   SINGLE_FILAMENT_MESSAGE,
 } from '../lib/setNotes';
-import { printerKey } from '../lib/printers';
+import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
 import { PhotoMarker } from './PhotoMarker';
 import {
@@ -121,10 +121,9 @@ function CalibrationDialogInner({
   const reminder = blackSlotReminder(Sets.activeSet());
   // plain notes about the set; the low-contrast text has its own paragraph below
   const notes = setNotes(Sets.activeSet(), {
-    calibratedOn: calibratedElsewhere(
-      statuses,
-      printerKey(Sets.activePrinter()),
-    ),
+    calibratedOn: printerComparable(Sets.activePrinter())
+      ? calibratedElsewhere(statuses, printerKey(Sets.activePrinter()))
+      : undefined,
   }).filter((n) => n.id !== 'paper');
   const needsPaper = REQUIRE_PAPER_WHEN_LOW_CONTRAST
     ? setNeedsPaper(Sets.activeSet())

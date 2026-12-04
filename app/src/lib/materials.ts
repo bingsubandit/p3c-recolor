@@ -55,3 +55,6 @@ export function exportBlockMessage(
     .join(', ');
   return `Export is blocked: ${list} ${bad.length > 1 ? 'are' : 'is'} not PLA, and the print settings for ${bad.length > 1 ? 'those materials are' : 'that material is'} not available yet. The file would be printed with PLA settings, so it is not exported. The preview and the colour mixing still work.`;
 }
+
+/** Thrown by the exporter for a set it refuses; the message is complete plain text for the user. */
+export class ExportBlockedError extends Error {}

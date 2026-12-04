@@ -16,7 +16,13 @@ import { LIBRARY_KEY, loadLibrary } from './calibration/library';
 import { cloneModel } from './lightmodel/model';
 import * as Cal from './calibration/store';
 import { calibratedElsewhere, setNotes } from './setNotes';
-import { P3C_ID, P3C_PROFILE, printerKey } from './printers';
+import {
+  P3C_ID,
+  P3C_PROFILE,
+  printerComparable,
+  printerKey,
+  profileFromTemplate,
+} from './printers';
 import { exportP3C } from './threemf/export';
 import { load } from './threemf/load';
 import { planCalibrationV3 } from './calibration/v3/plate';
@@ -108,6 +114,48 @@ describe('printer key on calibrations', () => {
       }),
     );
     expect(loadLibrary().entries.a.printer).toBeUndefined();
+  });
+});
+
+describe('uploaded template printers', () => {
+  const tpl = (settings: Record<string, unknown>) =>
+    profileFromTemplate(
+      'up-1',
+      {
+        template: {
+          settings: settings as never,
+          sliceInfo: '',
+          filamentSettings: [],
+          application: 'BambuStudio-02.09.02.62',
+        },
+        info: {
+          printerName: 'mine',
+          filamentCount: 5,
+          application: 'x',
+          supportsMixed: true,
+        },
+      },
+      5,
+    );
+  const statusesOnP3C = () => Sets.calibrationStatus(BUILTIN_SET);
+  it('a template of a P3C project is the P3C: no mismatch note', () => {
+    const p = tpl({ printer_model: 'Bambu Lab P3C' });
+    expect(printerKey(p)).toBe(P3C_ID);
+    expect(printerComparable(p)).toBe(true);
+    expect(calibratedElsewhere(statusesOnP3C(), printerKey(p))).toBeUndefined();
+    // matched by the preset name as well
+    const q = tpl({ printer_settings_id: 'Bambu Lab P3C 0.4 nozzle' });
+    expect(printerKey(q)).toBe(P3C_ID);
+  });
+  it('a template of an A1 mini is the A1 mini', () => {
+    const p = tpl({ printer_model: 'Bambu Lab A1 mini' });
+    expect(printerKey(p)).toBe('bambu-a1-mini');
+    expect(calibratedElsewhere(statusesOnP3C(), printerKey(p))).toBe(P3C_ID);
+  });
+  it('an unknown template says nothing about the printer', () => {
+    const p = tpl({ printer_model: 'Some Other Printer' });
+    expect(printerComparable(p)).toBe(false);
+    expect(printerKey(p)).toBe('custom:up-1');
   });
 });
 

@@ -17,7 +17,7 @@ import {
   type Settings,
 } from '../printers';
 import { fallbackSlot, type FilamentSet } from '../filaments';
-import { exportBlockMessage } from '../materials';
+import { ExportBlockedError, exportBlockMessage } from '../materials';
 
 export { TEMPLATE_APPLICATION };
 
@@ -350,7 +350,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const blocked = exportBlockMessage(
     (ctx?.set ?? getActiveFilamentSet())?.filaments ?? [],
   );
-  if (blocked) throw new Error(blocked);
+  if (blocked) throw new ExportBlockedError(blocked);
   const application = templateOf(printer).application;
   const plan = planSlots(
     assignments,

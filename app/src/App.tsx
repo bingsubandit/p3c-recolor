@@ -16,6 +16,7 @@ import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
+import { ExportBlockedError } from './lib/materials';
 import { trustState } from './lib/trust';
 import {
   calibratedElsewhere,
@@ -24,7 +25,7 @@ import {
 } from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import * as Sets from './lib/sets';
-import { P3C_ID, printerKey } from './lib/printers';
+import { P3C_ID, printerComparable, printerKey } from './lib/printers';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
@@ -158,10 +159,9 @@ export default function App() {
   // at the defaults otherwise
   const debug = isDebug();
   // printer the calibrations were made on, when it is not this one (older calibrations count as P3C)
-  const calibratedOn = calibratedElsewhere(
-    Sets.calibrationStatus(),
-    printerKey(printer),
-  );
+  const calibratedOn = printerComparable(printer)
+    ? calibratedElsewhere(Sets.calibrationStatus(), printerKey(printer))
+    : undefined;
   const notes = useMemo(
     () => setNotes(fset, { calibratedOn }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -593,7 +593,9 @@ export default function App() {
       setError(
         er.code === 'declined'
           ? 'Export cancelled.'
-          : `Export failed: ${er.message ?? String(e)}`,
+          : e instanceof ExportBlockedError
+            ? e.message
+            : `Export failed: ${er.message ?? String(e)}`,
       );
     }
   };
