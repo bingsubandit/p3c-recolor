@@ -30,6 +30,7 @@ export interface OpenPrintTagEntry {
 /** What the existing filament shape (SetFilament in lib/filaments.ts) can take from an entry. */
 export interface FilamentDraft {
   brand: string;
+  material?: string;
   name: string;
   hex?: string;
   td?: number;
@@ -139,5 +140,11 @@ export function searchFilaments(
 
 /** Brand, name, hex and TD for a new filament slot. Absent fields stay undefined, never guessed. */
 export function toFilamentDraft(entry: OpenPrintTagEntry): FilamentDraft {
-  return { brand: entry.brand, name: entry.name, hex: entry.hex, td: entry.td };
+  return {
+    brand: entry.brand,
+    material: entry.material,
+    name: entry.name,
+    hex: entry.hex,
+    td: entry.td,
+  };
 }

@@ -47,7 +47,10 @@ test.describe('phone layout (390x844)', () => {
     await expect(page.locator('aside.left')).toBeHidden();
     await page.getByRole('tab', { name: 'Printer' }).click();
     await expect(page.locator('aside.right')).toBeHidden();
-    await expect(page.getByText('Printer & filaments')).toBeVisible();
+    await expect(page.getByLabel('Printer model')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Filaments' }),
+    ).toBeVisible();
     await page.getByRole('tab', { name: 'Colors' }).click();
     await expect(page.locator('.palette .row').first()).toBeVisible();
   });

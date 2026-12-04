@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import type { SetFilament } from '../filaments';
+import { searchFilaments } from './openprinttag';
+import {
+  blankForm,
+  formOf,
+  formProblems,
+  fromEntry,
+  fromForm,
+} from './slotEdit';
+
+const cur: SetFilament = {
+  slot: 2,
+  id: 'abc',
+  brand: 'B',
+  name: 'Magenta',
+  hex: '#EC008C',
+  td: 3,
+  opaqueDark: false,
+};
+
+describe('slot edit helpers', () => {
+  it('a database entry becomes a new filament: no id, no optics, material kept', () => {
+    const e = searchFilaments('prusament', { limit: 200 }).find(
+      (x) => x.td !== undefined,
+    )!;
+    const f = fromEntry(4, e);
+    expect(f).toMatchObject({
+      slot: 4,
+      brand: e.brand,
+      name: e.name,
+      td: e.td,
+    });
+    expect(f.hex).toBe(e.hex);
+    expect(f.material).toBe(e.material);
+    expect(f.id).toBeUndefined();
+  });
+  it('an entry without TD leaves it out (estimated later)', () => {
+    const e = searchFilaments('', { limit: 5000 }).find(
+      (x) => x.td === undefined,
+    )!;
+    expect('td' in fromEntry(1, e)).toBe(false);
+  });
+  it('editing keeps the stored id and role only while colour and TD are unchanged', () => {
+    const same = fromForm(2, { ...formOf(cur), name: 'Magenta 2' }, cur);
+    expect(same).toMatchObject({ id: 'abc', opaqueDark: false, td: 3 });
+    const newTd = fromForm(2, { ...formOf(cur), td: '2' }, cur);
+    expect(newTd.id).toBeUndefined();
+    expect(newTd.opaqueDark).toBeUndefined();
+    const newHex = fromForm(2, { ...formOf(cur), hex: '#ff00ff' }, cur);
+    expect(newHex.id).toBeUndefined();
+  });
+  it('a new custom filament: empty TD stays unknown; see-through is stored', () => {
+    const f = fromForm(5, {
+      ...blankForm(),
+      name: ' Smoke ',
+      see: 'tinted',
+      attenuation: '1.2',
+    });
+    expect(f.name).toBe('Smoke');
+    expect('td' in f).toBe(false);
+    expect(f.transparency).toEqual({ kind: 'tinted', attenuationMm: 1.2 });
+    const opaque = fromForm(5, { ...blankForm(), name: 'X' });
+    expect('transparency' in opaque).toBe(false);
+  });
+  it('says in words what is wrong with the form', () => {
+    expect(formProblems(blankForm())).toEqual(['Give the filament a name.']);
+    expect(
+      formProblems({ ...blankForm(), name: 'X', hex: 'red', td: '-1' }),
+    ).toHaveLength(2);
+    expect(formProblems({ ...blankForm(), name: 'X', td: '' })).toEqual([]);
+  });
+});

@@ -39,6 +39,8 @@ parsed again on restore, so the JSON stays small and the loaders remain the sing
   migration is the identity (v1 sessions are all opaque); stored entries for unknown extruders or with a bad
   kind are dropped on read.
 
+- v3: filaments of the stored setup (`p3c-recolor.setup.v1`, `sets.ts` `cleanSet`) may carry `material` and `transparency` (kind clear / tinted, attenuationMm), written by the filament picker. Both optional and without effect on predictions; older sets load unchanged. The session envelope is unchanged, so the v2 to v3 migration is the identity.
+
 ## Rules
 
 - The envelope is `{ v, ... }`. `SESSION_VERSION` is the current version; `SESSION_MIGRATIONS[n]` upgrades v`n`

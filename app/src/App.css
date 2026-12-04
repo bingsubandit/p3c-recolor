@@ -880,3 +880,376 @@ details.advanced > summary {
     margin-top: 4px;
   }
 }
+
+/* stage 3: printer card and filament slot list */
+aside.left > .panel {
+  margin-bottom: 12px;
+}
+.printercard .facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.printercard .facts dt {
+  color: #7a7871;
+}
+.printercard .facts dd {
+  margin: 0;
+}
+.listhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.listhead h2 {
+  margin: 0;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stepper output {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stepper button {
+  width: 28px;
+  padding: 3px 0;
+  line-height: 1.1;
+}
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.setline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.setline .setname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setmenu {
+  border: 1px solid #e4e2dc;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-top: 6px;
+  background: #faf9f6;
+}
+.setmenu h4 {
+  margin: 4px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7a7871;
+}
+.setmenu ul {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.setmenu li {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.setmenu li button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.setmenu button.on {
+  background: #e6efef;
+}
+.note.warn {
+  color: #7a5200;
+  background: #fff3d6;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+ol.slots {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+button.slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  color: inherit;
+  border: 1px solid #e0ddd5;
+  padding: 6px 8px;
+}
+button.slot:hover {
+  background: #f6f4ef;
+  filter: none;
+}
+.slotno {
+  width: 14px;
+  font-size: 11px;
+  color: #8a8880;
+  flex: none;
+}
+.chip {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #0003;
+  flex: none;
+}
+.slottext,
+.rtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.slottext b,
+.rtext b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slottext small,
+.rtext small,
+.curfil small {
+  color: #7a7871;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mark {
+  font-size: 10px;
+  border-radius: 10px;
+  padding: 2px 7px;
+  flex: none;
+}
+.mark.cal {
+  background: #e0f1e4;
+  color: #1f5a2c;
+}
+.mark.est {
+  background: #fff3d6;
+  color: #7a5200;
+}
+.picker {
+  width: min(560px, 94vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.picker input[type="search"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #cfcdc6;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.picker .curfil {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  background: #faf9f6;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.picker .curfil > span:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.picker .filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.picker .filters select {
+  padding: 5px 8px;
+  border: 1px solid #cfcdc6;
+  border-radius: 6px;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 160px;
+}
+.picker .check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.picker ul.results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  max-height: 42vh;
+  border: 1px solid #e4e2dc;
+  border-radius: 8px;
+}
+button.result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-bottom: 1px solid #f0eee8;
+  border-radius: 0;
+  padding: 6px 8px;
+}
+button.result:hover {
+  background: #f1efe9;
+  filter: none;
+}
+.result .td {
+  font-size: 11px;
+  color: #1f5a2c;
+  flex: none;
+}
+.result .td.unk {
+  color: #8a8880;
+}
+.picker .editor {
+  display: flex;
+  flex-direction: column;
+}
+.picker .inline {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.colourpair {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.colourpair input[type="color"] {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  margin-top: 4px;
+  border: 1px solid #cfcdc6;
+  border-radius: 6px;
+}
+.colourpair input:not([type="color"]) {
+  width: 92px;
+}
+.picker .actions {
+  margin-top: 8px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+footer .linkbtn,
+button.linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #2f5d62;
+  text-decoration: underline;
+  font-size: inherit;
+}
+.credits {
+  position: relative;
+  display: inline-block;
+}
+.credits .pop {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  width: min(420px, 86vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #d6d3cb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  line-height: 1.45;
+  z-index: 30;
+  color: #333;
+  text-align: left;
+}
+.credits .pop h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.credits pre {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 11px;
+  margin: 6px 0;
+}
+@media (max-width: 899px) {
+  .picker {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .picker ul.results {
+    max-height: none;
+    flex: 1;
+  }
+  .credits {
+    position: static;
+  }
+  .credits .pop {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 104px;
+    width: auto;
+    max-height: calc(100dvh - 104px - 80px);
+    padding-bottom: 14px;
+  }
+}
+details.setupadv {
+  margin-top: 10px;
+}
+details.setupadv > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #2f5d62;
+  margin-bottom: 8px;
+}
+
+/* dialogs sit above the sticky top bar and the phone Export bar */
+.overlay {
+  z-index: 40;
+}
+.calstatus ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.calstatus li .slotno {
+  display: inline-block;
+}

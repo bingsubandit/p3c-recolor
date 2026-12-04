@@ -14,10 +14,12 @@ import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
+import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
 import { trustState } from './lib/trust';
 import { isDebug } from './lib/debug';
 import * as Sets from './lib/sets';
+import { P3C_ID } from './lib/printers';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
@@ -151,9 +153,20 @@ export default function App() {
   // at the defaults otherwise
   const debug = isDebug();
   const trust = useMemo(
-    () => trustState(Sets.calibrationStatus()),
+    () =>
+      trustState(Sets.calibrationStatus(), {
+        otherPrinter:
+          !printer.template && !!printer.modelId && printer.modelId !== P3C_ID,
+        // an edited set is never reported as calibrated unless it was fitted as a whole
+        edited:
+          !fset.builtin &&
+          (() => {
+            const m = Cal.currentCalibration()?.meta;
+            return !m || !!m.uncalibrated || !!m.partial;
+          })(),
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fset, calActive, tableEpoch],
+    [fset, calActive, tableEpoch, printer],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
   // narrow screens show one of the two side columns at a time
@@ -545,9 +558,10 @@ export default function App() {
     );
 
   // the P3C keeps its file name; other printers are named after the profile
-  const exportSuffix = printer.builtin
-    ? '_P3C'
-    : '_' + printer.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const exportSuffix =
+    printer.builtin || (!printer.template && printer.modelId === P3C_ID)
+      ? '_P3C'
+      : '_' + printer.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
   const doExport = async () => {
     if (!model) return;
     setError(null);
@@ -1080,7 +1094,10 @@ export default function App() {
           : Cal.currentCalibration() &&
               !Cal.currentCalibration()?.meta.uncalibrated
             ? `your calibrated ${fset.name} filaments.`
-            : `${fset.name}: uncalibrated estimates from hex colors and TD; calibrate for accuracy.`}
+            : trust.kind === 'partial'
+              ? `${fset.name}: some filaments measured, the rest estimated from hex colors and TD; calibrate for accuracy.`
+              : `${fset.name}: uncalibrated estimates from hex colors and TD; calibrate for accuracy.`}{' '}
+        <Credits />
       </footer>
     </div>
   );

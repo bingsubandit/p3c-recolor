@@ -233,9 +233,12 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
 test('switching to a CMY set: bake-free quick table, export uses mixed slots after the 5 physical ones', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
-  await page.getByText('Printer & filaments', { exact: true }).click();
-  await page.getByLabel('Preset').selectOption({ label: 'CMY (3)' });
-  await expect(page.getByLabel('Name of filament 3')).toHaveValue('Yellow');
+  await page.getByRole('button', { name: 'Sets…' }).click();
+  await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
+  await expect(
+    page.getByRole('button', { name: /^Slot 3: Yellow/ }),
+  ).toBeVisible();
+  await page.getByText('Advanced', { exact: true }).click();
   await expect(page.getByTestId('table-status')).toContainText(
     /instant estimate/,
   );

@@ -49,4 +49,41 @@ describe('trustState', () => {
     expect(t.kind).toBe('stale');
     expect(t.label).toBe('Stale: filaments changed since calibration');
   });
+
+  describe('edited set', () => {
+    it('never says calibrated: all matching filaments give an amber edited state', () => {
+      const t = trustState([f(1, true, 'built-in'), f(2, true, 'built-in')], {
+        edited: true,
+      });
+      expect(t.kind).toBe('partial');
+      expect(t.label).toBe('Edited set: not calibrated as a whole');
+      expect(t.label).not.toMatch(/^Calibrated/);
+    });
+    it('all estimated stays an estimate and says the set was changed', () => {
+      const t = trustState([f(1, false), f(2, false)], { edited: true });
+      expect(t.kind).toBe('estimate');
+      expect(t.detail).toMatch(/You changed this set/);
+    });
+    it('some estimated is partial with the edit note', () => {
+      const t = trustState([f(1, true, 'built-in'), f(2, false)], {
+        edited: true,
+      });
+      expect(t.kind).toBe('partial');
+      expect(t.label).toBe('Partly calibrated: 1 filament estimated');
+      expect(t.detail).toMatch(/You changed this set/);
+    });
+    it('without the edited flag the old wording is unchanged', () => {
+      expect(trustState([f(1, true, 'built-in')]).kind).toBe('calibrated');
+      expect(trustState([f(1, false)]).detail).not.toMatch(/changed/);
+    });
+  });
+
+  it('another printer model never reads as calibrated', () => {
+    const t = trustState([f(1, true, 'built-in')], { otherPrinter: true });
+    expect(t.kind).toBe('partial');
+    expect(t.label).toBe('Calibrated on a P3C, not on this printer');
+    expect(trustState([f(1, false)], { otherPrinter: true }).kind).toBe(
+      'estimate',
+    );
+  });
 });
