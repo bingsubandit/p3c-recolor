@@ -66,3 +66,23 @@ the first accepted step, or while accepted steps gain more than 2 sd, nothing st
 Accept (same three, all needed): (1) cost_new2 - cost_old <= 2 sigma_c(old) on every seed; (2) held-out dE00 median, paired mean
 over the 6 seeds, new2 - old <= 0.10; (3) fit passes reduced >= 25 % summed over seeds. All three: DEFAULT_NOISE_Z set on with
 rule 2. Otherwise: report and stop, no third rule without the lead.
+
+### Rule 2 result (GitHub run 47468339187, branch sim/fit-early-stop2; seeds 31..36)
+
+| seed | old: iter / passes / cost (sd) / held | new2: iter / passes / cost / held |
+| ---- | ------------------------------------- | --------------------------------- |
+| 31   | 6 / 23 / 49.20 (6.79) / 3.592         | 4 / 8 / 49.67 / 3.679             |
+| 32   | 7 / 22 / 43.99 (7.48) / 4.138         | 4 / 8 / 46.47 / 5.702             |
+| 33   | 5 / 20 / 38.41 (7.12) / 5.209         | 2 / 5 / 40.23 / 5.708             |
+| 34   | 10 / 26 / 41.94 (6.68) / 8.515        | 5 / 9 / 45.67 / 8.032             |
+| 35   | 4 / 13 / 48.14 (8.09) / 10.980        | 4 / 7 / 48.14 / 10.980            |
+| 36   | 6 / 26 / 43.67 (6.74) / 2.857         | 2 / 5 / 44.50 / 2.824             |
+
+1. Cost excess within 2 sigma_c on every seed: PASS (largest 3.73 against 13.37).
+2. Held-out median dE00, paired mean new2 - old: +0.272 against <= 0.10: FAIL (seed 32 +1.56, 33 +0.50, 31 +0.09, 34 -0.48).
+3. Fit passes 130 -> 42 (-68 %): PASS. Wall 999 s -> 317 s.
+
+Verdict: REJECTED. DEFAULT_NOISE_Z stays 0 (rule off). No third rule without the lead. Observation: the cost stays within
+noise while held-out dE00 does not, so the fit cost at this noise level cannot tell the early stop from the full loop, yet the
+extra accepted steps of the old loop improve the held-out colours: cost differences below one sigma_c still carry held-out
+signal, which is why a cost-noise stop cannot be validated on the cost alone.
