@@ -1,0 +1,14 @@
+truths: 61 62 63 64 65 66 67 68
+A: held-out median per truth 3.108 4.653 3.396 4.414 4.321 3.698 4.499 3.424; mean 3.939; seed spread (sd of median between fit seeds, mean over truths) 1.358; photon steps 138828011525; wall 5178 s
+B: held-out median per truth 1.690 1.022 0.980 1.432 1.297 1.919 1.579 1.926; mean 1.481; seed spread (sd of median between fit seeds, mean over truths) 0.284; photon steps 1581488207628; wall 58620 s
+D: held-out median per truth 2.846 1.232 0.948 2.045 1.769 1.776 2.589 1.759; mean 1.871; seed spread (sd of median between fit seeds, mean over truths) 0.426; photon steps 347869207281; wall 17570 s
+Dp: held-out median per truth 3.105 1.198 0.923 1.790 1.909 1.648 2.376 1.997; mean 1.868; seed spread (sd of median between fit seeds, mean over truths) 0.444; photon steps 350912947818; wall 15784 s
+D - A: mean -2.069, per truth -0.26 -3.42 -2.45 -2.37 -2.55 -1.92 -1.91 -1.66, one-sided 95% upper -1.549 -> criterion 1 (<= -0.5 and upper < 0): PASS
+D - B: mean 0.390 -> criterion 2 (<= +0.15): FAIL
+D photon steps / B: 0.220 -> criterion 3 (<= 0.35): PASS
+D verdict: REJECT
+Dp - A: mean -2.071, per truth -0.00 -3.45 -2.47 -2.62 -2.41 -2.05 -2.12 -1.43, one-sided 95% upper -1.482 -> criterion 1 (<= -0.5 and upper < 0): PASS
+Dp - B: mean 0.388 -> criterion 2 (<= +0.15): FAIL
+Dp photon steps / B: 0.222 -> criterion 3 (<= 0.35): PASS
+Dp - C: mean -0.002 (adopt over C needs <= -0.15 and Cp passing)
+Dp verdict: NOT ADOPTED

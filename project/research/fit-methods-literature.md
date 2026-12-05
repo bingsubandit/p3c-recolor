@@ -214,3 +214,21 @@ Primary schedule D: stage 1 at 4000 photons, up to 6 accepted iterations, offset
 Setup as E1: truths 61..68, `anchorWhite(drawTruth(priorModel(), seed))`, full plate v3 at 40 000 truth photons, noise 0.004, 3 fit seeds (`seedTag` 1000..1002), the same 120 held-out predictions at 40 000 photons with common seeds; A and B rerun on the new truths for pairing; jobs per variant and truth on GitHub Actions; statistic and bootstrap as in E1 (10 000 resamples of the 8 truths, mulberry32 seed 1, one-sided 95 %).
 
 Accept D, all three: (1) paired mean D - A <= -0.5 and the one-sided 95 % bootstrap upper end below 0; (2) paired mean D - B <= +0.15; (3) photon steps of D (`fitWork.photonSteps`, summed over the 24 fits) <= 35 % of B's. Adopt Dp over D only if Dp passes (1)-(3) itself and paired Dp - D <= -0.15. If criterion 3 fails again: stop, no third schedule. Scored once. Whatever the verdict, whether the default should change is reported, not done.
+
+## E1b result (2026-12-05, sim.yml run 47511767081, 32 jobs, all success; outputs and `score.txt` in `project/research/fit-methods-e1b/`; scored once, truths 61..68)
+
+Held-out median dE00 per truth (mean over 3 fit seeds), as printed (D = schedule 4000 / 12 000 / 20 000, Dp = D weighted):
+
+| variant | per truth                                       | mean  | seed spread | photon steps | passes / fit | wall / fit |
+| ------- | ----------------------------------------------- | ----- | ----------- | ------------ | ------------ | ---------- |
+| A       | 3.108 4.653 3.396 4.414 4.321 3.698 4.499 3.424 | 3.939 | 1.358       | 1.388e11     | 19.2         | 216 s      |
+| B       | 1.690 1.022 0.980 1.432 1.297 1.919 1.579 1.926 | 1.481 | 0.284       | 1.581e12     | 19.3         | 2442 s     |
+| D       | 2.846 1.232 0.948 2.045 1.769 1.776 2.589 1.759 | 1.871 | 0.426       | 3.479e11     | 17.4         | 732 s      |
+| Dp      | 3.105 1.198 0.923 1.790 1.909 1.648 2.376 1.997 | 1.868 | 0.444       | 3.509e11     | 17.5         | 658 s      |
+
+- Criterion 1, D - A: mean -2.069, one-sided 95 % upper end -1.549: PASS.
+- Criterion 2, D - B: mean +0.390 (<= +0.15): FAIL.
+- Criterion 3, photon steps D / B: 0.220 (<= 0.35): PASS.
+- Verdict D: REJECT (criterion 2). Dp: Dp - A -2.071, Dp - B +0.388, steps / B 0.222, Dp - D -0.002: NOT adopted.
+
+Reading: the lighter schedule has the step budget (0.22) but loses accuracy against B (+0.39); weighting does nothing here (Dp - D -0.002, while E1's C' - C was -0.240 on other truths). Together with E1: stage 3 at 40 000 photons is what matched B (C - B -0.06, 0.397 of B's steps); at 20 000 it does not (+0.39, 0.22). No schedule has passed all three, and per the registered rule no third schedule is run. Both staged schedules beat today's fit by about 2.1 to 2.4 dE00 on 16 of 16 truths except truth 61 (D - A -0.26, Dp - A 0.00). The default fit is not changed; whether to turn `staged` on despite criterion misses is the lead's call.
