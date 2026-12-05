@@ -25,3 +25,27 @@ Accept (all three, else the behaviour change is not merged):
 2. Held-out dE00 median, paired mean over the 6 seeds: new - old <= 0.10.
 3. Fit-phase kernel runs (fitWork.passes) reduced by >= 25 % summed over seeds.
    Wall time is reported but not a criterion (runner load varies).
+
+## Result (GitHub run 47465238118, branch sim/fit-early-stop; seeds 11..16, old = rule off, new = Z 2)
+
+| seed | old: iter / passes / cost (sd) / held | new: iter / passes / cost (sd) / held |
+|---|---|---|
+| 11 | 9 / 18 / 49.94 (8.45) / 5.104 | 9 / 11 / 49.94 / 5.104 |
+| 12 | 3 / 12 / 48.27 (7.95) / 3.111 | 3 / 5 / 48.27 / 3.111 |
+| 13 | 7 / 21 / 32.60 (6.59) / 5.711 | 2 / 4 / 36.77 / 5.703 |
+| 14 | 5 / 15 / 48.88 (7.81) / 6.464 | 4 / 6 / 51.44 / 6.358 |
+| 15 | 7 / 12 / 48.10 (7.41) / 9.986 | 2 / 4 / 56.33 / 10.638 |
+| 16 | 12 / 29 / 42.17 (6.92) / 10.241 | 5 / 7 / 46.56 / 11.302 |
+
+Wall (4 workers, GitHub runner): old 862 s, new 337 s over the 6 seeds.
+
+1. Final cost within 2 sigma_c on every seed: PASS (largest excess 8.23 on seed 15 against 2 x 7.41).
+2. Held-out median dE00, paired mean new - old: +0.27 (per seed 0, 0, -0.01, -0.11, +0.65, +1.06) against <= 0.10: FAIL.
+3. Fit passes: 37 against 107, -65 % (>= 25 %): PASS.
+
+Verdict: REJECTED, the behaviour change is not made default (`DEFAULT_NOISE_Z` stays 0; the option and the study script stay, with
+unit tests). The old loop's later accepted steps after rejections are real progress on 3 of 6 seeds (seeds 15 and 16 continue
+7 and 12 iterations in the old fit versus 2 and 5): a rejected trial at the noise floor does not mean the fit is finished,
+because the Broyden-pooled Jacobian after a rejection often finds a descent. The rule is too eager where the cost is still
+falling by several sigma per accepted step. Not tried (would need its own pre-registration, not chosen on these scores): a
+stop that counts only rejections after the last accepted step decreased by less than its own noise.
