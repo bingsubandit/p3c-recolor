@@ -1,6 +1,6 @@
 # Plate v3 unit and recipe design study
 
-**Status: geometry A' chosen by Maia Dec 4; recipes/accept-rule reading fixed; confirmatory re-score pending.** The lateral-bleed result is in and is inconclusive (pre-registered; exploratory analysis only, see `project/handoff-2026-12-04.md` section 8); the box-geometry kernel is backlog. The results tables below are the study as run and are unchanged. The decision is recorded in the section "Decision of Dec 4" at the end.
+**Status: geometry A' chosen by Maia Dec 4; recipes/accept-rule reading fixed; confirmatory re-score run Dec 5 and passed (A' non-inferior to a, not better). Design chosen; predictions pre-registered in `project/test-prints/plate-v3-A/`.** The lateral-bleed result is in and is inconclusive (pre-registered; exploratory analysis only, see `project/handoff-2026-12-04.md` section 8); the box-geometry kernel is backlog. The results tables below are the study as run and are unchanged. The decision is recorded in the section "Decision of Dec 4" at the end.
 
 ## Question
 
@@ -154,3 +154,58 @@ Maia: "Let's do A. Although we want the calibration print to not be too costly, 
 - **Recipes: design f minus M95K5 and Y95K5 = 16 recipes** (f = the current plate with C80K20 replaced by Y30W70). Chosen on principle before any scoring: C95K5 and K10W90 stay as dose-floor probes, M80K20 and Y80K20 stay for black optics above 10%. Roof, top and skin observations are all kept (designs b, b', c, d failed the accept rule). Skin-over-W carries a known 1D bias of 2.5-3.5 dE00 (`project/research/lateral-leakage.md`); its fit sigma is decided from that simulation and written down before photos.
 - **Accept-rule reading (fixed from principle)**: criterion (iii-a) is the mean over truths 1-6 of p90, "mean p90(design) <= mean p90(a)"; criteria (i) and (ii) as already written. Rationale: (i) is already a mean, (ii) already handles consistency across truths, a per-truth count threshold was never stated, and one draw's p90 is very noisy (design a's own p90 ranges 5.423 to 14.385). Under this reading f passes all three on the existing data (diff -0.669 vs floor 0.363; 5/6 truths; p90 diff -1.362). Because the reading was fixed after seeing results, f is the best of 6 designs on the same truths, and (f,1) did not converge, f still gets one confirmatory re-score.
 - **Confirmatory re-score protocol (committed before dispatch)**: designs a (as printed), f18 and f16-A'; fresh truth seeds 17-22 plus one misspecified truth (HG g = 0.3); new held-out mixes (none in any design); new scoring seeds; 64k photons. Rule: A' (f16) must be non-inferior to a (mean median not worse than a by more than the mean floor; mean p90 not worse than a), since the 1D sim cannot see the benefit of wider pins. Non-converged fits are reported and counted as failures for that truth, not dropped. One `sim.yml` dispatch on branch `sim/design-v3` (tip 9d1a257), about 21 jobs. Results are scored once and reported as they come out.
+
+## Re-score result (Dec 5)
+
+Run 47407822591 on branch `sim/design-v3-rescore` (head 003635f, 21 jobs, protocol as committed in "Decision of Dec 4"); results `project/research/plate-v3-unit-design-data/rescore-RESULTS.txt` (commit 7483f00); run notes in `project/research/plate-v3-unit-design-scripts/README.md`. Accept-script output (`node app/sims/plate_design_accept.mjs < rescore-RESULTS.txt`), verbatim:
+
+```
+design truth  med    p90    floor  conv  resid  (truth 7 = misspecified, g = 0.3, reported not scored)
+a      1      2.050 6.205 0.346 yes  0.586
+a      2      0.583 1.336 0.237 yes  0.592
+a      3      3.162 4.672 0.259 yes  0.822
+a      4      5.041 10.962 0.353 yes  0.683
+a      5      1.806 6.030 0.405 yes  0.697
+a      6      2.771 6.198 0.295 yes  0.607
+a      7      3.399 8.368 0.321 yes  0.659
+f      1      1.449 4.245 0.346 yes  0.670
+f      2      0.879 1.335 0.237 yes  0.603
+f      3      2.816 3.855 0.259 yes  0.856
+f      4      4.656 9.460 0.353 yes  0.649
+f      5      1.048 2.892 0.405 yes  0.661
+f      6      5.167 11.088 0.295 yes  0.624
+f      7      3.648 6.825 0.321 yes  0.647
+f16    1      2.396 3.795 0.346 yes  0.658
+f16    2      2.564 4.613 0.237 yes  0.637
+f16    3      3.042 4.869 0.259 yes  0.604
+f16    4      1.961 4.548 0.353 yes  0.647
+f16    5      3.300 9.731 0.405 yes  0.520
+f16    6      1.475 3.169 0.295 yes  0.575
+f16    7      1.772 3.695 0.321 NO   0.653
+
+f16-A' non-inferior to a (mean over truths 1-6):
+  (i)  mean median diff -0.113 <= mean floor 0.316: PASS
+  (ii) mean p90 diff -0.780 <= 0: PASS
+  non-converged f16 fits (each a failure): none; non-converged a fits (kept as printed): none
+  ACCEPT A': YES
+
+for information, f18 vs a: mean median diff 0.100 (floor 0.316), truths with lower median 4/6, mean p90 diff -0.421, non-converged f18: none
+```
+
+Summary of the table (median / p90 dE00 on held-out recipes; truths 1-6 are scored, truth 7 is the misspecified HG g = 0.3 truth, reported only):
+
+| design | truth 1..7 median                         | truth 1..7 p90                             |
+| ------ | ----------------------------------------- | ------------------------------------------ |
+| a      | 2.050 0.583 3.162 5.041 1.806 2.771 3.399 | 6.205 1.336 4.672 10.962 6.030 6.198 8.368 |
+| f      | 1.449 0.879 2.816 4.656 1.048 5.167 3.648 | 4.245 1.335 3.855 9.460 2.892 11.088 6.825 |
+| f16    | 2.396 2.564 3.042 1.961 3.300 1.475 1.772 | 3.795 4.613 4.869 4.548 9.731 3.169 3.695  |
+
+Floors (truth vs truth) 0.346 0.237 0.259 0.353 0.405 0.295 0.321. f16 truth 7 did not converge (conv NO, 12 iterations): reported, not scored (truth 7 is outside the rule).
+
+Honest reading:
+
+- A' is **non-inferior to a, not better**. The mean median difference of -0.113 is inside the mean floor of 0.316, so it is not a measurable improvement; the mean p90 difference of -0.780 favours f16 but rests on six single draws.
+- The per-truth scatter is large (f16 median ranges 1.475 to 3.300, a ranges 0.583 to 5.041; the ordering of f16 and a flips between truths). One draw per truth, so the table cannot rank the designs finely.
+- The 1D simulation cannot see the benefit of the wider (6 mm) W pins; it has no pin-width parameter. The case for A' rests on the lateral-bleed coupon evidence, which is exploratory (`data/measurements/README.md`, "Lateral-bleed coupon A").
+- f18 vs a, for information: mean median diff +0.100 (floor 0.316), 4/6 truths with lower median, mean p90 diff -0.421.
+- Decision: the rule is passed, so geometry A' with 16 recipes goes to print. The re-score is now used; the print is a fresh test set (pre-registered in `project/test-prints/plate-v3-A/`).
