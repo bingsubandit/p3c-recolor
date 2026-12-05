@@ -49,3 +49,20 @@ unit tests). The old loop's later accepted steps after rejections are real progr
 because the Broyden-pooled Jacobian after a rejection often finds a descent. The rule is too eager where the cost is still
 falling by several sigma per accepted step. Not tried (would need its own pre-registration, not chosen on these scores): a
 stop that counts only rejections after the last accepted step decreased by less than its own noise.
+
+## Rule 2 (pre-registered 2026-12-05, before any run of it)
+
+Rule 1 failed criterion 2 (see above). Seeds 11..16 were used to judge rule 1, so they are NOT clean for this decision; rule 2 is
+scored on fresh synthetic truth seeds 31..36, same setup otherwise (mini plate, nuisance gain/offset, 4 free filaments, patch black,
+DEFAULT_PHOTONS, 4 workers, GitHub Actions, variants old = rule off and new2).
+
+Rule: track the last ACCEPTED step: its decrease dc = c_prev - c_new and its noise sd_a = sqrt(var(c_prev) + var(c_new)), with
+var(c) = costVariance(r, rowVar) (delta method, as in rule 1). Stop (converged, `noiseStopped`) when, after a rejected trial,
+(a) at least one step has been accepted and its dc < Z * sd_a with Z = 2 (the fit was already gaining less than noise), and
+(b) R = 2 consecutive rejected trials since that accepted step. Otherwise unchanged: maxReject (8) stays the hard cap, and before
+the first accepted step, or while accepted steps gain more than 2 sd, nothing stops the loop early. Implemented as
+`noiseRule: 'accepted'` next to rule 1 (`'pred'`), same `noiseZ` = 2 and `noiseRejects` = 2.
+
+Accept (same three, all needed): (1) cost_new2 - cost_old <= 2 sigma_c(old) on every seed; (2) held-out dE00 median, paired mean
+over the 6 seeds, new2 - old <= 0.10; (3) fit passes reduced >= 25 % summed over seeds. All three: DEFAULT_NOISE_Z set on with
+rule 2. Otherwise: report and stop, no third rule without the lead.
