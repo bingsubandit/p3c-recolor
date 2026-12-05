@@ -7,7 +7,14 @@ import { WHITE_LEVEL } from '../../filaments';
 import type { Backing, ModelV2, ObsGeometry } from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
-import { costVariance, crossNormal, invertSPD, lmGen, type LmEval } from './lm';
+import {
+  costVariance,
+  crossNormal,
+  invertSPD,
+  lmGen,
+  type LmEval,
+  type LmResult,
+} from './lm';
 import { NPRIM, obsResidual, P } from './obsfn';
 import {
   buildLayout,
@@ -370,6 +377,27 @@ export class Engine {
   }
 }
 
+/** Row weights 1 / sqrt(1 + rowVar) of the staged fit with Monte Carlo weights (rowVar: residual units). */
+export function mcWeights(rowVar: Float64Array): Float64Array {
+  return Float64Array.from(rowVar, (v) => 1 / Math.sqrt(1 + v));
+}
+
+/** The evaluation with every row i scaled by w_i (r, J and rowVar, which scales by w_i squared). */
+export function weightRows(
+  ev: Evaluated,
+  w: Float64Array,
+  n: number,
+): Evaluated {
+  const r = Float64Array.from(ev.r, (v, i) => v * w[i]);
+  const J = new Float64Array(ev.J.length);
+  for (let i = 0; i < r.length; i++)
+    for (let j = 0; j < n; j++) J[i * n + j] = ev.J[i * n + j] * w[i];
+  const rowVar = ev.rowVar
+    ? Float64Array.from(ev.rowVar, (v, i) => v * w[i] * w[i])
+    : undefined;
+  return { ...ev, r, J, rowVar };
+}
+
 /** Noise-stop factor of the LM loop (project/research/fit-early-stop.md). */
 export const DEFAULT_NOISE_Z = 0;
 
@@ -398,6 +426,7 @@ export function* fitGen(
   const photons = opts.photons ?? DEFAULT_PHOTONS;
   const maxIter = opts.maxIter ?? DEFAULT_MAX_ITER;
   const layout = buildLayout(model0, obs, { ...opts, blackModel });
+  const n = layout.defs.length;
   warnings.push(...layout.warnings);
   const eng = new Engine(model0, obs, layout);
   const x0 = startVector(layout);
@@ -410,24 +439,60 @@ export function* fitGen(
       ...p,
     });
 
-  const fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
-    (xx) => eng.evaluate(xx, photons, 0, true),
-    x0,
-    {
-      maxIter,
-      noiseZ: opts.noiseZ ?? DEFAULT_NOISE_Z,
-      noiseRule: opts.noiseRule ?? DEFAULT_NOISE_RULE,
-      lo: lowerBounds(layout),
-      hi: upperBounds(layout),
-      onTrial: (t) =>
-        report({
-          stage: 'fit',
-          iter: t.iter,
-          cost: t.cost,
-          lambda: t.lambda,
-        }),
-    },
-  );
+  const lmOpts = {
+    lo: lowerBounds(layout),
+    hi: upperBounds(layout),
+    onTrial: (t: { iter: number; cost: number; lambda: number }) =>
+      report({
+        stage: 'fit',
+        iter: t.iter,
+        cost: t.cost,
+        lambda: t.lambda,
+      }),
+  };
+  let fit: LmResult<Evaluated>;
+  let finalPhotons = photons;
+  if (!opts.staged) {
+    fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
+      (xx) => eng.evaluate(xx, photons, 0, true),
+      x0,
+      {
+        maxIter,
+        noiseZ: opts.noiseZ ?? DEFAULT_NOISE_Z,
+        noiseRule: opts.noiseRule ?? DEFAULT_NOISE_RULE,
+        ...lmOpts,
+      },
+    );
+  } else {
+    const { stages, stageRejects = 2, weightMc = false } = opts.staged;
+    if (!stages.length) throw new Error('staged: no stages');
+    let x = x0;
+    let lambda: number | undefined;
+    let last: LmResult<Evaluated> | undefined;
+    for (const st of stages) {
+      let w: Float64Array | undefined;
+      const evalStage = function* (xx: Float64Array): Gen<Evaluated> {
+        const ev = yield* eng.evaluate(xx, st.photons, st.seedOffset, true);
+        if (!weightMc) return ev;
+        w ??= mcWeights(ev.rowVar!);
+        return weightRows(ev, w, n);
+      };
+      last = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
+        evalStage,
+        x,
+        {
+          maxIter: st.maxIter,
+          maxReject: stageRejects,
+          lambda0: lambda,
+          ...lmOpts,
+        },
+      );
+      x = last.x;
+      lambda = last.lambda;
+      finalPhotons = st.photons;
+    }
+    fit = last!;
+  }
   const fitPasses = eng.passes;
   const fitSteps = eng.steps;
   if (!fit.converged)
@@ -436,7 +501,7 @@ export function* fitGen(
   // re-score at RESCORE_FACTOR x photons with seeds independent of the fit, twice: the MC floor, and two
   // independent Jacobians whose cross product is an unbiased normal matrix for the posterior
   report({ stage: 'rescore', iter: 0, cost: fit.cost });
-  const hi = photons * RESCORE_FACTOR;
+  const hi = finalPhotons * RESCORE_FACTOR;
   const a = yield* eng.evaluate(fit.x, hi, 7919, true);
   const b = yield* eng.evaluate(fit.x, hi, 104729, true);
   const floor = median(
@@ -448,7 +513,6 @@ export function* fitGen(
   // it). Both are cross products of the rescore pair's independent Jacobians: J'J of one noisy J over-states the
   // information in poorly identified directions (and the LM steps keep the plain J'J, whose excess there acts
   // as a damping the fit needs).
-  const n = layout.defs.length;
   const Hinv = invertSPD(
     crossNormal(a.J, b.J, a.r.length, n, eng.priorRows),
     n,

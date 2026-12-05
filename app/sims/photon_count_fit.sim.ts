@@ -145,6 +145,17 @@ it(`photon count ${PHOTONS}`, async () => {
     };
   });
   const rel = paramSd.map((p) => p.relSd);
+  // near-zero terms (the sheen nuisance) have a large relative sd and a tiny absolute one: report both
+  const isSheen = (k: string) => k.startsWith('sheen:');
+  const absAll = paramSd.map((p) => p.sd);
+  const absSheen = paramSd.filter((p) => isSheen(p.key)).map((p) => p.sd);
+  const relOptical = paramSd.filter((p) => !isSheen(p.key)).map((p) => p.relSd);
+  const stats = (v: number[]) => ({
+    median: v.length ? q(v, 0.5) : 0,
+    p90: v.length ? q(v, 0.9) : 0,
+    max: v.length ? Math.max(...v) : 0,
+    n: v.length,
+  });
   // spread of the held-out predictions between seeds: dE00 between the fits' predictions, every pair of seeds
   const pair: number[] = [];
   for (let a = 0; a < SEEDS; a++)
@@ -179,6 +190,9 @@ it(`photon count ${PHOTONS}`, async () => {
       max: Math.max(...rel),
       n: rel.length,
     },
+    paramAbsSd: stats(absAll),
+    sheenAbsSd: stats(absSheen),
+    paramRelSdExcludingSheen: stats(relOptical),
     params: paramSd,
     runs: runs.map(({ pred: _p, ...r }) => r),
   };
@@ -190,6 +204,9 @@ it(`photon count ${PHOTONS}`, async () => {
   );
   log(
     `fit parameters (${rel.length}): relative sd between seeds median ${summary.paramRelSd.median.toFixed(4)}, p90 ${summary.paramRelSd.p90.toFixed(4)}, max ${summary.paramRelSd.max.toFixed(4)}`,
+  );
+  log(
+    `fit parameters, absolute sd between seeds: median ${summary.paramAbsSd.median.toExponential(2)}, p90 ${summary.paramAbsSd.p90.toExponential(2)}, max ${summary.paramAbsSd.max.toExponential(2)}; ${summary.sheenAbsSd.n} sheen terms (near zero): median ${summary.sheenAbsSd.median.toExponential(2)}, max ${summary.sheenAbsSd.max.toExponential(2)}; relative sd without sheen (${summary.paramRelSdExcludingSheen.n}): median ${summary.paramRelSdExcludingSheen.median.toFixed(4)}, p90 ${summary.paramRelSdExcludingSheen.p90.toFixed(4)}`,
   );
   writeFileSync(
     `${OUT}/photon_count_fit_${PHOTONS}.json`,

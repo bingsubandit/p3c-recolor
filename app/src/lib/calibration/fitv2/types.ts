@@ -17,10 +17,42 @@ export interface FitV2Options {
   noiseZ?: number;
   /** 'pred' (rule 1) or 'accepted' (rule 2), see lm.ts. */
   noiseRule?: 'pred' | 'accepted';
+  /**
+   * Opt-in retrospective approximation (project/research/fit-methods-literature.md, E1): the fit runs as a sequence of
+   * stages, each at its own photon count and seed offset, warm-started from the previous one. Unset (default): the
+   * single fixed-seed fit of `photons` and `maxIter`, unchanged.
+   */
+  staged?: StagedOptions;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
 }
+
+export interface FitStage {
+  photons: number;
+  /** Accepted iterations of this stage. */
+  maxIter: number;
+  /** Added to every prediction's seed in this stage. */
+  seedOffset: number;
+}
+
+export interface StagedOptions {
+  stages: FitStage[];
+  /** A stage ends after this many consecutive rejected trials (default 2). */
+  stageRejects?: number;
+  /**
+   * Weight every data and anchor row by 1 / sqrt(1 + rowVar), the Monte Carlo variance of the residual added to its
+   * observation variance; the weights come from the first evaluation of each stage and stay fixed in it.
+   */
+  weightMc?: boolean;
+}
+
+/** The staged schedule of the E1 study: 4000, 12 000 and 40 000 photons. */
+export const E1_STAGES: FitStage[] = [
+  { photons: 4000, maxIter: 6, seedOffset: 0 },
+  { photons: 12000, maxIter: 4, seedOffset: 1299709 },
+  { photons: 40000, maxIter: 3, seedOffset: 2750159 },
+];
 
 export interface FitProgress {
   stage: 'fit' | 'select' | 'rescore';

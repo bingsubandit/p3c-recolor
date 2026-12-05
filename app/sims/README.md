@@ -28,3 +28,10 @@ gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatch
 ```
 
 Results: `photon_count_fit_<PHOTONS>.json` (per-seed parameters, held-out dE00, spreads) and `.txt` (printed summary) in each job's artifact. Env knobs for a smoke test (`PHOTONS=500 SEEDS=2 TRUTH_PHOTONS=1000 HELD_PHOTONS=1000 HELD_RECIPES=4`, 100 s) are in the script header.
+
+The photon-count summary now also has `paramAbsSd` (absolute sd between seeds of every fit parameter), `sheenAbsSd` (the near-zero sheen terms) and `paramRelSdExcludingSheen`; the relative-sd fields are unchanged.
+
+## Fit methods study (`project/research/fit-methods-literature.md`)
+
+- `fit_e0_roughness.sim.ts`: E0, roughness of the fixed-seed cost. Variants `POINT=prior|fit PHOTONS=4000|40000`.
+- `fit_staged.sim.ts`: E1, retrospective approximation (opt-in `staged` option of the fit). One job per variant and truth: `VARIANT=A|B|C|Cp TRUTH=51..58`; scored by `node sims/fit_staged_accept.mjs <dir with the e1_*.json>` against the pre-registered rules.
