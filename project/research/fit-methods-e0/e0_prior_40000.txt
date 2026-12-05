@@ -1,0 +1,17 @@
+POINT=prior PHOTONS=40000: n=76, m=461, cost at x 6184.967, |d|=2.683, |d_mut|=1.209, |d_alb|=2.386
+cost by seed 6184.967 / 6026.217 / 6097.617 (sd 79.508); g_a.g_b / g_a.g_a = 0.984, cos 0.997
+direction all: log-log slope of mean square vs h = 1.97
+  h 0.0001: mean sq 9.717e-1, quotient -6878.1177 (sd over bases 7061.0820) vs score g.d -9488.5967, row mismatch 6.192
+  h 0.001: mean sq 1.111e+2, quotient -10129.8780 (sd over bases 2904.4092) vs score g.d -9488.5967, row mismatch 1.823
+  h 0.01: mean sq 9.696e+3, quotient -9651.0761 (sd over bases 1953.7611) vs score g.d -9488.5967, row mismatch 0.553
+  h 0.1: mean sq 8.290e+5, quotient -8897.9464 (sd over bases 1929.7954) vs score g.d -9488.5967, row mismatch 0.160
+direction mut: log-log slope of mean square vs h = 1.78
+  h 0.0001: mean sq 6.718e-1, quotient -1515.2404 (sd over bases 8054.9347) vs score g.d -3874.8228, row mismatch 11.259
+  h 0.001: mean sq 2.729e+1, quotient -4636.5049 (sd over bases 2407.0070) vs score g.d -3874.8228, row mismatch 3.296
+  h 0.01: mean sq 1.724e+3, quotient -4115.6003 (sd over bases 549.5634) vs score g.d -3874.8228, row mismatch 1.000
+  h 0.1: mean sq 1.419e+5, quotient -3736.2461 (sd over bases 481.7914) vs score g.d -3874.8228, row mismatch 0.291
+direction alb: log-log slope of mean square vs h = 1.99
+  h 0.0001: mean sq 3.865e-1, quotient -6125.7412 (sd over bases 1060.4007) vs score g.d -6138.5618, row mismatch 0.040
+  h 0.001: mean sq 3.871e+1, quotient -6130.9641 (sd over bases 1057.2830) vs score g.d -6138.5618, row mismatch 0.020
+  h 0.01: mean sq 3.837e+3, quotient -6103.0296 (sd over bases 1060.0463) vs score g.d -6138.5618, row mismatch 0.017
+  h 0.1: mean sq 3.498e+5, quotient -5818.8992 (sd over bases 1060.2727) vs score g.d -6138.5618, row mismatch 0.017

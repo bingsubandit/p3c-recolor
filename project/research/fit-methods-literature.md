@@ -171,3 +171,16 @@ Variants. A = today: 4000 photons, maxIter 12, seed offset 0. B = 40 000 photons
 Photon steps: `fitWork.photonSteps` of each fit (fit loop only, re-score excluded), summed over all 24 fits of a variant.
 
 Accept C, all three required: (1) paired mean over the 8 truths of held-out median, C - A <= -0.5 dE00 AND the upper end of the one-sided 95 % bootstrap interval of that paired mean below 0 (10 000 resamples of the 8 truths, mulberry32 seed 1, 95th percentile of the resampled means); (2) paired mean C - B <= +0.15; (3) photon steps of C <= 35 % of B, summed. Adopt C' over C only if C' passes (1)-(3) with its own numbers and paired C' - C <= -0.15. The seed spread (sd of the held-out median between fit seeds, mean over truths) is reported, not a criterion. Not run: E2 replications. No locked set is touched. If C passes, it is reported and not turned on by default; the lead decides.
+
+## E0 result (2026-12-05, sim.yml run 47495989714, synthetic truth seed 59, script `app/sims/fit_e0_roughness.sim.ts`, outputs in `project/research/fit-methods-e0/`)
+
+Diagnostic only, no decision taken from it here. Log-log slope of the mean square of c(t+h) - c(t) over h = 1e-4..1e-1 (fixed seeds, 4 bases; about 2 smooth, about 1 rough), as printed:
+
+| point | photons | all parameters | extinction (mut) only | albedo (alb) only |
+| ----- | ------- | -------------- | --------------------- | ----------------- |
+| prior | 4000    | 1.81           | 1.41                  | 1.99              |
+| prior | 40 000  | 1.97           | 1.78                  | 1.99              |
+| fit   | 4000    | 1.07           | 1.17                  | 1.57              |
+| fit   | 40 000  | 1.27           | 1.14                  | 2.05              |
+
+Reading: the cost is smooth along albedo (slope about 2; the fixed-seed difference quotient equals the score-function derivative within the spread over bases; row mismatch 0.02-0.2). Along extinction it is rough: at the fitted point the slope is 1.14-1.17 at both photon counts, the fixed-seed quotient at h = 1e-4 scatters with sd 270-320 around a score derivative of -3 to -8 (the differences are jump noise, not slope), and the mean square at h = 1e-4 barely falls from 4000 to 40 000 photons (1.1e-3 against 8.6e-4), so more photons do not smooth it. At the prior the gradient is large (cost 6000) and dominates the jumps, so the slope reads 1.4-1.8 there. Row-level mismatch between the fixed-seed row quotient and J d along mut is 7-23 at the fitted point against 0.02-0.2 along alb. The score-function J'r from one run against an independent seed: g_a.g_b / g_a.g_a = 0.43 (4000) and 0.29 (40 000 photons) at the fitted point, 0.93 and 0.98 at the prior: near the optimum most of J'r is noise. By the doc's rule (slope near 1: item 3 and E4 are worth an experiment) E4 would be justified; it is not approved or run. Caveat: one truth, one fit point from a 4000-photon fit, 4 bases per direction.
