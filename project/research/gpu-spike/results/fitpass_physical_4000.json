@@ -1,0 +1,21 @@
+{
+  "photons": 4000,
+  "blackModel": "physical",
+  "preds": 140,
+  "evalRequest_s": 102.10285939500001,
+  "steps": 1453371420,
+  "stepsPerSec": 14234385.095694702,
+  "kernelOnly_s": 23.56242693399984,
+  "kernelRuns": 420,
+  "kernelSteps": 328003377,
+  "buildInput_s": 0.014140963999787346,
+  "reqClone_ms": 0.3611979999986943,
+  "resClone_ms": 0.8352740000118501,
+  "jsonKB": 207.3916015625,
+  "engineResidualJacobian_ms": 32.65251499999431,
+  "perPredChannelTriple_ms": {
+    "median": 80.29580100000021,
+    "p90": 535.6655339999415,
+    "max": 1075.3622349999787
+  }
+}

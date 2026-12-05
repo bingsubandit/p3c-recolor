@@ -1,0 +1,21 @@
+{
+  "photons": 4000,
+  "blackModel": "patch",
+  "preds": 140,
+  "evalRequest_s": 21.994034498,
+  "steps": 314072381,
+  "stepsPerSec": 14279889.441319179,
+  "kernelOnly_s": 21.867510774000067,
+  "kernelRuns": 420,
+  "kernelSteps": 314072381,
+  "buildInput_s": 0.018783011999868905,
+  "reqClone_ms": 0.35622000000148546,
+  "resClone_ms": 0.6741429999965476,
+  "jsonKB": 194.693359375,
+  "engineResidualJacobian_ms": 18.576688999994076,
+  "perPredChannelTriple_ms": {
+    "median": 61.040887000010116,
+    "p90": 538.4326860000147,
+    "max": 1065.8841429999884
+  }
+}

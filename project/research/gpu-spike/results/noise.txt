@@ -1,0 +1,21 @@
+# plate v3 predictions (140, prior model, 4000 photons): dE00 MC noise, median / p90; single = estimate vs truth, pair = two independent estimates
+N=250: single 2.68 / 7.44, pair 3.79 / 10.87
+N=500: single 1.93 / 5.49, pair 2.70 / 7.66
+N=3000: single 0.80 / 2.29, pair 1.11 / 3.21
+N=4000: single 0.70 / 1.98, pair 0.95 / 2.70
+N=6000: single 0.54 / 1.66, pair 0.81 / 2.36
+N=12000: single 0.40 / 1.15, pair 0.57 / 1.57
+N=40000: single 0.21 / 0.62, pair 0.31 / 0.88
+N=120000: single 0.13 / 0.36, pair 0.18 / 0.50
+
+# bake predictions (120 recipes of enumerateRecipes(5,20) [1905 total] x 90/60/30/10/top, prior model, 4000 photons): 27.5 s single-thread, 14.3 M steps/s, 45.8 ms per RGB prediction
+N=250: single 3.72 / 8.52, pair 5.21 / 12.14
+N=500: single 2.66 / 6.11, pair 3.64 / 8.81
+N=3000: single 1.08 / 2.61, pair 1.53 / 3.65
+N=4000: single 0.93 / 2.24, pair 1.30 / 3.17
+N=6000: single 0.76 / 1.84, pair 1.09 / 2.63
+N=12000: single 0.54 / 1.30, pair 0.76 / 1.87
+N=40000: single 0.30 / 0.73, pair 0.42 / 1.04
+N=120000: single 0.17 / 0.42, pair 0.24 / 0.59
+
+# empirical seed variance / kernel variance estimate, 12 plate predictions x 3 channels x 16 seeds at 4000: median 0.94, p10 0.69, p90 1.60
