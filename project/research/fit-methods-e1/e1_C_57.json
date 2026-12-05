@@ -1,36 +1,36 @@
 {
- "variant": "C",
- "truth": 57,
- "runs": [
-  {
-   "seed": 0,
-   "wallS": 1080.324862537,
-   "iterations": 3,
-   "cost": 17.83853830049032,
-   "fitPasses": 18,
-   "fitPhotonSteps": 19893781176,
-   "heldMedian": 0.5673450195799378,
-   "heldP90": 0.872858827903022
-  },
-  {
-   "seed": 1,
-   "wallS": 958.931948897,
-   "iterations": 3,
-   "cost": 20.272433306770026,
-   "fitPasses": 18,
-   "fitPhotonSteps": 17534408881,
-   "heldMedian": 0.6340910665283057,
-   "heldP90": 1.0640095516350037
-  },
-  {
-   "seed": 2,
-   "wallS": 1086.645506999,
-   "iterations": 2,
-   "cost": 21.699592264394752,
-   "fitPasses": 18,
-   "fitPhotonSteps": 22563033254,
-   "heldMedian": 0.7241816021110109,
-   "heldP90": 0.8927635677842267
-  }
- ]
+  "variant": "C",
+  "truth": 57,
+  "runs": [
+    {
+      "seed": 0,
+      "wallS": 1080.324862537,
+      "iterations": 3,
+      "cost": 17.83853830049032,
+      "fitPasses": 18,
+      "fitPhotonSteps": 19893781176,
+      "heldMedian": 0.5673450195799378,
+      "heldP90": 0.872858827903022
+    },
+    {
+      "seed": 1,
+      "wallS": 958.931948897,
+      "iterations": 3,
+      "cost": 20.272433306770026,
+      "fitPasses": 18,
+      "fitPhotonSteps": 17534408881,
+      "heldMedian": 0.6340910665283057,
+      "heldP90": 1.0640095516350037
+    },
+    {
+      "seed": 2,
+      "wallS": 1086.645506999,
+      "iterations": 2,
+      "cost": 21.699592264394752,
+      "fitPasses": 18,
+      "fitPhotonSteps": 22563033254,
+      "heldMedian": 0.7241816021110109,
+      "heldP90": 0.8927635677842267
+    }
+  ]
 }
