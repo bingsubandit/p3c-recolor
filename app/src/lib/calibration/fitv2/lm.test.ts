@@ -212,3 +212,58 @@ describe('noise stop (noiseZ)', () => {
     expect(on.x[0]).toBeCloseTo(1, 4);
   });
 });
+
+describe('noise stop rule 2 (accepted)', () => {
+  const m = 24;
+  const sd = 0.05;
+  const noisy = (x: Float64Array) => {
+    const r = new Float64Array(m);
+    const J = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      const u = Math.sin(7919 * (i + 1) * x[0] + 13 * i) * 43758.5453;
+      const e = (u - Math.floor(u) - 0.5) * Math.sqrt(12) * sd;
+      r[i] = x[0] - 1 - 0.01 * (i % 3) + e;
+      J[i] = 1 + e;
+    }
+    return { r, J, rowVar: new Float64Array(m).fill(sd * sd) } as LmEval;
+  };
+  const opts = { maxIter: 20, noiseZ: 2, noiseRule: 'accepted' as const };
+
+  it('stops on noise with fewer passes than the unguarded loop', () => {
+    const off = lmSolve(noisy, Float64Array.of(0.4), { maxIter: 20 });
+    const on = lmSolve(noisy, Float64Array.of(0.4), opts);
+    expect(on.noiseStopped).toBe(true);
+    expect(on.passes).toBeLessThan(off.passes);
+  });
+
+  it('still converges on a clean problem', () => {
+    const f = (x: Float64Array): LmEval => ({
+      r: Float64Array.of(10 * (x[1] - x[0] * x[0]), 1 - x[0]),
+      J: Float64Array.of(-20 * x[0], 10, -1, 0),
+      rowVar: new Float64Array(2),
+    });
+    const out = lmSolve(f, Float64Array.of(-1.2, 1), {
+      ...opts,
+      maxIter: 200,
+      tolRel: 1e-14,
+      minDecrease: 0,
+    });
+    expect(out.cost).toBeLessThan(1e-10);
+  });
+
+  it('never stops while accepted steps gain more than noise, or before any accept', () => {
+    const f = (x: Float64Array): LmEval => ({
+      r: Float64Array.of(10 * (x[1] - x[0] * x[0]), 1 - x[0]),
+      J: Float64Array.of(-20 * x[0], 10, -1, 0),
+      rowVar: Float64Array.of(1e-6, 1e-6),
+    });
+    const out = lmSolve(f, Float64Array.of(-1.2, 1), {
+      ...opts,
+      maxIter: 200,
+      tolRel: 1e-14,
+      minDecrease: 0,
+      lambda0: 1e-9,
+    });
+    expect(out.cost).toBeLessThan(1e-4);
+  });
+});

@@ -15,6 +15,8 @@ export interface FitV2Options {
   maxIter?: number;
   /** LM noise stop factor Z (see lm.ts `noiseZ`); 0 turns it off. */
   noiseZ?: number;
+  /** 'pred' (rule 1) or 'accepted' (rule 2), see lm.ts. */
+  noiseRule?: 'pred' | 'accepted';
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;

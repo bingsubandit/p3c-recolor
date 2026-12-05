@@ -1,4 +1,4 @@
-// Fit early-stop study (project/research/fit-early-stop.md). env VARIANT = old (noiseZ 0) | new (noiseZ 2),
+// Fit early-stop study (project/research/fit-early-stop.md). env VARIANT = old (noiseZ 0) | new (rule 1) | new2 (rule 2),
 // SEEDS = comma list (default 11..16). Synthetic mini plate only. One `RESULT {json}` line per seed, also in $SIM_OUT.
 import { appendFileSync } from 'node:fs';
 import { it } from 'vitest';
@@ -16,7 +16,7 @@ import { DEFAULT_PHOTONS } from '../src/lib/calibration/fitv2/engine';
 import { runFitV2 } from '../src/lib/calibration/fitv2/run';
 
 const VARIANT = process.env.VARIANT ?? 'old';
-const SEEDS = (process.env.SEEDS ?? '11,12,13,14,15,16').split(',').map(Number);
+const SEEDS = (process.env.SEEDS ?? '31,32,33,34,35,36').split(',').map(Number);
 const FIT_UNITS = [1, 7, 0, 10, 3, 12];
 const HELD_UNITS = [2, 13, 14];
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
@@ -57,7 +57,8 @@ it(`fit early stop ${VARIANT}`, { timeout: 21_600_000 }, async () => {
       raw: { F: true, T: true },
       photons: DEFAULT_PHOTONS,
       workers: 4,
-      noiseZ: VARIANT === 'new' ? 2 : 0,
+      noiseZ: VARIANT === 'old' ? 0 : 2,
+      noiseRule: VARIANT === 'new2' ? 'accepted' : 'pred',
     });
     const out = {
       variant: VARIANT,

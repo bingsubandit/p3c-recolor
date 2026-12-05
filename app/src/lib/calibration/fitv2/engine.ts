@@ -373,6 +373,8 @@ export class Engine {
 /** Noise-stop factor of the LM loop (project/research/fit-early-stop.md). */
 export const DEFAULT_NOISE_Z = 0;
 
+export const DEFAULT_NOISE_RULE: 'pred' | 'accepted' = 'accepted';
+
 export interface ResolvedOptions {
   blackModel: 'patch' | 'physical';
   photons: number;
@@ -414,6 +416,7 @@ export function* fitGen(
     {
       maxIter,
       noiseZ: opts.noiseZ ?? DEFAULT_NOISE_Z,
+      noiseRule: opts.noiseRule ?? DEFAULT_NOISE_RULE,
       lo: lowerBounds(layout),
       hi: upperBounds(layout),
       onTrial: (t) =>
