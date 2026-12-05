@@ -88,23 +88,43 @@ export interface GpuInfo {
   limits: Record<string, number>;
 }
 
+/** Photons each lane of the shared queue should pull on average (fewer lanes are launched when photons are few). */
+export const queueSetting = { perLane: 32 };
+
+export type Variant = 'thread' | 'queue';
+
+/** Lanes actually launched: the queue never gets fewer than `queueSetting.perLane` photons per lane on average. */
+export function launchThreads(photons: number, threads: number, v: Variant) {
+  if (v === 'thread') return threads;
+  return Math.max(
+    64,
+    Math.min(threads, Math.floor(photons / queueSetting.perLane / 64) * 64),
+  );
+}
+
 export interface GpuRun {
   value: number;
   variance: number;
   ms: number;
+  /** Photon steps summed over all lanes (atomic counters in the kernel). */
+  steps: number;
+  /** Lane slots the workgroups occupied: 64 x the longest lane, per workgroup. steps / slots = lane utilisation. */
+  slots: number;
+  /** Steps of every photon (index order), only when run with `record`. */
+  photonSteps?: Uint32Array;
 }
 
 export class GpuBench {
   private readonly device: GPUDevice;
-  private readonly pipeline: GPUComputePipeline;
+  private readonly pipelines: Record<Variant, GPUComputePipeline>;
   readonly info: GpuInfo;
   private constructor(
     device: GPUDevice,
-    pipeline: GPUComputePipeline,
+    pipelines: Record<Variant, GPUComputePipeline>,
     info: GpuInfo,
   ) {
     this.device = device;
-    this.pipeline = pipeline;
+    this.pipelines = pipelines;
     this.info = info;
   }
 
@@ -132,10 +152,12 @@ export class GpuBench {
     const errs = ci.messages.filter((m) => m.type === 'error');
     if (errs.length)
       return `The GPU kernel did not compile: ${errs.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join('; ')}`;
-    const pipeline = device.createComputePipeline({
-      layout: 'auto',
-      compute: { module, entryPoint: 'main' },
-    });
+    const make = (entryPoint: string) =>
+      device.createComputePipeline({
+        layout: 'auto',
+        compute: { module, entryPoint },
+      });
+    const pipelines = { thread: make('main'), queue: make('main_queue') };
     const ai = adapter.info;
     const limits: Record<string, number> = {};
     for (const k of [
@@ -160,17 +182,24 @@ export class GpuBench {
       features: [...adapter.features],
       limits,
     };
-    return new GpuBench(device, pipeline, info);
+    return new GpuBench(device, pipelines, info);
   }
 
-  /** One reference case, one seed. `threads` is a multiple of 64. */
+  /**
+   * One reference case, one seed. `threads` is a multiple of 64. The shared queue gives each lane at least about 32
+   * photons to pull (fewer lanes than `threads` when there are few photons), so the queue can even out the tail.
+   */
   async run(
     c: CaseJson,
     photons: number,
     seed: number,
     threads = 32768,
+    variant: Variant = 'thread',
+    record = false,
   ): Promise<GpuRun> {
-    const { device, pipeline } = this;
+    const { device } = this;
+    const pipeline = this.pipelines[variant];
+    threads = launchThreads(photons, threads, variant);
     const geo = c.geometry;
     if (geo.window || 'zSplit' in geo.backing)
       throw new Error('windows and z-cores are not ported');
@@ -225,7 +254,7 @@ export class GpuBench {
       ],
       8,
     );
-    U.set([0, perThread, threads, 0], 24);
+    U.set([0, perThread, threads, record ? 1 : 0], 24);
     const made: GPUBuffer[] = [];
     const buf = (data: Uint8Array | Float32Array, usage: number) => {
       const b = device.createBuffer({
@@ -265,7 +294,24 @@ export class GpuBench {
       size: nWg * 5 * 4,
       usage: U_MAP_READ | U_COPY_DST,
     });
-    made.push(out, read);
+    const cnt = device.createBuffer({
+      size: nWg * 2 * 4,
+      usage: U_STORAGE | U_COPY_SRC,
+    });
+    const cntRead = device.createBuffer({
+      size: nWg * 2 * 4,
+      usage: U_MAP_READ | U_COPY_DST,
+    });
+    const psBytes = record ? photons * 4 : 16;
+    const ps = device.createBuffer({
+      size: psBytes,
+      usage: U_STORAGE | U_COPY_SRC,
+    });
+    const psRead = device.createBuffer({
+      size: psBytes,
+      usage: U_MAP_READ | U_COPY_DST,
+    });
+    made.push(out, read, cnt, cntRead, ps, psRead);
     const bind = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
@@ -275,6 +321,8 @@ export class GpuBench {
         buf(subs(stack), U_STORAGE),
         buf(subs(farStack), U_STORAGE),
         out,
+        cnt,
+        ps,
       ].map((b, i) => ({ binding: i, resource: { buffer: b } })),
     });
     const t0 = performance.now();
@@ -285,10 +333,27 @@ export class GpuBench {
     pass.dispatchWorkgroups(nWg);
     pass.end();
     enc.copyBufferToBuffer(out, 0, read, 0, nWg * 5 * 4);
+    enc.copyBufferToBuffer(cnt, 0, cntRead, 0, nWg * 2 * 4);
+    if (record) enc.copyBufferToBuffer(ps, 0, psRead, 0, psBytes);
     device.queue.submit([enc.finish()]);
     await read.mapAsync(MAP_READ);
+    await cntRead.mapAsync(MAP_READ);
     const p = new Float32Array(read.getMappedRange().slice(0));
+    const cc = new Uint32Array(cntRead.getMappedRange().slice(0));
+    let photonSteps: Uint32Array | undefined;
+    if (record) {
+      await psRead.mapAsync(MAP_READ);
+      photonSteps = new Uint32Array(psRead.getMappedRange().slice(0));
+      psRead.unmap();
+    }
     read.unmap();
+    cntRead.unmap();
+    let steps = 0;
+    let slots = 0;
+    for (let i = 0; i < cc.length; i += 2) {
+      steps += cc[i];
+      slots += cc[i + 1];
+    }
     const ms = performance.now() - t0;
     for (const b of made) b.destroy();
     const s = [0, 0, 0, 0, 0];
@@ -300,6 +365,6 @@ export class GpuBench {
       (sWW - 2 * value * sWG + value * value * sGG) / (nrm * nrm),
       0,
     );
-    return { value, variance, ms };
+    return { value, variance, ms, steps, slots, photonSteps };
   }
 }
