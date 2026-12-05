@@ -28,3 +28,10 @@ Copy `*.sim.ts`, `common.ts` and `vitest.config.ts` into `app/gpuscratch/` (giti
 | `f32.sim.ts`                                                    | f32 vs f64: values against the reference, paired runs, gradients                        | about 15 min           |
 
 Raw outputs of the runs quoted in `gpu-acceleration.md` are in `results/` (`spike_400k_before_normalize.txt` is the WGSL run without the direction renormalisation).
+
+## Benchmark page for Maia (M1)
+
+`app/bench/gpu.html` with `app/src/bench/` (`gpu.ts` page logic, `gpuHost.ts` WebGPU host, `kernel1d.wgsl` the benchmark's own copy of the spike kernel with EPS 1e-5 mm as a uniform, `cpu.worker.ts` the shipped `runKernel`). Built as its own single-file page by `app/vite.bench.config.ts` after the app (`npm run build`), so Pages serves it at `<site>/bench/gpu.html`; the app does not link to it. Locally: `npm run dev` in `app/`, open `/bench/gpu.html`.
+
+One button. It reports the WebGPU adapter (or says plainly that WebGPU is missing and then measures the CPU only), runs the 9 ported reference cases of `kernel_v2_ref.json` (windows and z-cores are not ported) x 4 seeds at an auto-sized photon count (about 60 s on the CPU pool of `navigator.hardwareConcurrency` workers, the GPU capped at 1.5x that) on both, and prints a plain-language block (copy button) plus a JSON download. Parity: z = (GPU mean - CPU mean) / combined standard error over the seeds, pass when every |z| < 4; z against the reference is in the JSON. A last step runs one large dispatch for the GPU's peak photons/s. No network requests. Query parameters for tests: `?photons=N&seeds=S&budget=seconds`. Only the one-photon-per-thread kernel of the spike exists (no shared work queue); the CPU/GPU speed ratio uses photons/s over the same jobs.
+Headless check: build, then serve `app/dist/bench/gpu.html` on localhost with Playwright Chromium flags `--no-sandbox --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader`.
