@@ -35,3 +35,4 @@ The photon-count summary now also has `paramAbsSd` (absolute sd between seeds of
 
 - `fit_e0_roughness.sim.ts`: E0, roughness of the fixed-seed cost. Variants `POINT=prior|fit PHOTONS=4000|40000`.
 - `fit_staged.sim.ts`: E1, retrospective approximation (opt-in `staged` option of the fit). One job per variant and truth: `VARIANT=A|B|C|Cp TRUTH=51..58`; scored by `node sims/fit_staged_accept.mjs <dir with the e1_*.json>` against the pre-registered rules.
+  E1b adds `VARIANT=D|Dp` (stage 3 at 20 000 photons), truths 61..68; score with `ALIAS="D:C,Dp:Cp" node sims/fit_staged_accept.mjs <dir>` (A and B reruns included).

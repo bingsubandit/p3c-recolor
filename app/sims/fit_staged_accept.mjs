@@ -7,11 +7,18 @@ const walk = (d) =>
   readdirSync(d).flatMap((f) =>
     statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)],
   );
+// ALIAS="D:C,Dp:Cp" scores E1b's D and Dp by the same rules as C and C'
+const alias = Object.fromEntries(
+  (process.env.ALIAS ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((p) => p.split(':')),
+);
 const data = {};
 for (const f of walk(process.argv[2]))
   if (/e1_[A-Za-z]+_\d+\.json$/.test(f)) {
     const j = JSON.parse(readFileSync(f, 'utf8'));
-    (data[j.variant] ??= {})[j.truth] = j.runs;
+    (data[alias[j.variant] ?? j.variant] ??= {})[j.truth] = j.runs;
   }
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const sd = (v) => {

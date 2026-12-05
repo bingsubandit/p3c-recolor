@@ -1,4 +1,4 @@
-// E1 of project/research/fit-methods-literature.md (pre-registered there, "E1 pre-registration"): retrospective
+// E1 and E1b (VARIANT D | Dp) of project/research/fit-methods-literature.md (pre-registered there, "E1 pre-registration"): retrospective
 // approximation. Env: VARIANT = A | B | C | Cp, TRUTH = 51..58 (one job per variant and truth). Synthetic only: full plate
 // v3 of photon_count_fit.sim.ts, 3 fit seeds (seedTag 1000..1002), held-out = 120 off-plate predictions at 40 000
 // photons with common seeds. Output $SIM_OUT/e1_<VARIANT>_<TRUTH>.json and .txt. Smoke test (the plate is fixed):
@@ -42,6 +42,15 @@ function variantOpts(): Partial<FitV2Options> {
   if (VARIANT === 'A') return { photons: sc(4000), maxIter: 12 };
   if (VARIANT === 'B') return { photons: sc(40000), maxIter: 12 };
   const stages = E1_STAGES.map((s) => ({ ...s, photons: sc(s.photons) }));
+  if (VARIANT === 'D' || VARIANT === 'Dp') {
+    // E1b: stage 3 at 20 000 photons
+    const d = stages.map((s, i) =>
+      i === 2 ? { ...s, photons: sc(20000) } : s,
+    );
+    return {
+      staged: { stages: d, stageRejects: 2, weightMc: VARIANT === 'Dp' },
+    };
+  }
   if (VARIANT === 'C') return { staged: { stages, stageRejects: 2 } };
   if (VARIANT === 'Cp')
     return { staged: { stages, stageRejects: 2, weightMc: true } };
