@@ -6,9 +6,30 @@
 export interface LmEval {
   r: Float64Array;
   J: Float64Array;
+  /** Monte Carlo variance of each residual (optional); enables the noise stop (`noiseZ`). */
+  rowVar?: Float64Array;
+}
+
+/** Variance of the cost 0.5 |r|^2 from the residuals' variances (delta method): sum r_i^2 var_i. */
+export function costVariance(r: Float64Array, rowVar: Float64Array): number {
+  let s = 0;
+  for (let i = 0; i < r.length; i++) s += r[i] * r[i] * rowVar[i];
+  return s;
 }
 
 export interface LmOptions {
+  /**
+   * Noise stop: after a rejected trial, stop when the Gauss-Newton predicted decrease of the step is below
+   * noiseZ * sqrt(var(cost at x) + var(cost at trial)). Needs `rowVar` on the evaluations; 0 or unset: off.
+   */
+  noiseZ?: number;
+  /**
+   * 'pred' (default, rule 1): the predicted-decrease test above. 'accepted' (rule 2): stop after `noiseRejects`
+   * consecutive rejections when the last accepted step gained less than noiseZ * sqrt(var(c_prev) + var(c_new)).
+   */
+  noiseRule?: 'pred' | 'accepted';
+  /** Rejections in a row (rule 2), default 2. */
+  noiseRejects?: number;
   /** Accepted iterations. */
   maxIter?: number;
   /** Initial damping relative to the diagonal of J'J. */
@@ -48,6 +69,8 @@ export interface LmResult<E extends LmEval = LmEval> {
   passes: number;
   converged: boolean;
   costHistory: number[];
+  /** True when the noise stop ended the loop. */
+  noiseStopped?: boolean;
 }
 
 export const cost = (r: ArrayLike<number>): number => {
@@ -180,6 +203,11 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   let iterations = 0;
   let converged = false;
   let rejects = 0;
+  let noiseStopped = false;
+  const noiseZ = opts.noiseZ ?? 0;
+  const rule2 = opts.noiseRule === 'accepted';
+  const noiseRejects = opts.noiseRejects ?? 2;
+  let lastFlat = false;
   const m = cur.r.length;
   let A = normalMatrix(cur.J, m, n);
   let g = gradient(cur.J, cur.r, n);
@@ -210,6 +238,15 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
     });
     if (ok) {
       const rel = (c - cn) / Math.max(c, 1e-300);
+      lastFlat =
+        noiseZ > 0 && !!cur.rowVar && !!next.rowVar
+          ? c - cn <
+            noiseZ *
+              Math.sqrt(
+                costVariance(cur.r, cur.rowVar) +
+                  costVariance(next.r, next.rowVar),
+              )
+          : false;
       x = xn;
       cur = next;
       last = next;
@@ -225,6 +262,33 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
       lambda *= 4;
       if (++rejects >= maxReject) {
         converged = true;
+      }
+      if (rule2) {
+        if (noiseZ > 0 && lastFlat && rejects >= noiseRejects) {
+          converged = true;
+          noiseStopped = true;
+        }
+      } else if (
+        noiseZ > 0 &&
+        cur.rowVar &&
+        next.rowVar &&
+        Number.isFinite(cn)
+      ) {
+        // Gauss-Newton predicted decrease of the damped step d (before clamping and bounds, which only say how
+        // far the model is trusted): -g'd - 0.5 d'Ad. Shrinks by about 4x per rejection (lambda x 4).
+        let pred = 0;
+        for (let a = 0; a < n; a++) {
+          let ad = 0;
+          for (let b = 0; b < n; b++) ad += A[a * n + b] * d[b];
+          pred -= g[a] * d[a] + 0.5 * d[a] * ad;
+        }
+        const sd = Math.sqrt(
+          costVariance(cur.r, cur.rowVar) + costVariance(next.r, next.rowVar),
+        );
+        if (pred < noiseZ * sd) {
+          converged = true;
+          noiseStopped = true;
+        }
       }
       // The cost is smooth at fixed seeds but the gradient estimates are noisy: pool the two Jacobians and
       // correct the pooled one along the step with the exact residual change (Broyden), then retry.
@@ -257,6 +321,7 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
     passes,
     converged,
     costHistory,
+    noiseStopped,
   };
 }
 

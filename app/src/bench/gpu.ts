@@ -4,7 +4,14 @@
 import fixture from '../../tests/fixtures/kernel_v2_ref.json';
 import CpuWorker from './cpu.worker?worker&inline';
 import type { CaseJson, CpuJob, CpuResult } from './cpu.worker';
-import { GpuBench } from './gpuHost';
+import { GpuBench, launchThreads, queueSetting, type Variant } from './gpuHost';
+import { queueUtilisation, threadUtilisation } from './laneModel';
+
+const VARIANTS: Variant[] = ['thread', 'queue'];
+const VNAME: Record<Variant, string> = {
+  thread: 'one photon per thread',
+  queue: 'shared queue',
+};
 
 const SEED0 = 7000;
 const $ = <T extends HTMLElement>(id: string) =>
@@ -14,6 +21,7 @@ const q = new URLSearchParams(location.search);
 const fixedPhotons = q.has('photons') ? Number(q.get('photons')) : 0;
 const seedsN = Number(q.get('seeds') ?? 4);
 const budgetS = Number(q.get('budget') ?? 60);
+if (q.has('qlane')) queueSetting.perLane = Number(q.get('qlane'));
 
 const ported = (fixture.cases as unknown as CaseJson[]).filter(
   (c) => !c.geometry.window && !('zSplit' in c.geometry.backing),
@@ -87,7 +95,7 @@ async function main() {
   $('out').hidden = true;
   const nThreads = Math.max(1, navigator.hardwareConcurrency || 1);
   const res: Record<string, unknown> = {
-    page: 'gpu-benchmark-m1',
+    page: 'gpu-benchmark-m1-queue',
     date: new Date().toISOString(),
     userAgent: navigator.userAgent,
     platform: navigator.platform,
@@ -123,14 +131,18 @@ async function main() {
     const cpuRate = (ported.length * probeN) / (probe.ms / 1000);
     photons = (cpuRate * budgetS) / nJobs;
     if (gpu) {
-      const t0 = performance.now();
-      await gpu.run(ported[0], probeN, SEED0);
-      const t1 = performance.now();
-      for (const c of ported) await gpu.run(c, probeN, SEED0);
-      const gpuRate =
-        (ported.length * probeN) / ((performance.now() - t1) / 1000);
-      void t0;
-      photons = Math.min(photons, (gpuRate * budgetS * 1.5) / nJobs);
+      // slowest variant sets the size, so both finish within about 0.9 x the budget
+      let gpuRate = Infinity;
+      for (const v of VARIANTS) {
+        await gpu.run(ported[0], probeN, SEED0, 32768, v);
+        const t1 = performance.now();
+        for (const c of ported) await gpu.run(c, probeN, SEED0, 32768, v);
+        gpuRate = Math.min(
+          gpuRate,
+          (ported.length * probeN) / ((performance.now() - t1) / 1000),
+        );
+      }
+      photons = Math.min(photons, (gpuRate * budgetS * 0.9) / nJobs);
     }
     photons = Math.round(Math.min(2e6, Math.max(20000, photons)) / 1000) * 1000;
   }
@@ -144,13 +156,7 @@ async function main() {
   const jobs = ported.flatMap((c) =>
     Array.from({ length: seedsN }, (_, s) => ({ c, photons, seed: SEED0 + s })),
   );
-  const cpu = await cpuBatch(
-    jobs,
-    nThreads,
-    'CPU run',
-    0.05,
-    gpu ? 0.45 : 0.95,
-  );
+  const cpu = await cpuBatch(jobs, nThreads, 'CPU run', 0.05, gpu ? 0.3 : 0.95);
   const cpuPhotonsPerS = (jobs.length * photons) / (cpu.ms / 1000);
   const cpuStepsPerS =
     cpu.results.reduce((a, r) => a + r.steps, 0) / (cpu.ms / 1000);
@@ -174,17 +180,31 @@ async function main() {
     zGpuVsRef?: number;
     cpuMs: number;
     gpuMs?: number;
+    queue?: {
+      mean: number;
+      ms: number;
+      zVsCpu: number;
+      zVsRef: number;
+    };
   };
   const rows: CaseRow[] = [];
   const cpuOf = (ci: number) =>
     cpu.results.slice(ci * seedsN, (ci + 1) * seedsN);
-  let gpuMs = 0;
-  let gpuPeak: {
-    photons: number;
-    seconds: number;
-    photonsPerSecond: number;
-    case: string;
-  } | null = null;
+  const gpuMs: Record<Variant, number> = { thread: 0, queue: 0 };
+  const gpuSteps: Record<Variant, number> = { thread: 0, queue: 0 };
+  const gpuSlots: Record<Variant, number> = { thread: 0, queue: 0 };
+  const peaks: Partial<
+    Record<
+      Variant,
+      {
+        photons: number;
+        seconds: number;
+        photonsPerSecond: number;
+        stepsPerSecond: number;
+        case: string;
+      }
+    >
+  > = {};
   for (let ci = 0; ci < ported.length; ci++) {
     const c = ported[ci];
     const cr = cpuOf(ci);
@@ -198,85 +218,151 @@ async function main() {
       cpuMs: mean(cr.map((r) => r.ms)),
     };
     if (gpu) {
-      const vals: number[] = [];
-      const vars: number[] = [];
-      const t0 = performance.now();
-      for (let s = 0; s < seedsN; s++) {
-        check();
-        const o = await gpu.run(c, photons, SEED0 + s);
-        vals.push(o.value);
-        vars.push(o.variance);
-        setStatus(
-          `GPU run: ${ci * seedsN + s + 1} of ${jobs.length}`,
-          0.45 + (0.4 * (ci * seedsN + s + 1)) / jobs.length,
-        );
+      for (const v of VARIANTS) {
+        const vals: number[] = [];
+        const vars: number[] = [];
+        const t0 = performance.now();
+        for (let s = 0; s < seedsN; s++) {
+          check();
+          const o = await gpu.run(c, photons, SEED0 + s, 32768, v);
+          vals.push(o.value);
+          vars.push(o.variance);
+          gpuSteps[v] += o.steps;
+          gpuSlots[v] += o.slots;
+          if (s === 0)
+            log(
+              `  ${c.name} ${v}: lanes busy ${((100 * o.steps) / o.slots).toFixed(0)} %, ${(o.steps / photons).toFixed(0)} steps per photon`,
+            );
+          setStatus(
+            `GPU run (${VNAME[v]}): ${ci * seedsN + s + 1} of ${jobs.length}`,
+            0.3 +
+              (0.25 * (ci * seedsN + s + 1)) / jobs.length +
+              (v === 'queue' ? 0.25 : 0),
+          );
+        }
+        const dt = performance.now() - t0;
+        gpuMs[v] += dt;
+        const gMean = mean(vals);
+        const gVar = mean(vars) / seedsN;
+        const zc = (gMean - cMean) / Math.sqrt(gVar + cVar);
+        const zr = (gMean - c.ref.value) / Math.sqrt(gVar + c.ref.se ** 2);
+        if (v === 'thread') {
+          row.gpuMean = gMean;
+          row.gpuMs = dt / seedsN;
+          row.zGpuVsCpu = zc;
+          row.zGpuVsRef = zr;
+        } else
+          row.queue = { mean: gMean, ms: dt / seedsN, zVsCpu: zc, zVsRef: zr };
       }
-      const dt = performance.now() - t0;
-      gpuMs += dt;
-      const gMean = mean(vals);
-      const gVar = mean(vars) / seedsN;
-      row.gpuMean = gMean;
-      row.gpuMs = dt / seedsN;
-      row.zGpuVsCpu = (gMean - cMean) / Math.sqrt(gVar + cVar);
-      row.zGpuVsRef = (gMean - c.ref.value) / Math.sqrt(gVar + c.ref.se ** 2);
     }
     rows.push(row);
   }
   res.cases = rows;
 
   if (gpu) {
-    const gpuPhotonsPerS = (jobs.length * photons) / (gpuMs / 1000);
-    res.gpu = { seconds: gpuMs / 1000, photonsPerSecond: gpuPhotonsPerS };
-    log(
-      `GPU: ${(gpuMs / 1000).toFixed(1)} s, ${(gpuPhotonsPerS / 1e6).toFixed(2)} M photons/s`,
-    );
-    // peak: one big dispatch, to see the speed with the GPU kept busy (limited to about 20 s on this GPU)
-    setStatus('GPU peak speed...', 0.88);
-    const c = ported.find((x) => x.name === 'wall90_mirror') ?? ported[0];
-    let n = photons * 4;
-    let best = 0;
-    for (let k = 0; k < 3; k++) {
-      check();
-      const o = await gpu.run(c, n, SEED0, 131072);
-      const rate = n / (o.ms / 1000);
-      if (rate > best) {
-        best = rate;
-        gpuPeak = {
-          photons: n,
-          seconds: o.ms / 1000,
-          photonsPerSecond: rate,
-          case: c.name,
-        };
-      }
-      if (o.ms > 8000) break;
-      n *= 4;
+    const per: Record<string, unknown> = {};
+    for (const v of VARIANTS) {
+      const pps = (jobs.length * photons) / (gpuMs[v] / 1000);
+      per[v] = {
+        seconds: gpuMs[v] / 1000,
+        photonsPerSecond: pps,
+        stepsPerSecond: gpuSteps[v] / (gpuMs[v] / 1000),
+        steps: gpuSteps[v],
+        laneUtilisation: gpuSteps[v] / gpuSlots[v],
+      };
+      log(
+        `GPU, ${VNAME[v]}: ${(gpuMs[v] / 1000).toFixed(1)} s, ${(pps / 1e6).toFixed(2)} M photons/s, ${(gpuSteps[v] / (gpuMs[v] / 1000) / 1e6).toFixed(0)} M steps/s, lanes busy ${((100 * gpuSteps[v]) / gpuSlots[v]).toFixed(0)} %`,
+      );
     }
-    res.gpuPeak = gpuPeak;
-    log(
-      `GPU peak: ${((gpuPeak?.photonsPerSecond ?? 0) / 1e6).toFixed(2)} M photons/s`,
-    );
+    // lane use modelled from the measured steps of every photon: hardware independent (a software GPU runs the
+    // lanes one after another, so the in-kernel busy figure above only means something on a real GPU)
+    const mp = Math.min(photons, 50000);
+    const model: Record<Variant, { steps: number; slots: number }> = {
+      thread: { steps: 0, slots: 0 },
+      queue: { steps: 0, slots: 0 },
+    };
+    for (const c of ported) {
+      check();
+      for (const v of VARIANTS) {
+        const o = await gpu.run(c, mp, SEED0, 32768, v, true);
+        const ps = o.photonSteps!;
+        let tot = 0;
+        for (let i = 0; i < ps.length; i++) tot += ps[i];
+        const th = launchThreads(mp, 32768, v);
+        const u =
+          v === 'thread'
+            ? threadUtilisation(ps, th)
+            : queueUtilisation(ps, Math.ceil(mp / th) * 64);
+        model[v].steps += tot;
+        model[v].slots += tot / u;
+      }
+    }
+    for (const v of VARIANTS) {
+      (per[v] as Record<string, number>).modelledLaneUtilisation =
+        model[v].steps / model[v].slots;
+      log(
+        `Modelled lane use, ${VNAME[v]}: ${((100 * model[v].steps) / model[v].slots).toFixed(0)} %`,
+      );
+    }
+    res.gpu = per;
+    // peak: one big dispatch, to see the speed with the GPU kept busy (limited to about 20 s on this GPU)
+    const c = ported.find((x) => x.name === 'wall90_mirror') ?? ported[0];
+    for (const v of VARIANTS) {
+      setStatus(`GPU peak speed (${VNAME[v]})...`, v === 'thread' ? 0.8 : 0.9);
+      let n = photons * 4;
+      let best = 0;
+      for (let k = 0; k < 3; k++) {
+        check();
+        const o = await gpu.run(c, n, SEED0, 131072, v);
+        const rate = n / (o.ms / 1000);
+        if (rate > best) {
+          best = rate;
+          peaks[v] = {
+            photons: n,
+            seconds: o.ms / 1000,
+            photonsPerSecond: rate,
+            stepsPerSecond: o.steps / (o.ms / 1000),
+            case: c.name,
+          };
+        }
+        if (o.ms > 6000) break;
+        n *= 4;
+      }
+      log(
+        `GPU peak, ${VNAME[v]}: ${((peaks[v]?.photonsPerSecond ?? 0) / 1e6).toFixed(2)} M photons/s`,
+      );
+    }
+    res.gpuPeak = peaks;
   }
 
-  // parity
-  const zs = rows
-    .map((r) => r.zGpuVsCpu)
-    .filter((z): z is number => z !== undefined);
-  const rms = zs.length ? Math.sqrt(mean(zs.map((z) => z * z))) : NaN;
-  const maxZ = zs.length ? Math.max(...zs.map(Math.abs)) : NaN;
-  const pass = zs.length > 0 && maxZ < 4;
-  const zRef = rows
-    .map((r) => r.zGpuVsRef)
-    .filter((z): z is number => z !== undefined);
+  // parity, per variant
+  const parityOf = (
+    get: (r: CaseRow) => [number | undefined, number | undefined],
+  ) => {
+    const zs = rows
+      .map((r) => get(r)[0])
+      .filter((z): z is number => z !== undefined);
+    const zRef = rows
+      .map((r) => get(r)[1])
+      .filter((z): z is number => z !== undefined);
+    const maxZ = zs.length ? Math.max(...zs.map(Math.abs)) : NaN;
+    return {
+      rmsZ: zs.length ? Math.sqrt(mean(zs.map((z) => z * z))) : NaN,
+      maxAbsZ: maxZ,
+      pass: zs.length > 0 && maxZ < 4,
+      rmsZGpuVsReference: zRef.length
+        ? Math.sqrt(mean(zRef.map((z) => z * z)))
+        : null,
+      maxAbsZGpuVsReference: zRef.length
+        ? Math.max(...zRef.map(Math.abs))
+        : null,
+    };
+  };
   res.parity = {
-    rmsZ: rms,
-    maxAbsZ: maxZ,
-    pass,
     rule: 'every |z| < 4, z = (GPU mean - CPU mean) / combined standard error, same seeds',
-    rmsZGpuVsReference: zRef.length
-      ? Math.sqrt(mean(zRef.map((z) => z * z)))
-      : null,
-    maxAbsZGpuVsReference: zRef.length ? Math.max(...zRef.map(Math.abs)) : null,
     rmsZCpuVsReference: Math.sqrt(mean(rows.map((r) => r.zCpuVsRef ** 2))),
+    thread: parityOf((r) => [r.zGpuVsCpu, r.zGpuVsRef]),
+    queue: parityOf((r) => [r.queue?.zVsCpu, r.queue?.zVsRef]),
   };
 
   const text = summary(res, gpu !== null);
@@ -341,28 +427,43 @@ function summary(res: Record<string, unknown>, haveGpu: boolean): string {
   lines.push(
     `Graphics card: ${name || 'unknown'}${a.isFallback ? ' (software emulation, not a real GPU)' : ''}`,
   );
-  const gpu = res.gpu as { photonsPerSecond: number };
-  const peak = res.gpuPeak as { photonsPerSecond: number } | null;
-  const par = res.parity as { pass: boolean; maxAbsZ: number; rmsZ: number };
-  const ratio = gpu.photonsPerSecond / cpu.photonsPerSecond;
+  type V = {
+    photonsPerSecond: number;
+    stepsPerSecond: number;
+    laneUtilisation: number;
+    modelledLaneUtilisation: number;
+  };
+  const gpu = res.gpu as Record<Variant, V>;
+  const peak = res.gpuPeak as Partial<Record<Variant, V>>;
+  const par = res.parity as Record<
+    Variant,
+    { pass: boolean; maxAbsZ: number; rmsZ: number }
+  >;
   lines.push(
     `Processor speed: ${M(cpu.photonsPerSecond)} photons per second (all ${String(res.cpuThreads)} threads).`,
   );
-  lines.push(
-    `Graphics card speed: ${M(gpu.photonsPerSecond)} photons per second on the same jobs.`,
-  );
-  lines.push(
-    ratio >= 1
-      ? `The graphics card is ${ratio.toFixed(1)} times faster than the processor.`
-      : `The graphics card is ${(1 / ratio).toFixed(1)} times SLOWER than the processor.`,
-  );
-  if (peak)
+  const times = (r: number) =>
+    r >= 1
+      ? `${r.toFixed(1)} times faster`
+      : `${(1 / r).toFixed(1)} times SLOWER`;
+  for (const v of VARIANTS) {
+    const g = gpu[v];
     lines.push(
-      `With one very large job the graphics card reaches ${M(peak.photonsPerSecond)} photons per second (${(peak.photonsPerSecond / cpu.photonsPerSecond).toFixed(1)} times the processor).`,
+      `Graphics card, ${VNAME[v]}: ${M(g.photonsPerSecond)} photons per second (${M(g.stepsPerSecond)} simulation steps per second), ${times(g.photonsPerSecond / cpu.photonsPerSecond)} than the processor. Lanes busy, modelled from the measured step counts: ${(100 * g.modelledLaneUtilisation).toFixed(0)} %; counted inside the kernel on this card: ${(100 * g.laneUtilisation).toFixed(0)} %.`,
     );
+    const pk = peak[v];
+    if (pk)
+      lines.push(
+        `  With one very large job: ${M(pk.photonsPerSecond)} photons per second (${times(pk.photonsPerSecond / cpu.photonsPerSecond)} than the processor).`,
+      );
+  }
   lines.push(
-    `Results agree with the processor: ${par.pass ? 'PASS' : 'FAIL'} (largest difference ${par.maxAbsZ.toFixed(1)} standard errors; the limit is 4).`,
+    `The shared queue is ${(gpu.queue.photonsPerSecond / gpu.thread.photonsPerSecond).toFixed(2)} times the speed of one photon per thread.`,
   );
+  for (const v of VARIANTS)
+    lines.push(
+      `Results agree with the processor, ${VNAME[v]}: ${par[v].pass ? 'PASS' : 'FAIL'} (largest difference ${par[v].maxAbsZ.toFixed(1)} standard errors; the limit is 4).`,
+    );
   if (a.isFallback)
     lines.push(
       'Note: this is a software GPU. The speed says nothing about a real graphics card.',

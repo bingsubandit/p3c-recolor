@@ -7,7 +7,7 @@ import { WHITE_LEVEL } from '../../filaments';
 import type { Backing, ModelV2, ObsGeometry } from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
-import { crossNormal, invertSPD, lmGen, type LmEval } from './lm';
+import { costVariance, crossNormal, invertSPD, lmGen, type LmEval } from './lm';
 import { NPRIM, obsResidual, P } from './obsfn';
 import {
   buildLayout,
@@ -370,6 +370,11 @@ export class Engine {
   }
 }
 
+/** Noise-stop factor of the LM loop (project/research/fit-early-stop.md). */
+export const DEFAULT_NOISE_Z = 0;
+
+export const DEFAULT_NOISE_RULE: 'pred' | 'accepted' = 'accepted';
+
 export interface ResolvedOptions {
   blackModel: 'patch' | 'physical';
   photons: number;
@@ -410,6 +415,8 @@ export function* fitGen(
     x0,
     {
       maxIter,
+      noiseZ: opts.noiseZ ?? DEFAULT_NOISE_Z,
+      noiseRule: opts.noiseRule ?? DEFAULT_NOISE_RULE,
       lo: lowerBounds(layout),
       hi: upperBounds(layout),
       onTrial: (t) =>
@@ -473,8 +480,12 @@ export function* fitGen(
     warnings,
     work: { photonSteps: eng.steps, passes: eng.passes },
     cost: fit.cost,
+    costSd: fit.ev.rowVar
+      ? Math.sqrt(costVariance(fit.r, fit.ev.rowVar))
+      : undefined,
     iterations: fit.iterations,
     converged: fit.converged,
+    noiseStopped: fit.noiseStopped,
     mcFloor: floor,
     fitWork: { photonSteps: fitSteps, passes: fitPasses },
     params: Object.fromEntries(
