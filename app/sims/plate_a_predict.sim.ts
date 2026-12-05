@@ -1,6 +1,7 @@
 // Pre-registered predictions of plate v3 geometry A' as the shipped model gives them (see plateALib.ts).
 // PMODE=shard (default): PSI=nominal|alt, SHARD=i/n, PHOTONS (default 200000): predicts the unique (recipe, geometry) pairs
 //   with index % n == i, two seeds each, prints one `PRED {json}` line per pair (artifact downloads are blocked, so the log carries the numbers).
+// PMODE=windows: OUT=<dir>: writes windows.json (the app's sample boxes in mm, with their statistic).
 // PMODE=merge: PRED_FILE=<concatenated PRED lines of all shards, both PSI values>, OUT=<dir>: writes predictions.json and
 //   predictions-tables.md (the numbers of project/test-prints/plate-v3-A/predictions.md).
 // Run: npx vitest run -c sims/vitest.sims.config.ts sims/plate_a_predict.sim.ts
@@ -27,7 +28,7 @@ import {
   syntheticPhotos,
   type Pred,
 } from './plateALib';
-import { PIN_OF } from '../src/lib/calibration/v3/layout';
+import { PIN_OF, layoutBoxes } from '../src/lib/calibration/v3/layout';
 import type { ObservationV2 } from '../src/lib/calibration/v3/types';
 
 const MODE = process.env.PMODE ?? 'shard';
@@ -365,3 +366,31 @@ it('merge', () => {
     JSON.stringify({ stats, probeMax, n: rows.length, pins: pins.length }),
   );
 }, 3_600_000);
+
+it('windows', () => {
+  if (MODE !== 'windows') return;
+  const plan = plateAPlan();
+  const rows = plan.pieces.flatMap((pc, piece) =>
+    (['F', 'T'] as const)
+      .filter((photo) => pc.photos.includes(photo))
+      .flatMap((photo) =>
+        layoutBoxes(plan, photo, undefined, piece).map((b) => ({
+          id: b.id,
+          piece: b.piece,
+          photo,
+          feature: b.feature,
+          stat: b.stat,
+          widthMm: +Math.hypot(
+            b.corners3d[1][0] - b.corners3d[0][0],
+            b.corners3d[1][1] - b.corners3d[0][1],
+          ).toFixed(2),
+          corners3dMm: b.corners3d.map((c) => c.map((v) => +v.toFixed(2))),
+          refs: b.refs,
+        })),
+      ),
+  );
+  const dir = process.env.OUT ?? 'scratch_tmp';
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'windows.json'), JSON.stringify(rows, null, 1));
+  console.log('windows', rows.length);
+});
