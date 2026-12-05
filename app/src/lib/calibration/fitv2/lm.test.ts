@@ -145,3 +145,70 @@ describe('noisy Jacobians', () => {
     expect(cross).toBeLessThan(3);
   });
 });
+
+describe('noise stop (noiseZ)', () => {
+  const m = 24;
+  const sd = 0.05;
+  // x - t_i plus an evaluation-dependent pseudo-random error of sd `sd` (Jacobian noise too), as a Monte Carlo
+  // kernel gives it; rowVar is the declared variance of that error
+  const noisy =
+    (amp: number) =>
+    (x: Float64Array) => {
+      const r = new Float64Array(m);
+      const J = new Float64Array(m);
+      for (let i = 0; i < m; i++) {
+        const u = Math.sin(7919 * (i + 1) * x[0] + 13 * i) * 43758.5453;
+        const e = (u - Math.floor(u) - 0.5) * Math.sqrt(12) * amp;
+        r[i] = x[0] - 1 - 0.01 * (i % 3) + e;
+        J[i] = 1 + e;
+      }
+      return { r, J, rowVar: new Float64Array(m).fill(amp * amp) } as LmEval;
+    };
+
+  it('stops at the noise floor with fewer passes, at the same cost within noise', () => {
+    const f = noisy(sd);
+    const off = lmSolve(f, Float64Array.of(0.4), { maxIter: 20 });
+    const on = lmSolve(f, Float64Array.of(0.4), { maxIter: 20, noiseZ: 2 });
+    expect(off.passes - on.passes).toBeGreaterThanOrEqual(3);
+    expect(on.noiseStopped).toBe(true);
+    // the cost sd at the optimum: sqrt(sum r^2 var) with r ~ sd
+    const sigma = Math.sqrt(m) * sd * sd;
+    expect(on.cost - off.cost).toBeLessThanOrEqual(2 * sigma);
+  });
+
+  it('still converges on a clean problem (zero declared variance)', () => {
+    const f = (x: Float64Array): LmEval => ({
+      r: Float64Array.of(10 * (x[1] - x[0] * x[0]), 1 - x[0]),
+      J: Float64Array.of(-20 * x[0], 10, -1, 0),
+      rowVar: new Float64Array(2),
+    });
+    const out = lmSolve(f, Float64Array.of(-1.2, 1), {
+      maxIter: 200,
+      tolRel: 1e-14,
+      minDecrease: 0,
+      noiseZ: 2,
+    });
+    expect(out.noiseStopped).toBe(false);
+    expect(out.x[0]).toBeCloseTo(1, 5);
+    expect(out.cost).toBeLessThan(1e-10);
+  });
+
+  it('never stops on a rejected step whose predicted gain is large against the noise', () => {
+    // tiny noise, start far away with a big first lambda mismatch: rejections must not trigger the stop
+    const f = (x: Float64Array): LmEval => ({
+      r: Float64Array.of(10 * (x[1] - x[0] * x[0]), 1 - x[0]),
+      J: Float64Array.of(-20 * x[0], 10, -1, 0),
+      rowVar: Float64Array.of(1e-12, 1e-12),
+    });
+    const on = lmSolve(f, Float64Array.of(-1.2, 1), {
+      maxIter: 200,
+      tolRel: 1e-14,
+      minDecrease: 0,
+      lambda0: 1e-9,
+      noiseZ: 2,
+    });
+    // a stop is allowed only once the cost itself is down at the noise (r * 1e-6), never earlier
+    expect(on.cost).toBeLessThan(1e-10);
+    expect(on.x[0]).toBeCloseTo(1, 4);
+  });
+});

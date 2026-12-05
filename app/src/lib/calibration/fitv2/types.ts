@@ -13,6 +13,8 @@ export interface FitV2Options {
   raw?: Partial<Record<PhotoId, boolean>>;
   photons?: number;
   maxIter?: number;
+  /** LM noise stop factor Z (see lm.ts `noiseZ`); 0 turns it off. */
+  noiseZ?: number;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
@@ -67,8 +69,12 @@ export interface FitV2Result {
   work: { photonSteps: number; passes: number };
   /** 0.5 * |residuals|^2 of the fit objective (priors included) at the optimum. */
   cost?: number;
+  /** Monte Carlo sd of `cost` (delta method from the kernel variances). */
+  costSd?: number;
   iterations?: number;
   converged?: boolean;
+  /** The LM loop ended on the Monte Carlo noise stop. */
+  noiseStopped?: boolean;
   /** Median dE00 between two independent-seed evaluations of the same prediction at the re-score photons. */
   mcFloor?: number;
   /** Work of the fit loop alone, before the re-score. */
