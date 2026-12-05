@@ -18,7 +18,6 @@ import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
-import { ExportBlockedError } from './lib/materials';
 import { trustState } from './lib/trust';
 import {
   calibratedElsewhere,
@@ -770,9 +769,7 @@ export default function App() {
       setError(
         er.code === 'declined'
           ? 'Export cancelled.'
-          : e instanceof ExportBlockedError
-            ? e.message
-            : `Export failed: ${er.message ?? String(e)}`,
+          : `Export failed: ${er.message ?? String(e)}`,
       );
     }
   };

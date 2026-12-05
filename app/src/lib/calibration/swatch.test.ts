@@ -261,12 +261,12 @@ describe('swatch pieces (130 mm rule)', () => {
     expect(out).not.toMatch(/too long/i);
   });
 
-  it('legend says pieces, one photo per piece, paper required and the black slot', () => {
+  it('legend says pieces, one photo per piece, paper required, no opaque-black reminder', () => {
     const md = swatchLegendMarkdown(planSwatch(manyColors(40))!);
     expect(md).toMatch(/separate piece/);
     expect(md).toMatch(/piece 2: row 1/);
     expect(md).toMatch(/white paper must be in the frame/);
-    expect(md).toMatch(/Put an opaque black in slot 4/);
+    expect(md).not.toMatch(/opaque black/);
     expect(md).not.toMatch(/optional \(only used if/);
   });
 });

@@ -39,9 +39,7 @@ describe('CalibrationDialog photo and slot text', () => {
     expect(screen.queryByText(/paper in frame is optional/)).toBeNull();
     expect(screen.getByText(/Live Photo/)).toBeTruthy();
     expect(screen.getByText(/RAW support in the app is coming/)).toBeTruthy();
-    const r = screen.getByTestId('black-slot-reminder');
-    expect(r.textContent).toContain('Put an opaque black in slot 4');
-    expect(r.textContent).toContain('4 Black');
+    expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
     // the first-time plate is marked as the legacy plate
     expect(screen.getByTestId('legacy-plate-note').textContent).toMatch(
       /legacy plate/,
@@ -69,16 +67,7 @@ describe('CalibrationDialog photo and slot text', () => {
     expect(screen.queryByTestId('low-contrast-note')).toBeNull();
   });
 
-  it('asks for an opaque black in the slot of a translucent black', () => {
-    current = translucentBlack;
-    render(<CalibrationDialog onClose={() => {}} />);
-    const r = screen.getByTestId('black-slot-reminder');
-    expect(r.textContent).toContain('Put an opaque black in slot 4');
-    expect(r.textContent).toContain('Mist Black');
-    expect(r.textContent).toContain('translucent');
-  });
-
-  it('the swatch dialog shows one photo area per piece and the reminder', () => {
+  it('the swatch dialog shows one photo area per piece', () => {
     const swatch = planSwatch(
       Array.from({ length: 19 }, (_, i) => ({
         id: i + 1,
@@ -93,7 +82,7 @@ describe('CalibrationDialog photo and slot text', () => {
     expect(screen.getAllByText(/^Piece \d+ of \d+: nubs/).length).toBe(
       swatch!.plan.pieces!.length,
     );
-    expect(screen.getByTestId('black-slot-reminder')).toBeTruthy();
+    expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
   });
 });

@@ -17,7 +17,6 @@ import {
   type Settings,
 } from '../printers';
 import { fallbackSlot, type FilamentSet } from '../filaments';
-import { ExportBlockedError, exportBlockMessage } from '../materials';
 import {
   SEE_THROUGH_INFILL_PATTERN,
   SEE_THROUGH_INFILL_PCT,
@@ -433,11 +432,6 @@ function writeProject(
 
 export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const printer = ctx?.printer ?? getActivePrinter();
-  // non-PLA filaments cannot be exported until their presets are mapped (materials.ts, EXPORT_NON_PLA)
-  const blocked = exportBlockMessage(
-    (ctx?.set ?? getActiveFilamentSet())?.filaments ?? [],
-  );
-  if (blocked) throw new ExportBlockedError(blocked);
   const application = templateOf(printer).application;
   const plan = planSlots(
     assignments,

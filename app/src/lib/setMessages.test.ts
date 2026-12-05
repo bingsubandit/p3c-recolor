@@ -10,7 +10,7 @@ import {
   recipePlanFor,
   type FilamentSet,
 } from './filaments';
-import { EXPORT_NON_PLA, exportBlockMessage, materialOf } from './materials';
+import { materialOf } from './materials';
 import * as Sets from './sets';
 import { LIBRARY_KEY, loadLibrary } from './calibration/library';
 import { cloneModel } from './lightmodel/model';
@@ -167,31 +167,18 @@ describe('materials', () => {
     expect(materialOf({ material: 'PLA+' })).toBe('PLA');
     expect(materialOf({ material: ' petg ' })).toBe('PETG');
   });
-  it('export is refused with a plain message naming the filament; PLA sets pass', () => {
-    expect(EXPORT_NON_PLA).toBe(false);
-    expect(exportBlockMessage(BUILTIN_SET.filaments)).toBeNull();
-    const msg = exportBlockMessage([
-      fil(1, 'Cyan', '#00f'),
-      petg(2, 'Clear PETG'),
-    ]);
-    expect(msg).toContain('Clear PETG');
-    expect(msg).toContain('not available yet');
-    expect(msg).toContain('PLA settings');
-    expect(msg).not.toMatch(/role/i);
-  });
-  it('exportP3C throws that message for a PETG set and still exports PLA', async () => {
+  it('exportP3C exports a PETG set like a PLA set', async () => {
     const m = await load(fixtureBytes('painted_cube.3mf'));
     const asg = m.usedExtruders.map((e) =>
       assignmentFor(e, { slots: [1], ratios: [1] }),
     );
-    const bad = set([fil(1, 'Cyan', '#00f'), petg(2, 'Black PETG')]);
-    await expect(exportP3C(m, asg, { set: bad })).rejects.toThrow(
-      /Black PETG.*not available yet/,
-    );
-    const bytes = await exportP3C(m, asg, { set: BUILTIN_SET });
-    expect(
-      Object.keys((await JSZip.loadAsync(bytes)).files).length,
-    ).toBeGreaterThan(5);
+    const petgSet = set([fil(1, 'Cyan', '#00f'), petg(2, 'Black PETG')]);
+    for (const s of [petgSet, BUILTIN_SET]) {
+      const bytes = await exportP3C(m, asg, { set: s });
+      expect(
+        Object.keys((await JSZip.loadAsync(bytes)).files).length,
+      ).toBeGreaterThan(5);
+    }
   });
   it('no recipe mixes materials; all-PLA sets keep the full plan', () => {
     const s = set([
@@ -287,7 +274,8 @@ describe('set notes (plain language)', () => {
     const n = setNotes(s, { calibratedOn: P3C_ID });
     expect(n.map((x) => x.id)).toEqual(['see-through', 'material', 'printer']);
     expect(n[0].text).toContain('Mark a solid part see-through');
-    expect(n[1].text).toContain('Export is blocked');
+    expect(n[1].text).not.toContain('blocked');
+    expect(n[1].bad).toBeUndefined();
     expect(n[2].text).toBe(
       'Calibration was done on a P3C. Another printer can lay the colours down a little differently.',
     );

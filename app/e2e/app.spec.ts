@@ -148,7 +148,7 @@ test('Export and the trust chip are in the top bar, visible at 1440x900 without 
   expect(errs).toEqual([]);
 });
 
-test('swatch dialog shows the paper rule and the opaque-black slot reminder', async ({ page }) => {
+test('swatch dialog shows the paper rule and no opaque-black slot reminder', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
@@ -157,9 +157,7 @@ test('swatch dialog shows the paper rule and the opaque-black slot reminder', as
     .getByRole('button', { name: /Photograph a printed swatch/ })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
-  await expect(dialog.getByTestId('black-slot-reminder')).toContainText(
-    'Put an opaque black in slot 4',
-  );
+  await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
   await expect(dialog).toContainText('white paper must be in the frame');
   // a swatch photo has one plate: the full plate / quick start choice stays hidden
   await expect(dialog.getByRole('radio', { name: /Full plate/ })).toBeHidden();

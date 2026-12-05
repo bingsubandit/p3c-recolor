@@ -101,22 +101,16 @@ describe('export checklist', () => {
     expect(c.studioSteps.join(' ')).toContain('100%');
   });
 
-  it('refuses a set with a non-PLA filament and says so first', () => {
+  it('does not block or warn about a non-PLA filament or add an opaque-black hint', () => {
     const fs = cmykw.map((f, i) => (i === 0 ? { ...f, material: 'PETG' } : f));
     const c = buildChecklist({
       ...base,
       filaments: fs,
-      layers: [layer(1, [1])],
+      layers: [layer(1, [1]), layer(2, [4])],
     });
-    expect(c.warnings[0]).toMatchObject({ id: 'blocked', level: 'stop' });
-  });
-
-  it('reminds to load an opaque black where black is used', () => {
-    const c = buildChecklist({ ...base, layers: [layer(1, [4])] });
-    expect(c.slots[3].hint).toMatch(/opaque black/);
-    expect(c.slots[0].hint).toBeUndefined();
-    const none = buildChecklist({ ...base, layers: [layer(1, [1])] });
-    expect(none.slots[3].hint).toBeUndefined();
+    expect(c.warnings.find((x) => x.id === 'blocked')).toBeUndefined();
+    expect(c.warnings.some((x) => x.level === 'stop')).toBe(false);
+    expect(JSON.stringify(c.slots)).not.toMatch(/opaque black/);
   });
 
   it('never uses the word role', () => {

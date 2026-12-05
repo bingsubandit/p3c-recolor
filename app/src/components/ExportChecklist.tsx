@@ -58,7 +58,6 @@ export function ExportChecklist({
               <span className="cl-name">
                 <b>{s.name}</b>
                 {s.brand && <small>{s.brand}</small>}
-                {s.hint && <small className="hint">{s.hint}</small>}
               </span>
               <span className="cl-use">
                 {s.usedBy

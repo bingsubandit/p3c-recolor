@@ -1,8 +1,7 @@
 // Plain-language checklist shown before an export: which filaments to load in which slots, which print
 // settings the file carries, what to look at in Bambu Studio, and warnings (estimated colours, colours the
 // set cannot reach, settings the print ignores). Pure: no UI and no light model, so it is cheap to test.
-import { filamentRoles, type SetFilament } from './filaments';
-import { exportBlockMessage } from './materials';
+import type { SetFilament } from './filaments';
 import type { Transparency } from './palette';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
@@ -40,8 +39,6 @@ export interface SlotLine {
   hex: string;
   /** number of colour layers whose recipe uses this slot */
   usedBy: number;
-  /** extra advice for this slot (opaque black), when any */
-  hint?: string;
 }
 
 export interface ChecklistWarning {
@@ -91,7 +88,6 @@ export function settingLines(
 }
 
 export function buildChecklist(inp: ChecklistInput): Checklist {
-  const roles = inp.filaments.length ? filamentRoles(inp.filaments) : [];
   const count = new Map<number, number>();
   for (const l of inp.layers)
     for (const s of l.recipe.slots) count.set(s, (count.get(s) ?? 0) + 1);
@@ -103,10 +99,6 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       brand: f.brand,
       hex: f.hex,
       usedBy,
-      hint:
-        usedBy > 0 && roles[i]?.dark
-          ? 'Load an opaque black here. A see-through black prints lighter than the preview shows.'
-          : undefined,
     };
   });
   const key = (r: Recipe) => r.slots.join(',') + '|' + r.ratios.join(',');
@@ -117,8 +109,6 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   ).size;
 
   const warnings: ChecklistWarning[] = [];
-  const blocked = exportBlockMessage(inp.filaments);
-  if (blocked) warnings.push({ id: 'blocked', text: blocked, level: 'stop' });
   if (inp.trust.kind !== 'calibrated')
     warnings.push({
       id: 'trust',
@@ -151,11 +141,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       level: 'warn',
     });
   for (const n of inp.notes)
-    if (
-      n.id === 'no-black' ||
-      n.id === 'see-through' ||
-      (n.id === 'material' && !blocked)
-    )
+    if (n.id === 'no-black' || n.id === 'see-through' || n.id === 'material')
       warnings.push({ id: 'note-' + n.id, text: n.text, level: 'info' });
   if (inp.layers.length === 0)
     warnings.push({

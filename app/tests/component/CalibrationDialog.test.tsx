@@ -77,7 +77,7 @@ describe('CalibrationDialog', () => {
       render(<CalibrationDialog onClose={() => {}} />);
       const area = screen.getByTestId('set-notes').textContent!;
       expect(area).toContain('Clear PETG is clear or see-through');
-      expect(area).toContain('Export is blocked');
+      expect(area).not.toContain('blocked');
       expect(area).not.toMatch(/\brole\b/i);
     } finally {
       await Sets.resetSetupForTests();

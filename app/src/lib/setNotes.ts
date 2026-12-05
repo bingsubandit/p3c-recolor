@@ -2,7 +2,7 @@
 // the set") and in the trust popover. Pure: no jargon, nothing about how the optimiser works inside.
 import type { FilamentStatus } from './sets';
 import { filamentRoles, type FilamentSet } from './filaments';
-import { EXPORT_NON_PLA, materialOf, nonPlaFilaments } from './materials';
+import { materialOf, nonPlaFilaments } from './materials';
 import { P3C_ID } from './printers';
 import { findPrinterModel } from './printers/catalogue';
 import {
@@ -78,14 +78,13 @@ export function setNotes(
   if (other.length)
     out.push({
       id: 'material',
-      bad: !EXPORT_NON_PLA,
       text: `${list(
           other.map((f) =>
             f.name.toUpperCase().includes(materialOf(f))
               ? f.name
               : `${f.name} (${materialOf(f)})`,
           ),
-        )} ${other.length > 1 ? 'are' : 'is'} not PLA. Colours are only mixed between filaments of the same material, and the preview works. ${EXPORT_NON_PLA ? '' : 'Export is blocked until the print settings for that material are available, so nothing is printed with PLA settings.'}`.trim(),
+        )} ${other.length > 1 ? 'are' : 'is'} not PLA. Colours are only mixed between filaments of the same material, and the preview works.`,
     });
   if (opts.calibratedOn)
     out.push({

@@ -30,8 +30,7 @@ import { planSlots } from '../threemf/export';
 import { getActiveFilamentSet, getActivePrinter } from '../printers';
 import { recipeSameMaterial } from '../materials';
 import { MAX_MIXED_SLOTS } from '../printers/slots';
-import { activeSet } from '../sets';
-import { PHOTO_PROTOCOL, blackSlotReminder } from './photoText';
+import { PHOTO_PROTOCOL } from './photoText';
 import type { Recipe } from '../types';
 
 // Slot roles of the CMYKW interior list (the built-in set): C, M, Y colored, K black, W white.
@@ -570,7 +569,7 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
     '',
     `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. ${plan.nubs.length} round nubs (${STRIP.nubDiameter} mm cylinders with a ${wallOf(plan)} mm vertical wall and a 45 degree cone on top${banded ? `; every nub has its own ${kName} band at the bottom (${STRIP.refBandK} mm) and ${wName} band above it (${STRIP.refBandW} mm), then the color wall (${wallOf(plan) - STRIP.refBandK - STRIP.refBandW} mm) and the cone in the nub's color` : ''}) in ${plan.rows} rows on ${pieces.length > 1 ? `${pieces.length} separate pieces (each ${pieces.map((p) => `${p.width.toFixed(0)} x ${p.depth.toFixed(0)}`).join(', ')} mm, own base, own ${kName} and ${wName} references)` : `a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate`}. Row 1 is the back, raised row; the last row is the front row; a black backdrop stands behind row 1. Each row starts with a ${kName} reference on the LEFT and ends with a ${wName} reference on the right (when those filaments are available; otherwise a small black post marks the left end); numbers below are left to right, row 1 first.`,
     '',
-    `Print with 3+ walls and the same filaments as your models. ${blackSlotReminder(activeSet()).text}`,
+    `Print with 3+ walls and the same filaments as your models.`,
     '',
     `${pieces.length > 1 ? 'Take ONE photo per piece' : 'Then take ONE photo of the whole plate'}: straight on from the front, with the camera slightly above (about 10-20 degrees), ${pieces.length > 1 ? 'both rows of the piece' : 'both rows'} fully visible. ${PHOTO_PROTOCOL} Put the light above the camera (not low in front, or the front cones shadow the back row) and shoot straight on.`,
     ...(banded

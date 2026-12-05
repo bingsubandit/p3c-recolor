@@ -37,10 +37,7 @@ import {
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
   setNeedsPaper,
 } from '../lib/calibration/referenceContrast';
-import {
-  PHOTO_PROTOCOL,
-  blackSlotReminder,
-} from '../lib/calibration/photoText';
+import { PHOTO_PROTOCOL } from '../lib/calibration/photoText';
 import {
   calibratedElsewhere,
   setNotes,
@@ -118,7 +115,6 @@ function CalibrationDialogInner({
         ? plans.quick
         : plans.full;
   const rowLens = plan.rowLens;
-  const reminder = blackSlotReminder(Sets.activeSet());
   // plain notes about the set; the low-contrast text has its own paragraph below
   const notes = setNotes(Sets.activeSet(), {
     calibratedOn: printerComparable(Sets.activePrinter())
@@ -432,14 +428,6 @@ function CalibrationDialogInner({
               </p>
             ))}
           </div>
-        )}
-        {reminder.text && (
-          <p
-            className={reminder.translucent ? 'note bad' : 'note'}
-            data-testid="black-slot-reminder"
-          >
-            {reminder.text}
-          </p>
         )}
         <div
           className="actions wrap"
