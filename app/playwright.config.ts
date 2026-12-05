@@ -8,6 +8,9 @@ const executablePath =
   process.env.PW_CHROMIUM_PATH ??
   (!process.env.CI && existsSync(local) ? local : undefined);
 
+// Port of the preview server; set PW_PORT to run several checkouts at once.
+const port = Number(process.env.PW_PORT ?? 4173);
+
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
@@ -18,7 +21,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${port}`,
     trace: 'off',
     acceptDownloads: true,
     launchOptions: {
@@ -32,11 +35,12 @@ export default defineConfig({
     },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Serves the production build (run `npm run build` first).
+  // Serves the production build (run `npm run build` first). Never reuse a running server: a stale
+  // preview of another checkout on the same port made 24 of 32 tests fail against an old UI.
   webServer: {
-    command: 'npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    command: `npm run preview -- --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });
