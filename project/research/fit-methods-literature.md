@@ -184,3 +184,21 @@ Diagnostic only, no decision taken from it here. Log-log slope of the mean squar
 | fit   | 40 000  | 1.27           | 1.14                  | 2.05              |
 
 Reading: the cost is smooth along albedo (slope about 2; the fixed-seed difference quotient equals the score-function derivative within the spread over bases; row mismatch 0.02-0.2). Along extinction it is rough: at the fitted point the slope is 1.14-1.17 at both photon counts, the fixed-seed quotient at h = 1e-4 scatters with sd 270-320 around a score derivative of -3 to -8 (the differences are jump noise, not slope), and the mean square at h = 1e-4 barely falls from 4000 to 40 000 photons (1.1e-3 against 8.6e-4), so more photons do not smooth it. At the prior the gradient is large (cost 6000) and dominates the jumps, so the slope reads 1.4-1.8 there. Row-level mismatch between the fixed-seed row quotient and J d along mut is 7-23 at the fitted point against 0.02-0.2 along alb. The score-function J'r from one run against an independent seed: g_a.g_b / g_a.g_a = 0.43 (4000) and 0.29 (40 000 photons) at the fitted point, 0.93 and 0.98 at the prior: near the optimum most of J'r is noise. By the doc's rule (slope near 1: item 3 and E4 are worth an experiment) E4 would be justified; it is not approved or run. Caveat: one truth, one fit point from a 4000-photon fit, 4 bases per direction.
+
+## E1 result (2026-12-05, sim.yml run 47496553381, 32 jobs, all success; per-job outputs and `score.txt` in `project/research/fit-methods-e1/`, scorer `app/sims/fit_staged_accept.mjs`)
+
+Scored once, as pre-registered above. Held-out median dE00 per truth 51..58, mean over the 3 fit seeds, as printed:
+
+| variant | per truth                                       | mean  | seed spread | photon steps (24 fits) | fit passes / fit | wall / fit (GitHub) |
+| ------- | ----------------------------------------------- | ----- | ----------- | ---------------------- | ---------------- | ------------------- |
+| A       | 3.097 2.534 3.960 8.553 3.019 2.756 3.009 3.106 | 3.754 | 1.511       | 1.783e11               | 21.8             | 297 s               |
+| B       | 1.362 0.973 1.282 2.998 1.167 1.286 1.277 0.776 | 1.390 | 0.260       | 1.443e12               | 17.5             | 1972 s              |
+| C       | 1.133 0.755 1.079 3.293 1.192 1.574 0.642 1.001 | 1.334 | 0.400       | 5.730e11               | 17.4             | 1318 s              |
+| C'      | 0.891 0.772 0.786 2.261 1.192 1.352 0.624 0.867 | 1.093 | 0.347       | 5.720e11               | 17.4             | 1277 s              |
+
+- Criterion 1, C - A: mean -2.421 (per truth -1.96 -1.78 -2.88 -5.26 -1.83 -1.18 -2.37 -2.11), one-sided 95 % bootstrap upper end -1.826: PASS.
+- Criterion 2, C - B: mean -0.056 (<= +0.15): PASS.
+- Criterion 3, photon steps of C / B: 0.397 (<= 0.35): FAIL.
+- Verdict C: REJECT by the registered rule (only the cost criterion fails: 0.397 against 0.35). C' - A -2.661, C' - B -0.297, photon steps / B 0.396 (fails criterion 3 as well), C' - C -0.240: C' is NOT adopted (it must pass 1-3 itself).
+
+Reading, not part of the verdict: the staged fit is as accurate as the 40 000-photon fit (C - B -0.06, C' - B -0.30) and 2.4 to 2.7 dE00 better than today's 4000-photon fit on every one of the 8 truths, for 40 % of B's photon steps and 67 % of its wall time (about 4.4 x A's wall time). Truth 54 is the hard one for every variant (A 8.55, B 3.00). The seed spread of C (0.40) is between A (1.51) and B (0.26). The stage schedule took 17.4 passes per fit, the same as B's 17.5, so the saving comes only from cheaper early passes; the share of stage 3 (40 000 photons) in the steps was larger than the 35 % budget allowed. Not tried (would need its own pre-registration, not chosen on these scores): a shorter stage 3 or a 4000/20 000 schedule. C is opt-in (`staged`), default off; the lead decides on the default.

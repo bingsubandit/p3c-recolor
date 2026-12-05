@@ -1,0 +1,36 @@
+{
+ "variant": "B",
+ "truth": 54,
+ "runs": [
+  {
+   "seed": 0,
+   "wallS": 1213.4871934079997,
+   "iterations": 12,
+   "cost": 17.326449859838686,
+   "fitPasses": 15,
+   "fitPhotonSteps": 47383578297,
+   "heldMedian": 2.805211698104496,
+   "heldP90": 7.050382898992577
+  },
+  {
+   "seed": 1,
+   "wallS": 781.2354442950001,
+   "iterations": 4,
+   "cost": 19.939194362552872,
+   "fitPasses": 6,
+   "fitPhotonSteps": 19617703802,
+   "heldMedian": 2.669336510083221,
+   "heldP90": 5.20468976302672
+  },
+  {
+   "seed": 2,
+   "wallS": 1429.799547845,
+   "iterations": 9,
+   "cost": 19.362123216450172,
+   "fitPasses": 18,
+   "fitPhotonSteps": 57486079777,
+   "heldMedian": 3.518218485984987,
+   "heldP90": 9.313645455922428
+  }
+ ]
+}
