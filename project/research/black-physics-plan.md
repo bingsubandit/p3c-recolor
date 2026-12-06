@@ -171,7 +171,7 @@ Then remove the patch, the black-in-colours optimiser rule and the opaque-dark r
 
 ### 5.5 Generality prints: test filaments and the 5-head limit
 
-The P3C has five heads (1 C, 2 M, 3 Y, 4 K, 5 W) and no sixth, so a test filament replaces a slot for one print. Maia has (Dec 6) an **opaque brown PLA** (dark, not black) and the **Snapmaker Grey** from the CMYK set (believed slightly translucent, like C, M, Y). No clear PLA, so the clear add-on of print V is dropped.
+The P3C had five heads (1 C, 2 M, 3 Y, 4 K, 5 W), so a test filament replaced a slot for one print. **Update Dec 6: Maia now has 6 heads; the slot plan for L, L-BG and L-TK below predates that and is to be revised (print V is unaffected).** Maia has (Dec 6) an **opaque brown PLA** (dark, not black) and the **Snapmaker Grey** from the CMYK set (believed slightly translucent, like C, M, Y). No clear PLA, so the clear add-on of print V is dropped.
 
 Rule for every test filament: only its own optics (μt and albedo per channel) are fitted, and only from its solo pieces (wedge tiles over K|W, solo wall columns). Frozen from the V + L fit (Overture black): `d` (shared, or per head if 5.3 adopted it; a test filament in a swapped slot inherits the shared value), `R_layer`, `R_loop`, Ri, g, rback and the optics of C, M, Y, K, W. Its mixes are never fitted; they are the test.
 
