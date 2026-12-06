@@ -46,21 +46,24 @@ Checked in the G-code: no sparse infill anywhere (every part is solid), the 1-, 
 
 ## Photos (calibration photo protocol)
 
-Live Photo and all filters off, **RAW (DNG)** (tell the app it is RAW: the tone curve is then known), no HDR, fixed exposure and white balance if the phone allows it, the same settings for every photo. Put **white paper** under the pieces and in frame (paper shows through the thin tiles), and a **strip of white paper beside each piece on the bed plane** (flat, same height as the bed, 100 mm long, along the piece; it gives the lighting along the piece for the secondary normalisation).
+Live Photo and all filters off, **RAW (DNG)** (tell the app it is RAW: the tone curve is then known), no HDR, fixed exposure and white balance if the phone allows it, the same settings for every photo. **Use the same capture app for every photo (Lightroom DNG, as for plate v3 A')**: the app decodes the vignetting correction that this DNG carries (the phone lens darkens the corners up to 4x; a different app may carry it differently). **Exposure about +1 stop** (a white pin sits at only about 28% of the raw range at the default exposure; do not clip the white paper). **Flat-field shot first**: a photo of blank, flat white paper filling the frame, same camera position, settings, light and capture app as the piece photos, before the first piece photo (name `FLAT`).
 
-Light: diffuse and even. Lamp high, far away and diffused (a bounce off a white wall or ceiling, or two lamps at both ends); no lamp near one end (the bleed photos showed up to 1.8x along 120 mm). No glare on the tiles (move the lamp, no flash). The same light for all photos; do not move the plate between them.
+**Paper.** White paper under the pieces and in frame (paper shows through the thin tiles), taped down flat on the bed plane. **At least 30 mm of flat, taped paper in front of each piece** (the camera side of its base front edge), as long as the piece, with nothing else on it. The scoring reads the paper strip in plate mm at the bed plane (z = 0): x from the centre of the first pin to the centre of the last pin, y from 8 to 14 mm in front of the base front edge, in both T and F, projected with the camera fitted from the corner clicks, never placed by hand (rule of `../../plate-v3-A/predictions.md`, "Erratum of 2026-12-06"); a cell within 2 mm of any piece's base outline is dropped, and with fewer than 6 of 8 cells the strip is "not evaluable, retake". **Pieces at least 30 mm apart, or photographed separately** (best: separately, one piece in the frame, so no neighbour's base falls on the strip). The paper strip of this print is the same as the plate's: its lighting evenness control is the same 3% rule.
+
+**Camera and light.** **One diffuse source about 45 degrees off the camera axis**, high and far (a bounce off a white wall or ceiling is good), **with nothing bright where the black pin tops and the walls would mirror it** (no lamp, window, white sheet or shiny object in the mirror direction of the pin tops and faces: a black pin that mirrors a bright source reads far too bright; the K pins of plate v3 A' read 0.085 to 0.094 of the W pins against 0.027 predicted). Do not use two lamps at both ends. **Each piece at most about 60% of the frame width, centred** (the corners of the frame are dark and the vignetting correction is least certain there; the piece and its paper strip stay near the centre). No glare on the tiles (move the lamp, no flash). The same light for all photos; do not move the plate between them.
 
 Per piece two photos:
 
-- **T**: straight-down overhead, camera level and square above the piece, close enough that the piece with its paper strip fills the frame, sharp on the tile surface (tap to focus on the tiles, not the paper).
-- **F**: straight-on front shot of the faces: the camera at about the height of the unit faces (about 1 cm above the bed), level, pointing at the middle of the piece, square to the front edge, the piece filling the frame width, sharp on the face.
+- **T**: straight-down overhead, camera level and square above the piece, the piece (at most about 60% of the frame width, centred) with its 30 mm of paper in front of it, sharp on the tile surface (tap to focus on the tiles, not the paper).
+- **F**: straight-on front shot of the faces: the camera at about the height of the unit faces (about 1 cm above the bed), level, pointing at the middle of the piece, square to the front edge, the piece at most about 60% of the frame width and centred, sharp on the face.
 
-| File name | Piece | Photo    |
-| --------- | ----- | -------- |
-| `V1_T`    | V1    | overhead |
-| `V1_F`    | V1    | front    |
-| `V2_T`    | V2    | overhead |
-| `V2_F`    | V2    | front    |
+| File name | Piece | Photo                                          |
+| --------- | ----- | ---------------------------------------------- |
+| `FLAT`    | none  | blank flat paper, before the first piece photo |
+| `V1_T`    | V1    | overhead                                       |
+| `V1_F`    | V1    | front                                          |
+| `V2_T`    | V2    | overhead                                       |
+| `V2_F`    | V2    | front                                          |
 
 Take 2-3 frames of each (same framing) and keep the DNG originals (`V1_T_2`, ...).
 

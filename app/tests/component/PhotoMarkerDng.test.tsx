@@ -158,4 +158,36 @@ describe('PhotoMarker with a DNG', () => {
     ).toBeTruthy();
     expect(document.querySelector('canvas')).toBeNull();
   });
+
+  it('shows a visible warning for a required opcode the decoder cannot apply', async () => {
+    const user = userEvent.setup();
+    // OpcodeList3 with one required WarpRectilinear (id 1, flags 0, 4 parameter bytes)
+    const ops = [
+      0, 0, 0, 1, 0, 0, 0, 1, 1, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0,
+    ];
+    const f = new File(
+      [
+        writeDng({
+          width: W,
+          height: H,
+          layout: 'linear',
+          white: 4095,
+          precision: 12,
+          value: () => 1200,
+          extra: [[51022, 7, ops]],
+        }),
+      ],
+      'warp.dng',
+    );
+    render(
+      <PhotoMarker
+        kind="wall"
+        plan={planCalibration(undefined, { bands: false })}
+        onMeasured={() => {}}
+      />,
+    );
+    await user.upload(screen.getByLabelText('Choose photo'), f);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/WarpRectilinear in OpcodeList3/);
+  });
 });

@@ -13,11 +13,19 @@ The photo step accepts `.dng` besides normal photos. RAW is linear light, so the
 
 ## Tags used
 
-BlackLevel (with BlackLevelRepeatDim), WhiteLevel, LinearizationTable (Apple ProRAW: 12-bit codes to linear 16 bit, applied before black/white), AsShotNeutral or AsShotWhiteXY (white balance), ColorMatrix1/2 (interpolated by the as-shot colour temperature), CameraCalibration1/2, AnalogBalance, CalibrationIlluminant1/2, CFAPattern, CFARepeatPatternDim. Camera RGB goes through the matrix to XYZ, is Bradford-adapted from the as-shot white to D65, then to linear sRGB. Without a ColorMatrix only the white balance applies. `decodeDng` returns the list of tags actually used.
+BlackLevel (with BlackLevelRepeatDim), WhiteLevel, LinearizationTable (Apple ProRAW: 12-bit codes to linear 16 bit, applied before black/white), AsShotNeutral or AsShotWhiteXY (white balance), ColorMatrix1/2 (interpolated by the as-shot colour temperature), CameraCalibration1/2, AnalogBalance, CalibrationIlluminant1/2, CFAPattern, CFARepeatPatternDim, ActiveArea, DefaultCropOrigin and DefaultCropSize, OpcodeList1 to 3 (FixVignetteRadial, GainMap). Camera RGB goes through the matrix to XYZ, is Bradford-adapted from the as-shot white to D65, then to linear sRGB. Without a ColorMatrix only the white balance applies. `decodeDng` returns the list of tags actually used.
+
+## Geometry and lens correction (applied; this is measurement, not look)
+
+ActiveArea and DefaultCrop: the image is cropped to the ActiveArea, then to the DefaultCrop (its origin is relative to the ActiveArea), so the principal point is the image centre and the zero padding some phones write at the sensor edge is gone (iPhone 16: raw 4224 x 3024, ActiveArea 0,0,3024,4032, so 192 padding columns on the right). `DngResult.crop` is the cropped rectangle in raw px. Clicks made on an image decoded without the crop stay valid when the crop starts at the origin (0,0).
+
+Opcode lists (DNG 1.6, chapter 7): OpcodeList1, 2 and 3 are read. FixVignetteRadial (3) and GainMap (9) are applied per sample; list 1 is in full-raw coordinates, lists 2 and 3 relative to the ActiveArea origin and normalised to the ActiveArea size. FixVignetteRadial: `g = 1 + k0 r^2 + ... + k4 r^10`, r = distance from the centre (centre given as a fraction of the area) over the distance from the centre to the farthest corner. GainMap: bilinear map, clamped outside, over an area with row and column pitch (one Bayer site). Any other opcode whose flags bit 0 is clear (required) is NOT applied and `warnings` carries a message that the photo page shows as an alert; an optional unknown opcode is skipped silently.
+
+Why this must not be skipped: our phone DNGs (Lightroom iOS, iPhone 16) carry the lens vignetting ONLY as a required FixVignetteRadial in OpcodeList3 (k = 2.99, -3.89, 14.20, -19.62, 9.30, centre 0.497, 0.503): a gain of about 1.66 at r = 0.5 and 3.98 at the corners, so the raw falls off by up to 4x towards the corners. An earlier version of this file said opcode lists "shape the look of the picture, not the light the sensor measured". That was wrong for this opcode: it undoes a property of the lens, which the K/W normalisation cannot remove because it varies across the frame. Measured on APC_0011 (paper strip, 8 cells): max/min 1.35 before, 1.17 after.
 
 ## Deliberately ignored
 
-BaselineExposure(Offset), tone curves, ProfileGainTableMap (Smart-HDR gain), ForwardMatrix, hue/sat maps, DefaultCrop and ActiveArea (whole sensor image kept), opcode lists. These shape the look of the picture, not the light the sensor measured; the calibration normalises by the black and white reference nubs. The result lists which of them were present. Note the AsShotNeutral white balance is applied; the K/W normalisation removes any remaining cast.
+BaselineExposure(Offset), tone curves, ProfileGainTableMap (Smart-HDR gain), ForwardMatrix, hue/sat maps. These shape the look of the picture, not the light the sensor measured; the calibration normalises by the black and white reference nubs. The result lists which of them were present. Note the AsShotNeutral white balance is applied; the K/W normalisation removes any remaining cast.
 
 ## Unsupported (clear error, never garbage)
 

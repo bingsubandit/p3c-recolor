@@ -341,3 +341,16 @@ Value = the sample on the model's footing (what the measured value is compared w
 | F:pinRoofF:17 | W      | pinRoofF | 188    | 1           | #EEEFF0 | no         |
 | T:pinTop:17   | W      | pinTop   | 188    | 1           | #EDEEEE | no         |
 | T:pinRoofT:17 | W      | pinRoofT | 188    | 1           | #EEEFF0 | no         |
+
+## Erratum of 2026-12-06: where the paper strip of control 3 lies (added after set D was scored)
+
+No number, window, threshold or verdict word above is changed. The registration of control 3 did not say where the 8-cell paper strip lies (RESULTS.md, deviation 4: the strips for set D were placed by hand beside each piece). This erratum fixes the definition for every later reading of this print and for the print V scoring documents; the set D numbers already reported stand as reported, and the re-processing of set D under this rule is a separate, labelled addendum in RESULTS.md.
+
+**Paper-strip rule.**
+
+- The strip is defined in plate millimetres at z = 0. It runs in x from the centre of the first pin to the centre of the last pin of the piece (A and B: x = 68 to 188 mm), and in y from 8 to 14 mm in front of the base front edge (the camera side; piece base front edge y0, so y0 - 14 to y0 - 8), in both F and T. The wedge piece C has no pins: it uses the x range of its base (68 to 188 mm, the same as A and B).
+- It is cut into 8 cells of equal length in x and projected with the camera fitted from the clicks of that piece and photo. It is never placed by hand.
+- A cell is dropped when its projected quad comes within 2 mm of the projected base outline of any piece in the same photo (each piece projected with its own fitted camera; the outline is the base footprint at z = 0; the distance is measured in the z = 0 plane of the strip's piece). A cell that is clipped (more than 5% of its pixels) or has no pixels is dropped as well, as `readPaperStrip` does.
+- Control 3 (3% of a straight line in x, unchanged) is evaluable for a strip only with at least 6 of its 8 cells. With fewer the strip is "not evaluable, retake", never a pass.
+
+Known limit of the rule, stated here and not fixed: at a grazing camera elevation (the F photos, camera only slightly above wall height) a 6 mm deep strip on the bed projects to a few pixels (about 1 px tall in APC_0017), so the F strips carry few and unreliable pixels; the rule counts cells, not pixels. Whether to add a minimum pixel count or a deeper strip is a decision for the lead, not made here.
