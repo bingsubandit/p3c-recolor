@@ -58,7 +58,7 @@ Source: github.com/bambulab/BambuStudio at tag `v02.09.02.62`, files named below
 ### To check in Studio by hand (not verifiable without a binary)
 
 1. **Prusa-sourced export opens correctly.** Load a PrusaSlicer painted 3MF in the app, export, open the result in Bambu Studio 2.9.2. Expected: the painted regions show the remapped slot colours, the printer is the P3C preset (not "project inside preset"), no repair prompt. The app writes no `model_settings.config` for such a file, so Studio treats the object as one part with extruder 1 unless a remap or see-through setting forces the explicit file.
-2. **Negative part in a Bambu source.** Add a negative part or modifier in Studio, save, load in the app, export, reopen. Expected: the part is still a negative part in Studio (the exporter passes the config through) but the app's preview paints it as solid geometry. Report what you see.
+2. **Negative part in a Bambu source.** Add a negative part or modifier in Studio, save, load in the app, export, reopen. Expected: the app's preview shows only the solid part (negative and modifier parts are hidden since `74870c5`), the palette lists only colours of printed parts, and after export the part is still a negative part or modifier in Studio (the exporter passes the config through). Report what you see.
 3. **A mix with a ratio like 0.3333,0.3333,0.3333** (3 components): slice it and check in the G-code that the three sub-layers are about equal. Predicted from the source: it is normalised and prints as thirds.
 
 ## Checking a 3mf before sending it
