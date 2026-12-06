@@ -46,6 +46,7 @@ import {
 import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
 import { PhotoMarker } from './PhotoMarker';
+import { PlatePhotos } from './PlatePhotos';
 import {
   hasBlocking,
   type QualityIssue,
@@ -807,6 +808,7 @@ function CalibrationDialogInner({
           }}
         />
         {msg && <p className="note">{msg}</p>}
+        <PlatePhotos />
       </div>
     </div>
   );

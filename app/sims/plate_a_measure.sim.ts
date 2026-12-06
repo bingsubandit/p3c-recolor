@@ -6,6 +6,10 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
+import {
+  parseClicksFile,
+  toMeasureEntry,
+} from '../src/lib/calibration/v3/clicks';
 import { readDngFile } from '../src/lib/calibration/raw/file';
 import { clickTargets, layoutBoxes } from '../src/lib/calibration/v3/layout';
 import {
@@ -122,14 +126,26 @@ function inset(q: { x: number; y: number }[], px: number, py: number): number {
 }
 
 it('measure', async () => {
-  const entries = JSON.parse(readFileSync(process.env.CLICKS!, 'utf8')) as {
+  type Entry = {
     key: string;
     file: string;
     view: 'F' | 'T';
     piece: number;
     clicks: [number, number][];
     paper?: [number, number][];
-  }[];
+    exclusions?: { id: string; reason: string; text?: string }[];
+  };
+  // an entry is the old click record, or {clicksFile, file?}: a clicks JSON exported by the app's v3 photo marker
+  // (lib/calibration/v3/clicks.ts: points, exclusions); `file` overrides the image path (the JSON holds the name)
+  const entries = (
+    JSON.parse(readFileSync(process.env.CLICKS!, 'utf8')) as (
+      Entry | { clicksFile: string; file?: string; key?: string }
+    )[]
+  ).map((e): Entry => {
+    if (!('clicksFile' in e)) return e;
+    const f = parseClicksFile(readFileSync(e.clicksFile, 'utf8'));
+    return { ...toMeasureEntry(f, e.file), key: e.key ?? f.slot } as Entry;
+  });
   const out = process.env.OUT ?? 'scratch_tmp';
   mkdirSync(out, { recursive: true });
   const cache = new Map<string, Awaited<ReturnType<typeof readDngFile>>>();
@@ -219,8 +235,10 @@ it('measure', async () => {
         )
           if (inset(win, x + 0.5, y + 0.5) >= 0)
             minIn = Math.min(minIn, inset(part, x + 0.5, y + 0.5));
-      const why =
-        px.n < 30
+      const ex = e.exclusions?.find((x) => x.id === r.id);
+      const why = ex
+        ? `excluded: ${ex.reason}${ex.text ? ` (${ex.text})` : ''}`
+        : px.n < 30
           ? `${px.n} px`
           : minIn < 2
             ? `pixel ${minIn.toFixed(1)} px inside its part`
@@ -254,6 +272,7 @@ it('measure', async () => {
         camera: m.camera,
         readings,
         gate,
+        exclusions: e.exclusions ?? [],
         issues: m.issues,
         paper,
         features: feats,

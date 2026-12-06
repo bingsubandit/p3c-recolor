@@ -45,3 +45,19 @@ If your phone can shoot RAW (DNG), use it for both photos and tell the app: the 
 Piece C, groups left to right: Cyan, Magenta, Yellow, White. Each group has tiles of bare, 0.2 mm, 0.4 mm, 0.8 mm, 1.6 mm over a base that is Black in front and White behind.
 
 Plate: 16 units, 13 mixed slots.
+
+## Click corners and held-out check corners (app v3 photo marker)
+
+Fit corners are `clickTargets` (`app/src/lib/calibration/v3/layout.ts`), six per view, all needed for the camera fit.
+The two held-out check corners per piece and view are fixed in code (`checkTargets` in `app/src/lib/calibration/v3/clicks.ts`)
+and are not used in the fit; their reprojection error is the click precision (rule: fit RMS <= 1.0 px, each check <= 1.5 px):
+
+| Piece, view  | Check corners (plate mm)                                                                                             | Why                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A or B, F    | (x0, y0, 1) and (x1, y0, 1) of the piece base: outer front corners of the base top                                   | far apart, on the side opposite the unit corners that carry the fit |
+| A or B, T    | (first pin x0, unit front y + 8, 13) and (last pin x1, same y, 13): back-outer corners of the first and last pin top | 126 mm apart, elevated, 4 mm behind the ridge points of the fit     |
+| C (wedge), T | none defined yet                                                                                                     | no spare corner chosen; only the fit RMS applies                    |
+
+For A and B the numbers are A (64.4, 8, 1), (191.6, 8, 1) for F and (65, 22, 13), (191, 22, 13) for T. The app exports one
+clicks JSON per slot (`A_T.clicks.json`, ...): image sha256, raw and snapped points, checks with errors, camera, exclusions
+with reasons, app version. `app/sims/plate_a_measure.sim.ts` takes `{"clicksFile": path, "file": image}` entries in CLICKS.

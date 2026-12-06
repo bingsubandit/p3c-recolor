@@ -14,6 +14,8 @@ export interface LoupeProps {
   snapped?: Pt;
   zoom?: number;
   size?: number;
+  /** screen position (fixed) instead of the corner of the screen: a touch loupe sits above the finger */
+  pos?: { left: number; top: number };
 }
 
 export function Loupe({
@@ -22,6 +24,7 @@ export function Loupe({
   snapped,
   zoom = LOUPE_ZOOM,
   size = LOUPE_SIZE,
+  pos,
 }: LoupeProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -54,6 +57,11 @@ export function Loupe({
     <canvas
       ref={ref}
       className="loupe"
+      style={
+        pos
+          ? { left: pos.left, top: pos.top, right: 'auto', bottom: 'auto' }
+          : undefined
+      }
       width={size}
       height={size}
       role="img"

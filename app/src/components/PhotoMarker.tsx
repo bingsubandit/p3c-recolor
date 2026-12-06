@@ -54,7 +54,7 @@ interface Photo {
 type Pick = { row: number; kind: 'first' | 'last' } | 'paper';
 type Marker = 'paper' | { row: number; i: number };
 
-async function loadShot(file: File, rows: number): Promise<Photo> {
+export async function loadShot(file: File, rows: number): Promise<Photo> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const s = Math.min(1, MAX_PX / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
@@ -80,7 +80,7 @@ async function loadShot(file: File, rows: number): Promise<Photo> {
 }
 
 /** RAW path: a DNG is decoded to linear floats (no sRGB curve downstream); the canvas shows an sRGB copy. */
-async function loadDngShot(file: File, rows: number): Promise<Photo> {
+export async function loadDngShot(file: File, rows: number): Promise<Photo> {
   const { image } = await readDngFile(file, MAX_PX);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;

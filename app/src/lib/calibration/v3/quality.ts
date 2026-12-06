@@ -16,6 +16,7 @@ import { pinPlace, piecePins } from './pins';
 import { lumPercentile, p30Level, quadPixels } from './sample';
 import type {
   CameraModel,
+  ClickPoint,
   FeatureBox,
   PlateV3Plan,
   RawReading,
@@ -208,6 +209,51 @@ export function cameraAngles(
 
 const lumLin = (lin: number[]): number => (lin[0] + lin[1] + lin[2]) / 3;
 
+export interface CameraPrecision {
+  ok: boolean;
+  fitRms: number;
+  /** px error of each held-out check corner, in order */
+  checkErr: number[];
+  /** what is wrong, in plain words (empty when ok) */
+  problems: string[];
+  /** what to re-click */
+  retake: string;
+}
+
+/** The click-precision rule: fit RMS <= fitRmsPx and every held-out check corner <= checkPx. */
+export function cameraPrecision(
+  cam: CameraModel,
+  checks?: ClickPoint[],
+): CameraPrecision {
+  const checkErr = checks ? checkErrors(cam, checks) : [];
+  const bad = checkErr
+    .map((e, i) => ({ e, i }))
+    .filter((c) => c.e > V3_QUALITY.checkPx);
+  const problems: string[] = [];
+  const fitBad = cam.rmsPx > V3_QUALITY.fitRmsPx;
+  if (fitBad)
+    problems.push(
+      `the fit points disagree with the plate geometry by ${cam.rmsPx.toFixed(2)} px RMS (limit ${V3_QUALITY.fitRmsPx} px)`,
+    );
+  for (const c of bad)
+    problems.push(
+      `check corner ${c.i + 1} lands ${c.e.toFixed(2)} px off (limit ${V3_QUALITY.checkPx} px)`,
+    );
+  const names = bad.map((c) => `check corner ${c.i + 1}`).join(' and ');
+  const retake = bad.length
+    ? `Click points off: re-click ${names} and the fit corners next to ${bad.length > 1 ? 'them' : 'it'}, zoomed in, onto the exact corner each names, then check the boxes sit inside their features.`
+    : fitBad
+      ? 'Click points off: re-click the fit corners zoomed in, dragging each marker onto the exact corner it names, then check the boxes sit inside their features.'
+      : '';
+  return {
+    ok: !problems.length,
+    fitRms: cam.rmsPx,
+    checkErr,
+    problems,
+    retake,
+  };
+}
+
 /** All quality checks of one v3 photo. */
 export function qualityV3(
   plan: PlateV3Plan,
@@ -227,31 +273,16 @@ export function qualityV3(
   // camera fit: RMS of the fit points, and the held-out check corners
   const pitch = pitchPx(plan, cam);
   const rel = cam.rmsPx / Math.max(1e-6, pitch);
-  const checkErr = photo.checks ? checkErrors(cam, photo.checks) : [];
-  const badChecks = checkErr
-    .map((e, i) => ({ e, i }))
-    .filter((c) => c.e > V3_QUALITY.checkPx);
-  if (cam.rmsPx > V3_QUALITY.fitRmsPx || badChecks.length) {
-    const parts: string[] = [];
-    if (cam.rmsPx > V3_QUALITY.fitRmsPx)
-      parts.push(
-        `the fit points disagree with the plate geometry by ${cam.rmsPx.toFixed(2)} px RMS (limit ${V3_QUALITY.fitRmsPx} px)`,
-      );
-    for (const c of badChecks)
-      parts.push(
-        `check corner ${c.i + 1} lands ${c.e.toFixed(2)} px off (limit ${V3_QUALITY.checkPx} px)`,
-      );
+  const prec = cameraPrecision(cam, photo.checks);
+  if (!prec.ok)
     issues.push({
       code: 'camera-fit',
       severity: rel > V3_QUALITY.cameraBlock ? 'block' : 'warn',
       nubs: [],
-      value: Math.max(cam.rmsPx, ...checkErr),
-      message: `The clicked corners are not precise enough: ${parts.join('; ')}. The sample boxes may land off their features.`,
-      retake: badChecks.length
-        ? `Click points off: re-click ${badChecks.map((c) => `check corner ${c.i + 1}`).join(' and ')} and the fit corners next to ${badChecks.length > 1 ? 'them' : 'it'}, zoomed in, onto the exact corner each names, then check the boxes sit inside their features.`
-        : 'Click points off: re-click the fit corners zoomed in, dragging each marker onto the exact corner it names, then check the boxes sit inside their features.',
+      value: Math.max(cam.rmsPx, ...prec.checkErr),
+      message: `The clicked corners are not precise enough: ${prec.problems.join('; ')}. The sample boxes may land off their features.`,
+      retake: prec.retake,
     });
-  }
 
   // wrong photo and yaw
   const { yaw, elevation } = cameraAngles(plan, cam, photo.piece);
