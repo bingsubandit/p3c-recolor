@@ -16,7 +16,7 @@ Do these only after the V1 photos exist and the V2 photos are **not** to be look
 
    Put every per-window value, with the normalisation method, into the ledger (`data/measurements/README.md`, `measurements.json`) in the same turn (measurement ledger rule). V1 readings only.
 
-2. From `app/`, on GitHub Actions (the fit is long: four variants at 20 000 photons plus leave-one-unit-out cross-validation, then 400 000-photon predictions): dispatch `sim.yml` with
+2. From `app/`, on GitHub Actions (four fits with general terms free, two starts each, then 400 000-photon predictions): dispatch `sim.yml` with
 
    ```
    gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatches -f ref=main \
@@ -24,9 +24,9 @@ Do these only after the V1 photos exist and the V2 photos are **not** to be look
      -f 'inputs[variants]=[""]' -f 'inputs[label]=black_v_fit_predict' -f 'inputs[timeout]=360'
    ```
 
-   (Quick local check of the pipeline on synthetic V1 data: `SYNTH=1 PHOTONS_FIT=4000 PHOTONS_FINAL=4000 VARIANTS=P0r,G1,G2 OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/black_v_fit_predict.sim.ts --silent=false`.)
+   (Quick local check of the pipeline on synthetic V1 data: `SYNTH=1 PHOTONS_FIT=2000 PHOTONS_FINAL=2000 VARIANTS=G1 OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/black_v_fit_predict.sim.ts --silent=false`.)
 
-3. Collect `predictions-P0r.json`, `predictions-G0.json`, `predictions-G1.json`, `predictions-G2.json` from the job artifact (or the log line) into this folder. Each has meta (variant, selected general model, fitted terms, V1 median and p90, CV medians, photons, seeds, app commit) and the predictions for every V2 window.
+3. Collect `predictions-P0r.json`, `predictions-G0.json`, `predictions-G1.json`, `predictions-G2.json` from the job artifact (or the log line) into this folder. Each has meta (variant, selected general model, fitted deposit and rLoop with posterior sd, V1 median and p90, photons, seeds, app commit) and the predictions for every V2 window.
 4. Commit them with their sha256 in the commit message and the V1 measurements, **before any V2 window is measured**. Then, and only then, measure V2 and score once with the accept rules of plan 5.4 (stop rule: on V2, the general model median dE00 > max(P0r + 0.5, 5) on K10 C90 and K10 Y90 stops the programme before L is printed).
 
-Pre-registered selection (V1 only, in the script header): base optics of C, Y, W refined with K frozen; G1 adds a shared deposit `d` (model field `deposit`), G2 adds `rLoop` (`rLayer` stays 0 at one layer height); G2 replaces G1 only if its leave-one-unit-out median dE00 on V1 is at least 0.3 lower. TODO in the script: use the fit engine's `deposit`, `rLayer`, `rLoop` parameters (FitV2Result.params) when the other implementer's wiring is on main; until then a coordinate search on the V1 pair-footing cost does the same job with the optics frozen.
+Pre-registered selection (V1 only, in the script header): all variants are fitted with the fit engine of the app on the V1 windows (`fitV2Sync`, raw photos, C, Y and W optics free, K frozen). P0r keeps the patch; G0 clears the dark role (no patch); G1 adds a shared deposit `d` (`general: { deposit: 'shared' }`, key `deposit`); G2 adds `rLoop` (`general.rLoop`; `rLayer` stays 0 at one layer height). G2 replaces G1 only if the fitted `rLoop` exceeds twice its posterior sd and the V1 median dE00 falls by at least 0.3; otherwise G1 is the general model. P0r is always written beside it. Photons: 4000 for the fit (the app default), 400 000 for the predictions.
