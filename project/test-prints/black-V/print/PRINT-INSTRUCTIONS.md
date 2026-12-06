@@ -29,7 +29,7 @@ Write down which black was in slot 4 and the batch of each filament.
 ## Settings (already in the 3MF, check them after opening)
 
 - Process 0.20 mm layers, 3 walls (arachne), top 5 / bottom 3 at the project level, prime tower on (exported position), prime volume mode Saving, `flush_into_infill = flush_into_objects = flush_into_support = 0`, `enable_mixed_color_sublayer` on, no supports, auto brim.
-- Per part (do not change): every part is solid, 100% infill zig-zag with 60 top and 60 bottom shell layers (more than the tallest part, 55 layers: with 20 the 10 mm pins kept a 5% gyroid core between z 4 and 7 in the headless slice), so touching parts of the one object cannot merge infill into one filament.
+- Per part (do not change): every part is solid, 100% infill zig-zag with 60 top and 60 bottom shell layers (more than the tallest part, 55 layers), so every part is all shell and touching parts of the one object cannot merge infill into one filament. (An earlier note here said 20 shells left a 5% gyroid core: wrong, that infill was 100% dense and only labelled "Sparse infill"; see `docs/bambu-studio-notes.md`.)
 - The mixed recipes have a 10% component: Bambu Studio may rewrite mixed ratios when the project is loaded or edited. After opening, compare the mixed filament list with the table above and do not edit the filaments.
 - `slice_info.config`, the Application version (02.09.02.62) and `filament_settings_*.config` are kept from the template: if Studio shows a custom "project inside preset" printer, stop and tell the lead.
 
