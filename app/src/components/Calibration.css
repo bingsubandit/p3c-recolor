@@ -53,3 +53,15 @@
 .cal .bad {
   color: #b3261e;
 }
+.cal canvas.loupe {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 160px;
+  max-width: 160px;
+  height: 160px;
+  border: 2px solid #ff2d55;
+  background: #222;
+  pointer-events: none;
+  z-index: 20;
+}

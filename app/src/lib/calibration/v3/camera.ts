@@ -404,3 +404,11 @@ export function unprojectToZ(cam: CameraModel, p: Pt, z: number): V3 {
   if (!s) throw new Error('Degenerate camera.');
   return [s[0], s[1], z];
 }
+
+/** Reprojection error (px) of each held-out check point through a fitted camera. */
+export function checkErrors(cam: CameraModel, checks: ClickPoint[]): number[] {
+  return checks.map((c) => {
+    const q = project(cam, c.world);
+    return Math.hypot(q.x - c.px.x, q.y - c.px.y);
+  });
+}

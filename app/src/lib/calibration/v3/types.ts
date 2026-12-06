@@ -165,6 +165,11 @@ export interface V3Photo {
   piece: number;
   image: ImageLike;
   clicks: ClickPoint[];
+  /**
+   * Held-out check corners: clicked like the fit points but not used in the fit; their reprojection error
+   * through the fitted camera is the honest measure of the click precision (see quality.ts).
+   */
+  checks?: ClickPoint[];
   /** Linear RAW input: gamma is fixed at 1. */
   raw?: boolean;
   /** White paper beside the piece (paper reference path, see paper.ts). */
