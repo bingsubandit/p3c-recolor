@@ -24,14 +24,20 @@
  * Planar approximation: a cavity backing is a planar gap between two parallel walls; the side walls of
  * the tower are ignored.
  *
- * Interface planes (opt-in, KernelInput.interfaces; absent or zero gives the exact legacy path): a flight is cut at
- * the nearest plane inside the current printed region (main wall or far wall). At a plane the photon is reflected
- * with probability R (specular: the component along the plane normal flips, the tangential components are kept)
- * and otherwise continues undeflected; R is a constant per crossing (no angle dependence, no refraction). Layer
- * planes are horizontal, at multiples of the layer height (z in face mode, depth in top mode); loop planes are
- * vertical, at multiples of the line width (depth x in face mode, lateral y in top mode, y offset random).
- * Cutting a flight and drawing a new one at the plane is exact by memorylessness. Planes beyond the end of the
- * current region within one flight are ignored (a flight is cut only for planes in the region it starts in).
+ * Interface planes (opt-in, KernelInput.interfaces; absent or zero gives the exact legacy path, no plane logic runs):
+ * layer planes are horizontal, at multiples of the layer height (z in face mode, depth from the region start in top
+ * mode); loop planes are vertical, at multiples of the line width (depth from the region start in face mode, lateral
+ * y with a random offset in top mode). They exist in every printed region (main wall, far wall, solid cores and
+ * bases, infill) but not in air gaps, paper or mirror backings; loop planes only where the region is wall loops
+ * (main and far wall), infill and solid cores carry layer planes only. At a plane the photon is reflected with
+ * probability R (specular: the component along the plane normal flips, the tangential components are kept) and
+ * otherwise continues undeflected. Assumption: R is a constant per crossing, with no angle dependence and no
+ * refraction (a Fresnel law would need an index step; the data cannot yet tell). A flight is stopped at the nearest
+ * boundary of any kind: an interface plane, the end of the printed region it is in, or a change of backing layout
+ * (K|W split); a stop at a region or layout boundary draws a fresh flight in the new region. Cutting a flight and
+ * drawing a new one is exact by memorylessness (constant majorant), so results do not depend on how regions are
+ * split. With the staircase (face mode, theta < 90) the depth frame shifts at each layer boundary, so a flight is
+ * also stopped there when loop planes are on.
  *
  * Gradients (score function): each sampled decision that survives to a counted escape adds its
  * d log p / d param to the photon's score; value and gradient tally w and w*score. mu_t uses the
@@ -52,6 +58,8 @@ const SIN2 = 1 - COSC * COSC;
 const TWO_PI = 2 * Math.PI;
 const EPS = 1e-9;
 const MAX_STEPS = 400000;
+/** Smallest reflection probability sampled when a derivative w.r.t. R is wanted (importance sampling). */
+const Q_MIN = 0.05;
 
 const R_MAIN = 0;
 const R_FREE = 1;
@@ -65,6 +73,8 @@ interface Layout {
   type: Int8Array;
   mat: Int32Array;
   scale: Float64Array;
+  /** 1 where the region is wall loops (loop planes apply); 0 for solid cores, infill (layer planes only) */
+  loop: Uint8Array;
   /** 0 mirror, 1 escape, 2 lambert */
   term: number;
   termR: number;
@@ -78,14 +88,16 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
   const type: number[] = [R_MAIN];
   const mat: number[] = [-1];
   const scale: number[] = [1];
+  const loop: number[] = [1];
   let pos = depth;
-  const push = (len: number, t: number, m: number, s: number) => {
+  const push = (len: number, t: number, m: number, s: number, lp = 0) => {
     start.push(pos);
     pos += len;
     end.push(pos);
     type.push(t);
     mat.push(m);
     scale.push(s);
+    loop.push(lp);
   };
   let b = backing;
   let term = 1;
@@ -112,7 +124,7 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
       b = b.then;
     } else if (b.kind === 'cavity') {
       push(b.gap, R_FREE, -1, 0);
-      push(b.farWall.depth, R_FAR, -1, 1);
+      push(b.farWall.depth, R_FAR, -1, 1, 1);
       b = b.then;
     } else {
       push(b.thickness, R_FAR, -1, b.density);
@@ -126,6 +138,7 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
     type: Int8Array.from(type),
     mat: Int32Array.from(mat),
     scale: Float64Array.from(scale),
+    loop: Uint8Array.from(loop),
     term,
     termR,
     termFlag,
@@ -269,8 +282,14 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const wantRb = !!gf?.rback;
   const wantLam = !!gf?.lambert;
   const lamWeight = !!inp.lambertWeight;
+  const rLay = Math.min(1, Math.max(0, inp.interfaces?.rLayer ?? 0));
+  const rLoo = Math.min(1, Math.max(0, inp.interfaces?.rLoop ?? 0));
   const wantRl = !!gf?.rLayer;
   const wantRp = !!gf?.rLoop;
+  // plane logic runs only for R > 0 (or when its derivative is asked for, which needs the crossings counted)
+  const layOn = rLay > 0 || wantRl;
+  const looOn = rLoo > 0 || wantRp;
+  const anyPlane = layOn || looOn;
   const wantAny =
     wantMut ||
     wantAlb ||
@@ -280,8 +299,6 @@ export function runKernel(inp: KernelInput): KernelOutput {
     wantLam ||
     wantRl ||
     wantRp;
-  const rLay = Math.min(1, Math.max(0, inp.interfaces?.rLayer ?? 0));
-  const rLoo = Math.min(1, Math.max(0, inp.interfaces?.rLoop ?? 0));
   const lw = inp.interfaces?.loopWidth ?? 0.42;
   const rback = inp.rback ?? 1;
   const mut = mats.mut;
@@ -331,8 +348,9 @@ export function runKernel(inp: KernelInput): KernelOutput {
   let sRi = 0;
   let sRb = 0;
   let sLam = 0;
-  let sRl = 0;
-  let sRp = 0;
+  // pathwise derivatives of the photon weight w.r.t. rLayer / rLoop (see the plane step)
+  let dwL = 0;
+  let dwP = 0;
   const tMut = new Float64Array(nm);
   const tAlb = new Float64Array(nm);
   const tG = new Float64Array(nm);
@@ -418,7 +436,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
     norm += wgt;
     let w = wgt;
     // lateral coordinate for the top-mode loop planes (random offset; no rng draw unless loop planes are on)
-    let y = topMode && rLoo > 0 ? rng.random() * lw : 0;
+    let y = topMode && looOn ? rng.random() * lw : 0;
     if (wantAny) {
       sMut.fill(0);
       sAlb.fill(0);
@@ -426,8 +444,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
       sRi = 0;
       sRb = 0;
       sLam = 0;
-      sRl = 0;
-      sRp = 0;
+      dwL = 0;
+      dwP = 0;
     }
     let escaped = false;
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -476,36 +494,65 @@ export function runKernel(inp: KernelInput): KernelOutput {
         continue;
       }
       let s = -Math.log(1 - rng.random()) / mumax;
-      // Interface planes: cut the flight at the nearest plane in the current printed region.
-      let plane = 0; // 0 none, 1 layer plane, 2 loop plane
-      if (
-        (rLay > 0 || rLoo > 0) &&
-        k < Lc.n &&
-        (Lc.type[k] === R_MAIN || Lc.type[k] === R_FAR)
-      ) {
+      // Interface planes: stop the flight at the nearest boundary of any kind (see the header): a layer plane, a
+      // loop plane, the end of the current printed region, or the change of layout at the K|W split.
+      let plane = 0; // 0 none, 1 layer plane, 2 loop plane, 3 region or layout boundary
+      let bSel = false; // plane 3: the boundary is the layout split (selector axis), not a region end
+      let bSign = 1; // plane 3: direction of travel across the boundary
+      if (anyPlane && k < Lc.n) {
         const r0d = Lc.start[k];
         const r1d = Lc.end[k];
         const dd = d - r0d;
         const ud = topMode ? uz : ux;
-        if (rLay > 0) {
-          // coordinate along the plane normal and its direction
+        // end of the current printed region along the depth axis (the outer surface is handled elsewhere)
+        if (ud > 0) {
+          const t = (r1d - d) / ud;
+          if (t < s) {
+            s = t;
+            plane = 3;
+            bSel = false;
+            bSign = 1;
+          }
+        } else if (ud < 0 && k > 0) {
+          const t = (r0d - d) / ud;
+          if (t < s) {
+            s = t;
+            plane = 3;
+            bSel = false;
+            bSign = -1;
+          }
+        }
+        // change of layout at the split
+        if (Number.isFinite(split)) {
+          const sel1 = topMode ? x : z;
+          const us = topMode ? ux : uz;
+          if (us !== 0 && (sel1 < split ? us > 0 : us < 0)) {
+            const t = (split - sel1) / us;
+            if (t < s) {
+              s = t;
+              plane = 3;
+              bSel = true;
+              bSign = us > 0 ? 1 : -1;
+            }
+          }
+        }
+        if (layOn || (looOn && !topMode && wst > 0)) {
+          // layer planes: horizontal, multiples of P (z in face mode, depth from the region start in top mode)
           const c = topMode ? dd : z;
           const un = uz;
           if (un !== 0) {
             const jj = Math.floor(c / P);
             const pl = un > 0 ? (jj + 1) * P : jj * P;
             const t = (pl - c) / un;
-            if (t > 0 && t < s) {
-              // the crossing must lie inside the region (depth of the crossing point along its axis)
-              const dc = d + ud * t - r0d;
-              if (dc > 0 && dc < r1d - r0d) {
-                s = t;
-                plane = 1;
-              }
+            // the crossing must lie inside the region: the depth axis is bounded above by the boundary stop, below
+            // by the outer surface (top mode: the plane at depth 0 is the surface, not a plane)
+            if (t > 0 && t < s && (topMode ? pl > 0 : d + ud * t > r0d)) {
+              s = t;
+              plane = 1;
             }
           }
         }
-        if (rLoo > 0) {
+        if (looOn && Lc.loop[k] === 1) {
           const c = topMode ? y : dd;
           const un = topMode ? uy : ux;
           if (un !== 0) {
@@ -579,28 +626,44 @@ export function runKernel(inp: KernelInput): KernelOutput {
       }
       // End of the flight.
       y += uy * s;
-      if (plane !== 0) {
+      if (plane === 1 || plane === 2) {
         // The flight was cut at an interface plane: reflect (specular) or pass, then draw a new flight.
         x = x1;
         z = z1;
         const rr = plane === 1 ? rLay : rLoo;
-        if (rng.random() < rr) {
+        const wantD = plane === 1 ? wantRl : wantRp;
+        // With a derivative wanted, sample the reflection with probability q = max(R, Q_MIN) and carry the likelihood
+        // ratio in the weight (and its pathwise derivative in dw): the score function alone is blind at R = 0.
+        const q = wantD && rr < Q_MIN ? Q_MIN : rr;
+        const refl = q > 0 && rng.random() < q;
+        let dw = plane === 1 ? dwL : dwP;
+        if (refl) {
           if (plane === 1) uz = -uz;
           else if (topMode) uy = -uy;
           else ux = -ux;
-          if (plane === 1 ? wantRl : wantRp) {
-            if (plane === 1) sRl += 1 / rr;
-            else sRp += 1 / rr;
+          if (wantD) {
+            dw = (q === rr ? dw : (dw * rr) / q) + w / q;
+            if (q !== rr) w *= rr / q;
           }
-        } else if (plane === 1 ? wantRl : wantRp) {
-          if (plane === 1) sRl -= 1 / (1 - rr);
-          else sRp -= 1 / (1 - rr);
+        } else if (wantD) {
+          dw = (q === rr ? dw : (dw * (1 - rr)) / (1 - q)) - w / (1 - q);
+          if (q !== rr) w *= (1 - rr) / (1 - q);
         }
+        if (plane === 1) dwL = dw;
+        else dwP = dw;
         // nudge off the plane along the (new) direction of the plane's normal axis
         if (plane === 1) z += uz > 0 ? EPS : -EPS;
         else if (topMode) y += uy > 0 ? EPS : -EPS;
         else x += ux > 0 ? EPS : -EPS;
         continue;
+      }
+      const cutB = plane === 3;
+      if (cutB) {
+        // stopped at a region end or the layout split: step just across it, then the usual boundary handling
+        // (gap Fresnel, terminal, new layout) runs at the new point and a fresh flight starts there
+        // top mode: depth axis z, selector axis x; face mode: depth axis x, selector axis z
+        if (bSel === topMode) x1 += bSign * EPS;
+        else z1 += bSign * EPS;
       }
       let j1 = 0;
       let d1: number;
@@ -648,6 +711,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
           // smooth in it at fixed seeds and its derivative is pathwise, w * (number of paper bounces) / r.
           if (refl <= 0) break;
           w *= refl;
+          dwL *= refl;
+          dwP *= refl;
           if (wantLam) sLam += 1 / refl;
         } else {
           if (rng.random() >= refl) break;
@@ -696,7 +761,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
       }
       x = fx;
       z = fz;
-      if (L1.type[k1] === R_FREE) continue;
+      if (L1.type[k1] === R_FREE || cutB) continue;
       // Material at the flight end.
       let m: number;
       let scale = 1;
@@ -724,10 +789,15 @@ export function runKernel(inp: KernelInput): KernelOutput {
       const a = alb[m];
       if (a <= 0) break;
       w *= a;
+      dwL *= a;
+      dwP *= a;
       if (wantAlb) sAlb[m] += 1 / a;
       if (w < 1e-3 * wgt) {
-        if (rng.random() < 0.1) w *= 10;
-        else break;
+        if (rng.random() < 0.1) {
+          w *= 10;
+          dwL *= 10;
+          dwP *= 10;
+        } else break;
       }
       const ct = hg(ux, uy, uz, gg[m], rng);
       if (wantG) sG[m] += hgScore(ct, gg[m]);
@@ -759,8 +829,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
         tRi += w * sRi;
         tRb += w * sRb;
         tLam += w * sLam;
-        tRl += w * sRl;
-        tRp += w * sRp;
+        tRl += dwL;
+        tRp += dwP;
       }
     }
   }

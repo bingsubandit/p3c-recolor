@@ -12,6 +12,7 @@ import type {
   KernelMaterials,
   KernelStack,
   DerivedMap,
+  GeneralGrad,
   ModelV2,
   ObsGeometry,
   Prediction,
@@ -70,6 +71,10 @@ const FD_UPPER: Record<keyof typeof NO_BLACK, number> = {
   hW: 1,
   hC: 1,
 };
+
+/** Central-difference half step of the deposit (mm); bounded by [0, DEPOSIT_MAX] like the fit. */
+const FD_DEPOSIT = 0.002;
+export const DEPOSIT_MAX = 0.05;
 
 export interface BuiltInput {
   input: KernelInput;
@@ -136,7 +141,13 @@ export function predictObs(
   m: ModelV2,
   recipe: RecipeRef,
   geom: ObsGeometry,
-  opts: { photons: number; seed: number; grad?: boolean },
+  opts: {
+    photons: number;
+    seed: number;
+    grad?: boolean;
+    /** Extra gradients of the general terms (deposit, rLayer, rLoop); absent leaves the run unchanged. */
+    general?: GeneralGrad;
+  },
 ): Prediction {
   const value: RGB = [0, 0, 0];
   const variance: RGB = [0, 0, 0];
@@ -150,8 +161,20 @@ export function predictObs(
         ri: true,
         rback: m.interior.kind === 'mirror',
         lambert: true,
+        ...(opts.general?.rLayer ? { rLayer: true } : {}),
+        ...(opts.general?.rLoop ? { rLoop: true } : {}),
       }
     : undefined;
+  // deposit terms by central differences (CRN, fixed majorant); only a multi-component recipe is affected
+  const depKeys: { key: string; fil: number }[] =
+    opts.grad && opts.general?.deposit && recipe.comps.length > 1
+      ? opts.general.deposit === 'shared'
+        ? [{ key: 'deposit', fil: -1 }]
+        : (opts.general.depositFilaments ?? []).map((f) => ({
+            key: `deposit:${f}`,
+            fil: f,
+          }))
+      : [];
   const fdKeys: (keyof typeof NO_BLACK)[] =
     opts.grad && m.blackModel === 'physical' && recipe.comps.length > 1
       ? ['dK', 'dC', 'hW', 'hC']
@@ -193,6 +216,45 @@ export function predictObs(
     t.ri = out.dRi ?? 0;
     if (flags?.rback) t.rback = out.dRback ?? 0;
     t.lambert = out.dLambert ?? 0;
+    if (opts.general?.rLayer) t.rLayer = out.dRLayer ?? 0;
+    if (opts.general?.rLoop) t.rLoop = out.dRLoop ?? 0;
+    if (opts.general?.deposit) {
+      t.deposit = 0;
+      for (const f of opts.general.depositFilaments ?? [])
+        t[`deposit:${f}`] = 0;
+    }
+    for (const dk of depKeys) {
+      const dep0 = m.deposit;
+      const cur =
+        dk.fil < 0
+          ? typeof dep0 === 'number'
+            ? dep0
+            : 0
+          : typeof dep0 === 'number'
+            ? dep0
+            : (dep0?.[dk.fil] ?? 0);
+      const lo = Math.max(0, cur - FD_DEPOSIT);
+      const hi = Math.min(DEPOSIT_MAX, cur + FD_DEPOSIT);
+      const at = (p: number) => {
+        const mm = cloneModelV2(m);
+        if (dk.fil < 0) mm.deposit = p;
+        else {
+          const arr = m.filaments.map((_, i) =>
+            typeof dep0 === 'number' ? dep0 : (dep0?.[i] ?? 0),
+          );
+          arr[dk.fil] = p;
+          mm.deposit = arr;
+        }
+        const o = runKernel({
+          ...buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed)
+            .input,
+          mumax: b.input.mumax,
+        });
+        steps += o.steps;
+        return o.value;
+      };
+      t[dk.key] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
+    }
     for (const k of fdKeys) {
       const p0 = (m.black ?? NO_BLACK)[k];
       const lo = Math.max(0, p0 - FD_STEP[k]);

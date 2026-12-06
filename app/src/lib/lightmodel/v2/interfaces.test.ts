@@ -164,6 +164,15 @@ describe('single interface vs the analytic two-slab result (non-scattering)', ()
     const f = runKernel(slab('face', rb, { rLoop: R, loopWidth: 0.5 }, true));
     expect(Math.abs((f.dRLoop ?? 0) - dAnalytic(R, rb))).toBeLessThan(0.05);
   });
+  it('the derivative w.r.t. R is right at R = 0 too (importance-sampled reflection)', () => {
+    const rb = 0.6;
+    const r = runKernel(slab('top', rb, { rLayer: 0 }, true));
+    expect(Math.abs((r.dRLayer ?? 0) - dAnalytic(0, rb))).toBeLessThan(0.05);
+    // the value itself is unchanged by the proposal: no reflection at R = 0, so the escape is the floor term
+    expect(Math.abs(r.value - analytic(0, rb))).toBeLessThan(0.01);
+    const f = runKernel(slab('face', rb, { rLoop: 0, loopWidth: 0.5 }, true));
+    expect(Math.abs((f.dRLoop ?? 0) - dAnalytic(0, rb))).toBeLessThan(0.05);
+  });
   it('lossless: albedo 1 and a perfect floor return 1 for any R', () => {
     for (const R of [0.2, 0.9]) {
       const r = runKernel(slab('top', 1, { rLayer: R }));
@@ -304,5 +313,178 @@ describe('per-visit deposit (materials)', () => {
     const tot = 0.2 + 0.05;
     expect(t[0]).toBeCloseTo(((0.6 * 0.2 + 0.05) / tot) * 0.2, 12);
     expect(t[1]).toBeCloseTo(((0.3 * 0.2) / tot) * 0.2, 12);
+  });
+});
+
+// Planes in every printed material and across regions (lead decisions a, b, c).
+const scat = (
+  backing: Backing,
+  over: Partial<KernelInput> = {},
+): KernelInput => ({
+  geometry: {
+    mode: 'face',
+    theta: 90,
+    psi: 0,
+    depth: 0.84,
+    layer: 0.2,
+    backing,
+  },
+  stack: { mat: Int32Array.from([0, 1]), zend: Float64Array.from([0.1, 0.2]) },
+  materials: {
+    mut: Float64Array.from([12, 25]),
+    alb: Float64Array.from([0.95, 0.6]),
+    g: Float64Array.from([0, 0]),
+  },
+  ri: 0.04,
+  photons: 30000,
+  seed: 11,
+  ...over,
+});
+const sig = (a: KernelOutput, b: KernelOutput) =>
+  4 * Math.hypot(Math.sqrt(a.variance ?? 0), Math.sqrt(b.variance ?? 0)) + 1e-9;
+
+describe('planes inside solid cores and across regions', () => {
+  const kw = (
+    zs: number,
+  ): Backing | { zSplit: number; below: Backing; above: Backing } => ({
+    zSplit: zs,
+    below: {
+      kind: 'solid',
+      material: 1,
+      thickness: 1,
+      then: { kind: 'lambert', r: 0.5 },
+    },
+    above: {
+      kind: 'solid',
+      material: 0,
+      thickness: 1,
+      then: { kind: 'lambert', r: 0.5 },
+    },
+  });
+  const run = (
+    R: number,
+    backing: KernelInput['geometry']['backing'],
+    iface?: KernelInput['interfaces'],
+  ) =>
+    runKernel(
+      scat(
+        { kind: 'escape' },
+        {
+          geometry: {
+            mode: 'face',
+            theta: 90,
+            psi: 0,
+            depth: 0.84,
+            layer: 0.2,
+            backing,
+          },
+          photons: 100000,
+          interfaces: iface ?? (R > 0 ? { rLayer: R } : undefined),
+        },
+      ),
+    );
+  it('a K|W core with planes changes the value only when R > 0', () => {
+    const a = run(0, kw(0.9));
+    const a2 = run(0, kw(0.9), { rLayer: 0, rLoop: 0 });
+    expect(a2.value).toBe(a.value);
+    const b = run(0.9, kw(0.9));
+    expect(Math.abs(b.value - a.value)).toBeGreaterThan(sig(a, b));
+  });
+  it('splitting a solid core into two identical regions gives the same value (R > 0)', () => {
+    const one: Backing = {
+      kind: 'solid',
+      material: 1,
+      thickness: 0.8,
+      then: { kind: 'lambert', r: 0.6 },
+    };
+    const two: Backing = {
+      kind: 'solid',
+      material: 1,
+      thickness: 0.3,
+      then: {
+        kind: 'solid',
+        material: 1,
+        thickness: 0.5,
+        then: { kind: 'lambert', r: 0.6 },
+      },
+    };
+    for (const opt of [{ rLayer: 0.4 }, { rLayer: 0.3, rLoop: 0.4 }]) {
+      const a = runKernel(scat(one, { interfaces: opt }));
+      const b = runKernel(scat(two, { interfaces: opt, seed: 12 }));
+      expect(Math.abs(a.value - b.value)).toBeLessThan(sig(a, b));
+    }
+  });
+  it('splitting a far wall (gap 0) into two regions gives the same value (layer planes)', () => {
+    const wall = (depths: number[]): Backing =>
+      depths.reduceRight<Backing>(
+        (then, depth) => ({
+          kind: 'cavity',
+          gap: 0,
+          farWall: { recipe: { comps: [0], ratios: [1] }, depth },
+          then,
+        }),
+        { kind: 'lambert', r: 0.6 },
+      );
+    const a = runKernel(scat(wall([0.8]), { interfaces: { rLayer: 0.4 } }));
+    const b = runKernel(
+      scat(wall([0.3, 0.5]), { interfaces: { rLayer: 0.4 }, seed: 12 }),
+    );
+    expect(Math.abs(a.value - b.value)).toBeLessThan(sig(a, b));
+  });
+  it('splitting the K|W boundary leaves the value alone: same cores, split moved off every plane', () => {
+    // identical material on both sides of the split: the value cannot depend on where it is
+    const side = (m: number): Backing => ({
+      kind: 'solid',
+      material: m,
+      thickness: 1,
+      then: { kind: 'lambert', r: 0.5 },
+    });
+    const a = runKernel(
+      scat(
+        { kind: 'escape' },
+        {
+          geometry: {
+            mode: 'face',
+            theta: 90,
+            psi: 0,
+            depth: 0.84,
+            layer: 0.2,
+            backing: { zSplit: 0.9, below: side(1), above: side(1) },
+          },
+          interfaces: { rLayer: 0.4 },
+        },
+      ),
+    );
+    const b = runKernel(
+      scat(side(1), { interfaces: { rLayer: 0.4 }, seed: 12 }),
+    );
+    expect(Math.abs(a.value - b.value)).toBeLessThan(sig(a, b));
+  });
+  it('limit: R = 1 plane in a scattering absorbing slab is a mirror at that depth', () => {
+    // top mode, plane at depth P = 0.5 (layer 0.5), slab depth 1 over a Lambert floor: no photon passes the plane,
+    // so it equals a slab of depth 0.5 over a perfect mirror (both flip the depth component specularly).
+    const base = (
+      depth: number,
+      backing: Backing,
+      iface?: KernelInput['interfaces'],
+    ): KernelInput => ({
+      geometry: { mode: 'top', theta: 0, psi: 0, depth, layer: 0.5, backing },
+      stack: {
+        mat: Int32Array.from([0, 1]),
+        zend: Float64Array.from([0.25, 0.5]),
+      },
+      materials: {
+        mut: Float64Array.from([6, 14]),
+        alb: Float64Array.from([0.9, 0.7]),
+        g: Float64Array.from([0.3, 0]),
+      },
+      ri: 0.04,
+      photons: 40000,
+      seed: 5,
+      interfaces: iface,
+    });
+    const a = runKernel(base(1, { kind: 'lambert', r: 0.3 }, { rLayer: 1 }));
+    const b = runKernel({ ...base(0.5, { kind: 'mirror', r: 1 }), seed: 6 });
+    expect(Math.abs(a.value - b.value)).toBeLessThan(sig(a, b));
   });
 });

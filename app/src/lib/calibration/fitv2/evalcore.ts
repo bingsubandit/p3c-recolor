@@ -3,6 +3,7 @@
 import type { RGB } from '../../color';
 import { predictObs } from '../../lightmodel/v2/predict';
 import type {
+  GeneralGrad,
   GradTally,
   ModelV2,
   ObsGeometry,
@@ -21,6 +22,8 @@ export interface EvalRequest {
   items: EvalItem[];
   photons: number;
   grad: boolean;
+  /** Gradients of the general terms (deposit, rLayer, rLoop); absent for a fit that keeps them frozen. */
+  general?: GeneralGrad;
 }
 
 export interface EvalItemResult {
@@ -37,6 +40,7 @@ export function evalRequest(req: EvalRequest): EvalItemResult[] {
       photons: req.photons,
       seed: it.seed,
       grad: req.grad,
+      ...(req.general ? { general: req.general } : {}),
     });
     const out: EvalItemResult = {
       value: p.value,

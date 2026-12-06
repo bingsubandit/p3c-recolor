@@ -143,6 +143,16 @@ export type ParamKey = string;
 export type GradTally = Record<ParamKey, number>;
 
 /** Value per channel, plus optional per-channel gradients (same channel order as `value`). */
+/** Which general-model terms get a gradient in a prediction (see FitV2Options.general). */
+export interface GeneralGrad {
+  /** 'shared' adds key 'deposit', 'perFilament' adds 'deposit:<i>' for each listed filament (central differences) */
+  deposit?: 'shared' | 'perFilament';
+  depositFilaments?: number[];
+  /** score-function derivatives 'rLayer' / 'rLoop' */
+  rLayer?: boolean;
+  rLoop?: boolean;
+}
+
 export interface Prediction {
   value: RGB;
   /** Monte Carlo variance of each channel's value. */

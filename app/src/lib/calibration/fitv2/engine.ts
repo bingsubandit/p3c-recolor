@@ -4,7 +4,12 @@
 import type { RGB } from '../../color';
 import { deltaE00, linToLab } from '../../color';
 import { WHITE_LEVEL } from '../../filaments';
-import type { Backing, ModelV2, ObsGeometry } from '../../lightmodel/v2/types';
+import type {
+  Backing,
+  GeneralGrad,
+  ModelV2,
+  ObsGeometry,
+} from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
 import {
@@ -215,7 +220,29 @@ export class Engine {
         : p.geometry,
       seed: ((fnv(p.key) + seedOffset) >>> 0) % 0x3fffffff,
     }));
-    const res: EvalItemResult[] = yield { model, items, photons, grad };
+    const gg = layout.general;
+    const general: GeneralGrad | undefined =
+      grad && (gg.deposit || gg.rLayer || gg.rLoop)
+        ? {
+            ...(gg.deposit ? { deposit: gg.deposit } : {}),
+            ...(gg.deposit === 'perFilament'
+              ? {
+                  depositFilaments: layout.defs
+                    .filter((d) => d.key.startsWith('deposit:'))
+                    .map((d) => d.filament!),
+                }
+              : {}),
+            ...(gg.rLayer ? { rLayer: true } : {}),
+            ...(gg.rLoop ? { rLoop: true } : {}),
+          }
+        : undefined;
+    const res: EvalItemResult[] = yield {
+      model,
+      items,
+      photons,
+      grad,
+      ...(general ? { general } : {}),
+    };
     let steps = 0;
     for (const r of res) steps += r.steps;
     this.steps += steps;
@@ -290,6 +317,7 @@ export class Engine {
               case 'ri':
               case 'rback':
               case 'black':
+              case 'general':
                 for (const [pi, base] of preds)
                   for (let c = 0; c < 3; c++)
                     v += dr(base + c) * (tally(pi)?.[c][d.gradKey] ?? 0) * dn;
@@ -351,7 +379,8 @@ export class Engine {
                 d.kind === 'g' ||
                 d.kind === 'ri' ||
                 d.kind === 'rback' ||
-                d.kind === 'black'
+                d.kind === 'black' ||
+                d.kind === 'general'
               )
                 a += g?.[d.gradKey] ?? 0;
               else if (d.kind === 'paper') a += g?.lambert ?? 0;
@@ -409,8 +438,47 @@ export interface ResolvedOptions {
   maxIter: number;
 }
 
-/** The whole fit as a generator of evaluation requests. */
+/** Iteration cap of a fit that frees general terms (they converge slowly from 0). */
+export const GENERAL_MAX_ITER = 30;
+
+/**
+ * The whole fit as a generator of evaluation requests. With general terms free (and `multiStart` not false) it runs
+ * the single fit from two starts, the freed terms at 0 and at (rLayer, rLoop 0.15, deposit 0.01), and keeps the
+ * lower final cost; the iteration cap defaults to GENERAL_MAX_ITER. Without general terms it is the single fit,
+ * unchanged.
+ */
 export function* fitGen(
+  model0: ModelV2,
+  obs: ObservationV2[],
+  opts: FitV2Options,
+): Gen<FitV2Result> {
+  const g = opts.general;
+  if (!g || !(g.deposit || g.rLayer || g.rLoop) || opts.multiStart === false)
+    return yield* fitGenOnce(model0, obs, opts);
+  const o = { ...opts, maxIter: opts.maxIter ?? GENERAL_MAX_ITER };
+  const startAt = (dep: number, r: number): ModelV2 => ({
+    ...model0,
+    ...(g.deposit ? { deposit: dep } : {}),
+    ...(g.rLayer ? { rLayer: r } : {}),
+    ...(g.rLoop ? { rLoop: r } : {}),
+  });
+  const a = yield* fitGenOnce(startAt(0, 0), obs, o);
+  const b = yield* fitGenOnce(startAt(0.01, 0.15), obs, o);
+  const best = (b.cost ?? Infinity) < (a.cost ?? Infinity) ? b : a;
+  return {
+    ...best,
+    work: {
+      photonSteps: a.work.photonSteps + b.work.photonSteps,
+      passes: a.work.passes + b.work.passes,
+    },
+    warnings: [
+      ...best.warnings,
+      `General terms: two starts, costs ${a.cost?.toFixed(2)} (from 0) and ${b.cost?.toFixed(2)} (from 0.15), kept the lower.`,
+    ],
+  };
+}
+
+function* fitGenOnce(
   model0: ModelV2,
   obs: ObservationV2[],
   opts: FitV2Options,
