@@ -33,6 +33,26 @@ export function patchDark(m: ModelV2): number[] {
   );
 }
 
+/**
+ * General per-visit deposit (opt-in via ModelV2.deposit): every component of a multi-component recipe gets d extra
+ * thickness, then the stack is renormalised to the layer height: r_i' = (r_i P + d_i) / (P + sum_j d_j). The same d
+ * for every component (or a per-filament array), no roles, no colour or ratio conditions. Single-filament recipes
+ * and d = 0 are returned unchanged (same array, bit for bit).
+ */
+export function depositRatios(
+  m: ModelV2,
+  comps: readonly number[],
+  r: number[],
+  layer: number,
+): number[] {
+  const dep = m.deposit;
+  if (dep === undefined || comps.length < 2) return r;
+  const d = comps.map((c) => (typeof dep === 'number' ? dep : (dep[c] ?? 0)));
+  if (d.every((x) => x === 0)) return r;
+  const tot = layer + d.reduce((a, x) => a + x, 0);
+  return r.map((x, i) => (x * layer + d[i]) / tot);
+}
+
 export interface Composed {
   /** one stack per requested recipe, all indexing the shared materials table */
   stacks: KernelStack[];
@@ -115,6 +135,7 @@ export function composeMaterials(
         }
       }
     }
+    r = depositRatios(m, comps, r, layer);
     // v1 stack(): ascending slot at the bottom, zend = cumulative ratio * layer
     const o = comps.map((_, i) => i).sort((a, b) => comps[a] - comps[b]);
     const zend: number[] = [];

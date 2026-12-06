@@ -106,6 +106,15 @@ export interface ModelV2 {
   /** Present only with blackModel 'physical'. */
   black?: BlackParams;
   measuredBase?: RGB[];
+  /**
+   * Opt-in general per-visit deposit d, mm of extra thickness per head visit (plan steps 3-4). One shared value, or
+   * one per filament. Absent or 0 leaves every stack unchanged.
+   */
+  deposit?: number | number[];
+  /** Opt-in interface reflectances (see InterfaceParams); absent or 0 leaves the kernel unchanged. */
+  rLayer?: number;
+  rLoop?: number;
+  loopWidth?: number;
   /** 0-based dark / white filament indices (roles). */
   dark?: number[];
   white?: number[];
@@ -164,6 +173,22 @@ export interface KernelGradFlags {
   rback: boolean;
   /** Derivative w.r.t. the reflectance of every lambert backing (one shared paper). */
   lambert?: boolean;
+  /** Derivatives w.r.t. KernelInput.interfaces.rLayer / rLoop (score function, no control variate). */
+  rLayer?: boolean;
+  rLoop?: boolean;
+}
+
+/**
+ * Reflecting interface planes between beads (opt-in; absent or 0 is the legacy kernel, bit for bit). Each crossing
+ * of a plane reflects the photon specularly with probability R (angle independent, no refraction) and otherwise
+ * lets it pass undeflected. Layer planes are horizontal at multiples of the layer height; loop planes are vertical
+ * at multiples of `loopWidth` (depth in face mode, lateral in top mode).
+ */
+export interface InterfaceParams {
+  rLayer?: number;
+  rLoop?: number;
+  /** Line width, mm (default 0.42). */
+  loopWidth?: number;
 }
 
 export interface KernelInput {
@@ -192,6 +217,8 @@ export interface KernelInput {
   baseline?: boolean;
   /** Woodcock majorant, 1/mm. Default max(60, max mu_t). Fix it when finite-differencing near the maximum. */
   mumax?: number;
+  /** Interface reflectance planes (opt-in). */
+  interfaces?: InterfaceParams;
 }
 
 export interface KernelOutput {
@@ -204,6 +231,8 @@ export interface KernelOutput {
   dRi?: number;
   dRback?: number;
   dLambert?: number;
+  dRLayer?: number;
+  dRLoop?: number;
   /** Photon steps, for the work counter. */
   steps: number;
 }

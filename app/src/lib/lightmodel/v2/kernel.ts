@@ -24,10 +24,20 @@
  * Planar approximation: a cavity backing is a planar gap between two parallel walls; the side walls of
  * the tower are ignored.
  *
+ * Interface planes (opt-in, KernelInput.interfaces; absent or zero gives the exact legacy path): a flight is cut at
+ * the nearest plane inside the current printed region (main wall or far wall). At a plane the photon is reflected
+ * with probability R (specular: the component along the plane normal flips, the tangential components are kept)
+ * and otherwise continues undeflected; R is a constant per crossing (no angle dependence, no refraction). Layer
+ * planes are horizontal, at multiples of the layer height (z in face mode, depth in top mode); loop planes are
+ * vertical, at multiples of the line width (depth x in face mode, lateral y in top mode, y offset random).
+ * Cutting a flight and drawing a new one at the plane is exact by memorylessness. Planes beyond the end of the
+ * current region within one flight are ignored (a flight is cut only for planes in the region it starts in).
+ *
  * Gradients (score function): each sampled decision that survives to a counted escape adds its
  * d log p / d param to the photon's score; value and gradient tally w and w*score. mu_t uses the
  * null-collision form (accept +1/mu, reject -scale/(mumax - scale*mu)); albedo is +1/alb per real
- * collision; Ri is +1/Ri per reflection and -1/(1-Ri) per transmission; g is d log p_HG / dg.
+ * collision; Ri is +1/Ri per reflection and -1/(1-Ri) per transmission (the same for each plane's R); g is
+ * d log p_HG / dg.
  */
 import { COSC, Rng } from '../mc';
 import type {
@@ -259,7 +269,20 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const wantRb = !!gf?.rback;
   const wantLam = !!gf?.lambert;
   const lamWeight = !!inp.lambertWeight;
-  const wantAny = wantMut || wantAlb || wantG || wantRi || wantRb || wantLam;
+  const wantRl = !!gf?.rLayer;
+  const wantRp = !!gf?.rLoop;
+  const wantAny =
+    wantMut ||
+    wantAlb ||
+    wantG ||
+    wantRi ||
+    wantRb ||
+    wantLam ||
+    wantRl ||
+    wantRp;
+  const rLay = Math.min(1, Math.max(0, inp.interfaces?.rLayer ?? 0));
+  const rLoo = Math.min(1, Math.max(0, inp.interfaces?.rLoop ?? 0));
+  const lw = inp.interfaces?.loopWidth ?? 0.42;
   const rback = inp.rback ?? 1;
   const mut = mats.mut;
   const alb = mats.alb;
@@ -308,12 +331,16 @@ export function runKernel(inp: KernelInput): KernelOutput {
   let sRi = 0;
   let sRb = 0;
   let sLam = 0;
+  let sRl = 0;
+  let sRp = 0;
   const tMut = new Float64Array(nm);
   const tAlb = new Float64Array(nm);
   const tG = new Float64Array(nm);
   let tRi = 0;
   let tRb = 0;
   let tLam = 0;
+  let tRl = 0;
+  let tRp = 0;
   // Control variate of the score-function estimators (mu_t, Ri, g): the score of a whole path has zero mean
   // whatever the path's fate, so sum_i (w_i - b wgt_i) s_i estimates the same gradient for any constant b.
   // u tallies sum_i wgt_i s_i over every photon that entered; b is the variance-minimising constant
@@ -390,6 +417,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
     }
     norm += wgt;
     let w = wgt;
+    // lateral coordinate for the top-mode loop planes (random offset; no rng draw unless loop planes are on)
+    let y = topMode && rLoo > 0 ? rng.random() * lw : 0;
     if (wantAny) {
       sMut.fill(0);
       sAlb.fill(0);
@@ -397,6 +426,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
       sRi = 0;
       sRb = 0;
       sLam = 0;
+      sRl = 0;
+      sRp = 0;
     }
     let escaped = false;
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -413,6 +444,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
         }
         x += ux * (tc + EPS);
         z += uz * (tc + EPS);
+        y += uy * (tc + EPS);
         inside = true;
         continue;
       }
@@ -435,6 +467,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
         const t = (bd - d) / u;
         x += ux * t;
         z += uz * t;
+        y += uy * t;
         if (u > 0) {
           if (topMode) z += EPS;
           else x += EPS;
@@ -442,7 +475,55 @@ export function runKernel(inp: KernelInput): KernelOutput {
         else x -= EPS;
         continue;
       }
-      const s = -Math.log(1 - rng.random()) / mumax;
+      let s = -Math.log(1 - rng.random()) / mumax;
+      // Interface planes: cut the flight at the nearest plane in the current printed region.
+      let plane = 0; // 0 none, 1 layer plane, 2 loop plane
+      if (
+        (rLay > 0 || rLoo > 0) &&
+        k < Lc.n &&
+        (Lc.type[k] === R_MAIN || Lc.type[k] === R_FAR)
+      ) {
+        const r0d = Lc.start[k];
+        const r1d = Lc.end[k];
+        const dd = d - r0d;
+        const ud = topMode ? uz : ux;
+        if (rLay > 0) {
+          // coordinate along the plane normal and its direction
+          const c = topMode ? dd : z;
+          const un = uz;
+          if (un !== 0) {
+            const jj = Math.floor(c / P);
+            const pl = un > 0 ? (jj + 1) * P : jj * P;
+            const t = (pl - c) / un;
+            if (t > 0 && t < s) {
+              // the crossing must lie inside the region (depth of the crossing point along its axis)
+              const dc = d + ud * t - r0d;
+              if (dc > 0 && dc < r1d - r0d) {
+                s = t;
+                plane = 1;
+              }
+            }
+          }
+        }
+        if (rLoo > 0) {
+          const c = topMode ? y : dd;
+          const un = topMode ? uy : ux;
+          if (un !== 0) {
+            const m0 = c / lw;
+            const pm = un > 0 ? Math.floor(m0) + 1 : Math.ceil(m0) - 1;
+            const t = (pm * lw - c) / un;
+            // face mode: planes at depth m*lw with 0 < m*lw < region depth; top mode: any lateral plane
+            if (
+              t > 0 &&
+              t < s &&
+              (topMode || (pm >= 1 && pm * lw < r1d - r0d))
+            ) {
+              s = t;
+              plane = 2;
+            }
+          }
+        }
+      }
       let x1: number;
       let z1: number;
       if (topMode) {
@@ -450,6 +531,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
         if (z1 < 0) {
           const tt = -z / uz;
           x += ux * tt;
+          y += uy * tt;
           z = 0;
           if (rng.random() < ri) {
             uz = -uz;
@@ -471,6 +553,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
           if (tc !== Infinity) {
             x += ux * tc;
             z += uz * tc;
+            y += uy * tc;
             const riser = FC[0] === 1;
             if (rng.random() < ri) {
               if (riser) {
@@ -486,6 +569,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
             if (wantRi) sRi -= 1 / (1 - ri);
             x += ux * EPS;
             z += uz * EPS;
+            y += uy * EPS;
             inside = false;
             continue;
           }
@@ -494,6 +578,30 @@ export function runKernel(inp: KernelInput): KernelOutput {
         z1 = z + uz * s;
       }
       // End of the flight.
+      y += uy * s;
+      if (plane !== 0) {
+        // The flight was cut at an interface plane: reflect (specular) or pass, then draw a new flight.
+        x = x1;
+        z = z1;
+        const rr = plane === 1 ? rLay : rLoo;
+        if (rng.random() < rr) {
+          if (plane === 1) uz = -uz;
+          else if (topMode) uy = -uy;
+          else ux = -ux;
+          if (plane === 1 ? wantRl : wantRp) {
+            if (plane === 1) sRl += 1 / rr;
+            else sRp += 1 / rr;
+          }
+        } else if (plane === 1 ? wantRl : wantRp) {
+          if (plane === 1) sRl -= 1 / (1 - rr);
+          else sRp -= 1 / (1 - rr);
+        }
+        // nudge off the plane along the (new) direction of the plane's normal axis
+        if (plane === 1) z += uz > 0 ? EPS : -EPS;
+        else if (topMode) y += uy > 0 ? EPS : -EPS;
+        else x += ux > 0 ? EPS : -EPS;
+        continue;
+      }
       let j1 = 0;
       let d1: number;
       if (topMode) d1 = z1;
@@ -651,6 +759,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
         tRi += w * sRi;
         tRb += w * sRb;
         tLam += w * sLam;
+        tRl += w * sRl;
+        tRp += w * sRp;
       }
     }
   }
@@ -672,6 +782,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
     if (wantRi) out.dRi = corr(tRi, 2 * nm) / nrm;
     if (wantRb) out.dRback = tRb / nrm;
     if (wantLam) out.dLambert = tLam / nrm;
+    if (wantRl) out.dRLayer = tRl / nrm;
+    if (wantRp) out.dRLoop = tRp / nrm;
   }
   return out;
 }

@@ -104,6 +104,15 @@ export function buildKernelInput(
     // the fit's paper parameter needs a smooth, pathwise reflectance derivative
     lambertWeight: true,
     ...(m.interior.kind === 'mirror' ? { rback: m.interior.rback } : {}),
+    ...(m.rLayer || m.rLoop
+      ? {
+          interfaces: {
+            rLayer: m.rLayer ?? 0,
+            rLoop: m.rLoop ?? 0,
+            ...(m.loopWidth !== undefined ? { loopWidth: m.loopWidth } : {}),
+          },
+        }
+      : {}),
     ...(grad ? { grad } : {}),
   };
   return { input, derived: c.derived, nBase: m.filaments.length };
