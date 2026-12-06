@@ -54,3 +54,7 @@ Coverage gap: web search surfaced almost no Reddit, YouTube, MakerWorld or Print
 3. Black needs the measured-dose and slot-order work we are already doing; do not expect a community fix. Your slot-order and retraction tests are the first I know of.
 4. Keep the "stay on vertical faces / warn on slopes" design: it is the community consensus, now with a per-face prediction as the improvement.
 5. Consider recommending translucent mixing colors and lighter black ratios in the optimizer defaults.
+
+## Prior art, December 2026
+
+Three newer tools (OrcaSlicer-ImageMap, PaintPort, CMYKForge) are studied in `project/research/prior-art-2026-12.md`, with a ranked idea list and the licence rule (ideas only, never code).
