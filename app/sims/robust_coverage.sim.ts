@@ -35,11 +35,32 @@ const FAMILIES: Record<string, LightFamily> = {
   stress: FAMILY_STRESS,
 };
 
+/**
+ * ABLATE=<group>: the held-out family with one group of ranges set back to the design family's (diagnosis of where
+ * the extra error comes from; it uses the held-out family, which is then no longer held out).
+ */
+function ablated(base: LightFamily, group?: string): LightFamily {
+  const d = FAMILY_DESIGN;
+  const groups: Record<string, (keyof LightFamily)[]> = {
+    hot: ['hotAmp', 'hotWidth'],
+    glare: ['glareAmp', 'glareEvent'],
+    optics: ['psf', 'veil', 'vignette'],
+    bleed: ['bleed'],
+    light: ['elevation', 'azimuth', 'ambient', 'lin', 'quad', 'zGrad'],
+    noise: ['noise', 'jitter'],
+  };
+  const keys = group ? groups[group] : undefined;
+  if (!keys) return base;
+  const out: Record<string, unknown> = { ...base, name: `${base.name}-no-${group}` };
+  for (const k of keys) out[k] = d[k];
+  return out as unknown as LightFamily;
+}
+
 it(
   'coverage',
   () => {
     const name = process.env.FAMILY ?? 'design';
-    const fam = FAMILIES[name];
+    const fam = ablated(FAMILIES[name], process.env.ABLATE);
     const s0 = Number(process.env.S0 ?? 101);
     const n = Number(process.env.N ?? 48);
     const plan = scenePlan();
