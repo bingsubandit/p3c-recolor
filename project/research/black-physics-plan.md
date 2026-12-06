@@ -75,6 +75,9 @@ Run X1-X5 on the dev box only if under 10 minutes in total; otherwise as one `ap
 - **Fit and selection:** plate v3-A (the calibration print; CV by recipe family inside it), the top-down wedge, and the Prusa fitting set for base-optics priors only. Model family selection (which of the variants in 5.2) uses CV on these alone.
 - **Fresh test sets (pre-registered, scored once):** the two new prints L and V below, and the TK run of L. Predictions are committed before any photo arrives.
 - **Seen sets (report only, labelled "seen"):** every existing print in section 3. The check print, model test print and Prusa holdout stay locked for the general model and are scored once at the end, but for this question their result is disclosed as influenced.
+- **Lead decisions (Dec 6; Maia may still overrule):**
+  - (a) `d`, `R_layer` and `R_loop` may be fitted on plate v3-A data. Prints L, L-TK, L-BG and V are fresh test sets.
+  - (b) Plate v3-A stays unchanged (no 0.08 band). The layer-height ladder L covers the 1/P dependence.
 - Fit black's optics excluding swatches at ≤ 10 % K (`docs/standing-rules.md`). With M1 in the model the floor region is now explained by `d`, not modelled separately; the exclusion still applies to the optics fit, and the ≤ 10 % swatches become the test of `d`.
 
 ## 5. Minimal new prints
@@ -100,19 +103,19 @@ All files: pieces ≤ 130 mm, each on its own plain rounded-rectangle base with 
 | 10     | K10 W90, 16 mm wide | per-area vs per-start form of M1: a fixed volume per start gives half the thickness on twice the area                                                                             |
 
 - Size: 10 columns (one 16 mm) ≈ 106 mm + gaps and pins ≈ 128 mm. If over 130 mm or the slice is over about 75 min, drop column 4 first, then the 0.16 band.
-- **Run L-TK:** the same file with SUNLU Transparent Mist Black in slot 4 and, if Maia has one, a dark non-black PLA (e.g. dark blue or brown) in slot 3 instead of Y (column 8 becomes K10 D90; add D10 W90 in place of column 4). A separate tiny wedge (0.2/0.4/0.8/1.6 mm over K|W halves, as `P3C top-down translucency wedge`) for each new filament, so its optics come from solo pieces, never from its mixes.
+- **Run L-TK:** the same file with SUNLU Transparent Mist Black in slot 4 (section 5.5 gives what that run cannot test). Its optics come from the TK v2 wedge and solo nubs plus the solo pieces of this run, never from its mixes.
 
 ### 5.2 Print V: orientation pair (isolates M2, vertical vs horizontal)
 
 - One piece at 0.2 mm, ≤ 130 mm. For C, Y, W solo and for K10 C90: a vertical skin of 1, 2 and 3 loops (0.42, 0.84, 1.26 mm) over a core that is K in its lower half and W in its upper half (one face shows both backings), and beside it a flat tile of 0.4, 0.8, 1.2 mm over a K|W split base (the existing wedge geometry). Same recipe, same thickness, same backing, two orientations.
 - Isotropic transport predicts the K-vs-W contrast of a vertical skin close to the tile of equal thickness (kernel geometry only); `R_loop` > `R_layer` predicts less contrast on the vertical skins and a darker K10 C90 skin.
-- Optional add-on if Maia has clear PLA: the same pair in clear, where interfaces are visible as bands (largest signal, no dyes).
+- Clear add-on dropped: Maia has no clear PLA (Dec 6).
 - Optional cheap measurement (not required, coverage is out of scope): a cut cross-section of a K30 W70 column under a phone macro, to see whether the K films are continuous layer-scale bands and how thick they are relative to nominal (bears on M1 only if resolved).
 - Optional cheap measurement for M1: two 20 × 20 × 4 mm solid K10 W90 blocks, one at 0.08 and one at 0.28 mm (two prints, or one object with two bands cut apart), weighed on a 0.01 g scale. The extra mass per extra visit gives `d` directly (expected order 0.1 g at d ≈ 0.006 mm); flow calibration cancels in the difference only roughly, so this is a sanity check, not a fit input.
 
 ### 5.3 Predictions to pre-register (before photos), model variants
 
-Fit every variant on plate v3-A (+ wedge), same optics fitting, then write predictions for every window of L, L-TK and V into `project/test-prints/black-physics/predictions-<variant>.json` with the commit hash:
+Fit every variant on plate v3-A (+ wedge), same optics fitting, then write predictions for every window of L, L-TK, L-BG and V into `project/test-prints/black-physics/predictions-<variant>.json` with the commit hash:
 
 | Variant | Content                                                         |
 | ------- | --------------------------------------------------------------- |
@@ -125,7 +128,7 @@ Fit every variant on plate v3-A (+ wedge), same optics fitting, then write predi
 | G2h     | G1h + `R_layer`, `R_loop`                                       |
 | Ref     | old `'physical'` (dK, dC, hW, hC), comparison only, cannot ship |
 
-For L-TK, the TK and dark non-black optics come from their own wedges and solo pieces; `d` and R are frozen from the Overture fit.
+For L-TK and L-BG, the TK, Brown and Grey optics come from their own wedges and solo pieces only (section 5.5); `d` and R are frozen from the Overture fit. Commit those solo-only fits with the predictions; the solo photos may be taken first, the mix windows must not be looked at before the commit.
 
 **Shared vs per-head (pre-registered test).** Per-head `d` is adopted only if all of: (1) on the fit set, CV median ΔE00 of G1h beats G1 by ≥ 0.3 (the photo noise floor); (2) at least one head's 95 % interval excludes the shared value; (3) on print L the per-filament slope against 1/P (columns 2-5, 9) has the sign and size the fitted per-head values predict, and column 9 (C50 M50) moves with P as G1h predicts and not as G1 predicts. Otherwise one shared value. The same rule decides per-area vs per-start (column 10 vs column 5).
 
@@ -135,12 +138,49 @@ The general model (the best of G1/G2 selected on the fit set, decided before pho
 
 1. median ΔE00 ≤ P0 median + 0.3 and p90 ≤ P0 p90 + 1.0 on all windows;
 2. on the black-in-colour windows (columns 7, 8 and the K10 C90 skins) median ≤ P0 + 0.5, and on K+W windows no worse than G0 + 0.3;
-3. on L-TK with frozen `d` and R: median ΔE00 ≤ 5 on the TK and dark-non-black mixes and not worse than G0 (the patch must not be needed for any dark filament);
+3. on L-TK with frozen `d` and R: median ΔE00 ≤ 5 on the TK mixes and not worse than G0, and on L-BG the Brown and Grey rules of 5.5 hold (the patch must not be needed for any dark filament);
 4. the code has no role list in the optics: no `dark`, `white` or opacity key in `materials.ts` or `effectiveRatios`, and no threshold on ratio (the `< 0.5` and not-white rules gone).
 
 Then remove the patch, the black-in-colours optimiser rule and the opaque-dark role together, and rerun the benchmark with and without each (`data/benchmark/results.md`). If rule 1 or 2 fails, the patch stays and the result is reported as it came out. Locked sets (check print, model test, Prusa holdout) are scored once at the end and disclosed as seen for black.
 
 **Residual check (coverage, finding only).** After fitting G1/G2, regress the residuals of print L on sub-layer thickness t = r·P with 1/P as a covariate: K10 vs K30 at the same P separates them. M1 predicts no t-dependence once 1/P is in; coverage would predict a residual that grows as t shrinks. The averaging argument (many layers in the window) is strongest on wall faces (a 3 mm band window covers 10-37 layers) and weakest on tops and thin skins, where one last sub-layer or a few layers make the colour: run the check on the V tiles and on the plate v3 tops and skins as well, and report a slope with its interval. No coverage term is added in this plan.
+
+### 5.5 Generality prints: test filaments and the 5-head limit
+
+The P3C has five heads (1 C, 2 M, 3 Y, 4 K, 5 W) and no sixth, so a test filament replaces a slot for one print. Maia has (Dec 6) an **opaque brown PLA** (dark, not black) and the **Snapmaker Grey** from the CMYK set (believed slightly translucent, like C, M, Y). No clear PLA, so the clear add-on of print V is dropped.
+
+Rule for every test filament: only its own optics (μt and albedo per channel) are fitted, and only from its solo pieces (wedge tiles over K|W, solo wall columns). Frozen from the Overture fit on plate v3-A: `d` (shared, or per head if 5.3 adopted it; a new head inherits the shared value), `R_layer`, `R_loop`, Ri, g, rback and the optics of C, M, Y, K, W. Its mixes are never fitted; they are the test.
+
+| Print | Slot changes                        | Tests                                                                                                           | Cannot test in that print                                                                                                                                   |
+| ----- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L-TK  | 4: K → SUNLU Transparent Mist Black | a translucent dark filament with the same general terms                                                         | anything with opaque K, including the K reference pins (normalise with the W pins, paper and the C solo column; say so in the ledger); K-vs-TK side by side |
+| L-BG  | 2: M → Grey; 3: Y → Brown           | an opaque dark non-black (Brown) and a moderately absorbing translucent (Grey), next to opaque K kept in slot 4 | magenta and yellow mixes, K in Y (column 8 of L), C50 M50                                                                                                   |
+
+Why these slots in L-BG: Brown in slot 3 sits above C and below W in every layer, the same stacking as K (slot 4), so Brown mixes copy the black geometry exactly. Grey in slot 2 also sits above C and below W. K and W stay loaded, so every piece keeps its K and W reference pins and the K10 W90 anchor.
+
+**Print L-BG** (one multi-part object, the ladder heights 0.08, 0.16, 0.28 mm as in 5.1, same rules, piece ≤ 130 mm), 10 columns of 8 mm:
+
+| Column | Recipe      | Purpose                                                                           |
+| ------ | ----------- | --------------------------------------------------------------------------------- |
+| 1      | Brown solo  | Brown optics (wall); interfaces in an opaque dark filament                        |
+| 2      | Brown10 W90 | absorption-only darkening in a scattering partner (pair of K10 W90)               |
+| 3      | Brown30 W70 | second dose; t vs 1/P residual check                                              |
+| 4      | Brown10 C90 | dark-in-translucent-colour (pair of K10 C90): the asymmetry case                  |
+| 5      | Grey solo   | Grey optics (wall); interfaces in a translucent filament                          |
+| 6      | Grey10 W90  | weak absorber in white: `d` must carry over                                       |
+| 7      | Grey30 W70  | second dose                                                                       |
+| 8      | Grey10 C90  | translucent-in-translucent                                                        |
+| 9      | K10 W90     | anchor: same window as print L column 5 (cross-print check of `d` and photometry) |
+| 10     | K10 C90     | anchor: same as print L column 7                                                  |
+
+Plus a separate wedge piece (≤ 130 mm, 0.2 mm layers, solid, own K and W pins): Grey tiles 0.2, 0.4, 0.8, 1.6, 3.2 mm and Brown tiles 0.2, 0.4, 0.8 mm (opaque, so it hides early) over K|W split bases, as in `P3C top-down translucency wedge`. Solo pieces = columns 1 and 5 plus these tiles. If slice time is over about 75 min, drop column 3, then column 7, then the 0.16 band.
+
+**Pre-registered accept rules** (predictions committed with the others in 5.3, same thresholds style as L-TK):
+
+- **Brown (opaque dark, not black).** With the frozen general terms and Brown's optics from its solos only: median ΔE00 ≤ 5 on columns 2-4 (all bands) and no worse than G0 on them; column 4 (Brown10 C90) within 0.5 ΔE00 of the error on K10 C90 in the same print (column 10), so the black explanation by absorption alone carries over. A residual on Brown10 C90 that matches the K10 C90 residual would mean the K-in-colour problem is not about black at all.
+- **Grey (moderately absorbing, translucent).** Same: median ΔE00 ≤ 5 on columns 6-8 and no worse than G0; the wedge tiles not fitted at 3.2 mm (held back from the optics fit) predicted within 3 ΔE00.
+- **Anchors.** Columns 9 and 10 must agree with print L columns 5 and 7 within 1.5 ΔE00 band by band, or the L-BG photo set is judged unusable (not a verdict).
+- Any failure is reported as it comes out; nothing is refitted on these mixes.
 
 ## 6. Plan for the implementer (numbered)
 
@@ -149,15 +189,15 @@ Then remove the patch, the black-in-colours optimiser rule and the opaque-dark r
 3. Implementer: add the general per-visit deposit to `composeMaterials` behind a new `blackModel`-independent option (e.g. `deposit: { form: 'area' | 'start', d: number[] }`, one value or one per filament), applied to every component of every multi-component recipe, renormalised to P. Unit tests: single filament unchanged; d = 0 identical to G0; C50 M50 unchanged with a shared d.
 4. Implementer: add interface planes to the kernel (layer boundaries every P; loop boundaries every line width in face mode; line boundaries in top mode) with reflectance `R_layer`, `R_loop`, CRN finite-difference gradients like the current dose terms. Verify: R = 0 reproduces the current kernel bit for bit; lossless test (albedo 1, Rb 1) still returns 1.000.
 5. Researcher or implementer: run X1-X4 (section 3.1) as exploratory, one sim job each if long; report, decide nothing.
-6. Generator agent: build print L and print V with the checklist of `docs/bambu-studio-notes.md`; `check_3mf.py` OK, slice time and grams reported, G-code checked for sub-layer offsets and flows at each band.
-7. When plate v3-A photos exist: fit G0, G1, G1s, G1h, G2, G2h on it; select by CV; commit predictions for L, L-TK and V (section 5.3) before Maia prints or photographs them.
-8. Runner: collect the L, L-TK and V RAW photos, measure, fill the ledger the same day.
+6. Generator agent: build print L, print L-BG (with its wedge piece) and print V with the checklist of `docs/bambu-studio-notes.md`; `check_3mf.py` OK, slice time and grams reported, G-code checked for sub-layer offsets and flows at each band.
+7. When plate v3-A photos exist: fit G0, G1, G1s, G1h, G2, G2h on it; select by CV; commit predictions for L, L-TK, L-BG and V (section 5.3) before Maia prints or photographs them.
+8. Runner: collect the L, L-TK, L-BG and V RAW photos, measure, fill the ledger the same day.
 9. Score once with the accept rules of 5.4; run the shared-vs-per-head test and the coverage residual check; report as it comes out, with and without each band-aid.
 10. If accepted: remove the patch, the black-in-colours rule, the opaque-dark role and the `'physical'` dK/dC/hW/hC code; update `docs/goals.md` band-aid list.
 
 ## 7. Risks and open questions
 
-- **`d` and K's absorption trade off at one layer height.** Only the 1/P ladder (print L) breaks it; plate v3 alone (one P) cannot. If v3 has no 0.08 band, `d` on the fit set is weakly identified and the pre-registered predictions for L will be wide. Option: turn on the plate v3 0.08 band (`calibration-print-design.md` §4.5).
+- **`d` and K's absorption trade off at one layer height.** Only the 1/P ladder (print L) breaks it; plate v3 alone (one P) cannot. If v3 has no 0.08 band, `d` on the fit set is weakly identified and the pre-registered predictions for L will be wide. Lead decision (b) keeps v3 at one P, so the 1/P law of `d` is tested out of sample on L, which is a stronger test but gives wide predictions.
 - **The interface mechanism may not explain the asymmetry.** If G2 fits `R_loop` ≈ 0 and black-in-colour still fails, the remaining candidates are outside this plan (coverage, or something unknown). Then the patch stays and that is the finding.
 - **Interfaces in the kernel are a real change** (surface crossings inside the medium, gradients by finite differences). Cost: more steps per photon; check the browser fit time.
 - **Per-start vs per-area.** If `d` is a fixed volume per start, calibration on small nubs overstates it for large model areas. Column 10 tests this; real models have long islands.
@@ -165,7 +205,7 @@ Then remove the patch, the black-in-colours optimiser rule and the opaque-dark r
 - **Photometry at low levels** can mimic "black too dark". RAW only; if a scored photo is JPEG, say so.
 - **Lighting gradient along the band height** (the sub-layer test photo brightened toward the bottom). Every band needs paper or a reference at the same height; the cyan or W column is the in-photo control.
 - **Print time.** L at 0.08 mm with 5 heads can exceed an hour; cut order is in 5.1.
-- **Prusa data cannot inform M1 or M2** (other printer, no Bambu sub-layers), so the "fit on Prusa only" rule cannot cover these terms; this plan uses plate v3 as the fit set for them and new prints as tests. Maia should confirm that reading of the rule.
+- **Prusa data cannot inform M1 or M2** (other printer, no Bambu sub-layers), so the "fit on Prusa only" rule cannot cover these terms; this plan uses plate v3 as the fit set for them and new prints as tests (lead decision (a), section 4).
 
 ## 8. What I did not check
 
