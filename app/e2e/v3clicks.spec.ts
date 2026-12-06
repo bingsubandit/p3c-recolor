@@ -18,13 +18,19 @@ const checkPx = JSON.parse(
   readFileSync(join(FIX, 'synth_v3_checks.json'), 'utf8'),
 );
 
-async function openSlot(page: Page, view: 'F' | 'T', file: string) {
+async function openSlot(
+  page: Page,
+  view: 'F' | 'T',
+  file: string,
+  scheme = 'v1',
+) {
   await page.goto('/');
   await page
     .getByRole('button', { name: /Calibrate for my filaments/ })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByText(/Plate photos \(v3\)/).click();
+  await dlg.getByLabel('Click scheme').selectOption(scheme);
   const slot = dlg.getByTestId(`slot-A_${view}`);
   await slot
     .getByLabel(`Choose photo for A_${view}`)
@@ -153,4 +159,36 @@ test('alt-click places without snapping', async ({ page }) => {
   const c = truth.F.clicks[0].px;
   await clickPx(page, canvas, c.x + 3, c.y - 2, true);
   await expect(slot.getByRole('button', { name: 'Undo' })).toBeEnabled();
+});
+
+test('scheme v2 (T): two base corners and four pin tops fit; the back base corners snap as checks; the export says v2', async ({ page }) => {
+  const sc = JSON.parse(
+    readFileSync(join(FIX, 'synth_v3_scheme2.json'), 'utf8'),
+  ) as Record<string, { px: { x: number; y: number } }[]>;
+  const { slot, canvas } = await openSlot(page, 'T', 'synth_v3_T.jpg', 'v2');
+  await expect(
+    slot.getByText(/Corner 1 of 6: click base corner front-left/),
+  ).toBeVisible();
+  for (const p of sc.fit) await clickPx(page, canvas, p.px.x + 2, p.px.y - 2);
+  await expect(slot.getByText(/windows drawn/)).toBeVisible();
+  for (const p of sc.checks)
+    await clickPx(page, canvas, p.px.x + 2, p.px.y - 2);
+  const dl = page.waitForEvent('download');
+  await slot.getByRole('button', { name: 'Export clicks' }).click();
+  const file = JSON.parse(readFileSync((await (await dl).path())!, 'utf8'));
+  expect(file.scheme).toBe('v2');
+  expect(file.checks.map((c: { status: string }) => c.status)).toEqual([
+    'snapped',
+    'snapped',
+  ]);
+  console.log(
+    `v2 T: check errors ${JSON.stringify(file.quality.checkErrPx)}, fit rms ${file.camera.rmsPx.toFixed(2)}`,
+  );
+  // a v1 file is refused while v2 is selected
+  await slot.getByLabel('Import clicks for A_T').setInputFiles({
+    name: 'x.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...file, scheme: 'v1' })),
+  });
+  await expect(slot.getByText(/choose that scheme/)).toBeVisible();
 });

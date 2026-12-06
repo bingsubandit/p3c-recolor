@@ -300,6 +300,9 @@ it('measure', async () => {
     clicks: [number, number][];
     paper?: [number, number][];
     exclusions?: { id: string; reason: string; text?: string }[];
+    /** click scheme and the plate points the clicks belong to (clicks JSON); absent: clickTargets (scheme v1) */
+    scheme?: string;
+    worlds?: [number, number, number][];
   };
   // an entry is the old click record, or {clicksFile, file?}: a clicks JSON exported by the app's v3 photo marker
   // (lib/calibration/v3/clicks.ts: points, exclusions); `file` overrides the image path (the JSON holds the name)
@@ -334,7 +337,7 @@ it('measure', async () => {
       cache.set(e.file, dec);
     }
     const image = dec.image;
-    const targets = clickTargets(plan, e.view, e.piece);
+    const targets = e.worlds ?? clickTargets(plan, e.view, e.piece);
     const photo: V3Photo = {
       id: e.view,
       piece: e.piece,
