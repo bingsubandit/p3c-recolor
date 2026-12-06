@@ -13,11 +13,17 @@ import type {
   V3,
 } from './types';
 import type { Pt } from '../measure';
+import {
+  VGEOM,
+  blackVWindows,
+  planBlackV,
+  type BlackVPlan,
+} from '../blackV/plan';
 
 export const CLICKS_FORMAT = 'p3c-v3-clicks';
 
 export type WindowKind =
-  'skin' | 'wall' | 'roof' | 'top' | 'pin' | 'wedge' | 'tile' | 'paper';
+  'skin' | 'wall' | 'roof' | 'top' | 'pin' | 'wedge' | 'tile';
 
 export interface WindowQuad {
   id: string;
@@ -81,7 +87,9 @@ const T_LABELS = [
  * The six registered corners are all needed for a determined fit (fitCamera wants 6), so the checks are extra corners:
  * F: the two outer front corners of the base (on the side opposite the unit corners that carry the fit);
  * T: the back-outer corners of the first and last pin top (elevated, 126 mm apart; the fit's elevated points are
- * on the ridge, these are 4 mm behind it). The wedge piece has no spare corner defined yet: it returns none.
+ * on the ridge, these are 4 mm behind it; white pin on paper, so they do not snap, click them by hand with the loupe).
+ * Wedge C: the K half's back corners (where the K|W split meets the base outline, 120 mm apart; dark K against
+ * paper, they snap).
  */
 export function checkTargets(
   plan: PlateV3Plan,
@@ -89,8 +97,15 @@ export function checkTargets(
   piece: number,
 ): V3[] {
   const pc = plan.pieces[piece];
-  if (pc.kind === 'wedge') return [];
   const g = plan.geometry;
+  if (pc.kind === 'wedge') {
+    // the K half is the front half of the strip base: its back corners, where the K|W split meets the outline
+    const ys = (pc.base.y0 + pc.base.y1) / 2;
+    return [
+      [pc.base.x0, ys, g.sbase],
+      [pc.base.x1, ys, g.sbase],
+    ];
+  }
   if (view === 'F')
     return [
       [pc.base.x0, pc.base.y0, 1],
@@ -162,6 +177,10 @@ export function windowsDescriptor(
   name: string,
   json: WindowJson[],
   targets?: (s: Slot) => V3[] | undefined,
+  extra: {
+    labels?: (s: Slot) => string[];
+    checks?: (s: Slot) => V3[];
+  } = {},
 ): PlateDescriptor {
   const seen = new Map<string, Slot>();
   for (const w of json) {
@@ -176,8 +195,8 @@ export function windowsDescriptor(
     name,
     slots: [...seen.values()],
     targets: (s) => targets?.(s),
-    targetLabels: () => [],
-    checks: () => [],
+    targetLabels: (s) => extra.labels?.(s) ?? [],
+    checks: (s) => extra.checks?.(s) ?? [],
     windows: (s) =>
       json
         .filter(
@@ -186,6 +205,130 @@ export function windowsDescriptor(
             w.piece === s.piece &&
             (w.pieceId ?? String(w.piece)) === s.pieceId,
         )
+        .map((w) => ({
+          id: w.id,
+          kind: kindOf(w.feature),
+          corners3d: w.corners3dMm,
+        })),
+  };
+}
+
+// ---- print V -----------------------------------------------------------------------------------------------------
+
+/** Geometry of one print V piece used by its click corners. */
+function vGeom(plan: BlackVPlan, piece: number) {
+  const pc = plan.pieces[piece];
+  const u0 = plan.units[pc.units[0]];
+  const pins = pc.pins.map((i) => plan.pins[i]);
+  const K = pins.filter((p) => p.colour === 'K');
+  const Wp = pins.filter((p) => p.colour === 'W');
+  return { b: pc.base, yFront: u0.y0, yStrip: u0.yStrip, K, Wp };
+}
+
+/**
+ * Print V corners (rule: high-contrast physical corners, spread over the piece, not coplanar; the F photo is taken
+ * about 1 cm above the bed, so only silhouettes and front faces are visible).
+ * F: the four front corners of the K base (top z = 1 and bottom z = 0, y = base front) plus the top corners of the
+ * first K pin (left) and the last K pin (right), 3 mm behind the base front: dark pin against the background.
+ * T: the four outline corners of the base plus the back corners of the first W pin (right one) and the last W pin
+ * (left one), elevated at z = 11: white pin top against the black base behind it.
+ */
+export function vTargets(
+  plan: BlackVPlan,
+  view: 'F' | 'T',
+  piece: number,
+): V3[] {
+  const { b, yFront, K, Wp } = vGeom(plan, piece);
+  if (view === 'F') {
+    const k0 = K[0],
+      k1 = K[K.length - 1];
+    return [
+      [b.x0, b.y0, 0],
+      [b.x0, b.y0, 1],
+      [b.x1, b.y0, 0],
+      [b.x1, b.y0, 1],
+      [k0.x0, yFront, VGEOM.Z_TOP],
+      [k1.x0 + k1.w, yFront, VGEOM.Z_TOP],
+    ];
+  }
+  const yb = yFront + VGEOM.UD;
+  const w0 = Wp[0],
+    w1 = Wp[Wp.length - 1];
+  return [
+    [b.x0, b.y0, VGEOM.BASE_Z],
+    [b.x1, b.y0, VGEOM.BASE_Z],
+    [b.x1, b.y1, VGEOM.SBASE],
+    [b.x0, b.y1, VGEOM.SBASE],
+    [w0.x0 + w0.w, yb, VGEOM.Z_TOP],
+    [w1.x0, yb, VGEOM.Z_TOP],
+  ];
+}
+
+/**
+ * Print V check corners, not in the fit. F: the right top corner of the first K pin and the left top corner of the last
+ * K pin (the other corners of the same dark pins). T: the back corners of the K half of the strip base, where the K|W
+ * split meets the outline (dark K against paper, they snap), 97 or 73 mm apart.
+ */
+export function vChecks(
+  plan: BlackVPlan,
+  view: 'F' | 'T',
+  piece: number,
+): V3[] {
+  const { b, yFront, yStrip, K } = vGeom(plan, piece);
+  if (view === 'F') {
+    const k0 = K[0],
+      k1 = K[K.length - 1];
+    return [
+      [k0.x0 + k0.w, yFront, VGEOM.Z_TOP],
+      [k1.x0, yFront, VGEOM.Z_TOP],
+    ];
+  }
+  const ys = yStrip + VGEOM.SD / 2;
+  return [
+    [b.x0, ys, VGEOM.SBASE],
+    [b.x1, ys, VGEOM.SBASE],
+  ];
+}
+
+export function blackVDescriptor(
+  plan: BlackVPlan = planBlackV(),
+): PlateDescriptor {
+  const wins = blackVWindows(plan);
+  const slots: Slot[] = plan.pieces.flatMap((pc, i) =>
+    (['T', 'F'] as const).map((view) => ({
+      key: `${pc.id}_${view}`,
+      pieceId: pc.id,
+      piece: i,
+      view,
+    })),
+  );
+  return {
+    id: 'V',
+    name: 'Print V',
+    slots,
+    targets: (s) => vTargets(plan, s.view, s.piece),
+    targetLabels: (s) =>
+      s.view === 'F'
+        ? [
+            'base front-left corner, bottom (on the bed)',
+            'base front-left corner, top',
+            'base front-right corner, bottom (on the bed)',
+            'base front-right corner, top',
+            'first black pin: top-left corner (against the background)',
+            'last black pin: top-right corner (against the background)',
+          ]
+        : [
+            'base corner front-left',
+            'base corner front-right',
+            'base corner back-right',
+            'base corner back-left',
+            'first white pin: top back-right corner',
+            'last white pin: top back-left corner',
+          ],
+    checks: (s) => vChecks(plan, s.view, s.piece),
+    windows: (s) =>
+      wins
+        .filter((w) => w.photo === s.view && w.piece === s.piece)
         .map((w) => ({
           id: w.id,
           kind: kindOf(w.feature),
@@ -254,7 +397,6 @@ export interface ClicksFile {
     problems: string[];
   };
   exclusions: Exclusion[];
-  paper?: [number, number][];
 }
 
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -301,7 +443,6 @@ export function buildClicksFile(a: {
   checks: (MarkedPoint | undefined)[];
   camera: CameraModel | null;
   exclusions: Exclusion[];
-  paper?: Pt[];
 }): ClicksFile {
   const checkClicks = a.checkWorlds.flatMap((world, i) =>
     a.checks[i] ? [{ world, px: a.checks[i]!.pt }] : [],
@@ -359,7 +500,6 @@ export function buildClicksFile(a: {
       problems: prec ? prec.problems : ['camera not fitted yet'],
     },
     exclusions: a.exclusions,
-    ...(a.paper?.length ? { paper: a.paper.map(num) } : {}),
   };
 }
 
@@ -380,7 +520,6 @@ export function toMeasureEntry(f: ClicksFile, file?: string) {
     view: f.view,
     piece: f.piece,
     clicks: f.points.map((p) => p.px),
-    ...(f.paper ? { paper: f.paper } : {}),
     exclusions: f.exclusions,
   };
 }

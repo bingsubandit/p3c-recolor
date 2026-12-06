@@ -2,6 +2,7 @@
 // whose windows.json is loaded (print V). Each slot has its own file input, marker canvas and export.
 import { useMemo, useState } from 'react';
 import {
+  blackVDescriptor,
   platePrimeDescriptor,
   windowsDescriptor,
   type PlateDescriptor,
@@ -11,12 +12,14 @@ import { V3PhotoMarker } from './V3PhotoMarker';
 
 export function PlatePhotos() {
   const aPrime = useMemo(() => platePrimeDescriptor(cmykwPlan()), []);
+  const printV = useMemo(() => blackVDescriptor(), []);
   const [other, setOther] = useState<PlateDescriptor | null>(null);
-  const [which, setWhich] = useState<'A' | 'W'>('A');
+  const [which, setWhich] = useState<'A' | 'V' | 'W'>('A');
   const [msg, setMsg] = useState<string | null>(null);
   // the body is only built once opened: the dialog stays as light as before for the legacy flow
   const [open, setOpen] = useState(false);
-  const plate = which === 'A' || !other ? aPrime : other;
+  const plate =
+    which === 'A' ? aPrime : which === 'V' ? printV : (other ?? aPrime);
   const loadWindows = async (f: File | undefined) => {
     if (!f) return;
     try {
@@ -53,16 +56,17 @@ export function PlatePhotos() {
               <select
                 aria-label="Plate"
                 value={which}
-                onChange={(e) => setWhich(e.target.value as 'A' | 'W')}
+                onChange={(e) => setWhich(e.target.value as 'A' | 'V' | 'W')}
               >
                 <option value="A">Plate v3 A'</option>
+                <option value="V">Print V</option>
                 {other && (
                   <option value="W">{other.name} (windows file)</option>
                 )}
               </select>
             </label>
             <label>
-              Load windows.json (print V){' '}
+              Load another windows.json{' '}
               <input
                 type="file"
                 accept=".json,application/json"

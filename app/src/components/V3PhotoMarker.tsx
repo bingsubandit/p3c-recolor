@@ -34,7 +34,6 @@ export const KIND_COLOUR: Record<WindowKind, string> = {
   pin: '#ff375f',
   wedge: '#64d2ff',
   tile: '#ffd60a',
-  paper: '#ffffff',
 };
 
 interface Loaded {
@@ -134,8 +133,6 @@ export function V3PhotoMarker({
   const [selWin, setSelWin] = useState('');
   const [reason, setReason] = useState<ExclusionReason>('glare');
   const [text, setText] = useState('');
-  const [paper, setPaper] = useState<Pt[]>([]);
-  const [placingPaper, setPlacingPaper] = useState(false);
   const [loupe, setLoupe] = useState<{
     at: Pt;
     snapped?: Pt;
@@ -187,21 +184,6 @@ export function V3PhotoMarker({
         : [],
     [camera, windows],
   );
-  const paperCells = useMemo(() => {
-    if (paper.length < 4) return [];
-    const [tl, tr, br, bl] = paper;
-    const L = (a: Pt, b: Pt, t: number) => ({
-      x: a.x + (b.x - a.x) * t,
-      y: a.y + (b.y - a.y) * t,
-    });
-    const n = 8;
-    return Array.from({ length: n }, (_, i) => [
-      L(tl, tr, i / n),
-      L(tl, tr, (i + 1) / n),
-      L(bl, br, (i + 1) / n),
-      L(bl, br, i / n),
-    ]);
-  }, [paper]);
   const nextIdx = (() => {
     for (let i = 0; i < nAll; i++) if (!pts[i]) return i;
     return -1;
@@ -248,11 +230,6 @@ export function V3PhotoMarker({
         ctx.restore();
       }
     }
-    ctx.strokeStyle = KIND_COLOUR.paper;
-    paperCells.forEach((q) => {
-      poly(q);
-      ctx.stroke();
-    });
     pts.forEach((p, i) => {
       if (!p) return;
       const isCheck = i >= nFit;
@@ -281,7 +258,7 @@ export function V3PhotoMarker({
         p.pt.y - r,
       );
     });
-  }, [photo, quads, pts, exclusions, selWin, paperCells, camera]);
+  }, [photo, quads, pts, exclusions, selWin, camera]);
   function checkErrAt(k: number): number | null {
     const e = prec?.checkErr;
     if (!e) return null;
@@ -326,12 +303,6 @@ export function V3PhotoMarker({
     const p = toImage(e);
     const c = cvs.current!;
     const reach = 14 * (c.width / c.getBoundingClientRect().width);
-    if (placingPaper) {
-      const np = [...paper, p];
-      setPaper(np);
-      if (np.length >= 4) setPlacingPaper(false);
-      return;
-    }
     let best = -1,
       bd = Infinity;
     pts.forEach((q, i) => {
@@ -362,7 +333,7 @@ export function V3PhotoMarker({
       loupeFor(e, p);
       return;
     }
-    if (nextIdx >= 0 || placingPaper) loupeFor(e, p);
+    if (nextIdx >= 0) loupeFor(e, p);
     else setLoupe(null);
   };
   const onUp = (e: React.PointerEvent) => {
@@ -398,7 +369,6 @@ export function V3PhotoMarker({
       setPts([]);
       setHistory([]);
       setExclusions([]);
-      setPaper([]);
     } catch (e) {
       setErr(`Failed: ${(e as Error).message ?? String(e)}`);
     }
@@ -422,7 +392,6 @@ export function V3PhotoMarker({
       checks: pts.slice(nFit),
       camera,
       exclusions,
-      paper,
     });
     const blob = new Blob([JSON.stringify(file, null, 2)], {
       type: 'application/json',
@@ -460,7 +429,6 @@ export function V3PhotoMarker({
         ...j.checks.map(mk),
       ]);
       setExclusions(j.exclusions);
-      setPaper((j.paper ?? []).map(([x, y]) => ({ x, y })));
       setMsg(
         `Imported ${j.points.length} points and ${j.exclusions.length} exclusions.`,
       );
@@ -532,16 +500,6 @@ export function V3PhotoMarker({
             </label>
             <button
               className="ghost small"
-              disabled={!photo}
-              onClick={() => {
-                setPaper([]);
-                setPlacingPaper(true);
-              }}
-            >
-              {paper.length ? 'Re-place paper strip' : 'Place paper strip'}
-            </button>
-            <button
-              className="ghost small"
               disabled={!photo || !camera}
               onClick={exportClicks}
             >
@@ -585,11 +543,7 @@ export function V3PhotoMarker({
           )}
           {photo ? (
             <>
-              <p className="note">
-                {placingPaper
-                  ? `Paper strip: click its ${['top-left', 'top-right', 'bottom-right', 'bottom-left'][paper.length]} corner (edges top-left to top-right run along the piece).`
-                  : hint}
-              </p>
+              <p className="note">{hint}</p>
               <Schematic
                 view={slot.view}
                 worlds={[...(targets ?? []), ...checkWorlds]}

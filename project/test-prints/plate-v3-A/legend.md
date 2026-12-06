@@ -58,6 +58,6 @@ and are not used in the fit; their reprojection error is the click precision (ru
 | A or B, T    | (first pin x0, unit front y + 8, 13) and (last pin x1, same y, 13): back-outer corners of the first and last pin top | 126 mm apart, elevated, 4 mm behind the ridge points of the fit     |
 | C (wedge), T | none defined yet                                                                                                     | no spare corner chosen; only the fit RMS applies                    |
 
-For A and B the numbers are A (64.4, 8, 1), (191.6, 8, 1) for F and (65, 22, 13), (191, 22, 13) for T. The app exports one
+The A and B T checks do not snap: on APC_0011 (piece A and B, 4 trials each) `fitCorner` returned no corner for all of them (white pin top against white paper, soft edges; the line fit is not clean, RMS 6 to 9 px), so they are clicked by hand with the loupe and stay marked "unsnapped". All four base corners are fit corners in the frozen scheme, so no snappable base corner is left to hold out; changing the fit set would break the frozen clicks. For A and B the numbers are A (64.4, 8, 1), (191.6, 8, 1) for F and (65, 22, 13), (191, 22, 13) for T. The app exports one
 clicks JSON per slot (`A_T.clicks.json`, ...): image sha256, raw and snapped points, checks with errors, camera, exclusions
 with reasons, app version. `app/sims/plate_a_measure.sim.ts` takes `{"clicksFile": path, "file": image}` entries in CLICKS.

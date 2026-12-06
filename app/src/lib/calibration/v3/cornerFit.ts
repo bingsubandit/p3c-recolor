@@ -20,6 +20,8 @@ export interface CornerFitOptions {
   exclude?: number;
   /** Largest allowed move from the click, px. */
   maxMove?: number;
+  /** Largest RMS of the crossings about their lines, px: a worse fit is not a clean corner (default 1.5). */
+  maxRms?: number;
 }
 
 export interface CornerFit {
@@ -235,11 +237,13 @@ export function fitCorner(
   const move = Math.hypot(point.x - click.x, point.y - click.y);
   if (!Number.isFinite(move) || move > maxMove) return null;
   const n = V.n + H.n;
+  const rms = Math.sqrt((V.rms ** 2 * V.n + H.rms ** 2 * H.n) / n);
+  if (rms > (opts.maxRms ?? 1.5)) return null;
   return {
     point,
     move,
     nVertical: V.n,
     nHorizontal: H.n,
-    rms: Math.sqrt((V.rms ** 2 * V.n + H.rms ** 2 * H.n) / n),
+    rms,
   };
 }
