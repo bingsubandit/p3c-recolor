@@ -36,7 +36,9 @@ def load():
 
 def score(rows, td, cfg):
     o, h, D, k = cfg
-    return median([de00(r["lab"], B.imagemap(r["parts"], td, o, h, D, k)) for r in rows])
+    return median(
+        [de00(r["lab"], B.imagemap(r["parts"], td, o, h, D, k)) for r in rows]
+    )
 
 
 def best(rows, td):
@@ -53,12 +55,18 @@ def main():
     errs, seen = [], set()
     for f in range(4):
         train = [r for r in rows if all(fold_of[h] != f for h, _ in r["parts"])]
-        test = [r for j, r in enumerate(rows) if j not in seen and any(fold_of[h] == f for h, _ in r["parts"])]
+        test = [
+            r
+            for j, r in enumerate(rows)
+            if j not in seen and any(fold_of[h] == f for h, _ in r["parts"])
+        ]
         seen |= {j for j, r in enumerate(rows) if r in test}
         c = best(train, td)
         e = [de00(r["lab"], B.imagemap(r["parts"], td, *c[:1], *c[1:])) for r in test]
         errs += e
-        print(f"fold {f}: train n={len(train)} choice {c}; held-out n={len(test)} median {median(e):.2f}")
+        print(
+            f"fold {f}: train n={len(train)} choice {c}; held-out n={len(test)} median {median(e):.2f}"
+        )
     print(f"CV (by filament) median over {len(errs)} mixes: {median(errs):.2f}")
     c = best(rows, td)
     e = [de00(r["lab"], B.imagemap(r["parts"], td, *c)) for r in rows]
