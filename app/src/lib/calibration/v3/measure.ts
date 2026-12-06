@@ -5,11 +5,13 @@ import { layoutBoxes } from './layout';
 import { adjacentPins, pinPlace, piecePins, type PinColour } from './pins';
 import { paperNormalise, readPaperStrip, type PaperAnchor } from './paper';
 import { qualityV3 } from './quality';
-import { quadPixels, statOf } from './sample';
+import { glareStats, quadPixels, statOf } from './sample';
 import type {
   FeatureBox,
   FeatureKind,
+  CameraModel,
   MeasuredV3,
+  V3,
   PhotoId,
   PlateV3Plan,
   RawReading,
@@ -19,6 +21,105 @@ import type { RGB } from '../../color';
 
 /** Number of clicks the scheme asks for, per photo of one piece (clickTargets). */
 export const CLICKS_REQUIRED: Record<'F' | 'T', number> = { F: 6, T: 6 };
+
+/** Step in px of the finite-difference gradient of a window's reading. */
+const GEOM_STEP = 2;
+const GEOM_DRAWS = 12;
+
+/** Small deterministic generator for the placement draws. */
+function lcg(seed: number): () => number {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+    return (a + 0.5) / 4294967296;
+  };
+}
+
+/**
+ * Where each window lands, as a standard deviation in px (x, y): the clicks are perturbed by their noise
+ * (ClickPoint.sigma, default 1 px), the camera is refitted, and the window centres are projected again (a Monte
+ * Carlo over the clicks). A square-on front view amplifies click noise about threefold.
+ */
+export function placementSigma(
+  photo: V3Photo,
+  camera: CameraModel,
+  features: (FeatureBox & { id: string })[],
+  model?: 'pinhole' | 'dlt',
+): Map<string, { x: number; y: number }> {
+  const rand = lcg(photo.clicks.length * 7919 + Math.round(camera.P[0] * 1e3));
+  const gauss = () =>
+    Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+  const centre = (cam: CameraModel, f: FeatureBox) => {
+    const q = projectQuad(cam, f.corners3d);
+    return {
+      x: q.reduce((s, p) => s + p.x, 0) / 4,
+      y: q.reduce((s, p) => s + p.y, 0) / 4,
+    };
+  };
+  const nominal = features.map((f) => centre(camera, f));
+  const sums = features.map(() => ({ x: 0, y: 0 }));
+  let used = 0;
+  for (let d = 0; d < GEOM_DRAWS; d++) {
+    const pts = photo.clicks.map((c) => ({
+      ...c,
+      px: {
+        x: c.px.x + gauss() * (c.sigma ?? 1),
+        y: c.px.y + gauss() * (c.sigma ?? 1),
+      },
+    }));
+    let cam: CameraModel;
+    try {
+      cam = fitCamera(
+        pts,
+        model === 'dlt'
+          ? undefined
+          : {
+              principal: {
+                x: photo.image.width / 2,
+                y: photo.image.height / 2,
+              },
+            },
+      );
+    } catch {
+      continue;
+    }
+    features.forEach((f, i) => {
+      const c = centre(cam, f);
+      sums[i].x += (c.x - nominal[i].x) ** 2;
+      sums[i].y += (c.y - nominal[i].y) ** 2;
+    });
+    used++;
+  }
+  const out = new Map<string, { x: number; y: number }>();
+  if (!used) return out;
+  features.forEach((f, i) =>
+    out.set(f.id, {
+      x: Math.sqrt(sums[i].x / used),
+      y: Math.sqrt(sums[i].y / used),
+    }),
+  );
+  return out;
+}
+
+/** The pin window with its x extent cut to the central 50% of the pin's face width. */
+export function centralQuad(
+  plan: PlateV3Plan,
+  f: FeatureBox,
+): [V3, V3, V3, V3] {
+  const k = f.unit ?? 0;
+  const pp = pinPlace(plan, k);
+  const xc = pp.x0 + pp.w / 2;
+  const lo = xc - pp.w / 4,
+    hi = xc + pp.w / 4;
+  const c = f.corners3d;
+  // corners 0 and 3 are on the left edge, 1 and 2 on the right (all box builders in layout.ts)
+  return [
+    [lo, c[0][1], c[0][2]],
+    [hi, c[1][1], c[1][2]],
+    [hi, c[2][1], c[2][2]],
+    [lo, c[3][1], c[3][2]],
+  ];
+}
 
 /**
  * Measure one v3 photo of one piece (photo.piece): fit the camera from the clicks, project the boxes of that
@@ -55,17 +156,45 @@ export function measureV3(
     camera,
     photo.piece,
   );
+  const place = placementSigma(photo, camera, features, opts.camera);
   const readings: RawReading[] = features.map((f) => {
-    const px = quadPixels(photo.image, projectQuad(camera, f.corners3d));
+    const quad = projectQuad(camera, f.corners3d);
+    const px = quadPixels(photo.image, quad, true);
     const s = statOf(px, f.stat, photo.raw);
-    return {
+    const r: RawReading = {
       id: f.id,
       lin: s.lin,
       n: s.n,
       clipFrac: s.clipFrac,
       crushFrac: s.crushFrac,
       spread: s.spread,
+      glare: glareStats(px, quad, photo.raw),
     };
+    const ps = place.get(f.id);
+    if (ps && s.n) {
+      const lum = (q: { x: number; y: number }[]) => {
+        const st = statOf(quadPixels(photo.image, q), f.stat, photo.raw);
+        return (st.lin[0] + st.lin[1] + st.lin[2]) / 3;
+      };
+      const sh = (dx: number, dy: number) =>
+        quad.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      const d = GEOM_STEP;
+      const gx = (lum(sh(d, 0)) - lum(sh(-d, 0))) / (2 * d);
+      const gy = (lum(sh(0, d)) - lum(sh(0, -d))) / (2 * d);
+      const l0 = (s.lin[0] + s.lin[1] + s.lin[2]) / 3;
+      r.geom = Math.hypot(gx * ps.x, gy * ps.y) / Math.max(1e-6, l0);
+    }
+    // pins: the central 50% of the face width (the light field is fitted on these, away from the neighbours)
+    if (f.feature.startsWith('pin')) {
+      const c = centralQuad(plan, f);
+      const cs = statOf(
+        quadPixels(photo.image, projectQuad(camera, c)),
+        f.stat,
+        photo.raw,
+      );
+      r.central = { lin: cs.lin, n: cs.n, clipFrac: cs.clipFrac };
+    }
+    return r;
   });
   const issues = qualityV3(plan, photo, camera, features, readings);
   const measured: MeasuredV3 = {

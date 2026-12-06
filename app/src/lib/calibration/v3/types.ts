@@ -21,7 +21,9 @@ export type FeatureKind =
   | 'pinRoofT'
   | 'pinTop'
   | 'wedgeK'
-  | 'wedgeW';
+  | 'wedgeW'
+  /** A window on the black base in front of the units (T, row pieces): a K sample for the K field. */
+  | 'base';
 
 /** F = front, T = overhead, B = optional backlit. */
 export type PhotoId = 'F' | 'T' | 'B';
@@ -157,6 +159,8 @@ export interface CameraModel {
 export interface ClickPoint {
   px: Pt;
   world: V3;
+  /** Noise of the click in px: about 0.3 for a snapped corner, 1 to 2 for a hand click (clicks.ts statuses). Default 1. */
+  sigma?: number;
 }
 
 export interface V3Photo {
@@ -187,6 +191,24 @@ export interface RawReading {
   crushFrac: number;
   /** Robust spread of the sampled pixels, for sigma. */
   spread: number;
+  /** Glare statistics of the window's pixels (lightfield.ts, uncertainty.ts). */
+  glare?: GlareStats;
+  /** Pin features: the reading of the central 50% of the pin's face width (the field fit uses these). */
+  central?: { lin: RGB; n: number; clipFrac: number };
+  /** Relative sigma of the reading from where the window lands: click noise through the camera fit times the local gradient. */
+  geom?: number;
+}
+
+/** What the pixels of a window say about glare. */
+export interface GlareStats {
+  /** p90 / p30 of the linear luminance (1 = no tail). */
+  tail: number;
+  /** p90 - p30 of the linear luminance (mean of the channels), minus the spread that pixel noise alone gives (1.81 x the lower-half sd). */
+  excess: number;
+  /** Periodic stripes across the bead direction: relative amplitude x autocorrelation peak, 0 to 1. */
+  stripe: number;
+  /** Shift of the bright tail toward the neutral chromaticity (0 = none, 1 = fully neutral), coloured windows only. */
+  chroma: number;
 }
 
 export interface MeasuredV3 {
@@ -199,6 +221,19 @@ export interface MeasuredV3 {
   raw?: boolean;
   /** Set when the readings were divided by the paper beside the piece (paper.ts); the pin pair is then not used. */
   normalisation?: PaperNormalisation;
+  /**
+   * Set by the robust pipeline (robust.ts): per window, the propagated dE00 uncertainty and its verdict. The
+   * observation builder adds sigma in quadrature to the observation sigma and drops excluded windows.
+   */
+  uncertainty?: Record<string, WindowUncertainty>;
+}
+
+/** Propagated uncertainty of one window (uncertainty.ts). */
+export interface WindowUncertainty {
+  /** dE00 (one standard deviation of the signed dE00 of the window's normalised colour). */
+  sigma: number;
+  /** 'full': sigma <= 1.0; 'weighted': 1.0 to 2.5; 'excluded': above 2.5. */
+  status: 'full' | 'weighted' | 'excluded';
 }
 
 export interface ObsReference {

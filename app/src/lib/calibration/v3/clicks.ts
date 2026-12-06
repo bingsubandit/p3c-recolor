@@ -407,6 +407,22 @@ export async function sha256Hex(data: ArrayBuffer): Promise<string> {
 }
 
 /** Principal point of the pinhole fit: the image centre, as in measureV3. */
+/** Click noise in px by how the point was placed: a snapped corner about 0.3, an unsnapped or hand click about 1.5. */
+export const clickSigma = (status: PointStatus): number =>
+  status === 'snapped' ? 0.3 : 1.5;
+
+/** The marked points as clicks with their sigma (for the camera-fit chi-square and the placement sigma). */
+export function clicksOf(
+  worlds: V3[],
+  pts: (MarkedPoint | undefined)[],
+): ClickPoint[] {
+  return worlds.flatMap((world, i) =>
+    pts[i]
+      ? [{ world, px: pts[i]!.pt, sigma: clickSigma(pts[i]!.status) }]
+      : [],
+  );
+}
+
 export const principalOf = (w: number, h: number): Pt => ({
   x: w / 2,
   y: h / 2,
@@ -444,10 +460,10 @@ export function buildClicksFile(a: {
   camera: CameraModel | null;
   exclusions: Exclusion[];
 }): ClicksFile {
-  const checkClicks = a.checkWorlds.flatMap((world, i) =>
-    a.checks[i] ? [{ world, px: a.checks[i]!.pt }] : [],
-  );
-  const prec = a.camera ? cameraPrecision(a.camera, checkClicks) : null;
+  const checkClicks = clicksOf(a.checkWorlds, a.checks);
+  const prec = a.camera
+    ? cameraPrecision(a.camera, checkClicks, clicksOf(a.targets, a.points))
+    : null;
   const err = a.camera ? checkErrors(a.camera, checkClicks) : [];
   let k = 0;
   const num = (p: Pt): [number, number] => [+p.x.toFixed(3), +p.y.toFixed(3)];
@@ -520,6 +536,7 @@ export function toMeasureEntry(f: ClicksFile, file?: string) {
     view: f.view,
     piece: f.piece,
     clicks: f.points.map((p) => p.px),
+    sigmas: f.points.map((p) => clickSigma(p.status)),
     exclusions: f.exclusions,
   };
 }

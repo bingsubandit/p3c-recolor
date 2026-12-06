@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickTargets, layoutBoxes } from './layout';
+import { BASE_CELLS, clickTargets, layoutBoxes } from './layout';
 import { cmykwPlan } from './synth';
 import { wedgeBoxes, wedgeId } from './wedge';
 
@@ -46,12 +46,17 @@ describe('wedge boxes', () => {
 describe('layout', () => {
   it('has 4 F boxes per unit and 3 per pin, and the T boxes (2 per unit, 2 per pin, the wedge)', () => {
     expect(layoutBoxes(plan, 'F')).toHaveLength(16 * 4 + 18 * 3);
-    expect(layoutBoxes(plan, 'T')).toHaveLength(16 * 2 + 18 * 2 + 40);
+    // plus BASE_CELLS black-base windows on each row piece
+    expect(layoutBoxes(plan, 'T')).toHaveLength(
+      16 * 2 + 18 * 2 + 40 + 2 * BASE_CELLS,
+    );
   });
   it('splits the boxes by piece: the wedge boxes only on the strip piece', () => {
     expect(layoutBoxes(plan, 'F', undefined, 0)).toHaveLength(8 * 4 + 9 * 3);
     expect(layoutBoxes(plan, 'F', undefined, 2)).toHaveLength(0);
-    expect(layoutBoxes(plan, 'T', undefined, 1)).toHaveLength(8 * 2 + 9 * 2);
+    expect(layoutBoxes(plan, 'T', undefined, 1)).toHaveLength(
+      8 * 2 + 9 * 2 + BASE_CELLS,
+    );
     expect(layoutBoxes(plan, 'T', undefined, 2)).toHaveLength(40);
     for (const b of layoutBoxes(plan, 'F', undefined, 1))
       expect(b.piece).toBe(1);

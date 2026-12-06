@@ -48,6 +48,10 @@ const vert = (x0: number, x1: number, y: number, z0: number, z1: number) =>
 const flat = (x0: number, x1: number, y0: number, y1: number, z: number) =>
   quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
 
+/** Cells of the black-base strip in front of a row piece (T), and its distance range from the unit fronts, mm. */
+export const BASE_CELLS = 5;
+export const BASE_Y = [1.5, 4.5] as const;
+
 /** Middle 40 % of the roof slope. */
 export const ROOF_MID = [0.3, 0.7] as const;
 /** The top box: y offset range from the unit front, mm. */
@@ -263,6 +267,29 @@ function topBoxes(plan: PlateV3Plan, piece: number): FeatureBox[] {
       unit: k,
       photo: 'T',
       corners3d: roofQuad(x0, x1, y, g.zRF),
+      stat: 'p30',
+    });
+  }
+  // the black base in front of the units: K samples for the K field (no unit or pin refers to them)
+  const pins = piecePins(plan, piece);
+  const p0 = pinPlace(plan, pins[0]),
+    p1 = pinPlace(plan, pins[pins.length - 1]);
+  const xa = p0.x0 + p0.w / 2,
+    xb = p1.x0 + p1.w / 2;
+  const yF = plan.units[pc.units[0]].y0;
+  for (let c = 0; c < BASE_CELLS; c++) {
+    const w = (xb - xa) / BASE_CELLS;
+    out.push({
+      feature: 'base',
+      unit: piece * BASE_CELLS + c,
+      photo: 'T',
+      corners3d: flat(
+        xa + c * w + 0.5,
+        xa + (c + 1) * w - 0.5,
+        yF - BASE_Y[1],
+        yF - BASE_Y[0],
+        BASE_Z,
+      ),
       stat: 'p30',
     });
   }

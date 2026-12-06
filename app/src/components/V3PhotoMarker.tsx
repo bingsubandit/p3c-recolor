@@ -10,6 +10,8 @@ import {
   buildClicksFile,
   fitSlot,
   parseClicksFile,
+  clickSigma,
+  clicksOf,
   sha256Hex,
   type ExclusionReason,
   type Exclusion,
@@ -165,13 +167,28 @@ export function V3PhotoMarker({
   const checkClicks: ClickPoint[] = useMemo(
     () =>
       checkWorlds.flatMap((world, i) =>
-        pts[nFit + i] ? [{ world, px: pts[nFit + i]!.pt }] : [],
+        pts[nFit + i]
+          ? [
+              {
+                world,
+                px: pts[nFit + i]!.pt,
+                sigma: clickSigma(pts[nFit + i]!.status),
+              },
+            ]
+          : [],
       ),
     [checkWorlds, pts, nFit],
   );
   const prec = useMemo(
-    () => (camera ? cameraPrecision(camera, checkClicks) : null),
-    [camera, checkClicks],
+    () =>
+      camera
+        ? cameraPrecision(
+            camera,
+            checkClicks,
+            targets ? clicksOf(targets, pts.slice(0, nFit)) : undefined,
+          )
+        : null,
+    [camera, checkClicks, targets, pts, nFit],
   );
   const windows = useMemo(
     () => (camera ? plate.windows(slot, camera) : []),

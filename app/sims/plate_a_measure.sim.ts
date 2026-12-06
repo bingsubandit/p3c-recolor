@@ -298,6 +298,8 @@ it('measure', async () => {
     view: 'F' | 'T';
     piece: number;
     clicks: [number, number][];
+    /** click noise per point, px (clicks.ts clickSigma) */
+    sigmas?: number[];
     paper?: [number, number][];
     exclusions?: { id: string; reason: string; text?: string }[];
   };
@@ -343,6 +345,7 @@ it('measure', async () => {
       clicks: e.clicks.map((c, i) => ({
         px: { x: c[0], y: c[1] },
         world: targets[i],
+        sigma: e.sigmas?.[i],
       })),
     };
     // measureV3's body (v3/measure.ts), with the principal point either the image centre (the app's default) or the
