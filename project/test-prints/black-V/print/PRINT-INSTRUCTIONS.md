@@ -57,15 +57,15 @@ The app copes with ordinary careful photos: it measures the lighting from the wh
 - **`FLAT`**: one photo of blank flat paper, same camera, settings and light, as a decoder check only. It is not a gate.
 - **Poorer-light set**: after the normal V1 views, one extra set of the V1 views in deliberately poorer light (a window to the side, or the lamp moved somewhere worse), for the agreement test.
 
-| File name   | Piece | Photo                                            |
-| ----------- | ----- | ------------------------------------------------ |
-| `FLAT`      | none  | blank flat paper (decoder check only)            |
-| `V1_T`      | V1    | overhead, 3 frames (`V1_T_2`, `V1_T_3`)          |
-| `V1_F`      | V1    | front, 3 frames                                  |
-| `V1_T_poor` | V1    | overhead in poorer light, 3 frames               |
-| `V1_F_poor` | V1    | front in poorer light, 3 frames                  |
-| `V2_T`      | V2    | overhead, 3 frames (held back, see Order)        |
-| `V2_F`      | V2    | front, 3 frames (held back, see Order)           |
+| File name   | Piece | Photo                                     |
+| ----------- | ----- | ----------------------------------------- |
+| `FLAT`      | none  | blank flat paper (decoder check only)     |
+| `V1_T`      | V1    | overhead, 3 frames (`V1_T_2`, `V1_T_3`)   |
+| `V1_F`      | V1    | front, 3 frames                           |
+| `V1_T_poor` | V1    | overhead in poorer light, 3 frames        |
+| `V1_F_poor` | V1    | front in poorer light, 3 frames           |
+| `V2_T`      | V2    | overhead, 3 frames (held back, see Order) |
+| `V2_F`      | V2    | front, 3 frames (held back, see Order)    |
 
 ## Order: V1 is measured before V2 predictions are committed
 
