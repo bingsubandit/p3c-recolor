@@ -50,6 +50,8 @@ interface Photo {
   /** optional white paper patch (fallback normalization) */
   paper?: Pt;
   rows: RowMarks[];
+  /** decode warnings the user must see (a required DNG correction this page cannot apply) */
+  warnings?: string[];
 }
 type Pick = { row: number; kind: 'first' | 'last' } | 'paper';
 type Marker = 'paper' | { row: number; i: number };
@@ -81,7 +83,7 @@ export async function loadShot(file: File, rows: number): Promise<Photo> {
 
 /** RAW path: a DNG is decoded to linear floats (no sRGB curve downstream); the canvas shows an sRGB copy. */
 export async function loadDngShot(file: File, rows: number): Promise<Photo> {
-  const { image } = await readDngFile(file, MAX_PX);
+  const { image, warnings } = await readDngFile(file, MAX_PX);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
@@ -94,6 +96,7 @@ export async function loadDngShot(file: File, rows: number): Promise<Photo> {
     image,
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),
+    warnings,
   };
 }
 
@@ -421,6 +424,11 @@ export function PhotoMarker({
         }}
       />
       {err && <p className="note bad">{err}</p>}
+      {photo?.warnings?.map((w) => (
+        <p key={w} className="note bad" role="alert">
+          {w}
+        </p>
+      ))}
       {photo ? (
         <>
           <p className="note">{hint}</p>

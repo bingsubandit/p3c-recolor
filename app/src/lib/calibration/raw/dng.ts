@@ -17,8 +17,17 @@
 //
 // DELIBERATELY IGNORED (the point of RAW is linear light): BaselineExposure, BaselineExposureOffset,
 // tone curves (ProfileToneCurve, ToneCurve), ProfileGainTableMap / Smart-HDR gain maps,
-// ForwardMatrix, ProfileHueSatMap, DefaultCrop / ActiveArea (the whole sensor image is kept),
-// NoiseProfile and opcode lists. Orientation is returned, not applied (raw/orient.ts, raw/file.ts). The result carries the list of tags used.
+// ForwardMatrix, ProfileHueSatMap and NoiseProfile. Orientation is returned, not applied
+// (raw/orient.ts, raw/file.ts). The result carries the list of tags used.
+//
+// GEOMETRY AND LENS CORRECTION (these are measurement, not look): the image is cropped to ActiveArea, then to
+// DefaultCrop (origin relative to ActiveArea), so the principal point is the image centre and the zero padding
+// some phones write at the sensor edge is gone. OpcodeList1/2/3 are read; FixVignetteRadial (3) and GainMap (9)
+// are applied per sample (DNG 1.6, chapter 7): list 1 coordinates are those of the full raw image, lists 2 and 3
+// are relative to the ActiveArea origin and normalised to the ActiveArea size. Phone DNGs carry the lens
+// vignetting only in this opcode (about 4x light falloff at the corners, 1.66x at r = 0.5); skipping it was a
+// bug (docs/bambu-studio-notes.md, "Our own mistakes"). Any other opcode with the "required" flag (bit 0 clear)
+// is not applied and puts a warning in `warnings` that the UI shows.
 import { DngError } from './errors';
 import { decodeLosslessJpeg } from './losslessJpeg';
 import { Tiff, type Ifd } from './tiff';
@@ -42,6 +51,12 @@ export interface DngResult {
   tagsUsed: string[];
   /** colour and tone tags present but deliberately not applied */
   tagsIgnored: string[];
+  /** the rectangle of the sensor image that `image` shows (ActiveArea, then DefaultCrop), in raw px */
+  crop: { x: number; y: number; width: number; height: number };
+  /** opcodes applied, e.g. 'OpcodeList3:FixVignetteRadial' */
+  opcodesApplied: string[];
+  /** problems the user must see: a required opcode this decoder cannot apply (the light would be uneven) */
+  warnings: string[];
 }
 export interface DngOptions {
   /** longest side of the output in px (default 2400) */
@@ -90,13 +105,11 @@ const IGNORABLE: Record<string, number> = {
   ForwardMatrix1: 50964,
   ForwardMatrix2: 50965,
   ProfileHueSatMapData1: 50938,
-  DefaultCropOrigin: 50719,
-  DefaultCropSize: 50720,
-  ActiveArea: 50829,
-  OpcodeList1: 51008,
-  OpcodeList2: 51009,
-  OpcodeList3: 51022,
 };
+const ACTIVE_AREA = 50829;
+const CROP_ORIGIN = 50719;
+const CROP_SIZE = 50720;
+const OPCODE_LISTS = [51008, 51009, 51022] as const;
 
 type M3 = [
   number,
@@ -263,6 +276,128 @@ function colourMatrix(
   };
 }
 
+// ---------------------------------------------------------------- opcode lists (DNG 1.6, chapter 7)
+
+/** per-sample multiplicative correction at active-area pixel (x, y), plane c; 1 outside its area */
+type GainFn = (x: number, y: number, c: number) => number;
+interface Opcode {
+  id: number;
+  flags: number;
+  params: DataView;
+}
+const OPCODE_NAMES: Record<number, string> = {
+  1: 'WarpRectilinear',
+  2: 'WarpFisheye',
+  3: 'FixVignetteRadial',
+  4: 'FixBadPixelsConstant',
+  5: 'FixBadPixelsList',
+  6: 'TrimBounds',
+  7: 'MapTable',
+  8: 'MapPolynomial',
+  9: 'GainMap',
+  10: 'DeltaPerRow',
+  11: 'DeltaPerColumn',
+  12: 'ScalePerRow',
+  13: 'ScalePerColumn',
+};
+
+/** Opcode lists are big-endian whatever the TIFF byte order: count, then id, version, flags, byte count, params. */
+function parseOpcodes(bytes: number[]): Opcode[] {
+  if (bytes.length < 4) return [];
+  const u8 = Uint8Array.from(bytes);
+  const dv = new DataView(u8.buffer);
+  const n = dv.getUint32(0, false);
+  const out: Opcode[] = [];
+  let o = 4;
+  for (let i = 0; i < n; i++) {
+    if (o + 16 > u8.length) throw new DngError('corrupt', 'opcode list');
+    const len = dv.getUint32(o + 12, false);
+    if (o + 16 + len > u8.length) throw new DngError('corrupt', 'opcode list');
+    out.push({
+      id: dv.getUint32(o, false),
+      flags: dv.getUint32(o + 8, false),
+      params: new DataView(u8.buffer, o + 16, len),
+    });
+    o += 16 + len;
+  }
+  return out;
+}
+
+/** FixVignetteRadial: g = 1 + k0 r^2 + k1 r^4 + ... + k4 r^10, r = distance from the centre over the distance from the centre to the farthest corner. */
+function vignetteGain(p: DataView, w: number, h: number): GainFn {
+  if (p.byteLength < 56) throw new DngError('corrupt', 'FixVignetteRadial');
+  const k = [0, 1, 2, 3, 4].map((i) => p.getFloat64(i * 8, false));
+  const cx = p.getFloat64(40, false) * w;
+  const cy = p.getFloat64(48, false) * h;
+  const dx = Math.max(cx, w - cx);
+  const dy = Math.max(cy, h - cy);
+  const m2 = dx * dx + dy * dy;
+  return (x, y) => {
+    const ex = x + 0.5 - cx;
+    const ey = y + 0.5 - cy;
+    const r2 = (ex * ex + ey * ey) / m2;
+    // Horner in r2
+    return (
+      1 + r2 * (k[0] + r2 * (k[1] + r2 * (k[2] + r2 * (k[3] + r2 * k[4]))))
+    );
+  };
+}
+
+/** GainMap: a coarse gain grid, bilinear, clamped outside, over an area with row and column pitch (one Bayer site). */
+function gainMapGain(p: DataView, w: number, h: number): GainFn {
+  if (p.byteLength < 76) throw new DngError('corrupt', 'GainMap');
+  const u = (i: number) => p.getUint32(i, false);
+  const top = u(0),
+    left = u(4),
+    bottom = u(8),
+    right = u(12);
+  const plane = u(16),
+    planes = u(20),
+    rp = Math.max(1, u(24)),
+    cp = Math.max(1, u(28));
+  const pv = u(32),
+    ph = u(36);
+  const sv = p.getFloat64(40, false),
+    sh = p.getFloat64(48, false);
+  const ov = p.getFloat64(56, false),
+    oh = p.getFloat64(64, false);
+  const mp = u(72);
+  if (!pv || !ph || !mp || p.byteLength < 76 + pv * ph * mp * 4)
+    throw new DngError('corrupt', 'GainMap');
+  const map = new Float32Array(pv * ph * mp);
+  for (let i = 0; i < map.length; i++) map[i] = p.getFloat32(76 + i * 4, false);
+  const at = (r: number, c: number, q: number) => map[(r * ph + c) * mp + q];
+  return (x, y, c) => {
+    if (
+      y < top ||
+      y >= bottom ||
+      x < left ||
+      x >= right ||
+      (y - top) % rp ||
+      (x - left) % cp ||
+      c < plane ||
+      c >= plane + planes
+    )
+      return 1;
+    const q = mp === 1 ? 0 : Math.min(mp - 1, c - plane);
+    // position in map units; pixel index / (size - 1) so the first and last pixel sit on the image edges
+    let fy = pv > 1 ? ((h > 1 ? y / (h - 1) : 0) - ov) / sv : 0;
+    let fx = ph > 1 ? ((w > 1 ? x / (w - 1) : 0) - oh) / sh : 0;
+    fy = Math.min(pv - 1, Math.max(0, fy));
+    fx = Math.min(ph - 1, Math.max(0, fx));
+    const r0 = Math.min(pv - 1, Math.floor(fy));
+    const c0 = Math.min(ph - 1, Math.floor(fx));
+    const r1 = Math.min(pv - 1, r0 + 1);
+    const c1 = Math.min(ph - 1, c0 + 1);
+    const ty = fy - r0;
+    const tx = fx - c0;
+    return (
+      (1 - ty) * ((1 - tx) * at(r0, c0, q) + tx * at(r0, c1, q)) +
+      ty * ((1 - tx) * at(r1, c0, q) + tx * at(r1, c1, q))
+    );
+  };
+}
+
 /** Pick the full-resolution raw IFD (ProRAW and most phones keep a JPEG preview in IFD0). */
 function findRaw(t: Tiff): Ifd {
   let best: Ifd | undefined;
@@ -359,6 +494,71 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
   const lin = meta(T.linTable);
   if (lin.length) used.add('LinearizationTable');
 
+  // ActiveArea (top, left, bottom, right), then DefaultCrop (origin and size relative to ActiveArea, x then y)
+  const aa = meta(ACTIVE_AREA);
+  let aTop = 0,
+    aLeft = 0,
+    aBottom = H,
+    aRight = W;
+  if (aa.length === 4) {
+    const t_ = Math.max(0, Math.min(H - 1, Math.round(aa[0])));
+    const l_ = Math.max(0, Math.min(W - 1, Math.round(aa[1])));
+    const b_ = Math.max(t_ + 1, Math.min(H, Math.round(aa[2])));
+    const r_ = Math.max(l_ + 1, Math.min(W, Math.round(aa[3])));
+    [aTop, aLeft, aBottom, aRight] = [t_, l_, b_, r_];
+    used.add('ActiveArea');
+  }
+  const AW = aRight - aLeft;
+  const AH = aBottom - aTop;
+  const dco = meta(CROP_ORIGIN);
+  const dcs = meta(CROP_SIZE);
+  let cropX = 0,
+    cropY = 0,
+    cropW = AW,
+    cropH = AH;
+  if (dco.length === 2 && dcs.length === 2 && dcs[0] > 0 && dcs[1] > 0) {
+    // a Bayer image is binned 2x2, so its crop starts on a CFA cell
+    const q = layout === 'bayer' ? 2 : 1;
+    cropX = Math.max(0, Math.min(AW - 1, Math.floor(dco[0] / q) * q));
+    cropY = Math.max(0, Math.min(AH - 1, Math.floor(dco[1] / q) * q));
+    cropW = Math.max(1, Math.min(AW - cropX, Math.round(dcs[0])));
+    cropH = Math.max(1, Math.min(AH - cropY, Math.round(dcs[1])));
+    used.add('DefaultCropOrigin').add('DefaultCropSize');
+  }
+
+  // opcode lists: list 1 in full-raw coordinates, lists 2 and 3 relative to ActiveArea
+  const gains: GainFn[][] = [[], [], []];
+  const opcodesApplied: string[] = [];
+  const warnings: string[] = [];
+  OPCODE_LISTS.forEach((tag, li) => {
+    const bytes = meta(tag);
+    if (!bytes.length) return;
+    used.add(`OpcodeList${li + 1}`);
+    const w = li === 0 ? W : AW;
+    const h = li === 0 ? H : AH;
+    const list = `OpcodeList${li + 1}`;
+    for (const op of parseOpcodes(bytes)) {
+      const name = OPCODE_NAMES[op.id] ?? `opcode ${op.id}`;
+      const supported =
+        (op.id === 3 || op.id === 9) && !(li === 0 && lin.length > 0);
+      if (!supported) {
+        if (!(op.flags & 1))
+          warnings.push(
+            `This DNG carries a required correction (${name} in ${list}) that this page cannot apply, so brightness may be uneven across the photo. Measure with normal photos or shoot with a different camera app.`,
+          );
+        continue;
+      }
+      gains[li].push(
+        op.id === 3
+          ? vignetteGain(op.params, w, h)
+          : gainMapGain(op.params, w, h),
+      );
+      opcodesApplied.push(`${list}:${name}`);
+    }
+  });
+  const g1 = gains[0];
+  const g23 = [...gains[1], ...gains[2]];
+
   // geometry: tiles or strips
   const tiled = t.has(raw, T.tileW);
   const tw = tiled ? t.first(raw, T.tileW, W) : W;
@@ -373,13 +573,13 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     throw new DngError('corrupt', 'tile or strip table too short');
 
   // output size
-  const long = Math.max(W, H);
+  const long = Math.max(cropW, cropH);
   const f =
     layout === 'bayer'
       ? 2 * Math.max(1, Math.ceil(long / 2 / maxDim))
       : Math.max(1, Math.ceil(long / maxDim));
-  const ow = Math.ceil(W / f);
-  const oh = Math.ceil(H / f);
+  const ow = Math.ceil(cropW / f);
+  const oh = Math.ceil(cropH / f);
   const sum = new Float32Array(ow * oh * 3);
   const cnt = new Float32Array(ow * oh * 3);
   const bytes = new Uint8Array(buf);
@@ -421,23 +621,38 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     }
     const yEnd = Math.min(chunkH, H - y0);
     const xEnd = Math.min(tw, W - x0);
-    for (let y = 0; y < yEnd; y++) {
+    // this chunk's part of the crop, in active-area coordinates
+    const ya = Math.max(0, aTop + cropY - y0);
+    const yb = Math.min(yEnd, aTop + cropY + cropH - y0);
+    const xa = Math.max(0, aLeft + cropX - x0);
+    const xb = Math.min(xEnd, aLeft + cropX + cropW - x0);
+    for (let y = ya; y < yb; y++) {
       const gy = y0 + y;
-      const oy = (gy / f) | 0;
-      for (let x = 0; x < xEnd; x++) {
+      const ay = gy - aTop;
+      const oy = ((ay - cropY) / f) | 0;
+      for (let x = xa; x < xb; x++) {
         const gx = x0 + x;
-        const ox = (gx / f) | 0;
+        const ax = gx - aLeft;
+        const ox = ((ax - cropX) / f) | 0;
         const dst = (oy * ow + ox) * 3;
         if (layout === 'linear') {
           for (let c = 0; c < 3; c++) {
             const b = blk[((gy % bRows) * bCols + (gx % bCols)) * 3 + c];
-            sum[dst + c] += (samples[(y * tw + x) * 3 + c] - b) / (wl[c] - b);
+            let v = samples[(y * tw + x) * 3 + c];
+            for (const g of g1) v *= g(gx, gy, c);
+            let n = (v - b) / (wl[c] - b);
+            for (const g of g23) n *= g(ax, ay, c);
+            sum[dst + c] += n;
             cnt[dst + c] += 1;
           }
         } else {
           const b = blk[(gy % bRows) * bCols + (gx % bCols)];
-          const c = cfa[(gy & 1) * 2 + (gx & 1)];
-          sum[dst + c] += (samples[y * tw + x] - b) / (wl[0] - b);
+          const c = cfa[(ay & 1) * 2 + (ax & 1)];
+          let v = samples[y * tw + x];
+          for (const g of g1) v *= g(gx, gy, 0);
+          let n = (v - b) / (wl[0] - b);
+          for (const g of g23) n *= g(ax, ay, 0);
+          sum[dst + c] += n;
           cnt[dst + c] += 1;
         }
       }
@@ -475,5 +690,13 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     sourceSize: { width: W, height: H },
     tagsUsed: [...used].sort(),
     tagsIgnored: ignored,
+    crop: {
+      x: aLeft + cropX,
+      y: aTop + cropY,
+      width: cropW,
+      height: cropH,
+    },
+    opcodesApplied,
+    warnings,
   };
 }

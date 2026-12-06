@@ -46,34 +46,37 @@ Checked in the G-code: no sparse infill anywhere (every part is solid), the 1-, 
 
 ## Photos (calibration photo protocol)
 
-Live Photo and all filters off, **RAW (DNG)** (tell the app it is RAW: the tone curve is then known), no HDR, fixed exposure and white balance if the phone allows it, the same settings for every photo. Put **white paper** under the pieces and in frame (paper shows through the thin tiles), and a **strip of white paper beside each piece on the bed plane** (flat, same height as the bed, 100 mm long, along the piece; it gives the lighting along the piece for the secondary normalisation).
+The app copes with ordinary careful photos: it measures the lighting from the white pins and attaches an uncertainty to every window, so there is no paper-evenness gate and no strip to leave.
 
-Light: diffuse and even. Lamp high, far away and diffused (a bounce off a white wall or ceiling, or two lamps at both ends); no lamp near one end (the bleed photos showed up to 1.8x along 120 mm). No glare on the tiles (move the lamp, no flash). The same light for all photos; do not move the plate between them.
+- **RAW (DNG)**, the **same capture app for every shot** (as for plate v3 A'; the app decodes the vignetting correction the DNG carries). HDR, Live Photo and all filters off. Exposure about +1 stop; do not clip the white.
+- **Light**: one lamp or a window (no direct sun), high and to one side at about 45 degrees, **not behind the camera**, nothing bright opposite it (no lamp, window, white sheet or shiny object where the black pin tops and faces would mirror it).
+- **Framing**: the piece centred, at about half the frame width, focus tapped on the piece.
+- **T**: overhead, straight down. **F**: front, square-on (a front view about 1 cm above the bed is fine).
+- **3 frames per view**, moving the phone a few cm between frames (not the lamp). Keep all DNGs.
+- **Paper only under tile pieces** (it shows through thin tiles); nothing special in front of the piece.
+- **`FLAT`**: one photo of blank flat paper, same camera, settings and light, as a decoder check only. It is not a gate.
+- **Poorer-light set**: after the normal V1 views, one extra set of the V1 views in deliberately poorer light (a window to the side, or the lamp moved somewhere worse), for the agreement test.
 
-Per piece two photos:
-
-- **T**: straight-down overhead, camera level and square above the piece, close enough that the piece with its paper strip fills the frame, sharp on the tile surface (tap to focus on the tiles, not the paper).
-- **F**: straight-on front shot of the faces: the camera at about the height of the unit faces (about 1 cm above the bed), level, pointing at the middle of the piece, square to the front edge, the piece filling the frame width, sharp on the face.
-
-| File name | Piece | Photo    |
-| --------- | ----- | -------- |
-| `V1_T`    | V1    | overhead |
-| `V1_F`    | V1    | front    |
-| `V2_T`    | V2    | overhead |
-| `V2_F`    | V2    | front    |
-
-Take 2-3 frames of each (same framing) and keep the DNG originals (`V1_T_2`, ...).
+| File name   | Piece | Photo                                            |
+| ----------- | ----- | ------------------------------------------------ |
+| `FLAT`      | none  | blank flat paper (decoder check only)            |
+| `V1_T`      | V1    | overhead, 3 frames (`V1_T_2`, `V1_T_3`)          |
+| `V1_F`      | V1    | front, 3 frames                                  |
+| `V1_T_poor` | V1    | overhead in poorer light, 3 frames               |
+| `V1_F_poor` | V1    | front in poorer light, 3 frames                  |
+| `V2_T`      | V2    | overhead, 3 frames (held back, see Order)        |
+| `V2_F`      | V2    | front, 3 frames (held back, see Order)           |
 
 ## Order: V1 is measured before V2 predictions are committed
 
-1. Print everything (one print). Photograph all four.
+1. Print everything (one print). Photograph all of them.
 2. **Send V1_T and V1_F first** (and slice time, grams, the black used, anything odd). V1 is measured and its values go into the ledger. The shipped-model predictions (P0, `../predictions-P0.json`) are already committed and cover V1 and V2.
 3. The general-model and P0r predictions for V2 are then written from the V1 fit and committed (`../post-V1/README.md`). **Do not send, open or measure the V2 photos before that commit exists**, and do not look at `V2_T` and `V2_F` measurements; they are the held-out test.
 4. Then V2_T and V2_F are measured and scored once.
 
 ## What to send back
 
-- The DNG (or HEIC/JPEG if no RAW) originals, unedited and not re-exported by a photo app, with the names above (one best frame per name, the others `_2` ...). V1 first, V2 held back until told.
+- The DNG (or HEIC/JPEG if no RAW) originals, unedited and not re-exported by a photo app, with the names above (all frames, `_2`, `_3`). V1 first, V2 held back until told.
 - Which black was in slot 4, filament batches, slice time and grams of the actual slice, and anything unusual (stringing, blobs, a layer shift, a skin that looks wrong, warping of the pins).
 - Where the lamp stood and its height, the phone and camera app, the zoom and the distance.
 - Nothing else is needed: the windows are in `../windows.json`, the score is `../predictions-P0.md` and the post-V1 predictions. Do not look at or edit the predictions after the photos are taken.

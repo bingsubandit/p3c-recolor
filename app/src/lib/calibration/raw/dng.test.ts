@@ -678,3 +678,232 @@ describe('Orientation', () => {
     ).toBe(1);
   });
 });
+
+// ---- opcode lists, ActiveArea, DefaultCrop (DNG 1.6, chapter 7)
+const opBytes = (ops: { id: number; flags: number; body: DataView }[]) => {
+  const parts: number[] = [];
+  const u32 = (v: number) =>
+    parts.push(v >>> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255);
+  u32(ops.length);
+  for (const o of ops) {
+    u32(o.id);
+    u32(0x01060000);
+    u32(o.flags);
+    u32(o.body.byteLength);
+    for (let i = 0; i < o.body.byteLength; i++) parts.push(o.body.getUint8(i));
+  }
+  return parts;
+};
+const vignetteOp = (k: number[], cx: number, cy: number, flags = 0) => {
+  const dv = new DataView(new ArrayBuffer(56));
+  [...k, cx, cy].forEach((v, i) => dv.setFloat64(i * 8, v, false));
+  return { id: 3, flags, body: dv };
+};
+const gainMapOp = (
+  area: [number, number, number, number],
+  pitch: [number, number],
+  pv: number,
+  ph: number,
+  gains: number[],
+) => {
+  const dv = new DataView(new ArrayBuffer(76 + gains.length * 4));
+  [...area, 0, 1, pitch[0], pitch[1], pv, ph].forEach((v, i) =>
+    dv.setUint32(i * 4, v, false),
+  );
+  [1 / (pv - 1 || 1), 1 / (ph - 1 || 1), 0, 0].forEach((v, i) =>
+    dv.setFloat64(40 + i * 8, v, false),
+  );
+  dv.setUint32(72, 1, false);
+  gains.forEach((g, i) => dv.setFloat32(76 + i * 4, g, false));
+  return { id: 9, flags: 0, body: dv };
+};
+const flat =
+  (n: number) =>
+  () =>
+    n;
+
+describe('decodeDng opcodes, ActiveArea and DefaultCrop', () => {
+  const W = 80,
+    H = 60;
+  const K = [0.5, 0.2, 0, 0, 0];
+  const expectGain = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    cx: number,
+    cy: number,
+  ) => {
+    const ccx = cx * w,
+      ccy = cy * h;
+    const m2 = Math.max(ccx, w - ccx) ** 2 + Math.max(ccy, h - ccy) ** 2;
+    const r2 = ((x + 0.5 - ccx) ** 2 + (y + 0.5 - ccy) ** 2) / m2;
+    return 1 + K[0] * r2 + K[1] * r2 * r2;
+  };
+
+  it('applies FixVignetteRadial with the gain at known radii (LinearRaw)', () => {
+    const r = decodeDng(
+      writeDng({
+        width: W,
+        height: H,
+        layout: 'linear',
+        white: WL,
+        value: flat(1000),
+        extra: [[51022, 7, opBytes([vignetteOp(K, 0.5, 0.5)])]],
+      }),
+    );
+    const base = 1000 / WL;
+    expect(r.opcodesApplied).toEqual(['OpcodeList3:FixVignetteRadial']);
+    expect(r.warnings).toEqual([]);
+    for (const [x, y] of [
+      [40, 30],
+      [0, 0],
+      [W - 1, H - 1],
+      [W - 1, 0],
+      [60, 30],
+      [40, 5],
+    ])
+      expect(px(r, x, y, 1) / base).toBeCloseTo(
+        expectGain(x, y, W, H, 0.5, 0.5),
+        6,
+      );
+    // the corner is at r ~ 1: gain 1 + k0 + k1 (to within half a pixel)
+    expect(px(r, 0, 0, 0) / base).toBeGreaterThan(1.66);
+    expect(px(r, 0, 0, 0) / base).toBeLessThan(1.7);
+    // centre ~ 1
+    expect(px(r, 40, 30, 0) / base).toBeLessThan(1.001);
+  });
+
+  it('applies it to a Bayer image too, normalised to the ActiveArea and with an off-centre principal point', () => {
+    // 8 zero columns of padding on the right, as in the iPhone raw (4032 of 4224)
+    const AW = 72;
+    const r = decodeDng(
+      writeDng({
+        width: W,
+        height: H,
+        layout: 'bayer',
+        white: WL,
+        value: (x) => (x < AW ? 1000 : 0),
+        extra: [
+          [50829, 4, [0, 0, H, AW]],
+          [51022, 7, opBytes([vignetteOp(K, 0.45, 0.55)])],
+        ],
+      }),
+    );
+    expect([r.image.width, r.image.height]).toEqual([AW / 2, H / 2]);
+    expect(r.crop).toEqual({ x: 0, y: 0, width: AW, height: H });
+    const base = 1000 / WL;
+    // binned pixel (x, y) is the mean of raw pixels 2x..2x+1; gain at its centre to second order
+    for (const [x, y] of [
+      [0, 0],
+      [35, 29],
+      [18, 15],
+    ]) {
+      const g = expectGain(2 * x + 0.5, 2 * y + 0.5, AW, H, 0.45, 0.55);
+      // channel 1 (green) is the mean of two diagonal raw pixels
+      const gg =
+        (expectGain(2 * x + 1, 2 * y, AW, H, 0.45, 0.55) +
+          expectGain(2 * x, 2 * y + 1, AW, H, 0.45, 0.55)) /
+        2;
+      expect(px(r, x, y, 1) / base).toBeCloseTo(gg, 6);
+      expect(px(r, x, y, 0) / base).toBeGreaterThan(g * 0.97);
+      expect(px(r, x, y, 0) / base).toBeLessThan(g * 1.03);
+    }
+  });
+
+  it('applies a GainMap on the pixels of its area and pitch only', () => {
+    const r = decodeDng(
+      writeDng({
+        width: 16,
+        height: 8,
+        layout: 'linear',
+        white: WL,
+        value: flat(1000),
+        extra: [
+          // 2 x 2 map over the whole image, left column 1, right column 3
+          [
+            51009,
+            7,
+            opBytes([gainMapOp([0, 0, 8, 16], [1, 1], 2, 2, [1, 3, 1, 3])]),
+          ],
+        ],
+      }),
+    );
+    const base = 1000 / WL;
+    expect(r.opcodesApplied).toEqual(['OpcodeList2:GainMap']);
+    expect(px(r, 0, 3, 0) / base).toBeCloseTo(1, 6);
+    expect(px(r, 15, 3, 0) / base).toBeCloseTo(3, 6);
+    expect(px(r, 5, 3, 0) / base).toBeCloseTo(1 + (2 * 5) / 15, 6);
+    const half = decodeDng(
+      writeDng({
+        width: 16,
+        height: 8,
+        layout: 'linear',
+        white: WL,
+        value: flat(1000),
+        extra: [
+          [
+            51009,
+            7,
+            opBytes([gainMapOp([0, 0, 8, 8], [2, 2], 2, 2, [2, 2, 2, 2])]),
+          ],
+        ],
+      }),
+    );
+    expect(px(half, 0, 0, 0) / base).toBeCloseTo(2, 6); // on the pitch, inside the area
+    expect(px(half, 1, 0, 0) / base).toBeCloseTo(1, 6); // off the pitch
+    expect(px(half, 8, 0, 0) / base).toBeCloseTo(1, 6); // outside the area
+  });
+
+  it('crops to ActiveArea then DefaultCrop (origin relative to the ActiveArea)', () => {
+    const r = decodeDng(
+      writeDng({
+        width: W,
+        height: H,
+        layout: 'linear',
+        white: WL,
+        value: (x, y) => 100 + x + 1000 * y,
+        extra: [
+          [50829, 4, [4, 6, H - 4, W - 10]],
+          [50719, 5, [2, 0]], // (x, y)
+          [50720, 5, [30, 20]],
+        ],
+      }),
+    );
+    expect(r.crop).toEqual({ x: 8, y: 4, width: 30, height: 20 });
+    expect([r.image.width, r.image.height]).toEqual([30, 20]);
+    expect(px(r, 0, 0, 0)).toBeCloseTo((100 + 8 + 1000 * 4) / WL, 6);
+    expect(r.tagsUsed).toEqual(
+      expect.arrayContaining(['ActiveArea', 'DefaultCropOrigin']),
+    );
+  });
+
+  it('warns about a required opcode it cannot apply, not about an optional one', () => {
+    const unk = (flags: number) => ({
+      id: 1,
+      flags,
+      body: new DataView(new ArrayBuffer(8)),
+    });
+    const req = decodeDng(
+      writeDng({
+        width: 8,
+        height: 8,
+        layout: 'linear',
+        value: flat(100),
+        extra: [[51022, 7, opBytes([unk(0)])]],
+      }),
+    );
+    expect(req.warnings).toHaveLength(1);
+    expect(req.warnings[0]).toMatch(/WarpRectilinear in OpcodeList3/);
+    const opt = decodeDng(
+      writeDng({
+        width: 8,
+        height: 8,
+        layout: 'linear',
+        value: flat(100),
+        extra: [[51022, 7, opBytes([unk(1)])]],
+      }),
+    );
+    expect(opt.warnings).toEqual([]);
+  });
+});

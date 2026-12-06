@@ -1,0 +1,614 @@
+{
+  "P": {
+    "label": "primary: T=D11 (APC_0011), A_F=D14, B_F=D17",
+    "control1": [
+      {
+        "feature": "pinMid",
+        "ratio": 0.08479751340324522,
+        "ok": false
+      },
+      {
+        "feature": "pinTop",
+        "ratio": 0.0937267970957925,
+        "ok": false
+      }
+    ],
+    "control2": [
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      }
+    ],
+    "control3": [
+      {
+        "key": "D14_F_A",
+        "photo": "F",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.3320907999408905,
+        "falloff": 1.898661017388562,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D17_F_B",
+        "photo": "F",
+        "piece": 1,
+        "cells": 8,
+        "maxResidual": 0.8472178983305182,
+        "falloff": 5.2434665979403965,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D11_T_A",
+        "photo": "T",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.042863835317579584,
+        "falloff": 1.147462706830717,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D11_T_B",
+        "photo": "T",
+        "piece": 1,
+        "cells": 0,
+        "status": "not evaluable -> retake",
+        "ok": false
+      },
+      {
+        "key": "D11_T_C",
+        "photo": "T",
+        "piece": 2,
+        "cells": 8,
+        "maxResidual": 0.016671291396382123,
+        "falloff": 1.042061677831095,
+        "status": "pass",
+        "ok": true
+      }
+    ],
+    "control4": {
+      "median": 0.054368304022731795,
+      "max": 0.08952529881623583,
+      "n": 12,
+      "ok": false
+    }
+  },
+  "S1": {
+    "label": "frame set 1: T=D10, A_F=D14, B_F=D15",
+    "control1": [
+      {
+        "feature": "pinMid",
+        "ratio": 0.1789780008233714,
+        "ok": false
+      },
+      {
+        "feature": "pinTop",
+        "ratio": 0.086876556002048,
+        "ok": false
+      }
+    ],
+    "control2": [
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 3,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 3,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      }
+    ],
+    "control3": [
+      {
+        "key": "D14_F_A",
+        "photo": "F",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.3320907999408905,
+        "falloff": 1.898661017388562,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D15_F_B",
+        "photo": "F",
+        "piece": 1,
+        "cells": 8,
+        "maxResidual": 1.3753819046222744,
+        "falloff": 9.497613636981189,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D10_T_A",
+        "photo": "T",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.034603189954291055,
+        "falloff": 1.1148198672542482,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D10_T_B",
+        "photo": "T",
+        "piece": 1,
+        "cells": 0,
+        "status": "not evaluable -> retake",
+        "ok": false
+      },
+      {
+        "key": "D10_T_C",
+        "photo": "T",
+        "piece": 2,
+        "cells": 8,
+        "maxResidual": 0.005169438201900624,
+        "falloff": 1.0496300090174338,
+        "status": "pass",
+        "ok": true
+      }
+    ],
+    "control4": {
+      "median": 0.05322390967102347,
+      "max": 0.1030665521548132,
+      "n": 12,
+      "ok": false
+    }
+  },
+  "S2": {
+    "label": "frame set 2: T=D11, A_F=D14, B_F=D16",
+    "control1": [
+      {
+        "feature": "pinMid",
+        "ratio": 0.16843612415911768,
+        "ok": false
+      },
+      {
+        "feature": "pinTop",
+        "ratio": 0.0937267970957925,
+        "ok": false
+      }
+    ],
+    "control2": [
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 3,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      }
+    ],
+    "control3": [
+      {
+        "key": "D14_F_A",
+        "photo": "F",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.3320907999408905,
+        "falloff": 1.898661017388562,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D16_F_B",
+        "photo": "F",
+        "piece": 1,
+        "cells": 8,
+        "maxResidual": 1.0863395129666735,
+        "falloff": 5.733755860337852,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D11_T_A",
+        "photo": "T",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.042863835317579584,
+        "falloff": 1.147462706830717,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D11_T_B",
+        "photo": "T",
+        "piece": 1,
+        "cells": 0,
+        "status": "not evaluable -> retake",
+        "ok": false
+      },
+      {
+        "key": "D11_T_C",
+        "photo": "T",
+        "piece": 2,
+        "cells": 8,
+        "maxResidual": 0.016671291396382123,
+        "falloff": 1.042061677831095,
+        "status": "pass",
+        "ok": true
+      }
+    ],
+    "control4": {
+      "median": 0.054368304022731795,
+      "max": 0.10420851274331666,
+      "n": 12,
+      "ok": false
+    }
+  },
+  "S3": {
+    "label": "frame set 3: T=D12, A_F=D14, B_F=D17",
+    "control1": [
+      {
+        "feature": "pinMid",
+        "ratio": 0.08479751340324522,
+        "ok": false
+      },
+      {
+        "feature": "pinTop",
+        "ratio": 0.08618939674669013,
+        "ok": false
+      }
+    ],
+    "control2": [
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 0,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinLow",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinMid",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "F",
+        "piece": 1,
+        "feature": "pinRoofF",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 0,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinTop",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      },
+      {
+        "photo": "T",
+        "piece": 1,
+        "feature": "pinRoofT",
+        "W": 5,
+        "K": 4,
+        "ok": true
+      }
+    ],
+    "control3": [
+      {
+        "key": "D14_F_A",
+        "photo": "F",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.3320907999408905,
+        "falloff": 1.898661017388562,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D17_F_B",
+        "photo": "F",
+        "piece": 1,
+        "cells": 8,
+        "maxResidual": 0.8472178983305182,
+        "falloff": 5.2434665979403965,
+        "status": "FAIL",
+        "ok": false
+      },
+      {
+        "key": "D12_T_A",
+        "photo": "T",
+        "piece": 0,
+        "cells": 8,
+        "maxResidual": 0.027774307848082463,
+        "falloff": 1.1115841915625386,
+        "status": "pass",
+        "ok": true
+      },
+      {
+        "key": "D12_T_B",
+        "photo": "T",
+        "piece": 1,
+        "cells": 0,
+        "status": "not evaluable -> retake",
+        "ok": false
+      },
+      {
+        "key": "D12_T_C",
+        "photo": "T",
+        "piece": 2,
+        "cells": 8,
+        "maxResidual": 0.014257687868519638,
+        "falloff": 1.051744973443871,
+        "status": "pass",
+        "ok": true
+      }
+    ],
+    "control4": {
+      "median": 0.052206540448744065,
+      "max": 0.08679972022399052,
+      "n": 12,
+      "ok": false
+    }
+  }
+}

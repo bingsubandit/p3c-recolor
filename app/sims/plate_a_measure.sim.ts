@@ -3,6 +3,10 @@
 // of readDngFile(file, 2400)), OUT=<dir>. Per entry writes OUT/<key>.json: camera fit, readings (n set to 0 for readings
 // that fail the registered readability gate: < 30 px or a pixel centre < 2 px inside its own part), paper-strip cells,
 // the projected boxes (for overlays) and the quality issues. No scoring and no model here.
+// PAPER_RULE=1: the paper strips are NOT the clicked quads but the registered-erratum rule (predictions.md, "Erratum
+// of Dec 6"): plate mm at z = 0, x from the centre of the first pin to the centre of the last pin, y from 8 to 14 mm
+// in front of the base front edge, 8 cells, projected with the fitted camera; a cell within 2 mm of any piece's
+// projected base outline (pieces of the same file, each with its own camera) is dropped.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -16,10 +20,15 @@ import {
   fitCamera,
   project,
   projectQuad,
+  unprojectToZ,
 } from '../src/lib/calibration/v3/camera';
 import { qualityV3 } from '../src/lib/calibration/v3/quality';
 import { statOf } from '../src/lib/calibration/v3/sample';
-import { readPaperStrip } from '../src/lib/calibration/v3/paper';
+import {
+  PAPER_CLIP_MAX,
+  readPaperStrip,
+  type PaperCell,
+} from '../src/lib/calibration/v3/paper';
 import { quadPixels } from '../src/lib/calibration/v3/sample';
 import { coreHalves, pinPlace } from '../src/lib/calibration/v3/pins';
 import { wedgeY0 } from '../src/lib/calibration/v3/wedge';
@@ -123,6 +132,163 @@ function inset(q: { x: number; y: number }[], px: number, py: number): number {
     );
   }
   return m;
+}
+
+// ---- the paper-strip rule (erratum of Dec 6)
+type P2 = [number, number];
+const hull = (pts: P2[]): P2[] => {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o: P2, a: P2, b: P2) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: P2[] = [],
+    up: P2[] = [];
+  for (const q of p) {
+    while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0)
+      lo.pop();
+    lo.push(q);
+  }
+  for (const q of p.slice().reverse()) {
+    while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0)
+      up.pop();
+    up.push(q);
+  }
+  return [...lo.slice(0, -1), ...up.slice(0, -1)];
+};
+const inConvex = (poly: P2[], q: P2): boolean =>
+  poly.every((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0;
+  });
+const segDist = (p: P2, a: P2, b: P2): number => {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1),
+    ),
+  );
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+};
+/** distance between two convex polygons (CCW), 0 when they overlap */
+function polyDist(a: P2[], b: P2[]): number {
+  if (a.some((q) => inConvex(b, q)) || b.some((q) => inConvex(a, q))) return 0;
+  let m = Infinity;
+  for (const [u, v] of [
+    [a, b],
+    [b, a],
+  ] as const)
+    for (const q of u)
+      for (let i = 0; i < v.length; i++)
+        m = Math.min(m, segDist(q, v[i], v[(i + 1) % v.length]));
+  // crossing edges without a vertex inside (a plus shape)
+  const cross = (p1: P2, p2: P2, p3: P2, p4: P2) => {
+    const d =
+      (p2[0] - p1[0]) * (p4[1] - p3[1]) - (p2[1] - p1[1]) * (p4[0] - p3[0]);
+    if (!d) return false;
+    const t =
+      ((p3[0] - p1[0]) * (p4[1] - p3[1]) - (p3[1] - p1[1]) * (p4[0] - p3[0])) /
+      d;
+    const u =
+      ((p3[0] - p1[0]) * (p2[1] - p1[1]) - (p3[1] - p1[1]) * (p2[0] - p1[0])) /
+      d;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  };
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < b.length; j++)
+      if (cross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length]))
+        return 0;
+  return m;
+}
+const PAPER_Y_NEAR = 8;
+const PAPER_Y_FAR = 14;
+const PAPER_CLEARANCE_MM = 2;
+
+/** x of the first and last pin centre of a piece; the wedge piece has no pins: its base extent (68 to 188 mm, the pin range of A and B) */
+function stripX(piece: number): [number, number] {
+  const pc = plan.pieces[piece];
+  if (!pc.pinCount) return [pc.base.x0, pc.base.x1];
+  const a = pinPlace(plan, pc.pinFirst),
+    b = pinPlace(plan, pc.pinFirst + pc.pinCount - 1);
+  return [a.x0 + a.w / 2, b.x0 + b.w / 2];
+}
+
+interface RuleCell {
+  x: number;
+  quad: [number, number][];
+  dropped?: string;
+  reading?: PaperCell['reading'];
+}
+function ruleStrip(
+  image: Parameters<typeof quadPixels>[0],
+  piece: number,
+  camera: ReturnType<typeof fitCamera>,
+  cams: { piece: number; camera: ReturnType<typeof fitCamera> }[],
+): RuleCell[] {
+  const [xa, xb] = stripX(piece);
+  const yF = plan.pieces[piece].base.y0;
+  const toPlane = (p: { x: number; y: number }): P2 => {
+    const w = unprojectToZ(camera, p, 0);
+    return [w[0], w[1]];
+  };
+  // every piece's base footprint (z = 0) as seen through its own camera, in this piece's z = 0 plane, mm
+  const outlines = cams.map((o) => {
+    const b = plan.pieces[o.piece].base;
+    const pts: P2[] = [];
+    for (const [x, y] of [
+      [b.x0, b.y0],
+      [b.x1, b.y0],
+      [b.x1, b.y1],
+      [b.x0, b.y1],
+    ])
+      pts.push(toPlane(project(o.camera, [x, y, 0])));
+    return { piece: o.piece, poly: hull(pts) };
+  });
+  const n = 8;
+  const cells: RuleCell[] = [];
+  for (let i = 0; i < n; i++) {
+    const x0 = xa + ((xb - xa) * i) / n,
+      x1 = xa + ((xb - xa) * (i + 1)) / n;
+    const y0 = yF - PAPER_Y_FAR,
+      y1 = yF - PAPER_Y_NEAR;
+    const rect: P2[] = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    const quad = rect.map(([x, y]) => {
+      const p = project(camera, [x, y, 0]);
+      return [p.x, p.y] as P2;
+    });
+    const cell: RuleCell = { x: (x0 + x1) / 2, quad };
+    const near = outlines.find(
+      (o) => polyDist(rect, o.poly) < PAPER_CLEARANCE_MM,
+    );
+    if (near)
+      cell.dropped = `${polyDist(rect, near.poly).toFixed(1)} mm from the base of piece ${near.piece}`;
+    else {
+      const q = quad.map(([x, y]) => ({ x, y }));
+      const px = quadPixels(image, q);
+      if (!px.n) cell.dropped = 'no pixels';
+      else {
+        const st = statOf(px, 'median');
+        if (st.clipFrac > PAPER_CLIP_MAX) cell.dropped = 'clipped';
+        else
+          cell.reading = {
+            id: `paper:${i}`,
+            lin: st.lin,
+            n: st.n,
+            clipFrac: st.clipFrac,
+            crushFrac: st.crushFrac,
+            spread: st.spread,
+          };
+      }
+    }
+    cells.push(cell);
+  }
+  return cells;
 }
 
 it('measure', async () => {
@@ -251,13 +417,37 @@ it('measure', async () => {
             minInsetPx: Number.isFinite(minIn) ? +minIn.toFixed(1) : null,
           };
     });
-    const paper = e.paper
-      ? readPaperStrip(
-          image,
-          { quad: e.paper.map(([x, y]) => ({ x, y })) as never },
-          m.camera,
-        )
-      : undefined;
+    let ruleCells: RuleCell[] | undefined;
+    if (process.env.PAPER_RULE) {
+      // pieces of the same file, each with its own camera (the same principal-point choice)
+      const sibs = entries
+        .filter((o) => o.file === e.file)
+        .map((o) => ({
+          piece: o.piece,
+          camera:
+            o === e
+              ? camera
+              : fitCamera(
+                  o.clicks.map((c, i) => ({
+                    px: { x: c[0], y: c[1] },
+                    world: clickTargets(plan, o.view, o.piece)[i],
+                  })),
+                  { principal },
+                ),
+        }));
+      ruleCells = ruleStrip(image, e.piece, m.camera, sibs);
+    }
+    const paper = ruleCells
+      ? ruleCells
+          .filter((c) => c.reading)
+          .map((c) => ({ x: c.x, reading: c.reading! }))
+      : e.paper
+        ? readPaperStrip(
+            image,
+            { quad: e.paper.map(([x, y]) => ({ x, y })) as never },
+            m.camera,
+          )
+        : undefined;
     const proj = (q: V3[]) =>
       projectQuad(m.camera, q).map((p) => [+p.x.toFixed(1), +p.y.toFixed(1)]);
     writeFileSync(
@@ -275,6 +465,7 @@ it('measure', async () => {
         exclusions: e.exclusions ?? [],
         issues: m.issues,
         paper,
+        paperRule: ruleCells,
         features: feats,
         overlay: feats.map((f) => ({
           id: f.id,
