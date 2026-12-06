@@ -84,7 +84,7 @@ it(
     const out = process.env.SIM_OUT ?? '.';
     mkdirSync(out, { recursive: true });
     writeFileSync(
-      join(out, `robust_coverage_${name}_${s0}.json`),
+      join(out, `robust_coverage_${name}${process.env.ABLATE ?? ''}_${s0}.json`),
       JSON.stringify({ result, windows: all }),
     );
     console.log(JSON.stringify(result, null, 1));
