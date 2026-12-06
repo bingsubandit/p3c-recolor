@@ -22,7 +22,7 @@ const RP = Number(env('RP', '0.2'));
 const UNITS = env('UNITS', '1,7,0,10,3,12,2,13,14').split(',').map(Number);
 const SIM_PHOTONS = Number(env('SIM_PHOTONS', '20000'));
 const FIT_PHOTONS = Number(env('FIT_PHOTONS', '12000'));
-const MAXITER = Number(env('MAXITER', '12'));
+const MAXITER = process.env.MAXITER ? Number(process.env.MAXITER) : undefined; // default: the fit's own (30, two starts)
 const WORKERS = Number(env('WORKERS', '4'));
 const OUT = process.env.SIM_OUT ?? resolve(process.cwd(), 'sims-out');
 
@@ -50,7 +50,7 @@ it('recovers d, rLayer and rLoop of a synthetic truth', async () => {
     blackModel: 'patch',
     raw: { F: true, T: true },
     photons: FIT_PHOTONS,
-    maxIter: MAXITER,
+    ...(MAXITER !== undefined ? { maxIter: MAXITER } : {}),
     workers: WORKERS,
     general: { deposit: 'shared', rLayer: true, rLoop: true },
   });
@@ -67,6 +67,7 @@ it('recovers d, rLayer and rLoop of a synthetic truth', async () => {
     iterations: res.iterations,
     converged: res.converged,
     cost: res.cost,
+    warnings: res.warnings.filter((w) => w.startsWith('General terms')),
     medianDE00: [...res.residuals.map((r) => r.dE00)].sort((a, b) => a - b)[
       res.residuals.length >> 1
     ],

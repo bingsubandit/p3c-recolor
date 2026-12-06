@@ -30,6 +30,8 @@ export interface FitV2Options {
    * (keys 'rLayer', 'rLoop', bounds [0, 0.5]). No priors (a very wide one for numerical stability only).
    */
   general?: GeneralFree;
+  /** With general terms free: false runs one start only (default: two starts, lower cost kept). */
+  multiStart?: boolean;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
