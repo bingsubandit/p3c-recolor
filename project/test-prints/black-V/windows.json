@@ -1,0 +1,4362 @@
+[
+ {
+  "id": "F:pinLow:0",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    81.5,
+    11,
+    2.5
+   ],
+   [
+    84.5,
+    11,
+    2.5
+   ],
+   [
+    84.5,
+    11,
+    4.5
+   ],
+   [
+    81.5,
+    11,
+    4.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:0",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    81.5,
+    11,
+    7.5
+   ],
+   [
+    84.5,
+    11,
+    7.5
+   ],
+   [
+    84.5,
+    11,
+    9.5
+   ],
+   [
+    81.5,
+    11,
+    9.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    104.5,
+    11,
+    2.5
+   ],
+   [
+    106.5,
+    11,
+    2.5
+   ],
+   [
+    106.5,
+    11,
+    4.5
+   ],
+   [
+    104.5,
+    11,
+    4.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    104.5,
+    11,
+    7.5
+   ],
+   [
+    106.5,
+    11,
+    7.5
+   ],
+   [
+    106.5,
+    11,
+    9.5
+   ],
+   [
+    104.5,
+    11,
+    9.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    126.5,
+    11,
+    2.5
+   ],
+   [
+    129.5,
+    11,
+    2.5
+   ],
+   [
+    129.5,
+    11,
+    4.5
+   ],
+   [
+    126.5,
+    11,
+    4.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    126.5,
+    11,
+    7.5
+   ],
+   [
+    129.5,
+    11,
+    7.5
+   ],
+   [
+    129.5,
+    11,
+    9.5
+   ],
+   [
+    126.5,
+    11,
+    9.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    149.5,
+    11,
+    2.5
+   ],
+   [
+    151.5,
+    11,
+    2.5
+   ],
+   [
+    151.5,
+    11,
+    4.5
+   ],
+   [
+    149.5,
+    11,
+    4.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    149.5,
+    11,
+    7.5
+   ],
+   [
+    151.5,
+    11,
+    7.5
+   ],
+   [
+    151.5,
+    11,
+    9.5
+   ],
+   [
+    149.5,
+    11,
+    9.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:4",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    171.5,
+    11,
+    2.5
+   ],
+   [
+    174.5,
+    11,
+    2.5
+   ],
+   [
+    174.5,
+    11,
+    4.5
+   ],
+   [
+    171.5,
+    11,
+    4.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:4",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    171.5,
+    11,
+    7.5
+   ],
+   [
+    174.5,
+    11,
+    7.5
+   ],
+   [
+    174.5,
+    11,
+    9.5
+   ],
+   [
+    171.5,
+    11,
+    9.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:skinK:0:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    87.5,
+    11,
+    2.5
+   ],
+   [
+    90.5,
+    11,
+    2.5
+   ],
+   [
+    90.5,
+    11,
+    4.5
+   ],
+   [
+    87.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:1",
+   "w": "F:pinLow:0"
+  },
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:0:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    87.5,
+    11,
+    7.5
+   ],
+   [
+    90.5,
+    11,
+    7.5
+   ],
+   [
+    90.5,
+    11,
+    9.5
+   ],
+   [
+    87.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:1",
+   "w": "F:pinMid:0"
+  },
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:0:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    93.5,
+    11,
+    2.5
+   ],
+   [
+    96.5,
+    11,
+    2.5
+   ],
+   [
+    96.5,
+    11,
+    4.5
+   ],
+   [
+    93.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:1",
+   "w": "F:pinLow:0"
+  },
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:0:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    93.5,
+    11,
+    7.5
+   ],
+   [
+    96.5,
+    11,
+    7.5
+   ],
+   [
+    96.5,
+    11,
+    9.5
+   ],
+   [
+    93.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:1",
+   "w": "F:pinMid:0"
+  },
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:0:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    99.5,
+    11,
+    2.5
+   ],
+   [
+    102.5,
+    11,
+    2.5
+   ],
+   [
+    102.5,
+    11,
+    4.5
+   ],
+   [
+    99.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:1",
+   "w": "F:pinLow:0"
+  },
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:0:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    99.5,
+    11,
+    7.5
+   ],
+   [
+    102.5,
+    11,
+    7.5
+   ],
+   [
+    102.5,
+    11,
+    9.5
+   ],
+   [
+    99.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:1",
+   "w": "F:pinMid:0"
+  },
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "T:bareK:0",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    82,
+    23,
+    1.2
+   ],
+   [
+    84,
+    23,
+    1.2
+   ],
+   [
+    84,
+    25.3,
+    1.2
+   ],
+   [
+    82,
+    25.3,
+    1.2
+   ]
+  ],
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:0",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    82,
+    28.7,
+    1.2
+   ],
+   [
+    84,
+    28.7,
+    1.2
+   ],
+   [
+    84,
+    31,
+    1.2
+   ],
+   [
+    82,
+    31,
+    1.2
+   ]
+  ],
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:0:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    88,
+    23,
+    1.6
+   ],
+   [
+    90,
+    23,
+    1.6
+   ],
+   [
+    90,
+    25.3,
+    1.6
+   ],
+   [
+    88,
+    25.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:0",
+   "w": "T:bareW:0"
+  },
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:0:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    88,
+    28.7,
+    1.6
+   ],
+   [
+    90,
+    28.7,
+    1.6
+   ],
+   [
+    90,
+    31,
+    1.6
+   ],
+   [
+    88,
+    31,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:0",
+   "w": "T:bareW:0"
+  },
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:0:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    94,
+    23,
+    2
+   ],
+   [
+    96,
+    23,
+    2
+   ],
+   [
+    96,
+    25.3,
+    2
+   ],
+   [
+    94,
+    25.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:0",
+   "w": "T:bareW:0"
+  },
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:0:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    94,
+    28.7,
+    2
+   ],
+   [
+    96,
+    28.7,
+    2
+   ],
+   [
+    96,
+    31,
+    2
+   ],
+   [
+    94,
+    31,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:0",
+   "w": "T:bareW:0"
+  },
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:0:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    100,
+    23,
+    2.4
+   ],
+   [
+    102,
+    23,
+    2.4
+   ],
+   [
+    102,
+    25.3,
+    2.4
+   ],
+   [
+    100,
+    25.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:0",
+   "w": "T:bareW:0"
+  },
+  "unit": 0,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:0:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    100,
+    28.7,
+    2.4
+   ],
+   [
+    102,
+    28.7,
+    2.4
+   ],
+   [
+    102,
+    31,
+    2.4
+   ],
+   [
+    100,
+    31,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:0",
+   "w": "T:bareW:0"
+  },
+  "unit": 0,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:1:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    108.5,
+    11,
+    2.5
+   ],
+   [
+    111.5,
+    11,
+    2.5
+   ],
+   [
+    111.5,
+    11,
+    4.5
+   ],
+   [
+    108.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:1",
+   "w": "F:pinLow:2"
+  },
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:1:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    108.5,
+    11,
+    7.5
+   ],
+   [
+    111.5,
+    11,
+    7.5
+   ],
+   [
+    111.5,
+    11,
+    9.5
+   ],
+   [
+    108.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:1",
+   "w": "F:pinMid:2"
+  },
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:1:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    114.5,
+    11,
+    2.5
+   ],
+   [
+    117.5,
+    11,
+    2.5
+   ],
+   [
+    117.5,
+    11,
+    4.5
+   ],
+   [
+    114.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:1",
+   "w": "F:pinLow:2"
+  },
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:1:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    114.5,
+    11,
+    7.5
+   ],
+   [
+    117.5,
+    11,
+    7.5
+   ],
+   [
+    117.5,
+    11,
+    9.5
+   ],
+   [
+    114.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:1",
+   "w": "F:pinMid:2"
+  },
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:1:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    120.5,
+    11,
+    2.5
+   ],
+   [
+    123.5,
+    11,
+    2.5
+   ],
+   [
+    123.5,
+    11,
+    4.5
+   ],
+   [
+    120.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:1",
+   "w": "F:pinLow:2"
+  },
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:1:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    120.5,
+    11,
+    7.5
+   ],
+   [
+    123.5,
+    11,
+    7.5
+   ],
+   [
+    123.5,
+    11,
+    9.5
+   ],
+   [
+    120.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:1",
+   "w": "F:pinMid:2"
+  },
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "T:bareK:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    106,
+    23,
+    1.2
+   ],
+   [
+    108,
+    23,
+    1.2
+   ],
+   [
+    108,
+    25.3,
+    1.2
+   ],
+   [
+    106,
+    25.3,
+    1.2
+   ]
+  ],
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    106,
+    28.7,
+    1.2
+   ],
+   [
+    108,
+    28.7,
+    1.2
+   ],
+   [
+    108,
+    31,
+    1.2
+   ],
+   [
+    106,
+    31,
+    1.2
+   ]
+  ],
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:1:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    112,
+    23,
+    1.6
+   ],
+   [
+    114,
+    23,
+    1.6
+   ],
+   [
+    114,
+    25.3,
+    1.6
+   ],
+   [
+    112,
+    25.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:1",
+   "w": "T:bareW:1"
+  },
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:1:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    112,
+    28.7,
+    1.6
+   ],
+   [
+    114,
+    28.7,
+    1.6
+   ],
+   [
+    114,
+    31,
+    1.6
+   ],
+   [
+    112,
+    31,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:1",
+   "w": "T:bareW:1"
+  },
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:1:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    118,
+    23,
+    2
+   ],
+   [
+    120,
+    23,
+    2
+   ],
+   [
+    120,
+    25.3,
+    2
+   ],
+   [
+    118,
+    25.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:1",
+   "w": "T:bareW:1"
+  },
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:1:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    118,
+    28.7,
+    2
+   ],
+   [
+    120,
+    28.7,
+    2
+   ],
+   [
+    120,
+    31,
+    2
+   ],
+   [
+    118,
+    31,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:1",
+   "w": "T:bareW:1"
+  },
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:1:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    124,
+    23,
+    2.4
+   ],
+   [
+    126,
+    23,
+    2.4
+   ],
+   [
+    126,
+    25.3,
+    2.4
+   ],
+   [
+    124,
+    25.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:1",
+   "w": "T:bareW:1"
+  },
+  "unit": 1,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:1:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    124,
+    28.7,
+    2.4
+   ],
+   [
+    126,
+    28.7,
+    2.4
+   ],
+   [
+    126,
+    31,
+    2.4
+   ],
+   [
+    124,
+    31,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:1",
+   "w": "T:bareW:1"
+  },
+  "unit": 1,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:2:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    132.5,
+    11,
+    2.5
+   ],
+   [
+    135.5,
+    11,
+    2.5
+   ],
+   [
+    135.5,
+    11,
+    4.5
+   ],
+   [
+    132.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:3",
+   "w": "F:pinLow:2"
+  },
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:2:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    132.5,
+    11,
+    7.5
+   ],
+   [
+    135.5,
+    11,
+    7.5
+   ],
+   [
+    135.5,
+    11,
+    9.5
+   ],
+   [
+    132.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:3",
+   "w": "F:pinMid:2"
+  },
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:2:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    138.5,
+    11,
+    2.5
+   ],
+   [
+    141.5,
+    11,
+    2.5
+   ],
+   [
+    141.5,
+    11,
+    4.5
+   ],
+   [
+    138.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:3",
+   "w": "F:pinLow:2"
+  },
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:2:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    138.5,
+    11,
+    7.5
+   ],
+   [
+    141.5,
+    11,
+    7.5
+   ],
+   [
+    141.5,
+    11,
+    9.5
+   ],
+   [
+    138.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:3",
+   "w": "F:pinMid:2"
+  },
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:2:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    144.5,
+    11,
+    2.5
+   ],
+   [
+    147.5,
+    11,
+    2.5
+   ],
+   [
+    147.5,
+    11,
+    4.5
+   ],
+   [
+    144.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:3",
+   "w": "F:pinLow:2"
+  },
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:2:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    144.5,
+    11,
+    7.5
+   ],
+   [
+    147.5,
+    11,
+    7.5
+   ],
+   [
+    147.5,
+    11,
+    9.5
+   ],
+   [
+    144.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:3",
+   "w": "F:pinMid:2"
+  },
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "T:bareK:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    130,
+    23,
+    1.2
+   ],
+   [
+    132,
+    23,
+    1.2
+   ],
+   [
+    132,
+    25.3,
+    1.2
+   ],
+   [
+    130,
+    25.3,
+    1.2
+   ]
+  ],
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    130,
+    28.7,
+    1.2
+   ],
+   [
+    132,
+    28.7,
+    1.2
+   ],
+   [
+    132,
+    31,
+    1.2
+   ],
+   [
+    130,
+    31,
+    1.2
+   ]
+  ],
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:2:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    136,
+    23,
+    1.6
+   ],
+   [
+    138,
+    23,
+    1.6
+   ],
+   [
+    138,
+    25.3,
+    1.6
+   ],
+   [
+    136,
+    25.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:2",
+   "w": "T:bareW:2"
+  },
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:2:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    136,
+    28.7,
+    1.6
+   ],
+   [
+    138,
+    28.7,
+    1.6
+   ],
+   [
+    138,
+    31,
+    1.6
+   ],
+   [
+    136,
+    31,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:2",
+   "w": "T:bareW:2"
+  },
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:2:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    142,
+    23,
+    2
+   ],
+   [
+    144,
+    23,
+    2
+   ],
+   [
+    144,
+    25.3,
+    2
+   ],
+   [
+    142,
+    25.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:2",
+   "w": "T:bareW:2"
+  },
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:2:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    142,
+    28.7,
+    2
+   ],
+   [
+    144,
+    28.7,
+    2
+   ],
+   [
+    144,
+    31,
+    2
+   ],
+   [
+    142,
+    31,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:2",
+   "w": "T:bareW:2"
+  },
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:2:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    148,
+    23,
+    2.4
+   ],
+   [
+    150,
+    23,
+    2.4
+   ],
+   [
+    150,
+    25.3,
+    2.4
+   ],
+   [
+    148,
+    25.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:2",
+   "w": "T:bareW:2"
+  },
+  "unit": 2,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:2:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    148,
+    28.7,
+    2.4
+   ],
+   [
+    150,
+    28.7,
+    2.4
+   ],
+   [
+    150,
+    31,
+    2.4
+   ],
+   [
+    148,
+    31,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:2",
+   "w": "T:bareW:2"
+  },
+  "unit": 2,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:3:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    153.5,
+    11,
+    2.5
+   ],
+   [
+    156.5,
+    11,
+    2.5
+   ],
+   [
+    156.5,
+    11,
+    4.5
+   ],
+   [
+    153.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:3",
+   "w": "F:pinLow:4"
+  },
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:3:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    153.5,
+    11,
+    7.5
+   ],
+   [
+    156.5,
+    11,
+    7.5
+   ],
+   [
+    156.5,
+    11,
+    9.5
+   ],
+   [
+    153.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:3",
+   "w": "F:pinMid:4"
+  },
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:3:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    159.5,
+    11,
+    2.5
+   ],
+   [
+    162.5,
+    11,
+    2.5
+   ],
+   [
+    162.5,
+    11,
+    4.5
+   ],
+   [
+    159.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:3",
+   "w": "F:pinLow:4"
+  },
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:3:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    159.5,
+    11,
+    7.5
+   ],
+   [
+    162.5,
+    11,
+    7.5
+   ],
+   [
+    162.5,
+    11,
+    9.5
+   ],
+   [
+    159.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:3",
+   "w": "F:pinMid:4"
+  },
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinK:3:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    165.5,
+    11,
+    2.5
+   ],
+   [
+    168.5,
+    11,
+    2.5
+   ],
+   [
+    168.5,
+    11,
+    4.5
+   ],
+   [
+    165.5,
+    11,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:3",
+   "w": "F:pinLow:4"
+  },
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "F:skinW:3:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    165.5,
+    11,
+    7.5
+   ],
+   [
+    168.5,
+    11,
+    7.5
+   ],
+   [
+    168.5,
+    11,
+    9.5
+   ],
+   [
+    165.5,
+    11,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:3",
+   "w": "F:pinMid:4"
+  },
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "fit"
+ },
+ {
+  "id": "T:bareK:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    154,
+    23,
+    1.2
+   ],
+   [
+    156,
+    23,
+    1.2
+   ],
+   [
+    156,
+    25.3,
+    1.2
+   ],
+   [
+    154,
+    25.3,
+    1.2
+   ]
+  ],
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    154,
+    28.7,
+    1.2
+   ],
+   [
+    156,
+    28.7,
+    1.2
+   ],
+   [
+    156,
+    31,
+    1.2
+   ],
+   [
+    154,
+    31,
+    1.2
+   ]
+  ],
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:3:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    160,
+    23,
+    1.6
+   ],
+   [
+    162,
+    23,
+    1.6
+   ],
+   [
+    162,
+    25.3,
+    1.6
+   ],
+   [
+    160,
+    25.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:3",
+   "w": "T:bareW:3"
+  },
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:3:1",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    160,
+    28.7,
+    1.6
+   ],
+   [
+    162,
+    28.7,
+    1.6
+   ],
+   [
+    162,
+    31,
+    1.6
+   ],
+   [
+    160,
+    31,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:3",
+   "w": "T:bareW:3"
+  },
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:3:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    166,
+    23,
+    2
+   ],
+   [
+    168,
+    23,
+    2
+   ],
+   [
+    168,
+    25.3,
+    2
+   ],
+   [
+    166,
+    25.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:3",
+   "w": "T:bareW:3"
+  },
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:3:2",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    166,
+    28.7,
+    2
+   ],
+   [
+    168,
+    28.7,
+    2
+   ],
+   [
+    168,
+    31,
+    2
+   ],
+   [
+    166,
+    31,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:3",
+   "w": "T:bareW:3"
+  },
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileK:3:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    172,
+    23,
+    2.4
+   ],
+   [
+    174,
+    23,
+    2.4
+   ],
+   [
+    174,
+    25.3,
+    2.4
+   ],
+   [
+    172,
+    25.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:3",
+   "w": "T:bareW:3"
+  },
+  "unit": 3,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "T:tileW:3:3",
+  "piece": 0,
+  "pieceId": "V1",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    172,
+    28.7,
+    2.4
+   ],
+   [
+    174,
+    28.7,
+    2.4
+   ],
+   [
+    174,
+    31,
+    2.4
+   ],
+   [
+    172,
+    31,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:3",
+   "w": "T:bareW:3"
+  },
+  "unit": 3,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "fit"
+ },
+ {
+  "id": "F:pinLow:5",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    93.5,
+    42,
+    2.5
+   ],
+   [
+    96.5,
+    42,
+    2.5
+   ],
+   [
+    96.5,
+    42,
+    4.5
+   ],
+   [
+    93.5,
+    42,
+    4.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:5",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    93.5,
+    42,
+    7.5
+   ],
+   [
+    96.5,
+    42,
+    7.5
+   ],
+   [
+    96.5,
+    42,
+    9.5
+   ],
+   [
+    93.5,
+    42,
+    9.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:6",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    116.5,
+    42,
+    2.5
+   ],
+   [
+    118.5,
+    42,
+    2.5
+   ],
+   [
+    118.5,
+    42,
+    4.5
+   ],
+   [
+    116.5,
+    42,
+    4.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:6",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    116.5,
+    42,
+    7.5
+   ],
+   [
+    118.5,
+    42,
+    7.5
+   ],
+   [
+    118.5,
+    42,
+    9.5
+   ],
+   [
+    116.5,
+    42,
+    9.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:7",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    138.5,
+    42,
+    2.5
+   ],
+   [
+    141.5,
+    42,
+    2.5
+   ],
+   [
+    141.5,
+    42,
+    4.5
+   ],
+   [
+    138.5,
+    42,
+    4.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:7",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    138.5,
+    42,
+    7.5
+   ],
+   [
+    141.5,
+    42,
+    7.5
+   ],
+   [
+    141.5,
+    42,
+    9.5
+   ],
+   [
+    138.5,
+    42,
+    9.5
+   ]
+  ],
+  "backing": "W",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinLow:8",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    161.5,
+    42,
+    2.5
+   ],
+   [
+    163.5,
+    42,
+    2.5
+   ],
+   [
+    163.5,
+    42,
+    4.5
+   ],
+   [
+    161.5,
+    42,
+    4.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:pinMid:8",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "pin",
+  "stat": "median",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    161.5,
+    42,
+    7.5
+   ],
+   [
+    163.5,
+    42,
+    7.5
+   ],
+   [
+    163.5,
+    42,
+    9.5
+   ],
+   [
+    161.5,
+    42,
+    9.5
+   ]
+  ],
+  "backing": "K",
+  "split": "reference"
+ },
+ {
+  "id": "F:skinK:4:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    99.5,
+    42,
+    2.5
+   ],
+   [
+    102.5,
+    42,
+    2.5
+   ],
+   [
+    102.5,
+    42,
+    4.5
+   ],
+   [
+    99.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:6",
+   "w": "F:pinLow:5"
+  },
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:4:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    99.5,
+    42,
+    7.5
+   ],
+   [
+    102.5,
+    42,
+    7.5
+   ],
+   [
+    102.5,
+    42,
+    9.5
+   ],
+   [
+    99.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:6",
+   "w": "F:pinMid:5"
+  },
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:4:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    105.5,
+    42,
+    2.5
+   ],
+   [
+    108.5,
+    42,
+    2.5
+   ],
+   [
+    108.5,
+    42,
+    4.5
+   ],
+   [
+    105.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:6",
+   "w": "F:pinLow:5"
+  },
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:4:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    105.5,
+    42,
+    7.5
+   ],
+   [
+    108.5,
+    42,
+    7.5
+   ],
+   [
+    108.5,
+    42,
+    9.5
+   ],
+   [
+    105.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:6",
+   "w": "F:pinMid:5"
+  },
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:4:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    111.5,
+    42,
+    2.5
+   ],
+   [
+    114.5,
+    42,
+    2.5
+   ],
+   [
+    114.5,
+    42,
+    4.5
+   ],
+   [
+    111.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:6",
+   "w": "F:pinLow:5"
+  },
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:4:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    111.5,
+    42,
+    7.5
+   ],
+   [
+    114.5,
+    42,
+    7.5
+   ],
+   [
+    114.5,
+    42,
+    9.5
+   ],
+   [
+    111.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:6",
+   "w": "F:pinMid:5"
+  },
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "heldout"
+ },
+ {
+  "id": "T:bareK:4",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    94,
+    54,
+    1.2
+   ],
+   [
+    96,
+    54,
+    1.2
+   ],
+   [
+    96,
+    56.3,
+    1.2
+   ],
+   [
+    94,
+    56.3,
+    1.2
+   ]
+  ],
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:4",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    94,
+    59.7,
+    1.2
+   ],
+   [
+    96,
+    59.7,
+    1.2
+   ],
+   [
+    96,
+    62,
+    1.2
+   ],
+   [
+    94,
+    62,
+    1.2
+   ]
+  ],
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:4:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    100,
+    54,
+    1.6
+   ],
+   [
+    102,
+    54,
+    1.6
+   ],
+   [
+    102,
+    56.3,
+    1.6
+   ],
+   [
+    100,
+    56.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:4",
+   "w": "T:bareW:4"
+  },
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:4:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    100,
+    59.7,
+    1.6
+   ],
+   [
+    102,
+    59.7,
+    1.6
+   ],
+   [
+    102,
+    62,
+    1.6
+   ],
+   [
+    100,
+    62,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:4",
+   "w": "T:bareW:4"
+  },
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileK:4:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    106,
+    54,
+    2
+   ],
+   [
+    108,
+    54,
+    2
+   ],
+   [
+    108,
+    56.3,
+    2
+   ],
+   [
+    106,
+    56.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:4",
+   "w": "T:bareW:4"
+  },
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:4:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    106,
+    59.7,
+    2
+   ],
+   [
+    108,
+    59.7,
+    2
+   ],
+   [
+    108,
+    62,
+    2
+   ],
+   [
+    106,
+    62,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:4",
+   "w": "T:bareW:4"
+  },
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileK:4:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    112,
+    54,
+    2.4
+   ],
+   [
+    114,
+    54,
+    2.4
+   ],
+   [
+    114,
+    56.3,
+    2.4
+   ],
+   [
+    112,
+    56.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:4",
+   "w": "T:bareW:4"
+  },
+  "unit": 4,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:4:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    112,
+    59.7,
+    2.4
+   ],
+   [
+    114,
+    59.7,
+    2.4
+   ],
+   [
+    114,
+    62,
+    2.4
+   ],
+   [
+    112,
+    62,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:4",
+   "w": "T:bareW:4"
+  },
+  "unit": 4,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:5:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    120.5,
+    42,
+    2.5
+   ],
+   [
+    123.5,
+    42,
+    2.5
+   ],
+   [
+    123.5,
+    42,
+    4.5
+   ],
+   [
+    120.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:6",
+   "w": "F:pinLow:7"
+  },
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:5:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    120.5,
+    42,
+    7.5
+   ],
+   [
+    123.5,
+    42,
+    7.5
+   ],
+   [
+    123.5,
+    42,
+    9.5
+   ],
+   [
+    120.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:6",
+   "w": "F:pinMid:7"
+  },
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:5:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    126.5,
+    42,
+    2.5
+   ],
+   [
+    129.5,
+    42,
+    2.5
+   ],
+   [
+    129.5,
+    42,
+    4.5
+   ],
+   [
+    126.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:6",
+   "w": "F:pinLow:7"
+  },
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:5:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    126.5,
+    42,
+    7.5
+   ],
+   [
+    129.5,
+    42,
+    7.5
+   ],
+   [
+    129.5,
+    42,
+    9.5
+   ],
+   [
+    126.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:6",
+   "w": "F:pinMid:7"
+  },
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:5:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    132.5,
+    42,
+    2.5
+   ],
+   [
+    135.5,
+    42,
+    2.5
+   ],
+   [
+    135.5,
+    42,
+    4.5
+   ],
+   [
+    132.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:6",
+   "w": "F:pinLow:7"
+  },
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:5:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    132.5,
+    42,
+    7.5
+   ],
+   [
+    135.5,
+    42,
+    7.5
+   ],
+   [
+    135.5,
+    42,
+    9.5
+   ],
+   [
+    132.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:6",
+   "w": "F:pinMid:7"
+  },
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "heldout"
+ },
+ {
+  "id": "T:bareK:5",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    118,
+    54,
+    1.2
+   ],
+   [
+    120,
+    54,
+    1.2
+   ],
+   [
+    120,
+    56.3,
+    1.2
+   ],
+   [
+    118,
+    56.3,
+    1.2
+   ]
+  ],
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:5",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    118,
+    59.7,
+    1.2
+   ],
+   [
+    120,
+    59.7,
+    1.2
+   ],
+   [
+    120,
+    62,
+    1.2
+   ],
+   [
+    118,
+    62,
+    1.2
+   ]
+  ],
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:5:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    124,
+    54,
+    1.6
+   ],
+   [
+    126,
+    54,
+    1.6
+   ],
+   [
+    126,
+    56.3,
+    1.6
+   ],
+   [
+    124,
+    56.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:5",
+   "w": "T:bareW:5"
+  },
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:5:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    124,
+    59.7,
+    1.6
+   ],
+   [
+    126,
+    59.7,
+    1.6
+   ],
+   [
+    126,
+    62,
+    1.6
+   ],
+   [
+    124,
+    62,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:5",
+   "w": "T:bareW:5"
+  },
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileK:5:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    130,
+    54,
+    2
+   ],
+   [
+    132,
+    54,
+    2
+   ],
+   [
+    132,
+    56.3,
+    2
+   ],
+   [
+    130,
+    56.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:5",
+   "w": "T:bareW:5"
+  },
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:5:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    130,
+    59.7,
+    2
+   ],
+   [
+    132,
+    59.7,
+    2
+   ],
+   [
+    132,
+    62,
+    2
+   ],
+   [
+    130,
+    62,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:5",
+   "w": "T:bareW:5"
+  },
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileK:5:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    136,
+    54,
+    2.4
+   ],
+   [
+    138,
+    54,
+    2.4
+   ],
+   [
+    138,
+    56.3,
+    2.4
+   ],
+   [
+    136,
+    56.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:5",
+   "w": "T:bareW:5"
+  },
+  "unit": 5,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:5:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    136,
+    59.7,
+    2.4
+   ],
+   [
+    138,
+    59.7,
+    2.4
+   ],
+   [
+    138,
+    62,
+    2.4
+   ],
+   [
+    136,
+    62,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:5",
+   "w": "T:bareW:5"
+  },
+  "unit": 5,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:6:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    144.5,
+    42,
+    2.5
+   ],
+   [
+    147.5,
+    42,
+    2.5
+   ],
+   [
+    147.5,
+    42,
+    4.5
+   ],
+   [
+    144.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:8",
+   "w": "F:pinLow:7"
+  },
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 0.42,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:6:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    144.5,
+    42,
+    7.5
+   ],
+   [
+    147.5,
+    42,
+    7.5
+   ],
+   [
+    147.5,
+    42,
+    9.5
+   ],
+   [
+    144.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:8",
+   "w": "F:pinMid:7"
+  },
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 0.42,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:6:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    150.5,
+    42,
+    2.5
+   ],
+   [
+    153.5,
+    42,
+    2.5
+   ],
+   [
+    153.5,
+    42,
+    4.5
+   ],
+   [
+    150.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:8",
+   "w": "F:pinLow:7"
+  },
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 0.84,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:6:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    150.5,
+    42,
+    7.5
+   ],
+   [
+    153.5,
+    42,
+    7.5
+   ],
+   [
+    153.5,
+    42,
+    9.5
+   ],
+   [
+    150.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:8",
+   "w": "F:pinMid:7"
+  },
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 0.84,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinK:6:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    156.5,
+    42,
+    2.5
+   ],
+   [
+    159.5,
+    42,
+    2.5
+   ],
+   [
+    159.5,
+    42,
+    4.5
+   ],
+   [
+    156.5,
+    42,
+    4.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinLow:8",
+   "w": "F:pinLow:7"
+  },
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 1.26,
+  "split": "heldout"
+ },
+ {
+  "id": "F:skinW:6:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "F",
+  "feature": "skin",
+  "stat": "median",
+  "widthMm": 3,
+  "corners3dMm": [
+   [
+    156.5,
+    42,
+    7.5
+   ],
+   [
+    159.5,
+    42,
+    7.5
+   ],
+   [
+    159.5,
+    42,
+    9.5
+   ],
+   [
+    156.5,
+    42,
+    9.5
+   ]
+  ],
+  "refs": {
+   "k": "F:pinMid:8",
+   "w": "F:pinMid:7"
+  },
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 1.26,
+  "split": "heldout"
+ },
+ {
+  "id": "T:bareK:6",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    142,
+    54,
+    1.2
+   ],
+   [
+    144,
+    54,
+    1.2
+   ],
+   [
+    144,
+    56.3,
+    1.2
+   ],
+   [
+    142,
+    56.3,
+    1.2
+   ]
+  ],
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:bareW:6",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "bare",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    142,
+    59.7,
+    1.2
+   ],
+   [
+    144,
+    59.7,
+    1.2
+   ],
+   [
+    144,
+    62,
+    1.2
+   ],
+   [
+    142,
+    62,
+    1.2
+   ]
+  ],
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 0,
+  "split": "reference"
+ },
+ {
+  "id": "T:tileK:6:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    148,
+    54,
+    1.6
+   ],
+   [
+    150,
+    54,
+    1.6
+   ],
+   [
+    150,
+    56.3,
+    1.6
+   ],
+   [
+    148,
+    56.3,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:6",
+   "w": "T:bareW:6"
+  },
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 0.4,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:6:1",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    148,
+    59.7,
+    1.6
+   ],
+   [
+    150,
+    59.7,
+    1.6
+   ],
+   [
+    150,
+    62,
+    1.6
+   ],
+   [
+    148,
+    62,
+    1.6
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:6",
+   "w": "T:bareW:6"
+  },
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 0.4,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileK:6:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    154,
+    54,
+    2
+   ],
+   [
+    156,
+    54,
+    2
+   ],
+   [
+    156,
+    56.3,
+    2
+   ],
+   [
+    154,
+    56.3,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:6",
+   "w": "T:bareW:6"
+  },
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 0.8,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:6:2",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    154,
+    59.7,
+    2
+   ],
+   [
+    156,
+    59.7,
+    2
+   ],
+   [
+    156,
+    62,
+    2
+   ],
+   [
+    154,
+    62,
+    2
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:6",
+   "w": "T:bareW:6"
+  },
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 0.8,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileK:6:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    160,
+    54,
+    2.4
+   ],
+   [
+    162,
+    54,
+    2.4
+   ],
+   [
+    162,
+    56.3,
+    2.4
+   ],
+   [
+    160,
+    56.3,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:6",
+   "w": "T:bareW:6"
+  },
+  "unit": 6,
+  "backing": "K",
+  "depthMm": 1.2,
+  "split": "heldout"
+ },
+ {
+  "id": "T:tileW:6:3",
+  "piece": 1,
+  "pieceId": "V2",
+  "photo": "T",
+  "feature": "tile",
+  "stat": "p30",
+  "widthMm": 2,
+  "corners3dMm": [
+   [
+    160,
+    59.7,
+    2.4
+   ],
+   [
+    162,
+    59.7,
+    2.4
+   ],
+   [
+    162,
+    62,
+    2.4
+   ],
+   [
+    160,
+    62,
+    2.4
+   ]
+  ],
+  "refs": {
+   "k": "T:bareK:6",
+   "w": "T:bareW:6"
+  },
+  "unit": 6,
+  "backing": "W",
+  "depthMm": 1.2,
+  "split": "heldout"
+ }
+]
