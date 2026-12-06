@@ -191,3 +191,25 @@ describe('PhotoMarker colour space', () => {
     });
   });
 });
+
+describe('PhotoMarker loupe', () => {
+  it('shows a magnifier while the pointer moves to place a point, and hides it on leave', async () => {
+    const plan = planCalibration(undefined, { bands: false });
+    const user = userEvent.setup();
+    render(<PhotoMarker kind="wall" plan={plan} onMeasured={() => {}} />);
+    await user.upload(
+      screen.getByLabelText('Choose photo'),
+      new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
+    );
+    const canvas = await waitFor(() => {
+      const c = document.querySelector('canvas');
+      if (!c) throw new Error('no canvas yet');
+      return c;
+    });
+    expect(screen.queryByLabelText(/magnified view/i)).toBeNull();
+    fireEvent.pointerMove(canvas, { clientX: 60, clientY: 120 });
+    expect(screen.getByLabelText(/magnified view/i)).toBeTruthy();
+    fireEvent.pointerLeave(canvas);
+    expect(screen.queryByLabelText(/magnified view/i)).toBeNull();
+  });
+});

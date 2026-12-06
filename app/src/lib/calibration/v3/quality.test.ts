@@ -389,3 +389,56 @@ function tint(img: ImageLike, cutY: number): ImageLike {
         for (let c = 0; c < 3; c++) data[(y * w + x) * 4 + c] *= 0.7;
   return { ...img, data };
 }
+
+describe('v3 quality: camera fit precision (fit RMS <= 1.0 px, check corners <= 1.5 px)', () => {
+  const photoWith = (
+    nudge: (i: number) => { x: number; y: number },
+    checkOff: number[],
+  ) => {
+    const s = scene({ nudge });
+    // two held-out corners: the first two box corners of the first and last layout boxes, off by checkOff px
+    const boxes = layoutBoxes(plan, s.photo as PhotoId);
+    const worlds = [
+      boxes[0].corners3d[0],
+      boxes[boxes.length - 1].corners3d[2],
+    ];
+    const checks: ClickPoint[] = worlds.map((world, i) => {
+      const q = project(s.cam, world);
+      return { world, px: { x: q.x + checkOff[i], y: q.y } };
+    });
+    const v: V3Photo = {
+      id: s.photo as PhotoId,
+      piece: 0,
+      image: s.image,
+      clicks: s.clicks,
+      checks,
+    };
+    return measureV3(plan, v).issues.find((i) => i.code === 'camera-fit');
+  };
+  const still = () => ({ x: 0, y: 0 });
+  it('is silent for exact clicks and exact checks', () => {
+    expect(photoWith(still, [0, 0])).toBeUndefined();
+  });
+  it('flags a fit RMS above 1 px (the old 1.5% of a pitch, about 2.8 px, let it through)', () => {
+    const w = photoWith(
+      (i) => (i === 1 ? { x: 30, y: 0 } : { x: 0, y: 0 }),
+      [0, 0],
+    );
+    expect(w?.severity).toBe('warn');
+    expect(w?.message).toMatch(/px RMS/);
+  });
+  it('catches a 4 px click error through the check corners, which the 6-point fit absorbs', () => {
+    const w = photoWith(
+      (i) => (i === 1 ? { x: 4, y: 0 } : { x: 0, y: 0 }),
+      [0, 0],
+    );
+    expect(w?.message).toMatch(/check corner/);
+  });
+  it('names the check corner that lands more than 1.5 px off', () => {
+    const w = photoWith(still, [0, 2.5]);
+    expect(w?.message).toMatch(/check corner 2 lands 2\.\d+ px off/);
+    expect(w?.message).not.toMatch(/check corner 1 /);
+    expect(w?.retake).toMatch(/re-click check corner 2/);
+    expect(photoWith(still, [1.2, 1.2])).toBeUndefined();
+  });
+});

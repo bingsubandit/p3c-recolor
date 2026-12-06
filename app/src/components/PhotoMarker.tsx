@@ -27,6 +27,7 @@ import {
   type PhotoColorSpace,
 } from '../lib/calibration/photoDecode';
 import { PhotoIssues } from './PhotoIssues';
+import { Loupe } from './Loupe';
 import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
 import { isDngFile, readDngFile } from '../lib/calibration/raw/file';
@@ -143,6 +144,8 @@ export function PhotoMarker({
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // pointer position in image px while placing or dragging a marker (drives the loupe)
+  const [loupeAt, setLoupeAt] = useState<Pt | null>(null);
   const cvs = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Marker | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
@@ -325,8 +328,9 @@ export function PhotoMarker({
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
-    if (!d) return;
     const p = toImage(e);
+    setLoupeAt(d || expected ? p : null);
+    if (!d) return;
     if (d === 'paper') {
       setPhoto((ph) => (ph ? { ...ph, paper: p } : ph));
       return;
@@ -342,6 +346,9 @@ export function PhotoMarker({
   };
   const onUp = () => {
     drag.current = null;
+  };
+  const onLeave = () => {
+    if (!drag.current) setLoupeAt(null);
   };
 
   const onFile = async (f: File | undefined) => {
@@ -424,7 +431,9 @@ export function PhotoMarker({
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
+            onPointerLeave={onLeave}
           />
+          {loupeAt && <Loupe source={photo.canvas} at={loupeAt} />}
           <PhotoIssues issues={issues} labelOffset={labelOffset} />
           {photo.rows.map((m, r) => {
             const res = measures[r];

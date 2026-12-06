@@ -9,7 +9,7 @@ import {
   type NubGeom,
   type QualityIssue,
 } from '../photoQuality';
-import { cameraCentre, project, projectQuad } from './camera';
+import { cameraCentre, checkErrors, project, projectQuad } from './camera';
 import { unitCorners, unitFrontY } from './layout';
 import { pinGradient } from './measure';
 import { pinPlace, piecePins } from './pins';
@@ -25,8 +25,13 @@ import type {
 
 /** Thresholds of the v3-only checks. */
 export const V3_QUALITY = {
-  /** Camera-fit reprojection RMS as a fraction of the unit pitch in px. */
-  cameraWarn: 0.015,
+  /**
+   * Camera fit, in px (a black window keeps a 0.5 mm margin, about 4.8 px in T and 5.8 px in F, and the
+   * readability gate takes 2 px of it): fit RMS and the error of each held-out check corner.
+   */
+  fitRmsPx: 1.0,
+  checkPx: 1.5,
+  /** Camera-fit RMS as a fraction of the unit pitch at which the fit blocks instead of warning. */
   cameraBlock: 0.04,
   /** Degrees of yaw (camera off the plate's front normal, F only). */
   yawWarn: 9,
@@ -219,19 +224,34 @@ export function qualityV3(
   const rows = nubs.length ? [{ nubs, pins, refs: {}, label: 1 }] : [];
   issues.push(...photoQualityFromFeatures(photo.image, rows, { banded: true }));
 
-  // camera fit
+  // camera fit: RMS of the fit points, and the held-out check corners
   const pitch = pitchPx(plan, cam);
   const rel = cam.rmsPx / Math.max(1e-6, pitch);
-  if (rel > V3_QUALITY.cameraWarn)
+  const checkErr = photo.checks ? checkErrors(cam, photo.checks) : [];
+  const badChecks = checkErr
+    .map((e, i) => ({ e, i }))
+    .filter((c) => c.e > V3_QUALITY.checkPx);
+  if (cam.rmsPx > V3_QUALITY.fitRmsPx || badChecks.length) {
+    const parts: string[] = [];
+    if (cam.rmsPx > V3_QUALITY.fitRmsPx)
+      parts.push(
+        `the fit points disagree with the plate geometry by ${cam.rmsPx.toFixed(2)} px RMS (limit ${V3_QUALITY.fitRmsPx} px)`,
+      );
+    for (const c of badChecks)
+      parts.push(
+        `check corner ${c.i + 1} lands ${c.e.toFixed(2)} px off (limit ${V3_QUALITY.checkPx} px)`,
+      );
     issues.push({
       code: 'camera-fit',
       severity: rel > V3_QUALITY.cameraBlock ? 'block' : 'warn',
       nubs: [],
-      value: rel,
-      message: `The clicked points do not agree with the plate geometry (reprojection error ${cam.rmsPx.toFixed(1)} px, ${(rel * 100).toFixed(1)}% of a unit pitch), so the sample boxes may land off their features.`,
-      retake:
-        'Click points off: drag each marker onto the exact corner it names, then check the boxes sit inside their features.',
+      value: Math.max(cam.rmsPx, ...checkErr),
+      message: `The clicked corners are not precise enough: ${parts.join('; ')}. The sample boxes may land off their features.`,
+      retake: badChecks.length
+        ? `Click points off: re-click ${badChecks.map((c) => `check corner ${c.i + 1}`).join(' and ')} and the fit corners next to ${badChecks.length > 1 ? 'them' : 'it'}, zoomed in, onto the exact corner each names, then check the boxes sit inside their features.`
+        : 'Click points off: re-click the fit corners zoomed in, dragging each marker onto the exact corner it names, then check the boxes sit inside their features.',
     });
+  }
 
   // wrong photo and yaw
   const { yaw, elevation } = cameraAngles(plan, cam, photo.piece);
