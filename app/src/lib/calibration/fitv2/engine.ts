@@ -443,7 +443,7 @@ export const GENERAL_MAX_ITER = 30;
 
 /**
  * The whole fit as a generator of evaluation requests. With general terms free (and `multiStart` not false) it runs
- * the single fit from two starts, the freed terms at 0 and at (rLayer, rLoop 0.15, deposit 0.01), and keeps the
+ * the single fit from two starts, the freed terms at their floor (R 0.005, deposit 0) and at (rLayer, rLoop 0.15, deposit 0.01), and keeps the
  * lower final cost; the iteration cap defaults to GENERAL_MAX_ITER. Without general terms it is the single fit,
  * unchanged.
  */
@@ -473,7 +473,7 @@ export function* fitGen(
     },
     warnings: [
       ...best.warnings,
-      `General terms: two starts, costs ${a.cost?.toFixed(2)} (from 0) and ${b.cost?.toFixed(2)} (from 0.15), kept the lower.`,
+      `General terms: two starts, costs ${a.cost?.toFixed(2)} (from the R floor) and ${b.cost?.toFixed(2)} (from 0.15), kept the lower.`,
     ],
   };
 }
@@ -597,6 +597,16 @@ function* fitGenOnce(
     posteriorSd[d.key] =
       Math.sqrt(Math.max(cov[j * n + j], 0)) * Math.abs(dNatural(d, fit.x[j]));
   });
+  // A general term sitting on its lower bound has no two-sided interval: report the one-sided upper limit,
+  // lower bound + 1.645 sd (normal approximation of the posterior truncated at the bound).
+  const boundLimits: Record<string, { lower: number; upper95: number }> = {};
+  layout.defs.forEach((d, j) => {
+    if (d.kind === 'general' && fit.x[j] - d.ulo <= 1e-6)
+      boundLimits[d.key] = {
+        lower: d.ulo,
+        upper95: d.ulo + 1.645 * posteriorSd[d.key],
+      };
+  });
   const residuals = obs.map((o, i) => ({
     id: o.id,
     dE00: a.dE00[i],
@@ -608,6 +618,7 @@ function* fitGenOnce(
     model,
     nuisance,
     posteriorSd,
+    ...(Object.keys(boundLimits).length ? { boundLimits } : {}),
     residuals,
     warnings,
     work: { photonSteps: eng.steps, passes: eng.passes },

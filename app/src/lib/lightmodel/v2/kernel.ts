@@ -58,8 +58,6 @@ const SIN2 = 1 - COSC * COSC;
 const TWO_PI = 2 * Math.PI;
 const EPS = 1e-9;
 const MAX_STEPS = 400000;
-/** Smallest reflection probability sampled when a derivative w.r.t. R is wanted (importance sampling). */
-const Q_MIN = 0.05;
 
 const R_MAIN = 0;
 const R_FREE = 1;
@@ -286,9 +284,9 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const rLoo = Math.min(1, Math.max(0, inp.interfaces?.rLoop ?? 0));
   const wantRl = !!gf?.rLayer;
   const wantRp = !!gf?.rLoop;
-  // plane logic runs only for R > 0 (or when its derivative is asked for, which needs the crossings counted)
-  const layOn = rLay > 0 || wantRl;
-  const looOn = rLoo > 0 || wantRp;
+  // plane logic runs only for R > 0 (and the derivative is then the score function of the reflect / pass draws)
+  const layOn = rLay > 0;
+  const looOn = rLoo > 0;
   const anyPlane = layOn || looOn;
   const wantAny =
     wantMut ||
@@ -626,39 +624,39 @@ export function runKernel(inp: KernelInput): KernelOutput {
       }
       // End of the flight.
       y += uy * s;
+      let stairPass = false;
       if (plane === 1 || plane === 2) {
         // The flight was cut at an interface plane: reflect (specular) or pass, then draw a new flight.
         x = x1;
         z = z1;
         const rr = plane === 1 ? rLay : rLoo;
         const wantD = plane === 1 ? wantRl : wantRp;
-        // With a derivative wanted, sample the reflection with probability q = max(R, Q_MIN) and carry the likelihood
-        // ratio in the weight (and its pathwise derivative in dw): the score function alone is blind at R = 0.
-        const q = wantD && rr < Q_MIN ? Q_MIN : rr;
-        const refl = q > 0 && rng.random() < q;
+        const refl = rr > 0 && rng.random() < rr;
+        // pathwise derivative of the weight by the score function of the reflect / pass decision (valid for R > 0;
+        // at R = 0 the reflect branch is never sampled, so the fit keeps R above a small floor)
         let dw = plane === 1 ? dwL : dwP;
         if (refl) {
           if (plane === 1) uz = -uz;
           else if (topMode) uy = -uy;
           else ux = -ux;
-          if (wantD) {
-            dw = (q === rr ? dw : (dw * rr) / q) + w / q;
-            if (q !== rr) w *= rr / q;
-          }
-        } else if (wantD) {
-          dw = (q === rr ? dw : (dw * (1 - rr)) / (1 - q)) - w / (1 - q);
-          if (q !== rr) w *= (1 - rr) / (1 - q);
-        }
+          if (wantD) dw += w / rr;
+        } else if (wantD) dw -= w / (1 - rr);
         if (plane === 1) dwL = dw;
         else dwP = dw;
         // nudge off the plane along the (new) direction of the plane's normal axis
         if (plane === 1) z += uz > 0 ? EPS : -EPS;
         else if (topMode) y += uy > 0 ? EPS : -EPS;
         else x += ux > 0 ? EPS : -EPS;
-        continue;
+        // Staircase (face mode, theta < 90): a layer boundary shifts the depth frame by wst, so the photon that passes
+        // it may be in another region (a gap, the terminal) in its new frame. It then takes the same boundary
+        // handling as a flight that ends there (gap Fresnel, terminal); a plain `continue` would let it slip across.
+        if (!(plane === 1 && !refl && !topMode && wst > 0)) continue;
+        x1 = x;
+        z1 = z;
+        stairPass = true;
       }
-      const cutB = plane === 3;
-      if (cutB) {
+      const cutB = plane === 3 || stairPass;
+      if (plane === 3) {
         // stopped at a region end or the layout split: step just across it, then the usual boundary handling
         // (gap Fresnel, terminal, new layout) runs at the new point and a fresh flight starts there
         // top mode: depth axis z, selector axis x; face mode: depth axis x, selector axis z
