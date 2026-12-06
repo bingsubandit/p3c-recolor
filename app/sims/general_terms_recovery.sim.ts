@@ -63,6 +63,7 @@ it('recovers d, rLayer and rLoop of a synthetic truth', async () => {
       rLayer: res.posteriorSd.rLayer,
       rLoop: res.posteriorSd.rLoop,
     },
+    boundLimits: res.boundLimits,
     nObs: sim.obs.length,
     iterations: res.iterations,
     converged: res.converged,

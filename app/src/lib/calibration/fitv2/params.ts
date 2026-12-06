@@ -56,6 +56,8 @@ export interface ParamDef {
 export const LOGIT_CLAMP = 9;
 /** Bounds of the general-model terms: deposit d in [0, 0.05] mm, interface reflectance in [0, 0.5]. */
 export const R_MAX = 0.5;
+/** Floor of the interface reflectances: the score-function gradient needs reflections to be sampled. */
+export const R_MIN = 0.005;
 const sigmoid = (u: number) => 1 / (1 + Math.exp(-u));
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -296,7 +298,13 @@ export function buildLayout(
   const dep0 = model0.deposit;
   const depAt = (f: number) =>
     typeof dep0 === 'number' ? dep0 : (dep0?.[f] ?? 0);
-  const generalDef = (key: string, hi: number, v0: number, gradKey: string) =>
+  const generalDef = (
+    key: string,
+    lo: number,
+    hi: number,
+    v0: number,
+    gradKey: string,
+  ) =>
     defs.push(
       def({
         key,
@@ -305,20 +313,21 @@ export function buildLayout(
           ? { filament: Number(key.slice(8)) }
           : {}),
         transform: 'id',
-        ulo: 0,
+        ulo: lo,
         uhi: hi,
         prior: wide,
-        u0: clamp(v0, 0, hi),
+        u0: clamp(v0, lo, hi),
         gradKey,
       }),
     );
   if (gen.deposit === 'shared')
-    generalDef('deposit', DEPOSIT_MAX, depAt(free[0] ?? 0), 'deposit');
+    generalDef('deposit', 0, DEPOSIT_MAX, depAt(free[0] ?? 0), 'deposit');
   else if (gen.deposit === 'perFilament')
     for (const f of free)
-      generalDef(`deposit:${f}`, DEPOSIT_MAX, depAt(f), `deposit:${f}`);
-  if (gen.rLayer) generalDef('rLayer', R_MAX, model0.rLayer ?? 0, 'rLayer');
-  if (gen.rLoop) generalDef('rLoop', R_MAX, model0.rLoop ?? 0, 'rLoop');
+      generalDef(`deposit:${f}`, 0, DEPOSIT_MAX, depAt(f), `deposit:${f}`);
+  if (gen.rLayer)
+    generalDef('rLayer', R_MIN, R_MAX, model0.rLayer ?? 0, 'rLayer');
+  if (gen.rLoop) generalDef('rLoop', R_MIN, R_MAX, model0.rLoop ?? 0, 'rLoop');
 
   // nuisance terms of the photos present
   const fixedGamma: Layout['fixedGamma'] = {};

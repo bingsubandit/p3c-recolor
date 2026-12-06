@@ -111,6 +111,8 @@ export interface FitV2Result {
   nuisance: Record<string, number>;
   /** Posterior sd by parameter key (same keys as the parameter layout). */
   posteriorSd: Record<string, number>;
+  /** Natural lower bound and one-sided 95 % upper limit of every general term that ended on its lower bound. */
+  boundLimits?: Record<string, { lower: number; upper95: number }>;
   residuals: { id: string; dE00: number; dE76: number }[];
   cv?: CvReport;
   selection?: SelectionReport;

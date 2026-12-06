@@ -92,8 +92,8 @@ describe('general terms: layout, model and Jacobian columns', () => {
     expect(g.map((d) => [d.ulo, d.uhi])).toEqual([
       [0, 0.05],
       [0, 0.05],
-      [0, 0.5],
-      [0, 0.5],
+      [0.005, 0.5],
+      [0.005, 0.5],
     ]);
     const x = startVector(lay);
     const m = modelAt(m0, lay, x);
