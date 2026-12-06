@@ -75,6 +75,7 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
   - sub-layer Z offsets and flow ratios;
   - one tool's "Sparse infill" spanning other parts' areas (the merged-infill quirk);
   - the effective `top_shell_layers`, `sparse_infill_density` and similar lines in the header.
+- **A `; FEATURE: Sparse infill` label says nothing about density (Dec 6).** Studio labels the interior of a part as "Sparse infill" even when the part's own `sparse_infill_density` is 100%, and the G-code header shows only the global value (5% on the P3C template), not per-part overrides. Never infer density from the label or the header: measure it. Sum the filament volume of the feature in one region of one layer (E x pi x 0.875^2 for 1.75 mm filament) and compare it with region area x layer height (about 100% = solid), or check the line pitch (solid: pitch about equal to line width, 0.45 mm lines about 0.5-0.6 mm apart; 5% gyroid: wavy lines many mm apart). Plotting the layer is the quickest check.
 
 `tools/gcode_check.py` does this.
 
@@ -102,6 +103,7 @@ Unzip the `.gcode.3mf` and read `Metadata/plate_1.gcode` and `Metadata/slice_inf
   - there's a white reference in every photo;
   - removing a feature doesn't drop a measurement we still need.
 - **Check the slice before printing.** Two of three first-draft test files had slicing problems that only showed in the G-code.
+- **False "sparse core" alarm (Dec 6).** An agent read `; FEATURE: Sparse infill` in layers 21-34 of plate v3 A' plus the 5% header and reported 5% gyroid cores in the pins. Maia's own slice showed 100% density (109% of region volume in one white-pin layer). See "Checking a sliced file": measure density, never read it from labels.
 - **The phone pipeline matters.** Turn Live Photo and filters off. Shadows crushed by processing cost 8–11 L* on dark nubs.
 
 ## Unverified assumptions
