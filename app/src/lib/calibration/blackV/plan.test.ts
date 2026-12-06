@@ -112,7 +112,7 @@ describe('print V 3mf', () => {
     expect(r.mixed.map((m) => m.slot)).toEqual([6, 7, 8, 9]);
   });
   it.skipIf(!hasPython())(
-    'passes tools/check_3mf.py; per-part 100% zig-zag and 20 shell layers; no flush into infill',
+    'passes tools/check_3mf.py; per-part 100% zig-zag and 60 shell layers; no flush into infill',
     async () => {
       const r = await buildBlackV(planForActiveBed());
       const out = check3mf(r.bytes);
@@ -129,7 +129,8 @@ describe('print V 3mf', () => {
       for (const x of partsXml) {
         expect(x).toContain('key="sparse_infill_density" value="100%"');
         expect(x).toContain('key="sparse_infill_pattern" value="zig-zag"');
-        expect(x).toContain('key="top_shell_layers" value="20"');
+        expect(x).toContain('key="top_shell_layers" value="60"');
+        expect(x).toContain('key="bottom_shell_layers" value="60"');
       }
       const ps = await zip
         .file('Metadata/project_settings.config')!

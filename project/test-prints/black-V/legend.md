@@ -16,31 +16,31 @@ Single-filament units and white-partner mixes of the one reference minority (K10
 
 ## Units
 
-| # | Piece | Recipe | Slot | Split | Why | Face x (mm) | Strip x (mm) |
-|---|---|---|---|---|---|---|---|
-| 1 | V1 | C | 1 | fit | single-filament unit (C optics) | 86 to 104 | 80 to 104 |
-| 2 | V1 | Y | 3 | fit | single-filament unit (Y optics) | 107 to 125 | 104 to 128 |
-| 3 | V1 | W | 5 | fit | single-filament unit (W optics) | 131 to 149 | 128 to 152 |
-| 4 | V1 | K10W90 | 6 | fit | K mix with a white partner (fixes d) | 152 to 170 | 152 to 176 |
-| 5 | V2 | C90K10 | 7 | heldout | K in a translucent coloured partner (the asymmetry) | 98 to 116 | 92 to 116 |
-| 6 | V2 | Y90K10 | 8 | heldout | K in a second translucent partner | 119 to 137 | 116 to 140 |
-| 7 | V2 | C10W90 | 9 | heldout | non-black minority, white partner | 143 to 161 | 140 to 164 |
+| #   | Piece | Recipe | Slot | Split   | Why                                                 | Face x (mm) | Strip x (mm) |
+| --- | ----- | ------ | ---- | ------- | --------------------------------------------------- | ----------- | ------------ |
+| 1   | V1    | C      | 1    | fit     | single-filament unit (C optics)                     | 86 to 104   | 80 to 104    |
+| 2   | V1    | Y      | 3    | fit     | single-filament unit (Y optics)                     | 107 to 125  | 104 to 128   |
+| 3   | V1    | W      | 5    | fit     | single-filament unit (W optics)                     | 131 to 149  | 128 to 152   |
+| 4   | V1    | K10W90 | 6    | fit     | K mix with a white partner (fixes d)                | 152 to 170  | 152 to 176   |
+| 5   | V2    | C90K10 | 7    | heldout | K in a translucent coloured partner (the asymmetry) | 98 to 116   | 92 to 116    |
+| 6   | V2    | Y90K10 | 8    | heldout | K in a second translucent partner                   | 119 to 137  | 116 to 140   |
+| 7   | V2    | C10W90 | 9    | heldout | non-black minority, white partner                   | 143 to 161  | 140 to 164   |
 
 Front face y 11, 42 mm per piece; strip front y 21, 52 mm per piece.
 
 ## Pins
 
 | Pin | Piece | Colour | x (mm) | Width (mm) |
-|---|---|---|---|---|
-| 0 | V1 | W | 80 | 6 |
-| 1 | V1 | K | 104 | 3 |
-| 2 | V1 | W | 125 | 6 |
-| 3 | V1 | K | 149 | 3 |
-| 4 | V1 | W | 170 | 6 |
-| 5 | V2 | W | 92 | 6 |
-| 6 | V2 | K | 116 | 3 |
-| 7 | V2 | W | 137 | 6 |
-| 8 | V2 | K | 161 | 3 |
+| --- | ----- | ------ | ------ | ---------- |
+| 0   | V1    | W      | 80     | 6          |
+| 1   | V1    | K      | 104    | 3          |
+| 2   | V1    | W      | 125    | 6          |
+| 3   | V1    | K      | 149    | 3          |
+| 4   | V1    | W      | 170    | 6          |
+| 5   | V2    | W      | 92     | 6          |
+| 6   | V2    | K      | 116    | 3          |
+| 7   | V2    | W      | 137    | 6          |
+| 8   | V2    | K      | 161    | 3          |
 
 ## Windows
 

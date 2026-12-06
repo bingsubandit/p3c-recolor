@@ -1,6 +1,23 @@
 // Parts and the Bambu 3mf of print V, through the same exporter path as plate v3 (exportP3C, per-part settings of
 // plate.ts): one object of separate parts, solid parts 100 % zig-zag with 20 shell layers.
 import { frameOrigin, OBJECT_SETTINGS, SOLID_SETTINGS } from '../v3/plate';
+
+/**
+ * Shell layers of every part: more than the tallest part (11 mm = 55 layers) so that every part is shell all the way
+ * through. With 20 the 10 mm pins kept a 5 % gyroid core from z 4.2 to 7 (headless slice, Dec 6): the per-part 100 %
+ * infill is not enough on a part taller than 40 layers.
+ */
+export const V_SHELL_LAYERS = '60';
+const V_SOLID: Record<string, string> = {
+  ...SOLID_SETTINGS,
+  top_shell_layers: V_SHELL_LAYERS,
+  bottom_shell_layers: V_SHELL_LAYERS,
+};
+const V_OBJECT: Record<string, string> = {
+  ...OBJECT_SETTINGS,
+  top_shell_layers: V_SHELL_LAYERS,
+  bottom_shell_layers: V_SHELL_LAYERS,
+};
 import { box, partBounds, physState, type PlatePart } from '../v3/mesh';
 import { assignmentFor } from '../../optimizer';
 import { getActiveBed, getActivePrinter } from '../../printers';
@@ -172,7 +189,7 @@ export async function buildBlackV(plan: BlackVPlan): Promise<BlackVResult> {
       state: part.state,
       first: tOut.length / 3,
       count: part.F.length,
-      settings: SOLID_SETTINGS,
+      settings: V_SOLID,
     });
     for (const f of part.F) {
       tOut.push(base + f[0], base + f[1], base + f[2]);
@@ -193,7 +210,7 @@ export async function buildBlackV(plan: BlackVPlan): Promise<BlackVResult> {
     paint: states.map((st) => encodePaint({ state: st })),
     dominantState: physState(plan.refW),
     parts: rawParts,
-    settings: { ...OBJECT_SETTINGS },
+    settings: { ...V_OBJECT },
   };
   const model: LoadedModel = {
     positions,
