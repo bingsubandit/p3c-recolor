@@ -44,6 +44,23 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
 6. **Write indexed meshes, not triangle soup.** Writing each triangle with its own three vertices leaves every edge open, and Bambu flags the object as broken and "repairs" it. Our exporter did this until Dec 3; it now welds vertices that print to the same coordinates.
 7. **A `.gcode.3mf` (exported sliced plate) has no model and no object settings.** To check what was sliced, read the G-code header (`; key = value` lines give the effective settings) and the moves.
 
+## Checked against Bambu Studio 2.9.2 source (Dec 6)
+
+Source: github.com/bambulab/BambuStudio at tag `v02.09.02.62`, files named below (no binary on the dev box). PaintPort's claims were made against 2.7.1.
+
+- **Ratios need not sum to 1.0 or have 4 decimals (PaintPort claim contradicted for 2.9.2).** `parse_mixed_ratios` (`FilamentMixer.cpp` 397-424) normalises when the sum differs from 1 by more than 1e-6, and `ToolOrdering::resolve_mixed_filaments` (`GCode/ToolOrdering.cpp` ~3040-3060) normalises again. What does matter (`validate_mixed_filament_params`, `FilamentMixer.cpp` 749-840): every ratio is a number above 0, and there are exactly as many ratios as components. A ratio that our `toFixed(4)` would write as `0.0000` is dropped by `parse_mixed_ratios`, the count no longer matches and the mix silently becomes equal parts. Our smallest ratio is 5%, so this cannot happen today.
+- **Array sizes (confirmed, same function).** As soon as one slot is mixed, `filament_mixed_components` and `filament_mixed_sublayer_ratios` must have one entry per filament slot (physical and mixed), or the config is invalid. A component must be a physical slot number (at most the count of non-mixed slots), not the slot itself, not a mixed slot; at least 2 components and no upper limit in the validator (the dialog's 3 is a UI limit; PaintPort's "3 components allowed" is consistent with this). Duplicates are allowed.
+- **`BambuStudio:MmPaintingVersion` does not break import in 2.9.2 (claim contradicted).** `bbs_3mf.cpp` 4633-4644: the check sits inside a `/* ... */` comment ("currently use version 0, no need to load&&save this string"), so the key is read by nothing. Our exporter never writes it. Older builds (2.7.1) may differ, which we cannot check.
+- **Negative and modifier parts must be components whose `<part id>` equals the component's object id, with `subtype` `negative_part` or `modifier_part` (claim confirmed).** `_generate_volumes_new` (`bbs_3mf.cpp` 5670-5705) looks the volume metadata up by `volumes[index].subobject_id == sub_object->id`; a part with no matching id gets default data, which is a normal part, so it prints solid. The subtype strings are in `ModelVolume::type_from_string` (`Model.cpp` 3680-3696): `normal_part`, `negative_part`, `modifier_part`, `support_enforcer`, `support_blocker`; any other string is a normal part. Our exporter writes no negative or modifier parts itself: the painted-3MF path passes the source's `model_settings.config` through, and the textured path writes `<part id=k+1 subtype="normal_part">` with the component `objectid=k+1` (`textured/export3mf.ts`), which `tools/check_3mf.py` checks. The loader (`threemf/load.ts`) still treats every component as printed geometry, including a negative or modifier part; open item.
+- **The cap of 16 slots plus blends is not true for 2.9.2 (claim contradicted).** `Model.hpp` 718-721: `MAX_PHYSICAL_FILAMENT_COUNT = 32`, `MAX_MIXED_FILAMENT_COUNT = 64`, filament ids stored in an `int8_t` (`EnforcerBlockerType`, static_assert at 766-767). `paint_color` state numbers up to 96 are valid. The app stays at 24 mixed slots (`MAX_MIXED_SLOTS`).
+- **Bambu reads only `paint_color`.** `bbs_3mf.cpp` 336 (`MMU_SEGMENTATION_ATTR = "paint_color"`), 4471. PrusaSlicer's `slic3rpe:mmu_segmentation` is ignored, so the exporter must rewrite it (it does since Dec 6, `threemf/export.ts`).
+
+### To check in Studio by hand (not verifiable without a binary)
+
+1. **Prusa-sourced export opens correctly.** Load a PrusaSlicer painted 3MF in the app, export, open the result in Bambu Studio 2.9.2. Expected: the painted regions show the remapped slot colours, the printer is the P3C preset (not "project inside preset"), no repair prompt. The app writes no `model_settings.config` for such a file, so Studio treats the object as one part with extruder 1 unless a remap or see-through setting forces the explicit file.
+2. **Negative part in a Bambu source.** Add a negative part or modifier in Studio, save, load in the app, export, reopen. Expected: the part is still a negative part in Studio (the exporter passes the config through) but the app's preview paints it as solid geometry. Report what you see.
+3. **A mix with a ratio like 0.3333,0.3333,0.3333** (3 components): slice it and check in the G-code that the three sub-layers are about equal. Predicted from the source: it is normalised and prints as thirds.
+
 ## Checking a 3mf before sending it
 
 Run `python3 tools/check_3mf.py FILE.3mf` on every 3mf before it goes to Maia, including hand-edited ones. It fails on duplicate object ids, components that point at nothing, open or flipped meshes, degenerate triangles, inward normals, model_settings parts that don't match the components, wrong `mesh_stat` face counts and objects overlapping on the bed. `app/src/lib/textured/export3mf.test.ts` guards the app's exporter the same way.
@@ -98,3 +115,13 @@ The P3C template has `flush_into_infill = 1` and `flush_into_support = 1`, and a
 ## Per-model templates (Dec 4)
 
 The exporter builds on `app/src/assets/templates/<modelId>/template.json` (see `docs/printer-templates.md`). Headless Studio on the H2D export: mixed-colour slice exit 0 with `group_nozzle_info` errors; single-colour with arachne walls crashed (exit 134) while `classic` sliced. Open until checked in the GUI.
+
+## PrusaSlicer painted 3MF (Dec 6)
+
+PrusaSlicer stores the painting as `slic3rpe:mmu_segmentation` on each `<triangle>` (Bambu: `paint_color`). Same nibble stream (reversed string, same split nodes), different leaf states from 17 up. Source: github.com/prusa3d/PrusaSlicer `src/libslic3r/TriangleSelector.cpp` at tag `version_2.9.7` (`decode_leaf_state`, `serialize`), and `FacetsAnnotation::get_triangle_as_string` in `Model.cpp` (same tag). Versions 2.9.1 to 2.9.5 have a smaller form without the escape (states up to 16); 2.9.7 has it. The tag `version_2.10.0` does not exist yet, and `master` is not reachable by raw URL from here.
+
+- States 0 to 2: one nibble (`state << 2`). States 3 to 16: nibble `0xC` then one nibble `state - 3` (0 to 13).
+- States 17 to 255 + 17: nibble `0xC`, nibble `0xE` (14, the escape), then two nibbles `lo`, `hi` with `state = (lo | hi << 4) + 17`.
+- Bambu instead writes `0xC` then one `0xF` per 15 and a final nibble 0 to 14 (`state = 3 + 15k + n`). So Bambu state 17 is `EC` and Prusa state 17 is `00EC`; the dialect is chosen by the attribute name, never guessed from the string.
+- The app decodes both (`threemf/paint.ts`, `PaintDialect`), loads Prusa files into the same representation as Bambu ones and writes `paint_color` on export. The filament colours come from `Metadata/Slic3r_PE.config` (`; filament_colour = ...`).
+- Not handled for Prusa files (open): per-object and per-volume extruders in `Metadata/Slic3r_PE_model.config` (all unpainted triangles become extruder 1), volumes with `firstid`/`lastid` ranges, modifiers and negative volumes, supports/seam paint, and Prusa's own per-object settings.

@@ -1,6 +1,12 @@
 import JSZip from 'jszip';
 import type { GroupKind, LoadedModel, LoadFn } from '../types';
-import { decodePaint, expandPaint, type PaintNode, type Vec3 } from './paint';
+import {
+  decodePaint,
+  expandPaint,
+  type PaintDialect,
+  type PaintNode,
+  type Vec3,
+} from './paint';
 
 /** Handle stored in LoadedModel.raw and consumed by export.ts. */
 export interface RawModel {
@@ -13,6 +19,8 @@ export interface Mesh {
   verts: Float64Array; // xyz
   tris: Int32Array; // 3 per triangle
   paint: (string | undefined)[];
+  /** attribute dialect of `paint`: Bambu `paint_color` or PrusaSlicer `slic3rpe:mmu_segmentation` */
+  dialect: PaintDialect;
 }
 interface Component {
   path?: string;
@@ -87,6 +95,7 @@ function parseMesh(text: string, from: number, to: number): Mesh {
   }
   const tri: number[] = [];
   const paint: (string | undefined)[] = [];
+  let dialect: PaintDialect = 'bambu';
   p = ts;
   while (ts >= 0) {
     p = text.indexOf('<triangle ', p);
@@ -97,10 +106,21 @@ function parseMesh(text: string, from: number, to: number): Mesh {
       parseInt(attr(text, p, e, 'v2')!, 10),
       parseInt(attr(text, p, e, 'v3')!, 10),
     );
-    paint.push(attr(text, p, e, 'paint_color'));
+    const bambu = attr(text, p, e, 'paint_color');
+    if (bambu !== undefined) paint.push(bambu);
+    else {
+      const prusa = attr(text, p, e, 'slic3rpe:mmu_segmentation');
+      if (prusa !== undefined) dialect = 'prusa';
+      paint.push(prusa);
+    }
     p = e;
   }
-  return { verts: Float64Array.from(vert), tris: Int32Array.from(tri), paint };
+  return {
+    verts: Float64Array.from(vert),
+    tris: Int32Array.from(tri),
+    paint,
+    dialect,
+  };
 }
 
 export function parseModelXml(text: string): ParsedModel {
@@ -242,6 +262,18 @@ function normPath(p: string): string {
   return p.replace(/^\/+/, '');
 }
 
+/** Filament colours of a PrusaSlicer `Metadata/Slic3r_PE.config` ("; filament_colour = "#RRGGBB";"#..."), if any. */
+export function prusaColours(text: string): string[] | undefined {
+  for (const key of ['filament_colour', 'extruder_colour']) {
+    const m = new RegExp('^; ' + key + ' = (.*)$', 'm').exec(text);
+    const cols = m
+      ? [...m[1].matchAll(/#[0-9A-Fa-f]{6}/g)].map((x) => x[0])
+      : [];
+    if (cols.length) return cols;
+  }
+  return undefined;
+}
+
 export const load: LoadFn = async (bytes) => {
   const zip = await JSZip.loadAsync(bytes);
   const getText = async (name: string): Promise<string | undefined> => {
@@ -285,6 +317,13 @@ export const load: LoadFn = async (bytes) => {
     }
   }
 
+  if (!ps) {
+    // PrusaSlicer keeps its config as "; key = value" lines
+    const pe = await getText('Metadata/Slic3r_PE.config');
+    const cols = pe && prusaColours(pe);
+    if (cols) sourcePalette = cols;
+  }
+
   let cap = 1 << 20;
   let pos = new Float32Array(cap * 9);
   let st = new Uint16Array(cap);
@@ -296,6 +335,7 @@ export const load: LoadFn = async (bytes) => {
   const solid = new Map<number, boolean>();
   const used = new Set<number>();
   const treeCache = new Map<string, PaintNode>();
+  const prusaCache = new Map<string, PaintNode>();
 
   let curSolid = false;
   const push = (a: Vec3, b: Vec3, c: Vec3, s: number) => {
@@ -358,10 +398,11 @@ export const load: LoadFn = async (bytes) => {
         push(a, b, c, ext);
         continue;
       }
-      let tree = treeCache.get(ps);
+      const cache = mesh.dialect === 'prusa' ? prusaCache : treeCache;
+      let tree = cache.get(ps);
       if (!tree) {
-        tree = decodePaint(ps);
-        treeCache.set(ps, tree);
+        tree = decodePaint(ps, mesh.dialect);
+        cache.set(ps, tree);
       }
       expandPaint(tree, [a, b, c], (tv, s) =>
         push(tv[0], tv[1], tv[2], s === 0 ? ext : s),
