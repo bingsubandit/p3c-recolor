@@ -4,6 +4,7 @@ import { fitCamera, project } from './camera';
 import {
   buildClicksFile,
   checkTargets,
+  fitTargets,
   parseClicksFile,
   blackVDescriptor,
   platePrimeDescriptor,
@@ -18,6 +19,7 @@ import { cmykwPlan, exactClicks, lookAt, sceneCamera } from './synth';
 
 const plan = cmykwPlan();
 const desc = platePrimeDescriptor(plan);
+const v1 = platePrimeDescriptor(plan, 'v1');
 
 describe('plate descriptor', () => {
   it("lists the A' slots: A_T A_F B_T B_F C_T", () => {
@@ -31,7 +33,8 @@ describe('plate descriptor', () => {
   });
   it('gives six registered corners and two held-out checks (the wedge C included)', () => {
     for (const s of desc.slots) {
-      expect(desc.targets(s)).toEqual(clickTargets(plan, s.view, s.piece));
+      expect(desc.targets(s)).toEqual(fitTargets(plan, s.view, s.piece, 'v2'));
+      expect(v1.targets(s)).toEqual(clickTargets(plan, s.view, s.piece));
       expect(desc.checks(s)).toHaveLength(2);
     }
   });
@@ -70,7 +73,7 @@ describe('plate descriptor', () => {
     );
     for (const v of ['F', 'T'] as const) {
       const cam = fitCamera(truth[v].clicks);
-      checkTargets(plan, v, 0).forEach((w, i) => {
+      checkTargets(plan, v, 0, 'v1').forEach((w, i) => {
         const p = project(cam, w);
         expect(p.x).toBeCloseTo(fx[v][i].px.x, 3);
         expect(p.y).toBeCloseTo(fx[v][i].px.y, 3);
@@ -275,4 +278,108 @@ describe('print V click corners', () => {
         }
         expect(Math.sqrt(sum / n)).toBeLessThan(1.5);
       });
+});
+
+describe("plate v3 A' click scheme v2 (T views of the row pieces)", () => {
+  it('keeps v1 selectable and the F views and wedge identical in both schemes', () => {
+    expect(v1.scheme).toBe('v1');
+    expect(desc.scheme).toBe('v2');
+    for (const s of desc.slots) {
+      if (s.view === 'T' && s.pieceId !== 'C') {
+        expect(desc.targets(s)).not.toEqual(v1.targets(s));
+        expect(desc.checks(s)).not.toEqual(v1.checks(s));
+      } else {
+        expect(desc.targets(s)).toEqual(v1.targets(s));
+        expect(desc.checks(s)).toEqual(v1.checks(s));
+      }
+    }
+  });
+  it('v2 checks are the two back base corners; fit has 2 base corners and 4 pin tops', () => {
+    for (const s of desc.slots.filter(
+      (x) => x.view === 'T' && x.pieceId !== 'C',
+    )) {
+      const b = plan.pieces[s.piece].base;
+      expect(desc.checks(s)).toEqual([
+        [b.x0, b.y1, 1],
+        [b.x1, b.y1, 1],
+      ]);
+      const fit = desc.targets(s)!;
+      expect(fit.filter((p) => p[2] === 1)).toHaveLength(2);
+      expect(fit.filter((p) => p[2] === plan.geometry.zTop)).toHaveLength(4);
+    }
+  });
+  it('is well conditioned: window RMS and check RMS under click noise (0.4 px base, 1.5 px hand-clicked pin tops)', () => {
+    let seed = 9;
+    const g = () =>
+      ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5) *
+      2 *
+      Math.sqrt(3);
+    for (const s of desc.slots.filter(
+      (x) => x.view === 'T' && x.pieceId !== 'C',
+    )) {
+      const { cam, width, height } = sceneCamera(plan, 'T', { piece: s.piece });
+      const fit = desc.targets(s)!;
+      const wins = desc.windows(s).flatMap((w) => w.corners3d);
+      let cs = 0,
+        ws = 0,
+        cn = 0,
+        wn = 0;
+      for (let t = 0; t < 30; t++) {
+        const cam2 = fitCamera(
+          fit.map((world) => {
+            const q = project(cam, world);
+            const sd = world[2] === 1 ? 0.4 : 1.5;
+            return { world, px: { x: q.x + sd * g(), y: q.y + sd * g() } };
+          }),
+          { principal: { x: width / 2, y: height / 2 } },
+        );
+        for (const c of desc.checks(s)) {
+          const a = project(cam, c),
+            b = project(cam2, c);
+          cs += (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+          cn++;
+        }
+        for (const w of wins) {
+          const a = project(cam, w),
+            b = project(cam2, w);
+          ws += (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+          wn++;
+        }
+      }
+      expect(Math.sqrt(cs / cn)).toBeLessThan(1.5);
+      expect(Math.sqrt(ws / wn)).toBeLessThan(1.5);
+    }
+  });
+  it('exports carry the scheme; old exports without one are v1; the entry carries the worlds', () => {
+    const s = desc.slots.find((x) => x.key === 'A_T')!;
+    const { cam, width, height } = sceneCamera(plan, 'T', { piece: 0 });
+    const tg = desc.targets(s)!;
+    const pts = tg.map((w) => {
+      const p = project(cam, w);
+      return { raw: p, pt: p, status: 'snapped' as const };
+    });
+    const camera = fitCamera(
+      tg.map((world, i) => ({ world, px: pts[i].pt })),
+      { principal: { x: width / 2, y: height / 2 } },
+    );
+    const f = buildClicksFile({
+      appVersion: '0.0.0',
+      plate: "A'",
+      scheme: 'v2',
+      slot: s,
+      image: { name: 'x', sha256: 'ab', width, height },
+      targets: tg,
+      points: pts,
+      checkWorlds: [],
+      checks: [],
+      camera,
+      exclusions: [],
+    });
+    expect(f.scheme).toBe('v2');
+    const e = toMeasureEntry(parseClicksFile(JSON.stringify(f)));
+    expect(e.scheme).toBe('v2');
+    expect(e.worlds).toEqual(tg);
+    const old = parseClicksFile(JSON.stringify({ ...f, scheme: undefined }));
+    expect(toMeasureEntry(old).scheme).toBe('v1');
+  });
 });

@@ -2,7 +2,7 @@
 // registered corners to click (clickTargets) and the two held-out check corners per slot, the windows to draw, and
 // the exported clicks JSON that the measurement scripts take as their click source.
 import { checkErrors, fitCamera } from './camera';
-import { clickTargets, layoutBoxes } from './layout';
+import { BASE_Z, ROOF_RUN, clickTargets, layoutBoxes } from './layout';
 import { cameraPrecision } from './quality';
 import { pinPlace, piecePins } from './pins';
 import type {
@@ -21,6 +21,19 @@ import {
 } from '../blackV/plan';
 
 export const CLICKS_FORMAT = 'p3c-v3-clicks';
+
+/**
+ * Click scheme of plate v3 A' T views of the row pieces A and B (F views, the wedge and print V have one scheme).
+ * v1: the frozen set D scheme (clickTargets: 4 base corners and 2 pin ridge points; checks on pin tops that do not snap).
+ * v2: 2 base corners, 4 pin-top points as the fit; the two back base corners, which snap, as the checks.
+ * Exports without a scheme field are v1.
+ */
+export type ClickScheme = 'v1' | 'v2';
+export const SCHEMES: { id: ClickScheme; label: string }[] = [
+  { id: 'v2', label: 'v2 (checks that snap)' },
+  { id: 'v1', label: 'v1 (frozen set D)' },
+];
+export const DEFAULT_SCHEME: ClickScheme = 'v2';
 
 export type WindowKind =
   'skin' | 'wall' | 'roof' | 'top' | 'pin' | 'wedge' | 'tile';
@@ -45,6 +58,10 @@ export interface PlateDescriptor {
   id: string;
   name: string;
   slots: Slot[];
+  /** Click scheme the targets and checks follow (plates with one scheme say 'v1'). */
+  scheme?: ClickScheme;
+  /** The schemes offered for this plate, when it has more than one. */
+  schemes?: { id: ClickScheme; label: string }[];
   /** The corners to click, in order; undefined when the plate has no registered corners yet. */
   targets(slot: Slot): V3[] | undefined;
   /** Short names of the targets, same order. */
@@ -73,6 +90,14 @@ const F_LABELS = [
   'first pin: back edge of the roof, top',
   'last pin: back edge of the roof, top',
 ];
+const T_LABELS_V2 = [
+  'base corner front-left',
+  'base corner front-right',
+  'first pin: left end, ridge (top)',
+  'first pin: left end, back edge (top)',
+  '7th pin: left end, back edge (top)',
+  '7th pin: right end, ridge (top)',
+];
 const T_LABELS = [
   'base corner front-left',
   'base corner front-right',
@@ -95,6 +120,7 @@ export function checkTargets(
   plan: PlateV3Plan,
   view: 'F' | 'T',
   piece: number,
+  scheme: ClickScheme = DEFAULT_SCHEME,
 ): V3[] {
   const pc = plan.pieces[piece];
   const g = plan.geometry;
@@ -111,6 +137,12 @@ export function checkTargets(
       [pc.base.x0, pc.base.y0, 1],
       [pc.base.x1, pc.base.y0, 1],
     ];
+  if (scheme === 'v2')
+    // the back corners of the base: dark against paper, they snap on every photo tried (APC_0010 to 0012, A and B)
+    return [
+      [pc.base.x0, pc.base.y1, BASE_Z],
+      [pc.base.x1, pc.base.y1, BASE_Z],
+    ];
   const pins = piecePins(plan, piece);
   const p0 = pinPlace(plan, pins[0]),
     p1 = pinPlace(plan, pins[pins.length - 1]);
@@ -121,7 +153,42 @@ export function checkTargets(
   ];
 }
 
-export function platePrimeDescriptor(plan: PlateV3Plan): PlateDescriptor {
+/** Pins of scheme v2 whose top corners are clicked: the first pin and the 7th (local index 6). */
+const V2_PIN = 6;
+
+/**
+ * The corners to click. Scheme v2, T views of the row pieces: base front-left and front-right, then the left-end ridge
+ * and back corners of the first pin top and the back-left and ridge-right corners of the 7th pin top (z = zTop).
+ * Everything else is clickTargets (v1).
+ */
+export function fitTargets(
+  plan: PlateV3Plan,
+  view: 'F' | 'T',
+  piece: number,
+  scheme: ClickScheme = DEFAULT_SCHEME,
+): V3[] {
+  const pc = plan.pieces[piece];
+  if (scheme === 'v1' || view !== 'T' || pc.kind === 'wedge')
+    return clickTargets(plan, view, piece);
+  const g = plan.geometry;
+  const pins = piecePins(plan, piece);
+  const a = pinPlace(plan, pins[0]),
+    c = pinPlace(plan, pins[Math.min(V2_PIN, pins.length - 1)]);
+  const y0 = plan.units[pc.units[0]].y0;
+  return [
+    [pc.base.x0, pc.base.y0, BASE_Z],
+    [pc.base.x1, pc.base.y0, BASE_Z],
+    [a.x0, y0 + ROOF_RUN, g.zTop],
+    [a.x0, y0 + g.ud, g.zTop],
+    [c.x0, y0 + g.ud, g.zTop],
+    [c.x0 + c.w, y0 + ROOF_RUN, g.zTop],
+  ];
+}
+
+export function platePrimeDescriptor(
+  plan: PlateV3Plan,
+  scheme: ClickScheme = DEFAULT_SCHEME,
+): PlateDescriptor {
   const slots: Slot[] = plan.pieces.flatMap((pc, i) =>
     pc.photos
       .filter((p): p is 'F' | 'T' => p === 'F' || p === 'T')
@@ -136,7 +203,9 @@ export function platePrimeDescriptor(plan: PlateV3Plan): PlateDescriptor {
     id: 'A',
     name: "Plate v3 A'",
     slots,
-    targets: (s) => clickTargets(plan, s.view, s.piece),
+    scheme,
+    schemes: SCHEMES,
+    targets: (s) => fitTargets(plan, s.view, s.piece, scheme),
     targetLabels: (s) =>
       plan.pieces[s.piece].kind === 'wedge'
         ? [
@@ -149,8 +218,10 @@ export function platePrimeDescriptor(plan: PlateV3Plan): PlateDescriptor {
           ]
         : s.view === 'F'
           ? F_LABELS
-          : T_LABELS,
-    checks: (s) => checkTargets(plan, s.view, s.piece),
+          : scheme === 'v2'
+            ? T_LABELS_V2
+            : T_LABELS,
+    checks: (s) => checkTargets(plan, s.view, s.piece, scheme),
     windows: (s, cam) =>
       layoutBoxes(plan, s.view, cam, s.piece).map((b) => ({
         id: b.id,
@@ -370,6 +441,8 @@ export interface ClicksFile {
   appVersion: string;
   plate: string;
   slot: string;
+  /** click scheme of the points (absent in old exports: v1) */
+  scheme?: ClickScheme;
   pieceId: string;
   piece: number;
   view: 'F' | 'T';
@@ -451,6 +524,7 @@ export function fitSlot(
 export function buildClicksFile(a: {
   appVersion: string;
   plate: string;
+  scheme?: ClickScheme;
   slot: Slot;
   image: ClicksFile['image'];
   targets: V3[];
@@ -472,6 +546,7 @@ export function buildClicksFile(a: {
     version: 1,
     appVersion: a.appVersion,
     plate: a.plate,
+    scheme: a.scheme ?? 'v1',
     slot: a.slot.key,
     pieceId: a.slot.pieceId,
     piece: a.slot.piece,
@@ -535,6 +610,8 @@ export function toMeasureEntry(f: ClicksFile, file?: string) {
     file: file ?? f.image.name,
     view: f.view,
     piece: f.piece,
+    scheme: f.scheme ?? 'v1',
+    worlds: f.points.map((p) => p.world),
     clicks: f.points.map((p) => p.px),
     sigmas: f.points.map((p) => clickSigma(p.status)),
     exclusions: f.exclusions,

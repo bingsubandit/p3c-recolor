@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react';
 import {
   blackVDescriptor,
+  DEFAULT_SCHEME,
   platePrimeDescriptor,
+  type ClickScheme,
   windowsDescriptor,
   type PlateDescriptor,
 } from '../lib/calibration/v3/clicks';
@@ -11,7 +13,11 @@ import { cmykwPlan } from '../lib/calibration/v3/synth';
 import { V3PhotoMarker } from './V3PhotoMarker';
 
 export function PlatePhotos() {
-  const aPrime = useMemo(() => platePrimeDescriptor(cmykwPlan()), []);
+  const [scheme, setScheme] = useState<ClickScheme>(DEFAULT_SCHEME);
+  const aPrime = useMemo(
+    () => platePrimeDescriptor(cmykwPlan(), scheme),
+    [scheme],
+  );
   const printV = useMemo(() => blackVDescriptor(), []);
   const [other, setOther] = useState<PlateDescriptor | null>(null);
   const [which, setWhich] = useState<'A' | 'V' | 'W'>('A');
@@ -65,6 +71,22 @@ export function PlatePhotos() {
                 )}
               </select>
             </label>
+            {which === 'A' && aPrime.schemes && (
+              <label>
+                Click scheme{' '}
+                <select
+                  aria-label="Click scheme"
+                  value={scheme}
+                  onChange={(e) => setScheme(e.target.value as ClickScheme)}
+                >
+                  {aPrime.schemes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Load another windows.json{' '}
               <input
@@ -81,7 +103,7 @@ export function PlatePhotos() {
           {msg && <p className="note bad">{msg}</p>}
           {plate.slots.map((s) => (
             <V3PhotoMarker
-              key={`${plate.id}-${s.key}`}
+              key={`${plate.id}-${plate.scheme}-${s.key}`}
               plate={plate}
               slot={s}
             />

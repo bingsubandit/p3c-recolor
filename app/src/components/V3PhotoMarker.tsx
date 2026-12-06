@@ -396,6 +396,7 @@ export function V3PhotoMarker({
     const file = buildClicksFile({
       appVersion: APP_VERSION,
       plate: plate.name,
+      scheme: plate.scheme,
       slot,
       image: {
         name: photo.name,
@@ -426,6 +427,10 @@ export function V3PhotoMarker({
       const j = parseClicksFile(await f.text());
       if (j.slot !== slot.key)
         throw new Error(`This file is for ${j.slot}, not ${slot.key}.`);
+      if ((j.scheme ?? 'v1') !== (plate.scheme ?? 'v1'))
+        throw new Error(
+          `This file uses click scheme ${j.scheme ?? 'v1'}; choose that scheme above first.`,
+        );
       if (!photo) throw new Error('Load the photo first.');
       if (j.image.sha256 !== photo.sha256)
         throw new Error(
