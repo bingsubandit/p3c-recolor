@@ -23,9 +23,22 @@ export interface FitV2Options {
    * single fixed-seed fit of `photons` and `maxIter`, unchanged.
    */
   staged?: StagedOptions;
+  /**
+   * General-model terms of the black-physics plan, frozen at the model's values (default 0) unless named here, so a
+   * fit without this option is unchanged. 'deposit' is one shared per-visit deposit d (mm, key 'deposit', bounds
+   * [0, 0.05]) or one per free filament (keys 'deposit:<i>'); rLayer / rLoop are the interface reflectances
+   * (keys 'rLayer', 'rLoop', bounds [0, 0.5]). No priors (a very wide one for numerical stability only).
+   */
+  general?: GeneralFree;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
+}
+
+export interface GeneralFree {
+  deposit?: 'shared' | 'perFilament';
+  rLayer?: boolean;
+  rLoop?: boolean;
 }
 
 export interface FitStage {

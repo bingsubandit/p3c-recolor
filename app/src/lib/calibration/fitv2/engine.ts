@@ -4,7 +4,12 @@
 import type { RGB } from '../../color';
 import { deltaE00, linToLab } from '../../color';
 import { WHITE_LEVEL } from '../../filaments';
-import type { Backing, ModelV2, ObsGeometry } from '../../lightmodel/v2/types';
+import type {
+  Backing,
+  GeneralGrad,
+  ModelV2,
+  ObsGeometry,
+} from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
 import {
@@ -215,7 +220,29 @@ export class Engine {
         : p.geometry,
       seed: ((fnv(p.key) + seedOffset) >>> 0) % 0x3fffffff,
     }));
-    const res: EvalItemResult[] = yield { model, items, photons, grad };
+    const gg = layout.general;
+    const general: GeneralGrad | undefined =
+      grad && (gg.deposit || gg.rLayer || gg.rLoop)
+        ? {
+            ...(gg.deposit ? { deposit: gg.deposit } : {}),
+            ...(gg.deposit === 'perFilament'
+              ? {
+                  depositFilaments: layout.defs
+                    .filter((d) => d.key.startsWith('deposit:'))
+                    .map((d) => d.filament!),
+                }
+              : {}),
+            ...(gg.rLayer ? { rLayer: true } : {}),
+            ...(gg.rLoop ? { rLoop: true } : {}),
+          }
+        : undefined;
+    const res: EvalItemResult[] = yield {
+      model,
+      items,
+      photons,
+      grad,
+      ...(general ? { general } : {}),
+    };
     let steps = 0;
     for (const r of res) steps += r.steps;
     this.steps += steps;
@@ -290,6 +317,7 @@ export class Engine {
               case 'ri':
               case 'rback':
               case 'black':
+              case 'general':
                 for (const [pi, base] of preds)
                   for (let c = 0; c < 3; c++)
                     v += dr(base + c) * (tally(pi)?.[c][d.gradKey] ?? 0) * dn;
@@ -351,7 +379,8 @@ export class Engine {
                 d.kind === 'g' ||
                 d.kind === 'ri' ||
                 d.kind === 'rback' ||
-                d.kind === 'black'
+                d.kind === 'black' ||
+                d.kind === 'general'
               )
                 a += g?.[d.gradKey] ?? 0;
               else if (d.kind === 'paper') a += g?.lambert ?? 0;

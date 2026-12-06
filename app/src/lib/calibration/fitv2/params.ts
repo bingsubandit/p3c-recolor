@@ -2,13 +2,14 @@
 // priors and bounds. Layout generalised from research/calibration-print-design-scripts/mdl.py.
 //
 // Keys (also the keys of FitV2Result.posteriorSd and .nuisance, in natural units):
-//   mut:<f>:<c>  alb:<f>:<c>  g:<f>  ri  rback  dK dC hW hC
+//   mut:<f>:<c>  alb:<f>:<c>  g:<f>  ri  rback  dK dC hW hC  deposit | deposit:<f>  rLayer  rLoop
 //   gamma:<P>  gain:<P>:<c>  offset:<P>:<c>  sheen:<P>:<wall|roof|top>  paper
 // f is the 0-based filament, c the channel 0..2, P the photo key (photoKey: the photo type and the plan piece it
 // shows, e.g. F0, F1, T2): every photo gets its own tone curve, gain, offset and sheen.
+import { DEPOSIT_MAX } from '../../lightmodel/v2/predict';
 import type { ModelV2 } from '../../lightmodel/v2/types';
 import type { ObservationV2, Orient, PhotoId } from '../v3/types';
-import type { FitV2Options } from './types';
+import type { FitV2Options, GeneralFree } from './types';
 
 export type Transform = 'log' | 'logit' | 'softplus' | 'id';
 
@@ -19,6 +20,7 @@ export type ParamKind =
   | 'ri'
   | 'rback'
   | 'black'
+  | 'general'
   | 'gamma'
   | 'gain'
   | 'offset'
@@ -52,6 +54,8 @@ export interface ParamDef {
 }
 
 export const LOGIT_CLAMP = 9;
+/** Bounds of the general-model terms: deposit d in [0, 0.05] mm, interface reflectance in [0, 0.5]. */
+export const R_MAX = 0.5;
 const sigmoid = (u: number) => 1 / (1 + Math.exp(-u));
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -123,6 +127,8 @@ export interface Layout {
   fitG: boolean;
   /** The paper under the plate is a parameter. */
   hasPaper: boolean;
+  /** General-model terms that are free in this layout (frozen ones are absent). */
+  general: GeneralFree;
   warnings: string[];
 }
 
@@ -172,7 +178,7 @@ const BLACK_SD = { dK: 0.004, dC: 0.004, hW: 0.3, hC: 0.3 };
 export function buildLayout(
   model0: ModelV2,
   obs: ObservationV2[],
-  opts: Pick<FitV2Options, 'free' | 'fitG' | 'interior' | 'raw'> & {
+  opts: Pick<FitV2Options, 'free' | 'fitG' | 'interior' | 'raw' | 'general'> & {
     blackModel: 'patch' | 'physical';
   },
 ): Layout {
@@ -283,6 +289,37 @@ export function buildLayout(
       logit(k, 'black', 0, 1, BLACK_DEFAULT[k], BLACK_SD[k], b0[k], k);
   }
 
+  // General-model terms (black-physics plan): frozen unless freed. Box bounds on the natural value (transform 'id'),
+  // start at the model's value, no prior beyond a very wide one that only keeps the normal matrix regular.
+  const gen = opts.general ?? {};
+  const wide = { space: 'nat' as const, mean: 0, sd: 1e3 };
+  const dep0 = model0.deposit;
+  const depAt = (f: number) =>
+    typeof dep0 === 'number' ? dep0 : (dep0?.[f] ?? 0);
+  const generalDef = (key: string, hi: number, v0: number, gradKey: string) =>
+    defs.push(
+      def({
+        key,
+        kind: 'general',
+        ...(key.startsWith('deposit:')
+          ? { filament: Number(key.slice(8)) }
+          : {}),
+        transform: 'id',
+        ulo: 0,
+        uhi: hi,
+        prior: wide,
+        u0: clamp(v0, 0, hi),
+        gradKey,
+      }),
+    );
+  if (gen.deposit === 'shared')
+    generalDef('deposit', DEPOSIT_MAX, depAt(free[0] ?? 0), 'deposit');
+  else if (gen.deposit === 'perFilament')
+    for (const f of free)
+      generalDef(`deposit:${f}`, DEPOSIT_MAX, depAt(f), `deposit:${f}`);
+  if (gen.rLayer) generalDef('rLayer', R_MAX, model0.rLayer ?? 0, 'rLayer');
+  if (gen.rLoop) generalDef('rLoop', R_MAX, model0.rLoop ?? 0, 'rLoop');
+
   // nuisance terms of the photos present
   const fixedGamma: Layout['fixedGamma'] = {};
   for (const p of photos) {
@@ -372,6 +409,11 @@ export function buildLayout(
     interior,
     fitG,
     hasPaper: lambert,
+    general: {
+      ...(gen.deposit ? { deposit: gen.deposit } : {}),
+      ...(gen.rLayer ? { rLayer: true } : {}),
+      ...(gen.rLoop ? { rLoop: true } : {}),
+    },
     warnings,
   };
 }
@@ -429,6 +471,21 @@ export function modelAt(
         break;
       case 'black':
         m.black![d.key as 'dK' | 'dC' | 'hW' | 'hC'] = v;
+        break;
+      case 'general':
+        if (d.key === 'deposit') m.deposit = v;
+        else if (d.key === 'rLayer') m.rLayer = v;
+        else if (d.key === 'rLoop') m.rLoop = v;
+        else {
+          // 'deposit:<f>': per-filament array, starting from the model's values
+          if (!Array.isArray(m.deposit))
+            m.deposit = m.filaments.map((_, f) =>
+              typeof model0.deposit === 'number'
+                ? model0.deposit
+                : (model0.deposit?.[f] ?? 0),
+            );
+          m.deposit[d.filament!] = v;
+        }
         break;
     }
   });
