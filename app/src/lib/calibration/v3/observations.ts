@@ -43,7 +43,9 @@ import type {
   RawReading,
   UnitSpec,
   V3,
+  WindowUncertainty,
 } from './types';
+import { EXCLUDE_SIGMA } from './uncertainty';
 import { WEDGE_FAR, WEDGE_NEAR, wedgeId } from './wedge';
 
 /** Layer height of the plate, mm (the generator's object setting). */
@@ -132,6 +134,8 @@ class Builder {
   readonly kRecipe: RecipeRef;
   readonly wRecipe: RecipeRef;
   private byId: Record<string, Map<string, RawReading>> = {};
+  /** Window uncertainties of the robust pipeline (robust.ts), by feature id. */
+  private uncertainty: Record<string, Map<string, WindowUncertainty>> = {};
   /** Camera centre per photo type and piece (plate mm). */
   private centre: Partial<Record<PhotoId, Map<number, V3>>> = {};
 
@@ -155,6 +159,9 @@ class Builder {
       this.byId[p] = new Map(
         ms.flatMap((m) => m.readings.map((r) => [r.id, r] as const)),
       );
+      this.uncertainty[p] = new Map(
+        ms.flatMap((m) => Object.entries(m.uncertainty ?? {})),
+      );
       this.centre[p] = new Map(
         ms.map((m) => [m.piece, cameraCentre(m.camera)]),
       );
@@ -163,6 +170,11 @@ class Builder {
 
   read(photo: PhotoId, id: string): RawReading | undefined {
     return this.byId[photo]?.get(id);
+  }
+
+  /** The propagated uncertainty of a window (robust pipeline), if the photo went through it. */
+  window(photo: PhotoId, id: string): WindowUncertainty | undefined {
+    return this.uncertainty[photo]?.get(id);
   }
 
   private boxes: Partial<Record<PhotoId, ReturnType<typeof layoutBoxes>>> = {};
@@ -358,6 +370,13 @@ class Builder {
       );
       sigma *= 2;
     }
+    // the window's propagated uncertainty adds in quadrature (robust pipeline)
+    const wu = this.window(o.photo, o.id);
+    if (wu) {
+      sigma = Math.hypot(sigma, wu.sigma);
+      if (wu.status === 'weighted')
+        warnings.push(`light uncertainty ${wu.sigma.toFixed(1)} dE00`);
+    }
     const { sigmaBase: _s, ...rest } = o;
     void _s;
     this.obs.push({
@@ -432,6 +451,13 @@ class Builder {
     const r = this.read(photo, id);
     if (!r || !r.n) {
       this.drop(id, 'no reading');
+      return undefined;
+    }
+    if (this.window(photo, id)?.status === 'excluded') {
+      this.drop(
+        id,
+        `light uncertainty ${this.window(photo, id)!.sigma.toFixed(1)} dE00 is above ${EXCLUDE_SIGMA}`,
+      );
       return undefined;
     }
     if (r.clipFrac > CLIP_DROP) {

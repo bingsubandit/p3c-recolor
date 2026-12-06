@@ -9,7 +9,7 @@ import { project } from './camera';
 import { layoutBoxes } from './layout';
 import { measureV3 } from './measure';
 import { pinPlace } from './pins';
-import { cameraAngles } from './quality';
+import { cameraAngles, chi2Critical } from './quality';
 import {
   cmykwPlan,
   exactClicks,
@@ -222,11 +222,13 @@ describe('v3 quality: reused checks fire', () => {
   it('blur', () => {
     expect(codes(run({}, (img) => blur(img, 9)))).toContain('blur');
   });
-  it('glare on the black reference, uneven light, low contrast and the lighting gradient', () => {
+  it('glare on the black reference and low contrast still warn', () => {
     expect(codes(run({ k: [120, 120, 120] }))).toContain('glare');
     expect(codes(run({ w: [20, 20, 20] }))).toContain('low-contrast');
+  });
+  it('lighting is no gate any more: a gradient, a shadow edge and a vertical change raise no uneven-light or lighting-gradient issue (the robust pipeline carries them as uncertainty)', () => {
     const g = run({ pinSlope: -0.005 });
-    expect(codes(g)).toContain('lighting-gradient');
+    expect(codes(g)).not.toContain('lighting-gradient');
     // a shadow edge through the middle of the white pins' lower boxes
     const box = layoutBoxes(plan, 'F', undefined, 0).find(
       (b) => b.feature === 'pinMid',
@@ -239,7 +241,9 @@ describe('v3 quality: reused checks fire', () => {
       ),
     );
     const u = run({}, (img) => tint(img, mid.y));
-    expect(codes(u)).toContain('uneven-light');
+    expect(codes(u)).not.toContain('uneven-light');
+    expect(codes(u)).not.toContain('lighting-gradient');
+    expect(hasBlocking(u)).toBe(false);
   });
   it('reference-fallback when the black reference is not dark', () => {
     const issues = run({ k: [140, 140, 140] });
@@ -286,12 +290,11 @@ describe('v3 quality: reused checks fire', () => {
 });
 
 describe('v3 quality: v3 checks fire', () => {
-  it('camera-fit warns and blocks as the clicks go off', () => {
-    const warn = run({
+  it('camera-fit blocks when the clicks go far off (improbable given their sigma)', () => {
+    const w = run({
       nudge: (i) => (i === 1 ? { x: 30, y: 0 } : { x: 0, y: 0 }),
-    });
-    const w = warn.find((i) => i.code === 'camera-fit');
-    expect(w?.severity).toBe('warn');
+    }).find((i) => i.code === 'camera-fit');
+    expect(w?.severity).toBe('block');
     const block = run({
       nudge: (i) =>
         i === 1
@@ -339,18 +342,13 @@ describe('v3 quality: v3 checks fire', () => {
     const i = issues.find((q) => q.code === 'paper-under-plate')!;
     expect(i.retake).toMatch(/white printer paper/);
   });
-  it('flags a horizontal light gradient along a piece, from the white pins', () => {
-    // 4 % per 10 mm, down to the right
-    expect(codes(run({ pinSlope: -0.004 }))).toContain('lighting-gradient');
-    expect(codes(run({ pinSlope: -0.004, photo: 'T' }))).toContain(
-      'lighting-gradient',
-    );
-    // 1 % per 10 mm is interpolated away and not reported
-    expect(codes(run({ pinSlope: -0.001 }))).not.toContain('lighting-gradient');
-    const bad = run({ pinSlope: -0.012 }).find(
-      (i) => i.code === 'lighting-gradient',
-    )!;
-    expect(bad.severity).toBe('block');
+  it('a strong horizontal gradient along the piece never blocks (retired gradientBlock)', () => {
+    for (const photo of ['F', 'T'] as const)
+      for (const slope of [-0.004, -0.012, -0.02])
+        expect(
+          hasBlocking(run({ pinSlope: slope, photo })),
+          `${photo} ${slope}`,
+        ).toBe(false);
   });
   it('a piece B photo is as clean as piece A', () => {
     expect(run({ photo: 'F', piece: 1 })).toEqual([]);
@@ -390,10 +388,11 @@ function tint(img: ImageLike, cutY: number): ImageLike {
   return { ...img, data };
 }
 
-describe('v3 quality: camera fit precision (fit RMS <= 1.0 px, check corners <= 1.5 px)', () => {
+describe('v3 quality: camera fit precision (chi-square of the fit residuals over the click sigmas, check corners <= 1.5 px)', () => {
   const photoWith = (
     nudge: (i: number) => { x: number; y: number },
-    checkOff: number[],
+    checkOff: number[] | null,
+    sigma?: number,
   ) => {
     const s = scene({ nudge });
     // two held-out corners: the first two box corners of the first and last layout boxes, off by checkOff px
@@ -404,14 +403,14 @@ describe('v3 quality: camera fit precision (fit RMS <= 1.0 px, check corners <= 
     ];
     const checks: ClickPoint[] = worlds.map((world, i) => {
       const q = project(s.cam, world);
-      return { world, px: { x: q.x + checkOff[i], y: q.y } };
+      return { world, px: { x: q.x + (checkOff?.[i] ?? 0), y: q.y } };
     });
     const v: V3Photo = {
       id: s.photo as PhotoId,
       piece: 0,
       image: s.image,
-      clicks: s.clicks,
-      checks,
+      clicks: sigma ? s.clicks.map((c) => ({ ...c, sigma })) : s.clicks,
+      checks: checkOff ? checks : undefined,
     };
     return measureV3(plan, v).issues.find((i) => i.code === 'camera-fit');
   };
@@ -419,13 +418,27 @@ describe('v3 quality: camera fit precision (fit RMS <= 1.0 px, check corners <= 
   it('is silent for exact clicks and exact checks', () => {
     expect(photoWith(still, [0, 0])).toBeUndefined();
   });
-  it('flags a fit RMS above 1 px (the old 1.5% of a pitch, about 2.8 px, let it through)', () => {
-    const w = photoWith(
-      (i) => (i === 1 ? { x: 30, y: 0 } : { x: 0, y: 0 }),
-      [0, 0],
-    );
-    expect(w?.severity).toBe('warn');
-    expect(w?.message).toMatch(/px RMS/);
+  // 3 px of noise on two of the six fit points: hand-click scale (1.5 px sigma) tolerates it, snapped (0.3 px) does not
+  const hand = (i: number) =>
+    i === 1 ? { x: 3, y: 0 } : i === 4 ? { x: 0, y: -2.7 } : { x: 0, y: 0 };
+  it('accepts hand-click noise (1.5 px) when the points say they are hand clicks', () => {
+    const w = photoWith(hand, null, 1.5);
+    expect(w?.message).toBeUndefined();
+  });
+  it('the same residuals are improbable for snapped points (0.3 px): blocked', () => {
+    const w = photoWith(hand, null, 0.3);
+    expect(w?.severity).toBe('block');
+    expect(w?.message).toMatch(/chi-square/);
+  });
+  it('keeps a hard ceiling of 1.5 px on the check corners whatever the sigma', () => {
+    const w = photoWith(still, [0, 2.5], 1.5);
+    expect(w?.severity).toBe('block');
+    expect(w?.message).toMatch(/check corner 2 lands/);
+  });
+  it('chi2Critical reproduces the tabulated quantiles', () => {
+    expect(chi2Critical(2, 0.01)).toBeCloseTo(9.21, 0);
+    expect(chi2Critical(5, 0.01)).toBeCloseTo(15.09, 0);
+    expect(chi2Critical(5, 0.05)).toBeCloseTo(11.07, 0);
   });
   it('catches a 4 px click error through the check corners, which the 6-point fit absorbs', () => {
     const w = photoWith(

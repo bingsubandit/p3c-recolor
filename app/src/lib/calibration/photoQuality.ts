@@ -45,7 +45,10 @@ export type IssueCode =
   | 'yaw'
   | 'top-glare'
   | 'paper-under-plate'
-  | 'wrong-photo';
+  | 'wrong-photo'
+  // robust pipeline (calibration/v3/robust.ts): warnings only
+  | 'light-uncertainty'
+  | 'inconclusive-class';
 
 export interface QualityIssue {
   code: IssueCode;
@@ -353,6 +356,11 @@ export interface QualityOpts {
   banded: boolean;
   /** clicked paper patch, if any */
   paper?: Pt;
+  /**
+   * Robust pipeline (v3): lighting is measured and propagated as uncertainty (calibration/v3/robust.ts), so the
+   * uneven-light and lighting-gradient checks are not run, and the black-to-white and blur checks only warn.
+   */
+  robust?: boolean;
 }
 
 /** Run every photo quality check on a photo of the nub plates (banded or old). */
@@ -725,7 +733,8 @@ export function photoQualityFromFeatures(
     if (ratio > QUALITY.blackToWhiteWarn)
       issues.push({
         code: 'processing',
-        severity: ratio > QUALITY.blackToWhiteBlock ? 'block' : 'warn',
+        severity:
+          ratio > QUALITY.blackToWhiteBlock && !opts.robust ? 'block' : 'warn',
         nubs: [],
         value: ratio,
         message: `The black reference reads ${pct(ratio)} as bright as the white one (normally about 3%). That points to HDR, night mode or auto-brightening flattening the photo, or to a glare or reflection on the black.`,
@@ -767,7 +776,7 @@ export function photoQualityFromFeatures(
         retake:
           'Retake with the light higher or to the side and the camera a little above the plate, so no lamp or window reflects off the nubs.',
       });
-    if (uneven.length)
+    if (uneven.length && !opts.robust)
       issues.push({
         code: 'uneven-light',
         severity: frac(uneven) >= QUALITY.majority ? 'block' : 'warn',
@@ -787,7 +796,7 @@ export function photoQualityFromFeatures(
           'Retake with brighter, even light and the exposure set so the white nub is light grey.',
       });
     // brightness spread of the white bands along each row (what the per-nub correction has to absorb)
-    for (const { nubs } of rows) {
+    for (const { nubs } of opts.robust ? [] : rows) {
       const lums = nubs
         .map((g) => wLum.find((w) => w.index === g.index)?.lum)
         .filter((v): v is number => v !== undefined);
@@ -815,7 +824,7 @@ export function photoQualityFromFeatures(
       }
     }
     // vertical light: the row's white nub at colour height vs its white band
-    for (const { nubs } of rows) {
+    for (const { nubs } of opts.robust ? [] : rows) {
       const w = nubs.find((g) => g.ref === 'W');
       if (!w?.w) continue;
       const band = boxStats(img, w.w).lin;
@@ -857,7 +866,7 @@ export function photoQualityFromFeatures(
           .map((r) => r.index);
         issues.push({
           code: 'blur',
-          severity: m > QUALITY.blurBlock ? 'block' : 'warn',
+          severity: m > QUALITY.blurBlock && !opts.robust ? 'block' : 'warn',
           nubs: uniq(worst),
           value: m,
           message: `The photo is blurry: edges are smeared over about ${pct(m)} of a nub width (sharp is under ${pct(QUALITY.blurWarn)}), so band edges bleed into each other.`,

@@ -174,6 +174,7 @@ export function truthSurface(
     }
     case 'T:baseK':
     case 'T:rowBase':
+    case 'T:base':
       return top(solo(plan.refK), BASE, lambert);
     case 'T:pinTop':
       // a pin: solid K or W from the K base (z = BASE) to the top

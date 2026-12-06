@@ -5,13 +5,11 @@ import { srgbToLinear } from '../../color';
 import type { Box } from '../measure';
 import {
   photoQualityFromFeatures,
-  QUALITY,
   type NubGeom,
   type QualityIssue,
 } from '../photoQuality';
 import { cameraCentre, checkErrors, project, projectQuad } from './camera';
 import { unitCorners, unitFrontY } from './layout';
-import { pinGradient } from './measure';
 import { pinPlace, piecePins } from './pins';
 import { lumPercentile, p30Level, quadPixels } from './sample';
 import type {
@@ -28,9 +26,9 @@ import type {
 export const V3_QUALITY = {
   /**
    * Camera fit, in px (a black window keeps a 0.5 mm margin, about 4.8 px in T and 5.8 px in F, and the
-   * readability gate takes 2 px of it): fit RMS and the error of each held-out check corner.
+   * readability gate takes 2 px of it): the ceiling of the error of each held-out check corner. The fit residuals
+   * are judged against the click sigmas (cameraPrecision), not against a fixed RMS.
    */
-  fitRmsPx: 1.0,
   checkPx: 1.5,
   /** Camera-fit RMS as a fraction of the unit pitch at which the fit blocks instead of warning. */
   cameraBlock: 0.04,
@@ -41,9 +39,6 @@ export const V3_QUALITY = {
   /** Bare W half of the wedge relative to the W pin top. */
   paperLow: 0.8,
   paperHigh: 1.25,
-  /** Horizontal light gradient along a piece from the same-colour pins, fraction of the mean per 10 mm. */
-  gradientWarn: 0.03,
-  gradientBlock: 0.08,
   /** Camera elevation above the plate, degrees: F expects below, T above. */
   elevationSplit: 55,
 } as const;
@@ -220,20 +215,104 @@ export interface CameraPrecision {
   retake: string;
 }
 
-/** The click-precision rule: fit RMS <= fitRmsPx and every held-out check corner <= checkPx. */
+/** Click noise assumed when a point carries no sigma, px (a hand click; snapped corners carry 0.3). */
+export const DEFAULT_CLICK_SIGMA = 1;
+/** Error of the camera's prediction at a check corner on top of the check's own click noise, px. */
+const CHECK_PREDICTION_SIGMA = 0.5;
+/** Chi-square probability below which a residual set is improbable given the click sigmas (p < 0.01 blocks). */
+export const CHI2_BLOCK_P = 0.01;
+export const CHI2_WARN_P = 0.05;
+/** Parameters of the default (pinhole, fixed principal point) camera fit. */
+const FIT_PARAMS = 7;
+
+/** Upper-tail critical value of the chi-square distribution with k dof (Wilson-Hilferty), for p in (0, 0.5). */
+export function chi2Critical(k: number, p: number): number {
+  // z of the upper tail p by the Beasley-Springer-Moro-like rational approximation of the normal quantile
+  const t = Math.sqrt(-2 * Math.log(p));
+  const z =
+    t -
+    (2.515517 + 0.802853 * t + 0.010328 * t * t) /
+      (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
+  const c = 2 / (9 * k);
+  return k * (1 - c + z * Math.sqrt(c)) ** 3;
+}
+
+export interface CameraPrecision {
+  /** neither blocking nor a warning */
+  ok: boolean;
+  /** a hard failure: the fit residuals are improbable (p < 0.01) given the click sigmas, or a check is over the ceiling */
+  block: boolean;
+  fitRms: number;
+  /** chi-square of the fit residuals over the click sigmas, its degrees of freedom and critical values */
+  chi2?: { value: number; dof: number; warn: number; block: number };
+  /** px error of each held-out check corner, in order */
+  checkErr: number[];
+  /** what is wrong, in plain words (empty when ok) */
+  problems: string[];
+  /** what to re-click */
+  retake: string;
+}
+
+/**
+ * The click-precision rule, consistent with the click sigmas that the window placement uses (sigma_geom): the fit
+ * residuals of the clicked points, divided by each point's sigma (about 0.3 px for a snapped corner, 1 to 2 px for a
+ * hand click), must not be improbable as a chi-square (p < 0.01 blocks, p < 0.05 warns), and every held-out check
+ * corner must stay within checkPx (a hard ceiling, it bounds the window placement) and within 3 of its own sigma.
+ * Without the fit points the RMS is taken over the default click sigma.
+ */
 export function cameraPrecision(
   cam: CameraModel,
   checks?: ClickPoint[],
+  fit?: ClickPoint[],
 ): CameraPrecision {
   const checkErr = checks ? checkErrors(cam, checks) : [];
-  const bad = checkErr
+  const overCeiling = checkErr
     .map((e, i) => ({ e, i }))
     .filter((c) => c.e > V3_QUALITY.checkPx);
+  const improbableCheck = checkErr
+    .map((e, i) => ({ e, i }))
+    .filter((c) => {
+      const s = checks![c.i].sigma ?? DEFAULT_CLICK_SIGMA;
+      return (
+        c.e ** 2 / (s * s + CHECK_PREDICTION_SIGMA ** 2) >
+        chi2Critical(2, CHI2_BLOCK_P)
+      );
+    });
+  const bad = [
+    ...new Map(
+      [...overCeiling, ...improbableCheck].map((c) => [c.i, c]),
+    ).values(),
+  ].sort((a, b) => a.i - b.i);
   const problems: string[] = [];
-  const fitBad = cam.rmsPx > V3_QUALITY.fitRmsPx;
-  if (fitBad)
+  let chi2: CameraPrecision['chi2'];
+  if (fit && fit.length) {
+    const value = fit.reduce((s, c) => {
+      const q = project(cam, c.world);
+      const sg = c.sigma ?? DEFAULT_CLICK_SIGMA;
+      return s + ((q.x - c.px.x) ** 2 + (q.y - c.px.y) ** 2) / (sg * sg);
+    }, 0);
+    const dof = Math.max(1, 2 * fit.length - FIT_PARAMS);
+    chi2 = {
+      value,
+      dof,
+      warn: chi2Critical(dof, CHI2_WARN_P),
+      block: chi2Critical(dof, CHI2_BLOCK_P),
+    };
+  } else {
+    const sg = DEFAULT_CLICK_SIGMA;
+    const dof = 5;
+    chi2 = {
+      value: (6 * cam.rmsPx ** 2) / (sg * sg),
+      dof,
+      warn: chi2Critical(dof, CHI2_WARN_P),
+      block: chi2Critical(dof, CHI2_BLOCK_P),
+    };
+  }
+  const fitBlock = chi2.value > chi2.block;
+  const fitWarn = chi2.value > chi2.warn;
+  if (fitWarn)
     problems.push(
-      `the fit points disagree with the plate geometry by ${cam.rmsPx.toFixed(2)} px RMS (limit ${V3_QUALITY.fitRmsPx} px)`,
+      `the fit points disagree with the plate geometry by ${cam.rmsPx.toFixed(2)} px RMS, more than their click precision explains (chi-square ${chi2.value.toFixed(1)} on ${chi2.dof} degrees of freedom, limit ${(fitBlock ? chi2.block : chi2.warn).toFixed(1)})`,
     );
   for (const c of bad)
     problems.push(
@@ -242,12 +321,14 @@ export function cameraPrecision(
   const names = bad.map((c) => `check corner ${c.i + 1}`).join(' and ');
   const retake = bad.length
     ? `Click points off: re-click ${names} and the fit corners next to ${bad.length > 1 ? 'them' : 'it'}, zoomed in, onto the exact corner each names, then check the boxes sit inside their features.`
-    : fitBad
+    : fitWarn
       ? 'Click points off: re-click the fit corners zoomed in, dragging each marker onto the exact corner it names, then check the boxes sit inside their features.'
       : '';
   return {
     ok: !problems.length,
+    block: fitBlock || bad.length > 0,
     fitRms: cam.rmsPx,
+    chi2,
     checkErr,
     problems,
     retake,
@@ -268,16 +349,21 @@ export function qualityV3(
   // the references are the pins: every W pin is a white and every K pin a black reference (see photoQuality)
   const pins = pinGeoms(plan, photo.id, cam, features, photo.piece);
   const rows = nubs.length ? [{ nubs, pins, refs: {}, label: 1 }] : [];
-  issues.push(...photoQualityFromFeatures(photo.image, rows, { banded: true }));
+  issues.push(
+    ...photoQualityFromFeatures(photo.image, rows, {
+      banded: true,
+      robust: true,
+    }),
+  );
 
   // camera fit: RMS of the fit points, and the held-out check corners
   const pitch = pitchPx(plan, cam);
   const rel = cam.rmsPx / Math.max(1e-6, pitch);
-  const prec = cameraPrecision(cam, photo.checks);
+  const prec = cameraPrecision(cam, photo.checks, photo.clicks);
   if (!prec.ok)
     issues.push({
       code: 'camera-fit',
-      severity: rel > V3_QUALITY.cameraBlock ? 'block' : 'warn',
+      severity: prec.block || rel > V3_QUALITY.cameraBlock ? 'block' : 'warn',
       nubs: [],
       value: Math.max(cam.rmsPx, ...prec.checkErr),
       message: `The clicked corners are not precise enough: ${prec.problems.join('; ')}. The sample boxes may land off their features.`,
@@ -360,58 +446,8 @@ export function qualityV3(
     }
   }
 
-  // horizontal light gradient along the piece, from the same-colour pins (interpolated by the references)
-  if (plan.pieces[photo.piece].kind === 'row') {
-    const read = (id: string) => readings.find((r) => r.id === id);
-    const feature = photo.id === 'F' ? 'pinMid' : 'pinTop';
-    // the black pins are dark: their reading is mostly flare, so only the white pins decide
-    const g = pinGradient(
-      plan,
-      read,
-      photo.id as 'F' | 'T',
-      feature,
-      'W',
-      photo.piece,
-    );
-    if (g !== undefined && Math.abs(g) > V3_QUALITY.gradientWarn)
-      issues.push({
-        code: 'lighting-gradient',
-        severity: Math.abs(g) > V3_QUALITY.gradientBlock ? 'block' : 'warn',
-        nubs: [],
-        value: Math.abs(g),
-        message: `The light changes by ${(Math.abs(g) * 100).toFixed(1)}% per 10 mm along this piece on the white pins (${g > 0 ? 'brighter to the right' : 'darker to the right'}). The references are interpolated between the pins, which corrects a steady gradient but not a bend.`,
-        retake:
-          'Light the plate evenly from straight above the camera, with no lamp or window to one side.',
-      });
-  }
-
-  // vertical light from the pins (F only)
-  if (photo.id === 'F') {
-    const devs: number[] = [];
-    for (const k of piecePins(plan, photo.piece)) {
-      if (pinPlace(plan, k).colour !== 'W') continue;
-      const m = readings.find((r) => r.id === `F:pinMid:${k}`);
-      const l = readings.find((r) => r.id === `F:pinLow:${k}`);
-      if (m?.n && l?.n)
-        devs.push(
-          Math.max(
-            ...m.lin.map((v, c) => Math.abs(v / Math.max(1e-6, l.lin[c]) - 1)),
-          ),
-        );
-    }
-    if (devs.length) {
-      const dev = devs.sort((a, b) => a - b)[devs.length >> 1];
-      if (dev > QUALITY.verticalWarn)
-        issues.push({
-          code: 'lighting-gradient',
-          severity: dev > QUALITY.verticalBlock ? 'block' : 'warn',
-          nubs: [],
-          value: dev,
-          message: `The light changes strongly with height on the white pins (${Math.round(dev * 100)}% between their lower and upper parts), more than the per-unit vertical ratio can fix.`,
-          retake:
-            'Light the plate from straight above the camera so the top and bottom of the units get the same light; avoid a low lamp in front.',
-        });
-    }
-  }
+  // The horizontal and vertical light gradients are no longer gates: the robust pipeline fits the light field on the
+  // white pins and carries its uncertainty per window (robust.ts); the shared uneven-light and gradient checks are
+  // off for v3 (photoQualityFromFeatures, robust).
   return issues;
 }
