@@ -4,13 +4,15 @@
     python3 tools/bench.py [--full] [--check] [--out data/benchmark]
     npm --prefix app run bench            # same thing
 
-Scores CIEDE2000 (median, p90, mean) of five methods on the measured swatches:
+Scores CIEDE2000 (median, p90, mean) of seven methods on the measured swatches:
 
   ours_uncal   light model from published data only (hex + default TD; app/src/lib/filaments.ts)
   ours_cal     the app's fitted optics (app/src/assets/model_cone.json and recipes.json) on the
                ledger; on Prusa's sets, per-filament extinction fitted on the training folds (4-fold CV)
   bambu        Bambu Studio FilamentMixer (polynomial on hex; tools/bench/bmm.py)
   prusa        Prusa ColorMix as published (Yule-Nielsen n=3 + corrections)
+  pp_yn2       clean-room baseline: PaintPort Yule-Nielsen n=2 on hex (tools/bench/baselines.py)
+  imagemap     clean-room baseline: ImageMap TD-alpha over-compositing (mapping chosen on the Prusa fitting set)
   prusa_refit  the same formula with its eleven constants refitted (ledger: on the model test print;
                Prusa sets: 4-fold CV on the set itself)
 
@@ -35,6 +37,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(HERE, "bench"))
 
 import prusa as PR  # noqa: E402
+import baselines as BL  # noqa: E402
 from bmm import blend_color_multi  # noqa: E402
 from colorlib import (  # noqa: E402
     de00,
@@ -48,7 +51,15 @@ from colorlib import (  # noqa: E402
     percentile,
 )
 
-METHODS = ["ours_uncal", "ours_cal", "bambu", "prusa", "prusa_refit"]
+METHODS = [
+    "ours_uncal",
+    "ours_cal",
+    "bambu",
+    "prusa",
+    "prusa_refit",
+    "pp_yn2",
+    "imagemap",
+]
 # diagnostics: our model with the black patch (the only non-physical correction in the prediction path) off
 EXTRA = ["ours_uncal_nopatch", "ours_cal_nopatch"]
 METHOD_NAMES = {
@@ -59,6 +70,8 @@ METHOD_NAMES = {
     "bambu": "Bambu FilamentMixer",
     "prusa": "Prusa ColorMix (published)",
     "prusa_refit": "Prusa ColorMix (refit)",
+    "pp_yn2": "PaintPort Yule-Nielsen n=2 (baseline)",
+    "imagemap": "ImageMap TD over-compositing (baseline)",
 }
 # photon budgets: fast keeps CI within its job limit; --full is the high-accuracy run. evalPhotons / invPhotons /
 # fitPhotons drive only the Prusa calibrated (CV) rows. At 2000 / 1000 / 500 they were a seed lottery (fitting-set
@@ -91,8 +104,17 @@ def bambu_predict(parts):
     return lab_of_hex(hx)
 
 
-def hex_methods(parts):
-    return {"bambu": bambu_predict(parts), "prusa": PR.predict(parts)}
+# ImageMap layer mapping, chosen on Prusa's fitting set only (data/benchmark/baselines-prereg.md)
+IMAGEMAP_MAPPING = dict(order="interleave", h=0.04, D=24, lkind="Lstar")
+
+
+def hex_methods(parts, td=None):
+    return {
+        "bambu": bambu_predict(parts),
+        "prusa": PR.predict(parts),
+        "pp_yn2": BL.yn2(parts),
+        "imagemap": BL.imagemap(parts, td, **IMAGEMAP_MAPPING),
+    }
 
 
 # ---------------------------------------------------------------------------------------------
@@ -318,7 +340,7 @@ def main():
     # hex methods
     for ds in datasets:
         for it in ds["rows"]:
-            it["pred"] = hex_methods(it["parts"])
+            it["pred"] = hex_methods(it["parts"], ds.get("td"))
 
     # prusa refit: ledger = fitted on the model-test mixes; Prusa sets = 4-fold CV
     test_print = next(d for d in led if d["name"] == "ledger-model-test")
