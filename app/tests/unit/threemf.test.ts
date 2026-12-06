@@ -8,7 +8,9 @@ import {
 } from '../../src/lib/threemf/export';
 import {
   load,
+  isNonPrintedSubtype,
   parseModelSettings,
+  parsePartSubtypes,
   parseModelXml,
 } from '../../src/lib/threemf/load';
 import { decodePaint } from '../../src/lib/threemf/paint';
@@ -18,7 +20,8 @@ import {
   usingStub,
 } from '../../src/lib/io';
 import type { ColorAssignment } from '../../src/lib/types';
-import { CUBE_COLORS } from '../fixtures/build';
+import { CUBE_COLORS, negativePartsBambu3mf } from '../fixtures/build';
+import { check3mf, hasPython } from '../check3mf';
 import { fixtureBytes } from '../helpers';
 
 const cube = () => fixtureBytes('painted_cube.3mf');
@@ -266,5 +269,73 @@ describe('planSlots / buildP3CSettings', () => {
     expect(plan.total).toBe(5);
     const s = buildP3CSettings(plan) as { filament_colour: string[] };
     expect(s.filament_colour).toHaveLength(5);
+  });
+});
+
+describe('negative parts and modifiers (Bambu subtypes)', () => {
+  it('parsePartSubtypes reads subtype per object and part id', () => {
+    const s = parsePartSubtypes(
+      '<config><object id="4"><part id="1" subtype="normal_part"/><part id="2" subtype="negative_part"><metadata key="extruder" value="3"/></part><part id="3"/></object></config>',
+    );
+    expect(s.get('4')!.get('1')).toBe('normal_part');
+    expect(s.get('4')!.get('2')).toBe('negative_part');
+    expect(s.get('4')!.has('3')).toBe(false);
+    expect(parsePartSubtypes(undefined).size).toBe(0);
+    expect(isNonPrintedSubtype('modifier_part')).toBe(true);
+    expect(isNonPrintedSubtype('normal_part')).toBe(false);
+    expect(isNonPrintedSubtype('whatever')).toBe(false);
+    expect(isNonPrintedSubtype(undefined)).toBe(false);
+  });
+
+  it('loads only the normal part: 12 triangles, palette ignores the other parts', async () => {
+    const m = await load(await negativePartsBambu3mf());
+    expect(m.positions.length / 9).toBe(12);
+    // the negative and the modifier part (extruder 3) do not count as used colours
+    expect(m.usedExtruders).toEqual([2]);
+    // only the body at x 0..20 (+60 build offset) is in the geometry
+    let maxX = -Infinity;
+    for (let i = 0; i < m.positions.length; i += 3)
+      maxX = Math.max(maxX, m.positions[i]);
+    expect(maxX).toBe(80);
+  });
+
+  it('exports with subtypes and ids unchanged and passes check_3mf.py', async () => {
+    const m = await load(await negativePartsBambu3mf());
+    const out = await exportP3C(m, [
+      assignmentFor(2, { slots: [4], ratios: [1] }),
+    ]);
+    const z = await JSZip.loadAsync(out);
+    const ms = await z.file('Metadata/model_settings.config')!.async('string');
+    expect(ms).toMatch(/<part id="1" subtype="normal_part">/);
+    expect(ms).toMatch(/<part id="2" subtype="negative_part">/);
+    expect(ms).toMatch(/<part id="3" subtype="modifier_part">/);
+    const model = await z.file('3D/3dmodel.model')!.async('string');
+    for (const id of [1, 2, 3])
+      expect(model).toContain(`<component objectid="${id}"`);
+    const sub = parsePartSubtypes(ms).get('4')!;
+    expect([...sub.keys()].sort()).toEqual(['1', '2', '3']);
+    const m2 = await load(out);
+    expect(m2.positions.length / 9).toBe(12);
+    expect(m2.usedExtruders).toEqual([4]);
+    if (hasPython()) expect(check3mf(out)).toMatch(/^OK/);
+  });
+
+  it('see-through marking skips negative parts and modifiers', async () => {
+    const m = await load(await negativePartsBambu3mf());
+    const out = await exportP3C(
+      m,
+      [assignmentFor(2, { slots: [4], ratios: [1] })],
+      { seeThroughExtruders: [2, 3] },
+    );
+    const ms = await (
+      await JSZip.loadAsync(out)
+    )
+      .file('Metadata/model_settings.config')!
+      .async('string');
+    const part = (id: string) =>
+      new RegExp(`<part id="${id}"[\\s\\S]*?</part>`).exec(ms)![0];
+    expect(part('1')).toMatch(/sparse_infill_density/);
+    expect(part('2')).not.toMatch(/sparse_infill_density/);
+    expect(part('3')).not.toMatch(/sparse_infill_density/);
   });
 });

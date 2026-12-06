@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import type { ColorAssignment, ExportFn } from '../types';
-import type { RawModel } from './load';
+import { isNonPrintedSubtype, type RawModel } from './load';
 import { remapPaintString, type PaintDialect } from './paint';
 import { recipeKey } from '../optimizer';
 import { buildTexturedPackage } from '../textured/export3mf';
@@ -382,6 +382,9 @@ export function markSeeThroughParts(
         .replace(
           /<part\b([^>]*?)(\/>|>([\s\S]*?)<\/part>)/g,
           (pw, attrs: string, _tail: string, inner: string | undefined) => {
+            // negative parts, modifiers and support volumes print nothing: leave them as they are
+            if (isNonPrintedSubtype(/\bsubtype="([^"]*)"/.exec(attrs)?.[1]))
+              return pw;
             const pe = /<metadata key="extruder" value="(\d+)"/.exec(
               inner ?? '',
             );

@@ -256,6 +256,42 @@ function closedMeshUncached(mesh: Mesh): boolean {
   return true;
 }
 
+/** Volume subtypes Bambu Studio does not print as solid model (Model.cpp ModelVolume::type_from_string). */
+const NON_PRINTED = new Set([
+  'negative_part',
+  'modifier_part',
+  'support_blocker',
+  'support_enforcer',
+]);
+
+/** True for a `subtype` string that is not a normal (printed) part. Unknown strings are normal parts in Bambu. */
+export const isNonPrintedSubtype = (subtype: string | undefined): boolean =>
+  subtype !== undefined && NON_PRINTED.has(subtype);
+
+/**
+ * Part subtypes from Metadata/model_settings.config: object id -> part id -> subtype. Bambu matches a part to
+ * its component by part id == component object id (bbs_3mf.cpp 5695-5700); a part without a matching id is a
+ * normal part. A part with no subtype attribute is absent from the inner map.
+ */
+export function parsePartSubtypes(
+  text: string | undefined,
+): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  if (!text) return out;
+  const re = /<object id="([^"]*)">([\s\S]*?)<\/object>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const inner = new Map<string, string>();
+    for (const pm of m[2].matchAll(/<part\b([^>]*)>/g)) {
+      const id = /\bid="([^"]*)"/.exec(pm[1])?.[1];
+      const sub = /\bsubtype="([^"]*)"/.exec(pm[1])?.[1];
+      if (id !== undefined && sub !== undefined) inner.set(id, sub);
+    }
+    out.set(m[1], inner);
+  }
+  return out;
+}
+
 const DEFAULT_PALETTE = ['#0086D6', '#EC008C', '#F4EE2A', '#000000', '#FFFFFF'];
 
 function normPath(p: string): string {
@@ -301,9 +337,9 @@ export const load: LoadFn = async (bytes) => {
   for (const o of files.get(rootPath)!.objects.values())
     for (const c of o.comps ?? []) if (c.path) await getFile(c.path);
 
-  const settings = parseModelSettings(
-    await getText('Metadata/model_settings.config'),
-  );
+  const msText = await getText('Metadata/model_settings.config');
+  const settings = parseModelSettings(msText);
+  const subtypes = parsePartSubtypes(msText);
 
   let sourcePalette = DEFAULT_PALETTE;
   const ps = await getText('Metadata/project_settings.config');
@@ -417,6 +453,7 @@ export const load: LoadFn = async (bytes) => {
     ext: number,
     top: ObjSettings | undefined,
     depth: number,
+    topId?: string,
   ) => {
     const def = file.objects.get(id);
     if (!def || depth > 8)
@@ -428,6 +465,13 @@ export const load: LoadFn = async (bytes) => {
     const comps = def.comps ?? [];
     for (let k = 0; k < comps.length; k++) {
       const c = comps[k];
+      // negative parts, modifiers and support volumes are not printed solid: keep them out of the preview,
+      // the colour clusters and the palette (the export passes them through untouched)
+      if (
+        topId !== undefined &&
+        isNonPrintedSubtype(subtypes.get(topId)?.get(c.objectId))
+      )
+        continue;
       const cf = c.path ? await getFile(c.path) : file;
       const cext = top?.partExtruders[k] ?? ext;
       await emitObject(
@@ -444,7 +488,15 @@ export const load: LoadFn = async (bytes) => {
   const root = files.get(rootPath)!;
   for (const item of root.items) {
     const s = settings.get(item.objectId);
-    await emitObject(root, item.objectId, item.m, s?.objExtruder ?? 1, s, 0);
+    await emitObject(
+      root,
+      item.objectId,
+      item.m,
+      s?.objExtruder ?? 1,
+      s,
+      0,
+      item.objectId,
+    );
   }
 
   const groupKinds: Record<number, GroupKind> = {};
