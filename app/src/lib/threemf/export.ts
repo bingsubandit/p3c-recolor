@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import type { ColorAssignment, ExportFn } from '../types';
 import type { RawModel } from './load';
-import { remapPaintString } from './paint';
+import { remapPaintString, type PaintDialect } from './paint';
 import { recipeKey } from '../optimizer';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
@@ -481,12 +481,16 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     ctx?.set ?? getActiveFilamentSet(),
     ctx?.projectOverrides,
   );
-  // 2. paint_color remap in every model file
-  const cache = new Map<string, string>();
-  const fix = (s: string) => {
+  // 2. paint_color remap in every model file; a PrusaSlicer slic3rpe:mmu_segmentation becomes a Bambu paint_color
+  const caches = {
+    bambu: new Map<string, string>(),
+    prusa: new Map<string, string>(),
+  };
+  const fix = (s: string, dialect: PaintDialect) => {
+    const cache = caches[dialect];
     let r = cache.get(s);
     if (r === undefined) {
-      r = remapPaintString(s, slotOf);
+      r = remapPaintString(s, slotOf, dialect, 'bambu');
       cache.set(s, r);
     }
     return r;
@@ -496,13 +500,20 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   );
   for (const name of modelNames) {
     const text = await zip.file(name)!.async('string');
-    if (!text.includes(' paint_color="')) continue;
+    if (
+      !text.includes(' paint_color="') &&
+      !text.includes(' slic3rpe:mmu_segmentation="')
+    )
+      continue;
     zip.file(
       name,
-      text.replace(/ paint_color="([^"]*)"/g, (_m, s: string) => {
-        const r = fix(s);
-        return r ? ` paint_color="${r}"` : '';
-      }),
+      text.replace(
+        / (paint_color|slic3rpe:mmu_segmentation)="([^"]*)"/g,
+        (_m, k: string, s: string) => {
+          const r = fix(s, k === 'paint_color' ? 'bambu' : 'prusa');
+          return r ? ` paint_color="${r}"` : '';
+        },
+      ),
     );
   }
 

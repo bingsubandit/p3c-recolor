@@ -10,6 +10,17 @@
 //               bits2-3 = 0b11 (nibble 0xC) escape for state >= 3: followed by
 //               zero or more 0xF nibbles (each adds 15) and a final nibble n (0..14): state = 3 + 15*k + n.
 // Children of a split node are emitted in REVERSE index order (last child first), depth first.
+//
+// Two dialects differ only in how a leaf state >= 3 is written (both start with nibble 0xC, then):
+//   'bambu' (paint_color, BambuStudio TriangleSelector::serialize at tag v02.09.02.62): zero or more 0xF nibbles
+//           (each adds 15) and a final nibble n (0..14): state = 3 + 15*k + n.
+//   'prusa' (slic3rpe:mmu_segmentation, PrusaSlicer TriangleSelector.cpp decode_leaf_state at version_2.9.7):
+//           one nibble z: z != 14 gives state = z + 3 (3..16, and 18 for z = 15 which PrusaSlicer never writes);
+//           z = 14 is an escape followed by two nibbles lo, hi: state = (lo | hi << 4) + 17 (17..272, the
+//           serializer writes 17..255).
+// The first nibble after a split or leaf node is read in stream order, i.e. from the END of the string.
+
+export type PaintDialect = 'bambu' | 'prusa';
 
 export type PaintLeaf = { state: number };
 export interface PaintSplit {
@@ -32,7 +43,10 @@ function hexVal(c: number): number {
 }
 
 /** Decode a paint_color string into a tree. Throws on malformed input. */
-export function decodePaint(str: string): PaintNode {
+export function decodePaint(
+  str: string,
+  dialect: PaintDialect = 'bambu',
+): PaintNode {
   const len = str.length;
   let pos = len - 1; // read from the end
   const next = (): number => {
@@ -45,6 +59,13 @@ export function decodePaint(str: string): PaintNode {
     const code = next();
     const sides = code & 3;
     if (sides === 0) {
+      if ((code & 12) === 12 && dialect === 'prusa') {
+        const z = next();
+        if (z !== 14) return { state: z + 3 };
+        const lo = next();
+        const hi = next();
+        return { state: (lo | (hi << 4)) + 17 };
+      }
       if ((code & 12) === 12) {
         let n = next();
         let k = 0;
@@ -69,7 +90,10 @@ export function decodePaint(str: string): PaintNode {
 }
 
 /** Encode a tree. A root leaf with state 0 gives "" (no attribute needed). */
-export function encodePaint(root: PaintNode): string {
+export function encodePaint(
+  root: PaintNode,
+  dialect: PaintDialect = 'bambu',
+): string {
   const nibbles: number[] = [];
   const walk = (n: PaintNode) => {
     if (isSplit(n)) {
@@ -77,6 +101,12 @@ export function encodePaint(root: PaintNode): string {
       for (let i = n.sides; i >= 0; i--) walk(n.children[i]);
     } else if (n.state < 3) {
       nibbles.push(n.state << 2);
+    } else if (dialect === 'prusa') {
+      nibbles.push(12);
+      if (n.state <= 16) nibbles.push(n.state - 3);
+      else if (n.state - 17 <= 255)
+        nibbles.push(14, (n.state - 17) & 15, (n.state - 17) >> 4);
+      else throw new Error('prusa paint state too large: ' + n.state);
     } else {
       nibbles.push(12);
       let s = n.state - 3;
@@ -113,8 +143,11 @@ export function mapPaintStates(
 export function remapPaintString(
   str: string,
   fn: (s: number) => number,
+  /** dialect of `str` and of the result (a Prusa string converts to a Bambu one by default) */
+  from: PaintDialect = 'bambu',
+  to: PaintDialect = 'bambu',
 ): string {
-  return encodePaint(mapPaintStates(decodePaint(str), fn));
+  return encodePaint(mapPaintStates(decodePaint(str, from), fn), to);
 }
 
 export type Vec3 = [number, number, number];
