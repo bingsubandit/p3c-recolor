@@ -133,3 +133,22 @@ test('credits popover carries the OpenPrintTag attribution', async ({ page }) =>
     'Permission is hereby granted',
   );
 });
+
+test('the 6-head P3C reserves slot 6 for support unless it is marked as a colour filament', async ({ page }) => {
+  await page.goto('/');
+  const heads = page.getByLabel('Print heads');
+  await expect(heads).toHaveValue('five');
+  await heads.selectOption('bambu-p3c-6head');
+  await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
+  // five colours still fit; the sixth is the support slot
+  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(
+    page.getByRole('button', { name: 'More filaments' }),
+  ).toBeDisabled();
+  await heads.selectOption('bambu-p3c-6head-colour');
+  await expect(
+    page.getByRole('button', { name: 'More filaments' }),
+  ).toBeEnabled();
+  await heads.selectOption('five');
+  await expect(page.getByTestId('filament-count')).toHaveText('5');
+});

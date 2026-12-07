@@ -4,7 +4,13 @@ import {
   findPrinterModel,
   usableSize,
 } from '../lib/printers/catalogue';
-import { P3C_ID, parseTemplate3mf, profileFromTemplate } from '../lib/printers';
+import {
+  P3C_6HEAD_COLOUR_ID,
+  P3C_6HEAD_SUPPORT_ID,
+  P3C_ID,
+  parseTemplate3mf,
+  profileFromTemplate,
+} from '../lib/printers';
 import { switchNote } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 
@@ -23,6 +29,17 @@ export function PrinterCard() {
   const model = printer.template
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
+  const isP3C = !printer.template && (printer.modelId ?? P3C_ID) === P3C_ID;
+  const heads = printer.fixedSlots
+    ? printer.supportSlot
+      ? P3C_6HEAD_SUPPORT_ID
+      : P3C_6HEAD_COLOUR_ID
+    : 'five';
+  const chooseHeads = (v: string) => {
+    if (v === 'five')
+      void Sets.selectModel(P3C_ID).then(() => Sets.followFilamentCount());
+    else void Sets.selectPrinter(v);
+  };
   const value = upload
     ? OTHER
     : printer.template
@@ -87,6 +104,24 @@ export function PrinterCard() {
           <option value={OTHER}>Other / upload my project…</option>
         </select>
       </label>
+      {isP3C && !upload && (
+        <label className="field">
+          Print heads
+          <select
+            aria-label="Print heads"
+            value={heads}
+            onChange={(e) => chooseHeads(e.target.value)}
+          >
+            <option value="five">5 heads (as shipped)</option>
+            <option value={P3C_6HEAD_SUPPORT_ID}>
+              6 heads, slot 6 is a support filament
+            </option>
+            <option value={P3C_6HEAD_COLOUR_ID}>
+              6 heads, slot 6 is a colour filament
+            </option>
+          </select>
+        </label>
+      )}
       {model && !upload && (
         <>
           <dl className="facts">

@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import * as Cal from '../lib/calibration/store';
 import { isDebug } from '../lib/debug';
 import { PRESETS, filamentRoles, type SetFilament } from '../lib/filaments';
+import { colourSlotCount } from '../lib/printers';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import { aboveShippedNote, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
@@ -21,8 +22,13 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
   const model = printer.template
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
-  const max = model ? maxFilaments(model) : printer.physicalSlots;
-  const note = model ? aboveShippedNote(model, n) : null;
+  const max = model
+    ? Math.min(
+        maxFilaments(model),
+        printer.fixedSlots ? colourSlotCount(printer) : Infinity,
+      )
+    : printer.physicalSlots;
+  const note = model && !printer.fixedSlots ? aboveShippedNote(model, n) : null;
 
   const fail = (e: unknown) => setMsg(String((e as Error).message ?? e));
   const count = (k: number) => {

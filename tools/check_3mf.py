@@ -27,6 +27,13 @@ Also a warning for every filament slot (physical or mixed) of Metadata/project_s
 slot is used when a volume's extruder (its part, else its object, else 1) or a painted triangle's state names it, or
 when a used mixed slot lists it as a component. The slicer shows every entry, so unused ones only confuse.
 
+Print heads (Metadata/project_settings.config): the extruder_nozzle_slot, extruder_nozzle_diameter and
+extruder_nozzle_volume_type arrays and extruder_nozzle_count / extruder_nozzle_stats must all agree on one head count
+(5 or 6 for a P3C; a mismatch makes Studio show a custom "project inside preset" printer); the project must have at
+least that many filaments, every mixed filament must come after the physical heads and list only physical heads as
+components; support_filament / support_interface_filament must be 0 or a physical slot, and a slot named there is not
+reported as unused.
+
 Calibration and test prints (file name or object name contains calibration, test, coupon, leakage, wedge or swatch):
 ERROR on flush_into_infill = 1 or flush_into_objects = 1 in project_settings.config (purge of other colours would
 mix into the solid interiors); WARNING on any part whose name says solid (core, pin, block, base, wedge) but whose
@@ -173,6 +180,59 @@ def paint_states(code):
     return states
 
 
+def head_findings(z, names):
+    """Errors for an inconsistent print-head count, mixed numbering or support slot."""
+    if "Metadata/project_settings.config" not in names:
+        return []
+    try:
+        ps = json.loads(z.read("Metadata/project_settings.config"))
+    except ValueError:
+        return []
+    errs = []
+    slot = ps.get("extruder_nozzle_slot")
+    if not isinstance(slot, list):
+        return errs
+    heads = len(slot)
+    for k in ("extruder_nozzle_diameter", "extruder_nozzle_volume_type"):
+        if len(ps.get(k, slot)) != heads:
+            errs.append(
+                f"{k} has {len(ps[k])} entries, extruder_nozzle_slot has {heads} heads"
+            )
+    cnt = ps.get("extruder_nozzle_count")
+    if isinstance(cnt, list) and cnt and str(cnt[0]) != str(heads):
+        errs.append(f"extruder_nozzle_count {cnt[0]} != {heads} heads")
+    for k in ("extruder_nozzle_stats", "extruder_nozzle_stats_new"):
+        st = ps.get(k)
+        if isinstance(st, list) and st and not str(st[0]).endswith(f"#{heads}"):
+            errs.append(f"{k} {st[0]} does not end in #{heads}")
+    n = len(ps.get("filament_colour", []))
+    if n < heads:
+        errs.append(f"{n} filaments but {heads} heads (every head has a filament slot)")
+    mixed = ps.get("filament_is_mixed") or []
+    comps = ps.get("filament_mixed_components") or []
+    for j, m in enumerate(mixed):
+        if m == "1" and j < heads:
+            errs.append(
+                f"filament {j + 1} is mixed but is a physical head (mixed slots start at {heads + 1})"
+            )
+        if m == "0" and j >= heads:
+            errs.append(f"filament {j + 1} is after the {heads} heads but is not mixed")
+        if m == "1" and j < len(comps):
+            for c in comps[j].split(","):
+                if c.strip() and not 1 <= int(c) <= heads:
+                    errs.append(
+                        f"mixed filament {j + 1} uses component {c}, not a physical head"
+                    )
+    for k in ("support_filament", "support_interface_filament"):
+        try:
+            v = int(ps.get(k, 0))
+        except (TypeError, ValueError):
+            continue
+        if not 0 <= v <= heads:
+            errs.append(f"{k} {v} is not a physical head (0..{heads})")
+    return errs
+
+
 def filament_warnings(z, names, models, main, meshes_of):
     """Warn about filament slots in project_settings.config that no volume references."""
     if "Metadata/project_settings.config" not in names:
@@ -213,6 +273,11 @@ def filament_warnings(z, names, models, main, meshes_of):
         for j in sorted(used):
             if 1 <= j <= n and j - 1 < len(mixed) and mixed[j - 1] == "1":
                 used |= {int(x) for x in comps[j - 1].split(",") if x.strip()}
+    for k in ("support_filament", "support_interface_filament"):
+        try:
+            used.add(int(ps.get(k, 0)))
+        except (TypeError, ValueError):
+            pass
     out = []
     for j in range(1, n + 1):
         if j not in used:
@@ -436,6 +501,7 @@ def check(path):
             v = {m.get("key"): m.get("value") for m in mi.iterfind("metadata")}
             if v.get("object_id") not in main_ids:
                 errs.append(f"plate instance -> missing object {v.get('object_id')}")
+    errs += head_findings(z, names)
     warnings += filament_warnings(z, names, models, main, painted)
     return errs, report, warnings
 

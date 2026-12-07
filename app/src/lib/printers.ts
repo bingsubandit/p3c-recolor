@@ -36,6 +36,13 @@ export interface PrinterProfile {
   physicalSlots: number;
   /** most components one mixed slot may combine (Bambu Studio export supports 3) */
   maxMixComponents: number;
+  /**
+   * 1-based physical slot reserved for support filament: the optimiser never uses it for colour and the
+   * export points support_filament / support_interface_filament at it. Absent: every slot is a colour slot.
+   */
+  supportSlot?: number;
+  /** the head count is the profile's own (not derived from the filament count of the set) */
+  fixedSlots?: boolean;
   /** catalogue model (src/lib/printers/catalogue.json) whose bed the calibration and export use; absent: the P3C bed */
   modelId?: string;
   /** built-in profiles use the bundled P3C template */
@@ -87,6 +94,38 @@ export const P3C_PROFILE: PrinterProfile = {
   modelId: P3C_ID,
   builtin: true,
 };
+
+export const P3C_6HEAD_SUPPORT_ID = 'bambu-p3c-6head';
+export const P3C_6HEAD_COLOUR_ID = 'bambu-p3c-6head-colour';
+/**
+ * The P3C with the 6th print head fitted (Maia's printer: same printer preset as the 5-head P3C, the project
+ * only differs in the extruder_nozzle_* keys). Slot 6 holds support filament by default.
+ */
+export const P3C_6HEAD_PROFILE: PrinterProfile = {
+  id: P3C_6HEAD_SUPPORT_ID,
+  name: 'Bambu Lab P3C, 6 heads (slot 6 support)',
+  physicalSlots: 6,
+  maxMixComponents: MAX_MIX_COMPONENTS,
+  modelId: P3C_ID,
+  builtin: true,
+  supportSlot: 6,
+  fixedSlots: true,
+};
+/** The same 6-head P3C with slot 6 marked as a colour filament (test prints put whatever they need there). */
+export const P3C_6HEAD_COLOUR_PROFILE: PrinterProfile = {
+  ...P3C_6HEAD_PROFILE,
+  id: P3C_6HEAD_COLOUR_ID,
+  name: 'Bambu Lab P3C, 6 heads (slot 6 colour)',
+  supportSlot: undefined,
+};
+export const BUILTIN_PRINTERS: readonly PrinterProfile[] = [
+  P3C_PROFILE,
+  P3C_6HEAD_PROFILE,
+  P3C_6HEAD_COLOUR_PROFILE,
+];
+/** Slots the optimiser may use for colour: the physical slots minus the support slot. */
+export const colourSlotCount = (p: PrinterProfile): number =>
+  p.physicalSlots - (p.supportSlot ? 1 : 0);
 
 export const P3C_TEMPLATE: ProjectTemplate = {
   settings: p3cSettings as unknown as Settings,

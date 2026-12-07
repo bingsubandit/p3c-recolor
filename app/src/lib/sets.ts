@@ -40,6 +40,8 @@ import {
 } from './filaments';
 import {
   MAX_MIX_COMPONENTS,
+  BUILTIN_PRINTERS,
+  colourSlotCount,
   P3C_PROFILE,
   printerKey,
   setActiveFilamentSet,
@@ -83,7 +85,7 @@ const notify = () => {
 };
 
 export const allPrinters = (): PrinterProfile[] => [
-  P3C_PROFILE,
+  ...BUILTIN_PRINTERS,
   ...state.printers,
 ];
 export const allSets = (): FilamentSet[] => [BUILTIN_SET, ...state.sets];
@@ -97,7 +99,14 @@ const calKey = (s: FilamentSet) =>
 /** Problems that block exporting with the active printer + set (empty = fine). */
 export function setupProblems(): string[] {
   const p = activePrinter();
-  const out = validateSet(activeSet(), p.physicalSlots);
+  const out = validateSet(
+    activeSet(),
+    p.supportSlot ? undefined : p.physicalSlots,
+  );
+  if (p.supportSlot && activeSet().filaments.length > colourSlotCount(p))
+    out.push(
+      `Slot ${p.supportSlot} of this printer is reserved for support filament. Mark it as a colour filament in the printer setup to use it.`,
+    );
   // a catalogue model has a most filaments it can use (an uploaded template sets its own slot count)
   const m = !p.template && p.modelId ? findPrinterModel(p.modelId) : undefined;
   const n = activeSet().filaments.length;
@@ -222,6 +231,10 @@ function cleanPrinter(x: unknown): PrinterProfile {
           )
         : MAX_MIX_COMPONENTS,
     ...(typeof x.modelId === 'string' ? { modelId: x.modelId } : {}),
+    ...(typeof x.supportSlot === 'number'
+      ? { supportSlot: Math.floor(x.supportSlot) }
+      : {}),
+    ...(x.fixedSlots === true ? { fixedSlots: true } : {}),
     ...(t ? { template: t } : {}),
     ...(isObj(x.info)
       ? { info: x.info as unknown as PrinterProfile['info'] }
@@ -244,7 +257,7 @@ export function importSetup(text: string): { printers: number; sets: number } {
     ...state,
     printers: [
       ...state.printers.filter((p) => !ps.some((q) => q.id === p.id)),
-      ...ps.filter((p) => p.id !== P3C_PROFILE.id),
+      ...ps.filter((p) => !BUILTIN_PRINTERS.some((b) => b.id === p.id)),
     ],
     sets: [
       ...state.sets.filter((s) => !ss.some((q) => q.id === s.id)),
@@ -379,7 +392,7 @@ export async function setFilamentCount(n: number): Promise<void> {
 /** Keep a catalogue-model profile's physical slots in step with the active set's filament count. */
 export async function followFilamentCount(): Promise<void> {
   const p = activePrinter();
-  if (p.template) return;
+  if (p.template || p.fixedSlots) return;
   const m = findPrinterModel(p.modelId ?? P3C_PROFILE.id);
   if (!m) return;
   const n = activeSet().filaments.length;
@@ -479,7 +492,7 @@ export async function addPrinter(
   await applyActive();
 }
 export async function deletePrinter(id: string): Promise<void> {
-  if (id === P3C_PROFILE.id) return;
+  if (BUILTIN_PRINTERS.some((b) => b.id === id)) return;
   state = {
     ...state,
     printers: state.printers.filter((p) => p.id !== id),

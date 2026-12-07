@@ -7,6 +7,7 @@ import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import { getRoles } from '../optimizer';
 import {
+  P3C_ID,
   P3C_PROFILE,
   TEMPLATE_APPLICATION,
   getActiveFilamentSet,
@@ -404,14 +405,65 @@ export function markSeeThroughParts(
   return { text, marked };
 }
 
+/**
+ * Print-head keys of a P3C-shaped template resized to `heads` heads (Maia's 6-head P3C project differs from
+ * the 5-head one only here, plus the per-filament arrays): without them Studio shows a custom printer.
+ */
+export function applyHeadCount(settings: Settings, heads: number): void {
+  const slot = settings.extruder_nozzle_slot;
+  if (!Array.isArray(slot) || slot.length === heads) return;
+  const rep = <T>(a: unknown, fallback: T): T[] =>
+    Array.from({ length: heads }, (_, i) =>
+      Array.isArray(a) && a.length
+        ? (a[Math.min(i, a.length - 1)] as T)
+        : fallback,
+    );
+  settings.extruder_nozzle_slot = Array.from({ length: heads }, (_, i) =>
+    String(i),
+  );
+  settings.extruder_nozzle_diameter = rep(
+    settings.extruder_nozzle_diameter,
+    '0.4',
+  );
+  settings.extruder_nozzle_volume_type = rep(
+    settings.extruder_nozzle_volume_type,
+    'Standard',
+  );
+  if (settings.extruder_nozzle_count !== undefined)
+    settings.extruder_nozzle_count = [String(heads)];
+  for (const k of ['extruder_nozzle_stats', 'extruder_nozzle_stats_new'])
+    if (Array.isArray(settings[k])) settings[k] = [`Standard#${heads}`];
+}
+
+/** Whether the source project asks for supports (project setting, per-object setting or a support enforcer). */
+async function sourceWantsSupport(zip: JSZip): Promise<boolean> {
+  const ps = await zip
+    .file('Metadata/project_settings.config')
+    ?.async('string');
+  if (ps) {
+    try {
+      const v = (JSON.parse(ps) as Settings).enable_support;
+      if (v === '1' || v === 1 || v === true) return true;
+    } catch {
+      /* not JSON: no answer from here */
+    }
+  }
+  const ms = await zip.file('Metadata/model_settings.config')?.async('string');
+  return (
+    !!ms &&
+    (/key="enable_support" value="1"/.test(ms) ||
+      /key="volume_type" value="SupportEnforcer"/.test(ms))
+  );
+}
+
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
-function writeProject(
+async function writeProject(
   zip: JSZip,
   plan: SlotPlan,
   printer: PrinterProfile,
   set?: FilamentSet,
   overrides?: ExportContext['projectOverrides'],
-): void {
+): Promise<void> {
   const tpl = templateOf(printer);
   const settings = buildProjectSettings(
     tpl,
@@ -420,6 +472,14 @@ function writeProject(
     // bundled templates are P3C-shaped (29 filament slots), uploaded ones are read generically
     !!printer.builtin || !printer.template,
   );
+  if (!printer.template && (printer.modelId ?? P3C_ID) === P3C_ID)
+    applyHeadCount(settings, printer.physicalSlots);
+  // supports print in the support slot of the printer (slot 6 of the 6-head P3C)
+  if (printer.supportSlot && (await sourceWantsSupport(zip))) {
+    settings.enable_support = '1';
+    settings.support_filament = String(printer.supportSlot);
+    settings.support_interface_filament = String(printer.supportSlot);
+  }
   if (overrides) Object.assign(settings, overrides);
   zip.file(
     'Metadata/project_settings.config',
@@ -458,7 +518,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       (s) => slotOf(s) || WHITE_SLOT,
       application,
     );
-    writeProject(
+    await writeProject(
       zip,
       plan,
       printer,
@@ -477,7 +537,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     else zip.file(name, await f.async('uint8array'), { date: f.date });
 
   // 1. project settings + template identity files
-  writeProject(
+  await writeProject(
     zip,
     plan,
     printer,
