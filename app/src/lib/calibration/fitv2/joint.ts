@@ -2,10 +2,11 @@
 // bundle adjustment over a known scene. Every window of every photo (the unit patches and the W and K pins alike) is a
 // raw decoded-linear mean with the optics' prediction for it, and the residual is taken in camera space:
 //
-//   y_ic = F_p(u, z, group)_c * R_ic(theta) + black_pc + sheen_p,class,c + e_ic,
+//   y_ic = F_p(u, z, group)_c * (R_ic(theta) + s_p,group,c(u, z)) + black_pc + e_ic,
 //
-// F the photo's light field (a polynomial in the position u along the piece and the height z, per surface group), black
-// the black / flare offset, sheen the additive specular of each surface class, e Student-t noise with scale
+// F the photo's light field (a polynomial in the position u along the piece and the height z, per surface group), s the
+// sheen (a reflectance added to R, so the light multiplies it as well: it is carried as F s, a second coefficient per
+// field term, kept small by a ridge prior), black the black / flare offset (additive at the camera), e Student-t noise with scale
 // sigma_ic^2 = stat_ic^2 + (tau_class max(y_ic, 0.1 scale))^2: the pixel statistics of the window plus a model-error
 // variance per class that the fit estimates (an EM update between LM rounds). The nuisances are linear given the
 // kernel's predictions and are eliminated at every LM step by variable projection (vp.ts); LM runs over the optics
@@ -62,7 +63,13 @@ const TAU_MAX = 0.3;
 export const BLEED_MEAN = 0.05;
 export const BLEED_SD = 0.04;
 /** Ridge sd of the nuisance columns, relative to the photo's white scale. */
-const SD = { fieldConst: 10, fieldShape: 0.6, black: 0.15, sheen: 0.03 };
+const SD = {
+  fieldConst: 10,
+  fieldShape: 0.6,
+  black: 0.15,
+  sheen: 0.05,
+  sheenShape: 0.02,
+};
 const Z0 = 5;
 const ZSCALE = 5;
 
@@ -76,6 +83,16 @@ export const irlsWeight = (l: RobustLoss, m2: number): number =>
   l.kind === 'student'
     ? (l.nu + 3) / (l.nu + m2)
     : lossWeight(l, Math.sqrt(m2));
+
+/** The robust objective of a window (twice the negative log-likelihood up to a constant) at squared norm m2. */
+export const robustRho = (l: RobustLoss, m2: number): number =>
+  l.kind === 'student'
+    ? (l.nu + 3) * Math.log1p(m2 / l.nu)
+    : l.kind === 'huber'
+      ? m2 <= l.k * l.k
+        ? m2
+        : 2 * l.k * Math.sqrt(m2) - l.k * l.k
+      : m2;
 
 interface PhotoGroup {
   key: string;
@@ -114,6 +131,9 @@ export interface JointDiag {
   /** Per class: sums for the model-error update (see updateTau). */
   stats: Map<JointClass, { q: number; s: number; n: number }>;
   weights: Float64Array;
+  /** Per window and channel (3 i + c): the field factor and the additive part of the projected model. */
+  field: Float64Array;
+  add: Float64Array;
   /** Per photo: smallest and largest eigenvalue of the unregularised Gram (all columns, and without sheen). */
   eig: Record<string, { all: number[]; noSheen: number[] }>;
   nuisance: Record<string, number>;
@@ -226,23 +246,25 @@ export class JointEngine {
         f: (w: JointWindow) => number;
       }[] = [];
       for (const g of [...new Set(ws.map((w) => w.group))].sort()) {
-        for (const t of termsOf(photo, rowPiece, g))
+        for (const t of termsOf(photo, rowPiece, g)) {
+          const f = (w: JointWindow) => (w.group === g ? termValue(t, w) : 0);
           cols.push({
             kind: 'field',
             sd: t === '1' ? SD.fieldConst : SD.fieldShape,
             name: `field${g}.${t}`,
-            f: (w) => (w.group === g ? termValue(t, w) : 0),
+            f,
           });
-      }
-      cols.push({ kind: 'black', sd: SD.black, name: 'black', f: () => 1 });
-      for (const o of ['wall', 'roof', 'top'] as const)
-        if (ws.some((w) => w.orient === o))
+          // sheen is a reflectance added to R, so the light field multiplies it too: F (R + s) = F R + F s. Its
+          // column carries the field's own shape (a free coefficient per term, the ridge keeps it a small offset)
           cols.push({
             kind: 'sheen',
-            sd: SD.sheen,
-            name: `sheen.${o}`,
-            f: (w) => (w.orient === o ? 1 : 0),
+            sd: t === '1' ? SD.sheen : SD.sheenShape,
+            name: `sheen${g}.${t}`,
+            f,
           });
+        }
+      }
+      cols.push({ kind: 'black', sd: SD.black, name: 'black', f: () => 1 });
       const p = cols.length;
       const phi = new Float64Array(ws.length * p);
       ws.forEach((w, k) => cols.forEach((c, b) => (phi[k * p + b] = c.f(w))));
@@ -467,15 +489,22 @@ export class JointEngine {
     const rowVar = grad ? new Float64Array(this.m) : undefined;
     const dE00: number[] = new Array(nW).fill(0);
     const dE76: number[] = new Array(nW).fill(0);
+    let rho = 0;
     const stats = new Map<JointClass, { q: number; s: number; n: number }>();
     const eig: JointDiag['eig'] = {};
     const nuisance: Record<string, number> = {};
+    const fieldAll = new Float64Array(3 * nW);
+    const addAll = new Float64Array(3 * nW);
     outs.forEach((o, gi) => {
       const g = grp[gi];
       const p = g.basis.p;
       g.idx.forEach((i, k) => {
         const w = this.win[i];
         const sw = Math.sqrt(wt[i]);
+        for (let c = 0; c < 3; c++) {
+          fieldAll[3 * i + c] = o.field[3 * k + c];
+          addAll[3 * i + c] = o.add[3 * k + c];
+        }
         let m2 = 0;
         let q = 0;
         let s = 0;
@@ -501,6 +530,7 @@ export class JointEngine {
             rowVar![3 * i + c] = fac * fac * f2 * res[pi].variance[c];
           }
         }
+        rho += robustRho(this.loss, m2);
         const u =
           this.loss.kind === 'student'
             ? (this.loss.nu + 3) / (this.loss.nu + m2)
@@ -559,15 +589,26 @@ export class JointEngine {
           rowVar![at] += (1 / 3 / 0.03) ** 2 * res[this.anchor].variance[c];
       }
     }
+    // the robust objective of the windows plus the squared ridge, prior and anchor rows
+    let other = 0;
+    for (let i = 3 * nW; i < r.length; i++) other += r[i] * r[i];
     return {
       r,
       J,
+      cost: 0.5 * (rho + other),
       ...(rowVar ? { rowVar } : {}),
       values,
       dE00,
       dE76,
       steps,
-      diag: { stats, weights: wt, eig, nuisance },
+      diag: {
+        stats,
+        weights: wt,
+        field: fieldAll,
+        add: addAll,
+        eig,
+        nuisance,
+      },
     };
   }
 

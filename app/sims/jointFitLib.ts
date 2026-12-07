@@ -163,7 +163,6 @@ export function makeScene(
           image: fr.image,
           clicks: fr.clicks,
           checks: fr.checks,
-          raw: true,
         };
         photos.push(ph);
         frames.push({ photo, frame: f, m: measureV3(plan, ph, {}) });
