@@ -431,3 +431,9 @@ Changed. Each reason is a design or feasibility argument from the model at nomin
 - The test-filament nominal optics are guesses. Nuisance priors stand in for the V refit, which does not exist yet.
 - Per-head `d` and the per-start form of `d` had no gradients in the run, so their columns are kept by the pre-registered rules, not chosen by information.
 - Face windows constrain `rLayer` weakly (sd 0.020). The Dec 7 rule's "final held-out score" for `rLayer` therefore has little power on L's faces. Disclosed, not changed.
+
+### Lead decisions on the 6-head revision (Dec 7)
+
+- **Interface-reflection ladder (R08, R28) deferred.** Maia (Dec 7): rLayer and rLoop stay 0 for now and are not worked on. R08 and R28 are not printed in this round, and rule change 3 of the revision does not apply. If L's layer-height bands show a residual trend with layer height that the general terms do not explain, the ladder is revisited as its own decision.
+- **Print V is re-exported for 6 heads** (same parts, windows and per-part settings; slot 6 empty and not used for colour; mixed slots 7-10), checked with `tools/check_3mf.py` and a headless slice. Nothing else in V changes, and its registered predictions refer to recipes, not slot numbers.
+- The revision's design run (about 35 min on the dev box) is to be confirmed on GitHub (step R.6.1) before L is built.
