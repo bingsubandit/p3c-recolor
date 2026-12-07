@@ -36,3 +36,15 @@ The photon-count summary now also has `paramAbsSd` (absolute sd between seeds of
 - `fit_e0_roughness.sim.ts`: E0, roughness of the fixed-seed cost. Variants `POINT=prior|fit PHOTONS=4000|40000`.
 - `fit_staged.sim.ts`: E1, retrospective approximation (opt-in `staged` option of the fit). One job per variant and truth: `VARIANT=A|B|C|Cp TRUTH=51..58`; scored by `node sims/fit_staged_accept.mjs <dir with the e1_*.json>` against the pre-registered rules.
   E1b adds `VARIANT=D|Dp` (stage 3 at 20 000 photons), truths 61..68; score with `ALIAS="D:C,Dp:Cp" node sims/fit_staged_accept.mjs <dir>` (A and B reruns included).
+
+## Joint photometric fit (`joint_fit.sim.ts`, `jointFitLib.ts`, plan items 2 and 3 of `project/research/methods-audit-2026-12.md`)
+
+Synthetic photos with KNOWN optics (a truth ModelV2 predicts every surface with the kernel, `v3/synth.ts` paints it under a random light field, glare, PSF, veil, bleed, jitter and noise, three frames per view). The sequential pipeline (`measureRobust` then `buildObservationsV3`, ratio-form fit) and the joint fit (`buildJointWindows`, `FitV2Options.joint`) read the same photos. Scores: parameter recovery against the truth, the Laplace intervals (|error| / sd) and the predictive dE00 of held-out recipes. The pre-registration (design seeds 101 to 108, the fresh `FAMILY_VALIDATION` on seeds 601 to 624, run once) is in the header of `joint_fit.sim.ts`.
+
+```
+gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatches -f ref=main \
+  -f 'inputs[command]=npx vitest run -c sims/vitest.sims.config.ts sims/joint_fit.sim.ts' \
+  -f 'inputs[variants]=["FAMILY=design S0=101 N=2","FAMILY=design S0=103 N=2"]' -f 'inputs[label]=joint_fit' -f 'inputs[timeout]=360'
+```
+
+Score the downloaded artifacts with `node sims/joint_fit_accept.mjs DIR [FAMILY]`. `joint_oracle.sim.ts` evaluates the joint model at the truth (the scene must be consistent with the model: dE00 at the noise level, weights near 1.7) and `joint_ideal.sim.ts` fits raw windows without a renderer.

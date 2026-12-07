@@ -264,3 +264,43 @@ export interface ObservationV2 {
   /** True when a translucent K reference makes the observation depend on the model. */
   refModelDependent?: boolean;
 }
+
+/** Error class of a joint-likelihood window: one estimated model-error scale per class (fitv2/joint.ts). */
+export type JointClass = 'wall' | 'roof' | 'top' | 'wedge' | 'pinW' | 'pinK';
+
+/**
+ * One window of one photo as the joint likelihood sees it (fitv2/joint.ts): the raw decoded-linear mean of the
+ * window, the recipe and geometry the optics predict for it (samples and the W and K pins alike) and where it lies
+ * in the photo's light field. Photos of the same view and piece (frames) are separate photos with their own nuisances.
+ */
+export interface JointWindow {
+  /** Layout box id (shared by the frames of a view). */
+  id: string;
+  /** Photo key: type, piece and frame, e.g. 'F0.1'. */
+  photoKey: string;
+  photo: PhotoId;
+  piece: number;
+  frame: number;
+  feature: FeatureKind;
+  role: 'sample' | 'W' | 'K';
+  recipe: RecipeRef;
+  geometry: ObsGeometry;
+  orient: Orient;
+  cls: JointClass;
+  /** Field group of the photo (the surfaces that have their own scale: walls, roofs, tops). */
+  group: number;
+  /** Position along the piece in [-1, 1] and the window height, mm. */
+  u: number;
+  z: number;
+  /** Raw decoded-linear mean of the window. */
+  raw: RGB;
+  /** Relative sd of the mean from pixel statistics and window placement (not model error). */
+  statRel: number;
+  n: number;
+  clipFrac: number;
+  crushFrac: number;
+  /** W pins: darkness of the neighbouring units per channel (bleed regressor); 0 elsewhere. */
+  dark?: RGB;
+  /** Glare statistics of the window, kept as a hint for the user interface only. */
+  glare?: GlareStats;
+}

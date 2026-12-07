@@ -555,6 +555,11 @@ export interface SceneSpec {
   q: Map<string, RGB3>;
   /** per-surface glare factor, by region id */
   gloss: Map<string, number>;
+  /**
+   * Absolute reflectance per region id (units, pins, wedge tiles, bases) from a truth optics model: when set, a region
+   * is painted with it instead of R_K + q (R_W - R_K), so the scene has known optics (the joint-fit validation).
+   */
+  albedo?: Map<string, RGB3>;
 }
 type RGB3 = [number, number, number];
 
@@ -803,12 +808,18 @@ export function renderRealistic(
   const { width: W, height: H } = size;
   const g = plan.geometry;
   const pc = plan.pieces[piece];
-  const first = plan.units[pc.units[0]];
-  const pins = piecePins(plan, piece);
-  const p0 = pinPlace(plan, pins[0]),
-    p1 = pinPlace(plan, pins[pins.length - 1]);
-  const xa = p0.x0 + p0.w / 2,
-    xb = p1.x0 + p1.w / 2;
+  // the wedge strip has no units and no pins: its extent is that of its tiles
+  const wedgeX =
+    pc.kind === 'wedge'
+      ? regions(plan, photo, 1, piece).flatMap((r) => r.quad.map((q) => q[0]))
+      : [];
+  const first =
+    pc.kind === 'wedge' ? { y0: g.stripBase.y0 } : plan.units[pc.units[0]];
+  const pins = pc.kind === 'wedge' ? [] : piecePins(plan, piece);
+  const p0 = pins.length ? pinPlace(plan, pins[0]) : undefined,
+    p1 = pins.length ? pinPlace(plan, pins[pins.length - 1]) : undefined;
+  const xa = p0 ? p0.x0 + p0.w / 2 : Math.min(...wedgeX),
+    xb = p1 ? p1.x0 + p1.w / 2 : Math.max(...wedgeX);
   const xm = (xa + xb) / 2,
     hl = (xb - xa) / 2;
   const L = spec.light;
@@ -916,7 +927,8 @@ export function renderRealistic(
         const across =
           photo === 'F' && !kind.includes('oof') ? w[2] : w[1] + w[2];
         let alb: RGB3;
-        if (kind === 'base') alb = [R_K, R_K, R_K];
+        const ab = spec.albedo?.get(id);
+        if (kind === 'base') alb = ab ?? [R_K, R_K, R_K];
         else if (isPin) {
           if (pinW) {
             const nf =
@@ -930,11 +942,12 @@ export function renderRealistic(
                     ? nbrQ(k, 'roofT', 'T')
                     : nbrQ(k, 'top', 'T');
             const bl = 1 - spec.bleed * (1 - nf);
-            alb = R_W.map((a) => a * bl) as RGB3;
-          } else alb = [R_K, R_K, R_K];
+            alb = (ab ?? R_W).map((a) => a * bl) as RGB3;
+          } else alb = ab ?? [R_K, R_K, R_K];
         } else {
           const q = tq ?? [0.5, 0.5, 0.5];
-          alb = [0, 1, 2].map((c) => R_K + q[c] * (R_W[c] - R_K)) as RGB3;
+          alb =
+            ab ?? ([0, 1, 2].map((c) => R_K + q[c] * (R_W[c] - R_K)) as RGB3);
         }
         const gAmp =
           spec.glare.amp * (gl > 0 ? gl : 0) * (isPin && !pinW ? 1.5 : 1);
@@ -1000,6 +1013,11 @@ function checkTargets(
 ): V3[] {
   const pc = plan.pieces[piece];
   const g = plan.geometry;
+  if (pc.kind === 'wedge')
+    return [
+      [(pc.base.x0 + pc.base.x1) / 2, pc.base.y0, 1],
+      [(pc.base.x0 + pc.base.x1) / 2, pc.base.y1, 1],
+    ];
   const u0 = plan.units[pc.units[0]];
   const xm = (u0.x0 + plan.units[pc.units[pc.units.length - 1]].x0 + g.uw) / 2;
   if (photo === 'F')

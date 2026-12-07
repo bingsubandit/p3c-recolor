@@ -125,7 +125,7 @@ function wallBacking(
   };
 }
 
-class Builder {
+export class Builder {
   obs: ObservationV2[] = [];
   dropped: { id: string; reason: string }[] = [];
   readonly wallDepth: number;
