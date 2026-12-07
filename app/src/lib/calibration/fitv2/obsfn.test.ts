@@ -102,3 +102,14 @@ function bumpNoRef(o: ObsInputs, i: number, h: number): ObsInputs {
   else c.offset[i - 16] += h;
   return c;
 }
+
+describe('robust loss weights', () => {
+  it('is 1 inside the Huber knee, k/s outside, nu/(nu+s^2) for Student-t', async () => {
+    const { lossWeight } = await import('./obsfn');
+    expect(lossWeight({ kind: 'huber', k: 2.5 }, 1)).toBe(1);
+    expect(lossWeight({ kind: 'huber', k: 2.5 }, 5)).toBeCloseTo(0.5, 12);
+    expect(lossWeight({ kind: 'student', nu: 4 }, 0)).toBe(1);
+    expect(lossWeight({ kind: 'student', nu: 4 }, 2)).toBeCloseTo(0.5, 12);
+    expect(lossWeight({ kind: 'none' }, 9)).toBe(1);
+  });
+});
