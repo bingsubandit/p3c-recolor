@@ -246,3 +246,188 @@ Plus a separate wedge piece (≤ 130 mm, 0.2 mm layers, solid, own K and W pins)
 `rLayer` and `rLoop` are each one global grey scalar per polymer and process profile, never per filament or per channel. **Default 0 in the shipped model.** Literature and first-principles estimate (researcher, Dec 7): welded PLA seams have no index step; the reflection comes from bead-junction voids (CT: 1-5% void fraction in desktop solid PLA), giving R_eff about 0.01-0.05 per layer crossing in pigmented PLA (upper bound about 0.1-0.15 from clear-PLA transmission studies, e.g. Vochozka 2024, PMC11511128). The 0.25 used in recovery tests is a test value only. Void size shrinks with layer height, so the effect may scale per mm (then it is absorbed by bulk scattering at a fixed layer height) rather than per crossing.
 
 Adoption rule, fixed now: print L gets solo C, M, Y, W tiles of equal total thickness at 0.08, 0.16 and 0.28 mm layers (printed upside down, bed face viewed, black and white backing above, K and W pins per piece). Over black, a constant R per crossing predicts the 0.08 vs 0.28 difference rising with the number of crossings (expected +1 to +5 L* for R 0.01-0.05 in CMYW); a per-mm effect predicts a flat trend. `rLayer` > 0 is adopted only if: the 0.08 vs 0.28 difference over black is at least twice the paired photo noise, with the same sign in at least 3 of 4 filaments; leave-one-filament-out error improves; and one final score on the held-out pieces confirms it. Otherwise it stays 0. `rLoop` follows the same rule, from the orientation print only. Predictions for R = 0 and fitted R are pre-registered before the photos.
+
+## Revision for 6 heads (Dec 7)
+
+Supersedes the slot plan of 5.5 and the layouts of 5.1 (L), L-TK and L-BG, and adds the interface-reflection ladder of the Dec 7 decision. Print V (5.2) is unchanged. Everything above stays as written; where this section differs, this section applies. Research only: no file generated, nothing measured.
+
+New facts: the P3C has 6 heads. Slots 1-5 are C, M, Y, K (opaque Overture) and W (Bambu White) in every print below. Slot 6 holds the test filament (SUNLU Transparent Mist Black "TK", an opaque brown PLA "Brown", or the Snapmaker Grey "Grey"); it is support for normal prints. Mixed slots now start at 7 (`docs/bambu-studio-notes.md`, "6-head P3C"). No clear PLA.
+
+### R.1 Conclusion
+
+1. **Three jobs after V instead of six:** L (now with TK in slot 6 and the 0.28 mm ladder plate riding on its bed range), a short ladder job R08 (0.08 mm), and one L-BG (Grey replaces M in slot 2, Brown in slot 6). L-TK as a separate print is gone. Estimated machine time after V: about 3 h 45 min, against about 7 h for the 5-head plan with the same time model (R.3).
+2. **The ladder cannot be part of L's columns.** A tile viewed through its bed face needs its own layer height at z = 0, and one object with a prime tower has one layer height per z range. So each ladder layer height is a bed range of a different job. The 0.28 mm plate rides on L (L's bed range is 0.28 mm, about 3 min extra), the 0.08 mm plate is its own 30 min job.
+3. **One L-BG, not two.** Information per hour: the same windows cost about 6 head changes per layer in one print, against 2 × 5 in two prints. Two prints would add about 60 min (two sets of layers and start-up) and no information. Y stays loaded, so Brown and Grey each get a Y-partner mix next to the black anchors.
+4. **Design by information (R.2) changed four things the hand design had:**
+   - An opaque test filament's absorption is not identified by its solos. With the solos only, Brown mixes have a predictive sd of about 7-9 Lab from Brown's own optics. Adding Brown10 W90 at the 0.16 band as a fit piece brings that to 3-4. So every test filament now also fits its white-partner reference mix at the 0.16 band, which is the 5.0 split rule applied as stated.
+   - For `rLayer`, the 0.16 mm ladder level adds nothing (sd 0.0047 against 0.0048 without it). A second tile thickness adds a lot (0.0036). The ladder becomes 2 layer heights × 2 thicknesses.
+   - L gets K10 M90, the second-best patch-vs-general discriminator after K10 Y90.
+   - Band heights shrink to 2.0 / 2.4 / 2.8 mm with notch dividers. Head changes per layer dominate the time.
+5. **What 6 heads make testable that the 5-head plan gave up:** opaque K and TK side by side in one photo, with K reference pins in the TK print; TK mixed with opaque K (K10 TK90, K50 TK50), two dark filaments in one recipe, where the shipped patch acts on K only; TK mixes normalised by K and W pins of the same piece; and Brown or Grey in Y (pairs of K10 Y90) with M the only colour lost in L-BG (M is covered in L).
+
+### R.2 Experimental design: method and numbers (local, exploratory)
+
+Method. Local Fisher information at nominal parameters, computed with the v2 kernel (`predictObs`). The nominal model is the shipped optics with the patch off, d = 0.006 mm, `rLayer` = `rLoop` = 0.03, and test-filament optics guessed:
+
+| Filament | mu_t (1/mm) | albedo           |
+| -------- | ----------- | ---------------- |
+| Brown    | 15          | 0.80, 0.55, 0.40 |
+| Grey     | 2.5         | 0.93             |
+| TK       | 1.2         | 0.40             |
+
+The TK values are deliberately not taken from any predictions file.
+
+Observation model:
+
+- Each window is normalised by K and W references of the same orientation and layer height: q = (x - K)/(W - K).
+- The window is mapped to Lab, with sigma 1 per Lab coordinate (about the 1 dE00 photo floor).
+- Gradients:
+  - optics: kernel score-function terms, in log mu_t and logit albedo;
+  - d: CRN central differences;
+  - `rLayer` and `rLoop`: CRN differences between 0.01 and 0.05.
+- Run size: 10 000 photons, one seed, 544 candidate windows.
+
+Nuisance optics carry priors: C, Y, K, W at sd 0.15 (log mu_t) and 0.3 (logit albedo); M at 0.3 and 0.5.
+
+Criteria:
+
+- **Ds-optimal** (Schur complement) for the parameters a print fits;
+- **T-optimal** discrimination for held-out windows, ranked by (dE between rival predictions)^2 / (3 sigma^2 + predictive variance). The rivals are P0 (patch) against G (general), and G0 (no d) against G.
+
+Cost model: about 13 s per head change per layer plus about 1.4 min per gram plus 6 min start-up. This is a rough split of V's headless slice (1 h 28 min, 55 layers × 4 heads, 29 g) and must be replaced by each file's own headless slice.
+
+Scratch script, not committed: `app/sims/zz_fim.sim.ts` in a scratch clone. The local run took about 35 min on the shared 4-core box under load 11-13, longer than the 10 min rule allows. The confirmation run goes to GitHub (R.6 step 1).
+
+| Question                                            | Result (local, 10 000 photons)                                                                                                                                                                                                                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `d` per L band, per layer                           | precision gain per layer: 0.08 band 16 300, 0.16 band 14 000, 0.20 band 9 800, 0.28 band 8 000. The fine band is the most efficient even per layer.                                                                                                                        |
+| L bands                                             | sd(d) with 10 columns: 3 bands 0.00094, 0.08 + 0.28 only 0.00102, 0.16 + 0.28 0.00164, 0.20 alone 0.00253                                                                                                                                                                  |
+| L columns, Ds on `d` given 5 fixed columns          | fixed (K10 Y90, K10 M90, K10 C90, K10 W90, C50 M50): sd 0.00169; greedy adds M10 W90, C90 W10, C10 W90, (C90 W10 again), C: 0.00087. Old 5.1 table: 0.00093.                                                                                                               |
+| Patch vs general (P0 vs G, dE76 per window)         | K10 Y90 9-12, K10 M90 5-8, K10 C90 5-7, K10 W90 1.3-5 (larger at 0.08)                                                                                                                                                                                                     |
+| `rLayer` from L face columns                        | sd 0.020 (faces barely see layer planes)                                                                                                                                                                                                                                   |
+| `rLayer` ladder (C, M, Y, W tiles, K and W backing) | one thickness 1.32 mm: sd 0.0047 at 3 heights, 0.0048 at 0.08 + 0.28; two thicknesses (0.8 + 1.32): 0.0036 / 0.0035. Per filament, best tile: C 1.32, M 0.8-1.32, Y 0.2, W weak (sd 0.03). Expected L*(0.08) - L*(0.28) over K at R = 0.03: C +3.3, M +3.1, Y +2.0, W +0.3 |
+| Test-filament solos, greedy D (6 optics parameters) | Brown: tile 0.2, tile 0.8, face; Grey: tiles 0.4, 0.8, 0.2, face, 1.32; TK: tiles 0.4, 0.2, 0.8, face, 1.32                                                                                                                                                                |
+| Predictive sd of test mixes from own optics         | Brown, solos only: 7-9 Lab; with Brown10 W90 at 0.16 fitted: 3-4. Grey and TK, solos only: 0.5-1.2 (2-3 for K10 TK90). The partner's optics (C, Y) add up to 5-7 Lab with these priors: the V + L refits must tighten them.                                                |
+| Best held-out mixes per test filament               | Brown: T10 Y90, K10 T90, T10 C90, T10 W90. Grey: K10 T90, T10 W90, T10 C90, T10 Y90. TK: T10 W90, T10 Y90, T10 C90, K10 T90; K50 T50 discriminates the patch only (P0 vs G 1.2-14, G0 = G there by construction)                                                           |
+
+MC noise is visible in single windows (for example `rLayer` sensitivity of C30 W70 at 0.20). The ordering of choices, not single values, is what is used, and the GitHub run decides (R.6 step 1).
+
+### R.3 The prints
+
+Common to all:
+
+- every rule of 5 (pieces of at most 130 mm, each on its own base with W 6 mm and K 3 mm pins; solid parts 100 % zig-zag, shells 60; flush into infill, objects and support off; `check_3mf.py` OK with the 6-head checks; `gcode_check.py`; RAW photos);
+- the 6-head P3C profile with slot 6 as a colour filament (`P3C_6HEAD_COLOUR_PROFILE`).
+
+Layer-height bands, in one object per job:
+
+- bottom-up 0.28 (bed range, base included), then 0.16, then 0.08 mm;
+- band heights 2.8, 2.4 and 2.0 mm;
+- dividers are 0.3 mm deep, 0.4 mm tall notches in the face instead of 0.6 mm K stripes;
+- windows keep 0.4 mm from a notch: at least 1.2 mm tall, 7-15 layers.
+
+Columns are 7 mm wide × 4 mm deep, with 2 mm gaps. Bed-face tiles are printed upside down with a 1.2 mm K or W backing above and an initial layer of 0.2 mm, so tile thicknesses are 0.2 + n × 0.28: 0.2, 0.48, 0.76, 1.32, 3.28 mm.
+
+**Print L, about 1 h 40 min.** Slots: 1 C, 2 M, 3 Y, 4 K (Overture), 5 W, 6 TK. One object, three pieces.
+
+- **L1, 126 mm, general model, all windows held out.** Columns:
+  1. C
+  2. C10 W90
+  3. C90 W10
+  4. M10 W90
+  5. K10 W90
+  6. K30 W70
+  7. K10 C90
+  8. K10 Y90
+  9. C50 M50
+  10. K10 W90, 14 mm wide (per area vs per start)
+  11. K10 M90 (new)
+- **L2, about 90 mm, TK.** Columns:
+
+  1. TK (fit)
+  2. K (reference beside TK)
+  3. TK10 W90 (fit at 0.16 only)
+  4. TK10 C90
+  5. TK10 Y90
+  6. K10 TK90
+  7. K50 TK50
+  8. K10 W90 (anchor to L1 in another photo)
+
+  TK wedge tiles of 0.2, 0.48 and 0.76 mm over K and W (fit) sit in the bed range of L2's base.
+
+- **R28, ladder at 0.28 mm, fit for `rLayer`.** C, M, Y, W tiles of 0.76 and 1.32 mm, each over a K half and a W half, plus bare K and W bed-face references. It lies wholly in L's 0.28 bed range. TK is not in the ladder.
+
+**Print R08, about 30 min.** Same slots, slot 6 empty. One piece identical to R28 at 0.08 mm: tile zone at 0.08, backing at 0.28 through a z range. R08 and R28 are photographed together, bed face up, in 3 frames that rotate their positions.
+
+**Print L-BG, about 1 h 35 min.** Slots: 1 C, 2 Grey (M out), 3 Y, 4 K, 5 W, 6 Brown. Same bands.
+
+- **LBG1:** Brown, B10 W90 (fit at 0.16 only), B10 C90, B10 Y90, K10 B90, K10 W90 (anchor), K10 C90 (anchor).
+- **LBG2:** Grey, G10 W90 (fit at 0.16 only), G10 C90, G10 Y90, K10 G90, K10 Y90 (anchor, new).
+- **Wedge piece (bed range):** Brown tiles 0.2 and 0.76 mm; Grey tiles 0.2, 0.48, 0.76 and 1.32 mm (fit) and 3.28 mm (held back as in 5.5).
+
+Brown in slot 6 sits above C and Y in every layer as K does, so the held-out pairs B10 C90 / K10 C90 and B10 Y90 / K10 Y90 keep K's stacking. Brown also lands above W, while K is below W. Only the fit piece B10 W90 sees that difference, and the model carries the order explicitly.
+
+Cut order if a headless slice exceeds 1 h 50 min:
+
+1. Bands to 2.4 / 2.0 / 1.8 mm.
+2. L2's K50 TK50, or LBG2's K10 Y90 anchor.
+3. Print R28 as its own job.
+4. TK out of L, back to a separate L-TK.
+
+Columns cost little time. Heads × layers cost the time.
+
+### R.4 Fit and held-out split, fixed now
+
+| Print     | Fit pieces                                                                                                                                      | Held out                                                                                         | Frozen from                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| V         | as 5.0                                                                                                                                          | as 5.0                                                                                           | as 5.0                                                               |
+| R08 + R28 | every ladder tile: `rLayer` by the Dec 7 rule, with leave-one-filament-out                                                                      | none inside the ladder                                                                           | optics refined on V1                                                 |
+| L1        | none for the primary score; the 0.16 band of columns 2, 3, 4, 5 and 9 for the per-head secondary test only, after the primary score is recorded | every window                                                                                     | V (`d`, `rLoop`, optics) and the ladder (`rLayer`, 0 if not adopted) |
+| L2        | TK optics only: TK column (all bands), TK wedge tiles, TK10 W90 at 0.16                                                                         | every other window, including TK10 W90 at 0.08 and 0.28; column 2 (K) is a reference, not scored | V and the ladder                                                     |
+| L-BG      | Brown and Grey optics only: solo columns, wedge tiles (not Grey 3.28), B10 W90 and G10 W90 at 0.16                                              | every other window and the anchors                                                               | V + L (refitted on V and L fit data, committed before L-BG photos)   |
+
+Order:
+
+1. Measure R08 + R28 and decide `rLayer`.
+2. Measure L2's fit pieces and fit TK.
+3. Commit the L predictions (variants of 5.3, plus R = 0 and the fitted R).
+4. Measure L's held-out windows.
+
+### R.5 Rules: kept and changed
+
+Kept unchanged:
+
+- the 5.0 split rule;
+- the V stop rule;
+- the accept rules 1-4 of 5.4 with their thresholds;
+- the shared vs per-head test and the per-area vs per-start test of 5.3, with the same columns under new numbers: L1 2-5 and 9; L1 10 vs 5;
+- the coverage residual check (K10 vs K30, L1 5 and 6);
+- Brown and Grey accept rules and the anchor rule of 5.5, using columns B10 C90 vs K10 C90 in LBG1, and the anchors K10 W90 and K10 C90 against L1 columns 5 and 7 band by band;
+- the Dec 7 adoption rule for `rLayer` (twice the paired photo noise, the same sign in 3 of 4 filaments, leave-one-filament-out, one final held-out score), and `rLoop` from V only;
+- the photo and ledger rules.
+
+Changed. Each reason is a design or feasibility argument from the model at nominal values, made before any print of this series exists.
+
+1. **L-TK is merged into L**, so TK mixes are predicted with `d` and R frozen from V (plus the ladder), not from V + L. Reason: slot 6 makes it one job. Accept rule 3's TK clause applies to L2's held-out windows.
+2. **Each test filament also fits its white-partner reference mix at the 0.16 band.** 5.5's "its mixes are never fitted" becomes "never, except T10 W90 at the 0.16 band". Reason: the 5.0 split rule already names white-partner mixes of one reference minority as fit. The design computation shows the absorption of an opaque filament is not identified by solos: predictive sd 7-9 Lab, against the accept threshold of 5.
+3. **Ladder: 0.08 and 0.28 mm only, two thicknesses (0.76 and 1.32 mm), one plate riding on L.** Reason: D-optimality for an effect linear in 1/P puts the points at the extremes (computed sd 0.0047 vs 0.0048). The adoption criterion already compares 0.08 with 0.28 only. This changes Maia's Dec 7 text ("0.08, 0.16 and 0.28"), so it needs her or the lead's sign-off. If refused, add a third 0.16 plate (about 25 min) and nothing else changes.
+4. **L-BG slots:** Grey in 2 (M out), Brown in 6 (5.5 had Brown in 3, Grey in 2), Y kept. **Bands and band geometry:** 2.8 / 2.4 / 2.0 mm with notch dividers (5.1 had 3 mm bands and K stripes). **Columns** 7 mm wide, and K10 M90 added. Reasons: 6 heads; time is set by heads × layers; K stripes bleed into the windows. These are design changes, not accept rules.
+5. **Wedge thicknesses follow the 0.28 mm bed range** (Grey 3.28 replaces 3.2 as the held-back tile).
+
+### R.6 Plan for the implementer and runner
+
+1. **Implementer: commit the design run.** Put the scratch design script in the repo as `app/sims/print_design_6h.sim.ts`, extended to three draws of each test filament's nominal optics (Bayesian D: average log det).
+   - Runner: run it on GitHub with `sim.yml`, one shard per job, 100 000 photons, 2 seeds.
+   - Pre-registered: if the confirmed greedy orders or thickness choices differ from R.2, use the confirmed ones and record them here before any file is built.
+2. **Generator:** build L (L1, L2, R28), R08 and L-BG with the checklist and the 6-head colour profile. Report the headless slice time, grams and layers, and apply the cut order of R.3.
+3. **Then as in 5.3, 5.4 and 6,** in the order V → (stop rule) → R08 + L → L-BG, with the commit order of R.4.
+
+### R.7 Not checked
+
+- No slice of any of these layouts. The times use one rough split of V's slice, about 13 s per head change, which is unmeasured.
+- Whether a 0.28 mm bed range under 0.08 mm bands slices cleanly with notch dividers.
+- Whether Studio's initial layer stays 0.2 mm under a 0.28 range at z = 0.
+- **Print V's file is a 5-head export with mixed slots 6-9.** On the 6-head printer mixed slots start at 7. V is not modified here, but the lead must decide whether V is re-exported with the 6-head profile (same parts, recipes and settings) or printed with the 5-head profile.
+- The test-filament nominal optics are guesses. Nuisance priors stand in for the V refit, which does not exist yet.
+- Per-head `d` and the per-start form of `d` had no gradients in the run, so their columns are kept by the pre-registered rules, not chosen by information.
+- Face windows constrain `rLayer` weakly (sd 0.020). The Dec 7 rule's "final held-out score" for `rLayer` therefore has little power on L's faces. Disclosed, not changed.
