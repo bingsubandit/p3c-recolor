@@ -10,7 +10,7 @@ import type {
   ModelV2,
   ObsGeometry,
 } from '../../lightmodel/v2/types';
-import type { ObservationV2 } from '../v3/types';
+import type { JointWindow, ObservationV2 } from '../v3/types';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
 import {
   costVariance,
@@ -20,6 +20,7 @@ import {
   type LmEval,
   type LmResult,
 } from './lm';
+import { JointEngine, jointLayout, type JointEvaluated } from './joint';
 import { NPRIM, obsResidual, P } from './obsfn';
 import {
   buildLayout,
@@ -493,10 +494,15 @@ function* fitGenOnce(
   } else blackModel = opts.blackModel;
   const photons = opts.photons ?? DEFAULT_PHOTONS;
   const maxIter = opts.maxIter ?? DEFAULT_MAX_ITER;
-  const layout = buildLayout(model0, obs, { ...opts, blackModel });
+  const joint = opts.joint;
+  const layout = joint
+    ? jointLayout(model0, { ...opts, blackModel }, joint)
+    : buildLayout(model0, obs, { ...opts, blackModel });
   const n = layout.defs.length;
   warnings.push(...layout.warnings);
-  const eng = new Engine(model0, obs, layout);
+  const eng: Engine | JointEngine = joint
+    ? new JointEngine(model0, layout, joint)
+    : new Engine(model0, obs, layout);
   const x0 = startVector(layout);
   const report = (p: Partial<FitProgress> & Pick<FitProgress, 'stage'>) =>
     opts.onProgress?.({
@@ -520,17 +526,32 @@ function* fitGenOnce(
   };
   let fit: LmResult<Evaluated>;
   let finalPhotons = photons;
+  let tauLog: Record<string, number> = {};
   if (!opts.staged) {
-    fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
-      (xx) => eng.evaluate(xx, photons, 0, true),
-      x0,
-      {
-        maxIter,
-        noiseZ: opts.noiseZ ?? DEFAULT_NOISE_Z,
-        noiseRule: opts.noiseRule ?? DEFAULT_NOISE_RULE,
-        ...lmOpts,
-      },
-    );
+    const rounds =
+      joint && joint.estimateTau !== false ? Math.max(1, joint.rounds ?? 2) : 1;
+    let xs = x0;
+    let lam: number | undefined;
+    fit = undefined as unknown as LmResult<Evaluated>;
+    for (let round = 0; round < rounds; round++) {
+      fit = yield* lmGen<EvalRequest, EvalItemResult[], Evaluated>(
+        (xx) => eng.evaluate(xx, photons, 0, true),
+        xs,
+        {
+          maxIter,
+          noiseZ: opts.noiseZ ?? DEFAULT_NOISE_Z,
+          noiseRule: opts.noiseRule ?? DEFAULT_NOISE_RULE,
+          ...(round > 0 ? { lambda0: lam } : {}),
+          ...lmOpts,
+        },
+      );
+      xs = fit.x;
+      lam = fit.lambda;
+      if (joint && round < rounds - 1)
+        tauLog = (eng as JointEngine).updateTau(
+          (fit.ev as JointEvaluated).diag,
+        );
+    }
   } else {
     const { stages, stageRejects = 2, weightMc = false } = opts.staged;
     if (!stages.length) throw new Error('staged: no stages');
@@ -570,8 +591,10 @@ function* fitGenOnce(
   // independent Jacobians whose cross product is an unbiased normal matrix for the posterior
   report({ stage: 'rescore', iter: 0, cost: fit.cost });
   const hi = finalPhotons * RESCORE_FACTOR;
-  const a = yield* eng.evaluate(fit.x, hi, 7919, true);
-  const b = yield* eng.evaluate(fit.x, hi, 104729, true);
+  const a: Evaluated = joint
+    ? yield* (eng as JointEngine).evaluate(fit.x, hi, 7919, true, true)
+    : yield* (eng as Engine).evaluate(fit.x, hi, 7919, true);
+  const b: Evaluated = yield* eng.evaluate(fit.x, hi, 104729, true);
   const floor = median(
     a.values.map((v, i) => deltaE00(linToLab(v), linToLab(b.values[i]))),
   );
@@ -607,13 +630,31 @@ function* fitGenOnce(
         upper95: d.ulo + 1.645 * posteriorSd[d.key],
       };
   });
-  const residuals = obs.map((o, i) => ({
-    id: o.id,
+  const residuals = (joint ? joint.windows : obs).map((o, i) => ({
+    id: joint ? `${(o as JointWindow).photoKey}:${o.id}` : o.id,
     dE00: a.dE00[i],
     dE76: a.dE76[i],
   }));
   const model = modelAt(model0, layout, fit.x);
-  const nuisance = nuisanceAt(layout, fit.x).record;
+  const nuisance = {
+    ...nuisanceAt(layout, fit.x).record,
+    ...(joint ? (a as JointEvaluated).diag.nuisance : {}),
+  };
+  let jointOut: FitV2Result['joint'];
+  if (joint) {
+    const ja = eng as JointEngine;
+    const d = (a as JointEvaluated).diag;
+    ja.updateTau(d);
+    jointOut = {
+      tau: Object.fromEntries(ja.tau),
+      weights: Object.fromEntries(
+        joint.windows.map((w, i) => [`${w.photoKey}:${w.id}`, d.weights[i]]),
+      ),
+      eig: d.eig,
+      nWindows: joint.windows.length,
+    };
+  }
+  void tauLog;
   return {
     model,
     nuisance,
@@ -622,6 +663,7 @@ function* fitGenOnce(
     residuals,
     warnings,
     work: { photonSteps: eng.steps, passes: eng.passes },
+    ...(jointOut ? { joint: jointOut } : {}),
     cost: fit.cost,
     costSd: fit.ev.rowVar
       ? Math.sqrt(costVariance(fit.r, fit.ev.rowVar))

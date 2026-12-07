@@ -1,6 +1,7 @@
 // Contracts for the v2 fit engine (WS0). Types only: no runtime code lives here.
 import type { BlackModel, ModelV2 } from '../../lightmodel/v2/types';
 import type { PhotoId } from '../v3/types';
+import type { JointOptions } from './joint';
 
 export interface FitV2Options {
   /** 0-based filaments to fit; the others are fixed ("new filaments only"). */
@@ -32,6 +33,12 @@ export interface FitV2Options {
   general?: GeneralFree;
   /** With general terms free: false runs one start only (default: two starts, lower cost kept). */
   multiStart?: boolean;
+  /**
+   * Joint photometric likelihood (fitv2/joint.ts): the fit takes the raw windows of the photos instead of the
+   * normalised observations (the `obs` argument is then ignored) and estimates the per-photo field, black level and
+   * sheen together with the optics by variable projection. Unset: the ratio form on the observations, unchanged.
+   */
+  joint?: JointOptions;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
@@ -134,4 +141,12 @@ export interface FitV2Result {
   covariance?: { keys: string[]; values: number[] };
   /** Natural value of every fitted parameter by key (the keys of posteriorSd). */
   params?: Record<string, number>;
+  /** Joint fit only: the estimated model-error scales, the robust weight of every window and the identifiability check. */
+  joint?: {
+    tau: Record<string, number>;
+    weights: Record<string, number>;
+    /** Per photo: smallest and largest eigenvalue of the unregularised Gram of the nuisance columns (green channel). */
+    eig: Record<string, { all: number[]; noSheen: number[] }>;
+    nWindows: number;
+  };
 }
