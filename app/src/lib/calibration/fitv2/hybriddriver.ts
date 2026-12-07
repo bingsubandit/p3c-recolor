@@ -7,8 +7,8 @@
 //   gap   not 1D, no white core: value = AD_lo(theta) + gap + G (theta - theta_s). At the stage's first request,
 //         theta_s, the kernel runs with gradients: gap = MC - AD_lo, G = grad MC - grad AD_lo (score-function
 //         gradient of the kernel, the "anchored LR gradient" at the anchor where the anchor is exact).
-//   tail  not 1D with a white core: the kernel whose paths end at the core (reflection operator from AD), every
-//         request, plus the value offset (full MC - tail MC) measured at theta_s.
+//   tail  as gap, but with a white core: G comes from the kernel whose paths end at the core (reflection operator
+//         from AD; the plain kernel's importance weights collapse there), the gap from the full kernel's value.
 // At theta_s the returned value and gradient are the kernel's own, so a stage starts exactly where the plain fit does.
 import type { RGB } from '../../color';
 import { naturalValue, routeOf, type Route } from '../../lightmodel/v2/hybrid';
@@ -86,34 +86,54 @@ export function* hybridEval(st: HybridState, req: EvalRequest): Gen {
   const iTail = at('tail');
   const out: EvalItemResult[] = new Array(n);
 
-  // AD of the exact rows and of AD_lo for the gap rows
-  const iAdAll = [...iAd, ...iGap];
+  // AD of the exact rows and AD_lo of the others
+  const iAdAll = [...iAd, ...iGap, ...iTail];
   const adRes = iAdAll.length ? yield sub(req, iAdAll, 'ad', req.grad) : [];
   const adOf = new Map<number, EvalItemResult>();
   iAdAll.forEach((i, k) => adOf.set(i, adRes[k]));
   for (const i of iAd) out[i] = adOf.get(i)!;
 
-  // gap rows
-  if (iGap.length) {
+  // gap and tail rows: AD_lo + gap + G (theta - theta_s); the kernel (tail rows: the value by the full kernel, the
+  // gradient by the tail kernel, which keeps the importance weights healthy) runs only at the stage's first request
+  const iSur = [...iGap, ...iTail];
+  if (iSur.length) {
     if (refresh) {
-      const mc = yield sub(req, iGap, 'mc', true);
+      const mc = iGap.length ? yield sub(req, iGap, 'mc', true) : [];
+      const tl = iTail.length ? yield sub(req, iTail, 'tail', true) : [];
+      const full = iTail.length ? yield sub(req, iTail, 'mc', false) : [];
+      const gradOf = new Map<number, EvalItemResult>();
+      const valOf = new Map<number, EvalItemResult>();
       iGap.forEach((i, k) => {
+        gradOf.set(i, mc[k]);
+        valOf.set(i, mc[k]);
+      });
+      iTail.forEach((i, k) => {
+        gradOf.set(i, tl[k]);
+        valOf.set(i, full[k]);
+      });
+      for (const i of iSur) {
         const a = st.anchors[i];
         const ad = adOf.get(i)!;
-        const m = mc[k];
-        a.gap0 = [0, 1, 2].map((c) => m.value[c] - ad.value[c]) as RGB;
-        a.var0 = m.variance;
+        const gm = gradOf.get(i)!;
+        const vm = valOf.get(i)!;
+        a.gap0 = [0, 1, 2].map((c) => vm.value[c] - ad.value[c]) as RGB;
+        a.var0 = vm.variance;
         a.G = [{}, {}, {}];
         for (let c = 0; c < 3; c++) {
-          const mg = m.grad?.[c] ?? {};
+          const mg = gm.grad?.[c] ?? {};
           const ag = ad.grad?.[c] ?? {};
           for (const key of new Set([...Object.keys(mg), ...Object.keys(ag)]))
             a.G[c][key] = (mg[key] ?? 0) - (ag[key] ?? 0);
         }
-        out[i] = m;
-      });
+        out[i] = {
+          value: vm.value,
+          variance: vm.variance,
+          steps: vm.steps + (gm === vm ? 0 : gm.steps),
+          ...(gm.grad ? { grad: gm.grad } : {}),
+        };
+      }
     } else {
-      iGap.forEach((i) => {
+      for (const i of iSur) {
         const a = st.anchors[i];
         const ad = adOf.get(i)!;
         const value = [0, 0, 0] as RGB;
@@ -143,30 +163,7 @@ export function* hybridEval(st: HybridState, req: EvalRequest): Gen {
           steps: 0,
           ...(req.grad ? { grad } : {}),
         };
-      });
-    }
-  }
-
-  // tail rows
-  if (iTail.length) {
-    const tl = yield sub(req, iTail, 'tail', req.grad);
-    if (refresh) {
-      const full = yield sub(req, iTail, 'mc', false);
-      iTail.forEach((i, k) => {
-        const a = st.anchors[i];
-        a.gap0 = [0, 1, 2].map((c) => full[k].value[c] - tl[k].value[c]) as RGB;
-        a.var0 = full[k].variance;
-        out[i] = { ...tl[k], value: full[k].value, variance: full[k].variance };
-      });
-    } else {
-      iTail.forEach((i, k) => {
-        const a = st.anchors[i];
-        out[i] = {
-          ...tl[k],
-          value: [0, 1, 2].map((c) => tl[k].value[c] + a.gap0[c]) as RGB,
-          variance: [0, 1, 2].map((c) => tl[k].variance[c] + a.var0[c]) as RGB,
-        };
-      });
+      }
     }
   }
   return out;
