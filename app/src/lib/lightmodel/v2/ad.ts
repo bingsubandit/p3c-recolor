@@ -380,8 +380,8 @@ function slabLayer(
       }
     }
     const X = solve(Mb, Rhs, N2, N);
-    let T = X.slice(0, N * N);
-    let R = X.slice(N * N);
+    let T: Float64Array = X.slice(0, N * N);
+    let R: Float64Array = X.slice(N * N);
     for (let s = 0; s < k; s++) {
       const S = solve(iMinus(mul(R, R, N), 1, N), T, N, N);
       const RS = mul(R, S, N);
@@ -490,7 +490,7 @@ interface Piece {
 }
 
 /** Sub-layers of a region seen from its outer face (the printed order: last sub-layer on top), top mode. */
-function topPieces(stack: KernelStack, P: number, len: number): Piece[] {
+function topPieces(stack: KernelStack, len: number): Piece[] {
   const out: Piece[] = [];
   let rem = len;
   const K = stack.mat.length;
@@ -542,7 +542,7 @@ function planFor(
       g: mats.g[m],
       len: l,
     });
-    if (top) return topPieces(st, P, len).map((p) => mk(p.mat, p.len));
+    if (top) return topPieces(st, len).map((p) => mk(p.mat, p.len));
     const m0 = st.mat[0];
     if (st.mat.every((m) => sameMat(m, m0))) return [mk(m0, len * sinT)];
     // a laminate perpendicular to the face: homogenised by thickness fractions
@@ -569,15 +569,9 @@ function planFor(
   };
 
   const elems: Elem[] = [];
-  const pushRegion = (
-    slabs: Slab[],
-    planeEvery: number,
-    r: number,
-    skipFirstPlane: boolean,
-  ) => {
+  const pushRegion = (slabs: Slab[], planeEvery: number, r: number) => {
     // interface planes at multiples of `planeEvery` from the region start (strictly inside), reflectance r
     const total = slabs.reduce((a, s) => a + s.len, 0);
-    void skipFirstPlane;
     const planes: number[] = [];
     if (r > 0 && planeEvery > 0)
       for (let m = 1; m * planeEvery < total - 1e-9; m++)
@@ -621,7 +615,6 @@ function planFor(
     piecesOf(inp.stack, geo.depth, mainScale),
     top ? P : lw * sinT,
     top ? rPlaneLay : rPlaneLoop,
-    true,
   );
   const chain = compileChain(backing, rback);
   const farStack = inp.farStack ?? inp.stack;
@@ -646,7 +639,6 @@ function planFor(
         ],
         P,
         top ? rPlaneLay : 0,
-        false,
       );
       continue;
     }
@@ -654,7 +646,6 @@ function planFor(
       piecesOf(farStack, rg.len, rg.scale),
       top ? P : lw * sinT,
       top ? rPlaneLay : rg.loop ? rPlaneLoop : 0,
-      false,
     );
   }
   // layer planes were placed at multiples of P from each region start; the region helper cannot know the offsets of
