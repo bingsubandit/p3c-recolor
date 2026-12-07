@@ -1,0 +1,102 @@
+// Diagnosis of one joint-fit scene: the fit, then the joint cost and per-class residuals at the truth (true bleed and
+// prior bleed) and at the fit, all with the same model-error scales. Env: FAMILY, SEED, PHOTONS, WORKERS.
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { it } from 'vitest';
+import {
+  FAMILY_DESIGN,
+  FAMILY_VALIDATION,
+} from '../src/lib/calibration/v3/synth';
+import { buildJointWindows } from '../src/lib/calibration/v3/jointWindows';
+import { JointEngine, jointLayout } from '../src/lib/calibration/fitv2/joint';
+import { startVector } from '../src/lib/calibration/fitv2/params';
+import { evalRequest } from '../src/lib/calibration/fitv2/evalcore';
+import { fitScene, makeScene, paramErrors } from './jointFitLib';
+const FAM = process.env.FAMILY === 'design' ? FAMILY_DESIGN : FAMILY_VALIDATION;
+const OUT = process.env.SIM_OUT ?? 'sims-out';
+mkdirSync(OUT, { recursive: true });
+const log = (...a: unknown[]) => {
+  const t = a.map((x) => (typeof x === 'string' ? x : String(x))).join(' ');
+  log(t);
+  appendFileSync(`${OUT}/joint_diag_${process.env.SEED ?? 623}.txt`, t + '\n');
+};
+const q = (v: number[], p: number) =>
+  [...v].sort((a, b) => a - b)[Math.floor(p * v.length)];
+it('diag', async () => {
+  const seed = Number(process.env.SEED ?? 623);
+  const sc = makeScene(seed, FAM, { frames: 3, truthPhotons: 20000 });
+  const jw = buildJointWindows(sc.plan, sc.frames);
+  log(
+    'scene',
+    seed,
+    'bleed',
+    sc.spec.bleed.toFixed(3),
+    'veil',
+    sc.spec.veil.toFixed(3),
+    'psf',
+    sc.spec.psf.toFixed(2),
+    'glare',
+    JSON.stringify(sc.spec.glare),
+  );
+  const res = await fitScene(sc, 'joint', {
+    photons: Number(process.env.PHOTONS ?? 4000),
+    workers: Number(process.env.WORKERS ?? 4),
+  });
+  log(
+    'fit it',
+    res.iterations,
+    'cost',
+    res.cost.toFixed(1),
+    'beta',
+    res.params?.bleed,
+    'tau',
+    JSON.stringify(res.joint?.tau),
+  );
+  const pe = paramErrors(res, sc.truth)
+    .sort((a, b) => Math.abs(b.z) - Math.abs(a.z))
+    .slice(0, 8);
+  log(
+    'worst z',
+    pe.map((p) => `${p.key} e${p.err.toFixed(2)} z${p.z.toFixed(1)}`).join(' | '),
+  );
+  const opts = { windows: jw.windows, innerIter: 6 };
+  const lay = jointLayout(
+    sc.truth,
+    { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
+    opts,
+  );
+  const bi = lay.index.get('bleed')!;
+  const wts = (res.joint?.weights ?? {}) as Record<string, number>;
+  const at = (label: string, model: typeof sc.truth, beta: number) => {
+    const eng = new JointEngine(model, lay, opts);
+    for (const [k, v] of Object.entries(res.joint?.tau ?? {}))
+      eng.tau.set(k as never, v);
+    const x = startVector(lay);
+    x[bi] = beta;
+    const gen = eng.evaluate(x, 4000, 5, false, true);
+    let s = gen.next();
+    while (!s.done) s = gen.next(evalRequest(s.value));
+    const ev = s.value;
+    const by: Record<string, number[]> = {};
+    const wby: Record<string, number[]> = {};
+    jw.windows.forEach((w, i) => {
+      (by[w.cls] ??= []).push(ev.dE00[i]);
+      (wby[w.cls] ??= []).push(ev.diag.weights[i]);
+    });
+    log(
+      label,
+      'cost',
+      ev.cost.toFixed(1),
+      Object.entries(by)
+        .map(
+          ([k, v]) =>
+            `${k} dE ${q(v, 0.5).toFixed(2)}/${q(v, 0.9).toFixed(1)} w ${q(wby[k], 0.5).toFixed(2)}/${q(wby[k], 0.1).toFixed(2)}`,
+        )
+        .join(' ; '),
+    );
+  };
+  at('truth+trueBleed', sc.truth, sc.spec.bleed);
+  at('truth+priorBleed', sc.truth, 0.05);
+  at('truth+fitBleed', sc.truth, res.params?.bleed ?? 0.05);
+  at('fit+fitBleed', res.model, res.params?.bleed ?? 0.05);
+  void wts;
+}, 3_000_000);
