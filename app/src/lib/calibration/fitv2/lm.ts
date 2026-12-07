@@ -50,6 +50,8 @@ export interface LmOptions {
   maxReject?: number;
   lo?: Float64Array;
   hi?: Float64Array;
+  /** Checked before every iteration: true ends the loop (wall-clock budget). */
+  stop?: () => boolean;
   /** Called after every trial (accepted or not). */
   onTrial?: (t: {
     iter: number;
@@ -218,7 +220,7 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   const m = cur.r.length;
   let A = normalMatrix(cur.J, m, n);
   let g = gradient(cur.J, cur.r, n);
-  while (iterations < maxIter && !converged) {
+  while (iterations < maxIter && !converged && !opts.stop?.()) {
     const damped = Float64Array.from(A);
     const dmax = Math.max(maxDiag(A, n), 1e-300);
     for (let i = 0; i < n; i++)

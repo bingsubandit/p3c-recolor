@@ -39,6 +39,12 @@ export interface FitV2Options {
    * sheen together with the optics by variable projection. Unset: the ratio form on the observations, unchanged.
    */
   joint?: JointOptions;
+  /**
+   * Opt-in multi-fidelity evaluation (plan steps 2-3, E2 variant H): exact 1D rows by adding-doubling alone, other rows
+   * by AD plus a Monte Carlo gap measured at the start of each stage (hybriddriver.ts). Unset: the fit is unchanged.
+   * `budgetMs` ends the fit at the first iteration or stage boundary after that wall-clock time.
+   */
+  hybrid?: { budgetMs?: number };
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;

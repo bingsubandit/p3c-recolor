@@ -513,7 +513,12 @@ function* fitGenOnce(
       ...p,
     });
 
+  const deadline =
+    opts.hybrid?.budgetMs !== undefined
+      ? Date.now() + opts.hybrid.budgetMs
+      : undefined;
   const lmOpts = {
+    stop: () => deadline !== undefined && Date.now() > deadline,
     lo: lowerBounds(layout),
     hi: upperBounds(layout),
     onTrial: (t: { iter: number; cost: number; lambda: number }) =>
@@ -559,6 +564,7 @@ function* fitGenOnce(
     let lambda: number | undefined;
     let last: LmResult<Evaluated> | undefined;
     for (const st of stages) {
+      if (lmOpts.stop() && last) break;
       let w: Float64Array | undefined;
       const evalStage = function* (xx: Float64Array): Gen<Evaluated> {
         const ev = yield* eng.evaluate(xx, st.photons, st.seedOffset, true);

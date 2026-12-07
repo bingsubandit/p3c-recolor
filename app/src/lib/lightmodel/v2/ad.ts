@@ -29,7 +29,14 @@
  * two halves averaged), rLayer in a face and rLoop in a top (ignored).
  */
 import { COSC } from '../mc';
-import type { Backing, KernelInput, KernelStack, TailOp, ZCore } from './types';
+import type {
+  Backing,
+  KernelInput,
+  KernelStack,
+  ObsGeometry,
+  TailOp,
+  ZCore,
+} from './types';
 
 const SIN2 = 1 - COSC * COSC;
 
@@ -307,7 +314,7 @@ function slabLayer(
   init: number,
 ): Layer {
   const N = nd.N;
-  const g = Math.abs(g0) < 1e-3 ? 0 : g0;
+  const g = g0;
   const key = `${nd.key}|${mut}|${alb}|${g}|${len}|${init}`;
   const hit = layerCache.get(key);
   if (hit) return hit;
@@ -745,6 +752,13 @@ export function adValue(inp: KernelInput, opts: ADOptions = {}): ADResult {
   return { value, exact: uniq.length === 0, notes: uniq };
 }
 
+/** Whether the input is a stack of parallel layers (so AD is exact), without solving it. */
+export function adIsExact(inp: KernelInput): boolean {
+  const notes: string[] = [];
+  plansOf(inp, notes);
+  return notes.length === 0;
+}
+
 /** Drop the layer cache (speed measurements, memory). */
 export function clearADCache(): void {
   layerCache.clear();
@@ -757,10 +771,14 @@ function homogeneousTail(b: Backing): boolean {
   return i >= 0 && regions.slice(i).every((r) => r.type === 'solid');
 }
 
-/** The material of the first solid region of a chain, or -1. */
-export function tailMaterial(b: Backing): number {
-  const regions = compileChain(b, 1).regions;
-  return regions.find((r) => r.type === 'solid')?.mat ?? -1;
+/** The material of the first solid region of a geometry's backing (a window: its own side), or -1. */
+export function tailMaterial(geo: ObsGeometry): number {
+  const win = geo.window;
+  let b: Backing;
+  if (win && 'xEdge' in win)
+    b = (win.x0 + win.x1) / 2 < win.xEdge ? win.left : win.right;
+  else b = isZCore(geo.backing) ? geo.backing.above : geo.backing;
+  return compileChain(b, 1).regions.find((r) => r.type === 'solid')?.mat ?? -1;
 }
 
 /**

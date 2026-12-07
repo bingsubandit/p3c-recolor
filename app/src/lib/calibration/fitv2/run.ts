@@ -3,7 +3,8 @@
 import type { ModelV2 } from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import { fitGen } from './engine';
-import { evalRequest } from './evalcore';
+import { evalRequest, type EvalItemResult, type EvalRequest } from './evalcore';
+import { hybridEval, newHybridState } from './hybriddriver';
 import FitWorker from './fit.worker?worker&inline';
 import { nodeWorkerPool } from './nodepool';
 import { inThreadPool, workerPool, type EvalPool } from './pool';
@@ -18,10 +19,18 @@ export function fitV2Sync(
   opts: FitV2Options,
 ): FitV2Result {
   const gen = fitGen(model0, obs, opts);
+  const hy = opts.hybrid ? newHybridState() : undefined;
+  const run = (req: EvalRequest): EvalItemResult[] => {
+    if (!hy) return evalRequest(req);
+    const g = hybridEval(hy, req);
+    let s = g.next();
+    while (!s.done) s = g.next(evalRequest(s.value));
+    return s.value;
+  };
   let step = gen.next();
   while (!step.done) {
     if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
-    step = gen.next(evalRequest(step.value));
+    step = gen.next(run(step.value));
   }
   return step.value;
 }
@@ -60,10 +69,18 @@ export async function runFitV2(
   const pool = await makePool(opts.workers ?? defaultWorkers());
   try {
     const gen = fitGen(model0, obs, opts);
+    const hy = opts.hybrid ? newHybridState() : undefined;
+    const run = async (req: EvalRequest): Promise<EvalItemResult[]> => {
+      if (!hy) return pool.run(req, opts.signal);
+      const g = hybridEval(hy, req);
+      let s = g.next();
+      while (!s.done) s = g.next(await pool.run(s.value, opts.signal));
+      return s.value;
+    };
     let step = gen.next();
     while (!step.done) {
       if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
-      step = gen.next(await pool.run(step.value, opts.signal));
+      step = gen.next(await run(step.value));
     }
     return step.value;
   } finally {
