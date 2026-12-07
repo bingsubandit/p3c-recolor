@@ -1,8 +1,8 @@
 # Print V (black physics plan, section 5.2): print instructions
 
-File: `P3C black print V (app export).3mf` (in this folder). It is the app's own export (`app/src/lib/calibration/blackV/`, same exporter path as plate v3: `exportP3C`), one object of 99 solid parts, Bambu Studio 02.09.02.62 project, P3C, "0.20mm CMYK". Regenerate with `OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/black_v_make.sim.ts` (from `app/`); the legend and windows are in `../legend.md` and `../windows.json`.
+File: `P3C black print V (app export).3mf` (in this folder). It is the app's own export (`app/src/lib/calibration/blackV/`, same exporter path as plate v3: `exportP3C`), one object of 99 solid parts, Bambu Studio 02.09.02.62 project, P3C with 6 heads (slot 6 not used), "0.20mm CMYK". Regenerate with `HEADS=6 OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/black_v_make.sim.ts` (from `app/`); the legend and windows are in `../legend.md` and `../windows.json`.
 
-`python3 tools/check_3mf.py` on this file: **OK** (object 100, 99 parts, 1188 triangles, bbox x 79.4..176.6, y 8..64, z 0..11). One warning, harmless: filament slot 2 (Magenta) is not used by any part (the plan does not need magenta; the P3C has no 6th head, so slot 2 stays loaded or empty). The headless slice (Bambu Studio 02.09.02.62 CLI) was done and checked with `tools/gcode_check.py` (see Estimates); the GUI preview has not been seen. **Do not print before the Studio GUI checks below are done.**
+`python3 tools/check_3mf.py` on this file: **OK** (object 100, 99 parts, 1188 triangles, bbox x 79.4..176.6, y 8..64, z 0..11). Two warnings, harmless: filament slots 2 (Magenta) and 6 (empty, switched off for colour) are not used by any part. The headless slice (Bambu Studio 02.09.02.62 CLI) was done and checked with `tools/gcode_check.py` (see Estimates); the GUI preview has not been seen. **Do not print before the Studio GUI checks below are done.**
 
 ## What it is
 
@@ -15,14 +15,14 @@ Each unit (one recipe, 18 mm wide) has at the front three vertical skin columns 
 
 ## Filaments (P3C, Bambu Studio 2.9.2)
 
-Slot 1 Cyan (Snapmaker CMYK PLA), 2 Magenta (not used), 3 Yellow, **4 OPAQUE Overture black (not SUNLU Transparent Mist Black: there is no 6th head, so swap it back before this print)**, 5 Bambu White. Mixed slots 6 to 9 print from the real slots (no extra spools):
+Slot 1 Cyan (Snapmaker CMYK PLA), 2 Magenta (not used), 3 Yellow, **4 OPAQUE Overture black (not SUNLU Transparent Mist Black: keep the opaque black in slot 4 for this print)**, 5 Bambu White, 6 empty or anything (not used). Mixed slots 7 to 10 print from the real slots (no extra spools):
 
 | Mixed slot | Recipe  |
 | ---------- | ------- |
-| 6          | K10 W90 |
-| 7          | C90 K10 |
-| 8          | Y90 K10 |
-| 9          | C10 W90 |
+| 7          | K10 W90 |
+| 8          | C90 K10 |
+| 9          | Y90 K10 |
+| 10         | C10 W90 |
 
 Write down which black was in slot 4 and the batch of each filament.
 

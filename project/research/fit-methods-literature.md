@@ -232,3 +232,14 @@ Held-out median dE00 per truth (mean over 3 fit seeds), as printed (D = schedule
 - Verdict D: REJECT (criterion 2). Dp: Dp - A -2.071, Dp - B +0.388, steps / B 0.222, Dp - D -0.002: NOT adopted.
 
 Reading: the lighter schedule has the step budget (0.22) but loses accuracy against B (+0.39); weighting does nothing here (Dp - D -0.002, while E1's C' - C was -0.240 on other truths). Together with E1: stage 3 at 40 000 photons is what matched B (C - B -0.06, 0.397 of B's steps); at 20 000 it does not (+0.39, 0.22). No schedule has passed all three, and per the registered rule no third schedule is run. Both staged schedules beat today's fit by about 2.1 to 2.4 dE00 on 16 of 16 truths except truth 61 (D - A -0.26, Dp - A 0.00). The default fit is not changed; whether to turn `staged` on despite criterion misses is the lead's call.
+
+## E2 pre-registration (2026-12-07, multi-fidelity fit: adding-doubling plus a Monte Carlo gap correction; written and committed before any run, and before any AD code exists)
+
+Not run yet; this fixes the rules. The gating study of the AD prototype (plan step 1) must pass first, and the fit wiring (steps 2-4) must exist. Synthetic data only. No locked set is used (Prusa holdout, calibration check print, model test print, translucent black prints) and no plate v3 A' data or predictions.
+
+- Truths: fresh seeds 71..78. A grep of `app`, `project`, `docs` for `drawTruth`, truth and seed lists on 2026-12-07 finds the seeds 1-8, 10, 11-16, 31-36, 51-59 and 61-68 used (some listed as excluded by the lead); 71-78 appear nowhere as a truth seed (the only hits are world coordinates in a fixture). Setup as E1b: `anchorWhite(drawTruth(priorModel(), seed))`, full plate v3 at 40 000 truth photons, noise 0.004, 3 fit seeds (`seedTag` 1000..1002).
+- Held-out: the same 120 off-plate predictions (40 recipes x angles 90, 30, top), scored by MC at 40 000 photons with common seeds for truth and fit, never by AD.
+- Variants: A = default fit (4000 photons, maxIter 12); C = staged (E1's C); H = hybrid (AD low fidelity plus the MC gap correction). A and C are rerun on the new truths for pairing. Equal wall-clock: H is given the measured median wall time per fit of C on these truths as its budget (H stops at that time; a fit that has not stopped is cut at the budget and its current point scored). A gets its natural time (reported).
+- Statistic: per truth, the mean over fit seeds of the held-out median dE00; paired by truth; one-sided 95 % bootstrap over the 8 truths (10 000 resamples, mulberry32 seed 1).
+- Accept H if either (i) paired mean H - C <= -0.15 and the bootstrap upper end below 0; or (ii) non-inferior, paired mean H - C <= +0.15, at <= 50 % of C's median wall time per fit (then H is also run at that shorter time and scored there).
+- Scored once; whatever the verdict, switching it on by default is reported, not done. One job per variant and truth on GitHub Actions (`sim.yml`).

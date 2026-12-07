@@ -1,0 +1,772 @@
+/**
+ * Adding-doubling (AD) 1D radiative transfer for the v2 light model (prototype, plan step 1 of the multi-fidelity
+ * fit; Prahl 1993, doi 10.1364/AO.32.000559; van de Hulst 1980; delta-M after Wiscombe 1977). It evaluates what
+ * `runKernel` estimates, as a deterministic function of the same `KernelInput`, for every geometry that reduces to
+ * a stack of parallel layers; the others get the 1D approximation (`exact: false`).
+ *
+ * Conventions, matched to kernel.ts (not to a physical air / glass interface):
+ *  - photons start just inside the outer face, travelling inward, with the camera-cone distribution (projected solid
+ *    angle about the cone axis, tilted by psi; weight uz / c0) and no entry loss. The result is the weighted
+ *    fraction that comes back through the face (with a constant, angle independent internal reflectance ri, no
+ *    refraction, specular), or, in transmit mode, that leaves behind the last region.
+ *  - only the azimuth-averaged (m = 0) problem is solved: the kernel tallies total escape, so no angular output.
+ *  - collisions follow the material at the flight end (delta tracking), i.e. a piecewise constant medium. A gap is a
+ *    transparent plane with the one-sided medium -> gap Fresnel reflection (kernel.ts, "medium -> free gap").
+ *  - interface planes (`rLayer` in tops, `rLoop` in faces at 90 degrees): specular reflection R, otherwise pass.
+ *  - backings: mirror, escape, lambert, solid, cavity, homogenised infill; deposit and dispersed virtual materials
+ *    arrive through the materials table and the stack like in the kernel.
+ *
+ * Method: Markov (energy) matrices over the states 0..n-1 (Gauss-Legendre nodes of mu on (0, 1], weights w, sum 1)
+ * and K extra zero-width states: the directions mu_c at which the camera cone is sampled. Nothing scatters into an
+ * extra state, so it carries only the direct beam (exact exponential) and a specular reflection; it scatters into
+ * the real nodes like any direction. Prahl's diamond initialisation of a thin layer, then doubling, then the
+ * adding of sub-layers, interfaces and the terminal. The cone average is a Lagrange interpolation of the response
+ * over the extra directions.
+ *
+ * Not 1D (returned with `exact: false`, as the lowest fidelity approximation): mixed walls and skins at 90 degrees
+ * (a laminate perpendicular to the face: homogenised), roofs (the face as a tilted plane: depths times sin theta,
+ * laminate homogenised), the lateral K|W edge of a wedge window (its own half) and a z-split core in face mode (the
+ * two halves averaged), rLayer in a face and rLoop in a top (ignored).
+ */
+import { COSC } from '../mc';
+import type { RGB } from '../../color';
+import { buildKernelInput } from './predict';
+import type {
+  Backing,
+  KernelInput,
+  KernelStack,
+  ModelV2,
+  ObsGeometry,
+  RecipeRef,
+  ZCore,
+} from './types';
+
+const SIN2 = 1 - COSC * COSC;
+
+export interface ADOptions {
+  /** Gauss-Legendre nodes per hemisphere (default 16). */
+  n?: number;
+  /** Extra incidence directions across the cone (default 6). */
+  cone?: number;
+  /** Thin layer thickness in units of the smallest node's mu (default 0.01). */
+  init?: number;
+}
+
+export interface ADResult {
+  value: number;
+  /** False when the geometry is not a stack of parallel layers (see the header). */
+  exact: boolean;
+  /** Why it is not exact. */
+  notes: string[];
+}
+
+// ---------------------------------------------------------------- dense linear algebra (row-major, n x n)
+
+function mul(a: Float64Array, b: Float64Array, n: number): Float64Array {
+  const c = new Float64Array(n * n);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < n; k++) {
+      const aik = a[i * n + k];
+      if (aik === 0) continue;
+      const bo = k * n;
+      const co = i * n;
+      for (let j = 0; j < n; j++) c[co + j] += aik * b[bo + j];
+    }
+  return c;
+}
+
+/** Solve A X = B for A n x n, B n x m (copies; partial pivoting). */
+function solve(
+  a0: Float64Array,
+  b0: Float64Array,
+  n: number,
+  m: number,
+): Float64Array {
+  const a = Float64Array.from(a0);
+  const b = Float64Array.from(b0);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    let best = Math.abs(a[c * n + c]);
+    for (let r = c + 1; r < n; r++) {
+      const v = Math.abs(a[r * n + c]);
+      if (v > best) {
+        best = v;
+        p = r;
+      }
+    }
+    if (p !== c) {
+      for (let j = 0; j < n; j++) {
+        const t = a[c * n + j];
+        a[c * n + j] = a[p * n + j];
+        a[p * n + j] = t;
+      }
+      for (let j = 0; j < m; j++) {
+        const t = b[c * m + j];
+        b[c * m + j] = b[p * m + j];
+        b[p * m + j] = t;
+      }
+    }
+    const d = a[c * n + c];
+    for (let r = c + 1; r < n; r++) {
+      const f = a[r * n + c] / d;
+      if (f === 0) continue;
+      for (let j = c; j < n; j++) a[r * n + j] -= f * a[c * n + j];
+      for (let j = 0; j < m; j++) b[r * m + j] -= f * b[c * m + j];
+    }
+  }
+  for (let c = n - 1; c >= 0; c--) {
+    for (let j = 0; j < m; j++) {
+      let s = b[c * m + j];
+      for (let k = c + 1; k < n; k++) s -= a[c * n + k] * b[k * m + j];
+      b[c * m + j] = s / a[c * n + c];
+    }
+  }
+  return b;
+}
+
+const identity = (n: number): Float64Array => {
+  const m = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) m[i * n + i] = 1;
+  return m;
+};
+
+/** I - s * A */
+function iMinus(a: Float64Array, s: number, n: number): Float64Array {
+  const m = new Float64Array(n * n);
+  for (let i = 0; i < n * n; i++) m[i] = -s * a[i];
+  for (let i = 0; i < n; i++) m[i * n + i] += 1;
+  return m;
+}
+
+// ---------------------------------------------------------------- quadrature and nodes
+
+/** Gauss-Legendre nodes (ascending) and weights on [0, 1]; the weights sum to 1. */
+export function gaussLegendre01(n: number): {
+  x: Float64Array;
+  w: Float64Array;
+} {
+  const x = new Float64Array(n);
+  const w = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let z = Math.cos((Math.PI * (i + 0.75)) / (n + 0.5));
+    let pp = 1;
+    for (let it = 0; it < 100; it++) {
+      let p0 = 1;
+      let p1 = z;
+      for (let k = 2; k <= n; k++) {
+        const p2 = ((2 * k - 1) * z * p1 - (k - 1) * p0) / k;
+        p0 = p1;
+        p1 = p2;
+      }
+      pp = (n * (z * p1 - p0)) / (z * z - 1);
+      const dz = p1 / pp;
+      z -= dz;
+      if (Math.abs(dz) < 1e-15) break;
+    }
+    // z descends with i; store ascending in mu
+    const j = n - 1 - i;
+    x[j] = (1 - z) / 2;
+    w[j] = 1 / ((1 - z * z) * pp * pp);
+  }
+  return { x, w };
+}
+
+/** Legendre polynomials P_0..P_{M-1} at mu. */
+function legendre(mu: number, M: number): Float64Array {
+  const p = new Float64Array(M);
+  p[0] = 1;
+  if (M > 1) p[1] = mu;
+  for (let l = 2; l < M; l++)
+    p[l] = ((2 * l - 1) * mu * p[l - 1] - (l - 1) * p[l - 2]) / l;
+  return p;
+}
+
+interface Nodes {
+  n: number;
+  /** n real nodes + K extra states */
+  N: number;
+  mu: Float64Array;
+  /** zero for the extra states */
+  w: Float64Array;
+  K: number;
+  /** cone weights of the extra states (sum 1) */
+  cw: Float64Array;
+  key: string;
+  muMinReal: number;
+  /** Legendre table per state, l < 2n */
+  P: Float64Array[];
+}
+
+const nodeCache = new Map<string, Nodes>();
+
+/** The camera cone as samples of the incidence cosine mu: (mu, weight), weights summing to 1. */
+function coneSamples(psiDeg: number): { mu: number[]; wt: number[] } {
+  const cps = Math.cos((psiDeg * Math.PI) / 180);
+  const sps = Math.sin((psiDeg * Math.PI) / 180);
+  const ns = 12;
+  const { x, w } = gaussLegendre01(ns);
+  const np = Math.abs(psiDeg) < 1e-9 ? 1 : 24;
+  const mu: number[] = [];
+  const wt: number[] = [];
+  for (let a = 0; a < ns; a++) {
+    const s2 = SIN2 * x[a];
+    const c0 = Math.sqrt(1 - s2);
+    const r0 = Math.sqrt(s2);
+    for (let b = 0; b < np; b++) {
+      const ph = ((b + 0.5) * Math.PI) / np;
+      const uz = -r0 * Math.cos(ph) * sps + c0 * cps;
+      if (uz <= 1e-6) continue;
+      mu.push(uz);
+      wt.push((w[a] * uz) / c0 / np);
+    }
+  }
+  const s = wt.reduce((p, q) => p + q, 0);
+  return { mu, wt: wt.map((v) => v / s) };
+}
+
+function getNodes(n: number, K: number, psiDeg: number): Nodes {
+  const key = `${n}|${K}|${psiDeg.toFixed(9)}`;
+  const hit = nodeCache.get(key);
+  if (hit) return hit;
+  const gl = gaussLegendre01(n);
+  const cs = coneSamples(psiDeg);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const m of cs.mu) {
+    lo = Math.min(lo, m);
+    hi = Math.max(hi, m);
+  }
+  const Ke = hi - lo < 1e-6 ? 1 : K;
+  // extra directions: Chebyshev nodes over the cone's range of mu; weights: Lagrange basis integrated over the cone
+  const ex: number[] = [];
+  if (Ke === 1) ex.push((lo + hi) / 2);
+  else
+    for (let k = 0; k < Ke; k++)
+      ex.push(
+        (lo + hi) / 2 -
+          ((hi - lo) / 2) * Math.cos(((2 * k + 1) * Math.PI) / (2 * Ke)),
+      );
+  const cw = new Float64Array(Ke);
+  for (let s = 0; s < cs.mu.length; s++) {
+    for (let k = 0; k < Ke; k++) {
+      let l = 1;
+      for (let j = 0; j < Ke; j++)
+        if (j !== k) l *= (cs.mu[s] - ex[j]) / (ex[k] - ex[j]);
+      cw[k] += cs.wt[s] * l;
+    }
+  }
+  const N = n + Ke;
+  const mu = new Float64Array(N);
+  const w = new Float64Array(N);
+  for (let i = 0; i < n; i++) {
+    mu[i] = gl.x[i];
+    w[i] = gl.w[i];
+  }
+  for (let k = 0; k < Ke; k++) mu[n + k] = ex[k];
+  const P = Array.from({ length: N }, (_, i) => legendre(mu[i], 2 * n));
+  const nd: Nodes = {
+    n,
+    N,
+    mu,
+    w,
+    K: Ke,
+    cw,
+    key,
+    muMinReal: gl.x[0],
+    P,
+  };
+  nodeCache.set(key, nd);
+  return nd;
+}
+
+// ---------------------------------------------------------------- layers
+
+/** A layer seen from above (R, T) and from below (Rp, Tp); a symmetric layer shares the arrays. */
+interface Layer {
+  R: Float64Array;
+  T: Float64Array;
+  Rp: Float64Array;
+  Tp: Float64Array;
+}
+
+const layerCache = new Map<string, Layer>();
+const LAYER_CACHE_MAX = 4000;
+
+/** Layer A over a bottom composite B (R, T of B from above). */
+function addOver(
+  A: Layer,
+  B: { R: Float64Array; T: Float64Array },
+  N: number,
+  wantT: boolean,
+): { R: Float64Array; T: Float64Array } {
+  const X = mul(A.Rp, B.R, N);
+  const S = solve(iMinus(X, 1, N), A.T, N, N); // (I - Rp_A R_B)^-1 T_A
+  const RS = mul(B.R, S, N);
+  const R = mul(A.Tp, RS, N);
+  for (let i = 0; i < N * N; i++) R[i] += A.R[i];
+  const T = wantT ? mul(B.T, S, N) : B.T;
+  return { R, T };
+}
+
+/** Slab of one homogeneous material: delta-M, diamond initialisation, doubling. */
+function slabLayer(
+  nd: Nodes,
+  mut: number,
+  alb: number,
+  g0: number,
+  len: number,
+  init: number,
+): Layer {
+  const N = nd.N;
+  const g = Math.abs(g0) < 1e-3 ? 0 : g0;
+  const key = `${nd.key}|${mut}|${alb}|${g}|${len}|${init}`;
+  const hit = layerCache.get(key);
+  if (hit) return hit;
+  const tau = mut * len;
+  let layer: Layer;
+  if (!(tau > 0)) {
+    const I = identity(N);
+    const Z = new Float64Array(N * N);
+    layer = { R: Z, T: I, Rp: Z, Tp: I };
+  } else {
+    const M = 2 * nd.n;
+    const f = g === 0 ? 0 : g ** M;
+    const a = (alb * (1 - f)) / (1 - alb * f);
+    const tauS = (1 - alb * f) * tau;
+    // phase function m = 0 coefficients: q(mu, mu') = 1/2 sum chi'_l P_l(mu) P_l(mu'), chi'_l = (chi_l - f (2l+1)) / (1 - f)
+    const chi = new Float64Array(M);
+    for (let l = 0; l < M; l++)
+      chi[l] =
+        ((2 * l + 1) * ((g === 0 ? (l === 0 ? 1 : 0) : g ** l) - f)) / (1 - f);
+    let k = 0;
+    const d0 = init * nd.muMinReal;
+    while (tauS / 2 ** k > d0 && k < 60) k++;
+    const dl = tauS / 2 ** k;
+    const Kh = new Float64Array(N * N);
+    const Hh = new Float64Array(N * N);
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        let qpp = 0;
+        let qpm = 0;
+        if (nd.w[i] > 0 && a > 0) {
+          for (let l = 0; l < M; l++) {
+            const t = chi[l] * nd.P[i][l] * nd.P[j][l];
+            qpp += t;
+            qpm += l % 2 === 0 ? t : -t;
+          }
+          qpp *= 0.5;
+          qpm *= 0.5;
+        }
+        const c = (a * dl * nd.w[i]) / nd.mu[j];
+        Kh[i * N + j] = (i === j ? dl / nd.mu[i] : 0) - c * qpp;
+        Hh[i * N + j] = c * qpm;
+      }
+    }
+    // diamond: [I + K/2, -H/2; -H/2, I + K/2] [B; C] = [I - K/2; H/2] for a beam from the top
+    const N2 = 2 * N;
+    const Mb = new Float64Array(N2 * N2);
+    const Rhs = new Float64Array(N2 * N);
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const kv = Kh[i * N + j] / 2;
+        const hv = Hh[i * N + j] / 2;
+        const d = i === j ? 1 : 0;
+        Mb[i * N2 + j] = d + kv;
+        Mb[i * N2 + N + j] = -hv;
+        Mb[(N + i) * N2 + j] = -hv;
+        Mb[(N + i) * N2 + N + j] = d + kv;
+        Rhs[i * N + j] = d - kv;
+        Rhs[(N + i) * N + j] = hv;
+      }
+    }
+    const X = solve(Mb, Rhs, N2, N);
+    let T = X.slice(0, N * N);
+    let R = X.slice(N * N);
+    for (let s = 0; s < k; s++) {
+      const S = solve(iMinus(mul(R, R, N), 1, N), T, N, N);
+      const RS = mul(R, S, N);
+      const R2 = mul(T, RS, N);
+      for (let i = 0; i < N * N; i++) R2[i] += R[i];
+      T = mul(T, S, N);
+      R = R2;
+    }
+    layer = { R, T, Rp: R, Tp: T };
+  }
+  if (layerCache.size > LAYER_CACHE_MAX) layerCache.clear();
+  layerCache.set(key, layer);
+  return layer;
+}
+
+/** A specular interface: reflects with rd (light from above) or ru (from below), otherwise passes undeflected. */
+function ifaceLayer(N: number, rd: number, ru: number): Layer {
+  const I = identity(N);
+  const sc = (s: number) => I.map((v) => v * s);
+  return { R: sc(rd), T: sc(1 - rd), Rp: sc(ru), Tp: sc(1 - ru) };
+}
+
+// ---------------------------------------------------------------- the 1D stack of a kernel input
+
+interface Slab {
+  kind: 'slab';
+  mut: number;
+  alb: number;
+  g: number;
+  len: number;
+}
+interface Iface {
+  kind: 'iface';
+  rd: number;
+  ru: number;
+}
+type Elem = Slab | Iface;
+interface Terminal {
+  kind: 'sink' | 'mirror' | 'lambert' | 'transmit';
+  r: number;
+}
+interface Plan {
+  elems: Elem[];
+  term: Terminal;
+  trans: boolean;
+  /** the share of this plan in the result (halves of a z-split core) */
+  weight: number;
+}
+
+interface Region {
+  type: 'solid' | 'gap' | 'far';
+  len: number;
+  mat: number;
+  scale: number;
+  loop: boolean;
+}
+
+function compileChain(
+  backing: Backing,
+  rback: number,
+): { regions: Region[]; term: Terminal } {
+  const regions: Region[] = [];
+  let b = backing;
+  for (let guard = 0; guard < 32; guard++) {
+    if (b.kind === 'mirror')
+      return { regions, term: { kind: 'mirror', r: b.r ?? rback } };
+    if (b.kind === 'escape') return { regions, term: { kind: 'sink', r: 0 } };
+    if (b.kind === 'lambert')
+      return { regions, term: { kind: 'lambert', r: b.r } };
+    if (b.kind === 'solid') {
+      regions.push({
+        type: 'solid',
+        len: b.thickness,
+        mat: b.material,
+        scale: 1,
+        loop: false,
+      });
+      b = b.then;
+    } else if (b.kind === 'cavity') {
+      regions.push({ type: 'gap', len: b.gap, mat: -1, scale: 0, loop: false });
+      regions.push({
+        type: 'far',
+        len: b.farWall.depth,
+        mat: -1,
+        scale: 1,
+        loop: true,
+      });
+      b = b.then;
+    } else {
+      regions.push({
+        type: 'far',
+        len: b.thickness,
+        mat: -1,
+        scale: b.density,
+        loop: false,
+      });
+      b = b.then;
+    }
+  }
+  return { regions, term: { kind: 'sink', r: 0 } };
+}
+
+interface Piece {
+  mat: number;
+  len: number;
+}
+
+/** Sub-layers of a region seen from its outer face (the printed order: last sub-layer on top), top mode. */
+function topPieces(stack: KernelStack, P: number, len: number): Piece[] {
+  const out: Piece[] = [];
+  let rem = len;
+  const K = stack.mat.length;
+  for (let guard = 0; rem > 1e-12 && guard < 100000; guard++)
+    for (let k = K - 1; k >= 0 && rem > 1e-12; k--) {
+      const lo = k > 0 ? stack.zend[k - 1] : 0;
+      const t = Math.min(stack.zend[k] - lo, rem);
+      if (t <= 0) continue;
+      out.push({ mat: stack.mat[k], len: t });
+      rem -= t;
+    }
+  return out;
+}
+
+function planFor(
+  inp: KernelInput,
+  backing: Backing,
+  weight: number,
+  notes: string[],
+): Plan {
+  const geo = inp.geometry;
+  const mats = inp.materials;
+  const trans = geo.mode === 'transmit';
+  const top = geo.mode === 'top' || geo.theta <= 0;
+  const rback = inp.rback ?? 1;
+  const rLay = Math.min(1, Math.max(0, inp.interfaces?.rLayer ?? 0));
+  const rLoo = Math.min(1, Math.max(0, inp.interfaces?.rLoop ?? 0));
+  const lw = inp.interfaces?.loopWidth ?? 0.42;
+  const P = geo.layer;
+  const stairs = !top && geo.theta < 89.999;
+  const sinT = stairs ? Math.sin((geo.theta * Math.PI) / 180) : 1;
+  if (stairs) notes.push('roof as a tilted plane');
+  if (!top && rLay > 0) notes.push('rLayer in a face ignored');
+  if (top && rLoo > 0) notes.push('rLoop in a top ignored');
+  const rPlaneLay = top ? rLay : 0;
+  const rPlaneLoop = !top && !stairs ? rLoo : 0;
+  if (stairs && rLoo > 0) notes.push('rLoop on a roof ignored');
+
+  const sameMat = (a: number, b: number) =>
+    mats.mut[a] === mats.mut[b] &&
+    mats.alb[a] === mats.alb[b] &&
+    mats.g[a] === mats.g[b];
+  /** Pieces of a printed region: stacked sub-layers in a top, homogenised (or uniform) in a face. */
+  const piecesOf = (st: KernelStack, len: number, scale: number): Slab[] => {
+    const mk = (m: number, l: number): Slab => ({
+      kind: 'slab',
+      mut: mats.mut[m] * scale,
+      alb: mats.alb[m],
+      g: mats.g[m],
+      len: l,
+    });
+    if (top) return topPieces(st, P, len).map((p) => mk(p.mat, p.len));
+    const m0 = st.mat[0];
+    if (st.mat.every((m) => sameMat(m, m0))) return [mk(m0, len * sinT)];
+    // a laminate perpendicular to the face: homogenised by thickness fractions
+    notes.push('laminate perpendicular to the face homogenised');
+    let mut = 0;
+    let sc = 0;
+    let gs = 0;
+    for (let k = 0; k < st.mat.length; k++) {
+      const f = (st.zend[k] - (k > 0 ? st.zend[k - 1] : 0)) / P;
+      const m = st.mat[k];
+      mut += f * mats.mut[m];
+      sc += f * mats.mut[m] * mats.alb[m];
+      gs += f * mats.mut[m] * mats.alb[m] * mats.g[m];
+    }
+    return [
+      {
+        kind: 'slab',
+        mut: mut * scale,
+        alb: mut > 0 ? sc / mut : 0,
+        g: sc > 0 ? gs / sc : 0,
+        len: len * sinT,
+      },
+    ];
+  };
+
+  const elems: Elem[] = [];
+  const pushRegion = (
+    slabs: Slab[],
+    planeEvery: number,
+    r: number,
+    skipFirstPlane: boolean,
+  ) => {
+    // interface planes at multiples of `planeEvery` from the region start (strictly inside), reflectance r
+    const total = slabs.reduce((a, s) => a + s.len, 0);
+    void skipFirstPlane;
+    const planes: number[] = [];
+    if (r > 0 && planeEvery > 0)
+      for (let m = 1; m * planeEvery < total - 1e-9; m++)
+        planes.push(m * planeEvery);
+    let pos = 0;
+    let pi = 0;
+    for (const s of slabs) {
+      let rest = s.len;
+      while (rest > 1e-12) {
+        let cut = rest;
+        let atPlane = false;
+        if (pi < planes.length && planes[pi] - pos < rest + 1e-9) {
+          cut = Math.max(0, planes[pi] - pos);
+          atPlane = true;
+        }
+        if (cut > 1e-12) {
+          const last = elems[elems.length - 1];
+          if (
+            last &&
+            last.kind === 'slab' &&
+            last.mut === s.mut &&
+            last.alb === s.alb &&
+            last.g === s.g
+          )
+            last.len += cut;
+          else elems.push({ ...s, len: cut });
+        }
+        pos += cut;
+        rest -= cut;
+        if (atPlane) {
+          elems.push({ kind: 'iface', rd: r, ru: r });
+          pi++;
+        }
+      }
+    }
+  };
+
+  // main region
+  const mainScale = 1;
+  pushRegion(
+    piecesOf(inp.stack, geo.depth, mainScale),
+    top ? P : lw * sinT,
+    top ? rPlaneLay : rPlaneLoop,
+    true,
+  );
+  const chain = compileChain(backing, rback);
+  const farStack = inp.farStack ?? inp.stack;
+  for (const rg of chain.regions) {
+    if (rg.len <= 0) continue;
+    if (rg.type === 'gap') {
+      // medium -> gap: Fresnel reflection ri from the printed side only (kernel.ts, "medium -> free gap")
+      elems.push({ kind: 'iface', rd: inp.ri, ru: 0 });
+      elems.push({ kind: 'iface', rd: 0, ru: inp.ri });
+      continue;
+    }
+    if (rg.type === 'solid') {
+      pushRegion(
+        [
+          {
+            kind: 'slab',
+            mut: mats.mut[rg.mat],
+            alb: mats.alb[rg.mat],
+            g: mats.g[rg.mat],
+            len: rg.len * sinT,
+          },
+        ],
+        P,
+        top ? rPlaneLay : 0,
+        false,
+      );
+      continue;
+    }
+    pushRegion(
+      piecesOf(farStack, rg.len, rg.scale),
+      top ? P : lw * sinT,
+      top ? rPlaneLay : rg.loop ? rPlaneLoop : 0,
+      false,
+    );
+  }
+  // layer planes were placed at multiples of P from each region start; the region helper cannot know the offsets of
+  // sin theta in a top (none) so nothing more to do
+  const term: Terminal = trans ? { kind: 'transmit', r: 0 } : chain.term;
+  return { elems, term, trans, weight };
+}
+
+function isZCore(b: Backing | ZCore): b is ZCore {
+  return 'zSplit' in b;
+}
+
+function plansOf(inp: KernelInput, notes: string[]): Plan[] {
+  const geo = inp.geometry;
+  const top = geo.mode === 'top' || geo.theta <= 0;
+  const win = geo.window;
+  if (win && 'xEdge' in win) {
+    const left = (win.x0 + win.x1) / 2 < win.xEdge;
+    notes.push('lateral K|W edge: the window on its own half');
+    return [planFor(inp, left ? win.left : win.right, 1, notes)];
+  }
+  if (isZCore(geo.backing)) {
+    if (top) return [planFor(inp, geo.backing.above, 1, notes)];
+    notes.push('z-split core: the two halves averaged');
+    return [
+      planFor(inp, geo.backing.below, 0.5, notes),
+      planFor(inp, geo.backing.above, 0.5, notes),
+    ];
+  }
+  return [planFor(inp, geo.backing, 1, notes)];
+}
+
+function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
+  const N = nd.N;
+  const n = nd.n;
+  const Z = new Float64Array(N * N);
+  const I = identity(N);
+  let comp: { R: Float64Array; T: Float64Array };
+  const t = plan.term;
+  if (t.kind === 'transmit') comp = { R: Z, T: I };
+  else if (t.kind === 'mirror') comp = { R: I.map((v) => v * t.r), T: Z };
+  else if (t.kind === 'lambert') {
+    const R = new Float64Array(N * N);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < N; j++) R[i * N + j] = t.r * 2 * nd.mu[i] * nd.w[i];
+    comp = { R, T: Z };
+  } else comp = { R: Z, T: Z };
+  for (let e = plan.elems.length - 1; e >= 0; e--) {
+    const el = plan.elems[e];
+    const layer =
+      el.kind === 'slab'
+        ? slabLayer(nd, el.mut, el.alb, el.g, el.len, init)
+        : ifaceLayer(N, el.rd, el.ru);
+    comp = addOver(layer, comp, N, plan.trans);
+  }
+  // top surface: arrivals u = (I - ri R)^-1 R e_c; a fraction ri goes back down, the rest leaves
+  const K = nd.K;
+  const Rc = new Float64Array(N * K);
+  for (let i = 0; i < N; i++)
+    for (let k = 0; k < K; k++) Rc[i * K + k] = comp.R[i * N + n + k];
+  const U = solve(iMinus(comp.R, ri, N), Rc, N, K);
+  let value = 0;
+  for (let k = 0; k < K; k++) {
+    let f = 0;
+    if (!plan.trans) {
+      for (let i = 0; i < N; i++) f += U[i * K + k];
+      f *= 1 - ri;
+    } else {
+      // down-going at the top plane: e_c + ri u; transmitted = 1^T T (that)
+      for (let i = 0; i < N; i++) {
+        let s = comp.T[i * N + n + k];
+        for (let j = 0; j < N; j++) s += comp.T[i * N + j] * ri * U[j * K + k];
+        f += s;
+      }
+    }
+    value += nd.cw[k] * f;
+  }
+  return value;
+}
+
+/** Deterministic value of one channel of a kernel input (see the header for what is exact). */
+export function adValue(inp: KernelInput, opts: ADOptions = {}): ADResult {
+  const notes: string[] = [];
+  const nd = getNodes(opts.n ?? 16, opts.cone ?? 6, inp.geometry.psi);
+  const plans = plansOf(inp, notes);
+  let value = 0;
+  for (const p of plans)
+    value += p.weight * evalPlan(p, nd, inp.ri, opts.init ?? 0.01);
+  const uniq = [...new Set(notes)];
+  return { value, exact: uniq.length === 0, notes: uniq };
+}
+
+/** Drop the layer cache (speed measurements, memory). */
+export function clearADCache(): void {
+  layerCache.clear();
+}
+
+/** The AD prediction of one observation, per channel (what `predictObs` estimates, without noise). */
+export function adPredict(
+  m: ModelV2,
+  recipe: RecipeRef,
+  geom: ObsGeometry,
+  opts: ADOptions = {},
+): { value: RGB; exact: boolean; notes: string[] } {
+  const value: RGB = [0, 0, 0];
+  let exact = true;
+  const notes = new Set<string>();
+  for (let ch = 0; ch < 3; ch++) {
+    const r = adValue(buildKernelInput(m, recipe, geom, ch, 1, 0).input, opts);
+    value[ch] = r.value;
+    exact = exact && r.exact;
+    for (const n of r.notes) notes.add(n);
+  }
+  return { value, exact, notes: [...notes] };
+}

@@ -36,6 +36,13 @@ export interface PrinterProfile {
   physicalSlots: number;
   /** most components one mixed slot may combine (Bambu Studio export supports 3) */
   maxMixComponents: number;
+  /**
+   * Role of each physical slot (index 0 = slot 1; absent: all colour). The optimiser uses only colour slots; a
+   * slot that is not for colour is still written as a physical head. The export never assigns supports.
+   */
+  slotRoles?: SlotRole[];
+  /** the head count is the profile's own (not derived from the filament count of the set) */
+  fixedSlots?: boolean;
   /** catalogue model (src/lib/printers/catalogue.json) whose bed the calibration and export use; absent: the P3C bed */
   modelId?: string;
   /** built-in profiles use the bundled P3C template */
@@ -87,6 +94,64 @@ export const P3C_PROFILE: PrinterProfile = {
   modelId: P3C_ID,
   builtin: true,
 };
+
+/** Studio's limits at the pinned tag (Model.hpp 718-721): 32 physical and 64 mixed filaments in one project. */
+export const MAX_PHYSICAL_SLOTS = 32;
+export const MAX_STUDIO_MIXED = 64;
+
+/** `other`: a physical head the optimiser does not use for colour (the user picks its filament use in Studio). */
+export type SlotRole = 'colour' | 'other';
+export const P3C_HEADS_ID = 'bambu-p3c-heads';
+/** Ids of the earlier fixed 6-head profiles; saved settings that name them map to a 6-head profile. */
+export const LEGACY_6HEAD_SUPPORT_ID = 'bambu-p3c-6head';
+export const LEGACY_6HEAD_COLOUR_ID = 'bambu-p3c-6head-colour';
+
+/** Roles of every physical slot (absent roles: colour). */
+export const slotRolesOf = (p: PrinterProfile): SlotRole[] =>
+  Array.from(
+    { length: p.physicalSlots },
+    (_, i) => p.slotRoles?.[i] ?? 'colour',
+  );
+/** 1-based physical slots the optimiser may use for colour, in order. */
+export const colourSlots = (p: PrinterProfile): number[] =>
+  slotRolesOf(p).flatMap((r, i) => (r === 'colour' ? [i + 1] : []));
+export const colourSlotCount = (p: PrinterProfile): number =>
+  colourSlots(p).length;
+
+/**
+ * P3C with `n` print heads (Maia's printer has 6; any 1..32 exports). Default: every slot is used for colour;
+ * `roles` marks slots that are not.
+ */
+export function p3cHeadsProfile(
+  n: number,
+  opts: { roles?: SlotRole[] } = {},
+): PrinterProfile {
+  const N = Math.max(1, Math.min(MAX_PHYSICAL_SLOTS, Math.floor(n) || 1));
+  const roles: SlotRole[] =
+    opts.roles
+      ?.slice(0, N)
+      .concat(Array(Math.max(0, N - opts.roles.length)).fill('colour')) ??
+    Array.from({ length: N }, () => 'colour' as SlotRole);
+  return {
+    id: P3C_HEADS_ID,
+    name: `Bambu Lab P3C, ${N} heads`,
+    physicalSlots: N,
+    maxMixComponents: MAX_MIX_COMPONENTS,
+    modelId: P3C_ID,
+    builtin: true,
+    fixedSlots: true,
+    ...(roles.includes('other') ? { slotRoles: roles } : {}),
+  };
+}
+/** The profile a legacy fixed 6-head id stands for, else undefined. */
+export const legacyHeadsProfile = (id: string): PrinterProfile | undefined =>
+  id === LEGACY_6HEAD_SUPPORT_ID
+    ? p3cHeadsProfile(6, {
+        roles: ['colour', 'colour', 'colour', 'colour', 'colour', 'other'],
+      })
+    : id === LEGACY_6HEAD_COLOUR_ID
+      ? p3cHeadsProfile(6)
+      : undefined;
 
 export const P3C_TEMPLATE: ProjectTemplate = {
   settings: p3cSettings as unknown as Settings,

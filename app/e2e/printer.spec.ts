@@ -133,3 +133,32 @@ test('credits popover carries the OpenPrintTag attribution', async ({ page }) =>
     'Permission is hereby granted',
   );
 });
+
+test('P3C head count and per-slot "use for colours": any N', async ({ page }) => {
+  await page.goto('/');
+  const heads = page.getByLabel('Print heads');
+  await expect(heads).toHaveValue('5');
+  await heads.fill('6');
+  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // slot 6 not for colour: five colours still fit, a sixth filament does not
+  await page.getByLabel('Slot 6 use for colours').click();
+  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(
+    page.getByRole('button', { name: 'More filaments' }),
+  ).toBeDisabled();
+  await page.getByLabel('Slot 6 use for colours').click();
+  await expect(
+    page.getByRole('button', { name: 'More filaments' }),
+  ).toBeEnabled();
+  await heads.fill('8');
+  await expect(page.getByLabel('Slot 8 use for colours')).toBeVisible();
+  await heads.fill('5');
+  await expect(page.getByTestId('filament-count')).toHaveText('5');
+});

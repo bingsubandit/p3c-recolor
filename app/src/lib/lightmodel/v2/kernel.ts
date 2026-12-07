@@ -285,8 +285,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
   const wantRl = !!gf?.rLayer;
   const wantRp = !!gf?.rLoop;
   // plane logic runs only for R > 0 (and the derivative is then the score function of the reflect / pass draws)
-  const layOn = rLay > 0;
-  const looOn = rLoo > 0;
+  const layOn = rLay > 0 || (!!inp.anchor && inp.anchor.rLayer > 0);
+  const looOn = rLoo > 0 || (!!inp.anchor && inp.anchor.rLoop > 0);
   const anyPlane = layOn || looOn;
   const wantAny =
     wantMut ||
@@ -377,6 +377,29 @@ export function runKernel(inp: KernelInput): KernelOutput {
   let steps = 0;
 
   const rng = new Rng(inp.seed);
+  // Anchored importance sampling (the fit): every random decision that depends on a fitted parameter (collision,
+  // Fresnel, plane reflection) is drawn with the anchor's probability and the weight carries the likelihood ratio of
+  // the true parameters against it, so a fixed-seed value is smooth in them. lr is the ratio part of the weight alone.
+  const anc = inp.anchor;
+  const ri0 = anc?.ri ?? ri;
+  const r0Lay = anc ? Math.min(1, Math.max(0, anc.rLayer)) : 0;
+  const r0Loo = anc ? Math.min(1, Math.max(0, anc.rLoop)) : 0;
+  let lr = 1;
+  let frf = 1; // factor of the last fres() draw
+  const fres = (): boolean => {
+    if (!anc) return rng.random() < ri;
+    if (rng.random() < ri0) {
+      frf = ri / ri0;
+      lr *= frf;
+      return true;
+    }
+    frf = (1 - ri) / (1 - ri0);
+    lr *= frf;
+    return false;
+  };
+  let lrS = 0;
+  let lrS2 = 0;
+  let nEnt = 0;
   const base = (rng.random() * 4294967296) | 0;
 
   // Face geometry constants.
@@ -433,6 +456,8 @@ export function runKernel(inp: KernelInput): KernelOutput {
     }
     norm += wgt;
     let w = wgt;
+    lr = 1;
+    nEnt++;
     // lateral coordinate for the top-mode loop planes (random offset; no rng draw unless loop planes are on)
     let y = topMode && looOn ? rng.random() * lw : 0;
     if (wantAny) {
@@ -578,7 +603,13 @@ export function runKernel(inp: KernelInput): KernelOutput {
           x += ux * tt;
           y += uy * tt;
           z = 0;
-          if (rng.random() < ri) {
+          const rfl1 = fres();
+          if (anc) {
+            w *= frf;
+            dwL *= frf;
+            dwP *= frf;
+          }
+          if (rfl1) {
             uz = -uz;
             if (wantRi) sRi += 1 / ri;
             continue;
@@ -600,7 +631,13 @@ export function runKernel(inp: KernelInput): KernelOutput {
             z += uz * tc;
             y += uy * tc;
             const riser = FC[0] === 1;
-            if (rng.random() < ri) {
+            const rfl2 = fres();
+            if (anc) {
+              w *= frf;
+              dwL *= frf;
+              dwP *= frf;
+            }
+            if (rfl2) {
               if (riser) {
                 ux = -ux;
                 x += EPS;
@@ -631,18 +668,43 @@ export function runKernel(inp: KernelInput): KernelOutput {
         z = z1;
         const rr = plane === 1 ? rLay : rLoo;
         const wantD = plane === 1 ? wantRl : wantRp;
-        const refl = rr > 0 && rng.random() < rr;
-        // pathwise derivative of the weight by the score function of the reflect / pass decision (valid for R > 0;
-        // at R = 0 the reflect branch is never sampled, so the fit keeps R above a small floor)
-        let dw = plane === 1 ? dwL : dwP;
-        if (refl) {
-          if (plane === 1) uz = -uz;
-          else if (topMode) uy = -uy;
-          else ux = -ux;
-          if (wantD) dw += w / rr;
-        } else if (wantD) dw -= w / (1 - rr);
-        if (plane === 1) dwL = dw;
-        else dwP = dw;
+        let reflected = false;
+        if (anc) {
+          // anchored: draw with the anchor's reflectance q, weight by the likelihood ratio, and carry the pathwise
+          // derivative of the weight (finite at rr = 0, where the score 1 / rr is not)
+          const q = plane === 1 ? r0Lay : r0Loo;
+          const refl = q > 0 && rng.random() < q;
+          reflected = refl;
+          const f = refl ? rr / q : (1 - rr) / (1 - q);
+          const d = refl ? 1 / q : -1 / (1 - q);
+          if (refl) {
+            if (plane === 1) uz = -uz;
+            else if (topMode) uy = -uy;
+            else ux = -ux;
+          }
+          if (plane === 1) {
+            dwL = dwL * f + (wantRl ? w * d : 0);
+            dwP *= f;
+          } else {
+            dwP = dwP * f + (wantRp ? w * d : 0);
+            dwL *= f;
+          }
+          w *= f;
+          lr *= f;
+        } else {
+          const refl = rr > 0 && rng.random() < rr;
+          reflected = refl;
+          // pathwise derivative of the weight by the score function of the reflect / pass decision (valid for R > 0)
+          let dw = plane === 1 ? dwL : dwP;
+          if (refl) {
+            if (plane === 1) uz = -uz;
+            else if (topMode) uy = -uy;
+            else ux = -ux;
+            if (wantD) dw += w / rr;
+          } else if (wantD) dw -= w / (1 - rr);
+          if (plane === 1) dwL = dw;
+          else dwP = dw;
+        }
         // nudge off the plane along the (new) direction of the plane's normal axis
         if (plane === 1) z += uz > 0 ? EPS : -EPS;
         else if (topMode) y += uy > 0 ? EPS : -EPS;
@@ -650,7 +712,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
         // Staircase (face mode, theta < 90): a layer boundary shifts the depth frame by wst, so the photon that passes
         // it may be in another region (a gap, the terminal) in its new frame. It then takes the same boundary
         // handling as a flight that ends there (gap Fresnel, terminal); a plain `continue` would let it slip across.
-        if (!(plane === 1 && !refl && !topMode && wst > 0)) continue;
+        if (!(plane === 1 && !reflected && !topMode && wst > 0)) continue;
         x1 = x;
         z1 = z;
         stairPass = true;
@@ -678,7 +740,13 @@ export function runKernel(inp: KernelInput): KernelOutput {
       if (k1 !== k && L1 === Lc) {
         if (k1 < Lc.n && Lc.type[k1] === R_FREE && Lc.type[k] !== R_FREE) {
           // medium -> free gap: Fresnel reflection at the boundary plane.
-          if (rng.random() < ri) {
+          const rfl3 = fres();
+          if (anc) {
+            w *= frf;
+            dwL *= frf;
+            dwP *= frf;
+          }
+          if (rfl3) {
             const bd = k1 > k ? Lc.end[k] : Lc.start[k];
             if (topMode) {
               fz = 2 * bd - z1;
@@ -779,9 +847,26 @@ export function runKernel(inp: KernelInput): KernelOutput {
         if (ty === R_FAR) scale = L1.scale[k1];
       }
       const mue = scale * mut[m];
-      if (rng.random() * mumax > mue) {
+      // anchored: the accept / reject draw uses the anchor's collision probability, and the likelihood ratio of the
+      // true one against it multiplies the weight (smooth in mut at fixed seeds)
+      const mue0 = anc ? scale * anc.mut[m] : mue;
+      if (rng.random() * mumax > mue0) {
+        if (anc) {
+          const f = (mumax - mue) / (mumax - mue0);
+          w *= f;
+          lr *= f;
+          dwL *= f;
+          dwP *= f;
+        }
         if (wantMut && mue > 0) sMut[m] -= scale / (mumax - mue);
         continue;
+      }
+      if (anc) {
+        const f = mue / mue0;
+        w *= f;
+        lr *= f;
+        dwL *= f;
+        dwP *= f;
       }
       if (wantMut) sMut[m] += 1 / mut[m];
       const a = alb[m];
@@ -805,14 +890,17 @@ export function runKernel(inp: KernelInput): KernelOutput {
     }
     if (cv && wantAny) {
       const we = escaped ? w : 0;
+      const wl = wgt * lr;
       for (let q = 0; q < nb; q++) {
         const sc = q < nm ? sMut[q] : q < 2 * nm ? sG[q - nm] : sRi;
         if (sc === 0) continue;
-        cvU[q] += wgt * sc;
-        cvA[q] += we * wgt * sc * sc;
-        cvB[q] += wgt * wgt * sc * sc;
+        cvU[q] += wl * sc;
+        cvA[q] += we * wl * sc * sc;
+        cvB[q] += wl * wl * sc * sc;
       }
     }
+    lrS += lr;
+    lrS2 += lr * lr;
     sGG += wgt * wgt;
     if (escaped) {
       sWW += w * w;
@@ -840,6 +928,7 @@ export function runKernel(inp: KernelInput): KernelOutput {
     0,
   );
   const out: KernelOutput = { value, variance, steps };
+  if (anc) out.ess = lrS2 > 0 ? (lrS * lrS) / (nEnt * lrS2) : 1;
   if (wantAny) {
     // t - b u for control-variate slot q
     const corr = (t: number, q: number) =>
