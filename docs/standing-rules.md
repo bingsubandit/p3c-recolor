@@ -11,6 +11,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 - Best-effort pre-calibration from published hex plus TD; accuracy shines after calibration.
 - Must beat Bambu FilamentMixer, Prusa ColorMix and FullSpectrum in accuracy (`data/benchmark/results.md`).
 - Calibration is guided, dynamic, optimised for accuracy against print time and cost, and robust to lighting, phones and photo quality. Design it from first principles: one print that isolates each optical behaviour (extinction vs albedo via black/white backing and thickness wedges), not just chosen recipes.
+- Foundational methods (Maia, Dec 7): every component maps onto a known problem (inverse rendering, camera and photometric calibration, radiative transfer, robust statistical estimation, experimental design). Use the established formulation and method for it, not custom logic, cut-offs or magic constants; any remaining hand rule needs a stated derivation. Audit: `project/research/methods-audit-2026-12.md`.
 - No band-aids: the black patch, the black-in-colours optimiser rule and the opaque-dark role exist only for model limits. Solve them in the physics and remove them; benchmark reports show results with and without each.
 
 ## Maia's decisions
