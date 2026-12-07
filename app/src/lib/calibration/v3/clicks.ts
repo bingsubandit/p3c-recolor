@@ -56,6 +56,8 @@ export interface Slot {
 /** A plate the marker can work on: its slots, registered corners, check corners and windows. */
 export interface PlateDescriptor {
   id: string;
+  /** The plate plan, when the plate has one (plate v3 A'): enables the robust measurement of a photo. */
+  plan?: PlateV3Plan;
   name: string;
   slots: Slot[];
   /** Click scheme the targets and checks follow (plates with one scheme say 'v1'). */
@@ -201,6 +203,7 @@ export function platePrimeDescriptor(
   );
   return {
     id: 'A',
+    plan,
     name: "Plate v3 A'",
     slots,
     scheme,

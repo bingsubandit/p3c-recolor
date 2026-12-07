@@ -86,9 +86,9 @@ describe('the robust pipeline on a synthetic scene', () => {
       ...run.result.F[0].uncertainty,
       ...run.result.T[0].uncertainty,
     }).filter((x) => x.status === 'excluded').length;
-    expect(
-      dropped.filter((d) => /light uncertainty/.test(d.reason)),
-    ).toHaveLength(excluded);
+    expect(dropped.filter((d) => /^auto: /.test(d.reason))).toHaveLength(
+      excluded,
+    );
   });
 });
 

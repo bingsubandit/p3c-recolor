@@ -21,7 +21,12 @@ import {
   type WindowKind,
 } from '../lib/calibration/v3/clicks';
 import { cameraPrecision } from '../lib/calibration/v3/quality';
-import type { ClickPoint, V3 } from '../lib/calibration/v3/types';
+import { measureRobust, type ViewReport } from '../lib/calibration/v3/robust';
+import type {
+  ClickPoint,
+  V3,
+  WindowUncertainty,
+} from '../lib/calibration/v3/types';
 import type { ImageLike, Pt } from '../lib/calibration/measure';
 import { isDngFile } from '../lib/calibration/raw/file';
 import { Loupe } from './Loupe';
@@ -135,6 +140,12 @@ export function V3PhotoMarker({
   const [selWin, setSelWin] = useState('');
   const [reason, setReason] = useState<ExclusionReason>('glare');
   const [text, setText] = useState('');
+  // robust measurement of this photo: per-window uncertainty and class verdicts (no colours are shown)
+  const [robust, setRobust] = useState<{
+    uncertainty: Record<string, WindowUncertainty>;
+    view: ViewReport;
+  } | null>(null);
+  const [measuring, setMeasuring] = useState(false);
   const [loupe, setLoupe] = useState<{
     at: Pt;
     snapped?: Pt;
@@ -190,6 +201,39 @@ export function V3PhotoMarker({
         : null,
     [camera, checkClicks, targets, pts, nFit],
   );
+  useEffect(() => setRobust(null), [camera, photo]);
+  const measure = () => {
+    if (!photo || !camera || !plate.plan || !targets) return;
+    setMeasuring(true);
+    // let the button state paint before the synchronous measurement
+    setTimeout(() => {
+      try {
+        const r = measureRobust(plate.plan!, [
+          {
+            id: slot.view,
+            piece: slot.piece,
+            image: photo.image,
+            clicks: clicksOf(targets, pts.slice(0, nFit)),
+            checks: checkClicks,
+          },
+        ]);
+        const m = (slot.view === 'F' ? r.F : r.T)[0];
+        setRobust(
+          m?.uncertainty
+            ? { uncertainty: m.uncertainty, view: r.views[0] }
+            : null,
+        );
+        setMsg(
+          m?.uncertainty
+            ? null
+            : 'No window could be measured (no usable white pins).',
+        );
+      } catch (e) {
+        setMsg(`Measurement failed: ${(e as Error).message}`);
+      }
+      setMeasuring(false);
+    }, 20);
+  };
   const windows = useMemo(
     () => (camera ? plate.windows(slot, camera) : []),
     [camera, plate, slot],
@@ -224,14 +268,16 @@ export function V3PhotoMarker({
     };
     for (const { w, px } of quads) {
       const ex = exclusions.find((e) => e.id === w.id);
+      const auto = robust?.uncertainty[w.id];
+      const autoEx = auto?.status === 'excluded';
       ctx.strokeStyle = KIND_COLOUR[w.kind];
       poly(px);
       ctx.stroke();
-      if (ex || w.id === selWin) {
+      if (ex || autoEx || w.id === selWin) {
         ctx.save();
         poly(px);
         ctx.clip();
-        ctx.strokeStyle = ex ? '#ff3b30' : '#ffffff';
+        ctx.strokeStyle = ex ? '#ff3b30' : autoEx ? '#ff9f0a' : '#ffffff';
         const xs = px.map((p) => p.x),
           ys = px.map((p) => p.y);
         const x0 = Math.min(...xs),
@@ -275,7 +321,7 @@ export function V3PhotoMarker({
         p.pt.y - r,
       );
     });
-  }, [photo, quads, pts, exclusions, selWin, camera]);
+  }, [photo, quads, pts, exclusions, selWin, camera, robust]);
   function checkErrAt(k: number): number | null {
     const e = prec?.checkErr;
     if (!e) return null;
@@ -593,7 +639,11 @@ export function V3PhotoMarker({
               {camera && (
                 <div data-testid={`quality-${slot.key}`}>
                   <p className="note">
-                    Camera fit: RMS {camera.rmsPx.toFixed(2)} px (limit 1.0).{' '}
+                    Camera fit: RMS {camera.rmsPx.toFixed(2)} px
+                    {prec?.chi2
+                      ? ` (chi-square ${prec.chi2.value.toFixed(1)} on ${prec.chi2.dof} dof, limit ${prec.chi2.block.toFixed(1)})`
+                      : ''}
+                    .{' '}
                     {checkClicks.length
                       ? `Check corners: ${prec!.checkErr.map((e, i) => `c${i + 1} ${e.toFixed(2)} px`).join(', ')} (limit 1.5).`
                       : 'Place the check corners to test the fit.'}
@@ -669,6 +719,18 @@ export function V3PhotoMarker({
                       Exclude window
                     </button>
                   </div>
+                  {plate.plan && (
+                    <div data-testid={`robust-${slot.key}`}>
+                      <button
+                        className="ghost small"
+                        disabled={measuring}
+                        onClick={measure}
+                      >
+                        {measuring ? 'Measuring...' : 'Measure windows'}
+                      </button>
+                      {robust && <RobustSummary robust={robust} />}
+                    </div>
+                  )}
                   {exclusions.length > 0 && (
                     <ul data-testid="exclusions">
                       {exclusions.map((x) => (
@@ -705,4 +767,58 @@ function setAt(a: Pts, i: number, v: MarkedPoint): Pts {
   const out = a.slice();
   out[i] = v;
   return out;
+}
+
+/** Class verdicts and the windows the measurement leaves out on its own. No colours, predictions or scores. */
+function RobustSummary({
+  robust,
+}: {
+  robust: { uncertainty: Record<string, WindowUncertainty>; view: ViewReport };
+}) {
+  const { view, uncertainty } = robust;
+  const cut = Object.entries(uncertainty).filter(
+    ([, u]) => u.status === 'excluded',
+  );
+  const weighted = Object.entries(uncertainty).filter(
+    ([, u]) => u.status === 'weighted',
+  );
+  return (
+    <div>
+      <p className="note" data-testid="robust-field">
+        Light field: {view.order ?? 'none'}
+        {view.sigmaField !== undefined
+          ? `, fitted to ${(100 * view.sigmaField).toFixed(1)}%`
+          : ''}
+        ; error common to all windows {view.common.dE.toFixed(2)} dE00 (limit
+        0.5).
+      </p>
+      <ul data-testid="class-status">
+        {Object.entries(view.classes).map(([c, v]) => (
+          <li key={c}>
+            {c}:{' '}
+            {v.status === 'INCONCLUSIVE'
+              ? 'INCONCLUSIVE'
+              : v.weighted > 0
+                ? 'measurable, weighted'
+                : 'measurable'}{' '}
+            ({v.kept} of {v.windows} kept, median {v.medianSigma.toFixed(2)}{' '}
+            dE00)
+          </li>
+        ))}
+      </ul>
+      <p className="note">
+        {weighted.length} windows weighted, {cut.length} left out.
+      </p>
+      {cut.length > 0 && (
+        <ul data-testid="auto-exclusions">
+          {cut.map(([id, u]) => (
+            <li key={id}>
+              {id}: auto: {u.reason ?? 'light uncertainty'} (
+              {u.sigma.toFixed(1)} dE00)
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }

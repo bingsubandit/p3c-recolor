@@ -456,7 +456,7 @@ class Builder {
     if (this.window(photo, id)?.status === 'excluded') {
       this.drop(
         id,
-        `light uncertainty ${this.window(photo, id)!.sigma.toFixed(1)} dE00 is above ${EXCLUDE_SIGMA}`,
+        `auto: ${this.window(photo, id)!.reason ?? 'light uncertainty'} (sigma ${this.window(photo, id)!.sigma.toFixed(1)} dE00 is above ${EXCLUDE_SIGMA})`,
       );
       return undefined;
     }
