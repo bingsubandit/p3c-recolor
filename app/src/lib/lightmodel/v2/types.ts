@@ -158,6 +158,8 @@ export interface Prediction {
   /** Monte Carlo variance of each channel's value. */
   variance?: RGB;
   grad?: [GradTally, GradTally, GradTally];
+  /** Smallest anchoring ESS / N over the channels (anchored predictions only). */
+  ess?: number;
   /** Kernel photon steps spent on this prediction (all channels, including finite-difference runs). */
   steps?: number;
 }
@@ -229,6 +231,13 @@ export interface KernelInput {
   mumax?: number;
   /** Interface reflectance planes (opt-in). */
   interfaces?: InterfaceParams;
+  /**
+   * Anchored importance sampling (the fit; absent is the legacy kernel, bit for bit): the collision, Fresnel and plane
+   * draws use these reference parameters (mut per material, ri, plane reflectances, which may sit above the true ones)
+   * and the weights carry the likelihood ratio, so a fixed-seed value is smooth in the true parameters. mumax must
+   * cover the true mu_t as well.
+   */
+  anchor?: { mut: Float64Array; ri: number; rLayer: number; rLoop: number };
 }
 
 export interface KernelOutput {
@@ -243,6 +252,8 @@ export interface KernelOutput {
   dLambert?: number;
   dRLayer?: number;
   dRLoop?: number;
+  /** Effective sample size of the anchoring likelihood ratios over the photons entered, as a fraction of them (1 = no loss). */
+  ess?: number;
   /** Photon steps, for the work counter. */
   steps: number;
 }

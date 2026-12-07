@@ -1,59 +1,11 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  anchorWhite,
-  drawTruth,
-  priorModel,
-  simulateObs,
-} from '../../../../tests/helpers/simObsV3';
+import { setupClasses as setup } from '../../../../tests/helpers/geometryClasses';
 import { predictObs } from './predict';
-import type { ModelV2, ObsGeometry } from './types';
 
 // Continuity of the interface-plane path at R -> 0: with a vanishing reflectance the cut path (flights stopped at
 // planes, region ends and the K|W split) must give the legacy value on every geometry class, because it only adds
 // stops that are exact by memorylessness. A discrepancy is a bug in the cut logic.
-
-const backingClass = (g: ObsGeometry): string => {
-  const kinds: string[] = [];
-  const walk = (b: unknown): void => {
-    if (!b || typeof b !== 'object') return;
-    const o = b as Record<string, unknown>;
-    if ('zSplit' in o) {
-      kinds.push('zsplit');
-      walk(o.below);
-      walk(o.above);
-      return;
-    }
-    kinds.push(String(o.kind));
-    walk(o.then);
-  };
-  walk(g.backing);
-  if (g.window && 'xEdge' in g.window) kinds.push('xedge');
-  return [...new Set(kinds)].join('+');
-};
-
-const setup = () => {
-  const prior = priorModel();
-  const truth: ModelV2 = {
-    ...anchorWhite(drawTruth(prior, 8), 4, 6000),
-    deposit: 0.02,
-  };
-  const sim = simulateObs({
-    truth,
-    units: [10, 12, 3, 2, 1, 0],
-    groups: [0, 3],
-    photons: 1000,
-    noise: 0.003,
-  });
-  const seen = new Set<string>();
-  const picks = sim.obs.filter((o) => {
-    const key = `${o.geometry.mode}${o.geometry.theta}|${backingClass(o.geometry)}|${o.recipe.comps.length > 1 ? 'mix' : 'solo'}|${o.feature}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return { truth, picks };
-};
 
 describe('plane path is continuous with the legacy path at R -> 0', () => {
   const { truth, picks } = setup();

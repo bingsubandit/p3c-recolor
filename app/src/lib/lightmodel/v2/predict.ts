@@ -32,6 +32,8 @@ import type {
  */
 const MAJORANT_MARGIN = 1.25;
 const MAJORANT_FLOOR = 20;
+/** Anchored majorant = ANCHOR_ROOM x the anchor's largest mu_t: room for a +/- 40 % step of the true mu_t. */
+const ANCHOR_ROOM = 1.6;
 
 /** Kernel material indices a prediction can reach: its stacks and every solid of its backing chains. */
 function usedMaterials(
@@ -91,12 +93,25 @@ export function buildKernelInput(
   photons: number,
   seed: number,
   grad?: KernelGradFlags,
+  anchor?: ModelV2,
 ): BuiltInput {
   const far = farRecipe(geom);
   const c = composeMaterials(m, far ? [recipe, far] : [recipe], ch, geom.layer);
   let mumax = MAJORANT_FLOOR;
-  for (const k of usedMaterials(geom, c.stacks))
-    mumax = Math.max(mumax, MAJORANT_MARGIN * c.materials.mut[k]);
+  // anchored: the majorant follows the anchor (fixed through a stage) with room for the true mu_t to move by
+  // ANCHOR_ROOM; only a true mu_t beyond that lifts it
+  const c0 = anchor
+    ? composeMaterials(anchor, far ? [recipe, far] : [recipe], ch, geom.layer)
+    : undefined;
+  for (const k of usedMaterials(geom, c.stacks)) {
+    if (c0) {
+      mumax = Math.max(
+        mumax,
+        ANCHOR_ROOM * c0.materials.mut[k],
+        MAJORANT_MARGIN * c.materials.mut[k],
+      );
+    } else mumax = Math.max(mumax, MAJORANT_MARGIN * c.materials.mut[k]);
+  }
   const input: KernelInput = {
     geometry: geom,
     stack: c.stacks[0],
@@ -115,6 +130,16 @@ export function buildKernelInput(
             rLayer: m.rLayer ?? 0,
             rLoop: m.rLoop ?? 0,
             ...(m.loopWidth !== undefined ? { loopWidth: m.loopWidth } : {}),
+          },
+        }
+      : {}),
+    ...(c0 && anchor
+      ? {
+          anchor: {
+            mut: Float64Array.from(c0.materials.mut, (v) => Math.max(v, 1e-3)),
+            ri: anchor.ri,
+            rLayer: anchor.rLayer ?? 0,
+            rLoop: anchor.rLoop ?? 0,
           },
         }
       : {}),
@@ -147,11 +172,14 @@ export function predictObs(
     grad?: boolean;
     /** Extra gradients of the general terms (deposit, rLayer, rLoop); absent leaves the run unchanged. */
     general?: GeneralGrad;
+    /** Anchored importance sampling around this model (the fit); absent is the legacy path. */
+    anchor?: ModelV2;
   },
 ): Prediction {
   const value: RGB = [0, 0, 0];
   const variance: RGB = [0, 0, 0];
   let steps = 0;
+  let ess = 1;
   const grads: [GradTally, GradTally, GradTally] = [{}, {}, {}];
   const flags: KernelGradFlags | undefined = opts.grad
     ? {
@@ -188,9 +216,11 @@ export function predictObs(
       opts.photons,
       opts.seed,
       flags,
+      opts.anchor,
     );
     const out = runKernel(b.input);
     value[ch] = out.value;
+    if (out.ess !== undefined) ess = Math.min(ess, out.ess);
     variance[ch] = out.variance ?? 0;
     steps += out.steps;
     if (!opts.grad) continue;
@@ -246,8 +276,16 @@ export function predictObs(
           mm.deposit = arr;
         }
         const o = runKernel({
-          ...buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed)
-            .input,
+          ...buildKernelInput(
+            mm,
+            recipe,
+            geom,
+            ch,
+            opts.photons,
+            opts.seed,
+            undefined,
+            opts.anchor,
+          ).input,
           mumax: b.input.mumax,
         });
         steps += o.steps;
@@ -264,8 +302,16 @@ export function predictObs(
         mm.black = { ...(m.black ?? NO_BLACK), [k]: p };
         // same majorant as the base run, so the difference stays CRN
         const o = runKernel({
-          ...buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed)
-            .input,
+          ...buildKernelInput(
+            mm,
+            recipe,
+            geom,
+            ch,
+            opts.photons,
+            opts.seed,
+            undefined,
+            opts.anchor,
+          ).input,
           mumax: b.input.mumax,
         });
         steps += o.steps;
@@ -274,7 +320,13 @@ export function predictObs(
       t[k] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
     }
   }
-  return { value, variance, steps, ...(opts.grad ? { grad: grads } : {}) };
+  return {
+    value,
+    variance,
+    steps,
+    ...(opts.anchor ? { ess } : {}),
+    ...(opts.grad ? { grad: grads } : {}),
+  };
 }
 
 /**
