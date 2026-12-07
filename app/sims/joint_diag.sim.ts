@@ -75,23 +75,37 @@ it('diag', async () => {
     { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
     opts,
   );
+  const layFit = jointLayout(
+    res.model,
+    { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
+    opts,
+  );
   const bi = lay.index.get('bleed')!;
-  const wts = (res.joint?.weights ?? {}) as Record<string, number>;
-  const at = (label: string, model: typeof sc.truth, beta: number) => {
-    const eng = new JointEngine(model, lay, opts);
+  const at = (
+    label: string,
+    L: typeof lay,
+    model: typeof sc.truth,
+    beta: number,
+    photons: number,
+    seedOffset: number,
+  ) => {
+    const eng = new JointEngine(model, L, opts);
     for (const [k, v] of Object.entries(res.joint?.tau ?? {}))
       eng.tau.set(k as never, v);
-    const x = startVector(lay);
+    const x = startVector(L);
     x[bi] = beta;
-    const gen = eng.evaluate(x, 4000, 5, false, true);
+    const gen = eng.evaluate(x, photons, seedOffset, false, true);
     let s = gen.next();
     while (!s.done) s = gen.next(evalRequest(s.value));
     const ev = s.value;
     const by: Record<string, number[]> = {};
-    const wby: Record<string, number[]> = {};
+    const rho: Record<string, number> = {};
     jw.windows.forEach((w, i) => {
       (by[w.cls] ??= []).push(ev.dE00[i]);
-      (wby[w.cls] ??= []).push(ev.diag.weights[i]);
+      const wt = ev.diag.weights[i];
+      const m2 =
+        (ev.r[3 * i] ** 2 + ev.r[3 * i + 1] ** 2 + ev.r[3 * i + 2] ** 2) / wt;
+      rho[w.cls] = (rho[w.cls] ?? 0) + 7 * Math.log1p(m2 / 4);
     });
     log(
       label,
@@ -100,14 +114,16 @@ it('diag', async () => {
       Object.entries(by)
         .map(
           ([k, v]) =>
-            `${k} dE ${q(v, 0.5).toFixed(2)}/${q(v, 0.9).toFixed(1)} w ${q(wby[k], 0.5).toFixed(2)}/${q(wby[k], 0.1).toFixed(2)}`,
+            `${k} dE ${q(v, 0.5).toFixed(2)} rho ${rho[k].toFixed(0)}`,
         )
         .join(' ; '),
     );
   };
-  at('truth+trueBleed', sc.truth, sc.spec.bleed);
-  at('truth+priorBleed', sc.truth, 0.05);
-  at('truth+fitBleed', sc.truth, res.params?.bleed ?? 0.05);
-  at('fit+fitBleed', res.model, res.params?.bleed ?? 0.05);
-  void wts;
+  const hi = Number(process.env.HI ?? 20000);
+  const fb = res.params?.bleed ?? 0.05;
+  at('truth@4000 s0', lay, sc.truth, fb, 4000, 0);
+  at('fit@4000 s0', layFit, res.model, fb, 4000, 0);
+  at('truth@hi', lay, sc.truth, fb, hi, 5);
+  at('fit@hi', layFit, res.model, fb, hi, 5);
+  at('truth@hi trueBleed', lay, sc.truth, sc.spec.bleed, hi, 5);
 }, 3_000_000);
