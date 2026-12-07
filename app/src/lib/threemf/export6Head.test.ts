@@ -1,4 +1,4 @@
-// The 6-head P3C (Maia's printer): same printer preset as the 5-head P3C, six print heads, slot 6 = support.
+// The 6-head P3C (Maia's printer): same printer preset as the 5-head P3C, six print heads.
 // Reference values are from her sliced Bambu Studio 02.09.02.62 project (docs/bambu-studio-notes.md, "6-head P3C").
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,11 +7,14 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { check3mf, hasPython } from '../../../tests/check3mf';
 import {
-  BUILTIN_PRINTERS,
-  P3C_6HEAD_COLOUR_PROFILE,
-  P3C_6HEAD_PROFILE,
+  LEGACY_6HEAD_COLOUR_ID,
+  LEGACY_6HEAD_SUPPORT_ID,
+  MAX_PHYSICAL_SLOTS,
   P3C_PROFILE,
   colourSlotCount,
+  colourSlots,
+  legacyHeadsProfile,
+  p3cHeadsProfile,
   printerKey,
 } from '../printers';
 import { validateSet } from '../filaments';
@@ -35,6 +38,9 @@ const assign = (used: number[]): ColorAssignment[] =>
     previewHex: '#CB646A',
   }));
 
+const SIX_OTHER = p3cHeadsProfile(6, {
+  roles: ['colour', 'colour', 'colour', 'colour', 'colour', 'other'],
+});
 const settingsOf = async (bytes: Uint8Array) =>
   JSON.parse(
     await (
@@ -44,26 +50,33 @@ const settingsOf = async (bytes: Uint8Array) =>
       .async('string'),
   );
 
-describe('6-head P3C profile', () => {
-  it('is the P3C with 6 heads: same machine key, slot 6 is support by default', () => {
-    expect(P3C_6HEAD_PROFILE.physicalSlots).toBe(6);
-    expect(P3C_6HEAD_PROFILE.supportSlot).toBe(6);
-    expect(colourSlotCount(P3C_6HEAD_PROFILE)).toBe(5);
-    expect(printerKey(P3C_6HEAD_PROFILE)).toBe(printerKey(P3C_PROFILE));
+describe('P3C head-count profile', () => {
+  it('is the P3C with N heads: same machine key; every slot is used for colour unless marked', () => {
+    const p6 = SIX_OTHER;
+    expect(p6.physicalSlots).toBe(6);
+    expect(colourSlots(p6)).toEqual([1, 2, 3, 4, 5]);
+    expect(printerKey(p6)).toBe(printerKey(P3C_PROFILE));
     expect(P3C_PROFILE.physicalSlots).toBe(5);
-    expect(P3C_PROFILE.supportSlot).toBeUndefined();
+    expect(colourSlotCount(P3C_PROFILE)).toBe(5);
+    expect(colourSlotCount(p3cHeadsProfile(8))).toBe(8);
   });
-  it('slot 6 can be marked as a colour filament', () => {
-    expect(P3C_6HEAD_COLOUR_PROFILE.physicalSlots).toBe(6);
-    expect(P3C_6HEAD_COLOUR_PROFILE.supportSlot).toBeUndefined();
-    expect(colourSlotCount(P3C_6HEAD_COLOUR_PROFILE)).toBe(6);
+  it('clamps to 1..32 and takes explicit roles', () => {
+    expect(p3cHeadsProfile(99).physicalSlots).toBe(MAX_PHYSICAL_SLOTS);
+    expect(p3cHeadsProfile(0).physicalSlots).toBe(1);
+    const p = p3cHeadsProfile(4, { roles: ['colour', 'other', 'colour'] });
+    expect(colourSlots(p)).toEqual([1, 3, 4]);
+    expect(p.physicalSlots).toBe(4);
   });
-  it('built-in ids are unique', () => {
-    expect(new Set(BUILTIN_PRINTERS.map((p) => p.id)).size).toBe(
-      BUILTIN_PRINTERS.length,
-    );
+  it('the old fixed 6-head ids map to 6-head profiles', () => {
+    expect(colourSlots(legacyHeadsProfile(LEGACY_6HEAD_SUPPORT_ID)!)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    const c = legacyHeadsProfile(LEGACY_6HEAD_COLOUR_ID)!;
+    expect(c.physicalSlots).toBe(6);
+    expect(colourSlotCount(c)).toBe(6);
+    expect(legacyHeadsProfile('other')).toBeUndefined();
   });
-  it('a 5-colour set fits, a 6-colour set needs slot 6 as colour', () => {
+  it('a set fits the colour slots only', () => {
     const set = (n: number) => ({
       id: 's',
       name: 's',
@@ -73,22 +86,52 @@ describe('6-head P3C profile', () => {
         hex: '#808080',
       })),
     });
-    expect(validateSet(set(5), colourSlotCount(P3C_6HEAD_PROFILE))).toEqual([]);
-    expect(validateSet(set(6), colourSlotCount(P3C_6HEAD_PROFILE))).not.toEqual(
-      [],
-    );
-    expect(
-      validateSet(set(6), colourSlotCount(P3C_6HEAD_COLOUR_PROFILE)),
-    ).toEqual([]);
+    const p = SIX_OTHER;
+    expect(validateSet(set(5), colourSlotCount(p))).toEqual([]);
+    expect(validateSet(set(6), colourSlotCount(p))).not.toEqual([]);
   });
 });
 
+const NS = [1, 5, 6, 8, MAX_PHYSICAL_SLOTS];
+describe.each(NS)('export with %i heads', (N) => {
+  it('writes N heads, numbers mixed slots from N+1, passes check_3mf', async () => {
+    const model = await cube();
+    const printer = p3cHeadsProfile(N);
+    const as = assign(model.usedExtruders).map((a) => ({
+      ...a,
+      recipe:
+        a.recipe.slots.length > 1 && N > 1
+          ? { slots: [1, Math.min(2, N)], ratios: [0.65, 0.35] }
+          : { slots: [Math.min(a.recipe.slots[0], N)], ratios: [1] },
+    }));
+    const mixed = as.some((a) => a.recipe.slots.length > 1);
+    const out = await exportP3C(model, as, { printer });
+    const s = await settingsOf(out);
+    expect(s.extruder_nozzle_slot).toEqual(
+      Array.from({ length: N }, (_, i) => String(i)),
+    );
+    expect(s.extruder_nozzle_diameter).toEqual(Array(N).fill('0.4'));
+    expect(s.extruder_nozzle_volume_type).toEqual(Array(N).fill('Standard'));
+    expect(s.extruder_nozzle_count).toEqual([String(N)]);
+    expect(s.extruder_nozzle_stats).toEqual([`Standard#${N}`]);
+    expect(s.extruder_nozzle_stats_new).toEqual([`Standard#${N}`]);
+    expect(s.printer_settings_id).toBe('Bambu Lab P3C 0.4 nozzle');
+    expect(s.filament_is_mixed.slice(0, N)).toEqual(Array(N).fill('0'));
+    expect(s.filament_is_mixed.slice(N)).toEqual(
+      Array(mixed ? 1 : 0).fill('1'),
+    );
+    if (hasPython()) expect(check3mf(out)).toContain('OK');
+  }, 60000);
+});
+
+const SIX = SIX_OTHER;
+const SIX_COLOUR = p3cHeadsProfile(6);
 describe('6-head export', () => {
   it('writes six heads, numbers mixed slots from 7, passes check_3mf', async () => {
     const model = await cube();
     const as = assign(model.usedExtruders);
     expect(planSlots(as, 6, model.usedExtruders).mixed.length).toBe(1);
-    const out = await exportP3C(model, as, { printer: P3C_6HEAD_PROFILE });
+    const out = await exportP3C(model, as, { printer: SIX });
     const s = await settingsOf(out);
     expect(s.extruder_nozzle_slot).toEqual(['0', '1', '2', '3', '4', '5']);
     expect(s.extruder_nozzle_diameter).toEqual(Array(6).fill('0.4'));
@@ -99,8 +142,6 @@ describe('6-head export', () => {
     expect(s.printer_settings_id).toBe('Bambu Lab P3C 0.4 nozzle');
     expect(s.filament_is_mixed).toEqual(['0', '0', '0', '0', '0', '0', '1']);
     expect(s.filament_mixed_components[6]).toBe('2,3');
-    // no supports in the model: support filaments stay on "default"
-    expect(s.support_filament).toBe('0');
     if (hasPython()) expect(check3mf(out)).toContain('OK');
   }, 60000);
 
@@ -116,34 +157,35 @@ describe('6-head export', () => {
     expect(s.filament_is_mixed[5]).toBe('1');
   }, 60000);
 
-  it('supports go to slot 6 when the model has supports', async () => {
+  it('the export leaves the support keys as the template has them, also with supports in the source', async () => {
     const model = await cube();
     (model.raw as RawModel).zip.file(
       'Metadata/project_settings.config',
-      JSON.stringify({ enable_support: '1' }),
+      JSON.stringify({ enable_support: '1', support_filament: '3' }),
     );
-    const out = await exportP3C(model, assign(model.usedExtruders), {
-      printer: P3C_6HEAD_PROFILE,
-    });
-    const s = await settingsOf(out);
-    expect(s.enable_support).toBe('1');
-    expect(s.support_filament).toBe('6');
-    expect(s.support_interface_filament).toBe('6');
-    if (hasPython()) expect(check3mf(out)).toContain('OK');
-    // slot 6 as a colour filament: supports stay on the default
-    const s2 = await settingsOf(
+    const KEYS = [
+      'enable_support',
+      'support_filament',
+      'support_interface_filament',
+    ];
+    const base = await settingsOf(
       await exportP3C(model, assign(model.usedExtruders), {
-        printer: P3C_6HEAD_COLOUR_PROFILE,
+        printer: P3C_PROFILE,
       }),
     );
-    expect(s2.support_filament).toBe('0');
+    for (const printer of [SIX, SIX_COLOUR]) {
+      const s = await settingsOf(
+        await exportP3C(model, assign(model.usedExtruders), { printer }),
+      );
+      for (const k of KEYS) expect(s[k], k).toEqual(base[k]);
+    }
   }, 60000);
 
   it('check_3mf rejects a head count that disagrees between the nozzle arrays', async () => {
     if (!hasPython()) return;
     const model = await cube();
     const out = await exportP3C(model, assign(model.usedExtruders), {
-      printer: P3C_6HEAD_PROFILE,
+      printer: SIX,
     });
     const zip = await JSZip.loadAsync(out);
     const s = JSON.parse(
@@ -156,15 +198,42 @@ describe('6-head export', () => {
   }, 60000);
 });
 
-describe('6-head profile in the setup', () => {
+describe('P3C heads in the setup', () => {
   it('stays selected with a 5-colour set and keeps its slot roles', async () => {
     const Sets = await import('../sets');
-    await Sets.selectPrinter(P3C_6HEAD_PROFILE.id);
+    await Sets.setP3cHeads(6, {
+      roles: ['colour', 'colour', 'colour', 'colour', 'colour', 'other'],
+    });
     await Sets.followFilamentCount();
     expect(Sets.activePrinter().physicalSlots).toBe(6);
-    expect(Sets.activePrinter().supportSlot).toBe(6);
+    expect(colourSlotCount(Sets.activePrinter())).toBe(5);
     expect(Sets.setupProblems()).toEqual([]);
-    await Sets.selectPrinter(P3C_PROFILE.id);
+    await Sets.setP3cHeads(5);
     expect(Sets.activePrinter().physicalSlots).toBe(5);
   });
+});
+
+describe('slot not for colour in the middle', () => {
+  it('set filaments skip it: filament 2 prints in slot 3, slot 2 stays a physical head', async () => {
+    const model = await cube();
+    const printer = p3cHeadsProfile(3, {
+      roles: ['colour', 'other', 'colour'],
+    });
+    const as: ColorAssignment[] = model.usedExtruders.map((e) => ({
+      sourceExtruder: e,
+      recipe: { slots: [2], ratios: [1] },
+      previewHex: '#808080',
+    }));
+    const out = await exportP3C(model, as, { printer });
+    const s = await settingsOf(out);
+    expect(s.filament_colour).toHaveLength(3);
+    expect(s.extruder_nozzle_slot).toHaveLength(3);
+    const m = await (
+      await JSZip.loadAsync(out)
+    )
+      .file('3D/3dmodel.model')!
+      .async('string');
+    expect(m).toBeTruthy();
+    if (hasPython()) expect(check3mf(out)).toContain('OK');
+  }, 60000);
 });

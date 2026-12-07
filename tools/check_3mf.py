@@ -29,10 +29,9 @@ when a used mixed slot lists it as a component. The slicer shows every entry, so
 
 Print heads (Metadata/project_settings.config): the extruder_nozzle_slot, extruder_nozzle_diameter and
 extruder_nozzle_volume_type arrays and extruder_nozzle_count / extruder_nozzle_stats must all agree on one head count
-(5 or 6 for a P3C; a mismatch makes Studio show a custom "project inside preset" printer); the project must have at
+(any N from 1 to 32; a mismatch makes Studio show a custom "project inside preset" printer); the project must have at
 least that many filaments, every mixed filament must come after the physical heads and list only physical heads as
-components; support_filament / support_interface_filament must be 0 or a physical slot, and a slot named there is not
-reported as unused.
+components.
 
 Calibration and test prints (file name or object name contains calibration, test, coupon, leakage, wedge or swatch):
 ERROR on flush_into_infill = 1 or flush_into_objects = 1 in project_settings.config (purge of other colours would
@@ -223,13 +222,6 @@ def head_findings(z, names):
                     errs.append(
                         f"mixed filament {j + 1} uses component {c}, not a physical head"
                     )
-    for k in ("support_filament", "support_interface_filament"):
-        try:
-            v = int(ps.get(k, 0))
-        except (TypeError, ValueError):
-            continue
-        if not 0 <= v <= heads:
-            errs.append(f"{k} {v} is not a physical head (0..{heads})")
     return errs
 
 
@@ -273,11 +265,6 @@ def filament_warnings(z, names, models, main, meshes_of):
         for j in sorted(used):
             if 1 <= j <= n and j - 1 < len(mixed) and mixed[j - 1] == "1":
                 used |= {int(x) for x in comps[j - 1].split(",") if x.strip()}
-    for k in ("support_filament", "support_interface_filament"):
-        try:
-            used.add(int(ps.get(k, 0)))
-        except (TypeError, ValueError):
-            pass
     out = []
     for j in range(1, n + 1):
         if j not in used:

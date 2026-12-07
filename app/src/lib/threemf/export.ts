@@ -7,6 +7,9 @@ import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import { getRoles } from '../optimizer';
 import {
+  colourSlots,
+  MAX_PHYSICAL_SLOTS,
+  MAX_STUDIO_MIXED,
   P3C_ID,
   P3C_PROFILE,
   TEMPLATE_APPLICATION,
@@ -159,6 +162,8 @@ export function buildProjectSettings(
   plan: SlotPlan,
   set?: FilamentSet,
   legacy = false,
+  /** 1-based physical slot of the k-th set filament (default: slot k + 1); skips slots that are not for colour */
+  setSlots?: readonly number[],
 ): Settings {
   const T = tpl.settings;
   const n = (T.filament_colour as string[]).length;
@@ -171,7 +176,7 @@ export function buildProjectSettings(
   const tPhys = firstMixed > 0 ? firstMixed : n;
   // slots beyond the template's physical ones copy its last PHYSICAL entry, never a mixed one
   const extra = P > tPhys;
-  const mixedIdx = extra ? tPhys : Math.min(P, n - 1);
+  const mixedIdx = firstMixed > 0 ? tPhys : Math.min(P, n - 1);
   const tIdx = (i: number) =>
     i < P ? Math.min(i, extra ? tPhys - 1 : n - 1) : mixedIdx;
   const perFilament = (k: string, v: unknown[]) =>
@@ -248,7 +253,8 @@ export function buildProjectSettings(
 
   // physical slots show the set's colors
   if (set)
-    set.filaments.forEach((f, i) => {
+    set.filaments.forEach((f, k) => {
+      const i = (setSlots?.[k] ?? k + 1) - 1;
       if (i >= P) return;
       for (const key of ['filament_colour', 'filament_multi_colour'])
         if (Array.isArray(out[key]))
@@ -435,27 +441,6 @@ export function applyHeadCount(settings: Settings, heads: number): void {
     if (Array.isArray(settings[k])) settings[k] = [`Standard#${heads}`];
 }
 
-/** Whether the source project asks for supports (project setting, per-object setting or a support enforcer). */
-async function sourceWantsSupport(zip: JSZip): Promise<boolean> {
-  const ps = await zip
-    .file('Metadata/project_settings.config')
-    ?.async('string');
-  if (ps) {
-    try {
-      const v = (JSON.parse(ps) as Settings).enable_support;
-      if (v === '1' || v === 1 || v === true) return true;
-    } catch {
-      /* not JSON: no answer from here */
-    }
-  }
-  const ms = await zip.file('Metadata/model_settings.config')?.async('string');
-  return (
-    !!ms &&
-    (/key="enable_support" value="1"/.test(ms) ||
-      /key="volume_type" value="SupportEnforcer"/.test(ms))
-  );
-}
-
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
 async function writeProject(
   zip: JSZip,
@@ -471,15 +456,10 @@ async function writeProject(
     set,
     // bundled templates are P3C-shaped (29 filament slots), uploaded ones are read generically
     !!printer.builtin || !printer.template,
+    colourSlots(printer),
   );
   if (!printer.template && (printer.modelId ?? P3C_ID) === P3C_ID)
     applyHeadCount(settings, printer.physicalSlots);
-  // supports print in the support slot of the printer (slot 6 of the 6-head P3C)
-  if (printer.supportSlot && (await sourceWantsSupport(zip))) {
-    settings.enable_support = '1';
-    settings.support_filament = String(printer.supportSlot);
-    settings.support_interface_filament = String(printer.supportSlot);
-  }
   if (overrides) Object.assign(settings, overrides);
   zip.file(
     'Metadata/project_settings.config',
@@ -496,14 +476,29 @@ async function writeProject(
 export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const printer = ctx?.printer ?? getActivePrinter();
   const application = templateOf(printer).application;
-  const plan = planSlots(
-    assignments,
-    printer.physicalSlots,
-    model.usedExtruders,
-  );
+  if (printer.physicalSlots > MAX_PHYSICAL_SLOTS)
+    throw new Error(
+      `Bambu Studio takes at most ${MAX_PHYSICAL_SLOTS} physical filaments, the printer profile has ${printer.physicalSlots}.`,
+    );
+  // set filaments sit in the colour slots only: the k-th set filament prints in the k-th colour slot
+  const cols = colourSlots(printer);
+  const phys = (s: number) => cols[s - 1] ?? s;
+  const identity = cols.every((c, i) => c === i + 1);
+  const mapped = identity
+    ? assignments
+    : assignments.map((a) => ({
+        ...a,
+        recipe: { ...a.recipe, slots: a.recipe.slots.map(phys) },
+      }));
+  const plan = planSlots(mapped, printer.physicalSlots, model.usedExtruders);
+  if (plan.mixed.length > MAX_STUDIO_MIXED)
+    throw new Error(
+      `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}.`,
+    );
   // unmapped colors fall back to the white filament (else the first non-see-through filament)
-  const WHITE_SLOT =
-    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet());
+  const WHITE_SLOT = phys(
+    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet()),
+  );
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
   const gen = (z: JSZip) =>
     z.generateAsync({

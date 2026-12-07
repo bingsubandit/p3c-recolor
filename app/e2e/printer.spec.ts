@@ -134,21 +134,31 @@ test('credits popover carries the OpenPrintTag attribution', async ({ page }) =>
   );
 });
 
-test('the 6-head P3C reserves slot 6 for support unless it is marked as a colour filament', async ({ page }) => {
+test('P3C head count and per-slot "use for colours": any N', async ({ page }) => {
   await page.goto('/');
   const heads = page.getByLabel('Print heads');
-  await expect(heads).toHaveValue('five');
-  await heads.selectOption('bambu-p3c-6head');
-  await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
-  // five colours still fit; the sixth is the support slot
+  await expect(heads).toHaveValue('5');
+  await heads.fill('6');
+  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // slot 6 not for colour: five colours still fit, a sixth filament does not
+  await page.getByLabel('Slot 6 use for colours').click();
+  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
   await expect(page.getByTestId('filament-count')).toHaveText('5');
   await expect(
     page.getByRole('button', { name: 'More filaments' }),
   ).toBeDisabled();
-  await heads.selectOption('bambu-p3c-6head-colour');
+  await page.getByLabel('Slot 6 use for colours').click();
   await expect(
     page.getByRole('button', { name: 'More filaments' }),
   ).toBeEnabled();
-  await heads.selectOption('five');
+  await heads.fill('8');
+  await expect(page.getByLabel('Slot 8 use for colours')).toBeVisible();
+  await heads.fill('5');
   await expect(page.getByTestId('filament-count')).toHaveText('5');
 });

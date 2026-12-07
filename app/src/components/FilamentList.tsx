@@ -22,12 +22,11 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
   const model = printer.template
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
-  const max = model
-    ? Math.min(
-        maxFilaments(model),
-        printer.fixedSlots ? colourSlotCount(printer) : Infinity,
-      )
-    : printer.physicalSlots;
+  const max = printer.fixedSlots
+    ? colourSlotCount(printer)
+    : model
+      ? maxFilaments(model)
+      : printer.physicalSlots;
   const note = model && !printer.fixedSlots ? aboveShippedNote(model, n) : null;
 
   const fail = (e: unknown) => setMsg(String((e as Error).message ?? e));
