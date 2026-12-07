@@ -30,6 +30,32 @@ export const P = {
   off: 16,
 } as const;
 
+/**
+ * Robust likelihood of one observation (its 3 Lab residuals over sigma, norm s): residual and Jacobian rows are
+ * scaled by sqrt(w(s)), the iteratively reweighted least-squares form. 'huber': w = min(1, k / s). 'student':
+ * Student-t with nu degrees of freedom, w = nu / (nu + s^2) (1 at s = 0). 'none': plain least squares.
+ */
+export type RobustLoss =
+  | { kind: 'none' }
+  | { kind: 'huber'; k: number }
+  | { kind: 'student'; nu: number };
+
+/** The loss the fit uses. Default 'none' until Huber or Student-t is chosen on the design family (not yet done). */
+let loss: RobustLoss = { kind: 'none' };
+export const setRobustLoss = (l: RobustLoss): void => {
+  loss = l;
+};
+export const getRobustLoss = (): RobustLoss => loss;
+
+export const lossWeight = (l: RobustLoss, s: number): number =>
+  l.kind === 'huber'
+    ? s <= l.k
+      ? 1
+      : l.k / s
+    : l.kind === 'student'
+      ? l.nu / (l.nu + s * s)
+      : 1;
+
 export interface ObsInputs {
   raw: RGB;
   refRaw?: { k: RGB; w: RGB };
@@ -159,6 +185,12 @@ export function obsResidual(o: ObsInputs): ObsOut {
       for (const [i, v] of dvm[c])
         dr[k * NPRIM + i] -= (lm.J[k][c] * v) / o.sigma;
     }
+  }
+  const w = lossWeight(loss, Math.hypot(r[0], r[1], r[2]));
+  if (w < 1) {
+    const q = Math.sqrt(w);
+    for (let k = 0; k < 3; k++) r[k] *= q;
+    for (let i = 0; i < dr.length; i++) dr[i] *= q;
   }
   return { r, dr, labPred: lp.lab, labMeas: lm.lab };
 }
