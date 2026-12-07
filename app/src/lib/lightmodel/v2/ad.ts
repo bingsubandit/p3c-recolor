@@ -29,17 +29,7 @@
  * two halves averaged), rLayer in a face and rLoop in a top (ignored).
  */
 import { COSC } from '../mc';
-import type { RGB } from '../../color';
-import { buildKernelInput } from './predict';
-import type {
-  Backing,
-  KernelInput,
-  KernelStack,
-  ModelV2,
-  ObsGeometry,
-  RecipeRef,
-  ZCore,
-} from './types';
+import type { Backing, KernelInput, KernelStack, TailOp, ZCore } from './types';
 
 const SIN2 = 1 - COSC * COSC;
 
@@ -163,10 +153,9 @@ export function gaussLegendre01(n: number): {
       z -= dz;
       if (Math.abs(dz) < 1e-15) break;
     }
-    // z descends with i; store ascending in mu
-    const j = n - 1 - i;
-    x[j] = (1 - z) / 2;
-    w[j] = 1 / ((1 - z * z) * pp * pp);
+    // z descends with i, so mu = (1 - z) / 2 ascends
+    x[i] = (1 - z) / 2;
+    w[i] = 1 / ((1 - z * z) * pp * pp);
   }
   return { x, w };
 }
@@ -510,6 +499,7 @@ function planFor(
   backing: Backing,
   weight: number,
   notes: string[],
+  fromSolid = false,
 ): Plan {
   const geo = inp.geometry;
   const mats = inp.materials;
@@ -611,15 +601,21 @@ function planFor(
 
   // main region
   const mainScale = 1;
-  pushRegion(
-    piecesOf(inp.stack, geo.depth, mainScale),
-    top ? P : lw * sinT,
-    top ? rPlaneLay : rPlaneLoop,
-  );
+  if (!fromSolid)
+    pushRegion(
+      piecesOf(inp.stack, geo.depth, mainScale),
+      top ? P : lw * sinT,
+      top ? rPlaneLay : rPlaneLoop,
+    );
   const chain = compileChain(backing, rback);
   const farStack = inp.farStack ?? inp.stack;
+  let started = !fromSolid;
   for (const rg of chain.regions) {
     if (rg.len <= 0) continue;
+    if (!started) {
+      if (rg.type !== 'solid') continue;
+      started = true;
+    }
     if (rg.type === 'gap') {
       // medium -> gap: Fresnel reflection ri from the printed side only (kernel.ts, "medium -> free gap")
       elems.push({ kind: 'iface', rd: inp.ri, ru: 0 });
@@ -678,7 +674,11 @@ function plansOf(inp: KernelInput, notes: string[]): Plan[] {
   return [planFor(inp, geo.backing, 1, notes)];
 }
 
-function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
+function composePlan(
+  plan: Plan,
+  nd: Nodes,
+  init: number,
+): { R: Float64Array; T: Float64Array } {
   const N = nd.N;
   const n = nd.n;
   const Z = new Float64Array(N * N);
@@ -701,6 +701,13 @@ function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
         : ifaceLayer(N, el.rd, el.ru);
     comp = addOver(layer, comp, N, plan.trans);
   }
+  return comp;
+}
+
+function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
+  const N = nd.N;
+  const n = nd.n;
+  const comp = composePlan(plan, nd, init);
   // top surface: arrivals u = (I - ri R)^-1 R e_c; a fraction ri goes back down, the rest leaves
   const K = nd.K;
   const Rc = new Float64Array(N * K);
@@ -743,21 +750,76 @@ export function clearADCache(): void {
   layerCache.clear();
 }
 
-/** The AD prediction of one observation, per channel (what `predictObs` estimates, without noise). */
-export function adPredict(
-  m: ModelV2,
-  recipe: RecipeRef,
-  geom: ObsGeometry,
+/** First solid region of a chain and whether only solids (and the terminal) follow it. */
+function homogeneousTail(b: Backing): boolean {
+  const regions = compileChain(b, 1).regions;
+  const i = regions.findIndex((r) => r.type === 'solid');
+  return i >= 0 && regions.slice(i).every((r) => r.type === 'solid');
+}
+
+/** The material of the first solid region of a chain, or -1. */
+export function tailMaterial(b: Backing): number {
+  const regions = compileChain(b, 1).regions;
+  return regions.find((r) => r.type === 'solid')?.mat ?? -1;
+}
+
+/**
+ * Reflection operators of the homogeneous tails of an input's layouts (kernel `tail`), or undefined when it has none
+ * (a gap or far wall behind the first solid, a staircase, transmit mode). Windows give one per side.
+ */
+export function adTail(
+  inp: KernelInput,
   opts: ADOptions = {},
-): { value: RGB; exact: boolean; notes: string[] } {
-  const value: RGB = [0, 0, 0];
-  let exact = true;
-  const notes = new Set<string>();
-  for (let ch = 0; ch < 3; ch++) {
-    const r = adValue(buildKernelInput(m, recipe, geom, ch, 1, 0).input, opts);
-    value[ch] = r.value;
-    exact = exact && r.exact;
-    for (const n of r.notes) notes.add(n);
+): KernelInput['tail'] | undefined {
+  const geo = inp.geometry;
+  const top = geo.mode === 'top' || geo.theta <= 0;
+  if (geo.mode === 'transmit' || (!top && geo.theta < 89.999)) return undefined;
+  const n = opts.n ?? 16;
+  const nd = getNodes(n, 1, 0);
+  const one = (b: Backing): TailOp | undefined => {
+    if (!homogeneousTail(b)) return undefined;
+    const plan = planFor(inp, b, 1, [], true);
+    const comp = composePlan(plan, nd, opts.init ?? 0.01);
+    const N = nd.N;
+    const R = new Float64Array(n * n);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) R[i * n + j] = comp.R[i * N + j];
+    const edge = new Float64Array(n + 1);
+    const cq = new Float64Array(n);
+    let acc = 0;
+    let qa = 0;
+    for (let i = 0; i < n; i++) {
+      edge[i] = acc;
+      acc += nd.w[i];
+      qa += nd.w[i];
+      cq[i] = qa;
+    }
+    edge[n] = 1;
+    for (let i = 0; i < n; i++) cq[i] /= qa;
+    return {
+      n,
+      mu: nd.mu.slice(0, n),
+      w: nd.w.slice(0, n),
+      edge,
+      cq,
+      R,
+    };
+  };
+  const win = geo.window;
+  if (win && 'xEdge' in win) {
+    const a = one(win.left);
+    const b = one(win.right);
+    return a || b ? { a, b } : undefined;
   }
-  return { value, exact, notes: [...notes] };
+  if (isZCore(geo.backing)) {
+    if (top) {
+      const a = one(geo.backing.above);
+      return a ? { a } : undefined;
+    }
+    const a = one(geo.backing.below);
+    const b = one(geo.backing.above);
+    return a || b ? { a, b } : undefined;
+  }
+  const a = one(geo.backing);
+  return a ? { a } : undefined;
 }

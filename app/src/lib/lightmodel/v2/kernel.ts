@@ -377,6 +377,17 @@ export function runKernel(inp: KernelInput): KernelOutput {
   let steps = 0;
 
   const rng = new Rng(inp.seed);
+  // homogeneous tail operators (opt-in): the first solid region of a layout swallows the photon
+  const tailA = inp.tail?.a;
+  const tailB = inp.tail && 'b' in inp.tail ? inp.tail.b : tailA;
+  const tailOn =
+    !!(tailA || tailB) && !trans && (geo.theta >= 89.999 || topMode);
+  const firstSolid = (Lx: Layout): number => {
+    for (let q = 1; q < Lx.n; q++) if (Lx.type[q] === R_SOLID) return q;
+    return -1;
+  };
+  const tkA = tailOn ? firstSolid(layA) : -1;
+  const tkB = tailOn ? firstSolid(layB) : -1;
   // Anchored importance sampling (the fit): every random decision that depends on a fitted parameter (collision,
   // Fresnel, plane reflection) is drawn with the anchor's probability and the weight carries the likelihood ratio of
   // the true parameters against it, so a fixed-seed value is smooth in them. lr is the ratio part of the weight alone.
@@ -827,6 +838,72 @@ export function runKernel(inp: KernelInput): KernelOutput {
       }
       x = fx;
       z = fz;
+      if (
+        tailOn &&
+        k1 !== k &&
+        k1 >= 1 &&
+        L1.type[k1] === R_SOLID &&
+        k1 === (L1 === layA ? tkA : tkB)
+      ) {
+        const ud0 = topMode ? uz : ux;
+        const tp = L1 === layA ? tailA : tailB;
+        if (tp && ud0 > 0) {
+          // homogeneous tail: back to the plane, then weight by its reflection operator and draw a new direction
+          const t0 = (fd - L1.start[k1]) / ud0;
+          x -= ux * t0;
+          z -= uz * t0;
+          y -= uy * t0;
+          const nn = tp.n;
+          // 4-point Lagrange interpolation of the columns of R in the incident cosine
+          let j0 = 0;
+          while (j0 + 1 < nn && tp.mu[j0 + 1] < ud0) j0++;
+          j0 = Math.min(Math.max(j0 - 1, 0), Math.max(nn - 4, 0));
+          const jn = Math.min(4, nn);
+          let rtot = 0;
+          const lw: number[] = [];
+          for (let a = 0; a < jn; a++) {
+            let l = 1;
+            for (let b = 0; b < jn; b++)
+              if (b !== a)
+                l *= (ud0 - tp.mu[j0 + b]) / (tp.mu[j0 + a] - tp.mu[j0 + b]);
+            lw.push(l);
+          }
+          const colAt = (i: number) => {
+            let v = 0;
+            for (let a = 0; a < jn; a++) v += lw[a] * tp.R[i * nn + j0 + a];
+            return v;
+          };
+          for (let i = 0; i < nn; i++) rtot += Math.max(colAt(i), 0);
+          if (!(rtot > 0)) break;
+          const xi = rng.random();
+          let ii = 0;
+          while (ii < nn - 1 && xi >= tp.cq[ii]) ii++;
+          const qi = tp.w[ii];
+          const f = Math.max(colAt(ii), 0) / qi;
+          w *= f;
+          dwL *= f;
+          dwP *= f;
+          if (!(w > 0)) break;
+          const e0 = tp.edge[ii];
+          const e1 = tp.edge[ii + 1];
+          const mo = e0 + rng.random() * (e1 - e0);
+          const sn = Math.sqrt(Math.max(0, 1 - mo * mo));
+          const ph = TWO_PI * rng.random();
+          uy = sn * Math.sin(ph);
+          if (topMode) {
+            uz = -mo;
+            ux = sn * Math.cos(ph);
+            z = L1.start[k1] - EPS;
+          } else {
+            ux = -mo;
+            uz = sn * Math.cos(ph);
+            x = j1 * wst + L1.start[k1] - EPS;
+            // the core spreads light sideways over many layers: the photon returns at a uniform height in its layer
+            z = Math.floor(z / P) * P + P * rng.random();
+          }
+          continue;
+        }
+      }
       if (L1.type[k1] === R_FREE || cutB) continue;
       // Material at the flight end.
       let m: number;
