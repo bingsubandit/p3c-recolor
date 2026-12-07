@@ -16,7 +16,9 @@ it('make print V files', async () => {
   if (heads !== 5)
     setActivePrinter(
       p3cHeadsProfile(heads, {
-        roles: Array.from({ length: heads }, (_, i) => (i < 5 ? 'colour' : 'other')),
+        roles: Array.from({ length: heads }, (_, i) =>
+          i < 5 ? 'colour' : 'other',
+        ),
       }),
     );
   const plan = planForActiveBed();
