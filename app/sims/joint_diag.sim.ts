@@ -16,7 +16,7 @@ const OUT = process.env.SIM_OUT ?? 'sims-out';
 mkdirSync(OUT, { recursive: true });
 const log = (...a: unknown[]) => {
   const t = a.map((x) => (typeof x === 'string' ? x : String(x))).join(' ');
-  log(t);
+  console.log(t);
   appendFileSync(`${OUT}/joint_diag_${process.env.SEED ?? 623}.txt`, t + '\n');
 };
 const q = (v: number[], p: number) =>
@@ -58,6 +58,17 @@ it('diag', async () => {
     'worst z',
     pe.map((p) => `${p.key} e${p.err.toFixed(2)} z${p.z.toFixed(1)}`).join(' | '),
   );
+  const zq = (sdOf: Record<string, number>) => {
+    const out: string[] = [];
+    for (const cls of ['mut', 'alb', 'ri']) {
+      const zs = paramErrors({ ...res, posteriorSd: sdOf }, sc.truth)
+        .filter((p) => p.cls === cls)
+        .map((p) => Math.abs(p.z));
+      out.push(`${cls} q68 ${q(zs, 0.68).toFixed(2)}`);
+    }
+    return out.join(' ');
+  };
+  log('z full-MC', zq(res.posteriorSd), '| diag-MC', zq(res.joint?.sdDiagonalMc ?? {}));
   const opts = { windows: jw.windows, innerIter: 6 };
   const lay = jointLayout(
     sc.truth,

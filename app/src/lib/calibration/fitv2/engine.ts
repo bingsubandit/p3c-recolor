@@ -15,6 +15,7 @@ import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
 import {
   costVariance,
   crossNormal,
+  crossNormalTerms,
   invertSPD,
   lmGen,
   type LmEval,
@@ -617,10 +618,20 @@ function* fitGenOnce(
   const cov = fit.ev.rowVar
     ? sandwichAdd(
         Hinv,
-        crossNormal(a.J, b.J, a.r.length, n, eng.priorRows, fit.ev.rowVar),
+        fit.ev.mc
+          ? crossNormalTerms(a.J, b.J, n, fit.ev.mc)
+          : crossNormal(a.J, b.J, a.r.length, n, eng.priorRows, fit.ev.rowVar),
         n,
       )
     : Hinv;
+  const covDiag =
+    joint && fit.ev.mc && fit.ev.rowVar
+      ? sandwichAdd(
+          Hinv,
+          crossNormal(a.J, b.J, a.r.length, n, eng.priorRows, fit.ev.rowVar),
+          n,
+        )
+      : undefined;
   const posteriorSd: Record<string, number> = {};
   layout.defs.forEach((d, j) => {
     posteriorSd[d.key] =
@@ -658,6 +669,17 @@ function* fitGenOnce(
       ),
       eig: d.eig,
       nWindows: joint.windows.length,
+      ...(covDiag
+        ? {
+            sdDiagonalMc: Object.fromEntries(
+              layout.defs.map((d, j) => [
+                d.key,
+                Math.sqrt(Math.max(covDiag[j * n + j], 0)) *
+                  Math.abs(dNatural(d, fit.x[j])),
+              ]),
+            ),
+          }
+        : {}),
     };
   }
   void tauLog;

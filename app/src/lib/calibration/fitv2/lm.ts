@@ -9,11 +9,67 @@ export interface LmEval {
   /** Monte Carlo variance of each residual (optional); enables the noise stop (`noiseZ`). */
   rowVar?: Float64Array;
   /**
+   * The full Monte Carlo covariance of the residuals when predictions are shared between rows (see McTerms); the
+   * Laplace sandwich uses it in place of the diagonal `rowVar`.
+   */
+  mc?: McTerms;
+  /**
    * The cost 0.5 |r|^2 replaced by this value when the residuals are IRLS-scaled (a robust likelihood): r and J then give
    * the gradient and the Gauss-Newton matrix, and `cost` is the true robust objective that decides whether a step is
    * accepted.
    */
   cost?: number;
+}
+
+/**
+ * Monte Carlo error of the predictions as a sparse linear map: row i of the residuals moves by fac_t delta_g for every
+ * term t = (row_t, group_t, fac_t), the delta_g independent with variance var_g. Rows that share a prediction (the
+ * same window seen in several frames) share a group, so their errors are fully correlated: the covariance of the
+ * residuals is sum_g var_g f_g f_g' with f_g the column of fac_t over the terms of the group, not a diagonal.
+ */
+export interface McTerms {
+  row: Int32Array;
+  group: Int32Array;
+  fac: Float64Array;
+  var: Float64Array;
+}
+
+/**
+ * sum_g var_g (Ja' f_g)(Jb' f_g)', symmetrised: the scatter of the score J'r from the Monte Carlo error of the
+ * predictions, with the cross product of two independent Jacobians (as crossNormal) and the full (grouped)
+ * covariance. Rows in [skip0, skip1) (prior rows) carry no Monte Carlo error.
+ */
+export function crossNormalTerms(
+  Ja: Float64Array,
+  Jb: Float64Array,
+  n: number,
+  mc: McTerms,
+): Float64Array {
+  const G = mc.var.length;
+  const ga = new Float64Array(G * n);
+  const gb = new Float64Array(G * n);
+  for (let t = 0; t < mc.row.length; t++) {
+    const g = mc.group[t] * n;
+    const row = mc.row[t] * n;
+    const f = mc.fac[t];
+    for (let a = 0; a < n; a++) {
+      ga[g + a] += f * Ja[row + a];
+      gb[g + a] += f * Jb[row + a];
+    }
+  }
+  const A = new Float64Array(n * n);
+  for (let g = 0; g < G; g++) {
+    const v = mc.var[g];
+    if (v === 0) continue;
+    for (let a = 0; a < n; a++) {
+      const xa = v * ga[g * n + a];
+      const ya = v * gb[g * n + a];
+      if (xa === 0 && ya === 0) continue;
+      for (let b = 0; b < n; b++)
+        A[a * n + b] += 0.5 * (xa * gb[g * n + b] + ya * ga[g * n + b]);
+    }
+  }
+  return psdProject(A, n);
 }
 
 /** Variance of the cost 0.5 |r|^2 from the residuals' variances (delta method): sum r_i^2 var_i. */

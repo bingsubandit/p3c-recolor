@@ -154,5 +154,7 @@ export interface FitV2Result {
     /** Per photo: smallest and largest eigenvalue of the unregularised Gram of the nuisance columns (green channel). */
     eig: Record<string, { all: number[]; noSheen: number[] }>;
     nWindows: number;
+    /** The posterior sd with the diagonal Monte Carlo variance of the sandwich (the full covariance is the default). */
+    sdDiagonalMc?: Record<string, number>;
   };
 }

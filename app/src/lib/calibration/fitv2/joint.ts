@@ -20,6 +20,7 @@ import { deltaE00, linToLab } from '../../color';
 import { WHITE_LEVEL } from '../../filaments';
 import type { GeneralGrad, ObsGeometry } from '../../lightmodel/v2/types';
 import type { JointClass, JointWindow } from '../v3/types';
+import type { McTerms } from './lm';
 import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
 import type { Evaluated } from './engine';
 import { lossWeight, type RobustLoss } from './obsfn';
@@ -487,6 +488,10 @@ export class JointEngine {
     const r = new Float64Array(this.m);
     const J = new Float64Array(grad ? this.m * n : 0);
     const rowVar = grad ? new Float64Array(this.m) : undefined;
+    // the Monte Carlo error of a prediction (and channel) is one draw shared by every row that uses it
+    const mcRow: number[] = [];
+    const mcGroup: number[] = [];
+    const mcFac: number[] = [];
     const dE00: number[] = new Array(nW).fill(0);
     const dE76: number[] = new Array(nW).fill(0);
     let rho = 0;
@@ -528,6 +533,9 @@ export class JointEngine {
                 ? (1 - beta * w.dark[c]) ** 2
                 : 1;
             rowVar![3 * i + c] = fac * fac * f2 * res[pi].variance[c];
+            mcRow.push(3 * i + c);
+            mcGroup.push(3 * pi + c);
+            mcFac.push(fac * Math.sqrt(f2));
           }
         }
         rho += robustRho(this.loss, m2);
@@ -585,8 +593,12 @@ export class JointEngine {
           for (let c = 0; c < 3; c++) a += dRp[this.anchor][c * n + j];
           J[at * n + j] = a / 3 / 0.03;
         }
-        for (let c = 0; c < 3; c++)
+        for (let c = 0; c < 3; c++) {
           rowVar![at] += (1 / 3 / 0.03) ** 2 * res[this.anchor].variance[c];
+          mcRow.push(at);
+          mcGroup.push(3 * this.anchor + c);
+          mcFac.push(1 / 3 / 0.03);
+        }
       }
     }
     // the robust objective of the windows plus the squared ridge, prior and anchor rows
@@ -596,7 +608,19 @@ export class JointEngine {
       r,
       J,
       cost: 0.5 * (rho + other),
-      ...(rowVar ? { rowVar } : {}),
+      ...(rowVar
+        ? {
+            rowVar,
+            mc: {
+              row: Int32Array.from(mcRow),
+              group: Int32Array.from(mcGroup),
+              fac: Float64Array.from(mcFac),
+              var: Float64Array.from(
+                res.flatMap((r) => [0, 1, 2].map((c) => r.variance[c])),
+              ),
+            } satisfies McTerms,
+          }
+        : {}),
       values,
       dE00,
       dE76,
