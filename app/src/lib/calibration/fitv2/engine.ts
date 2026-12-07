@@ -15,6 +15,7 @@ import type { EvalItem, EvalItemResult, EvalRequest } from './evalcore';
 import {
   costVariance,
   crossNormal,
+  clusterMeat,
   crossNormalTerms,
   invertSPD,
   lmGen,
@@ -41,7 +42,12 @@ import {
 import type { FitProgress, FitV2Options, FitV2Result } from './types';
 
 /** H + H M H for symmetric n x n H and M. */
-function sandwichAdd(H: Float64Array, M: Float64Array, n: number) {
+function sandwichAdd(
+  H: Float64Array,
+  M: Float64Array,
+  n: number,
+  addH = true,
+) {
   const HM = new Float64Array(n * n);
   for (let i = 0; i < n; i++)
     for (let k = 0; k < n; k++) {
@@ -49,7 +55,7 @@ function sandwichAdd(H: Float64Array, M: Float64Array, n: number) {
       if (h === 0) continue;
       for (let j = 0; j < n; j++) HM[i * n + j] += h * M[k * n + j];
     }
-  const out = Float64Array.from(H);
+  const out = addH ? Float64Array.from(H) : new Float64Array(n * n);
   for (let i = 0; i < n; i++)
     for (let k = 0; k < n; k++) {
       const v = HM[i * n + k];
@@ -632,6 +638,21 @@ function* fitGenOnce(
           n,
         )
       : undefined;
+  // cluster-robust sandwich H^-1 B H^-1 (B the empirical scatter of the scores of the fit's own residuals, by
+  // prediction or by view), with the CR1 small-sample factor G / (G - 1) (N - 1) / (N - n)
+  const clusterCov = (cl: Int32Array) => {
+    const { B, G, rows } = clusterMeat(fit.J, fit.r, n, cl);
+    const f = (G / (G - 1)) * ((rows - 1) / Math.max(1, rows - n));
+    return sandwichAdd(Hinv, Float64Array.from(B, (v) => v * f), n, false);
+  };
+  const covCluster =
+    joint && (fit.ev as JointEvaluated).clusterPred
+      ? clusterCov((fit.ev as JointEvaluated).clusterPred)
+      : undefined;
+  const covView =
+    joint && (fit.ev as JointEvaluated).clusterView
+      ? clusterCov((fit.ev as JointEvaluated).clusterView)
+      : undefined;
   const posteriorSd: Record<string, number> = {};
   layout.defs.forEach((d, j) => {
     posteriorSd[d.key] =
@@ -657,6 +678,13 @@ function* fitGenOnce(
     ...nuisanceAt(layout, fit.x).record,
     ...(joint ? (a as JointEvaluated).diag.nuisance : {}),
   };
+  const sdOf = (cv: Float64Array) =>
+    Object.fromEntries(
+      layout.defs.map((d, j) => [
+        d.key,
+        Math.sqrt(Math.max(cv[j * n + j], 0)) * Math.abs(dNatural(d, fit.x[j])),
+      ]),
+    );
   let jointOut: FitV2Result['joint'];
   if (joint) {
     const ja = eng as JointEngine;
@@ -669,6 +697,12 @@ function* fitGenOnce(
       ),
       eig: d.eig,
       nWindows: joint.windows.length,
+      ...(covCluster && covView
+        ? {
+            sdCluster: sdOf(covCluster),
+            sdView: sdOf(covView),
+          }
+        : {}),
       ...(covDiag
         ? {
             sdDiagonalMc: Object.fromEntries(

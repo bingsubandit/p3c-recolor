@@ -60,6 +60,8 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
         workers: WORKERS,
       });
       const pe = paramErrors(res, sc.truth);
+      const alt = (sd?: Record<string, number>) =>
+        sd ? paramErrors(res, sc.truth, sd) : undefined;
       const ho = heldOut(res.model, sc.truth, HELD, 20000);
       const rec = {
         family: FAMILY,
@@ -71,6 +73,11 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
         converged: res.converged,
         cost: res.cost,
         params: pe,
+        paramsAlt: {
+          diagonalMc: alt(res.joint?.sdDiagonalMc),
+          cluster: alt(res.joint?.sdCluster),
+          view: alt(res.joint?.sdView),
+        },
         heldDE: ho,
         heldMedian: quantile(ho, 0.5),
         heldP90: quantile(ho, 0.9),

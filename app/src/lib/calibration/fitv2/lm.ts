@@ -72,6 +72,38 @@ export function crossNormalTerms(
   return psdProject(A, n);
 }
 
+/**
+ * The empirical (Huber-White, cluster-robust) meat sum_c s_c s_c' of the scores s_c = sum over the rows of cluster c
+ * of J_i r_i, rows with a negative cluster id (prior, ridge and anchor rows) excluded, and the number of clusters.
+ */
+export function clusterMeat(
+  J: Float64Array,
+  r: Float64Array,
+  n: number,
+  cluster: Int32Array,
+): { B: Float64Array; G: number; rows: number } {
+  const ids = new Map<number, number>();
+  for (const c of cluster) if (c >= 0 && !ids.has(c)) ids.set(c, ids.size);
+  const G = ids.size;
+  const S = new Float64Array(G * n);
+  let rows = 0;
+  for (let i = 0; i < cluster.length; i++) {
+    if (cluster[i] < 0) continue;
+    rows++;
+    const g = ids.get(cluster[i])! * n;
+    const ri = r[i];
+    for (let a = 0; a < n; a++) S[g + a] += J[i * n + a] * ri;
+  }
+  const B = new Float64Array(n * n);
+  for (let g = 0; g < G; g++)
+    for (let a = 0; a < n; a++) {
+      const sa = S[g * n + a];
+      if (sa === 0) continue;
+      for (let b = 0; b < n; b++) B[a * n + b] += sa * S[g * n + b];
+    }
+  return { B, G, rows };
+}
+
 /** Variance of the cost 0.5 |r|^2 from the residuals' variances (delta method): sum r_i^2 var_i. */
 export function costVariance(r: Float64Array, rowVar: Float64Array): number {
   let s = 0;

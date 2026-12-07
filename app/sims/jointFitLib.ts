@@ -230,9 +230,13 @@ export interface ParamError {
 }
 
 /** Recovery of the optics parameters against the truth model. */
-export function paramErrors(res: FitV2Result, truth: ModelV2): ParamError[] {
+export function paramErrors(
+  res: FitV2Result,
+  truth: ModelV2,
+  sdOverride?: Record<string, number>,
+): ParamError[] {
   const out: ParamError[] = [];
-  const sd = res.posteriorSd;
+  const sd = sdOverride ?? res.posteriorSd;
   for (const [key, est] of Object.entries(res.params ?? {})) {
     const [k, f, c] = key.split(':');
     let tv: number | undefined,

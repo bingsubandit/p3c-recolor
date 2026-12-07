@@ -44,11 +44,35 @@ for (const pipe of ['joint', 'sequential']) {
         `  ${cls}: n ${e.length} bias ${f(mean(e), 3)} sd ${f(sd(e), 3)} median|err| ${f(q(e.map(Math.abs), 0.5), 3)}`,
       );
   }
+  console.log(
+    '  q68 of |err|/sd by class: ' +
+      ['mut', 'alb', 'ri']
+        .map(
+          (c) =>
+            `${c} ${f(q(ps.filter((p) => p.cls === c).map((p) => Math.abs(p.z)).filter(Number.isFinite), 0.68))}`,
+        )
+        .join(', '),
+  );
   const z = ps.map((p) => Math.abs(p.z)).filter(Number.isFinite);
   console.log(
     `  Laplace coverage (all parameters, n ${z.length}): within 1 sd ${f(z.filter((v) => v <= 1).length / z.length)}, within 1.96 sd ${f(z.filter((v) => v <= 1.96).length / z.length)}, q68 ${f(q(z, 0.68))}, q95 ${f(q(z, 0.95))}`,
   );
   if (pipe === 'joint') {
+    for (const alt of ['diagonalMc', 'cluster', 'view']) {
+      const pa = rs.flatMap((r) => r.paramsAlt?.[alt] ?? []);
+      if (!pa.length) continue;
+      const q68 = (cls) =>
+        f(
+          q(
+            pa.filter((p) => p.cls === cls).map((p) => Math.abs(p.z)),
+            0.68,
+          ),
+        );
+      const za = pa.map((p) => Math.abs(p.z)).filter(Number.isFinite);
+      console.log(
+        `  [sd variant ${alt}] within 1 sd ${f(za.filter((v) => v <= 1).length / za.length)}, q68 mut ${q68('mut')} alb ${q68('alb')} ri ${q68('ri')}`,
+      );
+    }
     const taus = {};
     for (const r of rs)
       for (const [k, v] of Object.entries(r.tau ?? {}))

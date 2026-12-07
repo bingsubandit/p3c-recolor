@@ -142,6 +142,9 @@ export interface JointDiag {
 
 export interface JointEvaluated extends Evaluated {
   diag: JointDiag;
+  /** Cluster id of every residual row for the cluster-robust sandwich (-1: not a data row): by prediction, by view. */
+  clusterPred: Int32Array;
+  clusterView: Int32Array;
 }
 
 interface Pred {
@@ -492,6 +495,9 @@ export class JointEngine {
     const mcRow: number[] = [];
     const mcGroup: number[] = [];
     const mcFac: number[] = [];
+    const clusterPred = new Int32Array(this.m).fill(-1);
+    const clusterView = new Int32Array(this.m).fill(-1);
+    const viewIds = new Map<string, number>();
     const dE00: number[] = new Array(nW).fill(0);
     const dE76: number[] = new Array(nW).fill(0);
     let rho = 0;
@@ -506,6 +512,12 @@ export class JointEngine {
       g.idx.forEach((i, k) => {
         const w = this.win[i];
         const sw = Math.sqrt(wt[i]);
+        const view = w.photoKey.replace(/\.\d+$/, '');
+        if (!viewIds.has(view)) viewIds.set(view, viewIds.size);
+        for (let c = 0; c < 3; c++) {
+          clusterPred[3 * i + c] = this.predOf[i];
+          clusterView[3 * i + c] = viewIds.get(view)!;
+        }
         for (let c = 0; c < 3; c++) {
           fieldAll[3 * i + c] = o.field[3 * k + c];
           addAll[3 * i + c] = o.add[3 * k + c];
@@ -621,6 +633,8 @@ export class JointEngine {
             } satisfies McTerms,
           }
         : {}),
+      clusterPred,
+      clusterView,
       values,
       dE00,
       dE76,
