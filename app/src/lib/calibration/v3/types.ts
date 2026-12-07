@@ -234,6 +234,8 @@ export interface WindowUncertainty {
   sigma: number;
   /** 'full': sigma <= 1.0; 'weighted': 1.0 to 2.5; 'excluded': above 2.5. */
   status: 'full' | 'weighted' | 'excluded';
+  /** Why a window is weighted or excluded: the largest component ("glare", "light field" ...). */
+  reason?: string;
 }
 
 export interface ObsReference {

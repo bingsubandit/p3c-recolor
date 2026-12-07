@@ -10,6 +10,7 @@ import { it } from 'vitest';
 import {
   FAMILY_DESIGN,
   FAMILY_HELDOUT,
+  FAMILY_VALIDATION,
   type LightFamily,
 } from '../src/lib/calibration/v3/synth';
 import {
@@ -32,6 +33,7 @@ export const FAMILY_STRESS: LightFamily = {
 const FAMILIES: Record<string, LightFamily> = {
   design: FAMILY_DESIGN,
   heldout: FAMILY_HELDOUT,
+  validation: FAMILY_VALIDATION,
   stress: FAMILY_STRESS,
 };
 
@@ -51,7 +53,10 @@ function ablated(base: LightFamily, group?: string): LightFamily {
   };
   const keys = group ? groups[group] : undefined;
   if (!keys) return base;
-  const out: Record<string, unknown> = { ...base, name: `${base.name}-no-${group}` };
+  const out: Record<string, unknown> = {
+    ...base,
+    name: `${base.name}-no-${group}`,
+  };
   for (const k of keys) out[k] = d[k];
   return out as unknown as LightFamily;
 }
@@ -66,6 +71,7 @@ it(
     const plan = scenePlan();
     const all: WindowRecord[] = [];
     const classes: string[] = [];
+    const birges: number[] = [];
     let inconclusive = 0,
       viewsN = 0;
     for (let s = s0; s < s0 + n; s++) {
@@ -73,6 +79,9 @@ it(
         piece: Number(process.env.PIECE ?? 0),
       });
       all.push(...r.windows);
+      for (const v of r.result.views) {
+        if (v.birge) birges.push(v.birge.factor);
+      }
       for (const v of r.result.views)
         for (const [c, cv] of Object.entries(v.classes)) {
           viewsN++;
@@ -100,12 +109,21 @@ it(
       byFeature,
       medianAbsErrKept: med(kept.map((w) => Math.abs(w.err))),
       medianAbsErrExcluded: med(excl.map((w) => Math.abs(w.err))),
+      birge: {
+        mean: birges.reduce((a, b) => a + b, 0) / Math.max(1, birges.length),
+        max: Math.max(...birges),
+        shareAbove105:
+          birges.filter((b) => b > 1.05).length / Math.max(1, birges.length),
+      },
       classVerdicts: { total: viewsN, inconclusive, which: classes },
     };
     const out = process.env.SIM_OUT ?? '.';
     mkdirSync(out, { recursive: true });
     writeFileSync(
-      join(out, `robust_coverage_${name}${process.env.ABLATE ?? ''}_${s0}.json`),
+      join(
+        out,
+        `robust_coverage_${name}${process.env.ABLATE ?? ''}_${s0}.json`,
+      ),
       JSON.stringify({ result, windows: all }),
     );
     console.log(JSON.stringify(result, null, 1));

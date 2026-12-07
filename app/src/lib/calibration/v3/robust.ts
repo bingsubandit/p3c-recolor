@@ -24,6 +24,8 @@ import {
   EXCLUDE_SIGMA,
   mergeEstimates,
   windowUncertainty,
+  verdictOf,
+  dominantReason,
   type ClassName,
   type ClassVerdict,
 } from './uncertainty';
@@ -62,6 +64,13 @@ export interface ViewReport {
   light?: V3;
   kExcluded: number[];
   /** Mean of the components over the windows (relative: stat, field, bleed, frames; white units: glare, K). */
+  /** Birge ratio of the view: chi-square of the visible reference residuals and frame scatter, and the factor on every sigma. */
+  birge?: {
+    chi2: number;
+    dof: number;
+    factor: number;
+    parts?: { w: number[]; k: number[] };
+  };
   components?: Record<
     'stat' | 'field' | 'bleed' | 'frames' | 'glare' | 'K',
     number
@@ -248,10 +257,41 @@ export function measureRobust(
       for (const [id, l] of lists) mergedW.set(id, mergeEstimates(l));
       const uncertainty: Record<string, WindowUncertainty> = {};
       const entries: { feature: FeatureKind; sigma: number }[] = [];
+      // Birge ratio: the references and the frames of this view agree with their statistical errors, or not
+      let chi2 = 0,
+        dof = 0;
+      // The white-pin and black-pin residuals are not part of it: their scatter is already the empirical sigma_field
+      // and sigma_K (leave-one-pin-out, robust spread), so a Birge factor on them would count it twice; only data that
+      // are independent of how the sigmas were made are used: the frames of the view against their statistical error.
+      for (const w of mergedW.values()) {
+        chi2 += w.frameChi2?.chi2 ?? 0;
+        dof += w.frameChi2?.dof ?? 0;
+      }
+      // never below 1: a consistent photo is not made more certain
+      const birge = dof >= 3 ? Math.sqrt(Math.max(1, chi2 / dof)) : 1;
+      const sum = (
+        f: (c: NonNullable<FrameAnalysis['field']['consistency']>) => number,
+      ) => ok.reduce((a, x) => a + (x.a ? f(x.a.field.consistency) : 0), 0);
+      report.birge = {
+        chi2,
+        dof,
+        factor: birge,
+        parts: {
+          w: [sum((c) => c.w[0]), sum((c) => c.w[1])],
+          k: [sum((c) => c.k[0]), sum((c) => c.k[1])],
+        },
+      };
       for (const [id, w] of mergedW) {
         // bare wedge tiles are references, not observations
         if (isWedge && id.endsWith(':0')) continue;
-        const u = windowUncertainty(w);
+        const u0 = windowUncertainty(w);
+        const sigma = u0.sigma * birge;
+        const status = verdictOf(sigma);
+        const u: WindowUncertainty = {
+          sigma,
+          status,
+          ...(status !== 'full' ? { reason: dominantReason(w) } : {}),
+        };
         uncertainty[id] = u;
         entries.push({ feature: w.feature, sigma: u.sigma });
         report.windows[u.status]++;

@@ -101,6 +101,31 @@ export function sigmaDE(
 }
 
 /** The errors of a window as the Monte Carlo takes them. */
+/** The component that contributes most to a window's sigma, in words (for the reason of an automatic exclusion). */
+export function dominantReason(w: WindowEstimate): string {
+  const e = errorsOf(w);
+  const parts: [string, Errors][] = [
+    ['glare', { stat: 0, mult: 0, add: e.add, K: 0 }],
+    [
+      'light field',
+      { stat: 0, mult: Math.hypot(w.sh.field, w.sh.bleed), add: 0, K: 0 },
+    ],
+    ['black level', { stat: 0, mult: 0, add: 0, K: e.K }],
+    ['noise or placement', { stat: e.stat, mult: 0, add: 0, K: 0 }],
+    ['frames disagree', { stat: 0, mult: w.sh.frames, add: 0, K: 0 }],
+  ];
+  let best = parts[0][0],
+    bs = -1;
+  for (const [name, er] of parts) {
+    const s = sigmaDE(w.v, w.rho, er, w.id + name, 200);
+    if (s > bs) {
+      bs = s;
+      best = name;
+    }
+  }
+  return best;
+}
+
 export const errorsOf = (w: WindowEstimate): Errors => ({
   stat: w.ind.stat,
   mult: Math.hypot(w.sh.field, w.sh.bleed, w.sh.frames),
@@ -276,8 +301,14 @@ export function mergeEstimates(fs: WindowEstimate[]): WindowEstimate {
   const avg = (get: (f: WindowEstimate) => number) =>
     use.reduce((s, f) => s + get(f), 0) / n;
   const scale = [0, 1, 2].map((c) => med(fs.map((f) => f.scale[c]))) as RGB;
+  const expectedSd = Math.max(1e-6, mean3(v) * meanStat);
+  const frameChi2 = {
+    chi2: lums.reduce((s, x) => s + (x - mu) ** 2, 0) / expectedSd ** 2,
+    dof: n - 1,
+  };
   return {
     ...base,
+    frameChi2,
     v,
     scale,
     rho: [0, 1, 2].map((c) => avg((f) => f.rho[c])) as RGB,

@@ -497,6 +497,31 @@ export const FAMILY_HELDOUT: LightFamily = {
   noise: 0.007,
 };
 
+/**
+ * The validation family, defined before its first run (Dec 7): ranges that differ from both the design and the first
+ * held-out family (a lower and wider light, hot spots from 5 to 60 mm, a narrower PSF with a heavier veil, stronger
+ * bleed, a different glare mix). Scored once on seeds 601 to 700; no constant of the pipeline may be tuned on it.
+ */
+export const FAMILY_VALIDATION: LightFamily = {
+  name: 'validation',
+  elevation: [20, 85],
+  azimuth: [-85, 85],
+  ambient: [0.05, 0.45],
+  lin: 0.2,
+  quad: 0.14,
+  zGrad: 0.03,
+  hotAmp: 0.15,
+  hotWidth: [5, 60],
+  glareAmp: 0.035,
+  glareEvent: 0.15,
+  psf: [1.5, 2.2],
+  veil: 0.045,
+  vignette: 0.06,
+  bleed: [0.05, 0.2],
+  jitter: 1.5,
+  noise: 0.005,
+};
+
 /** Small deterministic generator for scenes (mulberry32 on a number). */
 export function rng(seed: number): () => number {
   let a = seed >>> 0;

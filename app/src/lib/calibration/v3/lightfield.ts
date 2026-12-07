@@ -8,6 +8,8 @@ import { cameraCentre } from './camera';
 import {
   chooseField,
   fitOrder,
+  looResiduals,
+  nParams,
   shapeAt,
   type FieldChoice,
   type FieldObs,
@@ -113,6 +115,8 @@ export interface WindowEstimate {
   };
   /** Geometric mirror factor in [0, 1] (1 = at the mirror direction). */
   mirror: number;
+  /** Frame-to-frame scatter of this window as a chi-square over its statistical error (set by the merge). */
+  frameChi2?: { chi2: number; dof: number };
   n: number;
   clipFrac: number;
   crushFrac: number;
@@ -138,6 +142,12 @@ export interface FrameField {
   light?: V3;
   /** Windows read for the K level that were excluded as glared. */
   kExcluded: number[];
+  /**
+   * Reference residuals the pipeline can see, as a chi-square over their expected statistical noise: the white
+   * pins against the field (leave-one-pin-out) and the black pins against their level. chi2 / dof above 1 means
+   * the references disagree more than the model says (Birge ratio, robust.ts).
+   */
+  consistency: { chi2: number; dof: number; k: number[]; w: number[] };
   /** Samples for pooling the bleed coefficient over photos: centred neighbour darkness and minus the centred residual. */
   bleedSamples: { dark: number; resid: number; sigma: number }[];
 }
@@ -436,6 +446,8 @@ export function analyseFrame(
   const black: FrameField['black'] = {};
   const sigmaK: FrameField['sigmaK'] = {};
   const kExcluded: number[] = [];
+  let kChi2 = 0,
+    kDof = 0;
   for (const family of featureList) white[family] = whiteOf(family);
   for (const family of featureList) {
     const W = whiteOf(family);
@@ -488,6 +500,21 @@ export function analyseFrame(
       scale = Math.max(scale, h.scale);
     }
     black[family] = rho;
+    {
+      // black pins against their level, over the expected statistical noise of each pin
+      const pinsUsed = use.filter((u) => u.p.reading);
+      if (pinsUsed.length >= 2) {
+        for (const u of pinsUsed) {
+          const r = u.p.reading;
+          const sg = Math.max(
+            0.0008,
+            (2.2 * r.spread * mean3(u.r)) / Math.sqrt(Math.max(1, r.n / 6)),
+          );
+          kChi2 += ((mean3(u.r) - mean3(rho)) / sg) ** 2;
+        }
+        kDof += pinsUsed.length - 1;
+      }
+    }
     const nEff = use.reduce((s, u) => s + u.w, 0);
     // all pins glared: the K level is only an upper bound; its sigma is the level itself
     const allBad = clean.length < 2;
@@ -502,6 +529,38 @@ export function analyseFrame(
   const sigmaW = fit.sigmaRef;
   const nWp = fit.nPins;
   const bleedSigma = bleedPrior.sd * meanDark;
+  const consistency = (() => {
+    let chi2 = kChi2,
+      dof = kDof;
+    let wChi = 0,
+      wDof = 0;
+    const g = new Set(wpins.map((w) => w.group)).size === 2 ? 2 : 1;
+    const obsW: FieldObs[] = wpins.map((w) => ({
+      y: Math.log(mean3(corrected(w, beta))),
+      u: w.u,
+      z: w.z,
+      group: g === 2 ? w.group : 0,
+      pin: w.k,
+      wall: w.wall,
+    }));
+    const res = nWp >= 4 ? looResiduals(obsW, fit.fit.order, g) : undefined;
+    if (res) {
+      const lev = Math.min(2, nParams(fit.fit.order, g) / Math.max(1, nWp));
+      res.forEach((r, i) => {
+        const rd = wpins[i].reading;
+        const nz = Math.max(
+          0.004,
+          (2.2 * rd.spread) /
+            Math.sqrt(Math.max(1, (rd.central?.n ?? rd.n) / 6)),
+        );
+        chi2 += r ** 2 / (nz ** 2 * (1 + lev));
+        wChi += r ** 2 / (nz ** 2 * (1 + lev));
+      });
+      dof += res.length;
+      wDof = res.length;
+    }
+    return { chi2, dof, k: [kChi2, kDof], w: [wChi, wDof] };
+  })();
   const common = {
     white: Math.sqrt(
       fit.fit.resScale ** 2 / Math.max(1, nWp) + bleedSigma ** 2,
@@ -660,6 +719,7 @@ export function analyseFrame(
       common,
       light,
       kExcluded: [...new Set(kExcluded)],
+      consistency,
       bleedSamples: bleedSamples(),
     },
     windows,

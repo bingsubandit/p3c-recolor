@@ -170,6 +170,26 @@ export interface FieldChoice {
   nPins: number;
 }
 
+/** Leave-one-pin-out residual of every window (in the order of `obs`), or undefined. */
+export function looResiduals(
+  obs: FieldObs[],
+  order: FieldOrder,
+  groups: number,
+): number[] | undefined {
+  const out = new Array<number>(obs.length).fill(0);
+  for (const pin of new Set(obs.map((o) => o.pin))) {
+    const train = obs.filter((o) => o.pin !== pin);
+    if (new Set(train.map((o) => o.group)).size < groups) return undefined;
+    const f = fitOrder(train, order, groups);
+    if (!f) return undefined;
+    obs.forEach((o, i) => {
+      if (o.pin === pin)
+        out[i] = o.y - (f.scale[o.group] + shapeAt(f, o.u, o.z, o.wall));
+    });
+  }
+  return out;
+}
+
 /** Leave-one-pin-out RMS (relative, over all windows of the left-out pins) of an order, or undefined. */
 function looRms(
   obs: FieldObs[],
