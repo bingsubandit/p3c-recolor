@@ -7,6 +7,10 @@ import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import { getRoles } from '../optimizer';
 import {
+  colourSlots,
+  MAX_PHYSICAL_SLOTS,
+  MAX_STUDIO_MIXED,
+  P3C_ID,
   P3C_PROFILE,
   TEMPLATE_APPLICATION,
   getActiveFilamentSet,
@@ -158,6 +162,8 @@ export function buildProjectSettings(
   plan: SlotPlan,
   set?: FilamentSet,
   legacy = false,
+  /** 1-based physical slot of the k-th set filament (default: slot k + 1); skips slots that are not for colour */
+  setSlots?: readonly number[],
 ): Settings {
   const T = tpl.settings;
   const n = (T.filament_colour as string[]).length;
@@ -170,7 +176,7 @@ export function buildProjectSettings(
   const tPhys = firstMixed > 0 ? firstMixed : n;
   // slots beyond the template's physical ones copy its last PHYSICAL entry, never a mixed one
   const extra = P > tPhys;
-  const mixedIdx = extra ? tPhys : Math.min(P, n - 1);
+  const mixedIdx = firstMixed > 0 ? tPhys : Math.min(P, n - 1);
   const tIdx = (i: number) =>
     i < P ? Math.min(i, extra ? tPhys - 1 : n - 1) : mixedIdx;
   const perFilament = (k: string, v: unknown[]) =>
@@ -247,7 +253,8 @@ export function buildProjectSettings(
 
   // physical slots show the set's colors
   if (set)
-    set.filaments.forEach((f, i) => {
+    set.filaments.forEach((f, k) => {
+      const i = (setSlots?.[k] ?? k + 1) - 1;
       if (i >= P) return;
       for (const key of ['filament_colour', 'filament_multi_colour'])
         if (Array.isArray(out[key]))
@@ -404,14 +411,44 @@ export function markSeeThroughParts(
   return { text, marked };
 }
 
+/**
+ * Print-head keys of a P3C-shaped template resized to `heads` heads (Maia's 6-head P3C project differs from
+ * the 5-head one only here, plus the per-filament arrays): without them Studio shows a custom printer.
+ */
+export function applyHeadCount(settings: Settings, heads: number): void {
+  const slot = settings.extruder_nozzle_slot;
+  if (!Array.isArray(slot) || slot.length === heads) return;
+  const rep = <T>(a: unknown, fallback: T): T[] =>
+    Array.from({ length: heads }, (_, i) =>
+      Array.isArray(a) && a.length
+        ? (a[Math.min(i, a.length - 1)] as T)
+        : fallback,
+    );
+  settings.extruder_nozzle_slot = Array.from({ length: heads }, (_, i) =>
+    String(i),
+  );
+  settings.extruder_nozzle_diameter = rep(
+    settings.extruder_nozzle_diameter,
+    '0.4',
+  );
+  settings.extruder_nozzle_volume_type = rep(
+    settings.extruder_nozzle_volume_type,
+    'Standard',
+  );
+  if (settings.extruder_nozzle_count !== undefined)
+    settings.extruder_nozzle_count = [String(heads)];
+  for (const k of ['extruder_nozzle_stats', 'extruder_nozzle_stats_new'])
+    if (Array.isArray(settings[k])) settings[k] = [`Standard#${heads}`];
+}
+
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
-function writeProject(
+async function writeProject(
   zip: JSZip,
   plan: SlotPlan,
   printer: PrinterProfile,
   set?: FilamentSet,
   overrides?: ExportContext['projectOverrides'],
-): void {
+): Promise<void> {
   const tpl = templateOf(printer);
   const settings = buildProjectSettings(
     tpl,
@@ -419,7 +456,10 @@ function writeProject(
     set,
     // bundled templates are P3C-shaped (29 filament slots), uploaded ones are read generically
     !!printer.builtin || !printer.template,
+    colourSlots(printer),
   );
+  if (!printer.template && (printer.modelId ?? P3C_ID) === P3C_ID)
+    applyHeadCount(settings, printer.physicalSlots);
   if (overrides) Object.assign(settings, overrides);
   zip.file(
     'Metadata/project_settings.config',
@@ -436,14 +476,29 @@ function writeProject(
 export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const printer = ctx?.printer ?? getActivePrinter();
   const application = templateOf(printer).application;
-  const plan = planSlots(
-    assignments,
-    printer.physicalSlots,
-    model.usedExtruders,
-  );
+  if (printer.physicalSlots > MAX_PHYSICAL_SLOTS)
+    throw new Error(
+      `Bambu Studio takes at most ${MAX_PHYSICAL_SLOTS} physical filaments, the printer profile has ${printer.physicalSlots}.`,
+    );
+  // set filaments sit in the colour slots only: the k-th set filament prints in the k-th colour slot
+  const cols = colourSlots(printer);
+  const phys = (s: number) => cols[s - 1] ?? s;
+  const identity = cols.every((c, i) => c === i + 1);
+  const mapped = identity
+    ? assignments
+    : assignments.map((a) => ({
+        ...a,
+        recipe: { ...a.recipe, slots: a.recipe.slots.map(phys) },
+      }));
+  const plan = planSlots(mapped, printer.physicalSlots, model.usedExtruders);
+  if (plan.mixed.length > MAX_STUDIO_MIXED)
+    throw new Error(
+      `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}.`,
+    );
   // unmapped colors fall back to the white filament (else the first non-see-through filament)
-  const WHITE_SLOT =
-    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet());
+  const WHITE_SLOT = phys(
+    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet()),
+  );
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
   const gen = (z: JSZip) =>
     z.generateAsync({
@@ -458,7 +513,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       (s) => slotOf(s) || WHITE_SLOT,
       application,
     );
-    writeProject(
+    await writeProject(
       zip,
       plan,
       printer,
@@ -477,7 +532,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     else zip.file(name, await f.async('uint8array'), { date: f.date });
 
   // 1. project settings + template identity files
-  writeProject(
+  await writeProject(
     zip,
     plan,
     printer,
