@@ -75,6 +75,8 @@ export const GLARE = {
   mirrorDeg: 20,
   mirrorGain: 3,
   mirrorFloor: 0.006,
+  /** Share of the photo's median glare excess that every window carries at least. */
+  photoFloor: 1,
 } as const;
 
 /** Statistical sigma floors. */
@@ -528,6 +530,26 @@ export function analyseFrame(
   const cam = cameraCentre(m.camera as CameraModel);
 
   // ---- unit windows ----------------------------------------------------------------------------------------
+  // One lamp lights the whole piece: the typical glare excess over every window of the photo (in white units) is a
+  // floor for each window, because a stripe that the window's own statistics miss is as likely as not elsewhere.
+  const excessOf = (r: RawReading, family: FeatureKind, id: string): number => {
+    const f = fById.get(id);
+    const W = white[family];
+    if (!f || !W || !r.glare) return 0;
+    const cc = centreOf(f);
+    return r.glare.excess / (mean3(W) * fieldAt(family, cc[0], cc[2]));
+  };
+  const photoExcess = (() => {
+    const xs: number[] = [];
+    for (const feature of UNIT_FEATURES[photo])
+      for (const i of pc.units) {
+        const id = `${photo}:${feature}:${i}`;
+        const r = byId.get(id);
+        if (r?.n) xs.push(excessOf(r, PIN_OF[feature]!, id));
+      }
+    xs.sort((a, b) => a - b);
+    return xs.length ? xs[xs.length >> 1] : 0;
+  })();
   const windows: WindowEstimate[] = [];
   const dark = meanDark;
   for (const feature of UNIT_FEATURES[photo]) {
@@ -557,7 +579,10 @@ export function analyseFrame(
       const g = r.glare;
       const mirror = mirrorFactor(feature, cc, cam, light);
       const kappa = f.stat === 'p30' ? GLARE.kappaP30 : GLARE.kappaMedian;
-      const exW = g ? g.excess / (mean3(W) * sh) : 0;
+      const exW = Math.max(
+        g ? g.excess / (mean3(W) * sh) : 0,
+        GLARE.photoFloor * photoExcess,
+      );
       const gain =
         1 +
         GLARE.stripeGain * (g?.stripe ?? 0) +
