@@ -1,0 +1,25 @@
+T:roofT:0 seed 81 ch 0 cell 0.047817 MC 0.047784 +-0.000043 err 0.069% (z 0.8) value ok | grad err 0.31% (sd 0.28%) ok | factor 0.00 | cell 669 ms
+T:roofT:0 seed 81 ch 1 cell 0.412509 MC 0.412853 +-0.000138 err -0.083% (z -2.5) value ok | grad err 0.28% (sd 0.15%) ok | factor 0.08 | cell 545 ms
+T:roofT:0 seed 81 ch 2 cell 0.600818 MC 0.602772 +-0.000163 err -0.324% (z -12.0) value MISS | grad err 0.62% (sd 0.56%) ok | factor 1.35 | cell 582 ms
+T:roofT:0 seed 82 ch 0 cell 0.037291 MC 0.037358 +-0.000035 err -0.181% (z -1.9) value ok | grad err 0.19% (sd 0.15%) ok | factor 0.00 | cell 410 ms
+T:roofT:0 seed 82 ch 1 cell 0.189278 MC 0.189823 +-0.000097 err -0.287% (z -5.6) value ok | grad err 0.44% (sd 0.12%) ok | factor 0.93 | cell 528 ms
+T:roofT:0 seed 82 ch 2 cell 0.583415 MC 0.581122 +-0.000169 err 0.395% (z 13.6) value MISS | grad err 0.49% (sd 0.27%) ok | factor 1.68 | cell 492 ms
+T:roofT:0 seed 83 ch 0 cell 0.034983 MC 0.034858 +-0.000035 err 0.357% (z 3.6) value ok | grad err 0.40% (sd 0.33%) ok | factor 0.78 | cell 426 ms
+T:roofT:0 seed 83 ch 1 cell 0.276428 MC 0.274494 +-0.000117 err 0.705% (z 16.6) value MISS | grad err 0.63% (sd 0.11%) ok | factor 3.10 | cell 523 ms
+T:roofT:0 seed 83 ch 2 cell 0.612341 MC 0.609857 +-0.000162 err 0.407% (z 15.3) value MISS | grad err 1.96% (sd 1.02%) ok | factor 1.77 | cell 435 ms
+T:roofT:0 seed 84 ch 0 cell 0.033416 MC 0.033343 +-0.000038 err 0.217% (z 1.9) value ok | grad err 0.62% (sd 0.35%) ok | factor 0.00 | cell 455 ms
+T:roofT:0 seed 84 ch 1 cell 0.246675 MC 0.246181 +-0.000109 err 0.201% (z 4.5) value ok | grad err 0.25% (sd 0.06%) ok | factor 0.56 | cell 440 ms
+T:roofT:0 seed 84 ch 2 cell 0.574029 MC 0.572795 +-0.000173 err 0.215% (z 7.1) value ok | grad err 0.90% (sd 0.45%) ok | factor 0.78 | cell 506 ms
+T:roofT:0 seed 85 ch 0 cell 0.074533 MC 0.074404 +-0.000058 err 0.172% (z 2.2) value ok | grad err 0.21% (sd 0.32%) ok | factor 0.08 | cell 427 ms
+T:roofT:0 seed 85 ch 1 cell 0.358941 MC 0.356114 +-0.000133 err 0.794% (z 21.2) value MISS | grad err 0.83% (sd 0.16%) ok | factor 3.59 | cell 564 ms
+T:roofT:0 seed 85 ch 2 cell 0.595981 MC 0.593414 +-0.000158 err 0.433% (z 16.2) value MISS | grad err 1.77% (sd 1.05%) ok | factor 1.90 | cell 454 ms
+T:roofT:0 seed 86 ch 0 cell 0.080988 MC 0.081296 +-0.000059 err -0.379% (z -5.2) value MISS | grad err 0.34% (sd 0.08%) ok | factor 1.17 | cell 412 ms
+T:roofT:0 seed 86 ch 1 cell 0.300765 MC 0.300319 +-0.000118 err 0.148% (z 3.8) value ok | grad err 0.44% (sd 0.16%) ok | factor 0.35 | cell 451 ms
+T:roofT:0 seed 86 ch 2 cell 0.595735 MC 0.596723 +-0.000163 err -0.166% (z -6.1) value ok | grad err 0.76% (sd 0.48%) ok | factor 0.55 | cell 476 ms
+T:roofT:0 seed 87 ch 0 cell 0.048232 MC 0.048247 +-0.000043 err -0.031% (z -0.4) value ok | grad err 0.25% (sd 0.34%) ok | factor 0.00 | cell 395 ms
+T:roofT:0 seed 87 ch 1 cell 0.229755 MC 0.228798 +-0.000105 err 0.418% (z 9.1) value MISS | grad err 0.36% (sd 0.08%) ok | factor 1.63 | cell 475 ms
+T:roofT:0 seed 87 ch 2 cell 0.550698 MC 0.553391 +-0.000163 err -0.487% (z -16.5) value MISS | grad err 1.23% (sd 0.25%) ok | factor 2.14 | cell 473 ms
+T:roofT:0 seed 88 ch 0 cell 0.049981 MC 0.049796 +-0.000045 err 0.372% (z 4.1) value ok | grad err 0.47% (sd 0.27%) ok | factor 0.96 | cell 441 ms
+T:roofT:0 seed 88 ch 1 cell 0.236250 MC 0.234963 +-0.000106 err 0.548% (z 12.1) value MISS | grad err 0.50% (sd 0.12%) ok | factor 2.29 | cell 435 ms
+T:roofT:0 seed 88 ch 2 cell 0.592644 MC 0.596947 +-0.000165 err -0.721% (z -26.0) value MISS | grad err 0.82% (sd 0.52%) ok | factor 3.33 | cell 508 ms
+G2 T:roofT:0 {"class":"T:roofT:0","photons":2000000,"kernelCommit":"aff4e5c","verdict":"FAIL (miss > 2x)","missFactorMax":3.594343171569089,"maxRelErrPct":0.7938180183847245,"maxGradErrPct":1.9588015078629326,"msCellMedian":472.6446059998125,"msCellMax":669.1459279999981}

@@ -39,44 +39,6 @@ const TAIL_ON: u32 = 1 << 15;
 const CV: u32 = 1 << 16;
 const SAME_LAYOUT: u32 = 1 << 17;
 
-#[cfg(host_math)]
-mod math {
-    // test build only: the host's own functions, for a bit-for-bit comparison with the TypeScript kernel
-    #[link(wasm_import_module = "math")]
-    extern "C" {
-        pub fn sin(x: f64) -> f64;
-        pub fn cos(x: f64) -> f64;
-        pub fn log(x: f64) -> f64;
-    }
-}
-#[inline(always)]
-fn sin(x: f64) -> f64 {
-    #[cfg(host_math)]
-    unsafe {
-        math::sin(x)
-    }
-    #[cfg(not(host_math))]
-    x.sin()
-}
-#[inline(always)]
-fn cos(x: f64) -> f64 {
-    #[cfg(host_math)]
-    unsafe {
-        math::cos(x)
-    }
-    #[cfg(not(host_math))]
-    x.cos()
-}
-#[inline(always)]
-fn log(x: f64) -> f64 {
-    #[cfg(host_math)]
-    unsafe {
-        math::log(x)
-    }
-    #[cfg(not(host_math))]
-    x.ln()
-}
-
 /// xoshiro128** seeded via splitmix32, as `Rng` in ../src/lib/lightmodel/mc.ts.
 struct Rng {
     s0: u32,
@@ -322,8 +284,8 @@ fn hg(ux: f64, uy: f64, uz: f64, gg: f64, rng: &mut Rng) -> (f64, f64, f64, f64)
     }
     let st = (1.0 - ct * ct).sqrt();
     let ph = TWO_PI * rng.random();
-    let cp = cos(ph);
-    let sp = sin(ph);
+    let cp = ph.cos();
+    let sp = ph.sin();
     if uz.abs() > 0.99999 {
         (st * cp, st * sp, ct * if uz > 0.0 { 1.0 } else { -1.0 }, ct)
     } else {
@@ -602,8 +564,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let wgt;
         let mut inside;
         if top_mode {
-            let ax = r0 * cos(ph0);
-            uy = r0 * sin(ph0);
+            let ax = r0 * ph0.cos();
+            uy = r0 * ph0.sin();
             ux = ax * cps + c0 * sps;
             uz = -ax * sps + c0 * cps;
             if uz <= 1e-6 {
@@ -615,8 +577,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             inside = true;
         } else {
             let an = c0;
-            let at = r0 * cos(ph0);
-            uy = r0 * sin(ph0);
+            let at = r0 * ph0.cos();
+            uy = r0 * ph0.sin();
             let bn = an * cps - at * sps;
             let bt = an * sps + at * cps;
             if bn <= 1e-6 {
@@ -733,7 +695,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 }
                 continue;
             }
-            let mut s = -log(1.0 - rng.random()) / mumax;
+            let mut s = -(1.0 - rng.random()).ln() / mumax;
             // Interface planes: stop the flight at the nearest boundary of any kind (see the header of kernel.ts): a layer
             // plane, a loop plane, the end of the current printed region, or the change of layout at the K|W split.
             let mut plane = 0; // 0 none, 1 layer plane, 2 loop plane, 3 region or layout boundary
@@ -1127,13 +1089,13 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     if top_mode {
                         fz = bd - EPS;
                         uz = -cc;
-                        ux = ss * cos(pp);
+                        ux = ss * pp.cos();
                     } else {
                         fx = j1 * wst + bd - EPS;
                         ux = -cc;
-                        uz = ss * cos(pp);
+                        uz = ss * pp.cos();
                     }
-                    uy = ss * sin(pp);
+                    uy = ss * pp.sin();
                     // The flight that crossed the plane is discarded and a fresh one starts from the plane (exact by
                     // memorylessness). Falling through would test a collision at the unfolded endpoint, which is only
                     // legitimate for a mirror fold, and add a spurious zero-length collision per return.
@@ -1216,14 +1178,14 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     let mo = e0 + rng.random() * (e1 - e0);
                     let sn = at_least_zero(1.0 - mo * mo).sqrt();
                     let ph = TWO_PI * rng.random();
-                    uy = sn * sin(ph);
+                    uy = sn * ph.sin();
                     if top_mode {
                         uz = -mo;
-                        ux = sn * cos(ph);
+                        ux = sn * ph.cos();
                         z = l1.start[k1] - EPS;
                     } else {
                         ux = -mo;
-                        uz = sn * cos(ph);
+                        uz = sn * ph.cos();
                         x = j1 * wst + l1.start[k1] - EPS;
                         // the photon returns at a uniform height in its layer
                         z = (z / p).floor() * p + p * rng.random();
