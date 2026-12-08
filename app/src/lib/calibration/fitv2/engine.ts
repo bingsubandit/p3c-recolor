@@ -517,7 +517,7 @@ function* fitGenOnce(
     });
 
   const deadline =
-    opts.hybrid?.budgetMs !== undefined
+    opts.hybrid && opts.hybrid.budgetMs !== undefined
       ? Date.now() + opts.hybrid.budgetMs
       : undefined;
   const lmOpts = {

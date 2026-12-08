@@ -9,7 +9,7 @@ import {
   CELL_FAST,
   cellFidelity,
 } from '../../lightmodel/v2/hybrid';
-import { hybridEval, newHybridState } from './hybriddriver';
+import { hybridEval, newHybridState, resolveHybrid } from './hybriddriver';
 
 const model = drawTruth(priorModel(), 81);
 const mix: RecipeRef = { comps: [0, 3], ratios: [0.9, 0.1] };
@@ -136,5 +136,21 @@ describe('hybrid driver', () => {
     expect(cellFidelity(12000)).toEqual(CELL_COARSE);
     expect(cellFidelity(40000)).toEqual(CELL_FAST);
     expect(cellFidelity(160000)).toEqual(CELL_FAST);
+  });
+});
+
+describe('resolveHybrid defaults', () => {
+  it('a staged fit defaults to H' (cell on, roofs off); hybrid false and unstaged stay plain', () => {
+    expect(resolveHybrid({ staged: {} })).toEqual({ cell: true });
+    expect(resolveHybrid({ staged: {}, hybrid: { budgetMs: 5 } })).toEqual({
+      cell: true,
+      budgetMs: 5,
+    });
+    expect(resolveHybrid({ staged: {}, hybrid: { cell: false } })).toEqual({
+      cell: false,
+    });
+    expect(resolveHybrid({ staged: {}, hybrid: false })).toBeUndefined();
+    expect(resolveHybrid({})).toBeUndefined();
+    expect(resolveHybrid({ staged: {} })!.cellRoofs).toBeUndefined();
   });
 });

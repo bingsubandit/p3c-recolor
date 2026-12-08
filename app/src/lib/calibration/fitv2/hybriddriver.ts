@@ -54,6 +54,22 @@ export const newHybridState = (ro: RouteOpts = {}): HybridState => ({
   ro,
 });
 
+/**
+ * The routing options a fit runs with. A staged fit defaults to the accepted E3 configuration H' (`cell: true`, roofs on
+ * the plain kernel); `hybrid: false` turns the multi-fidelity evaluation off. Without `staged` and `hybrid` nothing changes.
+ */
+export const resolveHybrid = (opts: {
+  hybrid?: false | RouteOpts;
+  staged?: unknown;
+}): RouteOpts | undefined =>
+  opts.hybrid === false
+    ? undefined
+    : opts.hybrid
+      ? { cell: true, ...opts.hybrid }
+      : opts.staged
+        ? { cell: true }
+        : undefined;
+
 type Gen = Generator<EvalRequest, EvalItemResult[], EvalItemResult[]>;
 
 const sub = (

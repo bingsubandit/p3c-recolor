@@ -47,7 +47,8 @@ function variantOpts(): Partial<FitV2Options> {
   const sc = (n: number) => Math.round(n * SCALE);
   if (VARIANT === 'A') return { photons: sc(4000), maxIter: 12 };
   const stages = E1_STAGES.map((s) => ({ ...s, photons: sc(s.photons) }));
-  if (VARIANT === 'C') return { staged: { stages, stageRejects: 2 } };
+  if (VARIANT === 'C')
+    return { staged: { stages, stageRejects: 2 }, hybrid: false };
   const budget = BUDGET_MS > 0 ? { budgetMs: BUDGET_MS } : {};
   if (VARIANT === 'H')
     return { staged: { stages, stageRejects: 2 }, hybrid: budget };
@@ -129,7 +130,7 @@ it(`E3 ${VARIANT} truth ${TRUTH}`, async () => {
             ...zero,
             hybrid: vo.hybrid
               ? { ...vo.hybrid, budgetMs: undefined }
-              : undefined,
+              : false,
             startModel: m,
           })
         ).cost ?? NaN;
