@@ -82,6 +82,36 @@ impl Rng {
     }
 }
 
+/// (sin, cos) of 2 pi u for u in [0, 1). The quadrant comes straight from u, so there is no argument reduction by pi
+/// (a third of the time of the white-core rows in the library sin and cos); the polynomials are fdlibm's kernels on
+/// [-pi/4, pi/4], good to one unit in the last place.
+#[inline(always)]
+fn sin_cos_turn(u: f64) -> (f64, f64) {
+    let q = (4.0 * u + 0.5) as u32;
+    let r = (u - f64::from(q) * 0.25) * TWO_PI;
+    let z = r * r;
+    let s = r + r
+        * z
+        * (-1.666_666_666_666_663_2e-1
+            + z * (8.333_333_333_322_49e-3
+                + z * (-1.984_126_982_985_795e-4
+                    + z * (2.755_731_370_707_006_8e-6
+                        + z * (-2.505_076_025_340_686_3e-8 + z * 1.589_690_995_211_55e-10)))));
+    let c = 1.0 - 0.5 * z
+        + z * z
+            * (4.166_666_666_666_66e-2
+                + z * (-1.388_888_888_887_411e-3
+                    + z * (2.480_158_728_947_673e-5
+                        + z * (-2.755_731_435_139_066_3e-7
+                            + z * (2.087_572_321_298_175e-9 + z * -1.135_964_755_778_819_5e-11)))));
+    match q & 3 {
+        0 => (s, c),
+        1 => (c, -s),
+        2 => (-s, -c),
+        _ => (-c, s),
+    }
+}
+
 /// JavaScript's ToInt32 for the non-negative values below 2^53 used here.
 fn to_u32(x: f64) -> u32 {
     x as u64 as u32
@@ -283,9 +313,7 @@ fn hg(ux: f64, uy: f64, uz: f64, gg: f64, rng: &mut Rng) -> (f64, f64, f64, f64)
         ct = -1.0;
     }
     let st = (1.0 - ct * ct).sqrt();
-    let ph = TWO_PI * rng.random();
-    let cp = ph.cos();
-    let sp = ph.sin();
+    let (sp, cp) = sin_cos_turn(rng.random());
     if uz.abs() > 0.99999 {
         (st * cp, st * sp, ct * if uz > 0.0 { 1.0 } else { -1.0 }, ct)
     } else {
@@ -555,7 +583,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let s2 = sin2 * rng.random();
         let c0 = (1.0 - s2).sqrt();
         let r0 = s2.sqrt();
-        let ph0 = TWO_PI * rng.random();
+        let (sin0, cos0) = sin_cos_turn(rng.random());
         let mut ux;
         let mut uy;
         let mut uz;
@@ -564,8 +592,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let wgt;
         let mut inside;
         if top_mode {
-            let ax = r0 * ph0.cos();
-            uy = r0 * ph0.sin();
+            let ax = r0 * cos0;
+            uy = r0 * sin0;
             ux = ax * cps + c0 * sps;
             uz = -ax * sps + c0 * cps;
             if uz <= 1e-6 {
@@ -577,8 +605,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             inside = true;
         } else {
             let an = c0;
-            let at = r0 * ph0.cos();
-            uy = r0 * ph0.sin();
+            let at = r0 * cos0;
+            uy = r0 * sin0;
             let bn = an * cps - at * sps;
             let bt = an * sps + at * cps;
             if bn <= 1e-6 {
@@ -1085,17 +1113,17 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     // Lambertian return: cosine-weighted about the inward (-depth) axis.
                     let cc = rng.random().sqrt();
                     let ss = (1.0 - cc * cc).sqrt();
-                    let pp = TWO_PI * rng.random();
+                    let (sin_p, cos_p) = sin_cos_turn(rng.random());
                     if top_mode {
                         fz = bd - EPS;
                         uz = -cc;
-                        ux = ss * pp.cos();
+                        ux = ss * cos_p;
                     } else {
                         fx = j1 * wst + bd - EPS;
                         ux = -cc;
-                        uz = ss * pp.cos();
+                        uz = ss * cos_p;
                     }
-                    uy = ss * pp.sin();
+                    uy = ss * sin_p;
                     // The flight that crossed the plane is discarded and a fresh one starts from the plane (exact by
                     // memorylessness). Falling through would test a collision at the unfolded endpoint, which is only
                     // legitimate for a mirror fold, and add a spurious zero-length collision per return.
@@ -1177,15 +1205,15 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     let e1 = tp.edge[ii + 1];
                     let mo = e0 + rng.random() * (e1 - e0);
                     let sn = at_least_zero(1.0 - mo * mo).sqrt();
-                    let ph = TWO_PI * rng.random();
-                    uy = sn * ph.sin();
+                    let (sin_ph, cos_ph) = sin_cos_turn(rng.random());
+                    uy = sn * sin_ph;
                     if top_mode {
                         uz = -mo;
-                        ux = sn * ph.cos();
+                        ux = sn * cos_ph;
                         z = l1.start[k1] - EPS;
                     } else {
                         ux = -mo;
-                        uz = sn * ph.cos();
+                        uz = sn * cos_ph;
                         x = j1 * wst + l1.start[k1] - EPS;
                         // the photon returns at a uniform height in its layer
                         z = (z / p).floor() * p + p * rng.random();
