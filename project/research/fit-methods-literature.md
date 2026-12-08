@@ -279,3 +279,19 @@ E2 was never scored; its budgets are void after the kernel change (WASM kernel a
 - Accept H' if (i) paired mean Hp - C <= -0.15 with the bootstrap upper end below 0; or (ii) non-inferior, paired mean <= +0.15, at <= 50 % of C's median wall time per fit, for Hp or for Hh (each with its own paired mean and wall time). One verdict. The default fit is not changed whatever the verdict (reported, not switched on).
 - Reported, not criteria: H' - A, the seed spread, the cost at the fit and at the truth under each variant's own routing (`DIAG=1` is not used in E3).
 - Stop rules before E3 (checked on the pilot draws, none triggered): pilot gap unexplained (explained above); H' worse than C by more than 0.5 dE00 on the pilot draws (0.98 against 0.95); a solver disagreeing with the kernel on plate rows by more than 0.5 % (cell 0.18 and 0.22 %).
+
+## E3 results (2026-12-08; scored once, as it came out)
+
+Runs: A and C sim.yml 48048224761 (commit 406f162, the pre-registration), Hp and Hh 48064163111 (BUDGET_MS 998265 = median wall of the 24 C fits, 499132 for Hh). Per-job JSON and the accept script's output: `project/research/e3/`. Output of `node app/sims/fit_e3_accept.mjs project/research/e3`:
+
+```
+A: held-out median per truth 2.860 4.370 2.787 4.515 3.457 3.994 4.028 3.936; mean 3.743; median wall per fit 292 s
+C: held-out median per truth 0.780 1.058 1.123 2.462 1.152 2.180 0.965 1.538; mean 1.407; median wall per fit 1000 s
+Hh: held-out median per truth 0.897 0.973 0.877 1.099 0.916 1.549 0.893 1.050; mean 1.032; median wall per fit 782 s
+Hp: held-out median per truth 0.897 0.973 0.857 1.099 0.916 1.530 0.893 1.056; mean 1.028; median wall per fit 741 s
+H' - C: mean -0.380, one-sided 95% upper -0.148 -> (i) PASS
+H' wall / C wall: 0.742 -> (ii) FAIL (Hh: -0.376, 0.782, FAIL)
+VERDICT H': ACCEPT (criterion (i))
+```
+
+Reading. H' beats C by 0.38 dE00 (paired mean over the 8 truths, 6 of 8 truths better, truth 71 worse by 0.12) at 0.74 of C's median wall time; it is not at 50 % of the time, so (ii) fails; (i) carries the verdict. Hp and Hh give the same held-out numbers because the budget (end at the first iteration or stage boundary after it) hardly cut a fit: Hp walls 618-1221 s, Hh 519-956 s. H' - A is -2.72. H' spread is smaller than C's (the deterministic rows carry no Monte Carlo noise). Per the registered rule the default fit is not changed; switching `hybrid: { cell: true }` on is the lead's call. Caveats: the pilot (draws 91-95) already showed H' at C's level (0.98 against 0.95), the E3 gain on the unseen truths is larger than the pilot suggested; roofs are still on the kernel (cell roofs after G3b); the GitHub runner is about 3 times slower than the dev box for the cell rows, so the wall ratio is for that runner.

@@ -1,0 +1,36 @@
+{
+ "variant": "Hp",
+ "truth": 71,
+ "runs": [
+  {
+   "seed": 0,
+   "wallS": 716.5518480569999,
+   "iterations": 1,
+   "cost": 15.00565143367111,
+   "fitPasses": 16,
+   "fitPhotonSteps": 9217323930,
+   "heldMedian": 0.8567923216186824,
+   "heldP90": 1.4567272377414298
+  },
+  {
+   "seed": 1,
+   "wallS": 741.354244401,
+   "iterations": 1,
+   "cost": 15.16878550111948,
+   "fitPasses": 16,
+   "fitPhotonSteps": 9770389893,
+   "heldMedian": 0.9677435854145244,
+   "heldP90": 1.5686599288450116
+  },
+  {
+   "seed": 2,
+   "wallS": 679.650284235,
+   "iterations": 1,
+   "cost": 14.102065163217022,
+   "fitPasses": 15,
+   "fitPhotonSteps": 8505839144,
+   "heldMedian": 0.8658784387690758,
+   "heldP90": 1.6412809705674516
+  }
+ ]
+}
