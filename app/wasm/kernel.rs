@@ -139,6 +139,31 @@ fn layer_rem(a: f64, b: f64) -> f64 {
     }
 }
 
+/// Natural logarithm of x in (0, 1]: fdlibm's polynomial without the special cases (zero, subnormal, infinity) that
+/// 1 - random() cannot produce. No faster than the library's when that is inlined, but with several copies of the
+/// loop the compiler stopped inlining it (10 % of a top row), and this one always is.
+#[inline(always)]
+fn ln_unit(x: f64) -> f64 {
+    let bits = x.to_bits();
+    let high = (bits >> 32) as u32 & 0x000f_ffff;
+    // halve the mantissa when it is above sqrt(2), so that it lies around 1
+    let i = high.wrapping_add(0x95f64) & 0x10_0000;
+    let k = ((bits >> 52) as i32 - 1023) + (i >> 20) as i32;
+    let y = f64::from_bits((u64::from(high | (i ^ 0x3ff0_0000)) << 32) | (bits & 0xffff_ffff));
+    let f = y - 1.0;
+    let s = f / (2.0 + f);
+    let z = s * s;
+    let r = z
+        * (6.666_666_666_666_735e-1
+            + z * (3.999_999_999_940_942e-1
+                + z * (2.857_142_874_366_239e-1
+                    + z * (2.222_219_843_214_978_4e-1
+                        + z * (1.818_357_216_161_805e-1
+                            + z * (1.531_383_769_920_937_3e-1 + z * 1.479_819_860_511_658_6e-1))))));
+    let half = 0.5 * f * f;
+    f64::from(k) * std::f64::consts::LN_2 - (half - s * (half + r) - f)
+}
+
 /// JavaScript's ToInt32 for the non-negative values below 2^53 used here.
 fn to_u32(x: f64) -> u32 {
     x as u64 as u32
@@ -462,12 +487,21 @@ pub extern "C" fn arena(len: usize) -> *mut f64 {
 #[no_mangle]
 pub extern "C" fn run() -> *const f64 {
     unsafe {
-        trace(&INPUT, &mut OUTPUT);
+        // one copy of the loop per case, so that a feature that is off costs no branches
+        let flags = INPUT[21] as u32;
+        if flags & (LAY_ON | LOO_ON | ANCHOR) != 0 {
+            trace::<false, true>(&INPUT, &mut OUTPUT);
+        } else if flags & TOP == 0 {
+            trace::<true, false>(&INPUT, &mut OUTPUT);
+        } else {
+            trace::<false, false>(&INPUT, &mut OUTPUT);
+        }
         OUTPUT.as_ptr()
     }
 }
 
-fn trace(input: &[f64], out: &mut Vec<f64>) {
+/// `FACE_ONLY`: the input is known not to be a top; `EXTRAS`: interface planes or anchoring may be on.
+fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec<f64>) {
     let mut rd = Reader {
         data: input,
         pos: 0,
@@ -516,7 +550,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
     let tail_b = Tail::read(&mut rd);
 
     let has = |f: u32| flags & f != 0;
-    let top_mode = has(TOP);
+    let top_mode = !FACE_ONLY && has(TOP);
     let trans = has(TRANS);
     let want_any = has(W_ANY);
     let want_mut = has(W_MUT);
@@ -528,10 +562,10 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
     let want_rl = has(W_RL);
     let want_rp = has(W_RP);
     let lam_weight = has(LAM_WEIGHT);
-    let lay_on = has(LAY_ON);
-    let loo_on = has(LOO_ON);
+    let lay_on = EXTRAS && has(LAY_ON);
+    let loo_on = EXTRAS && has(LOO_ON);
     let any_plane = lay_on || loo_on;
-    let anc = has(ANCHOR);
+    let anc = EXTRAS && has(ANCHOR);
     let tail_on = has(TAIL_ON);
     let cv = has(CV);
     // index of the layout above the split: 0 when both selectors are the very same layout
@@ -759,7 +793,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 }
                 continue;
             }
-            let mut s = -(1.0 - rng.random()).ln() / mumax;
+            let mut s = -ln_unit(1.0 - rng.random()) / mumax;
             // Interface planes: stop the flight at the nearest boundary of any kind (see the header of kernel.ts): a layer
             // plane, a loop plane, the end of the current printed region, or the change of layout at the K|W split.
             let mut plane = 0; // 0 none, 1 layer plane, 2 loop plane, 3 region or layout boundary
