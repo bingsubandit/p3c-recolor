@@ -25,7 +25,8 @@ export type ParamKind =
   | 'gain'
   | 'offset'
   | 'sheen'
-  | 'paper';
+  | 'paper'
+  | 'bleed';
 
 export interface ParamDef {
   key: string;

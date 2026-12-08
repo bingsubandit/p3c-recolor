@@ -1,6 +1,6 @@
 # Print V (black physics plan, section 5.2): orientation pair
 
-Filaments (P3C): slot 1 Cyan (Snapmaker CMYK PLA), slot 2 Magenta (not used), slot 3 Yellow, **slot 4 OPAQUE Overture black**, slot 5 Bambu White. Mixed slots 6 = K10W90, 7 = C90K10, 8 = Y90K10, 9 = C10W90 print from slots 1, 3, 4, 5 (no extra spools).
+Filaments (P3C): slot 1 Cyan (Snapmaker CMYK PLA), slot 2 Magenta (not used), slot 3 Yellow, **slot 4 OPAQUE Overture black**, slot 5 Bambu White, slot 6 empty (not used). Mixed slots 7 = K10W90, 8 = C90K10, 9 = Y90K10, 10 = C10W90 print from slots 1, 3, 4, 5 (no extra spools).
 
 Two pieces on one bed, each on its own plain K base with its own K and W reference pins, each photographed on its own (V1: 97.2 x 25 mm, V2: 73.2 x 25 mm; longest 97.2 mm, limit 130). Plate coordinates in mm (x along the row, y backwards from the front, z up; the bed origin offset is 0, 0).
 
@@ -21,10 +21,10 @@ Single-filament units and white-partner mixes of the one reference minority (K10
 | 1   | V1    | C      | 1    | fit     | single-filament unit (C optics)                     | 86 to 104   | 80 to 104    |
 | 2   | V1    | Y      | 3    | fit     | single-filament unit (Y optics)                     | 107 to 125  | 104 to 128   |
 | 3   | V1    | W      | 5    | fit     | single-filament unit (W optics)                     | 131 to 149  | 128 to 152   |
-| 4   | V1    | K10W90 | 6    | fit     | K mix with a white partner (fixes d)                | 152 to 170  | 152 to 176   |
-| 5   | V2    | C90K10 | 7    | heldout | K in a translucent coloured partner (the asymmetry) | 98 to 116   | 92 to 116    |
-| 6   | V2    | Y90K10 | 8    | heldout | K in a second translucent partner                   | 119 to 137  | 116 to 140   |
-| 7   | V2    | C10W90 | 9    | heldout | non-black minority, white partner                   | 143 to 161  | 140 to 164   |
+| 4   | V1    | K10W90 | 7    | fit     | K mix with a white partner (fixes d)                | 152 to 170  | 152 to 176   |
+| 5   | V2    | C90K10 | 8    | heldout | K in a translucent coloured partner (the asymmetry) | 98 to 116   | 92 to 116    |
+| 6   | V2    | Y90K10 | 9    | heldout | K in a second translucent partner                   | 119 to 137  | 116 to 140   |
+| 7   | V2    | C10W90 | 10   | heldout | non-black minority, white partner                   | 143 to 161  | 140 to 164   |
 
 Front face y 11, 42 mm per piece; strip front y 21, 52 mm per piece.
 

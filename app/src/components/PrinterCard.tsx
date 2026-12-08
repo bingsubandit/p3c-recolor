@@ -4,7 +4,14 @@ import {
   findPrinterModel,
   usableSize,
 } from '../lib/printers/catalogue';
-import { P3C_ID, parseTemplate3mf, profileFromTemplate } from '../lib/printers';
+import {
+  MAX_PHYSICAL_SLOTS,
+  P3C_ID,
+  slotRolesOf,
+  type SlotRole,
+  parseTemplate3mf,
+  profileFromTemplate,
+} from '../lib/printers';
 import { switchNote } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 
@@ -23,6 +30,28 @@ export function PrinterCard() {
   const model = printer.template
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
+  const isP3C = !printer.template && (printer.modelId ?? P3C_ID) === P3C_ID;
+  const roles = slotRolesOf(printer);
+  const setHeads = (n: number, rs: SlotRole[]) =>
+    void Sets.setP3cHeads(n, { roles: rs }).then(() =>
+      n === 5 && !rs.includes('other') ? Sets.followFilamentCount() : undefined,
+    );
+  const onHeads = (raw: string) => {
+    const n = Math.max(1, Math.min(MAX_PHYSICAL_SLOTS, Math.floor(+raw) || 1));
+    setHeads(
+      n,
+      Array.from({ length: n }, (_, i) =>
+        roles[i] === 'other' ? 'other' : 'colour',
+      ),
+    );
+  };
+  const toggleRole = (i: number) =>
+    setHeads(
+      printer.physicalSlots,
+      roles.map((r, k) =>
+        k === i ? (r === 'colour' ? 'other' : 'colour') : r,
+      ),
+    );
   const value = upload
     ? OTHER
     : printer.template
@@ -87,6 +116,35 @@ export function PrinterCard() {
           <option value={OTHER}>Other / upload my project…</option>
         </select>
       </label>
+      {isP3C && !upload && (
+        <>
+          <label className="field">
+            Print heads (filament slots)
+            <input
+              type="number"
+              min={1}
+              max={MAX_PHYSICAL_SLOTS}
+              aria-label="Print heads"
+              value={printer.physicalSlots}
+              onChange={(e) => onHeads(e.target.value)}
+            />
+          </label>
+          <div className="slot-roles" role="group" aria-label="Slot roles">
+            {roles.map((r, i) => (
+              <button
+                key={i}
+                type="button"
+                className={'ghost small chip' + (r === 'colour' ? ' on' : '')}
+                aria-label={`Slot ${i + 1} use for colours`}
+                aria-pressed={r === 'colour'}
+                onClick={() => toggleRole(i)}
+              >
+                {i + 1} {r === 'colour' ? 'colour' : 'not for colour'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {model && !upload && (
         <>
           <dl className="facts">

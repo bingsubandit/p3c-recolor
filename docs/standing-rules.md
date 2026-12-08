@@ -27,7 +27,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 
 ## Printer and filament setup
 
-- Bambu Lab P3C, Bambu Studio 2.9.2. It had 5 nozzle heads; Maia has 6 heads since Dec 6 (what goes in slot 6 and how Studio's project and our export template carry a 6th head: open, see the handoff). Slots: 1 Cyan (Snapmaker CMYK PLA), 2 Magenta, 3 Yellow, 4 Black, 5 Bambu White.
+- Bambu Lab P3C, Bambu Studio 2.9.2. It had 5 nozzle heads; Maia has 6 heads since Dec 6 (how the project and export carry N heads: `docs/bambu-studio-notes.md`, "6-head P3C"; the app has a head-count input and a per-slot "use for colours" switch, and never assigns supports: that is chosen in Studio). Slots: 1 Cyan (Snapmaker CMYK PLA), 2 Magenta, 3 Yellow, 4 Black, 5 Bambu White.
 - Slot 4 is Overture opaque black. SUNLU Transparent Mist Black (no published TD) was swapped into slot 4 at times while there were only 5 heads. Say which black a print used. The in-app opaque-black reminder was removed (Maia, Dec 5).
 - Bambu sub-layer mechanics: with `enable_mixed_color_sublayer` each layer is split per component, higher slot on top, no minimum height in code. Sublayer off snaps ratios to p/q (q <= 10). Details and quirks: `docs/bambu-studio-notes.md`. Add every new Bambu quirk or test-print mistake there.
 - Maia owns a P3C. The P3C is the only printer verified on hardware; the other catalogue printers are not marked as verified or unverified in the UI. Calibrations record the printer they were made on (absent = P3C); the app says "Calibrated on a P3C, not on this printer" only when the active printer differs from it.
