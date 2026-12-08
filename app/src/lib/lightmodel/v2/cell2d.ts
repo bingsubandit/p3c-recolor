@@ -63,6 +63,8 @@ export interface CellOptions {
   tol?: number;
   restart?: number;
   maxIter?: number;
+  /** mu_t per material used for the mesh sizing only (default the input's): freezes the mesh for finite differences. */
+  meshMut?: ArrayLike<number>;
   /** Also solve the adjoint and return derivatives. */
   grad?: boolean;
 }
@@ -373,6 +375,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   const ri = inp.ri;
   const mats = inp.materials;
   const nm = mats.mut.length;
+  const meshMut = opts.meshMut ?? mats.mut;
   const parsed = parse(inp, opts.buffer ?? 0.3);
   const roof = geo.theta < 89.999;
   const wst = roof ? P / Math.tan((geo.theta * Math.PI) / 180) : 0;
@@ -391,9 +394,9 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   let xpos = 0;
   const colSlab: number[] = [];
   const sigmaMaxOf = (sl: Slab): number => {
-    if (sl.kind === 'solid') return mats.mut[sl.mat];
+    if (sl.kind === 'solid') return meshMut[sl.mat];
     let v = 0;
-    for (const k of (sl.stack as KernelStack).mat) v = Math.max(v, mats.mut[k]);
+    for (const k of (sl.stack as KernelStack).mat) v = Math.max(v, meshMut[k]);
     return v;
   };
   parsed.slabs.forEach((sl, si) => {
@@ -468,7 +471,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
         sg,
         sl.kind === 'solid'
           ? 0
-          : mats.mut[matAtStack(sl.stack as KernelStack, zm)],
+          : meshMut[matAtStack(sl.stack as KernelStack, zm)],
       );
     const m = Math.max(
       1,

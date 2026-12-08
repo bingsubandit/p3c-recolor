@@ -72,3 +72,59 @@ describe('roof kernel against the independent ray tracer (alb 0)', () => {
     },
   );
 });
+
+describe('roof without a cavity', () => {
+  const noGap = (ri: number): KernelInput => ({
+    ...roof(3, ri, 0, 0.6, 1),
+    geometry: {
+      mode: 'face',
+      theta: 45,
+      psi: 0,
+      depth: 0.6,
+      layer: 0.2,
+      backing: { kind: 'escape' },
+    },
+    materials: {
+      mut: Float64Array.from([3]),
+      alb: Float64Array.from([0.8]),
+      g: Float64Array.from([0]),
+    },
+    photons: 100000,
+  });
+  // no cavity, so the kernel's staircase-gap defect does not enter: the cell matches Monte Carlo
+  for (const ri of [0, 0.3, 0.6])
+    it(`matches the kernel at ri ${ri}`, () => {
+      const k = runKernel(noGap(ri)).value;
+      const c = cellSolve(noGap(ri), COARSE).value;
+      expect(Math.abs(c / k - 1)).toBeLessThan(0.02);
+    });
+  it('is fast (no gap faces are traced)', () => {
+    const t0 = performance.now();
+    cellSolve(noGap(0.3), COARSE);
+    expect(performance.now() - t0).toBeLessThan(3000);
+  });
+});
+
+describe('roof adjoint', () => {
+  it('equals central differences of the cell at a frozen mesh', () => {
+    const inp = roof(1, 0.55, 31.31, 0.6, 0.3);
+    inp.materials = {
+      mut: Float64Array.from([1]),
+      alb: Float64Array.from([0.8]),
+      g: Float64Array.from([0]),
+    };
+    const o = { ...COARSE, tol: 1e-10, meshMut: Float64Array.from([1]) };
+    const r = cellSolve(inp, { ...o, grad: true });
+    const h = 1e-4;
+    const f = (s: number) =>
+      cellSolve(
+        {
+          ...inp,
+          materials: { ...inp.materials, mut: Float64Array.from([1 + s * h]) },
+        },
+        o,
+      ).value;
+    const fd = (f(1) - f(-1)) / (2 * h);
+    expect(Math.abs((r.dMut as Float64Array)[0] / fd - 1)).toBeLessThan(0.01);
+  });
+});

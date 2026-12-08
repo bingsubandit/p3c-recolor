@@ -89,6 +89,7 @@ export function buildRoofOps(g: RoofInput): RoofOps {
   const hzOf = (i: number) => g.ze[i + 1] - g.ze[i];
   const inS1 = (x: number) => x >= 0 && x < D;
   const inS2 = (x: number) => x >= D + G && x < X;
+  const hasGap = G > 0;
   const solid = (x: number) => inS1(x) || inS2(x);
 
   const march = (x0: number, z0: number, dx: number, dz: number): Hit => {
@@ -266,24 +267,26 @@ export function buildRoofOps(g: RoofInput): RoofOps {
           o.src,
           1,
         );
-        for (let i = 0; i < 2; i++) {
-          bRow.push(s2 + 2 * cz + i);
-          bCol.push(mx + g.tG2 + 2 * cz + i);
-          bVal.push(1);
-          bKind.push(1);
+        if (hasGap) {
+          for (let i = 0; i < 2; i++) {
+            bRow.push(s2 + 2 * cz + i);
+            bCol.push(mx + g.tG2 + 2 * cz + i);
+            bVal.push(1);
+            bKind.push(1);
+          }
+          addTarget(
+            m,
+            s2 + 2 * cz,
+            h,
+            a,
+            2,
+            (t) => march(D + G - EPS, t, bx, bz),
+            o.src,
+            1,
+          );
         }
-        addTarget(
-          m,
-          s2 + 2 * cz,
-          h,
-          a,
-          2,
-          (t) => march(D + G - EPS, t, bx, bz),
-          o.src,
-          1,
-        );
       }
-    } else {
+    } else if (hasGap) {
       for (let cz = 0; cz < nz; cz++) {
         const a = g.ze[cz];
         const h = hzOf(cz);
@@ -410,16 +413,17 @@ export function buildRoofOps(g: RoofInput): RoofOps {
           (t) => march(-EPS, t, o.ux, o.uz),
           wgt,
         );
-        jAdd(
-          F_G2,
-          cz,
-          hzOf(cz),
-          g.ze[cz],
-          (t) => march(D + G - EPS, t, o.ux, o.uz),
-          wgt,
-        );
+        if (hasGap)
+          jAdd(
+            F_G2,
+            cz,
+            hzOf(cz),
+            g.ze[cz],
+            (t) => march(D + G - EPS, t, o.ux, o.uz),
+            wgt,
+          );
       }
-    } else {
+    } else if (hasGap) {
       const wgt = o.wout * o.ux;
       for (let cz = 0; cz < nz; cz++)
         jAdd(
