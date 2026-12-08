@@ -59,7 +59,7 @@ export const newHybridState = (ro: RouteOpts = {}): HybridState => ({
  * the plain kernel); `hybrid: false` turns the multi-fidelity evaluation off. Without `staged` and `hybrid` nothing changes.
  */
 export const resolveHybrid = (opts: {
-  hybrid?: false | RouteOpts;
+  hybrid?: false | (RouteOpts & { budgetMs?: number });
   staged?: unknown;
 }): RouteOpts | undefined =>
   opts.hybrid === false
