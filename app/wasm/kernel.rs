@@ -82,6 +82,88 @@ impl Rng {
     }
 }
 
+/// (sin, cos) of 2 pi u for u in [0, 1). The quadrant comes straight from u, so there is no argument reduction by pi
+/// (a third of the time of the white-core rows in the library sin and cos); the polynomials are fdlibm's kernels on
+/// [-pi/4, pi/4], good to one unit in the last place.
+#[inline(always)]
+fn sin_cos_turn(u: f64) -> (f64, f64) {
+    let q = (4.0 * u + 0.5) as u32;
+    let r = (u - f64::from(q) * 0.25) * TWO_PI;
+    let z = r * r;
+    let s = r + r
+        * z
+        * (-1.666_666_666_666_663_2e-1
+            + z * (8.333_333_333_322_49e-3
+                + z * (-1.984_126_982_985_795e-4
+                    + z * (2.755_731_370_707_006_8e-6
+                        + z * (-2.505_076_025_340_686_3e-8 + z * 1.589_690_995_211_55e-10)))));
+    let c = 1.0 - 0.5 * z
+        + z * z
+            * (4.166_666_666_666_66e-2
+                + z * (-1.388_888_888_887_411e-3
+                    + z * (2.480_158_728_947_673e-5
+                        + z * (-2.755_731_435_139_066_3e-7
+                            + z * (2.087_572_321_298_175e-9 + z * -1.135_964_755_778_819_5e-11)))));
+    match q & 3 {
+        0 => (s, c),
+        1 => (c, -s),
+        2 => (-s, -c),
+        _ => (-c, s),
+    }
+}
+
+/// `a % b` (fmod, exact) without the library's bit-by-bit loop, which WebAssembly has no instruction to replace
+/// (12-15 % of the top-view rows). The quotient is truncated, `q b` is formed without rounding error (Veltkamp and
+/// Dekker's split, as there is no fused multiply-add), and a quotient rounded up to the next integer is corrected.
+#[inline(always)]
+fn layer_rem(a: f64, b: f64) -> f64 {
+    let q = (a / b).trunc();
+    // the split is exact for quotients far beyond any part's layer count
+    if !(a >= 0.0 && q < 1e7) {
+        return a % b;
+    }
+    let split = |v: f64| {
+        let c = v * 134_217_729.0;
+        let high = c - (c - v);
+        (high, v - high)
+    };
+    let (qh, ql) = split(q);
+    let (bh, bl) = split(b);
+    let qb = q * b;
+    let err = ((qh * bh - qb) + qh * bl + ql * bh) + ql * bl;
+    let r = (a - qb) - err;
+    if r < 0.0 {
+        r + b
+    } else {
+        r
+    }
+}
+
+/// Natural logarithm of x in (0, 1]: fdlibm's polynomial without the special cases (zero, subnormal, infinity) that
+/// 1 - random() cannot produce. No faster than the library's when that is inlined, but with several copies of the
+/// loop the compiler stopped inlining it (10 % of a top row), and this one always is.
+#[inline(always)]
+fn ln_unit(x: f64) -> f64 {
+    let bits = x.to_bits();
+    let high = (bits >> 32) as u32 & 0x000f_ffff;
+    // halve the mantissa when it is above sqrt(2), so that it lies around 1
+    let i = high.wrapping_add(0x95f64) & 0x10_0000;
+    let k = ((bits >> 52) as i32 - 1023) + (i >> 20) as i32;
+    let y = f64::from_bits((u64::from(high | (i ^ 0x3ff0_0000)) << 32) | (bits & 0xffff_ffff));
+    let f = y - 1.0;
+    let s = f / (2.0 + f);
+    let z = s * s;
+    let r = z
+        * (6.666_666_666_666_735e-1
+            + z * (3.999_999_999_940_942e-1
+                + z * (2.857_142_874_366_239e-1
+                    + z * (2.222_219_843_214_978_4e-1
+                        + z * (1.818_357_216_161_805e-1
+                            + z * (1.531_383_769_920_937_3e-1 + z * 1.479_819_860_511_658_6e-1))))));
+    let half = 0.5 * f * f;
+    f64::from(k) * std::f64::consts::LN_2 - (half - s * (half + r) - f)
+}
+
 /// JavaScript's ToInt32 for the non-negative values below 2^53 used here.
 fn to_u32(x: f64) -> u32 {
     x as u64 as u32
@@ -187,6 +269,14 @@ impl<'a> Layout<'a> {
     fn has_gap(&self) -> bool {
         (0..self.n).any(|k| self.is_gap(k))
     }
+    /// The depth range that holds every gap; (infinity, -infinity) without one.
+    fn gap_span(&self) -> (f64, f64) {
+        (0..self.n)
+            .filter(|&k| self.is_gap(k))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), k| {
+                (a.min(self.start[k]), b.max(self.end[k]))
+            })
+    }
 }
 
 /// Staircase (theta < 90): every region boundary is a sawtooth like the outer surface. Layer j, z in [jP, (j+1)P),
@@ -283,9 +373,7 @@ fn hg(ux: f64, uy: f64, uz: f64, gg: f64, rng: &mut Rng) -> (f64, f64, f64, f64)
         ct = -1.0;
     }
     let st = (1.0 - ct * ct).sqrt();
-    let ph = TWO_PI * rng.random();
-    let cp = ph.cos();
-    let sp = ph.sin();
+    let (sp, cp) = sin_cos_turn(rng.random());
     if uz.abs() > 0.99999 {
         (st * cp, st * sp, ct * if uz > 0.0 { 1.0 } else { -1.0 }, ct)
     } else {
@@ -399,12 +487,21 @@ pub extern "C" fn arena(len: usize) -> *mut f64 {
 #[no_mangle]
 pub extern "C" fn run() -> *const f64 {
     unsafe {
-        trace(&INPUT, &mut OUTPUT);
+        // one copy of the loop per case, so that a feature that is off costs no branches
+        let flags = INPUT[21] as u32;
+        if flags & (LAY_ON | LOO_ON | ANCHOR) != 0 {
+            trace::<false, true>(&INPUT, &mut OUTPUT);
+        } else if flags & TOP == 0 {
+            trace::<true, false>(&INPUT, &mut OUTPUT);
+        } else {
+            trace::<false, false>(&INPUT, &mut OUTPUT);
+        }
         OUTPUT.as_ptr()
     }
 }
 
-fn trace(input: &[f64], out: &mut Vec<f64>) {
+/// `FACE_ONLY`: the input is known not to be a top; `EXTRAS`: interface planes or anchoring may be on.
+fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec<f64>) {
     let mut rd = Reader {
         data: input,
         pos: 0,
@@ -453,7 +550,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
     let tail_b = Tail::read(&mut rd);
 
     let has = |f: u32| flags & f != 0;
-    let top_mode = has(TOP);
+    let top_mode = !FACE_ONLY && has(TOP);
     let trans = has(TRANS);
     let want_any = has(W_ANY);
     let want_mut = has(W_MUT);
@@ -465,10 +562,10 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
     let want_rl = has(W_RL);
     let want_rp = has(W_RP);
     let lam_weight = has(LAM_WEIGHT);
-    let lay_on = has(LAY_ON);
-    let loo_on = has(LOO_ON);
+    let lay_on = EXTRAS && has(LAY_ON);
+    let loo_on = EXTRAS && has(LOO_ON);
     let any_plane = lay_on || loo_on;
-    let anc = has(ANCHOR);
+    let anc = EXTRAS && has(ANCHOR);
     let tail_on = has(TAIL_ON);
     let cv = has(CV);
     // index of the layout above the split: 0 when both selectors are the very same layout
@@ -484,6 +581,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
 
     // sloped faces with a cavity: the gap's faces are traced exactly (gap_face)
     let stair_gap = !top_mode && wst > 0.0 && (lay_a.has_gap() || lay_b.has_gap());
+    let gap_span = [lay_a.gap_span(), lay_b.gap_span()];
 
     let nb = 2 * nm + 1;
     out.clear();
@@ -555,7 +653,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let s2 = sin2 * rng.random();
         let c0 = (1.0 - s2).sqrt();
         let r0 = s2.sqrt();
-        let ph0 = TWO_PI * rng.random();
+        let (sin0, cos0) = sin_cos_turn(rng.random());
         let mut ux;
         let mut uy;
         let mut uz;
@@ -564,8 +662,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let wgt;
         let mut inside;
         if top_mode {
-            let ax = r0 * ph0.cos();
-            uy = r0 * ph0.sin();
+            let ax = r0 * cos0;
+            uy = r0 * sin0;
             ux = ax * cps + c0 * sps;
             uz = -ax * sps + c0 * cps;
             if uz <= 1e-6 {
@@ -577,8 +675,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             inside = true;
         } else {
             let an = c0;
-            let at = r0 * ph0.cos();
-            uy = r0 * ph0.sin();
+            let at = r0 * cos0;
+            uy = r0 * sin0;
             let bn = an * cps - at * sps;
             let bt = an * sps + at * cps;
             if bn <= 1e-6 {
@@ -695,7 +793,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 }
                 continue;
             }
-            let mut s = -(1.0 - rng.random()).ln() / mumax;
+            let mut s = -ln_unit(1.0 - rng.random()) / mumax;
             // Interface planes: stop the flight at the nearest boundary of any kind (see the header of kernel.ts): a layer
             // plane, a loop plane, the end of the current printed region, or the change of layout at the K|W split.
             let mut plane = 0; // 0 none, 1 layer plane, 2 loop plane, 3 region or layout boundary
@@ -825,7 +923,17 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     // the component normal to it; the flight is cut there (memoryless). EPS covers a face that
                     // coincides with a plane or region stop at s.
                     let tmax = (s + EPS).min(outer.0);
-                    if let Some((t, riser)) = gap_face(lc, x, z, ux, uz, false, tmax, p, wst) {
+                    // most flights are short: skip the search when no depth the flight can have lies in a gap.
+                    // Depth is x - floor(z / p) w, bounded with |ux|, |uz| <= 1; EPS covers the rounding.
+                    let (gap0, gap1) = gap_span[ci];
+                    let reach_in = x + ux.max(0.0) * tmax - ((z + uz.min(0.0) * tmax) / p).floor() * wst;
+                    let reach_out = x + ux.min(0.0) * tmax - ((z + uz.max(0.0) * tmax) / p).floor() * wst;
+                    let face = if reach_in + EPS < gap0 || reach_out - EPS >= gap1 {
+                        None
+                    } else {
+                        gap_face(lc, x, z, ux, uz, false, tmax, p, wst)
+                    };
+                    if let Some((t, riser)) = face {
                         x += ux * t;
                         z += uz * t;
                         y += uy * t;
@@ -1085,17 +1193,17 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     // Lambertian return: cosine-weighted about the inward (-depth) axis.
                     let cc = rng.random().sqrt();
                     let ss = (1.0 - cc * cc).sqrt();
-                    let pp = TWO_PI * rng.random();
+                    let (sin_p, cos_p) = sin_cos_turn(rng.random());
                     if top_mode {
                         fz = bd - EPS;
                         uz = -cc;
-                        ux = ss * pp.cos();
+                        ux = ss * cos_p;
                     } else {
                         fx = j1 * wst + bd - EPS;
                         ux = -cc;
-                        uz = ss * pp.cos();
+                        uz = ss * cos_p;
                     }
-                    uy = ss * pp.sin();
+                    uy = ss * sin_p;
                     // The flight that crossed the plane is discarded and a fresh one starts from the plane (exact by
                     // memorylessness). Falling through would test a collision at the unfolded endpoint, which is only
                     // legitimate for a mirror fold, and add a spurious zero-length collision per return.
@@ -1177,15 +1285,15 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     let e1 = tp.edge[ii + 1];
                     let mo = e0 + rng.random() * (e1 - e0);
                     let sn = at_least_zero(1.0 - mo * mo).sqrt();
-                    let ph = TWO_PI * rng.random();
-                    uy = sn * ph.sin();
+                    let (sin_ph, cos_ph) = sin_cos_turn(rng.random());
+                    uy = sn * sin_ph;
                     if top_mode {
                         uz = -mo;
-                        ux = sn * ph.cos();
+                        ux = sn * cos_ph;
                         z = l1.start[k1] - EPS;
                     } else {
                         ux = -mo;
-                        uz = sn * ph.cos();
+                        uz = sn * cos_ph;
                         x = j1 * wst + l1.start[k1] - EPS;
                         // the photon returns at a uniform height in its layer
                         z = (z / p).floor() * p + p * rng.random();
@@ -1210,7 +1318,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     } else {
                         fd - l1.start[k1]
                     };
-                    let zz = p - (dd % p);
+                    let zz = p - layer_rem(dd, p);
                     if zz >= p {
                         p * 0.999999
                     } else {
