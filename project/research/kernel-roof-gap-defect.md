@@ -29,6 +29,10 @@ T:roofT:0 0.41131 vs 0.33203 (+23.9%); T:roofT:1 0.03529 vs 0.03587 (-1.6%). The
 
 ## What the kernel does (kernel.ts)
 
+The photon loop has since moved to `app/wasm/kernel.rs` (a bit-for-bit port, so the defect is still there); the line
+numbers below are those of `kernel.ts` before the move. Fix it in `kernel.rs`, run `node wasm/build.mjs` from `app/`,
+and record the parity fixture again (`app/src/lib/lightmodel/v2/parity.test.ts`).
+
 1. Free gap flight, lines 514-533: the photon flies in a straight line to the gap boundary measured in the depth
    frame d = x - j w of the layer it started in. If z crossed layer boundaries on the way, the frame of the
    landing point is recomputed (j changes by k), so the landing depth is shifted by k w. The photon then sits at

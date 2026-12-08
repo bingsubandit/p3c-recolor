@@ -1,7 +1,10 @@
 // Kernel parity: runKernel must reproduce recorded results on the geometry classes, every opt-in feature and random
-// inputs (tests/helpers/kernelParity.ts). The record was made with the TypeScript kernel and guards its replacement.
-// `steps` must be identical (same random numbers, same branches); the other numbers within CROSS_PLATFORM.
-// After an intended change of the kernel's results, record again: RECORD_PARITY=1 npx vitest run v2/parity
+// inputs (tests/helpers/kernelParity.ts). The record was made with the TypeScript kernel that wasm/kernel.rs replaced.
+// `steps` must be identical (same random numbers, same branches); the other numbers within CROSS_PLATFORM. With
+// interface planes on, a region end that falls exactly on a layer plane is decided by the last bit, so a change of
+// math library can move single paths there (4 of 101 513 inputs in the port's comparison; none of these).
+// After an intended change of the kernel's results, record again (then format with sudsy):
+// RECORD_PARITY=1 npx vitest run v2/parity
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
