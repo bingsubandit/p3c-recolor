@@ -42,9 +42,15 @@ export interface FitV2Options {
   /**
    * Opt-in multi-fidelity evaluation (plan steps 2-3, E2 variant H): exact 1D rows by adding-doubling alone, other rows
    * by AD plus a Monte Carlo gap measured at the start of each stage (hybriddriver.ts). Unset: the fit is unchanged.
-   * `budgetMs` ends the fit at the first iteration or stage boundary after that wall-clock time.
+   * `cell` routes mixed walls, skins and roofs to the 2D cell solver (exact values, adjoint gradients); `cellRoofs: true`
+   * also routes roofs to the cell (default false: roofs take the AD_lo + Monte Carlo gap route). `budgetMs` ends the fit at the first iteration or stage boundary after that wall-clock time.
    */
-  hybrid?: { budgetMs?: number };
+  hybrid?: { budgetMs?: number; cell?: boolean; cellRoofs?: boolean };
+  /**
+   * Diagnostics only: the model whose parameters the fit starts from (priors stay centred on the first argument). With
+   * `maxIter` 0 (or staged stages of maxIter 0) the cost at that model is evaluated and returned.
+   */
+  startModel?: ModelV2;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
