@@ -1,6 +1,8 @@
 // Print V measurement procedure (frozen before the V2 photos are read): measures the windows of one V photo with the
 // app's own pipeline (RAW decode at 2400 px, pinhole camera fitted from the six corner clicks of clicks.ts vTargets,
 // principal point at the image centre, statistic of each window from windows.json: median or p30, per channel, linear).
+// Clicks: the six corners of clicks.ts vTargets, or `worlds`/`checkWorlds` (plate mm) for other registered corners (the T
+//        frames of V1 use the corners of the white tops at the two black pins, which are crisp; see data/measurements/README.md).
 // Input  CLICKS=<json [{key, file, view:'F'|'T', piece, clicks:[[x,y]*6], checks:[[x,y]*2]}]> (px in the decoded,
 //        upright image of readDngFile(file, 2400)), WINDOWS (default ../project/test-prints/black-V/windows.json),
 //        ROOT (repo root, default ..), OUT=<dir>, PIECE_ONLY (default: the entry's piece only; windows of other pieces
@@ -106,6 +108,9 @@ it('measure V photos', async () => {
     piece: number;
     clicks: [number, number][];
     checks: [number, number][];
+    /** optional registered plate points of the clicks and checks (default vTargets, vChecks) */
+    worlds?: V3[];
+    checkWorlds?: V3[];
   }[];
   const out = process.env.OUT ?? 'scratch_tmp';
   mkdirSync(out, { recursive: true });
@@ -119,15 +124,17 @@ it('measure V photos', async () => {
       2400,
     );
     const image = dec.image;
-    const targets = vTargets(plan, e.view, e.piece);
+    const targets = e.worlds ?? vTargets(plan, e.view, e.piece);
     const camera = fitCamera(
       e.clicks.map((c, i) => ({ px: { x: c[0], y: c[1] }, world: targets[i] })),
       { principal: { x: image.width / 2, y: image.height / 2 } },
     );
-    const checkErr = vChecks(plan, e.view, e.piece).map((w, i) => {
-      const p = project(camera, w);
-      return Math.hypot(p.x - e.checks[i][0], p.y - e.checks[i][1]);
-    });
+    const checkErr = (e.checkWorlds ?? vChecks(plan, e.view, e.piece)).map(
+      (w, i) => {
+        const p = project(camera, w);
+        return Math.hypot(p.x - e.checks[i][0], p.y - e.checks[i][1]);
+      },
+    );
     const pinW = (win: Win) => {
       const cx = (win.corners3dMm[0][0] + win.corners3dMm[1][0]) / 2;
       return plan.pins.find((p) => cx > p.x0 && cx < p.x0 + p.w)?.w ?? 6;

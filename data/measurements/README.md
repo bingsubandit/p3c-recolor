@@ -852,53 +852,89 @@ Not affected (no DNG): prints 1 to 11 above (photos IMG_xxxx, JPG/HEIC), and the
 
 Set D re-processed after the decoder fix (post hoc, not a fresh test set, exploratory; the registered outcome PRINT UNUSABLE stands): per-window readings (raw linear sRGB, pixel count, clip and crush fractions, readability, projected windows, paper cells with their drop reasons) of the 13 photo-pieces are in `plate_v3_A/D_vigfix/*.json`; normalisation: none at the reading level (as in `D_centre`, whose entries above are flagged); paper strips by the rule of `project/test-prints/plate-v3-A/predictions.md` (erratum of 2026-12-06). Controls 1 to 4 only, in `plate_v3_A/controls_D_vigfix.json`; no dE00 was computed. Scripts: `app/sims/plate_a_measure.sim.ts` (`PAPER_RULE=1`), `app/sims/plate_a_controls.sim.ts`. Primary set: K/W pinMid 0.085, pinTop 0.094 (before 0.097, 0.100); paper strips F A 33.2%, F B 84.7%, T A 4.3%, T B not evaluable (0 of 8 cells), T C 1.7% (before 22.1, 21.8, 12.8, 27.2, 11.0%); control 4 median 5.4%, max 9.0% (before 4.5%, 31.1%).
 
-## Print V piece V1, front photos (2026-12-08): APC_0036 and APC_0037
+## Print V piece V1 (2026-12-08): front photos APC_0036, 0037, 0045, 0046 and overhead photos APC_0035, 0043, 0044
 
-Print V (`project/test-prints/black-V/`, plan 5.2). Two DNG frames of piece V1 from the front (GPS removed, `data/photos/`): the tile (overhead) view V1_T has not arrived, so only the 34 face windows of piece V1 are measured (10 reference pins, 24 skins); the 32 tile and bare-half windows and the pre-registered fit wait for V1_T. **Disclosure:** three more photos (APC_0039, 0041 and 0042) were received early and turned out to show piece V2; they were viewed whole at preview size, qualitatively only (colour impression: dark navy, dark olive, pale blue). No V2 window was read or measured, the DNGs are not in git, and the fit and its selection are automatic with pre-registered rules, so the predictions cannot be steered by this. It is recorded as a disclosure.
+Print V (`project/test-prints/black-V/`, plan 5.2). Seven DNG frames of piece V1 (GPS removed, `data/photos/`): four front (F) and three overhead (T). All 66 V1 windows are measured (34 face windows: 10 pins and 24 skins; 32 tile windows: 8 bare halves and 24 tiles), nothing excluded.
 
-Procedure (frozen before any V2 photo is measured): `app/sims/black_v_measure.sim.ts` (app RAW decoder at 2400 px with the vignette opcode, camera fitted from the six corner clicks of `vTargets` with the principal point at the image centre, window statistic per `windows.json`, readability gate of plate A') from the clicks in `data/measurements/black_v/clicks_V1_F.json`; then `scripts/black_v/combine.py` (photo classification, normalisation, patch index, no exclusion; its docstring is the rule text) and `scripts/black_v/ledger.py`. Outputs: `data/measurements/black_v/` (per-frame JSON, `V1_F_records.json`), `project/test-prints/black-V/post-V1/measured-V1-F.json` (README format; the K-backed windows excluded by the rule left out) and `measured-V1-F-all.json` (nothing excluded), overlays in `project/measurements/overlays/black_v/`. Ledger: 68 records in `measurements.json` under print "Print V piece V1 (black physics plan 5.2), front photos".
+**Disclosure.** (1) Three photos (APC_0039, 0041, 0042) were received early and turned out to show piece V2; they were viewed whole at preview size, qualitatively only (colour impression: dark navy, dark olive, pale blue). No V2 window was read or measured, the DNGs are not in git. (2) Five later photos (APC_0035, 0043 to 0046) came from a plate on which both pieces were printed; I looked at a 380 px thumbnail montage of the five to find the piece, and at magnified crops of V1 only. V2 does not appear in any of the five frames (one piece, units C, Y, W and K10W90 in each). The fit and its selection are automatic with pre-registered rules, so the predictions cannot be steered by this. Recorded as a disclosure.
 
-Clicks: 6 fit corners and the 2 check corners per frame by eye on 5 to 8 times magnified crops (the F frames are taken from above and a little left, so the pins' top faces show; the pin corners clicked are the front-top edge corners). Camera fit rms 2.32 px (APC_0037) and 0.82 px (APC_0036); held-out check corners 0.8 and 1.3 px (APC_0037), 2.8 and 0.5 px (APC_0036).
+**Procedure (frozen before any V2 photo is measured):** `app/sims/black_v_measure.sim.ts` (app RAW decoder at 2400 px with the vignette opcode, pinhole camera fitted from corner clicks with the principal point at the image centre, window statistic per `windows.json`, readability gate of plate A': fewer than 30 px or a pixel less than 2 px inside its own part; no window was gated), then `scripts/black_v/combine.py` (its docstring is the rule text: primary frame per view by the evenness rule, pair normalisation, patch index, no exclusion) and `scripts/black_v/ledger.py`. Clicks: `data/measurements/black_v/clicks_V1_*.json`. Per-frame readings and `V1_records.json` are in `data/measurements/black_v/`, the fit input is `project/test-prints/black-V/post-V1/measured-V1.json` (66 raw linear readings of the primary frame of each view), overlays are in `project/measurements/overlays/black_v/`. Ledger: 232 records in `measurements.json` under print "Print V piece V1 (black physics plan 5.2), photos" (it replaces the 68 records of the first front-only entry).
 
-Classification: the frame with the most even light along the row (smallest relative range of the three white pins' pinMid readings, max of channels) is the primary V1_F frame: APC_0037 0.166, APC_0036 0.835 (poorer light: strong brightness and colour gradient along the row, background window, slight defocus). APC_0036 is used for the agreement test only, not for the fit.
+**Clicks.** F frames: the six corners of `vTargets` (base front corners at z 0 and 1, front-top corners of the first and last black pin), checks the other two corners of those pins; clicked by eye on 8 times magnified crops. T frames: the white pin tops merge with the white unit tops and the base back corners are white on white paper, so the T frames use the corners of the white unit tops at the two black pins, which are crisp (`worlds` in the clicks file: (152|149, 11|19, 11) and (107|104, 11|19, 11)), plus the base front corners (176.6, 8, 1), (79.4, 8, 1) and the K|W split corner at the right end (79.4, 27, 1.2); 9 fit points, checks (149, 11, 11) and (107, 19, 11). The same corner set is to be used for V2 (positions shifted by the piece offset). Camera fit rms and held-out check errors (px): F 0036 0.82 (2.8, 0.5), 0037 2.32 (0.8, 1.3), 0045 1.98 (4.7, 2.2), 0046 2.38 (3.2, 2.1); T 0043 2.21 (4.6, 6.8), 0044 1.92 (4.1, 0.5), 0035 1.58 (2.2, 1.5). One pixel is about 0.07 mm; windows are 2 to 3 mm.
 
-Normalisation: none at the reading level (raw linear sRGB medians); the pair-normalised value q = (v - RK) / (RW - RK) per channel against the window's own K and W pin windows of the same frame (gamma 1) is what the fit sees. Across-frame agreement of q, mapped onto a common nominal footing (K 0.02, W 0.8) and compared in dE00: median 3.69, p90 6.65, max 9.34 (24 skin windows; the second frame has a strong colour gradient along the row, so this is a poorer-light test, not a repeatability figure). Within-window spread (half the 16-84 range of the pixel luminance over the median): 0.02 to 0.07 for solid windows, 0.09 to 0.12 for the dark K pins (low-light noise).
+**Classification** (rule in `combine.py`, no constants): the frame with the most even light along the row is primary. F (relative range of the three white pins' pinMid readings): 0046 0.126 (primary), 0045 0.127, 0037 0.166, 0036 0.835 (strong gradient). T (the same rule on the four bare white halves, fixed before any tile value was read): 0043 0.062 (primary), 0044 0.758, 0035 1.077. The primary front frame therefore changed from 0037 (first commit) to 0046 once the new frames arrived (0046 and 0045 are tied within 0.001; the rule picks 0046).
 
-Black patchiness (Maia's observation): K10W90 skins over the K core. Noise-normalised spread s* = spread x sqrt(L) is about constant for uniform solids (median of the five pinLow pins: 0.0179 in APC_0037, 0.0237 in APC_0036); patch index PI = s*/that: K-backed skins PI 0.5 to 0.8 for C, Y and W and for K10W90 with 2 loops (0.68), but K10W90 1 loop 1.74 and 3 loops 1.57 (APC_0036: 1.10 and 1.49); one Y unit window (3 loops) 1.24. Spread of the K10W90 windows: 0.163 (1 loop), 0.048 (2 loops), 0.112 (3 loops) against 0.03 to 0.07 for the other K-backed skins. Crop: `project/measurements/overlays/black_v/V1_F_APC_0037_K10W90_crop.png` (red windows are the excluded ones): horizontal grey and black stripes in the 1- and 3-loop columns, the 2-loop column even; the K pins (PI 0.63 to 0.95) and the base look even (the W pins read 1.0 to 1.8 from the lighting gradient across them). **No window is excluded (lead decision, 2026-12-08, made before any V2 window was measured).** PI is computed and reported for every window as a diagnostic; the patchy K10W90 skins are the physical effect print V measures (incomplete coverage by thin black sub-layers), and dropping them would remove most of the black-mix data and bias the deposit fit. An earlier draft of this entry excluded K-backed skins with PI > sqrt 2 (F:skinK:3:1 and F:skinK:3:3); that variant survives only as the labelled diagnostic file `measured-V1-F-excl-PI.json`. The fit reads `measured-V1-F.json` (all 34 windows as read in the primary frame). The window statistic stays as `windows.json` specifies it. In the table below the last column's EXCLUDED marks the windows of that diagnostic variant only.
+**Normalisation:** none at the reading level (raw linear sRGB; median per window, p30 for tile and bare windows as `windows.json` says); the fit sees the pair-normalised q = (v - RK) / (RW - RK) per channel with each window's own K and W reference windows of the same frame (pins for faces, bare halves for tiles), gamma 1. Across-frame agreement of q on a common nominal footing (K 0.02, W 0.8) in dE00 against the primary frame (24 windows each): F 0037 median 1.30 p90 1.89 max 1.91; F 0045 1.43, 3.46, 3.72; F 0036 3.50, 6.87, 9.82 (poorer light); T 0044 5.05, 6.52, 6.62; T 0035 4.64, 6.83, 7.77 (their bare-W readings differ by 76% and 108% along the row, so these are strong-gradient frames, a poorer-light test, not repeatability figures).
 
-| window      | APC_0037 raw (r g b) | n px | spread | PI   | q (r g b)          | APC_0036 q         | dE00 between frames | in measured-V1-F.json                             |
-| ----------- | -------------------- | ---- | ------ | ---- | ------------------ | ------------------ | ------------------- | ------------------------------------------------- |
-| F:pinLow:0  | 0.2223 0.2679 0.3015 | 864  | 0.058  | 1.67 | -                  | -                  | -                   | reference                                         |
-| F:pinMid:0  | 0.3094 0.3522 0.3703 | 948  | 0.032  | 1.81 | -                  | -                  | -                   | reference                                         |
-| F:pinLow:1  | 0.0104 0.0113 0.0144 | 584  | 0.106  | 0.63 | -                  | -                  | -                   | reference                                         |
-| F:pinMid:1  | 0.0108 0.0129 0.0164 | 640  | 0.088  | 0.95 | -                  | -                  | -                   | reference                                         |
-| F:pinLow:2  | 0.1819 0.2254 0.2542 | 893  | 0.038  | 1.00 | -                  | -                  | -                   | reference                                         |
-| F:pinMid:2  | 0.2753 0.3068 0.3175 | 983  | 0.019  | 1.00 | -                  | -                  | -                   | reference                                         |
-| F:pinLow:3  | 0.0092 0.0105 0.0141 | 596  | 0.124  | 0.71 | -                  | -                  | -                   | reference                                         |
-| F:pinMid:3  | 0.0118 0.0124 0.0161 | 666  | 0.089  | 0.95 | -                  | -                  | -                   | reference                                         |
-| F:pinLow:4  | 0.1870 0.2146 0.2490 | 896  | 0.052  | 1.33 | -                  | -                  | -                   | reference                                         |
-| F:pinMid:4  | 0.2768 0.3025 0.3252 | 989  | 0.022  | 1.15 | -                  | -                  | -                   | reference                                         |
-| F:skinK:0:1 | 0.0170 0.0349 0.0598 | 870  | 0.067  | 0.68 | 0.031 0.092 0.158  | 0.021 0.064 0.112  | 3.52                | yes                                               |
-| F:skinW:0:1 | 0.0510 0.2022 0.3167 | 956  | 0.035  | 1.43 | 0.135 0.558 0.848  | 0.138 0.542 0.778  | 1.80                | yes                                               |
-| F:skinK:0:2 | 0.0175 0.0577 0.1056 | 873  | 0.051  | 0.65 | 0.033 0.181 0.318  | 0.021 0.118 0.202  | 6.32                | yes                                               |
-| F:skinW:0:2 | 0.0282 0.1668 0.2942 | 959  | 0.041  | 1.51 | 0.058 0.454 0.785  | 0.045 0.391 0.638  | 3.87                | yes                                               |
-| F:skinK:0:3 | 0.0164 0.0666 0.1249 | 877  | 0.057  | 0.77 | 0.028 0.216 0.385  | 0.021 0.135 0.229  | 7.73                | yes                                               |
-| F:skinW:0:3 | 0.0214 0.1392 0.2577 | 961  | 0.057  | 1.93 | 0.036 0.372 0.682  | 0.019 0.288 0.508  | 5.76                | yes                                               |
-| F:skinK:1:1 | 0.0249 0.0385 0.0192 | 885  | 0.051  | 0.53 | 0.085 0.127 0.020  | 0.077 0.119 0.030  | 2.39                | yes                                               |
-| F:skinW:1:1 | 0.2358 0.2170 0.0027 | 953  | 0.042  | 1.85 | 0.851 0.694 -0.045 | 0.916 0.775 -0.074 | 2.40                | yes                                               |
-| F:skinK:1:2 | 0.0571 0.0735 0.0150 | 887  | 0.053  | 0.75 | 0.272 0.290 0.003  | 0.287 0.306 -0.000 | 1.27                | yes                                               |
-| F:skinW:1:2 | 0.2579 0.2158 0.0000 | 963  | 0.038  | 1.67 | 0.934 0.690 -0.054 | 1.058 0.811 -0.090 | 3.52                | yes                                               |
-| F:skinK:1:3 | 0.0960 0.1050 0.0108 | 888  | 0.072  | 1.24 | 0.499 0.437 -0.015 | 0.417 0.406 -0.025 | 2.88                | yes                                               |
-| F:skinW:1:3 | 0.2648 0.2164 0.0000 | 971  | 0.037  | 1.64 | 0.960 0.692 -0.054 | 1.026 0.749 -0.090 | 1.72                | yes                                               |
-| F:skinK:2:1 | 0.0953 0.1318 0.1780 | 899  | 0.034  | 0.69 | 0.499 0.564 0.682  | 0.438 0.476 0.553  | 4.03                | yes                                               |
-| F:skinW:2:1 | 0.2610 0.3002 0.3187 | 981  | 0.025  | 1.28 | 0.946 0.977 1.004  | 0.907 0.888 0.861  | 3.99                | yes                                               |
-| F:skinK:2:2 | 0.1326 0.1749 0.2210 | 898  | 0.034  | 0.79 | 0.715 0.765 0.862  | 0.588 0.590 0.643  | 6.09                | yes                                               |
-| F:skinW:2:2 | 0.2646 0.2995 0.3171 | 984  | 0.023  | 1.21 | 0.959 0.975 0.999  | 0.844 0.813 0.797  | 4.87                | yes                                               |
-| F:skinK:2:3 | 0.1515 0.1946 0.2421 | 901  | 0.031  | 0.75 | 0.824 0.857 0.950  | 0.631 0.635 0.691  | 6.65                | yes                                               |
-| F:skinW:2:3 | 0.2522 0.2888 0.3114 | 978  | 0.026  | 1.30 | 0.912 0.939 0.980  | 0.780 0.781 0.806  | 4.15                | yes                                               |
-| F:skinK:3:1 | 0.0275 0.0369 0.0571 | 895  | 0.163  | 1.74 | 0.103 0.129 0.183  | 0.077 0.094 0.146  | 4.00                | yes (diagnostic variant excludes it: PI > sqrt 2) |
-| F:skinW:3:1 | 0.0785 0.1046 0.1498 | 990  | 0.033  | 1.01 | 0.252 0.318 0.432  | 0.245 0.316 0.439  | 0.58                | yes                                               |
-| F:skinK:3:2 | 0.0476 0.0667 0.1008 | 895  | 0.048  | 0.68 | 0.216 0.275 0.369  | 0.192 0.245 0.365  | 3.31                | yes                                               |
-| F:skinW:3:2 | 0.0636 0.0856 0.1266 | 999  | 0.030  | 0.84 | 0.195 0.252 0.357  | 0.181 0.246 0.367  | 1.27                | yes                                               |
-| F:skinK:3:3 | 0.0465 0.0650 0.0993 | 897  | 0.112  | 1.57 | 0.210 0.267 0.363  | 0.132 0.165 0.265  | 9.34                | yes (diagnostic variant excludes it: PI > sqrt 2) |
-| F:skinW:3:3 | 0.0395 0.0526 0.0773 | 995  | 0.065  | 1.41 | 0.105 0.139 0.198  | 0.089 0.122 0.186  | 1.89                | yes                                               |
+**Patch index** (reported for every window, nothing excluded; decision of 2026-12-08, made before any V2 window was measured: the patchy thin-black skins are the effect print V measures, so dropping them would remove the black-mix data and bias the deposit fit): s* = spread x sqrt(L), PI = s* / median s* of the same-band uniform references (F: pinLow or pinMid pins; T: bareK or bareW windows) of the same frame. Primary frames: windows with PI > sqrt 2: F:skinK:3:1 1.94 and F:skinK:3:3 1.72 (K10W90 skins over the K core, 1 and 3 loops; spread 0.155 and 0.103 against 0.03 to 0.08 for the other K-backed skins), F:skinW:0:3 1.68, F:skinW:1:1 1.53, F:pinLow:4 1.50 (a W pin, gradient across it), T:bareK:3 1.56, T:tileK:1:3 1.52, T:tileK:2:1 to 2:3 1.68 to 1.74 (W unit tiles over K), T:tileK:3:2 1.79, T:tileW:3:1 to 3:3 1.44 to 1.66; the K10W90 2-loop skin is even (0.71, spread 0.042). The 1- and 3-loop K10W90 face columns show horizontal grey and black stripes (crop `V1_F_APC_0046_K10W90_crop.png`); the K pins read PI 0.72 and 0.78, the base looks even.
+
+Per-window values of the two primary frames (the fit input):
+
+| window      | frame | raw linear (r g b)   | n px | spread | PI   | q (r g b)          |
+| ----------- | ----- | -------------------- | ---- | ------ | ---- | ------------------ |
+| F:pinLow:0  | 0046  | 0.2483 0.2363 0.2141 | 861  | 0.041  | 1.30 | reference          |
+| F:pinMid:0  | 0046  | 0.3169 0.2952 0.2523 | 929  | 0.021  | 1.00 | reference          |
+| F:pinLow:1  | 0046  | 0.0114 0.0112 0.0122 | 576  | 0.104  | 0.72 | reference          |
+| F:pinMid:1  | 0046  | 0.0136 0.0122 0.0127 | 618  | 0.100  | 0.99 | reference          |
+| F:pinLow:2  | 0046  | 0.2175 0.2159 0.1909 | 868  | 0.033  | 1.00 | reference          |
+| F:pinMid:2  | 0046  | 0.2939 0.2734 0.2240 | 928  | 0.017  | 0.80 | reference          |
+| F:pinLow:3  | 0046  | 0.0119 0.0123 0.0129 | 576  | 0.109  | 0.78 | reference          |
+| F:pinMid:3  | 0046  | 0.0140 0.0135 0.0147 | 624  | 0.099  | 1.02 | reference          |
+| F:pinLow:4  | 0046  | 0.2226 0.2158 0.1980 | 866  | 0.050  | 1.50 | reference          |
+| F:pinMid:4  | 0046  | 0.2949 0.2762 0.2412 | 935  | 0.023  | 1.08 | reference          |
+| F:skinK:0:1 | 0046  | 0.0187 0.0312 0.0442 | 861  | 0.077  | 0.85 | 0.031 0.089 0.158  |
+| F:skinW:0:1 | 0046  | 0.0569 0.1725 0.2315 | 929  | 0.036  | 1.23 | 0.143 0.567 0.913  |
+| F:skinK:0:2 | 0046  | 0.0204 0.0517 0.0800 | 862  | 0.048  | 0.68 | 0.038 0.180 0.336  |
+| F:skinW:0:2 | 0046  | 0.0314 0.1437 0.2194 | 931  | 0.040  | 1.24 | 0.059 0.465 0.863  |
+| F:skinK:0:3 | 0046  | 0.0190 0.0584 0.0924 | 861  | 0.059  | 0.87 | 0.032 0.209 0.397  |
+| F:skinW:0:3 | 0046  | 0.0249 0.1178 0.1899 | 931  | 0.060  | 1.68 | 0.037 0.373 0.740  |
+| F:skinK:1:1 | 0046  | 0.0293 0.0357 0.0151 | 863  | 0.051  | 0.60 | 0.087 0.120 0.016  |
+| F:skinW:1:1 | 0046  | 0.2535 0.1997 0.0000 | 930  | 0.039  | 1.53 | 0.856 0.718 -0.060 |
+| F:skinK:1:2 | 0046  | 0.0668 0.0704 0.0103 | 865  | 0.049  | 0.81 | 0.269 0.289 -0.010 |
+| F:skinW:1:2 | 0046  | 0.2758 0.2033 0.0000 | 929  | 0.032  | 1.29 | 0.936 0.732 -0.060 |
+| F:skinK:1:3 | 0046  | 0.1120 0.1016 0.0060 | 861  | 0.067  | 1.35 | 0.488 0.442 -0.035 |
+| F:skinW:1:3 | 0046  | 0.2738 0.2001 0.0000 | 934  | 0.034  | 1.33 | 0.928 0.719 -0.060 |
+| F:skinK:2:1 | 0046  | 0.1134 0.1269 0.1361 | 863  | 0.030  | 0.68 | 0.494 0.563 0.692  |
+| F:skinW:2:1 | 0046  | 0.2837 0.2699 0.2274 | 931  | 0.022  | 1.00 | 0.964 0.986 1.016  |
+| F:skinK:2:2 | 0046  | 0.1621 0.1682 0.1701 | 865  | 0.031  | 0.83 | 0.730 0.766 0.883  |
+| F:skinW:2:2 | 0046  | 0.2839 0.2678 0.2280 | 933  | 0.020  | 0.93 | 0.964 0.978 1.019  |
+| F:skinK:2:3 | 0046  | 0.1770 0.1859 0.1824 | 866  | 0.030  | 0.82 | 0.803 0.853 0.952  |
+| F:skinW:2:3 | 0046  | 0.2694 0.2578 0.2228 | 934  | 0.021  | 0.92 | 0.913 0.940 0.994  |
+| F:skinK:3:1 | 0046  | 0.0339 0.0373 0.0457 | 865  | 0.155  | 1.94 | 0.104 0.123 0.177  |
+| F:skinW:3:1 | 0046  | 0.0905 0.1017 0.1153 | 934  | 0.033  | 0.92 | 0.272 0.336 0.444  |
+| F:skinK:3:2 | 0046  | 0.0598 0.0677 0.0799 | 864  | 0.042  | 0.71 | 0.227 0.272 0.362  |
+| F:skinW:3:2 | 0046  | 0.0727 0.0829 0.0975 | 935  | 0.031  | 0.77 | 0.209 0.264 0.366  |
+| F:skinK:3:3 | 0046  | 0.0592 0.0679 0.0805 | 865  | 0.103  | 1.72 | 0.224 0.273 0.365  |
+| F:skinW:3:3 | 0046  | 0.0471 0.0521 0.0624 | 935  | 0.065  | 1.30 | 0.118 0.147 0.211  |
+| T:bareK:0   | 0043  | 0.0109 0.0108 0.0133 | 777  | 0.105  | 0.96 | reference          |
+| T:bareW:0   | 0043  | 0.2918 0.2988 0.3003 | 778  | 0.017  | 1.02 | reference          |
+| T:tileK:0:1 | 0043  | 0.0160 0.0281 0.0463 | 786  | 0.068  | 0.96 | 0.018 0.060 0.115  |
+| T:tileW:0:1 | 0043  | 0.0487 0.1815 0.2750 | 784  | 0.023  | 1.03 | 0.134 0.593 0.912  |
+| T:tileK:0:2 | 0043  | 0.0177 0.0481 0.0894 | 795  | 0.046  | 0.84 | 0.024 0.129 0.265  |
+| T:tileW:0:2 | 0043  | 0.0204 0.1383 0.2470 | 796  | 0.029  | 1.15 | 0.034 0.443 0.814  |
+| T:tileK:0:3 | 0043  | 0.0174 0.0604 0.1121 | 804  | 0.056  | 1.14 | 0.023 0.172 0.344  |
+| T:tileW:0:3 | 0043  | 0.0185 0.1311 0.2450 | 806  | 0.031  | 1.21 | 0.027 0.418 0.807  |
+| T:bareK:1   | 0043  | 0.0101 0.0112 0.0131 | 792  | 0.102  | 0.93 | reference          |
+| T:bareW:1   | 0043  | 0.2748 0.2900 0.2923 | 793  | 0.017  | 1.02 | reference          |
+| T:tileK:1:1 | 0043  | 0.0317 0.0424 0.0164 | 810  | 0.058  | 0.98 | 0.082 0.112 0.012  |
+| T:tileW:1:1 | 0043  | 0.2719 0.2290 0.0010 | 798  | 0.021  | 1.13 | 0.989 0.781 -0.043 |
+| T:tileK:1:2 | 0043  | 0.0607 0.0710 0.0121 | 808  | 0.050  | 1.10 | 0.191 0.214 -0.003 |
+| T:tileW:1:2 | 0043  | 0.2654 0.2084 0.0005 | 809  | 0.019  | 1.00 | 0.964 0.707 -0.045 |
+| T:tileK:1:3 | 0043  | 0.0881 0.0948 0.0111 | 820  | 0.060  | 1.52 | 0.295 0.300 -0.007 |
+| T:tileW:1:3 | 0043  | 0.2663 0.2092 0.0005 | 825  | 0.018  | 0.94 | 0.968 0.710 -0.045 |
+| T:bareK:2   | 0043  | 0.0123 0.0130 0.0159 | 808  | 0.106  | 1.04 | reference          |
+| T:bareW:2   | 0043  | 0.2850 0.3003 0.2950 | 805  | 0.015  | 0.95 | reference          |
+| T:tileK:2:1 | 0043  | 0.0976 0.1271 0.1677 | 822  | 0.055  | 1.68 | 0.313 0.397 0.544  |
+| T:tileW:2:1 | 0043  | 0.2831 0.3019 0.2989 | 816  | 0.013  | 0.79 | 0.993 1.005 1.014  |
+| T:tileK:2:2 | 0043  | 0.1462 0.1822 0.2196 | 831  | 0.048  | 1.74 | 0.491 0.589 0.730  |
+| T:tileW:2:2 | 0043  | 0.2821 0.3033 0.3005 | 829  | 0.012  | 0.74 | 0.989 1.010 1.020  |
+| T:tileK:2:3 | 0043  | 0.1738 0.2103 0.2433 | 840  | 0.043  | 1.70 | 0.592 0.687 0.815  |
+| T:tileW:2:3 | 0043  | 0.2910 0.3068 0.3041 | 838  | 0.012  | 0.75 | 1.022 1.022 1.033  |
+| T:bareK:3   | 0043  | 0.0149 0.0150 0.0201 | 830  | 0.145  | 1.56 | reference          |
+| T:bareW:3   | 0043  | 0.2790 0.2969 0.3070 | 827  | 0.016  | 0.98 | reference          |
+| T:tileK:3:1 | 0043  | 0.0615 0.0802 0.1161 | 837  | 0.058  | 1.40 | 0.176 0.231 0.335  |
+| T:tileW:3:1 | 0043  | 0.0757 0.0934 0.1271 | 836  | 0.047  | 1.62 | 0.230 0.278 0.373  |
+| T:tileK:3:2 | 0043  | 0.0658 0.0856 0.1216 | 849  | 0.071  | 1.79 | 0.193 0.250 0.354  |
+| T:tileW:3:2 | 0043  | 0.0768 0.0940 0.1288 | 849  | 0.048  | 1.66 | 0.234 0.280 0.379  |
+| T:tileK:3:3 | 0043  | 0.0736 0.0938 0.1320 | 859  | 0.049  | 1.29 | 0.222 0.280 0.390  |
+| T:tileW:3:3 | 0043  | 0.0852 0.1034 0.1387 | 854  | 0.040  | 1.44 | 0.266 0.313 0.414  |

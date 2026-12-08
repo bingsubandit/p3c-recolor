@@ -3,33 +3,39 @@ own records). Run from the repo root after combine.py: python3 -I data/measureme
 
 import json
 
-PRINT = "Print V piece V1 (black physics plan 5.2), front photos"
-R = json.load(open("data/measurements/black_v/V1_F_records.json"))
-S = R["summary"]
-kept = set(
-    json.load(open("project/test-prints/black-V/post-V1/measured-V1-F.json"))[
-        "readings"
-    ]
-)
-agree = {a["id"]: a for a in S["agreement"]}
+PRINTS = [
+    "Print V piece V1 (black physics plan 5.2), front photos",
+    "Print V piece V1 (black physics plan 5.2), photos",
+]
+PRINT = PRINTS[1]
+R = json.load(open("data/measurements/black_v/V1_records.json"))
+S = R["summary"]["views"]
+prim = {v: S[v]["frames_primary_first"][0] for v in S}
+agree = {}
+for v in S:
+    for k, a in S[v]["agreement_vs_primary"].items():
+        for x in a["per_window"]:
+            agree[(k, x["id"])] = x
 led = [
     r
     for r in json.load(open("data/measurements/measurements.json"))
-    if r.get("print") != PRINT
+    if r.get("print") not in PRINTS
 ]
-prim = S["photos_primary_first"][0]
 new = []
 for r in R["records"]:
-    apc = r["photo_key"].split("_")[-1]
+    k = r["photo_key"]
+    v = k.split("_")[1]
     i = r["id"]
+    apc = k.split("_")[-1]
+    is_prim = prim[v] == k
     rec = {
         "print": PRINT,
         "date": "2026-12-08",
-        "set": "V1_F primary (even light)"
-        if r["photo_key"] == prim
-        else "V1_F poorer light (agreement only, not in the fit)",
-        "photo": f"APC_{apc} (F, piece V1)",
-        "photo_key": r["photo_key"],
+        "set": f"V1_{v} primary (most even light, in measured-V1.json)"
+        if is_prim
+        else f"V1_{v} poorer light (agreement only, not in the fit)",
+        "photo": f"APC_{apc} ({v}, piece V1)",
+        "photo_key": k,
         "face": i,
         "swatch": i,
         "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
@@ -44,18 +50,16 @@ for r in R["records"]:
             "gate": r["gate"] or None,
             "minInsetPx": r["minInsetPx"],
             "window_px": r["window_px"],
-            "in_measured_V1_F_json": True if r["photo_key"] == prim else None,
-            "normalisation": "none at the reading level (raw linear sRGB, median per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W pin windows of the same frame is in q_pair",
+            "in_measured_V1_json": True if is_prim else None,
+            "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
         },
     }
     if "q_pair" in r:
         rec["measured"]["q_pair"] = r["q_pair"]
-        rec["measured"]["q_other_frame"] = agree[i][
-            "q_other" if r["photo_key"] == prim else "q_primary"
-        ]
-        rec["measured"]["dE00_between_frames_common_footing"] = agree[i][
-            "dE00_common_footing"
-        ]
+        if not is_prim:
+            a = agree[(k, i)]
+            rec["measured"]["q_primary_frame"] = a["q_primary"]
+            rec["measured"]["dE00_vs_primary_common_footing"] = a["dE00_common_footing"]
     new.append(rec)
 json.dump(led + new, open("data/measurements/measurements.json", "w"), indent=1)
 print(len(new), "records")
