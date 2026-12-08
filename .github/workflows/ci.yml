@@ -26,6 +26,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - name: The committed kernel WebAssembly matches wasm/kernel.rs
+        run: |
+          (cd wasm && rustup toolchain install)
+          node wasm/build.mjs
+          git diff --exit-code src/lib/lightmodel/v2/kernel.wasm.ts
       - run: npx tsc -b --noEmit
       - name: Unit and component tests with coverage
         run: npm run test:coverage

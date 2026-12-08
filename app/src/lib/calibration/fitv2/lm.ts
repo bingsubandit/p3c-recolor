@@ -8,6 +8,12 @@ export interface LmEval {
   J: Float64Array;
   /** Monte Carlo variance of each residual (optional); enables the noise stop (`noiseZ`). */
   rowVar?: Float64Array;
+  /**
+   * The cost 0.5 |r|^2 replaced by this value when the residuals are IRLS-scaled (a robust likelihood): r and J then give
+   * the gradient and the Gauss-Newton matrix, and `cost` is the true robust objective that decides whether a step is
+   * accepted.
+   */
+  cost?: number;
 }
 
 /** Variance of the cost 0.5 |r|^2 from the residuals' variances (delta method): sum r_i^2 var_i. */
@@ -44,6 +50,8 @@ export interface LmOptions {
   maxReject?: number;
   lo?: Float64Array;
   hi?: Float64Array;
+  /** Checked before every iteration: true ends the loop (wall-clock budget). */
+  stop?: () => boolean;
   /** Called after every trial (accepted or not). */
   onTrial?: (t: {
     iter: number;
@@ -196,7 +204,8 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   let x = Float64Array.from(x0);
   let cur: E = yield* evalAt(x);
   let last: E = cur;
-  let c = cost(cur.r);
+  const costOf = (e: LmEval) => e.cost ?? cost(e.r);
+  let c = costOf(cur);
   let passes = 1;
   let lambda = opts.lambda0 ?? 1e-2;
   const costHistory = [c];
@@ -211,7 +220,7 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   const m = cur.r.length;
   let A = normalMatrix(cur.J, m, n);
   let g = gradient(cur.J, cur.r, n);
-  while (iterations < maxIter && !converged) {
+  while (iterations < maxIter && !converged && !opts.stop?.()) {
     const damped = Float64Array.from(A);
     const dmax = Math.max(maxDiag(A, n), 1e-300);
     for (let i = 0; i < n; i++)
@@ -228,7 +237,7 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
     }
     const next = yield* evalAt(xn);
     passes++;
-    const cn = cost(next.r);
+    const cn = costOf(next);
     const ok = Number.isFinite(cn) && cn < c * (1 - minDec);
     opts.onTrial?.({
       iter: iterations,

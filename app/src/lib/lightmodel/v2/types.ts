@@ -158,6 +158,8 @@ export interface Prediction {
   /** Monte Carlo variance of each channel's value. */
   variance?: RGB;
   grad?: [GradTally, GradTally, GradTally];
+  /** Smallest anchoring ESS / N over the channels (anchored predictions only). */
+  ess?: number;
   /** Kernel photon steps spent on this prediction (all channels, including finite-difference runs). */
   steps?: number;
 }
@@ -201,6 +203,24 @@ export interface InterfaceParams {
   loopWidth?: number;
 }
 
+/**
+ * Reflection operator of a homogeneous tail (a solid core and what lies behind it), from adding-doubling (ad.ts): a
+ * photon that crosses into the first solid region is not followed any further. It leaves again from the same plane
+ * with the weight multiplied by R(i | mu_in) / q_i, the direction drawn from the proposal q_i = w_i
+ * over the nodes (the particles leaving a layer are about uniform in mu) and uniformly inside the node's bin. Opt-in (absent: the legacy kernel).
+ */
+export interface TailOp {
+  n: number;
+  mu: Float64Array;
+  w: Float64Array;
+  /** n + 1 bin edges of the nodes over (0, 1] (cumulative weights) */
+  edge: Float64Array;
+  /** cumulative proposal over the nodes */
+  cq: Float64Array;
+  /** R[i * n + j]: energy fraction of a beam at node j that leaves into node i */
+  R: Float64Array;
+}
+
 export interface KernelInput {
   /** Resolved: backings reference kernel material indices. */
   geometry: ObsGeometry;
@@ -229,6 +249,15 @@ export interface KernelInput {
   mumax?: number;
   /** Interface reflectance planes (opt-in). */
   interfaces?: InterfaceParams;
+  /** Tail operators of the two layouts (b defaults to a): face and top rows without a lateral window. */
+  tail?: { a?: TailOp; b?: TailOp };
+  /**
+   * Anchored importance sampling (the fit; absent is the legacy kernel, bit for bit): the collision, Fresnel and plane
+   * draws use these reference parameters (mut per material, ri, plane reflectances, which may sit above the true ones)
+   * and the weights carry the likelihood ratio, so a fixed-seed value is smooth in the true parameters. mumax must
+   * cover the true mu_t as well.
+   */
+  anchor?: { mut: Float64Array; ri: number; rLayer: number; rLoop: number };
 }
 
 export interface KernelOutput {
@@ -243,6 +272,8 @@ export interface KernelOutput {
   dLambert?: number;
   dRLayer?: number;
   dRLoop?: number;
+  /** Effective sample size of the anchoring likelihood ratios over the photons entered, as a fraction of them (1 = no loss). */
+  ess?: number;
   /** Photon steps, for the work counter. */
   steps: number;
 }

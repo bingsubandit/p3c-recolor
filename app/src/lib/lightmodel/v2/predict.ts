@@ -3,6 +3,7 @@
 import type { RGB } from '../../color';
 import { bakeGeometry, farRecipe } from './backing';
 import { chainToBase, composeMaterials, NO_BLACK } from './materials';
+import { adTail, tailMaterial } from './ad';
 import { runKernel } from './kernel';
 import { cloneModelV2 } from './model';
 import type {
@@ -32,9 +33,11 @@ import type {
  */
 const MAJORANT_MARGIN = 1.25;
 const MAJORANT_FLOOR = 20;
+/** Anchored majorant = ANCHOR_ROOM x the anchor's largest mu_t: room for a +/- 40 % step of the true mu_t. */
+const ANCHOR_ROOM = 1.6;
 
 /** Kernel material indices a prediction can reach: its stacks and every solid of its backing chains. */
-function usedMaterials(
+export function usedMaterials(
   geom: ObsGeometry,
   stacks: readonly KernelStack[],
 ): Set<number> {
@@ -59,13 +62,13 @@ function usedMaterials(
   return out;
 }
 /** Finite-difference half steps of the stack-geometry terms (common random numbers, fixed majorant). */
-const FD_STEP: Record<keyof typeof NO_BLACK, number> = {
+export const FD_STEP: Record<keyof typeof NO_BLACK, number> = {
   dK: 0.0007,
   dC: 0.0007,
   hW: 0.04,
   hC: 0.04,
 };
-const FD_UPPER: Record<keyof typeof NO_BLACK, number> = {
+export const FD_UPPER: Record<keyof typeof NO_BLACK, number> = {
   dK: Infinity,
   dC: Infinity,
   hW: 1,
@@ -73,8 +76,42 @@ const FD_UPPER: Record<keyof typeof NO_BLACK, number> = {
 };
 
 /** Central-difference half step of the deposit (mm); bounded by [0, DEPOSIT_MAX] like the fit. */
-const FD_DEPOSIT = 0.002;
+export const FD_DEPOSIT = 0.002;
 export const DEPOSIT_MAX = 0.05;
+
+/** Reflectance of the first lambert backing of a geometry (paper, bed), or undefined. */
+export function lambertOf(g: ObsGeometry): number | undefined {
+  let r: number | undefined;
+  const walk = (x: unknown): void => {
+    if (!x || typeof x !== 'object' || r !== undefined) return;
+    const o = x as Record<string, unknown>;
+    if (o.kind === 'lambert') {
+      r = o.r as number;
+      return;
+    }
+    for (const k of Object.keys(o)) walk(o[k]);
+  };
+  walk(g.backing);
+  if (r === undefined && g.window && 'xEdge' in g.window) {
+    walk(g.window.left);
+    walk(g.window.right);
+  }
+  return r;
+}
+
+/** A copy of a geometry with every lambert backing set to r. */
+export function withLambert(g: ObsGeometry, r: number): ObsGeometry {
+  const walk = (x: unknown): unknown => {
+    if (!x || typeof x !== 'object') return x;
+    if (Array.isArray(x)) return x.map(walk);
+    const o = x as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(o)) out[k] = walk(o[k]);
+    if (o.kind === 'lambert') out.r = r;
+    return out;
+  };
+  return walk(g) as ObsGeometry;
+}
 
 export interface BuiltInput {
   input: KernelInput;
@@ -91,12 +128,25 @@ export function buildKernelInput(
   photons: number,
   seed: number,
   grad?: KernelGradFlags,
+  anchor?: ModelV2,
 ): BuiltInput {
   const far = farRecipe(geom);
   const c = composeMaterials(m, far ? [recipe, far] : [recipe], ch, geom.layer);
   let mumax = MAJORANT_FLOOR;
-  for (const k of usedMaterials(geom, c.stacks))
-    mumax = Math.max(mumax, MAJORANT_MARGIN * c.materials.mut[k]);
+  // anchored: the majorant follows the anchor (fixed through a stage) with room for the true mu_t to move by
+  // ANCHOR_ROOM; only a true mu_t beyond that lifts it
+  const c0 = anchor
+    ? composeMaterials(anchor, far ? [recipe, far] : [recipe], ch, geom.layer)
+    : undefined;
+  for (const k of usedMaterials(geom, c.stacks)) {
+    if (c0) {
+      mumax = Math.max(
+        mumax,
+        ANCHOR_ROOM * c0.materials.mut[k],
+        MAJORANT_MARGIN * c.materials.mut[k],
+      );
+    } else mumax = Math.max(mumax, MAJORANT_MARGIN * c.materials.mut[k]);
+  }
   const input: KernelInput = {
     geometry: geom,
     stack: c.stacks[0],
@@ -115,6 +165,16 @@ export function buildKernelInput(
             rLayer: m.rLayer ?? 0,
             rLoop: m.rLoop ?? 0,
             ...(m.loopWidth !== undefined ? { loopWidth: m.loopWidth } : {}),
+          },
+        }
+      : {}),
+    ...(c0 && anchor
+      ? {
+          anchor: {
+            mut: Float64Array.from(c0.materials.mut, (v) => Math.max(v, 1e-3)),
+            ri: anchor.ri,
+            rLayer: anchor.rLayer ?? 0,
+            rLoop: anchor.rLoop ?? 0,
           },
         }
       : {}),
@@ -147,11 +207,20 @@ export function predictObs(
     grad?: boolean;
     /** Extra gradients of the general terms (deposit, rLayer, rLoop); absent leaves the run unchanged. */
     general?: GeneralGrad;
+    /** Anchored importance sampling around this model (the fit); absent is the legacy path. */
+    anchor?: ModelV2;
+    /**
+     * Homogeneous-tail kernel (multi-fidelity fit): the photon path ends at the first solid core, whose reflection
+     * operator comes from adding-doubling; the gradient adds central differences (common random numbers) of the
+     * tail's own parameters. Rows without such a tail run as usual.
+     */
+    tail?: boolean;
   },
 ): Prediction {
   const value: RGB = [0, 0, 0];
   const variance: RGB = [0, 0, 0];
   let steps = 0;
+  let ess = 1;
   const grads: [GradTally, GradTally, GradTally] = [{}, {}, {}];
   const flags: KernelGradFlags | undefined = opts.grad
     ? {
@@ -188,9 +257,12 @@ export function predictObs(
       opts.photons,
       opts.seed,
       flags,
+      opts.anchor,
     );
+    if (opts.tail) b.input.tail = adTail(b.input);
     const out = runKernel(b.input);
     value[ch] = out.value;
+    if (out.ess !== undefined) ess = Math.min(ess, out.ess);
     variance[ch] = out.variance ?? 0;
     steps += out.steps;
     if (!opts.grad) continue;
@@ -212,6 +284,44 @@ export function predictObs(
       t[`mut:${f}`] = gr.dMut[f];
       t[`alb:${f}`] = gr.dAlb[f];
       t[`g:${f}`] = gr.dG[f];
+    }
+    if (b.input.tail) {
+      // parameters of the tail itself: central differences with common random numbers (the kernel does not see through it)
+      const tm = tailMaterial(geom);
+      const base0 = b.input;
+      const at = (mat: KernelMaterials, geo: ObsGeometry): number => {
+        const i2: KernelInput = { ...base0, materials: mat, geometry: geo };
+        i2.tail = adTail(i2);
+        const o2 = runKernel(i2);
+        steps += o2.steps;
+        return o2.value;
+      };
+      const mats = base0.materials;
+      const cp = (): KernelMaterials => ({
+        mut: Float64Array.from(mats.mut),
+        alb: Float64Array.from(mats.alb),
+        g: Float64Array.from(mats.g),
+      });
+      if (tm >= 0 && tm < nb) {
+        const step = (a: 'mut' | 'alb' | 'g', h: number) => {
+          const hi = cp();
+          const lo = cp();
+          hi[a][tm] += h;
+          lo[a][tm] -= h;
+          return (at(hi, geom) - at(lo, geom)) / (2 * h);
+        };
+        t[`mut:${tm}`] += step('mut', 0.01 * mats.mut[tm]);
+        t[`alb:${tm}`] += step('alb', Math.min(0.005, (1 - mats.alb[tm]) / 2));
+        t[`g:${tm}`] += step('g', 0.01);
+      }
+      const r0 = lambertOf(geom);
+      if (r0 !== undefined) {
+        const h = Math.min(0.01, (1 - r0) / 2, r0 / 2);
+        t.lambert +=
+          (at(mats, withLambert(geom, r0 + h)) -
+            at(mats, withLambert(geom, r0 - h))) /
+          (2 * h);
+      }
     }
     t.ri = out.dRi ?? 0;
     if (flags?.rback) t.rback = out.dRback ?? 0;
@@ -245,11 +355,18 @@ export function predictObs(
           arr[dk.fil] = p;
           mm.deposit = arr;
         }
-        const o = runKernel({
-          ...buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed)
-            .input,
-          mumax: b.input.mumax,
-        });
+        const bi = buildKernelInput(
+          mm,
+          recipe,
+          geom,
+          ch,
+          opts.photons,
+          opts.seed,
+          undefined,
+          opts.anchor,
+        ).input;
+        if (opts.tail) bi.tail = adTail(bi);
+        const o = runKernel({ ...bi, mumax: b.input.mumax });
         steps += o.steps;
         return o.value;
       };
@@ -263,18 +380,31 @@ export function predictObs(
         const mm = cloneModelV2(m);
         mm.black = { ...(m.black ?? NO_BLACK), [k]: p };
         // same majorant as the base run, so the difference stays CRN
-        const o = runKernel({
-          ...buildKernelInput(mm, recipe, geom, ch, opts.photons, opts.seed)
-            .input,
-          mumax: b.input.mumax,
-        });
+        const bi = buildKernelInput(
+          mm,
+          recipe,
+          geom,
+          ch,
+          opts.photons,
+          opts.seed,
+          undefined,
+          opts.anchor,
+        ).input;
+        if (opts.tail) bi.tail = adTail(bi);
+        const o = runKernel({ ...bi, mumax: b.input.mumax });
         steps += o.steps;
         return o.value;
       };
       t[k] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
     }
   }
-  return { value, variance, steps, ...(opts.grad ? { grad: grads } : {}) };
+  return {
+    value,
+    variance,
+    steps,
+    ...(opts.anchor ? { ess } : {}),
+    ...(opts.grad ? { grad: grads } : {}),
+  };
 }
 
 /**

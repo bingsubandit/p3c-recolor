@@ -6,6 +6,11 @@ import { deltaE00, linToLab, type Lab, type RGB } from '../../color';
 import type { FeatureKind, WindowUncertainty } from './types';
 import type { WindowEstimate } from './lightfield';
 
+// RETIRING (joint photometric fit, fitv2/joint.ts, run with `FitV2Options.joint`): the joint likelihood replaces
+// SIGMA_CALIBRATION, the Birge ratio (robust.ts), the FULL_SIGMA / EXCLUDE_SIGMA cut-offs, the glare sigma and the fixed
+// Lab sigmas (observations.ts SIGMA) by a Student-t likelihood with an estimated model-error scale per class. They stay
+// for the sequential path (`measureRobust` -> `buildObservationsV3`) until the joint path has run on real photos, then
+// they go (project/research/methods-audit-2026-12.md, "Retire" list).
 /** A window counts fully up to this sigma (dE00), is weighted up to EXCLUDE_SIGMA and is excluded above it. */
 export const FULL_SIGMA = 1.0;
 export const EXCLUDE_SIGMA = 2.5;

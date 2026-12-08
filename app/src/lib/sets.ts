@@ -40,7 +40,12 @@ import {
 } from './filaments';
 import {
   MAX_MIX_COMPONENTS,
+  colourSlotCount,
+  legacyHeadsProfile,
+  MAX_PHYSICAL_SLOTS,
   P3C_PROFILE,
+  p3cHeadsProfile,
+  type SlotRole,
   printerKey,
   setActiveFilamentSet,
   setActivePrinter,
@@ -88,7 +93,9 @@ export const allPrinters = (): PrinterProfile[] => [
 ];
 export const allSets = (): FilamentSet[] => [BUILTIN_SET, ...state.sets];
 export const activePrinter = (): PrinterProfile =>
-  allPrinters().find((p) => p.id === state.printerId) ?? P3C_PROFILE;
+  allPrinters().find((p) => p.id === state.printerId) ??
+  legacyHeadsProfile(state.printerId) ??
+  P3C_PROFILE;
 export const activeSet = (): FilamentSet =>
   allSets().find((s) => s.id === state.setId) ?? BUILTIN_SET;
 const calKey = (s: FilamentSet) =>
@@ -97,9 +104,17 @@ const calKey = (s: FilamentSet) =>
 /** Problems that block exporting with the active printer + set (empty = fine). */
 export function setupProblems(): string[] {
   const p = activePrinter();
-  const out = validateSet(activeSet(), p.physicalSlots);
+  const fixed = !!p.fixedSlots;
+  const out = validateSet(activeSet(), fixed ? undefined : p.physicalSlots);
+  if (fixed && activeSet().filaments.length > colourSlotCount(p))
+    out.push(
+      `This printer has ${colourSlotCount(p)} colour slots of ${p.physicalSlots}; the set has ${activeSet().filaments.length} filaments. Turn on "Use for colours" for another slot or add heads in the printer setup.`,
+    );
   // a catalogue model has a most filaments it can use (an uploaded template sets its own slot count)
-  const m = !p.template && p.modelId ? findPrinterModel(p.modelId) : undefined;
+  const m =
+    !p.template && !p.fixedSlots && p.modelId
+      ? findPrinterModel(p.modelId)
+      : undefined;
   const n = activeSet().filaments.length;
   if (m && n > maxFilaments(m))
     out.push(
@@ -201,6 +216,8 @@ function cleanSet(x: unknown): FilamentSet {
   return normalizeSet(s);
 }
 function cleanPrinter(x: unknown): PrinterProfile {
+  const legacy = isObj(x) ? legacyHeadsProfile(String(x.id)) : undefined;
+  if (legacy) return legacy;
   if (
     !isObj(x) ||
     typeof x.name !== 'string' ||
@@ -222,6 +239,14 @@ function cleanPrinter(x: unknown): PrinterProfile {
           )
         : MAX_MIX_COMPONENTS,
     ...(typeof x.modelId === 'string' ? { modelId: x.modelId } : {}),
+    ...(Array.isArray(x.slotRoles)
+      ? {
+          slotRoles: x.slotRoles.map((r) =>
+            r === 'other' ? 'other' : 'colour',
+          ) as SlotRole[],
+        }
+      : {}),
+    ...(x.fixedSlots === true ? { fixedSlots: true } : {}),
     ...(t ? { template: t } : {}),
     ...(isObj(x.info)
       ? { info: x.info as unknown as PrinterProfile['info'] }
@@ -295,6 +320,13 @@ export async function restoreSetup(): Promise<void> {
         setId: j.setId ?? DEFAULT_SET_ID,
       };
     }
+    const lp = legacyHeadsProfile(state.printerId);
+    if (lp)
+      state = {
+        ...state,
+        printers: [...state.printers.filter((p) => p.id !== lp.id), lp],
+        printerId: lp.id,
+      };
   } catch {
     /* ignore a malformed setup: fall back to the defaults */
   }
@@ -376,10 +408,23 @@ export async function setFilamentCount(n: number): Promise<void> {
   await followFilamentCount();
 }
 
+/**
+ * Choose the P3C with `n` print heads and the given slot roles (default: every slot used for colour). 5 heads with all colour slots is the built-in P3C profile.
+ */
+export async function setP3cHeads(
+  n: number,
+  opts: { roles?: SlotRole[] } = {},
+): Promise<void> {
+  const prof = p3cHeadsProfile(Math.min(MAX_PHYSICAL_SLOTS, n), opts);
+  if (prof.physicalSlots === 5 && !prof.slotRoles)
+    return selectPrinter(P3C_PROFILE.id);
+  await addPrinter(prof, true);
+}
+
 /** Keep a catalogue-model profile's physical slots in step with the active set's filament count. */
 export async function followFilamentCount(): Promise<void> {
   const p = activePrinter();
-  if (p.template) return;
+  if (p.template || p.fixedSlots) return;
   const m = findPrinterModel(p.modelId ?? P3C_PROFILE.id);
   if (!m) return;
   const n = activeSet().filaments.length;
