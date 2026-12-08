@@ -79,8 +79,12 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
         params: pe,
         paramsAlt: {
           diagonalMc: alt(res.joint?.sdDiagonalMc),
-          cluster: alt(res.joint?.sdCluster),
-          view: alt(res.joint?.sdView),
+          ...Object.fromEntries(
+            Object.entries(res.joint?.sdVariants ?? {}).map(([k, v]) => [
+              k,
+              alt(v),
+            ]),
+          ),
         },
         heldDE: ho,
         heldMedian: quantile(ho, 0.5),

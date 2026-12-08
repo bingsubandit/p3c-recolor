@@ -641,23 +641,23 @@ function* fitGenOnce(
   // cluster-robust sandwich H^-1 B H^-1 (B the empirical scatter of the scores of the rescore pair, by prediction or
   // by view; it holds the statistical noise and any misfit, not the Monte Carlo noise, which the pair does not share),
   // with the CR1 small-sample factor G / (G - 1) (N - 1) / (N - n), plus the Monte Carlo term H^-1 M H^-1
-  const clusterCov = (cl: Int32Array) => {
+  const clusterCov = (cl: Int32Array, withMc: boolean) => {
     const { B, G, rows } = clusterMeat(a.J, a.r, b.J, b.r, n, cl);
     const f = (G / (G - 1)) * ((rows - 1) / Math.max(1, rows - n));
     const robust = sandwichAdd(Hinv, Float64Array.from(B, (v) => v * f), n, false);
-    const mcCov = fit.ev.mc
-      ? sandwichAdd(Hinv, crossNormalTerms(a.J, b.J, n, fit.ev.mc), n, false)
-      : new Float64Array(n * n);
+    if (!withMc || !fit.ev.mc) return robust;
+    const mcCov = sandwichAdd(Hinv, crossNormalTerms(a.J, b.J, n, fit.ev.mc), n, false);
     return Float64Array.from(robust, (v, q) => v + mcCov[q]);
   };
-  const covCluster =
-    joint && (fit.ev as JointEvaluated).clusterPred
-      ? clusterCov((fit.ev as JointEvaluated).clusterPred)
-      : undefined;
-  const covView =
-    joint && (fit.ev as JointEvaluated).clusterView
-      ? clusterCov((fit.ev as JointEvaluated).clusterView)
-      : undefined;
+  const jev = fit.ev as JointEvaluated;
+  const covVariants = joint
+    ? {
+        clusterPred: clusterCov(jev.clusterPred, false),
+        clusterView: clusterCov(jev.clusterView, false),
+        clusterPredMc: clusterCov(jev.clusterPred, true),
+        clusterViewMc: clusterCov(jev.clusterView, true),
+      }
+    : undefined;
   const posteriorSd: Record<string, number> = {};
   layout.defs.forEach((d, j) => {
     posteriorSd[d.key] =
@@ -702,10 +702,11 @@ function* fitGenOnce(
       ),
       eig: d.eig,
       nWindows: joint.windows.length,
-      ...(covCluster && covView
+      ...(covVariants
         ? {
-            sdCluster: sdOf(covCluster),
-            sdView: sdOf(covView),
+            sdVariants: Object.fromEntries(
+              Object.entries(covVariants).map(([k, v]) => [k, sdOf(v)]),
+            ),
           }
         : {}),
       ...(covDiag

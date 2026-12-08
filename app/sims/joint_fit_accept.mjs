@@ -58,7 +58,13 @@ for (const pipe of ['joint', 'sequential']) {
     `  Laplace coverage (all parameters, n ${z.length}): within 1 sd ${f(z.filter((v) => v <= 1).length / z.length)}, within 1.96 sd ${f(z.filter((v) => v <= 1.96).length / z.length)}, q68 ${f(q(z, 0.68))}, q95 ${f(q(z, 0.95))}`,
   );
   if (pipe === 'joint') {
-    for (const alt of ['diagonalMc', 'cluster', 'view']) {
+    for (const alt of [
+      'diagonalMc',
+      'clusterPred',
+      'clusterView',
+      'clusterPredMc',
+      'clusterViewMc',
+    ]) {
       const pa = rs.flatMap((r) => r.paramsAlt?.[alt] ?? []);
       if (!pa.length) continue;
       const q68 = (cls) =>

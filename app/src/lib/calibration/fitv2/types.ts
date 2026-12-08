@@ -156,8 +156,7 @@ export interface FitV2Result {
     nWindows: number;
     /** The posterior sd with the diagonal Monte Carlo variance of the sandwich (the full covariance is the default). */
     sdDiagonalMc?: Record<string, number>;
-    /** The posterior sd of the cluster-robust sandwich, clusters by prediction and by view. */
-    sdCluster?: Record<string, number>;
-    sdView?: Record<string, number>;
+    /** Posterior sd of the cluster-robust sandwich variants (clusters by prediction or by view, with or without the MC term). */
+    sdVariants?: Record<string, Record<string, number>>;
   };
 }
