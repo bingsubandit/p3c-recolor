@@ -217,6 +217,14 @@ impl<'a> Layout<'a> {
     fn has_gap(&self) -> bool {
         (0..self.n).any(|k| self.is_gap(k))
     }
+    /// The depth range that holds every gap; (infinity, -infinity) without one.
+    fn gap_span(&self) -> (f64, f64) {
+        (0..self.n)
+            .filter(|&k| self.is_gap(k))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), k| {
+                (a.min(self.start[k]), b.max(self.end[k]))
+            })
+    }
 }
 
 /// Staircase (theta < 90): every region boundary is a sawtooth like the outer surface. Layer j, z in [jP, (j+1)P),
@@ -512,6 +520,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
 
     // sloped faces with a cavity: the gap's faces are traced exactly (gap_face)
     let stair_gap = !top_mode && wst > 0.0 && (lay_a.has_gap() || lay_b.has_gap());
+    let gap_span = [lay_a.gap_span(), lay_b.gap_span()];
 
     let nb = 2 * nm + 1;
     out.clear();
@@ -853,7 +862,17 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     // the component normal to it; the flight is cut there (memoryless). EPS covers a face that
                     // coincides with a plane or region stop at s.
                     let tmax = (s + EPS).min(outer.0);
-                    if let Some((t, riser)) = gap_face(lc, x, z, ux, uz, false, tmax, p, wst) {
+                    // most flights are short: skip the search when no depth the flight can have lies in a gap.
+                    // Depth is x - floor(z / p) w, bounded with |ux|, |uz| <= 1; EPS covers the rounding.
+                    let (gap0, gap1) = gap_span[ci];
+                    let reach_in = x + ux.max(0.0) * tmax - ((z + uz.min(0.0) * tmax) / p).floor() * wst;
+                    let reach_out = x + ux.min(0.0) * tmax - ((z + uz.max(0.0) * tmax) / p).floor() * wst;
+                    let face = if reach_in + EPS < gap0 || reach_out - EPS >= gap1 {
+                        None
+                    } else {
+                        gap_face(lc, x, z, ux, uz, false, tmax, p, wst)
+                    };
+                    if let Some((t, riser)) = face {
                         x += ux * t;
                         z += uz * t;
                         y += uy * t;
