@@ -6,7 +6,10 @@
       "V1_F_APC_0036": 0.8351213912021143
     },
     "n_skin_windows": 24,
-    "excluded_by_patch_rule": ["F:skinK:3:1", "F:skinK:3:3"],
+    "diagnostic_only_PI_above_sqrt2_K_backed_primary": [
+      "F:skinK:3:1",
+      "F:skinK:3:3"
+    ],
     "baseline_sstar": {
       "V1_F_APC_0037:pinLow": 0.017922635259509722,
       "V1_F_APC_0037:pinMid": 0.010423608877125996,

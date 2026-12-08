@@ -48640,7 +48640,7 @@
         [1421.2, 754.8],
         [1380.3, 755.3]
       ],
-      "in_measured_V1_F_json": false,
+      "in_measured_V1_F_json": true,
       "normalisation": "none at the reading level (raw linear sRGB, median per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W pin windows of the same frame is in q_pair",
       "q_pair": [0.1029992023319768, 0.12927134768203657, 0.18294340808715986],
       "q_other_frame": [
@@ -48820,7 +48820,7 @@
         [1585.3, 752.7],
         [1544.3, 753.2]
       ],
-      "in_measured_V1_F_json": false,
+      "in_measured_V1_F_json": true,
       "normalisation": "none at the reading level (raw linear sRGB, median per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W pin windows of the same frame is in q_pair",
       "q_pair": [0.20995284714930382, 0.26697882717054827, 0.3625357085261507],
       "q_other_frame": [

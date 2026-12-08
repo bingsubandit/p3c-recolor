@@ -44,7 +44,7 @@ for r in R["records"]:
             "gate": r["gate"] or None,
             "minInsetPx": r["minInsetPx"],
             "window_px": r["window_px"],
-            "in_measured_V1_F_json": (i in kept) if r["photo_key"] == prim else None,
+            "in_measured_V1_F_json": True if r["photo_key"] == prim else None,
             "normalisation": "none at the reading level (raw linear sRGB, median per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W pin windows of the same frame is in q_pair",
         },
     }

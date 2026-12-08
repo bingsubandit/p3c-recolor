@@ -14,14 +14,13 @@ windows.json (each window's own `refs`); the readings written are the primary fr
 so the fit's pair normalisation is the app's. The agreement figure compares q of each window between frames on a common
 nominal footing (K 0.02, W 0.8 linear), mapped to dE00.
 
-Window-quality rule (defined from the V1 photos only, frozen for V2; applies to K-backed skin windows, where the black
-non-uniformity of Maia's observation is): noise-normalised spread s* = spread x sqrt(L) (spread = half the 16-84 percentile
-range of the window's pixel luminance over the median, L the window's median luminance, linear: shot noise gives a spread
-proportional to 1/sqrt(L)); patch index PI = s*(window) / median s* of the five pinLow pins (solid, uniform) of the same frame.
-PI > sqrt(2) means more than half of the window's variance is not explained by the noise of uniform solids. A K-backed skin
-window with PI > sqrt(2) in the primary frame is EXCLUDED from measured-V1-F.json (kept in measured-V1-F-all.json and in the
-ledger). W-backed windows are not tested: coloured skins on the white core show a raised PI from their chroma and layer
-lines (1.0 to 1.9 in V1), which says nothing about black.
+Patch index (reported for every window, NO exclusion; lead decision 2026-12-08, before any V2 window was measured): noise-normalised
+spread s* = spread x sqrt(L) (spread = half the 16-84 percentile range of the window's pixel luminance over the median, L the
+window's median luminance, linear: shot noise gives a spread proportional to 1/sqrt(L)); PI = s*(window) / median s* of the five
+solid pins of the same band (pinLow for K-backed, pinMid for W-backed windows) in the same frame. It describes the patchiness of
+thin black sub-layers, which is the effect print V measures, so it is a diagnostic and every window goes to the fit
+(measured-V1-F.json = all windows as read in the primary frame). Earlier the same day a rule excluded K-backed skins with
+PI > sqrt(2); that variant is kept only as the labelled diagnostic file measured-V1-F-excl-PI.json.
 """
 
 import json, math, os, sys
@@ -130,17 +129,17 @@ for i, byp in qs.items():
             "dE00_common_footing": de00(g(a), g(b)),
         }
     )
-json.dump({"raw": True, "readings": kept}, open(out, "w"), indent=1)
+json.dump({"raw": True, "readings": allr}, open(out, "w"), indent=1)
 json.dump(
-    {"raw": True, "readings": allr},
-    open(out.replace(".json", "-all.json"), "w"),
+    {"raw": True, "readings": kept},
+    open(out.replace(".json", "-excl-PI.json"), "w"),
     indent=1,
 )
 summary = {
     "photos_primary_first": PHOTOS,
     "evenness_Wpin_range": EVEN,
     "n_skin_windows": len(qs),
-    "excluded_by_patch_rule": excluded,
+    "diagnostic_only_PI_above_sqrt2_K_backed_primary": excluded,
     "baseline_sstar": {f"{k}:{b}": v for (k, b), v in base.items()},
     "agreement": agree,
 }
