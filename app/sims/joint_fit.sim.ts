@@ -44,6 +44,8 @@ const FRAMES = Number(process.env.FRAMES ?? 3);
 const WORKERS = Number(process.env.WORKERS ?? 4);
 const HELD = Number(process.env.HELD ?? 20);
 const TRUTH_PHOTONS = Number(process.env.TRUTH_PHOTONS ?? 20000);
+const DISC = Number(process.env.DISC ?? 0);
+const TAG = process.env.TAG ?? '';
 const OUT = process.env.SIM_OUT ?? 'sims-out';
 
 it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
@@ -58,6 +60,7 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
       const res = await fitScene(sc, pipeline, {
         photons: PHOTONS,
         workers: WORKERS,
+        ...(DISC ? { discrepancy: DISC } : {}),
       });
       const pe = paramErrors(res, sc.truth);
       const alt = (sd?: Record<string, number>) =>
@@ -65,6 +68,7 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
       const ho = heldOut(res.model, sc.truth, HELD, 20000);
       const rec = {
         family: FAMILY,
+        variant: TAG,
         seed,
         pipeline,
         wallS: res.wallS,

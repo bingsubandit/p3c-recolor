@@ -178,6 +178,8 @@ export interface FitOpts {
   photons: number;
   workers: number;
   maxIter?: number;
+  /** Joint fit: prior sd of the per-class discrepancy gains (unset: off). */
+  discrepancy?: number;
 }
 
 /** Fit a scene with one pipeline from the shipped prior. */
@@ -211,7 +213,10 @@ export async function fitScene(
   const jw = buildJointWindows(sc.plan, sc.frames);
   const res = await runFitV2(prior, [], {
     ...base,
-    joint: { windows: jw.windows },
+    joint: {
+      windows: jw.windows,
+      ...(o.discrepancy ? { discrepancy: o.discrepancy } : {}),
+    },
   });
   return {
     ...res,

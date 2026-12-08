@@ -53,6 +53,13 @@ export interface JointOptions {
   bleed?: boolean;
   /** Inner IRLS iterations per evaluation (default 4). */
   innerIter?: number;
+  /**
+   * Discrepancy term (Kennedy and O'Hagan): one multiplicative gain per window class and photo, with a Gaussian prior of
+   * this sd (relative to the photo's white level), eliminated with the other linear nuisances. It lets a class whose
+   * physics the model lacks (the white pins' bleed, the wedge tiles' blur) carry a systematic scale error instead of
+   * dragging the optics. Unset: off.
+   */
+  discrepancy?: number;
 }
 
 export const JOINT_DEFAULT_LOSS: RobustLoss = { kind: 'student', nu: 4 };
@@ -268,6 +275,14 @@ export class JointEngine {
           });
         }
       }
+      if (opts.discrepancy)
+        for (const cls of [...new Set(ws.map((w) => w.cls))].sort())
+          cols.push({
+            kind: 'field',
+            sd: opts.discrepancy,
+            name: `disc.${cls}`,
+            f: (w) => (w.cls === cls ? 1 : 0),
+          });
       cols.push({ kind: 'black', sd: SD.black, name: 'black', f: () => 1 });
       const p = cols.length;
       const phi = new Float64Array(ws.length * p);
