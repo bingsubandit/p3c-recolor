@@ -65,6 +65,8 @@ export interface CellOptions {
   maxIter?: number;
   /** mu_t per material used for the mesh sizing only (default the input's): freezes the mesh for finite differences. */
   meshMut?: ArrayLike<number>;
+  /** Roofs: solve the passive camera beams once outside the S_N iteration (default true). */
+  decouple?: boolean;
   /** Also solve the adjoint and return derivatives. */
   grad?: boolean;
 }
@@ -368,7 +370,10 @@ function gmres(
  * element inverses are built once; `run` solves forward (and adjoint with `grad`).
  */
 export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
-  const n = opts.n ?? 10;
+  // roofs: fewer polar nodes, same azimuths (project/research/cell-gate/roof-adjoint-cost.md)
+  const roofDefault =
+    inp.geometry.mode === 'face' && inp.geometry.theta < 89.999;
+  const n = opts.n ?? (roofDefault ? 6 : 10);
   const nPhi = opts.nPhi ?? 10;
   const geo = inp.geometry;
   const P = geo.layer;
@@ -666,6 +671,9 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     tailW[i0] = wv;
   });
   const M = ords.length;
+  /** active ordinates [wLo, wHi): the S_N ordinates, the camera beams, or all */
+  let wLo = 0;
+  let wHi = M;
 
   // ---- layout of vectors
   const S1 = 2 * nz;
@@ -860,12 +868,12 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   /** roof boundary maps: coefficients of the kinds (contact, reflect, transmit) */
   function roofBC(y: Float64Array, c0: number, cR: number, cT: number) {
     const o = rops as RoofOps;
-    for (let m = 0; m < M; m++) {
+    for (let m = wLo; m < wHi; m++) {
       const off = bOff(m);
       for (let t = 0; t < S1 * 2 + SW; t++) y[off + t] = 0;
     }
     const cf = [c0, cR, cT];
-    for (let k = 0; k < o.bRow.length; k++)
+    for (let k = o.bStart[wLo]; k < o.bStart[wHi]; k++)
       y[o.bRow[k]] += cf[o.bKind[k]] * o.bVal[k] * tr[o.bCol[k]];
   }
 
@@ -875,7 +883,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   /** transport sweeps of every ordinate with phi and the slots of y; fills psi and phi (out). */
   function sweepAll(y: Float64Array, phiOut: Float64Array) {
     phiOut.fill(0);
-    for (let m = 0; m < M; m++) {
+    for (let m = wLo; m < wHi; m++) {
       const o = ords[m];
       const sx = o.ux > 0 ? 1 : -1;
       const sz = o.uz > 0 ? 1 : o.uz < 0 ? -1 : 0;
@@ -1030,7 +1038,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
 
   /** copy the face traces of psi into tr */
   function extract() {
-    for (let m = 0; m < M; m++) {
+    for (let m = wLo; m < wHi; m++) {
       const pb = m * nc * 4;
       const tb = m * TS;
       for (let cz = 0; cz < nz; cz++) {
@@ -1150,7 +1158,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   function jInner(): number {
     if (rops) {
       let jr = 0;
-      for (let k = 0; k < rops.jCol.length; k++)
+      for (let k = rops.jStart[wLo]; k < rops.jStart[wHi]; k++)
         jr += rops.jVal[k] * tr[rops.jCol[k]];
       return jr;
     }
@@ -1188,11 +1196,11 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     const cT = 1 - ri;
     if (rops) {
       const cf = [1, cR, cT];
-      for (let k = 0; k < rops.bRow.length; k++)
+      for (let k = rops.bStart[wLo]; k < rops.bStart[wHi]; k++)
         trb[rops.bCol[k]] +=
           cf[rops.bKind[k]] * rops.bVal[k] * ybar[rops.bRow[k]];
       if (Jbar !== 0)
-        for (let k = 0; k < rops.jCol.length; k++)
+        for (let k = rops.jStart[wLo]; k < rops.jStart[wHi]; k++)
           trb[rops.jCol[k]] += Jbar * (1 - ri) * rops.jVal[k];
     }
     for (let m = 0; m < (rops ? 0 : M); m++) {
@@ -1254,7 +1262,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     }
     // psi adjoint = W phibar + extract^T trb, then reverse sweeps
     yIn.fill(0);
-    for (let m = 0; m < M; m++) {
+    for (let m = wLo; m < wHi; m++) {
       const o = ords[m];
       const sx = o.ux > 0 ? 1 : -1;
       const sz = o.uz > 0 ? 1 : o.uz < 0 ? -1 : 0;
@@ -1442,7 +1450,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   }
 
   function run(): CellResult {
-    const tol = opts.tol ?? 1e-6;
+    const tol = opts.tol ?? (rops ? 1e-4 : 1e-6);
     const restart = opts.restart ?? 40;
     const maxIter = opts.maxIter ?? 400;
     const t0 = performance.now();
@@ -1453,10 +1461,49 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       applyG(x, gy);
       for (let i = 0; i < ny; i++) out[i] = x[i] - gy[i];
     };
-    const iters = gmres(mv, sVec, y, tol, restart, maxIter);
-    // final pass for psi and tr at the solution
-    applyG(y, gy);
-    const jin = jInner();
+    // Decoupled camera beams (roofs): the beams only receive the input and their own reflections, so they are solved
+    // once on their own; their scalar flux enters the S_N system as a fixed source and their J is added.
+    const dec = !!rops && opts.decouple !== false && nSN < M;
+    let iters = 0;
+    let jin = 0;
+    if (dec) {
+      wLo = nSN;
+      wHi = M;
+      const mvB = (x: Float64Array, out: Float64Array) => {
+        sweepAll(x, phiTmp);
+        extract();
+        gy.fill(0);
+        bcForward(gy, ri, 1 - ri, true);
+        for (let i = 0; i < ny; i++) out[i] = x[i] - gy[i];
+      };
+      const yB = new Float64Array(ny);
+      iters = gmres(mvB, sVec, yB, tol, restart, maxIter);
+      sweepAll(yB, phiTmp);
+      extract();
+      const phiB = Float64Array.from(phiTmp.subarray(0, nc * 4));
+      jin = jInner();
+      wLo = 0;
+      wHi = nSN;
+      const rhs = new Float64Array(ny);
+      rhs.set(phiB, 0);
+      const mvS = (x: Float64Array, out: Float64Array) => {
+        gy.fill(0);
+        applyG(x, gy);
+        for (let i = 0; i < ny; i++) out[i] = x[i] - gy[i];
+      };
+      iters += gmres(mvS, rhs, y, tol, restart, maxIter);
+      gy.fill(0);
+      applyG(y, gy);
+      jin += jInner();
+      for (let i = 0; i < ny; i++) y[i] += yB[i];
+      wLo = 0;
+      wHi = M;
+    } else {
+      iters = gmres(mv, sVec, y, tol, restart, maxIter);
+      // final pass for psi and tr at the solution
+      applyG(y, gy);
+      jin = jInner();
+    }
     const value = (1 - ri) * jin;
     const t2 = performance.now();
     const res: CellResult = {
@@ -1473,14 +1520,34 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     if (opts.grad) {
       // adjoint: (I - G^T) mu = c, c = G^T(0, Jbar = 1)
       const zero = new Float64Array(ny);
-      reverse(zero, 1, false);
-      const c = Float64Array.from(yIn);
       const mu = new Float64Array(ny);
       const mvT = (x: Float64Array, out: Float64Array) => {
         reverse(x, 0, false);
         for (let i = 0; i < ny; i++) out[i] = x[i] - yIn[i];
       };
-      res.itersAdj = gmres(mvT, c, mu, tol, restart, maxIter);
+      if (dec) {
+        // block back substitution: the S_N adjoint first, then the beams with the S_N phi adjoint as their output
+        wLo = 0;
+        wHi = nSN;
+        reverse(zero, 1, false);
+        const cS = Float64Array.from(yIn);
+        res.itersAdj = gmres(mvT, cS, mu, tol, restart, maxIter);
+        wLo = nSN;
+        wHi = M;
+        const yb = new Float64Array(ny);
+        yb.set(mu.subarray(0, nc * 4), 0);
+        reverse(yb, 1, false);
+        const cB = Float64Array.from(yIn);
+        const muB = new Float64Array(ny);
+        res.itersAdj += gmres(mvT, cB, muB, tol, restart, maxIter);
+        for (let i = nc * 4; i < ny; i++) mu[i] += muB[i];
+        wLo = 0;
+        wHi = M;
+      } else {
+        reverse(zero, 1, false);
+        const c = Float64Array.from(yIn);
+        res.itersAdj = gmres(mvT, c, mu, tol, restart, maxIter);
+      }
       dMutA.fill(0);
       dAlbA.fill(0);
       reverse(mu, 1, true, y);

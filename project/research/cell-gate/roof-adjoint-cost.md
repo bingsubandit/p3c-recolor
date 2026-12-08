@@ -47,3 +47,18 @@ n10 p10 c4x8 t4  worst 0.271 median ms 283
 ```
 
 Nothing reaches 0.1%; the best is about 0.26% (default n10 nPhi10 cone 4x8, about 420 ms; tol 1e-4 about 280 ms). The error is spatial, angular and cone together.
+
+## Update: decoupled camera beams, defaults, error estimate
+
+- Roofs now solve the passive camera beams once outside the S_N GMRES (`CellOptions.decouple`, default true; block back
+  substitution in the adjoint). Values and gradients equal the monolithic solve to 1e-7 relative (checked at tol 1e-9
+  on 6 row-channels). Time gain is modest, 0-25% of the forward, because setup (element matrices, mesh) is a large share.
+- Roof defaults: n 6, nPhi 10, cone 4x8, GMRES tol 1e-4 (flat rows keep n 10, tol 1e-6). Adjoint gate at these defaults,
+  4 classes x draws 81-88 x 3 channels: worst gradient norm error 0.029%, 0.035%, 0.026%, 0.096% (gate 1%).
+- Error of the chosen settings (app/sims/cell_roof_rich.sim.ts): three refinement levels in mesh, polar, azimuth and cone
+  together (L0 = the chosen settings, L2 = n 11, nPhi 20, cone 7x15, tau0 0.05, hx 0.05, hz 0.014). The sequence is NOT
+  asymptotic (22 of 24 row-channels are non-monotone, level to level scatter of about 0.1-0.4%), so Richardson or Aitken
+  extrapolation is not valid. Reported instead: |L0 - L2| / L2 over 24 row-channels (draws 81-82): median 0.135%,
+  p90 0.29%, max 0.49%; |L1 - L2| / L2 median 0.113%, max 0.51%, so the reference itself is uncertain at about 0.1%.
+- Cost with the defaults (setup + forward, ms, draws 81-88 x 3 channels): F:roofF:0 median 170 (max 301), T:roofT:0 195
+  (258), F:roofF:1 262 (339); T:roofT:1 not completed in that run (about 200-300 in earlier runs). The dev box is noisy.

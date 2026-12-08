@@ -17,9 +17,7 @@ it('roof adjoint vs FD', { timeout: 21_600_000 }, () => {
     process.env.ROOFS ?? 'F:roofF:0,F:roofF:1,T:roofT:0,T:roofT:1'
   ).split(',');
   const nd = Number(process.env.DRAWS ?? 8);
-  const opts: CellOptions = JSON.parse(
-    process.env.OPTS ?? '{"n":6,"nPhi":6,"coneNs":3,"conePh":6}',
-  );
+  const opts: CellOptions = JSON.parse(process.env.OPTS ?? '{}');
   const { picks } = setupClasses();
   const prior = priorModel();
   for (const cls of classes) {
@@ -91,7 +89,7 @@ it('roof adjoint vs FD', { timeout: 21_600_000 }, () => {
           'gradErr',
           (100 * err).toFixed(3) + '%',
           'fwd',
-          r.msFwd.toFixed(0),
+          (r.msSetup + r.msFwd).toFixed(0),
           'adj',
           r.msAdj.toFixed(0),
           err <= 0.01 ? 'ok' : 'MISS',

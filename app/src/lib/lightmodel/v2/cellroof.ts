@@ -71,6 +71,9 @@ export interface RoofOps {
   sVal: Float64Array;
   jCol: Int32Array;
   jVal: Float64Array;
+  /** first entry of ordinate m in bRow/bCol/bVal and in jCol/jVal (length M + 1; entries are grouped by ordinate) */
+  bStart: Int32Array;
+  jStart: Int32Array;
 }
 
 type Hit =
@@ -236,7 +239,11 @@ export function buildRoofOps(g: RoofInput): RoofOps {
   };
 
   const EPS = 1e-12;
+  const bStart: number[] = [];
+  const jStart: number[] = [];
   for (let m = 0; m < g.ords.length; m++) {
+    bStart.push(bRow.length);
+    jStart.push(jCol.length);
     const o = g.ords[m];
     const s1 = g.slotOff(m);
     const s2 = s1 + g.S1;
@@ -462,5 +469,7 @@ export function buildRoofOps(g: RoofInput): RoofOps {
     sVal: Float64Array.from(sVal),
     jCol: Int32Array.from(jCol),
     jVal: Float64Array.from(jVal),
+    bStart: Int32Array.from([...bStart, bRow.length]),
+    jStart: Int32Array.from([...jStart, jCol.length]),
   };
 }
