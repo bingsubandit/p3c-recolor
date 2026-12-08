@@ -254,13 +254,13 @@ Fallback for rows with a white core (decision of the lead): the kernel's path en
 
 The E2 pilot (truth 91, H 3.08 against C 0.70) is explained. Method: every fit variant also evaluates its own cost at the truth parameters and at the fitted parameters, with fresh anchors (`FitV2Options.startModel`, `maxIter` 0, final-stage photons, `app/sims/fit_e3.sim.ts` with `DIAG=1`), 5 truths x 2 fit seeds, sim.yml runs 47992861237 (A, C, H, Hp stale), 48008155575, 48034472665. Mean over the 5 truths of (held-out median dE00 | the fit's own reported cost | cost at truth | cost at fit, fresh):
 
-| variant | held-out median | own cost | cost at truth | cost at fit | median wall per fit |
-|---|---|---|---|---|---|
-| A (default fit) | 3.78 | 92.1 | 106.0 | 111.9 | 215 s |
-| C (staged) | 0.95 | 21.0 | 26.0 | 22.1 | 1180 s |
-| H (E2 routing: AD_lo + stage-anchored MC gap) | 8.86 (truth 92: 30.5) | 41.2 | 23.5 | 72.0 | 1727 s |
-| Hp, cell for walls and skins, MC gap kept for the rest | 1.97 | 24.9 | 21.2 | 33.5 | 2064 s |
-| Hp', cell for walls and skins, plain kernel for the rest (final) | 0.98 | 16.6 | 21.2 | 17.0 | 928 s |
+| variant                                                          | held-out median       | own cost | cost at truth | cost at fit | median wall per fit |
+| ---------------------------------------------------------------- | --------------------- | -------- | ------------- | ----------- | ------------------- |
+| A (default fit)                                                  | 3.78                  | 92.1     | 106.0         | 111.9       | 215 s               |
+| C (staged)                                                       | 0.95                  | 21.0     | 26.0          | 22.1        | 1180 s              |
+| H (E2 routing: AD_lo + stage-anchored MC gap)                    | 8.86 (truth 92: 30.5) | 41.2     | 23.5          | 72.0        | 1727 s              |
+| Hp, cell for walls and skins, MC gap kept for the rest           | 1.97                  | 24.9     | 21.2          | 33.5        | 2064 s              |
+| Hp', cell for walls and skins, plain kernel for the rest (final) | 0.98                  | 16.6     | 21.2          | 17.0        | 928 s               |
 
 Diagnosis. H converges to a point that its own surrogate rates at cost 41 and a fresh evaluation rates at 72 (truth: 23.5): the stage-anchored correction `AD_lo + gap + G (theta - theta_s)` is a first-order model around the stage's first point, and the LM moves far from it within a stage (stage 1 starts at the prior). The optimum of the surrogate is not the optimum of the cost; the gap between "own" and "fresh" cost is the evidence. The gradient scaling between routes is not the cause: with the cell route the surrogate rows shrink from 80 to 32 (wedge W-core rows) and Hp still shows own 24.9 against fresh 33.5, and removing the surrogate for every row (Hp') makes own and fresh costs agree (16.6 and 17.0) with both below the truth's 21.2 (noise-free rows fit slightly better than the truth). LM settings and budget were not the cause: Hp' runs the same schedule as C (`E1_STAGES`) with no budget cut. The fix is standard model management: no extrapolated surrogate; rows that neither AD nor the cell solves run the plain kernel at every pass (fixed seeds per stage, as C), rows that are exact are exact at every parameter vector. 'tail' (kernel with core operator, anchor value) and 'gap' remain available for the non-cell routing and are not used with `hybrid.cell`.
 
