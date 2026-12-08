@@ -1,6 +1,8 @@
 // Routing of predictions between the Monte Carlo kernel and adding-doubling (multi-fidelity fit, plan steps 2-3).
 //   'cell' (opt-in) exact deterministic rows: the 2D cell solver (cell2d.ts) for mixed walls, skins and roofs, with
 //          adjoint gradients. Everything the cell and AD cannot do (windows, z-split cores) keeps 'gap' or 'tail'.
+//   'mc'   (with the cell route on) what is left of 'gap': the plain kernel at every pass, no surrogate (a stage anchor
+//          extrapolated to the LM's trial points was the cause of the E2 pilot's gap, see fit-methods-literature.md).
 //   'ad'   exact 1D rows (a stack of parallel layers): adding-doubling alone, gradients by central differences.
 //   'gap'  not 1D, no white core: AD_lo + gap + G (theta - theta_s), gap and G measured by Monte Carlo at theta_s.
 //   'tail' not 1D with a white core: Monte Carlo whose path ends at the core (AD reflection operator), plus the value
@@ -31,7 +33,7 @@ import type {
   RecipeRef,
 } from './types';
 
-export type Route = 'ad' | 'cell' | 'gap' | 'tail';
+export type Route = 'ad' | 'cell' | 'mc' | 'gap' | 'tail';
 
 const DEFAULT_WHITE = [4];
 
@@ -93,7 +95,7 @@ export function routeOf(
   const tm = tailMaterial(inp.geometry);
   if (tm >= 0 && (m.white ?? DEFAULT_WHITE).includes(tm) && adTail(inp, opts))
     return 'tail';
-  return 'gap';
+  return ro.cell ? 'mc' : 'gap';
 }
 
 /** The AD prediction of one observation, per channel (what `predictObs` estimates, without noise). */

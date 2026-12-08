@@ -4,6 +4,7 @@
 // Rows are routed once per "stage" (a change of the request's photon count or seeds, which is how the staged fit and
 // the final re-score begin; the first request of a fit is a stage too):
 //   ad    exact 1D rows: adding-doubling alone (no noise, finite-difference gradients).
+//   mc    (with `cell`) rows that are neither 1D nor cell: the plain kernel at every pass.
 //   cell  (opt-in, `cell`) mixed walls, skins and roofs: the 2D cell solver alone (no noise, adjoint gradients).
 //   gap   not 1D, no white core: value = AD_lo(theta) + gap + G (theta - theta_s). At the stage's first request,
 //         theta_s, the kernel runs with gradients: gap = MC - AD_lo, G = grad MC - grad AD_lo (score-function
@@ -48,7 +49,7 @@ export const newHybridState = (ro: RouteOpts = {}): HybridState => ({
   sig: '',
   anchors: [],
   refreshes: 0,
-  routes: { ad: 0, cell: 0, gap: 0, tail: 0 },
+  routes: { ad: 0, cell: 0, mc: 0, gap: 0, tail: 0 },
   ro,
 });
 
@@ -85,13 +86,14 @@ export function* hybridEval(st: HybridState, req: EvalRequest): Gen {
       gap0: [0, 0, 0],
       var0: [0, 0, 0],
     }));
-    st.routes = { ad: 0, cell: 0, gap: 0, tail: 0 };
+    st.routes = { ad: 0, cell: 0, mc: 0, gap: 0, tail: 0 };
     for (const a of st.anchors) st.routes[a.route]++;
   }
   const at = (r: Route) =>
     st.anchors.flatMap((a, i) => (a.route === r ? [i] : []));
   const iAd = at('ad');
   const iCell = at('cell');
+  const iMc = at('mc');
   const iGap = at('gap');
   const iTail = at('tail');
   const out: EvalItemResult[] = new Array(n);
@@ -100,6 +102,11 @@ export function* hybridEval(st: HybridState, req: EvalRequest): Gen {
   if (iCell.length) {
     const cr = yield sub(req, iCell, 'cell', req.grad);
     iCell.forEach((i, k) => (out[i] = cr[k]));
+  }
+  // mc rows: the kernel itself at every pass (fixed seeds, so the objective stays smooth), as the plain fit does
+  if (iMc.length) {
+    const mr = yield sub(req, iMc, 'mc', req.grad);
+    iMc.forEach((i, k) => (out[i] = mr[k]));
   }
 
   // AD of the exact rows and AD_lo of the others

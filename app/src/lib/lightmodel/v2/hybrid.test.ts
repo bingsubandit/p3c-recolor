@@ -101,11 +101,11 @@ describe('cell route', () => {
     ).toBe('cell');
     // roofs are off by default (G3)
     expect(routeOf(model, solo, bakeGeometry(model, solo, 45), {}, ro)).toBe(
-      'gap',
+      'mc',
     );
   });
 
-  it('keeps 1D rows on AD and sends roofs to the Monte Carlo gap with cellRoofs false', () => {
+  it('keeps 1D rows on AD and sends roofs to the plain kernel (mc) with cellRoofs false', () => {
     expect(routeOf(model, mix, bakeGeometry(model, mix, 'top'), {}, ro)).toBe(
       'ad',
     );
@@ -115,7 +115,7 @@ describe('cell route', () => {
     const noRoof = { cell: true, cellRoofs: false };
     expect(
       routeOf(model, solo, bakeGeometry(model, solo, 45), {}, noRoof),
-    ).toBe('gap');
+    ).toBe('mc');
     expect(routeOf(model, mix, bakeGeometry(model, mix, 90), {}, noRoof)).toBe(
       'cell',
     );

@@ -36,7 +36,7 @@ describe('hybrid driver', () => {
   it('at the stage anchor, surrogate rows return the kernel values and a repeat gives the same', () => {
     const st = newHybridState();
     const a = run(st, req);
-    expect(st.routes).toEqual({ ad: 1, cell: 0, gap: 1, tail: 1 });
+    expect(st.routes).toEqual({ ad: 1, cell: 0, mc: 0, gap: 1, tail: 1 });
     const mc = predictObs(model, mix, items[1].geometry, {
       photons: 6000,
       seed: 12,
@@ -89,7 +89,7 @@ describe('hybrid driver', () => {
       kinds.push(`${s.value.kind}:${s.value.items.length}`);
       s = g.next(evalRequest(s.value));
     }
-    expect(st.routes).toEqual({ ad: 1, cell: 3, gap: 0, tail: 0 });
+    expect(st.routes).toEqual({ ad: 1, cell: 3, mc: 0, gap: 0, tail: 0 });
     expect(kinds.sort()).toEqual(['ad:1', 'cell:3']);
     const out = s.value;
     expect(out[1].variance).toEqual([0, 0, 0]);
@@ -97,5 +97,32 @@ describe('hybrid driver', () => {
     expect(out[3].grad![0]['mut:0']).toBeTypeOf('number');
     const again = run(st, { ...req, items: it2, photons: 1000 });
     expect(again[3].value).toEqual(out[3].value);
+  });
+
+  it('cell mode: a roof row (roofs off) runs the kernel at every pass, with no surrogate', () => {
+    const st = newHybridState({ cell: true });
+    const roof = {
+      recipe: mix,
+      geometry: bakeGeometry(model, mix, 45),
+      seed: 21,
+    };
+    const rq: EvalRequest = { ...req, items: [roof], photons: 3000 };
+    const a = run(st, rq);
+    expect(st.routes.mc).toBe(1);
+    const m2 = {
+      ...model,
+      filaments: model.filaments.map((f) => ({
+        ...f,
+        mut: f.mut.map((v) => v * 1.3) as typeof f.mut,
+      })),
+    };
+    const b = run(st, { ...rq, model: m2 });
+    const mc = predictObs(m2, mix, roof.geometry, {
+      photons: 3000,
+      seed: 21,
+      grad: true,
+    });
+    expect(b[0].value).toEqual(mc.value);
+    expect(b[0].value).not.toEqual(a[0].value);
   });
 });
