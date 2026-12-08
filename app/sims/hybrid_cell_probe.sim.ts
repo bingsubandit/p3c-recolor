@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import {
   adPredictGrad,
+  CELL_FAST,
   cellPredictGrad,
   routeOf,
 } from '../src/lib/lightmodel/v2/hybrid';
