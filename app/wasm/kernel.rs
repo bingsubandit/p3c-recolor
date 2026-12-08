@@ -217,6 +217,66 @@ impl<'a> Layout<'a> {
     fn kind(&self, k: usize) -> i32 {
         self.kind[k] as i32
     }
+    /// Is region `k` a free gap? False past the last region.
+    #[inline(always)]
+    fn is_gap(&self, k: usize) -> bool {
+        k < self.n && self.kind(k) == R_FREE
+    }
+    fn has_gap(&self) -> bool {
+        (0..self.n).any(|k| self.is_gap(k))
+    }
+}
+
+/// Staircase (theta < 90): every region boundary is a sawtooth like the outer surface. Layer j, z in [jP, (j+1)P),
+/// holds depth d = x - j w, so a gap's faces are risers (normal along x) and the undersides and tops of the blocks
+/// next to it (layer boundaries, normal along z). Returns the distance to the first face within `tmax` at which the
+/// ray passes between a gap and anything else (`void` says which side it starts on), and true for a riser. Regions
+/// with d < 0 count as not-gap: the outer surface is `first_change`'s.
+#[allow(clippy::too_many_arguments)]
+fn gap_face(
+    l: &Layout,
+    x: f64,
+    z: f64,
+    ux: f64,
+    uz: f64,
+    void: bool,
+    tmax: f64,
+    p: f64,
+    w: f64,
+) -> Option<(f64, bool)> {
+    let mut j = (z / p).floor();
+    let mut ta = 0.0;
+    for layer in 0..600 {
+        let tb = if uz > 0.0 {
+            ((j + 1.0) * p - z) / uz
+        } else if uz < 0.0 {
+            (j * p - z) / uz
+        } else {
+            f64::INFINITY
+        };
+        // entering a layer shifts the depth frame by w: a face if the other side of the boundary differs
+        if layer > 0 && l.is_gap(l.region_of(x + ux * ta - j * w)) != void {
+            return Some((ta, false));
+        }
+        // the region edges crossed inside this layer, in the order of travel
+        if ux != 0.0 {
+            let end = tb.min(tmax);
+            for q in 0..l.n {
+                let i = if ux > 0.0 { q } else { l.n - 1 - q };
+                let t = (j * w + l.end[i] - x) / ux;
+                let beyond = if ux > 0.0 { i + 1 } else { i };
+                if t > ta && t <= end && l.is_gap(beyond) != void {
+                    return Some((t, true));
+                }
+            }
+        }
+        if !(tb <= tmax) {
+            return None;
+        }
+        ta = tb;
+        j += if uz > 0.0 { 1.0 } else { -1.0 };
+    }
+    None
 }
 
 struct Tail<'a> {
@@ -460,6 +520,9 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         }
     };
 
+    // sloped faces with a cavity: the gap's faces are traced exactly (gap_face)
+    let stair_gap = !top_mode && wst > 0.0 && (lay_a.has_gap() || lay_b.has_gap());
+
     let nb = 2 * nm + 1;
     out.clear();
     out.resize(16 + 3 * nm + 3 * nb, 0.0);
@@ -631,6 +694,21 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 x - (z / p).floor() * wst
             };
             let k = lc.region_of(d);
+            if stair_gap && lc.is_gap(k) {
+                // free gap of a staircase: fly to the first face of the surrounding solid; entry is free
+                let Some((t, riser)) = gap_face(lc, x, z, ux, uz, true, 1e3, p, wst) else {
+                    break;
+                };
+                x += ux * t;
+                z += uz * t;
+                y += uy * t;
+                if riser {
+                    x += if ux > 0.0 { EPS } else { -EPS };
+                } else {
+                    z += if uz > 0.0 { EPS } else { -EPS };
+                }
+                continue;
+            }
             if k < lc.n && lc.kind(k) == R_FREE {
                 // free gap: fly straight to its boundary
                 let u = if top_mode { uz } else { ux };
@@ -775,8 +853,49 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 } else {
                     x - s <= ((z + s) / p).floor() * wst
                 };
+                let outer = if hit {
+                    first_change(x, z, ux, uz, true, s, p, wst)
+                } else {
+                    (f64::INFINITY, false)
+                };
+                if stair_gap {
+                    // solid -> gap before the flight ends and before the outer surface: Fresnel at that face, flipping
+                    // the component normal to it; the flight is cut there (memoryless). EPS covers a face that
+                    // coincides with a plane or region stop at s.
+                    let tmax = (s + EPS).min(outer.0);
+                    if let Some((t, riser)) = gap_face(lc, x, z, ux, uz, false, tmax, p, wst) {
+                        x += ux * t;
+                        z += uz * t;
+                        y += uy * t;
+                        let reflect = fres!();
+                        if anc {
+                            w *= frf;
+                            dw_l *= frf;
+                            dw_p *= frf;
+                        }
+                        if reflect {
+                            if riser {
+                                ux = -ux;
+                            } else {
+                                uz = -uz;
+                            }
+                            if want_ri {
+                                s_ri += 1.0 / ri;
+                            }
+                        } else if want_ri {
+                            s_ri -= 1.0 / (1.0 - ri);
+                        }
+                        // step off the face along its normal: back after a reflection, into the gap otherwise
+                        if riser {
+                            x += if ux > 0.0 { EPS } else { -EPS };
+                        } else {
+                            z += if uz > 0.0 { EPS } else { -EPS };
+                        }
+                        continue;
+                    }
+                }
                 if hit {
-                    let (tc, riser) = first_change(x, z, ux, uz, true, s, p, wst);
+                    let (tc, riser) = outer;
                     if tc != f64::INFINITY {
                         x += ux * tc;
                         z += uz * tc;
@@ -922,7 +1041,9 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             let mut fx = x1;
             let mut fz = z1;
             let mut fd = d1;
-            if k1 != k
+            // flat walls and tops (a staircase's gap faces are traced before the flight ends, above)
+            if !stair_gap
+                && k1 != k
                 && li == ci
                 && k1 < lc.n
                 && lc.kind(k1) == R_FREE

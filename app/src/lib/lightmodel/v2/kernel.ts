@@ -24,6 +24,10 @@
  * Planar approximation: a cavity backing is a planar gap between two parallel walls; the side walls of
  * the tower are ignored.
  *
+ * Sloped faces (theta < 90): every boundary behind the surface is a sawtooth like the surface itself. A ray in solid
+ * that reaches a gap meets a riser or the underside or top of a block; it is cut there, reflects with probability Ri
+ * about that face's normal, and otherwise crosses the gap in a straight line to the first solid face (entry is free).
+ *
  * Interface planes (opt-in, KernelInput.interfaces; absent or zero gives the exact legacy path, no plane logic runs):
  * layer planes are horizontal, at multiples of the layer height (z in face mode, depth from the region start in top
  * mode); loop planes are vertical, at multiples of the line width (depth from the region start in face mode, lateral

@@ -29,9 +29,8 @@ T:roofT:0 0.41131 vs 0.33203 (+23.9%); T:roofT:1 0.03529 vs 0.03587 (-1.6%). The
 
 ## What the kernel does (kernel.ts)
 
-The photon loop has since moved to `app/wasm/kernel.rs` (a bit-for-bit port, so the defect is still there); the line
-numbers below are those of `kernel.ts` before the move. Fix it in `kernel.rs`, run `node wasm/build.mjs` from `app/`,
-and record the parity fixture again (`app/src/lib/lightmodel/v2/parity.test.ts`).
+**Fixed** in `app/wasm/kernel.rs` (`gap_face`). The photon loop had moved there from `kernel.ts` (a bit-for-bit port);
+the line numbers below are those of `kernel.ts` before the move. See "After the fix" at the end.
 
 1. Free gap flight, lines 514-533: the photon flies in a straight line to the gap boundary measured in the depth
    frame d = x - j w of the layer it started in. If z crossed layer boundaries on the way, the frame of the
@@ -52,3 +51,31 @@ reflection flips the component normal to that face, and no depth teleport.
 
 `app/src/lib/lightmodel/v2/cellroof.test.ts`: two `it.fails` kernel-vs-tracer tests (gap 1 mm; tilt -45.76 with
 gap 5.48 mm) that pass once the kernel is fixed; five cell-vs-tracer tests that pass now. Remove `.fails` after the fix.
+
+## After the fix
+
+Kernel against tracer, 4 M and 400 000 photons, rows of the table above in order (values as printed):
+
+| tracer    | kernel    |
+| --------- | --------- |
+| 4.8020e-3 | 4.7635e-3 |
+| 3.5152e-2 | 3.5163e-2 |
+| 7.3713e-2 | 7.3673e-2 |
+| 7.3713e-2 | 7.3673e-2 |
+| 1.7356e-5 | 1.9500e-5 |
+| 4.4060e-2 | 4.3947e-2 |
+| 4.8537e-3 | 4.8805e-3 |
+| 5.7331e-2 | 5.7172e-2 |
+
+The last row also needed a second fix, in the outer-surface test: a flight that crossed a layer and left through the
+top of a step stopped just short of it.
+
+Roof classes of `tests/helpers/geometryClasses.ts` (truth draw 8, channel 1; kernel 1 M photons before, 2 M after;
+cell at n = 8):
+
+| class     | kernel before | kernel after | cell    |
+| --------- | ------------- | ------------ | ------- |
+| F:roofF:0 | 0.23824       | 0.29618      | 0.29712 |
+| F:roofF:1 | 0.03314       | 0.03314      | 0.03299 |
+| T:roofT:0 | 0.21295       | 0.30964      | 0.31110 |
+| T:roofT:1 | 0.03364       | 0.03364      | 0.03357 |
