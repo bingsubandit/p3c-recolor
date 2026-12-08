@@ -73,35 +73,44 @@ export function crossNormalTerms(
 }
 
 /**
- * The empirical (Huber-White, cluster-robust) meat sum_c s_c s_c' of the scores s_c = sum over the rows of cluster c
- * of J_i r_i, rows with a negative cluster id (prior, ridge and anchor rows) excluded, and the number of clusters.
+ * The empirical (Huber-White, cluster-robust) meat sum_c sym(s_c^a s_c^b') of the scores s_c = sum over the rows of
+ * cluster c of J_i r_i, from two independent evaluations a and b (independent Monte Carlo seeds) so that the noise of
+ * the Jacobian and of the residual does not square into the meat. Rows with a negative cluster id (prior, ridge and
+ * anchor rows) are excluded. Returns the meat, the number of clusters and of rows.
  */
 export function clusterMeat(
-  J: Float64Array,
-  r: Float64Array,
+  Ja: Float64Array,
+  ra: Float64Array,
+  Jb: Float64Array,
+  rb: Float64Array,
   n: number,
   cluster: Int32Array,
 ): { B: Float64Array; G: number; rows: number } {
   const ids = new Map<number, number>();
   for (const c of cluster) if (c >= 0 && !ids.has(c)) ids.set(c, ids.size);
   const G = ids.size;
-  const S = new Float64Array(G * n);
+  const Sa = new Float64Array(G * n);
+  const Sb = new Float64Array(G * n);
   let rows = 0;
   for (let i = 0; i < cluster.length; i++) {
     if (cluster[i] < 0) continue;
     rows++;
     const g = ids.get(cluster[i])! * n;
-    const ri = r[i];
-    for (let a = 0; a < n; a++) S[g + a] += J[i * n + a] * ri;
+    for (let a = 0; a < n; a++) {
+      Sa[g + a] += Ja[i * n + a] * ra[i];
+      Sb[g + a] += Jb[i * n + a] * rb[i];
+    }
   }
   const B = new Float64Array(n * n);
   for (let g = 0; g < G; g++)
     for (let a = 0; a < n; a++) {
-      const sa = S[g * n + a];
-      if (sa === 0) continue;
-      for (let b = 0; b < n; b++) B[a * n + b] += sa * S[g * n + b];
+      const xa = Sa[g * n + a];
+      const ya = Sb[g * n + a];
+      if (xa === 0 && ya === 0) continue;
+      for (let b = 0; b < n; b++)
+        B[a * n + b] += 0.5 * (xa * Sb[g * n + b] + ya * Sa[g * n + b]);
     }
-  return { B, G, rows };
+  return { B: psdProject(B, n), G, rows };
 }
 
 /** Variance of the cost 0.5 |r|^2 from the residuals' variances (delta method): sum r_i^2 var_i. */

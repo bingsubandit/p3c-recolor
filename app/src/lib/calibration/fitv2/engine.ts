@@ -638,12 +638,17 @@ function* fitGenOnce(
           n,
         )
       : undefined;
-  // cluster-robust sandwich H^-1 B H^-1 (B the empirical scatter of the scores of the fit's own residuals, by
-  // prediction or by view), with the CR1 small-sample factor G / (G - 1) (N - 1) / (N - n)
+  // cluster-robust sandwich H^-1 B H^-1 (B the empirical scatter of the scores of the rescore pair, by prediction or
+  // by view; it holds the statistical noise and any misfit, not the Monte Carlo noise, which the pair does not share),
+  // with the CR1 small-sample factor G / (G - 1) (N - 1) / (N - n), plus the Monte Carlo term H^-1 M H^-1
   const clusterCov = (cl: Int32Array) => {
-    const { B, G, rows } = clusterMeat(fit.J, fit.r, n, cl);
+    const { B, G, rows } = clusterMeat(a.J, a.r, b.J, b.r, n, cl);
     const f = (G / (G - 1)) * ((rows - 1) / Math.max(1, rows - n));
-    return sandwichAdd(Hinv, Float64Array.from(B, (v) => v * f), n, false);
+    const robust = sandwichAdd(Hinv, Float64Array.from(B, (v) => v * f), n, false);
+    const mcCov = fit.ev.mc
+      ? sandwichAdd(Hinv, crossNormalTerms(a.J, b.J, n, fit.ev.mc), n, false)
+      : new Float64Array(n * n);
+    return Float64Array.from(robust, (v, q) => v + mcCov[q]);
   };
   const covCluster =
     joint && (fit.ev as JointEvaluated).clusterPred
