@@ -162,6 +162,13 @@ export interface JointDiag {
   nuisance: Record<string, number>;
   /** Per variance component: sum of (nu^2 + G_bb) / scale^2 over its columns and photos, and the number of columns. */
   ridge: Map<string, { s: number; n: number }>;
+  /** The evaluation's effective reflectances, readings, sds and weights (for the EM of the ridge sds at fixed optics). */
+  last: {
+    R: Float64Array;
+    y: Float64Array;
+    sig: Float64Array;
+    wt: Float64Array;
+  };
 }
 
 export interface JointEvaluated extends Evaluated {
@@ -719,6 +726,7 @@ export class JointEngine {
         eig,
         nuisance,
         ridge: ridgeStats,
+        last: { R, y, sig, wt: Float64Array.from(wt) },
       },
     };
   }
@@ -740,16 +748,54 @@ export class JointEngine {
    */
   updateRidge(d: JointDiag): Record<string, number> {
     const out: Record<string, number> = {};
+    const L = d.last;
     if (!this.estimateRidge) return out;
-    for (const [tag, st] of d.ridge) {
-      if (st.n < 3) continue;
-      const sd = Math.min(2, Math.max(1e-3, Math.sqrt(st.s / st.n)));
-      this.ridgeSd.set(tag, sd);
-      out[tag] = sd;
-      for (const g of this.groups)
-        g.tags.forEach((t, b) => {
-          if (t === tag) g.basis.sd[b] = sd;
+    const n = this.n;
+    for (let it = 0; it < 200; it++) {
+      const stats = new Map<string, { s: number; n: number }>();
+      for (const g of this.groups) {
+        const nw = g.basis.nw;
+        const sub = (a: Float64Array, per: number) => {
+          const o = new Float64Array(nw * per);
+          g.idx.forEach((i, k) => {
+            for (let q = 0; q < per; q++) o[k * per + q] = a[i * per + q];
+          });
+          return o;
+        };
+        const o = vpSolve(
+          {
+            basis: g.basis,
+            scale: g.scale,
+            R: sub(L.R, 3),
+            y: sub(L.y, 3),
+            sigma: sub(L.sig, 3),
+            w: Float64Array.from(g.idx, (i) => L.wt[i]),
+            n,
+          },
+          false,
+          false,
+        );
+        const p = g.basis.p;
+        g.tags.forEach((tag, b) => {
+          if (!tag) return;
+          const st = stats.get(tag) ?? { s: 0, n: 0 };
+          for (let c = 0; c < 3; c++) {
+            st.s +=
+              (o.nu[c * p + b] ** 2 + o.gdiag[c * p + b]) / g.scale[c] ** 2;
+            st.n++;
+          }
+          stats.set(tag, st);
         });
+      }
+      let change = 0;
+      for (const [tag, st] of stats) {
+        if (st.n < 3) continue;
+        const sd = Math.min(2, Math.max(1e-3, Math.sqrt(st.s / st.n)));
+        change = Math.max(change, Math.abs(sd - this.ridgeSd.get(tag)!) / sd);
+        this.setRidge({ [tag]: sd });
+        out[tag] = sd;
+      }
+      if (change < 1e-3) break;
     }
     return out;
   }

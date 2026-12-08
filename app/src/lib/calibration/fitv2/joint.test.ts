@@ -142,6 +142,44 @@ describe('joint evaluation', () => {
   );
 });
 
+describe('joint evaluation with a spline field and discrepancy gains', () => {
+  it(
+    'adds ridge columns per photo and estimates their variance components by EM',
+    { timeout: 300_000 },
+    () => {
+      const { truth, jw } = setup();
+      const opts = {
+        windows: jw.windows,
+        fieldSpline: { nseg: 6 },
+        discrepancy: 0.03,
+      };
+      const lt = jointLayout(
+        truth,
+        { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
+        opts,
+      );
+      const eng = new JointEngine(truth, lt, opts);
+      expect(eng.estimateRidge).toBe(true);
+      const ev = evaluate(eng, startVector(lt), 3000);
+      const names = Object.keys(ev.diag.nuisance);
+      expect(names.some((k) => k.startsWith('spline0.0:F0.0'))).toBe(true);
+      expect(names.some((k) => k.startsWith('disc.'))).toBe(true);
+      expect(ev.diag.ridge.get('spline')!.n).toBeGreaterThan(30);
+      const med = (v: number[]) => [...v].sort((p, q) => p - q)[v.length >> 1];
+      expect(med(ev.dE00)).toBeLessThan(3);
+      const sd = eng.updateRidge(ev.diag);
+      for (const k of ['spline', 'disc']) {
+        expect(sd[k]).toBeGreaterThanOrEqual(1e-3);
+        expect(sd[k]).toBeLessThanOrEqual(2);
+      }
+      // the data are smooth (quadratic field): the spline's random part is estimated small against its start
+      expect(sd.spline).toBeLessThan(0.1);
+      // the updated sds enter the next evaluation
+      expect(eng.groups[0].basis.sd.includes(sd.disc)).toBe(true);
+    },
+  );
+});
+
 describe('joint fit', () => {
   slow(
     'recovers the optics from raw windows with a field, a black level, sheen and a gain per photo',
