@@ -2,7 +2,7 @@
 // project/research/deterministic-rte-nonflat.md. Synthetic only. Draws are seeds 81..88 of the prior (as the AD gate);
 // the E2 truths 71..78 are never used. Output $SIM_OUT/cell_gate_<mode>_<class>.json and .txt.
 //
-// ===== GATE RULES (written before any G2 run; do not edit after the first G2 dispatch) =====
+// ===== GATE RULES (G1/G2 written before any G2 run, G3 before any G3 run; do not edit after the first dispatch) =====
 // Unit of one "row-channel": one class, one draw (81..88), one colour channel (24 per class).
 //
 // G1 (GATE=g1, class F:wall:0 is the gate; F:skinK:0 and F:skinW:0 are run as extra checks of the tail operator).
@@ -31,7 +31,14 @@
 //   azimuths nPhi, z elements tauZ, x grading tau0 and hx, cone quadrature), each as the value and its difference to
 //   a fine reference solve of the same row, plus the same against the MC value.
 //
-// Variables: GATE=g1|g2|conv, CLASS=<id>, PHOTONS, DRAWS (default 8). Smoke test: GATE=g2 PHOTONS=20000 DRAWS=1.
+// G3 (GATE=g3, one class per job: F:roofF:0, F:roofF:1, T:roofT:0, T:roofT:1; the cell solver at its roof defaults, n 6,
+//   nPhi 10, cone 4x8, tol 1e-4, decoupled beams). Written before the first G3 run, against the kernel after the roof-gap
+//   fix (3857c1f, aff4e5c). Identical to G2: same reference (4 seeds, PHOTONS photons, default 2 000 000), same value rule
+//   (err_adj <= 0.5 % relative and <= 0.5 obsSd after the 2 sd MC credit), same gradient rule (norm error <= 5 % or inside
+//   the MC CI), same verdict and miss factor (stop if > 2 for a class). The kernel commit of the reference run is recorded
+//   from KERNEL_COMMIT in the summary.
+//
+// Variables: GATE=g1|g2|g3|conv, CLASS=<id>, PHOTONS, DRAWS (default 8). Smoke test: GATE=g2 PHOTONS=20000 DRAWS=1.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
@@ -343,6 +350,7 @@ function g2(cls: string, lines: string[]): Record<string, unknown> {
   const summary = {
     class: cls,
     photons: PHOTONS,
+    kernelCommit: process.env.KERNEL_COMMIT ?? null,
     verdict: allOk ? 'PASS' : miss > 2 ? 'FAIL (miss > 2x)' : 'FAIL',
     missFactorMax: miss,
     maxRelErrPct: Math.max(...rows.map((r) => Math.abs(r.relErrPct as number))),
@@ -440,7 +448,7 @@ it(`cell gate ${MODE} ${CLASSES.join(',')}`, { timeout: 21_600_000 }, () => {
     const res =
       MODE === 'g1'
         ? g1(cls, lines)
-        : MODE === 'g2'
+        : MODE === 'g2' || MODE === 'g3'
           ? g2(cls, lines)
           : conv(cls, lines);
     const tag = `${MODE}_${cls.replace(/:/g, '_')}`;
