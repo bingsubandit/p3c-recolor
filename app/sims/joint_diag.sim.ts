@@ -17,13 +17,21 @@ mkdirSync(OUT, { recursive: true });
 const log = (...a: unknown[]) => {
   const t = a.map((x) => (typeof x === 'string' ? x : String(x))).join(' ');
   console.log(t);
-  appendFileSync(`${OUT}/joint_diag_${process.env.SEED ?? 623}.txt`, t + '\n');
+  appendFileSync(`${OUT}/joint_diag_${process.env.SEED ?? 623}_${process.env.TAG ?? ''}.txt`, t + '\n');
 };
 const q = (v: number[], p: number) =>
   [...v].sort((a, b) => a - b)[Math.floor(p * v.length)];
 it('diag', async () => {
   const seed = Number(process.env.SEED ?? 623);
-  const sc = makeScene(seed, FAM, { frames: 3, truthPhotons: 20000 });
+  const sc = makeScene(seed, FAM, {
+    frames: 3,
+    truthPhotons: 20000,
+    off: {
+      psf: !!process.env.NOPSF,
+      veil: !!process.env.NOVEIL,
+      bleed: !!process.env.NOBLEED,
+    },
+  });
   const jw = buildJointWindows(sc.plan, sc.frames);
   log(
     'scene',
