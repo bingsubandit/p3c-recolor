@@ -38,7 +38,14 @@
 //   the MC CI), same verdict and miss factor (stop if > 2 for a class). The kernel commit of the reference run is recorded
 //   from KERNEL_COMMIT in the summary.
 //
-// Variables: GATE=g1|g2|g3|conv, CLASS=<id>, PHOTONS, DRAWS (default 8). Smoke test: GATE=g2 PHOTONS=20000 DRAWS=1.
+// G3b (GATE=g3b DRAW0=89, same four classes, one per job). G3 (draws 81-88, roof defaults) failed. The settings were
+//   chosen from the cell's own refinement table only (cell_roof_rich.sim.ts: the middle level, whose spread to the finest
+//   level is median 0.113 %, max 0.51 %; no MC): n 8, nPhi 14, cone 5x11, tau0 0.07, hx 0.07, rho 1.2, hz 0.02,
+//   tol 1e-5 (G3B in this file). RULE IDENTICAL TO G3, on fresh draws 89..96 (not used by G3 or any fit of the cell),
+//   4 seeds, PHOTONS photons. Kernel commit and cost per row-channel are recorded; stop if it fails again or if the
+//   forward costs more than 1 s per row-channel on the runner.
+//
+// Variables: GATE=g1|g2|g3|g3b|conv, DRAW0 (first draw seed, default 81), CLASS=<id>, PHOTONS, DRAWS (default 8). Smoke test: GATE=g2 PHOTONS=20000 DRAWS=1.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
@@ -51,6 +58,19 @@ import { anchorWhite, drawTruth, priorModel } from '../tests/helpers/simObsV3';
 import type { KernelInput } from '../src/lib/lightmodel/v2/types';
 
 const MODE = process.env.GATE ?? 'g1';
+const DRAW0 = Number(process.env.DRAW0 ?? 81);
+/** G3b roof settings: the middle refinement level of cell_roof_rich.sim.ts, GMRES tol 1e-5. */
+const G3B: CellOptions = {
+  n: 8,
+  nPhi: 14,
+  coneNs: 5,
+  conePh: 11,
+  tau0: 0.07,
+  hx: 0.07,
+  rho: 1.2,
+  hz: 0.02,
+  tol: 1e-5,
+};
 const CLASSES = (process.env.CLASS ?? 'F:wall:0').split(',');
 const PHOTONS = Number(process.env.PHOTONS ?? 2_000_000);
 const DRAWS = Number(process.env.DRAWS ?? 8);
@@ -146,9 +166,9 @@ function fdGrad(inp: KernelInput, used: number[], opts: CellOptions): Grad {
 const draws = () => {
   const prior = priorModel();
   return Array.from({ length: DRAWS }, (_, d) => {
-    const m = anchorWhite(drawTruth(prior, 81 + d), 4, 6000);
+    const m = anchorWhite(drawTruth(prior, DRAW0 + d), 4, 6000);
     m.deposit = 0.02;
-    return { seed: 81 + d, m };
+    return { seed: DRAW0 + d, m };
   });
 };
 
@@ -242,13 +262,20 @@ function g2(cls: string, lines: string[]): Record<string, unknown> {
   let allOk = true;
   let miss = 0;
   const tCell: number[] = [];
+  const tFwdOnly: number[] = [];
   for (const { seed, m } of draws())
     for (let ch = 0; ch < 3; ch++) {
       const base = buildKernelInput(m, row.recipe, row.geometry, ch, PHOTONS, 0)
         .input;
       const t0 = performance.now();
-      const cell = cellSolve(base, { grad: true });
+      const cell = cellSolve(
+        base,
+        MODE === 'g3b' ? { ...G3B, grad: true } : { grad: true },
+      );
       tCell.push(performance.now() - t0);
+      const tf0 = performance.now();
+      cellSolve(base, MODE === 'g3b' ? G3B : {});
+      tFwdOnly.push(performance.now() - tf0);
       const used = usedOf(cell.dMut as Float64Array, cell.dAlb as Float64Array);
       const gc = scaled(
         base,
@@ -355,6 +382,8 @@ function g2(cls: string, lines: string[]): Record<string, unknown> {
     missFactorMax: miss,
     maxRelErrPct: Math.max(...rows.map((r) => Math.abs(r.relErrPct as number))),
     maxGradErrPct: Math.max(...rows.map((r) => r.gradErrRelPct as number)),
+    msFwdMedian: median(tFwdOnly),
+    msFwdMax: Math.max(...tFwdOnly),
     msCellMedian: median(tCell),
     msCellMax: Math.max(...tCell),
   };
@@ -448,7 +477,7 @@ it(`cell gate ${MODE} ${CLASSES.join(',')}`, { timeout: 21_600_000 }, () => {
     const res =
       MODE === 'g1'
         ? g1(cls, lines)
-        : MODE === 'g2' || MODE === 'g3'
+        : MODE === 'g2' || MODE === 'g3' || MODE === 'g3b'
           ? g2(cls, lines)
           : conv(cls, lines);
     const tag = `${MODE}_${cls.replace(/:/g, '_')}`;
