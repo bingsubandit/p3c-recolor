@@ -112,6 +112,33 @@ fn sin_cos_turn(u: f64) -> (f64, f64) {
     }
 }
 
+/// `a % b` (fmod, exact) without the library's bit-by-bit loop, which WebAssembly has no instruction to replace
+/// (12-15 % of the top-view rows). The quotient is truncated, `q b` is formed without rounding error (Veltkamp and
+/// Dekker's split, as there is no fused multiply-add), and a quotient rounded up to the next integer is corrected.
+#[inline(always)]
+fn layer_rem(a: f64, b: f64) -> f64 {
+    let q = (a / b).trunc();
+    // the split is exact for quotients far beyond any part's layer count
+    if !(a >= 0.0 && q < 1e7) {
+        return a % b;
+    }
+    let split = |v: f64| {
+        let c = v * 134_217_729.0;
+        let high = c - (c - v);
+        (high, v - high)
+    };
+    let (qh, ql) = split(q);
+    let (bh, bl) = split(b);
+    let qb = q * b;
+    let err = ((qh * bh - qb) + qh * bl + ql * bh) + ql * bl;
+    let r = (a - qb) - err;
+    if r < 0.0 {
+        r + b
+    } else {
+        r
+    }
+}
+
 /// JavaScript's ToInt32 for the non-negative values below 2^53 used here.
 fn to_u32(x: f64) -> u32 {
     x as u64 as u32
@@ -1257,7 +1284,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     } else {
                         fd - l1.start[k1]
                     };
-                    let zz = p - (dd % p);
+                    let zz = p - layer_rem(dd, p);
                     if zz >= p {
                         p * 0.999999
                     } else {
