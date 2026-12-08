@@ -56,21 +56,17 @@ describe('roof cell solver against the independent ray tracer (alb 0)', () => {
 });
 
 describe('roof kernel against the independent ray tracer (alb 0)', () => {
-  // Expected to fail until the kernel's staircase-gap handling is physical
-  // (project/research/kernel-roof-gap-defect.md); passes then. Do not weaken.
-  it.fails('cavity roof, gap 1 mm: kernel within 5% of the tracer', () => {
+  // The kernel's staircase-gap handling (project/research/kernel-roof-gap-defect.md). Do not weaken.
+  it('cavity roof, gap 1 mm: kernel within 5% of the tracer', () => {
     const t = tracer(0.5, 0.3, 0, 0.6, 1);
     const k = runKernel(roof(0.5, 0.3, 0, 0.6, 1)).value;
     expect(Math.abs(k / t - 1)).toBeLessThan(0.05);
   });
-  it.fails(
-    'cavity roof, camera tilt -45.76 and gap 5.48 mm: kernel within 5% of the tracer',
-    () => {
-      const t = tracer(0.5, 0.3, -45.76, 1.26, 5.48);
-      const k = runKernel(roof(0.5, 0.3, -45.76, 1.26, 5.48)).value;
-      expect(Math.abs(k / t - 1)).toBeLessThan(0.05);
-    },
-  );
+  it('cavity roof, camera tilt -45.76 and gap 5.48 mm: kernel within 5% of the tracer', () => {
+    const t = tracer(0.5, 0.3, -45.76, 1.26, 5.48);
+    const k = runKernel(roof(0.5, 0.3, -45.76, 1.26, 5.48)).value;
+    expect(Math.abs(k / t - 1)).toBeLessThan(0.05);
+  });
 });
 
 describe('roof without a cavity', () => {

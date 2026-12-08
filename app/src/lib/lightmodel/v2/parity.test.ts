@@ -65,12 +65,14 @@ function buildClasses(): Case[] {
 }
 
 const built = buildClasses();
+const stored = JSON.parse(readFileSync(FILE, 'utf8')) as Fixture;
+// recording keeps every stored result that still matches, so its diff shows what a change moved
 const fixture: Fixture = RECORD
   ? {
       classes: built.map((c) => [c.id, encodeInput(c.input)]),
-      expected: {},
+      expected: stored.expected,
     }
-  : (JSON.parse(readFileSync(FILE, 'utf8')) as Fixture);
+  : stored;
 const classes: Case[] = fixture.classes.map(([id, j]) => ({
   id,
   input: decodeInput(j),
@@ -124,7 +126,9 @@ describe('kernel parity', () => {
       const bad: string[] = [];
       for (const c of cases) {
         const got = run(c.input);
-        if (RECORD) fixture.expected[c.id] = got;
+        const old = fixture.expected[c.id];
+        if (RECORD && (!old || diffOutputs(old, got, CROSS_PLATFORM).length))
+          fixture.expected[c.id] = got;
         const want = fixture.expected[c.id];
         expect(want, `${c.id} is not recorded`).toBeDefined();
         const d = diffOutputs(want, got, CROSS_PLATFORM);

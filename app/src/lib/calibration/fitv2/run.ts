@@ -4,7 +4,7 @@ import type { ModelV2 } from '../../lightmodel/v2/types';
 import type { ObservationV2 } from '../v3/types';
 import { fitGen } from './engine';
 import { evalRequest, type EvalItemResult, type EvalRequest } from './evalcore';
-import { hybridEval, newHybridState } from './hybriddriver';
+import { hybridEval, newHybridState, resolveHybrid } from './hybriddriver';
 import FitWorker from './fit.worker?worker&inline';
 import { nodeWorkerPool } from './nodepool';
 import { inThreadPool, workerPool, type EvalPool } from './pool';
@@ -19,7 +19,8 @@ export function fitV2Sync(
   opts: FitV2Options,
 ): FitV2Result {
   const gen = fitGen(model0, obs, opts);
-  const hy = opts.hybrid ? newHybridState() : undefined;
+  const ro = resolveHybrid(opts);
+  const hy = ro ? newHybridState(ro) : undefined;
   const run = (req: EvalRequest): EvalItemResult[] => {
     if (!hy) return evalRequest(req);
     const g = hybridEval(hy, req);
@@ -69,7 +70,8 @@ export async function runFitV2(
   const pool = await makePool(opts.workers ?? defaultWorkers());
   try {
     const gen = fitGen(model0, obs, opts);
-    const hy = opts.hybrid ? newHybridState() : undefined;
+    const ro = resolveHybrid(opts);
+    const hy = ro ? newHybridState(ro) : undefined;
     const run = async (req: EvalRequest): Promise<EvalItemResult[]> => {
       if (!hy) return pool.run(req, opts.signal);
       const g = hybridEval(hy, req);

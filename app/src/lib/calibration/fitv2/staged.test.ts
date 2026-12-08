@@ -54,6 +54,7 @@ describe('staged photons (opt-in retrospective approximation)', () => {
         stages: [{ photons: 500, maxIter: 2, seedOffset: 0 }],
         stageRejects: 8,
       },
+      hybrid: false, // the staged default is now the cell route; this test is about the staging itself
     });
     expect(b.model).toEqual(a.model);
     expect(b.cost).toBe(a.cost);

@@ -1,7 +1,8 @@
 // Evaluation of a batch of predictions (WS7). Shared by the browser worker, the node worker thread and the
 // in-thread driver, so all three give identical numbers.
 import type { RGB } from '../../color';
-import { adPredictGrad } from '../../lightmodel/v2/hybrid';
+import type { CellOptions } from '../../lightmodel/v2/cell2d';
+import { adPredictGrad, cellPredictGrad } from '../../lightmodel/v2/hybrid';
 import { predictObs } from '../../lightmodel/v2/predict';
 import type {
   GeneralGrad,
@@ -27,9 +28,11 @@ export interface EvalRequest {
   general?: GeneralGrad;
   /**
    * What evaluates the items (multi-fidelity fit, see hybriddriver.ts): 'mc' (default, the kernel), 'ad' (adding-doubling
-   * with finite-difference gradients, no noise) or 'tail' (the kernel whose paths end at a solid core).
+   * with finite-difference gradients, no noise), 'cell' (the 2D cell solver with adjoint gradients, no noise) or 'tail' (the kernel whose paths end at a solid core).
    */
-  kind?: 'mc' | 'ad' | 'tail';
+  kind?: 'mc' | 'ad' | 'cell' | 'tail';
+  /** Cell solver settings of a 'cell' request (default: the solver's own). */
+  cell?: CellOptions;
 }
 
 export interface EvalItemResult {
@@ -45,6 +48,20 @@ export function evalRequest(req: EvalRequest): EvalItemResult[] {
     if (req.kind === 'ad') {
       const a = adPredictGrad(req.model, it.recipe, it.geometry, {
         grad: req.grad,
+        ...(req.general ? { general: req.general } : {}),
+      });
+      const o: EvalItemResult = {
+        value: a.value,
+        variance: [0, 0, 0],
+        steps: 0,
+      };
+      if (a.grad) o.grad = a.grad;
+      return o;
+    }
+    if (req.kind === 'cell') {
+      const a = cellPredictGrad(req.model, it.recipe, it.geometry, {
+        grad: req.grad,
+        ...(req.cell ? { cell: req.cell } : {}),
         ...(req.general ? { general: req.general } : {}),
       });
       const o: EvalItemResult = {

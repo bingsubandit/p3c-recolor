@@ -39,44 +39,6 @@ const TAIL_ON: u32 = 1 << 15;
 const CV: u32 = 1 << 16;
 const SAME_LAYOUT: u32 = 1 << 17;
 
-#[cfg(host_math)]
-mod math {
-    // test build only: the host's own functions, for a bit-for-bit comparison with the TypeScript kernel
-    #[link(wasm_import_module = "math")]
-    extern "C" {
-        pub fn sin(x: f64) -> f64;
-        pub fn cos(x: f64) -> f64;
-        pub fn log(x: f64) -> f64;
-    }
-}
-#[inline(always)]
-fn sin(x: f64) -> f64 {
-    #[cfg(host_math)]
-    unsafe {
-        math::sin(x)
-    }
-    #[cfg(not(host_math))]
-    x.sin()
-}
-#[inline(always)]
-fn cos(x: f64) -> f64 {
-    #[cfg(host_math)]
-    unsafe {
-        math::cos(x)
-    }
-    #[cfg(not(host_math))]
-    x.cos()
-}
-#[inline(always)]
-fn log(x: f64) -> f64 {
-    #[cfg(host_math)]
-    unsafe {
-        math::log(x)
-    }
-    #[cfg(not(host_math))]
-    x.ln()
-}
-
 /// xoshiro128** seeded via splitmix32, as `Rng` in ../src/lib/lightmodel/mc.ts.
 struct Rng {
     s0: u32,
@@ -118,6 +80,88 @@ impl Rng {
         self.s3 = self.s3.rotate_left(11);
         r as f64 / 4_294_967_296.0
     }
+}
+
+/// (sin, cos) of 2 pi u for u in [0, 1). The quadrant comes straight from u, so there is no argument reduction by pi
+/// (a third of the time of the white-core rows in the library sin and cos); the polynomials are fdlibm's kernels on
+/// [-pi/4, pi/4], good to one unit in the last place.
+#[inline(always)]
+fn sin_cos_turn(u: f64) -> (f64, f64) {
+    let q = (4.0 * u + 0.5) as u32;
+    let r = (u - f64::from(q) * 0.25) * TWO_PI;
+    let z = r * r;
+    let s = r + r
+        * z
+        * (-1.666_666_666_666_663_2e-1
+            + z * (8.333_333_333_322_49e-3
+                + z * (-1.984_126_982_985_795e-4
+                    + z * (2.755_731_370_707_006_8e-6
+                        + z * (-2.505_076_025_340_686_3e-8 + z * 1.589_690_995_211_55e-10)))));
+    let c = 1.0 - 0.5 * z
+        + z * z
+            * (4.166_666_666_666_66e-2
+                + z * (-1.388_888_888_887_411e-3
+                    + z * (2.480_158_728_947_673e-5
+                        + z * (-2.755_731_435_139_066_3e-7
+                            + z * (2.087_572_321_298_175e-9 + z * -1.135_964_755_778_819_5e-11)))));
+    match q & 3 {
+        0 => (s, c),
+        1 => (c, -s),
+        2 => (-s, -c),
+        _ => (-c, s),
+    }
+}
+
+/// `a % b` (fmod, exact) without the library's bit-by-bit loop, which WebAssembly has no instruction to replace
+/// (12-15 % of the top-view rows). The quotient is truncated, `q b` is formed without rounding error (Veltkamp and
+/// Dekker's split, as there is no fused multiply-add), and a quotient rounded up to the next integer is corrected.
+#[inline(always)]
+fn layer_rem(a: f64, b: f64) -> f64 {
+    let q = (a / b).trunc();
+    // the split is exact for quotients far beyond any part's layer count
+    if !(a >= 0.0 && q < 1e7) {
+        return a % b;
+    }
+    let split = |v: f64| {
+        let c = v * 134_217_729.0;
+        let high = c - (c - v);
+        (high, v - high)
+    };
+    let (qh, ql) = split(q);
+    let (bh, bl) = split(b);
+    let qb = q * b;
+    let err = ((qh * bh - qb) + qh * bl + ql * bh) + ql * bl;
+    let r = (a - qb) - err;
+    if r < 0.0 {
+        r + b
+    } else {
+        r
+    }
+}
+
+/// Natural logarithm of x in (0, 1]: fdlibm's polynomial without the special cases (zero, subnormal, infinity) that
+/// 1 - random() cannot produce. No faster than the library's when that is inlined, but with several copies of the
+/// loop the compiler stopped inlining it (10 % of a top row), and this one always is.
+#[inline(always)]
+fn ln_unit(x: f64) -> f64 {
+    let bits = x.to_bits();
+    let high = (bits >> 32) as u32 & 0x000f_ffff;
+    // halve the mantissa when it is above sqrt(2), so that it lies around 1
+    let i = high.wrapping_add(0x95f64) & 0x10_0000;
+    let k = ((bits >> 52) as i32 - 1023) + (i >> 20) as i32;
+    let y = f64::from_bits((u64::from(high | (i ^ 0x3ff0_0000)) << 32) | (bits & 0xffff_ffff));
+    let f = y - 1.0;
+    let s = f / (2.0 + f);
+    let z = s * s;
+    let r = z
+        * (6.666_666_666_666_735e-1
+            + z * (3.999_999_999_940_942e-1
+                + z * (2.857_142_874_366_239e-1
+                    + z * (2.222_219_843_214_978_4e-1
+                        + z * (1.818_357_216_161_805e-1
+                            + z * (1.531_383_769_920_937_3e-1 + z * 1.479_819_860_511_658_6e-1))))));
+    let half = 0.5 * f * f;
+    f64::from(k) * std::f64::consts::LN_2 - (half - s * (half + r) - f)
 }
 
 /// JavaScript's ToInt32 for the non-negative values below 2^53 used here.
@@ -217,6 +261,74 @@ impl<'a> Layout<'a> {
     fn kind(&self, k: usize) -> i32 {
         self.kind[k] as i32
     }
+    /// Is region `k` a free gap? False past the last region.
+    #[inline(always)]
+    fn is_gap(&self, k: usize) -> bool {
+        k < self.n && self.kind(k) == R_FREE
+    }
+    fn has_gap(&self) -> bool {
+        (0..self.n).any(|k| self.is_gap(k))
+    }
+    /// The depth range that holds every gap; (infinity, -infinity) without one.
+    fn gap_span(&self) -> (f64, f64) {
+        (0..self.n)
+            .filter(|&k| self.is_gap(k))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), k| {
+                (a.min(self.start[k]), b.max(self.end[k]))
+            })
+    }
+}
+
+/// Staircase (theta < 90): every region boundary is a sawtooth like the outer surface. Layer j, z in [jP, (j+1)P),
+/// holds depth d = x - j w, so a gap's faces are risers (normal along x) and the undersides and tops of the blocks
+/// next to it (layer boundaries, normal along z). Returns the distance to the first face within `tmax` at which the
+/// ray passes between a gap and anything else (`void` says which side it starts on), and true for a riser. Regions
+/// with d < 0 count as not-gap: the outer surface is `first_change`'s.
+#[allow(clippy::too_many_arguments)]
+fn gap_face(
+    l: &Layout,
+    x: f64,
+    z: f64,
+    ux: f64,
+    uz: f64,
+    void: bool,
+    tmax: f64,
+    p: f64,
+    w: f64,
+) -> Option<(f64, bool)> {
+    let mut j = (z / p).floor();
+    let mut ta = 0.0;
+    for layer in 0..600 {
+        let tb = if uz > 0.0 {
+            ((j + 1.0) * p - z) / uz
+        } else if uz < 0.0 {
+            (j * p - z) / uz
+        } else {
+            f64::INFINITY
+        };
+        // entering a layer shifts the depth frame by w: a face if the other side of the boundary differs
+        if layer > 0 && l.is_gap(l.region_of(x + ux * ta - j * w)) != void {
+            return Some((ta, false));
+        }
+        // the region edges crossed inside this layer, in the order of travel
+        if ux != 0.0 {
+            let end = tb.min(tmax);
+            for q in 0..l.n {
+                let i = if ux > 0.0 { q } else { l.n - 1 - q };
+                let t = (j * w + l.end[i] - x) / ux;
+                let beyond = if ux > 0.0 { i + 1 } else { i };
+                if t > ta && t <= end && l.is_gap(beyond) != void {
+                    return Some((t, true));
+                }
+            }
+        }
+        if !(tb <= tmax) {
+            return None;
+        }
+        ta = tb;
+        j += if uz > 0.0 { 1.0 } else { -1.0 };
+    }
+    None
 }
 
 struct Tail<'a> {
@@ -261,9 +373,7 @@ fn hg(ux: f64, uy: f64, uz: f64, gg: f64, rng: &mut Rng) -> (f64, f64, f64, f64)
         ct = -1.0;
     }
     let st = (1.0 - ct * ct).sqrt();
-    let ph = TWO_PI * rng.random();
-    let cp = cos(ph);
-    let sp = sin(ph);
+    let (sp, cp) = sin_cos_turn(rng.random());
     if uz.abs() > 0.99999 {
         (st * cp, st * sp, ct * if uz > 0.0 { 1.0 } else { -1.0 }, ct)
     } else {
@@ -335,7 +445,9 @@ fn first_change(
                 return if tt > tmax { NONE } else { (tt, true) };
             }
             if uz > 0.0 && cx + ux * t_lay < (j + 1.0) * w {
-                let tt = t + t_lay;
+                // from the start point: `t` lacks the EPS steps of the layers already crossed, and a short
+                // distance would leave the photon on the near side of the boundary
+                let tt = (((j + 1.0) * p - z) / uz).max(0.0);
                 return if tt > tmax { NONE } else { (tt, false) };
             }
         } else {
@@ -344,7 +456,7 @@ fn first_change(
                 return if tt > tmax { NONE } else { (tt, true) };
             }
             if uz < 0.0 && cx + ux * t_lay >= (j - 1.0) * w {
-                let tt = t + t_lay;
+                let tt = ((j * p - z) / uz).max(0.0);
                 return if tt > tmax { NONE } else { (tt, false) };
             }
         }
@@ -375,12 +487,21 @@ pub extern "C" fn arena(len: usize) -> *mut f64 {
 #[no_mangle]
 pub extern "C" fn run() -> *const f64 {
     unsafe {
-        trace(&INPUT, &mut OUTPUT);
+        // one copy of the loop per case, so that a feature that is off costs no branches
+        let flags = INPUT[21] as u32;
+        if flags & (LAY_ON | LOO_ON | ANCHOR) != 0 {
+            trace::<false, true>(&INPUT, &mut OUTPUT);
+        } else if flags & TOP == 0 {
+            trace::<true, false>(&INPUT, &mut OUTPUT);
+        } else {
+            trace::<false, false>(&INPUT, &mut OUTPUT);
+        }
         OUTPUT.as_ptr()
     }
 }
 
-fn trace(input: &[f64], out: &mut Vec<f64>) {
+/// `FACE_ONLY`: the input is known not to be a top; `EXTRAS`: interface planes or anchoring may be on.
+fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec<f64>) {
     let mut rd = Reader {
         data: input,
         pos: 0,
@@ -429,7 +550,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
     let tail_b = Tail::read(&mut rd);
 
     let has = |f: u32| flags & f != 0;
-    let top_mode = has(TOP);
+    let top_mode = !FACE_ONLY && has(TOP);
     let trans = has(TRANS);
     let want_any = has(W_ANY);
     let want_mut = has(W_MUT);
@@ -441,10 +562,10 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
     let want_rl = has(W_RL);
     let want_rp = has(W_RP);
     let lam_weight = has(LAM_WEIGHT);
-    let lay_on = has(LAY_ON);
-    let loo_on = has(LOO_ON);
+    let lay_on = EXTRAS && has(LAY_ON);
+    let loo_on = EXTRAS && has(LOO_ON);
     let any_plane = lay_on || loo_on;
-    let anc = has(ANCHOR);
+    let anc = EXTRAS && has(ANCHOR);
     let tail_on = has(TAIL_ON);
     let cv = has(CV);
     // index of the layout above the split: 0 when both selectors are the very same layout
@@ -457,6 +578,10 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             upper
         }
     };
+
+    // sloped faces with a cavity: the gap's faces are traced exactly (gap_face)
+    let stair_gap = !top_mode && wst > 0.0 && (lay_a.has_gap() || lay_b.has_gap());
+    let gap_span = [lay_a.gap_span(), lay_b.gap_span()];
 
     let nb = 2 * nm + 1;
     out.clear();
@@ -528,7 +653,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let s2 = sin2 * rng.random();
         let c0 = (1.0 - s2).sqrt();
         let r0 = s2.sqrt();
-        let ph0 = TWO_PI * rng.random();
+        let (sin0, cos0) = sin_cos_turn(rng.random());
         let mut ux;
         let mut uy;
         let mut uz;
@@ -537,8 +662,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
         let wgt;
         let mut inside;
         if top_mode {
-            let ax = r0 * cos(ph0);
-            uy = r0 * sin(ph0);
+            let ax = r0 * cos0;
+            uy = r0 * sin0;
             ux = ax * cps + c0 * sps;
             uz = -ax * sps + c0 * cps;
             if uz <= 1e-6 {
@@ -550,8 +675,8 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             inside = true;
         } else {
             let an = c0;
-            let at = r0 * cos(ph0);
-            uy = r0 * sin(ph0);
+            let at = r0 * cos0;
+            uy = r0 * sin0;
             let bn = an * cps - at * sps;
             let bt = an * sps + at * cps;
             if bn <= 1e-6 {
@@ -629,6 +754,21 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 x - (z / p).floor() * wst
             };
             let k = lc.region_of(d);
+            if stair_gap && lc.is_gap(k) {
+                // free gap of a staircase: fly to the first face of the surrounding solid; entry is free
+                let Some((t, riser)) = gap_face(lc, x, z, ux, uz, true, 1e3, p, wst) else {
+                    break;
+                };
+                x += ux * t;
+                z += uz * t;
+                y += uy * t;
+                if riser {
+                    x += if ux > 0.0 { EPS } else { -EPS };
+                } else {
+                    z += if uz > 0.0 { EPS } else { -EPS };
+                }
+                continue;
+            }
             if k < lc.n && lc.kind(k) == R_FREE {
                 // free gap: fly straight to its boundary
                 let u = if top_mode { uz } else { ux };
@@ -653,7 +793,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 }
                 continue;
             }
-            let mut s = -log(1.0 - rng.random()) / mumax;
+            let mut s = -ln_unit(1.0 - rng.random()) / mumax;
             // Interface planes: stop the flight at the nearest boundary of any kind (see the header of kernel.ts): a layer
             // plane, a loop plane, the end of the current printed region, or the change of layout at the K|W split.
             let mut plane = 0; // 0 none, 1 layer plane, 2 loop plane, 3 region or layout boundary
@@ -773,8 +913,59 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                 } else {
                     x - s <= ((z + s) / p).floor() * wst
                 };
+                let outer = if hit {
+                    first_change(x, z, ux, uz, true, s, p, wst)
+                } else {
+                    (f64::INFINITY, false)
+                };
+                if stair_gap {
+                    // solid -> gap before the flight ends and before the outer surface: Fresnel at that face, flipping
+                    // the component normal to it; the flight is cut there (memoryless). EPS covers a face that
+                    // coincides with a plane or region stop at s.
+                    let tmax = (s + EPS).min(outer.0);
+                    // most flights are short: skip the search when no depth the flight can have lies in a gap.
+                    // Depth is x - floor(z / p) w, bounded with |ux|, |uz| <= 1; EPS covers the rounding.
+                    let (gap0, gap1) = gap_span[ci];
+                    let reach_in = x + ux.max(0.0) * tmax - ((z + uz.min(0.0) * tmax) / p).floor() * wst;
+                    let reach_out = x + ux.min(0.0) * tmax - ((z + uz.max(0.0) * tmax) / p).floor() * wst;
+                    let face = if reach_in + EPS < gap0 || reach_out - EPS >= gap1 {
+                        None
+                    } else {
+                        gap_face(lc, x, z, ux, uz, false, tmax, p, wst)
+                    };
+                    if let Some((t, riser)) = face {
+                        x += ux * t;
+                        z += uz * t;
+                        y += uy * t;
+                        let reflect = fres!();
+                        if anc {
+                            w *= frf;
+                            dw_l *= frf;
+                            dw_p *= frf;
+                        }
+                        if reflect {
+                            if riser {
+                                ux = -ux;
+                            } else {
+                                uz = -uz;
+                            }
+                            if want_ri {
+                                s_ri += 1.0 / ri;
+                            }
+                        } else if want_ri {
+                            s_ri -= 1.0 / (1.0 - ri);
+                        }
+                        // step off the face along its normal: back after a reflection, into the gap otherwise
+                        if riser {
+                            x += if ux > 0.0 { EPS } else { -EPS };
+                        } else {
+                            z += if uz > 0.0 { EPS } else { -EPS };
+                        }
+                        continue;
+                    }
+                }
                 if hit {
-                    let (tc, riser) = first_change(x, z, ux, uz, true, s, p, wst);
+                    let (tc, riser) = outer;
                     if tc != f64::INFINITY {
                         x += ux * tc;
                         z += uz * tc;
@@ -920,7 +1111,9 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
             let mut fx = x1;
             let mut fz = z1;
             let mut fd = d1;
-            if k1 != k
+            // flat walls and tops (a staircase's gap faces are traced before the flight ends, above)
+            if !stair_gap
+                && k1 != k
                 && li == ci
                 && k1 < lc.n
                 && lc.kind(k1) == R_FREE
@@ -1000,17 +1193,17 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     // Lambertian return: cosine-weighted about the inward (-depth) axis.
                     let cc = rng.random().sqrt();
                     let ss = (1.0 - cc * cc).sqrt();
-                    let pp = TWO_PI * rng.random();
+                    let (sin_p, cos_p) = sin_cos_turn(rng.random());
                     if top_mode {
                         fz = bd - EPS;
                         uz = -cc;
-                        ux = ss * cos(pp);
+                        ux = ss * cos_p;
                     } else {
                         fx = j1 * wst + bd - EPS;
                         ux = -cc;
-                        uz = ss * cos(pp);
+                        uz = ss * cos_p;
                     }
-                    uy = ss * sin(pp);
+                    uy = ss * sin_p;
                     // The flight that crossed the plane is discarded and a fresh one starts from the plane (exact by
                     // memorylessness). Falling through would test a collision at the unfolded endpoint, which is only
                     // legitimate for a mirror fold, and add a spurious zero-length collision per return.
@@ -1092,15 +1285,15 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     let e1 = tp.edge[ii + 1];
                     let mo = e0 + rng.random() * (e1 - e0);
                     let sn = at_least_zero(1.0 - mo * mo).sqrt();
-                    let ph = TWO_PI * rng.random();
-                    uy = sn * sin(ph);
+                    let (sin_ph, cos_ph) = sin_cos_turn(rng.random());
+                    uy = sn * sin_ph;
                     if top_mode {
                         uz = -mo;
-                        ux = sn * cos(ph);
+                        ux = sn * cos_ph;
                         z = l1.start[k1] - EPS;
                     } else {
                         ux = -mo;
-                        uz = sn * cos(ph);
+                        uz = sn * cos_ph;
                         x = j1 * wst + l1.start[k1] - EPS;
                         // the photon returns at a uniform height in its layer
                         z = (z / p).floor() * p + p * rng.random();
@@ -1125,7 +1318,7 @@ fn trace(input: &[f64], out: &mut Vec<f64>) {
                     } else {
                         fd - l1.start[k1]
                     };
-                    let zz = p - (dd % p);
+                    let zz = p - layer_rem(dd, p);
                     if zz >= p {
                         p * 0.999999
                     } else {

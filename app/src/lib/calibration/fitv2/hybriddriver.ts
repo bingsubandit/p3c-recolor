@@ -4,6 +4,8 @@
 // Rows are routed once per "stage" (a change of the request's photon count or seeds, which is how the staged fit and
 // the final re-score begin; the first request of a fit is a stage too):
 //   ad    exact 1D rows: adding-doubling alone (no noise, finite-difference gradients).
+//   mc    (with `cell`) rows that are neither 1D nor cell: the plain kernel at every pass.
+//   cell  (opt-in, `cell`) mixed walls, skins and roofs: the 2D cell solver alone (no noise, adjoint gradients).
 //   gap   not 1D, no white core: value = AD_lo(theta) + gap + G (theta - theta_s). At the stage's first request,
 //         theta_s, the kernel runs with gradients: gap = MC - AD_lo, G = grad MC - grad AD_lo (score-function
 //         gradient of the kernel, the "anchored LR gradient" at the anchor where the anchor is exact).
@@ -11,7 +13,13 @@
 //         from AD; the plain kernel's importance weights collapse there), the gap from the full kernel's value.
 // At theta_s the returned value and gradient are the kernel's own, so a stage starts exactly where the plain fit does.
 import type { RGB } from '../../color';
-import { naturalValue, routeOf, type Route } from '../../lightmodel/v2/hybrid';
+import {
+  cellFidelity,
+  naturalValue,
+  routeOf,
+  type Route,
+  type RouteOpts,
+} from '../../lightmodel/v2/hybrid';
 import type {
   GradTally,
   ModelV2,
@@ -34,21 +42,40 @@ export interface HybridState {
   /** Photon steps of the refreshes (reported with the fit's work). */
   refreshes: number;
   routes: Record<Route, number>;
+  /** Routing options (cell route on or off, roofs by cell or by the Monte Carlo gap). */
+  ro: RouteOpts;
 }
 
-export const newHybridState = (): HybridState => ({
+export const newHybridState = (ro: RouteOpts = {}): HybridState => ({
   sig: '',
   anchors: [],
   refreshes: 0,
-  routes: { ad: 0, gap: 0, tail: 0 },
+  routes: { ad: 0, cell: 0, mc: 0, gap: 0, tail: 0 },
+  ro,
 });
+
+/**
+ * The routing options a fit runs with. A staged fit defaults to the accepted E3 configuration H' (`cell: true`, roofs on
+ * the plain kernel); `hybrid: false` turns the multi-fidelity evaluation off. Without `staged` and `hybrid` nothing changes.
+ */
+export const resolveHybrid = (opts: {
+  hybrid?: false | (RouteOpts & { budgetMs?: number });
+  staged?: unknown;
+}): RouteOpts | undefined =>
+  opts.hybrid === false
+    ? undefined
+    : opts.hybrid
+      ? { cell: true, ...opts.hybrid }
+      : opts.staged
+        ? { cell: true }
+        : undefined;
 
 type Gen = Generator<EvalRequest, EvalItemResult[], EvalItemResult[]>;
 
 const sub = (
   req: EvalRequest,
   ix: number[],
-  kind: 'mc' | 'ad' | 'tail',
+  kind: 'mc' | 'ad' | 'cell' | 'tail',
   grad: boolean,
 ): EvalRequest => ({
   ...req,
@@ -70,21 +97,37 @@ export function* hybridEval(st: HybridState, req: EvalRequest): Gen {
     st.sig = sig;
     st.refreshes++;
     st.anchors = items.map((it) => ({
-      route: routeOf(req.model, it.recipe, it.geometry),
+      route: routeOf(req.model, it.recipe, it.geometry, {}, st.ro),
       model: req.model,
       geom: it.geometry,
       gap0: [0, 0, 0],
       var0: [0, 0, 0],
     }));
-    st.routes = { ad: 0, gap: 0, tail: 0 };
+    st.routes = { ad: 0, cell: 0, mc: 0, gap: 0, tail: 0 };
     for (const a of st.anchors) st.routes[a.route]++;
   }
   const at = (r: Route) =>
     st.anchors.flatMap((a, i) => (a.route === r ? [i] : []));
   const iAd = at('ad');
+  const iCell = at('cell');
+  const iMc = at('mc');
   const iGap = at('gap');
   const iTail = at('tail');
   const out: EvalItemResult[] = new Array(n);
+
+  // cell rows: exact at every theta, nothing to anchor
+  if (iCell.length) {
+    const cr = yield {
+      ...sub(req, iCell, 'cell', req.grad),
+      cell: st.ro.cellOptions ?? cellFidelity(req.photons),
+    };
+    iCell.forEach((i, k) => (out[i] = cr[k]));
+  }
+  // mc rows: the kernel itself at every pass (fixed seeds, so the objective stays smooth), as the plain fit does
+  if (iMc.length) {
+    const mr = yield sub(req, iMc, 'mc', req.grad);
+    iMc.forEach((i, k) => (out[i] = mr[k]));
+  }
 
   // AD of the exact rows and AD_lo of the others
   const iAdAll = [...iAd, ...iGap, ...iTail];

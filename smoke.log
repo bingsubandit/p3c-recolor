@@ -1,0 +1,14 @@
+
+ RUN  v5.1.2 /tmp/claude-0/s/258095967343/scratchpad/e3/app
+
+Hp truth 91 seed 0: 1771 s, 3 iterations, 15 passes, 228988447 photon steps, cost 200.2, held-out median 28.784 p90 29.919, cost at truth 386.4 at fit 318.4
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  04:29:04
+   Duration  2574.80s (tests 100%)
+
+
+real	42m55.355s
+user	137m23.243s
+sys	1m25.118s
