@@ -335,7 +335,9 @@ fn first_change(
                 return if tt > tmax { NONE } else { (tt, true) };
             }
             if uz > 0.0 && cx + ux * t_lay < (j + 1.0) * w {
-                let tt = t + t_lay;
+                // from the start point: `t` lacks the EPS steps of the layers already crossed, and a short
+                // distance would leave the photon on the near side of the boundary
+                let tt = (((j + 1.0) * p - z) / uz).max(0.0);
                 return if tt > tmax { NONE } else { (tt, false) };
             }
         } else {
@@ -344,7 +346,7 @@ fn first_change(
                 return if tt > tmax { NONE } else { (tt, true) };
             }
             if uz < 0.0 && cx + ux * t_lay >= (j - 1.0) * w {
-                let tt = t + t_lay;
+                let tt = ((j * p - z) / uz).max(0.0);
                 return if tt > tmax { NONE } else { (tt, false) };
             }
         }

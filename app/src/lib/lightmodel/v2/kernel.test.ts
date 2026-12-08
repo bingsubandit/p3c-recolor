@@ -489,3 +489,37 @@ describe('estimator variance', () => {
     }
   });
 });
+
+describe('staircase outer surface', () => {
+  // a flight that crosses a layer and then leaves through the top of a step must really get out: with long flights
+  // (majorant at mu_t) and short ones (30 times it) the same surface must reflect the same
+  it('does not depend on the majorant', () => {
+    const value = (mumax: number) =>
+      [7, 8, 9].reduce(
+        (sum, seed) =>
+          sum +
+          runKernel({
+            geometry: {
+              mode: 'face',
+              theta: 45,
+              psi: -30,
+              depth: 1.26,
+              layer: 0.2,
+              backing: { kind: 'escape' },
+            },
+            stack: { mat: Int32Array.of(0), zend: Float64Array.of(0.2) },
+            materials: {
+              mut: Float64Array.of(2),
+              alb: Float64Array.of(0.95),
+              g: Float64Array.of(0),
+            },
+            ri: 0.6,
+            photons: 200000,
+            seed,
+            mumax,
+          }).value,
+        0,
+      );
+    expect(Math.abs(value(2) / value(60) - 1)).toBeLessThan(0.012);
+  });
+});
