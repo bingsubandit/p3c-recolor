@@ -63,3 +63,45 @@ Recovery is a little better for the joint fit (mut and ri sd, mut error), the pr
 - The first scored version of the harness had two defects found on seed 101 (an sRGB-encoded frame read as linear RAW; sheen added to R after the light field instead of inside it, i.e. not multiplied by the field). Both are in the model or scene, not tuned constants, but seed 101 is no longer untouched.
 - Second LM round (after the tau update) usually accepts no step: one round is enough when tau is at its floor.
 - Not done: the click UI wiring, removal of the sequential constants (kept for the sequential path), the real-photo run, multi-view (RAW) sheen separation.
+
+## State at park (Dec 8)
+
+Parked: the remaining blockers (LM stalling on the noisy 4000-photon objective, flat REML, fits stopping short of their own optimum) are what the deterministic solvers and the WASM kernel remove, and the kernel's roof cavity-gap physics is wrong (`kernel-roof-gap-defect.md`), which affects both the generator and the fit. All code is opt-in on branch `joint-diag` (tip 98b9ac3, based on 23ac976; kernel files untouched; `lightmodel/v2/kernel.ts` last changed in d4df4c1 for these runs). Nothing from it is on main. The 601-624 family is diagnosis-only (used); 701-724 is still unused.
+
+### Tail diagnosis (truth vs fit cost per window class, evaluated at 20000 photons, rho; seeds 623 / 609 / 619 of 601-624, diagnosis only)
+
+| variant         | 623                               | 609                                | 619                               |
+| --------------- | --------------------------------- | ---------------------------------- | --------------------------------- |
+| baseline        | pinW 571 vs 485, wedge 625 vs 435 | pinW 769 vs 570, wedge 983 vs 805  | pinW 506 vs 482, wedge 577 vs 449 |
+| no PSF, no veil | pinW 610 vs 501, wedge 634 vs 424 | pinW 839 vs 555, wedge 997 vs 833  | pinW 540 vs 484, wedge 662 vs 542 |
+| no bleed        | pinW 372 vs 441, wedge 613 vs 384 | pinW 443 vs 446, wedge 988 vs 806  | pinW 448 vs 509, wedge 603 vs 486 |
+| no hot spot     | pinW 535 vs 366, wedge 307 vs 297 | pinW 762 vs 525, wedge 739 vs 610  | pinW 535 vs 421, wedge 669 vs 510 |
+| all four off    | total 687 vs 698                  | total 961 vs 994, wedge 759 vs 618 | total 979 vs 1082                 |
+
+(truth vs fit; a larger first number means the fit prefers wrong optics.) The classes pinW and wedge pull the optics; wall, roof and top prefer the truth. Bleed (single beta), the generator's Gaussian hot spot (5 to 60 mm; a quadratic field cannot follow it) and the lens each contribute; none is sufficient alone, so a lens model alone would not fix the tail. Monte Carlo noise at 4000 photons is a second source (the cost at the truth is 300 to 700 higher than at 20000 photons).
+
+### Effects tested
+
+Bleed, PSF, veil, hot spot, click jitter, stripe glare, baseline sheen, each switched off in the generator (`joint_diag.sim.ts`: NOPSF, NOVEIL, NOBLEED, NOHOT, NOJIT, NOGLARE, NOBASE). Jitter, glare and sheen, alone or together on top of the all-off scene, do not remove the wedge residual (609: wedge 762 vs 590 without jitter, 758 vs 612 without glare; 619: 694 vs 575 without sheen). Seed 623 with all three off stopped far from its optimum (total 749 vs truth 503), so it says nothing.
+
+### Unresolved wedge residual
+
+The wedge still prefers the fit with every effect above off (609: 759 vs 618). Open candidates: tile geometry and the wedge field basis (constant and linear only).
+
+### Sandwich and discrepancy on design (8 scenes) and validation
+
+q68 of |err|/sd, mut/alb/ri: diagonal MC 0.66/0.82/0.39 (design), 3.41/4.41/6.18 (6 validation scenes); full MC covariance 0.40/0.44/0.26 and 2.41/3.19/4.46; cluster-robust sandwiches 0.13 to 0.16 on design (double counts the MC displacement); per-class discrepancy 0.03 + cluster by view + MC: 0.71/0.89/1.30 design, 1.01/1.12/1.01 validation, held-out 2.56 to 2.71 (design), 8.06 to 5.48 (validation).
+
+### Spline field and EM (step 1, fails on design)
+
+Penalised-spline field per photo with EM variance components (`pspline.ts`, `joint.fieldSpline`, `joint.discrepancy`): held-out dE00 on design 3.13 against 2.56 baseline, q68 0.21/0.31/0.20 (converged EM) and 0.26/0.42/0.15 (not converged). The converged sds are about the same in every scene (spline 0.003 to 0.02, disc 0.002 to 0.01): REML does not see hot spots. With the unconverged start (0.1, 0.03) pinW and wedge prefer the truth on 619/623/609, but with the converged sds the gain is gone. Fits stop short of their own optimum after the variance update (design 107 at 20000 photons: truth 618 vs fit 963).
+
+### Candidate next steps
+
+1. Re-run LM to convergence after each EM update with a stop rule independent of the 4000-photon noise (deterministic solvers).
+2. Choose the spline variance by marginal likelihood over a grid, profiled on the design family.
+   Then neighbour-dependent bleed (physical lateral kernel) and only then a lens model (the p30 window statistic blocks a linear spill model; a robust M-estimate of the window mean would be needed).
+
+### Runs
+
+Diagnosis and variants: 47934170218 (failed, logging bug), 47936181603, 47942936388, 47947871219, 47953097618, 47958242112, 47958245457, 47964946506, 47969199861, 47973724217, 47973727154, 47978684134, 47978687547 (47953251222 cancelled). Branch `joint-diag`, tip 98b9ac3.
