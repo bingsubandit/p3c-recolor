@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   covariance,
+  clusterMeat,
   crossNormal,
+  crossNormalTerms,
   invertSPD,
   lmSolve,
   normalMatrix,
@@ -265,5 +267,52 @@ describe('noise stop rule 2 (accepted)', () => {
       lambda0: 1e-9,
     });
     expect(out.cost).toBeLessThan(1e-4);
+  });
+});
+
+describe('grouped Monte Carlo covariance and cluster meat', () => {
+  // three rows, two parameters; rows 0 and 1 share one prediction (full correlation), row 2 has its own
+  const J = Float64Array.of(1, 0, 2, 1, 0, 3);
+  it("crossNormalTerms equals J' Cov J of the dense covariance of the shared draws", () => {
+    const mc = {
+      row: Int32Array.of(0, 1, 2),
+      group: Int32Array.of(0, 0, 1),
+      fac: Float64Array.of(1, 0.5, 2),
+      var: Float64Array.of(0.04, 0.09),
+    };
+    const M = crossNormalTerms(J, J, 2, mc);
+    // dense: Cov = 0.04 f0 f0' + 0.09 f1 f1' with f0 = (1, .5, 0), f1 = (0, 0, 2)
+    const cov = [
+      [0.04, 0.02, 0],
+      [0.02, 0.01, 0],
+      [0, 0, 0.36],
+    ];
+    const want = new Float64Array(4);
+    for (let i = 0; i < 3; i++)
+      for (let k = 0; k < 3; k++)
+        for (let a = 0; a < 2; a++)
+          for (let b = 0; b < 2; b++)
+            want[a * 2 + b] += J[i * 2 + a] * cov[i][k] * J[k * 2 + b];
+    for (let q = 0; q < 4; q++) expect(M[q]).toBeCloseTo(want[q], 12);
+    // the diagonal approximation (each row's own variance) misses the correlation of rows 0 and 1
+    const diag = crossNormal(
+      J,
+      J,
+      3,
+      2,
+      [0, 0],
+      Float64Array.of(0.04, 0.0225, 0.36),
+    );
+    expect(M[0]).toBeGreaterThan(diag[0] + 0.01);
+  });
+  it('clusterMeat sums the scores of the clusters and skips rows with a negative id', () => {
+    const r = Float64Array.of(1, -2, 0.5);
+    const { B, G, rows } = clusterMeat(J, r, J, r, 2, Int32Array.of(7, 7, -1));
+    // cluster 7: s = J0 r0 + J1 r1 = (1, 0) - 2 (2, 1) = (-3, -2)
+    expect(G).toBe(1);
+    expect(rows).toBe(2);
+    expect(B[0]).toBeCloseTo(9, 12);
+    expect(B[1]).toBeCloseTo(6, 12);
+    expect(B[3]).toBeCloseTo(4, 12);
   });
 });

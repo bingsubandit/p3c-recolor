@@ -42,12 +42,7 @@ import {
 import type { FitProgress, FitV2Options, FitV2Result } from './types';
 
 /** H + H M H for symmetric n x n H and M. */
-function sandwichAdd(
-  H: Float64Array,
-  M: Float64Array,
-  n: number,
-  addH = true,
-) {
+function sandwichAdd(H: Float64Array, M: Float64Array, n: number, addH = true) {
   const HM = new Float64Array(n * n);
   for (let i = 0; i < n; i++)
     for (let k = 0; k < n; k++) {
@@ -644,9 +639,19 @@ function* fitGenOnce(
   const clusterCov = (cl: Int32Array, withMc: boolean) => {
     const { B, G, rows } = clusterMeat(a.J, a.r, b.J, b.r, n, cl);
     const f = (G / (G - 1)) * ((rows - 1) / Math.max(1, rows - n));
-    const robust = sandwichAdd(Hinv, Float64Array.from(B, (v) => v * f), n, false);
+    const robust = sandwichAdd(
+      Hinv,
+      Float64Array.from(B, (v) => v * f),
+      n,
+      false,
+    );
     if (!withMc || !fit.ev.mc) return robust;
-    const mcCov = sandwichAdd(Hinv, crossNormalTerms(a.J, b.J, n, fit.ev.mc), n, false);
+    const mcCov = sandwichAdd(
+      Hinv,
+      crossNormalTerms(a.J, b.J, n, fit.ev.mc),
+      n,
+      false,
+    );
     return Float64Array.from(robust, (v, q) => v + mcCov[q]);
   };
   const jev = fit.ev as JointEvaluated;

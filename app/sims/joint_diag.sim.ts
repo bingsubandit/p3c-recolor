@@ -56,7 +56,9 @@ it('diag', async () => {
     .slice(0, 8);
   log(
     'worst z',
-    pe.map((p) => `${p.key} e${p.err.toFixed(2)} z${p.z.toFixed(1)}`).join(' | '),
+    pe
+      .map((p) => `${p.key} e${p.err.toFixed(2)} z${p.z.toFixed(1)}`)
+      .join(' | '),
   );
   const zq = (sdOf: Record<string, number>) => {
     const out: string[] = [];
@@ -68,7 +70,12 @@ it('diag', async () => {
     }
     return out.join(' ');
   };
-  log('z full-MC', zq(res.posteriorSd), '| diag-MC', zq(res.joint?.sdDiagonalMc ?? {}));
+  log(
+    'z full-MC',
+    zq(res.posteriorSd),
+    '| diag-MC',
+    zq(res.joint?.sdDiagonalMc ?? {}),
+  );
   const opts = { windows: jw.windows, innerIter: 6 };
   const lay = jointLayout(
     sc.truth,
