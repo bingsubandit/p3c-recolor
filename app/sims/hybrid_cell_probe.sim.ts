@@ -66,7 +66,10 @@ it(`cell probe truth ${TRUTH}`, () => {
       const t0 = performance.now();
       if (c.startsWith('cell') || c.startsWith('ad ')) {
         const cv = c.startsWith('cell')
-          ? cellPredictGrad(truth, o.recipe, o.geometry, { grad: true })
+          ? cellPredictGrad(truth, o.recipe, o.geometry, {
+              grad: true,
+              ...(process.env.FAST === '1' ? { cell: CELL_FAST } : {}),
+            })
           : adPredictGrad(truth, o.recipe, o.geometry, { grad: false });
         ms += performance.now() - t0;
         if (MC > 0) {
