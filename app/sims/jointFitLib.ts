@@ -136,7 +136,7 @@ export interface SceneOptions {
   size?: { width: number; height: number };
   truthPhotons?: number;
   /** Diagnosis only: switch off scene effects (psf, veil, bleed) of the renderer. */
-  off?: { psf?: boolean; veil?: boolean; bleed?: boolean };
+  off?: { psf?: boolean; veil?: boolean; bleed?: boolean; hot?: boolean };
 }
 
 /** A scene with known optics, rendered in `frames` frames of every view of every piece. */
@@ -151,6 +151,7 @@ export function makeScene(
   if (o.off?.psf) spec.psf = 0;
   if (o.off?.veil) spec.veil = 0;
   if (o.off?.bleed) spec.bleed = 0;
+  if (o.off?.hot) spec.hot = { ...spec.hot, amp: 0 };
   const { albedo, q } = truthAlbedo(plan, truth, o.truthPhotons ?? 20000);
   spec.albedo = albedo;
   for (const [id, v] of q) spec.q.set(id, v);

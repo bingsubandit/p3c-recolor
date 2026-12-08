@@ -30,6 +30,7 @@ it('diag', async () => {
       psf: !!process.env.NOPSF,
       veil: !!process.env.NOVEIL,
       bleed: !!process.env.NOBLEED,
+      hot: !!process.env.NOHOT,
     },
   });
   const jw = buildJointWindows(sc.plan, sc.frames);
