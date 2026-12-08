@@ -702,6 +702,7 @@ function* fitGenOnce(
     ja.updateTau(d);
     jointOut = {
       tau: Object.fromEntries(ja.tau),
+      ridgeSd: Object.fromEntries(ja.ridgeSd),
       weights: Object.fromEntries(
         joint.windows.map((w, i) => [`${w.photoKey}:${w.id}`, d.weights[i]]),
       ),

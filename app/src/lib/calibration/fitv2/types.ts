@@ -150,6 +150,8 @@ export interface FitV2Result {
   /** Joint fit only: the estimated model-error scales, the robust weight of every window and the identifiability check. */
   joint?: {
     tau: Record<string, number>;
+    /** Ridge sds (relative to the white level) of the spline and discrepancy columns, as estimated. */
+    ridgeSd?: Record<string, number>;
     weights: Record<string, number>;
     /** Per photo: smallest and largest eigenvalue of the unregularised Gram of the nuisance columns (green channel). */
     eig: Record<string, { all: number[]; noSheen: number[] }>;

@@ -44,7 +44,7 @@ const FRAMES = Number(process.env.FRAMES ?? 3);
 const WORKERS = Number(process.env.WORKERS ?? 4);
 const HELD = Number(process.env.HELD ?? 20);
 const TRUTH_PHOTONS = Number(process.env.TRUTH_PHOTONS ?? 20000);
-const DISC = Number(process.env.DISC ?? 0);
+const JOINT = process.env.JOINT ? JSON.parse(process.env.JOINT) : undefined;
 const TAG = process.env.TAG ?? '';
 const OUT = process.env.SIM_OUT ?? 'sims-out';
 
@@ -60,7 +60,7 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
       const res = await fitScene(sc, pipeline, {
         photons: PHOTONS,
         workers: WORKERS,
-        ...(DISC ? { discrepancy: DISC } : {}),
+        ...(JOINT ? { joint: JOINT } : {}),
       });
       const pe = paramErrors(res, sc.truth);
       const alt = (sd?: Record<string, number>) =>
@@ -90,6 +90,7 @@ it(`joint fit ${FAMILY} ${S0}+${N}`, async () => {
         heldMedian: quantile(ho, 0.5),
         heldP90: quantile(ho, 0.9),
         tau: res.joint?.tau,
+        ridgeSd: res.joint?.ridgeSd,
         eig: res.joint?.eig,
         warnings: res.warnings,
       };

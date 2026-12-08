@@ -17,8 +17,12 @@ mkdirSync(OUT, { recursive: true });
 const log = (...a: unknown[]) => {
   const t = a.map((x) => (typeof x === 'string' ? x : String(x))).join(' ');
   console.log(t);
-  appendFileSync(`${OUT}/joint_diag_${process.env.SEED ?? 623}_${process.env.TAG ?? ''}.txt`, t + '\n');
+  appendFileSync(
+    `${OUT}/joint_diag_${process.env.SEED ?? 623}_${process.env.TAG ?? ''}.txt`,
+    t + '\n',
+  );
 };
+const JOINT = process.env.JOINT ? JSON.parse(process.env.JOINT) : {};
 const q = (v: number[], p: number) =>
   [...v].sort((a, b) => a - b)[Math.floor(p * v.length)];
 it('diag', async () => {
@@ -31,6 +35,9 @@ it('diag', async () => {
       veil: !!process.env.NOVEIL,
       bleed: !!process.env.NOBLEED,
       hot: !!process.env.NOHOT,
+      jitter: !!process.env.NOJIT,
+      glare: !!process.env.NOGLARE,
+      baseline: !!process.env.NOBASE,
     },
   });
   const jw = buildJointWindows(sc.plan, sc.frames);
@@ -49,6 +56,7 @@ it('diag', async () => {
   const res = await fitScene(sc, 'joint', {
     photons: Number(process.env.PHOTONS ?? 4000),
     workers: Number(process.env.WORKERS ?? 4),
+    joint: JOINT,
   });
   log(
     'fit it',
@@ -59,6 +67,8 @@ it('diag', async () => {
     res.params?.bleed,
     'tau',
     JSON.stringify(res.joint?.tau),
+    'ridgeSd',
+    JSON.stringify(res.joint?.ridgeSd),
   );
   const pe = paramErrors(res, sc.truth)
     .sort((a, b) => Math.abs(b.z) - Math.abs(a.z))
@@ -85,7 +95,7 @@ it('diag', async () => {
     '| diag-MC',
     zq(res.joint?.sdDiagonalMc ?? {}),
   );
-  const opts = { windows: jw.windows, innerIter: 6 };
+  const opts = { windows: jw.windows, innerIter: 6, ...JOINT };
   const lay = jointLayout(
     sc.truth,
     { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
@@ -106,6 +116,7 @@ it('diag', async () => {
     seedOffset: number,
   ) => {
     const eng = new JointEngine(model, L, opts);
+    eng.setRidge(res.joint?.ridgeSd ?? {});
     for (const [k, v] of Object.entries(res.joint?.tau ?? {}))
       eng.tau.set(k as never, v);
     const x = startVector(L);

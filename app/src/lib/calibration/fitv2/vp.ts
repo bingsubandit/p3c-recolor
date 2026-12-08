@@ -59,6 +59,8 @@ export interface VpOut {
   add: Float64Array;
   /** Weighted projected residual of the data rows: sqrt(w) res. */
   rw: Float64Array;
+  /** Diagonal of the posterior covariance G of the coefficients (unit noise), channel-major (c p + b). */
+  gdiag: Float64Array;
   /** Ridge residuals -sqrt(lambda_b) nu_b, channel-major (c p + b). */
   rRidge: Float64Array;
   /** Jacobians: data rows ((3 k + c) x n) and ridge rows ((c p + b) x n). */
@@ -82,6 +84,7 @@ export function vpSolve(inp: VpIn, wantJ: boolean, diagnose = false): VpOut {
   const add = new Float64Array(3 * nw);
   const rw = new Float64Array(3 * nw);
   const rRidge = new Float64Array(3 * p);
+  const gdiag = new Float64Array(3 * p);
   const Jdata = wantJ ? new Float64Array(3 * nw * n) : undefined;
   const Jridge = wantJ ? new Float64Array(3 * p * n) : undefined;
   let eigAll: number[] | undefined;
@@ -123,6 +126,7 @@ export function vpSolve(inp: VpIn, wantJ: boolean, diagnose = false): VpOut {
     }
     for (let b = 0; b < p; b++) M[b * p + b] += lam[b] + 1e-12;
     const G = invertSPD(M, p);
+    for (let b = 0; b < p; b++) gdiag[c * p + b] = G[b * p + b];
     const Aty = new Float64Array(p);
     for (let k = 0; k < nw; k++)
       for (let b = 0; b < p; b++) Aty[b] += A[k * p + b] * yt[k];
@@ -219,6 +223,7 @@ export function vpSolve(inp: VpIn, wantJ: boolean, diagnose = false): VpOut {
     add,
     rw,
     rRidge,
+    gdiag,
     ...(Jdata ? { Jdata, Jridge } : {}),
     ...(eigAll ? { eigAll, eigNoSheen } : {}),
   };

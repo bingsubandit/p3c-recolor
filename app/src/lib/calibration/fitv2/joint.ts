@@ -37,6 +37,7 @@ import {
 import type { FitV2Options } from './types';
 import type { ObservationV2 } from '../v3/types';
 import type { ModelV2 } from '../../lightmodel/v2/types';
+import { randomEffectMap, splineRandomColumns } from './pspline';
 import { vpSolve, type ColumnKind, type PhotoBasis } from './vp';
 
 export interface JointOptions {
@@ -60,6 +61,18 @@ export interface JointOptions {
    * dragging the optics. Unset: off.
    */
   discrepancy?: number;
+  /**
+   * Light field as a penalised spline per photo (Eilers and Marx, mixed-model form, pspline.ts) instead of the quadratic:
+   * the straight-line part stays fixed, the rest is ridge columns. `nseg` segments along the piece (default 16 for a
+   * row piece, 8 for the wedge piece).
+   */
+  fieldSpline?: { nseg?: number };
+  /**
+   * Estimate the ridge sds of the spline and discrepancy columns (variance components) by EM between the LM rounds,
+   * starting from `splineSd0` and the `discrepancy` value (default true when either is used).
+   */
+  estimateRidge?: boolean;
+  splineSd0?: number;
 }
 
 export const JOINT_DEFAULT_LOSS: RobustLoss = { kind: 'student', nu: 4 };
@@ -108,6 +121,8 @@ interface PhotoGroup {
   basis: PhotoBasis;
   names: string[];
   scale: [number, number, number];
+  /** Variance-component tag of every column ('spline', 'disc' or '') for the EM of the ridge sds. */
+  tags: string[];
 }
 
 /** Basis terms of a field group. */
@@ -145,6 +160,8 @@ export interface JointDiag {
   /** Per photo: smallest and largest eigenvalue of the unregularised Gram (all columns, and without sheen). */
   eig: Record<string, { all: number[]; noSheen: number[] }>;
   nuisance: Record<string, number>;
+  /** Per variance component: sum of (nu^2 + G_bb) / scale^2 over its columns and photos, and the number of columns. */
+  ridge: Map<string, { s: number; n: number }>;
 }
 
 export interface JointEvaluated extends Evaluated {
@@ -202,6 +219,9 @@ export class JointEngine {
   readonly innerIter: number;
   readonly jBleed: number;
   readonly tau = new Map<JointClass, number>();
+  /** Ridge sds of the variance components (relative to the photo's white level). */
+  readonly ridgeSd = new Map<string, number>();
+  readonly estimateRidge: boolean;
   steps = 0;
   passes = 0;
   private readonly nRidge: number;
@@ -214,6 +234,10 @@ export class JointEngine {
     this.loss = opts.loss ?? JOINT_DEFAULT_LOSS;
     this.innerIter = opts.innerIter ?? 4;
     this.n = layout.defs.length;
+    this.estimateRidge =
+      opts.estimateRidge ?? !!(opts.fieldSpline || opts.discrepancy);
+    this.ridgeSd.set('spline', opts.splineSd0 ?? 0.1);
+    this.ridgeSd.set('disc', opts.discrepancy ?? 0.03);
     this.jBleed = layout.index.get('bleed') ?? -1;
     const idx = new Map<string, number>();
     for (const w of this.win) {
@@ -255,9 +279,30 @@ export class JointEngine {
         sd: number;
         name: string;
         f: (w: JointWindow) => number;
+        tag?: string;
       }[] = [];
+      const nseg = opts.fieldSpline
+        ? (opts.fieldSpline.nseg ?? (rowPiece ? 16 : 8))
+        : 0;
+      const Zmap = nseg ? randomEffectMap(nseg + 3) : undefined;
+      const zcache = new Map<JointWindow, Float64Array>();
+      const zcol = (w: JointWindow): Float64Array => {
+        let c = zcache.get(w);
+        if (!c) zcache.set(w, (c = splineRandomColumns(w.u, nseg, Zmap!)));
+        return c;
+      };
       for (const g of [...new Set(ws.map((w) => w.group))].sort()) {
+        if (nseg)
+          for (let j = 0; j < nseg + 1; j++)
+            cols.push({
+              kind: 'field',
+              sd: this.ridgeSd.get('spline')!,
+              name: `spline${g}.${j}`,
+              tag: 'spline',
+              f: (w) => (w.group === g ? zcol(w)[j] : 0),
+            });
         for (const t of termsOf(photo, rowPiece, g)) {
+          if (nseg && t === 'uu') continue;
           const f = (w: JointWindow) => (w.group === g ? termValue(t, w) : 0);
           cols.push({
             kind: 'field',
@@ -279,8 +324,9 @@ export class JointEngine {
         for (const cls of [...new Set(ws.map((w) => w.cls))].sort())
           cols.push({
             kind: 'field',
-            sd: opts.discrepancy,
+            sd: this.ridgeSd.get('disc')!,
             name: `disc.${cls}`,
+            tag: 'disc',
             f: (w) => (w.cls === cls ? 1 : 0),
           });
       cols.push({ kind: 'black', sd: SD.black, name: 'black', f: () => 1 });
@@ -297,6 +343,7 @@ export class JointEngine {
         idx: ids,
         names: cols.map((c) => c.name),
         scale,
+        tags: cols.map((c) => c.tag ?? ''),
         basis: {
           nw: ws.length,
           p,
@@ -519,6 +566,7 @@ export class JointEngine {
     const stats = new Map<JointClass, { q: number; s: number; n: number }>();
     const eig: JointDiag['eig'] = {};
     const nuisance: Record<string, number> = {};
+    const ridgeStats = new Map<string, { s: number; n: number }>();
     const fieldAll = new Float64Array(3 * nW);
     const addAll = new Float64Array(3 * nW);
     outs.forEach((o, gi) => {
@@ -597,6 +645,15 @@ export class JointEngine {
           for (let j = 0; j < n; j++)
             J[(base + q) * n + j] = o.Jridge![q * n + j];
       }
+      g.tags.forEach((tag, b) => {
+        if (!tag) return;
+        const st = ridgeStats.get(tag) ?? { s: 0, n: 0 };
+        for (let c = 0; c < 3; c++) {
+          st.s += (o.nu[c * p + b] ** 2 + o.gdiag[c * p + b]) / g.scale[c] ** 2;
+          st.n++;
+        }
+        ridgeStats.set(tag, st);
+      });
       if (o.eigAll) eig[g.key] = { all: o.eigAll, noSheen: o.eigNoSheen! };
       // nuisance record (channel 1 coefficients in raw units, and the white scale)
       for (let c = 0; c < 3; c++)
@@ -661,12 +718,45 @@ export class JointEngine {
         add: addAll,
         eig,
         nuisance,
+        ridge: ridgeStats,
       },
     };
   }
 
+  /** Set the ridge sds of the variance components (a finished fit's, for evaluating another model with them). */
+  setRidge(sd: Record<string, number>) {
+    for (const [tag, v] of Object.entries(sd)) {
+      this.ridgeSd.set(tag, v);
+      for (const g of this.groups)
+        g.tags.forEach((t, b) => {
+          if (t === tag) g.basis.sd[b] = v;
+        });
+    }
+  }
+
+  /**
+   * The EM update of the ridge sds (variance components of the spline and discrepancy columns): sd^2 is the mean of
+   * E[nu^2] = nu^2 + G_bb over the columns, in units of the photo's white level.
+   */
+  updateRidge(d: JointDiag): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!this.estimateRidge) return out;
+    for (const [tag, st] of d.ridge) {
+      if (st.n < 3) continue;
+      const sd = Math.min(2, Math.max(1e-3, Math.sqrt(st.s / st.n)));
+      this.ridgeSd.set(tag, sd);
+      out[tag] = sd;
+      for (const g of this.groups)
+        g.tags.forEach((t, b) => {
+          if (t === tag) g.basis.sd[b] = sd;
+        });
+    }
+    return out;
+  }
+
   /** The EM update of the model-error scales from the last evaluation's statistics. */
   updateTau(d: JointDiag): Record<string, number> {
+    this.updateRidge(d);
     const out: Record<string, number> = {};
     for (const [cls, st] of d.stats) {
       if (st.n < 4) continue;

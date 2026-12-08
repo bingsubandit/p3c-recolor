@@ -551,6 +551,8 @@ export interface SceneSpec {
   veil: number;
   vignette: { k: number; cx: number; cy: number };
   bleed: number;
+  /** Diagnosis only: the generator's baseline reflectance (default BASELINE). */
+  baseline?: number;
   /** true colour fraction of every unit window (ids of layoutBoxes), per channel */
   q: Map<string, RGB3>;
   /** per-surface glare factor, by region id */
@@ -826,7 +828,8 @@ export function renderRealistic(
   const amb = spec.ambient;
   const orientLight = (n: V3) =>
     amb + Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
-  const expo = spec.exposure / (R_W[1] + BASELINE) / orientLight([0, 0, 1]);
+  const BL = spec.baseline ?? BASELINE;
+  const expo = spec.exposure / (R_W[1] + BL) / orientLight([0, 0, 1]);
   // neighbour mean q of a pin, by the feature of the pin face
   const nbrQ = (k: number, unitFeat: string, ph: string): number => {
     const ids = pc.units.filter((i) => {
@@ -903,11 +906,7 @@ export function renderRealistic(
     const b = pc.base;
     paint(flatRect(b.x0, b.x1, b.y0, b.y1, 1), (w) => {
       const lt = expo * orientLight([0, 0, 1]) * field(w[0], w[1], 1) * 0.95;
-      return [
-        lt * (R_K + BASELINE),
-        lt * (R_K + BASELINE),
-        lt * (R_K + BASELINE),
-      ];
+      return [lt * (R_K + BL), lt * (R_K + BL), lt * (R_K + BL)];
     });
   }
   for (const rg of regs) {
@@ -953,7 +952,7 @@ export function renderRealistic(
           spec.glare.amp * (gl > 0 ? gl : 0) * (isPin && !pinW ? 1.5 : 1);
         const gAdd = gAmp * stripe(across / 1) * 1;
         const l = lo * f;
-        return alb.map((a) => l * (a + BASELINE + gAdd)) as RGB3;
+        return alb.map((a) => l * (a + BL + gAdd)) as RGB3;
       });
     }
   }
