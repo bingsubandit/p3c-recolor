@@ -503,7 +503,10 @@ function* fitGenOnce(
   const eng: Engine | JointEngine = joint
     ? new JointEngine(model0, layout, joint)
     : new Engine(model0, obs, layout);
-  const x0 = startVector(layout);
+  // diagnostics: start (or, with maxIter 0, only evaluate) at another model than the prior centre
+  const x0 = opts.startModel
+    ? startVector(buildLayout(opts.startModel, obs, { ...opts, blackModel }))
+    : startVector(layout);
   const report = (p: Partial<FitProgress> & Pick<FitProgress, 'stage'>) =>
     opts.onProgress?.({
       iter: 0,
