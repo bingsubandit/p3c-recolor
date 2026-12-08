@@ -37,12 +37,43 @@ export type Route = 'ad' | 'cell' | 'mc' | 'gap' | 'tail';
 
 const DEFAULT_WHITE = [4];
 
+/**
+ * Cell settings of a fit pass (plan: progressive fidelity). Measured against the default settings on the plate rows of
+ * prior draw 91 (`app/sims/cell_fast_probe.sim.ts`): FAST 168 ms against 486 ms per row-channel, worst difference 0.135 %;
+ * COARSE 79 ms, worst 0.57 %. Early stages (fewer than COARSE_BELOW photons per row, where the Monte Carlo rows carry
+ * 3-5 % noise) use COARSE, the last stage and the re-score FAST.
+ */
+export const CELL_FAST: CellOptions = {
+  n: 6,
+  nPhi: 10,
+  coneNs: 4,
+  conePh: 8,
+  tauZ: 0.15,
+  tau0: 0.2,
+  hx: 0.2,
+};
+export const CELL_COARSE: CellOptions = {
+  n: 6,
+  nPhi: 6,
+  coneNs: 3,
+  conePh: 6,
+  tauZ: 0.15,
+  tau0: 0.2,
+  hx: 0.2,
+  tol: 1e-4,
+};
+export const COARSE_BELOW = 40000;
+export const cellFidelity = (photons: number): CellOptions =>
+  photons < COARSE_BELOW ? CELL_COARSE : CELL_FAST;
+
 /** Options of the 'cell' route. */
 export interface RouteOpts {
   /** Route what the cell solver can do to 'cell' (default false: the routes of the first multi-fidelity fit). */
   cell?: boolean;
   /** With `cell`: roofs too (default false until the roof cell passes its Monte Carlo gate G3b; roofs then take the AD_lo + MC gap route). */
   cellRoofs?: boolean;
+  /** Cell settings for every pass (default: `cellFidelity` of the request's photon count). */
+  cellOptions?: CellOptions;
 }
 
 /** Whether a chain of backings is one the cell solver meshes: solids then escape, or a cavity with a far wall then escape. */
@@ -92,10 +123,11 @@ export function routeOf(
   const inp = buildKernelInput(m, recipe, geom, 0, 1, 0).input;
   if (adIsExact(inp)) return 'ad';
   if (ro.cell && cellSupports(inp, ro.cellRoofs ?? false)) return 'cell';
+  if (ro.cell) return 'mc';
   const tm = tailMaterial(inp.geometry);
   if (tm >= 0 && (m.white ?? DEFAULT_WHITE).includes(tm) && adTail(inp, opts))
     return 'tail';
-  return ro.cell ? 'mc' : 'gap';
+  return 'gap';
 }
 
 /** The AD prediction of one observation, per channel (what `predictObs` estimates, without noise). */

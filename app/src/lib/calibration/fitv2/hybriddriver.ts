@@ -14,6 +14,7 @@
 // At theta_s the returned value and gradient are the kernel's own, so a stage starts exactly where the plain fit does.
 import type { RGB } from '../../color';
 import {
+  cellFidelity,
   naturalValue,
   routeOf,
   type Route,
@@ -100,7 +101,10 @@ export function* hybridEval(st: HybridState, req: EvalRequest): Gen {
 
   // cell rows: exact at every theta, nothing to anchor
   if (iCell.length) {
-    const cr = yield sub(req, iCell, 'cell', req.grad);
+    const cr = yield {
+      ...sub(req, iCell, 'cell', req.grad),
+      cell: st.ro.cellOptions ?? cellFidelity(req.photons),
+    };
     iCell.forEach((i, k) => (out[i] = cr[k]));
   }
   // mc rows: the kernel itself at every pass (fixed seeds, so the objective stays smooth), as the plain fit does

@@ -45,7 +45,12 @@ export interface FitV2Options {
    * `cell` routes mixed walls, skins and roofs to the 2D cell solver (exact values, adjoint gradients); `cellRoofs: true`
    * also routes roofs to the cell (default false: roofs take the AD_lo + Monte Carlo gap route). `budgetMs` ends the fit at the first iteration or stage boundary after that wall-clock time.
    */
-  hybrid?: { budgetMs?: number; cell?: boolean; cellRoofs?: boolean };
+  hybrid?: {
+    budgetMs?: number;
+    cell?: boolean;
+    cellRoofs?: boolean;
+    cellOptions?: import('../../lightmodel/v2/cell2d').CellOptions;
+  };
   /**
    * Diagnostics only: the model whose parameters the fit starts from (priors stay centred on the first argument). With
    * `maxIter` 0 (or staged stages of maxIter 0) the cost at that model is evaluated and returned.

@@ -1,6 +1,7 @@
 // Evaluation of a batch of predictions (WS7). Shared by the browser worker, the node worker thread and the
 // in-thread driver, so all three give identical numbers.
 import type { RGB } from '../../color';
+import type { CellOptions } from '../../lightmodel/v2/cell2d';
 import { adPredictGrad, cellPredictGrad } from '../../lightmodel/v2/hybrid';
 import { predictObs } from '../../lightmodel/v2/predict';
 import type {
@@ -30,6 +31,8 @@ export interface EvalRequest {
    * with finite-difference gradients, no noise), 'cell' (the 2D cell solver with adjoint gradients, no noise) or 'tail' (the kernel whose paths end at a solid core).
    */
   kind?: 'mc' | 'ad' | 'cell' | 'tail';
+  /** Cell solver settings of a 'cell' request (default: the solver's own). */
+  cell?: CellOptions;
 }
 
 export interface EvalItemResult {
@@ -58,6 +61,7 @@ export function evalRequest(req: EvalRequest): EvalItemResult[] {
     if (req.kind === 'cell') {
       const a = cellPredictGrad(req.model, it.recipe, it.geometry, {
         grad: req.grad,
+        ...(req.cell ? { cell: req.cell } : {}),
         ...(req.general ? { general: req.general } : {}),
       });
       const o: EvalItemResult = {

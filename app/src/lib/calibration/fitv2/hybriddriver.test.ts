@@ -4,6 +4,11 @@ import { bakeGeometry } from '../../lightmodel/v2/backing';
 import { predictObs } from '../../lightmodel/v2/predict';
 import type { RecipeRef } from '../../lightmodel/v2/types';
 import { evalRequest, type EvalRequest } from './evalcore';
+import {
+  CELL_COARSE,
+  CELL_FAST,
+  cellFidelity,
+} from '../../lightmodel/v2/hybrid';
 import { hybridEval, newHybridState } from './hybriddriver';
 
 const model = drawTruth(priorModel(), 81);
@@ -87,6 +92,7 @@ describe('hybrid driver', () => {
     let s = g.next();
     while (!s.done) {
       kinds.push(`${s.value.kind}:${s.value.items.length}`);
+      if (s.value.kind === 'cell') expect(s.value.cell).toEqual(CELL_COARSE);
       s = g.next(evalRequest(s.value));
     }
     expect(st.routes).toEqual({ ad: 1, cell: 3, mc: 0, gap: 0, tail: 0 });
@@ -124,5 +130,11 @@ describe('hybrid driver', () => {
     });
     expect(b[0].value).toEqual(mc.value);
     expect(b[0].value).not.toEqual(a[0].value);
+  });
+
+  it('cell fidelity follows the photon count: coarse early, fast in the last stage', () => {
+    expect(cellFidelity(12000)).toEqual(CELL_COARSE);
+    expect(cellFidelity(40000)).toEqual(CELL_FAST);
+    expect(cellFidelity(160000)).toEqual(CELL_FAST);
   });
 });
