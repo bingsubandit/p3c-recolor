@@ -1,0 +1,81 @@
+F:skinW:1 ch 0 fine reference 0.032609 MC 0.032573 +-0.000089
+F:skinW:1 ch 0 default          0.032631 vs fine 0.066% vs MC 0.177% 198 ms mesh 19x13 ord 264
+F:skinW:1 ch 0 buffer 0         0.032607 vs fine -0.006% vs MC 0.105% 88 ms mesh 12x13 ord 264
+F:skinW:1 ch 0 buffer 0.15      0.032629 vs fine 0.061% vs MC 0.171% 124 ms mesh 17x13 ord 264
+F:skinW:1 ch 0 buffer 0.3       0.032631 vs fine 0.066% vs MC 0.177% 126 ms mesh 19x13 ord 264
+F:skinW:1 ch 0 buffer 0.6       0.032631 vs fine 0.066% vs MC 0.177% 212 ms mesh 22x13 ord 264
+F:skinW:1 ch 0 buffer 1.2       0.032631 vs fine 0.066% vs MC 0.176% 275 ms mesh 28x13 ord 264
+F:skinW:1 ch 0 n 6              0.032682 vs fine 0.224% vs MC 0.335% 99 ms mesh 19x13 ord 184
+F:skinW:1 ch 0 n 12             0.032633 vs fine 0.072% vs MC 0.183% 159 ms mesh 19x13 ord 304
+F:skinW:1 ch 0 n 16             0.032635 vs fine 0.077% vs MC 0.188% 194 ms mesh 19x13 ord 384
+F:skinW:1 ch 0 nPhi 4           0.033748 vs fine 3.493% vs MC 3.607% 78 ms mesh 19x13 ord 144
+F:skinW:1 ch 0 nPhi 6           0.032257 vs fine -1.081% vs MC -0.972% 89 ms mesh 19x13 ord 184
+F:skinW:1 ch 0 nPhi 12          0.032598 vs fine -0.035% vs MC 0.075% 149 ms mesh 19x13 ord 304
+F:skinW:1 ch 0 nPhi 16          0.032605 vs fine -0.013% vs MC 0.097% 197 ms mesh 19x13 ord 384
+F:skinW:1 ch 0 phiP 1 nPhi 16   0.032372 vs fine -0.727% vs MC -0.618% 213 ms mesh 19x13 ord 384
+F:skinW:1 ch 0 phiP 2 nPhi 16   0.032688 vs fine 0.242% vs MC 0.353% 230 ms mesh 19x13 ord 384
+F:skinW:1 ch 0 tauZ 0.6         0.032468 vs fine -0.435% vs MC -0.325% 45 ms mesh 19x4 ord 264
+F:skinW:1 ch 0 tauZ 0.15        0.032621 vs fine 0.036% vs MC 0.147% 100 ms mesh 19x10 ord 264
+F:skinW:1 ch 0 tauZ 0.05        0.032640 vs fine 0.095% vs MC 0.205% 243 ms mesh 19x25 ord 264
+F:skinW:1 ch 0 tau0 0.2         0.032603 vs fine -0.018% vs MC 0.093% 93 ms mesh 14x13 ord 264
+F:skinW:1 ch 0 tau0 0.05        0.032614 vs fine 0.016% vs MC 0.126% 176 ms mesh 23x13 ord 264
+F:skinW:1 ch 0 hx 0.2           0.032631 vs fine 0.066% vs MC 0.177% 123 ms mesh 19x13 ord 264
+F:skinW:1 ch 0 hx 0.05          0.032640 vs fine 0.093% vs MC 0.204% 141 ms mesh 21x13 ord 264
+F:skinW:1 ch 0 rho 1.15         0.032643 vs fine 0.103% vs MC 0.213% 176 ms mesh 26x13 ord 264
+F:skinW:1 ch 0 cone 2x4         0.032647 vs fine 0.117% vs MC 0.227% 116 ms mesh 19x13 ord 216
+F:skinW:1 ch 0 cone 4x10        0.032616 vs fine 0.021% vs MC 0.131% 132 ms mesh 19x13 ord 280
+F:skinW:1 ch 0 fine             0.032609 vs fine 0.000% vs MC 0.110% 1141 ms mesh 41x25 ord 464
+F:skinW:1 ch 1 fine reference 0.061322 MC 0.061373 +-0.000139
+F:skinW:1 ch 1 default          0.061321 vs fine -0.001% vs MC -0.086% 260 ms mesh 24x18 ord 264
+F:skinW:1 ch 1 buffer 0         0.061212 vs fine -0.178% vs MC -0.263% 111 ms mesh 14x18 ord 264
+F:skinW:1 ch 1 buffer 0.15      0.061320 vs fine -0.002% vs MC -0.086% 194 ms mesh 21x18 ord 264
+F:skinW:1 ch 1 buffer 0.3       0.061321 vs fine -0.001% vs MC -0.086% 283 ms mesh 24x18 ord 264
+F:skinW:1 ch 1 buffer 0.6       0.061321 vs fine -0.001% vs MC -0.086% 375 ms mesh 27x18 ord 264
+F:skinW:1 ch 1 buffer 1.2       0.061321 vs fine -0.001% vs MC -0.086% 629 ms mesh 33x18 ord 264
+F:skinW:1 ch 1 n 6              0.061391 vs fine 0.114% vs MC 0.029% 171 ms mesh 24x18 ord 184
+F:skinW:1 ch 1 n 12             0.061328 vs fine 0.010% vs MC -0.075% 309 ms mesh 24x18 ord 304
+F:skinW:1 ch 1 n 16             0.061329 vs fine 0.012% vs MC -0.073% 428 ms mesh 24x18 ord 384
+F:skinW:1 ch 1 nPhi 4           0.063151 vs fine 2.983% vs MC 2.896% 133 ms mesh 24x18 ord 144
+F:skinW:1 ch 1 nPhi 6           0.060558 vs fine -1.245% vs MC -1.329% 178 ms mesh 24x18 ord 184
+F:skinW:1 ch 1 nPhi 12          0.061287 vs fine -0.056% vs MC -0.141% 300 ms mesh 24x18 ord 304
+F:skinW:1 ch 1 nPhi 16          0.061292 vs fine -0.048% vs MC -0.133% 394 ms mesh 24x18 ord 384
+F:skinW:1 ch 1 phiP 1 nPhi 16   0.060841 vs fine -0.783% vs MC -0.867% 429 ms mesh 24x18 ord 384
+F:skinW:1 ch 1 phiP 2 nPhi 16   0.061477 vs fine 0.253% vs MC 0.168% 392 ms mesh 24x18 ord 384
+F:skinW:1 ch 1 tauZ 0.6         0.060758 vs fine -0.918% vs MC -1.002% 66 ms mesh 24x4 ord 264
+F:skinW:1 ch 1 tauZ 0.15        0.061303 vs fine -0.031% vs MC -0.115% 212 ms mesh 24x13 ord 264
+F:skinW:1 ch 1 tauZ 0.05        0.061339 vs fine 0.028% vs MC -0.057% 526 ms mesh 24x35 ord 264
+F:skinW:1 ch 1 tau0 0.2         0.061279 vs fine -0.069% vs MC -0.154% 195 ms mesh 18x18 ord 264
+F:skinW:1 ch 1 tau0 0.05        0.061276 vs fine -0.074% vs MC -0.159% 312 ms mesh 28x18 ord 264
+F:skinW:1 ch 1 hx 0.2           0.061321 vs fine -0.001% vs MC -0.086% 257 ms mesh 24x18 ord 264
+F:skinW:1 ch 1 hx 0.05          0.061334 vs fine 0.020% vs MC -0.064% 268 ms mesh 25x18 ord 264
+F:skinW:1 ch 1 rho 1.15         0.061343 vs fine 0.035% vs MC -0.049% 371 ms mesh 35x18 ord 264
+F:skinW:1 ch 1 cone 2x4         0.061328 vs fine 0.010% vs MC -0.074% 232 ms mesh 24x18 ord 216
+F:skinW:1 ch 1 cone 4x10        0.061305 vs fine -0.027% vs MC -0.112% 270 ms mesh 24x18 ord 280
+F:skinW:1 ch 1 fine             0.061322 vs fine 0.000% vs MC -0.085% 2409 ms mesh 50x35 ord 464
+F:skinW:1 ch 2 fine reference 0.080919 MC 0.080912 +-0.000168
+F:skinW:1 ch 2 default          0.080917 vs fine -0.002% vs MC 0.007% 216 ms mesh 22x15 ord 264
+F:skinW:1 ch 2 buffer 0         0.080843 vs fine -0.093% vs MC -0.085% 109 ms mesh 12x15 ord 264
+F:skinW:1 ch 2 buffer 0.15      0.080917 vs fine -0.002% vs MC 0.007% 163 ms mesh 20x15 ord 264
+F:skinW:1 ch 2 buffer 0.3       0.080917 vs fine -0.002% vs MC 0.007% 245 ms mesh 22x15 ord 264
+F:skinW:1 ch 2 buffer 0.6       0.080917 vs fine -0.002% vs MC 0.007% 313 ms mesh 25x15 ord 264
+F:skinW:1 ch 2 buffer 1.2       0.080917 vs fine -0.002% vs MC 0.007% 533 ms mesh 31x15 ord 264
+F:skinW:1 ch 2 n 6              0.080900 vs fine -0.023% vs MC -0.014% 142 ms mesh 22x15 ord 184
+F:skinW:1 ch 2 n 12             0.080923 vs fine 0.006% vs MC 0.014% 287 ms mesh 22x15 ord 304
+F:skinW:1 ch 2 n 16             0.080927 vs fine 0.010% vs MC 0.019% 322 ms mesh 22x15 ord 384
+F:skinW:1 ch 2 nPhi 4           0.083322 vs fine 2.970% vs MC 2.979% 109 ms mesh 22x15 ord 144
+F:skinW:1 ch 2 nPhi 6           0.079950 vs fine -1.197% vs MC -1.188% 142 ms mesh 22x15 ord 184
+F:skinW:1 ch 2 nPhi 12          0.080850 vs fine -0.085% vs MC -0.077% 290 ms mesh 22x15 ord 304
+F:skinW:1 ch 2 nPhi 16          0.080859 vs fine -0.073% vs MC -0.064% 330 ms mesh 22x15 ord 384
+F:skinW:1 ch 2 phiP 1 nPhi 16   0.080347 vs fine -0.706% vs MC -0.697% 324 ms mesh 22x15 ord 384
+F:skinW:1 ch 2 phiP 2 nPhi 16   0.081070 vs fine 0.187% vs MC 0.196% 327 ms mesh 22x15 ord 384
+F:skinW:1 ch 2 tauZ 0.6         0.080435 vs fine -0.598% vs MC -0.589% 73 ms mesh 22x4 ord 264
+F:skinW:1 ch 2 tauZ 0.15        0.080898 vs fine -0.026% vs MC -0.017% 157 ms mesh 22x11 ord 264
+F:skinW:1 ch 2 tauZ 0.05        0.080934 vs fine 0.019% vs MC 0.027% 433 ms mesh 22x28 ord 264
+F:skinW:1 ch 2 tau0 0.2         0.080949 vs fine 0.037% vs MC 0.046% 175 ms mesh 18x15 ord 264
+F:skinW:1 ch 2 tau0 0.05        0.080955 vs fine 0.045% vs MC 0.054% 273 ms mesh 28x15 ord 264
+F:skinW:1 ch 2 hx 0.2           0.080917 vs fine -0.002% vs MC 0.007% 214 ms mesh 22x15 ord 264
+F:skinW:1 ch 2 hx 0.05          0.080976 vs fine 0.071% vs MC 0.079% 243 ms mesh 25x15 ord 264
+F:skinW:1 ch 2 rho 1.15         0.080970 vs fine 0.063% vs MC 0.072% 318 ms mesh 33x15 ord 264
+F:skinW:1 ch 2 cone 2x4         0.080951 vs fine 0.041% vs MC 0.049% 185 ms mesh 22x15 ord 216
+F:skinW:1 ch 2 cone 4x10        0.080900 vs fine -0.023% vs MC -0.014% 224 ms mesh 22x15 ord 280
+F:skinW:1 ch 2 fine             0.080919 vs fine 0.000% vs MC 0.009% 2007 ms mesh 48x28 ord 464
