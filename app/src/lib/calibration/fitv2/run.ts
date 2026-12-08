@@ -71,7 +71,7 @@ export async function runFitV2(
   try {
     const gen = fitGen(model0, obs, opts);
     const ro = resolveHybrid(opts);
-  const hy = ro ? newHybridState(ro) : undefined;
+    const hy = ro ? newHybridState(ro) : undefined;
     const run = async (req: EvalRequest): Promise<EvalItemResult[]> => {
       if (!hy) return pool.run(req, opts.signal);
       const g = hybridEval(hy, req);

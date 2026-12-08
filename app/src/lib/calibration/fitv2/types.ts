@@ -48,11 +48,11 @@ export interface FitV2Options {
   hybrid?:
     | false
     | {
-    budgetMs?: number;
-    cell?: boolean;
-    cellRoofs?: boolean;
-    cellOptions?: import('../../lightmodel/v2/cell2d').CellOptions;
-  };
+        budgetMs?: number;
+        cell?: boolean;
+        cellRoofs?: boolean;
+        cellOptions?: import('../../lightmodel/v2/cell2d').CellOptions;
+      };
   /**
    * Diagnostics only: the model whose parameters the fit starts from (priors stay centred on the first argument). With
    * `maxIter` 0 (or staged stages of maxIter 0) the cost at that model is evaluated and returned.

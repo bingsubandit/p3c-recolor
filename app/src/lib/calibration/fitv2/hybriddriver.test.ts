@@ -140,7 +140,7 @@ describe('hybrid driver', () => {
 });
 
 describe('resolveHybrid defaults', () => {
-  it('a staged fit defaults to H' (cell on, roofs off); hybrid false and unstaged stay plain', () => {
+  it('a staged fit defaults to the cell route with roofs off; hybrid false and unstaged stay plain', () => {
     expect(resolveHybrid({ staged: {} })).toEqual({ cell: true });
     expect(resolveHybrid({ staged: {}, hybrid: { budgetMs: 5 } })).toEqual({
       cell: true,

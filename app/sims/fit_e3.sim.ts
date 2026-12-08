@@ -128,9 +128,7 @@ it(`E3 ${VARIANT} truth ${TRUTH}`, async () => {
             workers: WORKERS,
             free: [0, 1, 2, 3, 4],
             ...zero,
-            hybrid: vo.hybrid
-              ? { ...vo.hybrid, budgetMs: undefined }
-              : false,
+            hybrid: vo.hybrid ? { ...vo.hybrid, budgetMs: undefined } : false,
             startModel: m,
           })
         ).cost ?? NaN;
