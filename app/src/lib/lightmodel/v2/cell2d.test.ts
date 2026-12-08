@@ -122,7 +122,18 @@ describe('cell2d', () => {
   });
 
   it('rejects what it does not solve', () => {
-    const roof = input([0], [0.2], whiteCore, 0.42);
+    // a roof with a cavity and a solid core behind the far wall is not solved
+    const roof = input(
+      [0],
+      [0.2],
+      {
+        kind: 'cavity',
+        gap: 0.3,
+        farWall: { recipe: { comps: [0], ratios: [1] }, depth: 0.6 },
+        then: whiteCore,
+      },
+      0.6,
+    );
     roof.geometry = { ...roof.geometry, theta: 45 };
     expect(() => cellSolve(roof, COARSE)).toThrow();
     const g = input([0], [0.2], whiteCore, 0.42);

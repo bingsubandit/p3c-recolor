@@ -28,6 +28,7 @@
  * its material is added by central differences of the (cheap) AD operator.
  */
 import { gaussLegendre01, adTail } from './ad';
+import { buildRoofOps, type RoofOps } from './cellroof';
 import { COSC } from '../mc';
 import type { Backing, KernelInput, KernelStack, TailOp, ZCore } from './types';
 
@@ -142,8 +143,7 @@ interface Parsed {
 
 function parse(inp: KernelInput, buffer: number): Parsed {
   const geo = inp.geometry;
-  if (geo.mode !== 'face' || geo.theta < 89.999)
-    throw new Error('cell2d: face rows at 90 degrees only');
+  if (geo.mode !== 'face') throw new Error('cell2d: face rows only');
   if (isZCore(geo.backing) || geo.window)
     throw new Error('cell2d: z-split cores and windows are not supported');
   const stack = inp.stack;
@@ -250,6 +250,8 @@ interface Ord {
   wout: number;
   scat: number;
   mirror: number;
+  /** ordinate with uz flipped (roofs) */
+  mirZ: number;
   /** inflow amplitude at the outer plane (beams, ux > 0) */
   src: number;
   /** polar node index (S_N ordinates), -1 for a beam */
@@ -372,6 +374,15 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   const mats = inp.materials;
   const nm = mats.mut.length;
   const parsed = parse(inp, opts.buffer ?? 0.3);
+  const roof = geo.theta < 89.999;
+  const wst = roof ? P / Math.tan((geo.theta * Math.PI) / 180) : 0;
+  const Lpl = Math.sqrt(P * P + wst * wst);
+  if (
+    roof &&
+    parsed.gapBefore >= 0 &&
+    parsed.slabs.some((q) => q.kind === 'solid')
+  )
+    throw new Error('cell2d: roofs: a cavity or a solid core, not both');
 
   // ---- mesh
   const xe: number[] = [0];
@@ -401,6 +412,40 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     }
     xpos += sl.len;
   });
+  if (roof) {
+    // the strip's top and bottom change between contact and exposed at w and (end of a solid block) - w
+    const dMain = parsed.slabs[0].len;
+    const blocks: [number, number][] =
+      parsed.gapBefore >= 0
+        ? [
+            [0, dMain],
+            [dMain, dMain + parsed.slabs[1].len],
+          ]
+        : [[0, parsed.slabs.reduce((q, sl) => q + sl.len, 0)]];
+    const extra: number[] = [];
+    const extra2: number[] = [];
+    if (parsed.gapBefore >= 0 && parsed.gap < wst) {
+      // a block over the far wall (and the far wall under the block) is still contact: cuts where it starts
+      extra.push(dMain + parsed.gap - wst);
+      extra2.push(dMain + wst - parsed.gap);
+    }
+    for (const [lo, hi] of blocks)
+      for (const c of [lo + wst, hi - wst, ...(lo === 0 ? extra : extra2)]) {
+        if (c <= lo + 1e-4 || c >= hi - 1e-4) continue;
+        const cx = xe.findIndex(
+          (e, i) => i < xe.length - 1 && e <= c && c < xe[i + 1],
+        );
+        if (
+          cx < 0 ||
+          Math.abs(c - xe[cx]) < 1e-4 ||
+          Math.abs(c - xe[cx + 1]) < 1e-4
+        )
+          continue;
+        xe.splice(cx + 1, 0, c);
+        colSlab.splice(cx, 0, colSlab[cx]);
+        if (gapCol > cx) gapCol++;
+      }
+  }
   const nx = xe.length - 1;
   // z edges: sub-layer boundaries of every stack, refined to at most hz
   const cuts = new Set<number>([0]);
@@ -495,6 +540,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
           wout: wp,
           scat: 1,
           mirror: idx(s > 0 ? 1 : 0, i, k),
+          mirZ: idx(s > 0 ? 0 : 1, i, nPhi - 1 - k),
           src: 0,
           node: i,
         });
@@ -505,7 +551,13 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   const sps = Math.sin((geo.psi * Math.PI) / 180);
   const cg = gaussLegendre01(opts.coneNs ?? 4);
   const np = opts.conePh ?? 8;
-  const beams: { ux: number; uy: number; uz: number; wt: number }[] = [];
+  const beams: {
+    ux: number;
+    uy: number;
+    uz: number;
+    wt: number;
+    bn: number;
+  }[] = [];
   for (let a = 0; a < cg.x.length; a++) {
     const s2 = SIN2 * cg.x[a];
     const c0 = Math.sqrt(1 - s2);
@@ -516,11 +568,13 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       const bn = c0 * cps - at * sps;
       const bt = c0 * sps + at * cps;
       if (bn <= 1e-6) continue;
+      // face frame: normal (-P, w) / L pointing out, tangent (w, P) / L (kernel.ts launch)
       beams.push({
-        ux: bn,
+        ux: (P * bn + wst * bt) / Lpl,
         uy: r0 * Math.sin(ph),
-        uz: bt,
+        uz: (-wst * bn + P * bt) / Lpl,
         wt: (cg.w[a] * bn) / c0 / np,
+        bn,
       });
     }
   }
@@ -543,8 +597,33 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   }
   const tailW: Float64Array[] = []; // beam -> node interpolation weights
   beams.forEach((bm, c) => {
-    const i0 = nSN + 2 * c;
     const wt = bm.wt / wsum;
+    if (roof) {
+      // closed under the reflections in x and in z: (+,+), (-,+), (+,-), (-,-) for the signs of (ux, uz)
+      const i0 = nSN + 4 * c;
+      const sg = [
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1],
+      ];
+      sg.forEach(([sx, sz], q) =>
+        ords.push({
+          ux: sx * bm.ux,
+          uy: bm.uy,
+          uz: sz * bm.uz,
+          wphi: wt,
+          wout: wt,
+          scat: 0,
+          mirror: i0 + (q ^ 1),
+          mirZ: i0 + (q ^ 2),
+          src: q === 0 ? 1 / bm.bn : 0,
+          node: -1,
+        }),
+      );
+      return;
+    }
+    const i0 = nSN + 2 * c;
     ords.push({
       ux: bm.ux,
       uy: bm.uy,
@@ -553,6 +632,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       wout: wt,
       scat: 0,
       mirror: i0 + 1,
+      mirZ: i0,
       src: 1 / bm.ux,
       node: -1,
     });
@@ -564,6 +644,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       wout: wt,
       scat: 0,
       mirror: i0,
+      mirZ: i0 + 1,
       src: 0,
       node: -1,
     });
@@ -726,9 +807,64 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   const tmpv = new Float64Array(S1);
   const phiTmp = new Float64Array(nc * 4);
   const sVec = new Float64Array(ny);
-  for (let m = 0; m < M; m++)
-    if (ords[m].src > 0)
-      for (let t = 0; t < S1; t++) sVec[bOff(m) + t] = ords[m].src;
+  let rops: RoofOps | undefined;
+  if (roof) {
+    // physical x of the cells (the far wall sits behind the gap)
+    const xLo = new Float64Array(nx);
+    const xHi = new Float64Array(nx);
+    for (let cx = 0; cx < nx; cx++) {
+      const sh = gapCol >= 0 && cx >= gapCol ? parsed.gap : 0;
+      xLo[cx] = xe[cx] + sh;
+      xHi[cx] = xe[cx + 1] + sh;
+    }
+    const hasGap = parsed.gapBefore >= 0;
+    const D = hasGap
+      ? parsed.slabs[0].len
+      : parsed.slabs.reduce((q, sl) => q + sl.len, 0);
+    rops = buildRoofOps({
+      P,
+      w: wst,
+      D,
+      G: hasGap ? parsed.gap : 0,
+      X: hasGap ? D + parsed.gap + parsed.slabs[1].len : D,
+      xLo,
+      xHi,
+      ze,
+      ords: ords.map((o) => ({
+        ux: o.ux,
+        uz: o.uz,
+        src: o.src,
+        mirX: o.mirror,
+        mirZ: o.mirZ,
+        wout: o.wout,
+      })),
+      TS,
+      tF,
+      tG1,
+      tG2,
+      tT,
+      tB,
+      Lplane: Lpl,
+      slotOff: bOff,
+      S1,
+    });
+    for (let k = 0; k < rops.sRow.length; k++)
+      sVec[rops.sRow[k]] += rops.sVal[k];
+  } else
+    for (let m = 0; m < M; m++)
+      if (ords[m].src > 0)
+        for (let t = 0; t < S1; t++) sVec[bOff(m) + t] = ords[m].src;
+  /** roof boundary maps: coefficients of the kinds (contact, reflect, transmit) */
+  function roofBC(y: Float64Array, c0: number, cR: number, cT: number) {
+    const o = rops as RoofOps;
+    for (let m = 0; m < M; m++) {
+      const off = bOff(m);
+      for (let t = 0; t < S1 * 2 + SW; t++) y[off + t] = 0;
+    }
+    const cf = [c0, cR, cT];
+    for (let k = 0; k < o.bRow.length; k++)
+      y[o.bRow[k]] += cf[o.bKind[k]] * o.bVal[k] * tr[o.bCol[k]];
+  }
 
   const downstreamGapCutX = (sx: number, cx: number): boolean =>
     gapCol >= 0 && (sx > 0 ? cx === gapCol : cx === gapCol - 1);
@@ -948,6 +1084,10 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     withTail: boolean,
     wrap = true,
   ) {
+    if (rops) {
+      roofBC(y, wrap ? 1 : 0, cR, cT);
+      return;
+    }
     for (let m = 0; m < M; m++) {
       const o = ords[m];
       const off = bOff(m);
@@ -1005,6 +1145,12 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   }
 
   function jInner(): number {
+    if (rops) {
+      let jr = 0;
+      for (let k = 0; k < rops.jCol.length; k++)
+        jr += rops.jVal[k] * tr[rops.jCol[k]];
+      return jr;
+    }
     let j = 0;
     for (let m = 0; m < M; m++) {
       const o = ords[m];
@@ -1037,7 +1183,16 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     trb.fill(0);
     const cR = ri;
     const cT = 1 - ri;
-    for (let m = 0; m < M; m++) {
+    if (rops) {
+      const cf = [1, cR, cT];
+      for (let k = 0; k < rops.bRow.length; k++)
+        trb[rops.bCol[k]] +=
+          cf[rops.bKind[k]] * rops.bVal[k] * ybar[rops.bRow[k]];
+      if (Jbar !== 0)
+        for (let k = 0; k < rops.jCol.length; k++)
+          trb[rops.jCol[k]] += Jbar * (1 - ri) * rops.jVal[k];
+    }
+    for (let m = 0; m < (rops ? 0 : M); m++) {
       const o = ords[m];
       const off = bOff(m);
       const mt = o.mirror * TS;
