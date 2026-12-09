@@ -188,6 +188,11 @@ export interface GpuKernel {
     threads?: number,
   ): Promise<{ sum: Float64Array; sd: Float64Array }>;
   run(prep: PreparedKernel): Promise<ReturnType<PreparedKernel['finish']>>;
+  /** Per-thread partial tallies (f32, `stride` each), for debugging. */
+  partials(
+    input: Float64Array,
+    threads: number,
+  ): Promise<{ part: Float32Array; stride: number }>;
   destroy(): void;
 }
 
@@ -305,6 +310,10 @@ export async function createGpuKernel(
     adapterInfo: JSON.stringify(info),
     tallies,
     stats,
+    partials: async (input, threads) => {
+      const d = await dispatch(input, threads);
+      return { part: d.part, stride: d.stride };
+    },
     run: async (prep) => prep.finish(await tallies(prep.input)),
     destroy: () => device.destroy(),
   };

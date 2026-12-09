@@ -578,8 +578,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let m0 = c / lw;
             var pm = ceil(m0) - 1.0;
             if (un > 0.0) { pm = floor(m0) + 1.0; }
+            // a plane at the very end of the region (a region depth that is a whole number of loops, as the wall's)
+            // is the region boundary, not a plane: the margin keeps f32 rounding of m * lw from deciding that
             let t = (pm * lw - c) / un;
-            if (t > 0.0 && t < s && (top_mode || (pm >= 1.0 && pm * lw < r1d - r0d))) {
+            if (t > 0.0 && t < s && (top_mode || (pm >= 1.0 && pm * lw < r1d - r0d - 1e-4))) {
               s = t; plane = 2;
             }
           }

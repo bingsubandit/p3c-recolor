@@ -1,7 +1,7 @@
 // Speed of the photon kernel on GPU (WebGPU), native Rust and WebAssembly, on the
 // representative configurations of tests/helpers/gpuEquiv.ts, and the time of one cost evaluation (a pass of all the
 // kernel runs of the v3 plate, gradients on) at 64k and 1M photons.
-// Env: MODE=throughput|v1|sweep (default throughput), GPU_PHOTONS (1000000), CPU_PHOTONS (200000), REPS (3),
+// Env: BENCH_MODE=throughput|v1|sweep (default throughput), GPU_PHOTONS (1000000), CPU_PHOTONS (200000), REPS (3),
 //      V1_PHOTONS (65536), V1_STRIDE (1: every k-th run of the pass is timed on the CPU backends and scaled by k),
 //      V1_GRAD (1), NATIVE (path of the kernel_native binary, built from wasm/native/main.rs).
 // Needs a WebGPU adapter. Prints a table; with SIM_OUT also writes bench_<MODE>.json.
@@ -22,7 +22,7 @@ import type { KernelInput } from '../src/lib/lightmodel/v2/types';
 import { equivConfigs } from '../tests/helpers/gpuEquiv';
 import { priorModel, simulateObs, drawTruth, anchorWhite } from '../tests/helpers/simObsV3';
 
-const MODE = process.env.MODE ?? 'throughput';
+const MODE = process.env.BENCH_MODE ?? 'throughput';
 const REPS = Number(process.env.REPS ?? 3);
 const NATIVE = process.env.NATIVE ?? '';
 
