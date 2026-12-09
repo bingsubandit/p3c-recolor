@@ -7,7 +7,8 @@ import { evalRequest, type EvalItemResult, type EvalRequest } from './evalcore';
 import { hybridEval, newHybridState, resolveHybrid } from './hybriddriver';
 import FitWorker from './fit.worker?worker&inline';
 import { nodeWorkerPool } from './nodepool';
-import { inThreadPool, workerPool, type EvalPool } from './pool';
+import { createGpuBackend } from '../../lightmodel/v2/gpu/backend';
+import { backendPool, inThreadPool, workerPool, type EvalPool } from './pool';
 import type { FitV2Options, FitV2Result } from './types';
 
 export type { FitProgress, FitV2Options, FitV2Result } from './types';
@@ -67,7 +68,11 @@ export async function runFitV2(
   obs: ObservationV2[],
   opts: FitV2Options,
 ): Promise<FitV2Result> {
-  const pool = await makePool(opts.workers ?? defaultWorkers());
+  const cpuPool = await makePool(opts.workers ?? defaultWorkers());
+  // opt-in GPU kernel; without an adapter, or when its self-test fails, the fit runs on the CPU (with a warning).
+  // One backend for the whole fit: a fixed seed gives the same result for a given backend.
+  const gpu = opts.backend === 'gpu' ? await createGpuBackend(opts.gpu) : null;
+  const pool = gpu ? backendPool(gpu, cpuPool) : cpuPool;
   try {
     const gen = fitGen(model0, obs, opts);
     const ro = resolveHybrid(opts);
@@ -87,5 +92,6 @@ export async function runFitV2(
     return step.value;
   } finally {
     pool.close();
+    gpu?.destroy();
   }
 }

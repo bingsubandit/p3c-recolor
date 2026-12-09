@@ -1,7 +1,9 @@
 // Worker pools for the fit (WS7). An EvalPool splits one EvalRequest into chunks, runs them on its workers and
 // returns the results in item order, so the answer never depends on scheduling.
+import type { KernelBackend } from '../../lightmodel/v2/backend';
 import {
   evalRequest,
+  evalRequestBatch,
   type EvalItemResult,
   type EvalRequest,
   type WorkerJob,
@@ -91,5 +93,22 @@ export function inThreadPool(): EvalPool {
       return evalRequest(req);
     },
     close() {},
+  };
+}
+
+/**
+ * Photon-kernel requests (kinds 'mc' and 'tail') run through `backend` on the calling thread, whole batches at once; the
+ * kinds without a photon kernel (adding-doubling, cell solver: always CPU) go to `other`. Results keep item order.
+ */
+export function backendPool(backend: KernelBackend, other: EvalPool): EvalPool {
+  return {
+    size: other.size,
+    run: async (req, signal) => {
+      if (req.kind === 'ad' || req.kind === 'cell')
+        return other.run(req, signal);
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      return evalRequestBatch(req, backend);
+    },
+    close: () => other.close(),
   };
 }

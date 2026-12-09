@@ -7,6 +7,15 @@ import type { StopReason } from './lm';
 export interface FitV2Options {
   /** 0-based filaments to fit; the others are fixed ("new filaments only"). */
   free?: number[];
+  /**
+   * Photon kernel of `runFitV2`: 'cpu' (default, WebAssembly on the worker pool) or 'gpu' (WebGPU, opt-in; batches of
+   * runs on `gpu`, default `navigator.gpu`; the adding-doubling and cell evaluations stay on the CPU). Without an adapter
+   * or when the startup self-test fails, the fit warns and runs on the CPU. `fitV2Sync` is CPU only. A fit uses one
+   * backend throughout; a fixed seed gives the same result on a given backend, not across backends.
+   */
+  backend?: 'cpu' | 'gpu';
+  /** The WebGPU object of the 'gpu' backend (node: `nodeGpu()`); default `navigator.gpu`. */
+  gpu?: GPU;
   /** 'select' fits both and applies the pre-registered rule. */
   blackModel: BlackModel | 'select';
   fitG?: boolean;

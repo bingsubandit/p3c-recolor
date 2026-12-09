@@ -1,0 +1,72 @@
+// Kernel backend of the fit sims. Env BACKEND=gpu runs the fits and the evaluations on the WebGPU kernel (Node: Dawn,
+// Metal on a Mac); anything else is the CPU (WebAssembly) path, unchanged. BACKEND=gpu without a working adapter is an
+// error here (the library would fall back to the CPU with a warning; a sim must not do that silently).
+import {
+  cpuBackend,
+  type KernelBackend,
+} from '../src/lib/lightmodel/v2/backend';
+import {
+  evalRequest,
+  evalRequestBatch,
+  type EvalItemResult,
+  type EvalRequest,
+} from '../src/lib/calibration/fitv2/evalcore';
+import { fitV2Sync, runFitV2 } from '../src/lib/calibration/fitv2/run';
+import type {
+  FitV2Options,
+  FitV2Result,
+} from '../src/lib/calibration/fitv2/types';
+import {
+  createGpuBackend,
+  type GpuBackend,
+} from '../src/lib/lightmodel/v2/gpu/backend';
+import { nodeGpu } from '../src/lib/lightmodel/v2/gpu/gpuNode';
+import type { ModelV2 } from '../src/lib/lightmodel/v2/types';
+import type { ObservationV2 } from '../src/lib/calibration/v3/types';
+
+export const BACKEND: 'cpu' | 'gpu' =
+  process.env.BACKEND === 'gpu' ? 'gpu' : 'cpu';
+
+let gpuApi: GPU | undefined;
+let gpuBackend: Promise<GpuBackend> | undefined;
+
+async function gpu(): Promise<GPU> {
+  gpuApi ??= (await nodeGpu()) ?? undefined;
+  if (!gpuApi) throw new Error('BACKEND=gpu: no WebGPU adapter');
+  return gpuApi;
+}
+
+/** The kernel backend of the run (one GPU device for all evaluations). */
+export async function kernelBackend(): Promise<KernelBackend> {
+  if (BACKEND === 'cpu') return cpuBackend;
+  gpuBackend ??= (async () => {
+    const b = await createGpuBackend(await gpu());
+    if (!b) throw new Error('BACKEND=gpu: the GPU backend self-test failed');
+    console.log(`BACKEND=gpu ${b.adapterInfo}`);
+    return b;
+  })();
+  return gpuBackend;
+}
+
+/** One evaluation request (what the engine's generators yield). */
+export async function evalReq(req: EvalRequest): Promise<EvalItemResult[]> {
+  return BACKEND === 'cpu'
+    ? evalRequest(req)
+    : evalRequestBatch(req, await kernelBackend());
+}
+
+/** A whole fit on the chosen backend. */
+export async function fitBackend(
+  model0: ModelV2,
+  obs: ObservationV2[],
+  opts: FitV2Options,
+): Promise<FitV2Result> {
+  if (BACKEND === 'cpu') return fitV2Sync(model0, obs, opts);
+  await kernelBackend();
+  return runFitV2(model0, obs, {
+    ...opts,
+    backend: 'gpu',
+    gpu: await gpu(),
+    workers: 0,
+  });
+}

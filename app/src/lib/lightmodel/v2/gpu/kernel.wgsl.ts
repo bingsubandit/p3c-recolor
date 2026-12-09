@@ -1001,3 +1001,50 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 };
+
+/**
+ * Sum over the threads of the partial tallies of one run (one workgroup per tally): each lane adds its strided share
+ * with a two-sum compensation, lane 0 combines the 64 lanes the same way. The result is the pair (sum, error term),
+ * which the host adds in doubles. Uniform: threads, stride, output offset (in tallies).
+ */
+export function reduceWgsl(): string {
+  return `
+@group(0) @binding(0) var<storage, read> acc: array<f32>;
+@group(0) @binding(1) var<storage, read_write> outp: array<f32>;
+@group(0) @binding(2) var<uniform> rc: vec4<u32>; // threads, stride, out offset, 0
+
+var<workgroup> sh_hi: array<f32, 64>;
+var<workgroup> sh_lo: array<f32, 64>;
+
+@compute @workgroup_size(64)
+fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+  let i = wg.x;
+  var hi = 0.0;
+  var lo = 0.0;
+  for (var t = li; t < rc.x; t += 64u) {
+    let v = acc[t * rc.y + i];
+    let s = hi + v;
+    let bb = s - hi;
+    lo += (hi - (s - bb)) + (v - bb);
+    hi = s;
+  }
+  sh_hi[li] = hi;
+  sh_lo[li] = lo;
+  workgroupBarrier();
+  if (li == 0u) {
+    var h = 0.0;
+    var l = 0.0;
+    for (var k = 0u; k < 64u; k++) {
+      let v = sh_hi[k];
+      let s = h + v;
+      let bb = s - h;
+      l += (h - (s - bb)) + (v - bb) + sh_lo[k];
+      h = s;
+    }
+    let o = (rc.z + i) * 2u;
+    outp[o] = h;
+    outp[o + 1u] = l;
+  }
+}
+`;
+}

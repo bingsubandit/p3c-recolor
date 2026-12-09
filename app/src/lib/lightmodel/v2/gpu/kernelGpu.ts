@@ -1,5 +1,6 @@
 /**
- * Not wired into fits. Matches the CPU kernel on software Vulkan (lavapipe) and on Metal (sims/gpu_equiv.sim.ts).
+ * Matches the CPU kernel on software Vulkan (lavapipe) and on Metal (sims/gpu_equiv.sim.ts). Used by the fits through
+ * `runBatch` (gpu/backend.ts); opt-in, the CPU kernel is the default.
  *
  * WebGPU host of the photon loop (kernel.wgsl.ts): takes the same flat input as the WebAssembly kernel
  * (`prepareKernel(...).input`), runs the photons on the GPU and returns the same tallies. One code path for the browser
@@ -8,7 +9,8 @@
  * Threads each trace a strided share of the photons and write f32 partial tallies; the host sums them in f64.
  */
 import { tallyLength, type PreparedKernel } from '../kernel';
-import { wgslSource } from './kernel.wgsl';
+import type { KernelOutput } from '../types';
+import { reduceWgsl, wgslSource } from './kernel.wgsl';
 
 const BIG = 1e30;
 const HEADER = 32;
@@ -203,7 +205,16 @@ export interface GpuKernel {
     input: Float64Array,
     threads?: number,
   ): Promise<{ sum: Float64Array; sd: Float64Array }>;
-  run(prep: PreparedKernel): Promise<ReturnType<PreparedKernel['finish']>>;
+  run(prep: PreparedKernel): Promise<KernelOutput>;
+  /**
+   * Several runs in one go: the kernels and their reduction over the threads (compensated f32 sums) are queued on the
+   * GPU together, buffers are reused, and one read-back returns every run's tallies. Deterministic for a fixed input.
+   */
+  batchTallies(
+    inputs: Float64Array[],
+    threads?: number,
+  ): Promise<Float64Array[]>;
+  runBatch(preps: PreparedKernel[]): Promise<KernelOutput[]>;
   /** Per-thread partial tallies (f32, `stride` each), for debugging. */
   partials(
     input: Float64Array,
@@ -258,10 +269,7 @@ export async function createGpuKernel(
     const { nm } = g;
     const pipeline = await pipelineFor(nm);
     const stride = tallyLength(nm);
-    const threads =
-      nThreads ??
-      opts.threads ??
-      Math.min(65536, Math.max(1024, Math.ceil(g.photons / 32 / 64) * 64));
+    const threads = threadsFor(g.photons, nThreads);
     const mk = (size: number, usage: number) =>
       device.createBuffer({ size: Math.max(16, size), usage });
     const inpBuf = mk(
@@ -309,15 +317,179 @@ export async function createGpuKernel(
     for (const b of [inpBuf, metaBuf, accBuf, ctlBuf, readBuf]) b.destroy();
     return { part, threads, stride };
   };
-  const tallies = async (input: Float64Array, nThreads?: number) => {
-    const { part, threads, stride } = await dispatch(input, nThreads);
-    const out = new Float64Array(stride);
-    for (let t = 0; t < threads; t++) {
-      const o = t * stride;
-      for (let i = 0; i < stride; i++) out[i] += part[o + i];
-    }
-    return out;
+  const threadsFor = (photons: number, nThreads?: number) =>
+    nThreads ??
+    opts.threads ??
+    Math.min(65536, Math.max(1024, Math.ceil(photons / 32 / 64) * 64));
+  // Batch path: grow-only buffers reused from batch to batch; one thread-sum pass per run, one read-back per chunk.
+  const align = Math.max(
+    device.limits.minStorageBufferOffsetAlignment,
+    device.limits.minUniformBufferOffsetAlignment,
+    16,
+  );
+  const up = (n: number) => Math.ceil(n / align) * align;
+  const CHUNK = 32;
+  let reducePipe: GPUComputePipeline | undefined;
+  const pool = new Map<string, { buf: GPUBuffer; size: number }>();
+  const buffer = (name: string, size: number, usage: number) => {
+    const want = Math.max(16, size);
+    const have = pool.get(name);
+    if (have && have.size >= want) return have.buf;
+    have?.buf.destroy();
+    const buf = device.createBuffer({ size: want, usage });
+    pool.set(name, { buf, size: want });
+    return buf;
   };
+  const batchOne = async (
+    inputs: Float64Array[],
+    nThreads?: number,
+  ): Promise<Float64Array[]> => {
+    reducePipe ??= await device.createComputePipelineAsync({
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({ code: reduceWgsl() }),
+        entryPoint: 'main',
+      },
+    });
+    const gs = inputs.map(gpuInput);
+    const pipes = await Promise.all(gs.map((g) => pipelineFor(g.nm)));
+    const th = gs.map((g) => threadsFor(g.photons, nThreads));
+    const strides = gs.map((g) => tallyLength(g.nm));
+    const inOff: number[] = [];
+    const metaOff: number[] = [];
+    let inBytes = 0;
+    let metaBytes = 0;
+    gs.forEach((g) => {
+      inOff.push(inBytes);
+      inBytes += up(g.f32.byteLength);
+      metaOff.push(metaBytes);
+      metaBytes += up(g.meta.byteLength);
+    });
+    const inAll = new Uint8Array(inBytes);
+    const metaAll = new Uint8Array(metaBytes);
+    const ctlAll = new Uint32Array((align / 4) * gs.length);
+    const rctlAll = new Uint32Array((align / 4) * gs.length);
+    const outOff: number[] = [];
+    let outN = 0;
+    gs.forEach((g, i) => {
+      inAll.set(
+        new Uint8Array(g.f32.buffer, g.f32.byteOffset, g.f32.byteLength),
+        inOff[i],
+      );
+      metaAll.set(
+        new Uint8Array(g.meta.buffer, g.meta.byteOffset, g.meta.byteLength),
+        metaOff[i],
+      );
+      ctlAll.set([g.photons, th[i], g.seed >>> 0, 0], (align / 4) * i);
+      outOff.push(outN);
+      rctlAll.set([th[i], strides[i], outN, 0], (align / 4) * i);
+      outN += strides[i];
+    });
+    const maxAcc = Math.max(...th.map((t, i) => t * strides[i])) * 4;
+    const S = GPUBufferUsage.STORAGE;
+    const inBuf = buffer('in', inBytes, S | GPUBufferUsage.COPY_DST);
+    const metaBuf = buffer('meta', metaBytes, S | GPUBufferUsage.COPY_DST);
+    const ctlBuf = buffer(
+      'ctl',
+      ctlAll.byteLength,
+      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    );
+    const rctlBuf = buffer(
+      'rctl',
+      rctlAll.byteLength,
+      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    );
+    const accBuf = buffer('acc', maxAcc, S);
+    const outBuf = buffer('out', outN * 8, S | GPUBufferUsage.COPY_SRC);
+    const readBuf = buffer(
+      'read',
+      outN * 8,
+      GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    );
+    device.queue.writeBuffer(inBuf, 0, inAll);
+    device.queue.writeBuffer(metaBuf, 0, metaAll);
+    device.queue.writeBuffer(ctlBuf, 0, ctlAll);
+    device.queue.writeBuffer(rctlBuf, 0, rctlAll);
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginComputePass();
+    gs.forEach((g, i) => {
+      const bind = device.createBindGroup({
+        layout: pipes[i].getBindGroupLayout(0),
+        entries: [
+          {
+            binding: 0,
+            resource: {
+              buffer: inBuf,
+              offset: inOff[i],
+              size: g.f32.byteLength,
+            },
+          },
+          {
+            binding: 1,
+            resource: {
+              buffer: metaBuf,
+              offset: metaOff[i],
+              size: g.meta.byteLength,
+            },
+          },
+          {
+            binding: 2,
+            resource: { buffer: accBuf, size: th[i] * strides[i] * 4 },
+          },
+          {
+            binding: 3,
+            resource: { buffer: ctlBuf, offset: align * i, size: 16 },
+          },
+        ],
+      });
+      pass.setPipeline(pipes[i]);
+      pass.setBindGroup(0, bind);
+      pass.dispatchWorkgroups(Math.ceil(th[i] / 64));
+      const rbind = device.createBindGroup({
+        layout: reducePipe!.getBindGroupLayout(0),
+        entries: [
+          {
+            binding: 0,
+            resource: { buffer: accBuf, size: th[i] * strides[i] * 4 },
+          },
+          { binding: 1, resource: { buffer: outBuf } },
+          {
+            binding: 2,
+            resource: { buffer: rctlBuf, offset: align * i, size: 16 },
+          },
+        ],
+      });
+      pass.setPipeline(reducePipe!);
+      pass.setBindGroup(0, rbind);
+      pass.dispatchWorkgroups(strides[i]);
+    });
+    pass.end();
+    enc.copyBufferToBuffer(outBuf, 0, readBuf, 0, outN * 8);
+    device.queue.submit([enc.finish()]);
+    await readBuf.mapAsync(GPUMapMode.READ, 0, outN * 8);
+    const flat = new Float32Array(readBuf.getMappedRange(0, outN * 8).slice(0));
+    readBuf.unmap();
+    return gs.map((_, i) => {
+      const t = new Float64Array(strides[i]);
+      for (let k = 0; k < strides[i]; k++)
+        t[k] = flat[(outOff[i] + k) * 2] + flat[(outOff[i] + k) * 2 + 1];
+      return t;
+    });
+  };
+  let queue: Promise<unknown> = Promise.resolve();
+  const batchTallies = (inputs: Float64Array[], nThreads?: number) => {
+    const job = async () => {
+      const out: Float64Array[] = [];
+      for (let i = 0; i < inputs.length; i += CHUNK)
+        out.push(...(await batchOne(inputs.slice(i, i + CHUNK), nThreads)));
+      return out;
+    };
+    const p = queue.then(job, job);
+    queue = p.catch(() => undefined);
+    return p;
+  };
+  const tallies = async (input: Float64Array, nThreads?: number) =>
+    (await batchTallies([input], nThreads))[0];
   const stats = async (input: Float64Array, nThreads?: number) => {
     const { part, threads, stride } = await dispatch(input, nThreads);
     const sum = new Float64Array(stride);
@@ -346,7 +518,15 @@ export async function createGpuKernel(
       const d = await dispatch(input, threads);
       return { part: d.part, stride: d.stride };
     },
+    batchTallies,
     run: async (prep) => prep.finish(await tallies(prep.input)),
-    destroy: () => device.destroy(),
+    runBatch: async (preps) => {
+      const t = await batchTallies(preps.map((p) => p.input));
+      return preps.map((p, i) => p.finish(t[i]));
+    },
+    destroy: () => {
+      for (const b of pool.values()) b.buf.destroy();
+      device.destroy();
+    },
   };
 }

@@ -10,6 +10,7 @@ import type {
   GradTally,
   KernelGradFlags,
   KernelInput,
+  KernelOutput,
   KernelMaterials,
   KernelStack,
   DerivedMap,
@@ -191,32 +192,33 @@ function baseArrays(m: ModelV2, ch: number): KernelMaterials {
   };
 }
 
+export interface PredictObsOptions {
+  photons: number;
+  seed: number;
+  grad?: boolean;
+  /** Extra gradients of the general terms (deposit, rLayer, rLoop); absent leaves the run unchanged. */
+  general?: GeneralGrad;
+  /** Anchored importance sampling around this model (the fit); absent is the legacy path. */
+  anchor?: ModelV2;
+  /**
+   * Homogeneous-tail kernel (multi-fidelity fit): the photon path ends at the first solid core, whose reflection
+   * operator comes from adding-doubling; the gradient adds central differences (common random numbers) of the
+   * tail's own parameters. Rows without such a tail run as usual.
+   */
+  tail?: boolean;
+}
 /**
  * Prediction of one observation geometry, per channel (seed + channel). With `grad`, also the derivatives of
  * every channel's value, w.r.t. the natural parameters 'mut:<f>', 'alb:<f>', 'g:<f>', 'ri', 'rback' (mirror
  * interior only), 'lambert' (the reflectance of the paper, every lambert backing) from the same Monte Carlo run (chain-ruled through virtual materials), and 'dK', 'dC', 'hW',
  * 'hC' (physical black model only) by central finite differences with common random numbers.
  */
-export function predictObs(
+export function* predictObsGen(
   m: ModelV2,
   recipe: RecipeRef,
   geom: ObsGeometry,
-  opts: {
-    photons: number;
-    seed: number;
-    grad?: boolean;
-    /** Extra gradients of the general terms (deposit, rLayer, rLoop); absent leaves the run unchanged. */
-    general?: GeneralGrad;
-    /** Anchored importance sampling around this model (the fit); absent is the legacy path. */
-    anchor?: ModelV2;
-    /**
-     * Homogeneous-tail kernel (multi-fidelity fit): the photon path ends at the first solid core, whose reflection
-     * operator comes from adding-doubling; the gradient adds central differences (common random numbers) of the
-     * tail's own parameters. Rows without such a tail run as usual.
-     */
-    tail?: boolean;
-  },
-): Prediction {
+  opts: PredictObsOptions,
+): Generator<KernelInput, Prediction, KernelOutput> {
   const value: RGB = [0, 0, 0];
   const variance: RGB = [0, 0, 0];
   let steps = 0;
@@ -260,7 +262,7 @@ export function predictObs(
       opts.anchor,
     );
     if (opts.tail) b.input.tail = adTail(b.input);
-    const out = runKernel(b.input);
+    const out: KernelOutput = yield b.input;
     value[ch] = out.value;
     if (out.ess !== undefined) ess = Math.min(ess, out.ess);
     variance[ch] = out.variance ?? 0;
@@ -289,13 +291,16 @@ export function predictObs(
       // parameters of the tail itself: central differences with common random numbers (the kernel does not see through it)
       const tm = tailMaterial(geom);
       const base0 = b.input;
-      const at = (mat: KernelMaterials, geo: ObsGeometry): number => {
+      function* at(
+        mat: KernelMaterials,
+        geo: ObsGeometry,
+      ): Generator<KernelInput, number, KernelOutput> {
         const i2: KernelInput = { ...base0, materials: mat, geometry: geo };
         i2.tail = adTail(i2);
-        const o2 = runKernel(i2);
+        const o2: KernelOutput = yield i2;
         steps += o2.steps;
         return o2.value;
-      };
+      }
       const mats = base0.materials;
       const cp = (): KernelMaterials => ({
         mut: Float64Array.from(mats.mut),
@@ -303,23 +308,29 @@ export function predictObs(
         g: Float64Array.from(mats.g),
       });
       if (tm >= 0 && tm < nb) {
-        const step = (a: 'mut' | 'alb' | 'g', h: number) => {
+        function* step(
+          a: 'mut' | 'alb' | 'g',
+          h: number,
+        ): Generator<KernelInput, number, KernelOutput> {
           const hi = cp();
           const lo = cp();
           hi[a][tm] += h;
           lo[a][tm] -= h;
-          return (at(hi, geom) - at(lo, geom)) / (2 * h);
-        };
-        t[`mut:${tm}`] += step('mut', 0.01 * mats.mut[tm]);
-        t[`alb:${tm}`] += step('alb', Math.min(0.005, (1 - mats.alb[tm]) / 2));
-        t[`g:${tm}`] += step('g', 0.01);
+          return ((yield* at(hi, geom)) - (yield* at(lo, geom))) / (2 * h);
+        }
+        t[`mut:${tm}`] += yield* step('mut', 0.01 * mats.mut[tm]);
+        t[`alb:${tm}`] += yield* step(
+          'alb',
+          Math.min(0.005, (1 - mats.alb[tm]) / 2),
+        );
+        t[`g:${tm}`] += yield* step('g', 0.01);
       }
       const r0 = lambertOf(geom);
       if (r0 !== undefined) {
         const h = Math.min(0.01, (1 - r0) / 2, r0 / 2);
         t.lambert +=
-          (at(mats, withLambert(geom, r0 + h)) -
-            at(mats, withLambert(geom, r0 - h))) /
+          ((yield* at(mats, withLambert(geom, r0 + h))) -
+            (yield* at(mats, withLambert(geom, r0 - h)))) /
           (2 * h);
       }
     }
@@ -345,7 +356,7 @@ export function predictObs(
             : (dep0?.[dk.fil] ?? 0);
       const lo = Math.max(0, cur - FD_DEPOSIT);
       const hi = Math.min(DEPOSIT_MAX, cur + FD_DEPOSIT);
-      const at = (p: number) => {
+      function* at(p: number): Generator<KernelInput, number, KernelOutput> {
         const mm = cloneModelV2(m);
         if (dk.fil < 0) mm.deposit = p;
         else {
@@ -366,17 +377,17 @@ export function predictObs(
           opts.anchor,
         ).input;
         if (opts.tail) bi.tail = adTail(bi);
-        const o = runKernel({ ...bi, mumax: b.input.mumax });
+        const o: KernelOutput = yield { ...bi, mumax: b.input.mumax };
         steps += o.steps;
         return o.value;
-      };
-      t[dk.key] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
+      }
+      t[dk.key] = hi > lo ? ((yield* at(hi)) - (yield* at(lo))) / (hi - lo) : 0;
     }
     for (const k of fdKeys) {
       const p0 = (m.black ?? NO_BLACK)[k];
       const lo = Math.max(0, p0 - FD_STEP[k]);
       const hi = Math.min(FD_UPPER[k], p0 + FD_STEP[k]);
-      const at = (p: number) => {
+      function* at(p: number): Generator<KernelInput, number, KernelOutput> {
         const mm = cloneModelV2(m);
         mm.black = { ...(m.black ?? NO_BLACK), [k]: p };
         // same majorant as the base run, so the difference stays CRN
@@ -391,11 +402,11 @@ export function predictObs(
           opts.anchor,
         ).input;
         if (opts.tail) bi.tail = adTail(bi);
-        const o = runKernel({ ...bi, mumax: b.input.mumax });
+        const o: KernelOutput = yield { ...bi, mumax: b.input.mumax };
         steps += o.steps;
         return o.value;
-      };
-      t[k] = hi > lo ? (at(hi) - at(lo)) / (hi - lo) : 0;
+      }
+      t[k] = hi > lo ? ((yield* at(hi)) - (yield* at(lo))) / (hi - lo) : 0;
     }
   }
   return {
@@ -405,6 +416,19 @@ export function predictObs(
     ...(opts.anchor ? { ess } : {}),
     ...(opts.grad ? { grad: grads } : {}),
   };
+}
+
+/** One observation on the CPU (WebAssembly) kernel, run by run. */
+export function predictObs(
+  m: ModelV2,
+  recipe: RecipeRef,
+  geom: ObsGeometry,
+  opts: PredictObsOptions,
+): Prediction {
+  const g = predictObsGen(m, recipe, geom, opts);
+  let st = g.next();
+  while (!st.done) st = g.next(runKernel(st.value));
+  return st.value;
 }
 
 /**

@@ -32,7 +32,7 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import type { RGB } from '../src/lib/color';
 import { Engine } from '../src/lib/calibration/fitv2/engine';
-import { evalRequest } from '../src/lib/calibration/fitv2/evalcore';
+import { evalReq, fitBackend } from './backendLib';
 import { costVariance } from '../src/lib/calibration/fitv2/lm';
 import { obsResidual } from '../src/lib/calibration/fitv2/obsfn';
 import {
@@ -43,7 +43,6 @@ import {
   photoKey,
   startVector,
 } from '../src/lib/calibration/fitv2/params';
-import { fitV2Sync } from '../src/lib/calibration/fitv2/run';
 import type { FitV2Result } from '../src/lib/calibration/fitv2/types';
 import { SIGMA } from '../src/lib/calibration/v3/observations';
 import type {
@@ -201,7 +200,7 @@ const needVariant = () => {
 };
 
 /** One evaluation (gradient on) of the objective at natural parameter values, fit seed `seed`, seed offset 0. */
-function evalAt(
+async function evalAt(
   obs: ObservationV2[],
   v: string,
   params: Record<string, number>,
@@ -216,7 +215,7 @@ function evalAt(
   applyStartParams(layout, x, params);
   const gen = eng.evaluate(x, photons, 0, true);
   let st = gen.next();
-  while (!st.done) st = gen.next(evalRequest(st.value));
+  while (!st.done) st = gen.next(await evalReq(st.value));
   const ev = st.value;
   let c = 0;
   for (const q of ev.r) c += 0.5 * q * q;
@@ -243,13 +242,13 @@ const sigmaOf = (f: string) => (f === 'skin' ? SIGMA.face : SIGMA.top);
 
 it.runIf(PMODE === 'resid')(
   'D1/D2 inputs: residuals, Jacobian and the other frames',
-  () => {
+  async () => {
     const v = needVariant();
     const sel = loadSelected(v);
     const plan = planBlackV();
     const obs = v1Observations(plan, loadPrimary());
     const t0 = Date.now();
-    const e = evalAt(obs, v, sel.params, PHOTONS_FINAL, 0);
+    const e = await evalAt(obs, v, sel.params, PHOTONS_FINAL, 0);
     if (PHOTONS_FINAL === 1000000) checkReproduces(sel, e);
     const { layout, eng, x, ev } = e;
     const nu = nuisanceAt(layout, x);
@@ -375,7 +374,7 @@ function gridFor(sel: Selected, key: string, b: Bounds): number[] {
 
 it.runIf(PMODE === 'grid')(
   'D3 grid of the core profiles',
-  () => {
+  async () => {
     const v = needVariant();
     const sel = loadSelected(v);
     const res: Record<string, unknown> = {};
@@ -412,15 +411,15 @@ function loadGridPoint(v: string, key: string, k: number) {
   return { sel, pts, value: pts[k] };
 }
 
-function fitFixed(
+async function fitFixed(
   obs: ObservationV2[],
   v: string,
   key: string,
   value: number,
   start: Record<string, number>,
   stages: ReturnType<typeof stagesFor>,
-): FitV2Result {
-  const r = fitV2Sync(baseModel(), seeded(obs, 0), {
+): Promise<FitV2Result> {
+  const r = await fitBackend(baseModel(), seeded(obs, 0), {
     ...fitOpts(v),
     staged: { stages, stageRejects: 2 },
     multiStart: false,
@@ -432,7 +431,7 @@ function fitFixed(
 
 it.runIf(PMODE === 'profile')(
   'D3 profile: one grid point of one parameter',
-  () => {
+  async () => {
     const v = needVariant();
     const key = env.PARAM!;
     const k = Number(env.POINT);
@@ -440,7 +439,7 @@ it.runIf(PMODE === 'profile')(
     const { sel, pts, value } = loadGridPoint(v, key, k);
     const obs = obsForLayout();
     const t0 = Date.now();
-    const base = evalAt(obs, v, sel.params, PHOTONS_FINAL, 0);
+    const base = await evalAt(obs, v, sel.params, PHOTONS_FINAL, 0);
     if (PHOTONS_FINAL === 1000000) checkReproduces(sel, base);
     const fits: {
       from: string;
@@ -448,12 +447,12 @@ it.runIf(PMODE === 'profile')(
       stopReason?: string;
       params: Record<string, number>;
     }[] = [];
-    const run = (
+    const run = async (
       from: string,
       start: Record<string, number>,
       st: ReturnType<typeof stagesFor>,
     ) => {
-      const f = fitFixed(obs, v, key, value, start, st);
+      const f = await fitFixed(obs, v, key, value, start, st);
       fits.push({
         from,
         cost: f.cost!,
@@ -465,7 +464,7 @@ it.runIf(PMODE === 'profile')(
       );
     };
     if (pass === 1) {
-      run('optimum', sel.params, stagesFor(PHOTONS_FIT));
+      await run('optimum', sel.params, stagesFor(PHOTONS_FIT));
       // the nearest multistart endpoint in the profiled parameter (ties: lower cost)
       const eps = readdirSync(inDir())
         .filter((f) => f.startsWith(`start-${v}-`) && f.endsWith('.json'))
@@ -484,7 +483,11 @@ it.runIf(PMODE === 'profile')(
           a.cost - b.cost,
       );
       if (eps.length)
-        run(`endpoint ${eps[0].tag}`, eps[0].params, stagesFor(PHOTONS_FIT));
+        await run(
+          `endpoint ${eps[0].tag}`,
+          eps[0].params,
+          stagesFor(PHOTONS_FIT),
+        );
       writeFileSync(
         join(outDir(), `prof1-${v}-${key}-${k}.json`),
         JSON.stringify({
@@ -510,13 +513,15 @@ it.runIf(PMODE === 'profile')(
       const nb = pass1(j);
       if (!nb) continue;
       const best = [...nb.fits].sort((a, b) => a.cost - b.cost)[0];
-      run(`neighbour ${j}`, best.params, finalStage(PHOTONS_FIT));
+      await run(`neighbour ${j}`, best.params, finalStage(PHOTONS_FIT));
     }
     const best = [...fits].sort((a, b) => a.cost - b.cost)[0];
-    const evals = [0, 1].map((s) => {
-      const c = evalAt(obs, v, best.params, PHOTONS_FINAL, s);
-      return { seed: s, cost: c.cost, costSd: c.costSd };
-    });
+    const evals = await Promise.all(
+      [0, 1].map(async (s) => {
+        const c = await evalAt(obs, v, best.params, PHOTONS_FINAL, s);
+        return { seed: s, cost: c.cost, costSd: c.costSd };
+      }),
+    );
     writeFileSync(
       join(outDir(), `prof-${v}-${key}-${k}.json`),
       JSON.stringify({
@@ -546,7 +551,7 @@ it.runIf(PMODE === 'profile')(
 
 it.runIf(PMODE === 'reeval')(
   'D3 re-evaluation at PHOTONS_FINAL, seeds 0 and 1 (the optimum, or a profile point)',
-  () => {
+  async () => {
     const v = needVariant();
     const sel = loadSelected(v);
     const pt = env.POINT ?? 'opt';
@@ -557,12 +562,14 @@ it.runIf(PMODE === 'reeval')(
       params = readJson(f).best.params;
     }
     const obs = obsForLayout();
-    const evals = [0, 1].map((s) => {
-      const c = evalAt(obs, v, params, PHOTONS_FINAL, s);
-      if (pt === 'opt' && s === 0 && PHOTONS_FINAL === 1000000)
-        checkReproduces(sel, c);
-      return { seed: s, cost: c.cost, costSd: c.costSd };
-    });
+    const evals = await Promise.all(
+      [0, 1].map(async (s) => {
+        const c = await evalAt(obs, v, params, PHOTONS_FINAL, s);
+        if (pt === 'opt' && s === 0 && PHOTONS_FINAL === 1000000)
+          checkReproduces(sel, c);
+        return { seed: s, cost: c.cost, costSd: c.costSd };
+      }),
+    );
     writeFileSync(
       join(outDir(), `reeval-${v}-${key}-${pt}-p${PHOTONS_FINAL}.json`),
       JSON.stringify({
