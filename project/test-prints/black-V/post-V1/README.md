@@ -47,3 +47,33 @@ Pre-registered selection (V1 only, in the script header): all variants are fitte
 
 - `measured-V1.json` holds the 66 raw linear readings of V1 (34 face windows and pins from the primary front frame APC_0046, 32 tile and bare windows from the primary overhead frame APC_0043); nothing is excluded, the patch index is reported only. Ledger: `data/measurements/README.md`, "Print V piece V1 (2026-12-08)". The fit of step 2 reads this file.
 - Measurement procedure, frozen for V2 (nothing here changes after the V2 photos arrive): `app/sims/black_v_measure.sim.ts` (clicks as `data/measurements/black_v/clicks_V1_*.json`), then `data/measurements/scripts/black_v/combine.py` (primary frame by the evenness rule, pair normalisation, patch index, no exclusion) and `ledger.py`; the rules and constants are in the docstring of `combine.py`. Readability gate of plate A'.
+
+## V1 model-misfit diagnostics D1, D2, D3 (pre-registration, 2026-12-09)
+
+Written and committed before any diagnostic value is computed. They diagnose only: no model, parameter, bound, prior, selection, noise-rule, stop-rule or scoring change. They read V1 data only. They run on the selected multi-start optimum (amendment 2026-12-09b) of the selected variant, after its merge output exists.
+
+**Disclosure.** Dumping an old pre-multistart r1 G1 shard printed one stale V2 prediction row (`F:skinK:4:1`) and one V2 reference row. No V2 measurement was read. No V2 window, photo, measurement or prediction enters any diagnostic.
+
+**Lead decisions.** D4 (bootstrap) is deferred: it runs only if D1's result is unsupported or borderline. D3 runs the core profiles only (G1 deposit, G2 deposit, G2 rLoop); the optics-parameter profiles are deferred.
+
+**Inputs.**
+- Fit residual = Lab difference / sigma (1.2 for faces, 1.5 for tiles), n = 144 rows plus prior rows; chi2 = 2 x cost (`app/sims/black_v_fit_predict.sim.ts`, `v3/observations.ts`, `lm.ts`).
+- Per-frame readings in `data/measurements/black_v/V1_records.json` and `V1_{F,T}_APC_*.json`. F frames: 0046 (primary), 0045, 0037, 0036. T frames: 0043 (primary), 0044, 0035.
+
+**D1, lack of fit against replicate noise.**
+- Evaluate the selected optimum at 1M photons and apply the fit's residual function to each frame's readings.
+- Per view and Lab component, fit REML r_wfc = mu_w + beta_f + e with Var e = sigma^2(frame, backing); Grubbs' estimators as a cross-check.
+- Sigma_hat = primary sigma^2 + frame-offset variance (method of moments on beta_hat) + MC row variance.
+- F = r' Sigma_hat^-1 r / (n - p_eff), p_eff = trace of the hat matrix including the prior rows, against F_0.95(n - p_eff, nu_hat), nu_hat by Satterthwaite.
+- Report the Birge ratio and the Paule-Mandel tau. nu_hat <= 4 means unsupported (no verdict).
+
+**D2, Gauss-Newton regression** of the scaled residuals (with prior rows) on [J, Z]: cluster-robust Wald test clustered by window (G = 48), F(q, 47), Holm at FWER 0.05. Seven blocks: depth index, backing K/W, depth x backing, unit (9 columns), K10W90 x depth, log PI, view F vs T.
+
+**D3, profile likelihood** (core profiles only).
+- Grid: the optimum +-1, 2, 3 posterior sd plus 9 points evenly over the bounds.
+- Each point refitted from the optimum and from the nearest multistart endpoint, then a neighbour pass, keeping the lowest cost. A new opt-in `fixParams` in `FitV2Options` fixes a parameter (unit-tested: fixing at the optimum leaves the cost unchanged).
+- Re-evaluate at 1M photons with common seeds 0 and 1.
+- Threshold: Delta(2 x cost)/phi_hat > F_0.95(1, n - p_eff), or F_0.90 when the optimum is on a bound (Self-Liang). Decided only if clear by 1.645 sd of Delta, otherwise one rerun at 2x photons.
+- Classes: identified / one-sided / flat / multimodal.
+
+**Build.** `app/sims/black_v_diag.sim.ts` (modes resid, profile, reeval); Python in `data/measurements/scripts/black_v/diag/` with tests on synthetic inputs. Job count stays under about 200.
