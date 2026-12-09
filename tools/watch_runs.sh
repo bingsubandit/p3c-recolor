@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: watch_runs.sh RUN_ID [RUN_ID...]  -- waits (no output) until every run is completed, then prints conclusions.
+# Usage: watch_runs.sh RUN_ID [RUN_ID...]  -- waits (no output, checks every minute) until every run is completed, then prints conclusions.
 R=bingsubandit/p3c-recolor
 while :; do
   pending=0
@@ -8,6 +8,6 @@ while :; do
     [ "$s" = completed ] || pending=1
   done
   [ $pending = 0 ] && break
-  sleep 600
+  sleep 60
 done
 for id in "$@"; do gh api repos/$R/actions/runs/$id --jq '"\(.id) \(.name) \(.conclusion) \(.html_url)"'; done
