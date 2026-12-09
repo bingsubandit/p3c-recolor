@@ -86,6 +86,14 @@ var<private> eps: f32;
 // that has travelled far along a staircase would otherwise sit on the boundary, f32 not resolving the step)
 fn ep(a: f32, b: f32) -> f32 { return max(eps, 5e-6 * max(abs(a), abs(b))); }
 
+// layer index floor(c / p), made consistent with the products j * p used for the plane positions: a division that is
+// not exactly rounded (Metal's fast math) must not put a point on the other side of a plane than j * p says
+fn jl(c: f32, p: f32) -> f32 {
+  var j = floor(c / p);
+  if (j * p > c) { j -= 1.0; } else if ((j + 1.0) * p <= c) { j += 1.0; }
+  return j;
+}
+
 fn rotl(x: u32, k: u32) -> u32 { return (x << k) | (x >> (32u - k)); }
 
 fn reseed(seed: u32) {
@@ -156,7 +164,7 @@ fn stack_mat(o_n: u32, zz: f32) -> u32 {
 struct GapHit { found: bool, t: f32, riser: bool }
 
 fn gap_face(li: u32, x: f32, z: f32, ux: f32, uz: f32, void_side: bool, tmax: f32, p: f32, w: f32) -> GapHit {
-  var j = floor(z / p);
+  var j = jl(z, p);
   var ta = 0.0;
   let n = lays[li].n;
   for (var layer = 0; layer < 600; layer++) {
@@ -203,7 +211,7 @@ fn first_change(x: f32, z: f32, ux: f32, uz: f32, inside: bool, tmax: f32, p: f3
   var cx = x;
   var cz = z;
   for (var i = 0; i < 600; i++) {
-    let j = floor(cz / p);
+    let j = jl(cz, p);
     var t_lay = BIG;
     if (uz > 0.0) { t_lay = ((j + 1.0) * p - cz) / uz; }
     else if (uz < 0.0) { t_lay = (j * p - cz) / uz; }
@@ -492,7 +500,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       var ci = upper;
       if (sel < split) { ci = 0u; }
       var d: f32;
-      if (top_mode) { d = z; } else { d = x - floor(z / p) * wst; }
+      if (top_mode) { d = z; } else { d = x - jl(z, p) * wst; }
       let k = region_of(ci, d);
       let nci = lays[ci].n;
       if (stair_gap && is_gap(ci, k)) {
@@ -561,7 +569,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           if (top_mode) { c = dd; }
           let un = uz;
           if (un != 0.0) {
-            let jj = floor(c / p);
+            let jj = jl(c, p);
             var pl = jj * p;
             if (un > 0.0) { pl = (jj + 1.0) * p; }
             let t = (pl - c) / un;
@@ -611,7 +619,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       } else {
         var hit: bool;
         if (wst == 0.0) { hit = ux < 0.0 && x + ux * s < 0.0; }
-        else { hit = x - s <= floor((z + s) / p) * wst; }
+        else { hit = x - s <= jl((z + s), p) * wst; }
         var outer = FC(BIG, false);
         if (hit) { outer = first_change(x, z, ux, uz, true, s, p, wst); }
         if (stair_gap) {
@@ -619,8 +627,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           var gap0 = gap_b0;
           var gap1 = gap_b1;
           if (ci == 0u) { gap0 = gap_a0; gap1 = gap_a1; }
-          let reach_in = x + max(ux, 0.0) * tmax - floor((z + min(uz, 0.0) * tmax) / p) * wst;
-          let reach_out = x + min(ux, 0.0) * tmax - floor((z + max(uz, 0.0) * tmax) / p) * wst;
+          let reach_in = x + max(ux, 0.0) * tmax - jl((z + min(uz, 0.0) * tmax), p) * wst;
+          let reach_out = x + min(ux, 0.0) * tmax - jl((z + max(uz, 0.0) * tmax), p) * wst;
           var face = GapHit(false, 0.0, false);
           if (!(reach_in + ep(x, z) < gap0 || reach_out - ep(x, z) >= gap1)) {
             face = gap_face(ci, x, z, ux, uz, false, tmax, p, wst);
@@ -729,7 +737,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       var j1 = 0.0;
       var d1: f32;
-      if (top_mode) { d1 = z1; } else { j1 = floor(z1 / p); d1 = x1 - j1 * wst; }
+      if (top_mode) { d1 = z1; } else { j1 = jl(z1, p); d1 = x1 - j1 * wst; }
       var sel_e = z1;
       if (top_mode) { sel_e = x1; }
       var li = upper;
@@ -873,7 +881,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             ux = -mo;
             uz = sn * cos_ph;
             x = j1 * wst + l_start(li, k1) - ep(x, z);
-            z = floor(z / p) * p + p * rnd();
+            z = jl(z, p) * p + p * rnd();
           }
           continue;
         }
@@ -894,7 +902,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           zz = p - layer_rem(dd, p);
           if (zz >= p) { zz = p * 0.999999; }
         } else {
-          zz = z - floor(z / p) * p;
+          zz = z - jl(z, p) * p;
         }
         m = stack_mat(o_st, zz);
         if (ty == R_FAR) { scale = l_scale(li, k1); }
