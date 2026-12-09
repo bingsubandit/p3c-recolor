@@ -82,7 +82,7 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { deltaE00, linToHex, type RGB } from '../src/lib/color';
 import { Engine } from '../src/lib/calibration/fitv2/engine';
-import { evalReq, fitBackend } from './backendLib';
+import { evalReq, fitBackend, kernelTime } from './backendLib';
 import { costVariance } from '../src/lib/calibration/fitv2/lm';
 import {
   confirmOptimum,
@@ -644,6 +644,7 @@ it.runIf(PMODE === 'passtime')(
         variant: v,
         photons: PHOTONS_FIT,
         observations: obs.length,
+        kernel: { ...kernelTime },
         seconds: times,
       }),
     );

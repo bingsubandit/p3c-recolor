@@ -36,6 +36,9 @@ async function gpu(): Promise<GPU> {
   return gpuApi;
 }
 
+/** Time spent inside the kernel backend (the batches), for the pass-time report. */
+export const kernelTime = { calls: 0, runs: 0, seconds: 0 };
+
 /** The kernel backend of the run (one GPU device for all evaluations). */
 export async function kernelBackend(): Promise<KernelBackend> {
   if (BACKEND === 'cpu') return cpuBackend;
@@ -43,7 +46,17 @@ export async function kernelBackend(): Promise<KernelBackend> {
     const b = await createGpuBackend(await gpu());
     if (!b) throw new Error('BACKEND=gpu: the GPU backend self-test failed');
     console.log(`BACKEND=gpu ${b.adapterInfo}`);
-    return b;
+    return {
+      ...b,
+      runBatch: async (inputs) => {
+        const t0 = performance.now();
+        const out = await b.runBatch(inputs);
+        kernelTime.calls++;
+        kernelTime.runs += inputs.length;
+        kernelTime.seconds += (performance.now() - t0) / 1000;
+        return out;
+      },
+    };
   })();
   return gpuBackend;
 }
