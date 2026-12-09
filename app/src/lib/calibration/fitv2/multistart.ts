@@ -90,11 +90,44 @@ export function lhsStarts(
 
 export interface Endpoint {
   tag: string;
+  /** Cost at the common seed and its Monte Carlo sd. */
   cost: number;
   costSd: number;
-  /** Natural value and posterior sd by parameter key. */
-  params: Record<string, number>;
-  sd: Record<string, number>;
+  converged?: boolean;
+}
+
+/** Cost at an interior point of the segment between two endpoints (common random numbers). */
+export interface SegmentPoint {
+  t: number;
+  cost: number;
+  costSd: number;
+}
+
+/**
+ * Barrier (mode-connectivity) test of two endpoints: they lie in the same basin when the cost along the straight
+ * segment between them never rises above the higher endpoint's cost by more than z sd of the cost difference
+ * (sd of a point's cost and of the endpoint's, added in quadrature).
+ */
+export function barrierTest(
+  a: Endpoint,
+  b: Endpoint,
+  seg: SegmentPoint[],
+  z = 2,
+) {
+  const hi = a.cost >= b.cost ? a : b;
+  let worst = -Infinity;
+  let worstT = NaN;
+  let ok = seg.length > 0;
+  for (const p of seg) {
+    const tol = z * Math.sqrt(p.costSd ** 2 + hi.costSd ** 2);
+    const excess = p.cost - hi.cost - tol;
+    if (excess > worst) {
+      worst = excess;
+      worstT = p.t;
+    }
+    if (excess > 0) ok = false;
+  }
+  return { connected: ok, worstExcess: worst, worstT };
 }
 
 /** Endpoints by increasing cost (ties by tag, so every job ranks alike). */
@@ -103,42 +136,61 @@ export const rankEndpoints = <T extends { tag: string; cost: number }>(
 ): T[] => [...eps].sort((a, b) => a.cost - b.cost || (a.tag < b.tag ? -1 : 1));
 
 /**
- * The global optimum is the lowest endpoint; it is confirmed when at least `need` independent starts (itself
- * included) reach it: cost within zCost Monte Carlo sd of its cost (the sd of the difference) and every parameter
- * within zPar of its sd (the larger posterior sd of the pair) of its value.
+ * The global optimum is the lowest converged endpoint. Endpoints are in the same basin when their costs agree within
+ * zCost sd of the difference and the barrier test finds no barrier on the segment between them; basins are the
+ * connected components of that relation. The optimum is confirmed when its basin holds at least `need` independent
+ * starts. `segments[i + ':' + j]` holds the interior points of the segment between endpoints i and j (indices in
+ * `eps`, i < j); a pair without points is not connected.
  */
 export function confirmOptimum(
   eps: Endpoint[],
-  opts: { zCost?: number; zPar?: number; need?: number } = {},
+  segments: Record<string, SegmentPoint[]>,
+  opts: { zCost?: number; z?: number; need?: number } = {},
 ) {
-  const { zCost = 2, zPar = 1, need = 2 } = opts;
-  const best = rankEndpoints(eps)[0];
-  const detail = eps.map((e) => {
-    const dc = e.cost - best.cost;
-    const tol = zCost * Math.sqrt(e.costSd ** 2 + best.costSd ** 2);
-    let worst = 0;
-    let worstKey = '';
-    for (const k of Object.keys(best.params)) {
-      const sd = Math.max(e.sd[k] ?? 0, best.sd[k] ?? 0);
-      const z = Math.abs((e.params[k] ?? NaN) - best.params[k]) / sd;
-      if (!(z <= worst)) {
-        worst = z;
-        worstKey = k;
-      }
+  const { zCost = 2, z = 2, need = 2 } = opts;
+  const n = eps.length;
+  const ok = eps.map((e) => e.converged !== false);
+  const parent = eps.map((_, i) => i);
+  const find = (i: number): number =>
+    parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const pairs: {
+    a: string;
+    b: string;
+    costDiff: number;
+    costTol: number;
+    connected: boolean;
+    worstExcess: number;
+    worstT: number;
+  }[] = [];
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      if (!ok[i] || !ok[j]) continue;
+      const diff = Math.abs(eps[i].cost - eps[j].cost);
+      const tol = zCost * Math.sqrt(eps[i].costSd ** 2 + eps[j].costSd ** 2);
+      const seg = segments[`${i}:${j}`] ?? [];
+      const bt = barrierTest(eps[i], eps[j], seg, z);
+      const same = diff <= tol && bt.connected;
+      pairs.push({
+        a: eps[i].tag,
+        b: eps[j].tag,
+        costDiff: diff,
+        costTol: tol,
+        connected: same,
+        worstExcess: bt.worstExcess,
+        worstT: bt.worstT,
+      });
+      if (same) parent[find(i)] = find(j);
     }
-    return {
-      tag: e.tag,
-      costDiff: dc,
-      costTol: tol,
-      worstZ: worst,
-      worstKey,
-      reaches: dc <= tol && worst <= zPar,
-    };
-  });
-  const confirmedBy = detail.filter((d) => d.reaches).map((d) => d.tag);
+  const cand = eps.map((e, i) => ({ e, i })).filter((x) => ok[x.i]);
+  const best = rankEndpoints(
+    cand.map((x) => ({ ...x, tag: x.e.tag, cost: x.e.cost })),
+  )[0];
+  const confirmedBy = cand
+    .filter((x) => find(x.i) === find(best.i))
+    .map((x) => x.e.tag);
   return {
-    best,
-    detail,
+    best: best.e,
+    pairs,
     confirmedBy,
     confirmed: confirmedBy.length >= need,
   };
