@@ -226,7 +226,7 @@ export interface GpuKernel {
 interface Opts {
   /** threads per dispatch; default: photons / photonsPerThread, between 1024 and 65536 */
   threads?: number;
-  /** photons traced by each thread (default 32): fewer keep the GPU's cores busy on small runs */
+  /** photons traced by each thread (default 4; 32 took twice as long per fit pass on Metal, 1 is 10 % faster): fewer keep the GPU's cores busy on small runs */
   photonsPerThread?: number;
 }
 
@@ -326,7 +326,7 @@ export async function createGpuKernel(
       65536,
       Math.max(
         1024,
-        Math.ceil(photons / (opts.photonsPerThread ?? 32) / 64) * 64,
+        Math.ceil(photons / (opts.photonsPerThread ?? 4) / 64) * 64,
       ),
     );
   // Batch path: grow-only buffers reused from batch to batch; one thread-sum pass per run, one read-back per chunk.
