@@ -43,8 +43,9 @@
 // warm1; G2 from the selected G1 optimum with rLoop 0 and 0.15), and 8 Latin hypercube starts (lhs0..lhs7, fixed seed) over the
 // parameter bounds; each start is the registered staged LM at PHOTONS_FIT, seed 0. PMODE=rank lists the endpoints. PMODE=reeval
 // RANK=<0..2> re-evaluates the three lowest endpoints at PHOTONS_FINAL with one common seed (cost and its Monte Carlo sd, no fit).
-// PMODE=select takes the lowest 1M cost as the optimum and confirms it (>= 2 independent starts within 2 sd of cost and 1 sd of every
-// parameter) or exits 1. PMODE=fit POLISH=1 then fits the selected optimum from seeds 0 and 1 (one stage at PHOTONS_FIT, same LM) and
+// PMODE=segment RANK=1|2 T=1..5 evaluates 5 points of the segment between the rank-0 and the rank-k endpoint (1M, common seed).
+// PMODE=select takes the lowest 1M cost as the optimum and confirms it (>= 2 independent starts in its basin: cost within 2 sd and no
+// barrier above 2 sd on the segment; amendment 2026-12-09d, README) or exits 1. PMODE=fit POLISH=1 then fits the selected optimum from seeds 0 and 1 (one stage at PHOTONS_FIT, same LM) and
 // predicts V2, and PMODE=merge applies the noise rule as before; its nesting check is on the 1M common-seed costs of the selected optima.
 // Modes  PMODE=fit VARIANT=<v> SEED=<0|1> OUT=<dir>: one fit and its V2 predictions -> OUT/fit-<v>-s<seed>-p<PHOTONS_FIT>.json.
 //        PMODE=merge SHARDS=<dir> OUT=<dir>: reads every shard, applies the noise rule per variant at its highest PHOTONS_FIT
@@ -87,12 +88,15 @@ import {
   lhsStarts,
   rankEndpoints,
   type Endpoint,
+  type SegmentPoint,
 } from '../src/lib/calibration/fitv2/multistart';
 import {
   applyStartParams,
   buildLayout,
   natural,
   startVector,
+  lowerBounds,
+  upperBounds,
 } from '../src/lib/calibration/fitv2/params';
 import { fitV2Sync } from '../src/lib/calibration/fitv2/run';
 import type { FitV2Result } from '../src/lib/calibration/fitv2/types';
@@ -618,6 +622,59 @@ it.runIf(PMODE === 'reeval')(
   21_600_000,
 );
 
+it.runIf(PMODE === 'segment')(
+  'segment: cost at interior point T/6 of the straight segment (unconstrained space) from the rank-0 endpoint to the RANK-th, 1M, common seed',
+  () => {
+    const v = env.VARIANT!;
+    const rank = Number(env.RANK);
+    const j = Number(env.T);
+    if (!(rank >= 1 && rank <= 2 && j >= 1 && j <= 5))
+      throw new Error('RANK 1..2 and T 1..5 are required');
+    const st = loadStarts(v);
+    const A = st[0],
+      B = st[rank];
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    const layout = buildLayout(baseModel(v), seeded(obs, 0), fitOpts(v));
+    const xa = startVector(layout),
+      xb = startVector(layout);
+    applyStartParams(layout, xa, A.params);
+    applyStartParams(layout, xb, B.params);
+    const lo = lowerBounds(layout),
+      hi = upperBounds(layout);
+    const t = j / 6;
+    const x = Float64Array.from(xa, (a, i) =>
+      Math.min(hi[i], Math.max(lo[i], a + t * (xb[i] - a))),
+    );
+    const params = Object.fromEntries(
+      layout.defs.map((d, i) => [d.key, natural(d, x[i])]),
+    );
+    const t0 = Date.now();
+    const c = costAt(obs, v, params, PHOTONS_FINAL);
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `segment-${v}-r${rank}-t${j}.json`),
+      JSON.stringify({
+        variant: v,
+        from: A.tag,
+        to: B.tag,
+        rank,
+        j,
+        t,
+        photons: PHOTONS_FINAL,
+        cost: c.cost,
+        costSd: c.costSd,
+        seconds: (Date.now() - t0) / 1000,
+      }),
+    );
+    console.log(
+      `SEGMENT ${v} ${A.tag}->${B.tag} t=${t.toFixed(3)} cost ${c.cost.toFixed(2)} +- ${c.costSd.toFixed(2)}`,
+    );
+  },
+  21_600_000,
+);
+
 it.runIf(PMODE === 'select')(
   'select: lowest re-evaluated endpoint, confirmed by two independent starts',
   () => {
@@ -629,21 +686,34 @@ it.runIf(PMODE === 'select')(
         .filter((f) => f.startsWith(`reeval-${v}-r`) && f.endsWith('.json'))
         .map((f) => readJson(join(inDir(), f)));
       if (!re.length) continue;
+      re.sort((x, y) => x.rank - y.rank);
       const eps: Endpoint[] = re.map((x) => ({
         tag: x.tag,
         cost: x.cost,
         costSd: x.costSd,
-        params: x.params,
-        sd: x.posteriorSd,
+        converged: x.converged,
       }));
-      const c = confirmOptimum(eps);
+      // interior points of the segment rank 0 -> rank k (k = 1, 2): pair key '0:k' (indices in re, sorted by rank)
+      const segments: Record<string, SegmentPoint[]> = {};
+      for (const f of readdirSync(inDir()))
+        if (f.startsWith(`segment-${v}-r`) && f.endsWith('.json')) {
+          const q = readJson(join(inDir(), f));
+          (segments[`0:${q.rank}`] ??= []).push({
+            t: q.t,
+            cost: q.cost,
+            costSd: q.costSd,
+          });
+        }
+      for (const k of Object.keys(segments))
+        if (segments[k].length < 5) delete segments[k]; // incomplete: not connected
+      const c = confirmOptimum(eps, segments);
       const best = re.find((x) => x.tag === c.best.tag);
-      for (const d of c.detail)
+      for (const d of c.pairs)
         console.log(
-          `SELECT ${v} ${d.tag}: 1M cost diff ${d.costDiff.toFixed(2)} (tol ${d.costTol.toFixed(2)}), worst param z ${d.worstZ.toFixed(2)} (${d.worstKey}) ${d.reaches ? 'REACHES' : 'differs'}`,
+          `SELECT ${v} ${d.a}~${d.b}: 1M cost diff ${d.costDiff.toFixed(2)} (tol ${d.costTol.toFixed(2)}), barrier excess over the 2 sd tolerance ${d.worstExcess.toFixed(2)} (t ${d.worstT.toFixed(2)}) ${d.connected ? 'SAME BASIN' : 'separate'}`,
         );
       console.log(
-        `OPTIMUM ${v}: ${best.tag} cost ${best.cost.toFixed(2)} +- ${best.costSd.toFixed(2)} (1M common seed), reached by ${c.confirmedBy.join(',')}: ${c.confirmed ? 'CONFIRMED' : 'NOT CONFIRMED'}`,
+        `OPTIMUM ${v}: ${best.tag} cost ${best.cost.toFixed(2)} +- ${best.costSd.toFixed(2)} (1M common seed), same basin as ${c.confirmedBy.join(',')}: ${c.confirmed ? 'CONFIRMED' : 'NOT CONFIRMED'}`,
       );
       const sel: Selected & Record<string, unknown> = {
         variant: v,
@@ -666,7 +736,8 @@ it.runIf(PMODE === 'select')(
           costSd1M: x.costSd,
           stopReason: x.stopReason,
         })),
-        detail: c.detail,
+        detail: c.pairs,
+        segments,
       };
       writeFileSync(
         join(out, `selected-${v}.json`),
