@@ -1,6 +1,13 @@
 // Replicated equivalence check of one configuration: REPS independent seeds, per tally the mean z (should be 0) and the
 // mean z^2 (should be 1), and Stouffer's combined z = sum z / sqrt(REPS). Env: ONLY (name substring), PHOTONS, REPS.
+import { appendFileSync } from 'node:fs';
 import { it } from 'vitest';
+
+// vitest swallows console output when Dawn is loaded: also append to LOG
+const log = (s: string) => {
+  console.log(s);
+  if (process.env.LOG) appendFileSync(process.env.LOG, s + '\n');
+};
 import { createGpuKernel } from '../src/lib/lightmodel/v2/gpu/kernelGpu';
 import { nodeGpu } from '../src/lib/lightmodel/v2/gpu/gpuNode';
 import {
@@ -38,7 +45,7 @@ it('gpu equivalence, replicated', async () => {
     const stouffer = [...sum.keys()].map((i) => sum.get(i)! / Math.sqrt(reps));
     const maxS = Math.max(...stouffer.map(Math.abs));
     const meanSq = [...sq.values()].reduce((a, b) => a + b, 0) / sq.size / reps;
-    console.log(
+    log(
       `${c.name}: max|Stouffer z|=${maxS.toFixed(2)} mean z^2=${meanSq.toFixed(2)}\n  ${rows.join(' ')}`,
     );
   }
