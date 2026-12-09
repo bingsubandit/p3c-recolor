@@ -81,7 +81,10 @@ export async function gpuSelfTest(
 }
 
 /** The GPU backend on `gpu` (default `navigator.gpu`), or null (with a console warning) when it cannot be used. */
-export async function createGpuBackend(gpu?: GPU): Promise<GpuBackend | null> {
+export async function createGpuBackend(
+  gpu?: GPU,
+  opts: { photonsPerThread?: number } = {},
+): Promise<GpuBackend | null> {
   const api =
     gpu ?? (typeof navigator !== 'undefined' ? navigator.gpu : undefined);
   if (!api) {
@@ -90,7 +93,7 @@ export async function createGpuBackend(gpu?: GPU): Promise<GpuBackend | null> {
   }
   let kernel: GpuKernel | null = null;
   try {
-    kernel = await createGpuKernel(api);
+    kernel = await createGpuKernel(api, opts);
     if (!kernel) {
       console.warn('GPU backend: no WebGPU adapter, using the CPU kernel');
       return null;

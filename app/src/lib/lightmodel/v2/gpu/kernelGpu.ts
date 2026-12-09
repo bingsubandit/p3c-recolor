@@ -224,8 +224,10 @@ export interface GpuKernel {
 }
 
 interface Opts {
-  /** threads per dispatch; default: about one thread per 32 photons, between 1024 and 65536 */
+  /** threads per dispatch; default: photons / photonsPerThread, between 1024 and 65536 */
   threads?: number;
+  /** photons traced by each thread (default 32): fewer keep the GPU's cores busy on small runs */
+  photonsPerThread?: number;
 }
 
 export async function createGpuKernel(
@@ -320,7 +322,13 @@ export async function createGpuKernel(
   const threadsFor = (photons: number, nThreads?: number) =>
     nThreads ??
     opts.threads ??
-    Math.min(65536, Math.max(1024, Math.ceil(photons / 32 / 64) * 64));
+    Math.min(
+      65536,
+      Math.max(
+        1024,
+        Math.ceil(photons / (opts.photonsPerThread ?? 32) / 64) * 64,
+      ),
+    );
   // Batch path: grow-only buffers reused from batch to batch; one thread-sum pass per run, one read-back per chunk.
   const align = Math.max(
     device.limits.minStorageBufferOffsetAlignment,

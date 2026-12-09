@@ -43,7 +43,11 @@ export const kernelTime = { calls: 0, runs: 0, seconds: 0 };
 export async function kernelBackend(): Promise<KernelBackend> {
   if (BACKEND === 'cpu') return cpuBackend;
   gpuBackend ??= (async () => {
-    const b = await createGpuBackend(await gpu());
+    const b = await createGpuBackend(await gpu(), {
+      ...(process.env.GPU_PPT
+        ? { photonsPerThread: Number(process.env.GPU_PPT) }
+        : {}),
+    });
     if (!b) throw new Error('BACKEND=gpu: the GPU backend self-test failed');
     console.log(`BACKEND=gpu ${b.adapterInfo}`);
     return {
