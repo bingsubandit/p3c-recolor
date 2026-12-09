@@ -5,3 +5,9 @@ Warning: maxDynamicUniformBuffersPerPipelineLayout artificially reduced from 500
 Warning: maxDynamicStorageBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
 Warning: maxDynamicUniformBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
 Warning: maxDynamicStorageBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
+
+ Test Files  125 passed | 1 skipped (126)
+      Tests  1342 passed | 2 expected fail | 14 skipped (1358)
+   Start at  22:59:39
+   Duration  665.92s (tests 88%, import 11%)
+

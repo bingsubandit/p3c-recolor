@@ -2,7 +2,7 @@
 // partial sums of a few photons each) is unreliable. Per configuration and tally: REPS independent seeds, the paired
 // differences cpu - gpu, and the paired t = mean / (sd / sqrt(REPS)) using the spread of the differences themselves.
 // A control with the same machinery: cpu - cpu' (two CPU seeds), which has the same tails and no backend difference.
-// A bias would show as |t| of gpu-vs-cpu clearly above the control's. Env: ONLY (name substring), PHOTONS, REPS, LOG.
+// A bias would show as |t| of gpu-vs-cpu clearly above the control's. Env: ONLY (name substring), PHOTONS, REPS, SEED0 (seed offset), LOG.
 import { appendFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { createGpuKernel } from '../src/lib/lightmodel/v2/gpu/kernelGpu';
@@ -14,6 +14,7 @@ const log = (s: string) => {
   console.log(s);
   if (process.env.LOG) appendFileSync(process.env.LOG, s + '\n');
 };
+const S0 = Number(process.env.SEED0 ?? 0);
 const tstat = (d: number[]) => {
   const n = d.length;
   const m = d.reduce((a, b) => a + b, 0) / n;
@@ -30,14 +31,14 @@ it('gpu vs cpu across replicas', async () => {
     const nm = c.input.materials.mut.length;
     const inputs = Array.from(
       { length: reps },
-      (_, r) => prepareKernel({ ...c.input, seed: 7000 + r }).input,
+      (_, r) => prepareKernel({ ...c.input, seed: 7000 + S0 + r }).input,
     );
     const g = await gpu.batchTallies(inputs);
     const a = Array.from({ length: reps }, (_, r) =>
-      cpuTallies(c.input, 1000 + r),
+      cpuTallies(c.input, 1000 + S0 + r),
     );
     const b = Array.from({ length: reps }, (_, r) =>
-      cpuTallies(c.input, 3000 + r),
+      cpuTallies(c.input, 3000 + S0 + r),
     );
     const len = g[0].length;
     const rows: string[] = [];
