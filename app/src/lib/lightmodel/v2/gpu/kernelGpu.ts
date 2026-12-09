@@ -1,5 +1,5 @@
 /**
- * Not wired into fits. Metal: known bias on staircase+planes, under investigation.
+ * Not wired into fits. Matches the CPU kernel on software Vulkan (lavapipe) and on Metal (sims/gpu_equiv.sim.ts).
  *
  * WebGPU host of the photon loop (kernel.wgsl.ts): takes the same flat input as the WebAssembly kernel
  * (`prepareKernel(...).input`), runs the photons on the GPU and returns the same tallies. One code path for the browser
