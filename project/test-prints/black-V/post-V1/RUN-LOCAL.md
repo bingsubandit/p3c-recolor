@@ -1,3 +1,5 @@
+> Superseded on 2026-12-09: the fits run on GitHub Actions (`.github/workflows/sim.yml`, see the amendment in `README.md`), not on a laptop. Kept for the shard layout only.
+
 # Local run of the post-V1 fit and predict (macOS, Maia's laptop)
 
 For a local Claude Code session. Rules: this step reads only the V1 measurements. **Do not open, measure or view any V2 photo** (not in `data/photos/`, not in any upload); the V2 windows are only predicted. Do not change `app/sims/black_v_fit_predict.sim.ts`, the measurements or the selection rule. Background: `README.md` (amendment of 2026-12-08) and the header of the sim.

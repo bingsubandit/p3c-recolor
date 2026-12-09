@@ -16,6 +16,22 @@
 //          round is logged (noise-log.json). The committed predictions are the mean of the two seeds' predictions in linear
 //          values; the seed spread is in the meta. The G2-over-G1 rule below uses the seed-mean V1 median (and the seed-mean
 //          rLoop and posterior sd).
+// AMENDMENT of 2026-12-09 (numerics only; made and committed before any V1 rerun; models, free parameters, starts, selection
+// rule, noise rule and stop rule unchanged). Why: the first V1 fits (Maia's laptop, PHOTONS_FIT 64000) did not reach an optimum.
+// Costs of the two starts: G1 s0 425.93 and 408.66 (kept 408.66, deposit 0); G2 s0 376.31 and 374.01 (rLoop 0.29 +- 0.041);
+// G2 s1 386.91 and 275.99 (rLoop 0.092 +- 0.012, deposit 0.0021). G2 nests G1 and G2 s1 ended near G1's space (small rLoop),
+// yet G1's kept cost is 133 units higher; the two G2 seeds differ by 98 cost units, far beyond Monte Carlo noise; posterior
+// sds differ up to 9x between seeds. Cause (fitv2/lm.ts): steps were clipped at the bounds with no active set; a stage that
+// ended after two rejected trials was reported converged; the iteration caps of 30, 12 and 6 ended G0's last stage while the
+// cost still fell about 3 % per step; the shard recorded no cost. Fix: projected steps with an active set (a bounded
+// parameter whose gradient points outward is frozen and the rest re-solved); converged only when an accepted step lowers the
+// cost by under 1e-3 relative, or the projected Newton decrement is under 1e-3 of the cost, or every variable is held at a
+// bound by an outward gradient; rejects, the iteration cap and the time budget are reported as stopReason, not converged.
+// The final stage now has a cap of FINAL_MAX_ITER (a safety limit, logged when hit) and 8 rejects. Shards record the cost of
+// each start, the kept cost, iterations and stop reason per stage, the active bounds and the correlation of the general
+// terms; the merge flags (never changes the selection) cost(G1) <= cost(G0) + tol, cost(G2) <= cost(G1) + tol per seed (tol =
+// the larger of 1 and the cost difference between the two seeds of either variant compared) and every fit stopReason
+// converged. PMODE=check scores SYNTH shards (nesting, seed agreement, recovery within the reported sd).
 // Modes  PMODE=fit VARIANT=<v> SEED=<0|1> OUT=<dir>: one fit and its V2 predictions -> OUT/fit-<v>-s<seed>-p<PHOTONS_FIT>.json.
 //        PMODE=merge SHARDS=<dir> OUT=<dir>: reads every shard, applies the noise rule per variant at its highest PHOTONS_FIT
 //        that has both seeds, logs every round, writes predictions-<v>.json for passing variants (all four needed for the
@@ -74,6 +90,9 @@ const NOISE_MAX = 0.1;
 const ALL_VARIANTS = ['P0r', 'G0', 'G1', 'G2'];
 const SELECT_MARGIN = 0.3;
 const STAGE_OFFSETS = [0, 1299709, 2750159];
+/** Iteration cap of the final stage: a safety limit (the stage ends on its convergence criterion); hitting it is logged. */
+const FINAL_MAX_ITER = 60;
+const FINAL_REJECTS = 8;
 
 type Readings = Record<string, RGB>;
 
@@ -108,6 +127,7 @@ function loadReadings(plan: BlackVPlan): Readings {
   if (env.SYNTH === '1') {
     const truth = {
       ...shippedV2(),
+      ...(env.SYNTH_NODARK === '1' ? { dark: [] } : {}),
       deposit: Number(env.SYNTH_D ?? 0.006),
       rLoop: Number(env.SYNTH_RLOOP ?? 0.1),
     };
@@ -180,7 +200,7 @@ const stagesFor = (final: number) =>
   [
     { photons: Math.round(final / 16), maxIter: 30 },
     { photons: Math.round(final / 4), maxIter: 12 },
-    { photons: final, maxIter: 6 },
+    { photons: final, maxIter: FINAL_MAX_ITER, maxReject: FINAL_REJECTS },
   ].map((s, i) => ({ ...s, seedOffset: STAGE_OFFSETS[i] }));
 
 /** One variant, one fit seed: fit on V1 (C, Y, W optics free, K frozen; general terms as the variant says), plain kernel. */
@@ -233,9 +253,10 @@ it.runIf(PMODE === 'fit')(
     const tFit = (Date.now() - t0) / 1000;
     // predictions for every V2 window (V2 windows are only predicted here, never read from the photos)
     const v2 = blackVWindows(plan).filter((w) => w.piece === 1);
-    const { rows, refs } = predictWindows(f.model, plan, PHOTONS_FINAL, {
-      windows: v2,
-    });
+    const { rows, refs } =
+      env.PREDICT === '0'
+        ? { rows: [], refs: [] }
+        : predictWindows(f.model, plan, PHOTONS_FINAL, { windows: v2 });
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -251,6 +272,24 @@ it.runIf(PMODE === 'fit')(
         posteriorSd: f.posteriorSd,
         v1Median: med(f).median,
         v1P90: med(f).p90,
+        cost: f.cost,
+        costSd: f.costSd,
+        startCosts: f.starts?.map((x) => x.cost),
+        starts: f.starts,
+        iterations: f.iterations,
+        stages: f.stages,
+        stopReason: f.stopReason,
+        boundActive: f.boundActive,
+        generalCorrelation: f.generalCorrelation,
+        params: f.params,
+        mcFloor: f.mcFloor,
+        synthTruth:
+          env.SYNTH === '1'
+            ? {
+                deposit: Number(env.SYNTH_D ?? 0.006),
+                rLoop: Number(env.SYNTH_RLOOP ?? 0.1),
+              }
+            : undefined,
         converged: f.converged,
         warnings: f.warnings,
         filaments: f.model.filaments,
@@ -261,7 +300,7 @@ it.runIf(PMODE === 'fit')(
       }),
     );
     console.log(
-      `SHARD ${v} s${seed} p${PHOTONS_FIT} fit ${tFit}s deposit ${f.model.deposit} rLoop ${f.model.rLoop} v1Median ${med(f).median}`,
+      `SHARD ${v} s${seed} p${PHOTONS_FIT} fit ${tFit}s cost ${f.cost} starts ${JSON.stringify(f.starts?.map((x) => x.cost))} stop ${f.stopReason} iter ${JSON.stringify(f.stages?.map((x) => [x.iterations, x.stopReason]))} deposit ${f.model.deposit} rLoop ${f.model.rLoop} v1Median ${med(f).median}`,
     );
   },
   21_600_000,
@@ -284,6 +323,107 @@ function seedSpread(a: Shard, b: Shard) {
   );
   return { ...summary(d), max: Math.max(...d), n: d.length };
 }
+
+type AnyShard = ReturnType<typeof JSON.parse>;
+
+/** Acceptance checks (flag only, never change the selection): nesting per seed and stop reasons. */
+function acceptanceChecks(byVariant: Record<string, AnyShard[]>) {
+  const lines: string[] = [];
+  const checks: { name: string; ok: boolean; detail: string }[] = [];
+  const costOf = (v: string, seed: number) =>
+    byVariant[v]?.find((x) => x.seed === seed)?.cost as number | undefined;
+  const sd2 = (v: string) => {
+    const a = costOf(v, 0),
+      b = costOf(v, 1);
+    return a === undefined || b === undefined ? 0 : Math.abs(a - b);
+  };
+  for (const [lo, hi] of [
+    ['G0', 'G1'],
+    ['G1', 'G2'],
+  ]) {
+    for (const seed of [0, 1]) {
+      const cl = costOf(lo, seed),
+        ch = costOf(hi, seed);
+      if (cl === undefined || ch === undefined) continue;
+      const tol = Math.max(1, sd2(lo), sd2(hi));
+      const ok = ch <= cl + tol;
+      const detail = `cost(${hi}) ${ch.toFixed(2)} <= cost(${lo}) ${cl.toFixed(2)} + tol ${tol.toFixed(2)} (seed ${seed})`;
+      checks.push({ name: `nesting ${lo}<=${hi} s${seed}`, ok, detail });
+    }
+  }
+  for (const v of Object.keys(byVariant))
+    for (const x of byVariant[v]) {
+      const ok = x.stopReason === 'converged';
+      checks.push({
+        name: `stop ${v} s${x.seed}`,
+        ok,
+        detail: `stopReason ${x.stopReason} (stages ${JSON.stringify(x.stages?.map((q: { stopReason: string; iterations: number }) => `${q.stopReason}/${q.iterations}`))})`,
+      });
+    }
+  for (const c of checks)
+    lines.push(`ACCEPT ${c.ok ? 'PASS' : 'FLAG'} ${c.name}: ${c.detail}`);
+  return { checks, lines };
+}
+
+it.runIf(PMODE === 'check')(
+  'check: SYNTH shards (nesting, seed agreement, recovery)',
+  () => {
+    const dir = env.SHARDS!;
+    const shards: AnyShard[] = readdirSync(dir)
+      .filter((f) => /^fit-.*\.json$/.test(f))
+      .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+    const byVariant: Record<string, AnyShard[]> = {};
+    for (const x of shards) (byVariant[x.variant] ??= []).push(x);
+    const out: string[] = [];
+    out.push(...acceptanceChecks(byVariant).lines);
+    for (const v of Object.keys(byVariant)) {
+      const [a, b] = [0, 1].map((s) => byVariant[v].find((x) => x.seed === s));
+      if (!a || !b) continue;
+      const diff = Math.abs(a.cost - b.cost);
+      const mc = Math.sqrt((a.costSd ?? 0) ** 2 + (b.costSd ?? 0) ** 2);
+      out.push(
+        `SEEDS ${v}: cost ${a.cost.toFixed(2)} vs ${b.cost.toFixed(2)} diff ${diff.toFixed(2)} (MC sd of the difference ${mc.toFixed(2)}) ${diff <= 2 * mc ? 'within 2 sd' : 'OUTSIDE 2 sd'}`,
+      );
+    }
+    for (const x of shards) {
+      const t = x.synthTruth as { deposit: number; rLoop: number } | undefined;
+      const z: string[] = [];
+      const truthFil = shippedV2().filaments;
+      const gen: [string, number][] = [];
+      if (x.variant === 'G1' || x.variant === 'G2')
+        gen.push(['deposit', t?.deposit ?? 0]);
+      if (x.variant === 'G2') gen.push(['rLoop', t?.rLoop ?? 0]);
+      let zmax = 0;
+      for (const [k, tv] of gen) {
+        const val = x.params?.[k] as number,
+          sd = x.posteriorSd?.[k] as number;
+        const zz = (val - tv) / sd;
+        zmax = Math.max(zmax, Math.abs(zz));
+        z.push(
+          `${k} ${val.toFixed(4)} (truth ${tv}, sd ${sd.toExponential(2)}, z ${zz.toFixed(2)})`,
+        );
+      }
+      const nOpt: number[] = [];
+      for (const [k, val] of Object.entries(x.params ?? {}) as [
+        string,
+        number,
+      ][]) {
+        const m = /^(mut|alb):(\d+):(\d)$/.exec(k);
+        if (!m) continue;
+        const tv = truthFil[Number(m[2])][m[1] as 'mut' | 'alb'][Number(m[3])];
+        const sd = x.posteriorSd?.[k] as number;
+        nOpt.push(Math.abs(val - tv) / sd);
+      }
+      const inside = nOpt.filter((q) => q <= 2).length;
+      out.push(
+        `RECOVERY ${x.variant} s${x.seed}: ${z.join('; ')}; optics |z| max ${Math.max(0, ...nOpt).toFixed(2)}, ${inside}/${nOpt.length} within 2 sd; cost ${x.cost.toFixed(2)} stop ${x.stopReason} bound ${JSON.stringify(x.boundActive)}`,
+      );
+    }
+    for (const l of out) console.log(l);
+    writeFileSync(join(env.OUT ?? dir, 'check.txt'), out.join('\n') + '\n');
+  },
+  600_000,
+);
 
 it.runIf(PMODE === 'merge')(
   'merge: noise rule, mean of the seeds, selection',
@@ -356,6 +496,19 @@ it.runIf(PMODE === 'merge')(
         'noise rule not met for every variant; rerun ' + rerun.join('; '),
       );
     }
+    const acc = acceptanceChecks(
+      Object.fromEntries(
+        ALL_VARIANTS.map((v) => [v, [final[v].a, final[v].b]]),
+      ),
+    );
+    for (const l of acc.lines) console.log(l);
+    console.log(
+      `ACCEPTANCE ${acc.checks.every((c) => c.ok) ? 'ALL PASS' : 'FLAGGED: ' + acc.checks.filter((c) => !c.ok).map((c) => c.name).join(', ')}`,
+    );
+    writeFileSync(
+      join(out, 'acceptance.json'),
+      JSON.stringify(acc.checks, null, 1),
+    );
     // seed-mean quantities and the selection of the general model (V1 only)
     const mean = (v: string, k: 'v1Median' | 'v1P90' | 'deposit' | 'rLoop') =>
       (final[v].a[k] + final[v].b[k]) / 2;
@@ -446,6 +599,13 @@ it.runIf(PMODE === 'merge')(
                 v1Median: s.v1Median,
                 v1P90: s.v1P90,
                 converged: s.converged,
+                stopReason: s.stopReason,
+                cost: s.cost,
+                costSd: s.costSd,
+                startCosts: s.startCosts,
+                stages: s.stages,
+                boundActive: s.boundActive,
+                generalCorrelation: s.generalCorrelation,
                 warnings: s.warnings,
                 seconds: s.seconds,
               })),
@@ -456,6 +616,7 @@ it.runIf(PMODE === 'merge')(
                 rule: `median <= ${NOISE_MAX}`,
                 accepted: true,
               },
+              acceptance: acc.checks,
               noiseLog: log.filter((l) => l.variant === v),
               filaments: a.filaments,
             },

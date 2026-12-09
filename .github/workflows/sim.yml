@@ -4,7 +4,7 @@ name: Simulation batch
 #   gh api -X POST repos/OWNER/REPO/actions/workflows/sim.yml/dispatches -f ref=BRANCH \
 #     -f inputs[command]='npx vitest run -c sims/vitest.sims.config.ts sims/x.sim.ts' \
 #     -f inputs[variants]='["GEO=old","GEO=new"]'
-# Each variant is one parallel job. "KEY=VALUE KEY2=VALUE2" pairs become environment variables,
+# Each variant is one parallel job; an optional `merge` command runs in one more job afterwards over all outputs. "KEY=VALUE KEY2=VALUE2" pairs become environment variables,
 # SIM_VARIANT holds the whole string and SIM_OUT a directory whose contents are uploaded.
 on:
   workflow_dispatch:
@@ -28,6 +28,14 @@ on:
         description: Minutes per job (max 360)
         required: false
         default: "180"
+      merge:
+        description: Optional shell command run in app/ in one more job after every variant job has finished (SHARDS = a directory holding every variant's output files and those of the runs in merge_runs; SIM_OUT is uploaded as <label>-merge)
+        required: false
+        default: ""
+      merge_runs:
+        description: Space-separated run ids whose artifacts (same label prefix) are added to the merge job's SHARDS (earlier rounds)
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -76,5 +84,52 @@ jobs:
         if: always()
         with:
           name: ${{ inputs.label }}-${{ steps.name.outputs.slug }}
+          path: ${{ runner.temp }}/sim-out
+          retention-days: 14
+  merge:
+    name: ${{ inputs.label }} [merge]
+    if: always() && inputs.merge != ''
+    needs: run
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Collect the shards of this run and of merge_runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ github.run_id }} ${{ inputs.merge_runs }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dl" "$RUNNER_TEMP/shards"
+          for r in $RUNS; do
+            gh run download "$r" --repo "$GITHUB_REPOSITORY" --pattern "$LABEL-*" --dir "$RUNNER_TEMP/dl/$r" || true
+          done
+          find "$RUNNER_TEMP/dl" -type f ! -name console.log -exec cp -n {} "$RUNNER_TEMP/shards/" \;
+          ls "$RUNNER_TEMP/shards"
+      - name: Merge
+        env:
+          MERGE_COMMAND: ${{ inputs.merge }}
+        run: |
+          export SIM_OUT="$RUNNER_TEMP/sim-out"
+          export SHARDS="$RUNNER_TEMP/shards"
+          mkdir -p "$SIM_OUT"
+          bash -c "$MERGE_COMMAND" 2>&1 | tee "$SIM_OUT/console.log"
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.label }}-merge
           path: ${{ runner.temp }}/sim-out
           retention-days: 14

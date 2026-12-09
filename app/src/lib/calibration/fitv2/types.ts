@@ -2,6 +2,7 @@
 import type { BlackModel, ModelV2 } from '../../lightmodel/v2/types';
 import type { PhotoId } from '../v3/types';
 import type { JointOptions } from './joint';
+import type { StopReason } from './lm';
 
 export interface FitV2Options {
   /** 0-based filaments to fit; the others are fixed ("new filaments only"). */
@@ -75,6 +76,8 @@ export interface FitStage {
   maxIter: number;
   /** Added to every prediction's seed in this stage. */
   seedOffset: number;
+  /** Consecutive rejected trials that end this stage; default `StagedOptions.stageRejects`. */
+  maxReject?: number;
 }
 
 export interface StagedOptions {
@@ -149,7 +152,32 @@ export interface FitV2Result {
   /** Monte Carlo sd of `cost` (delta method from the kernel variances). */
   costSd?: number;
   iterations?: number;
+  /**
+   * True only when the (last) LM loop met a real criterion: relative cost change of an accepted step under 1e-3,
+   * the projected Newton decrement under 1e-3 of the cost, KKT at the bounds, or the noise stop. Hitting the
+   * iteration cap, the reject limit or the time budget leaves it false and is named in `stopReason`.
+   */
   converged?: boolean;
+  /** Why the last LM loop ended: 'converged' | 'noise' | 'rejects' | 'maxIter' | 'budget'. */
+  stopReason?: StopReason;
+  /** Per LM stage (one entry unstaged): photons, accepted iterations, stop reason and final cost. */
+  stages?: {
+    photons: number;
+    iterations: number;
+    stopReason: StopReason;
+    cost: number;
+  }[];
+  /** Multi-start fits (general terms free): cost, stop reason and stages of each start, in order (R floor, 0.15). */
+  starts?: {
+    cost: number;
+    stopReason?: StopReason;
+    iterations?: number;
+    stages?: FitV2Result['stages'];
+  }[];
+  /** Keys of the parameters held at a bound by an outward gradient at the end. */
+  boundActive?: string[];
+  /** Correlation matrix of the general terms (deposit, rLoop, ...) from the posterior covariance, over `keys`. */
+  generalCorrelation?: { keys: string[]; values: number[] };
   /** The LM loop ended on the Monte Carlo noise stop. */
   noiseStopped?: boolean;
   /** Median dE00 between two independent-seed evaluations of the same prediction at the re-score photons. */

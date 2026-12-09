@@ -23,6 +23,8 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 - Sea slug (third-party) is scrubbed from git history: keep it only in gitignored `reference/samples/` (tests skip when absent). The bundled example is a self-made painted cube.
 - Every sudsy bug gets a minimal repro in `project/sudsy-bugs/README.md`. Unit, component and e2e tests are all wanted.
 - Default colour process ("0.20mm CMYK" on P3C): 0.2 mm layers, 3 walls arachne, 5% infill, top 5 / bottom 3, prime volume Saving. Flush into infill off for calibration prints. Use as calibration defaults.
+- Long simulations and fits run on GitHub Actions, not on Maia's laptop (Dec 9: a local run took over 6 h with sleeps and 2-h command limits).
+- Do not propose new model parameters or model changes without registered evidence (Maia, Dec 9: "this is exactly how the black patch got added").
 - Keep tests small: a full plate of about 2 h is too long.
 
 ## Printer and filament setup

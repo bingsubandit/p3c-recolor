@@ -466,8 +466,15 @@ export function* fitGen(
   const a = yield* fitGenOnce(startAt(0, 0), obs, o);
   const b = yield* fitGenOnce(startAt(0.01, 0.15), obs, o);
   const best = (b.cost ?? Infinity) < (a.cost ?? Infinity) ? b : a;
+  const startInfo = (r: FitV2Result) => ({
+    cost: r.cost ?? Infinity,
+    stopReason: r.stopReason,
+    iterations: r.iterations,
+    stages: r.stages,
+  });
   return {
     ...best,
+    starts: [startInfo(a), startInfo(b)],
     work: {
       photonSteps: a.work.photonSteps + b.work.photonSteps,
       passes: a.work.passes + b.work.passes,
@@ -535,6 +542,7 @@ function* fitGenOnce(
   let fit: LmResult<Evaluated>;
   let finalPhotons = photons;
   let tauLog: Record<string, number> = {};
+  const stageLog: NonNullable<FitV2Result['stages']> = [];
   if (!opts.staged) {
     const rounds =
       joint && joint.estimateTau !== false ? Math.max(1, joint.rounds ?? 2) : 1;
@@ -555,6 +563,12 @@ function* fitGenOnce(
       );
       xs = fit.x;
       lam = fit.lambda;
+      stageLog.push({
+        photons,
+        iterations: fit.iterations,
+        stopReason: fit.stopReason,
+        cost: fit.cost,
+      });
       if (joint && round < rounds - 1)
         tauLog = (eng as JointEngine).updateTau(
           (fit.ev as JointEvaluated).diag,
@@ -580,21 +594,31 @@ function* fitGenOnce(
         x,
         {
           maxIter: st.maxIter,
-          maxReject: stageRejects,
+          maxReject: st.maxReject ?? stageRejects,
           lambda0: lambda,
           ...lmOpts,
         },
       );
       x = last.x;
       lambda = last.lambda;
+      stageLog.push({
+        photons: st.photons,
+        iterations: last.iterations,
+        stopReason: last.stopReason,
+        cost: last.cost,
+      });
       finalPhotons = st.photons;
     }
     fit = last!;
   }
   const fitPasses = eng.passes;
   const fitSteps = eng.steps;
-  if (!fit.converged)
-    warnings.push(`The fit stopped at the iteration limit (${maxIter}).`);
+  if (fit.stopReason === 'maxIter')
+    warnings.push(
+      `The fit stopped at the iteration limit (${opts.staged ? opts.staged.stages[opts.staged.stages.length - 1].maxIter : maxIter}).`,
+    );
+  else if (fit.stopReason === 'rejects')
+    warnings.push('The fit stopped after repeated rejected steps.');
 
   // re-score at RESCORE_FACTOR x photons with seeds independent of the fit, twice: the MC floor, and two
   // independent Jacobians whose cross product is an unbiased normal matrix for the posterior
@@ -679,6 +703,22 @@ function* fitGenOnce(
       : undefined,
     iterations: fit.iterations,
     converged: fit.converged,
+    stopReason: fit.stopReason,
+    stages: stageLog,
+    boundActive: layout.defs.filter((_, j) => fit.active[j]).map((d) => d.key),
+    generalCorrelation: (() => {
+      const gj = layout.defs
+        .map((d, j) => (d.kind === 'general' ? j : -1))
+        .filter((j) => j >= 0);
+      return {
+        keys: gj.map((j) => layout.defs[j].key),
+        values: gj.flatMap((a) =>
+          gj.map(
+            (b) => cov[a * n + b] / Math.sqrt(cov[a * n + a] * cov[b * n + b]),
+          ),
+        ),
+      };
+    })(),
     noiseStopped: fit.noiseStopped,
     mcFloor: floor,
     fitWork: { photonSteps: fitSteps, passes: fitPasses },

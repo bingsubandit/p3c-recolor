@@ -267,3 +267,57 @@ describe('noise stop rule 2 (accepted)', () => {
     expect(out.cost).toBeLessThan(1e-4);
   });
 });
+
+describe('stop reasons and the active set', () => {
+  const quad = (x: Float64Array): LmEval => ({
+    r: Float64Array.of(x[0] + 0.9 * x[1] - 4, x[1] - 0.5, 0.1 * x[0]),
+    J: Float64Array.of(1, 0.9, 0, 1, 0.1, 0),
+  });
+
+  it('freezes a variable at a bound with an outward gradient and solves the rest exactly', () => {
+    const out = lmSolve(quad, Float64Array.of(0, 0), {
+      lo: Float64Array.of(-10, -10),
+      hi: Float64Array.of(1, 10),
+      maxIter: 50,
+      tolRel: 1e-12,
+      minDecrease: 0,
+    });
+    expect(out.x[0]).toBe(1);
+    expect(out.x[1]).toBeCloseTo((2.7 + 0.5) / 1.81, 8);
+    expect(out.active).toEqual([true, false]);
+    expect(out.converged).toBe(true);
+    expect(out.stopReason).toBe('converged');
+  });
+
+  it('reports converged on a gradient test even when no accepted step is small', () => {
+    // started at the optimum: nothing to improve, the Newton decrement is zero
+    const out = lmSolve(quad, Float64Array.of(1.0, (2.7 + 0.5) / 1.81), {
+      lo: Float64Array.of(-10, -10),
+      hi: Float64Array.of(1, 10),
+    });
+    expect(out.converged).toBe(true);
+    expect(out.iterations).toBe(0);
+  });
+
+  it('reports the iteration cap as stopped, not converged', () => {
+    const f = (x: Float64Array): LmEval => ({
+      r: Float64Array.of(10 * (x[1] - x[0] * x[0]), 1 - x[0]),
+      J: Float64Array.of(-20 * x[0], 10, -1, 0),
+    });
+    const out = lmSolve(f, Float64Array.of(-1.2, 1), { maxIter: 2 });
+    expect(out.converged).toBe(false);
+    expect(out.stopReason).toBe('maxIter');
+  });
+
+  it('reports repeated rejections as stopped, not converged', () => {
+    // a residual that never improves: every trial costs more
+    let calls = 0;
+    const f = (x: Float64Array): LmEval => ({
+      r: Float64Array.of(calls++ === 0 ? 1 : 2 + Math.abs(x[0])),
+      J: Float64Array.of(1),
+    });
+    const out = lmSolve(f, Float64Array.of(0), { maxReject: 2, tolRel: 1e-30 });
+    expect(out.converged).toBe(false);
+    expect(out.stopReason).toBe('rejects');
+  });
+});
