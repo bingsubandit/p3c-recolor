@@ -622,6 +622,35 @@ it.runIf(PMODE === 'reeval')(
   21_600_000,
 );
 
+// PMODE=passtime VARIANT=<v> [PASS_REPS=3]: wall time of one fit pass (value and gradients of every V1 observation at
+// PHOTONS_FIT photons, the fit's own evaluation) on the chosen BACKEND; the first pass includes the kernel start-up.
+it.runIf(PMODE === 'passtime')(
+  'time of one V1 pass',
+  async () => {
+    const v = env.VARIANT ?? 'G2';
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    const times: number[] = [];
+    for (let i = 0; i < Number(env.PASS_REPS ?? 3); i++) {
+      const t0 = Date.now();
+      await costAt(obs, v, {}, PHOTONS_FIT);
+      times.push((Date.now() - t0) / 1000);
+    }
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `passtime-${env.BACKEND ?? 'cpu'}-${PHOTONS_FIT}.json`),
+      JSON.stringify({
+        variant: v,
+        photons: PHOTONS_FIT,
+        observations: obs.length,
+        seconds: times,
+      }),
+    );
+  },
+  3_600_000,
+);
+
 it.runIf(PMODE === 'segment')(
   'segment: cost at interior point T/6 of the straight segment (unconstrained space) from the rank-0 endpoint to the RANK-th, 1M, common seed',
   async () => {
