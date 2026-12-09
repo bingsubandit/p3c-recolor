@@ -413,6 +413,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var lr_s = 0.0;
   var lr_s2 = 0.0;
   var n_ent = 0u;
+  var c1 = 0u;
+  var c2 = 0u;
+  var c3 = 0u;
+  var c4 = 0u;
 
   reseed(seed);
   let base = next_u32();
@@ -595,6 +599,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           }
         }
       }
+      if (plane == 1) { c1 += 1u; } else if (plane == 2) { c2 += 1u; } else if (plane == 3) { c3 += 1u; } else { c4 += 1u; }
       var x1: f32;
       var z1: f32;
       if (top_mode) {
@@ -981,7 +986,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   acc[o] = tot; acc[o + 1u] = norm; acc[o + 2u] = s_ww; acc[o + 3u] = s_wg; acc[o + 4u] = s_gg;
   acc[o + 5u] = f32(steps); acc[o + 6u] = lr_s; acc[o + 7u] = lr_s2; acc[o + 8u] = f32(n_ent);
   acc[o + 9u] = t_ri; acc[o + 10u] = t_rb; acc[o + 11u] = t_lam; acc[o + 12u] = t_rl; acc[o + 13u] = t_rp;
-  acc[o + 14u] = 0.0; acc[o + 15u] = 0.0;
+  acc[o + 14u] = f32(c1); acc[o + 15u] = f32(c2); acc[o + 3u] = f32(c3); acc[o + 4u] = f32(c4);
   for (var q = 0u; q < NM; q++) {
     acc[o + 16u + q] = t_mut[q];
     acc[o + 16u + NM + q] = t_alb[q];
