@@ -1,13 +1,33 @@
 // Print V, step 2 of the plan (5.0, 5.3): fit on the V1 windows, write predictions for the V2 windows. RUN ONLY AFTER
 // the V1 windows are measured (and the V2 windows are NOT looked at): the output is committed before V2 is measured.
 //
+// AMENDMENT of 2026-12-08 (numerics only; made and committed before any V1 fit was run; models, free parameters, starts,
+// selection rule and stop rule are exactly as registered). Why: the Dec 4 finding that fits at 4000 photons change
+// predictions by a median of 2.7 to 6.5 dE00 between seeds (project/handoff-2026-12-04.md), far above the 0.3 and 0.5 margins
+// the V2 test decides on; and the cell route of the hybrid default ignores rLoop on exactly the K10W90 skins (the cell solver
+// never reads KernelInput.interfaces), which would bias G2. So: every variant uses the plain kernel (`hybrid: false`, no cell,
+// no AD), and the precision comes from a noise rule.
+//   Fit    staged plain-kernel schedule (variant C of E3) whose final stage is PHOTONS_FIT (default 64 000): stages at
+//          PHOTONS_FIT/16, /4 and x1 (iteration caps 30, 12, 6; a stage ends after two rejected trials), E1 seed offsets.
+//   Seeds  every variant is fitted twice, fit seeds 0 and 1 (seedTag 1000 + s on every observation's geometry), each fit
+//          predicts V2 at PHOTONS_FINAL (default 1 000 000) with the same prediction seeds (PHOTON_SEEDS 7 and 13).
+//   Noise rule  accepted when the median over the V2 windows of the dE00 between the two seeds' predicted sample colours is
+//          <= 0.1 for the variant. Otherwise PHOTONS_FIT of the failing variants is doubled and the variant rerun; every
+//          round is logged (noise-log.json). The committed predictions are the mean of the two seeds' predictions in linear
+//          values; the seed spread is in the meta. The G2-over-G1 rule below uses the seed-mean V1 median (and the seed-mean
+//          rLoop and posterior sd).
+// Modes  PMODE=fit VARIANT=<v> SEED=<0|1> OUT=<dir>: one fit and its V2 predictions -> OUT/fit-<v>-s<seed>-p<PHOTONS_FIT>.json.
+//        PMODE=merge SHARDS=<dir> OUT=<dir>: reads every shard, applies the noise rule per variant at its highest PHOTONS_FIT
+//        that has both seeds, logs every round, writes predictions-<v>.json for passing variants (all four needed for the
+//        selection) and prints the variants to rerun at double PHOTONS_FIT. Exit code 0 only if all variants passed.
+//        (run_local.sh orchestrates both; see post-V1/RUN-LOCAL.md.)
+//
 // Input  MEASURED=<json>: {"raw": true, "readings": {"<window id>": [r, g, b], ...}} linear RAW readings of the V1
 //        windows and of the reference windows of piece V1 (pins F:pinLow|pinMid:<k>, bare halves T:bareK|bareW:<u>) as
 //        windows.json defines them. The V2 windows are not needed and are never read.
 //        SYNTH=1 instead: truth = the shipped model with deposit and rLoop set (SYNTH_D, SYNTH_RLOOP), synthetic
 //        readings for V1 only (pipeline self-test; says nothing about the physics).
-// Env    VARIANTS (default P0r,G0,G1,G2), PHOTONS_FIT (default 4000, the app's fit default), PHOTONS_FINAL (default
-//        400000), OUT, APP_COMMIT, WRITTEN.
+// Env    SYNTH_PHOTONS (synthetic truth photons, default 100000), PHOTONS_FIT (default 64000), PHOTONS_FINAL (default 1000000), OUT, APP_COMMIT, WRITTEN.
 // Variants (plan 5.3), every one fitted on V1 only through fitV2Sync (raw photos, cavity interior, K frozen: free = C, Y, W):
 //   P0r  patch on, no deposit, no R: the comparator of plan 5.4
 //   G0   patch off (dark role cleared), no deposit, no R
@@ -17,12 +37,12 @@
 // exceeds twice its posterior sd AND the V1 median dE00 falls by at least 0.3 (the photon noise floor of plan 5.3);
 // otherwise G1. The chosen one is the "general model" of plan 5.4; P0r is always written beside it. If G1's deposit is
 // within twice its posterior sd of 0, say so in the report (the fit then does not need a deposit).
-// Run: npx vitest run -c sims/vitest.sims.config.ts sims/black_v_fit_predict.sim.ts --silent=false
+// Run: see post-V1/RUN-LOCAL.md
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import type { RGB } from '../src/lib/color';
+import { deltaE00, linToHex, type RGB } from '../src/lib/color';
 import { fitV2Sync } from '../src/lib/calibration/fitv2/run';
 import type { FitV2Result } from '../src/lib/calibration/fitv2/types';
 import { PLATE_LAYER, SIGMA } from '../src/lib/calibration/v3/observations';
@@ -38,14 +58,22 @@ import {
 } from '../src/lib/calibration/blackV/plan';
 import { windowKernel } from '../src/lib/calibration/blackV/predict';
 import type { ModelV2 } from '../src/lib/lightmodel/v2/types';
-import { PHOTON_SEEDS, predictUnique, shippedV2, summary } from './plateALib';
-import { predictWindows } from './blackVLib';
+import {
+  PHOTON_SEEDS,
+  predictUnique,
+  safeLab,
+  shippedV2,
+  summary,
+} from './plateALib';
+import { predictWindows, type RefRow, type WindowRow } from './blackVLib';
 
 const env = process.env;
-const PHOTONS_FIT = Number(env.PHOTONS_FIT ?? 4000);
-const PHOTONS_FINAL = Number(env.PHOTONS_FINAL ?? 400000);
-const VARIANTS = (env.VARIANTS ?? 'P0r,G0,G1,G2').split(',');
+const PHOTONS_FIT = Number(env.PHOTONS_FIT ?? 64000);
+const PHOTONS_FINAL = Number(env.PHOTONS_FINAL ?? 1000000);
+const NOISE_MAX = 0.1;
+const ALL_VARIANTS = ['P0r', 'G0', 'G1', 'G2'];
 const SELECT_MARGIN = 0.3;
+const STAGE_OFFSETS = [0, 1299709, 2750159];
 
 type Readings = Record<string, RGB>;
 
@@ -56,7 +84,7 @@ function synthReadings(plan: BlackVPlan, truth: ModelV2): Readings {
   const { map } = predictUnique(
     truth,
     ws.map(kern) as never,
-    PHOTONS_FINAL > 100000 ? 100000 : PHOTONS_FINAL,
+    Number(env.SYNTH_PHOTONS ?? 100000),
   );
   const val = (w: VWindow) =>
     map.get(JSON.stringify([kern(w).recipe, kern(w).geometry]))!.value;
@@ -147,16 +175,34 @@ const GENERAL: Record<
   G2: { deposit: 'shared', rLoop: true },
 };
 
-/** One variant: fit on V1 (C, Y, W optics free, K frozen; general terms as the variant says). */
-function fitVariant(obs: ObservationV2[], v: string): FitV2Result {
+/** The staged plain-kernel schedule whose final stage is `final` photons (variant C of E3, scaled). */
+const stagesFor = (final: number) =>
+  [
+    { photons: Math.round(final / 16), maxIter: 30 },
+    { photons: Math.round(final / 4), maxIter: 12 },
+    { photons: final, maxIter: 6 },
+  ].map((s, i) => ({ ...s, seedOffset: STAGE_OFFSETS[i] }));
+
+/** One variant, one fit seed: fit on V1 (C, Y, W optics free, K frozen; general terms as the variant says), plain kernel. */
+function fitVariant(
+  obs: ObservationV2[],
+  v: string,
+  seed: number,
+  photonsFit: number,
+): FitV2Result {
   const m0: ModelV2 = v === 'P0r' ? shippedV2() : { ...shippedV2(), dark: [] };
-  console.log(`fit ${v} at ${PHOTONS_FIT} photons`);
-  const r = fitV2Sync(m0, obs, {
+  console.log(`fit ${v} seed ${seed} staged to ${photonsFit} photons`);
+  const o = obs.map((x) => ({
+    ...x,
+    geometry: { ...x.geometry, seedTag: 1000 + seed } as typeof x.geometry,
+  }));
+  const r = fitV2Sync(m0, o, {
     blackModel: 'patch',
     free: [0, 2, 4],
     interior: 'cavity',
     raw: { F: true, T: true },
-    photons: PHOTONS_FIT,
+    staged: { stages: stagesFor(photonsFit), stageRejects: 2 },
+    hybrid: false,
     ...(GENERAL[v] ? { general: GENERAL[v] } : {}),
   });
   // the refit model keeps the cleared dark role of the no-patch variants
@@ -166,72 +212,268 @@ function fitVariant(obs: ObservationV2[], v: string): FitV2Result {
 const med = (r: FitV2Result) =>
   summary(r.residuals.filter((x) => x.id.includes(':')).map((x) => x.dE00));
 
-it('fit on V1, predict V2', () => {
-  const plan = planBlackV();
-  const rd = loadReadings(plan);
-  const obs = v1Observations(plan, rd);
-  if (!obs.length)
-    throw new Error('no V1 observations: check the MEASURED ids');
-  const fits: Record<string, FitV2Result> = {};
-  for (const v of VARIANTS) fits[v] = fitVariant(obs, v);
-  const sd = (v: string, k: string) => fits[v]?.posteriorSd?.[k];
-  const par = (v: string, k: string) => fits[v]?.params?.[k];
-  const g2Better =
-    fits.G2 !== undefined &&
-    fits.G1 !== undefined &&
-    (par('G2', 'rLoop') ?? 0) > 2 * (sd('G2', 'rLoop') ?? Infinity) &&
-    med(fits.G1).median - med(fits.G2).median >= SELECT_MARGIN;
-  const general = g2Better
-    ? 'G2'
-    : VARIANTS.includes('G1')
-      ? 'G1'
-      : (VARIANTS.find((x) => x !== 'P0r') ?? 'P0r');
-  const sh = (c: string) => execSync(c).toString().trim();
-  const dir = env.OUT ?? 'scratch_tmp';
-  mkdirSync(dir, { recursive: true });
-  // predictions for every V2 window per variant (V2 windows are only predicted here, never read from the photos)
-  const v2 = blackVWindows(plan).filter((w) => w.piece === 1);
-  const summ: Record<string, unknown> = {};
-  for (const v of VARIANTS) {
-    const f = fits[v];
+const PMODE = env.PMODE ?? 'fit';
+const shardName = (v: string, seed: number, p: number) =>
+  `fit-${v}-s${seed}-p${p}.json`;
+const sh = (c: string) => execSync(c).toString().trim();
+
+it.runIf(PMODE === 'fit')(
+  'fit on V1 (one variant, one seed), predict V2',
+  () => {
+    const v = env.VARIANT!;
+    const seed = Number(env.SEED);
+    if (!ALL_VARIANTS.includes(v) || ![0, 1].includes(seed))
+      throw new Error('VARIANT in P0r,G0,G1,G2 and SEED in 0,1 are required');
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    if (!obs.length)
+      throw new Error('no V1 observations: check the MEASURED ids');
+    const t0 = Date.now();
+    const f = fitVariant(obs, v, seed, PHOTONS_FIT);
+    const tFit = (Date.now() - t0) / 1000;
+    // predictions for every V2 window (V2 windows are only predicted here, never read from the photos)
+    const v2 = blackVWindows(plan).filter((w) => w.piece === 1);
     const { rows, refs } = predictWindows(f.model, plan, PHOTONS_FINAL, {
       windows: v2,
     });
-    const r = {
-      meta: {
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, shardName(v, seed, PHOTONS_FIT)),
+      JSON.stringify({
         variant: v,
-        selectedGeneral: general,
-        written: env.WRITTEN ?? new Date().toISOString().slice(0, 10),
-        statement:
-          'Fitted on the V1 windows only; written before any V2 window is measured.',
-        appCommit: env.APP_COMMIT ?? sh('git rev-parse HEAD'),
+        seed,
         photonsFit: PHOTONS_FIT,
         photonsFinal: PHOTONS_FINAL,
-        seeds: PHOTON_SEEDS,
-        layer: PLATE_LAYER,
-        synthetic: env.SYNTH === '1',
+        schedule: stagesFor(PHOTONS_FIT),
         deposit: f.model.deposit ?? 0,
         rLoop: f.model.rLoop ?? 0,
-        rLayer: 0,
         posteriorSd: f.posteriorSd,
         v1Median: med(f).median,
         v1P90: med(f).p90,
         converged: f.converged,
         warnings: f.warnings,
         filaments: f.model.filaments,
-      },
-      observations: rows,
-      references: refs,
-    };
-    writeFileSync(
-      join(dir, `predictions-${v}.json`),
-      JSON.stringify(r, null, 1),
+        appCommit: env.APP_COMMIT ?? sh('git rev-parse HEAD'),
+        seconds: { fit: tFit, total: (Date.now() - t0) / 1000 },
+        observations: rows,
+        references: refs,
+      }),
     );
-    summ[v] = {
-      deposit: r.meta.deposit,
-      rLoop: r.meta.rLoop,
-      v1Median: r.meta.v1Median,
+    console.log(
+      `SHARD ${v} s${seed} p${PHOTONS_FIT} fit ${tFit}s deposit ${f.model.deposit} rLoop ${f.model.rLoop} v1Median ${med(f).median}`,
+    );
+  },
+  21_600_000,
+);
+
+type Shard = ReturnType<typeof JSON.parse> & {
+  observations: WindowRow[];
+  references: RefRow[];
+};
+const meanArr = (a: number[][]) =>
+  a[0].map((_, c) => a.reduce((s, x) => s + x[c], 0) / a.length);
+
+/** Median per-window dE00 between the two seeds' predicted sample colours. */
+function seedSpread(a: Shard, b: Shard) {
+  const d = a.observations.map((r: WindowRow, i: number) =>
+    deltaE00(
+      safeLab(r.sample.lin as RGB),
+      safeLab(b.observations[i].sample.lin as RGB),
+    ),
+  );
+  return { ...summary(d), max: Math.max(...d), n: d.length };
+}
+
+it.runIf(PMODE === 'merge')(
+  'merge: noise rule, mean of the seeds, selection',
+  () => {
+    const dir = env.SHARDS!;
+    const out = env.OUT ?? dir;
+    mkdirSync(out, { recursive: true });
+    const shards: Shard[] = readdirSync(dir)
+      .filter((f) => /^fit-.*\.json$/.test(f))
+      .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+    const log: Record<string, unknown>[] = [];
+    const final: Record<
+      string,
+      {
+        a: Shard;
+        b: Shard;
+        spread: ReturnType<typeof seedSpread>;
+        pass: boolean;
+      }
+    > = {};
+    const rerun: string[] = [];
+    for (const v of ALL_VARIANTS) {
+      const levels = [
+        ...new Set(
+          shards
+            .filter((s) => s.variant === v)
+            .map((s) => s.photonsFit as number),
+        ),
+      ].sort((x, y) => x - y);
+      for (const p of levels) {
+        const a = shards.find(
+          (s) => s.variant === v && s.photonsFit === p && s.seed === 0,
+        );
+        const b = shards.find(
+          (s) => s.variant === v && s.photonsFit === p && s.seed === 1,
+        );
+        if (!a || !b) continue;
+        const sp = seedSpread(a, b);
+        const pass = sp.median <= NOISE_MAX;
+        log.push({
+          variant: v,
+          photonsFit: p,
+          medianDE00BetweenSeeds: sp.median,
+          p90: sp.p90,
+          max: sp.max,
+          windows: sp.n,
+          accepted: pass,
+        });
+        console.log(
+          `NOISE ${v} PHOTONS_FIT ${p}: median seed spread ${sp.median.toFixed(3)} dE00 (p90 ${sp.p90.toFixed(3)}, max ${sp.max.toFixed(3)}) ${pass ? 'ACCEPTED' : 'REJECTED'}`,
+        );
+        final[v] = { a, b, spread: sp, pass };
+      }
+      if (!final[v]) {
+        console.log(`MISSING ${v}: no level with both seeds`);
+        rerun.push(`${v} at PHOTONS_FIT=${PHOTONS_FIT}`);
+      } else if (!final[v].pass)
+        rerun.push(
+          `${v} at PHOTONS_FIT=${2 * (final[v].a.photonsFit as number)}`,
+        );
+    }
+    writeFileSync(join(out, 'noise-log.json'), JSON.stringify(log, null, 1));
+    if (rerun.length) {
+      console.log(
+        'RERUN (noise rule failed or shards missing): ' + rerun.join('; '),
+      );
+      for (const r of rerun)
+        console.log('NEXT ' + r.replace(' at PHOTONS_FIT=', ' '));
+      throw new Error(
+        'noise rule not met for every variant; rerun ' + rerun.join('; '),
+      );
+    }
+    // seed-mean quantities and the selection of the general model (V1 only)
+    const mean = (v: string, k: 'v1Median' | 'v1P90' | 'deposit' | 'rLoop') =>
+      (final[v].a[k] + final[v].b[k]) / 2;
+    const sdOf = (v: string, k: string) => {
+      const x = [final[v].a, final[v].b]
+        .map((s) => s.posteriorSd?.[k])
+        .filter((q) => q !== undefined) as number[];
+      return x.length ? x.reduce((s, q) => s + q, 0) / x.length : undefined;
     };
-  }
-  console.log(JSON.stringify({ general, summ }));
-}, 21_600_000);
+    const g2Better =
+      mean('G2', 'rLoop') > 2 * (sdOf('G2', 'rLoop') ?? Infinity) &&
+      mean('G1', 'v1Median') - mean('G2', 'v1Median') >= SELECT_MARGIN;
+    const general = g2Better ? 'G2' : 'G1';
+    console.log(
+      `SELECT general ${general} (seed-mean V1 median G1 ${mean('G1', 'v1Median').toFixed(3)}, G2 ${mean('G2', 'v1Median').toFixed(3)}; G2 rLoop ${mean('G2', 'rLoop').toFixed(4)} sd ${sdOf('G2', 'rLoop')})`,
+    );
+    for (const v of ALL_VARIANTS) {
+      const { a, b, spread } = final[v];
+      const rows = a.observations.map((ra: WindowRow, i: number) => {
+        const rb = b.observations[i];
+        const lin = meanArr([ra.sample.lin, rb.sample.lin]);
+        const refK = meanArr([ra.refK, rb.refK]);
+        const refW = meanArr([ra.refW, rb.refW]);
+        const sd = [0, 1, 2].map(
+          (c) => Math.sqrt(ra.sample.sd[c] ** 2 + rb.sample.sd[c] ** 2) / 2,
+        );
+        return {
+          ...ra,
+          sample: {
+            lin: lin.map((x) => +x.toFixed(5)),
+            sd: sd.map((x) => +x.toExponential(2)),
+            lab: safeLab(lin as RGB).map((x) => +x.toFixed(2)),
+            hex: linToHex(lin),
+          },
+          refK: refK.map((x) => +x.toFixed(5)),
+          refW: refW.map((x) => +x.toFixed(5)),
+          qPred: [0, 1, 2].map(
+            (c) => +((lin[c] - refK[c]) / (refW[c] - refK[c])).toFixed(4),
+          ),
+          noiseFloorDE00: +(
+            (ra.noiseFloorDE00 + rb.noiseFloorDE00) /
+            2
+          ).toFixed(3),
+          seedSpreadDE00: +deltaE00(
+            safeLab(ra.sample.lin as RGB),
+            safeLab(rb.sample.lin as RGB),
+          ).toFixed(3),
+        };
+      });
+      const refs = a.references.map((ra: RefRow, i: number) => {
+        const lin = meanArr([ra.lin, b.references[i].lin]);
+        return {
+          ...ra,
+          lin: lin.map((x) => +x.toFixed(5)),
+          hex: linToHex(lin),
+        };
+      });
+      writeFileSync(
+        join(out, `predictions-${v}.json`),
+        JSON.stringify(
+          {
+            meta: {
+              variant: v,
+              selectedGeneral: general,
+              written: env.WRITTEN ?? new Date().toISOString().slice(0, 10),
+              statement:
+                "Fitted on the V1 windows only (two fit seeds, mean of the two seeds' predictions in linear values); written before any V2 window is measured.",
+              appCommit: a.appCommit,
+              fitSchedule:
+                'staged plain kernel (hybrid: false), final stage PHOTONS_FIT',
+              photonsFit: a.photonsFit,
+              photonsFinal: a.photonsFinal,
+              stages: a.schedule,
+              seeds: PHOTON_SEEDS,
+              fitSeeds: [0, 1],
+              layer: PLATE_LAYER,
+              synthetic: env.SYNTH === '1',
+              deposit: mean(v, 'deposit'),
+              rLoop: mean(v, 'rLoop'),
+              rLayer: 0,
+              posteriorSd: { seed0: a.posteriorSd, seed1: b.posteriorSd },
+              v1Median: mean(v, 'v1Median'),
+              v1P90: mean(v, 'v1P90'),
+              perSeed: [a, b].map((s) => ({
+                seed: s.seed,
+                deposit: s.deposit,
+                rLoop: s.rLoop,
+                v1Median: s.v1Median,
+                v1P90: s.v1P90,
+                converged: s.converged,
+                warnings: s.warnings,
+                seconds: s.seconds,
+              })),
+              seedSpreadDE00: {
+                median: spread.median,
+                p90: spread.p90,
+                max: spread.max,
+                rule: `median <= ${NOISE_MAX}`,
+                accepted: true,
+              },
+              noiseLog: log.filter((l) => l.variant === v),
+              filaments: a.filaments,
+            },
+            observations: rows,
+            references: refs,
+          },
+          null,
+          1,
+        ),
+      );
+    }
+    console.log(
+      JSON.stringify({
+        general,
+        deposit: mean('G1', 'deposit'),
+        rLoopG2: mean('G2', 'rLoop'),
+      }),
+    );
+  },
+  600_000,
+);
