@@ -164,7 +164,44 @@ function isZCore(b: Backing | ZCore): b is ZCore {
   return 'zSplit' in b;
 }
 
+/**
+ * The prepared run: the flat input of the photon loop (header, then the arrays, as wasm/kernel.rs reads them) and
+ * the function that turns its tallies into the result. Shared by the WebAssembly and the WebGPU kernels.
+ */
+export interface PreparedKernel {
+  /** input in doubles (see wasm/kernel.rs) */
+  input: Float64Array;
+  nm: number;
+  /** tallies (scalars at 0..13, then tMut, tAlb, tG, cvU, cvA, cvB at 16...) to the result */
+  finish(t: Float64Array): KernelOutput;
+}
+
+/** Test and benchmark hook: called with the input of every `runKernel` (to record the kernel calls of a prediction). */
+export const kernelRecorder: { sink?: (inp: KernelInput) => void } = {};
+
 export function runKernel(inp: KernelInput): KernelOutput {
+  kernelRecorder.sink?.(inp);
+  return runPrepared(prepareKernel(inp));
+}
+
+/** Runs a prepared input on the WebAssembly kernel. */
+export function runPrepared(prep: PreparedKernel): KernelOutput {
+  const w = load();
+  const input = w.arena(prep.input.length);
+  // views are taken after each call into the module: its memory may have grown
+  new Float64Array(w.memory.buffer, input, prep.input.length).set(prep.input);
+  const output = w.run();
+  return prep.finish(
+    new Float64Array(w.memory.buffer, output, tallyLength(prep.nm)),
+  );
+}
+
+/** Number of doubles of the tallies of a run with `nm` materials. */
+export function tallyLength(nm: number): number {
+  return 16 + 3 * nm + 3 * (2 * nm + 1);
+}
+
+export function prepareKernel(inp: KernelInput): PreparedKernel {
   const geo = inp.geometry;
   const mats = inp.materials;
   const stack = inp.stack;
@@ -363,59 +400,57 @@ export function runKernel(inp: KernelInput): KernelOutput {
     put(tp.R, tp.n * tp.n);
   }
 
-  const w = load();
-  const input = w.arena(len);
-  // views are taken after each call into the module: its memory may have grown
-  const mem = new Float64Array(w.memory.buffer, input, len);
+  const mem = new Float64Array(len);
   mem.set(header);
   for (const [at, a] of parts) mem.set(a, at);
-  const output = w.run();
-  const t = new Float64Array(w.memory.buffer, output, 16 + 3 * nm + 3 * nb);
-  const [
-    tot,
-    norm,
-    sWW,
-    sWG,
-    sGG,
-    steps,
-    lrS,
-    lrS2,
-    nEnt,
-    tRi,
-    tRb,
-    tLam,
-    tRl,
-    tRp,
-  ] = t;
-  const slice = (at: number, n: number) => t.slice(at, at + n);
-  const tMut = slice(16, nm);
-  const tAlb = slice(16 + nm, nm);
-  const tG = slice(16 + 2 * nm, nm);
-  const cvU = slice(16 + 3 * nm, nb);
-  const cvA = slice(16 + 3 * nm + nb, nb);
-  const cvB = slice(16 + 3 * nm + 2 * nb, nb);
+  const finish = (t: Float64Array): KernelOutput => {
+    const [
+      tot,
+      norm,
+      sWW,
+      sWG,
+      sGG,
+      steps,
+      lrS,
+      lrS2,
+      nEnt,
+      tRi,
+      tRb,
+      tLam,
+      tRl,
+      tRp,
+    ] = t;
+    const slice = (at: number, n: number) => t.slice(at, at + n);
+    const tMut = slice(16, nm);
+    const tAlb = slice(16 + nm, nm);
+    const tG = slice(16 + 2 * nm, nm);
+    const cvU = slice(16 + 3 * nm, nb);
+    const cvA = slice(16 + 3 * nm + nb, nb);
+    const cvB = slice(16 + 3 * nm + 2 * nb, nb);
 
-  const nrm = Math.max(norm, 1e-12);
-  const value = tot / nrm;
-  // delta-method variance of a ratio of sums: sum (w_i - value wgt_i)^2 / norm^2
-  const variance = Math.max(
-    (sWW - 2 * value * sWG + value * value * sGG) / (nrm * nrm),
-    0,
-  );
-  const out: KernelOutput = { value, variance, steps };
-  if (anc) out.ess = lrS2 > 0 ? (lrS * lrS) / (nEnt * lrS2) : 1;
-  if (wantAny) {
-    // t - b u for control-variate slot q
-    const corr = (t: number, q: number) =>
-      cv && cvB[q] > 0 ? t - (cvA[q] / cvB[q]) * cvU[q] : t;
-    if (wantMut) out.dMut = tMut.map((v, m) => corr(v, m) / nrm);
-    if (wantAlb) out.dAlb = tAlb.map((v) => v / nrm);
-    if (wantG) out.dG = tG.map((v, m) => corr(v, nm + m) / nrm);
-    if (wantRi) out.dRi = corr(tRi, 2 * nm) / nrm;
-    if (wantRb) out.dRback = tRb / nrm;
-    if (wantLam) out.dLambert = tLam / nrm;
-    if (wantRl) out.dRLayer = tRl / nrm;
-    if (wantRp) out.dRLoop = tRp / nrm;
-  }
-  return out;
+    const nrm = Math.max(norm, 1e-12);
+    const value = tot / nrm;
+    // delta-method variance of a ratio of sums: sum (w_i - value wgt_i)^2 / norm^2
+    const variance = Math.max(
+      (sWW - 2 * value * sWG + value * value * sGG) / (nrm * nrm),
+      0,
+    );
+    const out: KernelOutput = { value, variance, steps };
+    if (anc) out.ess = lrS2 > 0 ? (lrS * lrS) / (nEnt * lrS2) : 1;
+    if (wantAny) {
+      // t - b u for control-variate slot q
+      const corr = (t: number, q: number) =>
+        cv && cvB[q] > 0 ? t - (cvA[q] / cvB[q]) * cvU[q] : t;
+      if (wantMut) out.dMut = tMut.map((v, m) => corr(v, m) / nrm);
+      if (wantAlb) out.dAlb = tAlb.map((v) => v / nrm);
+      if (wantG) out.dG = tG.map((v, m) => corr(v, nm + m) / nrm);
+      if (wantRi) out.dRi = corr(tRi, 2 * nm) / nrm;
+      if (wantRb) out.dRback = tRb / nrm;
+      if (wantLam) out.dLambert = tLam / nrm;
+      if (wantRl) out.dRLayer = tRl / nrm;
+      if (wantRp) out.dRLoop = tRp / nrm;
+    }
+    return out;
+  };
+  return { input: mem, nm, finish };
 }

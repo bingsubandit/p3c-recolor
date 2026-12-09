@@ -36,6 +36,7 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "@webgpu/types": "^0.1.74",
     "jpeg-js": "^0.4.4",
     "jsdom": "^31.0.1",
     "pngjs": "^7.0.0",
@@ -43,6 +44,7 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "webgpu": "^0.6.2"
   }
 }
