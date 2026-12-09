@@ -194,6 +194,12 @@ fn gap_face(li: u32, x: f32, z: f32, ux: f32, uz: f32, void_side: bool, tmax: f3
   return GapHit(false, 0.0, false);
 }
 
+// Slack for the tie between a tread (a layer plane of the staircase) and a flight that ends at that same plane: both
+// are (plane - z) / uz, which a compiler that contracts multiply-adds or approximates the division (Metal) rounds
+// differently at the two places. A tread within a few ulps of z beyond the flight end counts as reached, as it does on
+// the CPU where the two values are bit-identical.
+fn tie(z: f32, pl: f32, uz: f32) -> f32 { return 4.8e-7 * max(abs(z), abs(pl)) / abs(uz); }
+
 struct FC { t: f32, riser: bool }
 
 fn first_change(x: f32, z: f32, ux: f32, uz: f32, inside: bool, tmax: f32, p: f32, w: f32) -> FC {
@@ -227,7 +233,7 @@ fn first_change(x: f32, z: f32, ux: f32, uz: f32, inside: bool, tmax: f32, p: f3
       }
       if (uz > 0.0 && cx + ux * t_lay < (j + 1.0) * w) {
         let tt = max(((j + 1.0) * p - z) / uz, 0.0);
-        if (tt > tmax) { return FC(BIG, false); }
+        if (tt > tmax + tie(z, (j + 1.0) * p, uz)) { return FC(BIG, false); }
         return FC(tt, false);
       }
     } else {
@@ -239,7 +245,7 @@ fn first_change(x: f32, z: f32, ux: f32, uz: f32, inside: bool, tmax: f32, p: f3
       }
       if (uz < 0.0 && cx + ux * t_lay >= (j - 1.0) * w) {
         let tt = max((j * p - z) / uz, 0.0);
-        if (tt > tmax) { return FC(BIG, false); }
+        if (tt > tmax + tie(z, j * p, uz)) { return FC(BIG, false); }
         return FC(tt, false);
       }
     }
