@@ -84,7 +84,7 @@ var<private> eps: f32;
 
 // nudge off a boundary: the header's eps, but at least a few units in the last place of the largest coordinate (a photon
 // that has travelled far along a staircase would otherwise sit on the boundary, f32 not resolving the step)
-fn ep(a: f32, b: f32) -> f32 { return max(eps, 6e-7 * max(abs(a), abs(b))); }
+fn ep(a: f32, b: f32) -> f32 { return max(eps, 5e-6 * max(abs(a), abs(b))); }
 
 fn rotl(x: u32, k: u32) -> u32 { return (x << k) | (x >> (32u - k)); }
 

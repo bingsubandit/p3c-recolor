@@ -30,7 +30,14 @@ interface Offsets {
     scale: number;
     loops: number;
   }[];
-  tail: { n: number; mu: number; w: number; edge: number; cq: number; r: number }[];
+  tail: {
+    n: number;
+    mu: number;
+    w: number;
+    edge: number;
+    cq: number;
+    r: number;
+  }[];
   total: number;
 }
 
@@ -112,13 +119,20 @@ export function gpuInput(input: Float64Array): {
   f[11] = Number.isFinite(zlo) ? input[11] : 0;
   f[30] = Number.isFinite(zlo) ? 1 : 0;
   // largest coordinate any photon can reach, to size the nudge above one unit in the last place of f32
-  let ext = Math.max(1, input[4], input[17], Math.abs(input[8]), Math.abs(input[9]));
+  let ext = Math.max(
+    1,
+    input[4],
+    input[17],
+    Math.abs(input[8]),
+    Math.abs(input[9]),
+  );
   for (const l of o.lay) {
     for (let k = 0; k < l.n; k++) ext = Math.max(ext, input[l.end + k]);
   }
-  if (Number.isFinite(zlo)) ext = Math.max(ext, Math.abs(input[10]), Math.abs(input[11]));
+  if (Number.isFinite(zlo))
+    ext = Math.max(ext, Math.abs(input[10]), Math.abs(input[11]));
   if (Number.isFinite(split)) ext = Math.max(ext, Math.abs(split));
-  f[31] = 2 ** -20 * 2 ** Math.ceil(Math.log2(ext));
+  f[31] = 2 ** -17 * 2 ** Math.ceil(Math.log2(ext));
   const meta = new Uint32Array(44);
   const gapSpan = o.lay.map((l) => {
     let a = Infinity;
@@ -248,14 +262,30 @@ export async function createGpuKernel(
       Math.min(65536, Math.max(1024, Math.ceil(g.photons / 32 / 64) * 64));
     const mk = (size: number, usage: number) =>
       device.createBuffer({ size: Math.max(16, size), usage });
-    const inpBuf = mk(g.f32.byteLength, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-    const metaBuf = mk(g.meta.byteLength, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-    const accBuf = mk(threads * stride * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
+    const inpBuf = mk(
+      g.f32.byteLength,
+      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    );
+    const metaBuf = mk(
+      g.meta.byteLength,
+      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    );
+    const accBuf = mk(
+      threads * stride * 4,
+      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    );
     const ctlBuf = mk(16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
-    const readBuf = mk(threads * stride * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+    const readBuf = mk(
+      threads * stride * 4,
+      GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    );
     device.queue.writeBuffer(inpBuf, 0, g.f32);
     device.queue.writeBuffer(metaBuf, 0, g.meta);
-    device.queue.writeBuffer(ctlBuf, 0, new Uint32Array([g.photons, threads, g.seed >>> 0, 0]));
+    device.queue.writeBuffer(
+      ctlBuf,
+      0,
+      new Uint32Array([g.photons, threads, g.seed >>> 0, 0]),
+    );
     const bind = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [inpBuf, metaBuf, accBuf, ctlBuf].map((buffer, binding) => ({

@@ -20,14 +20,20 @@ import { nodeGpu } from '../src/lib/lightmodel/v2/gpu/gpuNode';
 import { predictObs } from '../src/lib/lightmodel/v2/predict';
 import type { KernelInput } from '../src/lib/lightmodel/v2/types';
 import { equivConfigs } from '../tests/helpers/gpuEquiv';
-import { priorModel, simulateObs, drawTruth, anchorWhite } from '../tests/helpers/simObsV3';
+import {
+  priorModel,
+  simulateObs,
+  drawTruth,
+  anchorWhite,
+} from '../tests/helpers/simObsV3';
 
 const MODE = process.env.BENCH_MODE ?? 'throughput';
 const REPS = Number(process.env.REPS ?? 3);
 const NATIVE = process.env.NATIVE ?? '';
 
 const now = () => performance.now();
-const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+const median = (a: number[]) =>
+  [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 /** Writes the inputs in the format of wasm/native/main.rs and returns [best ns per run] from the native binary. */
 function nativeTimes(inputs: Float64Array[], reps: number): number[] {
@@ -42,7 +48,10 @@ function nativeTimes(inputs: Float64Array[], reps: number): number[] {
   };
   parts.push(u64(inputs.length));
   for (const a of inputs) {
-    parts.push(u64(a.length), Buffer.from(a.buffer, a.byteOffset, a.byteLength));
+    parts.push(
+      u64(a.length),
+      Buffer.from(a.buffer, a.byteOffset, a.byteLength),
+    );
   }
   writeFileSync(file, Buffer.concat(parts));
   const r = spawnSync(NATIVE, [file, String(reps)], { encoding: 'utf8' });
@@ -67,7 +76,9 @@ it('gpu bench', async () => {
   if (MODE === 'throughput' || MODE === 'sweep') {
     const gpuN = Number(process.env.GPU_PHOTONS ?? 1_000_000);
     const cpuN = Number(process.env.CPU_PHOTONS ?? 200_000);
-    const only = process.env.ONLY ? new RegExp(process.env.ONLY) : /^(F:wall solo|F:roofF solo|F:skinK mix|F:skinW solo|T:top mix|T:wedgeW solo|F:wall mix \+planes \+anchor|F:skinK solo \+tail)$/;
+    const only = process.env.ONLY
+      ? new RegExp(process.env.ONLY)
+      : /^(F:wall solo|F:roofF solo|F:skinK mix|F:skinW solo|T:top mix|T:wedgeW solo|F:wall mix \+planes \+anchor|F:skinK solo \+tail)$/;
     const cfgs = equivConfigs(gpuN, 3, only);
     if (MODE === 'sweep') {
       for (const c of cfgs.slice(0, 3)) {
@@ -81,13 +92,17 @@ it('gpu bench', async () => {
             await gpu.tallies(input, threads);
             ts.push(now() - t0);
           }
-          log(`${c.name.padEnd(28)} ${String(per).padStart(4)} photons/thread (${threads} threads): ${median(ts).toFixed(1)} ms = ${(gpuN / median(ts) / 1000).toFixed(2)} M photons/s`);
+          log(
+            `${c.name.padEnd(28)} ${String(per).padStart(4)} photons/thread (${threads} threads): ${median(ts).toFixed(1)} ms = ${(gpuN / median(ts) / 1000).toFixed(2)} M photons/s`,
+          );
         }
       }
       gpu.destroy();
       return;
     }
-    log(`${'config'.padEnd(28)} ${'GPU'.padStart(9)} ${'native'.padStart(9)} ${'WASM'.padStart(9)}   M photons/s (GPU ${gpuN}, CPU ${cpuN} photons)`);
+    log(
+      `${'config'.padEnd(28)} ${'GPU'.padStart(9)} ${'native'.padStart(9)} ${'WASM'.padStart(9)}   M photons/s (GPU ${gpuN}, CPU ${cpuN} photons)`,
+    );
     for (const c of cfgs) {
       const gIn = prepareKernel({ ...c.input, seed: 5 }).input;
       await gpu.tallies(gIn); // warm-up: pipeline compile
@@ -110,7 +125,9 @@ it('gpu bench', async () => {
       const nt = nativeTimes([prepareKernel(cIn).input], REPS)[0];
       const nps = cpuN / nt / 1000;
       rows.push({ config: c.name, gpuMps: gps, nativeMps: nps, wasmMps: wps });
-      log(`${c.name.padEnd(28)} ${gps.toFixed(2).padStart(9)} ${nps.toFixed(3).padStart(9)} ${wps.toFixed(3).padStart(9)}`);
+      log(
+        `${c.name.padEnd(28)} ${gps.toFixed(2).padStart(9)} ${nps.toFixed(3).padStart(9)} ${wps.toFixed(3).padStart(9)}`,
+      );
     }
   }
   if (MODE === 'v1') {
@@ -129,9 +146,17 @@ it('gpu bench', async () => {
     });
     const recorded: KernelInput[] = [];
     kernelRecorder.sink = (i) => recorded.push({ ...i, photons: P });
-    items.forEach((o, i) => predictObs(prior, o.recipe, o.geometry, { photons: 20, seed: 100 + i, grad }));
+    items.forEach((o, i) =>
+      predictObs(prior, o.recipe, o.geometry, {
+        photons: 20,
+        seed: 100 + i,
+        grad,
+      }),
+    );
     kernelRecorder.sink = undefined;
-    log(`one cost evaluation = ${items.length} predictions = ${recorded.length} kernel runs of ${P} photons (gradients ${grad ? 'on' : 'off'}), ${(recorded.length * P / 1e6).toFixed(1)} M photons`);
+    log(
+      `one cost evaluation = ${items.length} predictions = ${recorded.length} kernel runs of ${P} photons (gradients ${grad ? 'on' : 'off'}), ${((recorded.length * P) / 1e6).toFixed(1)} M photons`,
+    );
     // GPU: every run, one after the other
     const inputs = recorded.map((r) => prepareKernel(r).input);
     await gpu.tallies(inputs[0]);
@@ -151,12 +176,25 @@ it('gpu bench', async () => {
     for (const r of subIn) runKernel(r);
     const wasm = (now() - w0) * stride;
     const nat = nativeTimes(sub, 1).reduce((a, b) => a + b, 0) * stride;
-    log(`GPU sequential ${(gSeq / 1000).toFixed(2)} s${Number.isNaN(gPipe) ? '' : `, GPU pipelined ${(gPipe / 1000).toFixed(2)} s`}; native Rust (1 thread) ${(nat / 1000).toFixed(2)} s; WASM (1 thread) ${(wasm / 1000).toFixed(2)} s${stride > 1 ? ` (every ${stride}th run timed, scaled)` : ''}`);
-    rows.push({ P, runs: recorded.length, gpuSeqS: gSeq / 1000, gpuPipeS: gPipe / 1000, nativeS: nat / 1000, wasmS: wasm / 1000, stride });
+    log(
+      `GPU sequential ${(gSeq / 1000).toFixed(2)} s${Number.isNaN(gPipe) ? '' : `, GPU pipelined ${(gPipe / 1000).toFixed(2)} s`}; native Rust (1 thread) ${(nat / 1000).toFixed(2)} s; WASM (1 thread) ${(wasm / 1000).toFixed(2)} s${stride > 1 ? ` (every ${stride}th run timed, scaled)` : ''}`,
+    );
+    rows.push({
+      P,
+      runs: recorded.length,
+      gpuSeqS: gSeq / 1000,
+      gpuPipeS: gPipe / 1000,
+      nativeS: nat / 1000,
+      wasmS: wasm / 1000,
+      stride,
+    });
   }
   if (process.env.SIM_OUT) {
     mkdirSync(process.env.SIM_OUT, { recursive: true });
-    writeFileSync(join(process.env.SIM_OUT, `bench_${MODE}.json`), JSON.stringify(rows, null, 1));
+    writeFileSync(
+      join(process.env.SIM_OUT, `bench_${MODE}.json`),
+      JSON.stringify(rows, null, 1),
+    );
   }
   gpu.destroy();
 }, 7_200_000);
