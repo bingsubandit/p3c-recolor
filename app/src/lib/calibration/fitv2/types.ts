@@ -64,6 +64,11 @@ export interface FitV2Options {
    * top of the start of `startModel` / the prior centre. Keys not in the layout are ignored. Unset: unchanged.
    */
   startParams?: Record<string, number>;
+  /**
+   * Profile likelihood (diagnostics): natural value by parameter key held fixed during the fit (the start vector is set
+   * to it and its bounds collapse, so the active set freezes it). Keys not in the layout are ignored. Unset: unchanged.
+   */
+  fixParams?: Record<string, number>;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;

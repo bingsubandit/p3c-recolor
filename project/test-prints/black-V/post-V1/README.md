@@ -57,10 +57,12 @@ Written and committed before any diagnostic value is computed. They diagnose onl
 **Lead decisions.** D4 (bootstrap) is deferred: it runs only if D1's result is unsupported or borderline. D3 runs the core profiles only (G1 deposit, G2 deposit, G2 rLoop); the optics-parameter profiles are deferred.
 
 **Inputs.**
+
 - Fit residual = Lab difference / sigma (1.2 for faces, 1.5 for tiles), n = 144 rows plus prior rows; chi2 = 2 x cost (`app/sims/black_v_fit_predict.sim.ts`, `v3/observations.ts`, `lm.ts`).
 - Per-frame readings in `data/measurements/black_v/V1_records.json` and `V1_{F,T}_APC_*.json`. F frames: 0046 (primary), 0045, 0037, 0036. T frames: 0043 (primary), 0044, 0035.
 
 **D1, lack of fit against replicate noise.**
+
 - Evaluate the selected optimum at 1M photons and apply the fit's residual function to each frame's readings.
 - Per view and Lab component, fit REML r_wfc = mu_w + beta_f + e with Var e = sigma^2(frame, backing); Grubbs' estimators as a cross-check.
 - Sigma_hat = primary sigma^2 + frame-offset variance (method of moments on beta_hat) + MC row variance.
@@ -70,6 +72,7 @@ Written and committed before any diagnostic value is computed. They diagnose onl
 **D2, Gauss-Newton regression** of the scaled residuals (with prior rows) on [J, Z]: cluster-robust Wald test clustered by window (G = 48), F(q, 47), Holm at FWER 0.05. Seven blocks: depth index, backing K/W, depth x backing, unit (9 columns), K10W90 x depth, log PI, view F vs T.
 
 **D3, profile likelihood** (core profiles only).
+
 - Grid: the optimum +-1, 2, 3 posterior sd plus 9 points evenly over the bounds.
 - Each point refitted from the optimum and from the nearest multistart endpoint, then a neighbour pass, keeping the lowest cost. A new opt-in `fixParams` in `FitV2Options` fixes a parameter (unit-tested: fixing at the optimum leaves the cost unchanged).
 - Re-evaluate at 1M photons with common seeds 0 and 1.
@@ -77,3 +80,11 @@ Written and committed before any diagnostic value is computed. They diagnose onl
 - Classes: identified / one-sided / flat / multimodal.
 
 **Build.** `app/sims/black_v_diag.sim.ts` (modes resid, profile, reeval); Python in `data/measurements/scripts/black_v/diag/` with tests on synthetic inputs. Job count stays under about 200.
+
+**Implementation notes (written with the code, before any real diagnostic value was computed; synthetic and smoke checks only).**
+
+- V1 has 4 units (C, Y, W, K10W90), so the D2 unit block has 4 columns, not 9; the other blocks are as registered (1 column each). Clusters: 48 windows (24 faces, 24 tiles); the 3 Lab rows of a window are one cluster. The prior rows and the anchor row enter J and the projection but carry no Z and no cluster.
+- D1 `p_eff` = sum over the 144 data rows of the hat diagonal of the full Jacobian (prior rows included); df = 144 - p_eff. nu_hat: Satterthwaite per row (REML df of its primary variance, F-1 for the frame offset), then matched to the mean of the plug-in statistic, nu_hat = 2m/(m-1), m = mean of nu_i/(nu_i-2) (the sum-of-independent-estimates form of Satterthwaite made the reference too tight on a synthetic null: 37 % false positives; this form gives about 9 %, `diag/test_diag.py`). Any nu_i <= 2 or nu_hat <= 4: unsupported. REML variances per (frame, backing) can hit zero with 12 windows per group; that gives nu_hat about 0 and "unsupported", as registered.
+- D3 phi_hat = r'r / (n - p_eff) of the data rows (the squared Birge ratio of D1). Delta sd: 2 sqrt(sd_point^2 + sd_opt^2) per seed (conservative, the common seeds correlate the two costs), the two seeds treated as independent. Interval ends are linear interpolations of Delta between grid points.
+- Jobs (sim.yml, `app/sims/black_v_diag.sim.ts`): resid x2 (G1, G2), reeval of the optimum x2, profile pass 1 and pass 2 one job per grid point (at most 15 points per parameter, 45 in all, each pass), reruns at 2x photons only for unclear points: under 120 jobs. The optimum itself is a grid point.
+- Analysis: `python3 data/measurements/scripts/black_v/diag/run_diag.py` (numpy, scipy), tests `python3 -m pytest data/measurements/scripts/black_v/diag/test_diag.py`.

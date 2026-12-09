@@ -35,6 +35,7 @@ import {
   priorTerm,
   startVector,
   applyStartParams,
+  unconstrained,
   upperBounds,
   type Layout,
 } from './params';
@@ -516,6 +517,16 @@ function* fitGenOnce(
     ? startVector(buildLayout(opts.startModel, obs, { ...opts, blackModel }))
     : startVector(layout);
   if (opts.startParams) applyStartParams(layout, x0, opts.startParams);
+  // fixParams (profile likelihood): a fixed parameter starts at its value and has lo = hi, so the active set freezes it
+  const boxLo = lowerBounds(layout);
+  const boxHi = upperBounds(layout);
+  if (opts.fixParams)
+    layout.defs.forEach((d, j) => {
+      const v = opts.fixParams![d.key];
+      if (v === undefined || !Number.isFinite(v)) return;
+      x0[j] = unconstrained(d, v);
+      boxLo[j] = boxHi[j] = x0[j];
+    });
   const report = (p: Partial<FitProgress> & Pick<FitProgress, 'stage'>) =>
     opts.onProgress?.({
       iter: 0,
@@ -531,8 +542,8 @@ function* fitGenOnce(
       : undefined;
   const lmOpts = {
     stop: () => deadline !== undefined && Date.now() > deadline,
-    lo: lowerBounds(layout),
-    hi: upperBounds(layout),
+    lo: boxLo,
+    hi: boxHi,
     onTrial: (t: { iter: number; cost: number; lambda: number }) =>
       report({
         stage: 'fit',

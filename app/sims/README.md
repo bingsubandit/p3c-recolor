@@ -48,3 +48,7 @@ gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatch
 ```
 
 Score the downloaded artifacts with `node sims/joint_fit_accept.mjs DIR [FAMILY]`. `joint_oracle.sim.ts` evaluates the joint model at the truth (the scene must be consistent with the model: dE00 at the noise level, weights near 1.7) and `joint_ideal.sim.ts` fits raw windows without a renderer.
+
+## Print V model-misfit diagnostics (`black_v_diag.sim.ts`)
+
+D1, D2, D3 of `project/test-prints/black-V/post-V1/README.md`; modes resid, grid, profile (PASS=1|2), reeval; header of the script has the inputs. They need `selected-<v>.json` and the `start-<v>-*.json` endpoints of the multi-start search (`input_runs`). Analysis in `data/measurements/scripts/black_v/diag/` (`run_diag.py`).
