@@ -32,6 +32,18 @@ on:
         description: Optional shell command run in app/ in one more job after every variant job has finished (SHARDS = a directory holding every variant's output files and those of the runs in merge_runs; SIM_OUT is uploaded as <label>-merge)
         required: false
         default: ""
+      input_runs:
+        description: Space-separated run ids whose artifacts are downloaded into every variant job (SIM_IN = a directory holding all their files, flat; earlier stages of a multi-stage search)
+        required: false
+        default: ""
+      input_pattern:
+        description: Artifact name pattern for input_runs (gh run download --pattern)
+        required: false
+        default: "*"
+      merge_timeout:
+        description: Minutes for the merge job (max 360)
+        required: false
+        default: "120"
       merge_runs:
         description: Space-separated run ids whose artifacts (same label prefix) are added to the merge job's SHARDS (earlier rounds)
         required: false
@@ -47,6 +59,9 @@ jobs:
       fail-fast: false
       matrix:
         variant: ${{ fromJSON(inputs.variants) }}
+    permissions:
+      contents: read
+      actions: read
     defaults:
       run:
         working-directory: app
@@ -58,6 +73,19 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - name: Download the artifacts of input_runs into SIM_IN
+        if: inputs.input_runs != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.input_runs }}
+          PATTERN: ${{ inputs.input_pattern }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/in-dl" "$RUNNER_TEMP/sim-in"
+          for r in $RUNS; do
+            gh run download "$r" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir "$RUNNER_TEMP/in-dl/$r"
+          done
+          find "$RUNNER_TEMP/in-dl" -type f ! -name console.log -exec cp -n {} "$RUNNER_TEMP/sim-in/" \;
+          ls "$RUNNER_TEMP/sim-in"
       - if: inputs.python != ''
         uses: actions/setup-python@v5
         with:
@@ -70,7 +98,8 @@ jobs:
           SIM_COMMAND: ${{ inputs.command }}
         run: |
           export SIM_OUT="$RUNNER_TEMP/sim-out"
-          mkdir -p "$SIM_OUT"
+          mkdir -p "$SIM_OUT" "$RUNNER_TEMP/sim-in"
+          export SIM_IN="$RUNNER_TEMP/sim-in"
           for kv in $SIM_VARIANT; do export "$kv"; done
           echo "cores: $(nproc)"
           bash -c "$SIM_COMMAND" 2>&1 | tee "$SIM_OUT/console.log"
@@ -91,7 +120,7 @@ jobs:
     if: always() && inputs.merge != ''
     needs: run
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ fromJSON(inputs.merge_timeout) }}
     permissions:
       contents: read
       actions: read

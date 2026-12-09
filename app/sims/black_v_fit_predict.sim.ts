@@ -32,6 +32,20 @@
 // terms; the merge flags (never changes the selection) cost(G1) <= cost(G0) + tol, cost(G2) <= cost(G1) + tol per seed (tol =
 // the larger of 1 and the cost difference between the two seeds of either variant compared) and every fit stopReason
 // converged. PMODE=check scores SYNTH shards (nesting, seed agreement, recovery within the reported sd).
+// AMENDMENT of 2026-12-09b (numerics only; made and committed before any rerun; models, free parameters and their bounds, priors,
+// the registered starts, the selection rule (G2 over G1 only if rLoop > 2 sd and the V1 median improves by >= 0.3), the noise
+// rule (median seed spread <= 0.1 dE00, doubling PHOTONS_FIT, six rounds) and the scoring are unchanged). Why: run 48266306605
+// (fixed LM) converged every fit, but into different local optima (G1 costs 328.59 / 406.69 / 420.71 / 412.51, G2 361.20 /
+// 338.21 / 273.66 / 341.11; the Monte Carlo sd of a cost is about 1): the cost surface has several basins and two registered
+// starts do not find the global one. The standard answer is a multi-start global search, not more photons. Full text of the
+// procedure: project/test-prints/black-V/post-V1/README.md. In short: one start per job (PMODE=start VARIANT START=<tag>):
+// the registered starts (reg0, reg1), nested warm starts (G1 from the selected G0 optimum with deposit 0 and 0.01, tags warm0 and
+// warm1; G2 from the selected G1 optimum with rLoop 0 and 0.15), and 8 Latin hypercube starts (lhs0..lhs7, fixed seed) over the
+// parameter bounds; each start is the registered staged LM at PHOTONS_FIT, seed 0. PMODE=rank lists the endpoints. PMODE=reeval
+// RANK=<0..2> re-evaluates the three lowest endpoints at PHOTONS_FINAL with one common seed (cost and its Monte Carlo sd, no fit).
+// PMODE=select takes the lowest 1M cost as the optimum and confirms it (>= 2 independent starts within 2 sd of cost and 1 sd of every
+// parameter) or exits 1. PMODE=fit POLISH=1 then fits the selected optimum from seeds 0 and 1 (one stage at PHOTONS_FIT, same LM) and
+// predicts V2, and PMODE=merge applies the noise rule as before; its nesting check is on the 1M common-seed costs of the selected optima.
 // Modes  PMODE=fit VARIANT=<v> SEED=<0|1> OUT=<dir>: one fit and its V2 predictions -> OUT/fit-<v>-s<seed>-p<PHOTONS_FIT>.json.
 //        PMODE=merge SHARDS=<dir> OUT=<dir>: reads every shard, applies the noise rule per variant at its highest PHOTONS_FIT
 //        that has both seeds, logs every round, writes predictions-<v>.json for passing variants (all four needed for the
@@ -55,10 +69,31 @@
 // within twice its posterior sd of 0, say so in the report (the fit then does not need a deposit).
 // Run: see post-V1/RUN-LOCAL.md
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  readdirSync,
+  existsSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { deltaE00, linToHex, type RGB } from '../src/lib/color';
+import { Engine } from '../src/lib/calibration/fitv2/engine';
+import { evalRequest } from '../src/lib/calibration/fitv2/evalcore';
+import { costVariance } from '../src/lib/calibration/fitv2/lm';
+import {
+  confirmOptimum,
+  lhsStarts,
+  rankEndpoints,
+  type Endpoint,
+} from '../src/lib/calibration/fitv2/multistart';
+import {
+  applyStartParams,
+  buildLayout,
+  natural,
+  startVector,
+} from '../src/lib/calibration/fitv2/params';
 import { fitV2Sync } from '../src/lib/calibration/fitv2/run';
 import type { FitV2Result } from '../src/lib/calibration/fitv2/types';
 import { PLATE_LAYER, SIGMA } from '../src/lib/calibration/v3/observations';
@@ -203,30 +238,138 @@ const stagesFor = (final: number) =>
     { photons: final, maxIter: FINAL_MAX_ITER, maxReject: FINAL_REJECTS },
   ].map((s, i) => ({ ...s, seedOffset: STAGE_OFFSETS[i] }));
 
+const baseModel = (v: string): ModelV2 =>
+  v === 'P0r' ? shippedV2() : { ...shippedV2(), dark: [] };
+
+/** Fit options shared by every mode (everything but the schedule and the start). */
+const fitOpts = (v: string) => ({
+  blackModel: 'patch' as const,
+  free: [0, 2, 4],
+  interior: 'cavity' as const,
+  raw: { F: true, T: true },
+  hybrid: false as const,
+  ...(GENERAL[v] ? { general: GENERAL[v] } : {}),
+});
+
+/** The observations with the geometry seed tag of a fit seed. */
+const seeded = (obs: ObservationV2[], seed: number) =>
+  obs.map((x) => ({
+    ...x,
+    geometry: { ...x.geometry, seedTag: 1000 + seed } as typeof x.geometry,
+  }));
+
 /** One variant, one fit seed: fit on V1 (C, Y, W optics free, K frozen; general terms as the variant says), plain kernel. */
 function fitVariant(
   obs: ObservationV2[],
   v: string,
   seed: number,
   photonsFit: number,
+  start?: {
+    params: Record<string, number>;
+    stages?: ReturnType<typeof stagesFor>;
+  },
 ): FitV2Result {
-  const m0: ModelV2 = v === 'P0r' ? shippedV2() : { ...shippedV2(), dark: [] };
+  const m0 = baseModel(v);
   console.log(`fit ${v} seed ${seed} staged to ${photonsFit} photons`);
-  const o = obs.map((x) => ({
-    ...x,
-    geometry: { ...x.geometry, seedTag: 1000 + seed } as typeof x.geometry,
-  }));
-  const r = fitV2Sync(m0, o, {
-    blackModel: 'patch',
-    free: [0, 2, 4],
-    interior: 'cavity',
-    raw: { F: true, T: true },
-    staged: { stages: stagesFor(photonsFit), stageRejects: 2 },
-    hybrid: false,
-    ...(GENERAL[v] ? { general: GENERAL[v] } : {}),
+  const r = fitV2Sync(m0, seeded(obs, seed), {
+    ...fitOpts(v),
+    staged: {
+      stages: start?.stages ?? stagesFor(photonsFit),
+      stageRejects: 2,
+    },
+    ...(start ? { multiStart: false, startParams: start.params } : {}),
   });
   // the refit model keeps the cleared dark role of the no-patch variants
   return v === 'P0r' ? r : { ...r, model: { ...r.model, dark: [] } };
+}
+
+// ---- multi-start global search (amendment 2026-12-09b) ----
+const N_LHS = 8;
+const LHS_SEED = 20261209;
+const startTags = (v: string) => [
+  'reg0',
+  ...(GENERAL[v] ? ['reg1'] : []),
+  ...(v === 'G1' || v === 'G2' ? ['warm0', 'warm1'] : []),
+  ...Array.from({ length: N_LHS }, (_, k) => `lhs${k}`),
+];
+const inDir = () => env.SIM_IN ?? env.SHARDS ?? '.';
+const readJson = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
+
+interface Selected {
+  variant: string;
+  tag: string;
+  params: Record<string, number>;
+  posteriorSd: Record<string, number>;
+  model: ModelV2;
+  cost: number;
+  costSd: number;
+  photons: number;
+  confirmed: boolean;
+  confirmedBy: string[];
+  stopReason?: string;
+}
+const loadSelected = (v: string): Selected =>
+  readJson(join(inDir(), `selected-${v}.json`));
+
+/** Natural start values (by parameter key) of one start of a variant. */
+function startParamsFor(
+  v: string,
+  tag: string,
+  obs: ObservationV2[],
+): Record<string, number> {
+  const gen = GENERAL[v];
+  const regAt = (dep: number, r: number) => ({
+    ...(gen?.deposit ? { deposit: dep } : {}),
+    ...(gen?.rLoop ? { rLoop: r } : {}),
+  });
+  if (tag === 'reg0') return regAt(0, 0);
+  if (tag === 'reg1' && gen) return regAt(0.01, 0.15);
+  const warm = /^warm([01])$/.exec(tag);
+  if (warm && (v === 'G1' || v === 'G2')) {
+    const k = Number(warm[1]);
+    const from = loadSelected(v === 'G1' ? 'G0' : 'G1');
+    return {
+      ...from.params,
+      ...(v === 'G1' ? { deposit: [0, 0.01][k] } : { rLoop: [0, 0.15][k] }),
+    };
+  }
+  const lhs = /^lhs(\d+)$/.exec(tag);
+  if (lhs && Number(lhs[1]) < N_LHS) {
+    const layout = buildLayout(baseModel(v), seeded(obs, 0), fitOpts(v));
+    const x = lhsStarts(layout, startVector(layout), N_LHS, LHS_SEED)[
+      Number(lhs[1])
+    ];
+    return Object.fromEntries(
+      layout.defs.map((d, j) => [d.key, natural(d, x[j])]),
+    );
+  }
+  throw new Error(`unknown START ${tag} for ${v}`);
+}
+
+/** Cost of the fit objective (priors included) at natural parameter values, one pass at `photons`, fit seed 0, seed offset 0. */
+function costAt(
+  obs: ObservationV2[],
+  v: string,
+  params: Record<string, number>,
+  photons: number,
+) {
+  const m0 = baseModel(v);
+  const o = seeded(obs, 0);
+  const layout = buildLayout(m0, o, fitOpts(v));
+  const eng = new Engine(m0, o, layout);
+  const x = startVector(layout);
+  applyStartParams(layout, x, params);
+  const gen = eng.evaluate(x, photons, 0, true);
+  let st = gen.next();
+  while (!st.done) st = gen.next(evalRequest(st.value));
+  const ev = st.value;
+  let c = 0;
+  for (const q of ev.r) c += 0.5 * q * q;
+  return {
+    cost: c,
+    costSd: Math.sqrt(costVariance(ev.r, ev.rowVar!)),
+    dE00: ev.dE00,
+  };
 }
 
 const med = (r: FitV2Result) =>
@@ -249,7 +392,25 @@ it.runIf(PMODE === 'fit')(
     if (!obs.length)
       throw new Error('no V1 observations: check the MEASURED ids');
     const t0 = Date.now();
-    const f = fitVariant(obs, v, seed, PHOTONS_FIT);
+    // POLISH=1: the final stage only, from the selected optimum of the multi-start search (selected-<v>.json in SIM_IN)
+    const sel = env.POLISH === '1' ? loadSelected(v) : undefined;
+    const stages = sel
+      ? [
+          {
+            photons: PHOTONS_FIT,
+            maxIter: FINAL_MAX_ITER,
+            maxReject: FINAL_REJECTS,
+            seedOffset: STAGE_OFFSETS[2],
+          },
+        ]
+      : stagesFor(PHOTONS_FIT);
+    const f = fitVariant(
+      obs,
+      v,
+      seed,
+      PHOTONS_FIT,
+      sel ? { params: sel.params, stages } : undefined,
+    );
     const tFit = (Date.now() - t0) / 1000;
     // predictions for every V2 window (V2 windows are only predicted here, never read from the photos)
     const v2 = blackVWindows(plan).filter((w) => w.piece === 1);
@@ -266,7 +427,15 @@ it.runIf(PMODE === 'fit')(
         seed,
         photonsFit: PHOTONS_FIT,
         photonsFinal: PHOTONS_FINAL,
-        schedule: stagesFor(PHOTONS_FIT),
+        schedule: stages,
+        polishedFrom: sel && {
+          tag: sel.tag,
+          cost: sel.cost,
+          costSd: sel.costSd,
+          photons: sel.photons,
+          confirmed: sel.confirmed,
+          confirmedBy: sel.confirmedBy,
+        },
         deposit: f.model.deposit ?? 0,
         rLoop: f.model.rLoop ?? 0,
         posteriorSd: f.posteriorSd,
@@ -306,6 +475,211 @@ it.runIf(PMODE === 'fit')(
   21_600_000,
 );
 
+const startShard = (v: string, tag: string) => `start-${v}-${tag}.json`;
+
+it.runIf(PMODE === 'start')(
+  'multi-start: one start of one variant (fit seed 0, PHOTONS_FIT), no V2 prediction',
+  () => {
+    const v = env.VARIANT!;
+    const tag = env.START!;
+    if (!ALL_VARIANTS.includes(v) || !startTags(v).includes(tag))
+      throw new Error(`VARIANT ${v} and START ${tag} (one of ${startTags(v)})`);
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    if (!obs.length) throw new Error('no V1 observations');
+    const t0 = Date.now();
+    const params = startParamsFor(v, tag, obs);
+    const f = fitVariant(obs, v, 0, PHOTONS_FIT, { params });
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, startShard(v, tag)),
+      JSON.stringify({
+        variant: v,
+        tag,
+        photonsFit: PHOTONS_FIT,
+        seed: 0,
+        startParams: params,
+        cost: f.cost,
+        costSd: f.costSd,
+        stopReason: f.stopReason,
+        converged: f.converged,
+        iterations: f.iterations,
+        stages: f.stages,
+        params: f.params,
+        posteriorSd: f.posteriorSd,
+        boundActive: f.boundActive,
+        model: f.model,
+        v1Median: med(f).median,
+        v1P90: med(f).p90,
+        synthTruth:
+          env.SYNTH === '1'
+            ? { deposit: env.SYNTH_D, rLoop: env.SYNTH_RLOOP }
+            : undefined,
+        appCommit: env.APP_COMMIT ?? sh('git rev-parse HEAD'),
+        seconds: (Date.now() - t0) / 1000,
+      }),
+    );
+    console.log(
+      `START ${v} ${tag} cost ${f.cost?.toFixed(2)} stop ${f.stopReason} iter ${JSON.stringify(f.stages?.map((x) => [x.iterations, x.stopReason]))} deposit ${f.model.deposit} rLoop ${f.model.rLoop} ${((Date.now() - t0) / 1000).toFixed(0)}s`,
+    );
+  },
+  21_600_000,
+);
+
+type StartShard = {
+  variant: string;
+  tag: string;
+  cost: number;
+  costSd: number;
+  stopReason: string;
+  converged: boolean;
+  params: Record<string, number>;
+  posteriorSd: Record<string, number>;
+  model: ModelV2;
+  v1Median: number;
+};
+const loadStarts = (v: string): StartShard[] =>
+  rankEndpoints(
+    readdirSync(inDir())
+      .filter((f) => f.startsWith(`start-${v}-`) && f.endsWith('.json'))
+      .map((f) => readJson(join(inDir(), f)) as StartShard),
+  );
+
+it.runIf(PMODE === 'rank')(
+  'rank: every start of every variant by cost',
+  () => {
+    const out = env.OUT ?? inDir();
+    mkdirSync(out, { recursive: true });
+    const res: Record<string, unknown[]> = {};
+    for (const v of ALL_VARIANTS) {
+      const st = loadStarts(v);
+      if (!st.length) continue;
+      res[v] = st.map((x) => ({
+        tag: x.tag,
+        cost: x.cost,
+        costSd: x.costSd,
+        stopReason: x.stopReason,
+        v1Median: x.v1Median,
+        deposit: x.params.deposit,
+        rLoop: x.params.rLoop,
+      }));
+      console.log(
+        `RANK ${v} (${st.length}/${startTags(v).length} starts): ` +
+          st
+            .map((x) => `${x.tag} ${x.cost.toFixed(2)} ${x.stopReason}`)
+            .join('; '),
+      );
+    }
+    writeFileSync(join(out, 'ranked.json'), JSON.stringify(res, null, 1));
+  },
+  600_000,
+);
+
+it.runIf(PMODE === 'reeval')(
+  'reeval: the RANK-th lowest endpoint of a variant at PHOTONS_FINAL, common seed',
+  () => {
+    const v = env.VARIANT!;
+    const rank = Number(env.RANK);
+    const st = loadStarts(v);
+    if (st.length <= rank) throw new Error(`only ${st.length} starts of ${v}`);
+    const e = st[rank];
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    const t0 = Date.now();
+    const c = costAt(obs, v, e.params, PHOTONS_FINAL);
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `reeval-${v}-r${rank}.json`),
+      JSON.stringify({
+        variant: v,
+        rank,
+        tag: e.tag,
+        cost64k: e.cost,
+        costSd64k: e.costSd,
+        stopReason: e.stopReason,
+        converged: e.converged,
+        photons: PHOTONS_FINAL,
+        cost: c.cost,
+        costSd: c.costSd,
+        params: e.params,
+        posteriorSd: e.posteriorSd,
+        model: e.model,
+        v1Median: summary(c.dE00).median,
+        appCommit: env.APP_COMMIT ?? sh('git rev-parse HEAD'),
+        seconds: (Date.now() - t0) / 1000,
+      }),
+    );
+    console.log(
+      `REEVAL ${v} rank ${rank} ${e.tag}: cost ${c.cost.toFixed(2)} +- ${c.costSd.toFixed(2)} at ${PHOTONS_FINAL} (64k fit cost ${e.cost.toFixed(2)})`,
+    );
+  },
+  21_600_000,
+);
+
+it.runIf(PMODE === 'select')(
+  'select: lowest re-evaluated endpoint, confirmed by two independent starts',
+  () => {
+    const out = env.OUT ?? inDir();
+    mkdirSync(out, { recursive: true });
+    const bad: string[] = [];
+    for (const v of ALL_VARIANTS) {
+      const re = readdirSync(inDir())
+        .filter((f) => f.startsWith(`reeval-${v}-r`) && f.endsWith('.json'))
+        .map((f) => readJson(join(inDir(), f)));
+      if (!re.length) continue;
+      const eps: Endpoint[] = re.map((x) => ({
+        tag: x.tag,
+        cost: x.cost,
+        costSd: x.costSd,
+        params: x.params,
+        sd: x.posteriorSd,
+      }));
+      const c = confirmOptimum(eps);
+      const best = re.find((x) => x.tag === c.best.tag);
+      for (const d of c.detail)
+        console.log(
+          `SELECT ${v} ${d.tag}: 1M cost diff ${d.costDiff.toFixed(2)} (tol ${d.costTol.toFixed(2)}), worst param z ${d.worstZ.toFixed(2)} (${d.worstKey}) ${d.reaches ? 'REACHES' : 'differs'}`,
+        );
+      console.log(
+        `OPTIMUM ${v}: ${best.tag} cost ${best.cost.toFixed(2)} +- ${best.costSd.toFixed(2)} (1M common seed), reached by ${c.confirmedBy.join(',')}: ${c.confirmed ? 'CONFIRMED' : 'NOT CONFIRMED'}`,
+      );
+      const sel: Selected & Record<string, unknown> = {
+        variant: v,
+        tag: best.tag,
+        params: best.params,
+        posteriorSd: best.posteriorSd,
+        model: best.model,
+        cost: best.cost,
+        costSd: best.costSd,
+        photons: best.photons,
+        confirmed: c.confirmed,
+        confirmedBy: c.confirmedBy,
+        stopReason: best.stopReason,
+        v1Median: best.v1Median,
+        top: re.map((x) => ({
+          rank: x.rank,
+          tag: x.tag,
+          cost64k: x.cost64k,
+          cost1M: x.cost,
+          costSd1M: x.costSd,
+          stopReason: x.stopReason,
+        })),
+        detail: c.detail,
+      };
+      writeFileSync(
+        join(out, `selected-${v}.json`),
+        JSON.stringify(sel, null, 1),
+      );
+      if (!c.confirmed) bad.push(v);
+    }
+    if (bad.length)
+      throw new Error('optimum NOT confirmed for ' + bad.join(', ') + ': stop');
+  },
+  600_000,
+);
+
 type Shard = ReturnType<typeof JSON.parse> & {
   observations: WindowRow[];
   references: RefRow[];
@@ -327,7 +701,10 @@ function seedSpread(a: Shard, b: Shard) {
 type AnyShard = ReturnType<typeof JSON.parse>;
 
 /** Acceptance checks (flag only, never change the selection): nesting per seed and stop reasons. */
-function acceptanceChecks(byVariant: Record<string, AnyShard[]>) {
+function acceptanceChecks(
+  byVariant: Record<string, AnyShard[]>,
+  selected: Record<string, Selected> = {},
+) {
   const lines: string[] = [];
   const checks: { name: string; ok: boolean; detail: string }[] = [];
   const costOf = (v: string, seed: number) =>
@@ -337,20 +714,41 @@ function acceptanceChecks(byVariant: Record<string, AnyShard[]>) {
       b = costOf(v, 1);
     return a === undefined || b === undefined ? 0 : Math.abs(a - b);
   };
-  for (const [lo, hi] of [
+  const nested = [
     ['G0', 'G1'],
     ['G1', 'G2'],
-  ]) {
-    for (const seed of [0, 1]) {
-      const cl = costOf(lo, seed),
-        ch = costOf(hi, seed);
-      if (cl === undefined || ch === undefined) continue;
-      const tol = Math.max(1, sd2(lo), sd2(hi));
-      const ok = ch <= cl + tol;
-      const detail = `cost(${hi}) ${ch.toFixed(2)} <= cost(${lo}) ${cl.toFixed(2)} + tol ${tol.toFixed(2)} (seed ${seed})`;
-      checks.push({ name: `nesting ${lo}<=${hi} s${seed}`, ok, detail });
+  ];
+  if (Object.keys(selected).length) {
+    // multi-start (amendment 2026-12-09b): nesting on the 1M common-seed costs of the selected optima, within 2 Monte Carlo sd
+    for (const [lo, hi] of nested) {
+      const a = selected[lo],
+        b = selected[hi];
+      if (!a || !b) continue;
+      const tol = 2 * Math.sqrt(a.costSd ** 2 + b.costSd ** 2);
+      checks.push({
+        name: `nesting ${lo}<=${hi} (1M)`,
+        ok: b.cost <= a.cost + tol,
+        detail: `cost(${hi}) ${b.cost.toFixed(2)} <= cost(${lo}) ${a.cost.toFixed(2)} + 2 sd ${tol.toFixed(2)}`,
+      });
     }
-  }
+    for (const [v, sl] of Object.entries(selected))
+      checks.push({
+        name: `confirmed ${v}`,
+        ok: sl.confirmed,
+        detail: `optimum ${sl.tag}, reached by ${sl.confirmedBy.join(',')}`,
+      });
+  } else
+    for (const [lo, hi] of nested) {
+      for (const seed of [0, 1]) {
+        const cl = costOf(lo, seed),
+          ch = costOf(hi, seed);
+        if (cl === undefined || ch === undefined) continue;
+        const tol = Math.max(1, sd2(lo), sd2(hi));
+        const ok = ch <= cl + tol;
+        const detail = `cost(${hi}) ${ch.toFixed(2)} <= cost(${lo}) ${cl.toFixed(2)} + tol ${tol.toFixed(2)} (seed ${seed})`;
+        checks.push({ name: `nesting ${lo}<=${hi} s${seed}`, ok, detail });
+      }
+    }
   for (const v of Object.keys(byVariant))
     for (const x of byVariant[v]) {
       const ok = x.stopReason === 'converged';
@@ -496,10 +894,16 @@ it.runIf(PMODE === 'merge')(
         'noise rule not met for every variant; rerun ' + rerun.join('; '),
       );
     }
+    const selected: Record<string, Selected> = {};
+    for (const v of ALL_VARIANTS) {
+      const f = join(dir, `selected-${v}.json`);
+      if (existsSync(f)) selected[v] = readJson(f);
+    }
     const acc = acceptanceChecks(
       Object.fromEntries(
         ALL_VARIANTS.map((v) => [v, [final[v].a, final[v].b]]),
       ),
+      selected,
     );
     for (const l of acc.lines) console.log(l);
     console.log(
@@ -617,6 +1021,16 @@ it.runIf(PMODE === 'merge')(
                 accepted: true,
               },
               acceptance: acc.checks,
+              multiStart: selected[v]
+                ? {
+                    tag: selected[v].tag,
+                    cost1M: selected[v].cost,
+                    costSd1M: selected[v].costSd,
+                    confirmed: selected[v].confirmed,
+                    confirmedBy: selected[v].confirmedBy,
+                    top: (selected[v] as unknown as { top: unknown }).top,
+                  }
+                : undefined,
               noiseLog: log.filter((l) => l.variant === v),
               filaments: a.filaments,
             },

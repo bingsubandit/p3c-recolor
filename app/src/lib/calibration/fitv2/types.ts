@@ -59,6 +59,11 @@ export interface FitV2Options {
    * `maxIter` 0 (or staged stages of maxIter 0) the cost at that model is evaluated and returned.
    */
   startModel?: ModelV2;
+  /**
+   * Multi-start fits: natural value by parameter key (the keys of `FitV2Result.params`) of the start vector, applied on
+   * top of the start of `startModel` / the prior centre. Keys not in the layout are ignored. Unset: unchanged.
+   */
+  startParams?: Record<string, number>;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;

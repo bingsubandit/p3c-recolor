@@ -34,6 +34,7 @@ import {
   photoKey,
   priorTerm,
   startVector,
+  applyStartParams,
   upperBounds,
   type Layout,
 } from './params';
@@ -514,6 +515,7 @@ function* fitGenOnce(
   const x0 = opts.startModel
     ? startVector(buildLayout(opts.startModel, obs, { ...opts, blackModel }))
     : startVector(layout);
+  if (opts.startParams) applyStartParams(layout, x0, opts.startParams);
   const report = (p: Partial<FitProgress> & Pick<FitProgress, 'stage'>) =>
     opts.onProgress?.({
       iter: 0,
