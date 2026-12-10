@@ -14,11 +14,12 @@ rho: the same GP with a regression term, log(cell) = rho * log(AD) + delta, rho 
 ## Anchors
 
 Printable simplex: every fraction >= lo = ceil(minFractionAt(layer) * 20) / 20 (0.15 at 0.2 mm, as `printableSpecs`).
+
 - vertices (n);
 - 5 per edge, equally spaced on [lo, 1 - lo] (0.15, 0.325, 0.5, 0.675, 0.85 at lo = 0.15);
 - 6 interior per triangle: (lo, lo, 1-2lo) x3 permutations and (lo, (1-lo)/2, (1-lo)/2) x3 permutations.
-5 filaments: 5 + 50 + 60 = 115. 6 filaments: 6 + 75 + 120 = 201.
-Nested budget levels for the learning curve: L1 vertices + 1 per edge (0.5); L2 vertices + 3 per edge (0.325, 0.5, 0.675); L3 vertices + 5 per edge; L4 = L3 + 3 per triangle (the (lo,lo,1-2lo) set); L5 = L3 + 6 per triangle (full). 5 filaments: 15, 35, 55, 85, 115.
+  5 filaments: 5 + 50 + 60 = 115. 6 filaments: 6 + 75 + 120 = 201.
+  Nested budget levels for the learning curve: L1 vertices + 1 per edge (0.5); L2 vertices + 3 per edge (0.325, 0.5, 0.675); L3 vertices + 5 per edge; L4 = L3 + 3 per triangle (the (lo,lo,1-2lo) set); L5 = L3 + 6 per triangle (full). 5 filaments: 15, 35, 55, 85, 115.
 
 ## Learning curve (design data, not the test)
 
@@ -33,6 +34,7 @@ Draws: seeds 301 to 304 of `drawTruth(priorModel(), seed)`, 5 filaments, CELL_FA
 - Pooled p90: the 0.9 quantile (linear interpolation between order statistics, numpy default) over all 8 draws.
 
 RULES
+
 - R1 (pass): pooled p90 of the correction error (CELL_FAST anchors, budget from the learning curve) <= pooled p90 of the seed-to-seed MC dE00. Both pooled over the same 8 draws, 2400 (recipe, angle) pairs for the correction.
 - R2 (reported, not part of the pass): the same per angle, per draw, and the median and p95.
 - R3 (reported): CELL_COARSE anchors against the CELL_FAST reference, same rule, same draws. Passing R1 for FAST decides whether the bake switches to the correction; COARSE passing allows the 4x faster anchors.
