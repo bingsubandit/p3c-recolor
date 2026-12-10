@@ -516,12 +516,11 @@ it.runIf(PMODE === 'profile')(
       await run(`neighbour ${j}`, best.params, finalStage(PHOTONS_FIT));
     }
     const best = [...fits].sort((a, b) => a.cost - b.cost)[0];
-    const evals = await Promise.all(
-      [0, 1].map(async (s) => {
-        const c = await evalAt(obs, v, best.params, PHOTONS_FINAL, s);
-        return { seed: s, cost: c.cost, costSd: c.costSd };
-      }),
-    );
+    const evals = [];
+    for (const s of [0, 1]) {
+      const c = await evalAt(obs, v, best.params, PHOTONS_FINAL, s);
+      evals.push({ seed: s, cost: c.cost, costSd: c.costSd });
+    }
     writeFileSync(
       join(outDir(), `prof-${v}-${key}-${k}.json`),
       JSON.stringify({
@@ -562,14 +561,13 @@ it.runIf(PMODE === 'reeval')(
       params = readJson(f).best.params;
     }
     const obs = obsForLayout();
-    const evals = await Promise.all(
-      [0, 1].map(async (s) => {
-        const c = await evalAt(obs, v, params, PHOTONS_FINAL, s);
-        if (pt === 'opt' && s === 0 && PHOTONS_FINAL === 1000000)
-          checkReproduces(sel, c);
-        return { seed: s, cost: c.cost, costSd: c.costSd };
-      }),
-    );
+    const evals = [];
+    for (const s of [0, 1]) {
+      const c = await evalAt(obs, v, params, PHOTONS_FINAL, s);
+      if (pt === 'opt' && s === 0 && PHOTONS_FINAL === 1000000)
+        checkReproduces(sel, c);
+      evals.push({ seed: s, cost: c.cost, costSd: c.costSd });
+    }
     writeFileSync(
       join(outDir(), `reeval-${v}-${key}-${pt}-p${PHOTONS_FINAL}.json`),
       JSON.stringify({
