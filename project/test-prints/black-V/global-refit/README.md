@@ -30,3 +30,22 @@ All 3 starts of a variant end in the same optimum (cost within 0.1). Noise-free:
 A q-space likelihood for the ratio rows: residual `(q_pred - q_meas) / sigma_q` per channel with `sigma_q` from the data's own contrast (or the joint photometric likelihood of `fitv2/joint.ts`, which estimates the field and black level together), instead of Lab differences on the model's own footing. Then repeat step 1 (noise-free and 5 noise seeds must give |z| < 2 on K mut, K alb and d), then the real fit. The scripts here already run every mode (`start`, `select`, `profile`, `profmerge`, `truth`, `edge`) on the deterministic route, ~4 min per fit on a runner.
 
 Runs (`sim.yml`, branch `claude/sharp-curie-aaub56`): 48651628876 (first attempt, collapse; edge check), 48654296204 (noise-free and seed 1, 3 starts each), 48655393742 (seeds 2 to 5), 48656223456 (noise only on ratio / single rows).
+
+## Update: joint photometric likelihood (fitv2/joint.ts), same truth (run 48658353612)
+
+Script `app/sims/black_v_joint_refit.sim.ts` (modes start, frozen, select, profile, profmerge; also on branch `claude/grefit-joint`). Windows: V1 (F, T), V2 (T) and the 3 wedge photos as raw linear readings of samples, K and W references with per-photo field, sheen and black level (Student-t, model-error scales estimated), deterministic route, K and d free, bleed off, statRel 0.01 assumed (no pixel statistics saved). Synthetic readings: y = g_p (1 + 0.15 u) R + 0.002 + noise sd 0.02 max(y, 0.1 scale). 3 starts per dataset (prior, lhs0, lhs1); all end within about 1 cost unit. Files: `joint-synthetic/`, `joint-synthetic-summary.json`.
+
+z = (fit - truth) / posterior sd, best start:
+
+| data       | K mut z (r, g, b)  | K alb z (r, g, b)  | d fit (truth 0.008), z |
+| ---------- | ------------------ | ------------------ | ---------------------- |
+| noise-free | -0.1 0.0 +0.1      | +0.2 +0.2 +0.2     | 0.0082, +0.1           |
+| seed 1     | -0.9 -1.0 +0.5     | -0.4 -0.1 +0.8     | 0.0098, +0.8           |
+| seed 2     | **-3.1** -1.2 -1.8 | -0.4 +1.1 0.0      | 0.0157, **+2.5**       |
+| seed 3     | +0.4 -0.1 +0.2     | 0.0 +0.6 0.0       | 0.0075, -0.2           |
+| seed 4     | +1.2 +0.2 +1.0     | **+2.1** -0.2 +0.2 | 0.0056, -1.1           |
+| seed 5     | +0.9 -1.3 -0.7     | +0.4 +0.4 -0.4     | 0.0102, +0.9           |
+
+The ratio-form bias is gone: signs are mixed, the rms z over the 35 noisy values is 1.05 (the posterior sd is about calibrated). But the pass criterion (|z| < 2 on K mut, K alb and d in every seed) is NOT met: 3 of 35 values exceed 2 (seed 2 K mut r -3.1 and d +2.5, seed 4 K alb r +2.1). Stopped here as briefed; the real fit was not run.
+
+K frozen at the truth, ratio-form engine (ratio rows only, d free, same 5 noise seeds; `joint-synthetic/start-ratiofrozen-prior-n*.json`): d = 0.0127, 0.0097, 0.0089, 0.0142, 0.0147 (truth 0.008; z +2.4, +1.0, +0.6, +3.0, +3.2; mean 0.0120). So the ratio form is biased in d (about +50 %, +0.004) even with K known: the earlier print V G1 value d = 0.0041 (K frozen) may be an overestimate by a similar amount; that comparison is only indicative (different data and noise level).
