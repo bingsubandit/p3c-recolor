@@ -609,3 +609,243 @@ export function jointSynth(
     return { ...w, raw };
   });
 }
+
+// ---- print-1 walls (project/prototypes/samples.json, the 32 walls of the shipped v1 fit) and IMG_2768 (C+K, M+K) ----
+import { srgbToLinear } from '../src/lib/color';
+
+interface P1Item {
+  name: string;
+  comps: number[];
+  ratios: number[];
+  core: number; // -1 none
+  depth: number;
+  key: string;
+}
+const C = 0,
+  M = 1,
+  Y = 2,
+  K = 3,
+  W = 4;
+function p1Items(): {
+  items: P1Item[];
+  whites: { key: string; row: number }[];
+} {
+  const items: P1Item[] = [];
+  const add = (
+    name: string,
+    comps: number[],
+    ratios: number[],
+    core: number,
+    depth: number,
+    key: string,
+  ) => items.push({ name, comps, ratios, core, depth, key });
+  [2, 5, 10, 20, 33, 50].forEach((p, i) =>
+    add(`Y+K ${p}%K`, [Y, K], [1 - p / 100, p / 100], -1, 1.2, `r2_${i + 1}`),
+  );
+  [5, 10, 20, 33, 50].forEach((p, i) =>
+    add(`K+W ${p}%K`, [K, W], [p / 100, 1 - p / 100], -1, 1.2, `r2_${i + 7}`),
+  );
+  add('C+M+Y equal', [C, M, Y], [1 / 3, 1 / 3, 1 / 3], -1, 1.2, 'r2_12');
+  let k = 1;
+  for (const [a, b, n] of [
+    [C, Y, 'C+Y'],
+    [C, M, 'C+M'],
+    [M, Y, 'M+Y'],
+  ] as const)
+    for (const p of [25, 50, 75]) {
+      add(
+        `${n} ${p}/${100 - p}`,
+        [a, b],
+        [p / 100, 1 - p / 100],
+        -1,
+        1.2,
+        `r3_${k}`,
+      );
+      k++;
+    }
+  for (const [a, n] of [
+    [C, 'C'],
+    [M, 'M'],
+    [Y, 'Y'],
+  ] as const) {
+    add(`${n}+W 50/50`, [a, W], [0.5, 0.5], -1, 1.2, `r3_${k}`);
+    k++;
+  }
+  [
+    [C, W, 0.42, 'C over white core'],
+    [C, K, 0.42, 'C over black core'],
+    [M, W, 0.42, 'M over white core'],
+    [M, K, 0.42, 'M over black core'],
+    [Y, W, 0.42, 'Y over white core'],
+    [Y, K, 0.42, 'Y over black core'],
+    [W, K, 0.42, 'W over black core'],
+    [Y, K, 0.84, 'Y 2 walls over black core'],
+  ].forEach(([f, c, d, n], i) =>
+    add(
+      n as string,
+      [f as number],
+      [1],
+      c as number,
+      d as number,
+      `r1_${i + 6}`,
+    ),
+  );
+  return {
+    items,
+    whites: [
+      { key: 'r1_5', row: 1 },
+      { key: 'r2_13', row: 2 },
+      { key: 'r3_13', row: 3 },
+    ],
+  };
+}
+const WALL_D = 1.2;
+const wallGeom = (
+  recipe: RecipeRef,
+  depth: number,
+  core: number,
+): ObsGeometry => ({
+  mode: 'face',
+  theta: 90,
+  psi: 0,
+  depth,
+  layer: PLATE_LAYER,
+  backing:
+    core < 0
+      ? {
+          kind: 'cavity',
+          gap: VGEOM.UD - 2 * depth,
+          farWall: { recipe, depth },
+          then: { kind: 'escape' },
+        }
+      : {
+          kind: 'solid',
+          material: core,
+          thickness: VGEOM.UD - depth,
+          then: { kind: 'escape' },
+        },
+});
+/** 32 print-1 walls + the 3 row white nubs (one photo per row: IMG_2751 rows normalise by their white nub) and the IMG_2768 swatches. */
+export function print1Windows(root: string, with2768: boolean): JointWindow[] {
+  const S = JSON.parse(
+    readFileSync(`${root}/project/prototypes/samples.json`, 'utf8'),
+  ) as Record<string, { median: number[] }>;
+  const lin = (key: string): RGB =>
+    S[key].median.map((c) => srgbToLinear(c / 255)) as RGB;
+  const { items, whites } = p1Items();
+  const out: JointWindow[] = [];
+  const rowOf = (key: string) => Number(key[1]);
+  const mk = (
+    id: string,
+    row: number,
+    col: number,
+    role: 'sample' | 'W',
+    recipe: RecipeRef,
+    geometry: ObsGeometry,
+    raw: RGB,
+    cls: JointWindow['cls'],
+  ): JointWindow => ({
+    id,
+    photoKey: `F${row + 1}.0`,
+    photo: 'F',
+    piece: row + 1,
+    frame: 0,
+    feature: (role === 'W' ? 'pinMid' : 'wall') as FeatureKind,
+    role,
+    recipe,
+    geometry,
+    orient: 'wall',
+    cls,
+    group: 0,
+    u: (col - 7) / 6,
+    z: 5,
+    raw,
+    statRel: STAT_REL,
+    n: 100,
+    clipFrac: 0,
+    crushFrac: 0,
+  });
+  for (const it of items) {
+    const recipe: RecipeRef = { comps: it.comps, ratios: it.ratios };
+    const col = Number(it.key.split('_')[1]);
+    out.push(
+      mk(
+        `P1:${it.name}`,
+        rowOf(it.key),
+        col,
+        'sample',
+        recipe,
+        wallGeom(recipe, it.depth, it.core),
+        lin(it.key),
+        'wall',
+      ),
+    );
+  }
+  for (const w of whites) {
+    const recipe = solo(W + 1);
+    out.push(
+      mk(
+        `P1:white row${w.row}`,
+        w.row,
+        Number(w.key.split('_')[1]),
+        'W',
+        recipe,
+        wallGeom(recipe, WALL_D, -1),
+        lin(w.key),
+        'pinW',
+      ),
+    );
+  }
+  if (with2768) {
+    // IMG_2768 (data/measurements/README.md, corrected unfiltered re-export): Lab as stored; no white wall was read in the
+    // photo, so a nominal W wall at WHITE_LEVEL fixes its field scale (assumption); its own photo nuisance terms
+    const lab: Record<string, Lab> = {
+      'C+K 20%K': [18.6, -1.3, -2.7],
+      'C+K 50%K': [13.3, -1.0, -0.5],
+      'M+K 20%K': [19.6, 3.1, -1.1],
+      'M+K 50%K': [8.8, -0.3, 1.1],
+    };
+    const base = {
+      photoKey: 'F5.0',
+      photo: 'F' as const,
+      piece: 5,
+      frame: 0,
+      orient: 'wall' as const,
+      group: 0,
+      z: 5,
+      statRel: STAT_REL,
+      n: 100,
+      clipFrac: 0,
+      crushFrac: 0,
+    };
+    Object.entries(lab).forEach(([name, l], i) => {
+      const a = name.startsWith('C') ? C : M;
+      const p = name.includes('20') ? 0.2 : 0.5;
+      const recipe: RecipeRef = { comps: [a, K], ratios: [1 - p, p] };
+      out.push({
+        ...base,
+        id: `P2768:${name}`,
+        feature: 'wall' as FeatureKind,
+        role: 'sample',
+        recipe,
+        geometry: wallGeom(recipe, WALL_D, -1),
+        cls: 'wall',
+        u: (i - 1.5) / 2,
+        raw: labToLin(l),
+      });
+    });
+    const wr = solo(W + 1);
+    out.push({
+      ...base,
+      id: 'P2768:nominal white',
+      feature: 'pinMid' as FeatureKind,
+      role: 'W',
+      recipe: wr,
+      geometry: wallGeom(wr, WALL_D, -1),
+      cls: 'pinW',
+      u: 0,
+      raw: [WL, WL, WL],
+    });
+  }
+  return out;
+}
