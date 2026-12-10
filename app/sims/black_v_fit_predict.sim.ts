@@ -43,8 +43,9 @@
 // warm1; G2 from the selected G1 optimum with rLoop 0 and 0.15), and 8 Latin hypercube starts (lhs0..lhs7, fixed seed) over the
 // parameter bounds; each start is the registered staged LM at PHOTONS_FIT, seed 0. PMODE=rank lists the endpoints. PMODE=reeval
 // RANK=<0..2> re-evaluates the three lowest endpoints at PHOTONS_FINAL with one common seed (cost and its Monte Carlo sd, no fit).
-// PMODE=select takes the lowest 1M cost as the optimum and confirms it (>= 2 independent starts within 2 sd of cost and 1 sd of every
-// parameter) or exits 1. PMODE=fit POLISH=1 then fits the selected optimum from seeds 0 and 1 (one stage at PHOTONS_FIT, same LM) and
+// PMODE=segment RANK=1|2 T=1..5 evaluates 5 points of the segment between the rank-0 and the rank-k endpoint (1M, common seed).
+// PMODE=select takes the lowest 1M cost as the optimum and confirms it (>= 2 independent starts in its basin: cost within 2 sd and no
+// barrier above 2 sd on the segment; amendment 2026-12-09d, README) or exits 1. PMODE=fit POLISH=1 then fits the selected optimum from seeds 0 and 1 (one stage at PHOTONS_FIT, same LM) and
 // predicts V2, and PMODE=merge applies the noise rule as before; its nesting check is on the 1M common-seed costs of the selected optima.
 // Modes  PMODE=fit VARIANT=<v> SEED=<0|1> OUT=<dir>: one fit and its V2 predictions -> OUT/fit-<v>-s<seed>-p<PHOTONS_FIT>.json.
 //        PMODE=merge SHARDS=<dir> OUT=<dir>: reads every shard, applies the noise rule per variant at its highest PHOTONS_FIT
@@ -57,6 +58,7 @@
 //        windows.json defines them. The V2 windows are not needed and are never read.
 //        SYNTH=1 instead: truth = the shipped model with deposit and rLoop set (SYNTH_D, SYNTH_RLOOP), synthetic
 //        readings for V1 only (pipeline self-test; says nothing about the physics).
+// Backend BACKEND=gpu runs the fits and the re-evaluations on the WebGPU kernel (sims/backendLib.ts; default cpu). The V2 predictions stay on the CPU kernel.
 // Env    SYNTH_PHOTONS (synthetic truth photons, default 100000), PHOTONS_FIT (default 64000), PHOTONS_FINAL (default 1000000), OUT, APP_COMMIT, WRITTEN.
 // Variants (plan 5.3), every one fitted on V1 only through fitV2Sync (raw photos, cavity interior, K frozen: free = C, Y, W):
 //   P0r  patch on, no deposit, no R: the comparator of plan 5.4
@@ -77,24 +79,34 @@ import {
   existsSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { it } from 'vitest';
+import { availableParallelism, cpus } from 'node:os';
+import { afterAll, it } from 'vitest';
 import { deltaE00, linToHex, type RGB } from '../src/lib/color';
 import { Engine } from '../src/lib/calibration/fitv2/engine';
-import { evalRequest } from '../src/lib/calibration/fitv2/evalcore';
+import {
+  closeCpuPool,
+  cpuPool,
+  evalReq,
+  fitBackend,
+  kernelTime,
+  WORKERS,
+} from './backendLib';
 import { costVariance } from '../src/lib/calibration/fitv2/lm';
 import {
   confirmOptimum,
   lhsStarts,
   rankEndpoints,
   type Endpoint,
+  type SegmentPoint,
 } from '../src/lib/calibration/fitv2/multistart';
 import {
   applyStartParams,
   buildLayout,
   natural,
   startVector,
+  lowerBounds,
+  upperBounds,
 } from '../src/lib/calibration/fitv2/params';
-import { fitV2Sync } from '../src/lib/calibration/fitv2/run';
 import type { FitV2Result } from '../src/lib/calibration/fitv2/types';
 import { PLATE_LAYER, SIGMA } from '../src/lib/calibration/v3/observations';
 import type {
@@ -116,7 +128,9 @@ import {
   shippedV2,
   summary,
 } from './plateALib';
-import { predictWindows, type RefRow, type WindowRow } from './blackVLib';
+import { predictWindowsAsync, type RefRow, type WindowRow } from './blackVLib';
+
+afterAll(closeCpuPool);
 
 const env = process.env;
 const PHOTONS_FIT = Number(env.PHOTONS_FIT ?? 64000);
@@ -259,7 +273,7 @@ const seeded = (obs: ObservationV2[], seed: number) =>
   }));
 
 /** One variant, one fit seed: fit on V1 (C, Y, W optics free, K frozen; general terms as the variant says), plain kernel. */
-function fitVariant(
+async function fitVariant(
   obs: ObservationV2[],
   v: string,
   seed: number,
@@ -268,10 +282,10 @@ function fitVariant(
     params: Record<string, number>;
     stages?: ReturnType<typeof stagesFor>;
   },
-): FitV2Result {
+): Promise<FitV2Result> {
   const m0 = baseModel(v);
   console.log(`fit ${v} seed ${seed} staged to ${photonsFit} photons`);
-  const r = fitV2Sync(m0, seeded(obs, seed), {
+  const r = await fitBackend(m0, seeded(obs, seed), {
     ...fitOpts(v),
     staged: {
       stages: start?.stages ?? stagesFor(photonsFit),
@@ -347,7 +361,7 @@ function startParamsFor(
 }
 
 /** Cost of the fit objective (priors included) at natural parameter values, one pass at `photons`, fit seed 0, seed offset 0. */
-function costAt(
+async function costAt(
   obs: ObservationV2[],
   v: string,
   params: Record<string, number>,
@@ -361,7 +375,7 @@ function costAt(
   applyStartParams(layout, x, params);
   const gen = eng.evaluate(x, photons, 0, true);
   let st = gen.next();
-  while (!st.done) st = gen.next(evalRequest(st.value));
+  while (!st.done) st = gen.next(await evalReq(st.value));
   const ev = st.value;
   let c = 0;
   for (const q of ev.r) c += 0.5 * q * q;
@@ -382,7 +396,7 @@ const sh = (c: string) => execSync(c).toString().trim();
 
 it.runIf(PMODE === 'fit')(
   'fit on V1 (one variant, one seed), predict V2',
-  () => {
+  async () => {
     const v = env.VARIANT!;
     const seed = Number(env.SEED);
     if (!ALL_VARIANTS.includes(v) || ![0, 1].includes(seed))
@@ -404,7 +418,7 @@ it.runIf(PMODE === 'fit')(
           },
         ]
       : stagesFor(PHOTONS_FIT);
-    const f = fitVariant(
+    const f = await fitVariant(
       obs,
       v,
       seed,
@@ -417,7 +431,13 @@ it.runIf(PMODE === 'fit')(
     const { rows, refs } =
       env.PREDICT === '0'
         ? { rows: [], refs: [] }
-        : predictWindows(f.model, plan, PHOTONS_FINAL, { windows: v2 });
+        : await predictWindowsAsync(
+            await cpuPool(),
+            f.model,
+            plan,
+            PHOTONS_FINAL,
+            { windows: v2 },
+          );
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -479,7 +499,7 @@ const startShard = (v: string, tag: string) => `start-${v}-${tag}.json`;
 
 it.runIf(PMODE === 'start')(
   'multi-start: one start of one variant (fit seed 0, PHOTONS_FIT), no V2 prediction',
-  () => {
+  async () => {
     const v = env.VARIANT!;
     const tag = env.START!;
     if (!ALL_VARIANTS.includes(v) || !startTags(v).includes(tag))
@@ -489,7 +509,7 @@ it.runIf(PMODE === 'start')(
     if (!obs.length) throw new Error('no V1 observations');
     const t0 = Date.now();
     const params = startParamsFor(v, tag, obs);
-    const f = fitVariant(obs, v, 0, PHOTONS_FIT, { params });
+    const f = await fitVariant(obs, v, 0, PHOTONS_FIT, { params });
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -548,7 +568,7 @@ const loadStarts = (v: string): StartShard[] =>
 
 it.runIf(PMODE === 'rank')(
   'rank: every start of every variant by cost',
-  () => {
+  async () => {
     const out = env.OUT ?? inDir();
     mkdirSync(out, { recursive: true });
     const res: Record<string, unknown[]> = {};
@@ -578,7 +598,7 @@ it.runIf(PMODE === 'rank')(
 
 it.runIf(PMODE === 'reeval')(
   'reeval: the RANK-th lowest endpoint of a variant at PHOTONS_FINAL, common seed',
-  () => {
+  async () => {
     const v = env.VARIANT!;
     const rank = Number(env.RANK);
     const st = loadStarts(v);
@@ -587,7 +607,7 @@ it.runIf(PMODE === 'reeval')(
     const plan = planBlackV();
     const obs = v1Observations(plan, loadReadings(plan));
     const t0 = Date.now();
-    const c = costAt(obs, v, e.params, PHOTONS_FINAL);
+    const c = await costAt(obs, v, e.params, PHOTONS_FINAL);
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -618,9 +638,107 @@ it.runIf(PMODE === 'reeval')(
   21_600_000,
 );
 
+// PMODE=passtime VARIANT=<v> [PASS_REPS=3]: wall time of one fit pass (value and gradients of every V1 observation at
+// PHOTONS_FIT photons, the fit's own evaluation) on the chosen BACKEND; the first pass includes the kernel start-up.
+it.runIf(PMODE === 'passtime')(
+  'time of one V1 pass',
+  async () => {
+    const v = env.VARIANT ?? 'G2';
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    const times: number[] = [];
+    const cpu: number[] = [];
+    let cost = NaN;
+    for (let i = 0; i < Number(env.PASS_REPS ?? 3); i++) {
+      const t0 = Date.now();
+      const u0 = process.cpuUsage();
+      cost = (await costAt(obs, v, {}, PHOTONS_FIT)).cost;
+      const u = process.cpuUsage(u0);
+      times.push((Date.now() - t0) / 1000);
+      // CPU seconds of all threads of the process (workers included) per wall second = busy cores
+      cpu.push((u.user + u.system) / 1e6);
+    }
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `passtime-${env.BACKEND ?? 'cpu'}-${PHOTONS_FIT}.json`),
+      JSON.stringify({
+        variant: v,
+        photons: PHOTONS_FIT,
+        observations: obs.length,
+        kernel: { ...kernelTime },
+        seconds: times,
+        cost,
+        cpuSeconds: cpu,
+        busyCores: cpu.map((c, i) => c / times[i]),
+        workers: WORKERS,
+        availableParallelism: availableParallelism(),
+        cpuModel: cpus()[0]?.model,
+        node: process.version,
+      }),
+    );
+  },
+  3_600_000,
+);
+
+it.runIf(PMODE === 'segment')(
+  'segment: cost at interior point T/6 of the straight segment (unconstrained space) from the rank-0 endpoint to the RANK-th, 1M, common seed',
+  async () => {
+    const v = env.VARIANT!;
+    const rank = Number(env.RANK);
+    const from = Number(env.FROM ?? 0);
+    const j = Number(env.T);
+    if (!(from >= 0 && rank > from && rank <= 2 && j >= 1 && j <= 5))
+      throw new Error('FROM (default 0) < RANK <= 2 and T 1..5 are required');
+    const st = loadStarts(v);
+    const A = st[from],
+      B = st[rank];
+    const plan = planBlackV();
+    const obs = v1Observations(plan, loadReadings(plan));
+    const layout = buildLayout(baseModel(v), seeded(obs, 0), fitOpts(v));
+    const xa = startVector(layout),
+      xb = startVector(layout);
+    applyStartParams(layout, xa, A.params);
+    applyStartParams(layout, xb, B.params);
+    const lo = lowerBounds(layout),
+      hi = upperBounds(layout);
+    const t = j / 6;
+    const x = Float64Array.from(xa, (a, i) =>
+      Math.min(hi[i], Math.max(lo[i], a + t * (xb[i] - a))),
+    );
+    const params = Object.fromEntries(
+      layout.defs.map((d, i) => [d.key, natural(d, x[i])]),
+    );
+    const t0 = Date.now();
+    const c = await costAt(obs, v, params, PHOTONS_FINAL);
+    const dir = env.OUT ?? 'scratch_tmp';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `segment-${v}-r${rank}-t${j}${from ? `-f${from}` : ''}.json`),
+      JSON.stringify({
+        variant: v,
+        from: A.tag,
+        to: B.tag,
+        rank,
+        fromRank: from,
+        j,
+        t,
+        photons: PHOTONS_FINAL,
+        cost: c.cost,
+        costSd: c.costSd,
+        seconds: (Date.now() - t0) / 1000,
+      }),
+    );
+    console.log(
+      `SEGMENT ${v} ${A.tag}->${B.tag} t=${t.toFixed(3)} cost ${c.cost.toFixed(2)} +- ${c.costSd.toFixed(2)}`,
+    );
+  },
+  21_600_000,
+);
+
 it.runIf(PMODE === 'select')(
   'select: lowest re-evaluated endpoint, confirmed by two independent starts',
-  () => {
+  async () => {
     const out = env.OUT ?? inDir();
     mkdirSync(out, { recursive: true });
     const bad: string[] = [];
@@ -629,21 +747,34 @@ it.runIf(PMODE === 'select')(
         .filter((f) => f.startsWith(`reeval-${v}-r`) && f.endsWith('.json'))
         .map((f) => readJson(join(inDir(), f)));
       if (!re.length) continue;
+      re.sort((x, y) => x.rank - y.rank);
       const eps: Endpoint[] = re.map((x) => ({
         tag: x.tag,
         cost: x.cost,
         costSd: x.costSd,
-        params: x.params,
-        sd: x.posteriorSd,
+        converged: x.converged,
       }));
-      const c = confirmOptimum(eps);
+      // interior points of the segment rank 0 -> rank k (k = 1, 2): pair key '0:k' (indices in re, sorted by rank)
+      const segments: Record<string, SegmentPoint[]> = {};
+      for (const f of readdirSync(inDir()))
+        if (f.startsWith(`segment-${v}-r`) && f.endsWith('.json')) {
+          const q = readJson(join(inDir(), f));
+          (segments[`${q.fromRank ?? 0}:${q.rank}`] ??= []).push({
+            t: q.t,
+            cost: q.cost,
+            costSd: q.costSd,
+          });
+        }
+      for (const k of Object.keys(segments))
+        if (segments[k].length < 5) delete segments[k]; // incomplete: not connected
+      const c = confirmOptimum(eps, segments);
       const best = re.find((x) => x.tag === c.best.tag);
-      for (const d of c.detail)
+      for (const d of c.pairs)
         console.log(
-          `SELECT ${v} ${d.tag}: 1M cost diff ${d.costDiff.toFixed(2)} (tol ${d.costTol.toFixed(2)}), worst param z ${d.worstZ.toFixed(2)} (${d.worstKey}) ${d.reaches ? 'REACHES' : 'differs'}`,
+          `SELECT ${v} ${d.a}~${d.b}: 1M cost diff ${d.costDiff.toFixed(2)} (tol ${d.costTol.toFixed(2)}), barrier excess over the 2 sd tolerance ${d.worstExcess.toFixed(2)} (t ${d.worstT.toFixed(2)}) ${d.connected ? 'SAME BASIN' : 'separate'}`,
         );
       console.log(
-        `OPTIMUM ${v}: ${best.tag} cost ${best.cost.toFixed(2)} +- ${best.costSd.toFixed(2)} (1M common seed), reached by ${c.confirmedBy.join(',')}: ${c.confirmed ? 'CONFIRMED' : 'NOT CONFIRMED'}`,
+        `OPTIMUM ${v}: ${best.tag} cost ${best.cost.toFixed(2)} +- ${best.costSd.toFixed(2)} (1M common seed), same basin as ${c.confirmedBy.join(',')}: ${c.confirmed ? 'CONFIRMED' : 'NOT CONFIRMED'}`,
       );
       const sel: Selected & Record<string, unknown> = {
         variant: v,
@@ -666,7 +797,8 @@ it.runIf(PMODE === 'select')(
           costSd1M: x.costSd,
           stopReason: x.stopReason,
         })),
-        detail: c.detail,
+        detail: c.pairs,
+        segments,
       };
       writeFileSync(
         join(out, `selected-${v}.json`),
@@ -765,7 +897,7 @@ function acceptanceChecks(
 
 it.runIf(PMODE === 'check')(
   'check: SYNTH shards (nesting, seed agreement, recovery)',
-  () => {
+  async () => {
     const dir = env.SHARDS!;
     const shards: AnyShard[] = readdirSync(dir)
       .filter((f) => /^fit-.*\.json$/.test(f))
@@ -825,7 +957,7 @@ it.runIf(PMODE === 'check')(
 
 it.runIf(PMODE === 'merge')(
   'merge: noise rule, mean of the seeds, selection',
-  () => {
+  async () => {
     const dir = env.SHARDS!;
     const out = env.OUT ?? dir;
     mkdirSync(out, { recursive: true });

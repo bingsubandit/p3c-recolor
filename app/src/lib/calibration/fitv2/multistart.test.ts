@@ -5,13 +5,13 @@ import { v1ToV2 } from '../../lightmodel/v2/model';
 import type { ModelV2 } from '../../lightmodel/v2/types';
 import { buildLayout, startVector } from './params';
 import {
+  barrierTest,
   confirmOptimum,
   latinHypercube,
   lhsStarts,
   mulberry32,
   rankEndpoints,
   startBox,
-  type Endpoint,
 } from './multistart';
 
 const shippedV2 = (): ModelV2 => ({
@@ -67,38 +67,71 @@ describe('lhsStarts', () => {
   });
 });
 
-const ep = (tag: string, cost: number, v: number, costSd = 0.25): Endpoint => ({
+const ep = (tag: string, cost: number, costSd = 0.25, converged = true) => ({
   tag,
   cost,
   costSd,
-  params: { a: v, b: 2 * v },
-  sd: { a: 0.1, b: 0.2 },
+  converged,
 });
 
-describe('confirmOptimum', () => {
+/** Synthetic double well along the segment: minima 300 at t=0 and 300.2 at t=1, a barrier of `h` in the middle. */
+const seg = (h: number, sd = 0.25) =>
+  [1, 2, 3, 4, 5].map((k) => {
+    const t = k / 6;
+    return {
+      t,
+      cost: 300 + h * Math.sin(Math.PI * t) ** 2,
+      costSd: sd,
+    };
+  });
+
+describe('barrierTest and confirmOptimum', () => {
   it('ranks by cost, ties by tag', () => {
     expect(
-      rankEndpoints([ep('b', 2, 0), ep('a', 2, 0), ep('c', 1, 0)]).map(
-        (e) => e.tag,
-      ),
+      rankEndpoints([ep('b', 2), ep('a', 2), ep('c', 1)]).map((e) => e.tag),
     ).toEqual(['c', 'a', 'b']);
   });
-  it('confirms when a second start reaches the best within 2 sd of cost and 1 sd of parameters', () => {
-    const r = confirmOptimum([
-      ep('s', 300, 1),
-      ep('t', 300.4, 1.05),
-      ep('u', 330, 3),
-    ]);
+  it('sees no barrier on a flat valley and a barrier on a double well', () => {
+    expect(barrierTest(ep('a', 300), ep('b', 300.2), seg(0.2)).connected).toBe(
+      true,
+    );
+    const bt = barrierTest(ep('a', 300), ep('b', 300.2), seg(40));
+    expect(bt.connected).toBe(false);
+    expect(bt.worstT).toBeCloseTo(0.5, 1);
+  });
+  it('confirms the lowest optimum when a second start is connected to it at equal cost', () => {
+    const r = confirmOptimum([ep('s', 300), ep('t', 300.2), ep('u', 330)], {
+      '0:1': seg(0.2),
+      '0:2': seg(0.2),
+    });
     expect(r.best.tag).toBe('s');
     expect(r.confirmedBy).toEqual(['s', 't']);
     expect(r.confirmed).toBe(true);
   });
-  it('does not confirm a lone optimum, nor a start at equal cost but another place', () => {
-    expect(confirmOptimum([ep('s', 300, 1), ep('t', 330, 1)]).confirmed).toBe(
+  it('does not confirm across a barrier, a cost gap, a missing segment or a non-converged start', () => {
+    expect(
+      confirmOptimum([ep('s', 300), ep('t', 300.2)], { '0:1': seg(40) })
+        .confirmed,
+    ).toBe(false);
+    expect(
+      confirmOptimum([ep('s', 300), ep('t', 330)], { '0:1': seg(0.2) })
+        .confirmed,
+    ).toBe(false);
+    expect(confirmOptimum([ep('s', 300), ep('t', 300.1)], {}).confirmed).toBe(
       false,
     );
     expect(
-      confirmOptimum([ep('s', 300, 1), ep('t', 300.1, 1.5)]).confirmed,
+      confirmOptimum([ep('s', 300), ep('t', 300.1, 0.25, false)], {
+        '0:1': seg(0.1),
+      }).confirmed,
     ).toBe(false);
+  });
+  it('joins basins through a third endpoint (connected components)', () => {
+    const r = confirmOptimum([ep('s', 300), ep('t', 300.1), ep('u', 300.2)], {
+      '0:1': seg(0.1),
+      '0:2': seg(40),
+      '1:2': seg(0.1),
+    });
+    expect(r.confirmedBy.sort()).toEqual(['s', 't', 'u']);
   });
 });
