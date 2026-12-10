@@ -708,7 +708,8 @@ describe('editing a filament keeps the table entries that do not use it', () => 
         expect(r).toBe(seeded.recipes.find((x) => key(x) === key(r)));
     expect(built.table.recipes.length).toBe(seeded.recipes.length);
     await Sets.resetSetupForTests();
-  });
+    // 109 s on the CI runner before Dec 10 (limit 120 s); the re-bake time is unrelated to the optimiser
+  }, 300_000);
   it('a filament named by its product line gets its colour as label, not the first letter', () => {
     const l = abbreviations([
       { slot: 1, name: 'PLA Basic Jade White', hex: '#ccc' },
