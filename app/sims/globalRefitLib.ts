@@ -434,3 +434,178 @@ export function synthesize(
 }
 
 export { deltaE00 };
+
+// ---- joint photometric likelihood (fitv2/joint.ts): windows of V1, V2 and the wedge, and their synthesis ----
+import type { JointWindow } from '../src/lib/calibration/v3/types';
+import { WHITE_LEVEL as WL } from '../src/lib/filaments';
+
+/** Truth of the synthetic checks: shipped optics, C M Y W mut x1.25, K mut x1.6, K alb x0.6, d 0.008. */
+export function synthTruthModel(base: ModelV2): ModelV2 {
+  const fil = base.filaments.map((f, i) => ({
+    ...f,
+    mut: f.mut.map((x) => x * (i === 3 ? 1.6 : 1.25)) as RGB,
+    alb: (i === 3 ? f.alb.map((x) => x * 0.6) : [...f.alb]) as RGB,
+  }));
+  return { ...base, filaments: fil, deposit: 0.008 };
+}
+
+const STAT_REL = 0.01;
+/** Joint windows of the V photos present and of the three wedge photos. Readings are raw linear means. */
+export function jointWindows(
+  root: string,
+  s: VSets,
+  withWedge: boolean,
+): JointWindow[] {
+  const out: JointWindow[] = [];
+  const plan = s.plan;
+  const present = (w: VWindow) =>
+    !(w.piece === 1 && w.photo === 'F') &&
+    (w.piece === 0 ? s.v1[w.id] : s.v2[w.id]);
+  const ws = blackVWindows(plan).filter(
+    (w) => present(w) && ['skin', 'tile', 'pin', 'bare'].includes(w.feature),
+  );
+  const xOf = (w: VWindow) => w.corners3dMm.reduce((a, c) => a + c[0], 0) / 4;
+  const zOf = (w: VWindow) => w.corners3dMm.reduce((a, c) => a + c[2], 0) / 4;
+  for (const key of new Set(ws.map((w) => `${w.photo}${w.piece}`))) {
+    const g = ws.filter((w) => `${w.photo}${w.piece}` === key);
+    const xs = g.map(xOf);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const half = Math.max(1e-6, (Math.max(...xs) - Math.min(...xs)) / 2);
+    for (const w of g) {
+      const k = windowKernel(plan, w);
+      const flat = w.feature === 'tile' || w.feature === 'bare';
+      const slot = w.backing === 'K' ? plan.refK : plan.refW;
+      const ref = w.feature === 'pin' || w.feature === 'bare';
+      out.push({
+        id: w.id,
+        photoKey: `${key}.0`,
+        photo: w.photo,
+        piece: w.piece,
+        frame: 0,
+        feature: (w.feature === 'skin'
+          ? w.backing === 'K'
+            ? 'skinK'
+            : 'skinW'
+          : w.feature === 'pin'
+            ? w.id.includes('pinLow')
+              ? 'pinLow'
+              : 'pinMid'
+            : w.feature === 'bare'
+              ? 'pinTop'
+              : 'top') as FeatureKind,
+        role: ref ? (w.backing === 'K' ? 'K' : 'W') : 'sample',
+        recipe: k.recipe,
+        geometry: flat ? top1d(slot, w.depthMm ?? 0) : k.geometry,
+        orient: flat ? 'top' : 'wall',
+        cls: ref
+          ? w.backing === 'K'
+            ? 'pinK'
+            : 'pinW'
+          : w.feature === 'skin'
+            ? 'wall'
+            : 'wedge',
+        group: 0,
+        u: (xOf(w) - mid) / half,
+        z: zOf(w),
+        raw: (w.piece === 0 ? s.v1[w.id] : s.v2[w.id]) as RGB,
+        statRel: STAT_REL,
+        n: 100,
+        clipFrac: 0,
+        crushFrac: 0,
+      });
+    }
+  }
+  if (withWedge) {
+    const files = [1, 2, 3].map(
+      (i) =>
+        JSON.parse(
+          readFileSync(
+            `${root}/project/calibration/wedge-results/p${i}_res.json`,
+            'utf8',
+          ),
+        ) as Record<string, WedgeTile[]>,
+    );
+    files.forEach((p, pi) => {
+      Object.entries(WEDGE_ROWS).forEach(([name, f], ri) => {
+        const u = (ri - 2) / 2;
+        const mk = (
+          id: string,
+          half: 'K' | 'W',
+          t: number,
+          lab: Lab,
+          role: 'sample' | 'K' | 'W',
+        ): JointWindow => ({
+          id: `B:${name}:${id}`,
+          photoKey: `B${pi}.0`,
+          photo: 'B',
+          piece: pi,
+          frame: 0,
+          feature: (role === 'sample'
+            ? half === 'K'
+              ? 'wedgeK'
+              : 'wedgeW'
+            : 'pinTop') as FeatureKind,
+          role,
+          recipe: solo(role === 'sample' ? f + 1 : half === 'K' ? 4 : 5),
+          geometry: top1d(half === 'K' ? 4 : 5, t),
+          orient: 'top',
+          cls: role === 'sample' ? 'wedge' : role === 'K' ? 'pinK' : 'pinW',
+          group: 0,
+          u,
+          z: 0,
+          raw: labToLin(lab),
+          statRel: STAT_REL,
+          n: 100,
+          clipFrac: 0,
+          crushFrac: 0,
+        });
+        const bare = p[name].find((x) => x.t === 'bare')!;
+        out.push(
+          mk('bareK', 'K', 0, bare.over_black, 'K'),
+          mk('bareW', 'W', 0, bare.over_white, 'W'),
+        );
+        for (const t of WEDGE_THICK) {
+          const tile = p[name].find((x) => x.t === t)!;
+          out.push(
+            mk(`${t}:K`, 'K', t, tile.over_black, 'sample'),
+            mk(`${t}:W`, 'W', t, tile.over_white, 'sample'),
+          );
+        }
+      });
+    });
+  }
+  return out;
+}
+
+/** Synthetic raw readings: y = g_p (1 + 0.15 u) R + black + noise (sd 0.02 max(y, 0.1 scale), scale = W median / WHITE_LEVEL). */
+export function jointSynth(
+  truth: ModelV2,
+  wins: JointWindow[],
+  noise: boolean,
+  seed: number,
+): JointWindow[] {
+  let a = seed >>> 0;
+  const rnd = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const gauss = () =>
+    Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const gains = new Map<string, number>();
+  const ph = [...new Set(wins.map((w) => w.photoKey))];
+  ph.forEach((k, i) => gains.set(k, 0.25 + 0.05 * (i % 4)));
+  const scale = (k: number) => k / WL;
+  return wins.map((w) => {
+    const R = predictDet(truth, w.recipe, w.geometry);
+    const g = gains.get(w.photoKey)!;
+    const raw = R.map((r, c) => {
+      const y0 = g * (1 + 0.15 * w.u) * r + 0.002;
+      if (!noise) return y0;
+      return y0 + gauss() * 0.02 * Math.max(y0, 0.1 * scale(g * 0.9));
+    }) as RGB;
+    return { ...w, raw };
+  });
+}
