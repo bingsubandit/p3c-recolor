@@ -1,0 +1,365 @@
+{
+  "grid": {
+    "s": [
+      0.5,
+      0.7,
+      1,
+      1.4,
+      2
+    ],
+    "d": [
+      0,
+      0.0025,
+      0.005,
+      0.01,
+      0.015,
+      0.02,
+      0.03,
+      0.04,
+      0.05
+    ]
+  },
+  "nMixes": 121,
+  "nFilaments": 24,
+  "cv": {
+    "nested": {
+      "n": 257,
+      "median": 5.233950970326984,
+      "p90": 11.16184199672592,
+      "mean": 6.210336765158787
+    },
+    "d0": {
+      "n": 257,
+      "median": 5.15024586281205,
+      "p90": 11.16184199672592,
+      "mean": 6.203631973488591
+    },
+    "dfit": {
+      "n": 257,
+      "median": 5.286553938340965,
+      "p90": 11.168651055710361,
+      "mean": 6.176911596682754
+    },
+    "chosenFolds": {
+      "d0": 23,
+      "dfit": 1
+    }
+  },
+  "finalFit": {
+    "variant": "d0",
+    "s": 1.4,
+    "d": 0,
+    "inner": {
+      "d0": {
+        "n": 257,
+        "median": 5.15024586281205,
+        "p90": 11.16184199672592,
+        "mean": 6.203631973488591
+      },
+      "dfit": {
+        "n": 257,
+        "median": 5.286553938340965,
+        "p90": 11.168651055710361,
+        "mean": 6.176911596682754
+      }
+    },
+    "inSample": {
+      "n": 121,
+      "median": 5.116658640276949,
+      "p90": 11.05109513936544,
+      "mean": 6.0611247715577505
+    }
+  },
+  "folds": [
+    {
+      "filament": "#e4e4e5",
+      "variant": "d0",
+      "s": 1,
+      "d": 0
+    },
+    {
+      "filament": "#c9378c",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#f6b921",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#009bc3",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#252e2e",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#e2deda",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#007a9d",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#b32326",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#262e2e",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#383838",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#347644",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#ff6338",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#b6bbbf",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#ae7930",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#b22125",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#619240",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#ff6133",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#007c9f",
+      "variant": "dfit",
+      "s": 1.4,
+      "d": 0.04
+    },
+    {
+      "filament": "#4d4c33",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#ecb804",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#ff673c",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#2a4144",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#004d3d",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    },
+    {
+      "filament": "#6a9139",
+      "variant": "d0",
+      "s": 1.4,
+      "d": 0
+    }
+  ],
+  "chosen": [
+    {
+      "filament": "#e4e4e5",
+      "variant": "d0",
+      "innerD0": 5.566203132168275,
+      "innerDfit": 5.788085280710746
+    },
+    {
+      "filament": "#c9378c",
+      "variant": "d0",
+      "innerD0": 5.116658640276949,
+      "innerDfit": 5.127779749084481
+    },
+    {
+      "filament": "#f6b921",
+      "variant": "d0",
+      "innerD0": 5.15024586281205,
+      "innerDfit": 5.267194044971315
+    },
+    {
+      "filament": "#009bc3",
+      "variant": "d0",
+      "innerD0": 5.097076983851376,
+      "innerDfit": 5.1099500818384875
+    },
+    {
+      "filament": "#252e2e",
+      "variant": "d0",
+      "innerD0": 5.116658640276949,
+      "innerDfit": 5.127779749084481
+    },
+    {
+      "filament": "#e2deda",
+      "variant": "d0",
+      "innerD0": 5.511804807368451,
+      "innerDfit": 5.701128037640747
+    },
+    {
+      "filament": "#007a9d",
+      "variant": "d0",
+      "innerD0": 5.187827815143063,
+      "innerDfit": 5.286553938340965
+    },
+    {
+      "filament": "#b32326",
+      "variant": "d0",
+      "innerD0": 5.192098416569517,
+      "innerDfit": 5.21503888190556
+    },
+    {
+      "filament": "#262e2e",
+      "variant": "d0",
+      "innerD0": 5.15024586281205,
+      "innerDfit": 5.286553938340965
+    },
+    {
+      "filament": "#383838",
+      "variant": "d0",
+      "innerD0": 5.271877446929369,
+      "innerDfit": 5.516692441642299
+    },
+    {
+      "filament": "#347644",
+      "variant": "d0",
+      "innerD0": 5.233950970326984,
+      "innerDfit": 5.267194044971315
+    },
+    {
+      "filament": "#ff6338",
+      "variant": "d0",
+      "innerD0": 5.192098416569517,
+      "innerDfit": 5.267194044971315
+    },
+    {
+      "filament": "#b6bbbf",
+      "variant": "d0",
+      "innerD0": 5.267194044971315,
+      "innerDfit": 5.305127251636053
+    },
+    {
+      "filament": "#ae7930",
+      "variant": "d0",
+      "innerD0": 5.15024586281205,
+      "innerDfit": 5.286553938340965
+    },
+    {
+      "filament": "#b22125",
+      "variant": "d0",
+      "innerD0": 5.1417046599591405,
+      "innerDfit": 5.2009647080684696
+    },
+    {
+      "filament": "#619240",
+      "variant": "d0",
+      "innerD0": 4.990481799881546,
+      "innerDfit": 5.075417940391341
+    },
+    {
+      "filament": "#ff6133",
+      "variant": "d0",
+      "innerD0": 5.15024586281205,
+      "innerDfit": 5.267194044971315
+    },
+    {
+      "filament": "#007c9f",
+      "variant": "dfit",
+      "innerD0": 5.106867812064163,
+      "innerDfit": 5.097076983851376
+    },
+    {
+      "filament": "#4d4c33",
+      "variant": "d0",
+      "innerD0": 5.145975261385596,
+      "innerDfit": 5.340830966389483
+    },
+    {
+      "filament": "#ecb804",
+      "variant": "d0",
+      "innerD0": 5.271877446929369,
+      "innerDfit": 5.516692441642299
+    },
+    {
+      "filament": "#ff673c",
+      "variant": "d0",
+      "innerD0": 5.15024586281205,
+      "innerDfit": 5.312739320814488
+    },
+    {
+      "filament": "#2a4144",
+      "variant": "d0",
+      "innerD0": 5.127779749084481,
+      "innerDfit": 5.267194044971315
+    },
+    {
+      "filament": "#004d3d",
+      "variant": "d0",
+      "innerD0": 5.15024586281205,
+      "innerDfit": 5.200819452517423
+    },
+    {
+      "filament": "#6a9139",
+      "variant": "d0",
+      "innerD0": 5.145975261385596,
+      "innerDfit": 5.200819452517423
+    }
+  ]
+}

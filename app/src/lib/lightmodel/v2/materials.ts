@@ -3,7 +3,7 @@
 // Materials table (per channel): indices 0..F-1 are the model's filaments; further indices are virtual
 // (dispersed) materials. The kernel sees only this table plus a bottom-to-top stack of material ids.
 //
-//  - blackModel 'patch': ratios from model.ts::effectiveRatios, applied only to dark filaments that are
+//  - blackModel 'patch': ratios from effectiveRatios below, applied only to dark filaments that are
 //    opaque (opacity.ts). With g = 0 the stack is the v1 stack().
 //  - blackModel 'physical': port of mdl.py::materials. A dose adds dK/P to the dark filament and dC/P to a
 //    colour minority (below 50 %, not white); then a fraction h (hW if every partner is white, else hC) of
@@ -11,7 +11,6 @@
 //    coefficients mixed by volume fraction phi, g weighted by scattering. The recipe is not re-normalised for
 //    volume: the layer thickness is fixed, as in mdl.py (the joint fit was validated with exactly this
 //    bookkeeping), so the dark volume is conserved only to first order in h.
-import { effectiveRatios } from '../model';
 import { isOpaque } from './opacity';
 import type {
   BlackParams,
@@ -235,4 +234,36 @@ export function chainToBase(
     dAlb[b] += (dMus[b] - dMua[b]) * base.mut[b];
   }
   return { dMut, dAlb, dG };
+}
+
+const PATCH_BOOST = 3.0;
+const PATCH_FLOOR = 0.05;
+
+/**
+ * The historical black patch (the v1 model dropped it on 2026-12-10, Maia's decision; only the v2
+ * blackModel 'patch' variant still uses it): dark filaments mixed with any non-white, non-dark filament
+ * get a dose of 3 x max(k, 5%).
+ */
+export function effectiveRatios(
+  comps: readonly number[],
+  ratios: readonly number[],
+  dark: readonly number[] = [3],
+  white: readonly number[] = [4],
+): number[] {
+  let k = 0;
+  comps.forEach((c, i) => {
+    if (dark.includes(c)) k += ratios[i];
+  });
+  if (k <= 0) return [...ratios];
+  if (comps.every((c) => dark.includes(c) || white.includes(c)))
+    return [...ratios];
+  const kEff = Math.min(1, Math.max(k, PATCH_FLOOR) * PATCH_BOOST);
+  const rest = 1 - k;
+  return ratios.map((r, i) =>
+    dark.includes(comps[i])
+      ? (r / k) * kEff
+      : rest > 0
+        ? (r * (1 - kEff)) / rest
+        : 0,
+  );
 }

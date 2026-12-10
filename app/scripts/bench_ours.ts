@@ -122,16 +122,11 @@ function run(job: Job, t: Task): unknown {
       iters: 14,
       seed: 7,
     });
-    const un3 = (q: RecipeQuery, patch: boolean): Lab =>
-      lin2lab(predict(un, q.comps, q.ratios, q.angle, 3000, 7, patch));
+    const un3 = (q: RecipeQuery): Lab =>
+      lin2lab(predict(un, q.comps, q.ratios, q.angle, 3000, 7));
     return job.ledger.rows.map((q) => ({
       cal: lin2lab(calibratedLin(cal, q, 4000)),
-      uncal: un3(q, true),
-      // black patch switched off (the shipped table has it baked in, so simulate)
-      cal_nopatch: lin2lab(
-        predict(cal, q.comps, q.ratios, q.angle, 4000, 7, false),
-      ),
-      uncal_nopatch: un3(q, false),
+      uncal: un3(q),
     }));
   }
   const s = job.prusa[t.ds];
@@ -160,22 +155,17 @@ function run(job: Job, t: Task): unknown {
   );
   if (t.kind === 'predict') {
     return s.rows.slice(t.from, t.to).map((r) => {
-      const run1 = (patch: boolean) =>
-        lin2lab(
-          predict(
-            m,
-            slotsOf(s, r),
-            r.ratios,
-            cfg.prusaAngle,
-            cfg.uncalPhotons,
-            7,
-            patch,
-          ),
-        );
-      const uncal = run1(true);
-      // the patch only touches recipes with a dark filament; skip the duplicate simulation otherwise
-      const patched = slotsOf(s, r).some((i) => m.dark?.includes(i));
-      return { uncal, uncal_nopatch: patched ? run1(false) : uncal };
+      const uncal = lin2lab(
+        predict(
+          m,
+          slotsOf(s, r),
+          r.ratios,
+          cfg.prusaAngle,
+          cfg.uncalPhotons,
+          7,
+        ),
+      );
+      return { uncal };
     });
   }
   // fold: fit one extinction scale per filament on the train rows (coordinate descent), predict the test rows
@@ -324,14 +314,12 @@ if (!isMainThread) {
   log('fits and predictions done');
   const prusa = job.prusa.map((s, ds) => {
     const uncal: Lab[] = [];
-    const uncal_nopatch: Lab[] = [];
     const cal: (Lab | null)[] = s.rows.map(() => null);
     const scales: number[][] = [];
     tasks.forEach((t, i) => {
       if (t.kind === 'predict' && t.ds === ds) {
-        (stage2[i] as { uncal: Lab; uncal_nopatch: Lab }[]).forEach((l, k) => {
+        (stage2[i] as { uncal: Lab }[]).forEach((l, k) => {
           uncal[t.from + k] = l.uncal;
-          uncal_nopatch[t.from + k] = l.uncal_nopatch;
         });
       } else if (t.kind === 'fold' && t.ds === ds) {
         const r = stage2[i] as {
@@ -345,7 +333,6 @@ if (!isMainThread) {
     return {
       name: s.name,
       uncal,
-      uncal_nopatch,
       cal_cv: cal,
       fold_scales: scales,
     };

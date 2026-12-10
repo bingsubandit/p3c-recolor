@@ -19,13 +19,11 @@ describe('invertAlbedo', () => {
       const m2 = cloneModel(model);
       m2.filaments[f].alb = alb;
       // same seed/photons: the estimate is smooth in albedo, so bisection hits the target
-      expect(dE(predict(m2, [f], [1], 90, 8000, 5, false), meas)).toBeLessThan(
-        0.3,
-      );
+      expect(dE(predict(m2, [f], [1], 90, 8000, 5), meas)).toBeLessThan(0.3);
       if (f === 0)
-        expect(
-          dE(predict(m2, [f], [1], 90, 150000, 21, false), meas),
-        ).toBeLessThan(1.5); // independent noise
+        expect(dE(predict(m2, [f], [1], 90, 150000, 21), meas)).toBeLessThan(
+          1.5,
+        ); // independent noise
     }
   }, 90000);
 });

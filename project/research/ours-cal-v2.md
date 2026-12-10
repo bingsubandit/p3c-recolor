@@ -20,3 +20,15 @@ Code: `app/scripts/benchV2Lib.ts` (data, guard, deterministic prediction), `benc
 ## Holdout
 
 `SCORE_HOLDOUT=1 npm --prefix app run bench:v2-holdout` reads `fit.json`, predicts from hex, ratios and TD alone, writes `predictions.json` and its sha256, then reads the Labs and scores. Without the variable every holdout read throws. It refuses to run twice. Not run as of this note.
+
+## CV result (fitting set only, run 48651935174 on sim/bench-v2-cv; `data/benchmark/ours_cal_v2/cv.json`)
+
+Pooled (row, held-out filament) pairs, n = 257, dE00 median / p90 / mean:
+
+| Rule | median | p90 | mean |
+| --- | --- | --- | --- |
+| nested (variant chosen inside each fold) | 5.23 | 11.16 | 6.21 |
+| d = 0 fixed (s fitted) | 5.15 | 11.16 | 6.20 |
+| deposit fitted (s, d) | 5.29 | 11.17 | 6.18 |
+
+The inner selection picked d = 0 in 23 of 24 folds. Final fit on all 121 mixes: variant d0, s = 1.4, d = 0 (in sample 5.12 / 11.05 / 6.06; inner leave-one-filament-out d0 5.15, dfit 5.29). Reference only, not comparable: v1 ours_cal on the same 121 mixes, 4-fold CV by mix with prior constants fitted on this set, 5.40 / 12.34 / 6.43 (`data/benchmark/results.md`).
