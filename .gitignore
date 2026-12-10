@@ -7,3 +7,4 @@ __pycache__/
 
 # local experiments
 app/scratch/
+app/result.json

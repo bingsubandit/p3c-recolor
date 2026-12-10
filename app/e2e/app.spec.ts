@@ -86,11 +86,12 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.locator('canvas')).toBeVisible();
 
-  // the black controls are hidden unless ?debug
+  // the black switch is visible without ?debug (off by default); its max slider needs ?debug
   await page.getByText('Optimizer', { exact: true }).click();
   await expect(
     page.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
-  ).toHaveCount(0);
+  ).not.toBeChecked();
+  await expect(page.getByText(/Max black in colors/)).toHaveCount(0);
 
   // view toggle
   await page.getByRole('button', { name: 'Painted colors' }).click();

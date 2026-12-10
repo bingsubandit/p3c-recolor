@@ -173,11 +173,11 @@ describe('painted 3mf', () => {
     );
   });
 
-  it('hides the black controls and the table version unless ?debug', async () => {
+  it('shows the black switch (off) to everyone, but hides the max-black slider and table version unless ?debug', async () => {
     await loadPainted();
     expect(
-      screen.queryByRole('checkbox', { name: /Allow black in colored mixes/ }),
-    ).toBeNull();
+      screen.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
+    ).not.toBeChecked();
     expect(screen.queryByText(/Max black in colors/)).toBeNull();
     expect(screen.queryByText(/Color table v?\d/)).toBeNull();
   });

@@ -41,8 +41,12 @@ export function PrinterCard() {
     setHeads(
       n,
       Array.from({ length: n }, (_, i) =>
-        roles[i] === 'other' ? 'other' : 'colour',
-      ),
+        // an existing head keeps its role; a new head is for colour only while a filament is there to fill it
+        i < printer.physicalSlots
+          ? roles[i]
+          : i < Sets.activeSet().filaments.length
+            ? 'colour'
+            : 'other'),
     );
   };
   const toggleRole = (i: number) =>
@@ -134,7 +138,9 @@ export function PrinterCard() {
               <button
                 key={i}
                 type="button"
-                className={'ghost small chip' + (r === 'colour' ? ' on' : '')}
+                className={
+                  'ghost small role-chip' + (r === 'colour' ? ' on' : '')
+                }
                 aria-label={`Slot ${i + 1} use for colours`}
                 aria-pressed={r === 'colour'}
                 onClick={() => toggleRole(i)}
@@ -143,6 +149,12 @@ export function PrinterCard() {
               </button>
             ))}
           </div>
+          <p className="note" data-testid="heads-note">
+            Each head holds one spool. Heads marked colour take the filaments of
+            your set, in order; a head that is not for colour is left empty or
+            holds something else (support, a spare). Add filaments in the list
+            to use more heads.
+          </p>
         </>
       )}
       {model && !upload && (
