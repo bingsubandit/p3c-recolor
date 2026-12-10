@@ -34,6 +34,32 @@ import type {
  */
 const MAJORANT_MARGIN = 1.25;
 const MAJORANT_FLOOR = 20;
+/**
+ * BRANCH claude/cpu-majorant (not adopted): 'always' is the shipped rule (floor on every prediction); 'mirror' keeps the
+ * floor only where a mirror exists (a mirror interior or a mirror backing: the thin-slab fold defect) and uses the margin
+ * rule alone elsewhere. Same expectation, different random numbers (fewer null collisions).
+ */
+export const majorantConfig: {
+  floor: 'always' | 'mirror' | 'mirrorLambert';
+} = {
+  floor: 'mirror',
+};
+
+/** True when a mirror reflects somewhere in the prediction (interior or any backing of the geometry). */
+function hasMirror(m: ModelV2, geom: ObsGeometry): boolean {
+  if (m.interior.kind === 'mirror') return true;
+  const lambert = majorantConfig.floor === 'mirrorLambert';
+  let found = false;
+  const walk = (x: unknown): void => {
+    if (!x || typeof x !== 'object' || found) return;
+    const o = x as Record<string, unknown>;
+    if (o.kind === 'mirror' || (lambert && o.kind === 'lambert')) found = true;
+    else for (const k of Object.keys(o)) walk(o[k]);
+  };
+  walk(geom.backing);
+  walk(geom.window);
+  return found;
+}
 /** Anchored majorant = ANCHOR_ROOM x the anchor's largest mu_t: room for a +/- 40 % step of the true mu_t. */
 const ANCHOR_ROOM = 1.6;
 
@@ -133,7 +159,10 @@ export function buildKernelInput(
 ): BuiltInput {
   const far = farRecipe(geom);
   const c = composeMaterials(m, far ? [recipe, far] : [recipe], ch, geom.layer);
-  let mumax = MAJORANT_FLOOR;
+  let mumax =
+    majorantConfig.floor === 'always' || hasMirror(m, geom)
+      ? MAJORANT_FLOOR
+      : 0;
   // anchored: the majorant follows the anchor (fixed through a stage) with room for the true mu_t to move by
   // ANCHOR_ROOM; only a true mu_t beyond that lifts it
   const c0 = anchor
