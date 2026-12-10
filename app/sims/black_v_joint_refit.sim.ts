@@ -23,6 +23,7 @@ import type { ModelV2 } from '../src/lib/lightmodel/v2/types';
 import { shippedV2 } from './plateALib';
 import {
   jointSynth,
+  print1Windows,
   jointWindows,
   loadV,
   routeCounts,
@@ -56,6 +57,7 @@ for (const f of [0, 1, 2, 3, 4])
 const sets = () => loadV(ROOT);
 function windows(): JointWindow[] {
   let w = jointWindows(ROOT, sets(), env.NOWEDGE !== '1');
+  if (env.P1 === '1') w = [...w, ...print1Windows(ROOT, true)];
   if (env.DROP_RED_CYAN === '1')
     w = w.map((x) =>
       x.recipe.comps.includes(0) ? { ...x, dropChannels: [0] } : x,
