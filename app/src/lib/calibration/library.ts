@@ -79,6 +79,8 @@ export interface SharedTermsV2 {
   plate: 'v3';
   photos: { raw: boolean }[];
   roofWeight?: number;
+  /** mm per head visit; absent (older records) loads as DEFAULT_DEPOSIT */
+  deposit?: number | number[];
 }
 export interface Library {
   /** 1 = written before families; loadLibrary upgrades to 2 in memory (nothing is deleted) */
@@ -343,6 +345,9 @@ export const sharedV2Of = (
   fittedAt,
   plate: 'v3',
   photos: photos.map((x) => ({ raw: x.raw })),
+  ...(m.deposit !== undefined
+    ? { deposit: Array.isArray(m.deposit) ? [...m.deposit] : m.deposit }
+    : {}),
   ...(roofWeight ? { roofWeight } : {}),
 });
 

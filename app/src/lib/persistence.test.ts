@@ -16,7 +16,13 @@ import {
   type Library,
 } from './calibration/library';
 import { cloneModel } from './lightmodel/model';
-import { v1ToV2 } from './lightmodel/v2/model';
+import {
+  DEFAULT_DEPOSIT,
+  modelV2FromJson,
+  modelV2ToJson,
+  v1ToV2,
+} from './lightmodel/v2/model';
+import { composeMaterials } from './lightmodel/v2/materials';
 import type { ModelV2 } from './lightmodel/v2/types';
 
 const mem = new Map<string, string>();
@@ -157,6 +163,54 @@ describe('families in sets', () => {
     );
     expect(c.filaments[2].g).toBeCloseTo(0.2);
     expect(Sets.calibrationStatus().every((s) => s.family === 'v2')).toBe(true);
+  }, 60_000);
+
+  it('deposit round-trips through the stored library and the model JSON; absent loads the P3C default', async () => {
+    await Sets.saveSet(cmy());
+    const m = v2Model();
+    m.deposit = 0.0123;
+    await Sets.recordFitV2({ model: m });
+    const lib = loadLibrary();
+    expect(sharedV2(lib)?.deposit).toBe(0.0123);
+    expect((Sets.composeModelFor(Sets.activeSet()) as ModelV2).deposit).toBe(
+      0.0123,
+    );
+    expect(modelV2FromJson(modelV2ToJson(m)).deposit).toBe(0.0123);
+    // a record written before the field existed
+    delete lib.sharedByFamily!.v2!.deposit;
+    saveLibrary(lib);
+    expect(sharedV2(loadLibrary())?.deposit).toBeUndefined();
+    const c = Sets.composeModelFor(Sets.activeSet()) as ModelV2;
+    expect(c.deposit).toBe(DEFAULT_DEPOSIT);
+    expect(DEFAULT_DEPOSIT).toBe(0.0041);
+  }, 60_000);
+
+  it('a stored deposit changes the v2 stack as materials.ts specifies, d = 0 does not', async () => {
+    await Sets.saveSet(cmy());
+    const m = v2Model();
+    m.deposit = 0.03;
+    await Sets.recordFitV2({ model: m });
+    const withD = Sets.composeModelFor(Sets.activeSet()) as ModelV2;
+    const zero = { ...withD, deposit: 0 };
+    const rec = { comps: [0, 1, 2], ratios: [0.6, 0.3, 0.1] };
+    const th = (mm: ModelV2) => {
+      const c = composeMaterials(mm, [rec], 0, 0.2).stacks[0];
+      const out: Record<number, number> = {};
+      let prev = 0;
+      c.mat.forEach((mat, i) => {
+        out[mat] = c.zend[i] - prev;
+        prev = c.zend[i];
+      });
+      return out;
+    };
+    const a = th(withD);
+    const b = th(zero);
+    const tot = 0.2 + 3 * 0.03;
+    // r_i' = (r_i P + d) / (P + 3 d), from the d = 0 stack of the same model
+    [0, 1, 2].forEach((i) => {
+      expect(a[i]).toBeCloseTo(((b[i] + 0.03) / tot) * 0.2, 12);
+    });
+    expect(a[2]).toBeGreaterThan(b[2]);
   }, 60_000);
 
   it('a v2 fit keeps the v1 record beside it and each family reads its own', async () => {
