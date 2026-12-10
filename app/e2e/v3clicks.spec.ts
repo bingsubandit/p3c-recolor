@@ -99,6 +99,17 @@ for (const view of ['F', 'T'] as const) {
     await slot.getByLabel('Exclusion reason').selectOption('glare');
     await slot.getByRole('button', { name: 'Exclude window' }).click();
     await expect(slot.getByTestId('exclusions')).toContainText('glare');
+    // robust measurement: class verdicts, no colours or scores
+    await slot.getByRole('button', { name: 'Measure windows' }).click();
+    await expect(slot.getByTestId('class-status')).toBeVisible({
+      timeout: 60000,
+    });
+    await expect(slot.getByTestId('class-status')).toContainText(
+      /measurable|INCONCLUSIVE/,
+    );
+    await expect(slot.getByTestId(`robust-A_${view}`)).not.toContainText(
+      /dE00 of|score|prediction/i,
+    );
     const dl = page.waitForEvent('download');
     await slot.getByRole('button', { name: 'Export clicks' }).click();
     const file = JSON.parse(readFileSync((await (await dl).path())!, 'utf8'));
