@@ -139,12 +139,7 @@ test('P3C head count and per-slot "use for colours": any N', async ({ page }) =>
   const heads = page.getByLabel('Print heads');
   await expect(heads).toHaveValue('5');
   await heads.fill('6');
-  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  // slot 6 not for colour: five colours still fit, a sixth filament does not
-  await page.getByLabel('Slot 6 use for colours').click();
+  // a head beyond the filament count starts as "not for colour": five colours fit, a sixth filament does not
   await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -154,6 +149,10 @@ test('P3C head count and per-slot "use for colours": any N', async ({ page }) =>
     page.getByRole('button', { name: 'More filaments' }),
   ).toBeDisabled();
   await page.getByLabel('Slot 6 use for colours').click();
+  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(
     page.getByRole('button', { name: 'More filaments' }),
   ).toBeEnabled();

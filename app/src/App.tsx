@@ -30,6 +30,7 @@ import * as Sets from './lib/sets';
 import {
   P3C_ID,
   printerComparable,
+  colourSlots,
   printerKey,
   templateOf,
 } from './lib/printers';
@@ -747,6 +748,8 @@ export default function App() {
       showChecklist
         ? buildChecklist({
             filaments: fset.filaments,
+            colourSlots: colourSlots(printer),
+            physicalSlots: printer.physicalSlots,
             printerName: printer.name,
             settings: templateOf(printer).settings as Record<string, unknown>,
             layers: rowList.map((r) => ({

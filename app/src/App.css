@@ -1451,4 +1451,19 @@ details.setupadv > summary {
 }
 .rebake progress {
   flex: 1;
+
+button.reset-view {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: #fff;
+}
+.slot-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.role-chip {
+  width: auto;
+  white-space: nowrap;
 }
