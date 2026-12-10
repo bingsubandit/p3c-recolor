@@ -26,3 +26,20 @@ Frozen K for reference: mut 21.3, 24.5, 17.0; alb 0.271, 0.277, 0.303.
 4. Not tested: layer-boundary/sublayer effects of the 10 % K dose (the prior V diagnostics D1 to D3 did not decide), the 1D replacement of the tile windows (up to 8 % for Y over W), and the true Overture black spectrum.
 
 Caveats unchanged: pixel statistics not saved (statRel assumed), wedge treated as linear raw, tile windows replaced by 1D stacks, V2 now fitting data.
+
+## Hypothesis 2 test: K red against cyan red (runs 48667542730 D, 48667557340 E; same route, starts g1, prior, lhs0, lhs1, opt)
+
+Opt-in code: `JointWindow.dropChannels` (default none, unit tests unchanged) and sim knobs `FREE_K=0`, `DROP_RED_CYAN=1`. Files `selected-D.json`, `selected-E.json`.
+
+|                                                | real (K free, all data)   | D: K frozen at shipped                                | E: K free, red of cyan-containing rows dropped                           |
+| ---------------------------------------------- | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| cost                                           | 1762.41                   | 1766.45 (+4.04, 2 x delta 8.1 for 6 fewer parameters) | 1206.14 (fewer data, not comparable)                                     |
+| d                                              | 0.0229 +- 0.0074          | 0.0208 +- 0.0023                                      | 0.045 +- 0.013                                                           |
+| K mut r/g/b                                    | 37.4/21.3/18.0            | frozen 21.3/24.5/17.0                                 | 17.1 +- 3.9 / 15.5 +- 3.0 / 13.5 +- 2.4                                  |
+| K alb r/g/b                                    | 0.708/0.170/0.334         | frozen 0.271/0.277/0.303                              | 0.227 +- 0.227 / 0.282 +- 0.208 / 0.377 +- 0.169                         |
+| C mut r/g/b                                    | 3.12 / 1.27 / 1.71        | 2.26 +- 0.07 / 1.26 / 1.44                            | 1.88 +- 1.32 / 1.41 / 1.76                                               |
+| C alb r/g/b                                    | 0.764 / 0.874 / 0.985     | 0.467 +- 0.014 / 0.844 / 0.978                        | 0.460 +- 0.373 / 0.887 / 0.985                                           |
+| thin over W, K10W90 / C90K10 / Y90K10 / C10W90 | 0.34 / 3.81 / 3.27 / 1.40 | 0.55 / 6.65 / 1.92 / 1.77                             | 0.32 / 3.09 / 5.06 / 10.71 (red of C rows unconstrained: not meaningful) |
+
+D: freezing K at its shipped values costs only 4.0 cost units (about 1.5 sd for 6 parameters) but C's red optics then move a lot (alb 0.76 to 0.47, mut 3.1 to 2.3) and the C90K10 thin tile worsens (3.8 to 6.7). E: with the cyan red channel removed, K red alb falls to 0.23 +- 0.23 (near the frozen 0.27; 0.7 is 2 sd away) and K mut red to 17 (frozen 21). Caveats: only the restart from the earlier optimum reaches the best cost in both D and E (the other starts end 2 to 190 units higher: the cost surface is multimodal and the best is not confirmed by a second start); in E K red is poorly determined (sd 0.23) and C red is not identified.
+**Verdict on hypothesis 2: supported (moderately).** K red and cyan red trade off: the red shift of K is carried by the cyan-bearing rows, and K frozen is nearly as good if cyan red moves instead. Not proved: it is equally consistent with a cyan red-channel misspecification and with K red being real but weakly constrained.
