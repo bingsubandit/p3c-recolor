@@ -56709,5 +56709,930 @@
       ],
       "dE00_vs_primary_common_footing": 5.686279609109067
     }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:bareK:4",
+    "swatch": "T:bareK:4",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.010742508652150517,
+        0.012388953050617844,
+        0.015817586865076613
+      ],
+      "n_pixels": 943,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.13922018090532082,
+      "quadrant_median_luminance": [
+        0.015282170358765869,
+        0.016315871165320277,
+        0.012680965152941644,
+        0.013255286938138305
+      ],
+      "patch_index_PI": 1.742151035757559,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [1434, 884],
+        [1405.5, 883.7],
+        [1405.5, 916.3],
+        [1434.1, 916.7]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair"
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:bareW:4",
+    "swatch": "T:bareW:4",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.2858142726224427, 0.3164859265228893, 0.3436279423660168],
+      "n_pixels": 920,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.015330517665820725,
+      "quadrant_median_luminance": [
+        0.3095192609548569,
+        0.31568441789150237,
+        0.3200674311876297,
+        0.32566625703573227
+      ],
+      "patch_index_PI": 1.0,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [1434.1, 965.1],
+        [1405.5, 964.7],
+        [1405.5, 997.4],
+        [1434.2, 997.9]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair"
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:4:1",
+    "swatch": "T:tileK:4:1",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.012081517995373622,
+        0.014269665750731587,
+        0.02049581228780139
+      ],
+      "n_pixels": 923,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.10233783612055643,
+      "quadrant_median_luminance": [
+        0.014647804882377385,
+        0.016069651840021834,
+        0.016495596299134194,
+        0.016299283022806046
+      ],
+      "patch_index_PI": 1.3793504391030633,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [1349.4, 883.2],
+        [1320.9, 882.8],
+        [1320.8, 915.5],
+        [1349.4, 915.9]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.004867854569645027,
+        0.0061845821043175625,
+        0.01427113373394136
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:4:1",
+    "swatch": "T:tileW:4:1",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.016248719448208368,
+        0.022270553066260232,
+        0.03047164508578568
+      ],
+      "n_pixels": 924,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.17400978364163794,
+      "quadrant_median_luminance": [
+        0.032027864690870045,
+        0.023306656474620106,
+        0.027068989825248718,
+        0.02265749007500708
+      ],
+      "patch_index_PI": 2.985671862112343,
+      "gate": null,
+      "minInsetPx": 3.1,
+      "window_px": [
+        [1349.3, 964.3],
+        [1320.7, 963.9],
+        [1320.7, 996.7],
+        [1349.3, 997.1]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.02001736098457755, 0.03249489760720497, 0.044702853265009314]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:4:2",
+    "swatch": "T:tileK:4:2",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.012542413317517712,
+        0.015394682123321393,
+        0.02156816500090894
+      ],
+      "n_pixels": 947,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.07545879310388427,
+      "quadrant_median_luminance": [
+        0.016741623332351446,
+        0.016132845216058195,
+        0.017037642219662665,
+        0.016236187635734676
+      ],
+      "patch_index_PI": 1.0514464519512867,
+      "gate": null,
+      "minInsetPx": 3,
+      "window_px": [
+        [1264.6, 882.3],
+        [1236.1, 881.9],
+        [1235.9, 914.7],
+        [1264.5, 915]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.0065434003090247585,
+        0.009884113736428292,
+        0.017542393153030928
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:4:2",
+    "swatch": "T:tileW:4:2",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.012886850725070172,
+        0.015260505796801634,
+        0.02176241991488921
+      ],
+      "n_pixels": 924,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.08268088724497344,
+      "quadrant_median_luminance": [
+        0.017754335089027882,
+        0.01682154004927725,
+        0.016908340837433932,
+        0.015422331806458531
+      ],
+      "patch_index_PI": 1.1915337958476293,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [1264.3, 963.5],
+        [1235.7, 963.1],
+        [1235.6, 996],
+        [1264.2, 996.4]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.007795573205947976,
+        0.009442884989598973,
+        0.01813497636683277
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:4:3",
+    "swatch": "T:tileK:4:3",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.013176130041589153,
+        0.016332321532021125,
+        0.023346832256772854
+      ],
+      "n_pixels": 933,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.11946300306318604,
+      "quadrant_median_luminance": [
+        0.015524680298939346,
+        0.017406041666679084,
+        0.020207040455192324,
+        0.020420806512422857
+      ],
+      "patch_index_PI": 1.7148593505091603,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [1179.6, 881.4],
+        [1151.1, 881.1],
+        [1150.9, 913.8],
+        [1179.4, 914.2]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.008847223554728315,
+        0.01296747033150874,
+        0.022968296349852948
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:4:3",
+    "swatch": "T:tileW:4:3",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.014693260867723682,
+        0.019073711918964092,
+        0.026055287560401243
+      ],
+      "n_pixels": 948,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.12154870135724702,
+      "quadrant_median_luminance": [
+        0.023522189589962363,
+        0.02111471613533795,
+        0.019897889032773675,
+        0.01934438904719427
+      ],
+      "patch_index_PI": 1.9385062116692473,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [1179.1, 962.7],
+        [1150.5, 962.3],
+        [1150.3, 995.2],
+        [1178.9, 995.6]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.014362623624283909, 0.02198232620343979, 0.03123055914350231]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:bareK:5",
+    "swatch": "T:bareK:5",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.013789804512225614,
+        0.01416410245030179,
+        0.017089385091676252
+      ],
+      "n_pixels": 896,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.07408438620354824,
+      "quadrant_median_luminance": [
+        0.015534069679304957,
+        0.015970493201352656,
+        0.015234196162410079,
+        0.01532020922396332
+      ],
+      "patch_index_PI": 1.0,
+      "gate": null,
+      "minInsetPx": 3.2,
+      "window_px": [
+        [1094.1, 879.9],
+        [1066, 879.6],
+        [1065.7, 911.9],
+        [1093.8, 912.3]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair"
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:bareW:5",
+    "swatch": "T:bareW:5",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.2796640760616349, 0.31093888950884085, 0.33175998770011633],
+      "n_pixels": 912,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.01497976910138758,
+      "quadrant_median_luminance": [
+        0.30584786133766173,
+        0.30626072777509694,
+        0.3171017599761486,
+        0.31789172981381414
+      ],
+      "patch_index_PI": 0.9674693842270085,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [1093.4, 960.2],
+        [1065.3, 959.8],
+        [1065, 992.3],
+        [1093.1, 992.7]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair"
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:5:1",
+    "swatch": "T:tileK:5:1",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.01764780227094986,
+        0.01828652476994184,
+        0.01660984568657514
+      ],
+      "n_pixels": 901,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.09339627727952941,
+      "quadrant_median_luminance": [
+        0.01921878521814942,
+        0.018968678910657764,
+        0.022557084574922916,
+        0.01918053389955312
+      ],
+      "patch_index_PI": 1.4157730495652403,
+      "gate": null,
+      "minInsetPx": 3.3,
+      "window_px": [
+        [1009.8, 879.1],
+        [981.8, 878.7],
+        [981.4, 911.1],
+        [1009.4, 911.5]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.01451060960596666,
+        0.013890743079960159,
+        -0.0015239409119441245
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:5:1",
+    "swatch": "T:tileW:5:1",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.022142757912290728,
+        0.0212112873590583,
+        0.015125799532263017
+      ],
+      "n_pixels": 930,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.1635008620177388,
+      "quadrant_median_luminance": [
+        0.028224412895366553,
+        0.030355498202145097,
+        0.021399701912142337,
+        0.0212451003389433
+      ],
+      "patch_index_PI": 2.765266149377471,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [1008.9, 959.5],
+        [980.8, 959.1],
+        [980.4, 991.6],
+        [1008.6, 992]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.03141693008273208,
+        0.02374590166032685,
+        -0.006240130292236481
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:5:2",
+    "swatch": "T:tileK:5:2",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.017132111317012297,
+        0.01857099821030136,
+        0.018069374418105827
+      ],
+      "n_pixels": 905,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.06523776787988417,
+      "quadrant_median_luminance": [
+        0.01914641673527658,
+        0.0194394592192024,
+        0.02015301785469055,
+        0.019779818133637307
+      ],
+      "patch_index_PI": 0.9943725395581338,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [925.3, 878.2],
+        [897.3, 877.8],
+        [896.8, 910.3],
+        [924.9, 910.6]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.012571005029215694,
+        0.014849292972890947,
+        0.0031143339044258393
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:5:2",
+    "swatch": "T:tileW:5:2",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.016078535719915077,
+        0.017167474318134316,
+        0.016978596759569115
+      ],
+      "n_pixels": 912,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.07317867577638017,
+      "quadrant_median_luminance": [
+        0.02002774373963475,
+        0.018435776694491503,
+        0.01765486085601151,
+        0.01758404180854559
+      ],
+      "patch_index_PI": 1.1118158229753619,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [924.2, 958.7],
+        [896.2, 958.3],
+        [895.7, 990.8],
+        [923.8, 991.3]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.008608321498547603,
+        0.010120037141969572,
+        -0.00035207716001674547
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:5:3",
+    "swatch": "T:tileK:5:3",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.019452354725910233,
+        0.02048131658270233,
+        0.019187295950553414
+      ],
+      "n_pixels": 917,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.06864977201830164,
+      "quadrant_median_luminance": [
+        0.02106262434646487,
+        0.02051246919836849,
+        0.023045537940785288,
+        0.022524034336023034
+      ],
+      "patch_index_PI": 1.100659040076929,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [840.6, 877.3],
+        [812.6, 877],
+        [812.1, 909.4],
+        [840.1, 909.8]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.02129784947105086, 0.02128622244164719, 0.006667006201045396]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:5:3",
+    "swatch": "T:tileW:5:3",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.01787474895994361,
+        0.01856888190255938,
+        0.018143243386892417
+      ],
+      "n_pixels": 898,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.0819577229489104,
+      "quadrant_median_luminance": [
+        0.02065276406407356,
+        0.020949732266552744,
+        0.018827328115329146,
+        0.01953018020093441
+      ],
+      "patch_index_PI": 1.298093011276086,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [839.3, 957.9],
+        [811.3, 957.5],
+        [810.7, 990.1],
+        [838.8, 990.5]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [
+        0.015364196106349698,
+        0.0148421619501954,
+        0.0033490840468740333
+      ]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:bareK:6",
+    "swatch": "T:bareK:6",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [
+        0.019845308116664035,
+        0.019950437573657085,
+        0.022464151320633192
+      ],
+      "n_pixels": 891,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.05847733608497697,
+      "quadrant_median_luminance": [
+        0.020858992481045422,
+        0.020572711312398313,
+        0.0229295459382236,
+        0.021812788103707133
+      ],
+      "patch_index_PI": 0.9361795759978772,
+      "gate": null,
+      "minInsetPx": 2.9,
+      "window_px": [
+        [760, 875.9],
+        [732.4, 875.5],
+        [731.8, 907.6],
+        [759.4, 907.9]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair"
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:bareW:6",
+    "swatch": "T:bareW:6",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.29910696512507945, 0.32967537451958684, 0.3447790164817251],
+      "n_pixels": 891,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.01654535040733725,
+      "quadrant_median_luminance": [
+        0.32667135078310966,
+        0.3225862240076065,
+        0.34084235192537304,
+        0.33530580201148985
+      ],
+      "patch_index_PI": 1.100387357683078,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [758.6, 955.5],
+        [730.9, 955.1],
+        [730.3, 987.3],
+        [758, 987.7]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair"
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:6:1",
+    "swatch": "T:tileK:6:1",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.1430089456689967, 0.18399576950304025, 0.2355438253176485],
+      "n_pixels": 890,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.026241785749373563,
+      "quadrant_median_luminance": [
+        0.17811942331790923,
+        0.17878210841715333,
+        0.19223213003873826,
+        0.1882677743315697
+      ],
+      "patch_index_PI": 1.25341402690292,
+      "gate": null,
+      "minInsetPx": 3.1,
+      "window_px": [[676, 875], [648.5, 874.7], [647.8, 906.8], [675.4, 907.1]],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.4410331116406044, 0.5296484472544146, 0.6610916747216073]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:6:1",
+    "swatch": "T:tileW:6:1",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.2494352498864476, 0.3196823748414433, 0.35126049838232226],
+      "n_pixels": 896,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.017067695982031332,
+      "quadrant_median_luminance": [
+        0.3075313805878162,
+        0.305464902561903,
+        0.32157601244747636,
+        0.32123782775998116
+      ],
+      "patch_index_PI": 1.1045413248968283,
+      "gate": null,
+      "minInsetPx": 2.8,
+      "window_px": [
+        [674.4, 954.7],
+        [646.8, 954.3],
+        [646.1, 986.5],
+        [673.7, 987]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.8221319898666395, 0.9677358892161528, 1.0201091621925589]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:6:2",
+    "swatch": "T:tileK:6:2",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.18632795213542452, 0.2465165669983867, 0.30246853221665865],
+      "n_pixels": 879,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.012736593354327374,
+      "quadrant_median_luminance": [
+        0.23912826977968216,
+        0.2396878394037485,
+        0.2431729434251785,
+        0.24387440484464168
+      ],
+      "patch_index_PI": 0.7011209970967801,
+      "gate": null,
+      "minInsetPx": 3.2,
+      "window_px": [
+        [591.8, 874.1],
+        [564.3, 873.8],
+        [563.6, 905.9],
+        [591.1, 906.3]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.596152890454788, 0.7315075487908888, 0.8687293425206442]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:6:2",
+    "swatch": "T:tileW:6:2",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.22407798357153821, 0.3126670701394898, 0.3540424355178401],
+      "n_pixels": 887,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.015472903215060915,
+      "quadrant_median_luminance": [
+        0.29768366521298883,
+        0.297618970155716,
+        0.3088140096157789,
+        0.30801410163938997
+      ],
+      "patch_index_PI": 0.9845479423965879,
+      "gate": null,
+      "minInsetPx": 3.1,
+      "window_px": [
+        [590, 953.9],
+        [562.4, 953.5],
+        [561.7, 985.8],
+        [589.3, 986.2]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.7313308874648685, 0.9450857765996857, 1.0287402786448747]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileK:6:3",
+    "swatch": "T:tileK:6:3",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.20344842167744295, 0.27364973725827724, 0.3228354792273722],
+      "n_pixels": 878,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.01536974797582688,
+      "quadrant_median_luminance": [
+        0.263104854336381,
+        0.2627329800158739,
+        0.2715640946060419,
+        0.27138315247297284
+      ],
+      "patch_index_PI": 0.8886203546225209,
+      "gate": null,
+      "minInsetPx": 3.1,
+      "window_px": [
+        [507.5, 873.3],
+        [480, 872.9],
+        [479.1, 905.1],
+        [506.7, 905.4]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.6574590852450829, 0.8191116355894511, 0.9319189413017437]
+    }
+  },
+  {
+    "print": "Print V piece V2 (black physics plan 5.2), held-out photos",
+    "date": "2026-12-10",
+    "set": "V2_T primary (most even light, in measured-V2.json)",
+    "photo": "APC_0039 (T, piece V2)",
+    "photo_key": "V2_T_APC_0039",
+    "face": "T:tileW:6:3",
+    "swatch": "T:tileW:6:3",
+    "decoder_vignette": "corrected (app decoder with FixVignetteRadial, readDngFile at 2400 px)",
+    "measured": {
+      "lin_raw": [0.22688424156590317, 0.3092605890755048, 0.3496384255626864],
+      "n_pixels": 881,
+      "clipFrac": 0,
+      "crushFrac": 0,
+      "spread": 0.012274270276070377,
+      "quadrant_median_luminance": [
+        0.29601648571789263,
+        0.2974720239430666,
+        0.3020492796987295,
+        0.3020131502866745
+      ],
+      "patch_index_PI": 0.7781735579367997,
+      "gate": null,
+      "minInsetPx": 3.2,
+      "window_px": [
+        [505.5, 953.1],
+        [477.9, 952.8],
+        [477.1, 985.1],
+        [504.6, 985.5]
+      ],
+      "in_measured_V2_json": true,
+      "normalisation": "none at the reading level (raw linear sRGB, median or p30 per the registered window); pair-normalised q = (v - RK) / (RW - RK) per channel with the window's own K and W reference windows of the same frame is in q_pair",
+      "q_pair": [0.7413797356469889, 0.9340873691173083, 1.0150765900248893]
+    }
   }
 ]

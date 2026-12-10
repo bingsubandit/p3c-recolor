@@ -91,3 +91,25 @@ Written and committed before any diagnostic value is computed. They diagnose onl
 - D3 phi_hat = r'r / (n - p_eff) of the data rows (the squared Birge ratio of D1). Delta sd: 2 sqrt(sd_point^2 + sd_opt^2) per seed (conservative, the common seeds correlate the two costs), the two seeds treated as independent. Interval ends are linear interpolations of Delta between grid points.
 - Jobs (sim.yml, `app/sims/black_v_diag.sim.ts`): resid x2 (G1, G2), reeval of the optimum x2, profile pass 1 and pass 2 one job per grid point (at most 15 points per parameter, 45 in all, each pass), reruns at 2x photons only for unclear points: under 120 jobs. The optimum itself is a grid point.
 - Analysis: `python3 data/measurements/scripts/black_v/diag/run_diag.py` (numpy, scipy), tests `python3 -m pytest data/measurements/scripts/black_v/diag/test_diag.py`.
+
+## V2 measured and scored once (2026-12-10; T frame only)
+
+**Predictions checked first:** sha256 of the four committed `predictions-*.json` equal the "Committed (sudsy-formatted)" hashes above. Scored: P0r, G0, G1 (the selected general model), G2. Score script `app/sims/black_v_score_v2.sim.ts` (one pass; v_meas = RK + q_meas (RW - RK) with the prediction's own reference colours and q_meas from `measured-V2.json`, v_pred = the prediction's `sample.lin`, Lab and dE00 as in `fitv2/obsfn.ts`); every row is in `scores-V2.json`; per-window values and the normalisation are in `data/measurements/README.md` ("Print V piece V2").
+
+**Measurement deviation (lead decision 2026-12-10, made before any prediction was compared with a V2 value).** The F frame APC_0042 was clicked as for V1 (six `vTargets` corners of piece V2: base front corners at z 0 and 1, top corners of the first and last K pin; clicks `data/measurements/black_v/clicks_V2.json`). The camera fitted (rms 4.11 px, checks 2.9 and 3.9 px) but the overlay showed the K reference windows off their pins (right pin: windows on the neighbouring pale unit; left pin: about 15 px left, onto the skin), seen before any prediction was compared. The lead allowed one re-click under a fixed rule: pin top and lower-edge corners or a local fit; accept only if every window lies wholly inside its part and the check corners are within 4 px; reference readings are not an acceptance criterion; otherwise drop F. Set B (the four pin top corners in the fit, the pin bottom corners as checks, `clicks_V2_F_attemptB.json`): rms 3.84 px, check errors 27.3 and 31.5 px, windows still off the pins. The pin bottom corners merge with the base and could not be clicked cleanly, so no click set met both conditions and **F is dropped**: no face window of V2 is scored. Set A and set B overlays are in `project/measurements/overlays/black_v/` (`..._setA_rejected.png`, `..._setB_rejected.png`). Disclosure: the pin reference readings of set A and B were printed (K pin 8 read 0.07 to 0.21, not about 0.01); they were not used. APC_0041 (oblique, not a registered view) was not measured. The T frame is hand-held and soft (check errors 7.2 and 1.4 px).
+
+**Scope.** Only the 18 tiles of V2 (3 depths x K and W backing x 3 units) are scored; the face skins (C90K10, Y90K10, C10W90 skins) are not measured. Per-face split of the registration: face = none, tile = all.
+
+median / p90 dE00 (T tiles of V2, n per row):
+
+| unit                               | n   | P0r med / p90 | G0          | G1          | G2          |
+| ---------------------------------- | --- | ------------- | ----------- | ----------- | ----------- |
+| C90K10                             | 6   | 1.07 / 2.47   | 2.72 / 5.72 | 2.30 / 4.93 | 3.08 / 6.52 |
+| Y90K10                             | 6   | 2.54 / 4.21   | 2.78 / 7.82 | 1.79 / 5.55 | 2.64 / 7.49 |
+| C10W90                             | 6   | 4.02 / 5.90   | 3.99 / 5.85 | 4.24 / 5.34 | 4.52 / 6.51 |
+| black mixes pooled (C90K10+Y90K10) | 12  | 2.09 / 3.22   | 2.78 / 7.19 | 1.98 / 6.35 | 2.71 / 8.14 |
+| all V2 tiles                       | 18  | 2.50 / 5.21   | 2.92 / 6.76 | 2.53 / 6.06 | 3.10 / 7.56 |
+
+**Stop rule** (selected general model G1 median > max(P0r + 0.5, 5) on K10 C90 and K10 Y90; threshold 5.00 in every reading because P0r + 0.5 is 1.57 to 3.04): separate pieces C90K10 G1 2.30, Y90K10 G1 1.79; pooled 12 tiles G1 1.98 (P0r 2.09). Both readings agree: **no stop** (tiles only, because F is dropped).
+
+**Other registered V2 criteria** (plan 5.4, the V2 part only; L is not printed, so no rule is decidable as a whole): rule 1, G1 median 2.53 <= P0r 2.50 + 0.3 = 2.80 and p90 6.06 <= 5.21 + 1.0 = 6.21 (both met on the V2 tiles); rule 2 black-in-colour, G1 pooled median 1.98 <= P0r 2.09 + 0.5 = 2.59 (met). The K+W clause concerns L. No new threshold was added. P0r's seed spread was waived (amendment 2026-12-10). Reported as it came out: G1 beats G0 and G2 on the black mixes; on C10W90 (no black) all four are within 0.5 of each other (3.99 to 4.52) and above the black mixes; the worst single windows are the W-backed 0.4 mm tiles of the black mixes (G1 6.67 and 7.67, P0r 3.0 and 5.2). Photo notes: no clipping or crushing, 878 px or more per window.

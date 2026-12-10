@@ -939,6 +939,43 @@ Per-window values of the two primary frames (the fit input):
 | T:tileK:3:3 | 0043  | 0.0736 0.0938 0.1320 | 859  | 0.049  | 1.29 | 0.222 0.280 0.390  |
 | T:tileW:3:3 | 0043  | 0.0852 0.1034 0.1387 | 854  | 0.040  | 1.44 | 0.266 0.313 0.414  |
 
+## Print V piece V2 (2026-12-10): overhead photo APC_0039 (front photo APC_0042 dropped, APC_0041 unused)
+
+Held-out piece V2 of Print V, measured with the frozen procedure of the V1 entry (`app/sims/black_v_measure.sim.ts`, `scripts/black_v/combine.py`, ledger `scripts/black_v/ledger_v2.py`). Photos APC_0039 (T), APC_0042 (F), APC_0041 (oblique, about 35 degrees elevation: not a registered view, not measured). DNGs not in git.
+
+**T frame APC_0039** (hand-held, soft, a finger and paper in frame): the V1 T corner set shifted by (+12, +31) mm; clicks `data/measurements/black_v/clicks_V2.json`; camera rms 3.76 px, check errors 7.2 and 1.4 px (V1 T: 1.6 to 2.2 rms, checks up to 6.8). Only frame of its view, so it is primary (evenness 0.070 against 0.062 for V1 T). 24 windows (6 bare halves, 18 tiles), none gated; clipFrac and crushFrac 0 everywhere; fewest pixels 878. Normalisation: raw linear readings (median or p30 per `windows.json`); q = (v - RK) / (RW - RK) per channel with the window's own bare K and W halves, gamma 1. Overlay `project/measurements/overlays/black_v/V2_T_APC_0039.png`.
+
+**F frame APC_0042 dropped** (lead rule, see `project/test-prints/black-V/post-V1/README.md`): neither click set put every reference window inside its pin (check errors 2.9 and 3.9 px but the K pin windows sit beside the pins; set B check errors 27.3 and 31.5 px). The per-window readings of both attempts are kept in `V2_F_APC_0042.json` and `V2_F_APC_0042_B.json` and were not used. Not in `measurements.json`.
+
+Windows, with the registered per-window dE00 of each variant (V2 held-out score, `post-V1/scores-V2.json`):
+
+| window      | raw linear (r g b)   | n px | spread | PI   | q (r g b)          | dE00 P0r | G0    | G1   | G2    |
+| ----------- | -------------------- | ---- | ------ | ---- | ------------------ | -------- | ----- | ---- | ----- |
+| T:bareK:4   | 0.0107 0.0124 0.0158 | 943  | 0.139  | 1.74 | reference          |          |       |      |       |
+| T:bareW:4   | 0.2858 0.3165 0.3436 | 920  | 0.015  | 1.00 | reference          |          |       |      |       |
+| T:tileK:4:1 | 0.0121 0.0143 0.0205 | 923  | 0.102  | 1.38 | 0.005 0.006 0.014  | 0.66     | 1.94  | 1.63 | 2.14  |
+| T:tileW:4:1 | 0.0162 0.0223 0.0305 | 924  | 0.174  | 2.99 | 0.020 0.032 0.045  | 3.02     | 7.43  | 6.67 | 8.53  |
+| T:tileK:4:2 | 0.0125 0.0154 0.0216 | 947  | 0.075  | 1.05 | 0.007 0.010 0.018  | 0.82     | 2.41  | 2.05 | 2.70  |
+| T:tileW:4:2 | 0.0129 0.0153 0.0218 | 924  | 0.083  | 1.19 | 0.008 0.009 0.018  | 0.98     | 4.02  | 3.18 | 4.52  |
+| T:tileK:4:3 | 0.0132 0.0163 0.0233 | 933  | 0.119  | 1.71 | 0.009 0.013 0.023  | 1.15     | 2.30  | 1.91 | 2.52  |
+| T:tileW:4:3 | 0.0147 0.0191 0.0261 | 948  | 0.122  | 1.94 | 0.014 0.022 0.031  | 1.92     | 3.04  | 2.56 | 3.47  |
+| T:bareK:5   | 0.0138 0.0142 0.0171 | 896  | 0.074  | 1.00 | reference          |          |       |      |       |
+| T:bareW:5   | 0.2797 0.3109 0.3318 | 912  | 0.015  | 0.97 | reference          |          |       |      |       |
+| T:tileK:5:1 | 0.0176 0.0183 0.0166 | 901  | 0.093  | 1.42 | 0.015 0.014 -0.002 | 2.73     | 1.83  | 0.96 | 1.69  |
+| T:tileW:5:1 | 0.0221 0.0212 0.0151 | 930  | 0.164  | 2.77 | 0.031 0.024 -0.006 | 5.18     | 10.61 | 7.67 | 10.40 |
+| T:tileK:5:2 | 0.0171 0.0186 0.0181 | 905  | 0.065  | 0.99 | 0.013 0.015 0.003  | 2.26     | 2.76  | 1.85 | 2.54  |
+| T:tileW:5:2 | 0.0161 0.0172 0.0170 | 912  | 0.073  | 1.11 | 0.009 0.010 -0.000 | 1.74     | 5.03  | 3.44 | 4.58  |
+| T:tileK:5:3 | 0.0195 0.0205 0.0192 | 917  | 0.069  | 1.10 | 0.021 0.021 0.007  | 3.25     | 1.88  | 1.06 | 2.03  |
+| T:tileW:5:3 | 0.0179 0.0186 0.0181 | 898  | 0.082  | 1.30 | 0.015 0.015 0.003  | 2.36     | 2.81  | 1.73 | 2.73  |
+| T:bareK:6   | 0.0198 0.0200 0.0225 | 891  | 0.058  | 0.94 | reference          |          |       |      |       |
+| T:bareW:6   | 0.2991 0.3297 0.3448 | 891  | 0.017  | 1.10 | reference          |          |       |      |       |
+| T:tileK:6:1 | 0.1430 0.1840 0.2355 | 890  | 0.026  | 1.25 | 0.441 0.530 0.661  | 6.53     | 6.47  | 5.79 | 7.14  |
+| T:tileW:6:1 | 0.2494 0.3197 0.3513 | 896  | 0.017  | 1.10 | 0.822 0.968 1.020  | 1.83     | 1.83  | 1.71 | 1.61  |
+| T:tileK:6:2 | 0.1863 0.2465 0.3025 | 879  | 0.013  | 0.70 | 0.596 0.732 0.869  | 5.28     | 5.23  | 4.89 | 5.88  |
+| T:tileW:6:2 | 0.2241 0.3127 0.3540 | 887  | 0.015  | 0.98 | 0.731 0.945 1.029  | 2.64     | 2.64  | 2.51 | 2.32  |
+| T:tileK:6:3 | 0.2034 0.2736 0.3228 | 878  | 0.015  | 0.89 | 0.657 0.819 0.932  | 4.60     | 4.56  | 4.53 | 5.16  |
+| T:tileW:6:3 | 0.2269 0.3093 0.3496 | 881  | 0.012  | 0.78 | 0.741 0.934 1.015  | 3.44     | 3.43  | 3.95 | 3.88  |
+
 ## Camera check: RAW readings of plain single-filament surfaces against the published hex (2026-12-10; exploratory, not a test set, no model decision depends on it)
 
 Question: how close are our processed RAW readings to the expected colours of plain filament surfaces and the paper. Script `scripts/camera_check/camera_check.py`, per-frame values in `scripts/camera_check/camera_check_results.json`. Nothing was fitted or selected. No V2 photo was read.
