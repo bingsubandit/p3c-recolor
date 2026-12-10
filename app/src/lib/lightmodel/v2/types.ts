@@ -35,6 +35,26 @@ export type Backing =
       recipe: RecipeRef;
       thickness: number;
       then: Backing;
+    }
+  /**
+   * The space under a top shell as a diffuse enclosure (enclosure.ts): radiosity over the shell underside, the
+   * bottom shell and four inner wall faces, filled with sparse infill as a random-sheet medium. The surface it
+   * sits under is the aperture; `then` lies under the bottom shell (the bed). AD only (ad.ts), no parameters.
+   */
+  | {
+      kind: 'enclosure';
+      recipe: RecipeRef;
+      /** lateral side of the square footprint, mm */
+      size: number;
+      /** free height between the shell underside and the bottom shell, mm */
+      height: number;
+      /** wall depth (wall loops x line width) and bottom shell depth, mm */
+      wallDepth: number;
+      bottomDepth: number;
+      /** infill volume fraction (0 = empty) and its line width, mm */
+      density: number;
+      lineWidth: number;
+      then: Backing;
     };
 
 /** Skin columns: K core below zSplit (mm), W core above. */
@@ -131,6 +151,8 @@ export interface PrintGeometry {
   bottomShellLayers: number;
   layer: number;
   partThickness?: number;
+  /** Lateral side of the part, mm, for the enclosure backing (default: the part thickness, a cube). */
+  partWidth?: number;
 }
 
 /**

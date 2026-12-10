@@ -29,6 +29,7 @@
  * two halves averaged), rLayer in a face and rLoop in a top (ignored).
  */
 import { COSC } from '../mc';
+import { type BoxMedium, sheetMedium, solveEnclosure } from './enclosure';
 import type {
   Backing,
   KernelInput,
@@ -418,7 +419,10 @@ type Elem = Slab | Iface;
 interface Terminal {
   kind: 'sink' | 'mirror' | 'lambert' | 'transmit';
   r: number;
+  /** a Lambert terminal whose reflectance is the enclosure's (solved in composePlan, where the nodes are known) */
+  enc?: { b: EnclosureBacking; inp?: KernelInput };
 }
+type EnclosureBacking = Extract<Backing, { kind: 'enclosure' }>;
 interface Plan {
   elems: Elem[];
   term: Terminal;
@@ -428,7 +432,7 @@ interface Plan {
 }
 
 interface Region {
-  type: 'solid' | 'gap' | 'far';
+  type: 'solid' | 'gap' | 'far' | 'enc';
   len: number;
   mat: number;
   scale: number;
@@ -447,6 +451,14 @@ function compileChain(
     if (b.kind === 'escape') return { regions, term: { kind: 'sink', r: 0 } };
     if (b.kind === 'lambert')
       return { regions, term: { kind: 'lambert', r: b.r } };
+    if (b.kind === 'enclosure')
+      return {
+        regions: [
+          ...regions,
+          { type: 'enc', len: 1, mat: -1, scale: 0, loop: false },
+        ],
+        term: { kind: 'lambert', r: 0, enc: { b } },
+      };
     if (b.kind === 'solid') {
       regions.push({
         type: 'solid',
@@ -466,7 +478,7 @@ function compileChain(
         loop: true,
       });
       b = b.then;
-    } else {
+    } else if (b.kind === 'infill') {
       regions.push({
         type: 'far',
         len: b.thickness,
@@ -623,6 +635,11 @@ function planFor(
       if (rg.type !== 'solid') continue;
       started = true;
     }
+    if (rg.type === 'enc') {
+      // shell -> enclosure aperture: the same one-sided medium -> gap reflection as a cavity
+      elems.push({ kind: 'iface', rd: inp.ri, ru: 0 });
+      continue;
+    }
     if (rg.type === 'gap') {
       // medium -> gap: Fresnel reflection ri from the printed side only (kernel.ts, "medium -> free gap")
       elems.push({ kind: 'iface', rd: inp.ri, ru: 0 });
@@ -653,7 +670,11 @@ function planFor(
   }
   // layer planes were placed at multiples of P from each region start; the region helper cannot know the offsets of
   // sin theta in a top (none) so nothing more to do
-  const term: Terminal = trans ? { kind: 'transmit', r: 0 } : chain.term;
+  const term: Terminal = trans
+    ? { kind: 'transmit', r: 0 }
+    : chain.term.enc
+      ? { ...chain.term, enc: { b: chain.term.enc.b, inp } }
+      : chain.term;
   return { elems, term, trans, weight };
 }
 
@@ -696,8 +717,11 @@ function composePlan(
   else if (t.kind === 'mirror') comp = { R: I.map((v) => v * t.r), T: Z };
   else if (t.kind === 'lambert') {
     const R = new Float64Array(N * N);
+    if (t.enc && !t.enc.inp)
+      throw new Error('enclosure terminal without its input');
+    const tr = t.enc?.inp ? adEnclosureR(t.enc.inp, t.enc.b, nd, init) : t.r;
     for (let i = 0; i < n; i++)
-      for (let j = 0; j < N; j++) R[i * N + j] = t.r * 2 * nd.mu[i] * nd.w[i];
+      for (let j = 0; j < N; j++) R[i * N + j] = tr * 2 * nd.mu[i] * nd.w[i];
     comp = { R, T: Z };
   } else comp = { R: Z, T: Z };
   for (let e = plan.elems.length - 1; e >= 0; e--) {
@@ -709,6 +733,108 @@ function composePlan(
     comp = addOver(layer, comp, N, plan.trans);
   }
   return comp;
+}
+
+/** Diffuse (cosine weighted) average of an energy matrix over the real nodes. */
+function diffuseAvg(M: Float64Array, nd: Nodes): number {
+  let s = 0;
+  for (let j = 0; j < nd.n; j++) {
+    let c = 0;
+    for (let i = 0; i < nd.n; i++) c += M[i * nd.N + j];
+    s += nd.w[j] * c;
+  }
+  return s;
+}
+
+/**
+ * Effective diffuse reflectance and transmittance of a printed layer of the recipe seen from a free gap (the enclosure
+ * face): `depth` of the far-wall stack, in a top (sub-layers) or a wall face (laminate homogenised), over `then`.
+ * `free: true` gives a free sheet in the gap (transmit terminal) instead.
+ */
+function faceOptics(
+  inp: KernelInput,
+  b: EnclosureBacking,
+  nd: Nodes,
+  init: number,
+  face: 'top' | 'face',
+  depth: number,
+  then: Backing,
+  free = false,
+): { R: number; T: number } {
+  const geo = {
+    ...inp.geometry,
+    mode: face,
+    theta: face === 'top' ? 0 : 90,
+    psi: 0,
+    depth: 0,
+    window: undefined,
+  };
+  const cav = (d: number, next: Backing): Backing => ({
+    kind: 'cavity',
+    gap: 1,
+    farWall: { recipe: b.recipe, depth: d },
+    then: next,
+  });
+  const inp2: KernelInput = {
+    ...inp,
+    geometry: { ...geo, backing: then },
+  };
+  const bk = free ? cav(depth, cav(0, then)) : cav(depth, then);
+  const plan = planFor(inp2, bk, 1, []);
+  // drop the medium -> gap interface of the cavity (the face is entered from the gap), and for a free sheet the
+  // last gap's pair, which belongs to what lies beyond
+  const elems = plan.elems.slice(1, free ? -1 : undefined);
+  const comp = composePlan(
+    free
+      ? { ...plan, elems, term: { kind: 'transmit', r: 0 }, trans: true }
+      : { ...plan, elems },
+    nd,
+    init,
+  );
+  return { R: diffuseAvg(comp.R, nd), T: free ? diffuseAvg(comp.T, nd) : 0 };
+}
+
+/**
+ * Lambert reflectance of an enclosure backing (see enclosure.ts for the derivation): diffuse optics of the bottom
+ * shell over `then`, of the walls over air and of a free infill sheet, then the net-radiation solution.
+ */
+function adEnclosureR(
+  inp: KernelInput,
+  b: EnclosureBacking,
+  nd: Nodes,
+  init: number,
+): number {
+  const bottom = faceOptics(inp, b, nd, init, 'top', b.bottomDepth, b.then).R;
+  const wall = faceOptics(inp, b, nd, init, 'face', b.wallDepth, {
+    kind: 'escape',
+  }).R;
+  let medium: BoxMedium | undefined;
+  if (b.density > 0 && b.height > 0) {
+    const s = faceOptics(
+      inp,
+      b,
+      nd,
+      init,
+      'top',
+      b.lineWidth,
+      { kind: 'escape' },
+      true,
+    );
+    medium = sheetMedium(b.density, b.lineWidth, s.R, s.T);
+  }
+  const g = { size: b.size, height: b.height };
+  return solveEnclosure(g, [bottom, wall, wall, wall, wall], medium)
+    .reflectance;
+}
+
+/** The Lambert reflectance an enclosure backing presents to the shell, for one channel of a kernel input. */
+export function adEnclosure(
+  inp: KernelInput,
+  b: EnclosureBacking,
+  opts: ADOptions = {},
+): number {
+  const nd = getNodes(opts.n ?? 16, opts.cone ?? 6, 0);
+  return adEnclosureR(inp, b, nd, opts.init ?? 0.01);
 }
 
 function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
