@@ -35,9 +35,16 @@ export function v1ToV2(m: Model): ModelV2 {
   };
 }
 
+/**
+ * Default deposit (mm per head visit, global per printer process) of the P3C: the mean of the print V G1 seed
+ * fits (0.00412, project/calibration/post-V1/README.md). Used when a stored calibration has no deposit.
+ */
+export const DEFAULT_DEPOSIT = 0.0041;
+
 export function cloneModelV2(m: ModelV2): ModelV2 {
   return {
     ...m,
+    ...(Array.isArray(m.deposit) ? { deposit: [...m.deposit] } : {}),
     filaments: m.filaments.map((f) => ({
       mut: [...f.mut] as RGB,
       alb: [...f.alb] as RGB,
@@ -68,6 +75,7 @@ export interface ModelV2Json {
   measuredBase?: number[][];
   dark?: number[];
   white?: number[];
+  deposit?: number | number[];
   photons?: number;
 }
 
@@ -90,6 +98,11 @@ export function modelV2ToJson(m: ModelV2): ModelV2Json {
       : {}),
     ...(m.dark ? { dark: [...m.dark] } : {}),
     ...(m.white ? { white: [...m.white] } : {}),
+    ...(m.deposit !== undefined
+      ? {
+          deposit: Array.isArray(m.deposit) ? [...m.deposit] : m.deposit,
+        }
+      : {}),
     ...(m.photons !== undefined ? { photons: m.photons } : {}),
   };
 }
@@ -139,6 +152,11 @@ export function modelV2FromJson(j: ModelV2Json): ModelV2 {
       : {}),
     ...(j.dark ? { dark: [...j.dark] } : {}),
     ...(j.white ? { white: [...j.white] } : {}),
+    ...(j.deposit !== undefined
+      ? {
+          deposit: Array.isArray(j.deposit) ? [...j.deposit] : j.deposit,
+        }
+      : {}),
     ...(j.photons !== undefined ? { photons: j.photons } : {}),
   };
 }

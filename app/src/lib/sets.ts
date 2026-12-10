@@ -22,6 +22,7 @@ import {
 } from './calibration/library';
 import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
+import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { FitV2Result } from './calibration/fitv2/types';
 import type { RGB } from './color';
 import type { Table } from './optimizer';
@@ -877,6 +878,7 @@ export function composeModelV2(set: FilamentSet): ModelV2 {
     layer: m1.layer,
     depth: m1.depth,
     blackModel: physical ? 'physical' : 'patch',
+    deposit: sh?.deposit ?? DEFAULT_DEPOSIT,
     ...(physical && sh?.black ? { black: { ...sh.black } } : {}),
     ...(m1.measuredBase ? { measuredBase: m1.measuredBase } : {}),
     ...(m1.dark ? { dark: m1.dark } : {}),
