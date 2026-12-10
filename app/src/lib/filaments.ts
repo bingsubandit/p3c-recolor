@@ -19,6 +19,8 @@ import {
   type RecipePlan,
 } from './lightmodel/model';
 import { filamentOpaque } from './lightmodel/v2/opacity';
+import { bakeTableV2, useV2Bake } from './lightmodel/bakeV2';
+import type { ModelV2 } from './lightmodel/v2/types';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
 import {
@@ -583,6 +585,8 @@ export interface BuildTableOptions extends Pick<
    */
   onlySlots?: number[];
   base?: Table;
+  /** v2 optics of a stored calibration; with `?debug` the table comes from the v2 bake (printable recipes only) */
+  modelV2?: ModelV2;
 }
 export interface BuiltTable {
   table: Table;
@@ -609,18 +613,26 @@ export async function buildSetTable(
       signal: opts.signal,
     }));
   const only = opts.onlySlots?.length && opts.base ? opts.onlySlots : null;
-  const rt: RecipeTable = await bakeTable(model, {
-    specs: only
-      ? plan.specs.filter((sp) => sp.comps.some((c) => only.includes(c)))
-      : plan.specs,
-    ...(only
-      ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
-      : {}),
-    photons,
-    workers,
-    onProgress: opts.onProgress,
-    signal: opts.signal,
-  });
+  const v2 = useV2Bake(opts.modelV2) ? opts.modelV2 : null;
+  const rt: RecipeTable = v2
+    ? await bakeTableV2(v2, {
+        photons,
+        workers,
+        onProgress: opts.onProgress,
+        signal: opts.signal,
+      })
+    : await bakeTable(model, {
+        specs: only
+          ? plan.specs.filter((sp) => sp.comps.some((c) => only.includes(c)))
+          : plan.specs,
+        ...(only
+          ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
+          : {}),
+        photons,
+        workers,
+        onProgress: opts.onProgress,
+        signal: opts.signal,
+      });
   const stamp = new Date().toISOString().slice(0, 10);
   const calibrated =
     !opts.uncalibrated && (!!opts.model || set.filaments.some((f) => f.optics));
