@@ -319,6 +319,6 @@ export interface SharedTermsV2 {
   depth: number;
   /** ISO timestamp. */
   fittedAt: string;
-  plate: 'v3';
+  plate: 'v3' | 'banded';
   photos: { raw: boolean }[];
 }
