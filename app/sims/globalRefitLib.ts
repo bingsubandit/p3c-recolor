@@ -350,6 +350,7 @@ export function synthesize(
   obs: ObservationV2[],
   noise: boolean,
   seed: number,
+  only?: 'ratio' | 'single',
 ): ObservationV2[] {
   let a = seed >>> 0;
   const rnd = () => {
@@ -368,9 +369,10 @@ export function synthesize(
     return v;
   };
   return obs.map((o) => {
+    const nz = noise && (!only || (only === 'single') === !o.ref);
     if (!o.ref) {
       let v = pred(o.recipe, o.geometry);
-      if (noise)
+      if (nz)
         v = labToLin(linToLab(v).map((x) => x + gauss() * o.sigma) as Lab);
       return { ...o, raw: v };
     }
@@ -378,7 +380,7 @@ export function synthesize(
     const W = pred(o.ref!.w.recipe, o.ref!.w.geometry);
     const S = pred(o.recipe, o.geometry);
     let v: RGB = S;
-    if (noise) {
+    if (nz) {
       const lab = linToLab(S);
       v = labToLin(lab.map((x) => x + gauss() * o.sigma) as Lab);
     }

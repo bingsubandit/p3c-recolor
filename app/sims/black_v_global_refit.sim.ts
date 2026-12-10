@@ -140,7 +140,7 @@ function realData(): Data {
 function dataOf(v: string): Data {
   const d = realData();
   if (v === 'synth' || v === 'synth0')
-    return { ...d, obs: synthesize(synthTruth(), d.obs, v === 'synth', Number(env.NOISE_SEED ?? 1)) };
+    return { ...d, obs: synthesize(synthTruth(), d.obs, v === 'synth', Number(env.NOISE_SEED ?? 1), env.NOISE_ONLY as 'ratio' | 'single' | undefined) };
   return d;
 }
 
@@ -334,7 +334,7 @@ it.runIf(PMODE === 'start')(
     const t0 = Date.now();
     const f = runFit(obs, VARIANT, startFor(VARIANT, tag, obs), true);
     write(
-      `start-${VARIANT}-${tag}${env.NOISE_SEED ? `-n${env.NOISE_SEED}` : ""}.json`,
+      `start-${VARIANT}-${tag}${env.NOISE_SEED ? `-n${env.NOISE_SEED}` : ""}${env.NOISE_ONLY ? `-${env.NOISE_ONLY}` : ""}.json`,
       endpoint(f, tag, VARIANT, obs, wedgeSigma, (Date.now() - t0) / 1000),
     );
     process.stderr.write(
