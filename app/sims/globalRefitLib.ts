@@ -5,7 +5,13 @@
 // 1D stack over the window's own half base (the far-from-edge limit). `edgeCheck` in the sim measures what this costs
 // against the window kernel.
 import { readFileSync } from 'node:fs';
-import { deltaE00, labToLin, linToLab, type Lab, type RGB } from '../src/lib/color';
+import {
+  deltaE00,
+  labToLin,
+  linToLab,
+  type Lab,
+  type RGB,
+} from '../src/lib/color';
 import {
   blackVWindows,
   planBlackV,
@@ -15,15 +21,27 @@ import {
 } from '../src/lib/calibration/blackV/plan';
 import { windowKernel } from '../src/lib/calibration/blackV/predict';
 import { WHITE_LEVEL } from '../src/lib/filaments';
-import { PAPER_R, PLATE_LAYER, SIGMA } from '../src/lib/calibration/v3/observations';
-import type { FeatureKind, ObservationV2 } from '../src/lib/calibration/v3/types';
+import {
+  PAPER_R,
+  PLATE_LAYER,
+  SIGMA,
+} from '../src/lib/calibration/v3/observations';
+import type {
+  FeatureKind,
+  ObservationV2,
+} from '../src/lib/calibration/v3/types';
 import type {
   Backing,
   ModelV2,
   ObsGeometry,
   RecipeRef,
 } from '../src/lib/lightmodel/v2/types';
-import { routeOf, cellPredictGrad, adPredictGrad, CELL_FAST } from '../src/lib/lightmodel/v2/hybrid';
+import {
+  routeOf,
+  cellPredictGrad,
+  adPredictGrad,
+  CELL_FAST,
+} from '../src/lib/lightmodel/v2/hybrid';
 
 export type Readings = Record<string, RGB>;
 
@@ -153,9 +171,12 @@ export function refObservations(
   );
   const scale = new Map<string, number>();
   for (const key of new Set(ws.map((w) => `${w.photo}${w.piece}`))) {
-    const wr = ws.filter((w) => `${w.photo}${w.piece}` === key && w.backing === 'W');
+    const wr = ws.filter(
+      (w) => `${w.photo}${w.piece}` === key && w.backing === 'W',
+    );
     const mean =
-      wr.reduce((a, w) => a + (rd(w)![0] + rd(w)![1] + rd(w)![2]) / 3, 0) / wr.length;
+      wr.reduce((a, w) => a + (rd(w)![0] + rd(w)![1] + rd(w)![2]) / 3, 0) /
+      wr.length;
     scale.set(key, WHITE_LEVEL / mean);
   }
   return ws.map((w) => {
@@ -167,7 +188,11 @@ export function refObservations(
       id: `R${w.id}`,
       unit: w.unit,
       piece: w.piece,
-      feature: (face ? (w.id.includes('pinLow') ? 'pinLow' : 'pinMid') : 'pinTop') as FeatureKind,
+      feature: (face
+        ? w.id.includes('pinLow')
+          ? 'pinLow'
+          : 'pinMid'
+        : 'pinTop') as FeatureKind,
       photo: w.photo,
       recipe: k.recipe,
       geometry: face ? k.geometry : top1d(slot, 0),
@@ -232,15 +257,18 @@ export function wedgeObservations(root: string): {
         });
         const q = [0, 1, 2].map(
           (c) =>
-            recs.reduce((s, r) => s + (r.s[c] - r.k[c]) / (r.w[c] - r.k[c]), 0) /
-            3,
+            recs.reduce(
+              (s, r) => s + (r.s[c] - r.k[c]) / (r.w[c] - r.k[c]),
+              0,
+            ) / 3,
         ) as RGB;
         // replicate variance of the Lab coordinates of the reconstructed half
         const labs = recs.map((r) =>
           linToLab(
             [0, 1, 2].map(
               (c) =>
-                Kbar[c] + ((r.s[c] - r.k[c]) / (r.w[c] - r.k[c])) * (Wbar[c] - Kbar[c]),
+                Kbar[c] +
+                ((r.s[c] - r.k[c]) / (r.w[c] - r.k[c])) * (Wbar[c] - Kbar[c]),
             ) as RGB,
           ),
         );
@@ -282,7 +310,10 @@ export function wedgeObservations(root: string): {
   const kM = meanLin((b) => b.over_black),
     wM = meanLin((b) => b.over_white);
   const sc = WHITE_LEVEL / ((wM[0] + wM[1] + wM[2]) / 3);
-  for (const [half, v, slot] of [['K', kM, 4], ['W', wM, 5]] as const)
+  for (const [half, v, slot] of [
+    ['K', kM, 4],
+    ['W', wM, 5],
+  ] as const)
     obs.push({
       id: `B:bare:${half}`,
       piece: 0,
@@ -310,8 +341,10 @@ export function predictDet(
   if (route === 'ad')
     return adPredictGrad(m, recipe, geometry, { grad: false }).value;
   if (route === 'cell')
-    return cellPredictGrad(m, recipe, geometry, { grad: false, cell: CELL_FAST })
-      .value;
+    return cellPredictGrad(m, recipe, geometry, {
+      grad: false,
+      cell: CELL_FAST,
+    }).value;
   throw new Error(`row is not deterministic (route ${route})`);
 }
 
@@ -360,7 +393,8 @@ export function synthesize(
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const gauss = () =>
+    Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
   const cache = new Map<string, RGB>();
   const pred = (recipe: RecipeRef, geometry: ObsGeometry) => {
     const key = JSON.stringify([recipe, geometry]);
@@ -385,7 +419,9 @@ export function synthesize(
       v = labToLin(lab.map((x) => x + gauss() * o.sigma) as Lab);
     }
     const q = [0, 1, 2].map((c) => (v[c] - K[c]) / (W[c] - K[c]));
-    const raw = q.map((x, c) => SYNTH_RK[c] + x * (SYNTH_RW[c] - SYNTH_RK[c])) as RGB;
+    const raw = q.map(
+      (x, c) => SYNTH_RK[c] + x * (SYNTH_RW[c] - SYNTH_RK[c]),
+    ) as RGB;
     return {
       ...o,
       raw,

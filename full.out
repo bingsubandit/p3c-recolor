@@ -1,0 +1,14 @@
+
+ RUN  v5.1.2 /tmp/claude-0/s/258095967343/scratchpad/impl258/app
+
+Warning: maxDynamicUniformBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
+Warning: maxDynamicStorageBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
+Warning: maxDynamicUniformBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
+Warning: maxDynamicStorageBuffersPerPipelineLayout artificially reduced from 500000 to 16 to fit dynamic offset allocation limit.
+
+ Test Files  127 passed | 2 skipped (129)
+      Tests  1366 passed | 2 expected fail | 19 skipped (1387)
+   Start at  22:05:56
+   Duration  1008.91s (tests 91%, import 8%)
+
+FINISHED

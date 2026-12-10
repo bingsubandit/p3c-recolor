@@ -28,7 +28,10 @@ import { it } from 'vitest';
 import { deltaE00, type RGB } from '../src/lib/color';
 import { Engine } from '../src/lib/calibration/fitv2/engine';
 import { evalRequest } from '../src/lib/calibration/fitv2/evalcore';
-import { hybridEval, newHybridState } from '../src/lib/calibration/fitv2/hybriddriver';
+import {
+  hybridEval,
+  newHybridState,
+} from '../src/lib/calibration/fitv2/hybriddriver';
 import { obsResidual } from '../src/lib/calibration/fitv2/obsfn';
 import { lhsStarts } from '../src/lib/calibration/fitv2/multistart';
 import {
@@ -41,7 +44,10 @@ import {
   startVector,
 } from '../src/lib/calibration/fitv2/params';
 import { fitV2Sync } from '../src/lib/calibration/fitv2/run';
-import type { FitV2Options, FitV2Result } from '../src/lib/calibration/fitv2/types';
+import type {
+  FitV2Options,
+  FitV2Result,
+} from '../src/lib/calibration/fitv2/types';
 import type { ObservationV2 } from '../src/lib/calibration/v3/types';
 import { blackVWindows } from '../src/lib/calibration/blackV/plan';
 import { windowKernel } from '../src/lib/calibration/blackV/predict';
@@ -140,7 +146,16 @@ function realData(): Data {
 function dataOf(v: string): Data {
   const d = realData();
   if (v === 'synth' || v === 'synth0')
-    return { ...d, obs: synthesize(synthTruth(), d.obs, v === 'synth', Number(env.NOISE_SEED ?? 1), env.NOISE_ONLY as 'ratio' | 'single' | undefined) };
+    return {
+      ...d,
+      obs: synthesize(
+        synthTruth(),
+        d.obs,
+        v === 'synth',
+        Number(env.NOISE_SEED ?? 1),
+        env.NOISE_ONLY as 'ratio' | 'single' | undefined,
+      ),
+    };
   return d;
 }
 
@@ -199,7 +214,9 @@ interface Row {
   dE00: number;
   r: number[];
 }
-const unitLabel = (id: string): { unit: string; backing: string; depth: number } => {
+const unitLabel = (
+  id: string,
+): { unit: string; backing: string; depth: number } => {
   const s = loadV(ROOT);
   if (id.startsWith('B:bare:'))
     return { unit: 'wedge bare', backing: id.slice(-1), depth: 0 };
@@ -262,7 +279,11 @@ function tableAt(
     return {
       id: o.id,
       unit: l.unit,
-      view: o.id.startsWith('B:') ? 'wedge' : o.id.startsWith('R') ? 'ref' + o.id[1] : o.id[0],
+      view: o.id.startsWith('B:')
+        ? 'wedge'
+        : o.id.startsWith('R')
+          ? 'ref' + o.id[1]
+          : o.id[0],
       backing: l.backing,
       depthMm: l.depth,
       labMeas: out.labMeas.map((q) => +q.toFixed(2)),
@@ -334,7 +355,7 @@ it.runIf(PMODE === 'start')(
     const t0 = Date.now();
     const f = runFit(obs, VARIANT, startFor(VARIANT, tag, obs), true);
     write(
-      `start-${VARIANT}-${tag}${env.NOISE_SEED ? `-n${env.NOISE_SEED}` : ""}${env.NOISE_ONLY ? `-${env.NOISE_ONLY}` : ""}.json`,
+      `start-${VARIANT}-${tag}${env.NOISE_SEED ? `-n${env.NOISE_SEED}` : ''}${env.NOISE_ONLY ? `-${env.NOISE_ONLY}` : ''}.json`,
       endpoint(f, tag, VARIANT, obs, wedgeSigma, (Date.now() - t0) / 1000),
     );
     process.stderr.write(
@@ -355,7 +376,15 @@ it.runIf(PMODE === 'select')('select and confirm the optimum', async () => {
   if (!eps.length) throw new Error('no start files');
   const best = eps[0];
   const within = eps.filter((e) => e.cost! - best.cost! <= CONFIRM_TOL);
-  const keys = ['deposit', 'mut:3:0', 'mut:3:1', 'mut:3:2', 'alb:3:0', 'alb:3:1', 'alb:3:2'];
+  const keys = [
+    'deposit',
+    'mut:3:0',
+    'mut:3:1',
+    'mut:3:2',
+    'alb:3:0',
+    'alb:3:1',
+    'alb:3:2',
+  ];
   const spread = Object.fromEntries(
     keys.map((k) => [
       k,
@@ -380,7 +409,11 @@ it.runIf(PMODE === 'select')('select and confirm the optimum', async () => {
         recovered: best.params[k],
         sd: best.posteriorSd[k],
         zScore: (best.params[k] - tv[k]) / best.posteriorSd[k],
-        perStart: eps.map((e) => ({ tag: e.tag, value: e.params[k], cost: e.cost })),
+        perStart: eps.map((e) => ({
+          tag: e.tag,
+          value: e.params[k],
+          cost: e.cost,
+        })),
       }));
   }
   write(`selected-${VARIANT}.json`, {
@@ -389,7 +422,12 @@ it.runIf(PMODE === 'select')('select and confirm the optimum', async () => {
     confirmed: within.length >= 2,
     confirmedBy: within.map((e) => e.tag),
     confirmTol: CONFIRM_TOL,
-    costs: eps.map((e) => ({ tag: e.tag, cost: e.cost, stop: e.stopReason, d: e.deposit })),
+    costs: eps.map((e) => ({
+      tag: e.tag,
+      cost: e.cost,
+      stop: e.stopReason,
+      d: e.deposit,
+    })),
     spreadAmongConfirming: spread,
     best,
     recovery,
@@ -406,15 +444,29 @@ it.runIf(PMODE === 'profile')(
     const sel = readJson(join(IN, `selected-${VARIANT}.json`)).best as Endpt;
     const { obs, wedgeSigma } = dataOf(VARIANT);
     const t0 = Date.now();
-    const starts = [sel.params, ...loadStarts(VARIANT).map((e) => e.params)].slice(0, 3);
+    const starts = [
+      sel.params,
+      ...loadStarts(VARIANT).map((e) => e.params),
+    ].slice(0, 3);
     let best: FitV2Result | undefined;
     for (const p of starts) {
-      const f = runFit(obs, VARIANT, { ...p, deposit: d }, false, { deposit: d });
+      const f = runFit(obs, VARIANT, { ...p, deposit: d }, false, {
+        deposit: d,
+      });
       if (!best || (f.cost ?? Infinity) < (best.cost ?? Infinity)) best = f;
     }
-    const e = endpoint(best!, `d${d}`, VARIANT, obs, wedgeSigma, (Date.now() - t0) / 1000);
+    const e = endpoint(
+      best!,
+      `d${d}`,
+      VARIANT,
+      obs,
+      wedgeSigma,
+      (Date.now() - t0) / 1000,
+    );
     write(`profile-${VARIANT}-${d}.json`, { ...e, rows: undefined, fixedD: d });
-    process.stderr.write(`PROFILE d ${d} cost ${best!.cost} stop ${best!.stopReason}\n`);
+    process.stderr.write(
+      `PROFILE d ${d} cost ${best!.cost} stop ${best!.stopReason}\n`,
+    );
   },
   21_600_000,
 );
@@ -423,7 +475,9 @@ it.runIf(PMODE === 'profile')(
 const tq975 = (nu: number) => {
   const z = 1.959964;
   return (
-    z + (z ** 3 + z) / (4 * nu) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * nu ** 2)
+    z +
+    (z ** 3 + z) / (4 * nu) +
+    (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * nu ** 2)
   );
 };
 
@@ -452,7 +506,8 @@ it.runIf(PMODE === 'profmerge')('profile interval of d', async () => {
       for (let i = i0 + dir; i >= 0 && i < curve.length; i += dir) {
         const cur = curve[i];
         if (dChi(cur.cost) > thr) {
-          const fr = (thr - dChi(prev.cost)) / (dChi(cur.cost) - dChi(prev.cost));
+          const fr =
+            (thr - dChi(prev.cost)) / (dChi(cur.cost) - dChi(prev.cost));
           return prev.d + fr * (cur.d - prev.d);
         }
         prev = cur;
@@ -476,9 +531,10 @@ it.runIf(PMODE === 'profmerge')('profile interval of d', async () => {
     curve: curve.map((c) => ({ ...c, delta2cost: dChi(c.cost) })),
   };
   write('profile-d-interval.json', out);
-  process.stderr.write(`PROFMERGE ${JSON.stringify(out.interval95)} phi ${phi} F ${F}\n`);
+  process.stderr.write(
+    `PROFMERGE ${JSON.stringify(out.interval95)} phi ${phi} F ${F}\n`,
+  );
 });
-
 
 it.runIf(PMODE === 'truth')('cost at the synthetic truth', async () => {
   const tr = synthTruth();

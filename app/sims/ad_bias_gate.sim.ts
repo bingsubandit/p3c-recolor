@@ -56,16 +56,35 @@ it(`ad bias gate ${VARIANT} ${TRUTH} ${SHARD}/${NSHARD}`, () => {
       const vv: number[] = [];
       const mumax = VARIANT === 'mumax4x' ? 4 * inp.mumax! : inp.mumax;
       for (let s = 0; s < SEEDS; s++) {
-        const r = runKernel({ ...inp, mumax, photons: PHOTONS, seed: 100003 * (s + 1) + 17 * ch + TRUTH });
+        const r = runKernel({
+          ...inp,
+          mumax,
+          photons: PHOTONS,
+          seed: 100003 * (s + 1) + 17 * ch + TRUTH,
+        });
         vs.push(r.value);
         vv.push(r.variance);
       }
       const m = vs.reduce((a, b) => a + b, 0) / SEEDS;
       mc[ch] = m;
-      const sdSeed = Math.sqrt(vs.reduce((a, v) => a + (v - m) ** 2, 0) / (SEEDS - 1) / SEEDS);
+      const sdSeed = Math.sqrt(
+        vs.reduce((a, v) => a + (v - m) ** 2, 0) / (SEEDS - 1) / SEEDS,
+      );
       const sdDelta = Math.sqrt(vv.reduce((a, b) => a + b, 0)) / SEEDS;
-      chans.push({ ch, ad: ad[ch], mc: m, sdSeed, sdDelta, zSeed: (ad[ch] - m) / sdSeed, zDelta: (ad[ch] - m) / sdDelta, rel: ad[ch] / m - 1, vs });
-      lines.push(`${id} ch${ch}: AD ${ad[ch].toFixed(6)} MC ${m.toFixed(6)} rel ${((ad[ch] / m - 1) * 100).toFixed(3)} % sdSeed ${sdSeed.toExponential(2)} sdDelta ${sdDelta.toExponential(2)} zSeed ${((ad[ch] - m) / sdSeed).toFixed(2)} zDelta ${((ad[ch] - m) / sdDelta).toFixed(2)}`);
+      chans.push({
+        ch,
+        ad: ad[ch],
+        mc: m,
+        sdSeed,
+        sdDelta,
+        zSeed: (ad[ch] - m) / sdSeed,
+        zDelta: (ad[ch] - m) / sdDelta,
+        rel: ad[ch] / m - 1,
+        vs,
+      });
+      lines.push(
+        `${id} ch${ch}: AD ${ad[ch].toFixed(6)} MC ${m.toFixed(6)} rel ${((ad[ch] / m - 1) * 100).toFixed(3)} % sdSeed ${sdSeed.toExponential(2)} sdDelta ${sdDelta.toExponential(2)} zSeed ${((ad[ch] - m) / sdSeed).toFixed(2)} zDelta ${((ad[ch] - m) / sdDelta).toFixed(2)}`,
+      );
     }
     const de = deltaE00(linToLab(ad), linToLab(mc));
     lines.push(`${id}: dE00(AD, MC mean) ${de.toFixed(4)}`);
@@ -73,6 +92,13 @@ it(`ad bias gate ${VARIANT} ${TRUTH} ${SHARD}/${NSHARD}`, () => {
     out.push({ id, recipe: o.recipe, geometry: o.geometry, de, chans });
   });
   const tag = `${VARIANT}_${TRUTH}_${SHARD}`;
-  writeFileSync(`${OUT}/ad_bias_${tag}.json`, JSON.stringify({ TRUTH, PHOTONS, SEEDS, VARIANT, SHARD, NSHARD, rows: out }, null, 1));
+  writeFileSync(
+    `${OUT}/ad_bias_${tag}.json`,
+    JSON.stringify(
+      { TRUTH, PHOTONS, SEEDS, VARIANT, SHARD, NSHARD, rows: out },
+      null,
+      1,
+    ),
+  );
   writeFileSync(`${OUT}/ad_bias_${tag}.txt`, `${lines.join('\n')}\n`);
 }, 21_600_000);

@@ -21,7 +21,8 @@
 // anywhere in the fit (the photon counts of the stages only pick the cell fidelity). A row that neither solver takes
 // is an error, never a fallback.
 //
-// Starts. Three (v1 optics, the prior, one Latin-hypercube point), each fitted to the end; the lowest final cost wins.
+// Starts. Three (v1 optics, the prior, one Latin-hypercube point) all run the CELL_COARSE stage; the lowest-cost start
+// alone continues through CELL_FAST (multi-start with screening).
 import type { RGB } from '../color';
 import { hexToLin } from '../color';
 import { WHITE_LEVEL, muPrior } from '../filaments';
@@ -383,7 +384,7 @@ export interface BandedFitResult {
   result: FitV2Result;
   /** 0-based filaments the fit moved (the ones on the plate) */
   free: number[];
-  /** name, final cost and stop reason of every start; `best` indexes it */
+  /** name and screening-stage cost of every start; `best` indexes the one continued */
   starts: { name: 'v1' | 'prior' | 'lhs'; cost: number; stopReason?: string }[];
   best: number;
   windows: JointWindow[];
@@ -444,41 +445,41 @@ export async function fitBandedV2(
     model: make[name](),
   }));
   const stages = input.stages ?? DET_STAGES;
+  // multi-start with screening: every start runs the first stage (CELL_COARSE); the lowest-cost start alone continues
+  // through the remaining stages (CELL_FAST)
+  const runStage = (st: DetStage, at: ModelV2, s: number) =>
+    runFitV2(prior, [], {
+      blackModel: 'patch',
+      interior: 'cavity',
+      free,
+      photons: st.photons,
+      maxIter: st.maxIter,
+      joint: { windows, bleed: false, rounds: st.rounds },
+      hybrid: { cell: true },
+      startModel: at,
+      workers: input.workers,
+      signal: input.signal,
+      onProgress: input.onProgress
+        ? (p) => input.onProgress!({ ...p, start: s })
+        : undefined,
+    });
   const runs: FitV2Result[] = [];
-  for (let s = 0; s < starts.length; s++) {
-    let at = starts[s].model;
-    let res!: FitV2Result;
-    for (const st of stages) {
-      res = await runFitV2(prior, [], {
-        blackModel: 'patch',
-        interior: 'cavity',
-        free,
-        photons: st.photons,
-        maxIter: st.maxIter,
-        joint: { windows, bleed: false, rounds: st.rounds },
-        hybrid: { cell: true },
-        startModel: at,
-        workers: input.workers,
-        signal: input.signal,
-        onProgress: input.onProgress
-          ? (p) => input.onProgress!({ ...p, start: s })
-          : undefined,
-      });
-      at = res.model;
-    }
-    runs.push(res);
-  }
+  for (let s = 0; s < starts.length; s++)
+    runs.push(await runStage(stages[0], starts[s].model, s));
+  const screened = runs.map((r) => r.cost ?? Infinity);
   let best = 0;
   runs.forEach((r, i) => {
     if ((r.cost ?? Infinity) < (runs[best].cost ?? Infinity)) best = i;
   });
+  for (const st of stages.slice(1))
+    runs[best] = await runStage(st, runs[best].model, best);
   return {
     result: runs[best],
     free,
     starts: runs.map((r, i) => ({
       name: starts[i].name,
-      cost: r.cost ?? Infinity,
-      stopReason: r.stopReason,
+      cost: screened[i],
+      stopReason: runs[i].stopReason,
     })),
     best,
     windows,

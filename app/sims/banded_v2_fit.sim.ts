@@ -2,7 +2,9 @@
 // pool. Synthetic data only (a known truth predicts the plate with the same deterministic solvers); no locked set is
 // read. Env: FILAMENTS (5 = CMYKW, 6 = CMYKW + Orange), SEEDS (comma list of truth seeds, default 1), SPREAD (log mu_t sd of
 // the truth around the prior, default 0.3; the logit albedo sd is 5/3 of it), WORKERS (4), NOISE (default STAT_REL 0.01, the sd the windows are given), STARTS (default
-// v1,prior,lhs). Writes banded_v2_<FILAMENTS>_<SPREAD>.json and .txt under SIM_OUT.
+// v1,prior,lhs). Acceptance (lead decision, Dec 10): calibration, not a per-value bar: rms z about 1 and no systematic sign
+// (mean z about 0) for mut and for alb over all seeds, black included (a |z| < 2 bar over ~180 values is mis-specified).
+// Writes banded_v2_<FILAMENTS>_<SPREAD>.json and .txt under SIM_OUT.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { afterEach, it } from 'vitest';
 import {
@@ -122,6 +124,14 @@ it(`banded v2 fit, ${nF} filaments`, async () => {
     );
     console.log(lines[lines.length - 1]);
   }
+  const stat = (k: 'zMut' | 'zAlb') => {
+    const v = (rows as { zMut: number[]; zAlb: number[] }[]).flatMap(
+      (r) => r[k],
+    );
+    return `${k} n ${v.length} rms ${Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length).toFixed(2)} mean ${(v.reduce((a, x) => a + x, 0) / v.length).toFixed(2)}`;
+  };
+  lines.push(stat('zMut'), stat('zAlb'));
+  console.log(lines.slice(-2).join('\n'));
   const tag = `banded_v2_${nF}_${spread}`;
   writeFileSync(`${out}/${tag}.json`, JSON.stringify(rows, null, 1));
   writeFileSync(`${out}/${tag}.txt`, lines.join('\n') + '\n');
