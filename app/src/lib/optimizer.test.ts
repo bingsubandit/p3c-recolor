@@ -9,7 +9,10 @@ import {
   optimizeColor,
   predictedLin,
   recipeFeasible,
+  resetTable,
   setPrintProcess,
+  setTable,
+  type Table,
   snapRatios,
   table,
 } from './optimizer';
@@ -64,6 +67,39 @@ describe('optimizer', () => {
     const [a] = optimizeAll([{ sourceExtruder: 1, hex: '#00FF00' }]);
     expect(a.de).toBeGreaterThan(0);
     expect(optimizeColor('#808080').alternatives.length).toBe(12);
+  });
+});
+
+describe('top_lin', () => {
+  afterEach(() => resetTable());
+  const withTop = (top: number[]): Table => ({
+    ...table,
+    recipes: table.recipes.map((r) => ({ ...r, top_lin: top })),
+  });
+  it('v1 table: no top_lin leaves every angle unchanged', () => {
+    const r = { slots: [1], ratios: [1] };
+    const before = [5, 10, 20, 30, 60, 90].map((a) => predictedLin(r, a));
+    setTable({ ...table });
+    expect([5, 10, 20, 30, 60, 90].map((a) => predictedLin(r, a))).toEqual(
+      before,
+    );
+  });
+  it('uses top_lin for horizontal faces, blends to the wall, walls unchanged', () => {
+    const r = { slots: [1], ratios: [1] };
+    const wall = predictedLin(r, 90);
+    const legacyTop = predictedLin(r, 5);
+    const legacy20 = predictedLin(r, 20);
+    const legacy11 = predictedLin(r, 11);
+    const top = [0.123, 0.234, 0.345];
+    setTable(withTop(top));
+    expect(predictedLin(r, 5)).toEqual(top);
+    expect(predictedLin(r, 10)).toEqual(top);
+    expect(predictedLin(r, 5)).not.toEqual(legacyTop);
+    expect(predictedLin(r, 90)).toEqual(wall);
+    expect(predictedLin(r, 30)).toEqual(wall);
+    // 10..30 deg: legacy blend with top_lin as the low end (20 deg maps to 50, between the 30 and 60 entries)
+    expect(predictedLin(r, 20)).toEqual(legacy20);
+    expect(predictedLin(r, 11)).not.toEqual(legacy11);
   });
 });
 
