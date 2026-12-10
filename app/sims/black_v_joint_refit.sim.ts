@@ -57,7 +57,7 @@ for (const f of [0, 1, 2, 3, 4])
 const sets = () => loadV(ROOT);
 function windows(): JointWindow[] {
   let w = jointWindows(ROOT, sets(), env.NOWEDGE !== '1');
-  if (env.P1 === '1') w = [...w, ...print1Windows(ROOT, true)];
+  if (env.P1 === '1') w = [...w, ...print1Windows(ROOT, env.NO2768 !== '1')];
   if (env.DROP_RED_CYAN === '1')
     w = w.map((x) =>
       x.recipe.comps.includes(0) ? { ...x, dropChannels: [0] } : x,
@@ -205,24 +205,30 @@ it.runIf(PMODE === 'start')(
     );
     const selParams = () =>
       readJson(join(ROOT, env.SELFILE!)).best.params as Record<string, number>;
+    const topParams = () =>
+      readJson(join(ROOT, env.SELFILE!)).params as Record<string, number>;
     const st =
-      tag === 'sel'
-        ? selParams()
-        : tag === 'selk'
-          ? { ...selParams(), ...kFrozen }
-          : tag === 'opt'
-            ? (readJson(
-                join(
-                  ROOT,
-                  'project/test-prints/black-V/global-refit/real/parameters.json',
-                ),
-              ).params as Record<string, number>)
-            : pf
-              ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
-                  .params as Record<string, number>)
-              : /^lhs(\d+)$/.exec(tag)
-                ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
-                : startFor(tag, wins);
+      tag === 'top'
+        ? topParams()
+        : tag === 'topk'
+          ? { ...topParams(), ...kFrozen }
+          : tag === 'sel'
+            ? selParams()
+            : tag === 'selk'
+              ? { ...selParams(), ...kFrozen }
+              : tag === 'opt'
+                ? (readJson(
+                    join(
+                      ROOT,
+                      'project/test-prints/black-V/global-refit/real/parameters.json',
+                    ),
+                  ).params as Record<string, number>)
+                : pf
+                  ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
+                      .params as Record<string, number>)
+                  : /^lhs(\d+)$/.exec(tag)
+                    ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
+                    : startFor(tag, wins);
     const t0 = Date.now();
     const f = jfit(wins, fixD ? { ...st, ...fixD } : st, fixD);
     write(
