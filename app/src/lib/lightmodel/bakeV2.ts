@@ -1,6 +1,16 @@
 import { isDebug } from '../debug';
 import { DEFAULT_ANGLES, type BakeOptions, type RecipeSpec } from './bakeCore';
-import { bakeRecipesV2 } from './bakeCoreV2';
+import {
+  anchorRowsToSolve,
+  fitAnchorCorrection,
+  runBakeJobV2,
+  type BakeJobPayloadV2,
+} from './bakeCoreV2';
+import {
+  ANCHOR_ANGLES,
+  type AnchorCorrection,
+  type AnchorRow,
+} from './v2/anchorGp';
 import { printableSpecs } from './bakeSpecsV2';
 import { defaultPhotons, type BakeRunOptions, type RecipeTable } from './bake';
 import type { Recipe } from './model';
@@ -23,6 +33,13 @@ export type BakeV2RunOptions = Omit<
   specs?: RecipeSpec[];
   /** layer height in mm that decides which recipes are printable (default 0.2) */
   layerMm?: number;
+  /**
+   * Walls and roofs (90, 60, 30 degrees) by the anchor-recipe correction instead of Monte Carlo: adding-doubling times
+   * exp(delta), delta a Gaussian process fitted to cell-solver runs at about 115 (5 filaments) or 201 (6) anchor recipes
+   * (`v2/anchorGp.ts`, validation `project/research/anchor-gp-validation.md`). Deterministic, no photon noise. The table
+   * then has the angles 90, 60, 30 and `top_lin`. Default false (Monte Carlo, angles 90, 60, 30, 10).
+   */
+  anchorWalls?: boolean;
 };
 
 /**
@@ -36,11 +53,12 @@ export async function bakeTableV2(
 ): Promise<RecipeTable> {
   const specs =
     run.specs ?? printableSpecs(model.filaments.length, run.layerMm);
-  const total = specs.length;
+  const anchor = !!run.anchorWalls;
+  const anchorWork = anchor
+    ? anchorRowsToSolve(model.filaments.length, ANCHOR_ANGLES)
+    : null;
+  const total = specs.length + (anchorWork?.rows.length ?? 0);
   const chunk = run.chunkSize ?? 24;
-  const chunks: RecipeSpec[][] = [];
-  for (let i = 0; i < total; i += chunk) chunks.push(specs.slice(i, i + chunk));
-  const results: Recipe[][] = new Array(chunks.length);
   let done = 0;
   const hw =
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
@@ -48,65 +66,105 @@ export async function bakeTableV2(
   const canWorker = typeof Worker !== 'undefined' && nw > 0;
   const opts: BakeOptions = {
     photons: run.photons ?? defaultPhotons(canWorker ? nw : 1),
-    angles: run.angles ?? DEFAULT_ANGLES,
+    angles: run.angles ?? (anchor ? ANCHOR_ANGLES : DEFAULT_ANGLES),
     seed: run.seed,
   };
 
-  if (canWorker) {
-    await new Promise<void>((resolve, reject) => {
-      let next = 0;
-      let active = 0;
-      const pool: Worker[] = [];
-      const finish = (err?: unknown) => {
-        pool.forEach((w) => w.terminate());
-        err ? reject(err) : resolve();
-      };
-      const feed = (w: Worker) => {
-        if (run.signal?.aborted)
-          return finish(new DOMException('aborted', 'AbortError'));
-        if (next >= chunks.length) {
-          if (--active === 0) finish();
-          return;
-        }
-        const id = next++;
-        w.postMessage({
-          id,
-          model,
-          specs: chunks[id],
-          opts,
-        } satisfies BakeJobV2);
-      };
-      const n = Math.min(nw, chunks.length);
-      for (let i = 0; i < n; i++) {
-        const w = new BakeWorkerV2();
-        w.onmessage = (e: MessageEvent<BakeJobV2Result>) => {
-          results[e.data.id] = e.data.recipes;
-          done += e.data.recipes.length;
-          run.onProgress?.(done, total);
-          feed(w);
+  /** Runs the jobs on the worker pool (or inline without workers); results in job order. */
+  const runJobs = async (
+    jobs: BakeJobPayloadV2[],
+    weight: (r: Record<string, unknown[]>) => number,
+  ) => {
+    const results: Record<string, unknown[]>[] = new Array(jobs.length);
+    if (canWorker) {
+      await new Promise<void>((resolve, reject) => {
+        let next = 0;
+        let active = 0;
+        const pool: Worker[] = [];
+        const finish = (err?: unknown) => {
+          pool.forEach((w) => w.terminate());
+          err ? reject(err) : resolve();
         };
-        w.onerror = (e) => finish(e.error ?? new Error(e.message));
-        pool.push(w);
-        active++;
-        feed(w);
+        const feed = (w: Worker) => {
+          if (run.signal?.aborted)
+            return finish(new DOMException('aborted', 'AbortError'));
+          if (next >= jobs.length) {
+            if (--active === 0) finish();
+            return;
+          }
+          const id = next++;
+          w.postMessage({ id, ...jobs[id] } satisfies BakeJobV2);
+        };
+        const n = Math.min(nw, jobs.length);
+        for (let i = 0; i < n; i++) {
+          const w = new BakeWorkerV2();
+          w.onmessage = (e: MessageEvent<BakeJobV2Result>) => {
+            results[e.data.id] = e.data as unknown as Record<string, unknown[]>;
+            done += weight(results[e.data.id]);
+            run.onProgress?.(done, total);
+            feed(w);
+          };
+          w.onerror = (e) => finish(e.error ?? new Error(e.message));
+          pool.push(w);
+          active++;
+          feed(w);
+        }
+        if (n === 0) finish();
+      });
+    } else {
+      for (let i = 0; i < jobs.length; i++) {
+        if (run.signal?.aborted)
+          throw new DOMException('aborted', 'AbortError');
+        results[i] = runBakeJobV2(jobs[i]) as unknown as Record<
+          string,
+          unknown[]
+        >;
+        done += weight(results[i]);
+        run.onProgress?.(done, total);
+        await new Promise((r) => setTimeout(r, 0));
       }
-      if (n === 0) finish();
-    });
-  } else {
-    for (let i = 0; i < chunks.length; i++) {
-      if (run.signal?.aborted) throw new DOMException('aborted', 'AbortError');
-      results[i] = bakeRecipesV2(model, chunks[i], opts);
-      done += chunks[i].length;
-      run.onProgress?.(done, total);
-      await new Promise((r) => setTimeout(r, 0));
     }
+    return results;
+  };
+
+  let correction: AnchorCorrection | undefined;
+  if (anchorWork) {
+    // stage 1: cell solver at the anchor recipes; the Gaussian processes are fitted on this thread (about a second)
+    const rowChunk = Math.max(1, Math.round(chunk / 3));
+    const jobs: BakeJobPayloadV2[] = [];
+    for (let i = 0; i < anchorWork.rows.length; i += rowChunk)
+      jobs.push({
+        kind: 'anchors',
+        model,
+        specs: anchorWork.design.specs,
+        rows: anchorWork.rows.slice(i, i + rowChunk),
+        cell: 'fast',
+      });
+    const res = await runJobs(jobs, (r) => r.anchorRows.length);
+    const rows = res.flatMap((r) => r.anchorRows as AnchorRow[]);
+    correction = fitAnchorCorrection(
+      model.filaments.length,
+      rows,
+      ANCHOR_ANGLES,
+    );
   }
+
+  const jobs: BakeJobPayloadV2[] = [];
+  for (let i = 0; i < specs.length; i += chunk)
+    jobs.push({
+      model,
+      specs: specs.slice(i, i + chunk),
+      opts: { ...opts, correction },
+    });
+  const res = await runJobs(jobs, (r) => r.recipes.length);
 
   const stamp = new Date().toISOString().slice(0, 10);
   return {
-    version: `${stamp} v2 rebake (${opts.photons} photons, ${total} printable recipes)`,
+    version: anchor
+      ? `${stamp} v2 rebake (anchor-recipe correction, ${anchorWork!.design.specs.length} anchors, ${specs.length} printable recipes)`
+      : `${stamp} v2 rebake (${opts.photons} photons, ${specs.length} printable recipes)`,
     measured_base_lin: model.measuredBase?.map((b) => [...b]) ?? [],
     angles_deg: opts.angles,
-    recipes: results.flat(),
+    recipes: res.flatMap((r) => r.recipes as Recipe[]),
   };
 }

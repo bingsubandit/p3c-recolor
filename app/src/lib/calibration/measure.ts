@@ -190,6 +190,8 @@ export interface MeasuredNub {
   perNub?: boolean;
   /** banded plate: why this nub fell back to the row references (shadow edge, glare, ...) */
   warning?: string;
+  /** banded plate: the nub's own K and W band readings (raw, decoded linear, before the W bleed factor): the v2 joint fit reads them as windows */
+  bands?: { k: RGB; w: RGB };
 }
 
 export interface RowRefs {
@@ -565,6 +567,7 @@ export function measureBanded(
       whiteBase,
       blackBase,
       perNub: true,
+      bands: { k: K, w: Wr },
     };
   });
   return {

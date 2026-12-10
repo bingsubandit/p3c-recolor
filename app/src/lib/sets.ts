@@ -947,7 +947,11 @@ export async function recordFit(
 export async function recordFitV2(
   result: Pick<FitV2Result, 'model'>,
   free?: number[],
-  extra: { photos?: { raw: boolean }[]; roofWeight?: number } = {},
+  extra: {
+    photos?: { raw: boolean }[];
+    roofWeight?: number;
+    plate?: 'v3' | 'banded';
+  } = {},
 ): Promise<void> {
   const model = result.model;
   const s = activeSet();
@@ -981,6 +985,7 @@ export async function recordFitV2(
       now,
       extra.photos,
       extra.roofWeight ?? sharedV2(lib)?.roofWeight,
+      extra.plate,
     ),
   );
   saveLibrary(lib);
