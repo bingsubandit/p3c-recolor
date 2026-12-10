@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import {
   blackVDescriptor,
+  blackVRescueDescriptor,
   DEFAULT_SCHEME,
   platePrimeDescriptor,
   type ClickScheme,
@@ -19,13 +20,20 @@ export function PlatePhotos() {
     [scheme],
   );
   const printV = useMemo(() => blackVDescriptor(), []);
+  const printVF = useMemo(() => blackVRescueDescriptor(), []);
   const [other, setOther] = useState<PlateDescriptor | null>(null);
-  const [which, setWhich] = useState<'A' | 'V' | 'W'>('A');
+  const [which, setWhich] = useState<'A' | 'V' | 'VF' | 'W'>('A');
   const [msg, setMsg] = useState<string | null>(null);
   // the body is only built once opened: the dialog stays as light as before for the legacy flow
   const [open, setOpen] = useState(false);
   const plate =
-    which === 'A' ? aPrime : which === 'V' ? printV : (other ?? aPrime);
+    which === 'A'
+      ? aPrime
+      : which === 'V'
+        ? printV
+        : which === 'VF'
+          ? printVF
+          : (other ?? aPrime);
   const loadWindows = async (f: File | undefined) => {
     if (!f) return;
     try {
@@ -62,10 +70,15 @@ export function PlatePhotos() {
               <select
                 aria-label="Plate"
                 value={which}
-                onChange={(e) => setWhich(e.target.value as 'A' | 'V' | 'W')}
+                onChange={(e) =>
+                  setWhich(e.target.value as 'A' | 'V' | 'VF' | 'W')
+                }
               >
                 <option value="A">Plate v3 A'</option>
                 <option value="V">Print V</option>
+                <option value="VF">
+                  Print V, F re-click (camera above the pin tops)
+                </option>
                 {other && (
                   <option value="W">{other.name} (windows file)</option>
                 )}
