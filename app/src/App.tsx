@@ -85,6 +85,7 @@ import {
   assignmentFor,
   getTableEpoch,
   hasRecipe,
+  setPrintProcess,
   subscribeTable,
   type OptimizerParams,
 } from './lib/optimizer';
@@ -167,6 +168,20 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
+  {
+    // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
+    // before the epoch is read so every memo below sees them
+    const st = templateOf(Sets.activePrinter()).settings as Record<
+      string,
+      unknown
+    >;
+    const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+    setPrintProcess(
+      Number(first(st.layer_height)),
+      String(first(st.enable_mixed_color_sublayer) ?? '1') !== '0',
+      false,
+    );
+  }
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)

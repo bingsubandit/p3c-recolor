@@ -50,6 +50,82 @@ export const OUT_OF_REACH = 6;
 let roles: Roles = DEFAULT_ROLES;
 export const getRoles = (): Roles => roles;
 
+/**
+ * Thinnest sub-layer a mixed color may use, in mm (Maia, Dec 10). A component is used not at all or with
+ * a sub-layer of at least this height, i.e. a per-layer fraction of 0 or >= MIN_SUBLAYER_MM / layer height
+ * (12% at 0.2 mm, 20% at 0.12 mm). The same rule for every filament.
+ *
+ * Derivation: print V measured the deposit of a very thin film (G1 deposit 0.0036 mm, 95% upper bound
+ * 0.0131 mm). 0.024 mm is the lowest film thickness at which that deposit uncertainty changes the predicted
+ * color by at most 2 dE00, the photo resolution (repeat photos agree to 1.3 to 1.9 dE00,
+ * data/measurements/README.md). The limiting case is M+K on flat tops. A cross-check with the 10%
+ * precision limit of quantitation gives about 0.020 mm.
+ */
+export const MIN_SUBLAYER_MM = 0.024;
+/** Process defaults of the bundled P3C template: 0.20 mm layers, sub-layer mixing on. */
+export const DEFAULT_LAYER_HEIGHT_MM = 0.2;
+const FRACTION_EPS = 1e-9;
+
+/** Smallest allowed nonzero per-layer fraction at a layer height. */
+export const minFractionAt = (layerHeightMm: number): number =>
+  MIN_SUBLAYER_MM / layerHeightMm;
+
+/**
+ * Fractions Bambu Studio actually prints with sub-layer mode off: one common denominator q <= 10 with
+ * integer parts p/q (the q with the smallest worst error, the smaller q on ties); a component rounded to
+ * 0 parts is not printed (fraction 0), which makes the recipe infeasible.
+ */
+export function snapRatios(ratios: readonly number[]): number[] {
+  let best: number[] = ratios.slice();
+  let bestErr = Infinity;
+  for (let q = 1; q <= 10; q++) {
+    const p = ratios.map((r) => Math.round(r * q));
+    const err = Math.max(...ratios.map((r, i) => Math.abs(p[i] / q - r)));
+    if (err < bestErr - 1e-12) {
+      bestErr = err;
+      best = p.map((x) => x / q);
+    }
+  }
+  return best;
+}
+
+let layerHeightMm = DEFAULT_LAYER_HEIGHT_MM;
+let sublayerMixing = true;
+export const getLayerHeightMm = (): number => layerHeightMm;
+/**
+ * Set the print process the recipes are chosen for (layer height in mm, sub-layer mixing on or off).
+ * Changes which recipes are feasible, so it bumps the table epoch and notifies the same subscribers as
+ * setTable (notify = false from render code, which reads the epoch right after).
+ */
+export function setPrintProcess(
+  layerMm: number,
+  sublayer = true,
+  notify = true,
+): void {
+  const h =
+    Number.isFinite(layerMm) && layerMm > 0 ? layerMm : DEFAULT_LAYER_HEIGHT_MM;
+  if (h === layerHeightMm && sublayer === sublayerMixing) return;
+  layerHeightMm = h;
+  sublayerMixing = sublayer;
+  tableEpoch++;
+  if (notify) for (const l of tableListeners) l();
+}
+
+/**
+ * True when every component of the recipe prints with a sub-layer of at least MIN_SUBLAYER_MM in the
+ * current process: the stored ratios with sub-layer mixing on, the p/q snapped ratios (which Studio
+ * prints) with it off.
+ */
+export function recipeFeasible(
+  recipe: Recipe,
+  layerMm: number = layerHeightMm,
+  sublayer: boolean = sublayerMixing,
+): boolean {
+  const min = minFractionAt(layerMm) - FRACTION_EPS;
+  const f = sublayer ? recipe.ratios : snapRatios(recipe.ratios);
+  return f.every((x) => x >= min);
+}
+
 interface Entry {
   recipe: Recipe;
   key: string;
@@ -57,6 +133,16 @@ interface Entry {
   lab90: Lab;
   black: number;
   colored: boolean;
+}
+
+const feasibleCache = new WeakMap<Entry, [number, boolean, boolean]>();
+/** Entry passes the minimum sub-layer rule in the current process (cached per layer height and mode). */
+function feasible(e: Entry): boolean {
+  const c = feasibleCache.get(e);
+  if (c && c[0] === layerHeightMm && c[1] === sublayerMixing) return c[2];
+  const ok = recipeFeasible(e.recipe);
+  feasibleCache.set(e, [layerHeightMm, sublayerMixing, ok]);
+  return ok;
 }
 
 /** Stable identity of a recipe: physical slots and ratios. */
@@ -206,6 +292,7 @@ export function candidateRecipes(
 ): { recipe: Recipe; lab: Lab }[] {
   const { maxBlack, blackInColors } = { ...DEFAULT_PARAMS, ...params };
   return entries
+    .filter((e) => feasible(e))
     .filter(
       (e) =>
         !(
@@ -333,7 +420,7 @@ export function optimizeColor(
     ...params,
   };
   const target = hexToLab(targetHex);
-  const scored = entries.map((e) => {
+  const scored = entries.filter(feasible).map((e) => {
     const de = deltaE00(target, effLab90(e));
     const cost =
       de +

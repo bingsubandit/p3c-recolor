@@ -25,6 +25,7 @@ import {
   slotName,
   predictedLin,
   candidateRecipes,
+  recipeFeasible,
   assignmentFor,
 } from './optimizer';
 import { P3C_PROFILE, parseTemplate3mf, profileFromTemplate } from './printers';
@@ -192,8 +193,13 @@ describe('switching filament sets', () => {
     expect(recipeText({ slots: [1, 3], ratios: [0.5, 0.5] })).toBe(
       'C 50% · Y 50%',
     );
-    // no dark/white filament: nothing is restricted
-    expect(candidateRecipes().length).toBe(planRecipes(3).count);
+    // no dark/white filament: nothing is restricted by the black rules; only the minimum sub-layer
+    // (12% at 0.2 mm) removes the recipes with a 5% or 10% component
+    expect(candidateRecipes().length).toBe(
+      enumerateRecipes(3).filter((r) =>
+        recipeFeasible({ slots: r.comps.map((c) => c + 1), ratios: r.ratios }),
+      ).length,
+    );
     await Sets.selectSet('cmykw');
     expect(getRoles()).toEqual({ dark: [4], white: 5 });
     expect(slotLabel(4)).toBe('K');

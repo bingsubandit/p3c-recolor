@@ -1,10 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { linToHex } from './color';
-import { optimizeAll, optimizeColor, predictedLin, table } from './optimizer';
+import {
+  DEFAULT_LAYER_HEIGHT_MM,
+  MIN_SUBLAYER_MM,
+  candidateRecipes,
+  minFractionAt,
+  optimizeAll,
+  optimizeColor,
+  predictedLin,
+  recipeFeasible,
+  setPrintProcess,
+  snapRatios,
+  table,
+} from './optimizer';
 
 describe('optimizer', () => {
   it('picks the entry whose color equals the target (penalty 0)', () => {
-    const t = table.recipes.find((r) => r.c.length === 3 && !r.c.includes(4))!;
+    // a recipe the minimum sub-layer rule allows (the first 3-color one has a 5% component)
+    const t = table.recipes.find(
+      (r) =>
+        r.c.length === 3 &&
+        !r.c.includes(4) &&
+        recipeFeasible({ slots: r.c, ratios: r.r }),
+    )!;
     const hex = linToHex(t.lin[0] as [number, number, number]);
     const res = optimizeColor(hex, { simplicityPenalty: 0 });
     expect(res.best.de).toBeLessThan(0.5);
@@ -46,5 +64,70 @@ describe('optimizer', () => {
     const [a] = optimizeAll([{ sourceExtruder: 1, hex: '#00FF00' }]);
     expect(a.de).toBeGreaterThan(0);
     expect(optimizeColor('#808080').alternatives.length).toBe(12);
+  });
+});
+
+describe('minimum sub-layer', () => {
+  afterEach(() => setPrintProcess(DEFAULT_LAYER_HEIGHT_MM, true));
+  const smallest = (rs: { ratios: number[] }[]) =>
+    Math.min(...rs.flatMap((r) => r.ratios));
+  const colors = ['#1F2A55', '#808080', '#E8D5B0', '#00FF00', '#F2B6C8'];
+
+  it('is 12% at 0.2 mm and 20% at 0.12 mm', () => {
+    expect(minFractionAt(0.2)).toBeCloseTo(0.12, 12);
+    expect(minFractionAt(0.12)).toBeCloseTo(0.2, 12);
+    expect(MIN_SUBLAYER_MM).toBe(0.024);
+  });
+  it('leaves no component below 12% at 0.2 mm, in candidates and picks', () => {
+    setPrintProcess(0.2, true);
+    expect(
+      smallest(candidateRecipes().map((c) => c.recipe)),
+    ).toBeGreaterThanOrEqual(0.12 - 1e-9);
+    for (const hex of colors)
+      for (const a of optimizeColor(hex).alternatives)
+        expect(smallest([a.recipe])).toBeGreaterThanOrEqual(0.12 - 1e-9);
+  });
+  it('leaves no component below 20% at 0.12 mm', () => {
+    setPrintProcess(0.12, true);
+    expect(
+      smallest(candidateRecipes().map((c) => c.recipe)),
+    ).toBeGreaterThanOrEqual(0.2 - 1e-9);
+    for (const hex of colors)
+      for (const a of optimizeColor(hex).alternatives)
+        expect(smallest([a.recipe])).toBeGreaterThanOrEqual(0.2 - 1e-9);
+  });
+  it('a target needing less than the minimum gets the best feasible recipe', () => {
+    // a recipe with a 5% or 10% component, and its exact color as the target
+    const thin = table.recipes.find(
+      (r) =>
+        r.c.length === 2 && !r.c.includes(4) && Math.min(...r.r) <= 0.1 + 1e-9,
+    )!;
+    const hex = linToHex(thin.lin[0] as [number, number, number]);
+    setPrintProcess(0.2, true);
+    const best = optimizeColor(hex, { simplicityPenalty: 0 }).best;
+    expect(recipeFeasible(best.recipe)).toBe(true);
+    // every feasible candidate scores no better than the pick
+    for (const c of optimizeColor(hex, { simplicityPenalty: 0 }).alternatives)
+      expect(c.cost).toBeGreaterThanOrEqual(best.cost);
+    expect(smallest([best.recipe])).toBeGreaterThanOrEqual(0.12 - 1e-9);
+  });
+  it('sub-layer off: the p/q snapped ratios must clear the minimum too', () => {
+    expect(snapRatios([0.15, 0.85])).toEqual([1 / 7, 6 / 7]);
+    expect(snapRatios([0.1, 0.9])).toEqual([0.1, 0.9]);
+    expect(snapRatios([0.05, 0.95])).toEqual([0, 1]);
+    expect(
+      recipeFeasible({ slots: [1, 5], ratios: [0.15, 0.85] }, 0.2, false),
+    ).toBe(true);
+    expect(
+      recipeFeasible({ slots: [1, 5], ratios: [0.1, 0.9] }, 0.2, false),
+    ).toBe(false);
+    expect(
+      recipeFeasible({ slots: [1, 5], ratios: [0.05, 0.95] }, 0.2, false),
+    ).toBe(false);
+    setPrintProcess(0.2, false);
+    for (const hex of colors)
+      for (const a of optimizeColor(hex).alternatives)
+        for (const f of snapRatios(a.recipe.ratios))
+          expect(f).toBeGreaterThanOrEqual(0.12 - 1e-9);
   });
 });
