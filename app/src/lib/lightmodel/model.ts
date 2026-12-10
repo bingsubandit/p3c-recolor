@@ -235,6 +235,8 @@ export interface Recipe {
   c: number[];
   r: number[];
   lin?: number[][];
+  /** flat top (linear RGB), v2 bake only */
+  top_lin?: number[];
 }
 
 /** Recipe enumeration identical to bake_cone.py (0-based component indices). */

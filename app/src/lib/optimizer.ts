@@ -14,6 +14,8 @@ export interface TableRecipe {
   c: number[];
   r: number[];
   lin: number[][];
+  /** flat top, linear RGB (v2 bake only) */
+  top_lin?: number[];
 }
 /** Which slots play the "black" (dark, opaque) and "white" roles; drives the black-in-colored-mixes rule. */
 export interface Roles {
