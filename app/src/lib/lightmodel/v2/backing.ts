@@ -49,6 +49,35 @@ export const wallDepth = (g: PrintGeometry): number =>
 export const topDepth = (g: PrintGeometry): number =>
   g.topShellLayers * g.layer;
 
+/** Default part thickness for the enclosure backing, mm (a 20 mm part). */
+export const DEFAULT_PART_THICKNESS = 20;
+
+/**
+ * The enclosure backing of a top (see enclosure.ts): the space under the top shell between the shell and the
+ * bottom shell as a diffuse box. Height = thickness - top shell - bottom shell, thickness = `partThickness` or 20 mm,
+ * footprint = `partWidth` or the thickness (a cube). Walls and the bottom shell take the recipe of the surface and
+ * the infill its filament, as in `backingFor`.
+ */
+export function enclosureBackingFor(
+  geom: PrintGeometry,
+  recipe: RecipeRef,
+  bedR: number = BED_REFLECTANCE,
+): Backing {
+  const T = geom.partThickness ?? DEFAULT_PART_THICKNESS;
+  const bottom = geom.bottomShellLayers * geom.layer;
+  return {
+    kind: 'enclosure',
+    recipe,
+    size: geom.partWidth ?? T,
+    height: Math.max(0, T - topDepth(geom) - bottom),
+    wallDepth: wallDepth(geom),
+    bottomDepth: bottom,
+    density: geom.infillDensity,
+    lineWidth: geom.lineWidth,
+    then: { kind: 'lambert', r: bedR },
+  };
+}
+
 export function backingFor(
   geom: PrintGeometry,
   face: 'wall' | 'top',
@@ -150,6 +179,11 @@ function walk(b: Backing, out: RecipeRef[]): void {
   for (let guard = 0; guard < 32; guard++) {
     if (b.kind === 'cavity') out.push(b.farWall.recipe);
     else if (b.kind === 'infill') out.push(b.recipe);
+    if (b.kind === 'enclosure') {
+      out.push(b.recipe);
+      b = b.then;
+      continue;
+    }
     if (b.kind === 'mirror' || b.kind === 'escape' || b.kind === 'lambert')
       return;
     b = b.then;

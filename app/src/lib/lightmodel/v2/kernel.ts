@@ -125,10 +125,13 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
       push(b.gap, R_FREE, -1, 0);
       push(b.farWall.depth, R_FAR, -1, 1, 1);
       b = b.then;
-    } else {
+    } else if (b.kind === 'infill') {
       push(b.thickness, R_FAR, -1, b.density);
       b = b.then;
-    }
+    } else
+      throw new Error(
+        "the 'enclosure' backing is solved by adding-doubling only (ad.ts)",
+      );
   }
   return {
     n: type.length,
