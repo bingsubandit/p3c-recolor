@@ -657,11 +657,12 @@ it.runIf(PMODE === 'segment')(
   async () => {
     const v = env.VARIANT!;
     const rank = Number(env.RANK);
+    const from = Number(env.FROM ?? 0);
     const j = Number(env.T);
-    if (!(rank >= 1 && rank <= 2 && j >= 1 && j <= 5))
-      throw new Error('RANK 1..2 and T 1..5 are required');
+    if (!(from >= 0 && rank > from && rank <= 2 && j >= 1 && j <= 5))
+      throw new Error('FROM (default 0) < RANK <= 2 and T 1..5 are required');
     const st = loadStarts(v);
-    const A = st[0],
+    const A = st[from],
       B = st[rank];
     const plan = planBlackV();
     const obs = v1Observations(plan, loadReadings(plan));
@@ -684,12 +685,13 @@ it.runIf(PMODE === 'segment')(
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
     writeFileSync(
-      join(dir, `segment-${v}-r${rank}-t${j}.json`),
+      join(dir, `segment-${v}-r${rank}-t${j}${from ? `-f${from}` : ''}.json`),
       JSON.stringify({
         variant: v,
         from: A.tag,
         to: B.tag,
         rank,
+        fromRank: from,
         j,
         t,
         photons: PHOTONS_FINAL,
@@ -728,7 +730,7 @@ it.runIf(PMODE === 'select')(
       for (const f of readdirSync(inDir()))
         if (f.startsWith(`segment-${v}-r`) && f.endsWith('.json')) {
           const q = readJson(join(inDir(), f));
-          (segments[`0:${q.rank}`] ??= []).push({
+          (segments[`${q.fromRank ?? 0}:${q.rank}`] ??= []).push({
             t: q.t,
             cost: q.cost,
             costSd: q.costSd,
