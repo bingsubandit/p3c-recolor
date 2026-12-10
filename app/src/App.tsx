@@ -16,6 +16,7 @@ import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
+import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
 import { trustState } from './lib/trust';
@@ -29,6 +30,7 @@ import * as Sets from './lib/sets';
 import {
   P3C_ID,
   printerComparable,
+  colourSlots,
   printerKey,
   templateOf,
 } from './lib/printers';
@@ -83,6 +85,7 @@ import {
   assignmentFor,
   getTableEpoch,
   hasRecipe,
+  setPrintProcess,
   subscribeTable,
   type OptimizerParams,
 } from './lib/optimizer';
@@ -165,6 +168,20 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
+  {
+    // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
+    // before the epoch is read so every memo below sees them
+    const st = templateOf(Sets.activePrinter()).settings as Record<
+      string,
+      unknown
+    >;
+    const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+    setPrintProcess(
+      Number(first(st.layer_height)),
+      String(first(st.enable_mixed_color_sublayer) ?? '1') !== '0',
+      false,
+    );
+  }
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
@@ -508,6 +525,18 @@ export default function App() {
         .recipes,
     });
   const reoptimizeAll = () => apply(pal, true);
+  // a background re-bake of the table after a filament change finished: solve the unlocked colours again
+  const rebakeDone = useSyncExternalStore(
+    Sets.subscribeRebake,
+    Sets.getRebakeDone,
+  );
+  const lastRebake = useRef(rebakeDone);
+  useEffect(() => {
+    if (rebakeDone === lastRebake.current) return;
+    lastRebake.current = rebakeDone;
+    if (model) reoptimizeAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rebakeDone]);
 
   // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque). The
   // colour is a Monte Carlo estimate (up to a few hundred ms for a thick clear part): it is computed one at a
@@ -734,6 +763,8 @@ export default function App() {
       showChecklist
         ? buildChecklist({
             filaments: fset.filaments,
+            colourSlots: colourSlots(printer),
+            physicalSlots: printer.physicalSlots,
             printerName: printer.name,
             settings: templateOf(printer).settings as Record<string, unknown>,
             layers: rowList.map((r) => ({
@@ -855,6 +886,7 @@ export default function App() {
           </Section>
         </aside>
         <section className="stage">
+          <RebakeBanner />
           {model ? (
             <>
               <Viewer
@@ -1070,44 +1102,40 @@ export default function App() {
               )}
               <Section title="Optimizer">
                 <div className="controls">
-                  {debug && (
-                    <>
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={params.blackInColors}
-                          onChange={(e) =>
-                            setParams({
-                              ...params,
-                              blackInColors: e.target.checked,
-                            })
-                          }
-                        />
-                        Allow black in colored mixes{' '}
-                        <span className="hint">
-                          (less accurate; black is always used for grays)
-                        </span>
-                      </label>
-                      {params.blackInColors && (
-                        <label>
-                          Max black in colors:{' '}
-                          <b>{Math.round(params.maxBlack * 100)}%</b>
-                          <input
-                            type="range"
-                            min={0}
-                            max={20}
-                            step={1}
-                            value={Math.round(params.maxBlack * 100)}
-                            onChange={(e) =>
-                              setParams({
-                                ...params,
-                                maxBlack: +e.target.value / 100,
-                              })
-                            }
-                          />
-                        </label>
-                      )}
-                    </>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={params.blackInColors}
+                      onChange={(e) =>
+                        setParams({
+                          ...params,
+                          blackInColors: e.target.checked,
+                        })
+                      }
+                    />
+                    Allow black in colored mixes{' '}
+                    <span className="hint">
+                      (less accurate; black is always used for grays)
+                    </span>
+                  </label>
+                  {debug && params.blackInColors && (
+                    <label>
+                      Max black in colors:{' '}
+                      <b>{Math.round(params.maxBlack * 100)}%</b>
+                      <input
+                        type="range"
+                        min={0}
+                        max={20}
+                        step={1}
+                        value={Math.round(params.maxBlack * 100)}
+                        onChange={(e) =>
+                          setParams({
+                            ...params,
+                            maxBlack: +e.target.value / 100,
+                          })
+                        }
+                      />
+                    </label>
                   )}
                   <label>
                     <span className="two">

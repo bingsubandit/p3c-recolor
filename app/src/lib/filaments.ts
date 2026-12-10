@@ -151,12 +151,69 @@ export function setRoles(set: FilamentSet): Roles {
   return { dark, ...(wi >= 0 ? { white: set.filaments[wi].slot } : {}) };
 }
 
-/** First word of a filament name, letters and digits only. */
-const firstWord = (f: SetFilament) =>
-  f.name
+/** Words a product name starts with that say nothing about the colour ("PLA Basic Jade White"). */
+const GENERIC_WORDS = new Set([
+  'pla',
+  'petg',
+  'abs',
+  'asa',
+  'tpu',
+  'pc',
+  'basic',
+  'matte',
+  'silk',
+  'plus',
+  'pro',
+  'lite',
+  'filament',
+  'standard',
+  'metal',
+  'sparkle',
+  'galaxy',
+  'marble',
+  'translucent',
+]);
+const COLOUR_WORDS = new Set([
+  'black',
+  'white',
+  'red',
+  'green',
+  'blue',
+  'yellow',
+  'orange',
+  'purple',
+  'pink',
+  'brown',
+  'grey',
+  'gray',
+  'cyan',
+  'magenta',
+  'clear',
+  'natural',
+  'gold',
+  'silver',
+]);
+
+/**
+ * The word that names the filament in recipe text: the first word of the name, letters and digits only; when
+ * the name starts with a generic word (PLA, Basic, Matte ...) the colour word of the rest ("PLA Basic Jade
+ * White" is White), else its first word.
+ */
+const firstWord = (f: SetFilament) => {
+  const words = f.name
     .replace(/[^A-Za-z0-9 ]/g, '')
     .trim()
-    .split(/\s+/)[0] ?? '';
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return '';
+  if (!GENERIC_WORDS.has(words[0].toLowerCase())) return words[0];
+  const rest = words.filter((w) => !GENERIC_WORDS.has(w.toLowerCase()));
+  if (!rest.length) return words[0];
+  return (
+    [...rest].reverse().find((w) => COLOUR_WORDS.has(w.toLowerCase())) ??
+    rest[0]
+  );
+};
 
 /**
  * Short unique labels, readable at a glance: the explicit abbreviation if the filament has one, else the
@@ -520,6 +577,12 @@ export interface BuildTableOptions extends Pick<
   modelOptions?: Pick<ModelFromSetOptions, 'shared' | 'bases'>;
   /** label the table as baked from default optics even with a model (no calibrated filament in it) */
   uncalibrated?: boolean;
+  /**
+   * 0-based slots to re-bake: only recipes that contain one of them are baked and merged into `base`
+   * (the table in effect), the other recipes keep their entries.
+   */
+  onlySlots?: number[];
+  base?: Table;
 }
 export interface BuiltTable {
   table: Table;
@@ -545,8 +608,14 @@ export async function buildSetTable(
       onProgress: opts.onOptics,
       signal: opts.signal,
     }));
+  const only = opts.onlySlots?.length && opts.base ? opts.onlySlots : null;
   const rt: RecipeTable = await bakeTable(model, {
-    specs: plan.specs,
+    specs: only
+      ? plan.specs.filter((sp) => sp.comps.some((c) => only.includes(c)))
+      : plan.specs,
+    ...(only
+      ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
+      : {}),
     photons,
     workers,
     onProgress: opts.onProgress,
@@ -556,7 +625,7 @@ export async function buildSetTable(
   const calibrated =
     !opts.uncalibrated && (!!opts.model || set.filaments.some((f) => f.optics));
   const table: Table = {
-    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes)`,
+    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
     ...tableMeta(set),
     ...(calibrated ? {} : { uncalibrated: true }),
     angles_deg: rt.angles_deg,

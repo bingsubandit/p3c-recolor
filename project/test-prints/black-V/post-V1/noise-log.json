@@ -1,0 +1,192 @@
+[
+  {
+    "variant": "P0r",
+    "photonsFit": 64000,
+    "medianDE00BetweenSeeds": 0.31974726006641285,
+    "p90": 2.108233830173809,
+    "max": 2.228907852594895,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "P0r",
+    "photonsFit": 128000,
+    "medianDE00BetweenSeeds": 0.15641649739789873,
+    "p90": 0.7969066620797136,
+    "max": 0.8745239474178433,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "P0r",
+    "photonsFit": 256000,
+    "medianDE00BetweenSeeds": 0.16419250337184105,
+    "p90": 0.4775474692981018,
+    "max": 0.5008613377128012,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "P0r",
+    "photonsFit": 512000,
+    "medianDE00BetweenSeeds": 0.13708774616650737,
+    "p90": 0.4276933546114773,
+    "max": 0.44766398418333114,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "P0r",
+    "photonsFit": 1024000,
+    "medianDE00BetweenSeeds": 0.1103086254659554,
+    "p90": 0.22316546512804025,
+    "max": 0.22954410379035692,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "P0r",
+    "photonsFit": 2048000,
+    "medianDE00BetweenSeeds": 0.11089079976445929,
+    "p90": 0.3413869566148683,
+    "max": 0.36975779331405645,
+    "windows": 36,
+    "accepted": true,
+    "waived": true
+  },
+  {
+    "variant": "G0",
+    "photonsFit": 64000,
+    "medianDE00BetweenSeeds": 0.3633673681344979,
+    "p90": 2.108233830173809,
+    "max": 2.228907852594895,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G0",
+    "photonsFit": 128000,
+    "medianDE00BetweenSeeds": 0.17246609561586546,
+    "p90": 0.7969066620797136,
+    "max": 0.8745239474178433,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G0",
+    "photonsFit": 256000,
+    "medianDE00BetweenSeeds": 0.2233905016010594,
+    "p90": 0.4927727529341174,
+    "max": 0.535495276600536,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G0",
+    "photonsFit": 512000,
+    "medianDE00BetweenSeeds": 0.13243889149405308,
+    "p90": 0.4276933546114773,
+    "max": 0.44766398418333114,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G0",
+    "photonsFit": 1024000,
+    "medianDE00BetweenSeeds": 0.08112408994257067,
+    "p90": 0.2046533324035869,
+    "max": 0.22720664365511029,
+    "windows": 36,
+    "accepted": true,
+    "waived": false
+  },
+  {
+    "variant": "G1",
+    "photonsFit": 64000,
+    "medianDE00BetweenSeeds": 0.1115202587910693,
+    "p90": 0.25748637698511967,
+    "max": 0.2609817336009601,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G1",
+    "photonsFit": 128000,
+    "medianDE00BetweenSeeds": 0.4140097259674247,
+    "p90": 0.8196283493906614,
+    "max": 0.906323005220255,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G1",
+    "photonsFit": 256000,
+    "medianDE00BetweenSeeds": 0.10236142340191273,
+    "p90": 0.13484781988530872,
+    "max": 0.1420422400307972,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G1",
+    "photonsFit": 512000,
+    "medianDE00BetweenSeeds": 0.06836931126085022,
+    "p90": 0.10837024553829819,
+    "max": 0.12058912117749221,
+    "windows": 36,
+    "accepted": true,
+    "waived": false
+  },
+  {
+    "variant": "G2",
+    "photonsFit": 64000,
+    "medianDE00BetweenSeeds": 0.31473705862578727,
+    "p90": 0.833742795690726,
+    "max": 1.008745855127933,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G2",
+    "photonsFit": 128000,
+    "medianDE00BetweenSeeds": 0.5101575607548892,
+    "p90": 0.8165099990588303,
+    "max": 0.868264271018452,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G2",
+    "photonsFit": 256000,
+    "medianDE00BetweenSeeds": 0.5711650724174738,
+    "p90": 0.7722071163879274,
+    "max": 0.800897021519589,
+    "windows": 36,
+    "accepted": false,
+    "waived": false
+  },
+  {
+    "variant": "G2",
+    "photonsFit": 512000,
+    "medianDE00BetweenSeeds": 0.04202585986097378,
+    "p90": 0.10168096327111535,
+    "max": 0.11765489498987888,
+    "windows": 36,
+    "accepted": true,
+    "waived": false
+  }
+]

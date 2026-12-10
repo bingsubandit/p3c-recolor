@@ -48,3 +48,13 @@ gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatch
 ```
 
 Score the downloaded artifacts with `node sims/joint_fit_accept.mjs DIR [FAMILY]`. `joint_oracle.sim.ts` evaluates the joint model at the truth (the scene must be consistent with the model: dE00 at the noise level, weights near 1.7) and `joint_ideal.sim.ts` fits raw windows without a renderer.
+
+## Print V model-misfit diagnostics (`black_v_diag.sim.ts`)
+
+D1, D2, D3 of `project/test-prints/black-V/post-V1/README.md`; modes resid, grid, profile (PASS=1|2), reeval; header of the script has the inputs. They need `selected-<v>.json` and the `start-<v>-*.json` endpoints of the multi-start search (`input_runs`). Analysis in `data/measurements/scripts/black_v/diag/` (`run_diag.py`).
+
+## GPU kernel (opt-in, `BACKEND=gpu`)
+
+`FitV2Options.backend: 'gpu'` (default `'cpu'`) runs the photon kernel of `runFitV2` on WebGPU (`lightmodel/v2/gpu/`): the kernel runs of all observations of a pass are gathered into batches (`lightmodel/v2/backend.ts`, `predictObsGen`), queued on one command buffer with an on-device thread sum, and read back once per chunk. The adding-doubling and cell evaluations stay on the CPU. A startup self-test (two small runs against the CPU kernel) and a missing adapter fall back to the CPU with a console warning. A fixed seed gives the same result on a given backend, not across backends (the photons are shared out over different threads); never mix backends inside one fit. `fitV2Sync` is CPU only.
+
+The V fit sims take env `BACKEND=gpu` (`black_v_fit_predict.sim.ts`, `black_v_diag.sim.ts`, via `sims/backendLib.ts`; Node needs the `webgpu` package, Metal on a Mac). In the sims a missing adapter is an error. `GPU_PPT` sets the photons per GPU thread (default 4). Console output is swallowed under Dawn: read the result JSON files. `PMODE=passtime` of `black_v_fit_predict.sim.ts` times one fit pass. Equivalence tools: `gpu_equiv.sim.ts` (z-test of every tally), `gpu_equiv_reps.sim.ts` and `gpu_equiv_xrep.sim.ts` (replicas; the latter uses the spread across replicas with a CPU-CPU control, the right test for the heavy-tailed score tallies).

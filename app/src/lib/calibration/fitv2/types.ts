@@ -2,10 +2,20 @@
 import type { BlackModel, ModelV2 } from '../../lightmodel/v2/types';
 import type { PhotoId } from '../v3/types';
 import type { JointOptions } from './joint';
+import type { StopReason } from './lm';
 
 export interface FitV2Options {
   /** 0-based filaments to fit; the others are fixed ("new filaments only"). */
   free?: number[];
+  /**
+   * Photon kernel of `runFitV2`: 'cpu' (default, WebAssembly on the worker pool) or 'gpu' (WebGPU, opt-in; batches of
+   * runs on `gpu`, default `navigator.gpu`; the adding-doubling and cell evaluations stay on the CPU). Without an adapter
+   * or when the startup self-test fails, the fit warns and runs on the CPU. `fitV2Sync` is CPU only. A fit uses one
+   * backend throughout; a fixed seed gives the same result on a given backend, not across backends.
+   */
+  backend?: 'cpu' | 'gpu';
+  /** The WebGPU object of the 'gpu' backend (node: `nodeGpu()`); default `navigator.gpu`. */
+  gpu?: GPU;
   /** 'select' fits both and applies the pre-registered rule. */
   blackModel: BlackModel | 'select';
   fitG?: boolean;
@@ -58,6 +68,16 @@ export interface FitV2Options {
    * `maxIter` 0 (or staged stages of maxIter 0) the cost at that model is evaluated and returned.
    */
   startModel?: ModelV2;
+  /**
+   * Multi-start fits: natural value by parameter key (the keys of `FitV2Result.params`) of the start vector, applied on
+   * top of the start of `startModel` / the prior centre. Keys not in the layout are ignored. Unset: unchanged.
+   */
+  startParams?: Record<string, number>;
+  /**
+   * Profile likelihood (diagnostics): natural value by parameter key held fixed during the fit (the start vector is set
+   * to it and its bounds collapse, so the active set freezes it). Keys not in the layout are ignored. Unset: unchanged.
+   */
+  fixParams?: Record<string, number>;
   workers?: number;
   signal?: AbortSignal;
   onProgress?: (p: FitProgress) => void;
@@ -75,6 +95,8 @@ export interface FitStage {
   maxIter: number;
   /** Added to every prediction's seed in this stage. */
   seedOffset: number;
+  /** Consecutive rejected trials that end this stage; default `StagedOptions.stageRejects`. */
+  maxReject?: number;
 }
 
 export interface StagedOptions {
@@ -149,7 +171,32 @@ export interface FitV2Result {
   /** Monte Carlo sd of `cost` (delta method from the kernel variances). */
   costSd?: number;
   iterations?: number;
+  /**
+   * True only when the (last) LM loop met a real criterion: relative cost change of an accepted step under 1e-3,
+   * the projected Newton decrement under 1e-3 of the cost, KKT at the bounds, or the noise stop. Hitting the
+   * iteration cap, the reject limit or the time budget leaves it false and is named in `stopReason`.
+   */
   converged?: boolean;
+  /** Why the last LM loop ended: 'converged' | 'noise' | 'rejects' | 'maxIter' | 'budget'. */
+  stopReason?: StopReason;
+  /** Per LM stage (one entry unstaged): photons, accepted iterations, stop reason and final cost. */
+  stages?: {
+    photons: number;
+    iterations: number;
+    stopReason: StopReason;
+    cost: number;
+  }[];
+  /** Multi-start fits (general terms free): cost, stop reason and stages of each start, in order (R floor, 0.15). */
+  starts?: {
+    cost: number;
+    stopReason?: StopReason;
+    iterations?: number;
+    stages?: FitV2Result['stages'];
+  }[];
+  /** Keys of the parameters held at a bound by an outward gradient at the end. */
+  boundActive?: string[];
+  /** Correlation matrix of the general terms (deposit, rLoop, ...) from the posterior covariance, over `keys`. */
+  generalCorrelation?: { keys: string[]; values: number[] };
   /** The LM loop ended on the Monte Carlo noise stop. */
   noiseStopped?: boolean;
   /** Median dE00 between two independent-seed evaluations of the same prediction at the re-score photons. */

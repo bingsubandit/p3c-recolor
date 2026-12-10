@@ -3,7 +3,8 @@
 import type { RGB } from '../../color';
 import type { CellOptions } from '../../lightmodel/v2/cell2d';
 import { adPredictGrad, cellPredictGrad } from '../../lightmodel/v2/hybrid';
-import { predictObs } from '../../lightmodel/v2/predict';
+import { driveBatched, type KernelBackend } from '../../lightmodel/v2/backend';
+import { predictObs, predictObsGen } from '../../lightmodel/v2/predict';
 import type {
   GeneralGrad,
   GradTally,
@@ -72,21 +73,46 @@ export function evalRequest(req: EvalRequest): EvalItemResult[] {
       if (a.grad) o.grad = a.grad;
       return o;
     }
-    const p = predictObs(req.model, it.recipe, it.geometry, {
-      photons: req.photons,
-      seed: it.seed,
-      grad: req.grad,
-      ...(req.general ? { general: req.general } : {}),
-      ...(req.kind === 'tail' ? { tail: true } : {}),
-    });
-    const out: EvalItemResult = {
-      value: p.value,
-      variance: p.variance ?? [0, 0, 0],
-      steps: p.steps ?? 0,
-    };
-    if (p.grad) out.grad = p.grad;
-    return out;
+    return mcResult(
+      predictObs(req.model, it.recipe, it.geometry, mcOptions(req, it)),
+    );
   });
+}
+
+const mcOptions = (req: EvalRequest, it: EvalItem) => ({
+  photons: req.photons,
+  seed: it.seed,
+  grad: req.grad,
+  ...(req.general ? { general: req.general } : {}),
+  ...(req.kind === 'tail' ? { tail: true } : {}),
+});
+
+function mcResult(p: ReturnType<typeof predictObs>): EvalItemResult {
+  const out: EvalItemResult = {
+    value: p.value,
+    variance: p.variance ?? [0, 0, 0],
+    steps: p.steps ?? 0,
+  };
+  if (p.grad) out.grad = p.grad;
+  return out;
+}
+
+/**
+ * The same results as `evalRequest` with the kernel runs of all items dispatched in batches through `backend` (the
+ * GPU is asynchronous). The adding-doubling and cell kinds have no photon kernel and run in place.
+ */
+export async function evalRequestBatch(
+  req: EvalRequest,
+  backend: KernelBackend,
+): Promise<EvalItemResult[]> {
+  if (req.kind === 'ad' || req.kind === 'cell') return evalRequest(req);
+  const preds = await driveBatched(
+    req.items.map((it) =>
+      predictObsGen(req.model, it.recipe, it.geometry, mcOptions(req, it)),
+    ),
+    backend,
+  );
+  return preds.map(mcResult);
 }
 
 /** Message of the worker protocols. */

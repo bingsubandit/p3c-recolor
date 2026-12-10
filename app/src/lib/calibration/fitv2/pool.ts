@@ -1,7 +1,9 @@
 // Worker pools for the fit (WS7). An EvalPool splits one EvalRequest into chunks, runs them on its workers and
 // returns the results in item order, so the answer never depends on scheduling.
+import type { KernelBackend } from '../../lightmodel/v2/backend';
 import {
   evalRequest,
+  evalRequestBatch,
   type EvalItemResult,
   type EvalRequest,
   type WorkerJob,
@@ -25,7 +27,12 @@ export interface PoolWorker {
 const chunkSize = (n: number, workers: number) =>
   Math.max(1, Math.ceil(n / (workers * 3)));
 
-export function workerPool(make: () => PoolWorker, size: number): EvalPool {
+/** `chunk` fixes the items per message (1 balances heavy items best); default: a few chunks per worker. */
+export function workerPool(
+  make: () => PoolWorker,
+  size: number,
+  chunk?: number,
+): EvalPool {
   const workers: PoolWorker[] = [];
   let seq = 0;
   return {
@@ -33,7 +40,7 @@ export function workerPool(make: () => PoolWorker, size: number): EvalPool {
     run(req, signal) {
       const items = req.items;
       const out: EvalItemResult[] = new Array(items.length);
-      const cs = chunkSize(items.length, size);
+      const cs = chunk ?? chunkSize(items.length, size);
       const chunks: [number, number][] = [];
       for (let i = 0; i < items.length; i += cs)
         chunks.push([i, Math.min(items.length, i + cs)]);
@@ -91,5 +98,22 @@ export function inThreadPool(): EvalPool {
       return evalRequest(req);
     },
     close() {},
+  };
+}
+
+/**
+ * Photon-kernel requests (kinds 'mc' and 'tail') run through `backend` on the calling thread, whole batches at once; the
+ * kinds without a photon kernel (adding-doubling, cell solver: always CPU) go to `other`. Results keep item order.
+ */
+export function backendPool(backend: KernelBackend, other: EvalPool): EvalPool {
+  return {
+    size: other.size,
+    run: async (req, signal) => {
+      if (req.kind === 'ad' || req.kind === 'cell')
+        return other.run(req, signal);
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      return evalRequestBatch(req, backend);
+    },
+    close: () => other.close(),
   };
 }

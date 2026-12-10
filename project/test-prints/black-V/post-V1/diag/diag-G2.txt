@@ -1,0 +1,6 @@
+G2 D1: F 1589.768 nu_hat 0.00 p_eff 18.30 df 125.70 Birge 1.689 tau 1.361 p nan -> unsupported
+  view F: F 2903.104 p_eff 10.37 Birge 1.954 tau 1.679
+  view T: F 326.308 p_eff 7.93 Birge 1.385 tau 0.959
+D2 (Holm-adjusted p): depth 1.0000, backing 0.9330, depth_x_backing 1.0000, unit 0.0002, K10W90_x_depth 1.0000, log_PI 0.9330, view 0.9330
+D3 deposit: one-sided interval {'low': None, 'high': 0.008390775292976459} threshold 11.17 rerun needed at []
+D3 rLoop: identified interval {'low': 0.057292254777233195, 'high': 0.12251436915613753} threshold 11.17 rerun needed at []

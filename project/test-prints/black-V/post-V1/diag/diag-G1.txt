@@ -1,0 +1,5 @@
+G1 D1: F 1437.244 nu_hat 0.00 p_eff 17.36 df 126.64 Birge 1.742 tau 1.427 p nan -> unsupported
+  view F: F 2668.650 p_eff 10.05 Birge 2.096 tau 1.842
+  view T: F 257.862 p_eff 7.32 Birge 1.317 tau 0.857
+D2 (Holm-adjusted p): depth 1.0000, backing 0.9062, depth_x_backing 1.0000, unit 0.0001, K10W90_x_depth 1.0000, log_PI 1.0000, view 0.0921
+D3 deposit: undecided points: one-sided interval {'low': None, 'high': 0.013148437675716563} threshold 11.89 rerun needed at []

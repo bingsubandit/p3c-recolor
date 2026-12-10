@@ -24,7 +24,7 @@ async function openSlot(
   file: string,
   scheme = 'v1',
 ) {
-  await page.goto('/');
+  await page.goto('/?debug');
   await page
     .getByRole('button', { name: /Calibrate for my filaments/ })
     .click();

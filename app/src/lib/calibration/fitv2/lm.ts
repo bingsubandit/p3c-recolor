@@ -46,7 +46,7 @@ export interface LmOptions {
   minDecrease?: number;
   /** Largest change of one unconstrained variable per step. */
   maxStep?: number;
-  /** Rejected steps in a row before giving up. */
+  /** Rejected steps in a row before giving up (the result then has converged = false, stopReason 'rejects'). */
   maxReject?: number;
   lo?: Float64Array;
   hi?: Float64Array;
@@ -79,7 +79,19 @@ export interface LmResult<E extends LmEval = LmEval> {
   costHistory: number[];
   /** True when the noise stop ended the loop. */
   noiseStopped?: boolean;
+  /**
+   * Why the loop ended. converged: an accepted step lowered the cost by less than `tolRel` (relative), or the projected
+   * Gauss-Newton decrement is below `tolRel` of the cost, or every variable is held at a bound by an outward gradient
+   * (KKT); noise: the noise stop. These two set `converged`. Stopped without converging: rejects (`maxReject` rejected
+   * trials in a row), maxIter (the iteration cap, a safety limit), budget (the `stop` callback).
+   */
+  stopReason: StopReason;
+  /** Per variable: held at a bound with a gradient pointing outward at the end (the active set of the last iteration). */
+  active: boolean[];
 }
+
+export type StopReason =
+  'converged' | 'noise' | 'rejects' | 'maxIter' | 'budget';
 
 export const cost = (r: ArrayLike<number>): number => {
   let s = 0;
@@ -189,6 +201,36 @@ const d2 = (a: Float64Array, b: Float64Array): number => {
   return s;
 };
 
+/** Variables held at a bound by an outward-pointing gradient (descent direction -g leaves the box). */
+export function activeSet(
+  x: Float64Array,
+  g: Float64Array,
+  lo?: Float64Array,
+  hi?: Float64Array,
+): boolean[] {
+  return Array.from(x, (xi, i) =>
+    !!lo && xi <= lo[i] && g[i] > 0 ? true : !!hi && xi >= hi[i] && g[i] < 0,
+  );
+}
+
+/** 0.5 g' A^-1 g over the free variables: the decrease of the cost the undamped Gauss-Newton step predicts. */
+function newtonDecrement(
+  A: Float64Array,
+  g: Float64Array,
+  free: number[],
+  n: number,
+): number {
+  const nf = free.length;
+  const B = new Float64Array(nf * nf);
+  for (let a = 0; a < nf; a++)
+    for (let b = 0; b < nf; b++) B[a * nf + b] = A[free[a] * n + free[b]];
+  const gf = Float64Array.from(free, (i) => g[i]);
+  const s = solveSPD(B, gf, nf);
+  let t = 0;
+  for (let a = 0; a < nf; a++) t += gf[a] * s[a];
+  return 0.5 * t;
+}
+
 /** Damped Gauss-Newton with Marquardt (diagonal) scaling; accepts only steps that lower the cost. */
 export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   evalAt: (x: Float64Array) => Generator<Req, E, Res>,
@@ -211,6 +253,8 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   const costHistory = [c];
   let iterations = 0;
   let converged = false;
+  let stopped = false;
+  let stopReason: StopReason = 'maxIter';
   let rejects = 0;
   let noiseStopped = false;
   const noiseZ = opts.noiseZ ?? 0;
@@ -220,13 +264,41 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
   const m = cur.r.length;
   let A = normalMatrix(cur.J, m, n);
   let g = gradient(cur.J, cur.r, n);
-  while (iterations < maxIter && !converged && !opts.stop?.()) {
-    const damped = Float64Array.from(A);
+  while (iterations < maxIter && !converged && !stopped) {
+    if (opts.stop?.()) {
+      stopReason = 'budget';
+      break;
+    }
+    // Active set (projected Gauss-Newton): a variable at a bound whose gradient points outward cannot move into the
+    // feasible region by a descent step, so it is frozen and the step is re-solved for the others.
+    const act = activeSet(x, g, opts.lo, opts.hi);
+    const free: number[] = [];
+    for (let i = 0; i < n; i++) if (!act[i]) free.push(i);
+    if (!free.length) {
+      converged = true;
+      stopReason = 'converged';
+      break;
+    }
+    // Gradient test: the Newton decrement of the free variables (the decrease the undamped step predicts) is below
+    // tolRel of the cost, the same fraction that ends the loop on an accepted step.
+    if (newtonDecrement(A, g, free, n) < tolRel * c) {
+      converged = true;
+      stopReason = 'converged';
+      break;
+    }
+    const nf = free.length;
+    const damped = new Float64Array(nf * nf);
     const dmax = Math.max(maxDiag(A, n), 1e-300);
-    for (let i = 0; i < n; i++)
-      damped[i * n + i] += lambda * Math.max(A[i * n + i], 1e-9 * dmax);
-    const neg = g.map((v) => -v);
-    const d = solveSPD(damped, neg, n);
+    for (let a = 0; a < nf; a++) {
+      for (let b = 0; b < nf; b++)
+        damped[a * nf + b] = A[free[a] * n + free[b]];
+      damped[a * nf + a] +=
+        lambda * Math.max(A[free[a] * n + free[a]], 1e-9 * dmax);
+    }
+    const neg = Float64Array.from(free, (i) => -g[i]);
+    const df = solveSPD(damped, neg, nf);
+    const d = new Float64Array(n);
+    free.forEach((i, a) => (d[i] = df[a]));
     const xn = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const step = Math.max(-maxStep, Math.min(maxStep, d[i]));
@@ -266,15 +338,21 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
       rejects = 0;
       A = normalMatrix(cur.J, m, n);
       g = gradient(cur.J, cur.r, n);
-      if (rel < tolRel) converged = true;
+      if (rel < tolRel) {
+        converged = true;
+        stopReason = 'converged';
+      }
     } else {
       lambda *= 4;
       if (++rejects >= maxReject) {
-        converged = true;
+        stopped = true;
+        stopReason = 'rejects';
       }
       if (rule2) {
         if (noiseZ > 0 && lastFlat && rejects >= noiseRejects) {
           converged = true;
+          stopped = false;
+          stopReason = 'noise';
           noiseStopped = true;
         }
       } else if (
@@ -296,6 +374,8 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
         );
         if (pred < noiseZ * sd) {
           converged = true;
+          stopped = false;
+          stopReason = 'noise';
           noiseStopped = true;
         }
       }
@@ -331,6 +411,8 @@ export function* lmGen<Req, Res, E extends LmEval = LmEval>(
     converged,
     costHistory,
     noiseStopped,
+    stopReason,
+    active: activeSet(x, g, opts.lo, opts.hi),
   };
 }
 

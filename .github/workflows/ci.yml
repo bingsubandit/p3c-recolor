@@ -8,9 +8,10 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # Name kept: the main job (typecheck, unit and component tests, build, e2e).
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: app
@@ -26,22 +27,9 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - name: The committed kernel WebAssembly matches wasm/kernel.rs
-        run: |
-          (cd wasm && rustup toolchain install)
-          node wasm/build.mjs
-          git diff --exit-code src/lib/lightmodel/v2/kernel.wasm.ts
       - run: npx tsc -b --noEmit
       - name: Unit and component tests with coverage
         run: npm run test:coverage
-      - name: Light model and calibration tests (Monte Carlo, no coverage)
-        run: npm run test:mc
-      - name: Accuracy benchmark (fails if ours-calibrated gets worse on the held-out check print)
-        run: python3 ../tools/bench.py --check --out ${{ runner.temp }}/bench
-      - uses: actions/upload-artifact@v4
-        with:
-          name: benchmark-results
-          path: ${{ runner.temp }}/bench
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: End-to-end tests
@@ -54,3 +42,80 @@ jobs:
             app/playwright-report
             app/test-results
           if-no-files-found: ignore
+
+  # The committed kernel.wasm.ts must match wasm/kernel.rs (the other jobs use the committed file).
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/.rustup
+          key: rustup-${{ runner.os }}-${{ hashFiles('app/wasm/rust-toolchain.toml') }}
+      - name: The committed kernel WebAssembly matches wasm/kernel.rs
+        run: |
+          (cd wasm && rustup toolchain install)
+          node wasm/build.mjs
+          git diff --exit-code src/lib/lightmodel/v2/kernel.wasm.ts
+
+  # Light model and calibration tests (Monte Carlo, no coverage), split by vitest shard.
+  # Every test file runs in exactly one shard.
+  mc:
+    name: mc (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Light model and calibration tests, shard ${{ matrix.shard }}/4
+        run: npx vitest run src/lib/lightmodel src/lib/calibration --shard=${{ matrix.shard }}/4
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Accuracy benchmark (fails if ours-calibrated gets worse on the held-out check print)
+        run: python3 ../tools/bench.py --check --out ${{ runner.temp }}/bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: ${{ runner.temp }}/bench

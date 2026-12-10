@@ -432,6 +432,18 @@ export function buildLayout(
 export const startVector = (l: Layout): Float64Array =>
   Float64Array.from(l.defs, (d) => d.u0);
 
+/** Overwrite the start vector (unconstrained) with the natural values given by parameter key. */
+export function applyStartParams(
+  l: Layout,
+  x: Float64Array,
+  params: Record<string, number>,
+): void {
+  l.defs.forEach((d, j) => {
+    const v = params[d.key];
+    if (v !== undefined && Number.isFinite(v)) x[j] = unconstrained(d, v);
+  });
+}
+
 export const lowerBounds = (l: Layout): Float64Array =>
   Float64Array.from(l.defs, (d) => d.ulo);
 export const upperBounds = (l: Layout): Float64Array =>

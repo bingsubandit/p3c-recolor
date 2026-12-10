@@ -25,10 +25,12 @@ import {
   slotName,
   predictedLin,
   candidateRecipes,
+  recipeFeasible,
   assignmentFor,
 } from './optimizer';
 import { P3C_PROFILE, parseTemplate3mf, profileFromTemplate } from './printers';
 import * as Sets from './sets';
+import * as Cal from './calibration/store';
 import { buildStripFromPlan, planStrip } from './strip';
 import { syntheticTemplate } from '../../tests/templateHelper';
 import type { Recipe } from './types';
@@ -191,8 +193,13 @@ describe('switching filament sets', () => {
     expect(recipeText({ slots: [1, 3], ratios: [0.5, 0.5] })).toBe(
       'C 50% · Y 50%',
     );
-    // no dark/white filament: nothing is restricted
-    expect(candidateRecipes().length).toBe(planRecipes(3).count);
+    // no dark/white filament: nothing is restricted by the black rules; only the minimum sub-layer
+    // (12% at 0.2 mm) removes the recipes with a 5% or 10% component
+    expect(candidateRecipes().length).toBe(
+      enumerateRecipes(3).filter((r) =>
+        recipeFeasible({ slots: r.comps.map((c) => c + 1), ratios: r.ratios }),
+      ).length,
+    );
     await Sets.selectSet('cmykw');
     expect(getRoles()).toEqual({ dark: [4], white: 5 });
     expect(slotLabel(4)).toBe('K');
@@ -660,5 +667,55 @@ describe('printer model and filament count', () => {
     ]);
     expect(Sets.activeSet().filaments).toHaveLength(17);
     expect(Sets.setupProblems().join(' ')).toMatch(/takes up to 16/);
+  });
+});
+
+describe('editing a filament keeps the table entries that do not use it', () => {
+  it('only recipes with the changed slot fall back to the estimate; the re-bake touches only those', async () => {
+    await Sets.resetSetupForTests();
+    const before = Cal.currentTable();
+    const key = (r: { c: number[]; r: number[] }) =>
+      r.c.join(',') + '|' + r.r.join(',');
+    const old = new Map(before.recipes.map((r) => [key(r), r]));
+    await Sets.editActiveSet((fs) =>
+      fs.map((f) => (f.slot === 5 ? { ...f, hex: '#cfe8d8', td: 3 } : f)),
+    );
+    const seeded = Cal.currentTable();
+    expect(seeded.recipes.length).toBeGreaterThan(100);
+    let kept = 0;
+    let est = 0;
+    for (const r of seeded.recipes) {
+      const o = old.get(key(r));
+      if (r.c.includes(5)) {
+        est++;
+        expect(o && o.lin[0]).not.toEqual(r.lin[0]);
+      } else {
+        kept++;
+        expect(r).toBe(o);
+      }
+    }
+    expect(kept).toBeGreaterThan(50);
+    expect(est).toBeGreaterThan(50);
+    // the re-bake of slot 5 only (low photons) keeps every other entry as it was
+    const built = await Sets.rebuildActiveTable({
+      photons: 200,
+      workers: 0,
+      onlySlots: [4],
+      base: seeded,
+    });
+    for (const r of built.table.recipes)
+      if (!r.c.includes(5))
+        expect(r).toBe(seeded.recipes.find((x) => key(x) === key(r)));
+    expect(built.table.recipes.length).toBe(seeded.recipes.length);
+    await Sets.resetSetupForTests();
+    // 109 s on the CI runner before Dec 10 (limit 120 s); the re-bake time is unrelated to the optimiser
+  }, 300_000);
+  it('a filament named by its product line gets its colour as label, not the first letter', () => {
+    const l = abbreviations([
+      { slot: 1, name: 'PLA Basic Jade White', hex: '#ccc' },
+      { slot: 2, name: 'PETG Translucent Black', hex: '#111' },
+      { slot: 3, name: 'Cobalt Blue', hex: '#00f' },
+    ]);
+    expect(l).toEqual(['W', 'K', 'C']);
   });
 });

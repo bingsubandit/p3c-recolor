@@ -1,0 +1,72 @@
+[
+  {
+    "name": "nesting G0<=G1 (1M)",
+    "ok": true,
+    "detail": "cost(G1) 322.04 <= cost(G0) 324.98 + 2 sd 2.38"
+  },
+  {
+    "name": "nesting G1<=G2 (1M)",
+    "ok": true,
+    "detail": "cost(G2) 270.84 <= cost(G1) 322.04 + 2 sd 2.25"
+  },
+  {
+    "name": "confirmed P0r",
+    "ok": true,
+    "detail": "optimum lhs6, reached by lhs6,lhs7"
+  },
+  {
+    "name": "confirmed G0",
+    "ok": true,
+    "detail": "optimum lhs6, reached by lhs6,lhs7"
+  },
+  {
+    "name": "confirmed G1",
+    "ok": true,
+    "detail": "optimum warm1, reached by warm1,warm0,reg0"
+  },
+  {
+    "name": "confirmed G2",
+    "ok": true,
+    "detail": "optimum lhs4, reached by lhs6,lhs4"
+  },
+  {
+    "name": "stop P0r s0",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/2\"])"
+  },
+  {
+    "name": "stop P0r s1",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/3\"])"
+  },
+  {
+    "name": "stop G0 s0",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/2\"])"
+  },
+  {
+    "name": "stop G0 s1",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/2\"])"
+  },
+  {
+    "name": "stop G1 s0",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/1\"])"
+  },
+  {
+    "name": "stop G1 s1",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/1\"])"
+  },
+  {
+    "name": "stop G2 s0",
+    "ok": true,
+    "detail": "stopReason converged (stages [\"converged/2\"])"
+  },
+  {
+    "name": "stop G2 s1",
+    "ok": false,
+    "detail": "stopReason rejects (stages [\"rejects/1\"])"
+  }
+]
