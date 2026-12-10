@@ -126,12 +126,14 @@ describe('anchor-recipe correction (opt-in)', () => {
     const o = { photons: 1500, angles: [90, 30], seed: 5, correction: corr };
     const a = bakeRecipesV2(m, sp, o);
     const b = bakeRecipesV2(m, sp, { ...o, seed: 99 });
-    expect(a[0].lin).toEqual(b[0].lin); // deterministic: the seed does not matter
-    expect(a[0].top_lin).toBeDefined();
+    expect(a[0]!.lin).toEqual(b[0]!.lin); // deterministic: the seed does not matter
+    expect(a[0]!.top_lin).toBeDefined();
     const mc = predictRecipe(m, [0, 1], [0.4, 0.6], 90, 20000, 5);
-    for (let c = 0; c < 3; c++)
-      expect(a[0]!.lin[0]![c]! / mc[c]!).toBeGreaterThan(0.9);
-    for (let c = 0; c < 3; c++)
-      expect(a[0]!.lin[0]![c]! / mc[c]!).toBeLessThan(1.1);
+    const wall = a[0]!.lin![0]!;
+    for (let c = 0; c < 3; c++) {
+      const ratio = wall[c]! / mc[c]!;
+      expect(ratio).toBeGreaterThan(0.9);
+      expect(ratio).toBeLessThan(1.1);
+    }
   }, 120_000);
 });
