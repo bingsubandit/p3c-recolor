@@ -3,7 +3,7 @@
 // the exported clicks JSON that the measurement scripts take as their click source.
 import { checkErrors, fitCamera } from './camera';
 import { BASE_Z, ROOF_RUN, clickTargets, layoutBoxes } from './layout';
-import { cameraPrecision } from './quality';
+import { cameraPrecision, type CameraPrecision } from './quality';
 import { pinPlace, piecePins } from './pins';
 import type {
   CameraModel,
@@ -69,6 +69,18 @@ export interface PlateDescriptor {
   /** Two held-out corners (not used in the fit). */
   checks(slot: Slot): V3[];
   windows(slot: Slot, cam?: CameraModel): WindowQuad[];
+  /** Short names of the check corners, same order (optional). */
+  checkLabels?(slot: Slot): string[];
+  /**
+   * Plates whose photo may follow one of several registration schemes (print V F, camera below or above the pin
+   * tops): fits every scheme from the same clicks and picks the one that passes. When set, the marker uses it instead
+   * of fitSlot and asks for an explicit confirmation before export.
+   */
+  rescue?(
+    slot: Slot,
+    pts: (MarkedPoint | undefined)[],
+    image: { width: number; height: number },
+  ): VFResult;
 }
 
 export function kindOf(feature: string): WindowKind {
@@ -361,6 +373,182 @@ export function vChecks(
   ];
 }
 
+/**
+ * Print V F, scheme "camera above the pin tops" (the camera is higher than the pin tops, about 28 degrees up in
+ * APC_0042, so the silhouette corner of a pin top is its BACK top edge, y = front + UD, not its front edge).
+ * Fit points, in click order: the four front corners of the K base (z = 0 and 1), the back top corner (z = Z_TOP) of
+ * the first K pin (left) and of the last K pin (right), and the outer back top corner of the first W pin (left) and of
+ * the last W pin (right).
+ */
+export function vFAboveTargets(plan: BlackVPlan, piece: number): V3[] {
+  const { b, yFront, K, Wp } = vGeom(plan, piece);
+  const k0 = K[0],
+    k1 = K[K.length - 1],
+    w0 = Wp[0],
+    w1 = Wp[Wp.length - 1];
+  const yb = yFront + VGEOM.UD;
+  return [
+    [b.x0, b.y0, 0],
+    [b.x0, b.y0, 1],
+    [b.x1, b.y0, 0],
+    [b.x1, b.y0, 1],
+    [k0.x0, yb, VGEOM.Z_TOP],
+    [k1.x0 + k1.w, yb, VGEOM.Z_TOP],
+    [w0.x0, yb, VGEOM.Z_TOP],
+    [w1.x0 + w1.w, yb, VGEOM.Z_TOP],
+  ];
+}
+
+/**
+ * Held-out checks of print V F in both schemes: the front-bottom corners (y = pin front, z = base top = 1) of the
+ * first and the last W pin, both of their edges. They do not depend on the pin-top ambiguity. (V2: x = 92, 98, 137, 143.)
+ */
+export function vFAboveChecks(plan: BlackVPlan, piece: number): V3[] {
+  const { yFront, Wp } = vGeom(plan, piece);
+  const w0 = Wp[0],
+    w1 = Wp[Wp.length - 1];
+  return [
+    [w0.x0, yFront, VGEOM.Z0],
+    [w0.x0 + w0.w, yFront, VGEOM.Z0],
+    [w1.x0, yFront, VGEOM.Z0],
+    [w1.x0 + w1.w, yFront, VGEOM.Z0],
+  ];
+}
+
+export type VFSchemeId = 'below' | 'above';
+/** Ceiling of the held-out check errors of the F rescue, px (pre-registered acceptance, project/test-prints/black-V/post-V1/README.md). */
+export const V_F_CHECK_PX = 4;
+
+export interface VFFit {
+  id: VFSchemeId;
+  label: string;
+  /** indices into the clicked list that this scheme fits */
+  fitIdx: number[];
+  fitWorlds: V3[];
+  camera: CameraModel | null;
+  prec: CameraPrecision | null;
+  /** chi-square gate of the fit residuals passed and every check within V_F_CHECK_PX */
+  passes: boolean;
+}
+export interface VFResult {
+  fits: VFFit[];
+  chosen: VFFit | null;
+  message: string;
+}
+
+export const V_F_LABELS: Record<VFSchemeId, string> = {
+  below: 'camera below the pin tops (front top edge of the pins)',
+  above: 'camera above the pin tops (back top edge of the pins)',
+};
+
+/**
+ * Fits both print V F schemes from the same clicks (the first six are interpreted at the pin FRONT top edge for
+ * "below", at the BACK top edge for "above"; "above" also takes the two outer W pin corners) and chooses the one that
+ * passes the chi-square gate of cameraPrecision while the other fails. Both passing or both failing: no choice.
+ * pts order: vFAboveTargets (8), then vFAboveChecks (4).
+ */
+export function fitVFSchemes(
+  plan: BlackVPlan,
+  piece: number,
+  pts: (MarkedPoint | undefined)[],
+  image: { width: number; height: number },
+): VFResult {
+  const above = vFAboveTargets(plan, piece);
+  const checkWorlds = vFAboveChecks(plan, piece);
+  const yFront = vGeom(plan, piece).yFront;
+  const below = above
+    .slice(0, 6)
+    .map((w, i): V3 => (i >= 4 ? [w[0], yFront, w[2]] : w));
+  const nFit = above.length;
+  const placed = (i: number) => !!pts[i];
+  if (
+    !Array.from({ length: nFit + checkWorlds.length }, (_, i) => i).every(
+      placed,
+    )
+  )
+    return {
+      fits: [],
+      chosen: null,
+      message: 'Place all 8 corners and the 4 check corners first.',
+    };
+  const checkClicks = clicksOf(checkWorlds, pts.slice(nFit));
+  const fits: VFFit[] = (
+    [
+      ['below', below, [0, 1, 2, 3, 4, 5]],
+      ['above', above, [0, 1, 2, 3, 4, 5, 6, 7]],
+    ] as [VFSchemeId, V3[], number[]][]
+  ).map(([id, worlds, fitIdx]) => {
+    const fitPts = fitIdx.map((i) => pts[i]);
+    const camera = fitSlot(worlds, fitPts, image);
+    const prec = camera
+      ? cameraPrecision(camera, checkClicks, clicksOf(worlds, fitPts))
+      : null;
+    const chi2Ok = !!prec?.chi2 && prec.chi2.value <= prec.chi2.block;
+    const checksOk = !!prec && prec.checkErr.every((e) => e <= V_F_CHECK_PX);
+    return {
+      id,
+      label: V_F_LABELS[id],
+      fitIdx,
+      fitWorlds: worlds,
+      camera,
+      prec,
+      passes: chi2Ok && checksOk,
+    };
+  });
+  const passing = fits.filter((f) => f.passes);
+  const describe = (f: VFFit) =>
+    f.prec
+      ? `${f.id}: fit rms ${f.camera!.rmsPx.toFixed(2)} px, chi-square ${f.prec.chi2!.value.toFixed(1)} (limit ${f.prec.chi2!.block.toFixed(1)}), checks ${f.prec.checkErr.map((e) => e.toFixed(1)).join('/')} px (limit ${V_F_CHECK_PX})`
+      : `${f.id}: no fit`;
+  const detail = fits.map(describe).join('; ');
+  if (passing.length === 1)
+    return {
+      fits,
+      chosen: passing[0],
+      message: `Scheme chosen: ${passing[0].label}. ${detail}.`,
+    };
+  return {
+    fits,
+    chosen: null,
+    message:
+      passing.length === 2
+        ? `Both registrations fit these clicks, so the photo cannot tell them apart: re-click the pin top corners and the check corners. ${detail}.`
+        : `Neither registration fits these clicks: re-click the corners, zoomed in, then look at the check corners. ${detail}.`,
+  };
+}
+
+/** Print V, F photos only, re-clicked with the choice between the two registrations (see fitVFSchemes). */
+export function blackVRescueDescriptor(
+  plan: BlackVPlan = planBlackV(),
+): PlateDescriptor {
+  const base = blackVDescriptor(plan);
+  return {
+    id: 'VF',
+    name: 'Print V F (camera above or below the pin tops)',
+    slots: base.slots.filter((s) => s.view === 'F'),
+    targets: (s) => vFAboveTargets(plan, s.piece),
+    targetLabels: () => [
+      'base front-left corner, bottom (on the bed)',
+      'base front-left corner, top',
+      'base front-right corner, bottom (on the bed)',
+      'base front-right corner, top',
+      'first black pin: top corner on the LEFT, at the back (against the background)',
+      'last black pin: top corner on the RIGHT, at the back (against the background)',
+      'first white pin: top corner on the LEFT, at the back',
+      'last white pin: top corner on the RIGHT, at the back',
+    ],
+    checks: (s) => vFAboveChecks(plan, s.piece),
+    checkLabels: () => [
+      'first white pin: bottom-left corner at the front, where the pin meets the base',
+      'first white pin: bottom-right corner at the front',
+      'last white pin: bottom-left corner at the front',
+      'last white pin: bottom-right corner at the front',
+    ],
+    windows: base.windows,
+    rescue: (s, pts, image) => fitVFSchemes(plan, s.piece, pts, image),
+  };
+}
+
 export function blackVDescriptor(
   plan: BlackVPlan = planBlackV(),
 ): PlateDescriptor {
@@ -470,6 +658,10 @@ export interface ClicksFile {
     problems: string[];
   };
   exclusions: Exclusion[];
+  /** print V F rescue: the registration chosen by the fit ('below' or 'above' the pin tops) */
+  vScheme?: VFSchemeId;
+  /** print V F rescue: the user ticked that every window lies wholly inside its part on the overlay */
+  overlayConfirmed?: boolean;
 }
 
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -533,6 +725,8 @@ export function buildClicksFile(a: {
   checks: (MarkedPoint | undefined)[];
   camera: CameraModel | null;
   exclusions: Exclusion[];
+  vScheme?: VFSchemeId;
+  overlayConfirmed?: boolean;
 }): ClicksFile {
   const checkClicks = clicksOf(a.checkWorlds, a.checks);
   const prec = a.camera
@@ -591,6 +785,10 @@ export function buildClicksFile(a: {
       problems: prec ? prec.problems : ['camera not fitted yet'],
     },
     exclusions: a.exclusions,
+    ...(a.vScheme ? { vScheme: a.vScheme } : {}),
+    ...(a.overlayConfirmed !== undefined
+      ? { overlayConfirmed: a.overlayConfirmed }
+      : {}),
   };
 }
 
@@ -614,6 +812,8 @@ export function toMeasureEntry(f: ClicksFile, file?: string) {
     worlds: f.points.map((p) => p.world),
     clicks: f.points.map((p) => p.px),
     sigmas: f.points.map((p) => clickSigma(p.status)),
+    checks: f.checks.map((c) => c.px),
+    checkWorlds: f.checks.map((c) => c.world),
     exclusions: f.exclusions,
   };
 }
