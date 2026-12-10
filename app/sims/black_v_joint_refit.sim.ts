@@ -55,7 +55,7 @@ for (const f of [0, 1, 2, 3, 4])
 
 const sets = () => loadV(ROOT);
 function windows(): JointWindow[] {
-  let w = jointWindows(ROOT, sets(), true);
+  let w = jointWindows(ROOT, sets(), env.NOWEDGE !== '1');
   if (VARIANT.startsWith('jsynth'))
     w = jointSynth(
       truth(),
@@ -181,7 +181,8 @@ const summ = (f: FitV2Result, tag: string, seconds: number) => ({
       }
     })(),
 });
-const sfx = () => `${env.NOISE_SEED ? `-n${env.NOISE_SEED}` : ''}`;
+const sfx = () =>
+  `${env.NOISE_SEED ? `-n${env.NOISE_SEED}` : ''}${env.SENS ?? ''}`;
 
 it.runIf(PMODE === 'start')(
   'joint fit, one start',
@@ -189,14 +190,23 @@ it.runIf(PMODE === 'start')(
     const wins = windows();
     const tag = env.START!;
     const pf = /^prof(.+)$/.exec(tag);
-    const st = pf
-      ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
-          .params as Record<string, number>)
-      : /^lhs(\d+)$/.exec(tag)
-        ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
-        : startFor(tag, wins);
+    const fixD = env.FIXD ? { deposit: Number(env.FIXD) } : undefined;
+    const st =
+      tag === 'opt'
+        ? (readJson(
+            join(
+              ROOT,
+              'project/test-prints/black-V/global-refit/real/parameters.json',
+            ),
+          ).params as Record<string, number>)
+        : pf
+          ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
+              .params as Record<string, number>)
+          : /^lhs(\d+)$/.exec(tag)
+            ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
+            : startFor(tag, wins);
     const t0 = Date.now();
-    const f = jfit(wins, st);
+    const f = jfit(wins, fixD ? { ...st, ...fixD } : st, fixD);
     write(
       `start-${VARIANT}-${tag}${sfx()}.json`,
       summ(f, tag, (Date.now() - t0) / 1000),
@@ -294,7 +304,11 @@ it.runIf(PMODE === 'profile')(
   'profile point of d',
   async () => {
     const d = Number(env.D);
-    const sel = readJson(join(IN, `selected-${VARIANT}.json`)).best as E;
+    const sel = readJson(
+      env.SELFILE
+        ? join(ROOT, env.SELFILE)
+        : join(IN, `selected-${VARIANT}${sfx()}.json`),
+    ).best as E;
     const wins = windows();
     const t0 = Date.now();
     const f = jfit(wins, { ...sel.params, deposit: d }, { deposit: d });
@@ -309,7 +323,11 @@ it.runIf(PMODE === 'profile')(
 );
 
 it.runIf(PMODE === 'profmerge')('profile interval of d', async () => {
-  const sel = readJson(join(IN, `selected-${VARIANT}.json`)).best as E;
+  const sel = readJson(
+    env.SELFILE
+      ? join(ROOT, env.SELFILE)
+      : join(IN, `selected-${VARIANT}${sfx()}.json`),
+  ).best as E;
   const pts = readdirSync(IN)
     .filter((f) => f.startsWith(`profile-${VARIANT}-`))
     .map((f) => readJson(join(IN, f)) as E & { fixedD: number });

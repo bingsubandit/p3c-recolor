@@ -132,6 +132,8 @@ interface Entry {
   recipe: Recipe;
   key: string;
   lin: RGB[];
+  /** `lin` with the exact flat top in place of the lowest (10 deg) angle; absent for v1 tables (no top_lin) */
+  linTop?: RGB[];
   lab90: Lab;
   black: number;
   colored: boolean;
@@ -178,10 +180,16 @@ function buildEntries(t: Table): void {
     r.c.forEach((c, i) => {
       if (roles.dark.includes(c)) black += r.r[i];
     });
+    const top = r.top_lin;
+    const linTop =
+      Array.isArray(top) && top.length === 3 && top.every(Number.isFinite)
+        ? [top as RGB, ...lin.slice(1)]
+        : undefined;
     return {
       recipe: { slots: r.c.slice(), ratios: r.r.slice() },
       key: recipeKey({ slots: r.c, ratios: r.r }),
       lin,
+      linTop,
       lab90: linToLab(lin[lin.length - 1]),
       black,
       colored: r.c.some(
@@ -277,7 +285,7 @@ function find(recipe: Recipe): Entry | undefined {
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  return angleLin(e.lin, angleDeg, roofWeight);
+  return angleLin(e.linTop ?? e.lin, angleDeg, roofWeight);
 }
 
 /** Effective Lab of an entry at 90 deg (observed correction applied). */
@@ -310,7 +318,7 @@ export function candidateRecipes(
 export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  return withDelta(e, angleLin(e.lin, angleDeg, roofWeight));
+  return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, roofWeight));
 }
 
 const withDelta = (e: Entry, lin: RGB): RGB => {
@@ -329,7 +337,7 @@ export function predictedLinWith(
 ): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  return withDelta(e, angleLin(e.lin, angleDeg, weight));
+  return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, weight));
 }
 
 /**
@@ -343,6 +351,10 @@ export function roofShare(angleDeg: number): number {
 }
 
 /**
+ * (v2 tables) The flat top replaces the lowest baked angle, so a face at or below the top threshold (10 deg)
+ * gets `top_lin` exactly and 10..30 deg blends from `top_lin` toward the wall as the legacy scheme does.
+ * v1 tables have no `top_lin` and are unchanged.
+ *
  * Table lookup with the roof model: the legacy prediction (effectiveAngle: walls above 30 deg, a
  * blend toward the flat top below) is moved toward the table interpolated at the true angle by
  * weight * roofShare. weight 0 is exactly the legacy behaviour.

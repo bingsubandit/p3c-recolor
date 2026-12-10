@@ -449,7 +449,7 @@ export function synthTruthModel(base: ModelV2): ModelV2 {
   return { ...base, filaments: fil, deposit: 0.008 };
 }
 
-const STAT_REL = 0.01;
+const STAT_REL = Number(process.env.STAT_REL ?? 0.01);
 /** Joint windows of the V photos present and of the three wedge photos. Readings are raw linear means. */
 export function jointWindows(
   root: string,
