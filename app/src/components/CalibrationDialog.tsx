@@ -394,6 +394,15 @@ function CalibrationDialogInner({
           </button>
         </div>
 
+        {!swatch && (
+          <p className="note" data-testid="calibration-summary">
+            {statuses.every((f) => f.calibrated)
+              ? 'Your filament set is already calibrated; calibrate again only to refine it.'
+              : statuses.some((f) => f.calibrated)
+                ? 'Your filament set is partly calibrated; the filaments not yet calibrated use guessed colors.'
+                : 'Your filament set is not calibrated yet.'}
+          </p>
+        )}
         <h4>
           {swatch
             ? "1. Print the swatch of this model's colors"
@@ -808,7 +817,7 @@ function CalibrationDialogInner({
           }}
         />
         {msg && <p className="note">{msg}</p>}
-        <PlatePhotos />
+        {isDebug() && <PlatePhotos />}
       </div>
     </div>
   );

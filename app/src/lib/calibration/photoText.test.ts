@@ -6,7 +6,7 @@ describe('photo protocol text', () => {
     expect(PHOTO_PROTOCOL).toMatch(/white paper must be in the frame/);
     expect(PHOTO_PROTOCOL).toMatch(/overhead/);
     expect(PHOTO_PROTOCOL).toMatch(/Live Photo/);
-    expect(PHOTO_PROTOCOL).toMatch(/RAW support in the app is coming/);
+    expect(PHOTO_PROTOCOL).toMatch(/RAW \(ProRAW or DNG\) is preferred/);
     expect(PHOTO_PROTOCOL).not.toMatch(/optional/i);
   });
 });
