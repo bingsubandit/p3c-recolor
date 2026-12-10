@@ -304,8 +304,11 @@ it.runIf(PMODE === 'profile')(
   'profile point of d',
   async () => {
     const d = Number(env.D);
-    const sel = readJson(join(IN, `selected-${VARIANT}${sfx()}.json`))
-      .best as E;
+    const sel = readJson(
+      env.SELFILE
+        ? join(ROOT, env.SELFILE)
+        : join(IN, `selected-${VARIANT}${sfx()}.json`),
+    ).best as E;
     const wins = windows();
     const t0 = Date.now();
     const f = jfit(wins, { ...sel.params, deposit: d }, { deposit: d });
@@ -320,7 +323,11 @@ it.runIf(PMODE === 'profile')(
 );
 
 it.runIf(PMODE === 'profmerge')('profile interval of d', async () => {
-  const sel = readJson(join(IN, `selected-${VARIANT}${sfx()}.json`)).best as E;
+  const sel = readJson(
+    env.SELFILE
+      ? join(ROOT, env.SELFILE)
+      : join(IN, `selected-${VARIANT}${sfx()}.json`),
+  ).best as E;
   const pts = readdirSync(IN)
     .filter((f) => f.startsWith(`profile-${VARIANT}-`))
     .map((f) => readJson(join(IN, f)) as E & { fixedD: number });
