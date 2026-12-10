@@ -14,7 +14,7 @@ Under a 5-layer top shell (1.0 mm) lies a closed box: a cavity, a 3-layer bottom
 
 ## The print (`legend.md`, `t1_make.py`)
 
-One piece, 120 x 42 mm, 1 mm K base, two rows of 14 mm units. Row 1: K pad, cap Y, cap C, cap M30W70 (cavity 10 mm), cap Y with cavity 6 mm, cap Y with cavity 18 mm, W pad. Row 2: K pad, swap (Y cap over C walls, bottom shell and infill; the cap is its own 1 mm part), then a 1 mm tile of Y, of C and of M30W70, each over a K|W split block (4 mm, 10 mm per half), W pad. No black filament in any unit; K only in the pads, the base and the K half of the splits. Process: default "0.20mm CMYK" (0.2 mm layers, 3 walls arachne, 5 % infill, top 5, bottom 3), flush into infill, objects and support off. Cap units are single-filament boxes (M30W70 is the one mixed slot, slot 6: M 30 %, W 70 %).
+One piece, 129 x 52 mm (layout revised Dec 10 before printing: positions only, see `legend.md`), 1 mm K base, two rows of 14 mm units. Row 1: K pad, cap Y, cap C, cap M30W70 (cavity 10 mm), cap Y with cavity 6 mm, W pad, cap Y with cavity 18 mm. Row 2: K pad, swap (Y cap over C walls, bottom shell and infill; the cap is its own 1 mm part), then a 1 mm tile of Y, of C and of M30W70, each over a K|W split block (4 mm, 10 mm per half), W pad. No black filament in any unit; K only in the pads, the base and the K half of the splits. Process: default "0.20mm CMYK" (0.2 mm layers, 3 walls arachne, 5 % infill, top 5, bottom 3), flush into infill, objects and support off. Cap units are single-filament boxes (M30W70 is the one mixed slot, slot 6: M 30 %, W 70 %).
 
 ## Predictions
 
@@ -60,6 +60,8 @@ For each cap unit and colour channel c:
 Secondary, reported only: the median over the six cap units of dE00 (D65) between the predicted cap colour (the `value` of `predictions.json`) and the measured cap colour on the footing of step 1.
 
 The rule is checked on synthetic readings (`t1_predict.sim.ts`): each model's own predictions are chosen with an error of 0 (1e-16), also after a shell error of the kind step 3 absorbs (transmission product x0.85, top offset +0.01), where all 11 counted pairs return x_eff = x_m; the enclosure terminal from the inverted response equals the enclosure backing's own Lambert reflectance (difference 8e-16).
+
+The lead accepted the inclusion rule of step 5, the windows and the 11.48 mm enclosure side on Dec 10, before the print exists; the median over all 18 pairs stays a reported secondary.
 
 ## Assumptions the rule carries (named, not tested)
 

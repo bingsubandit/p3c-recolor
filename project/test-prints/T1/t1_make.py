@@ -38,7 +38,8 @@ TOP_SHELL, BOTTOM_SHELL = 5, 3  # layers: cap 1.0 mm, bottom shell 0.6 mm
 CAP_Z, BOTTOM_Z = TOP_SHELL * LAYER, BOTTOM_SHELL * LAYER
 UW = UD = 14.0  # unit footprint
 GAP = 2.0
-ROW_GAP = 6.0
+ROW_GAP = 16.0  # a unit 20.6 mm tall must not shade the other row
+TALL_GAP = 11.0  # extra space before the tall unit (13 mm clear of the W pad beside it)
 MARGIN = 4.0
 CAV_DEFAULT, CAV_LOW, CAV_HIGH = (
     10.0,
@@ -65,8 +66,8 @@ ROWS = [
         ("cap", "cap C", C, UW, CAV_DEFAULT),
         ("cap", "cap M30W70", M30W70, UW, CAV_DEFAULT),
         ("cap", "cap Y cavity 6", Y, UW, CAV_LOW),
-        ("cap", "cap Y cavity 18", Y, UW, CAV_HIGH),
         ("pad", "W pad", W, UW, None),
+        ("cap", "cap Y cavity 18", Y, UW, CAV_HIGH),
     ],
     [
         ("pad", "K pad", K, UW, None),
@@ -80,7 +81,11 @@ ROWS = [
 
 
 def row_width(row):
-    return sum(it[3] for it in row) + GAP * (len(row) - 1)
+    return (
+        sum(it[3] for it in row)
+        + GAP * (len(row) - 1)
+        + sum(TALL_GAP for it in row if it[4] == CAV_HIGH)
+    )
 
 
 def rounded_rect(x0, y0, x1, y1, r, seg=8):
@@ -198,6 +203,13 @@ def build():
                 rec.update(slot=slot, xsplit=xm, z1=zb + CAP_Z)
             layout.append(rec)
             x = x1 + GAP
+            if (
+                kind == "pad"
+                and row[-1][4] == CAV_HIGH
+                and label == "W pad"
+                and ri == 0
+            ):
+                x += TALL_GAP
     return PARTS, layout, (bx0, by0, bx0 + bw, by0 + bd)
 
 
