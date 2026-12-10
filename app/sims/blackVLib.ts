@@ -14,9 +14,11 @@ import {
   windowKernel,
   type WindowKernel,
 } from '../src/lib/calibration/blackV/predict';
+import type { EvalPool } from '../src/lib/calibration/fitv2/pool';
 import {
   PHOTON_SEEDS,
   predictUnique,
+  predictUniqueAsync,
   safeLab,
   summary,
   type Pred,
@@ -169,6 +171,28 @@ export function predictWindows(
 ): { rows: WindowRow[]; refs: RefRow[]; uniquePredictions: number } {
   const uniq = uniqueKernels(plan, opts.windows);
   const { map, seedSpread } = predictUnique(
+    m,
+    uniq.map((u) => u.kernel) as never,
+    photons,
+    opts.seeds ?? PHOTON_SEEDS,
+  );
+  return {
+    ...assembleRows(plan, map, seedSpread, opts),
+    uniquePredictions: uniq.length,
+  };
+}
+
+/** `predictWindows` on a worker pool (bit-identical, see `predictUniqueAsync`). */
+export async function predictWindowsAsync(
+  pool: EvalPool,
+  m: ModelV2,
+  plan: BlackVPlan,
+  photons: number,
+  opts: { seeds?: number[]; draws?: number; windows?: VWindow[] } = {},
+): Promise<{ rows: WindowRow[]; refs: RefRow[]; uniquePredictions: number }> {
+  const uniq = uniqueKernels(plan, opts.windows);
+  const { map, seedSpread } = await predictUniqueAsync(
+    pool,
     m,
     uniq.map((u) => u.kernel) as never,
     photons,
