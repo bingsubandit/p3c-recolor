@@ -6,12 +6,14 @@ import {
   type KernelBackend,
 } from '../src/lib/lightmodel/v2/backend';
 import {
-  evalRequest,
   evalRequestBatch,
   type EvalItemResult,
   type EvalRequest,
 } from '../src/lib/calibration/fitv2/evalcore';
-import { fitV2Sync, runFitV2 } from '../src/lib/calibration/fitv2/run';
+import { availableParallelism } from 'node:os';
+import { nodeWorkerPool } from '../src/lib/calibration/fitv2/nodepool';
+import { inThreadPool, type EvalPool } from '../src/lib/calibration/fitv2/pool';
+import { runFitV2 } from '../src/lib/calibration/fitv2/run';
 import type {
   FitV2Options,
   FitV2Result,
@@ -65,10 +67,35 @@ export async function kernelBackend(): Promise<KernelBackend> {
   return gpuBackend;
 }
 
+/**
+ * Worker threads of the CPU path: env SIM_WORKERS, else every core the process may use. 1 or less runs on the calling
+ * thread (the old path). The pool returns the items in order and every item carries its own seed, so the numbers do
+ * not depend on this count (tests: engine.test.ts, evalpool.test.ts).
+ */
+export const WORKERS = Math.max(
+  0,
+  process.env.SIM_WORKERS !== undefined
+    ? Math.floor(Number(process.env.SIM_WORKERS))
+    : availableParallelism(),
+);
+let cpuPoolP: Promise<EvalPool> | undefined;
+/** The CPU evaluation pool of the run (one pool, started on first use, one item per message). */
+export function cpuPool(): Promise<EvalPool> {
+  cpuPoolP ??=
+    WORKERS > 1 ? nodeWorkerPool(WORKERS, 1) : Promise.resolve(inThreadPool());
+  return cpuPoolP;
+}
+
+/** Ends the pool's threads (call once at the end of a sim). */
+export async function closeCpuPool(): Promise<void> {
+  if (cpuPoolP) (await cpuPoolP).close();
+  cpuPoolP = undefined;
+}
+
 /** One evaluation request (what the engine's generators yield). */
 export async function evalReq(req: EvalRequest): Promise<EvalItemResult[]> {
   return BACKEND === 'cpu'
-    ? evalRequest(req)
+    ? (await cpuPool()).run(req)
     : evalRequestBatch(req, await kernelBackend());
 }
 
@@ -78,7 +105,11 @@ export async function fitBackend(
   obs: ObservationV2[],
   opts: FitV2Options,
 ): Promise<FitV2Result> {
-  if (BACKEND === 'cpu') return fitV2Sync(model0, obs, opts);
+  if (BACKEND === 'cpu')
+    return runFitV2(model0, obs, {
+      ...opts,
+      workers: WORKERS > 1 ? WORKERS : 0,
+    });
   await kernelBackend();
   return runFitV2(model0, obs, {
     ...opts,

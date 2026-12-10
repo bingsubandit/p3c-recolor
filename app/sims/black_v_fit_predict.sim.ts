@@ -79,10 +79,18 @@ import {
   existsSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { it } from 'vitest';
+import { availableParallelism, cpus } from 'node:os';
+import { afterAll, it } from 'vitest';
 import { deltaE00, linToHex, type RGB } from '../src/lib/color';
 import { Engine } from '../src/lib/calibration/fitv2/engine';
-import { evalReq, fitBackend, kernelTime } from './backendLib';
+import {
+  closeCpuPool,
+  cpuPool,
+  evalReq,
+  fitBackend,
+  kernelTime,
+  WORKERS,
+} from './backendLib';
 import { costVariance } from '../src/lib/calibration/fitv2/lm';
 import {
   confirmOptimum,
@@ -120,7 +128,9 @@ import {
   shippedV2,
   summary,
 } from './plateALib';
-import { predictWindows, type RefRow, type WindowRow } from './blackVLib';
+import { predictWindowsAsync, type RefRow, type WindowRow } from './blackVLib';
+
+afterAll(closeCpuPool);
 
 const env = process.env;
 const PHOTONS_FIT = Number(env.PHOTONS_FIT ?? 64000);
@@ -421,7 +431,13 @@ it.runIf(PMODE === 'fit')(
     const { rows, refs } =
       env.PREDICT === '0'
         ? { rows: [], refs: [] }
-        : predictWindows(f.model, plan, PHOTONS_FINAL, { windows: v2 });
+        : await predictWindowsAsync(
+            await cpuPool(),
+            f.model,
+            plan,
+            PHOTONS_FINAL,
+            { windows: v2 },
+          );
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -631,10 +647,16 @@ it.runIf(PMODE === 'passtime')(
     const plan = planBlackV();
     const obs = v1Observations(plan, loadReadings(plan));
     const times: number[] = [];
+    const cpu: number[] = [];
+    let cost = NaN;
     for (let i = 0; i < Number(env.PASS_REPS ?? 3); i++) {
       const t0 = Date.now();
-      await costAt(obs, v, {}, PHOTONS_FIT);
+      const u0 = process.cpuUsage();
+      cost = (await costAt(obs, v, {}, PHOTONS_FIT)).cost;
+      const u = process.cpuUsage(u0);
       times.push((Date.now() - t0) / 1000);
+      // CPU seconds of all threads of the process (workers included) per wall second = busy cores
+      cpu.push((u.user + u.system) / 1e6);
     }
     const dir = env.OUT ?? 'scratch_tmp';
     mkdirSync(dir, { recursive: true });
@@ -646,6 +668,13 @@ it.runIf(PMODE === 'passtime')(
         observations: obs.length,
         kernel: { ...kernelTime },
         seconds: times,
+        cost,
+        cpuSeconds: cpu,
+        busyCores: cpu.map((c, i) => c / times[i]),
+        workers: WORKERS,
+        availableParallelism: availableParallelism(),
+        cpuModel: cpus()[0]?.model,
+        node: process.version,
       }),
     );
   },

@@ -7,7 +7,12 @@ import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
 import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model';
 import { v1ToV2 } from '../src/lib/lightmodel/v2/model';
 import { predictObs } from '../src/lib/lightmodel/v2/predict';
-import type { ModelV2 } from '../src/lib/lightmodel/v2/types';
+import type {
+  ModelV2,
+  ObsGeometry,
+  RecipeRef,
+} from '../src/lib/lightmodel/v2/types';
+import type { EvalPool } from '../src/lib/calibration/fitv2/pool';
 import {
   buildObservationsV3,
   type BuildOptions,
@@ -115,6 +120,50 @@ export function predictUnique(
         deltaE00(safeLab(runs[0].value), safeLab(runs[1].value)),
       );
   }
+  return { map, seedSpread };
+}
+
+/**
+ * `predictUnique` on a worker pool: the same runs (every unique pair at every seed, one pool item each, so the
+ * heaviest run is the only tail), the same sums in the same order, hence bit-identical results for any pool size.
+ */
+export async function predictUniqueAsync(
+  pool: EvalPool,
+  m: ModelV2,
+  items: Pick<ObservationV2, 'recipe' | 'geometry'>[],
+  photons: number,
+  seeds = PHOTON_SEEDS,
+): Promise<{ map: Map<string, Pred>; seedSpread: Map<string, number> }> {
+  const keys: string[] = [];
+  const work: { recipe: RecipeRef; geometry: ObsGeometry; seed: number }[] = [];
+  const seen = new Set<string>();
+  for (const it of items) {
+    const key = predKey(it);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    keys.push(key);
+    for (const seed of seeds)
+      work.push({ recipe: it.recipe, geometry: it.geometry, seed });
+  }
+  const res = await pool.run({ model: m, items: work, photons, grad: false });
+  const map = new Map<string, Pred>();
+  const seedSpread = new Map<string, number>();
+  const n = seeds.length;
+  keys.forEach((key, k) => {
+    const runs = res.slice(k * n, (k + 1) * n);
+    const value = [0, 1, 2].map(
+      (c) => runs.reduce((s, r) => s + r.value[c], 0) / n,
+    ) as RGB;
+    const sd = [0, 1, 2].map(
+      (c) => Math.sqrt(runs.reduce((s, r) => s + r.variance[c], 0)) / n,
+    ) as RGB;
+    map.set(key, { value, sd });
+    if (n > 1)
+      seedSpread.set(
+        key,
+        deltaE00(safeLab(runs[0].value), safeLab(runs[1].value)),
+      );
+  });
   return { map, seedSpread };
 }
 

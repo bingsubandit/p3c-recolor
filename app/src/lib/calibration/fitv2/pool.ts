@@ -27,7 +27,12 @@ export interface PoolWorker {
 const chunkSize = (n: number, workers: number) =>
   Math.max(1, Math.ceil(n / (workers * 3)));
 
-export function workerPool(make: () => PoolWorker, size: number): EvalPool {
+/** `chunk` fixes the items per message (1 balances heavy items best); default: a few chunks per worker. */
+export function workerPool(
+  make: () => PoolWorker,
+  size: number,
+  chunk?: number,
+): EvalPool {
   const workers: PoolWorker[] = [];
   let seq = 0;
   return {
@@ -35,7 +40,7 @@ export function workerPool(make: () => PoolWorker, size: number): EvalPool {
     run(req, signal) {
       const items = req.items;
       const out: EvalItemResult[] = new Array(items.length);
-      const cs = chunkSize(items.length, size);
+      const cs = chunk ?? chunkSize(items.length, size);
       const chunks: [number, number][] = [];
       for (let i = 0; i < items.length; i += cs)
         chunks.push([i, Math.min(items.length, i + cs)]);
