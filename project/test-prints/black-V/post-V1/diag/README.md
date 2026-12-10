@@ -20,3 +20,5 @@ G2 (n=48 windows; mean scaled residual +- cluster-robust SE, clusters = windows;
 | K10W90 | 12 | +0.12 +- 0.73 | +0.78 +- 0.22 | -0.47 +- 0.21 |
 
 D4: not built. The 09c text (post-V1 README) says only "D4 (bootstrap) is deferred: it runs only if D1's result is unsupported or borderline"; it gives no resampling unit, statistic or criterion, and "B=19" appears nowhere in the repo. Reported to the lead instead of improvised.
+
+Lead decision 2026-12-10: D4 was never specified in the registration (only "deferred, runs if D1 is unsupported"); it is not built. D1 stays unsupported: no registered verdict on lack of fit. Birge ratios 1.74 (G1) and 1.69 (G2) are reported as descriptive only.
