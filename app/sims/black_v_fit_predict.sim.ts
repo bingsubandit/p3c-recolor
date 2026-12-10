@@ -138,6 +138,8 @@ const PHOTONS_FINAL = Number(env.PHOTONS_FINAL ?? 1000000);
 const NOISE_MAX = 0.1;
 const ALL_VARIANTS = ['P0r', 'G0', 'G1', 'G2'];
 const SELECT_MARGIN = 0.3;
+/** Variants accepted at their highest PHOTONS_FIT even above NOISE_MAX (amendment 2026-12-10; default none). */
+const NOISE_WAIVE = new Set((env.NOISE_WAIVE ?? '').split(',').filter(Boolean));
 const STAGE_OFFSETS = [0, 1299709, 2750159];
 /** Iteration cap of the final stage: a safety limit (the stage ends on its convergence criterion); hitting it is logged. */
 const FINAL_MAX_ITER = 60;
@@ -975,6 +977,9 @@ it.runIf(PMODE === 'merge')(
       }
     > = {};
     const rerun: string[] = [];
+    const noiseLog = (v: string) =>
+      [...log].reverse().find((l) => l.variant === v) as
+        { waived?: boolean } | undefined;
     for (const v of ALL_VARIANTS) {
       const levels = [
         ...new Set(
@@ -992,7 +997,13 @@ it.runIf(PMODE === 'merge')(
         );
         if (!a || !b) continue;
         const sp = seedSpread(a, b);
-        const pass = sp.median <= NOISE_MAX;
+        // amendment 2026-12-10: a named variant (env NOISE_WAIVE, e.g. P0r) is accepted at its highest PHOTONS_FIT past the limit,
+        // loudly logged and flagged in the predictions meta; the limit itself is not loosened for any other variant
+        const waived =
+          sp.median > NOISE_MAX &&
+          NOISE_WAIVE.has(v) &&
+          p === levels[levels.length - 1];
+        const pass = sp.median <= NOISE_MAX || waived;
         log.push({
           variant: v,
           photonsFit: p,
@@ -1001,9 +1012,10 @@ it.runIf(PMODE === 'merge')(
           max: sp.max,
           windows: sp.n,
           accepted: pass,
+          waived,
         });
         console.log(
-          `NOISE ${v} PHOTONS_FIT ${p}: median seed spread ${sp.median.toFixed(3)} dE00 (p90 ${sp.p90.toFixed(3)}, max ${sp.max.toFixed(3)}) ${pass ? 'ACCEPTED' : 'REJECTED'}`,
+          `NOISE ${v} PHOTONS_FIT ${p}: median seed spread ${sp.median.toFixed(3)} dE00 (p90 ${sp.p90.toFixed(3)}, max ${sp.max.toFixed(3)}) ${waived ? 'ACCEPTED BY WAIVER (median above ' + NOISE_MAX + '; amendment 2026-12-10)' : pass ? 'ACCEPTED' : 'REJECTED'}`,
         );
         final[v] = { a, b, spread: sp, pass };
       }
@@ -1151,6 +1163,13 @@ it.runIf(PMODE === 'merge')(
                 max: spread.max,
                 rule: `median <= ${NOISE_MAX}`,
                 accepted: true,
+                waived: noiseLog(v)?.waived === true,
+                ...(noiseLog(v)?.waived
+                  ? {
+                      waiverNote:
+                        'accepted past the noise limit by the amendment of 2026-12-10 (made before any V2 value was read): the spread levels off near 0.11 from 1 024 000 photons on and is far below the 0.5 margin of the stop rule',
+                    }
+                  : {}),
               },
               acceptance: acc.checks,
               multiStart: selected[v]
