@@ -191,12 +191,20 @@ it.runIf(PMODE === 'start')(
     const tag = env.START!;
     const pf = /^prof(.+)$/.exec(tag);
     const fixD = env.FIXD ? { deposit: Number(env.FIXD) } : undefined;
-    const st = pf
-      ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
-          .params as Record<string, number>)
-      : /^lhs(\d+)$/.exec(tag)
-        ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
-        : startFor(tag, wins);
+    const st =
+      tag === 'opt'
+        ? (readJson(
+            join(
+              ROOT,
+              'project/test-prints/black-V/global-refit/real/parameters.json',
+            ),
+          ).params as Record<string, number>)
+        : pf
+          ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
+              .params as Record<string, number>)
+          : /^lhs(\d+)$/.exec(tag)
+            ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
+            : startFor(tag, wins);
     const t0 = Date.now();
     const f = jfit(wins, fixD ? { ...st, ...fixD } : st, fixD);
     write(
