@@ -37,7 +37,8 @@ export type BakeV2RunOptions = Omit<
    * Walls and roofs (90, 60, 30 degrees) by the anchor-recipe correction instead of Monte Carlo: adding-doubling times
    * exp(delta), delta a Gaussian process fitted to cell-solver runs at about 115 (5 filaments) or 201 (6) anchor recipes
    * (`v2/anchorGp.ts`, validation `project/research/anchor-gp-validation.md`). Deterministic, no photon noise. The table
-   * then has the angles 90, 60, 30 and `top_lin`. Default false (Monte Carlo, angles 90, 60, 30, 10).
+   * then has the angles 90, 60, 30 and `top_lin`. Measured on 4 workers (GitHub runner, `scripts/bake_v2_time.ts`):
+   * 127 s for 5 filaments, 231 s for 6 (Monte Carlo 61 s and 123 s). Default false (Monte Carlo, angles 90, 60, 30, 10).
    */
   anchorWalls?: boolean;
 };
