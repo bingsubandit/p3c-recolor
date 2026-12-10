@@ -76,7 +76,8 @@ export interface SharedTermsV2 {
   layer: number;
   depth: number;
   fittedAt: string;
-  plate: 'v3';
+  /** the calibration plate the fit read: the v3 plate, or the banded nub plate (calibration/bandedV2.ts) */
+  plate: 'v3' | 'banded';
   photos: { raw: boolean }[];
   roofWeight?: number;
   /** mm per head visit; absent (older records) loads as DEFAULT_DEPOSIT */
@@ -335,6 +336,7 @@ export const sharedV2Of = (
   fittedAt: string,
   photos: { raw: boolean }[] = [],
   roofWeight?: number,
+  plate: SharedTermsV2['plate'] = 'v3',
 ): SharedTermsV2 => ({
   ri: m.ri,
   interior: { ...m.interior },
@@ -343,7 +345,7 @@ export const sharedV2Of = (
   layer: m.layer,
   depth: m.depth,
   fittedAt,
-  plate: 'v3',
+  plate,
   photos: photos.map((x) => ({ raw: x.raw })),
   ...(m.deposit !== undefined
     ? { deposit: Array.isArray(m.deposit) ? [...m.deposit] : m.deposit }
