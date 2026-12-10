@@ -96,7 +96,7 @@ def main():
         json.dump(rep, f, indent=1, default=float)
     d = rep["D1"]
     print(
-        f"{a.variant} D1: F {d['F']:.3f} nu_hat {d['nu_hat']:.2f} p_eff {d['p_eff']:.2f} df {d['df']:.2f} Birge {d['birge']:.3f} tau {d['paule_mandel_tau']:.3f} p {d['p_value']:.4f} -> {d['verdict']}"
+        f"{a.variant} D1: F {d['F']:.3f} nu_hat {d['nu_hat']:.2f} p_eff {d['p_eff']:.2f} df {d['df']:.2f} Birge {d['birge']:.3f} tau {d['paule_mandel_tau']:.3f} p {float('nan') if d['p_value'] is None else d['p_value']:.4f} -> {d['verdict']}"
     )
     for view in ("F", "T"):
         w = d["views"][view]

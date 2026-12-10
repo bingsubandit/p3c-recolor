@@ -1,1 +1,11 @@
-{"variant":"G1","key":"opt","point":"opt","photons":2000000,"evals":[{"seed":0,"cost":321.79911795505086,"costSd":0.5958651970367113},{"seed":1,"cost":321.35879883372826,"costSd":0.5951447207587022}],"appCommit":"65ef5b7beb7bb70050333607fead310bf5451055"}
+{
+  "variant": "G1",
+  "key": "opt",
+  "point": "opt",
+  "photons": 2000000,
+  "evals": [
+    { "seed": 0, "cost": 321.79911795505086, "costSd": 0.5958651970367113 },
+    { "seed": 1, "cost": 321.35879883372826, "costSd": 0.5951447207587022 }
+  ],
+  "appCommit": "65ef5b7beb7bb70050333607fead310bf5451055"
+}
