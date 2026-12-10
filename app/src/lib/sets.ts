@@ -24,6 +24,7 @@ import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import type { FitV2Result } from './calibration/fitv2/types';
 import type { RGB } from './color';
+import type { Table } from './optimizer';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
@@ -31,6 +32,7 @@ import {
   modelFromSet,
   normalizeSet,
   quickTable,
+  recipePlanFor,
   tableMeta,
   validateSet,
   type BuildTableOptions,
@@ -301,7 +303,7 @@ async function doApply(): Promise<void> {
     // has them, hex/TD defaults for the rest (computed once, on first use)
     let cached: Model | null = null;
     await Cal.switchCalibration(calKey(s), {
-      table: quickTable(s, p.maxMixComponents),
+      table: seedTables.get(s.id) ?? quickTable(s, p.maxMixComponents),
       model: () => (cached ??= composeModel(s)),
     });
   }
@@ -336,6 +338,7 @@ export async function restoreSetup(): Promise<void> {
 
 export async function selectSet(id: string): Promise<void> {
   if (!allSets().some((s) => s.id === id)) return;
+  if (id !== state.setId) cancelRebake();
   state = { ...state, setId: id };
   persist();
   await applyActive();
@@ -382,7 +385,7 @@ export async function editActiveSet(
     ...base,
     filaments: edit(base.filaments.map((f) => ({ ...f }))),
   };
-  await saveSet(next, true);
+  await saveSet(next, true, cur.builtin ? cur : undefined);
   return activeSet();
 }
 
@@ -438,12 +441,72 @@ const opticsSignature = (s: FilamentSet): string =>
     s.filaments.map((f) => [f.hex.toLowerCase(), f.td, f.opaqueDark, f.optics]),
   );
 
+/** Indexes (0-based) of the filaments whose optics-relevant data differ; null when the lists cannot be compared slot by slot. */
+function changedSlots(prev: FilamentSet, next: FilamentSet): number[] | null {
+  if (prev.filaments.length !== next.filaments.length) return null;
+  if (recipePlanFor(prev).count !== recipePlanFor(next).count) return null;
+  return next.filaments.flatMap((f, i) =>
+    JSON.stringify([f.hex.toLowerCase(), f.td, f.opaqueDark, f.optics]) ===
+    JSON.stringify([
+      prev.filaments[i].hex.toLowerCase(),
+      prev.filaments[i].td,
+      prev.filaments[i].opaqueDark,
+      prev.filaments[i].optics,
+    ])
+      ? []
+      : [i],
+  );
+}
+
+const recipeKey = (r: { c: number[]; r: number[] }): string =>
+  r.c.join(',') + '|' + r.r.map((x) => Math.round(x * 1e4)).join(',');
+
+/**
+ * The table to show while the changed slots are re-baked: the old entries of every recipe that does not
+ * contain a changed slot (their predictions do not depend on it), the linear estimate for the others.
+ */
+export function seedTable(
+  set: FilamentSet,
+  old: Table,
+  changed: readonly number[],
+  maxComponents = MAX_MIX_COMPONENTS,
+): Table {
+  const quick = quickTable(set, maxComponents);
+  const keep = new Map(
+    old.recipes
+      .filter((r) => !r.c.some((c) => changed.includes(c - 1)))
+      .map((r) => [recipeKey(r), r]),
+  );
+  return {
+    ...quick,
+    version: `${old.version.trim()} (slot${changed.length > 1 ? 's' : ''} ${changed.map((x) => x + 1).join(', ')} estimated until re-baked)`,
+    ...(old.uncalibrated ? {} : { uncalibrated: undefined }),
+    recipes: quick.recipes.map((r) => keep.get(recipeKey(r)) ?? r),
+  };
+}
+
+/** Tables shown for a set while its changed slots re-bake (see seedTable). */
+const seedTables = new Map<string, Table>();
+/** Slots (0-based) changed since the last complete bake of each set's table. */
+const dirtySlots = new Map<string, Set<number>>();
+
 /** Add or update a custom set (and select it when `select`). The built-in set cannot be edited. */
-export async function saveSet(set: FilamentSet, select = true): Promise<void> {
+export async function saveSet(
+  set: FilamentSet,
+  select = true,
+  /** the set this one was forked from (the active built-in set): its table is the starting point */
+  from?: FilamentSet,
+): Promise<void> {
   if (set.id === DEFAULT_SET_ID || set.builtin)
     throw new Error('The built-in set cannot be edited; make a copy');
   const next = normalizeSet({ ...set, builtin: undefined });
   const prev = state.sets.find((s) => s.id === next.id);
+  // a baked table in effect for this very set: its unaffected recipes stay valid after the edit
+  const oldTable =
+    (prev && activeSet().id === next.id && Cal.currentCalibration()) ||
+    (!prev && from && activeSet().id === from.id)
+      ? Cal.currentTable()
+      : null;
   state = {
     ...state,
     sets: prev
@@ -454,33 +517,109 @@ export async function saveSet(set: FilamentSet, select = true): Promise<void> {
   persist();
   const opticsChanged =
     !prev || opticsSignature(prev) !== opticsSignature(next);
+  let seeded = false;
   if (opticsChanged) {
     // keep what the old calibration measured for the filaments that did not change: it is recorded in
     // the library (and found again by identity), then the stored table is dropped and re-baked from
     // the composed optics (unchanged filaments + shared terms kept, changed/new ones default)
     if (prev) await adoptStoredCalibration(prev);
     await Cal.dropCalibration(SET_CAL_PREFIX + next.id);
+    const ref = prev ?? from;
+    const changed = ref ? changedSlots(ref, next) : null;
+    const dirty = dirtySlots.get(next.id) ?? new Set<number>();
+    if (oldTable && changed && changed.length) {
+      changed.forEach((i) => dirty.add(i));
+      dirtySlots.set(next.id, dirty);
+      seedTables.set(
+        next.id,
+        seedTable(next, oldTable, [...dirty], activePrinter().maxMixComponents),
+      );
+      seeded = true;
+    } else {
+      seedTables.delete(next.id);
+      dirtySlots.delete(next.id);
+    }
   }
   if (state.setId === next.id) {
     await applyActive();
-    if (opticsChanged && calibrationStatus(next).some((f) => f.calibrated))
+    if (
+      opticsChanged &&
+      (seeded || calibrationStatus(next).some((f) => f.calibrated))
+    )
       scheduleRebake(next.id);
     return;
   }
   notify();
 }
 
+// ---- background re-bake after an edit ---------------------------------------------------------------
+
+export interface RebakeProgress {
+  stage: string;
+  frac: number;
+}
+let rebakeProgress: RebakeProgress | null = null;
+let rebakeDone = 0;
+let rebakeAbort: AbortController | undefined;
+const rebakeListeners = new Set<() => void>();
+const setRebake = (p: RebakeProgress | null, done = false) => {
+  rebakeProgress = p;
+  if (done) rebakeDone++;
+  rebakeListeners.forEach((l) => l());
+};
+export const subscribeRebake = (fn: () => void): (() => void) => {
+  rebakeListeners.add(fn);
+  return () => rebakeListeners.delete(fn);
+};
+/** The running background re-bake (null when idle); a new object on every change. */
+export const getRebake = (): RebakeProgress | null => rebakeProgress;
+/** Counts completed background re-bakes: when it changes the colours should be solved again. */
+export const getRebakeDone = (): number => rebakeDone;
+export const cancelRebake = (): void => {
+  clearTimeout(rebakeTimer);
+  rebakeAbort?.abort();
+};
+
 let rebakeTimer: ReturnType<typeof setTimeout> | undefined;
 /** Re-bake the active set's table shortly after the last edit (browser only; tests call rebuildActiveTable). */
 function scheduleRebake(setId: string): void {
   clearTimeout(rebakeTimer);
+  rebakeAbort?.abort();
   if (typeof Worker === 'undefined') return;
   rebakeTimer = setTimeout(() => {
-    if (state.setId === setId)
-      void rebuildActiveTable().catch(() => {
-        /* the instant estimate stays; the user can rebuild from the setup panel */
-      });
-  }, 1500);
+    if (state.setId === setId) void runRebake(setId);
+  }, REBAKE_DELAY_MS);
+}
+const REBAKE_DELAY_MS = 1500;
+
+async function runRebake(setId: string): Promise<void> {
+  const ac = new AbortController();
+  rebakeAbort = ac;
+  const dirty = dirtySlots.get(setId);
+  const seed = seedTables.get(setId);
+  const OPTICS = 0.15;
+  setRebake({ stage: 'Preparing optics', frac: 0 });
+  try {
+    await rebuildActiveTable({
+      signal: ac.signal,
+      ...(dirty?.size && seed ? { onlySlots: [...dirty], base: seed } : {}),
+      onOptics: (d, t) =>
+        setRebake({ stage: 'Preparing optics', frac: (OPTICS * d) / t }),
+      onProgress: (d, t) =>
+        setRebake({ stage: 'Baking', frac: OPTICS + ((1 - OPTICS) * d) / t }),
+    });
+    if (ac.signal.aborted || state.setId !== setId) return;
+    seedTables.delete(setId);
+    dirtySlots.delete(setId);
+    setRebake(null, true);
+  } catch {
+    /* cancelled or failed: the estimate stays; the user can rebuild from the setup panel */
+  } finally {
+    if (rebakeAbort === ac) {
+      rebakeAbort = undefined;
+      if (rebakeProgress) setRebake(null);
+    }
+  }
 }
 
 /** Copy a set (built-in or preset) as a new editable custom set and select it. */
