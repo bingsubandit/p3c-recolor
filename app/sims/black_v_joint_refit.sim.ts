@@ -188,9 +188,13 @@ it.runIf(PMODE === 'start')(
   async () => {
     const wins = windows();
     const tag = env.START!;
-    const st = /^lhs(\d+)$/.exec(tag)
-      ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
-      : startFor(tag, wins);
+    const pf = /^prof(.+)$/.exec(tag);
+    const st = pf
+      ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
+          .params as Record<string, number>)
+      : /^lhs(\d+)$/.exec(tag)
+        ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
+        : startFor(tag, wins);
     const t0 = Date.now();
     const f = jfit(wins, st);
     write(
