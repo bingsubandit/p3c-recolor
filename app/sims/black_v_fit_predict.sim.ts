@@ -89,6 +89,7 @@ import {
   evalReq,
   fitBackend,
   kernelTime,
+  WORKERS,
 } from './backendLib';
 import { costVariance } from '../src/lib/calibration/fitv2/lm';
 import {
