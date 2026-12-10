@@ -303,4 +303,6 @@ export interface JointWindow {
   dark?: RGB;
   /** Glare statistics of the window, kept as a hint for the user interface only. */
   glare?: GlareStats;
+  /** Channels left out of the likelihood of this window (sensitivity studies; default none). */
+  dropChannels?: number[];
 }

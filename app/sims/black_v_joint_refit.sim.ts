@@ -56,6 +56,10 @@ for (const f of [0, 1, 2, 3, 4])
 const sets = () => loadV(ROOT);
 function windows(): JointWindow[] {
   let w = jointWindows(ROOT, sets(), env.NOWEDGE !== '1');
+  if (env.DROP_RED_CYAN === '1')
+    w = w.map((x) =>
+      x.recipe.comps.includes(0) ? { ...x, dropChannels: [0] } : x,
+    );
   if (VARIANT.startsWith('jsynth'))
     w = jointSynth(
       truth(),
@@ -89,7 +93,7 @@ const jopts = (
   photons: number,
 ): FitV2Options => ({
   blackModel: 'patch',
-  free: [0, 1, 2, 3, 4],
+  free: env.FREE_K === '0' ? [0, 1, 2, 4] : [0, 1, 2, 3, 4],
   interior: 'cavity',
   general: { deposit: 'shared' },
   multiStart: false,
@@ -119,7 +123,7 @@ function lhsFor(k: number, wins: JointWindow[]): Record<string, number> {
   const lay = jointLayout(
     base(),
     {
-      free: [0, 1, 2, 3, 4],
+      free: env.FREE_K === '0' ? [0, 1, 2, 4] : [0, 1, 2, 3, 4],
       interior: 'cavity',
       general: { deposit: 'shared' },
       blackModel: 'patch',

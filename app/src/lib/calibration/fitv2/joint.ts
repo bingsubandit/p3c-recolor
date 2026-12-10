@@ -297,6 +297,7 @@ export class JointEngine {
 
   /** Total sd of every window and channel at the current model-error scales. */
   private sigmaOf(w: JointWindow, c: number, scale: number): number {
+    if (w.dropChannels?.includes(c)) return 1e6;
     const y = w.raw[c];
     const stat = Math.max(w.statRel * y, ABS_FLOOR);
     const tau = this.tau.get(w.cls) ?? 0.02;
