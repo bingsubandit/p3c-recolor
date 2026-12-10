@@ -15,6 +15,7 @@
     "test:coverage": "vitest run --coverage --exclude 'src/lib/lightmodel/**' --exclude 'src/lib/calibration/**'",
     "test:mc": "vitest run src/lib/lightmodel src/lib/calibration",
     "bench": "python3 ../tools/bench.py",
+    "bench:v2-holdout": "tsx scripts/bench_v2_holdout.ts",
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
