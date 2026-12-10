@@ -14,6 +14,7 @@ import {
   type VWindow,
 } from '../src/lib/calibration/blackV/plan';
 import { windowKernel } from '../src/lib/calibration/blackV/predict';
+import { WHITE_LEVEL } from '../src/lib/filaments';
 import { PAPER_R, PLATE_LAYER, SIGMA } from '../src/lib/calibration/v3/observations';
 import type { FeatureKind, ObservationV2 } from '../src/lib/calibration/v3/types';
 import type {
@@ -131,6 +132,54 @@ export function vObservations(
   return obs;
 }
 
+/**
+ * Single-point rows of the reference windows (K and W pins of the F photo, bare K and W halves of the T photos), with no
+ * local reference: the raw-domain comparison r = Lab(gain h(R + sheen) + offset) - Lab(raw) of the engine. Why: the ratio
+ * form q = (S - K) / (W - K) puts the data on the model's own K and W footing, so with K free it is blind to K's colour
+ * (K = W makes every residual vanish). These rows carry the absolute K/W contrast. The raws of a photo are scaled by one
+ * constant, WHITE_LEVEL / mean raw of its W references (the exposure normalisation by the white reference); gain and
+ * offset nuisances (priors as before) absorb the rest. `usePhoto` selects the photos (piece, view) that are present.
+ */
+export function refObservations(
+  plan: BlackVPlan,
+  usePhoto: (piece: number, photo: 'F' | 'T') => boolean,
+  rd: (w: VWindow) => RGB | undefined,
+): ObservationV2[] {
+  const ws = blackVWindows(plan).filter(
+    (w) =>
+      (w.feature === 'pin' || w.feature === 'bare') &&
+      usePhoto(w.piece, w.photo) &&
+      rd(w),
+  );
+  const scale = new Map<string, number>();
+  for (const key of new Set(ws.map((w) => `${w.photo}${w.piece}`))) {
+    const wr = ws.filter((w) => `${w.photo}${w.piece}` === key && w.backing === 'W');
+    const mean =
+      wr.reduce((a, w) => a + (rd(w)![0] + rd(w)![1] + rd(w)![2]) / 3, 0) / wr.length;
+    scale.set(key, WHITE_LEVEL / mean);
+  }
+  return ws.map((w) => {
+    const k = windowKernel(plan, w);
+    const face = w.feature === 'pin';
+    const slot = w.backing === 'K' ? plan.refK : plan.refW;
+    const sc = scale.get(`${w.photo}${w.piece}`)!;
+    return {
+      id: `R${w.id}`,
+      unit: w.unit,
+      piece: w.piece,
+      feature: (face ? (w.id.includes('pinLow') ? 'pinLow' : 'pinMid') : 'pinTop') as FeatureKind,
+      photo: w.photo,
+      recipe: k.recipe,
+      geometry: face ? k.geometry : top1d(slot, 0),
+      raw: rd(w)!.map((x) => x * sc) as RGB,
+      ref: null,
+      orient: face ? 'wall' : 'top',
+      sigma: face ? SIGMA.face : SIGMA.top,
+      warnings: [],
+    };
+  });
+}
+
 interface WedgeTile {
   t: number | 'bare';
   over_white: Lab;
@@ -222,6 +271,31 @@ export function wedgeObservations(root: string): {
     }
   }
   const sigma = Math.sqrt(sd2.reduce((a, b) => a + b, 0) / sd2.length);
+  // single-point rows of the bare halves (mean over the 5 rows and 3 photos), scaled by WHITE_LEVEL / mean bare W
+  const bares = Object.keys(WEDGE_ROWS).flatMap((n) =>
+    files.map((p) => p[n].find((x) => x.t === 'bare')!),
+  );
+  const meanLin = (get: (b: WedgeTile) => Lab): RGB =>
+    [0, 1, 2].map(
+      (c) => bares.reduce((a, b) => a + labToLin(get(b))[c], 0) / bares.length,
+    ) as RGB;
+  const kM = meanLin((b) => b.over_black),
+    wM = meanLin((b) => b.over_white);
+  const sc = WHITE_LEVEL / ((wM[0] + wM[1] + wM[2]) / 3);
+  for (const [half, v, slot] of [['K', kM, 4], ['W', wM, 5]] as const)
+    obs.push({
+      id: `B:bare:${half}`,
+      piece: 0,
+      feature: 'pinTop',
+      photo: 'B',
+      recipe: solo(slot),
+      geometry: top1d(slot, 0),
+      raw: v.map((x) => x * sc) as RGB,
+      ref: null,
+      orient: 'top',
+      sigma: 0,
+      warnings: [],
+    });
   for (const o of obs) o.sigma = sigma;
   return { obs, sigma };
 }
@@ -294,6 +368,12 @@ export function synthesize(
     return v;
   };
   return obs.map((o) => {
+    if (!o.ref) {
+      let v = pred(o.recipe, o.geometry);
+      if (noise)
+        v = labToLin(linToLab(v).map((x) => x + gauss() * o.sigma) as Lab);
+      return { ...o, raw: v };
+    }
     const K = pred(o.ref!.k.recipe, o.ref!.k.geometry);
     const W = pred(o.ref!.w.recipe, o.ref!.w.geometry);
     const S = pred(o.recipe, o.geometry);

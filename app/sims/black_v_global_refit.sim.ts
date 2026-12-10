@@ -51,6 +51,7 @@ import type { ModelV2 } from '../src/lib/lightmodel/v2/types';
 import { shippedV2 } from './plateALib';
 import {
   loadV,
+  refObservations,
   predictDet,
   top1d,
   routeCounts,
@@ -106,24 +107,14 @@ function g1Params(): Record<string, number> {
   return p;
 }
 
-/** Truth of the synthetic check: the G1 optimum with a different K (mut x1.6, alb x0.6) and a larger deposit. */
+/** Truth of the synthetic check: shipped optics (the prior centres) with C, M, Y, W mut x1.25, K mut x1.6 and alb x0.6, d 0.008. */
 function synthTruth(): ModelV2 {
   const m = base();
-  const g = g1Params();
-  const fil = m.filaments.map((f) => ({
+  const fil = m.filaments.map((f, i) => ({
     ...f,
-    mut: [...f.mut] as RGB,
-    alb: [...f.alb] as RGB,
+    mut: f.mut.map((x) => x * (i === 3 ? 1.6 : 1.25)) as RGB,
+    alb: (i === 3 ? f.alb.map((x) => x * 0.6) : [...f.alb]) as RGB,
   }));
-  for (const f of [0, 2, 4])
-    for (let c = 0; c < 3; c++) {
-      fil[f].mut[c] = g[`mut:${f}:${c}`];
-      fil[f].alb[c] = g[`alb:${f}:${c}`];
-    }
-  for (let c = 0; c < 3; c++) {
-    fil[3].mut[c] *= 1.6;
-    fil[3].alb[c] *= 0.6;
-  }
   return { ...m, filaments: fil, deposit: 0.008 };
 }
 
@@ -138,6 +129,11 @@ function realData(): Data {
     ...vObservations(s.plan, [0], (x) => s.v1[x.id]),
     ...vObservations(s.plan, [1], (x) => s.v2[x.id]),
     ...w.obs,
+    ...refObservations(
+      s.plan,
+      (piece, photo) => !(piece === 1 && photo === 'F'),
+      (x) => (x.piece === 0 ? s.v1[x.id] : s.v2[x.id]),
+    ),
   ];
   return { obs, wedgeSigma: w.sigma };
 }
@@ -205,10 +201,12 @@ interface Row {
 }
 const unitLabel = (id: string): { unit: string; backing: string; depth: number } => {
   const s = loadV(ROOT);
-  const w = blackVWindows(s.plan).find((x) => x.id === id);
+  if (id.startsWith('B:bare:'))
+    return { unit: 'wedge bare', backing: id.slice(-1), depth: 0 };
+  const w = blackVWindows(s.plan).find((x) => x.id === id.replace(/^R/, ''));
   if (w)
     return {
-      unit: s.plan.units[w.unit!].label,
+      unit: w.unit === undefined ? 'reference' : s.plan.units[w.unit].label,
       backing: w.backing,
       depth: w.depthMm ?? 0,
     };
@@ -264,7 +262,7 @@ function tableAt(
     return {
       id: o.id,
       unit: l.unit,
-      view: o.id.startsWith('B:') ? 'wedge' : o.id[0],
+      view: o.id.startsWith('B:') ? 'wedge' : o.id.startsWith('R') ? 'ref' + o.id[1] : o.id[0],
       backing: l.backing,
       depthMm: l.depth,
       labMeas: out.labMeas.map((q) => +q.toFixed(2)),
@@ -479,6 +477,31 @@ it.runIf(PMODE === 'profmerge')('profile interval of d', async () => {
   };
   write('profile-d-interval.json', out);
   process.stderr.write(`PROFMERGE ${JSON.stringify(out.interval95)} phi ${phi} F ${F}\n`);
+});
+
+
+it.runIf(PMODE === 'truth')('cost at the synthetic truth', async () => {
+  const tr = synthTruth();
+  const params: Record<string, number> = { deposit: tr.deposit as number };
+  for (const f of [0, 1, 2, 3, 4])
+    for (let c = 0; c < 3; c++) {
+      params[`mut:${f}:${c}`] = tr.filaments[f].mut[c];
+      params[`alb:${f}:${c}`] = tr.filaments[f].alb[c];
+    }
+  const { obs } = dataOf(VARIANT);
+  const t = tableAt(obs, VARIANT, params);
+  process.stderr.write(
+    `TRUTH ${VARIANT} cost ${t.cost} chi2Data ${t.chi2Data} by view ${JSON.stringify(
+      Object.fromEntries(
+        ['F', 'T', 'wedge', 'refF', 'refT'].map((v) => [
+          v,
+          t.rows
+            .filter((r) => r.view === v)
+            .reduce((a, r) => a + r.r.reduce((x, y) => x + y * y, 0), 0),
+        ]),
+      ),
+    )}\n`,
+  );
 });
 
 it.runIf(PMODE === 'edge')(
