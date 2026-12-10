@@ -130,8 +130,8 @@ describe('anchor-recipe correction (opt-in)', () => {
     expect(a[0].top_lin).toBeDefined();
     const mc = predictRecipe(m, [0, 1], [0.4, 0.6], 90, 20000, 5);
     for (let c = 0; c < 3; c++)
-      expect(a[0].lin[0]![c]! / mc[c]!).toBeGreaterThan(0.9);
+      expect(a[0]!.lin[0]![c]! / mc[c]!).toBeGreaterThan(0.9);
     for (let c = 0; c < 3; c++)
-      expect(a[0].lin[0]![c]! / mc[c]!).toBeLessThan(1.1);
+      expect(a[0]!.lin[0]![c]! / mc[c]!).toBeLessThan(1.1);
   }, 120_000);
 });
