@@ -3,7 +3,11 @@ import fixture from '../../../../tests/fixtures/materials_v2_ref.json';
 import type { RGB } from '../../color';
 import { builtinModel } from '../../filaments';
 import { stack } from '../model';
-import { composeMaterials, recipeMaterials } from './materials';
+import {
+  composeMaterials,
+  effectiveRatios,
+  recipeMaterials,
+} from './materials';
 import { v1ToV2 } from './model';
 import type { ModelV2 } from './types';
 
@@ -137,5 +141,13 @@ describe('patch black model', () => {
     );
     const ref = stack([0, 1, 2], [0.2, 0.3, 0.5], shipped.layer);
     expect([...got.stack.mat]).toEqual(ref.fil);
+  });
+});
+
+describe('historical black patch (v2 blackModel patch only)', () => {
+  it('boosts black in a coloured mix and leaves black-white alone', () => {
+    expect(effectiveRatios([2, 3], [0.8, 0.2])[1]).toBeCloseTo(0.6);
+    expect(effectiveRatios([3, 4], [0.2, 0.8])).toEqual([0.2, 0.8]);
+    expect(effectiveRatios([2, 3], [0.98, 0.02])[1]).toBeCloseTo(0.15);
   });
 });

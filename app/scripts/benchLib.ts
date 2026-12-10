@@ -65,7 +65,7 @@ export interface RecipeQuery {
 /**
  * Ours, calibrated: the shipped fitted optics. A recipe on the shipped 5% grid is read from the baked
  * table (src/assets/recipes.json, exactly what the app shows); anything else (1/3 splits) is simulated
- * from model_cone.json with the same bake settings (patch on, seed 7).
+ * from model_cone.json with the same bake settings (seed 7).
  */
 export function calibratedLin(
   model: Model,

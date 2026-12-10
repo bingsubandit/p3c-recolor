@@ -60,11 +60,9 @@ METHODS = [
     "pp_yn2",
     "imagemap",
 ]
-# diagnostics: our model with the black patch (the only non-physical correction in the prediction path) off
-EXTRA = ["ours_uncal_nopatch", "ours_cal_nopatch"]
+# diagnostics: none now (the black patch was removed on 2026-12-10; older results.md rows keep the no-patch columns)
+EXTRA = []
 METHOD_NAMES = {
-    "ours_uncal_nopatch": "Ours, uncalibrated, no black patch",
-    "ours_cal_nopatch": "Ours, calibrated, no black patch",
     "ours_uncal": "Ours, uncalibrated",
     "ours_cal": "Ours, calibrated",
     "bambu": "Bambu FilamentMixer",
@@ -378,14 +376,11 @@ def main():
         for it in ds["rows"]:
             it["pred"]["ours_cal"] = ours["ledger"][k]["cal"]
             it["pred"]["ours_uncal"] = ours["ledger"][k]["uncal"]
-            it["pred"]["ours_cal_nopatch"] = ours["ledger"][k]["cal_nopatch"]
-            it["pred"]["ours_uncal_nopatch"] = ours["ledger"][k]["uncal_nopatch"]
             k += 1
     for ds, o in zip(prs, ours["prusa"]):
         for i, it in enumerate(ds["rows"]):
             it["pred"]["ours_cal"] = o["cal_cv"][i]
             it["pred"]["ours_uncal"] = o["uncal"][i]
-            it["pred"]["ours_uncal_nopatch"] = o["uncal_nopatch"][i]
         ds["fold_scales"] = o["fold_scales"]
 
     # ---- score

@@ -25,11 +25,11 @@ A public, in-browser tool that recolours multicolour models (painted 3mf files a
 
 Non-physical overrides exist only to cover a model limitation. If the limitation can be fixed properly, fix it and remove the override (Maia, Dec 3). Current band-aids, each to be removed once the physical model doesn't need it:
 
-- **The black patch** (`app/src/lib/lightmodel/model.ts`): in a coloured mix, black is simulated 3× stronger, with a 5% floor.
+- **The black patch**: REMOVED Dec 10 (Maia) from the v1 model the site uses. It simulated black 3× stronger in a coloured mix, with a 5% floor. The v2 model keeps it only as the historical `blackModel: 'patch'` variant (`lightmodel/v2/materials.ts`).
 - **The black-in-colours rule** (`app/src/lib/optimizer.ts`): by default the optimizer keeps black out of coloured mixes (`blackInColors` off, `maxBlack`).
 - **The "opaque dark" filament role** (`app/src/lib/filaments.ts`): it marks which filament the two rules above apply to.
 
-The "opaque dark" role is now keyed to opacity (`lightmodel/v2/opacity.ts`): a 1.2 mm wall whose colour over a black and over a white backing differs by 2 DE00 or more is translucent, so a translucent black never gets the patch. Before calibration the TD stands in (dark and TD above 2.5 mm counts as translucent). The v2 model keeps the patch behind `blackModel: 'patch' | 'physical'` (default `'patch'`).
+The "opaque dark" role is now keyed to opacity (`lightmodel/v2/opacity.ts`): a 1.2 mm wall whose colour over a black and over a white backing differs by 2 DE00 or more is translucent, so a translucent black never got the patch. Before calibration the TD stands in (dark and TD above 2.5 mm counts as translucent). The v2 model keeps the patch behind `blackModel: 'patch' | 'physical'` (default `'patch'`).
 
 **Disclosure (Dec 3):** the translucent black prints (the TK blind test) motivated the opacity key. They are therefore no longer held out for the question "should the patch apply to a translucent black". They stay in use for everything else they were not used to decide.
 

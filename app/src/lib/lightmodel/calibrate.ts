@@ -2,7 +2,6 @@ import { deltaE00, linToLab, type RGB } from '../color';
 import {
   channelArrays,
   cloneModel,
-  effectiveRatios,
   invertChannel,
   predictChannel,
   stack,
@@ -64,13 +63,7 @@ function fitCore(
   const model = cloneModel(model0);
   const nF = model.filaments.length;
   const ch = [0, 1, 2].map((c) => channelArrays(model, c));
-  const stacks = obs.map((o) =>
-    stack(
-      o.slots,
-      effectiveRatios(o.slots, o.ratios, model.dark ?? [3], model.white ?? [4]),
-      model.layer,
-    ),
-  );
+  const stacks = obs.map((o) => stack(o.slots, o.ratios, model.layer));
   const labs = obs.map((o) => linToLab(o.measuredLin));
   const pred = obs.map(() => [0, 0, 0]);
   const involves = Array.from({ length: nF }, (_, f) =>

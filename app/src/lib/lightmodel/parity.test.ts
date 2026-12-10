@@ -3,12 +3,7 @@ import { deltaE00, linToLab } from '../color';
 import modelJson from '../../assets/model_cone.json';
 import recipesJson from '../../assets/recipes.json';
 import ref from '../../../../reference/mc/reference_outputs.json';
-import {
-  effectiveRatios,
-  enumerateRecipes,
-  modelFromJson,
-  predict,
-} from './model';
+import { enumerateRecipes, modelFromJson, predict } from './model';
 
 const model = modelFromJson(modelJson);
 const dE = (a: ArrayLike<number>, b: ArrayLike<number>) =>
@@ -26,10 +21,16 @@ describe('recipe enumeration', () => {
       );
     }
   });
-  it('black patch', () => {
-    expect(effectiveRatios([2, 3], [0.8, 0.2])[1]).toBeCloseTo(0.6);
-    expect(effectiveRatios([3, 4], [0.2, 0.8])).toEqual([0.2, 0.8]);
-    expect(effectiveRatios([2, 3], [0.98, 0.02])[1]).toBeCloseTo(0.15);
+  it('treats black like any other filament (no black-specific scaling)', () => {
+    // slot 4 gets black's optics: the same recipe with black at slot 3 or at slot 4 (same stack order)
+    // must give the identical colour. With a black-only dose rule, only slot 3 would be boosted.
+    const m = modelFromJson(modelJson);
+    m.filaments[4] = { ...m.filaments[3] };
+    for (const k of [0.02, 0.2]) {
+      const a = predict(m, [2, 3], [1 - k, k], 90, 20000, 5);
+      const b = predict(m, [2, 4], [1 - k, k], 90, 20000, 5);
+      expect(b).toEqual(a);
+    }
   });
 });
 
@@ -47,7 +48,6 @@ describe('parity with Python reference_outputs.json', () => {
         c.angle,
         dark ? 600000 : white ? 60000 : 50000,
         3,
-        false,
       );
       const d = dE(p, c.lin);
       console.log(

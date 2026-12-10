@@ -16,17 +16,12 @@ export interface Model {
   depth: number;
   /** measured pure-filament colors (linear, white-normalised); used as default inversion targets */
   measuredBase?: RGB[];
-  /** 0-based dark/opaque filaments the black patch applies to (default [3]: black of CMYKW) */
+  /** 0-based dark/opaque and white filament roles; metadata for the v2 model and the v3 plate, unused by this model */
   dark?: number[];
-  /** 0-based white filaments exempt from the patch partner rule (default [4]) */
   white?: number[];
 }
 
 export const ANGLES_DEG = [90, 60, 30, 10];
-const BLACK = 3;
-const WHITE = 4;
-const BOOST = 3.0;
-const FLOOR = 0.05;
 
 export interface ModelJson {
   mut: number[][];
@@ -69,34 +64,6 @@ export function cloneModel(m: Model): Model {
   };
 }
 
-/**
- * black_patch.py: dark (black) filaments mixed with any non-white, non-dark filament are boosted.
- * `dark` / `white` are 0-based filament indices (defaults: CMYKW black = 3, white = 4).
- */
-export function effectiveRatios(
-  comps: readonly number[],
-  ratios: readonly number[],
-  dark: readonly number[] = [BLACK],
-  white: readonly number[] = [WHITE],
-): number[] {
-  let k = 0;
-  comps.forEach((c, i) => {
-    if (dark.includes(c)) k += ratios[i];
-  });
-  if (k <= 0) return [...ratios];
-  if (comps.every((c) => dark.includes(c) || white.includes(c)))
-    return [...ratios];
-  const kEff = Math.min(1, Math.max(k, FLOOR) * BOOST);
-  const rest = 1 - k;
-  return ratios.map((r, i) =>
-    dark.includes(comps[i])
-      ? (r / k) * kEff
-      : rest > 0
-        ? (r * (1 - kEff)) / rest
-        : 0,
-  );
-}
-
 /** photofit_cone.stack(): ascending slot at the bottom, zend = cumulative ratio * layer. */
 export function stack(
   comps: readonly number[],
@@ -133,17 +100,8 @@ export function predict(
   angle: number,
   photons: number,
   seed = 7,
-  patch = true,
 ): RGB {
-  const er = patch
-    ? effectiveRatios(
-        slots,
-        ratios,
-        model.dark ?? [BLACK],
-        model.white ?? [WHITE],
-      )
-    : ratios;
-  const { fil, zend } = stack(slots, er, model.layer);
+  const { fil, zend } = stack(slots, ratios, model.layer);
   const out: RGB = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
     const { mut, alb } = channelArrays(model, c);
