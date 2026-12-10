@@ -16,6 +16,7 @@ import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { Splitter } from './components/Splitter';
 import { PrinterSetup } from './components/PrinterSetup';
+import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
 import { trustState } from './lib/trust';
@@ -29,6 +30,7 @@ import * as Sets from './lib/sets';
 import {
   P3C_ID,
   printerComparable,
+  colourSlots,
   printerKey,
   templateOf,
 } from './lib/printers';
@@ -508,6 +510,18 @@ export default function App() {
         .recipes,
     });
   const reoptimizeAll = () => apply(pal, true);
+  // a background re-bake of the table after a filament change finished: solve the unlocked colours again
+  const rebakeDone = useSyncExternalStore(
+    Sets.subscribeRebake,
+    Sets.getRebakeDone,
+  );
+  const lastRebake = useRef(rebakeDone);
+  useEffect(() => {
+    if (rebakeDone === lastRebake.current) return;
+    lastRebake.current = rebakeDone;
+    if (model) reoptimizeAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rebakeDone]);
 
   // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque). The
   // colour is a Monte Carlo estimate (up to a few hundred ms for a thick clear part): it is computed one at a
@@ -734,6 +748,8 @@ export default function App() {
       showChecklist
         ? buildChecklist({
             filaments: fset.filaments,
+            colourSlots: colourSlots(printer),
+            physicalSlots: printer.physicalSlots,
             printerName: printer.name,
             settings: templateOf(printer).settings as Record<string, unknown>,
             layers: rowList.map((r) => ({
@@ -855,6 +871,7 @@ export default function App() {
           </Section>
         </aside>
         <section className="stage">
+          <RebakeBanner />
           {model ? (
             <>
               <Viewer

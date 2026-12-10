@@ -94,6 +94,9 @@ function checkerFloor(
   };
 }
 
+/** Margin around the bounding sphere in the fit-to-view distance. */
+const FIT_MARGIN = 1.15;
+
 export function Viewer({
   model,
   mode,
@@ -110,6 +113,7 @@ export function Viewer({
   const host = useRef<HTMLDivElement>(null);
   const colorAttr = useRef<THREE.BufferAttribute | null>(null);
   const render = useRef<() => void>(() => {});
+  const resetView = useRef<() => void>(() => {});
   const scene = useRef<{
     mesh: THREE.Mesh;
     opaque: THREE.Material;
@@ -162,15 +166,27 @@ export function Viewer({
     };
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(bs.center);
-    camera.position
-      .copy(bs.center)
-      .add(
-        new THREE.Vector3(1, -1.6, 1.1)
-          .normalize()
-          .multiplyScalar(bs.radius * 3.2),
-      );
-    camera.near = bs.radius / 100;
-    camera.far = bs.radius * 20;
+    // Fit to view: the bounding sphere (radius r) just fits the narrower of the vertical and horizontal
+    // half-angles, distance r / sin(half-angle), plus 15% margin.
+    const viewDir = new THREE.Vector3(1, -1.6, 1.1).normalize();
+    const fit = () => {
+      const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+      const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+      const dist = (bs.radius / Math.sin(Math.min(vHalf, hHalf))) * FIT_MARGIN;
+      camera.position.copy(bs.center).addScaledVector(viewDir, dist);
+      camera.near = dist / 100;
+      camera.far = dist * 20;
+      camera.updateProjectionMatrix();
+      controls.target.copy(bs.center);
+      controls.update();
+    };
+    let touched = false; // once the user orbits or zooms, a resize no longer re-fits
+    controls.addEventListener('start', () => (touched = true));
+    resetView.current = () => {
+      touched = false;
+      fit();
+    };
+    fit();
     controls.update();
 
     // click (not drag) on the model selects its colour row
@@ -222,6 +238,7 @@ export function Viewer({
       renderer.setSize(w, h);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
+      if (!touched) fit();
       request();
     };
     const ro = new ResizeObserver(resize);
@@ -387,5 +404,17 @@ export function Viewer({
     render.current();
   }, [model, mode, assignments, smooth, highlight, seeThrough]);
 
-  return <div className="viewer" ref={host} />;
+  return (
+    <>
+      <div className="viewer" ref={host} />
+      <button
+        type="button"
+        className="ghost small reset-view"
+        aria-label="Reset view"
+        onClick={() => resetView.current()}
+      >
+        Reset view
+      </button>
+    </>
+  );
 }
