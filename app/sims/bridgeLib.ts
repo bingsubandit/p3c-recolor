@@ -65,13 +65,7 @@ const lab = (v: RGB) => linToLab(v.map((x) => Math.max(x, 1e-4)) as RGB);
 const de00 = (a: RGB, b: RGB) => deltaE00(lab(a), lab(b));
 
 export type SetName =
-  | 'wall'
-  | 'wedge1'
-  | 'white'
-  | 'V1'
-  | 'V2'
-  | 'wedge23'
-  | 'p2768';
+  'wall' | 'wedge1' | 'white' | 'V1' | 'V2' | 'wedge23' | 'p2768';
 
 export interface BWin {
   w: JointWindow;
@@ -165,7 +159,8 @@ export function buildWindows(
         photo: 'B',
         piece: 0,
         frame: 0,
-        feature: role === 'sample' ? (half === 'K' ? 'wedgeK' : 'wedgeW') : 'pinTop',
+        feature:
+          role === 'sample' ? (half === 'K' ? 'wedgeK' : 'wedgeW') : 'pinTop',
         role,
         recipe,
         geometry: tileGeom(base, t),
@@ -205,7 +200,9 @@ export function buildWindows(
     const jw = jointWindows(root, loadV(root), true).filter(
       (w) => !w.photoKey.startsWith('B') || w.piece >= 1,
     );
-    const p27 = print1Windows(root, true).filter((w) => w.id.startsWith('P2768'));
+    const p27 = print1Windows(root, true).filter((w) =>
+      w.id.startsWith('P2768'),
+    );
     for (const w of [...jw, ...p27]) {
       const set: SetName = w.id.startsWith('P2768')
         ? 'p2768'
@@ -230,7 +227,15 @@ export function buildWindows(
 // ---- photometric groups ----
 const termValue = (t: string, w: JointWindow): number => {
   const zt = (w.z - Z0) / ZSCALE;
-  return t === '1' ? 1 : t === 'u' ? w.u : t === 'uu' ? w.u * w.u : t === 'z' ? zt : w.u * zt;
+  return t === '1'
+    ? 1
+    : t === 'u'
+      ? w.u
+      : t === 'uu'
+        ? w.u * w.u
+        : t === 'z'
+          ? zt
+          : w.u * zt;
 };
 interface Group {
   key: string;
@@ -240,7 +245,9 @@ interface Group {
 }
 function makeGroups(wins: BWin[]): Group[] {
   const by = new Map<string, number[]>();
-  wins.forEach((b, i) => by.set(b.w.photoKey, [...(by.get(b.w.photoKey) ?? []), i]));
+  wins.forEach((b, i) =>
+    by.set(b.w.photoKey, [...(by.get(b.w.photoKey) ?? []), i]),
+  );
   const out: Group[] = [];
   for (const [key, idx] of by) {
     const ws = idx.map((i) => wins[i].w);
@@ -258,7 +265,9 @@ function makeGroups(wins: BWin[]): Group[] {
     ) as [number, number, number];
     const nb = terms.length;
     const phi = new Float64Array(ws.length * nb);
-    ws.forEach((w, k) => terms.forEach((t, b) => (phi[k * nb + b] = termValue(t, w))));
+    ws.forEach((w, k) =>
+      terms.forEach((t, b) => (phi[k * nb + b] = termValue(t, w))),
+    );
     out.push({
       key,
       idx,
@@ -315,12 +324,14 @@ export class Bridge {
       ? all
       : all.filter(
           (b) =>
-            (b.set === 'wall' || (b.set === 'wedge1' && b.a0 >= 0)) ||
+            b.set === 'wall' ||
+            (b.set === 'wedge1' && b.a0 >= 0) ||
             !['wall', 'white', 'wedge1'].includes(b.set),
         );
     this.groups = makeGroups(this.wins);
     this.idScale = idScales(all);
-    for (const b of this.wins) if (!this.tau.has(b.w.cls)) this.tau.set(b.w.cls, 0.02);
+    for (const b of this.wins)
+      if (!this.tau.has(b.w.cls)) this.tau.set(b.w.cls, 0.02);
   }
 
   /** Predictions of every window at p (cached per window through the Evaluator cache). */
@@ -398,7 +409,12 @@ export class Bridge {
           const b = this.wins[i];
           y[3 * i + c] = b.w.raw[c];
           Rf[3 * i + c] = R[i][c];
-          sig[3 * i + c] = this.sigma(b.w.raw[c], b.w.statRel, b.w.cls, g.scale[c]);
+          sig[3 * i + c] = this.sigma(
+            b.w.raw[c],
+            b.w.statRel,
+            b.w.cls,
+            g.scale[c],
+          );
         }
     const solve = (g: Group) => {
       const sub = (a: Float64Array) => {
@@ -425,7 +441,8 @@ export class Bridge {
       for (const g of this.groups) {
         const o = solve(g);
         g.idx.forEach((i, k) => {
-          const m2 = o.res[3 * k] ** 2 + o.res[3 * k + 1] ** 2 + o.res[3 * k + 2] ** 2;
+          const m2 =
+            o.res[3 * k] ** 2 + o.res[3 * k + 1] ** 2 + o.res[3 * k + 2] ** 2;
           wt[i] = irlsWeight(loss, m2);
         });
       }
@@ -438,7 +455,9 @@ export class Bridge {
           s = 0;
         const meas = [0, 1, 2].map((c) => {
           const f = o.field[3 * k + c];
-          return f > 1e-6 ? Math.max((b.w.raw[c] - o.add[3 * k + c]) / f, 1e-4) : R[i][c];
+          return f > 1e-6
+            ? Math.max((b.w.raw[c] - o.add[3 * k + c]) / f, 1e-4)
+            : R[i][c];
         }) as RGB;
         for (let c = 0; c < 3; c++) {
           const res = o.res[3 * k + c];
@@ -463,12 +482,17 @@ export class Bridge {
     for (const [cls, st] of f.stats) {
       if (st.n < 4) continue;
       const t2 = st.q / st.n - st.s / st.n;
-      this.tau.set(cls, Math.min(TAU_MAX, Math.max(TAU_MIN, Math.sqrt(Math.max(0, t2)))));
+      this.tau.set(
+        cls,
+        Math.min(TAU_MAX, Math.max(TAU_MIN, Math.sqrt(Math.max(0, t2)))),
+      );
     }
   }
 
   /** Absolute residuals at p: prediction against the identity-normalised readings, per set. */
-  absolute(p: Params): Record<string, { n: number; median: number; p90: number }> {
+  absolute(
+    p: Params,
+  ): Record<string, { n: number; median: number; p90: number }> {
     const { R, pr } = this.predictions(p);
     const Y = this.yIdentity(pr);
     const by: Record<string, number[]> = {};

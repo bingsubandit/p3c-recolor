@@ -44,15 +44,25 @@ const v1: Params = {
 function startParams(): Params {
   if (START === 0) return v1;
   if (START === 1)
-    return { mut: Array.from({ length: 5 }, () => [10, 10, 10]), rback: 0.5, ri: 0.6, deposit: 0 };
+    return {
+      mut: Array.from({ length: 5 }, () => [10, 10, 10]),
+      rback: 0.5,
+      ri: 0.6,
+      deposit: 0,
+    };
   return {
-    mut: v1.mut.map((r) => r.map((x) => x * Math.exp(0.35 * gauss()))) as Params['mut'],
+    mut: v1.mut.map((r) =>
+      r.map((x) => x * Math.exp(0.35 * gauss())),
+    ) as Params['mut'],
     rback: Math.min(0.97, Math.max(0.2, v1.rback + 0.1 * gauss())),
     ri: freeRi ? Math.min(0.9, Math.max(0.2, 0.6 + 0.1 * gauss())) : 0.6,
     deposit: 0,
   };
 }
-const clone = (p: Params): Params => ({ ...p, mut: p.mut.map((r) => [...r]) as Params['mut'] });
+const clone = (p: Params): Params => ({
+  ...p,
+  mut: p.mut.map((r) => [...r]) as Params['mut'],
+});
 const lerpUp = (v: number, f: number) => (f < 1 ? v * f : 1 - (1 - v) / f);
 const stat = (a: number[]) => {
   const s = [...a].sort((x, y) => x - y);
@@ -75,7 +85,10 @@ it(`bridge ${LEVEL} start ${START}`, () => {
   let m = startParams();
   let f = br.fit(m);
   let best = f.cost;
-  const log: string[] = [`windows ${JSON.stringify(setCount)} groups ${br.groups.length}`, `start ${best}`];
+  const log: string[] = [
+    `windows ${JSON.stringify(setCount)} groups ${br.groups.length}`,
+    `start ${best}`,
+  ];
   const t0 = Date.now();
   const keys: (string | [number, number])[] = [];
   for (let a = 0; a < 5; a++) for (let c = 0; c < 3; c++) keys.push([a, c]);
@@ -100,7 +113,8 @@ it(`bridge ${LEVEL} start ${START}`, () => {
       for (const fct of fcts) {
         const q = clone(m);
         if (Array.isArray(k)) q.mut[k[0]][k[1]] *= fct;
-        else if (k === 'rback') q.rback = Math.min(0.98, Math.max(0.02, lerpUp(m.rback, fct)));
+        else if (k === 'rback')
+          q.rback = Math.min(0.98, Math.max(0.02, lerpUp(m.rback, fct)));
         else q.ri = Math.min(0.95, Math.max(0.05, lerpUp(m.ri, fct)));
         const g = br.fit(q);
         if (g.cost < best - 1e-4) {
@@ -133,7 +147,9 @@ it(`bridge ${LEVEL} start ${START}`, () => {
   br.wins.forEach((b, i) => {
     if (b.w.role === 'sample') (inFitBy[b.set] ??= []).push(f.inFit[i]);
   });
-  const inFit = Object.fromEntries(Object.entries(inFitBy).map(([k, v]) => [k, stat(v)]));
+  const inFit = Object.fromEntries(
+    Object.entries(inFitBy).map(([k, v]) => [k, stat(v)]),
+  );
   let hi = fit;
   if (!SMOKE) {
     setMC(200000, 21);
