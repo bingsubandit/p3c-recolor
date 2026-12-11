@@ -631,7 +631,7 @@ const C = 0,
   Y = 2,
   K = 3,
   W = 4;
-function p1Items(): {
+export function p1Items(): {
   items: P1Item[];
   whites: { key: string; row: number }[];
 } {
