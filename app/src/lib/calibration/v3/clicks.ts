@@ -95,12 +95,12 @@ export function kindOf(feature: string): WindowKind {
 }
 
 const F_LABELS = [
-  'front-left foot of the first unit (base top)',
-  'front-left corner of the first unit, top of the wall',
-  'front-right foot of the last unit (base top)',
-  'front-right corner of the last unit, top of the wall',
-  'first pin: back edge of the roof, top',
-  'last pin: back edge of the roof, top',
+  'left foot: left edge of the first unit (not the white end pin), base top',
+  'left wall top: same edge, where the wall ends and the roof begins',
+  'right foot: right edge of the last unit (not the white end pin), base top',
+  'right wall top: same edge, where the wall ends and the roof begins',
+  'left ridge: same edge, top of the sloped roof (not the far edge of the flat top)',
+  'right ridge: same edge, top of the sloped roof (not the far edge of the flat top)',
 ];
 const T_LABELS_V2 = [
   'base corner front-left',
@@ -662,6 +662,8 @@ export interface ClicksFile {
   vScheme?: VFSchemeId;
   /** print V F rescue: the user ticked that every window lies wholly inside its part on the overlay */
   overlayConfirmed?: boolean;
+  /** T1 dev tasks: the unit labels the user judged by eye to be in a shadow in this photo (empty = none) */
+  shadowed?: string[];
 }
 
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -727,6 +729,7 @@ export function buildClicksFile(a: {
   exclusions: Exclusion[];
   vScheme?: VFSchemeId;
   overlayConfirmed?: boolean;
+  shadowed?: string[];
 }): ClicksFile {
   const checkClicks = clicksOf(a.checkWorlds, a.checks);
   const prec = a.camera
@@ -789,6 +792,7 @@ export function buildClicksFile(a: {
     ...(a.overlayConfirmed !== undefined
       ? { overlayConfirmed: a.overlayConfirmed }
       : {}),
+    ...(a.shadowed ? { shadowed: a.shadowed } : {}),
   };
 }
 

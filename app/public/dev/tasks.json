@@ -107,6 +107,246 @@
         "width": 4224,
         "height": 3024
       }
+    },
+    "APC_0020": {
+      "file": "photos/APC_0020.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 453101,
+      "source": "APC_0020.dng",
+      "sourceSha256": "fc7f53f0e98c948af81b4b5301b02ad7be9a6fb73308715f5fa8992027d5c163",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0021": {
+      "file": "photos/APC_0021.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 427237,
+      "source": "APC_0021.dng",
+      "sourceSha256": "07fd57abd178138f474751157f575b2db75523636f01f7a19f60fae7436597c0",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0023": {
+      "file": "photos/APC_0023.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 557163,
+      "source": "APC_0023.dng",
+      "sourceSha256": "58e1bb3f796401feee32e8e037747fe82a35ac15cf6523734acb51c2e0042a59",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0024": {
+      "file": "photos/APC_0024.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 678931,
+      "source": "APC_0024.dng",
+      "sourceSha256": "7d277988e41ab7a54444b0662772c1f7f19a5b14d14871fb3234c5fedf5a08b2",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0025": {
+      "file": "photos/APC_0025.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 576638,
+      "source": "APC_0025.dng",
+      "sourceSha256": "49f51e0ee7e66e49d4205564a83e9d44db1a12283bf56e5937013764c5f8ef03",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0026": {
+      "file": "photos/APC_0026.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 656848,
+      "source": "APC_0026.dng",
+      "sourceSha256": "fab21d321183b8d4cee7b1ff6cb1510d0c201768eff2b31feb700bd06f9e9f88",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0027": {
+      "file": "photos/APC_0027.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 562642,
+      "source": "APC_0027.dng",
+      "sourceSha256": "9e926bc8e0aeba1efebe1f6fb387db8d817737b8133a5c51d324f6c3067890e8",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0028": {
+      "file": "photos/APC_0028.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 595451,
+      "source": "APC_0028.dng",
+      "sourceSha256": "461f0fb0d548e36a526c65892c97d94a7cef46e66ea38fe90e1ff2847b27bd52",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0029": {
+      "file": "photos/APC_0029.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 586423,
+      "source": "APC_0029.dng",
+      "sourceSha256": "be10a959df4f30294000efa79f575a3b91ac1d98d95d04e51d49d318f931a4fc",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0030": {
+      "file": "photos/APC_0030.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 750848,
+      "source": "APC_0030.dng",
+      "sourceSha256": "7d0a2e86ca18bf182bc3c4859c6218d48edd470606a8a16b056a5cc079c2df59",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0031": {
+      "file": "photos/APC_0031.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 723237,
+      "source": "APC_0031.dng",
+      "sourceSha256": "ea97328d5cc7d822c33fc4ee7e0628637f9ba55cb39c91616f2c67544de1c4c5",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0032": {
+      "file": "photos/APC_0032.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 733629,
+      "source": "APC_0032.dng",
+      "sourceSha256": "97185eba2b49a20bf4120b5977153c5dde68ebd96203a5a5369ceabcd7e75f21",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0033": {
+      "file": "photos/APC_0033.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 730122,
+      "source": "APC_0033.dng",
+      "sourceSha256": "bc4239c63884f874bc57287c5027c06ee988245e0ef1626221af70ced846225b",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0034": {
+      "file": "photos/APC_0034.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 755435,
+      "source": "APC_0034.dng",
+      "sourceSha256": "6519f46b24f1fc96e8a36d20ba318ea4f7ce1635cd49b59856c95f28859b7ce4",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0047": {
+      "file": "photos/APC_0047.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 243431,
+      "source": "APC_0047.jpg",
+      "sourceSha256": "7fb1fb6a082b4a94826d3e9f672db2ce1adba890b768bb95b6082b761a4a1581",
+      "sourceSize": {
+        "width": 1512,
+        "height": 2016
+      }
+    },
+    "APC_0048": {
+      "file": "photos/APC_0048.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 298819,
+      "source": "APC_0048.jpg",
+      "sourceSha256": "05bf03038c867bcd0189dcef5b9927e0538437a3bc5e724132eb5f5114b46a34",
+      "sourceSize": {
+        "width": 1512,
+        "height": 2016
+      }
+    },
+    "APC_0049": {
+      "file": "photos/APC_0049.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 250024,
+      "source": "APC_0049.jpg",
+      "sourceSha256": "6357b4b930cac3def21148991db8b7e6effe87f8f2eb5241b3a3ea43463b8ceb",
+      "sourceSize": {
+        "width": 2016,
+        "height": 1512
+      }
+    },
+    "APC_0050": {
+      "file": "photos/APC_0050.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 289110,
+      "source": "APC_0050.jpg",
+      "sourceSha256": "05bb9a427bebc2703072e205bf74b50e592953ea3aea9ae6ac3fbdc1b11e7626",
+      "sourceSize": {
+        "width": 2016,
+        "height": 1512
+      }
+    },
+    "APC_0051": {
+      "file": "photos/APC_0051.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 349461,
+      "source": "APC_0051.jpg",
+      "sourceSha256": "8443e950341ed2affdf9c4f89fdb141244478bef2999a0c3dbc90db40a44bfa2",
+      "sourceSize": {
+        "width": 2016,
+        "height": 1512
+      }
+    },
+    "APC_0052": {
+      "file": "photos/APC_0052.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 240381,
+      "source": "APC_0052.jpg",
+      "sourceSha256": "9a3badded130620b31a64b5574bb97d5fe006c40330c0207ad35c18e1aa6386b",
+      "sourceSize": {
+        "width": 2016,
+        "height": 1512
+      }
     }
   },
   "tasks": [
@@ -114,105 +354,1156 @@
       "id": "v2-f-0042",
       "title": "V2 front re-click (APC_0042)",
       "plate": "VF",
-      "scheme": "Print V, F re-click (camera above the pin tops): 8 corners, then 4 checks.",
       "photo": "APC_0042",
       "view": "F",
       "piece": 1,
       "slot": "V2_F",
       "exportKey": "V2_F_APC_0042_reclick",
       "mode": "place",
-      "staged": false
+      "staged": false,
+      "goal": "Re-click the front of print V, piece 1 (camera above the pin tops): 8 corners, then 4 check corners.",
+      "photoNote": "Print V, F re-click: the camera is above the pin tops.",
+      "notes": [
+        {
+          "text": "Corners marked BACK or at the back are the far edge of the pin top, not the front edge.",
+          "level": "warn",
+          "at": [4, 5, 6, 7]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0037",
       "title": "V1 F review (APC_0037)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0037",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0037_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0037.json"
+      "clicks": "clicks/V1_F_APC_0037.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0037): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0036",
       "title": "V1 F review (APC_0036)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0036",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0036_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0036.json"
+      "clicks": "clicks/V1_F_APC_0036.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0036): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0045",
       "title": "V1 F review (APC_0045)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0045",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0045_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0045.json"
+      "clicks": "clicks/V1_F_APC_0045.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0045): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0046",
       "title": "V1 F review (APC_0046)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0046",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0046_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0046.json"
+      "clicks": "clicks/V1_F_APC_0046.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0046): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_T_APC_0043",
       "title": "V1 T review (APC_0043)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0043",
       "view": "T",
       "piece": 0,
       "slot": "V1_T",
       "exportKey": "V1_T_APC_0043_review",
       "mode": "review",
-      "clicks": "clicks/V1_T_APC_0043.json"
+      "clicks": "clicks/V1_T_APC_0043.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, overhead view (APC_0043): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "top"
     },
     {
       "id": "review-V1_T_APC_0044",
       "title": "V1 T review (APC_0044)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0044",
       "view": "T",
       "piece": 0,
       "slot": "V1_T",
       "exportKey": "V1_T_APC_0044_review",
       "mode": "review",
-      "clicks": "clicks/V1_T_APC_0044.json"
+      "clicks": "clicks/V1_T_APC_0044.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, overhead view (APC_0044): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "top"
     },
     {
       "id": "review-V1_T_APC_0035",
       "title": "V1 T review (APC_0035)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0035",
       "view": "T",
       "piece": 0,
       "slot": "V1_T",
       "exportKey": "V1_T_APC_0035_review",
       "mode": "review",
-      "clicks": "clicks/V1_T_APC_0035.json"
+      "clicks": "clicks/V1_T_APC_0035.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, overhead view (APC_0035): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "top"
+    },
+    {
+      "id": "setn-B_F-0021",
+      "title": "Set N, B front, about 20 degrees (APC_0021)",
+      "plate": "A",
+      "photo": "APC_0021",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0021",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 20 degrees above, bright blue shade.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-B_F-0024",
+      "title": "Set N, B front, about 50 degrees (APC_0024)",
+      "plate": "A",
+      "photo": "APC_0024",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0024",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 50 degrees above, bright blue shade.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-A_F-0025",
+      "title": "Set N, A front, about 40 degrees (APC_0025)",
+      "plate": "A",
+      "photo": "APC_0025",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0025",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 40 degrees above, bright shade.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-A_F-0026",
+      "title": "Set N, A front, about 35 degrees (APC_0026)",
+      "plate": "A",
+      "photo": "APC_0026",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0026",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 35 degrees above, bright shade.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-B_F-0030",
+      "title": "Set N, B front, about 25 degrees (APC_0030)",
+      "plate": "A",
+      "photo": "APC_0030",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0030",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-B_F-0031",
+      "title": "Set N, B front, about 25 degrees (APC_0031)",
+      "plate": "A",
+      "photo": "APC_0031",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0031",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-A_F-0032",
+      "title": "Set N, A front, a low to medium angle (APC_0032)",
+      "plate": "A",
+      "photo": "APC_0032",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0032",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-A_F-0033",
+      "title": "Set N, A front, a low to medium angle (APC_0033)",
+      "plate": "A",
+      "photo": "APC_0033",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0033",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-A_F-0034",
+      "title": "Set N, A front, a low to medium angle (APC_0034)",
+      "plate": "A",
+      "photo": "APC_0034",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0034",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle (closest) above, with a lit hot spot below the piece.",
+      "corners": [
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
+      ],
+      "checks": [
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "level": "warn",
+          "at": [1, 3, 4, 5]
+        }
+      ],
+      "schematic": "front"
+    },
+    {
+      "id": "setn-B_T-0023",
+      "title": "Set N, B top-down, x runs up (APC_0023)",
+      "plate": "A",
+      "photo": "APC_0023",
+      "view": "T",
+      "piece": 1,
+      "slot": "B_T",
+      "exportKey": "N_B_T_APC_0023",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of piece B seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of piece B, turned so that x runs up: the first unit is at the BOTTOM of the photo and the black front strip of the base is on the right (the piece's front is the right side).",
+      "corners": [
+        "Base corner, front-left: the bottom-right end of the base, on the black strip side.",
+        "Base corner, front-right: the top-right end of the base.",
+        "First pin (the bottom one), left end, ridge (top).",
+        "First pin, left end, BACK edge of its top.",
+        "7th pin, left end, BACK edge of its top.",
+        "7th pin, right end, ridge (top)."
+      ],
+      "checks": [
+        "Back base corner, first end.",
+        "Back base corner, other end."
+      ],
+      "notes": [
+        {
+          "text": "The piece is turned so that x runs up: the first unit is at the BOTTOM of the photo and the black front strip of the base is on the right. Click the top faces.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Pin tops are raised 13 mm: the visible pin-top corner is the BACK edge.",
+          "level": "warn",
+          "at": [3, 4]
+        },
+        {
+          "text": "The back base corners are dark against the paper, so they snap.",
+          "level": "info",
+          "at": [6, 7]
+        }
+      ],
+      "schematic": "top-x-up"
+    },
+    {
+      "id": "setn-C_T-0020",
+      "title": "Set N, C wedge, K half down (APC_0020)",
+      "plate": "A",
+      "photo": "APC_0020",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0020",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation).",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-down"
+    },
+    {
+      "id": "setn-C_T-0028",
+      "title": "Set N, C wedge, K half down, cyan end left (APC_0028)",
+      "plate": "A",
+      "photo": "APC_0028",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0028",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation).",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-down"
+    },
+    {
+      "id": "setn-C_T-0027",
+      "title": "Set N, C wedge, K half up, white end left (APC_0027)",
+      "plate": "A",
+      "photo": "APC_0027",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0027",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right.",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-up"
+    },
+    {
+      "id": "setn-C_T-0029",
+      "title": "Set N, C wedge, K half up, white end left, vignette (APC_0029)",
+      "plate": "A",
+      "photo": "APC_0029",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0029",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right.",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-up"
+    },
+    {
+      "id": "t1-APC_0047",
+      "title": "T1, obliquely from the side, portrait (APC_0047)",
+      "plate": "T1",
+      "photo": "APC_0047",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0047",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Portrait photo taken obliquely from one side (oblique-overhead). The cap row with the tall column is the left column, the tall magenta column at the bottom. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0048",
+      "title": "T1, from above, portrait (APC_0048)",
+      "plate": "T1",
+      "photo": "APC_0048",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0048",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Portrait photo taken from above on white paper. The cap row with the tall column is the left column, the tall magenta column at the bottom, so the black blocks are at the top. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0049",
+      "title": "T1, low oblique from the front (APC_0049)",
+      "plate": "T1",
+      "photo": "APC_0049",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0049",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo, low oblique view from the front: the cap row with the tall column is the front row (near the camera), the tall column at the right, black blocks at the left. Tops are seen at a grazing angle. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0050",
+      "title": "T1, from above, slightly tilted (APC_0050)",
+      "plate": "T1",
+      "photo": "APC_0050",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0050",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo from above, slightly tilted, on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0051",
+      "title": "T1, from above, near overhead (APC_0051)",
+      "plate": "T1",
+      "photo": "APC_0051",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0051",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo from above on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0052",
+      "title": "T1, oblique from the front (APC_0052)",
+      "plate": "T1",
+      "photo": "APC_0052",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0052",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo, oblique view from the front above the table: the cap row with the tall column is the front row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
     }
   ]
 }

@@ -41,8 +41,15 @@ const solo = (m: number): RecipeRef => ({ comps: [m], ratios: [1] });
 export const RECIPE = {
   Y: solo(Y),
   C: solo(C),
+  M: solo(M),
   M30W70: { comps: [M, W], ratios: [0.3, 0.7] } as RecipeRef,
+  Y30W70: { comps: [Y, W], ratios: [0.3, 0.7] } as RecipeRef,
 };
+/**
+ * 'design' = the registered file (slot 3 yellow, slot 6 M30W70); 'printed' = Amendment 1 (the printer had magenta and
+ * yellow swapped: slot 3 printed magenta, slot 6 printed Y30W70). Only the recipe of those units differs.
+ */
+export type T1Variant = 'design' | 'printed';
 
 // print geometry of the file (t1_make.py): mm
 export const LAYER = 0.2;
@@ -106,6 +113,7 @@ const topGeom = (depth: number, backing: Backing): ObsGeometry => ({
 });
 const lam = (r: number): Backing => ({ kind: 'lambert', r });
 
+export type TileShell = 'Y' | 'C' | 'M30W70' | 'M' | 'Y30W70';
 export interface CapUnit {
   label: string;
   /** recipe of the 5-layer shell */
@@ -114,7 +122,7 @@ export interface CapUnit {
   back: keyof typeof RECIPE;
   cavity: number;
   /** Which tile pair measures this shell */
-  tile: 'Y' | 'C' | 'M30W70';
+  tile: TileShell;
   row: number;
 }
 export const CAP_UNITS: CapUnit[] = [
@@ -167,11 +175,34 @@ export const CAP_UNITS: CapUnit[] = [
     row: 1,
   },
 ];
-export const TILES: { shell: 'Y' | 'C' | 'M30W70'; label: string }[] = [
+export const TILES: { shell: TileShell; label: string }[] = [
   { shell: 'Y', label: 'tile Y over K|W' },
   { shell: 'C', label: 'tile C over K|W' },
   { shell: 'M30W70', label: 'tile M30W70 over K|W' },
 ];
+
+/** Amendment 1: the units as printed (Y -> M, M30W70 -> Y30W70; C unchanged). Labels map as printed. */
+const printedShell = (k: keyof typeof RECIPE): keyof typeof RECIPE =>
+  k === 'Y' ? 'M' : k === 'M30W70' ? 'Y30W70' : k;
+const printedLabel = (l: string): string =>
+  l.replace('M30W70', 'Y30W70').replace(/\bY\b/g, 'M');
+export const CAP_UNITS_PRINTED: CapUnit[] = CAP_UNITS.map((u) => ({
+  ...u,
+  label: printedLabel(u.label),
+  shell: printedShell(u.shell),
+  back: printedShell(u.back),
+  tile: printedShell(u.tile) as TileShell,
+}));
+export const TILES_PRINTED: { shell: TileShell; label: string }[] = TILES.map(
+  (t) => ({
+    shell: printedShell(t.shell) as TileShell,
+    label: printedLabel(t.label),
+  }),
+);
+export const unitsOf = (v: T1Variant | undefined) =>
+  v === 'printed' ? CAP_UNITS_PRINTED : CAP_UNITS;
+export const tilesOf = (v: T1Variant | undefined) =>
+  v === 'printed' ? TILES_PRINTED : TILES;
 
 /** Interior backing of a cap unit under one of the three models. */
 export function interiorBacking(u: CapUnit, model: InteriorName): Backing {
@@ -319,6 +350,8 @@ export interface UnitPrediction {
   >;
 }
 export interface T1Predictions {
+  /** absent = the registered design; 'printed' = Amendment 1 */
+  variant?: T1Variant;
   note: string;
   model: { source: string; deposit: number; ri: number };
   pads: { K: number[]; W: number[] };
@@ -343,14 +376,17 @@ export interface T1Predictions {
 const r5 = (v: number) => v;
 
 /** Predictions of every unit of T1 under the three interior models. */
-export function predictT1(m: ModelV2 = t1Model()): T1Predictions {
+export function predictT1(
+  m: ModelV2 = t1Model(),
+  variant: T1Variant = 'design',
+): T1Predictions {
   const pad = (mat: number) =>
     val(m, solo(mat), topGeom(0, blockBacking(mat, PAD_H))).value;
   const RK = pad(K);
   const RW = pad(W);
   const shells: T1Predictions['shells'] = {};
   const tiles: T1Predictions['tiles'] = {};
-  for (const t of TILES) {
+  for (const t of tilesOf(variant)) {
     const rec = RECIPE[t.shell];
     const tileOver = (mat: number) =>
       val(m, rec, topGeom(TILE_T, blockBacking(mat, BLOCK_H))).value;
@@ -371,7 +407,7 @@ export function predictT1(m: ModelV2 = t1Model()): T1Predictions {
     };
   }
   let maxDiff = 0;
-  const units: UnitPrediction[] = CAP_UNITS.map((u) => {
+  const units: UnitPrediction[] = unitsOf(variant).map((u) => {
     const out = {} as UnitPrediction['models'];
     for (const mo of MODELS) {
       const backing = interiorBacking(u, mo);
@@ -405,7 +441,11 @@ export function predictT1(m: ModelV2 = t1Model()): T1Predictions {
     };
   });
   return {
-    note: 'T1 predictions, shipped optics (model_cone.json as v2, cavity interior) with the default deposit; AD values on the model footing (the K and W pad predictions are RK and RW).',
+    ...(variant === 'printed' ? { variant } : {}),
+    note:
+      variant === 'printed'
+        ? 'T1 predictions AMENDED (Amendment 1): recipes as printed (slot 3 printed magenta, slot 6 printed Y30W70); same code, optics, deposit and rule as predictions.json. AD values on the model footing (the K and W pad predictions are RK and RW).'
+        : 'T1 predictions, shipped optics (model_cone.json as v2, cavity interior) with the default deposit; AD values on the model footing (the K and W pad predictions are RK and RW).',
     model: { source: 'model_cone.json', deposit: DEFAULT_DEPOSIT, ri: m.ri },
     pads: { K: RK.map(r5), W: RW.map(r5) },
     shells,
@@ -434,6 +474,11 @@ export interface T1Measured {
   rows: Record<string, { K: number[]; W: number[] }>;
   samples: Record<string, { mean: number[]; se: number[] }>;
 }
+/** Shadow flags (preregistration Amendment 1): unit labels flagged, and the row indices whose K or W pad is flagged. */
+export interface T1Excluded {
+  units: string[];
+  rows: number[];
+}
 export interface T1Score {
   units: {
     label: string;
@@ -451,6 +496,8 @@ export interface T1Score {
   medianDE00: Record<InteriorName, number>;
   included: number;
   chosen: InteriorName;
+  /** units not scored because of the shadow flags (Amendment 1); empty when none */
+  skippedUnits: string[];
 }
 
 /**
@@ -469,7 +516,11 @@ export interface T1Score {
  *  6. Each model's terminal x_m (predictT1) against x_eff; error |x_m - x_eff|; median over the counted pairs.
  *  7. The model with the lowest median is chosen. No other threshold, no tie rule.
  */
-export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
+export function scoreT1(
+  P: T1Predictions,
+  meas: T1Measured,
+  excluded?: T1Excluded,
+): T1Score {
   const rowOf = (row: number) => meas.rows[String(row)];
   const scale = (row: number, c: number) =>
     (P.pads.W[c] - P.pads.K[c]) / (rowOf(row).W[c] - rowOf(row).K[c]);
@@ -478,8 +529,20 @@ export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
       (c) => P.pads.K[c] + (raw[c] - rowOf(row).K[c]) * scale(row, c),
     );
   const rowOfTile = 1;
-  const units = P.units.map((up, i) => {
-    const u = CAP_UNITS[i];
+  const flagged = new Set(excluded?.units ?? []);
+  const rowsOut = new Set(excluded?.rows ?? []);
+  const capUnits = unitsOf(P.variant);
+  // Amendment 1: a window flagged as shadowed is excluded; a flagged reference pad drops its row; the tile pair and
+  // every unit are normalised on row index 1 (the tile row), so that row out drops everything
+  const dropped = (u: (typeof capUnits)[number]) =>
+    rowsOut.has(u.row) ||
+    rowsOut.has(rowOfTile) ||
+    flagged.has(u.label) ||
+    flagged.has(`tile ${u.tile}`);
+  const skippedUnits = capUnits.filter(dropped).map((u) => u.label);
+  const units = P.units.flatMap((up, i) => {
+    const u = capUnits[i];
+    if (dropped(u)) return [];
     const sh = P.shells[u.tile];
     const tK = meas.samples[`tile ${u.tile} K`];
     const tW = meas.samples[`tile ${u.tile} W`];
@@ -526,8 +589,9 @@ export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
         linToLab(safe(vCap as RGB)),
       );
     }
-    return { label: up.label, xEff, included, err, dE00 };
+    return [{ label: up.label, xEff, included, err, dE00 }];
   });
+  if (!units.length) throw new Error('every unit is excluded');
   const medianAbsErr = {} as Record<InteriorName, number>;
   const medianAbsErrAll = {} as Record<InteriorName, number>;
   const medianDE00 = {} as Record<InteriorName, number>;
@@ -548,6 +612,7 @@ export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
     medianDE00,
     included: units.reduce((n, u) => n + u.included.filter(Boolean).length, 0),
     chosen,
+    skippedUnits,
   };
 }
 
@@ -565,7 +630,7 @@ export function syntheticMeasured(
   });
   const samples: T1Measured['samples'] = {};
   for (const up of P.units) samples[up.label] = raw(up.models[mo].q);
-  for (const t of TILES) {
+  for (const t of tilesOf(P.variant)) {
     samples[`tile ${t.shell} K`] = raw(P.tiles[t.shell].qK);
     samples[`tile ${t.shell} W`] = raw(P.tiles[t.shell].qW);
   }
@@ -600,7 +665,7 @@ export function distortedMeasured(
   const samples: T1Measured['samples'] = {};
   for (const up of P.units)
     samples[up.label] = raw(up.models[mo].value, up.shell);
-  for (const t of TILES) {
+  for (const t of tilesOf(P.variant)) {
     samples[`tile ${t.shell} K`] = raw(P.tiles[t.shell].overK, t.shell);
     samples[`tile ${t.shell} W`] = raw(P.tiles[t.shell].overW, t.shell);
   }

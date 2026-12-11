@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { encode } from 'jpeg-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DevPage } from '../../src/components/DevPage';
+import type { V3 } from '../../src/lib/calibration/v3/types';
+import { T1_CHECK, T1_FIT, T1_UNIT_IDS } from '../../src/lib/devT1';
 import type { DevManifest } from '../../src/lib/devTasks';
 import './setup';
 
@@ -48,7 +50,8 @@ const manifest: DevManifest = {
       id: 'place-v1f',
       title: 'Place the V1 front',
       plate: 'V',
-      scheme: 'Print V.',
+      goal: 'Place the 6 corners of the V1 front.',
+      schematic: 'front',
       photo: 'P',
       view: 'F',
       piece: 0,
@@ -60,7 +63,8 @@ const manifest: DevManifest = {
       id: 'review-v1f',
       title: 'Review the V1 front',
       plate: 'V',
-      scheme: 'Print V.',
+      goal: 'Review the V1 front.',
+      schematic: 'front',
       photo: 'P',
       view: 'F',
       piece: 0,
@@ -70,10 +74,60 @@ const manifest: DevManifest = {
       clicks: 'clicks/c.json',
     },
     {
+      id: 'setn-a-f',
+      title: 'Set N front',
+      plate: 'A',
+      goal: 'Place the 6 corners of the front face of piece A.',
+      photoNote: 'Front view of piece A.',
+      schematic: 'front',
+      corners: [
+        'First corner text.',
+        'Second corner text.',
+        'Third.',
+        'Fourth.',
+        'Fifth.',
+        'Sixth.',
+      ],
+      checks: ['First check text.', 'Second check text.'],
+      notes: [
+        { text: 'Click the FRONT face.', level: 'info', at: [0] },
+        {
+          text: 'The back edge is the one you see.',
+          level: 'warn',
+          at: [4, 5],
+        },
+      ],
+      photo: 'P',
+      view: 'F',
+      piece: 0,
+      slot: 'A_F',
+      exportKey: 'N_A_F_P',
+      mode: 'place',
+      group: "Set N (robustness set, plate A')",
+    },
+    {
+      id: 't1-p',
+      title: 'T1 task',
+      plate: 'T1',
+      goal: 'Place the 8 corners of print T1.',
+      corners: T1_FIT.map((c) => c.text),
+      checks: T1_CHECK.map((c) => c.text),
+      schematic: 't1',
+      photo: 'P',
+      view: 'T',
+      piece: 0,
+      slot: 'T1_T',
+      exportKey: 'T1_P',
+      mode: 'place',
+      shadowUnits: T1_UNIT_IDS,
+      group: 'T1 test print, as printed',
+    },
+    {
       id: 'staged',
       title: 'Not public yet',
       plate: 'VF',
-      scheme: 'x',
+      goal: 'x',
+      schematic: 'front',
       photo: 'S',
       view: 'F',
       piece: 1,
@@ -140,7 +194,111 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const at = (x: number, y: number) => ({
+  clientX: x,
+  clientY: y,
+  pointerId: 1,
+  altKey: true,
+});
+
 describe('DevPage', () => {
+  beforeEach(() => {
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: W,
+      height: H,
+      right: W,
+      bottom: H,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+  });
+  it('shows one step at a time, advances when a corner is placed, and goes back and jumps', async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[2]);
+    const canvas = await screen.findByLabelText('Photo A_F');
+    const steps = await screen.findByTestId('steps');
+    expect(steps).toHaveTextContent(
+      'Place the 6 corners of the front face of piece A.',
+    );
+    expect(steps).toHaveTextContent('Step 1 of 8');
+    expect(steps).toHaveTextContent('First corner text.');
+    expect(steps).not.toHaveTextContent('Second corner text.'); // one step at a time
+    expect(steps).toHaveTextContent('Click the FRONT face.'); // the callout of this step
+    expect(steps).not.toHaveTextContent('The back edge is the one you see.');
+    fireEvent.pointerDown(canvas, at(5, 5));
+    fireEvent.pointerUp(canvas, at(5, 5));
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    expect(steps).toHaveTextContent('Second corner text.');
+    for (const [x, y] of [
+      [30, 5],
+      [55, 5],
+      [5, 25],
+    ]) {
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    expect(steps).toHaveTextContent('Step 5 of 8');
+    expect(steps).toHaveTextContent('The back edge is the one you see.'); // on its own step
+    expect(steps).toHaveTextContent('Watch out');
+    // Back: to the previous (placed) step, which can be placed again; Continue returns
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(steps).toHaveTextContent('Step 4 of 8');
+    expect(steps).toHaveTextContent('Fourth.');
+    // a progress dot of a placed corner jumps there
+    await userEvent.click(screen.getByRole('button', { name: /^Step 2/ }));
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Place this corner again' }),
+    );
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    expect(screen.getByRole('button', { name: /^Step 5/ })).toBeDisabled(); // not asked yet
+    fireEvent.pointerDown(canvas, at(30, 5));
+    fireEvent.pointerUp(canvas, at(30, 5));
+    expect(steps).toHaveTextContent('Step 5 of 8');
+    // pressing a placed corner selects its step
+    fireEvent.pointerDown(canvas, at(55, 5));
+    fireEvent.pointerUp(canvas, at(55, 5));
+    expect(steps).toHaveTextContent('Step 3 of 8');
+    expect(steps).toHaveTextContent('Third.');
+  });
+  it('a review task goes corner by corner: looks right, next', async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[1]);
+    const steps = await screen.findByTestId('steps');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Looks right, next' }),
+    );
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(steps).toHaveTextContent('Step 1 of 8');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Looks right, next' }),
+    );
+    expect(steps).toHaveTextContent('Step 2 of 8');
+  });
+  it('after the last point there is a check step with the export button', async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[1]);
+    const steps = await screen.findByTestId('steps');
+    await screen.findByRole('button', { name: /Looks right/ });
+    for (let i = 0; i < 8; i++)
+      await userEvent.click(
+        screen.getAllByRole('button', { name: /Looks right/ })[0],
+      );
+    expect(steps).toHaveTextContent('Check');
+    expect(
+      screen.getByRole('button', { name: /Done: export clicks/ }),
+    ).toBeInTheDocument();
+  });
   it('lists the tasks, hides staged ones, and opens a task into the marker', async () => {
     render(<DevPage />);
     const list = await screen.findByTestId('dev-tasks');
@@ -160,5 +318,77 @@ describe('DevPage', () => {
     await waitFor(() =>
       expect(screen.getByText(/All corners placed/)).toBeInTheDocument(),
     );
+  });
+  it("lists a grouped task under its heading and opens it on plate A'", async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    expect(
+      screen.getByRole('heading', {
+        name: "Set N (robustness set, plate A')",
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[2]);
+    expect(await screen.findByLabelText('Photo A_F')).toBeInTheDocument();
+    expect(await screen.findByText(/Corner 1 of 6/)).toBeInTheDocument();
+  });
+  it('T1: after the corners comes the shadow step, the export waits for the answer and writes `shadowed`', async () => {
+    // overhead pinhole 400 mm above the base centre, f 155 px, principal at the photo centre: the 11 corners fall in
+    // the 64 x 48 test photo (image x and y follow plate x and y)
+    const px = (w: V3) => {
+      const d = 400 - w[2];
+      return [(155 * (w[0] - 128)) / d + 32, (155 * (w[1] - 128)) / d + 24];
+    };
+    // the canvas is shown 40 times larger, so that the grab radius (screen px) is small against the corner spacing
+    const S = 40;
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: W * S,
+      height: H * S,
+      right: W * S,
+      bottom: H * S,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[3]);
+    const canvas = await screen.findByLabelText('Photo T1_T');
+    const steps = await screen.findByTestId('steps');
+    expect(steps).toHaveTextContent('Step 1 of 11');
+    expect(steps).toHaveTextContent('Base corner 1');
+    expect(steps.querySelector('[data-plan="base"]')).toBeTruthy(); // the diagram draws the print
+    expect(steps.querySelector('[data-plan="tile M K"]')).toBeTruthy();
+    expect(screen.queryByTestId('shadow-step')).not.toBeInTheDocument();
+    for (const c of [...T1_FIT, ...T1_CHECK]) {
+      const [x, y] = px(c.world).map((v) => v * S);
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    const shadow = await screen.findByTestId('shadow-step');
+    expect(shadow).toHaveTextContent(
+      "Is any unit's top in a shadow (from the tall column or anything else)?",
+    );
+    expect(shadow).toHaveTextContent('Not answered yet');
+    const exportBtn = screen.getByRole('button', {
+      name: /Done: export clicks/,
+    });
+    expect(exportBtn).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'cap M cavity 18' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'W pad row 1' }));
+    expect(shadow).toHaveTextContent(
+      'Answer: shadowed: cap M cavity 18, W pad row 1.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'W pad row 1' }));
+    expect(shadow).toHaveTextContent('Answer: shadowed: cap M cavity 18.');
+    await userEvent.click(screen.getByRole('button', { name: 'No shadow' }));
+    expect(shadow).toHaveTextContent('Answer: no unit is in a shadow.');
+    await waitFor(() => expect(exportBtn).toBeEnabled());
   });
 });

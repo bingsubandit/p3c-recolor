@@ -111,7 +111,8 @@ export function predictUnique(
       (c) => runs.reduce((s, r) => s + r.value[c], 0) / n,
     ) as RGB;
     const sd = [0, 1, 2].map(
-      (c) => Math.sqrt(runs.reduce((s, r) => s + r.variance[c], 0)) / n,
+      (c) =>
+        Math.sqrt(runs.reduce((s, r) => s + (r.variance?.[c] ?? 0), 0)) / n,
     ) as RGB;
     map.set(key, { value, sd });
     if (n > 1)

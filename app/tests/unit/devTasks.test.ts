@@ -5,13 +5,12 @@ import { decode } from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { MAX_PX } from '../../src/components/PhotoMarker';
 import { readDngFile } from '../../src/lib/calibration/raw/file';
-import {
-  blackVDescriptor,
-  blackVRescueDescriptor,
-} from '../../src/lib/calibration/v3/clicks';
+import { blackVDescriptor } from '../../src/lib/calibration/v3/clicks';
 import {
   DEV_DECODE_MAX_PX,
+  devPlate,
   preloadPoints,
+  SCHEMATICS,
   type DevManifest,
   type ReviewClicks,
 } from '../../src/lib/devTasks';
@@ -80,8 +79,7 @@ describe('dev tasks manifest', () => {
   });
   it('every task names a real slot, photo and clicks file', () => {
     for (const t of manifest.tasks) {
-      const plate =
-        t.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();
+      const plate = devPlate(t);
       const slot = plate.slots.find((s) => s.key === t.slot);
       expect(slot, t.id).toBeTruthy();
       expect(slot!.view).toBe(t.view);
@@ -90,6 +88,41 @@ describe('dev tasks manifest', () => {
       if (t.clicks) expect(existsSync(join(DEV, t.clicks))).toBe(true);
       if (t.mode === 'review') expect(t.clicks).toBeTruthy();
     }
+  });
+  it("the set N tasks are plate A' tasks, one per photo, under one heading", () => {
+    const n = manifest.tasks.filter((t) => t.id.startsWith('setn-'));
+    expect(n.length).toBe(14);
+    expect(new Set(n.map((t) => t.group)).size).toBe(1);
+    expect(n[0].group).toBe("Set N (robustness set, plate A')");
+    expect(new Set(n.map((t) => t.photo)).size).toBe(n.length);
+    for (const t of n) {
+      expect(t.plate).toBe('A');
+      expect(t.mode).toBe('place');
+      if (t.view === 'F')
+        expect(t.notes?.map((x) => x.text).join(' ')).toMatch(/BACK edge/);
+    }
+    // the 6 corners and 2 checks of the slot are the registered ones
+    const t = n.find((x) => x.slot === 'A_F')!;
+    const plate = devPlate(t);
+    const slot = plate.slots.find((s) => s.key === t.slot)!;
+    expect(plate.targets(slot)).toHaveLength(6);
+    expect(plate.checks(slot)).toHaveLength(2);
+  });
+  it('every task has a goal, a schematic and consistent steps', () => {
+    for (const t of manifest.tasks) {
+      expect(t.goal, t.id).toBeTruthy();
+      expect(SCHEMATICS[t.schematic], t.id).toBeTruthy();
+      const plate = devPlate(t);
+      const slot = plate.slots.find((s) => s.key === t.slot)!;
+      const nFit = plate.targets(slot)?.length ?? 0;
+      if (t.corners) expect(t.corners, t.id).toHaveLength(nFit);
+      if (t.checks)
+        expect(t.checks, t.id).toHaveLength(plate.checks(slot).length);
+      for (const x of t.notes ?? [])
+        for (const i of x.at ?? [0])
+          expect(i, t.id).toBeLessThan(nFit + plate.checks(slot).length);
+    }
+    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(28);
   });
   it('review clicks preload every F corner and the shared T corners', () => {
     const plate = blackVDescriptor();

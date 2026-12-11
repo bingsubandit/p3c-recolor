@@ -1,11 +1,17 @@
 // Dev marking tasks (`?dev`): a prepared list of photos for Maia to place or review windows on, no files to find.
 // The manifest (public/dev/tasks.json) is written by scripts/render_dev_photos.ts. Each photo is an sRGB JPEG on the
 // exact pixel grid the measurement pipeline decodes its DNG to, so a click on the JPEG is a click on the DNG grid.
-import type {
-  MarkedPoint,
-  PlateDescriptor,
-  Slot,
+import {
+  blackVDescriptor,
+  blackVRescueDescriptor,
+  platePrimeDescriptor,
+  type ClickScheme,
+  type MarkedPoint,
+  type PlateDescriptor,
+  type Slot,
 } from './calibration/v3/clicks';
+import { cmykwPlan } from './calibration/v3/synth';
+import { t1Descriptor } from './devT1';
 import type { V3 } from './calibration/v3/types';
 
 /** The longest side the DNG decoder is asked for (the black_v scripts and the marker both use it). */
@@ -23,13 +29,61 @@ export interface DevPhoto {
   sourceSha256: string;
   sourceSize: { width: number; height: number };
 }
+export interface TaskNote {
+  text: string;
+  level: 'warn' | 'info';
+  at?: number[];
+}
+/** The schematics: the view they draw and how the plan is turned to match the photo. */
+export type SchematicId =
+  'front' | 'top' | 'top-x-up' | 'wedge-k-down' | 'wedge-k-up' | 't1';
+export const SCHEMATICS: Record<
+  SchematicId,
+  { orient: 'normal' | 'rot180' | 'x-up'; caption: string }
+> = {
+  front: { orient: 'normal', caption: 'Front face, seen from the front' },
+  top: { orient: 'normal', caption: 'Seen from above' },
+  t1: {
+    orient: 'normal',
+    caption:
+      'Print T1 from above as printed: the row with the tall column at the bottom, black blocks at the left. Your photo may be rotated or tilted',
+  },
+  'top-x-up': {
+    orient: 'x-up',
+    caption:
+      'Seen from above, turned as in the photo: first unit at the bottom',
+  },
+  'wedge-k-down': {
+    orient: 'normal',
+    caption: 'Wedge from above, K half down, cyan end at the left',
+  },
+  'wedge-k-up': {
+    orient: 'rot180',
+    caption:
+      'Wedge from above, turned 180 degrees: K half up, cyan end at the right',
+  },
+};
 export interface DevTask {
   id: string;
   title: string;
-  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops) */
-  plate: 'V' | 'VF';
-  /** scheme note shown to Maia */
-  scheme: string;
+  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops), 'A' = plate v3 A' (pieces A, B, C) */
+  plate: 'V' | 'VF' | 'A' | 'T1';
+  /** plate 'A': the click scheme of the T views of the row pieces (default: the marker's default) */
+  clickScheme?: ClickScheme;
+  /** heading the task is listed under (tasks without one come first, ungrouped) */
+  group?: string;
+  /** one line: what to do ("Place the 6 corners of the front face of piece B.") */
+  goal: string;
+  /** what the photo shows (angle, light, orientation): context, not a step */
+  photoNote?: string;
+  /** the fit corners, one short instruction each, in click order; absent = the plate's own labels */
+  corners?: string[];
+  /** the check corners (held out of the fit), in click order; absent = the plate's own labels */
+  checks?: string[];
+  /** callouts; `at` = the 0-based steps they belong to (corners, then checks); absent = the first step */
+  notes?: TaskNote[];
+  /** which schematic to draw, see SCHEMATICS */
+  schematic: SchematicId;
   /** key into photos */
   photo: string;
   view: 'F' | 'T';
@@ -41,9 +95,19 @@ export interface DevTask {
   mode: 'place' | 'review';
   /** review tasks: committed clicks (path under dev/) to preload */
   clicks?: string;
+  /** T1: the unit labels of the last step ("tap each shadowed unit"); the answer goes into the export as `shadowed` */
+  shadowUnits?: string[];
   /** not shown until switched on (its image is not published yet) */
   staged?: boolean;
 }
+/** The marker's plate descriptor of a task. */
+export function devPlate(task: Pick<DevTask, 'plate' | 'clickScheme'>) {
+  if (task.plate === 'T1') return t1Descriptor();
+  if (task.plate === 'A')
+    return platePrimeDescriptor(cmykwPlan(), task.clickScheme);
+  return task.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();
+}
+
 export interface DevManifest {
   version: 1;
   decode: {

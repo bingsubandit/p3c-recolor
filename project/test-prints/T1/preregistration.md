@@ -73,3 +73,80 @@ The lead accepted the inclusion rule of step 5, the windows and the 11.48 mm enc
 ## Status of the data
 
 T1 is a fresh test set until the interior model is chosen. Once the rule has chosen a model, T1 stops being held out (the choice used it), and nothing may be called held-out on T1. The model test print is scored once, at the end, with the chosen model, as the evaluation protocol says. Predictions, rule and scoring code are committed before the 3MF is handed to Maia; the score is written to `score.json` and `score.md` by `t1_score.sim.ts`.
+
+## Amendment 1 (2026-12-11): the print came out with magenta and yellow swapped
+
+Everything above this heading is frozen text and is unchanged. This amendment was written after the six photos of the print (`APC_0047` to `APC_0052`) were seen by eye, and before any window value, colour value or pixel statistic was read from them. No photo has been measured, scored or opened by a script. This is stated plainly: the amendment is a response to something seen in the photos (the swap), not a prediction made before the print.
+
+### What was printed
+
+The 3MF assigns slot 3 = Yellow (#F4EE2A), slot 2 = Magenta and the mixed slot 6 = components 2 and 5 at 0.3 / 0.7 (M30W70). By eye, the photos show the opposite: every slot-3 part is magenta (cap Y, cap Y cavity 6, cap Y cavity 18, the swap cap, tile Y) and the slot-6 parts are pale yellow, that is Y30W70 (so the printer's magenta and yellow were swapped: slot 3 held magenta, and slot 6, built from slots 2 and 5, gave yellow and white). Cyan, black and white are as designed. Maia was asked to confirm; the as-printed reading below is the working assumption until she does, and is also what the colours in the photos show.
+
+| Unit as designed | Unit as printed (label used from here on) | Recipe as printed |
+| --- | --- | --- |
+| cap Y | cap M | M, 5-layer shell over M walls |
+| cap C | cap C | C (unchanged) |
+| cap M30W70 | cap Y30W70 | Y 30 % + W 70 % (slot 6 comps 2,5 read as Y,W) |
+| cap Y cavity 6 | cap M cavity 6 | M |
+| cap Y cavity 18 | cap M cavity 18 | M |
+| swap Y cap over C | swap M cap over C | M cap over C walls, bottom shell and infill |
+| tile Y over K|W | tile M over K|W | M |
+| tile C over K|W | tile C over K|W | C (unchanged) |
+| tile M30W70 over K|W | tile Y30W70 over K|W | Y30W70 |
+
+The C units are scored as predicted originally (their predictions are the same numbers, bit for bit). The unit labels map as printed: the window of `cap M` is the unit that the layout calls `cap Y` (same place, same geometry).
+
+### Amended predictions
+
+`predictions_amended.json` and `predictions_amended.md` (sha256 in `SHA256SUMS`) were produced by the same frozen code and optics as `predictions.json`: `adPredict` of the shipped optics (`app/src/assets/model_cone.json`, sha256 758ae24a42f12545caff49830ef4e60c23deb99a73b04d057ed1bb1c8c0a808b, as v2, interior cavity), default deposit 0.0041, ri 0.6, deterministic. The only change is the recipe mapping above (`t1Lib.ts`, variant `printed`: the `Y` recipe becomes `M`, `M30W70` becomes `Y30W70`; the geometry, the K base over paper, the three interior models, the shell operators, the windows and the inclusion rule are untouched). No new optics were needed: M, Y and W are in the shipped model, and a mixed recipe is the same code path as M30W70. Reproduction check made before the amended run: the modified code with the original variant reproduces `predictions.json` byte for byte (sha256 01c097a3...5c522d). The app commit recorded in the amended file is 50965ff (the optics path did not change between it and the commit recorded in `predictions.json`; the byte-identical reproduction is the evidence). The rule's own self-tests (each model's own predictions chosen with error 0; the shell-error distortion absorbed) pass on the amended predictions.
+
+**sha256 of `predictions_amended.json`: b52324d2e6696914f2bba5e77e5db6c9d2060289692cc699cbdf4afa13a5a926.**
+
+Summary (hex of the cap colour, then `terminal` of the red channel, as in the table above; full tables in `predictions_amended.md`):
+
+| Unit              | planar        | atomic         | enclosure     |
+| ----------------- | ------------- | -------------- | ------------- |
+| cap M             | #AE477F, 0.19 | #9B4679, -0.37 | #AA477E, 0.11 |
+| cap C             | #418EC5, 0.04 | #3C80BC, -2.04 | #418CC0, 0.01 |
+| cap Y30W70        | #DFDFA8, 0.51 | #E0E0A8, 0.55  | #DADBA8, 0.32 |
+| cap M cavity 6    | #AE477F, 0.19 | #984679, -0.47 | #AB477E, 0.14 |
+| cap M cavity 18   | #AE477F, 0.19 | #9F467A, -0.23 | #A9477E, 0.07 |
+| swap M cap over C | #A84780, 0.05 | #85467D, -1.32 | #A7477F, 0.01 |
+
+Stated before any value is read, from the shell operators in `predictions_amended.md` (gap response, B per channel r g b): M 0.174, 0.0006, 0.025; Y30W70 0.093, 0.055, 0.000. The M shell carries almost no information on its backing in green and little in blue, and Y30W70 none in blue, so the inclusion rule of step 5 will count few of those pairs. The rule counts what the data allow; nothing here changes it.
+
+### What does not change
+
+The scoring rule (steps 1 to 7), the windows (8 x 8 mm cap and pad windows, 5.5 x 8 mm tile halves), the inclusion rule of step 5, the three models and the secondary dE00 are exactly as frozen above. The only edit to the scoring code is that it takes the amended predictions file and the as-printed labels.
+
+### Primary photo (decided from geometry and flags only, before any value)
+
+The candidates are the three photos taken near-overhead with paper in frame: `APC_0049`, `APC_0050`, `APC_0051` (`APC_0047`, `APC_0048` and `APC_0052` are oblique). Rule, in this order:
+
+1. Drop any candidate in which a K or W reference pad of a row is flagged as shadowed (see below).
+2. Among the rest, take the one whose camera fit (the fit of the registered corners on their known 3D points: the base corners at z = 1 mm and the top-face corners at their known z) has the smallest tilt, the angle between the fitted optical axis and the normal of the print plane. The angle comes from the fit alone. The fit residual is reported but is not used for the choice.
+
+No pixel value, window value or score takes part in the choice. The other five photos are a robustness set, scored the same way (each with its own row normalisation and its own flags) and never used to choose the primary photo or the model. If the final measurement uses the DNG originals (when Maia provides them) the primary photo of the same name is the one chosen here; the reading is then from the DNG, and the file used and its decoding (DNG linear, or the P3 JPEG decoded to linear when there is no DNG) is recorded with the score.
+
+### Shadows (rule added after the print, from Maia's observation, before any value was read)
+
+Maia observed that the very tall column (cap M cavity 18, 20.6 mm) was especially hard to keep out of shadow when photographing. It may shade its own top or its neighbours, including the W pad of its row, a reference for the whole row. Rule, fixed before any value is read: in each photo Maia judges by eye which unit tops are in a shadow (the last step of each dev task; stored as `shadowed: [unit labels]` in the export). This is a judgement of the picture, not a measured value. Then:
+
+- a window of a unit flagged as shadowed is excluded in that photo (a flagged tile excludes both of its halves, so the caps of its shell have no tile pair and are not scored in that photo);
+- if the K or W reference pad of a row is flagged, that row is not scored in that photo (every unit of the row, including the tiles, which the rule normalises on row 2's pads);
+- the primary photo choice prefers photos with no flagged reference pad (step 1 above).
+
+This rule was added after the print, because of Maia's observation about the print, and before any value was read from the photos.
+
+### Status
+
+The amendment is the first commit of the T1 photo work. Everything done with the photos afterwards (registration clicks, windows, scoring) comes after it. The status paragraph above (T1 is a fresh test set until the interior model is chosen) is unchanged.
+
+### Amendment 1, correction (2026-12-11, same day, before any registration click or value)
+
+The candidate set of the primary-photo rule above was written from the description given with the photos (`APC_0049` and `APC_0051` near-overhead, `APC_0050` overhead, `APC_0048` oblique). Looking at the six photos by eye while preparing the click instructions showed that description is wrong in two places: `APC_0048` is taken straight from above (portrait) and `APC_0049` is a low oblique view from the front. The geometry is to decide, so the candidate set is corrected, and the rule becomes purely geometric:
+
+- the candidates are all six photos (a white paper sheet is in frame in every one of them, judged by eye);
+- rule step 1 (a flagged K or W reference pad drops the photo) and step 2 (the smallest tilt of the camera fit, the angle between the line from the camera to the centre of the base and the normal of the print plane, `cameraTiltDeg` in `app/src/lib/devT1.ts`, from the fit alone) are unchanged.
+
+Disclosure: the photos were looked at (opened as images, not measured) to write the instructions of the registration tasks; no window, colour or pixel value was read, printed or stored from any of them, and no script has opened them except to re-encode them (metadata removed, Display P3 converted to sRGB) for the dev page. The change of the candidate set is made before any camera fit exists, so it cannot depend on a tilt.

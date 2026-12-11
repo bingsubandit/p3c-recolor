@@ -24,3 +24,36 @@ put its JPEG in `photos/` and set `staged` to false (or remove it), in one commi
 Review tasks preload the committed clicks from `clicks/` (copies of `data/measurements/black_v/clicks_*.json`
 entries). T photos were measured with their own corner set, so only the corners that coincide with the marker's are
 preloaded; place the rest.
+
+### Task fields (instructions are data, not prose)
+
+Each task has `goal` (one line), `photoNote` (what the photo shows), `corners[]` (one short instruction per fit
+corner, click order; absent = the plate's own labels), `checks[]` (the held-out check corners), `notes[]` (callouts
+`{text, level: 'info'|'warn', at: [step, ...]}`, 0-based over corners then checks, shown only on those steps) and
+`schematic` (`front`, `top`, `top-x-up`, `wedge-k-down`, `wedge-k-up`: the view and the turn of the diagram, see
+`SCHEMATICS` in `src/lib/devTasks.ts`). The page shows one step at a time from these. The diagram is drawn from the
+plate's own corner positions, so it cannot drift from what the marker asks for. The photo opens fitted to the window;
+the buttons, mouse wheel and two-finger pinch zoom and pan; press and hold shows a magnifier, release places the
+corner exactly at its crosshair (Esc or leaving the photo cancels).
+
+## Set N (plate A', robustness set)
+
+The tasks under the heading "Set N (robustness set, plate A')" are the natural-light photos APC_0020 to 0034 (APC_0018,
+0019 and 0022, the back views, are not listed: no registered window is visible from the back and the click schemes need a
+design decision). They are placement tasks on the plate A' descriptor (`plate: 'A'`, `platePrimeDescriptor`, front views
+F, top view T of B, wedge T of C). Set N is held back: no readings are shown, and nothing is read from these photos until the
+fair test has frozen its winner. The JPEGs carry no metadata (no EXIF, no GPS), rendered with `scripts/render_dev_photos.ts`.
+
+## T1 (test print T1, as printed)
+
+The group "T1 test print, as printed" has one task per photo (APC_0047 to APC_0052, JPEGs from the phone, Display P3,
+re-encoded here as sRGB JPEG quality 90 with no metadata: `source` and `sourceSha256` in `tasks.json` are the original
+file, whose hash the exported clicks carry; the grid is the original's, no resampling; Maia agreed the photos may be public).
+Plate `T1` (`src/lib/devT1.ts`): the unit labels are as printed (Amendment 1 of `project/test-prints/T1/preregistration.md`:
+magenta where yellow was designed, Y30W70 where M30W70 was designed). The camera is fitted on known 3D points: three base
+corners at z = 1 (the outermost point of the rounded K base corner, 1.17 mm in from the sharp corner on both axes) and five
+top-face corners at their own height (6, 12.6 mm), eight in all; three held-out checks (tall column 20.6 mm, cavity-6 cap 8.6 mm,
+cyan cap 12.6 mm). The registered windows are drawn as geometry only (no value). The last step of every task asks which unit
+tops are in a shadow; the answer is exported as `shadowed: [unit labels]` and the export waits for it. `sims/t1_score.sim.ts`
+takes the exported clicks and the photo (`CLICKS=... IMAGE=...`, DNG when there is one, else the P3 JPEG) and applies the
+shadow rule of the amendment. Nothing has been read from the photos yet.
