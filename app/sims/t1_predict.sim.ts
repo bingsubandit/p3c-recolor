@@ -1,6 +1,7 @@
 // Test print T1: pre-registered predictions of every unit under the three interior models (planar cavity, atomic mix,
 // enclosure), written BEFORE the print exists. Also checks the decision rule on synthetic readings (each model's own
 // predictions must be chosen with error 0).
+// VARIANT=printed writes predictions_amended.* (Amendment 1: recipes as printed).
 // Run from app/: OUT=../project/test-prints/T1 APP_COMMIT=<sha> npx vitest run -c sims/vitest.sims.config.ts sims/t1_predict.sim.ts
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,13 +16,15 @@ import {
   type T1Predictions,
 } from './t1Lib';
 
+const VARIANT = process.env.VARIANT === 'printed' ? 'printed' : 'design';
+const SUFFIX = VARIANT === 'printed' ? '_amended' : '';
 const OUT = process.env.OUT ?? '../project/test-prints/T1';
 const sha = (b: Buffer | string) =>
   createHash('sha256').update(b).digest('hex');
 
 it('t1 predictions', () => {
   mkdirSync(OUT, { recursive: true });
-  const P = predictT1();
+  const P = predictT1(undefined, VARIANT);
   const body = {
     ...P,
     appCommit: process.env.APP_COMMIT ?? 'unknown',
@@ -38,9 +41,9 @@ it('t1 predictions', () => {
       /\[\s*(-?[\d.e+-]+(?:,\s*-?[\d.e+-]+)*)\s*\]/g,
       (_m, g: string) => `[${g.split(/,\s*/).join(', ')}]`,
     ) + '\n';
-  writeFileSync(join(OUT, 'predictions.json'), json);
-  writeFileSync(join(OUT, 'predictions.md'), markdown(body));
-  console.log('predictions.json sha256', sha(json));
+  writeFileSync(join(OUT, `predictions${SUFFIX}.json`), json);
+  writeFileSync(join(OUT, `predictions${SUFFIX}.md`), markdown(body));
+  console.log(`predictions${SUFFIX}.json sha256`, sha(json));
   console.log('enclosure consistency', P.enclosureConsistency);
   // rule self-test: a model's own predictions are chosen, with (numerically) zero error
   for (const mo of MODELS) {
@@ -68,7 +71,10 @@ it('t1 predictions', () => {
 
 function markdown(P: T1Predictions & { appCommit: string }): string {
   const f = (v: number[], d = 4) => v.map((x) => x.toFixed(d)).join(' ');
-  let s = `# T1 predictions (written before the print exists)\n\n`;
+  let s =
+    P.variant === 'printed'
+      ? `# T1 predictions, amended for the recipes as printed (Amendment 1; written before any photo value is read)\n\n`
+      : `# T1 predictions (written before the print exists)\n\n`;
   s += `${P.note}\n\nApp commit \`${P.appCommit}\`; deposit ${P.model.deposit}; ri ${P.model.ri}. Numbers: linear RGB (r g b) on the model footing; terminal = Lambert-equivalent reflectance of everything under the shell, per channel; q = (v - RK) / (RW - RK). Units, models and the decision rule: \`preregistration.md\`.\n\n`;
   s += `References: K pad v = ${f(P.pads.K)}; W pad v = ${f(P.pads.W)}; Lambert equivalents of the blocks per shell: see the last table.\n\n`;
   s += `## Tiles (1 mm over a 4 mm K or W block; plain 1D stack)\n\n| Tile | over K v | over W v | q over K | q over W |\n| --- | --- | --- | --- | --- |\n`;
