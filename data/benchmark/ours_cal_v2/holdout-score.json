@@ -1,0 +1,402 @@
+{
+  "sha256": "02225bc16f0530a7c0231f0f197650d4feb87b425ff21d5d1ca989bf3da07b09",
+  "fit": {
+    "variant": "d0",
+    "s": 1.4,
+    "d": 0
+  },
+  "n": 97,
+  "median": 7.424400001285199,
+  "p90": 15.559817222763133,
+  "mean": 8.311244416727938,
+  "perRow": [
+    {
+      "id": "holdout-set:5",
+      "dE00": 4.623
+    },
+    {
+      "id": "holdout-set:6",
+      "dE00": 4.069
+    },
+    {
+      "id": "holdout-set:7",
+      "dE00": 8.286
+    },
+    {
+      "id": "holdout-set:8",
+      "dE00": 2.108
+    },
+    {
+      "id": "holdout-set:9",
+      "dE00": 8.242
+    },
+    {
+      "id": "holdout-set:10",
+      "dE00": 3.559
+    },
+    {
+      "id": "holdout-set:11",
+      "dE00": 6.519
+    },
+    {
+      "id": "holdout-set:12",
+      "dE00": 2.239
+    },
+    {
+      "id": "holdout-set:13",
+      "dE00": 19.359
+    },
+    {
+      "id": "holdout-set:14",
+      "dE00": 3.23
+    },
+    {
+      "id": "holdout-set:15",
+      "dE00": 12.603
+    },
+    {
+      "id": "holdout-set:16",
+      "dE00": 2.586
+    },
+    {
+      "id": "holdout-set:17",
+      "dE00": 14.502
+    },
+    {
+      "id": "holdout-set:18",
+      "dE00": 6.106
+    },
+    {
+      "id": "holdout-set:19",
+      "dE00": 17.219
+    },
+    {
+      "id": "holdout-set:20",
+      "dE00": 3.819
+    },
+    {
+      "id": "holdout-set:21",
+      "dE00": 5.544
+    },
+    {
+      "id": "holdout-set:22",
+      "dE00": 4.751
+    },
+    {
+      "id": "holdout-set:23",
+      "dE00": 4.344
+    },
+    {
+      "id": "holdout-set:24",
+      "dE00": 15.631
+    },
+    {
+      "id": "holdout-set:25",
+      "dE00": 3.579
+    },
+    {
+      "id": "holdout-set:26",
+      "dE00": 2.576
+    },
+    {
+      "id": "holdout-set:27",
+      "dE00": 6.172
+    },
+    {
+      "id": "holdout-set:28",
+      "dE00": 10.75
+    },
+    {
+      "id": "holdout-set:29",
+      "dE00": 1.877
+    },
+    {
+      "id": "holdout-set:30",
+      "dE00": 9.463
+    },
+    {
+      "id": "holdout-set:31",
+      "dE00": 3.167
+    },
+    {
+      "id": "holdout-set:32",
+      "dE00": 14.339
+    },
+    {
+      "id": "holdout-set:33",
+      "dE00": 3.047
+    },
+    {
+      "id": "holdout-set:34",
+      "dE00": 2.624
+    },
+    {
+      "id": "holdout-set:35",
+      "dE00": 2.464
+    },
+    {
+      "id": "holdout-set:36",
+      "dE00": 7.396
+    },
+    {
+      "id": "holdout-set:37",
+      "dE00": 1.665
+    },
+    {
+      "id": "holdout-set:38",
+      "dE00": 3.041
+    },
+    {
+      "id": "holdout-set:39",
+      "dE00": 2.494
+    },
+    {
+      "id": "holdout-set:45",
+      "dE00": 12.118
+    },
+    {
+      "id": "holdout-set:46",
+      "dE00": 7.032
+    },
+    {
+      "id": "holdout-set:47",
+      "dE00": 20.96
+    },
+    {
+      "id": "holdout-set:48",
+      "dE00": 8.035
+    },
+    {
+      "id": "holdout-set:49",
+      "dE00": 5.675
+    },
+    {
+      "id": "holdout-set:50",
+      "dE00": 5.919
+    },
+    {
+      "id": "holdout-set:51",
+      "dE00": 10.747
+    },
+    {
+      "id": "holdout-set:52",
+      "dE00": 16.111
+    },
+    {
+      "id": "holdout-set:53",
+      "dE00": 18.99
+    },
+    {
+      "id": "holdout-set:54",
+      "dE00": 16.267
+    },
+    {
+      "id": "holdout-set:55",
+      "dE00": 4.323
+    },
+    {
+      "id": "holdout-set:56",
+      "dE00": 3.892
+    },
+    {
+      "id": "holdout-set:57",
+      "dE00": 9.56
+    },
+    {
+      "id": "holdout-set:58",
+      "dE00": 11.13
+    },
+    {
+      "id": "holdout-set:59",
+      "dE00": 1.398
+    },
+    {
+      "id": "holdout-set:60",
+      "dE00": 11.34
+    },
+    {
+      "id": "holdout-set:61",
+      "dE00": 11.731
+    },
+    {
+      "id": "holdout-set:62",
+      "dE00": 7.642
+    },
+    {
+      "id": "holdout-set:63",
+      "dE00": 7.05
+    },
+    {
+      "id": "holdout-set:64",
+      "dE00": 10.728
+    },
+    {
+      "id": "holdout-set:65",
+      "dE00": 2.803
+    },
+    {
+      "id": "holdout-set:66",
+      "dE00": 3.746
+    },
+    {
+      "id": "holdout-set:67",
+      "dE00": 15.552
+    },
+    {
+      "id": "holdout-set:68",
+      "dE00": 9.246
+    },
+    {
+      "id": "holdout-set:69",
+      "dE00": 11.044
+    },
+    {
+      "id": "holdout-set:70",
+      "dE00": 5.556
+    },
+    {
+      "id": "holdout-set:71",
+      "dE00": 6.866
+    },
+    {
+      "id": "holdout-set:72",
+      "dE00": 11.187
+    },
+    {
+      "id": "holdout-set:73",
+      "dE00": 11.098
+    },
+    {
+      "id": "holdout-set:74",
+      "dE00": 12.433
+    },
+    {
+      "id": "holdout-set:75",
+      "dE00": 15.571
+    },
+    {
+      "id": "holdout-set:76",
+      "dE00": 7.234
+    },
+    {
+      "id": "holdout-set:77",
+      "dE00": 2.114
+    },
+    {
+      "id": "holdout-set:78",
+      "dE00": 3.061
+    },
+    {
+      "id": "holdout-set:79",
+      "dE00": 21.565
+    },
+    {
+      "id": "holdout-set:80",
+      "dE00": 13.409
+    },
+    {
+      "id": "holdout-set:86",
+      "dE00": 6.8
+    },
+    {
+      "id": "holdout-set:87",
+      "dE00": 1.71
+    },
+    {
+      "id": "holdout-set:88",
+      "dE00": 13.551
+    },
+    {
+      "id": "holdout-set:89",
+      "dE00": 12.102
+    },
+    {
+      "id": "holdout-set:90",
+      "dE00": 5.001
+    },
+    {
+      "id": "holdout-set:91",
+      "dE00": 7.424
+    },
+    {
+      "id": "holdout-set:92",
+      "dE00": 8.977
+    },
+    {
+      "id": "holdout-set:93",
+      "dE00": 2.702
+    },
+    {
+      "id": "holdout-set:94",
+      "dE00": 1.326
+    },
+    {
+      "id": "holdout-set:95",
+      "dE00": 7.754
+    },
+    {
+      "id": "holdout-set:96",
+      "dE00": 1.215
+    },
+    {
+      "id": "holdout-set:97",
+      "dE00": 12.631
+    },
+    {
+      "id": "holdout-set:98",
+      "dE00": 12.47
+    },
+    {
+      "id": "holdout-set:99",
+      "dE00": 15.319
+    },
+    {
+      "id": "holdout-set:100",
+      "dE00": 11.571
+    },
+    {
+      "id": "holdout-set:101",
+      "dE00": 9.311
+    },
+    {
+      "id": "holdout-set:102",
+      "dE00": 11.174
+    },
+    {
+      "id": "holdout-set:103",
+      "dE00": 1.497
+    },
+    {
+      "id": "holdout-set:104",
+      "dE00": 10.712
+    },
+    {
+      "id": "holdout-set:105",
+      "dE00": 2.205
+    },
+    {
+      "id": "holdout-set:106",
+      "dE00": 12.454
+    },
+    {
+      "id": "holdout-set:107",
+      "dE00": 8.905
+    },
+    {
+      "id": "holdout-set:108",
+      "dE00": 24.894
+    },
+    {
+      "id": "holdout-set:109",
+      "dE00": 13.035
+    },
+    {
+      "id": "holdout-set:110",
+      "dE00": 4.616
+    },
+    {
+      "id": "holdout-set:111",
+      "dE00": 9.707
+    }
+  ]
+}
