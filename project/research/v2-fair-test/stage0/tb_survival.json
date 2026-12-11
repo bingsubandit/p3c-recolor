@@ -1,0 +1,713 @@
+{
+  "rows": [
+    {
+      "fold": "P1",
+      "photo": "IMG_2751",
+      "nPairs": 3,
+      "note": "K is a 1.2 mm K wall over a cavity (r1_4), not a bare opaque slab; one K for the whole photo",
+      "rhoLumMedian": 0.0243,
+      "rhoLumRange": [0.022, 0.0264],
+      "rhoPerChannelMedian": [0.0238, 0.0239, 0.0304],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": -1.73,
+          "range": [-1.9538, -1.5142],
+          "perChannelMedian": [-1.7782, -1.7684, -1.1053],
+          "verdict": "negative beyond noise"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": -1.76,
+          "range": [-1.9838, -1.5443],
+          "perChannelMedian": [-1.8083, -1.7985, -1.1355],
+          "verdict": "negative beyond noise"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -2.9029,
+          "range": [-3.1241, -2.6898],
+          "perChannelMedian": [-2.9506, -2.9409, -2.2857],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -7.4557,
+          "range": [-7.6665, -7.2525],
+          "perChannelMedian": [-7.5012, -7.4919, -6.8674],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": -2.3369,
+          "range": [-2.5593, -2.1225],
+          "perChannelMedian": [-2.3849, -2.3751, -1.7161],
+          "verdict": "negative beyond noise"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": -2.369,
+          "range": [-2.5914, -2.1547],
+          "perChannelMedian": [-2.417, -2.4072, -1.7484],
+          "verdict": "negative beyond noise"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -3.5716,
+          "range": [-3.7912, -3.3599],
+          "perChannelMedian": [-3.6189, -3.6093, -2.9586],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -8.2674,
+          "range": [-8.4764, -8.066],
+          "perChannelMedian": [-8.3125, -8.3033, -7.6843],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "r1_4 / r1_5",
+          "rhoLum": 0.0264,
+          "kLin": [0.0105, 0.0097, 0.0091],
+          "wLin": [0.4025, 0.3702, 0.298]
+        },
+        {
+          "label": "r1_4 / r2_13",
+          "rhoLum": 0.022,
+          "kLin": [0.0105, 0.0097, 0.0091],
+          "wLin": [0.4646, 0.4503, 0.3416]
+        },
+        {
+          "label": "r1_4 / r3_13",
+          "rhoLum": 0.0243,
+          "kLin": [0.0105, 0.0097, 0.0091],
+          "wLin": [0.4402, 0.4061, 0.2847]
+        }
+      ]
+    },
+    {
+      "fold": "WDG",
+      "photo": "IMG_2785",
+      "nPairs": 5,
+      "note": "",
+      "rhoLumMedian": 0.0387,
+      "rhoLumRange": [0.0334, 0.0444],
+      "rhoPerChannelMedian": [0.0387, 0.0384, 0.0415],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": -0.2567,
+          "range": [-0.7963, 0.3465],
+          "perChannelMedian": [-0.2502, -0.2797, 0.0334],
+          "verdict": "negative within pair spread"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": -0.2872,
+          "range": [-0.8266, 0.3158],
+          "perChannelMedian": [-0.2807, -0.3102, 0.0028],
+          "verdict": "negative within pair spread"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -1.4472,
+          "range": [-1.9804, -0.8513],
+          "perChannelMedian": [-1.4408, -1.47, -1.1607],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -6.0682,
+          "range": [-6.5764, -5.5002],
+          "perChannelMedian": [-6.0621, -6.0899, -5.7951],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": -0.8727,
+          "range": [-1.409, -0.2733],
+          "perChannelMedian": [-0.8663, -0.8956, -0.5845],
+          "verdict": "negative beyond noise"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": -0.9053,
+          "range": [-1.4414, -0.3061],
+          "perChannelMedian": [-0.8989, -0.9282, -0.6172],
+          "verdict": "negative beyond noise"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -2.1259,
+          "range": [-2.6554, -1.534],
+          "perChannelMedian": [-2.1195, -2.1485, -1.8413],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -6.8922,
+          "range": [-7.3959, -6.3291],
+          "perChannelMedian": [-6.8861, -6.9137, -6.6214],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "p1 Cyan",
+          "rhoLum": 0.0426,
+          "kLin": [0.0234, 0.0234, 0.0234],
+          "wLin": [0.5409, 0.5541, 0.522]
+        },
+        {
+          "label": "p1 Magenta",
+          "rhoLum": 0.0444,
+          "kLin": [0.033, 0.033, 0.0317],
+          "wLin": [0.7488, 0.7472, 0.6555]
+        },
+        {
+          "label": "p1 Yellow",
+          "rhoLum": 0.0334,
+          "kLin": [0.0212, 0.0212, 0.0212],
+          "wLin": [0.6411, 0.6395, 0.5678]
+        },
+        {
+          "label": "p1 Black",
+          "rhoLum": 0.0387,
+          "kLin": [0.0306, 0.0306, 0.0281],
+          "wLin": [0.7899, 0.7958, 0.6848]
+        },
+        {
+          "label": "p1 White",
+          "rhoLum": 0.0348,
+          "kLin": [0.0223, 0.0223, 0.0239],
+          "wLin": [0.6482, 0.6488, 0.5766]
+        }
+      ]
+    },
+    {
+      "fold": "WDG",
+      "photo": "IMG_2786",
+      "nPairs": 5,
+      "note": "",
+      "rhoLumMedian": 0.02,
+      "rhoLumRange": [0.0187, 0.0512],
+      "rhoPerChannelMedian": [0.0204, 0.0202, 0.0215],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": -2.156,
+          "range": [-2.2889, 1.064],
+          "perChannelMedian": [-2.1128, -2.1417, -2.0097],
+          "verdict": "negative within pair spread"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": -2.1859,
+          "range": [-2.3188, 1.0331],
+          "perChannelMedian": [-2.1428, -2.1716, -2.0397],
+          "verdict": "negative within pair spread"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -3.3239,
+          "range": [-3.4553, -0.1424],
+          "perChannelMedian": [-3.2812, -3.3097, -3.1794],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -7.8569,
+          "range": [-7.9821, -4.8245],
+          "perChannelMedian": [-7.8162, -7.8434, -7.7192],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": -2.7603,
+          "range": [-2.8925, 0.4398],
+          "perChannelMedian": [-2.7174, -2.7461, -2.615],
+          "verdict": "negative within pair spread"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": -2.7923,
+          "range": [-2.9244, 0.4067],
+          "perChannelMedian": [-2.7494, -2.7781, -2.647],
+          "verdict": "negative within pair spread"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -3.9896,
+          "range": [-4.1201, -0.83],
+          "perChannelMedian": [-3.9473, -3.9756, -3.8461],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -8.6651,
+          "range": [-8.7892, -5.6594],
+          "perChannelMedian": [-8.6248, -8.6518, -8.5286],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "p2 Cyan",
+          "rhoLum": 0.0196,
+          "kLin": [0.0136, 0.0129, 0.0127],
+          "wLin": [0.6672, 0.6742, 0.5897]
+        },
+        {
+          "label": "p2 Magenta",
+          "rhoLum": 0.0261,
+          "kLin": [0.0205, 0.0194, 0.0181],
+          "wLin": [0.7732, 0.754, 0.6455]
+        },
+        {
+          "label": "p2 Yellow",
+          "rhoLum": 0.0187,
+          "kLin": [0.0116, 0.0116, 0.0111],
+          "wLin": [0.6334, 0.6262, 0.5371]
+        },
+        {
+          "label": "p2 Black",
+          "rhoLum": 0.02,
+          "kLin": [0.0156, 0.0159, 0.0141],
+          "wLin": [0.8094, 0.7895, 0.6761]
+        },
+        {
+          "label": "p2 White",
+          "rhoLum": 0.0512,
+          "kLin": [0.0309, 0.0309, 0.03],
+          "wLin": [0.6027, 0.6067, 0.5607]
+        }
+      ]
+    },
+    {
+      "fold": "WDG",
+      "photo": "IMG_2787",
+      "nPairs": 5,
+      "note": "",
+      "rhoLumMedian": 0.0231,
+      "rhoLumRange": [0.0124, 0.0269],
+      "rhoPerChannelMedian": [0.0231, 0.0231, 0.024],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": -1.8424,
+          "range": [-2.9137, -1.4659],
+          "perChannelMedian": [-1.8464, -1.8485, -1.7591],
+          "verdict": "negative beyond noise"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": -1.8725,
+          "range": [-2.9434, -1.4961],
+          "perChannelMedian": [-1.8764, -1.8785, -1.7892],
+          "verdict": "negative beyond noise"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -3.0141,
+          "range": [-4.0725, -2.6421],
+          "perChannelMedian": [-3.018, -3.0201, -2.9318],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -7.5616,
+          "range": [-8.5704, -7.207],
+          "perChannelMedian": [-7.5653, -7.5673, -7.4832],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": -2.4487,
+          "range": [-3.5133, -2.0745],
+          "perChannelMedian": [-2.4526, -2.4547, -2.3659],
+          "verdict": "negative beyond noise"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": -2.4808,
+          "range": [-3.5451, -2.1067],
+          "perChannelMedian": [-2.4847, -2.4868, -2.398],
+          "verdict": "negative beyond noise"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -3.6819,
+          "range": [-4.7331, -3.3125],
+          "perChannelMedian": [-3.6858, -3.6879, -3.6002],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -8.3724,
+          "range": [-9.3724, -8.021],
+          "perChannelMedian": [-8.3761, -8.3781, -8.2947],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "p3 Cyan",
+          "rhoLum": 0.0231,
+          "kLin": [0.015, 0.015, 0.0134],
+          "wLin": [0.6473, 0.6479, 0.5585]
+        },
+        {
+          "label": "p3 Magenta",
+          "rhoLum": 0.0186,
+          "kLin": [0.0136, 0.014, 0.0123],
+          "wLin": [0.763, 0.7438, 0.6365]
+        },
+        {
+          "label": "p3 Yellow",
+          "rhoLum": 0.0241,
+          "kLin": [0.0158, 0.0157, 0.014],
+          "wLin": [0.6672, 0.6512, 0.539]
+        },
+        {
+          "label": "p3 Black",
+          "rhoLum": 0.0124,
+          "kLin": [0.0096, 0.0098, 0.0082],
+          "wLin": [0.8006, 0.7809, 0.6656]
+        },
+        {
+          "label": "p3 White",
+          "rhoLum": 0.0269,
+          "kLin": [0.0198, 0.0198, 0.0193],
+          "wLin": [0.75, 0.7414, 0.6377]
+        }
+      ]
+    },
+    {
+      "fold": "V1",
+      "photo": "APC_0046 (F)",
+      "nPairs": 8,
+      "note": "",
+      "rhoLumMedian": 0.0496,
+      "rhoLumRange": [0.0422, 0.0571],
+      "rhoPerChannelMedian": [0.0476, 0.0491, 0.0623],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": 0.8914,
+          "range": [0.1133, 1.695],
+          "perChannelMedian": [0.6778, 0.8377, 2.2616],
+          "verdict": "in band 0.2 to 3 %"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": 0.8605,
+          "range": [0.0827, 1.6639],
+          "perChannelMedian": [0.647, 0.8069, 2.2303],
+          "verdict": "in band 0.2 to 3 %"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -0.3129,
+          "range": [-1.0817, 0.4812],
+          "perChannelMedian": [-0.5239, -0.3659, 1.041],
+          "verdict": "negative within pair spread"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -4.9871,
+          "range": [-5.7198, -4.2303],
+          "perChannelMedian": [-5.1882, -5.0376, -3.6967],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": 0.2682,
+          "range": [-0.505, 1.0669],
+          "perChannelMedian": [0.056, 0.2149, 1.63],
+          "verdict": "in band 0.2 to 3 %"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": 0.2353,
+          "range": [-0.5377, 1.0337],
+          "perChannelMedian": [0.0231, 0.1819, 1.5966],
+          "verdict": "in band 0.2 to 3 %"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -0.9994,
+          "range": [-1.7628, -0.2108],
+          "perChannelMedian": [-1.2089, -1.052, 0.3452],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -5.8205,
+          "range": [-6.5468, -5.0703],
+          "perChannelMedian": [-6.0198, -5.8706, -4.5414],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "F:pinLow:1 / F:pinLow:0",
+          "rhoLum": 0.0479,
+          "kLin": [0.0114, 0.0112, 0.0122],
+          "wLin": [0.2483, 0.2363, 0.2141]
+        },
+        {
+          "label": "F:pinMid:1 / F:pinMid:0",
+          "rhoLum": 0.0422,
+          "kLin": [0.0136, 0.0122, 0.0127],
+          "wLin": [0.3169, 0.2952, 0.2523]
+        },
+        {
+          "label": "F:pinLow:1 / F:pinLow:2",
+          "rhoLum": 0.053,
+          "kLin": [0.0114, 0.0112, 0.0122],
+          "wLin": [0.2175, 0.2159, 0.1909]
+        },
+        {
+          "label": "F:pinMid:1 / F:pinMid:2",
+          "rhoLum": 0.0457,
+          "kLin": [0.0136, 0.0122, 0.0127],
+          "wLin": [0.2939, 0.2734, 0.224]
+        },
+        {
+          "label": "F:pinLow:3 / F:pinLow:2",
+          "rhoLum": 0.0571,
+          "kLin": [0.0119, 0.0123, 0.0129],
+          "wLin": [0.2175, 0.2159, 0.1909]
+        },
+        {
+          "label": "F:pinMid:3 / F:pinMid:2",
+          "rhoLum": 0.0499,
+          "kLin": [0.014, 0.0135, 0.0147],
+          "wLin": [0.2939, 0.2734, 0.224]
+        },
+        {
+          "label": "F:pinLow:3 / F:pinLow:4",
+          "rhoLum": 0.0567,
+          "kLin": [0.0119, 0.0123, 0.0129],
+          "wLin": [0.2226, 0.2158, 0.198]
+        },
+        {
+          "label": "F:pinMid:3 / F:pinMid:4",
+          "rhoLum": 0.0493,
+          "kLin": [0.014, 0.0135, 0.0147],
+          "wLin": [0.2949, 0.2762, 0.2412]
+        }
+      ]
+    },
+    {
+      "fold": "V1",
+      "photo": "APC_0043 (T)",
+      "nPairs": 4,
+      "note": "",
+      "rhoLumMedian": 0.0414,
+      "rhoLumRange": [0.037, 0.0523],
+      "rhoPerChannelMedian": [0.0402, 0.041, 0.0494],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": 0.0251,
+          "range": [-0.4263, 1.1788],
+          "perChannelMedian": [-0.0928, -0.0132, 0.8743],
+          "verdict": "below 0.2 %"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": -0.0055,
+          "range": [-0.4568, 1.1478],
+          "perChannelMedian": [-0.1234, -0.0438, 0.8435],
+          "verdict": "negative within pair spread"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -1.1688,
+          "range": [-1.6149, -0.0289],
+          "perChannelMedian": [-1.2854, -1.2066, -0.3298],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -5.8029,
+          "range": [-6.228, -4.7164],
+          "perChannelMedian": [-5.9139, -5.8389, -5.0032],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": -0.5927,
+          "range": [-1.0413, 0.5538],
+          "perChannelMedian": [-0.7099, -0.6307, 0.2513],
+          "verdict": "negative within pair spread"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": -0.6254,
+          "range": [-1.0738, 0.5208],
+          "perChannelMedian": [-0.7425, -0.6634, 0.2183],
+          "verdict": "negative within pair spread"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -1.8494,
+          "range": [-2.2923, -0.7174],
+          "perChannelMedian": [-1.9651, -1.8869, -1.0161],
+          "verdict": "negative beyond noise"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -6.6292,
+          "range": [-7.0505, -5.5522],
+          "perChannelMedian": [-6.7392, -6.6649, -5.8364],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "T:bareK:0 / T:bareW:0",
+          "rhoLum": 0.037,
+          "kLin": [0.0109, 0.0108, 0.0133],
+          "wLin": [0.2918, 0.2988, 0.3003]
+        },
+        {
+          "label": "T:bareK:1 / T:bareW:1",
+          "rhoLum": 0.0387,
+          "kLin": [0.0101, 0.0112, 0.0131],
+          "wLin": [0.2748, 0.29, 0.2923]
+        },
+        {
+          "label": "T:bareK:2 / T:bareW:2",
+          "rhoLum": 0.044,
+          "kLin": [0.0123, 0.013, 0.0159],
+          "wLin": [0.285, 0.3003, 0.295]
+        },
+        {
+          "label": "T:bareK:3 / T:bareW:3",
+          "rhoLum": 0.0523,
+          "kLin": [0.0149, 0.015, 0.0201],
+          "wLin": [0.279, 0.2969, 0.307]
+        }
+      ]
+    },
+    {
+      "fold": "V2",
+      "photo": "APC_0039 (T)",
+      "nPairs": 3,
+      "note": "",
+      "rhoLumMedian": 0.0467,
+      "rhoLumRange": [0.0394, 0.062],
+      "rhoPerChannelMedian": [0.0493, 0.0456, 0.0515],
+      "n=1.46": {
+        "normal": {
+          "surfaceTerm": 0.035,
+          "impliedFlarePctWhiteMedian": 0.5889,
+          "range": [-0.1819, 2.2259],
+          "perChannelMedian": [0.8596, 0.4627, 1.0938],
+          "verdict": "in band 0.2 to 3 %"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0352,
+          "impliedFlarePctWhiteMedian": 0.5581,
+          "range": [-0.2124, 2.1947],
+          "perChannelMedian": [0.8287, 0.432, 1.0629],
+          "verdict": "in band 0.2 to 3 %"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0447,
+          "impliedFlarePctWhiteMedian": -0.6118,
+          "range": [-1.3733, 1.0058],
+          "perChannelMedian": [-0.3443, -0.7364, -0.1129],
+          "verdict": "negative within pair spread"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0825,
+          "impliedFlarePctWhiteMedian": -5.272,
+          "range": [-5.9978, -3.7303],
+          "perChannelMedian": [-5.017, -5.3908, -4.7964],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "n=1.5": {
+        "normal": {
+          "surfaceTerm": 0.04,
+          "impliedFlarePctWhiteMedian": -0.0324,
+          "range": [-0.7984, 1.5946],
+          "perChannelMedian": [0.2366, -0.1578, 0.4694],
+          "verdict": "negative within pair spread"
+        },
+        "deg20": {
+          "surfaceTerm": 0.0403,
+          "impliedFlarePctWhiteMedian": -0.0653,
+          "range": [-0.831, 1.5612],
+          "perChannelMedian": [0.2037, -0.1906, 0.4364],
+          "verdict": "negative within pair spread"
+        },
+        "deg45": {
+          "surfaceTerm": 0.0502,
+          "impliedFlarePctWhiteMedian": -1.2962,
+          "range": [-2.0525, 0.3102],
+          "perChannelMedian": [-1.0305, -1.42, -0.8007],
+          "verdict": "negative within pair spread"
+        },
+        "deg60": {
+          "surfaceTerm": 0.0892,
+          "impliedFlarePctWhiteMedian": -6.1029,
+          "range": [-6.8224, -4.5747],
+          "perChannelMedian": [-5.8502, -6.2207, -5.6315],
+          "verdict": "negative beyond noise"
+        }
+      },
+      "pairs": [
+        {
+          "label": "T:bareK:4 / T:bareW:4",
+          "rhoLum": 0.0394,
+          "kLin": [0.0107, 0.0124, 0.0158],
+          "wLin": [0.2858, 0.3165, 0.3436]
+        },
+        {
+          "label": "T:bareK:5 / T:bareW:5",
+          "rhoLum": 0.0467,
+          "kLin": [0.0138, 0.0142, 0.0171],
+          "wLin": [0.2797, 0.3109, 0.3318]
+        },
+        {
+          "label": "T:bareK:6 / T:bareW:6",
+          "rhoLum": 0.062,
+          "kLin": [0.0198, 0.02, 0.0225],
+          "wLin": [0.2991, 0.3297, 0.3448]
+        }
+      ]
+    }
+  ],
+  "frameRepeatV1": {
+    "V1_F_APC_0046 vs V1_F_APC_0045": {
+      "nPairs": 8,
+      "rhoMedianA": 0.0496,
+      "rhoMedianB": 0.0288,
+      "medianAbsDiffRho": 0.0204
+    },
+    "V1_T_APC_0043 vs V1_T_APC_0044": {
+      "nPairs": 4,
+      "rhoMedianA": 0.0414,
+      "rhoMedianB": 0.0486,
+      "medianAbsDiffRho": 0.0134
+    }
+  }
+}

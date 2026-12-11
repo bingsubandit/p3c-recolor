@@ -37,7 +37,7 @@ The benchmark reports scores with each band-aid on and off, so it's clear when o
 
 ## Principle: honest evaluation
 
-Never score a change on data used to fit it or to choose it (Maia, Dec 3). Fitting and selection, including model family, constants, thresholds and hand rules, use Prusa's fitting set only, with cross-validation by filament inside it. The locked test sets are the Prusa holdout, our calibration check print, the model test print and the translucent black prints. They are scored once per change, at the end, and reported as they come out. Predictions for a new print are written down before its photos arrive. If a test set has influenced a decision, say so and stop calling it held out.
+Never score a change on data used to fit it or to choose it (Maia, Dec 3). Fitting and selection, including model family, constants, thresholds and hand rules, use Prusa's fitting set only, with cross-validation by filament inside it. The locked test sets are the Prusa holdout, our calibration check print and the translucent black prints (the model test print was retired from the locked sets by Maia, Dec 11 2026: it was already used to fit v1 and v2). They are scored once per change, at the end, and reported as they come out. Predictions for a new print are written down before its photos arrive. If a test set has influenced a decision, say so and stop calling it held out.
 
 ## Transparency input
 

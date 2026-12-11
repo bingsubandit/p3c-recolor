@@ -1,0 +1,17 @@
+{
+  "project/prototypes/samples.json": "efa978f9377ee41bd9daaf05be75ded1e0e892a7751da446cdcdc9b2110b1169",
+  "project/research/joint-fit/results/wedge_lin.json": "383db09c3d1575f9231d4aa13353daffe13202624f4c00862e544c0ef4bb1f4a",
+  "project/test-prints/black-V/post-V1/measured-V1.json": "c387dc4c84b66dbf959222de3084ae8e3e9fe1590952d1c9aea7d69a0285e1d1",
+  "project/test-prints/black-V/post-V1/measured-V2.json": "22a7da98df6912067a84e96defa6fa22e772a309637be4e05d412fc5f2bab84f",
+  "data/measurements/black_v/V1_F_APC_0046.json": "aceca065894480c81b86aad14db52d619650580378ea811a3fbe14ef1a58dc02",
+  "data/measurements/black_v/V1_F_APC_0045.json": "e6880fd688f448578e313440620e8a0fa4b3bb00a4895a44792c4350d9148e39",
+  "data/measurements/black_v/V1_T_APC_0043.json": "814176bd18f4215087297904ef39ba77faadb148c165e9a8b4ce6125e3d4d118",
+  "data/measurements/black_v/V1_T_APC_0044.json": "3f41c2263cbf9fd76296548ff3aab46b9a00bbc796fc565952a995aa4dbd4ae9",
+  "data/measurements/plate_v3_A/D_vigfix/D10_T_A.json": "0dd82171f33a87233656daad237dbb010b7cd46d29b7818ace2b71890bcb5396",
+  "data/measurements/plate_v3_A/D_vigfix/D11_T_A.json": "57f51361285f3bd9e508b8716eb6fc40bdcaea430e192da782c6813e831a0cee",
+  "data/measurements/plate_v3_A/D_vigfix/D12_T_A.json": "8e323269a31b8ec318366b0c06abb5abfe4d6bc896defe273d7f57c3893bc54b",
+  "data/measurements/bleedA_exploratory.json": "e0837f55e706d2ae8b27061d2ae346f87d57ee2d279bec9eb6fb700f9fe60cda",
+  "data/photos/APC_0043.dng": "6df440084f71eb33a95d557de0c20893a731c8f1089ceb9de386c3f3db435540",
+  "data/photos/APC_0046.dng": "a04a77af4e7dfb662cae84c372162146ad5abf51e6921056c5ed4b7a2cf97e7f",
+  "/tmp/claude-0/s/258095967343/scratchpad/v1/v2hold/APC_0039.dng": "e6429fda27f4866662bb242ef8ecf58ee3faee30aedd865fb66ddf0389cba56b"
+}

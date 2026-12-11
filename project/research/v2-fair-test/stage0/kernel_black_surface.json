@@ -1,0 +1,32 @@
+{
+  "n=1.46": {
+    "ri": 0.5711,
+    "hemisphericalFresnelAverage": 0.0859,
+    "fresnelNormal": 0.035,
+    "fresnel20deg": 0.0352,
+    "fresnel45deg": 0.0447,
+    "fresnel60deg": 0.0825,
+    "bareKHalf_albedo0": [9.073e-25, 3.559e-28, 3.87e-20],
+    "bareKHalf_shippedAlbedo": [0.0229, 0.0236, 0.0265],
+    "bareWHalf_shipped": [0.8267, 0.8389, 0.852],
+    "thickKSlab1p2mm_albedo0_AD": 0,
+    "thickKSlab1p2mm_albedo0_MC200k": 0,
+    "thinNonscatteringSlab0p05mm_AD": 0,
+    "note": "values are reflectances (white = 1 in kernel units); 0 means no external surface term"
+  },
+  "n=1.5": {
+    "ri": 0.5963,
+    "hemisphericalFresnelAverage": 0.0918,
+    "fresnelNormal": 0.04,
+    "fresnel20deg": 0.0403,
+    "fresnel45deg": 0.0502,
+    "fresnel60deg": 0.0892,
+    "bareKHalf_albedo0": [8.54e-25, 3.35e-28, 3.643e-20],
+    "bareKHalf_shippedAlbedo": [0.0216, 0.0222, 0.025],
+    "bareWHalf_shipped": [0.8187, 0.8313, 0.8449],
+    "thickKSlab1p2mm_albedo0_AD": 0,
+    "thickKSlab1p2mm_albedo0_MC200k": 0,
+    "thinNonscatteringSlab0p05mm_AD": 0,
+    "note": "values are reflectances (white = 1 in kernel units); 0 means no external surface term"
+  }
+}

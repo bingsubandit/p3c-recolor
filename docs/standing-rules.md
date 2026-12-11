@@ -56,8 +56,8 @@ Run `python3 tools/check_3mf.py FILE` on every 3MF before giving it to Maia (app
 Never score a change on data used to fit it or to choose it (model family, constants, thresholds, hand rules). Why: the pre-calibration prior was reported on sets that had influenced its design, so the 6.8 holdout figure was optimistic; the shipped benchmark gave 8.6, worse than Prusa's 7.8.
 
 - Fit and select on Prusa's fitting set only, with cross-validation by filament inside it.
-- Locked test sets: the Prusa holdout, our calibration check print, the model test print, the translucent black prints. Score once per change, at the end, report as it comes out.
-- If a test set influenced a decision, say so and stop calling it held out. The holdout, check print and model test print are NOT clean for the muPrior rule; the TK prints are not held out for the black-patch question.
+- Locked test sets: the Prusa holdout, our calibration check print, the translucent black prints. Score once per change, at the end, report as it comes out. The model test print (IMG_2751) was retired from the locked sets by Maia, Dec 11 2026, because it was already used to fit v1 and v2 (`project/research/v2-takeover-results.md` discloses this); it is now fitting data for the fair test (`project/research/v2-fair-test-plan.md`).
+- If a test set influenced a decision, say so and stop calling it held out. The holdout and check print are NOT clean for the muPrior rule; the TK prints are not held out for the black-patch question.
 - New prints are fresh test sets: pre-register predictions before photos arrive (plate v3 predictions are in `project/calibration/`).
 - Brief every research or implementation agent with this rule.
 - Fit black's optics excluding nubs at <= 10% black (dose-floor region); model the floor separately as a minimum effective dose.

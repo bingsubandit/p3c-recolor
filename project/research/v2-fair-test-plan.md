@@ -178,7 +178,7 @@ Each piece is at most 130 mm, with its own W and K references (`docs/bambu-studi
 
 ## 9. Open questions for Maia
 
-1. The model test print (IMG_2751) is the main fit data for v1 and v2. Retire it from the locked list (it cannot be held out for any current model), or keep it locked and fit without it? Without it, the mirror's rback is undetermined and only 3 folds remain.
+1. ANSWERED (Maia, Dec 11 2026): retired from the locked list; it is fitting data for the fair test. (Original question: the model test print (IMG_2751) is the main fit data for v1 and v2. Retire it from the locked list (it cannot be held out for any current model), or keep it locked and fit without it? Without it, the mirror's rback is undetermined and only 3 folds remain.)
 2. A known-reflectance card (a grey card with white and 18 % grey, or a colour chart) for the next photos? It is the only way to settle the absolute white level and the JPEG tone curve.
 3. Plate A' set N (never read): keep it unread as an extra confirmation set for the frozen winner (same print, other light), or include it as an optional fold?
 4. The standing rule "fit black's optics excluding nubs at <= 10 % black". The variants keep them, with d modelling the floor. Should stage 4 add an exclusion arm?
@@ -192,3 +192,7 @@ Each piece is at most 130 mm, with its own W and K references (`docs/bambu-studi
 - Whether the P3 correction of stored medians matches a pixel-level re-decode (the photos are not in the repo).
 - The V2 paper (DNG not in git).
 - The literature PLA index was not re-verified here. The methods audit gives 1.46 to 1.5.
+
+## 11. Stage 0 result note (2026-12-11, added after the plan was frozen; the text above is unchanged)
+
+Stage 0 was run: `project/research/v2-fair-test/stage0/README.md`. Findings that bear on the plan: the kernel has no external surface term (section 10, first item answered: R_K = 0 at albedo 0, so T-b needs an explicit additive Fresnel term on every window); the T-b survival test, by the rule as coded, is falsified in 2 of 7 photos (both phone JPEG sets; the RAW photos pass at normal view); the P3 correction of the stored medians moves P1r3 by 3.41 dE00 median in the scored footing (the others by at most 2.82); paper cells were read for V1 F, V1 T and V2 T (the V2 DNG exists only as a scratch copy); the fold list has 7 photos, not 8. Question 1 of section 9 is answered by Maia (Dec 11 2026): retired from the locked list.

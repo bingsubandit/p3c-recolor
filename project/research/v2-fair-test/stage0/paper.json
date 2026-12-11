@@ -1,0 +1,747 @@
+{
+  "plateAprimeD_pieceA": [
+    {
+      "frame": "D10_T_A",
+      "nPaperCells": 8,
+      "paperRangeLum": [0.2191, 0.2434],
+      "wPinTopOverPaper": [
+        {
+          "id": "T:pinTop:0",
+          "ratioRGB": [0.9335, 0.9558, 0.9323],
+          "ratioLum": 0.9493
+        },
+        {
+          "id": "T:pinTop:2",
+          "ratioRGB": [0.9385, 0.9203, 0.8853],
+          "ratioLum": 0.9218
+        },
+        {
+          "id": "T:pinTop:4",
+          "ratioRGB": [0.9455, 0.9557, 0.9286],
+          "ratioLum": 0.9516
+        }
+      ]
+    },
+    {
+      "frame": "D11_T_A",
+      "nPaperCells": 8,
+      "paperRangeLum": [0.2432, 0.2778],
+      "wPinTopOverPaper": [
+        {
+          "id": "T:pinTop:0",
+          "ratioRGB": [0.9086, 0.9478, 0.9454],
+          "ratioLum": 0.939
+        },
+        {
+          "id": "T:pinTop:2",
+          "ratioRGB": [0.9406, 0.9266, 0.9031],
+          "ratioLum": 0.928
+        },
+        {
+          "id": "T:pinTop:4",
+          "ratioRGB": [0.9869, 0.9989, 0.9253],
+          "ratioLum": 0.9912
+        }
+      ]
+    },
+    {
+      "frame": "D12_T_A",
+      "nPaperCells": 8,
+      "paperRangeLum": [0.2421, 0.2683],
+      "wPinTopOverPaper": [
+        {
+          "id": "T:pinTop:0",
+          "ratioRGB": [0.9552, 0.9746, 0.9527],
+          "ratioLum": 0.9689
+        },
+        {
+          "id": "T:pinTop:2",
+          "ratioRGB": [0.9074, 0.9169, 0.9063],
+          "ratioLum": 0.9141
+        },
+        {
+          "id": "T:pinTop:4",
+          "ratioRGB": [0.926, 0.9373, 0.9093],
+          "ratioLum": 0.9329
+        }
+      ]
+    }
+  ],
+  "couponA_WBlock": [
+    {
+      "face": "1top",
+      "label": "APC_0001 RAW overhead",
+      "ratioRGB": [0.979, 0.9721, 0.8778],
+      "ratioLum": 0.967
+    },
+    {
+      "face": "2top",
+      "label": "APC_0002 RAW overhead",
+      "ratioRGB": [0.9931, 0.9867, 0.8952],
+      "ratioLum": 0.9818
+    },
+    {
+      "face": "4front",
+      "label": "APC_0004 RAW wall",
+      "ratioRGB": [0.8746, 0.866, 0.7952],
+      "ratioLum": 0.8631
+    },
+    {
+      "face": "5front",
+      "label": "APC_0005 RAW oblique",
+      "ratioRGB": [0.7541, 0.7449, 0.6801],
+      "ratioLum": 0.7425
+    },
+    {
+      "face": "5top",
+      "label": "APC_0005 RAW oblique",
+      "ratioRGB": [1.4582, 1.4516, 1.3413],
+      "ratioLum": 1.4454
+    },
+    {
+      "face": "6front",
+      "label": "APC_0006 RAW oblique",
+      "ratioRGB": [0.8563, 0.8321, 0.7648],
+      "ratioLum": 0.8327
+    },
+    {
+      "face": "6top",
+      "label": "APC_0006 RAW oblique",
+      "ratioRGB": [1.3239, 1.317, 1.1942],
+      "ratioLum": 1.3098
+    },
+    {
+      "face": "7front",
+      "label": "IMG_2800 JPG oblique",
+      "ratioRGB": [0.3608, 0.3428, 0.2572],
+      "ratioLum": 0.3408
+    },
+    {
+      "face": "7top",
+      "label": "IMG_2800 JPG oblique",
+      "ratioRGB": [1.1944, 1.183, 1.0409],
+      "ratioLum": 1.1758
+    },
+    {
+      "face": "8front",
+      "label": "IMG_2801 JPG oblique",
+      "ratioRGB": [0.5322, 0.4856, 0.3706],
+      "ratioLum": 0.4879
+    },
+    {
+      "face": "8top",
+      "label": "IMG_2801 JPG oblique",
+      "ratioRGB": [1.1842, 1.1707, 1.0407],
+      "ratioLum": 1.1648
+    }
+  ],
+  "wedgeP1_bareW_over_paper_JPEG_p30": [
+    {
+      "row": "Black",
+      "ratioRGB": [1.04, 1.0566, 0.9706],
+      "ratioLum": 1.0471
+    },
+    {
+      "row": "Magenta",
+      "ratioRGB": [0.9845, 0.9927, 0.9277],
+      "ratioLum": 0.9864
+    },
+    {
+      "row": "White",
+      "ratioRGB": [0.8848, 0.8944, 0.8463],
+      "ratioLum": 0.8891
+    },
+    {
+      "row": "Cyan",
+      "ratioRGB": [0.7707, 0.7937, 0.7925],
+      "ratioLum": 0.7886
+    },
+    {
+      "row": "Yellow",
+      "ratioRGB": [0.914, 0.9217, 0.8723],
+      "ratioLum": 0.9167
+    }
+  ],
+  "wedgeP1_paperCells": [
+    [0.7605, 0.7529, 0.7157],
+    [0.7011, 0.6939, 0.6584],
+    [0.7454, 0.7379, 0.7011],
+    [0.7231, 0.7157, 0.6795],
+    [0.624, 0.6038, 0.5457]
+  ],
+  "dngPaperCells": {
+    "V1_T_APC_0043": {
+      "size": [1512, 2016],
+      "above": {
+        "cells": [
+          {
+            "cell": 0,
+            "xMid": 240,
+            "quad": [[160, 160], [320, 160], [320, 480], [160, 480]],
+            "lin": [0.3461, 0.3625, 0.3967],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0142,
+            "usable": true
+          },
+          {
+            "cell": 1,
+            "xMid": 400,
+            "quad": [[320, 160], [480, 160], [480, 480], [320, 480]],
+            "lin": [0.3459, 0.3605, 0.3984],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0131,
+            "usable": true
+          },
+          {
+            "cell": 2,
+            "xMid": 560,
+            "quad": [[480, 160], [640, 160], [640, 480], [480, 480]],
+            "lin": [0.347, 0.3624, 0.4006],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0138,
+            "usable": true
+          },
+          {
+            "cell": 3,
+            "xMid": 720,
+            "quad": [[640, 160], [800, 160], [800, 480], [640, 480]],
+            "lin": [0.3476, 0.3639, 0.4002],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0158,
+            "usable": true
+          },
+          {
+            "cell": 4,
+            "xMid": 880,
+            "quad": [[800, 160], [960, 160], [960, 480], [800, 480]],
+            "lin": [0.3494, 0.3664, 0.4009],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0141,
+            "usable": true
+          },
+          {
+            "cell": 5,
+            "xMid": 1040,
+            "quad": [[960, 160], [1120, 160], [1120, 480], [960, 480]],
+            "lin": [0.3532, 0.3665, 0.4005],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0143,
+            "usable": true
+          },
+          {
+            "cell": 6,
+            "xMid": 1200,
+            "quad": [[1120, 160], [1280, 160], [1280, 480], [1120, 480]],
+            "lin": [0.3579, 0.3714, 0.4089],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0146,
+            "usable": true
+          },
+          {
+            "cell": 7,
+            "xMid": 1360,
+            "quad": [[1280, 160], [1440, 160], [1440, 480], [1280, 480]],
+            "lin": [0.3603, 0.3733, 0.4077],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0172,
+            "usable": true
+          }
+        ],
+        "nUsable": 8,
+        "lumRange": [0.3601, 0.373],
+        "lumMaxOverMin": 1.0358
+      },
+      "below": {
+        "cells": [
+          {
+            "cell": 0,
+            "xMid": 240,
+            "quad": [[160, 1160], [320, 1160], [320, 1480], [160, 1480]],
+            "lin": [0.2984, 0.3118, 0.3417],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0151,
+            "usable": true
+          },
+          {
+            "cell": 1,
+            "xMid": 400,
+            "quad": [[320, 1160], [480, 1160], [480, 1480], [320, 1480]],
+            "lin": [0.289, 0.3024, 0.3287],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0166,
+            "usable": true
+          },
+          {
+            "cell": 2,
+            "xMid": 560,
+            "quad": [[480, 1160], [640, 1160], [640, 1480], [480, 1480]],
+            "lin": [0.2862, 0.2975, 0.3209],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.017,
+            "usable": true
+          },
+          {
+            "cell": 3,
+            "xMid": 720,
+            "quad": [[640, 1160], [800, 1160], [800, 1480], [640, 1480]],
+            "lin": [0.2858, 0.2953, 0.3144],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0221,
+            "usable": true
+          },
+          {
+            "cell": 4,
+            "xMid": 880,
+            "quad": [[800, 1160], [960, 1160], [960, 1480], [800, 1480]],
+            "lin": [0.2895, 0.2958, 0.312],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0228,
+            "usable": true
+          },
+          {
+            "cell": 5,
+            "xMid": 1040,
+            "quad": [[960, 1160], [1120, 1160], [1120, 1480], [960, 1480]],
+            "lin": [0.2934, 0.2959, 0.3106],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0172,
+            "usable": true
+          },
+          {
+            "cell": 6,
+            "xMid": 1200,
+            "quad": [[1120, 1160], [1280, 1160], [1280, 1480], [1120, 1480]],
+            "lin": [0.3015, 0.3022, 0.317],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0145,
+            "usable": true
+          },
+          {
+            "cell": 7,
+            "xMid": 1360,
+            "quad": [[1280, 1160], [1440, 1160], [1440, 1480], [1280, 1480]],
+            "lin": [0.3154, 0.3144, 0.3311],
+            "n": 51200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0145,
+            "usable": true
+          }
+        ],
+        "nUsable": 8,
+        "lumRange": [0.2947, 0.3158],
+        "lumMaxOverMin": 1.0718
+      },
+      "wBareHalfOverPaper": [
+        {
+          "window": "T:bareW:0",
+          "strip": "above",
+          "ratioRGB": [0.8098, 0.8003, 0.7367],
+          "ratioLum": 0.7973
+        },
+        {
+          "window": "T:bareW:0",
+          "strip": "below",
+          "ratioRGB": [0.9251, 0.9503, 0.9071],
+          "ratioLum": 0.9417
+        },
+        {
+          "window": "T:bareW:1",
+          "strip": "above",
+          "ratioRGB": [0.7782, 0.7913, 0.7299],
+          "ratioLum": 0.7838
+        },
+        {
+          "window": "T:bareW:1",
+          "strip": "below",
+          "ratioRGB": [0.9368, 0.9801, 0.9411],
+          "ratioLum": 0.9681
+        },
+        {
+          "window": "T:bareW:2",
+          "strip": "above",
+          "ratioRGB": [0.8199, 0.8253, 0.737],
+          "ratioLum": 0.8172
+        },
+        {
+          "window": "T:bareW:2",
+          "strip": "below",
+          "ratioRGB": [0.9972, 1.0171, 0.9381],
+          "ratioLum": 1.0069
+        },
+        {
+          "window": "T:bareW:3",
+          "strip": "above",
+          "ratioRGB": [0.8066, 0.8236, 0.7706],
+          "ratioLum": 0.8159
+        },
+        {
+          "window": "T:bareW:3",
+          "strip": "below",
+          "ratioRGB": [0.9655, 0.9818, 0.934],
+          "ratioLum": 0.9747
+        }
+      ]
+    },
+    "V1_F_APC_0046": {
+      "size": [1512, 2016],
+      "frontOfPiece": {
+        "cells": [
+          {
+            "cell": 0,
+            "xMid": 217.5,
+            "quad": [[140, 1180], [295, 1180], [295, 1420], [140, 1420]],
+            "lin": [0.3726, 0.3426, 0.307],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0152,
+            "usable": true
+          },
+          {
+            "cell": 1,
+            "xMid": 372.5,
+            "quad": [[295, 1180], [450, 1180], [450, 1420], [295, 1420]],
+            "lin": [0.3644, 0.336, 0.2968],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0148,
+            "usable": true
+          },
+          {
+            "cell": 2,
+            "xMid": 527.5,
+            "quad": [[450, 1180], [605, 1180], [605, 1420], [450, 1420]],
+            "lin": [0.3612, 0.3318, 0.2912],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0135,
+            "usable": true
+          },
+          {
+            "cell": 3,
+            "xMid": 682.5,
+            "quad": [[605, 1180], [760, 1180], [760, 1420], [605, 1420]],
+            "lin": [0.3603, 0.3322, 0.2902],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0117,
+            "usable": true
+          },
+          {
+            "cell": 4,
+            "xMid": 837.5,
+            "quad": [[760, 1180], [915, 1180], [915, 1420], [760, 1420]],
+            "lin": [0.3617, 0.3339, 0.2923],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0115,
+            "usable": true
+          },
+          {
+            "cell": 5,
+            "xMid": 992.5,
+            "quad": [[915, 1180], [1070, 1180], [1070, 1420], [915, 1420]],
+            "lin": [0.3641, 0.3348, 0.2959],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0127,
+            "usable": true
+          },
+          {
+            "cell": 6,
+            "xMid": 1147.5,
+            "quad": [[1070, 1180], [1225, 1180], [1225, 1420], [1070, 1420]],
+            "lin": [0.3657, 0.3366, 0.3013],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0153,
+            "usable": true
+          },
+          {
+            "cell": 7,
+            "xMid": 1302.5,
+            "quad": [[1225, 1180], [1380, 1180], [1380, 1420], [1225, 1420]],
+            "lin": [0.3761, 0.3455, 0.3108],
+            "n": 37200,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0159,
+            "usable": true
+          }
+        ],
+        "nUsable": 8,
+        "lumRange": [0.3351, 0.3495],
+        "lumMaxOverMin": 1.0429
+      },
+      "wBareHalfOverPaper": []
+    },
+    "V2_T_APC_0039": {
+      "size": [2016, 1512],
+      "above": {
+        "cells": [
+          {
+            "cell": 0,
+            "xMid": 510,
+            "quad": [[440, 120], [580, 120], [580, 440], [440, 440]],
+            "lin": [0.3652, 0.3893, 0.4437],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0132,
+            "usable": true
+          },
+          {
+            "cell": 1,
+            "xMid": 650,
+            "quad": [[580, 120], [720, 120], [720, 440], [580, 440]],
+            "lin": [0.3574, 0.3846, 0.4394],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.015,
+            "usable": true
+          },
+          {
+            "cell": 2,
+            "xMid": 790,
+            "quad": [[720, 120], [860, 120], [860, 440], [720, 440]],
+            "lin": [0.3495, 0.3787, 0.4337],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0146,
+            "usable": true
+          },
+          {
+            "cell": 3,
+            "xMid": 930,
+            "quad": [[860, 120], [1000, 120], [1000, 440], [860, 440]],
+            "lin": [0.3415, 0.3701, 0.4275],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.013,
+            "usable": true
+          },
+          {
+            "cell": 4,
+            "xMid": 1070,
+            "quad": [[1000, 120], [1140, 120], [1140, 440], [1000, 440]],
+            "lin": [0.3389, 0.3668, 0.4266],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0133,
+            "usable": true
+          },
+          {
+            "cell": 5,
+            "xMid": 1210,
+            "quad": [[1140, 120], [1280, 120], [1280, 440], [1140, 440]],
+            "lin": [0.3382, 0.3692, 0.4326],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.016,
+            "usable": true
+          },
+          {
+            "cell": 6,
+            "xMid": 1350,
+            "quad": [[1280, 120], [1420, 120], [1420, 440], [1280, 440]],
+            "lin": [0.3442, 0.376, 0.4438],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.018,
+            "usable": true
+          },
+          {
+            "cell": 7,
+            "xMid": 1490,
+            "quad": [[1420, 120], [1560, 120], [1560, 440], [1420, 440]],
+            "lin": [0.35, 0.3799, 0.4524],
+            "n": 44800,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0164,
+            "usable": true
+          }
+        ],
+        "nUsable": 8,
+        "lumRange": [0.3652, 0.3881],
+        "lumMaxOverMin": 1.0628
+      },
+      "below": {
+        "cells": [
+          {
+            "cell": 0,
+            "xMid": 510,
+            "quad": [[440, 1085], [580, 1085], [580, 1160], [440, 1160]],
+            "lin": [0.3449, 0.364, 0.4064],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.017,
+            "usable": true
+          },
+          {
+            "cell": 1,
+            "xMid": 650,
+            "quad": [[580, 1085], [720, 1085], [720, 1160], [580, 1160]],
+            "lin": [0.3338, 0.355, 0.3954],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0165,
+            "usable": true
+          },
+          {
+            "cell": 2,
+            "xMid": 790,
+            "quad": [[720, 1085], [860, 1085], [860, 1160], [720, 1160]],
+            "lin": [0.324, 0.3473, 0.3894],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0124,
+            "usable": true
+          },
+          {
+            "cell": 3,
+            "xMid": 930,
+            "quad": [[860, 1085], [1000, 1085], [1000, 1160], [860, 1160]],
+            "lin": [0.3124, 0.3353, 0.3787],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0119,
+            "usable": true
+          },
+          {
+            "cell": 4,
+            "xMid": 1070,
+            "quad": [[1000, 1085], [1140, 1085], [1140, 1160], [1000, 1160]],
+            "lin": [0.3045, 0.3273, 0.3721],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0114,
+            "usable": true
+          },
+          {
+            "cell": 5,
+            "xMid": 1210,
+            "quad": [[1140, 1085], [1280, 1085], [1280, 1160], [1140, 1160]],
+            "lin": [0.3018, 0.3244, 0.3721],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0122,
+            "usable": true
+          },
+          {
+            "cell": 6,
+            "xMid": 1350,
+            "quad": [[1280, 1085], [1420, 1085], [1420, 1160], [1280, 1160]],
+            "lin": [0.3001, 0.3237, 0.3724],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0122,
+            "usable": true
+          },
+          {
+            "cell": 7,
+            "xMid": 1490,
+            "quad": [[1420, 1085], [1560, 1085], [1560, 1160], [1420, 1160]],
+            "lin": [0.2962, 0.3216, 0.3774],
+            "n": 10500,
+            "clipFrac": 0,
+            "crushFrac": 0,
+            "spread": 0.0193,
+            "usable": true
+          }
+        ],
+        "nUsable": 8,
+        "lumRange": [0.3202, 0.363],
+        "lumMaxOverMin": 1.1336
+      },
+      "wBareHalfOverPaper": [
+        {
+          "window": "T:bareW:4",
+          "strip": "above",
+          "ratioRGB": [0.8304, 0.8417, 0.7743],
+          "ratioLum": 0.8337
+        },
+        {
+          "window": "T:bareW:4",
+          "strip": "below",
+          "ratioRGB": [0.9524, 0.9777, 0.9227],
+          "ratioLum": 0.9681
+        },
+        {
+          "window": "T:bareW:5",
+          "strip": "above",
+          "ratioRGB": [0.8252, 0.8477, 0.7777],
+          "ratioLum": 0.8374
+        },
+        {
+          "window": "T:bareW:5",
+          "strip": "below",
+          "ratioRGB": [0.9184, 0.95, 0.8916],
+          "ratioLum": 0.9389
+        },
+        {
+          "window": "T:bareW:6",
+          "strip": "above",
+          "ratioRGB": [0.8558, 0.8705, 0.795],
+          "ratioLum": 0.8614
+        },
+        {
+          "window": "T:bareW:6",
+          "strip": "below",
+          "ratioRGB": [0.9232, 0.9493, 0.8854],
+          "ratioLum": 0.9389
+        }
+      ]
+    }
+  }
+}

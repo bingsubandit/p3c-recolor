@@ -1,0 +1,2772 @@
+{
+  "generated": "Stage 0, v2-fair-test-plan.md",
+  "sources": {
+    "project/prototypes/samples.json": "efa978f9377ee41bd9daaf05be75ded1e0e892a7751da446cdcdc9b2110b1169",
+    "project/research/joint-fit/results/wedge_lin.json": "383db09c3d1575f9231d4aa13353daffe13202624f4c00862e544c0ef4bb1f4a",
+    "project/test-prints/black-V/post-V1/measured-V1.json": "c387dc4c84b66dbf959222de3084ae8e3e9fe1590952d1c9aea7d69a0285e1d1",
+    "project/test-prints/black-V/post-V1/measured-V2.json": "22a7da98df6912067a84e96defa6fa22e772a309637be4e05d412fc5f2bab84f"
+  },
+  "folds": {
+    "P1r1": {
+      "scored": 11,
+      "refs": 2,
+      "photos": ["IMG_2751"],
+      "windowsSha256": "2a1c0b3f766b99d55b08596dc4e8845eb90cb60a2a0996ec43f00cbaa54a3652",
+      "windows": [
+        {
+          "id": "P1:r1_1",
+          "role": "sample",
+          "recipe": "C",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0242, 0.1329, 0.2705],
+          "p3_lin": [0, 0.1374, 0.2862]
+        },
+        {
+          "id": "P1:r1_2",
+          "role": "sample",
+          "recipe": "M",
+          "photo": "IMG_2751",
+          "stored_lin": [0.2705, 0.0284, 0.0782],
+          "p3_lin": [0.3249, 0.0182, 0.0783]
+        },
+        {
+          "id": "P1:r1_3",
+          "role": "sample",
+          "recipe": "Y",
+          "photo": "IMG_2751",
+          "stored_lin": [0.402, 0.2747, 0.0232],
+          "p3_lin": [0.4306, 0.2693, 0]
+        },
+        {
+          "id": "P1:r1_4",
+          "role": "K",
+          "recipe": "K wall (K reference)",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0103, 0.0097, 0.0091],
+          "p3_lin": [0.0105, 0.0097, 0.0091]
+        },
+        {
+          "id": "P1:r1_5",
+          "role": "W",
+          "recipe": "W nub (W reference)",
+          "photo": "IMG_2751",
+          "stored_lin": [0.3968, 0.3712, 0.305],
+          "p3_lin": [0.4025, 0.3702, 0.298]
+        },
+        {
+          "id": "P1:r1_6",
+          "role": "sample",
+          "recipe": "C over white core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0612, 0.2307, 0.3231],
+          "p3_lin": [0.0231, 0.2379, 0.3356]
+        },
+        {
+          "id": "P1:r1_7",
+          "role": "sample",
+          "recipe": "C over black core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0273, 0.0578, 0.0823],
+          "p3_lin": [0.0205, 0.0591, 0.0853]
+        },
+        {
+          "id": "P1:r1_8",
+          "role": "sample",
+          "recipe": "M over white core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.3278, 0.0482, 0.1356],
+          "p3_lin": [0.3907, 0.0364, 0.1387]
+        },
+        {
+          "id": "P1:r1_9",
+          "role": "sample",
+          "recipe": "M over black core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0802, 0.0296, 0.0595],
+          "p3_lin": [0.0916, 0.0274, 0.0615]
+        },
+        {
+          "id": "P1:r1_10",
+          "role": "sample",
+          "recipe": "Y over white core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.4179, 0.3419, 0.0273],
+          "p3_lin": [0.435, 0.3387, 0]
+        },
+        {
+          "id": "P1:r1_11",
+          "role": "sample",
+          "recipe": "Y over black core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0876, 0.0953, 0.0176],
+          "p3_lin": [0.0858, 0.0956, 0.0102]
+        },
+        {
+          "id": "P1:r1_12",
+          "role": "sample",
+          "recipe": "W over black core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.2307, 0.2423, 0.2423],
+          "p3_lin": [0.2281, 0.2428, 0.2425]
+        },
+        {
+          "id": "P1:r1_13",
+          "role": "sample",
+          "recipe": "Y 2 walls over black core",
+          "photo": "IMG_2751",
+          "stored_lin": [0.227, 0.2159, 0.0168],
+          "p3_lin": [0.2295, 0.2154, 0]
+        }
+      ]
+    },
+    "P1r2": {
+      "scored": 12,
+      "refs": 1,
+      "photos": ["IMG_2751"],
+      "windowsSha256": "207debc070e976c282f0b2b6fe0a64c489aa979a7ccaa128a1cab9f681a4facd",
+      "windows": [
+        {
+          "id": "P1:r2_1",
+          "role": "sample",
+          "recipe": "Y+K 2%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0452, 0.0437, 0.013],
+          "p3_lin": [0.0455, 0.0437, 0.0099]
+        },
+        {
+          "id": "P1:r2_2",
+          "role": "sample",
+          "recipe": "Y+K 5%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0561, 0.0497, 0.0137],
+          "p3_lin": [0.0576, 0.0494, 0.01]
+        },
+        {
+          "id": "P1:r2_3",
+          "role": "sample",
+          "recipe": "Y+K 10%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0395, 0.0369, 0.013],
+          "p3_lin": [0.0401, 0.0368, 0.0106]
+        },
+        {
+          "id": "P1:r2_4",
+          "role": "sample",
+          "recipe": "Y+K 20%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0176, 0.0185, 0.0103],
+          "p3_lin": [0.0174, 0.0185, 0.0095]
+        },
+        {
+          "id": "P1:r2_5",
+          "role": "sample",
+          "recipe": "Y+K 33%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0116, 0.013, 0.011],
+          "p3_lin": [0.0113, 0.013, 0.0108]
+        },
+        {
+          "id": "P1:r2_6",
+          "role": "sample",
+          "recipe": "Y+K 50%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0113, 0.0113, 0.011],
+          "p3_lin": [0.0113, 0.0113, 0.0109]
+        },
+        {
+          "id": "P1:r2_7",
+          "role": "sample",
+          "recipe": "K+W 5%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.15, 0.159, 0.1746],
+          "p3_lin": [0.1479, 0.1593, 0.1764]
+        },
+        {
+          "id": "P1:r2_8",
+          "role": "sample",
+          "recipe": "K+W 10%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.1329, 0.1441, 0.1529],
+          "p3_lin": [0.1303, 0.1446, 0.154]
+        },
+        {
+          "id": "P1:r2_9",
+          "role": "sample",
+          "recipe": "K+W 20%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0704, 0.0742, 0.0823],
+          "p3_lin": [0.0695, 0.0744, 0.0832]
+        },
+        {
+          "id": "P1:r2_10",
+          "role": "sample",
+          "recipe": "K+W 33%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0482, 0.0529, 0.0578],
+          "p3_lin": [0.0471, 0.0531, 0.0584]
+        },
+        {
+          "id": "P1:r2_11",
+          "role": "sample",
+          "recipe": "K+W 50%K",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0319, 0.0331, 0.0382],
+          "p3_lin": [0.0316, 0.0332, 0.0387]
+        },
+        {
+          "id": "P1:r2_12",
+          "role": "sample",
+          "recipe": "C+M+Y equal",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0931, 0.0723, 0.0307],
+          "p3_lin": [0.0977, 0.0714, 0.0262]
+        },
+        {
+          "id": "P1:r2_13",
+          "role": "W",
+          "recipe": "W nub (W reference)",
+          "photo": "IMG_2751",
+          "stored_lin": [0.4621, 0.4508, 0.3515],
+          "p3_lin": [0.4646, 0.4503, 0.3416]
+        }
+      ]
+    },
+    "P1r3": {
+      "scored": 12,
+      "refs": 1,
+      "photos": ["IMG_2751"],
+      "windowsSha256": "05e41b47ecff22ee0845ecf5d04b48fb844961a8b9a6d2391da8d5cd031c5a0e",
+      "windows": [
+        {
+          "id": "P1:r3_1",
+          "role": "sample",
+          "recipe": "C+Y 25/75",
+          "photo": "IMG_2751",
+          "stored_lin": [0.1221, 0.227, 0.0168],
+          "p3_lin": [0.0986, 0.2314, 0]
+        },
+        {
+          "id": "P1:r3_2",
+          "role": "sample",
+          "recipe": "C+Y 50/50",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0802, 0.2086, 0.0203],
+          "p3_lin": [0.0513, 0.214, 0.0043]
+        },
+        {
+          "id": "P1:r3_3",
+          "role": "sample",
+          "recipe": "C+Y 75/25",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0513, 0.1845, 0.0343],
+          "p3_lin": [0.0213, 0.1901, 0.0222]
+        },
+        {
+          "id": "P1:r3_4",
+          "role": "sample",
+          "recipe": "C+M 25/75",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0931, 0.0356, 0.1022],
+          "p3_lin": [0.106, 0.0332, 0.1077]
+        },
+        {
+          "id": "P1:r3_5",
+          "role": "sample",
+          "recipe": "C+M 50/50",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0595, 0.0437, 0.1329],
+          "p3_lin": [0.0631, 0.0431, 0.1413]
+        },
+        {
+          "id": "P1:r3_6",
+          "role": "sample",
+          "recipe": "C+M 75/25",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0369, 0.0545, 0.1651],
+          "p3_lin": [0.0329, 0.0552, 0.1764]
+        },
+        {
+          "id": "P1:r3_7",
+          "role": "sample",
+          "recipe": "M+Y 25/75",
+          "photo": "IMG_2751",
+          "stored_lin": [0.3588, 0.0931, 0.0185],
+          "p3_lin": [0.4186, 0.0819, 0.006]
+        },
+        {
+          "id": "P1:r3_8",
+          "role": "sample",
+          "recipe": "M+Y 50/50",
+          "photo": "IMG_2751",
+          "stored_lin": [0.3185, 0.0529, 0.0185],
+          "p3_lin": [0.3783, 0.0417, 0.0099]
+        },
+        {
+          "id": "P1:r3_9",
+          "role": "sample",
+          "recipe": "M+Y 75/25",
+          "photo": "IMG_2751",
+          "stored_lin": [0.2874, 0.0395, 0.0262],
+          "p3_lin": [0.3432, 0.0291, 0.0201]
+        },
+        {
+          "id": "P1:r3_10",
+          "role": "sample",
+          "recipe": "C+W 50/50",
+          "photo": "IMG_2751",
+          "stored_lin": [0.0953, 0.2232, 0.3005],
+          "p3_lin": [0.0665, 0.2286, 0.3107]
+        },
+        {
+          "id": "P1:r3_11",
+          "role": "sample",
+          "recipe": "M+W 50/50",
+          "photo": "IMG_2751",
+          "stored_lin": [0.305, 0.0844, 0.1605],
+          "p3_lin": [0.3546, 0.0751, 0.1636]
+        },
+        {
+          "id": "P1:r3_12",
+          "role": "sample",
+          "recipe": "Y+W 50/50",
+          "photo": "IMG_2751",
+          "stored_lin": [0.4233, 0.3185, 0.0356],
+          "p3_lin": [0.4468, 0.3141, 0.0057]
+        },
+        {
+          "id": "P1:r3_13",
+          "role": "W",
+          "recipe": "W nub (W reference)",
+          "photo": "IMG_2751",
+          "stored_lin": [0.4342, 0.4072, 0.2961],
+          "p3_lin": [0.4402, 0.4061, 0.2847]
+        }
+      ]
+    },
+    "WDG": {
+      "scored": 180,
+      "refs": 30,
+      "photos": ["IMG_2785", "IMG_2786", "IMG_2787"],
+      "windowsSha256": "2f309c9728e20a858d6776bf28b24f94a044c87b5e35742727ea05f52e6f9935",
+      "windows": [
+        {
+          "id": "WDG:p1:Cyan:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0234, 0.0234, 0.0234],
+          "p3_lin": [0.0234, 0.0234, 0.0234]
+        },
+        {
+          "id": "WDG:p1:Cyan:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.5432, 0.5537, 0.5246],
+          "p3_lin": [0.5409, 0.5541, 0.522]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.2:K",
+          "role": "sample",
+          "recipe": "Cyan 0.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0355, 0.0421, 0.0448],
+          "p3_lin": [0.034, 0.0423, 0.0452]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.2:W",
+          "role": "sample",
+          "recipe": "Cyan 0.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2099, 0.4106, 0.4805],
+          "p3_lin": [0.1648, 0.419, 0.4914]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.4:K",
+          "role": "sample",
+          "recipe": "Cyan 0.4 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0523, 0.077, 0.0971],
+          "p3_lin": [0.0468, 0.0781, 0.0995]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.4:W",
+          "role": "sample",
+          "recipe": "Cyan 0.4 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.1115, 0.3553, 0.5134],
+          "p3_lin": [0.0567, 0.3656, 0.5338]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.6:K",
+          "role": "sample",
+          "recipe": "Cyan 0.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0445, 0.0849, 0.1214],
+          "p3_lin": [0.0354, 0.0866, 0.1258]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.6:W",
+          "role": "sample",
+          "recipe": "Cyan 0.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0392, 0.2286, 0.3998],
+          "p3_lin": [0, 0.2366, 0.4204]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.8:K",
+          "role": "sample",
+          "recipe": "Cyan 0.8 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0729, 0.1399, 0.2066],
+          "p3_lin": [0.0578, 0.1427, 0.2145]
+        },
+        {
+          "id": "WDG:p1:Cyan:0.8:W",
+          "role": "sample",
+          "recipe": "Cyan 0.8 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0701, 0.3042, 0.5261],
+          "p3_lin": [0.0174, 0.3141, 0.5525]
+        },
+        {
+          "id": "WDG:p1:Cyan:1.2:K",
+          "role": "sample",
+          "recipe": "Cyan 1.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0633, 0.1622, 0.2647],
+          "p3_lin": [0.0411, 0.1663, 0.2767]
+        },
+        {
+          "id": "WDG:p1:Cyan:1.2:W",
+          "role": "sample",
+          "recipe": "Cyan 1.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0266, 0.1716, 0.3738],
+          "p3_lin": [0, 0.1777, 0.3965]
+        },
+        {
+          "id": "WDG:p1:Cyan:1.6:K",
+          "role": "sample",
+          "recipe": "Cyan 1.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.04, 0.1287, 0.2573],
+          "p3_lin": [0.02, 0.1325, 0.2717]
+        },
+        {
+          "id": "WDG:p1:Cyan:1.6:W",
+          "role": "sample",
+          "recipe": "Cyan 1.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.026, 0.1481, 0.3372],
+          "p3_lin": [0, 0.1533, 0.3582]
+        },
+        {
+          "id": "WDG:p1:Magenta:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.033, 0.033, 0.0318],
+          "p3_lin": [0.033, 0.033, 0.0317]
+        },
+        {
+          "id": "WDG:p1:Magenta:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.7485, 0.7472, 0.6638],
+          "p3_lin": [0.7488, 0.7472, 0.6555]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.2:K",
+          "role": "sample",
+          "recipe": "Magenta 0.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0597, 0.0482, 0.0621],
+          "p3_lin": [0.0623, 0.0477, 0.0632]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.2:W",
+          "role": "sample",
+          "recipe": "Magenta 0.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6302, 0.2176, 0.3895],
+          "p3_lin": [0.723, 0.2003, 0.3983]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.4:K",
+          "role": "sample",
+          "recipe": "Magenta 0.4 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.1101, 0.0534, 0.0906],
+          "p3_lin": [0.1228, 0.051, 0.0931]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.4:W",
+          "role": "sample",
+          "recipe": "Magenta 0.4 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.5117, 0.0747, 0.2188],
+          "p3_lin": [0.61, 0.0563, 0.2243]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.6:K",
+          "role": "sample",
+          "recipe": "Magenta 0.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.1308, 0.0495, 0.0985],
+          "p3_lin": [0.1491, 0.0461, 0.1018]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.6:W",
+          "role": "sample",
+          "recipe": "Magenta 0.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.4453, 0.0498, 0.1555],
+          "p3_lin": [0.5342, 0.0332, 0.1581]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.8:K",
+          "role": "sample",
+          "recipe": "Magenta 0.8 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2155, 0.0871, 0.1515],
+          "p3_lin": [0.2444, 0.0817, 0.1553]
+        },
+        {
+          "id": "WDG:p1:Magenta:0.8:W",
+          "role": "sample",
+          "recipe": "Magenta 0.8 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.4478, 0.0679, 0.1665],
+          "p3_lin": [0.5332, 0.0519, 0.1688]
+        },
+        {
+          "id": "WDG:p1:Magenta:1.2:K",
+          "role": "sample",
+          "recipe": "Magenta 1.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2205, 0.0628, 0.1221],
+          "p3_lin": [0.2559, 0.0562, 0.1248]
+        },
+        {
+          "id": "WDG:p1:Magenta:1.2:W",
+          "role": "sample",
+          "recipe": "Magenta 1.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.3277, 0.0416, 0.1119],
+          "p3_lin": [0.3921, 0.0296, 0.1132]
+        },
+        {
+          "id": "WDG:p1:Magenta:1.6:K",
+          "role": "sample",
+          "recipe": "Magenta 1.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2526, 0.0611, 0.1297],
+          "p3_lin": [0.2956, 0.0531, 0.1326]
+        },
+        {
+          "id": "WDG:p1:Magenta:1.6:W",
+          "role": "sample",
+          "recipe": "Magenta 1.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2965, 0.0364, 0.1],
+          "p3_lin": [0.355, 0.0255, 0.1012]
+        },
+        {
+          "id": "WDG:p1:Yellow:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0212, 0.0212, 0.0212],
+          "p3_lin": [0.0212, 0.0212, 0.0212]
+        },
+        {
+          "id": "WDG:p1:Yellow:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6408, 0.6396, 0.5743],
+          "p3_lin": [0.6411, 0.6395, 0.5678]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.2:K",
+          "role": "sample",
+          "recipe": "Yellow 0.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0521, 0.0582, 0.034],
+          "p3_lin": [0.0507, 0.0584, 0.0318]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.2:W",
+          "role": "sample",
+          "recipe": "Yellow 0.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6429, 0.5936, 0.0441],
+          "p3_lin": [0.654, 0.5915, 0]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.4:K",
+          "role": "sample",
+          "recipe": "Yellow 0.4 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.1124, 0.1328, 0.0477],
+          "p3_lin": [0.1078, 0.1336, 0.0397]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.4:W",
+          "role": "sample",
+          "recipe": "Yellow 0.4 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6901, 0.5964, 0.0296],
+          "p3_lin": [0.7112, 0.5925, 0]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.6:K",
+          "role": "sample",
+          "recipe": "Yellow 0.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.1339, 0.1543, 0.0329],
+          "p3_lin": [0.1293, 0.1552, 0.0214]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.6:W",
+          "role": "sample",
+          "recipe": "Yellow 0.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6227, 0.5129, 0.0154],
+          "p3_lin": [0.6474, 0.5082, 0]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.8:K",
+          "role": "sample",
+          "recipe": "Yellow 0.8 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2065, 0.2263, 0.047],
+          "p3_lin": [0.2021, 0.2271, 0.0298]
+        },
+        {
+          "id": "WDG:p1:Yellow:0.8:W",
+          "role": "sample",
+          "recipe": "Yellow 0.8 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6126, 0.493, 0.0123],
+          "p3_lin": [0.6396, 0.488, 0]
+        },
+        {
+          "id": "WDG:p1:Yellow:1.2:K",
+          "role": "sample",
+          "recipe": "Yellow 1.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2451, 0.2419, 0.0279],
+          "p3_lin": [0.2459, 0.2417, 0.0068]
+        },
+        {
+          "id": "WDG:p1:Yellow:1.2:W",
+          "role": "sample",
+          "recipe": "Yellow 1.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.5489, 0.4276, 0.0081],
+          "p3_lin": [0.5761, 0.4225, 0]
+        },
+        {
+          "id": "WDG:p1:Yellow:1.6:K",
+          "role": "sample",
+          "recipe": "Yellow 1.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.3033, 0.2868, 0.025],
+          "p3_lin": [0.307, 0.2861, 0]
+        },
+        {
+          "id": "WDG:p1:Yellow:1.6:W",
+          "role": "sample",
+          "recipe": "Yellow 1.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.4925, 0.3785, 0.0085],
+          "p3_lin": [0.5182, 0.3737, 0]
+        },
+        {
+          "id": "WDG:p1:Black:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0306, 0.0306, 0.0283],
+          "p3_lin": [0.0306, 0.0306, 0.0281]
+        },
+        {
+          "id": "WDG:p1:Black:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.791, 0.7956, 0.6946],
+          "p3_lin": [0.7899, 0.7958, 0.6848]
+        },
+        {
+          "id": "WDG:p1:Black:0.2:K",
+          "role": "sample",
+          "recipe": "Black 0.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0281, 0.0281, 0.0268],
+          "p3_lin": [0.0281, 0.0281, 0.0266]
+        },
+        {
+          "id": "WDG:p1:Black:0.2:W",
+          "role": "sample",
+          "recipe": "Black 0.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0262, 0.0262, 0.0241],
+          "p3_lin": [0.0262, 0.0262, 0.0239]
+        },
+        {
+          "id": "WDG:p1:Black:0.4:K",
+          "role": "sample",
+          "recipe": "Black 0.4 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0314, 0.0314, 0.0299],
+          "p3_lin": [0.0314, 0.0314, 0.0298]
+        },
+        {
+          "id": "WDG:p1:Black:0.4:W",
+          "role": "sample",
+          "recipe": "Black 0.4 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0222, 0.0222, 0.0221],
+          "p3_lin": [0.0222, 0.0222, 0.0221]
+        },
+        {
+          "id": "WDG:p1:Black:0.6:K",
+          "role": "sample",
+          "recipe": "Black 0.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0157, 0.0157, 0.0157],
+          "p3_lin": [0.0157, 0.0157, 0.0157]
+        },
+        {
+          "id": "WDG:p1:Black:0.6:W",
+          "role": "sample",
+          "recipe": "Black 0.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0168, 0.0164, 0.0166],
+          "p3_lin": [0.0169, 0.0164, 0.0166]
+        },
+        {
+          "id": "WDG:p1:Black:0.8:K",
+          "role": "sample",
+          "recipe": "Black 0.8 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0288, 0.0283, 0.0279],
+          "p3_lin": [0.0289, 0.0282, 0.0279]
+        },
+        {
+          "id": "WDG:p1:Black:0.8:W",
+          "role": "sample",
+          "recipe": "Black 0.8 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0304, 0.0304, 0.029],
+          "p3_lin": [0.0304, 0.0304, 0.0288]
+        },
+        {
+          "id": "WDG:p1:Black:1.2:K",
+          "role": "sample",
+          "recipe": "Black 1.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0346, 0.0349, 0.0335],
+          "p3_lin": [0.0346, 0.0349, 0.0333]
+        },
+        {
+          "id": "WDG:p1:Black:1.2:W",
+          "role": "sample",
+          "recipe": "Black 1.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0375, 0.0372, 0.0361],
+          "p3_lin": [0.0376, 0.0372, 0.0359]
+        },
+        {
+          "id": "WDG:p1:Black:1.6:K",
+          "role": "sample",
+          "recipe": "Black 1.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0268, 0.0268, 0.0266],
+          "p3_lin": [0.0268, 0.0268, 0.0266]
+        },
+        {
+          "id": "WDG:p1:Black:1.6:W",
+          "role": "sample",
+          "recipe": "Black 1.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0253, 0.0253, 0.0253],
+          "p3_lin": [0.0253, 0.0253, 0.0253]
+        },
+        {
+          "id": "WDG:p1:White:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.0223, 0.0223, 0.0238],
+          "p3_lin": [0.0223, 0.0223, 0.0239]
+        },
+        {
+          "id": "WDG:p1:White:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6483, 0.6488, 0.583],
+          "p3_lin": [0.6482, 0.6488, 0.5766]
+        },
+        {
+          "id": "WDG:p1:White:0.2:K",
+          "role": "sample",
+          "recipe": "White 0.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.1528, 0.1809, 0.2114],
+          "p3_lin": [0.1465, 0.182, 0.2149]
+        },
+        {
+          "id": "WDG:p1:White:0.2:W",
+          "role": "sample",
+          "recipe": "White 0.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.6816, 0.681, 0.6084],
+          "p3_lin": [0.6818, 0.6809, 0.6012]
+        },
+        {
+          "id": "WDG:p1:White:0.4:K",
+          "role": "sample",
+          "recipe": "White 0.4 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.2918, 0.3309, 0.3562],
+          "p3_lin": [0.2831, 0.3325, 0.3595]
+        },
+        {
+          "id": "WDG:p1:White:0.4:W",
+          "role": "sample",
+          "recipe": "White 0.4 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.7094, 0.6999, 0.621],
+          "p3_lin": [0.7115, 0.6995, 0.6131]
+        },
+        {
+          "id": "WDG:p1:White:0.6:K",
+          "role": "sample",
+          "recipe": "White 0.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.4486, 0.4896, 0.5073],
+          "p3_lin": [0.4394, 0.4913, 0.5099]
+        },
+        {
+          "id": "WDG:p1:White:0.6:W",
+          "role": "sample",
+          "recipe": "White 0.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.7187, 0.7164, 0.6349],
+          "p3_lin": [0.7192, 0.7163, 0.6269]
+        },
+        {
+          "id": "WDG:p1:White:0.8:K",
+          "role": "sample",
+          "recipe": "White 0.8 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.4959, 0.5322, 0.5312],
+          "p3_lin": [0.4877, 0.5337, 0.5318]
+        },
+        {
+          "id": "WDG:p1:White:0.8:W",
+          "role": "sample",
+          "recipe": "White 0.8 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.7329, 0.7276, 0.6412],
+          "p3_lin": [0.7341, 0.7274, 0.6326]
+        },
+        {
+          "id": "WDG:p1:White:1.2:K",
+          "role": "sample",
+          "recipe": "White 1.2 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.5539, 0.5856, 0.5478],
+          "p3_lin": [0.5467, 0.5869, 0.5447]
+        },
+        {
+          "id": "WDG:p1:White:1.2:W",
+          "role": "sample",
+          "recipe": "White 1.2 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.7176, 0.7187, 0.622],
+          "p3_lin": [0.7174, 0.7188, 0.6125]
+        },
+        {
+          "id": "WDG:p1:White:1.6:K",
+          "role": "sample",
+          "recipe": "White 1.6 mm over K",
+          "photo": "IMG_2785",
+          "stored_lin": [0.5958, 0.6088, 0.5562],
+          "p3_lin": [0.5929, 0.6093, 0.5513]
+        },
+        {
+          "id": "WDG:p1:White:1.6:W",
+          "role": "sample",
+          "recipe": "White 1.6 mm over W",
+          "photo": "IMG_2785",
+          "stored_lin": [0.7077, 0.6932, 0.6031],
+          "p3_lin": [0.711, 0.6926, 0.594]
+        },
+        {
+          "id": "WDG:p2:Cyan:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0135, 0.013, 0.0127],
+          "p3_lin": [0.0136, 0.0129, 0.0127]
+        },
+        {
+          "id": "WDG:p2:Cyan:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6685, 0.674, 0.5972],
+          "p3_lin": [0.6672, 0.6742, 0.5897]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.2:K",
+          "role": "sample",
+          "recipe": "Cyan 0.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0109, 0.0145, 0.0179],
+          "p3_lin": [0.0101, 0.0147, 0.0183]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.2:W",
+          "role": "sample",
+          "recipe": "Cyan 0.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2122, 0.4791, 0.5662],
+          "p3_lin": [0.1522, 0.4904, 0.58]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.4:K",
+          "role": "sample",
+          "recipe": "Cyan 0.4 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0352, 0.0561, 0.0762],
+          "p3_lin": [0.0304, 0.057, 0.0786]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.4:W",
+          "role": "sample",
+          "recipe": "Cyan 0.4 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0862, 0.3531, 0.5292],
+          "p3_lin": [0.0261, 0.3644, 0.5517]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.6:K",
+          "role": "sample",
+          "recipe": "Cyan 0.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0292, 0.0707, 0.1164],
+          "p3_lin": [0.0199, 0.0724, 0.1217]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.6:W",
+          "role": "sample",
+          "recipe": "Cyan 0.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0417, 0.2899, 0.5118],
+          "p3_lin": [0, 0.3003, 0.5385]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.8:K",
+          "role": "sample",
+          "recipe": "Cyan 0.8 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0404, 0.1012, 0.1705],
+          "p3_lin": [0.0268, 0.1038, 0.1785]
+        },
+        {
+          "id": "WDG:p2:Cyan:0.8:W",
+          "role": "sample",
+          "recipe": "Cyan 0.8 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0377, 0.2503, 0.474],
+          "p3_lin": [0, 0.2592, 0.5002]
+        },
+        {
+          "id": "WDG:p2:Cyan:1.2:K",
+          "role": "sample",
+          "recipe": "Cyan 1.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0328, 0.1237, 0.2308],
+          "p3_lin": [0.0123, 0.1275, 0.2431]
+        },
+        {
+          "id": "WDG:p2:Cyan:1.2:W",
+          "role": "sample",
+          "recipe": "Cyan 1.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.025, 0.1859, 0.3974],
+          "p3_lin": [0, 0.1926, 0.4213]
+        },
+        {
+          "id": "WDG:p2:Cyan:1.6:K",
+          "role": "sample",
+          "recipe": "Cyan 1.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0234, 0.1175, 0.2479],
+          "p3_lin": [0.0023, 0.1214, 0.2626]
+        },
+        {
+          "id": "WDG:p2:Cyan:1.6:W",
+          "role": "sample",
+          "recipe": "Cyan 1.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0196, 0.1496, 0.3456],
+          "p3_lin": [0, 0.1551, 0.3674]
+        },
+        {
+          "id": "WDG:p2:Magenta:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0203, 0.0195, 0.0183],
+          "p3_lin": [0.0205, 0.0194, 0.0181]
+        },
+        {
+          "id": "WDG:p2:Magenta:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.7698, 0.7547, 0.6555],
+          "p3_lin": [0.7732, 0.754, 0.6455]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.2:K",
+          "role": "sample",
+          "recipe": "Magenta 0.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0519, 0.0375, 0.0493],
+          "p3_lin": [0.0551, 0.0369, 0.0501]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.2:W",
+          "role": "sample",
+          "recipe": "Magenta 0.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6268, 0.2003, 0.3702],
+          "p3_lin": [0.7227, 0.1823, 0.3785]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.4:K",
+          "role": "sample",
+          "recipe": "Magenta 0.4 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.1329, 0.0671, 0.1062],
+          "p3_lin": [0.1477, 0.0643, 0.1087]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.4:W",
+          "role": "sample",
+          "recipe": "Magenta 0.4 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.5242, 0.0733, 0.2169],
+          "p3_lin": [0.6257, 0.0543, 0.2221]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.6:K",
+          "role": "sample",
+          "recipe": "Magenta 0.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.1225, 0.0391, 0.085],
+          "p3_lin": [0.1413, 0.0356, 0.0879]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.6:W",
+          "role": "sample",
+          "recipe": "Magenta 0.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.4678, 0.0477, 0.1553],
+          "p3_lin": [0.5623, 0.03, 0.1576]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.8:K",
+          "role": "sample",
+          "recipe": "Magenta 0.8 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2016, 0.0704, 0.1302],
+          "p3_lin": [0.2311, 0.0649, 0.1335]
+        },
+        {
+          "id": "WDG:p2:Magenta:0.8:W",
+          "role": "sample",
+          "recipe": "Magenta 0.8 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.4119, 0.0424, 0.1289],
+          "p3_lin": [0.495, 0.0268, 0.1301]
+        },
+        {
+          "id": "WDG:p2:Magenta:1.2:K",
+          "role": "sample",
+          "recipe": "Magenta 1.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2257, 0.0538, 0.1157],
+          "p3_lin": [0.2644, 0.0466, 0.1184]
+        },
+        {
+          "id": "WDG:p2:Magenta:1.2:W",
+          "role": "sample",
+          "recipe": "Magenta 1.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.3307, 0.0322, 0.0973],
+          "p3_lin": [0.3979, 0.0196, 0.0978]
+        },
+        {
+          "id": "WDG:p2:Magenta:1.6:K",
+          "role": "sample",
+          "recipe": "Magenta 1.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2301, 0.0435, 0.1014],
+          "p3_lin": [0.2721, 0.0357, 0.1034]
+        },
+        {
+          "id": "WDG:p2:Magenta:1.6:W",
+          "role": "sample",
+          "recipe": "Magenta 1.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2986, 0.0287, 0.0929],
+          "p3_lin": [0.3593, 0.0174, 0.0939]
+        },
+        {
+          "id": "WDG:p2:Yellow:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0116, 0.0116, 0.0111],
+          "p3_lin": [0.0116, 0.0116, 0.0111]
+        },
+        {
+          "id": "WDG:p2:Yellow:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6321, 0.6265, 0.5452],
+          "p3_lin": [0.6334, 0.6262, 0.5371]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.2:K",
+          "role": "sample",
+          "recipe": "Yellow 0.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0317, 0.0368, 0.0154],
+          "p3_lin": [0.0306, 0.037, 0.0134]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.2:W",
+          "role": "sample",
+          "recipe": "Yellow 0.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6413, 0.5858, 0.0216],
+          "p3_lin": [0.6538, 0.5835, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.4:K",
+          "role": "sample",
+          "recipe": "Yellow 0.4 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0945, 0.1123, 0.03],
+          "p3_lin": [0.0905, 0.113, 0.0223]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.4:W",
+          "role": "sample",
+          "recipe": "Yellow 0.4 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6652, 0.565, 0.0088],
+          "p3_lin": [0.6877, 0.5608, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.6:K",
+          "role": "sample",
+          "recipe": "Yellow 0.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.1196, 0.137, 0.0229],
+          "p3_lin": [0.1157, 0.1377, 0.012]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.6:W",
+          "role": "sample",
+          "recipe": "Yellow 0.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6325, 0.5099, 0.0073],
+          "p3_lin": [0.6601, 0.5047, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.8:K",
+          "role": "sample",
+          "recipe": "Yellow 0.8 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.1961, 0.2108, 0.0324],
+          "p3_lin": [0.1928, 0.2114, 0.0151]
+        },
+        {
+          "id": "WDG:p2:Yellow:0.8:W",
+          "role": "sample",
+          "recipe": "Yellow 0.8 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6259, 0.4924, 0.0073],
+          "p3_lin": [0.6559, 0.4868, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:1.2:K",
+          "role": "sample",
+          "recipe": "Yellow 1.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2388, 0.2386, 0.0165],
+          "p3_lin": [0.2388, 0.2386, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:1.2:W",
+          "role": "sample",
+          "recipe": "Yellow 1.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.5667, 0.4327, 0.0035],
+          "p3_lin": [0.5968, 0.4271, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:1.6:K",
+          "role": "sample",
+          "recipe": "Yellow 1.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.2848, 0.2697, 0.0148],
+          "p3_lin": [0.2882, 0.269, 0]
+        },
+        {
+          "id": "WDG:p2:Yellow:1.6:W",
+          "role": "sample",
+          "recipe": "Yellow 1.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.5464, 0.4177, 0.0048],
+          "p3_lin": [0.5754, 0.4123, 0]
+        },
+        {
+          "id": "WDG:p2:Black:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0157, 0.0159, 0.0142],
+          "p3_lin": [0.0156, 0.0159, 0.0141]
+        },
+        {
+          "id": "WDG:p2:Black:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.8058, 0.7902, 0.6866],
+          "p3_lin": [0.8094, 0.7895, 0.6761]
+        },
+        {
+          "id": "WDG:p2:Black:0.2:K",
+          "role": "sample",
+          "recipe": "Black 0.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0165, 0.0158, 0.0143],
+          "p3_lin": [0.0166, 0.0158, 0.0141]
+        },
+        {
+          "id": "WDG:p2:Black:0.2:W",
+          "role": "sample",
+          "recipe": "Black 0.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0158, 0.0155, 0.014],
+          "p3_lin": [0.0159, 0.0155, 0.0138]
+        },
+        {
+          "id": "WDG:p2:Black:0.4:K",
+          "role": "sample",
+          "recipe": "Black 0.4 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0179, 0.0181, 0.0158],
+          "p3_lin": [0.0178, 0.0181, 0.0155]
+        },
+        {
+          "id": "WDG:p2:Black:0.4:W",
+          "role": "sample",
+          "recipe": "Black 0.4 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0169, 0.0166, 0.0155],
+          "p3_lin": [0.017, 0.0166, 0.0154]
+        },
+        {
+          "id": "WDG:p2:Black:0.6:K",
+          "role": "sample",
+          "recipe": "Black 0.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0104, 0.0104, 0.0103],
+          "p3_lin": [0.0104, 0.0104, 0.0102]
+        },
+        {
+          "id": "WDG:p2:Black:0.6:W",
+          "role": "sample",
+          "recipe": "Black 0.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0124, 0.0124, 0.0111],
+          "p3_lin": [0.0124, 0.0124, 0.0109]
+        },
+        {
+          "id": "WDG:p2:Black:0.8:K",
+          "role": "sample",
+          "recipe": "Black 0.8 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.016, 0.0158, 0.0143],
+          "p3_lin": [0.016, 0.0158, 0.0141]
+        },
+        {
+          "id": "WDG:p2:Black:0.8:W",
+          "role": "sample",
+          "recipe": "Black 0.8 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0174, 0.0174, 0.0158],
+          "p3_lin": [0.0174, 0.0174, 0.0156]
+        },
+        {
+          "id": "WDG:p2:Black:1.2:K",
+          "role": "sample",
+          "recipe": "Black 1.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.021, 0.021, 0.0192],
+          "p3_lin": [0.021, 0.021, 0.019]
+        },
+        {
+          "id": "WDG:p2:Black:1.2:W",
+          "role": "sample",
+          "recipe": "Black 1.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0204, 0.0201, 0.0183],
+          "p3_lin": [0.0205, 0.0201, 0.0181]
+        },
+        {
+          "id": "WDG:p2:Black:1.6:K",
+          "role": "sample",
+          "recipe": "Black 1.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0229, 0.0225, 0.0215],
+          "p3_lin": [0.0229, 0.0225, 0.0214]
+        },
+        {
+          "id": "WDG:p2:Black:1.6:W",
+          "role": "sample",
+          "recipe": "Black 1.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0201, 0.0192, 0.0175],
+          "p3_lin": [0.0203, 0.0192, 0.0173]
+        },
+        {
+          "id": "WDG:p2:White:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.0309, 0.0309, 0.0301],
+          "p3_lin": [0.0309, 0.0309, 0.03]
+        },
+        {
+          "id": "WDG:p2:White:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6034, 0.6066, 0.5647],
+          "p3_lin": [0.6027, 0.6067, 0.5607]
+        },
+        {
+          "id": "WDG:p2:White:0.2:K",
+          "role": "sample",
+          "recipe": "White 0.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.1804, 0.2052, 0.2323],
+          "p3_lin": [0.1749, 0.2062, 0.2355]
+        },
+        {
+          "id": "WDG:p2:White:0.2:W",
+          "role": "sample",
+          "recipe": "White 0.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.7066, 0.7123, 0.6429],
+          "p3_lin": [0.7053, 0.7126, 0.6362]
+        },
+        {
+          "id": "WDG:p2:White:0.4:K",
+          "role": "sample",
+          "recipe": "White 0.4 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.4161, 0.4598, 0.4781],
+          "p3_lin": [0.4062, 0.4616, 0.4808]
+        },
+        {
+          "id": "WDG:p2:White:0.4:W",
+          "role": "sample",
+          "recipe": "White 0.4 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.7667, 0.7692, 0.6864],
+          "p3_lin": [0.7661, 0.7693, 0.6783]
+        },
+        {
+          "id": "WDG:p2:White:0.6:K",
+          "role": "sample",
+          "recipe": "White 0.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.5031, 0.54, 0.551],
+          "p3_lin": [0.4948, 0.5415, 0.5528]
+        },
+        {
+          "id": "WDG:p2:White:0.6:W",
+          "role": "sample",
+          "recipe": "White 0.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.7837, 0.7802, 0.6874],
+          "p3_lin": [0.7844, 0.7801, 0.6782]
+        },
+        {
+          "id": "WDG:p2:White:0.8:K",
+          "role": "sample",
+          "recipe": "White 0.8 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.5603, 0.5912, 0.5821],
+          "p3_lin": [0.5533, 0.5925, 0.5818]
+        },
+        {
+          "id": "WDG:p2:White:0.8:W",
+          "role": "sample",
+          "recipe": "White 0.8 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.7962, 0.7888, 0.6929],
+          "p3_lin": [0.7978, 0.7885, 0.6833]
+        },
+        {
+          "id": "WDG:p2:White:1.2:K",
+          "role": "sample",
+          "recipe": "White 1.2 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6106, 0.6258, 0.589],
+          "p3_lin": [0.6072, 0.6265, 0.5857]
+        },
+        {
+          "id": "WDG:p2:White:1.2:W",
+          "role": "sample",
+          "recipe": "White 1.2 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.764, 0.7488, 0.6527],
+          "p3_lin": [0.7674, 0.7482, 0.6429]
+        },
+        {
+          "id": "WDG:p2:White:1.6:K",
+          "role": "sample",
+          "recipe": "White 1.6 mm over K",
+          "photo": "IMG_2786",
+          "stored_lin": [0.6263, 0.6341, 0.5777],
+          "p3_lin": [0.6245, 0.6345, 0.5724]
+        },
+        {
+          "id": "WDG:p2:White:1.6:W",
+          "role": "sample",
+          "recipe": "White 1.6 mm over W",
+          "photo": "IMG_2786",
+          "stored_lin": [0.739, 0.7241, 0.6204],
+          "p3_lin": [0.7423, 0.7235, 0.6099]
+        },
+        {
+          "id": "WDG:p3:Cyan:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.015, 0.015, 0.0135],
+          "p3_lin": [0.015, 0.015, 0.0134]
+        },
+        {
+          "id": "WDG:p3:Cyan:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.6474, 0.6479, 0.5665],
+          "p3_lin": [0.6473, 0.6479, 0.5585]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.2:K",
+          "role": "sample",
+          "recipe": "Cyan 0.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0172, 0.0207, 0.0232],
+          "p3_lin": [0.0164, 0.0208, 0.0236]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.2:W",
+          "role": "sample",
+          "recipe": "Cyan 0.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1876, 0.4073, 0.4795],
+          "p3_lin": [0.1382, 0.4165, 0.491]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.4:K",
+          "role": "sample",
+          "recipe": "Cyan 0.4 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0249, 0.0418, 0.0554],
+          "p3_lin": [0.021, 0.0425, 0.0571]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.4:W",
+          "role": "sample",
+          "recipe": "Cyan 0.4 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0702, 0.2944, 0.4399],
+          "p3_lin": [0.0198, 0.3039, 0.4586]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.6:K",
+          "role": "sample",
+          "recipe": "Cyan 0.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0196, 0.048, 0.0742],
+          "p3_lin": [0.0132, 0.0492, 0.0773]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.6:W",
+          "role": "sample",
+          "recipe": "Cyan 0.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0291, 0.226, 0.3992],
+          "p3_lin": [0, 0.2343, 0.4201]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.8:K",
+          "role": "sample",
+          "recipe": "Cyan 0.8 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0236, 0.0626, 0.1049],
+          "p3_lin": [0.0148, 0.0642, 0.1098]
+        },
+        {
+          "id": "WDG:p3:Cyan:0.8:W",
+          "role": "sample",
+          "recipe": "Cyan 0.8 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0197, 0.1694, 0.3357],
+          "p3_lin": [0, 0.1757, 0.355]
+        },
+        {
+          "id": "WDG:p3:Cyan:1.2:K",
+          "role": "sample",
+          "recipe": "Cyan 1.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0113, 0.0643, 0.1298],
+          "p3_lin": [0, 0.0665, 0.1373]
+        },
+        {
+          "id": "WDG:p3:Cyan:1.2:W",
+          "role": "sample",
+          "recipe": "Cyan 1.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0071, 0.1093, 0.2539],
+          "p3_lin": [0, 0.1136, 0.2701]
+        },
+        {
+          "id": "WDG:p3:Cyan:1.6:K",
+          "role": "sample",
+          "recipe": "Cyan 1.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0067, 0.0639, 0.1416],
+          "p3_lin": [0, 0.0663, 0.1503]
+        },
+        {
+          "id": "WDG:p3:Cyan:1.6:W",
+          "role": "sample",
+          "recipe": "Cyan 1.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0115, 0.1123, 0.2472],
+          "p3_lin": [0, 0.1166, 0.2624]
+        },
+        {
+          "id": "WDG:p3:Magenta:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0137, 0.014, 0.0124],
+          "p3_lin": [0.0136, 0.014, 0.0123]
+        },
+        {
+          "id": "WDG:p3:Magenta:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7596, 0.7445, 0.6465],
+          "p3_lin": [0.763, 0.7438, 0.6365]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.2:K",
+          "role": "sample",
+          "recipe": "Magenta 0.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0337, 0.0245, 0.0301],
+          "p3_lin": [0.0358, 0.0241, 0.0304]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.2:W",
+          "role": "sample",
+          "recipe": "Magenta 0.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.5597, 0.1744, 0.3201],
+          "p3_lin": [0.6464, 0.1582, 0.3268]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.4:K",
+          "role": "sample",
+          "recipe": "Magenta 0.4 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0577, 0.0216, 0.0452],
+          "p3_lin": [0.0658, 0.0201, 0.0468]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.4:W",
+          "role": "sample",
+          "recipe": "Magenta 0.4 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.459, 0.055, 0.1815],
+          "p3_lin": [0.5499, 0.038, 0.186]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.6:K",
+          "role": "sample",
+          "recipe": "Magenta 0.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0859, 0.0264, 0.0536],
+          "p3_lin": [0.0993, 0.0239, 0.0551]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.6:W",
+          "role": "sample",
+          "recipe": "Magenta 0.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.3905, 0.0354, 0.1205],
+          "p3_lin": [0.4704, 0.0204, 0.1219]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.8:K",
+          "role": "sample",
+          "recipe": "Magenta 0.8 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1325, 0.0382, 0.0776],
+          "p3_lin": [0.1538, 0.0342, 0.0796]
+        },
+        {
+          "id": "WDG:p3:Magenta:0.8:W",
+          "role": "sample",
+          "recipe": "Magenta 0.8 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.342, 0.0307, 0.0993],
+          "p3_lin": [0.412, 0.0176, 0.0999]
+        },
+        {
+          "id": "WDG:p3:Magenta:1.2:K",
+          "role": "sample",
+          "recipe": "Magenta 1.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1454, 0.0221, 0.0639],
+          "p3_lin": [0.1732, 0.0169, 0.0656]
+        },
+        {
+          "id": "WDG:p3:Magenta:1.2:W",
+          "role": "sample",
+          "recipe": "Magenta 1.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.2555, 0.0179, 0.066],
+          "p3_lin": [0.3089, 0.0079, 0.0661]
+        },
+        {
+          "id": "WDG:p3:Magenta:1.6:K",
+          "role": "sample",
+          "recipe": "Magenta 1.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1559, 0.018, 0.0557],
+          "p3_lin": [0.1869, 0.0121, 0.0566]
+        },
+        {
+          "id": "WDG:p3:Magenta:1.6:W",
+          "role": "sample",
+          "recipe": "Magenta 1.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.2136, 0.0139, 0.0542],
+          "p3_lin": [0.2585, 0.0055, 0.0542]
+        },
+        {
+          "id": "WDG:p3:Yellow:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0158, 0.0157, 0.0142],
+          "p3_lin": [0.0158, 0.0157, 0.014]
+        },
+        {
+          "id": "WDG:p3:Yellow:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.6643, 0.6517, 0.5493],
+          "p3_lin": [0.6672, 0.6512, 0.539]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.2:K",
+          "role": "sample",
+          "recipe": "Yellow 0.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0387, 0.0441, 0.0232],
+          "p3_lin": [0.0375, 0.0444, 0.0213]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.2:W",
+          "role": "sample",
+          "recipe": "Yellow 0.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.6403, 0.5811, 0.0278],
+          "p3_lin": [0.6536, 0.5787, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.4:K",
+          "role": "sample",
+          "recipe": "Yellow 0.4 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0717, 0.0856, 0.0222],
+          "p3_lin": [0.0685, 0.0862, 0.0163]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.4:W",
+          "role": "sample",
+          "recipe": "Yellow 0.4 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.6389, 0.5435, 0.0127],
+          "p3_lin": [0.6604, 0.5395, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.6:K",
+          "role": "sample",
+          "recipe": "Yellow 0.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1086, 0.1212, 0.0215],
+          "p3_lin": [0.1057, 0.1218, 0.012]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.6:W",
+          "role": "sample",
+          "recipe": "Yellow 0.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.5879, 0.4749, 0.0058],
+          "p3_lin": [0.6134, 0.4702, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.8:K",
+          "role": "sample",
+          "recipe": "Yellow 0.8 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1185, 0.1272, 0.0149],
+          "p3_lin": [0.1166, 0.1275, 0.0041]
+        },
+        {
+          "id": "WDG:p3:Yellow:0.8:W",
+          "role": "sample",
+          "recipe": "Yellow 0.8 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.4815, 0.3771, 0.0031],
+          "p3_lin": [0.505, 0.3728, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:1.2:K",
+          "role": "sample",
+          "recipe": "Yellow 1.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1375, 0.1369, 0.0022],
+          "p3_lin": [0.1376, 0.1369, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:1.2:W",
+          "role": "sample",
+          "recipe": "Yellow 1.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.4292, 0.3199, 0.0002],
+          "p3_lin": [0.4539, 0.3153, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:1.6:K",
+          "role": "sample",
+          "recipe": "Yellow 1.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1921, 0.1781, 0.0008],
+          "p3_lin": [0.1952, 0.1775, 0]
+        },
+        {
+          "id": "WDG:p3:Yellow:1.6:W",
+          "role": "sample",
+          "recipe": "Yellow 1.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.3903, 0.2916, 0.0001],
+          "p3_lin": [0.4125, 0.2875, 0]
+        },
+        {
+          "id": "WDG:p3:Black:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0096, 0.0097, 0.0084],
+          "p3_lin": [0.0096, 0.0098, 0.0082]
+        },
+        {
+          "id": "WDG:p3:Black:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7971, 0.7816, 0.6762],
+          "p3_lin": [0.8006, 0.7809, 0.6656]
+        },
+        {
+          "id": "WDG:p3:Black:0.2:K",
+          "role": "sample",
+          "recipe": "Black 0.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0091, 0.0092, 0.0079],
+          "p3_lin": [0.0091, 0.0092, 0.0078]
+        },
+        {
+          "id": "WDG:p3:Black:0.2:W",
+          "role": "sample",
+          "recipe": "Black 0.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0092, 0.0091, 0.0078],
+          "p3_lin": [0.0092, 0.0091, 0.0077]
+        },
+        {
+          "id": "WDG:p3:Black:0.4:K",
+          "role": "sample",
+          "recipe": "Black 0.4 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0137, 0.0137, 0.0122],
+          "p3_lin": [0.0137, 0.0137, 0.0121]
+        },
+        {
+          "id": "WDG:p3:Black:0.4:W",
+          "role": "sample",
+          "recipe": "Black 0.4 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0092, 0.0092, 0.0081],
+          "p3_lin": [0.0092, 0.0092, 0.008]
+        },
+        {
+          "id": "WDG:p3:Black:0.6:K",
+          "role": "sample",
+          "recipe": "Black 0.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0035, 0.0035, 0.0028],
+          "p3_lin": [0.0035, 0.0035, 0.0028]
+        },
+        {
+          "id": "WDG:p3:Black:0.6:W",
+          "role": "sample",
+          "recipe": "Black 0.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.004, 0.004, 0.0033],
+          "p3_lin": [0.004, 0.004, 0.0033]
+        },
+        {
+          "id": "WDG:p3:Black:0.8:K",
+          "role": "sample",
+          "recipe": "Black 0.8 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0113, 0.0114, 0.0099],
+          "p3_lin": [0.0113, 0.0114, 0.0098]
+        },
+        {
+          "id": "WDG:p3:Black:0.8:W",
+          "role": "sample",
+          "recipe": "Black 0.8 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0076, 0.0076, 0.0066],
+          "p3_lin": [0.0076, 0.0076, 0.0065]
+        },
+        {
+          "id": "WDG:p3:Black:1.2:K",
+          "role": "sample",
+          "recipe": "Black 1.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0093, 0.0093, 0.0081],
+          "p3_lin": [0.0093, 0.0093, 0.008]
+        },
+        {
+          "id": "WDG:p3:Black:1.2:W",
+          "role": "sample",
+          "recipe": "Black 1.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0074, 0.0074, 0.0064],
+          "p3_lin": [0.0074, 0.0074, 0.0063]
+        },
+        {
+          "id": "WDG:p3:Black:1.6:K",
+          "role": "sample",
+          "recipe": "Black 1.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0084, 0.0084, 0.0074],
+          "p3_lin": [0.0084, 0.0084, 0.0073]
+        },
+        {
+          "id": "WDG:p3:Black:1.6:W",
+          "role": "sample",
+          "recipe": "Black 1.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0063, 0.0061, 0.0053],
+          "p3_lin": [0.0064, 0.0061, 0.0052]
+        },
+        {
+          "id": "WDG:p3:White:bareK",
+          "role": "K",
+          "recipe": "bare K half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.0198, 0.0198, 0.0193],
+          "p3_lin": [0.0198, 0.0198, 0.0193]
+        },
+        {
+          "id": "WDG:p3:White:bareW",
+          "role": "W",
+          "recipe": "bare W half",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7485, 0.7417, 0.6471],
+          "p3_lin": [0.75, 0.7414, 0.6377]
+        },
+        {
+          "id": "WDG:p3:White:0.2:K",
+          "role": "sample",
+          "recipe": "White 0.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.1607, 0.1829, 0.2034],
+          "p3_lin": [0.1556, 0.1839, 0.2059]
+        },
+        {
+          "id": "WDG:p3:White:0.2:W",
+          "role": "sample",
+          "recipe": "White 0.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7686, 0.7613, 0.672],
+          "p3_lin": [0.7702, 0.761, 0.6631]
+        },
+        {
+          "id": "WDG:p3:White:0.4:K",
+          "role": "sample",
+          "recipe": "White 0.4 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.3323, 0.371, 0.3862],
+          "p3_lin": [0.3235, 0.3727, 0.3885]
+        },
+        {
+          "id": "WDG:p3:White:0.4:W",
+          "role": "sample",
+          "recipe": "White 0.4 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.781, 0.7679, 0.6681],
+          "p3_lin": [0.784, 0.7674, 0.658]
+        },
+        {
+          "id": "WDG:p3:White:0.6:K",
+          "role": "sample",
+          "recipe": "White 0.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.4496, 0.4841, 0.484],
+          "p3_lin": [0.4418, 0.4856, 0.4846]
+        },
+        {
+          "id": "WDG:p3:White:0.6:W",
+          "role": "sample",
+          "recipe": "White 0.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7735, 0.7563, 0.6525],
+          "p3_lin": [0.7773, 0.7556, 0.642]
+        },
+        {
+          "id": "WDG:p3:White:0.8:K",
+          "role": "sample",
+          "recipe": "White 0.8 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.4728, 0.5015, 0.4797],
+          "p3_lin": [0.4663, 0.5027, 0.4781]
+        },
+        {
+          "id": "WDG:p3:White:0.8:W",
+          "role": "sample",
+          "recipe": "White 0.8 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7548, 0.7349, 0.6203],
+          "p3_lin": [0.7593, 0.7341, 0.6087]
+        },
+        {
+          "id": "WDG:p3:White:1.2:K",
+          "role": "sample",
+          "recipe": "White 1.2 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.5185, 0.5362, 0.4839],
+          "p3_lin": [0.5146, 0.5369, 0.4791]
+        },
+        {
+          "id": "WDG:p3:White:1.2:W",
+          "role": "sample",
+          "recipe": "White 1.2 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.7068, 0.6866, 0.5642],
+          "p3_lin": [0.7114, 0.6857, 0.5518]
+        },
+        {
+          "id": "WDG:p3:White:1.6:K",
+          "role": "sample",
+          "recipe": "White 1.6 mm over K",
+          "photo": "IMG_2787",
+          "stored_lin": [0.5356, 0.5481, 0.478],
+          "p3_lin": [0.5328, 0.5486, 0.4713]
+        },
+        {
+          "id": "WDG:p3:White:1.6:W",
+          "role": "sample",
+          "recipe": "White 1.6 mm over W",
+          "photo": "IMG_2787",
+          "stored_lin": [0.6611, 0.6413, 0.5287],
+          "p3_lin": [0.6656, 0.6405, 0.5172]
+        }
+      ]
+    },
+    "V1": {
+      "scored": 48,
+      "refs": 18,
+      "photos": ["APC_0046 (F)", "APC_0043 (T)"],
+      "windowsSha256": "ba221b74c5093416c559fb681adfd63e78bc169dd5ec84e37e2989008ae82a8f",
+      "windows": [
+        {
+          "id": "V1:F:F:pinLow:0",
+          "role": "W",
+          "recipe": "pin W 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2483, 0.2363, 0.2141],
+          "p3_lin": [0.2483, 0.2363, 0.2141]
+        },
+        {
+          "id": "V1:F:F:pinMid:0",
+          "role": "W",
+          "recipe": "pin W 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.3169, 0.2952, 0.2523],
+          "p3_lin": [0.3169, 0.2952, 0.2523]
+        },
+        {
+          "id": "V1:F:F:pinLow:1",
+          "role": "K",
+          "recipe": "pin K 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0114, 0.0112, 0.0122],
+          "p3_lin": [0.0114, 0.0112, 0.0122]
+        },
+        {
+          "id": "V1:F:F:pinMid:1",
+          "role": "K",
+          "recipe": "pin K 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0136, 0.0122, 0.0127],
+          "p3_lin": [0.0136, 0.0122, 0.0127]
+        },
+        {
+          "id": "V1:F:F:pinLow:2",
+          "role": "W",
+          "recipe": "pin W 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2175, 0.2159, 0.1909],
+          "p3_lin": [0.2175, 0.2159, 0.1909]
+        },
+        {
+          "id": "V1:F:F:pinMid:2",
+          "role": "W",
+          "recipe": "pin W 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2939, 0.2734, 0.224],
+          "p3_lin": [0.2939, 0.2734, 0.224]
+        },
+        {
+          "id": "V1:F:F:pinLow:3",
+          "role": "K",
+          "recipe": "pin K 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0119, 0.0123, 0.0129],
+          "p3_lin": [0.0119, 0.0123, 0.0129]
+        },
+        {
+          "id": "V1:F:F:pinMid:3",
+          "role": "K",
+          "recipe": "pin K 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.014, 0.0135, 0.0147],
+          "p3_lin": [0.014, 0.0135, 0.0147]
+        },
+        {
+          "id": "V1:F:F:pinLow:4",
+          "role": "W",
+          "recipe": "pin W 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2226, 0.2158, 0.198],
+          "p3_lin": [0.2226, 0.2158, 0.198]
+        },
+        {
+          "id": "V1:F:F:pinMid:4",
+          "role": "W",
+          "recipe": "pin W 0 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2949, 0.2762, 0.2412],
+          "p3_lin": [0.2949, 0.2762, 0.2412]
+        },
+        {
+          "id": "V1:F:F:skinK:0:1",
+          "role": "sample",
+          "recipe": "skin K 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0187, 0.0312, 0.0442],
+          "p3_lin": [0.0187, 0.0312, 0.0442]
+        },
+        {
+          "id": "V1:F:F:skinW:0:1",
+          "role": "sample",
+          "recipe": "skin W 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0569, 0.1725, 0.2315],
+          "p3_lin": [0.0569, 0.1725, 0.2315]
+        },
+        {
+          "id": "V1:F:F:skinK:0:2",
+          "role": "sample",
+          "recipe": "skin K 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0204, 0.0517, 0.08],
+          "p3_lin": [0.0204, 0.0517, 0.08]
+        },
+        {
+          "id": "V1:F:F:skinW:0:2",
+          "role": "sample",
+          "recipe": "skin W 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0314, 0.1437, 0.2194],
+          "p3_lin": [0.0314, 0.1437, 0.2194]
+        },
+        {
+          "id": "V1:F:F:skinK:0:3",
+          "role": "sample",
+          "recipe": "skin K 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.019, 0.0584, 0.0924],
+          "p3_lin": [0.019, 0.0584, 0.0924]
+        },
+        {
+          "id": "V1:F:F:skinW:0:3",
+          "role": "sample",
+          "recipe": "skin W 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0249, 0.1178, 0.1899],
+          "p3_lin": [0.0249, 0.1178, 0.1899]
+        },
+        {
+          "id": "V1:T:T:bareK:0",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0109, 0.0108, 0.0133],
+          "p3_lin": [0.0109, 0.0108, 0.0133]
+        },
+        {
+          "id": "V1:T:T:bareW:0",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2918, 0.2988, 0.3003],
+          "p3_lin": [0.2918, 0.2988, 0.3003]
+        },
+        {
+          "id": "V1:T:T:tileK:0:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.016, 0.0281, 0.0463],
+          "p3_lin": [0.016, 0.0281, 0.0463]
+        },
+        {
+          "id": "V1:T:T:tileW:0:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0487, 0.1815, 0.275],
+          "p3_lin": [0.0487, 0.1815, 0.275]
+        },
+        {
+          "id": "V1:T:T:tileK:0:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0177, 0.0481, 0.0894],
+          "p3_lin": [0.0177, 0.0481, 0.0894]
+        },
+        {
+          "id": "V1:T:T:tileW:0:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0204, 0.1383, 0.247],
+          "p3_lin": [0.0204, 0.1383, 0.247]
+        },
+        {
+          "id": "V1:T:T:tileK:0:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0174, 0.0604, 0.1121],
+          "p3_lin": [0.0174, 0.0604, 0.1121]
+        },
+        {
+          "id": "V1:T:T:tileW:0:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0185, 0.1311, 0.245],
+          "p3_lin": [0.0185, 0.1311, 0.245]
+        },
+        {
+          "id": "V1:F:F:skinK:1:1",
+          "role": "sample",
+          "recipe": "skin K 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0293, 0.0357, 0.0151],
+          "p3_lin": [0.0293, 0.0357, 0.0151]
+        },
+        {
+          "id": "V1:F:F:skinW:1:1",
+          "role": "sample",
+          "recipe": "skin W 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2535, 0.1997, 0],
+          "p3_lin": [0.2535, 0.1997, 0]
+        },
+        {
+          "id": "V1:F:F:skinK:1:2",
+          "role": "sample",
+          "recipe": "skin K 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0668, 0.0704, 0.0103],
+          "p3_lin": [0.0668, 0.0704, 0.0103]
+        },
+        {
+          "id": "V1:F:F:skinW:1:2",
+          "role": "sample",
+          "recipe": "skin W 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2758, 0.2033, 0],
+          "p3_lin": [0.2758, 0.2033, 0]
+        },
+        {
+          "id": "V1:F:F:skinK:1:3",
+          "role": "sample",
+          "recipe": "skin K 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.112, 0.1016, 0.006],
+          "p3_lin": [0.112, 0.1016, 0.006]
+        },
+        {
+          "id": "V1:F:F:skinW:1:3",
+          "role": "sample",
+          "recipe": "skin W 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2738, 0.2001, 0],
+          "p3_lin": [0.2738, 0.2001, 0]
+        },
+        {
+          "id": "V1:T:T:bareK:1",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0101, 0.0112, 0.0131],
+          "p3_lin": [0.0101, 0.0112, 0.0131]
+        },
+        {
+          "id": "V1:T:T:bareW:1",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2748, 0.29, 0.2923],
+          "p3_lin": [0.2748, 0.29, 0.2923]
+        },
+        {
+          "id": "V1:T:T:tileK:1:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0317, 0.0424, 0.0164],
+          "p3_lin": [0.0317, 0.0424, 0.0164]
+        },
+        {
+          "id": "V1:T:T:tileW:1:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2719, 0.229, 0.001],
+          "p3_lin": [0.2719, 0.229, 0.001]
+        },
+        {
+          "id": "V1:T:T:tileK:1:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0607, 0.071, 0.0121],
+          "p3_lin": [0.0607, 0.071, 0.0121]
+        },
+        {
+          "id": "V1:T:T:tileW:1:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2654, 0.2084, 0.0005],
+          "p3_lin": [0.2654, 0.2084, 0.0005]
+        },
+        {
+          "id": "V1:T:T:tileK:1:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0881, 0.0948, 0.0111],
+          "p3_lin": [0.0881, 0.0948, 0.0111]
+        },
+        {
+          "id": "V1:T:T:tileW:1:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2663, 0.2092, 0.0005],
+          "p3_lin": [0.2663, 0.2092, 0.0005]
+        },
+        {
+          "id": "V1:F:F:skinK:2:1",
+          "role": "sample",
+          "recipe": "skin K 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.1134, 0.1269, 0.1361],
+          "p3_lin": [0.1134, 0.1269, 0.1361]
+        },
+        {
+          "id": "V1:F:F:skinW:2:1",
+          "role": "sample",
+          "recipe": "skin W 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2837, 0.2699, 0.2274],
+          "p3_lin": [0.2837, 0.2699, 0.2274]
+        },
+        {
+          "id": "V1:F:F:skinK:2:2",
+          "role": "sample",
+          "recipe": "skin K 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.1621, 0.1682, 0.1701],
+          "p3_lin": [0.1621, 0.1682, 0.1701]
+        },
+        {
+          "id": "V1:F:F:skinW:2:2",
+          "role": "sample",
+          "recipe": "skin W 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2839, 0.2678, 0.228],
+          "p3_lin": [0.2839, 0.2678, 0.228]
+        },
+        {
+          "id": "V1:F:F:skinK:2:3",
+          "role": "sample",
+          "recipe": "skin K 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.177, 0.1859, 0.1824],
+          "p3_lin": [0.177, 0.1859, 0.1824]
+        },
+        {
+          "id": "V1:F:F:skinW:2:3",
+          "role": "sample",
+          "recipe": "skin W 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.2694, 0.2578, 0.2228],
+          "p3_lin": [0.2694, 0.2578, 0.2228]
+        },
+        {
+          "id": "V1:T:T:bareK:2",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0123, 0.013, 0.0159],
+          "p3_lin": [0.0123, 0.013, 0.0159]
+        },
+        {
+          "id": "V1:T:T:bareW:2",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.285, 0.3003, 0.295],
+          "p3_lin": [0.285, 0.3003, 0.295]
+        },
+        {
+          "id": "V1:T:T:tileK:2:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0976, 0.1271, 0.1677],
+          "p3_lin": [0.0976, 0.1271, 0.1677]
+        },
+        {
+          "id": "V1:T:T:tileW:2:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2831, 0.3019, 0.2989],
+          "p3_lin": [0.2831, 0.3019, 0.2989]
+        },
+        {
+          "id": "V1:T:T:tileK:2:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.1462, 0.1822, 0.2196],
+          "p3_lin": [0.1462, 0.1822, 0.2196]
+        },
+        {
+          "id": "V1:T:T:tileW:2:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.2821, 0.3033, 0.3005],
+          "p3_lin": [0.2821, 0.3033, 0.3005]
+        },
+        {
+          "id": "V1:T:T:tileK:2:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.1738, 0.2103, 0.2433],
+          "p3_lin": [0.1738, 0.2103, 0.2433]
+        },
+        {
+          "id": "V1:T:T:tileW:2:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.291, 0.3068, 0.3041],
+          "p3_lin": [0.291, 0.3068, 0.3041]
+        },
+        {
+          "id": "V1:F:F:skinK:3:1",
+          "role": "sample",
+          "recipe": "skin K 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0339, 0.0373, 0.0457],
+          "p3_lin": [0.0339, 0.0373, 0.0457]
+        },
+        {
+          "id": "V1:F:F:skinW:3:1",
+          "role": "sample",
+          "recipe": "skin W 0.42 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0905, 0.1017, 0.1153],
+          "p3_lin": [0.0905, 0.1017, 0.1153]
+        },
+        {
+          "id": "V1:F:F:skinK:3:2",
+          "role": "sample",
+          "recipe": "skin K 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0598, 0.0677, 0.0799],
+          "p3_lin": [0.0598, 0.0677, 0.0799]
+        },
+        {
+          "id": "V1:F:F:skinW:3:2",
+          "role": "sample",
+          "recipe": "skin W 0.84 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0727, 0.0829, 0.0975],
+          "p3_lin": [0.0727, 0.0829, 0.0975]
+        },
+        {
+          "id": "V1:F:F:skinK:3:3",
+          "role": "sample",
+          "recipe": "skin K 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0592, 0.0679, 0.0805],
+          "p3_lin": [0.0592, 0.0679, 0.0805]
+        },
+        {
+          "id": "V1:F:F:skinW:3:3",
+          "role": "sample",
+          "recipe": "skin W 1.26 mm",
+          "photo": "APC_0046 (F)",
+          "stored_lin": [0.0471, 0.0521, 0.0624],
+          "p3_lin": [0.0471, 0.0521, 0.0624]
+        },
+        {
+          "id": "V1:T:T:bareK:3",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0149, 0.015, 0.0201],
+          "p3_lin": [0.0149, 0.015, 0.0201]
+        },
+        {
+          "id": "V1:T:T:bareW:3",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.279, 0.2969, 0.307],
+          "p3_lin": [0.279, 0.2969, 0.307]
+        },
+        {
+          "id": "V1:T:T:tileK:3:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0615, 0.0802, 0.1161],
+          "p3_lin": [0.0615, 0.0802, 0.1161]
+        },
+        {
+          "id": "V1:T:T:tileW:3:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0757, 0.0934, 0.1271],
+          "p3_lin": [0.0757, 0.0934, 0.1271]
+        },
+        {
+          "id": "V1:T:T:tileK:3:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0658, 0.0856, 0.1216],
+          "p3_lin": [0.0658, 0.0856, 0.1216]
+        },
+        {
+          "id": "V1:T:T:tileW:3:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0768, 0.094, 0.1288],
+          "p3_lin": [0.0768, 0.094, 0.1288]
+        },
+        {
+          "id": "V1:T:T:tileK:3:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0736, 0.0938, 0.132],
+          "p3_lin": [0.0736, 0.0938, 0.132]
+        },
+        {
+          "id": "V1:T:T:tileW:3:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0043 (T)",
+          "stored_lin": [0.0852, 0.1034, 0.1387],
+          "p3_lin": [0.0852, 0.1034, 0.1387]
+        }
+      ]
+    },
+    "V2": {
+      "scored": 18,
+      "refs": 6,
+      "photos": ["APC_0039 (T)"],
+      "windowsSha256": "1902e8faf7a6e5f1137124872fd861a9e0809bfb651c5fefef461db6de15cbc3",
+      "windows": [
+        {
+          "id": "V2:T:T:bareK:4",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0107, 0.0124, 0.0158],
+          "p3_lin": [0.0107, 0.0124, 0.0158]
+        },
+        {
+          "id": "V2:T:T:bareW:4",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2858, 0.3165, 0.3436],
+          "p3_lin": [0.2858, 0.3165, 0.3436]
+        },
+        {
+          "id": "V2:T:T:tileK:4:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0121, 0.0143, 0.0205],
+          "p3_lin": [0.0121, 0.0143, 0.0205]
+        },
+        {
+          "id": "V2:T:T:tileW:4:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0162, 0.0223, 0.0305],
+          "p3_lin": [0.0162, 0.0223, 0.0305]
+        },
+        {
+          "id": "V2:T:T:tileK:4:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0125, 0.0154, 0.0216],
+          "p3_lin": [0.0125, 0.0154, 0.0216]
+        },
+        {
+          "id": "V2:T:T:tileW:4:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0129, 0.0153, 0.0218],
+          "p3_lin": [0.0129, 0.0153, 0.0218]
+        },
+        {
+          "id": "V2:T:T:tileK:4:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0132, 0.0163, 0.0233],
+          "p3_lin": [0.0132, 0.0163, 0.0233]
+        },
+        {
+          "id": "V2:T:T:tileW:4:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0147, 0.0191, 0.0261],
+          "p3_lin": [0.0147, 0.0191, 0.0261]
+        },
+        {
+          "id": "V2:T:T:bareK:5",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0138, 0.0142, 0.0171],
+          "p3_lin": [0.0138, 0.0142, 0.0171]
+        },
+        {
+          "id": "V2:T:T:bareW:5",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2797, 0.3109, 0.3318],
+          "p3_lin": [0.2797, 0.3109, 0.3318]
+        },
+        {
+          "id": "V2:T:T:tileK:5:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0176, 0.0183, 0.0166],
+          "p3_lin": [0.0176, 0.0183, 0.0166]
+        },
+        {
+          "id": "V2:T:T:tileW:5:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0221, 0.0212, 0.0151],
+          "p3_lin": [0.0221, 0.0212, 0.0151]
+        },
+        {
+          "id": "V2:T:T:tileK:5:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0171, 0.0186, 0.0181],
+          "p3_lin": [0.0171, 0.0186, 0.0181]
+        },
+        {
+          "id": "V2:T:T:tileW:5:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0161, 0.0172, 0.017],
+          "p3_lin": [0.0161, 0.0172, 0.017]
+        },
+        {
+          "id": "V2:T:T:tileK:5:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0195, 0.0205, 0.0192],
+          "p3_lin": [0.0195, 0.0205, 0.0192]
+        },
+        {
+          "id": "V2:T:T:tileW:5:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0179, 0.0186, 0.0181],
+          "p3_lin": [0.0179, 0.0186, 0.0181]
+        },
+        {
+          "id": "V2:T:T:bareK:6",
+          "role": "K",
+          "recipe": "bare K 0 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.0198, 0.02, 0.0225],
+          "p3_lin": [0.0198, 0.02, 0.0225]
+        },
+        {
+          "id": "V2:T:T:bareW:6",
+          "role": "W",
+          "recipe": "bare W 0 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2991, 0.3297, 0.3448],
+          "p3_lin": [0.2991, 0.3297, 0.3448]
+        },
+        {
+          "id": "V2:T:T:tileK:6:1",
+          "role": "sample",
+          "recipe": "tile K 0.4 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.143, 0.184, 0.2355],
+          "p3_lin": [0.143, 0.184, 0.2355]
+        },
+        {
+          "id": "V2:T:T:tileW:6:1",
+          "role": "sample",
+          "recipe": "tile W 0.4 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2494, 0.3197, 0.3513],
+          "p3_lin": [0.2494, 0.3197, 0.3513]
+        },
+        {
+          "id": "V2:T:T:tileK:6:2",
+          "role": "sample",
+          "recipe": "tile K 0.8 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.1863, 0.2465, 0.3025],
+          "p3_lin": [0.1863, 0.2465, 0.3025]
+        },
+        {
+          "id": "V2:T:T:tileW:6:2",
+          "role": "sample",
+          "recipe": "tile W 0.8 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2241, 0.3127, 0.354],
+          "p3_lin": [0.2241, 0.3127, 0.354]
+        },
+        {
+          "id": "V2:T:T:tileK:6:3",
+          "role": "sample",
+          "recipe": "tile K 1.2 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2034, 0.2736, 0.3228],
+          "p3_lin": [0.2034, 0.2736, 0.3228]
+        },
+        {
+          "id": "V2:T:T:tileW:6:3",
+          "role": "sample",
+          "recipe": "tile W 1.2 mm",
+          "photo": "APC_0039 (T)",
+          "stored_lin": [0.2269, 0.3093, 0.3496],
+          "p3_lin": [0.2269, 0.3093, 0.3496]
+        }
+      ]
+    }
+  },
+  "totalScored": 281
+}

@@ -1007,3 +1007,21 @@ Secondary, phone-processed JPG (IMG_2796/2797 mean, wedge bare strips, paper x0.
 ## v2 takeover scoring (2026-12-11)
 
 No new measurement. The existing ledger values of the calibration check print (IMG_2774 face boxes, paper x0.9 primary and paper+K secondary) and the model test print (IMG_2751, W nub x0.85) were scored against the committed v1 and v2 predictions; per-swatch dE00 of both models: `project/research/v2-takeover-predictions/scores.json`; results: `project/research/v2-takeover-results.md`.
+
+## Stage 0 of the v2 fair test: paper cells of the fold photos (2026-12-11)
+
+Plan: `project/research/v2-fair-test-plan.md`; outputs and checks: `project/research/v2-fair-test/stage0/`. Script `app/sims/fair_stage0.sim.ts`, per-cell records in `measurements.json` under print "Stage 0 of the v2 fair test: paper cells of fold photos" (40 entries) and in `stage0/paper.json`. Exploratory; no fit, no locked set, no sample window read, no model decision depends on it.
+
+New measurement: three strips of 8 paper cells on RAW frames of print V, read from the DNG files (APC_0043 and APC_0046 from `data/photos/`; APC_0039 from a copy outside git, sha256 `e6429fda27f4866662bb242ef8ecf58ee3faee30aedd865fb66ddf0389cba56b`). Pixel boxes placed by eye on the decoded upright image (readDngFile at 2400 px, vignette fix); overlays `project/measurements/overlays/v2_fair_stage0/paper_*.png`. Normalisation: none at the reading level (per-channel median of linear sRGB); the paper is a reference, not a known target. Usable = clip fraction at most 0.05 (`PAPER_CLIP_MAX`).
+
+| photo           | strip    | cells usable | paper luminance min to max | max / min |
+| --------------- | -------- | ------------ | -------------------------- | --------- |
+| APC_0043 (V1 T) | above    | 8 of 8       | 0.360 to 0.373             | 1.04      |
+| APC_0043 (V1 T) | below    | 8 of 8       | 0.295 to 0.316             | 1.07      |
+| APC_0046 (V1 F) | in front | 8 of 8       | 0.335 to 0.350             | 1.04      |
+| APC_0039 (V2 T) | above    | 8 of 8       | 0.365 to 0.388             | 1.06      |
+| APC_0039 (V2 T) | below    | 8 of 8       | 0.320 to 0.363             | 1.13      |
+
+Derived (reading / paper, luminance, stored readings of the bare W halves over the nearest cell in x): V1 T below strip 0.942, 0.968, 1.007, 0.975 (above strip 0.78 to 0.82); V2 T below strip 0.968, 0.939, 0.939 (above strip 0.83 to 0.86). The two strips of one frame differ by 8 to 18 % (light gradient), so the ratio depends on which strip is used. Other W-top over paper ratios, from readings already in the ledger (same formula): plate A' D10 to D12 W pin tops 0.914 to 0.991 (median 0.939, 9 values); coupon A W block on the overhead frames 0.967 and 0.982; wedge photo 1 (JPEG p30, secondary) 0.789 to 1.047. All RAW top values together: median 0.950, range 0.914 to 1.007 (18 values). Per-value tables: `stage0/paper.json`, `stage0/README.md`.
+
+The P3-corrected values of the JPEG sets (IMG_2751 stored medians, wedge photos 1 to 3) are a derived matrix correction, not a new measurement; they are in `stage0/manifest.json` (stored and corrected linear values of every window, with the source file hashes).
