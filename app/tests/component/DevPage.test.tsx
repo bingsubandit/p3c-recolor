@@ -70,6 +70,19 @@ const manifest: DevManifest = {
       clicks: 'clicks/c.json',
     },
     {
+      id: 'setn-a-f',
+      title: 'Set N front',
+      plate: 'A',
+      scheme: 'Front view of piece A.',
+      photo: 'P',
+      view: 'F',
+      piece: 0,
+      slot: 'A_F',
+      exportKey: 'N_A_F_P',
+      mode: 'place',
+      group: "Set N (robustness set, plate A')",
+    },
+    {
       id: 'staged',
       title: 'Not public yet',
       plate: 'VF',
@@ -160,5 +173,17 @@ describe('DevPage', () => {
     await waitFor(() =>
       expect(screen.getByText(/All corners placed/)).toBeInTheDocument(),
     );
+  });
+  it("lists a grouped task under its heading and opens it on plate A'", async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    expect(
+      screen.getByRole('heading', {
+        name: "Set N (robustness set, plate A')",
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[2]);
+    expect(await screen.findByLabelText('Photo A_F')).toBeInTheDocument();
+    expect(await screen.findByText(/Corner 1 of 6/)).toBeInTheDocument();
   });
 });

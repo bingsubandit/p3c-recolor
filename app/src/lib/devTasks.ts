@@ -1,11 +1,16 @@
 // Dev marking tasks (`?dev`): a prepared list of photos for Maia to place or review windows on, no files to find.
 // The manifest (public/dev/tasks.json) is written by scripts/render_dev_photos.ts. Each photo is an sRGB JPEG on the
 // exact pixel grid the measurement pipeline decodes its DNG to, so a click on the JPEG is a click on the DNG grid.
-import type {
-  MarkedPoint,
-  PlateDescriptor,
-  Slot,
+import {
+  blackVDescriptor,
+  blackVRescueDescriptor,
+  platePrimeDescriptor,
+  type ClickScheme,
+  type MarkedPoint,
+  type PlateDescriptor,
+  type Slot,
 } from './calibration/v3/clicks';
+import { cmykwPlan } from './calibration/v3/synth';
 import type { V3 } from './calibration/v3/types';
 
 /** The longest side the DNG decoder is asked for (the black_v scripts and the marker both use it). */
@@ -26,8 +31,12 @@ export interface DevPhoto {
 export interface DevTask {
   id: string;
   title: string;
-  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops) */
-  plate: 'V' | 'VF';
+  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops), 'A' = plate v3 A' (pieces A, B, C) */
+  plate: 'V' | 'VF' | 'A';
+  /** plate 'A': the click scheme of the T views of the row pieces (default: the marker's default) */
+  clickScheme?: ClickScheme;
+  /** heading the task is listed under (tasks without one come first, ungrouped) */
+  group?: string;
   /** scheme note shown to Maia */
   scheme: string;
   /** key into photos */
@@ -44,6 +53,13 @@ export interface DevTask {
   /** not shown until switched on (its image is not published yet) */
   staged?: boolean;
 }
+/** The marker's plate descriptor of a task. */
+export function devPlate(task: Pick<DevTask, 'plate' | 'clickScheme'>) {
+  if (task.plate === 'A')
+    return platePrimeDescriptor(cmykwPlan(), task.clickScheme);
+  return task.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();
+}
+
 export interface DevManifest {
   version: 1;
   decode: {

@@ -107,6 +107,174 @@
         "width": 4224,
         "height": 3024
       }
+    },
+    "APC_0020": {
+      "file": "photos/APC_0020.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 453101,
+      "source": "APC_0020.dng",
+      "sourceSha256": "fc7f53f0e98c948af81b4b5301b02ad7be9a6fb73308715f5fa8992027d5c163",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0021": {
+      "file": "photos/APC_0021.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 427237,
+      "source": "APC_0021.dng",
+      "sourceSha256": "07fd57abd178138f474751157f575b2db75523636f01f7a19f60fae7436597c0",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0023": {
+      "file": "photos/APC_0023.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 557163,
+      "source": "APC_0023.dng",
+      "sourceSha256": "58e1bb3f796401feee32e8e037747fe82a35ac15cf6523734acb51c2e0042a59",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0024": {
+      "file": "photos/APC_0024.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 678931,
+      "source": "APC_0024.dng",
+      "sourceSha256": "7d277988e41ab7a54444b0662772c1f7f19a5b14d14871fb3234c5fedf5a08b2",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0025": {
+      "file": "photos/APC_0025.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 576638,
+      "source": "APC_0025.dng",
+      "sourceSha256": "49f51e0ee7e66e49d4205564a83e9d44db1a12283bf56e5937013764c5f8ef03",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0026": {
+      "file": "photos/APC_0026.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 656848,
+      "source": "APC_0026.dng",
+      "sourceSha256": "fab21d321183b8d4cee7b1ff6cb1510d0c201768eff2b31feb700bd06f9e9f88",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0027": {
+      "file": "photos/APC_0027.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 562642,
+      "source": "APC_0027.dng",
+      "sourceSha256": "9e926bc8e0aeba1efebe1f6fb387db8d817737b8133a5c51d324f6c3067890e8",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0028": {
+      "file": "photos/APC_0028.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 595451,
+      "source": "APC_0028.dng",
+      "sourceSha256": "461f0fb0d548e36a526c65892c97d94a7cef46e66ea38fe90e1ff2847b27bd52",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0029": {
+      "file": "photos/APC_0029.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 586423,
+      "source": "APC_0029.dng",
+      "sourceSha256": "be10a959df4f30294000efa79f575a3b91ac1d98d95d04e51d49d318f931a4fc",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0030": {
+      "file": "photos/APC_0030.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 750848,
+      "source": "APC_0030.dng",
+      "sourceSha256": "7d0a2e86ca18bf182bc3c4859c6218d48edd470606a8a16b056a5cc079c2df59",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0031": {
+      "file": "photos/APC_0031.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 723237,
+      "source": "APC_0031.dng",
+      "sourceSha256": "ea97328d5cc7d822c33fc4ee7e0628637f9ba55cb39c91616f2c67544de1c4c5",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0032": {
+      "file": "photos/APC_0032.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 733629,
+      "source": "APC_0032.dng",
+      "sourceSha256": "97185eba2b49a20bf4120b5977153c5dde68ebd96203a5a5369ceabcd7e75f21",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0033": {
+      "file": "photos/APC_0033.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 730122,
+      "source": "APC_0033.dng",
+      "sourceSha256": "bc4239c63884f874bc57287c5027c06ee988245e0ef1626221af70ced846225b",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0034": {
+      "file": "photos/APC_0034.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 755435,
+      "source": "APC_0034.dng",
+      "sourceSha256": "6519f46b24f1fc96e8a36d20ba318ea4f7ce1635cd49b59856c95f28859b7ce4",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
     }
   },
   "tasks": [
@@ -213,6 +381,188 @@
       "exportKey": "V1_T_APC_0035_review",
       "mode": "review",
       "clicks": "clicks/V1_T_APC_0035.json"
+    },
+    {
+      "id": "setn-B_F-0021",
+      "title": "Set N, B front, about 20 degrees (APC_0021)",
+      "plate": "A",
+      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 20 degrees above, bright blue shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0021",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0021",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-B_F-0024",
+      "title": "Set N, B front, about 50 degrees (APC_0024)",
+      "plate": "A",
+      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 50 degrees above, bright blue shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0024",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0024",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-A_F-0025",
+      "title": "Set N, A front, about 40 degrees (APC_0025)",
+      "plate": "A",
+      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about about 40 degrees above, bright shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0025",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0025",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-A_F-0026",
+      "title": "Set N, A front, about 35 degrees (APC_0026)",
+      "plate": "A",
+      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about about 35 degrees above, bright shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0026",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0026",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-B_F-0030",
+      "title": "Set N, B front, about 25 degrees (APC_0030)",
+      "plate": "A",
+      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 25 degrees (low angle) above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0030",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0030",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-B_F-0031",
+      "title": "Set N, B front, about 25 degrees (APC_0031)",
+      "plate": "A",
+      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 25 degrees (low angle) above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0031",
+      "view": "F",
+      "piece": 1,
+      "slot": "B_F",
+      "exportKey": "N_B_F_APC_0031",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-A_F-0032",
+      "title": "Set N, A front, a low to medium angle (APC_0032)",
+      "plate": "A",
+      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0032",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0032",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-A_F-0033",
+      "title": "Set N, A front, a low to medium angle (APC_0033)",
+      "plate": "A",
+      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0033",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0033",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-A_F-0034",
+      "title": "Set N, A front, a low to medium angle (APC_0034)",
+      "plate": "A",
+      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle (closest) above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
+      "photo": "APC_0034",
+      "view": "F",
+      "piece": 0,
+      "slot": "A_F",
+      "exportKey": "N_A_F_APC_0034",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-B_T-0023",
+      "title": "Set N, B top-down, x runs up (APC_0023)",
+      "plate": "A",
+      "scheme": "Top-down view of piece B, turned so that x runs up: the first unit is at the BOTTOM of the photo, and the black front strip of the base is on the right (the piece's front is the right side). Click the top faces. Corners in order: 1 = base corner front-left (bottom-right end of the base, black strip side); 2 = base corner front-right (top-right end of the base); 3 = first pin, left end, ridge (top) (the first pin is the bottom one); 4 = first pin, left end, BACK edge of its top; 5 = 7th pin, left end, back edge of its top; 6 = 7th pin, right end, ridge (top). Pin tops are raised 13 mm: the visible pin-top corner is the BACK edge. Checks: the two back base corners (dark against paper, they snap).",
+      "photo": "APC_0023",
+      "view": "T",
+      "piece": 1,
+      "slot": "B_T",
+      "exportKey": "N_B_T_APC_0023",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-C_T-0020",
+      "title": "Set N, C wedge, K half down (APC_0020)",
+      "plate": "A",
+      "scheme": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation). Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
+      "photo": "APC_0020",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0020",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-C_T-0028",
+      "title": "Set N, C wedge, K half down, cyan end left (APC_0028)",
+      "plate": "A",
+      "scheme": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation). Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
+      "photo": "APC_0028",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0028",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-C_T-0027",
+      "title": "Set N, C wedge, K half up, white end left (APC_0027)",
+      "plate": "A",
+      "scheme": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right. Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
+      "photo": "APC_0027",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0027",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
+    },
+    {
+      "id": "setn-C_T-0029",
+      "title": "Set N, C wedge, K half up, white end left, vignette (APC_0029)",
+      "plate": "A",
+      "scheme": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right. Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
+      "photo": "APC_0029",
+      "view": "T",
+      "piece": 2,
+      "slot": "C_T",
+      "exportKey": "N_C_T_APC_0029",
+      "mode": "place",
+      "group": "Set N (robustness set, plate A')"
     }
   ]
 }

@@ -24,3 +24,11 @@ put its JPEG in `photos/` and set `staged` to false (or remove it), in one commi
 Review tasks preload the committed clicks from `clicks/` (copies of `data/measurements/black_v/clicks_*.json`
 entries). T photos were measured with their own corner set, so only the corners that coincide with the marker's are
 preloaded; place the rest.
+
+## Set N (plate A', robustness set)
+
+The tasks under the heading "Set N (robustness set, plate A')" are the natural-light photos APC_0020 to 0034 (APC_0018,
+0019 and 0022, the back views, are not listed: no registered window is visible from the back and the click schemes need a
+design decision). They are placement tasks on the plate A' descriptor (`plate: 'A'`, `platePrimeDescriptor`, front views
+F, top view T of B, wedge T of C). Set N is held back: no readings are shown, and nothing is read from these photos until the
+fair test has frozen its winner. The JPEGs carry no metadata (no EXIF, no GPS), rendered with `scripts/render_dev_photos.ts`.

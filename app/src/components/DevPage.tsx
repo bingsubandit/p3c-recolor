@@ -3,10 +3,7 @@
 // marker only draws windows, and "Export clicks" downloads the JSON that Maia sends to Claude in chat.
 import { useEffect, useMemo, useState } from 'react';
 import {
-  blackVDescriptor,
-  blackVRescueDescriptor,
-} from '../lib/calibration/v3/clicks';
-import {
+  devPlate,
   devUrl,
   fetchManifest,
   preloadPoints,
@@ -18,8 +15,8 @@ import { V3PhotoMarker, type PresetPhoto } from './V3PhotoMarker';
 
 function Task({ m, task }: { m: DevManifest; task: DevTask }) {
   const plate = useMemo(
-    () => (task.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor()),
-    [task.plate],
+    () => devPlate({ plate: task.plate, clickScheme: task.clickScheme }),
+    [task.plate, task.clickScheme],
   );
   const slot = plate.slots.find((s) => s.key === task.slot);
   const [preset, setPreset] = useState<PresetPhoto | null>(null);
@@ -78,6 +75,7 @@ export function DevPage() {
   }, []);
   const tasks = m?.tasks.filter((t) => !t.staged) ?? [];
   const task = tasks.find((t) => t.id === open);
+  const groups = [...new Set(tasks.map((t) => t.group ?? ''))];
   return (
     <main className="devpage">
       <h1>Marking tasks (dev)</h1>
@@ -90,24 +88,33 @@ export function DevPage() {
       {err && <p className="note bad">Could not load the task list: {err}</p>}
       {!m && !err && <p className="note">Loading the task list...</p>}
       {m && (
-        <ul data-testid="dev-tasks">
-          {tasks.map((t) => (
-            <li key={t.id}>
-              <button
-                className="ghost small"
-                aria-pressed={open === t.id}
-                onClick={() => setOpen(open === t.id ? null : t.id)}
-              >
-                {open === t.id ? 'Close' : 'Open'}
-              </button>{' '}
-              <strong>{t.title}</strong>{' '}
-              <span className="note">
-                ({t.mode === 'review' ? 'review' : 'place'}, view {t.view},
-                piece {t.piece})
-              </span>
-            </li>
+        <div data-testid="dev-tasks">
+          {groups.map((g) => (
+            <section key={g}>
+              {g && <h2>{g}</h2>}
+              <ul>
+                {tasks
+                  .filter((t) => (t.group ?? '') === g)
+                  .map((t) => (
+                    <li key={t.id}>
+                      <button
+                        className="ghost small"
+                        aria-pressed={open === t.id}
+                        onClick={() => setOpen(open === t.id ? null : t.id)}
+                      >
+                        {open === t.id ? 'Close' : 'Open'}
+                      </button>{' '}
+                      <strong>{t.title}</strong>{' '}
+                      <span className="note">
+                        ({t.mode === 'review' ? 'review' : 'place'}, view{' '}
+                        {t.view}, piece {t.piece})
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
       {m && task && <Task key={task.id} m={m} task={task} />}
     </main>
