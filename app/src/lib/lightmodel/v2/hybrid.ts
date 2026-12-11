@@ -70,6 +70,11 @@ export const cellFidelity = (photons: number): CellOptions =>
 export interface RouteOpts {
   /** Route what the cell solver can do to 'cell' (default false: the routes of the first multi-fidelity fit). */
   cell?: boolean;
+  /**
+   * Diagnostics (v2 fair test): send every mirror-interior row to adding-doubling, the mixed ones through the
+   * homogenised laminate, as `FORCE_AD` of sims/likeForLikeLib.ts does (default false: mixed mirror walls have no exact solver).
+   */
+  forceAd?: boolean;
   /** With `cell`: roofs too (default false until the roof cell passes its Monte Carlo gate G3b; roofs then take the AD_lo + MC gap route). */
   cellRoofs?: boolean;
   /** Cell settings for every pass (default: `cellFidelity` of the request's photon count). */
@@ -121,6 +126,8 @@ export function routeOf(
   ro: RouteOpts = {},
 ): Route {
   const inp = buildKernelInput(m, recipe, geom, 0, 1, 0).input;
+  if (ro.forceAd && 'kind' in geom.backing && geom.backing.kind === 'mirror')
+    return 'ad';
   if (adIsExact(inp)) return 'ad';
   if (ro.cell && cellSupports(inp, ro.cellRoofs ?? false)) return 'cell';
   if (ro.cell) return 'mc';
@@ -264,7 +271,13 @@ export function adPredictGrad(
   m: ModelV2,
   recipe: RecipeRef,
   geom: ObsGeometry,
-  opts: { grad: boolean; general?: GeneralGrad; ad?: ADOptions },
+  opts: {
+    grad: boolean;
+    general?: GeneralGrad;
+    ad?: ADOptions;
+    /** Diagnostics: leave out the derivatives a fit does not use (their keys are then 0); default: all computed. */
+    skip?: { g?: boolean; ri?: boolean; lambert?: boolean };
+  },
 ): { value: RGB; grad?: [GradTally, GradTally, GradTally] } {
   const ao = opts.ad ?? {};
   const value: RGB = [0, 0, 0];
@@ -298,10 +311,11 @@ export function adPredictGrad(
           f({ ...inp, materials: withMat(mats, 'alb', k, a - ha) })) /
         (2 * ha);
       const hg = 0.01;
-      dG[k] =
-        (f({ ...inp, materials: withMat(mats, 'g', k, mats.g[k] + hg) }) -
-          f({ ...inp, materials: withMat(mats, 'g', k, mats.g[k] - hg) })) /
-        (2 * hg);
+      dG[k] = opts.skip?.g
+        ? 0
+        : (f({ ...inp, materials: withMat(mats, 'g', k, mats.g[k] + hg) }) -
+            f({ ...inp, materials: withMat(mats, 'g', k, mats.g[k] - hg) })) /
+          (2 * hg);
     }
     const base = {
       mut: Float64Array.from(m.filaments, (x) => x.mut[ch]),
@@ -316,15 +330,17 @@ export function adPredictGrad(
       t[`g:${k}`] = gr.dG[k];
     }
     const hr = Math.min(1e-3, m.ri / 2, (1 - m.ri) / 2);
-    t.ri =
-      (f({ ...inp, ri: m.ri + hr }) - f({ ...inp, ri: m.ri - hr })) / (2 * hr);
+    t.ri = opts.skip?.ri
+      ? 0
+      : (f({ ...inp, ri: m.ri + hr }) - f({ ...inp, ri: m.ri - hr })) /
+        (2 * hr);
     if (m.interior.kind === 'mirror') {
       const rb = m.interior.rback;
       const h = Math.min(1e-3, rb / 2, (1 - rb) / 2);
       t.rback =
         (f({ ...inp, rback: rb + h }) - f({ ...inp, rback: rb - h })) / (2 * h);
     }
-    const r0 = lambertOf(geom);
+    const r0 = opts.skip?.lambert ? undefined : lambertOf(geom);
     if (r0 !== undefined) {
       const h = Math.min(1e-3, r0 / 2, (1 - r0) / 2);
       t.lambert =

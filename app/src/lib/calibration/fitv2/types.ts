@@ -60,6 +60,8 @@ export interface FitV2Options {
     | {
         budgetMs?: number;
         cell?: boolean;
+        /** Diagnostics: mirror-interior rows to adding-doubling (hybrid.ts `RouteOpts.forceAd`). */
+        forceAd?: boolean;
         cellRoofs?: boolean;
         cellOptions?: import('../../lightmodel/v2/cell2d').CellOptions;
       };

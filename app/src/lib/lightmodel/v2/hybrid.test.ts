@@ -37,6 +37,16 @@ describe('multi-fidelity routing and AD gradients', () => {
     expect(routeOf(model, solo, skinW)).toBe('ad');
   });
 
+  it('forceAd sends a mixed mirror wall to adding-doubling, off by default', () => {
+    const m = { ...model, interior: { kind: 'mirror' as const, rback: 0.93 } };
+    const wall = {
+      ...bakeGeometry(m, mix, 90),
+      backing: { kind: 'mirror' as const },
+    };
+    expect(routeOf(m, mix, wall, {}, { cell: true })).not.toBe('ad');
+    expect(routeOf(m, mix, wall, {}, { cell: true, forceAd: true })).toBe('ad');
+  });
+
   it('AD finite-difference gradients agree with the kernel score gradients (top mix)', () => {
     const g = bakeGeometry(model, mix, 'top');
     const ad = adPredictGrad(model, mix, g, { grad: true });
