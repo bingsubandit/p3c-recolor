@@ -71,6 +71,13 @@ describe('dev task photos: pipeline equivalence', () => {
 });
 
 describe('dev tasks manifest', () => {
+  it('the photos are binary, not LFS and not line-ending converted (.gitattributes)', () => {
+    const ga = readFileSync(
+      join(here, '..', '..', '..', '.gitattributes'),
+      'utf8',
+    );
+    expect(ga).toContain('app/public/dev/** -filter -diff -merge -text');
+  });
   it('every task names a real slot, photo and clicks file', () => {
     for (const t of manifest.tasks) {
       const plate =

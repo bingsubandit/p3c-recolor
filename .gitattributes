@@ -11,4 +11,4 @@
 *.dng filter=lfs diff=lfs merge=lfs -text
 app/tests/fixtures/dng/iphone12pro-crop.dng -filter -diff -merge
 # the dev marking-task photos are served as plain files (pages.yml pulls LFS for app/public on every deploy, bandwidth is limited)
-app/public/dev/** -filter -diff -merge text
+app/public/dev/** -filter -diff -merge -text
