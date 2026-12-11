@@ -79,7 +79,7 @@ export function DevPage() {
   const tasks = m?.tasks.filter((t) => !t.staged) ?? [];
   const task = tasks.find((t) => t.id === open);
   return (
-    <main style={{ maxWidth: 1100, margin: '0 auto', padding: 16 }}>
+    <main className="devpage">
       <h1>Marking tasks (dev)</h1>
       <p className="note">
         Pick a task. The photo opens in the marker with the right plate. When

@@ -4,7 +4,13 @@ test('?dev lists the marking tasks and opens a review task with its photo and cl
   await page.goto('/?dev');
   const list = page.getByTestId('dev-tasks');
   await expect(list).toContainText('V1 F review (APC_0037)');
-  await expect(list).not.toContainText('V2 front re-click');
+  await expect(list).toContainText('V2 front re-click (APC_0042)');
+  await expect(
+    list
+      .getByRole('listitem')
+      .filter({ hasText: 'V2 front re-click (APC_0042)' })
+      .getByRole('button', { name: 'Open' }),
+  ).toBeEnabled();
   await list
     .getByRole('listitem')
     .filter({ hasText: 'V1 F review (APC_0037)' })
