@@ -36,7 +36,12 @@ import {
 import type { FitV2Options } from './types';
 import type { ObservationV2 } from '../v3/types';
 import type { ModelV2 } from '../../lightmodel/v2/types';
-import { vpSolve, type ColumnKind, type PhotoBasis } from './vp';
+import { vpSolve, type ColumnKind, type PhotoBasis, type VpOut } from './vp';
+import {
+  photometricSolve,
+  type PhotometricBasis,
+  type PhotometricOut,
+} from './photometric';
 
 export interface JointOptions {
   windows: JointWindow[];
@@ -52,6 +57,15 @@ export interface JointOptions {
   bleed?: boolean;
   /** Inner IRLS iterations per evaluation (default 4). */
   innerIter?: number;
+  /**
+   * The per-photo nuisance model. 'photometric' (default): one grey light field per photo, a white-balance gain per
+   * channel, a non-negative grey flare and a non-negative grey sheen (photometric.ts). 'legacy': the first v2 model
+   * (a field, a sheen and a black offset per channel, ridge priors centred on zero, offsets of either sign), kept only
+   * to reproduce old results; it absorbs model error.
+   */
+  nuisance?: 'photometric' | 'legacy';
+  /** Sheen of the photometric model: roof groups only (default; flat-on faces reflect no environment), all groups, or off. */
+  sheen?: 'roofs' | 'all' | 'off';
 }
 
 export const JOINT_DEFAULT_LOSS: RobustLoss = { kind: 'student', nu: 4 };
@@ -63,6 +77,8 @@ const TAU_MAX = 0.3;
 export const BLEED_MEAN = 0.05;
 export const BLEED_SD = 0.04;
 /** Ridge sd of the nuisance columns, relative to the photo's white scale. */
+const SD_CONST = 10;
+const SD_SHAPE = 0.6;
 const SD = {
   fieldConst: 10,
   fieldShape: 0.6,
@@ -97,9 +113,14 @@ export const robustRho = (l: RobustLoss, m2: number): number =>
 interface PhotoGroup {
   key: string;
   idx: number[];
-  basis: PhotoBasis;
+  /** Legacy nuisance basis (nuisance: 'legacy'), else the photometric one. */
+  basis?: PhotoBasis;
+  phot?: PhotometricBasis;
   names: string[];
   scale: [number, number, number];
+  nw: number;
+  /** Number of ridge rows the photo adds to the residual. */
+  ridgeRows: number;
 }
 
 /** Basis terms of a field group. */
@@ -239,55 +260,108 @@ export class JointEngine {
       const ws = ids.map((i) => this.win[i]);
       const photo = ws[0].photo === 'B' ? 'T' : ws[0].photo;
       const rowPiece = !ws.some((w) => w.feature.startsWith('wedge'));
-      const cols: {
-        kind: ColumnKind;
-        sd: number;
-        name: string;
-        f: (w: JointWindow) => number;
-      }[] = [];
-      for (const g of [...new Set(ws.map((w) => w.group))].sort()) {
-        for (const t of termsOf(photo, rowPiece, g)) {
-          const f = (w: JointWindow) => (w.group === g ? termValue(t, w) : 0);
-          cols.push({
-            kind: 'field',
-            sd: t === '1' ? SD.fieldConst : SD.fieldShape,
-            name: `field${g}.${t}`,
-            f,
-          });
-          // sheen is a reflectance added to R, so the light field multiplies it too: F (R + s) = F R + F s. Its
-          // column carries the field's own shape (a free coefficient per term, the ridge keeps it a small offset)
-          cols.push({
-            kind: 'sheen',
-            sd: t === '1' ? SD.sheen : SD.sheenShape,
-            name: `sheen${g}.${t}`,
-            f,
-          });
-        }
-      }
-      cols.push({ kind: 'black', sd: SD.black, name: 'black', f: () => 1 });
-      const p = cols.length;
-      const phi = new Float64Array(ws.length * p);
-      ws.forEach((w, k) => cols.forEach((c, b) => (phi[k * p + b] = c.f(w))));
       const whites = ws.filter((w) => w.role === 'W');
       const ref = whites.length ? whites : ws;
       const scale = [0, 1, 2].map(
         (c) => median(ref.map((w) => w.raw[c])) / WHITE_LEVEL,
       ) as [number, number, number];
+      const gs = [...new Set(ws.map((w) => w.group))].sort();
+      if (opts.nuisance === 'legacy') {
+        const cols: {
+          kind: ColumnKind;
+          sd: number;
+          name: string;
+          f: (w: JointWindow) => number;
+        }[] = [];
+        for (const g of gs) {
+          for (const t of termsOf(photo, rowPiece, g)) {
+            const f = (w: JointWindow) => (w.group === g ? termValue(t, w) : 0);
+            cols.push({
+              kind: 'field',
+              sd: t === '1' ? SD.fieldConst : SD.fieldShape,
+              name: `field${g}.${t}`,
+              f,
+            });
+            // sheen is a reflectance added to R, so the light field multiplies it too: F (R + s) = F R + F s. Its
+            // column carries the field's own shape (a free coefficient per term, the ridge keeps it a small offset)
+            cols.push({
+              kind: 'sheen',
+              sd: t === '1' ? SD.sheen : SD.sheenShape,
+              name: `sheen${g}.${t}`,
+              f,
+            });
+          }
+        }
+        cols.push({ kind: 'black', sd: SD.black, name: 'black', f: () => 1 });
+        const p = cols.length;
+        const phi = new Float64Array(ws.length * p);
+        ws.forEach((w, k) => cols.forEach((c, b) => (phi[k * p + b] = c.f(w))));
+        this.groups.push({
+          key,
+          idx: ids,
+          names: [0, 1, 2].flatMap((c) =>
+            cols.map((q) => `${q.name}:${key}:${c}`),
+          ),
+          scale,
+          nw: ws.length,
+          ridgeRows: 3 * p,
+          basis: {
+            nw: ws.length,
+            p,
+            kind: cols.map((c) => c.kind),
+            phi,
+            sd: cols.map((c) => c.sd),
+          },
+        });
+        this.ridgeAt.push(ridge);
+        ridge += 3 * p;
+        continue;
+      }
+      // photometric: one grey field (the first group's constant is 1, the others' free), a gain per channel, a flare
+      // and a sheen per roof group (photometric.ts)
+      const fterms: { g: number; t: string }[] = [];
+      for (const g of gs)
+        for (const t of termsOf(photo, rowPiece, g)) fterms.push({ g, t });
+      const nb = fterms.length;
+      const phi = new Float64Array(ws.length * nb);
+      ws.forEach((w, k) =>
+        fterms.forEach(
+          (q, b) => (phi[k * nb + b] = w.group === q.g ? termValue(q.t, w) : 0),
+        ),
+      );
+      const sheenMode = opts.sheen ?? 'roofs';
+      const sheenGroups = gs.filter(
+        (g) =>
+          sheenMode === 'all' ||
+          (sheenMode === 'roofs' &&
+            ws.some((w) => w.group === g && w.orient === 'roof')),
+      );
       this.groups.push({
         key,
         idx: ids,
-        names: cols.map((c) => c.name),
+        names: [],
         scale,
-        basis: {
+        nw: ws.length,
+        ridgeRows: 0,
+        phot: {
           nw: ws.length,
-          p,
-          kind: cols.map((c) => c.kind),
+          nb,
           phi,
-          sd: cols.map((c) => c.sd),
+          fixed: fterms.map((q) => (q.g === gs[0] && q.t === '1' ? 1 : null)),
+          mean: fterms.map((q) => (q.t === '1' ? 1 : 0)),
+          sd: fterms.map((q) => (q.t === '1' ? SD_CONST : SD_SHAPE)),
+          names: fterms.map((q) => `field${q.g}.${q.t}`),
+          sheenOf: ws.map((w) => sheenGroups.indexOf(w.group)),
+          sheenNames: sheenGroups.map((g) => `sheen${g}`),
         },
       });
+      const nFree = fterms.filter(
+        (q) => !(q.g === gs[0] && q.t === '1'),
+      ).length;
+      const pRows = nFree + 3 + 1 + sheenGroups.length;
+      this.groups[this.groups.length - 1].ridgeRows = pRows;
       this.ridgeAt.push(ridge);
-      ridge += 3 * p;
+      ridge += pRows;
     }
     this.nRidge = ridge;
     this.m = 3 * this.win.length + ridge + this.n + (this.anchor >= 0 ? 1 : 0);
@@ -435,8 +509,8 @@ export class JointEngine {
     for (let i = 0; i < nW; i++)
       for (let c = 0; c < 3; c++) y[3 * i + c] = this.win[i].raw[c];
     const solveAll = (wantJ: boolean, dg: boolean) =>
-      grp.map((g) => {
-        const nw = g.basis.nw;
+      grp.map((g): VpOut | PhotometricOut => {
+        const nw = g.nw;
         const sub = (a: Float64Array, per: number) => {
           const o = new Float64Array(nw * per);
           g.idx.forEach((i, k) => {
@@ -444,33 +518,28 @@ export class JointEngine {
           });
           return o;
         };
-        return vpSolve(
-          {
-            basis: g.basis,
-            scale: g.scale,
-            R: sub(R, 3),
-            y: sub(y, 3),
-            sigma: sub(sig, 3),
-            w: Float64Array.from(g.idx, (i) => wt[i]),
-            ...(wantJ && dRw
-              ? {
-                  dR: (() => {
-                    const o = new Float64Array(nw * 3 * n);
-                    g.idx.forEach((i, k) =>
-                      o.set(
-                        dRw.subarray(3 * i * n, (3 * i + 3) * n),
-                        k * 3 * n,
-                      ),
-                    );
-                    return o;
-                  })(),
-                }
-              : {}),
-            n,
-          },
-          wantJ,
-          dg,
-        );
+        const inp = {
+          scale: g.scale,
+          R: sub(R, 3),
+          y: sub(y, 3),
+          sigma: sub(sig, 3),
+          w: Float64Array.from(g.idx, (i) => wt[i]),
+          ...(wantJ && dRw
+            ? {
+                dR: (() => {
+                  const o = new Float64Array(nw * 3 * n);
+                  g.idx.forEach((i, k) =>
+                    o.set(dRw.subarray(3 * i * n, (3 * i + 3) * n), k * 3 * n),
+                  );
+                  return o;
+                })(),
+              }
+            : {}),
+          n,
+        };
+        return g.phot
+          ? photometricSolve({ ...inp, basis: g.phot }, wantJ, dg)
+          : vpSolve({ ...inp, basis: g.basis! }, wantJ, dg);
       });
     for (let it = 0; it < this.innerIter && this.loss.kind !== 'none'; it++) {
       const out = solveAll(false, false);
@@ -498,7 +567,6 @@ export class JointEngine {
     const addAll = new Float64Array(3 * nW);
     outs.forEach((o, gi) => {
       const g = grp[gi];
-      const p = g.basis.p;
       g.idx.forEach((i, k) => {
         const w = this.win[i];
         const sw = Math.sqrt(wt[i]);
@@ -557,18 +625,19 @@ export class JointEngine {
         dE00[i] = deltaE00(lp, lm);
       });
       const base = 3 * nW + this.ridgeAt[gi];
-      for (let q = 0; q < 3 * p; q++) {
+      for (let q = 0; q < g.ridgeRows; q++) {
         r[base + q] = o.rRidge[q];
         if (grad)
           for (let j = 0; j < n; j++)
             J[(base + q) * n + j] = o.Jridge![q * n + j];
       }
       if (o.eigAll) eig[g.key] = { all: o.eigAll, noSheen: o.eigNoSheen! };
-      // nuisance record (channel 1 coefficients in raw units, and the white scale)
-      for (let c = 0; c < 3; c++)
-        g.names.forEach(
-          (nm, b) => (nuisance[`${nm}:${g.key}:${c}`] = o.nu[c * p + b]),
-        );
+      // nuisance record: the coefficients of the photo, in raw units
+      const names =
+        'nuNames' in o
+          ? (o as PhotometricOut).nuNames.map((nm) => `${nm}:${g.key}`)
+          : g.names;
+      names.forEach((nm, b) => (nuisance[nm] = o.nu[b]));
     });
     // priors on the optics (and the bleed coefficient)
     let at = 3 * nW + this.nRidge;

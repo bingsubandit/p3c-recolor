@@ -1,6 +1,7 @@
 // Simulated raw windows for the joint-likelihood tests: a truth ModelV2 predicts every surface of the plate (kernel,
 // v3/synth truthSurface), and a known per-photo nuisance turns the prediction into the raw mean of the window:
-//   raw = field(u, z, group) * R * gain_c + black_c + sheen(class)_c, then relative noise.
+//   raw = gain_c * (field(u, z, group) * (R + sheen(class)) + flare), then relative noise
+// (the photometric model of fitv2/photometric.ts: one grey light field, a gain per channel, a grey flare, a grey sheen).
 // No camera or renderer: the MeasuredV3 carries the layout boxes and the readings only.
 import type { RGB } from '../../src/lib/color';
 import { layoutBoxes } from '../../src/lib/calibration/v3/layout';
@@ -25,7 +26,9 @@ export interface JointNuisance {
   /** roof group scale relative to the wall / top group */
   roof: number;
   gain: RGB;
-  black: RGB;
+  /** grey flare, reflectance units (veiling glare, at the camera, scaled by the gain) */
+  flare: number;
+  /** sheen in reflectance units (added to R, so the field multiplies it) */
   sheen: Partial<Record<'wall' | 'roof' | 'top', number>>;
 }
 
@@ -35,8 +38,8 @@ export const NUIS_A: JointNuisance = {
   c: 0.02,
   roof: 0.8,
   gain: [0.36, 0.34, 0.3],
-  black: [0.012, 0.012, 0.011],
-  sheen: { wall: 0.004, roof: 0.006, top: 0.002 },
+  flare: 0.008,
+  sheen: { wall: 0, roof: 0.015, top: 0 },
 };
 
 export interface JointSim {
@@ -121,7 +124,8 @@ export function simulateJoint(o: {
               : 'roof';
         const lin = R.map(
           (v, c) =>
-            (field * v * nu.gain[c] + nu.black[c] + (nu.sheen[cls] ?? 0)) *
+            nu.gain[c] *
+            (field * (v + (nu.sheen[cls] ?? 0)) + nu.flare) *
             (1 + noise * gauss(r)),
         ) as RGB;
         const reading: RawReading = {
