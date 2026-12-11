@@ -32,7 +32,7 @@ import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
 import { isDngFile, readDngFile } from '../lib/calibration/raw/file';
 
-const MAX_PX = 2400;
+export const MAX_PX = 2400;
 
 interface RowMarks {
   first?: Pt;
@@ -56,16 +56,20 @@ interface Photo {
 type Pick = { row: number; kind: 'first' | 'last' } | 'paper';
 type Marker = 'paper' | { row: number; i: number };
 
-export async function loadShot(file: File, rows: number): Promise<Photo> {
+export async function loadShot(
+  file: Blob & { name?: string },
+  rows: number,
+  /** the dev tasks decode their JPEG as plain sRGB (the pipeline grid), whatever the display supports */
+  forceSrgb = false,
+): Promise<Photo> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const s = Math.min(1, MAX_PX / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * s);
   canvas.height = Math.round(bmp.height * s);
   // Display P3 canvas where supported, so saturated colours of a P3 photo are not clipped to sRGB
-  const colorSpace: PhotoColorSpace = supportsDisplayP3Canvas()
-    ? 'display-p3'
-    : 'srgb';
+  const colorSpace: PhotoColorSpace =
+    !forceSrgb && supportsDisplayP3Canvas() ? 'display-p3' : 'srgb';
   const ctx = canvas.getContext('2d', {
     willReadFrequently: true,
     colorSpace,
@@ -74,7 +78,7 @@ export async function loadShot(file: File, rows: number): Promise<Photo> {
   bmp.close();
   const d = ctx.getImageData(0, 0, canvas.width, canvas.height, { colorSpace });
   return {
-    name: file.name,
+    name: file.name ?? '',
     image: { width: d.width, height: d.height, data: d.data, colorSpace },
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),

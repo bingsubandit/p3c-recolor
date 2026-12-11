@@ -1,0 +1,117 @@
+// Dev marking tasks (`?dev`): a prepared list of photos for Maia to place or review windows on, no files to find.
+// The manifest (public/dev/tasks.json) is written by scripts/render_dev_photos.ts. Each photo is an sRGB JPEG on the
+// exact pixel grid the measurement pipeline decodes its DNG to, so a click on the JPEG is a click on the DNG grid.
+import type {
+  MarkedPoint,
+  PlateDescriptor,
+  Slot,
+} from './calibration/v3/clicks';
+import type { V3 } from './calibration/v3/types';
+
+/** The longest side the DNG decoder is asked for (the black_v scripts and the marker both use it). */
+export const DEV_DECODE_MAX_PX = 2400;
+
+export interface DevPhoto {
+  /** path under dev/ of the JPEG */
+  file: string;
+  /** the grid of the JPEG = the decoded DNG's grid */
+  width: number;
+  height: number;
+  bytes: number;
+  /** the DNG the JPEG was decoded from, and its SHA-256 (written into exported clicks files as the image hash) */
+  source: string;
+  sourceSha256: string;
+  sourceSize: { width: number; height: number };
+}
+export interface DevTask {
+  id: string;
+  title: string;
+  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops) */
+  plate: 'V' | 'VF';
+  /** scheme note shown to Maia */
+  scheme: string;
+  /** key into photos */
+  photo: string;
+  view: 'F' | 'T';
+  piece: number;
+  /** marker slot key (e.g. V1_F) */
+  slot: string;
+  /** the name of the exported clicks file is `${exportKey}.clicks.json` */
+  exportKey: string;
+  mode: 'place' | 'review';
+  /** review tasks: committed clicks (path under dev/) to preload */
+  clicks?: string;
+  /** not shown until switched on (its image is not published yet) */
+  staged?: boolean;
+}
+export interface DevManifest {
+  version: 1;
+  decode: {
+    maxPx: number;
+    decoder: string;
+    orientation: string;
+    jpeg: { quality: number; colorSpace: string; metadata: string };
+    mapping: string;
+  };
+  photos: Record<string, DevPhoto>;
+  tasks: DevTask[];
+}
+
+/** A committed black_v clicks entry (data/measurements/black_v/clicks_*.json, one element). */
+export interface ReviewClicks {
+  key: string;
+  clicks: [number, number][];
+  checks: [number, number][];
+  /** world of each click, when the measurement used its own click set (T); absent for F (the marker's order) */
+  worlds?: V3[];
+  checkWorlds?: V3[];
+}
+
+const near = (a: V3, b: V3) =>
+  Math.abs(a[0] - b[0]) < 0.05 &&
+  Math.abs(a[1] - b[1]) < 0.05 &&
+  Math.abs(a[2] - b[2]) < 0.05;
+
+/**
+ * The marker's points (fit targets, then checks) filled from a committed clicks entry. F entries follow the marker's
+ * order. T entries use the measurement's own corner set, so each marker corner takes the committed click with the same
+ * world position; corners the measurement did not click stay empty for Maia to place.
+ */
+export function preloadPoints(
+  plate: PlateDescriptor,
+  slot: Slot,
+  rc: ReviewClicks,
+): (MarkedPoint | undefined)[] {
+  const targets = plate.targets(slot) ?? [];
+  const checks = plate.checks(slot);
+  const mk = (p: [number, number]): MarkedPoint => ({
+    raw: { x: p[0], y: p[1] },
+    pt: { x: p[0], y: p[1] },
+    status: 'manual',
+  });
+  if (!rc.worlds) {
+    return [
+      ...targets.map((_, i) => (rc.clicks[i] ? mk(rc.clicks[i]) : undefined)),
+      ...checks.map((_, i) => (rc.checks[i] ? mk(rc.checks[i]) : undefined)),
+    ];
+  }
+  const pool: { w: V3; p: [number, number] }[] = [
+    ...rc.worlds.map((w, i) => ({ w, p: rc.clicks[i] })),
+    ...(rc.checkWorlds ?? []).map((w, i) => ({ w, p: rc.checks[i] })),
+  ];
+  const find = (w: V3) => {
+    const hit = pool.find((c) => near(c.w, w));
+    return hit ? mk(hit.p) : undefined;
+  };
+  return [...targets.map(find), ...checks.map(find)];
+}
+
+/** Where the dev files are served (the site's base path, so GitHub Pages works). */
+export const devUrl = (path: string): string =>
+  `${import.meta.env.BASE_URL}dev/${path}`;
+
+export async function fetchManifest(): Promise<DevManifest> {
+  const r = await fetch(devUrl('tasks.json'));
+  if (!r.ok) throw new Error(`tasks.json: HTTP ${r.status}`);
+  return (await r.json()) as DevManifest;
+}

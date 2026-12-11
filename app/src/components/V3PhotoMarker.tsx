@@ -27,6 +27,18 @@ import { isDngFile } from '../lib/calibration/raw/file';
 import { Loupe } from './Loupe';
 import { loadDngShot, loadShot } from './PhotoMarker';
 
+/** A photo supplied by the dev page instead of picked from disk (see lib/devTasks.ts). */
+export interface PresetPhoto {
+  url: string;
+  /** name and hash written into exported clicks: the source DNG, whose decoded grid the JPEG is */
+  name: string;
+  sha256: string;
+  /** committed points to start from (review tasks) */
+  points?: Pts;
+  /** exported file is `${exportKey}.clicks.json` */
+  exportKey?: string;
+}
+
 export const APP_VERSION = '0.0.0';
 export const KIND_COLOUR: Record<WindowKind, string> = {
   skin: '#ff9f0a',
@@ -116,9 +128,11 @@ function Schematic({
 export function V3PhotoMarker({
   plate,
   slot,
+  preset,
 }: {
   plate: PlateDescriptor;
   slot: Slot;
+  preset?: PresetPhoto;
 }) {
   const targets = useMemo(() => plate.targets(slot), [plate, slot]);
   const labels = useMemo(() => plate.targetLabels(slot), [plate, slot]);
@@ -385,6 +399,35 @@ export function V3PhotoMarker({
     }
   };
 
+  // a dev task brings its photo (and, for review, its committed clicks) with it
+  useEffect(() => {
+    if (!preset) return;
+    let live = true;
+    (async () => {
+      try {
+        const r = await fetch(preset.url);
+        if (!r.ok) throw new Error(`HTTP ${r.status} for ${preset.url}`);
+        const blob = await r.blob();
+        const shot = await loadShot(blob, 0, true);
+        if (!live) return;
+        setPhoto({
+          name: preset.name,
+          sha256: preset.sha256,
+          image: shot.image,
+          canvas: shot.canvas,
+        });
+        setPts(preset.points ?? []);
+        setHistory([]);
+        setExclusions([]);
+      } catch (e) {
+        if (live) setErr(`Failed: ${(e as Error).message ?? String(e)}`);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [preset]);
+
   // ---- file ----------------------------------------------------------------------------------------------------
   const onFile = async (f: File | undefined) => {
     if (!f) return;
@@ -435,10 +478,10 @@ export function V3PhotoMarker({
     });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${slot.key}.clicks.json`;
+    a.download = `${preset?.exportKey ?? slot.key}.clicks.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    setMsg(`Exported ${slot.key}.clicks.json`);
+    setMsg(`Exported ${preset?.exportKey ?? slot.key}.clicks.json`);
   };
   const importClicks = async (f: File | undefined) => {
     if (!f) return;

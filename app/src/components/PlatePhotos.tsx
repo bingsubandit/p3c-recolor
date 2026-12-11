@@ -64,6 +64,10 @@ export function PlatePhotos() {
             the corners; they cannot be moved one by one. A window that is
             spoiled (glare, dust) can be excluded with a reason.
           </p>
+          <p className="note">
+            <a href="?dev">Dev marking tasks</a>: prepared photos to place or
+            review, no files to find.
+          </p>
           <div className="actions wrap">
             <label>
               Plate{' '}

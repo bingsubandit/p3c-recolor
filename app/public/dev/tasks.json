@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "decode": {
+    "maxPx": 2400,
+    "decoder": "readDngFile (app/src/lib/calibration/raw/file.ts), as data/measurements/scripts/bleed_decode.ts calls it with maxDim 2400",
+    "orientation": "upright by the DNG Orientation tag",
+    "jpeg": {
+      "quality": 90,
+      "colorSpace": "sRGB",
+      "metadata": "none (no EXIF, no GPS)"
+    },
+    "mapping": "A click (x, y) on the JPEG is the pixel (x, y) of the decoded DNG: the JPEG has the decoder output size, no resampling. See app/public/dev/README.md."
+  },
+  "photos": {
+    "APC_0035": {
+      "file": "photos/APC_0035.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 894518,
+      "source": "APC_0035.dng",
+      "sourceSha256": "57f7677b22b42e175c3189e2a519dc08260be5af240c400256f7025c04f48383",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0036": {
+      "file": "photos/APC_0036.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 779004,
+      "source": "APC_0036.dng",
+      "sourceSha256": "490346ee057600f2ebefdcd45cf76415a6e1a1044ae30d1da85b8580cb86d24b",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0037": {
+      "file": "photos/APC_0037.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 820312,
+      "source": "APC_0037.dng",
+      "sourceSha256": "1a0ac57617665fd24e3e1be1ada05dd042e387d4b4646a44ebb414ecfc87010f",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0042": {
+      "file": "photos/APC_0042.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 778205,
+      "source": "APC_0042.dng",
+      "sourceSha256": "c220ae5823943dda1948b9edc200960af6c5f9f0e5bbe99004c87344fa2d5067",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0043": {
+      "file": "photos/APC_0043.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 710128,
+      "source": "APC_0043.dng",
+      "sourceSha256": "6df440084f71eb33a95d557de0c20893a731c8f1089ceb9de386c3f3db435540",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0044": {
+      "file": "photos/APC_0044.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 770902,
+      "source": "APC_0044.dng",
+      "sourceSha256": "9e1cc7e640a357a3ed3469ef1c135899cf8cca12205253390f2cecba1202e115",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0045": {
+      "file": "photos/APC_0045.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 894753,
+      "source": "APC_0045.dng",
+      "sourceSha256": "1e9ccb97972b2950baf24cbe6ec94f3cdc6c887ec93b0b48aee3649f71063adb",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0046": {
+      "file": "photos/APC_0046.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 947027,
+      "source": "APC_0046.dng",
+      "sourceSha256": "a04a77af4e7dfb662cae84c372162146ad5abf51e6921056c5ed4b7a2cf97e7f",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    }
+  },
+  "tasks": [
+    {
+      "id": "v2-f-0042",
+      "title": "V2 front re-click (APC_0042)",
+      "plate": "VF",
+      "scheme": "Print V, F re-click (camera above the pin tops): 8 corners, then 4 checks.",
+      "photo": "APC_0042",
+      "view": "F",
+      "piece": 1,
+      "slot": "V2_F",
+      "exportKey": "V2_F_APC_0042_reclick",
+      "mode": "place",
+      "staged": true
+    },
+    {
+      "id": "review-V1_F_APC_0037",
+      "title": "V1 F review (APC_0037)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0037",
+      "view": "F",
+      "piece": 0,
+      "slot": "V1_F",
+      "exportKey": "V1_F_APC_0037_review",
+      "mode": "review",
+      "clicks": "clicks/V1_F_APC_0037.json"
+    },
+    {
+      "id": "review-V1_F_APC_0036",
+      "title": "V1 F review (APC_0036)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0036",
+      "view": "F",
+      "piece": 0,
+      "slot": "V1_F",
+      "exportKey": "V1_F_APC_0036_review",
+      "mode": "review",
+      "clicks": "clicks/V1_F_APC_0036.json"
+    },
+    {
+      "id": "review-V1_F_APC_0045",
+      "title": "V1 F review (APC_0045)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0045",
+      "view": "F",
+      "piece": 0,
+      "slot": "V1_F",
+      "exportKey": "V1_F_APC_0045_review",
+      "mode": "review",
+      "clicks": "clicks/V1_F_APC_0045.json"
+    },
+    {
+      "id": "review-V1_F_APC_0046",
+      "title": "V1 F review (APC_0046)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0046",
+      "view": "F",
+      "piece": 0,
+      "slot": "V1_F",
+      "exportKey": "V1_F_APC_0046_review",
+      "mode": "review",
+      "clicks": "clicks/V1_F_APC_0046.json"
+    },
+    {
+      "id": "review-V1_T_APC_0043",
+      "title": "V1 T review (APC_0043)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0043",
+      "view": "T",
+      "piece": 0,
+      "slot": "V1_T",
+      "exportKey": "V1_T_APC_0043_review",
+      "mode": "review",
+      "clicks": "clicks/V1_T_APC_0043.json"
+    },
+    {
+      "id": "review-V1_T_APC_0044",
+      "title": "V1 T review (APC_0044)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0044",
+      "view": "T",
+      "piece": 0,
+      "slot": "V1_T",
+      "exportKey": "V1_T_APC_0044_review",
+      "mode": "review",
+      "clicks": "clicks/V1_T_APC_0044.json"
+    },
+    {
+      "id": "review-V1_T_APC_0035",
+      "title": "V1 T review (APC_0035)",
+      "plate": "V",
+      "scheme": "Print V, committed V1 measurement clicks.",
+      "photo": "APC_0035",
+      "view": "T",
+      "piece": 0,
+      "slot": "V1_T",
+      "exportKey": "V1_T_APC_0035_review",
+      "mode": "review",
+      "clicks": "clicks/V1_T_APC_0035.json"
+    }
+  ]
+}

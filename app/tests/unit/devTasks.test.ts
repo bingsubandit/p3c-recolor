@@ -1,0 +1,102 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decode } from 'jpeg-js';
+import { describe, expect, it } from 'vitest';
+import { MAX_PX } from '../../src/components/PhotoMarker';
+import { readDngFile } from '../../src/lib/calibration/raw/file';
+import {
+  blackVDescriptor,
+  blackVRescueDescriptor,
+} from '../../src/lib/calibration/v3/clicks';
+import {
+  DEV_DECODE_MAX_PX,
+  preloadPoints,
+  type DevManifest,
+  type ReviewClicks,
+} from '../../src/lib/devTasks';
+import { renderDevJpeg } from '../../scripts/render_dev_photos';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const DEV = join(here, '..', '..', 'public', 'dev');
+const manifest = JSON.parse(
+  readFileSync(join(DEV, 'tasks.json'), 'utf8'),
+) as DevManifest;
+const fixture = readFileSync(
+  join(here, '..', 'fixtures', 'dng', 'iphone12pro-crop.dng'),
+);
+
+describe('dev task photos: pipeline equivalence', () => {
+  it('decodes at the size the marker and the black_v scripts use', () => {
+    expect(manifest.decode.maxPx).toBe(DEV_DECODE_MAX_PX);
+    expect(DEV_DECODE_MAX_PX).toBe(MAX_PX);
+  });
+  it('the rendered JPEG has exactly the decoder output grid for the fixture', async () => {
+    const dec = await readDngFile(
+      new Blob([new Uint8Array(fixture)]),
+      DEV_DECODE_MAX_PX,
+    );
+    const r = await renderDevJpeg(fixture);
+    expect([r.width, r.height]).toEqual([dec.image.width, dec.image.height]);
+    const back = decode(r.jpeg, { useTArray: true });
+    expect([back.width, back.height]).toEqual([
+      dec.image.width,
+      dec.image.height,
+    ]);
+    // no metadata: a baseline JPEG from jpeg-js has no APP1 (EXIF / GPS) segment
+    const hasApp1 = r.jpeg.some(
+      (b, i) => b === 0xff && r.jpeg[i + 1] === 0xe1 && i < 64,
+    );
+    expect(hasApp1).toBe(false);
+  });
+  it('every committed photo has the grid the manifest says and stays small', () => {
+    for (const [name, p] of Object.entries(manifest.photos)) {
+      const path = join(DEV, p.file);
+      if (!existsSync(path)) {
+        // only a staged photo may be absent
+        const t = manifest.tasks.filter((x) => x.photo === name);
+        expect(t.length > 0 && t.every((x) => x.staged)).toBe(true);
+        continue;
+      }
+      const bytes = readFileSync(path);
+      const d = decode(bytes, { useTArray: true });
+      expect([d.width, d.height]).toEqual([p.width, p.height]);
+      expect(bytes.length).toBe(p.bytes);
+      expect(bytes.length).toBeLessThan(1_000_000);
+      expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(
+        manifest.decode.maxPx,
+      );
+    }
+  });
+});
+
+describe('dev tasks manifest', () => {
+  it('every task names a real slot, photo and clicks file', () => {
+    for (const t of manifest.tasks) {
+      const plate =
+        t.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();
+      const slot = plate.slots.find((s) => s.key === t.slot);
+      expect(slot, t.id).toBeTruthy();
+      expect(slot!.view).toBe(t.view);
+      expect(slot!.piece).toBe(t.piece);
+      expect(manifest.photos[t.photo], t.id).toBeTruthy();
+      if (t.clicks) expect(existsSync(join(DEV, t.clicks))).toBe(true);
+      if (t.mode === 'review') expect(t.clicks).toBeTruthy();
+    }
+  });
+  it('review clicks preload every F corner and the shared T corners', () => {
+    const plate = blackVDescriptor();
+    for (const t of manifest.tasks.filter((x) => x.mode === 'review')) {
+      const slot = plate.slots.find((s) => s.key === t.slot)!;
+      const rc = JSON.parse(
+        readFileSync(join(DEV, t.clicks!), 'utf8'),
+      ) as ReviewClicks;
+      const pts = preloadPoints(plate, slot, rc);
+      const filled = pts.filter(Boolean).length;
+      if (t.view === 'F') {
+        expect(filled).toBe(8);
+        expect(pts[0]!.pt).toEqual({ x: rc.clicks[0][0], y: rc.clicks[0][1] });
+      } else expect(filled).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
