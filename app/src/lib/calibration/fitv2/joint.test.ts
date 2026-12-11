@@ -148,6 +148,29 @@ describe('joint evaluation', () => {
   );
 });
 
+describe('joint legacy nuisance option', () => {
+  it(
+    'keeps the first v2 model reproducible: a field per channel and a signed black offset',
+    { timeout: 300_000 },
+    () => {
+      const { truth, jw } = setup();
+      const opts = { windows: jw.windows, nuisance: 'legacy' as const };
+      const lt = jointLayout(
+        truth,
+        { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
+        opts,
+      );
+      const ev = evaluate(
+        new JointEngine(truth, lt, opts),
+        startVector(lt),
+        6000,
+      );
+      expect(ev.diag.nuisance['field0.1:F0.0:1']).toBeGreaterThan(0.3);
+      expect(ev.diag.nuisance['black:F0.0:0']).toBeDefined();
+    },
+  );
+});
+
 describe('joint fit', () => {
   slow(
     'recovers the optics from raw windows with a grey field, a gain per channel, flare and sheen per photo',

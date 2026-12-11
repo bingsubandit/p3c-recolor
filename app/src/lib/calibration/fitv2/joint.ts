@@ -2,16 +2,18 @@
 // bundle adjustment over a known scene. Every window of every photo (the unit patches and the W and K pins alike) is a
 // raw decoded-linear mean with the optics' prediction for it, and the residual is taken in camera space:
 //
-//   y_ic = F_p(u, z, group)_c * (R_ic(theta) + s_p,group,c(u, z)) + black_pc + e_ic,
+//   y_ic = scale_c G_pc [ F_p(u, z, group) (R_ic(theta) + s_p,group) + e_p ] + noise,
 //
-// F the photo's light field (a polynomial in the position u along the piece and the height z, per surface group), s the
-// sheen (a reflectance added to R, so the light multiplies it as well: it is carried as F s, a second coefficient per
-// field term, kept small by a ridge prior), black the black / flare offset (additive at the camera), e Student-t noise with scale
-// sigma_ic^2 = stat_ic^2 + (tau_class max(y_ic, 0.1 scale))^2: the pixel statistics of the window plus a model-error
-// variance per class that the fit estimates (an EM update between LM rounds). The nuisances are linear given the
-// kernel's predictions and are eliminated at every LM step by variable projection (vp.ts); LM runs over the optics
-// (and the one bleed coefficient of the white pins) only, with the exactly projected Jacobian. The overall scale
-// (gain x field x white) is fixed by the predicted W pin through the absolute-level anchor, as in the ratio form.
+// the photometric nuisance model of photometric.ts (default; each term is documented there with its physical range):
+// ONE grey light field F per photo shared by the channels, a white-balance gain G per channel, a non-negative grey
+// flare e and a non-negative grey sheen s (roof groups). `nuisance: 'legacy'` keeps the first v2 model (a field, a
+// sheen and a black offset per channel, zero-centred ridge priors, offsets of either sign) so old results reproduce;
+// its freedom absorbed model error (absolute errors of 11 to 15 dE00 hid behind residuals of 1).
+// The noise is Student-t with scale sigma_ic^2 = stat_ic^2 + (tau_class max(y_ic, 0.1 scale))^2: the pixel statistics of
+// the window plus a model-error variance per class that the fit estimates (an EM update between LM rounds). The
+// nuisances are eliminated at every LM step by variable projection (photometric.ts; vp.ts for the legacy model); LM
+// runs over the optics (and the one bleed coefficient of the white pins) only, with the projected Jacobian. The overall
+// scale (gain x field x white) is fixed by the predicted W pin through the absolute-level anchor, as in the ratio form.
 //
 // The Student-t weights are IRLS weights (nu + 3) / (nu + m^2) of the window's squared Mahalanobis norm m^2, found in an
 // inner loop at every evaluation and frozen in the Jacobian.

@@ -366,7 +366,9 @@ it.runIf(PMODE === 'recover')(
   'recovery of the truth over noise seeds',
   async () => {
     const files = readdirSync(IN).filter(
-      (f) => f.startsWith(`start-${VARIANT}-`) && /-n\d+\.json$/.test(f),
+      (f) =>
+        f.startsWith(`start-${VARIANT}-`) &&
+        new RegExp(`-n\\d+${env.RSFX ?? ''}\\.json$`).test(f),
     );
     const rows = files.map((f) => {
       const e = readJson(join(IN, f)) as E;
