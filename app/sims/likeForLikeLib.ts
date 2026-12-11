@@ -312,17 +312,17 @@ export function score(pr: Pred, d: Data) {
 
 // ---- cached evaluator (one coordinate changes few items) ----
 export class Evaluator {
-  private cache = new Map<string, RGB>();
-  private albCache = new Map<string, RGB>();
+  protected cache = new Map<string, RGB>();
+  protected albCache = new Map<string, RGB>();
   evals = 0;
   constructor(
     readonly d: Data,
     readonly interior: Interior,
   ) {}
-  private glob(p: Params): string {
+  protected glob(p: Params): string {
     return `${this.interior === 'mirror' ? p.rback : 'c'}|${p.ri}|${p.deposit}`;
   }
-  private alb(p: Params, f: number): RGB {
+  protected alb(p: Params, f: number): RGB {
     const key = `${f}|${p.mut[f]}|${this.glob(p)}`;
     let a = this.albCache.get(key);
     if (!a) {
@@ -347,7 +347,7 @@ export class Evaluator {
     }
     return a;
   }
-  private pred(p: Params, fils: number[], key: string, f: () => RGB): RGB {
+  protected pred(p: Params, fils: number[], key: string, f: () => RGB): RGB {
     const k = `${key}|${fils.map((x) => `${x}:${p.mut[x]}`).join(',')}|${this.glob(p)}`;
     let v = this.cache.get(k);
     if (!v) {
