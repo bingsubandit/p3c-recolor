@@ -141,3 +141,12 @@ This rule was added after the print, because of Maia's observation about the pri
 ### Status
 
 The amendment is the first commit of the T1 photo work. Everything done with the photos afterwards (registration clicks, windows, scoring) comes after it. The status paragraph above (T1 is a fresh test set until the interior model is chosen) is unchanged.
+
+### Amendment 1, correction (2026-12-11, same day, before any registration click or value)
+
+The candidate set of the primary-photo rule above was written from the description given with the photos (`APC_0049` and `APC_0051` near-overhead, `APC_0050` overhead, `APC_0048` oblique). Looking at the six photos by eye while preparing the click instructions showed that description is wrong in two places: `APC_0048` is taken straight from above (portrait) and `APC_0049` is a low oblique view from the front. The geometry is to decide, so the candidate set is corrected, and the rule becomes purely geometric:
+
+- the candidates are all six photos (a white paper sheet is in frame in every one of them, judged by eye);
+- rule step 1 (a flagged K or W reference pad drops the photo) and step 2 (the smallest tilt of the camera fit, the angle between the line from the camera to the centre of the base and the normal of the print plane, `cameraTiltDeg` in `app/src/lib/devT1.ts`, from the fit alone) are unchanged.
+
+Disclosure: the photos were looked at (opened as images, not measured) to write the instructions of the registration tasks; no window, colour or pixel value was read, printed or stored from any of them, and no script has opened them except to re-encode them (metadata removed, Display P3 converted to sRGB) for the dev page. The change of the candidate set is made before any camera fit exists, so it cannot depend on a tilt.
