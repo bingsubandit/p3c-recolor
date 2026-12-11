@@ -9,3 +9,7 @@ Result (`parameters.json`, all optics with sd): d = 0.0084 +- 0.0024, ri = 0.583
 Starts and confirmation (runs 48674875778, 48676511086): 5 fresh starts (g1, prior, lhs0, lhs1, lhs2) end at 1921.0 to 1927.6; restarts from the earlier F optimum and the G optimum (K at its frozen values) end at 1908.8 and 1907.6; a restart from the best returns the same parameters (cost 1909.79). The formal confirmation (a second start within 1 cost unit) is not met by 0.2: the two best independent fits differ by 1.2, and the cost of one point varies by about 2 between runs because the model-error scales are re-estimated. The parameters of the three lowest fits agree within 0.3 sd (table in `parameters.json`). The fresh starts do not reach this basin: the surface is multimodal and the fit depends on warm starts from the earlier F and G fits.
 
 Caveats: statRel 0.01 assumed; wedge photos treated as linear raw; tile windows as 1D stacks (up to 8 % off the window kernel for Y over W); print-1 geometry assumed equal to print V's unit depth; sRGB medians decoded to linear. The d interval of an earlier fit (0.0075 to 0.041) is not recomputed here.
+
+## Lead's acceptance (2026-12-10)
+
+The lead accepts this fit as frozen for the takeover scoring although the confirmation gap is 1.2 against the 1.0 target: the parameters of the three best fits agree within 0.3 sd and the cost noise is about 2. Recorded before any locked-set prediction was written.
