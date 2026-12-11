@@ -90,7 +90,7 @@ export interface SynthOpts {
 /**
  * Measured nubs of a plan from a truth model: raw readings of the colour patch and of the nub's own K and W bands
  * (every reference nub too), seen through one photo per row with a light field that falls off toward the row ends and
- * with height, a gain, a black offset and a sheen, plus noise at the stated sigma on every reading. `lin` is the
+ * with height, a gain, a black offset (flare) and no sheen (flat-on faces), plus noise at the stated sigma on every reading. `lin` is the
  * per-nub black/white normalisation of measure.ts, kept for the v1 consumers.
  */
 export function synthBanded(
@@ -108,7 +108,7 @@ export function synthBanded(
   const RW = at({ comps: [wSlot], ratios: [1] });
   const gain: RGB = [1.1, 1.0, 0.92];
   const offset: RGB = [0.004, 0.003, 0.004];
-  const sheen = 0.01;
+  const sheen = 0;
   const out: MeasuredNub[] = [];
   for (const n of plan.nubs) {
     if (opts.skip?.includes(n.index)) continue;

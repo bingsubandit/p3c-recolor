@@ -122,19 +122,25 @@ describe('joint evaluation', () => {
       const med = (v: number[]) => [...v].sort((p, q) => p - q)[v.length >> 1];
       expect(med(evT.dE00)).toBeLessThan(3);
       expect(med(evP.dE00)).toBeGreaterThan(1.5 * med(evT.dE00));
-      // the wall group of the front photo of piece 0: the field there is gain (0.34, green) x (1 + 0.15 u - 0.1 u^2);
-      // the projection recovers the shape relative to the constant
+      // the front photo of piece 0: one grey field 1 + 0.15 u - 0.1 u^2 (constant pinned to 1) and the gains (0.36, 0.34,
+      // 0.30) times the window white scale; the flare is the simulated 0.008 up to its half-normal prior
       const nu = evT.diag.nuisance;
-      const c0 = nu['field0.1:F0.0:1'];
-      expect(c0).toBeGreaterThan(0.3);
-      expect(c0).toBeLessThan(0.39);
-      expect(nu['field0.u:F0.0:1'] / c0).toBeGreaterThan(0.08);
-      expect(nu['field0.u:F0.0:1'] / c0).toBeLessThan(0.22);
+      expect(nu['gain.g:F0.0']).toBeGreaterThan(0.3);
+      expect(nu['gain.g:F0.0']).toBeLessThan(0.39);
+      expect(nu['gain.r:F0.0'] / nu['gain.b:F0.0']).toBeGreaterThan(1.1);
+      expect(nu['field0.u:F0.0']).toBeGreaterThan(0.08);
+      expect(nu['field0.u:F0.0']).toBeLessThan(0.22);
+      expect(nu['flare:F0.0']).toBeGreaterThanOrEqual(0);
+      expect(nu['flare:F0.0']).toBeLessThan(0.02);
       // identifiability: field and black columns have a full-rank Gram; every photo reports it
       for (const [, e] of Object.entries(evT.diag.eig)) {
         expect(e.noSheen[0]).toBeGreaterThan(1e-9 * e.noSheen.at(-1)!);
       }
       expect(Object.keys(evT.diag.eig).length).toBe(5);
+      // the grey field is shared by the channels: no per-channel field terms exist
+      expect(Object.keys(nu).some((k) => /^field0\.u:F0\.0:/.test(k))).toBe(
+        false,
+      );
       // Jacobian rows: data, ridge, prior, anchor
       expect(evT.r.length).toBe(engT.m);
       expect(evT.J.length).toBe(engT.m * lt.defs.length);
@@ -142,9 +148,32 @@ describe('joint evaluation', () => {
   );
 });
 
+describe('joint legacy nuisance option', () => {
+  it(
+    'keeps the first v2 model reproducible: a field per channel and a signed black offset',
+    { timeout: 300_000 },
+    () => {
+      const { truth, jw } = setup();
+      const opts = { windows: jw.windows, nuisance: 'legacy' as const };
+      const lt = jointLayout(
+        truth,
+        { blackModel: 'patch', free: [0, 1, 2, 3, 4] },
+        opts,
+      );
+      const ev = evaluate(
+        new JointEngine(truth, lt, opts),
+        startVector(lt),
+        6000,
+      );
+      expect(ev.diag.nuisance['field0.1:F0.0:1']).toBeGreaterThan(0.3);
+      expect(ev.diag.nuisance['black:F0.0:0']).toBeDefined();
+    },
+  );
+});
+
 describe('joint fit', () => {
   slow(
-    'recovers the optics from raw windows with a field, a black level, sheen and a gain per photo',
+    'recovers the optics from raw windows with a grey field, a gain per channel, flare and sheen per photo',
     { timeout: 3_000_000 },
     () => {
       const { prior, truth, jw } = setup();

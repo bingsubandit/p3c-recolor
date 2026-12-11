@@ -577,7 +577,11 @@ export function jointWindows(
   return out;
 }
 
-/** Synthetic raw readings: y = g_p (1 + 0.15 u) R + black + noise (sd 0.02 max(y, 0.1 scale), scale = W median / WHITE_LEVEL). */
+/**
+ * Synthetic raw readings in the photometric nuisance model (fitv2/photometric.ts): y_c = g_pc (F(u) R_c + e) with one
+ * grey light field F = 1 + 0.15 u, a photo gain g_pc (white balance 1.06 / 1 / 0.93 times 0.25 + 0.05 (photo % 4)) and a
+ * grey flare e = 0.008 (reflectance units), plus noise sd 0.02 max(y, 0.1 scale), scale = W median / WHITE_LEVEL.
+ */
 export function jointSynth(
   truth: ModelV2,
   wins: JointWindow[],
@@ -597,12 +601,13 @@ export function jointSynth(
   const gains = new Map<string, number>();
   const ph = [...new Set(wins.map((w) => w.photoKey))];
   ph.forEach((k, i) => gains.set(k, 0.25 + 0.05 * (i % 4)));
+  const balance = [1.06, 1, 0.93];
   const scale = (k: number) => k / WL;
   return wins.map((w) => {
     const R = predictDet(truth, w.recipe, w.geometry);
     const g = gains.get(w.photoKey)!;
     const raw = R.map((r, c) => {
-      const y0 = g * (1 + 0.15 * w.u) * r + 0.002;
+      const y0 = g * balance[c] * ((1 + 0.15 * w.u) * r + 0.008);
       if (!noise) return y0;
       return y0 + gauss() * 0.02 * Math.max(y0, 0.1 * scale(g * 0.9));
     }) as RGB;
