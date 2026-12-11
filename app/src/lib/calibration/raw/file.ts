@@ -1,4 +1,5 @@
 import { decodeDng, type DngResult } from './dng';
+import { orientLens } from './lens';
 import { applyOrientation } from './orient';
 
 /** A DNG by name or MIME type (browsers rarely know the type, so the extension decides). */
@@ -22,5 +23,19 @@ export async function readDngFile(
 ): Promise<DngResult> {
   const r = decodeDng(await readBuffer(f), { maxDim });
   // upright for display and clicking; patch medians do not depend on it
-  return { ...r, image: applyOrientation(r.image, r.orientation) };
+  const image = applyOrientation(r.image, r.orientation);
+  return {
+    ...r,
+    image,
+    ...(r.lens
+      ? {
+          lens: orientLens(
+            r.lens,
+            r.orientation,
+            r.image.width,
+            r.image.height,
+          ),
+        }
+      : {}),
+  };
 }

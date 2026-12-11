@@ -153,3 +153,7 @@ PrusaSlicer stores the painting as `slic3rpe:mmu_segmentation` on each `<triangl
 - Bambu instead writes `0xC` then one `0xF` per 15 and a final nibble 0 to 14 (`state = 3 + 15k + n`). So Bambu state 17 is `EC` and Prusa state 17 is `00EC`; the dialect is chosen by the attribute name, never guessed from the string.
 - The app decodes both (`threemf/paint.ts`, `PaintDialect`), loads Prusa files into the same representation as Bambu ones and writes `paint_color` on export. The filament colours come from `Metadata/Slic3r_PE.config` (`; filament_colour = ...`).
 - Not handled for Prusa files (open): per-object and per-volume extruders in `Metadata/Slic3r_PE_model.config` (all unpainted triangles become extruder 1), volumes with `firstid`/`lastid` ranges, modifiers and negative volumes, supports/seam paint, and Prusa's own per-object settings.
+
+## Lens distortion in DNG photos
+
+A DNG can carry a WarpRectilinear opcode (OpcodeList3, id 1), common in Android DNGs. The decoder does not resample; it returns the coefficients as `lens` (`app/src/lib/calibration/raw/lens.ts`, in the decode's pixel grid, after crop and downscale) and the camera model applies the DNG formula as a point mapping after the pinhole projection (`project`, `fitCamera(..., { lens })`), so clicks on the uncorrected pixels register correctly. iPhone ProRAW main-camera DNGs carry no distortion opcode (only the vignette gain), so they are unaffected. Not yet wired from the photo loader to `fitCamera` callers.

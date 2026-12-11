@@ -161,9 +161,9 @@ describe('PhotoMarker with a DNG', () => {
 
   it('shows a visible warning for a required opcode the decoder cannot apply', async () => {
     const user = userEvent.setup();
-    // OpcodeList3 with one required WarpRectilinear (id 1, flags 0, 4 parameter bytes)
+    // OpcodeList3 with one required TrimBounds (id 6, flags 0, 4 parameter bytes)
     const ops = [
-      0, 0, 0, 1, 0, 0, 0, 1, 1, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0,
+      0, 0, 0, 1, 0, 0, 0, 6, 1, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0,
     ];
     const f = new File(
       [
@@ -188,6 +188,6 @@ describe('PhotoMarker with a DNG', () => {
     );
     await user.upload(screen.getByLabelText('Choose photo'), f);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/WarpRectilinear in OpcodeList3/);
+    expect(alert.textContent).toMatch(/TrimBounds in OpcodeList3/);
   });
 });

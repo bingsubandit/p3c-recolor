@@ -1,3 +1,4 @@
+import type { LensWarp } from '../raw/lens';
 // Contracts for the calibration plate v3 path (WS0). Types only: no runtime code lives here.
 import type { RGB } from '../../color';
 import type { ColorAssignment, Recipe } from '../../types';
@@ -154,6 +155,11 @@ export interface CameraModel {
   /** Row-major 3x4. */
   P: number[];
   rmsPx: number;
+  /**
+   * DNG WarpRectilinear lens distortion (raw/lens.ts). `P` is the pinhole of the corrected image; `project`
+   * maps its points through the warp onto the uncorrected pixels that were clicked. Absent: pinhole only.
+   */
+  lens?: LensWarp;
 }
 
 export interface ClickPoint {
