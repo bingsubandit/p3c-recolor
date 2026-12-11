@@ -28,6 +28,35 @@ export interface DevPhoto {
   sourceSha256: string;
   sourceSize: { width: number; height: number };
 }
+export interface TaskNote {
+  text: string;
+  level: 'warn' | 'info';
+  at?: number[];
+}
+/** The schematics: the view they draw and how the plan is turned to match the photo. */
+export type SchematicId =
+  'front' | 'top' | 'top-x-up' | 'wedge-k-down' | 'wedge-k-up';
+export const SCHEMATICS: Record<
+  SchematicId,
+  { orient: 'normal' | 'rot180' | 'x-up'; caption: string }
+> = {
+  front: { orient: 'normal', caption: 'Front face, seen from the front' },
+  top: { orient: 'normal', caption: 'Seen from above' },
+  'top-x-up': {
+    orient: 'x-up',
+    caption:
+      'Seen from above, turned as in the photo: first unit at the bottom',
+  },
+  'wedge-k-down': {
+    orient: 'normal',
+    caption: 'Wedge from above, K half down, cyan end at the left',
+  },
+  'wedge-k-up': {
+    orient: 'rot180',
+    caption:
+      'Wedge from above, turned 180 degrees: K half up, cyan end at the right',
+  },
+};
 export interface DevTask {
   id: string;
   title: string;
@@ -37,8 +66,18 @@ export interface DevTask {
   clickScheme?: ClickScheme;
   /** heading the task is listed under (tasks without one come first, ungrouped) */
   group?: string;
-  /** scheme note shown to Maia */
-  scheme: string;
+  /** one line: what to do ("Place the 6 corners of the front face of piece B.") */
+  goal: string;
+  /** what the photo shows (angle, light, orientation): context, not a step */
+  photoNote?: string;
+  /** the fit corners, one short instruction each, in click order; absent = the plate's own labels */
+  corners?: string[];
+  /** the check corners (held out of the fit), in click order; absent = the plate's own labels */
+  checks?: string[];
+  /** callouts; `at` = the 0-based steps they belong to (corners, then checks); absent = the first step */
+  notes?: TaskNote[];
+  /** which schematic to draw, see SCHEMATICS */
+  schematic: SchematicId;
   /** key into photos */
   photo: string;
   view: 'F' | 'T';

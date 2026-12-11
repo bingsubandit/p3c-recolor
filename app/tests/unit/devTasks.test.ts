@@ -10,6 +10,7 @@ import {
   DEV_DECODE_MAX_PX,
   devPlate,
   preloadPoints,
+  SCHEMATICS,
   type DevManifest,
   type ReviewClicks,
 } from '../../src/lib/devTasks';
@@ -97,7 +98,8 @@ describe('dev tasks manifest', () => {
     for (const t of n) {
       expect(t.plate).toBe('A');
       expect(t.mode).toBe('place');
-      if (t.view === 'F') expect(t.scheme).toMatch(/BACK edge/);
+      if (t.view === 'F')
+        expect(t.notes?.map((x) => x.text).join(' ')).toMatch(/BACK edge/);
     }
     // the 6 corners and 2 checks of the slot are the registered ones
     const t = n.find((x) => x.slot === 'A_F')!;
@@ -105,6 +107,22 @@ describe('dev tasks manifest', () => {
     const slot = plate.slots.find((s) => s.key === t.slot)!;
     expect(plate.targets(slot)).toHaveLength(6);
     expect(plate.checks(slot)).toHaveLength(2);
+  });
+  it('every task has a goal, a schematic and consistent steps', () => {
+    for (const t of manifest.tasks) {
+      expect(t.goal, t.id).toBeTruthy();
+      expect(SCHEMATICS[t.schematic], t.id).toBeTruthy();
+      const plate = devPlate(t);
+      const slot = plate.slots.find((s) => s.key === t.slot)!;
+      const nFit = plate.targets(slot)?.length ?? 0;
+      if (t.corners) expect(t.corners, t.id).toHaveLength(nFit);
+      if (t.checks)
+        expect(t.checks, t.id).toHaveLength(plate.checks(slot).length);
+      for (const x of t.notes ?? [])
+        for (const i of x.at ?? [0])
+          expect(i, t.id).toBeLessThan(nFit + plate.checks(slot).length);
+    }
+    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(22);
   });
   it('review clicks preload every F corner and the shared T corners', () => {
     const plate = blackVDescriptor();

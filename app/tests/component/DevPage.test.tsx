@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { encode } from 'jpeg-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,7 +48,8 @@ const manifest: DevManifest = {
       id: 'place-v1f',
       title: 'Place the V1 front',
       plate: 'V',
-      scheme: 'Print V.',
+      goal: 'Place the 6 corners of the V1 front.',
+      schematic: 'front',
       photo: 'P',
       view: 'F',
       piece: 0,
@@ -60,7 +61,8 @@ const manifest: DevManifest = {
       id: 'review-v1f',
       title: 'Review the V1 front',
       plate: 'V',
-      scheme: 'Print V.',
+      goal: 'Review the V1 front.',
+      schematic: 'front',
       photo: 'P',
       view: 'F',
       piece: 0,
@@ -73,7 +75,26 @@ const manifest: DevManifest = {
       id: 'setn-a-f',
       title: 'Set N front',
       plate: 'A',
-      scheme: 'Front view of piece A.',
+      goal: 'Place the 6 corners of the front face of piece A.',
+      photoNote: 'Front view of piece A.',
+      schematic: 'front',
+      corners: [
+        'First corner text.',
+        'Second corner text.',
+        'Third.',
+        'Fourth.',
+        'Fifth.',
+        'Sixth.',
+      ],
+      checks: ['First check text.', 'Second check text.'],
+      notes: [
+        { text: 'Click the FRONT face.', level: 'info', at: [0] },
+        {
+          text: 'The back edge is the one you see.',
+          level: 'warn',
+          at: [4, 5],
+        },
+      ],
       photo: 'P',
       view: 'F',
       piece: 0,
@@ -86,7 +107,8 @@ const manifest: DevManifest = {
       id: 'staged',
       title: 'Not public yet',
       plate: 'VF',
-      scheme: 'x',
+      goal: 'x',
+      schematic: 'front',
       photo: 'S',
       view: 'F',
       piece: 1,
@@ -153,7 +175,111 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const at = (x: number, y: number) => ({
+  clientX: x,
+  clientY: y,
+  pointerId: 1,
+  altKey: true,
+});
+
 describe('DevPage', () => {
+  beforeEach(() => {
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: W,
+      height: H,
+      right: W,
+      bottom: H,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+  });
+  it('shows one step at a time, advances when a corner is placed, and goes back and jumps', async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[2]);
+    const canvas = await screen.findByLabelText('Photo A_F');
+    const steps = await screen.findByTestId('steps');
+    expect(steps).toHaveTextContent(
+      'Place the 6 corners of the front face of piece A.',
+    );
+    expect(steps).toHaveTextContent('Step 1 of 8');
+    expect(steps).toHaveTextContent('First corner text.');
+    expect(steps).not.toHaveTextContent('Second corner text.'); // one step at a time
+    expect(steps).toHaveTextContent('Click the FRONT face.'); // the callout of this step
+    expect(steps).not.toHaveTextContent('The back edge is the one you see.');
+    fireEvent.pointerDown(canvas, at(5, 5));
+    fireEvent.pointerUp(canvas, at(5, 5));
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    expect(steps).toHaveTextContent('Second corner text.');
+    for (const [x, y] of [
+      [30, 5],
+      [55, 5],
+      [5, 25],
+    ]) {
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    expect(steps).toHaveTextContent('Step 5 of 8');
+    expect(steps).toHaveTextContent('The back edge is the one you see.'); // on its own step
+    expect(steps).toHaveTextContent('Watch out');
+    // Back: to the previous (placed) step, which can be placed again; Continue returns
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(steps).toHaveTextContent('Step 4 of 8');
+    expect(steps).toHaveTextContent('Fourth.');
+    // a progress dot of a placed corner jumps there
+    await userEvent.click(screen.getByRole('button', { name: /^Step 2/ }));
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Place this corner again' }),
+    );
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    expect(screen.getByRole('button', { name: /^Step 5/ })).toBeDisabled(); // not asked yet
+    fireEvent.pointerDown(canvas, at(30, 5));
+    fireEvent.pointerUp(canvas, at(30, 5));
+    expect(steps).toHaveTextContent('Step 5 of 8');
+    // pressing a placed corner selects its step
+    fireEvent.pointerDown(canvas, at(55, 5));
+    fireEvent.pointerUp(canvas, at(55, 5));
+    expect(steps).toHaveTextContent('Step 3 of 8');
+    expect(steps).toHaveTextContent('Third.');
+  });
+  it('a review task goes corner by corner: looks right, next', async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[1]);
+    const steps = await screen.findByTestId('steps');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Looks right, next' }),
+    );
+    expect(steps).toHaveTextContent('Step 2 of 8');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(steps).toHaveTextContent('Step 1 of 8');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Looks right, next' }),
+    );
+    expect(steps).toHaveTextContent('Step 2 of 8');
+  });
+  it('after the last point there is a check step with the export button', async () => {
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[1]);
+    const steps = await screen.findByTestId('steps');
+    await screen.findByRole('button', { name: /Looks right/ });
+    for (let i = 0; i < 8; i++)
+      await userEvent.click(
+        screen.getAllByRole('button', { name: /Looks right/ })[0],
+      );
+    expect(steps).toHaveTextContent('Check');
+    expect(
+      screen.getByRole('button', { name: /Done: export clicks/ }),
+    ).toBeInTheDocument();
+  });
   it('lists the tasks, hides staged ones, and opens a task into the marker', async () => {
     render(<DevPage />);
     const list = await screen.findByTestId('dev-tasks');

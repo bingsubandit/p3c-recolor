@@ -1,7 +1,7 @@
 // `?dev`: a list of prepared marking tasks. Opening one puts its photo straight into the plate marker, with the right
 // plate and scheme; review tasks start with the committed clicks. No readings are shown (honest evaluation): the
 // marker only draws windows, and "Export clicks" downloads the JSON that Maia sends to Claude in chat.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   devPlate,
   devUrl,
@@ -10,10 +10,26 @@ import {
   type DevManifest,
   type DevTask,
   type ReviewClicks,
+  SCHEMATICS,
 } from '../lib/devTasks';
-import { V3PhotoMarker, type PresetPhoto } from './V3PhotoMarker';
+import { CornerDiagram } from './CornerDiagram';
+import {
+  V3PhotoMarker,
+  type MarkerControl,
+  type MarkerState,
+  type PresetPhoto,
+} from './V3PhotoMarker';
 
-function Task({ m, task }: { m: DevManifest; task: DevTask }) {
+function Task({
+  m,
+  task,
+  onShown,
+}: {
+  m: DevManifest;
+  task: DevTask;
+  /** the photo is in: the page scrolls so that the photo fits the window */
+  onShown: () => void;
+}) {
   const plate = useMemo(
     () => devPlate({ plate: task.plate, clickScheme: task.clickScheme }),
     [task.plate, task.clickScheme],
@@ -49,20 +65,225 @@ function Task({ m, task }: { m: DevManifest; task: DevTask }) {
       live = false;
     };
   }, [plate, slot, ph, task]);
+  const ctl = useRef<MarkerControl>(null);
+  const [st, setSt] = useState<MarkerState | null>(null);
+  const started = useRef(false);
+  const shown = useRef(false);
+  useEffect(() => {
+    if (st?.hasPhoto && !shown.current) {
+      shown.current = true;
+      onShown();
+    }
+  }, [st?.hasPhoto, onShown]);
+  // a review task starts on its first corner ("looks right?"), not on the finished state
+  useEffect(() => {
+    if (
+      task.mode === 'review' &&
+      st &&
+      !started.current &&
+      st.placed.every(Boolean)
+    ) {
+      started.current = true;
+      ctl.current?.goTo(0);
+    }
+  }, [st, task.mode]);
   if (!slot || !ph)
     return <p className="note bad">Task {task.id} is not set up correctly.</p>;
   return (
-    <div>
-      <p className="note">
-        {task.scheme} The photo is {ph.width} x {ph.height} px (the decoded{' '}
-        {ph.source}); clicks are positions on that grid.
-        {task.mode === 'review'
-          ? ' The committed clicks are loaded: look at the overlay, drag a marker if one is off.'
-          : ' Place the corners as the hints say, then tick the overlay confirmation.'}
-      </p>
-      {err && <p className="note bad">{err}</p>}
-      {preset && <V3PhotoMarker plate={plate} slot={slot} preset={preset} />}
+    <div className="devtask">
+      <StepPanel task={task} photo={ph} st={st} ctl={ctl} />
+      <div className="devphoto">
+        {err && <p className="note bad">{err}</p>}
+        {preset && (
+          <V3PhotoMarker
+            plate={plate}
+            slot={slot}
+            preset={preset}
+            onState={setSt}
+            controlRef={ctl}
+            hideDiagram
+          />
+        )}
+      </div>
     </div>
+  );
+}
+
+const sentence = (t: string) =>
+  t
+    ? t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.')
+    : t;
+
+/** The instructions: the goal, then one step at a time (the corner to click now, its callouts, the diagram). */
+function StepPanel({
+  task,
+  photo,
+  st,
+  ctl,
+}: {
+  task: DevTask;
+  photo: DevManifest['photos'][string];
+  st: MarkerState | null;
+  ctl: React.RefObject<MarkerControl | null>;
+}) {
+  const sch = SCHEMATICS[task.schematic];
+  const review = task.mode === 'review';
+  const n = st?.nAll ?? 0;
+  const cur = st?.cur ?? 0;
+  const texts = st
+    ? [
+        ...Array.from(
+          { length: st.nFit },
+          (_, i) =>
+            task.corners?.[i] ?? sentence(st.labels[i] ?? `Corner ${i + 1}`),
+        ),
+        ...Array.from(
+          { length: n - st.nFit },
+          (_, i) =>
+            task.checks?.[i] ??
+            sentence(st.checkLabels[i] ?? `Check corner ${i + 1}`),
+        ),
+      ]
+    : [];
+  const done = !!st && cur < 0;
+  const isCheck = !!st && cur >= st.nFit;
+  const placed = !!st && cur >= 0 && st.placed[cur];
+  const allPlaced = !!st && st.placed.every(Boolean);
+  const notes = (task.notes ?? []).filter((x) =>
+    (x.at ?? [0]).includes(done ? -1 : cur),
+  );
+  const back = () => ctl.current?.goTo(done ? n - 1 : cur - 1);
+  const next = () => ctl.current?.goTo(cur + 1 < n ? cur + 1 : null);
+  return (
+    <details className="steppanel" open data-testid="steps">
+      <summary>
+        Instructions
+        {st ? (done ? ': check and export' : `: step ${cur + 1} of ${n}`) : ''}
+      </summary>
+      <p className="goal">{task.goal}</p>
+      {task.photoNote && <p className="note">{task.photoNote}</p>}
+      {st && (
+        <>
+          <ol className="stepdots" aria-label="Steps">
+            {Array.from({ length: n }, (_, i) => (
+              <li key={i}>
+                <button
+                  className={`dot${i === cur ? ' cur' : ''}${st.placed[i] ? ' done' : ''}${i >= st.nFit ? ' chk' : ''}`}
+                  aria-label={`Step ${i + 1}${i === cur ? ' (now)' : st.placed[i] ? ' (placed)' : ''}`}
+                  aria-current={i === cur ? 'step' : undefined}
+                  disabled={!st.placed[i] && i !== cur}
+                  onClick={() => ctl.current?.goTo(i)}
+                >
+                  {i < st.nFit ? i + 1 : `c${i - st.nFit + 1}`}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="step" data-testid="step" aria-live="polite">
+            {done ? (
+              <>
+                <h3>Check</h3>
+                <p>
+                  All {n} points are placed. Look at the boxes on the photo:
+                  every box must lie wholly inside its own part. Zoom in to
+                  check; drag a marker to fix a corner.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3>
+                  Step {cur + 1} of {n}
+                  {isCheck &&
+                    ` (check corner ${cur - st.nFit + 1} of ${n - st.nFit})`}
+                </h3>
+                <p className="stepText">{texts[cur]}</p>
+                {isCheck && (
+                  <p className="note">
+                    Check corners are held out of the fit; they test it.
+                  </p>
+                )}
+              </>
+            )}
+            {notes.map((x, i) => (
+              <p
+                key={i}
+                className={`callout ${x.level}`}
+                role={x.level === 'warn' ? 'note' : undefined}
+              >
+                {x.level === 'warn' ? 'Watch out: ' : ''}
+                {x.text}
+              </p>
+            ))}
+            {!done && !placed && (
+              <p className="note">
+                Press the photo where this corner is. The magnifier shows the
+                exact point; release to place it.
+              </p>
+            )}
+            {!done && placed && (
+              <p className="note">
+                {review
+                  ? 'Does the marker sit on this corner? If not, drag it.'
+                  : 'Placed. Drag the marker to adjust it, or place it again.'}
+              </p>
+            )}
+          </div>
+          <div className="actions wrap">
+            <button
+              className="ghost small"
+              disabled={cur === 0}
+              onClick={back}
+            >
+              Back
+            </button>
+            {!done && placed && review && (
+              <button className="small" onClick={next}>
+                {cur + 1 < n ? 'Looks right, next' : 'Looks right, finish'}
+              </button>
+            )}
+            {!done && placed && !review && (
+              <>
+                <button
+                  className="ghost small"
+                  onClick={() => ctl.current?.replace(cur)}
+                >
+                  Place this corner again
+                </button>
+                <button
+                  className="small"
+                  onClick={() => (allPlaced ? next() : ctl.current?.goTo(null))}
+                >
+                  Continue
+                </button>
+              </>
+            )}
+            {done && (
+              <button
+                className="small"
+                disabled={!st.canExport}
+                onClick={() => ctl.current?.exportClicks()}
+              >
+                Done: export clicks
+              </button>
+            )}
+          </div>
+          <CornerDiagram
+            view={task.view}
+            worlds={st.worlds}
+            nFit={st.nFit}
+            done={st.placed}
+            cur={cur}
+            orient={sch.orient}
+            caption={sch.caption}
+          />
+        </>
+      )}
+      <p className="note">
+        The photo is {photo.width} x {photo.height} px (the decoded{' '}
+        {photo.source}); clicks are positions on that grid. When you are done,
+        send the exported file to Claude in the chat.
+      </p>
+    </details>
   );
 }
 
@@ -73,6 +294,12 @@ export function DevPage() {
   useEffect(() => {
     fetchManifest().then(setM, (e: Error) => setErr(e.message));
   }, []);
+  const head = useRef<HTMLHeadingElement>(null);
+  // an opened task is scrolled to the top of the window: the photo then fits below its toolbar
+  const showTask = useCallback(
+    () => head.current?.scrollIntoView?.({ block: 'start' }),
+    [],
+  );
   const tasks = m?.tasks.filter((t) => !t.staged) ?? [];
   const task = tasks.find((t) => t.id === open);
   const groups = [...new Set(tasks.map((t) => t.group ?? ''))];
@@ -88,35 +315,54 @@ export function DevPage() {
       {err && <p className="note bad">Could not load the task list: {err}</p>}
       {!m && !err && <p className="note">Loading the task list...</p>}
       {m && (
-        <div data-testid="dev-tasks">
-          {groups.map((g) => (
-            <section key={g}>
-              {g && <h2>{g}</h2>}
-              <ul>
-                {tasks
-                  .filter((t) => (t.group ?? '') === g)
-                  .map((t) => (
-                    <li key={t.id}>
-                      <button
-                        className="ghost small"
-                        aria-pressed={open === t.id}
-                        onClick={() => setOpen(open === t.id ? null : t.id)}
-                      >
-                        {open === t.id ? 'Close' : 'Open'}
-                      </button>{' '}
-                      <strong>{t.title}</strong>{' '}
-                      <span className="note">
-                        ({t.mode === 'review' ? 'review' : 'place'}, view{' '}
-                        {t.view}, piece {t.piece})
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <details
+          className="tasklist"
+          open={!task}
+          key={task ? 'open' : 'closed'}
+        >
+          <summary>
+            {task
+              ? `All ${tasks.length} tasks (pick another)`
+              : `${tasks.length} tasks`}
+          </summary>
+          <div data-testid="dev-tasks">
+            {groups.map((g) => (
+              <section key={g}>
+                {g && <h2>{g}</h2>}
+                <ul>
+                  {tasks
+                    .filter((t) => (t.group ?? '') === g)
+                    .map((t) => (
+                      <li key={t.id}>
+                        <button
+                          className="ghost small"
+                          aria-pressed={open === t.id}
+                          onClick={() => setOpen(open === t.id ? null : t.id)}
+                        >
+                          {open === t.id ? 'Close' : 'Open'}
+                        </button>{' '}
+                        <strong>{t.title}</strong>{' '}
+                        <span className="note">
+                          ({t.mode === 'review' ? 'review' : 'place'}, view{' '}
+                          {t.view}, piece {t.piece})
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </details>
       )}
-      {m && task && <Task key={task.id} m={m} task={task} />}
+      {m && task && (
+        <h2 className="taskhead" ref={head}>
+          {task.title}{' '}
+          <button className="ghost small" onClick={() => setOpen(null)}>
+            Close task
+          </button>
+        </h2>
+      )}
+      {m && task && <Task key={task.id} m={m} task={task} onShown={showTask} />}
     </main>
   );
 }

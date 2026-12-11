@@ -282,287 +282,724 @@
       "id": "v2-f-0042",
       "title": "V2 front re-click (APC_0042)",
       "plate": "VF",
-      "scheme": "Print V, F re-click (camera above the pin tops): 8 corners, then 4 checks.",
       "photo": "APC_0042",
       "view": "F",
       "piece": 1,
       "slot": "V2_F",
       "exportKey": "V2_F_APC_0042_reclick",
       "mode": "place",
-      "staged": false
+      "staged": false,
+      "goal": "Re-click the front of print V, piece 1 (camera above the pin tops): 8 corners, then 4 check corners.",
+      "photoNote": "Print V, F re-click: the camera is above the pin tops.",
+      "notes": [
+        {
+          "text": "Corners marked BACK or at the back are the far edge of the pin top, not the front edge.",
+          "level": "warn",
+          "at": [4, 5, 6, 7]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0037",
       "title": "V1 F review (APC_0037)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0037",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0037_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0037.json"
+      "clicks": "clicks/V1_F_APC_0037.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0037): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0036",
       "title": "V1 F review (APC_0036)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0036",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0036_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0036.json"
+      "clicks": "clicks/V1_F_APC_0036.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0036): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0045",
       "title": "V1 F review (APC_0045)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0045",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0045_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0045.json"
+      "clicks": "clicks/V1_F_APC_0045.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0045): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_F_APC_0046",
       "title": "V1 F review (APC_0046)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0046",
       "view": "F",
       "piece": 0,
       "slot": "V1_F",
       "exportKey": "V1_F_APC_0046_review",
       "mode": "review",
-      "clicks": "clicks/V1_F_APC_0046.json"
+      "clicks": "clicks/V1_F_APC_0046.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, front view (APC_0046): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "front"
     },
     {
       "id": "review-V1_T_APC_0043",
       "title": "V1 T review (APC_0043)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0043",
       "view": "T",
       "piece": 0,
       "slot": "V1_T",
       "exportKey": "V1_T_APC_0043_review",
       "mode": "review",
-      "clicks": "clicks/V1_T_APC_0043.json"
+      "clicks": "clicks/V1_T_APC_0043.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, overhead view (APC_0043): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "top"
     },
     {
       "id": "review-V1_T_APC_0044",
       "title": "V1 T review (APC_0044)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0044",
       "view": "T",
       "piece": 0,
       "slot": "V1_T",
       "exportKey": "V1_T_APC_0044_review",
       "mode": "review",
-      "clicks": "clicks/V1_T_APC_0044.json"
+      "clicks": "clicks/V1_T_APC_0044.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, overhead view (APC_0044): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "top"
     },
     {
       "id": "review-V1_T_APC_0035",
       "title": "V1 T review (APC_0035)",
       "plate": "V",
-      "scheme": "Print V, committed V1 measurement clicks.",
       "photo": "APC_0035",
       "view": "T",
       "piece": 0,
       "slot": "V1_T",
       "exportKey": "V1_T_APC_0035_review",
       "mode": "review",
-      "clicks": "clicks/V1_T_APC_0035.json"
+      "clicks": "clicks/V1_T_APC_0035.json",
+      "goal": "Review the committed corner clicks of print V, piece 1, overhead view (APC_0035): check every corner, drag a marker if it is off.",
+      "photoNote": "Print V, committed V1 measurement clicks.",
+      "schematic": "top"
     },
     {
       "id": "setn-B_F-0021",
       "title": "Set N, B front, about 20 degrees (APC_0021)",
       "plate": "A",
-      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 20 degrees above, bright blue shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0021",
       "view": "F",
       "piece": 1,
       "slot": "B_F",
       "exportKey": "N_B_F_APC_0021",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 20 degrees above, bright blue shade.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-B_F-0024",
       "title": "Set N, B front, about 50 degrees (APC_0024)",
       "plate": "A",
-      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 50 degrees above, bright blue shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0024",
       "view": "F",
       "piece": 1,
       "slot": "B_F",
       "exportKey": "N_B_F_APC_0024",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 50 degrees above, bright blue shade.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-A_F-0025",
       "title": "Set N, A front, about 40 degrees (APC_0025)",
       "plate": "A",
-      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about about 40 degrees above, bright shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0025",
       "view": "F",
       "piece": 0,
       "slot": "A_F",
       "exportKey": "N_A_F_APC_0025",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 40 degrees above, bright shade.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-A_F-0026",
       "title": "Set N, A front, about 35 degrees (APC_0026)",
       "plate": "A",
-      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about about 35 degrees above, bright shade. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0026",
       "view": "F",
       "piece": 0,
       "slot": "A_F",
       "exportKey": "N_A_F_APC_0026",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 35 degrees above, bright shade.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-B_F-0030",
       "title": "Set N, B front, about 25 degrees (APC_0030)",
       "plate": "A",
-      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 25 degrees (low angle) above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0030",
       "view": "F",
       "piece": 1,
       "slot": "B_F",
       "exportKey": "N_B_F_APC_0030",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-B_F-0031",
       "title": "Set N, B front, about 25 degrees (APC_0031)",
       "plate": "A",
-      "scheme": "Front view of piece B (gray unit first, at the left), seen from about about 25 degrees (low angle) above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0031",
       "view": "F",
       "piece": 1,
       "slot": "B_F",
       "exportKey": "N_B_F_APC_0031",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
+      "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-A_F-0032",
       "title": "Set N, A front, a low to medium angle (APC_0032)",
       "plate": "A",
-      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0032",
       "view": "F",
       "piece": 0,
       "slot": "A_F",
       "exportKey": "N_A_F_APC_0032",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-A_F-0033",
       "title": "Set N, A front, a low to medium angle (APC_0033)",
       "plate": "A",
-      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0033",
       "view": "F",
       "piece": 0,
       "slot": "A_F",
       "exportKey": "N_A_F_APC_0033",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-A_F-0034",
       "title": "Set N, A front, a low to medium angle (APC_0034)",
       "plate": "A",
-      "scheme": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle (closest) above, with a lit hot spot below the piece. Click on the FRONT face of the piece, the side with the sloped roof strip on top and the black base plate in front of it. Corners in order: 1 = front-left foot of the first unit (where its wall meets the top of the black base); 2 = top of that wall at the same left end; 3 = front-right foot of the last unit; 4 = top of the wall at the right end; 5 and 6 = the top corners on the BACK edge of the roof (the highest edge, farther from the camera) at the left and right ends. From above the visible pin-top corner is the BACK edge of the roof, not the front edge of the wall. Then the 2 check corners: the two outer front corners of the base plate (top face).",
       "photo": "APC_0034",
       "view": "F",
       "piece": 0,
       "slot": "A_F",
       "exportKey": "N_A_F_APC_0034",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
+      "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle (closest) above, with a lit hot spot below the piece.",
+      "corners": [
+        "Front-left foot of the first unit: where its wall meets the top of the black base.",
+        "Top of that wall, at the same left end.",
+        "Front-right foot of the last unit.",
+        "Top of the wall at the right end.",
+        "Top corner on the BACK edge of the roof, left end.",
+        "Top corner on the BACK edge of the roof, right end."
+      ],
+      "checks": [
+        "Outer front corner of the base plate, left (top face).",
+        "Outer front corner of the base plate, right (top face)."
+      ],
+      "notes": [
+        {
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "level": "info",
+          "at": [4, 5]
+        },
+        {
+          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "front"
     },
     {
       "id": "setn-B_T-0023",
       "title": "Set N, B top-down, x runs up (APC_0023)",
       "plate": "A",
-      "scheme": "Top-down view of piece B, turned so that x runs up: the first unit is at the BOTTOM of the photo, and the black front strip of the base is on the right (the piece's front is the right side). Click the top faces. Corners in order: 1 = base corner front-left (bottom-right end of the base, black strip side); 2 = base corner front-right (top-right end of the base); 3 = first pin, left end, ridge (top) (the first pin is the bottom one); 4 = first pin, left end, BACK edge of its top; 5 = 7th pin, left end, back edge of its top; 6 = 7th pin, right end, ridge (top). Pin tops are raised 13 mm: the visible pin-top corner is the BACK edge. Checks: the two back base corners (dark against paper, they snap).",
       "photo": "APC_0023",
       "view": "T",
       "piece": 1,
       "slot": "B_T",
       "exportKey": "N_B_T_APC_0023",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of piece B seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of piece B, turned so that x runs up: the first unit is at the BOTTOM of the photo and the black front strip of the base is on the right (the piece's front is the right side).",
+      "corners": [
+        "Base corner, front-left: the bottom-right end of the base, on the black strip side.",
+        "Base corner, front-right: the top-right end of the base.",
+        "First pin (the bottom one), left end, ridge (top).",
+        "First pin, left end, BACK edge of its top.",
+        "7th pin, left end, BACK edge of its top.",
+        "7th pin, right end, ridge (top)."
+      ],
+      "checks": [
+        "Back base corner, first end.",
+        "Back base corner, other end."
+      ],
+      "notes": [
+        {
+          "text": "The piece is turned so that x runs up: the first unit is at the BOTTOM of the photo and the black front strip of the base is on the right. Click the top faces.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Pin tops are raised 13 mm: the visible pin-top corner is the BACK edge.",
+          "level": "warn",
+          "at": [3, 4]
+        },
+        {
+          "text": "The back base corners are dark against the paper, so they snap.",
+          "level": "info",
+          "at": [6, 7]
+        }
+      ],
+      "schematic": "top-x-up"
     },
     {
       "id": "setn-C_T-0020",
       "title": "Set N, C wedge, K half down (APC_0020)",
       "plate": "A",
-      "scheme": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation). Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
       "photo": "APC_0020",
       "view": "T",
       "piece": 2,
       "slot": "C_T",
       "exportKey": "N_C_T_APC_0020",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation).",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-down"
     },
     {
       "id": "setn-C_T-0028",
       "title": "Set N, C wedge, K half down, cyan end left (APC_0028)",
       "plate": "A",
-      "scheme": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation). Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
       "photo": "APC_0028",
       "view": "T",
       "piece": 2,
       "slot": "C_T",
       "exportKey": "N_C_T_APC_0028",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation).",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-down"
     },
     {
       "id": "setn-C_T-0027",
       "title": "Set N, C wedge, K half up, white end left (APC_0027)",
       "plate": "A",
-      "scheme": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right. Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
       "photo": "APC_0027",
       "view": "T",
       "piece": 2,
       "slot": "C_T",
       "exportKey": "N_C_T_APC_0027",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right.",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-up"
     },
     {
       "id": "setn-C_T-0029",
       "title": "Set N, C wedge, K half up, white end left, vignette (APC_0029)",
       "plate": "A",
-      "scheme": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right. Click the base of the strip: 1 = strip base corner front-left (the K-half side, at the CYAN end); 2 = front-right (K-half side, at the other end); 3 = back-right (side away from the K half, at the other end); 4 = back-left (side away from the K half, at the CYAN end); 5 = first group (cyan), thickest tile, left front corner; 6 = last group, thickest tile, right front corner. The K half is the black half of the strip base; the first group is the cyan one. Tiles are raised, so take the top face corner. Checks: where the K half meets the other half at the two ends.",
       "photo": "APC_0029",
       "view": "T",
       "piece": 2,
       "slot": "C_T",
       "exportKey": "N_C_T_APC_0029",
       "mode": "place",
-      "group": "Set N (robustness set, plate A')"
+      "group": "Set N (robustness set, plate A')",
+      "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
+      "photoNote": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right.",
+      "corners": [
+        "Strip base corner, front-left: the K-half side, at the CYAN end.",
+        "Strip base corner, front-right: the K-half side, at the other end.",
+        "Strip base corner, back-right: the side away from the K half, at the other end.",
+        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
+        "First group (cyan), thickest tile, left front corner.",
+        "Last group, thickest tile, right front corner."
+      ],
+      "checks": [
+        "Where the K half meets the other half, at the first end.",
+        "Where the K half meets the other half, at the other end."
+      ],
+      "notes": [
+        {
+          "text": "The K half is the black half of the strip base. The first group is the cyan one.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "Tiles are raised: click the corner of the top face.",
+          "level": "warn",
+          "at": [4, 5]
+        }
+      ],
+      "schematic": "wedge-k-up"
     }
   ]
 }

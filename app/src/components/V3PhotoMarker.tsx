@@ -2,7 +2,16 @@
 // (each snaps to the real corner, with a loupe), fit the camera, and see every window drawn on the photo. The boxes
 // cannot be moved one by one: they follow the camera points only. A single window can be excluded with a reason.
 // No measured colours, predictions or scores are shown here (honest evaluation).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import { fitCorner } from '../lib/calibration/v3/cornerFit';
 import { projectQuad } from '../lib/calibration/v3/camera';
 import {
@@ -24,7 +33,8 @@ import { cameraPrecision } from '../lib/calibration/v3/quality';
 import type { ClickPoint, V3 } from '../lib/calibration/v3/types';
 import type { ImageLike, Pt } from '../lib/calibration/measure';
 import { isDngFile } from '../lib/calibration/raw/file';
-import { Loupe } from './Loupe';
+import { CornerDiagram } from './CornerDiagram';
+import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
 import { loadDngShot, loadShot } from './PhotoMarker';
 
 /** A photo supplied by the dev page instead of picked from disk (see lib/devTasks.ts). */
@@ -58,81 +68,54 @@ interface Loaded {
 }
 type Pts = (MarkedPoint | undefined)[];
 
-/** Small schematic of the piece (elevation for F, plan for T) with the corner to click next highlighted. */
-function Schematic({
-  view,
-  worlds,
-  done,
-  next,
-  nFit,
-}: {
-  view: 'F' | 'T';
-  worlds: V3[];
-  done: boolean[];
-  next: number;
+/** What the marker tells its parent (the dev page's step panel) after every change. */
+export interface MarkerState {
+  /** the corner being asked for or looked at now: the selected one, else the first not placed; -1 = all done */
+  cur: number;
+  /** the corner selected by dragging it or by `goTo`, null when following the first unplaced one */
+  active: number | null;
   nFit: number;
-}) {
-  const xy = (w: V3): Pt =>
-    view === 'T'
-      ? { x: w[0], y: -w[1] }
-      : { x: w[0] + 0.5 * w[1], y: -(w[2] + 0.35 * w[1]) };
-  const pts = worlds.map(xy);
-  const xs = pts.map((p) => p.x),
-    ys = pts.map((p) => p.y);
-  const x0 = Math.min(...xs) - 6,
-    y0 = Math.min(...ys) - 6;
-  const w = Math.max(...xs) - x0 + 6,
-    h = Math.max(...ys) - y0 + 6;
-  return (
-    <svg
-      viewBox={`${x0} ${y0} ${w} ${h}`}
-      width={260}
-      height={Math.max(60, Math.min(120, (260 * h) / w))}
-      role="img"
-      aria-label={`Diagram of the corners: corner ${next + 1} is next`}
-      style={{ background: '#f4f2ec', border: '1px solid #e4e2dc' }}
-    >
-      {pts.map((p, i) => {
-        const r = Math.max(w, h) / 40;
-        const isNext = i === next;
-        return (
-          <g key={i}>
-            {i < nFit ? (
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={isNext ? r * 1.8 : r}
-                fill={done[i] ? '#30d158' : isNext ? '#ff2d55' : '#999'}
-                stroke={isNext ? '#ff2d55' : 'none'}
-                strokeWidth={r / 2}
-              />
-            ) : (
-              <rect
-                x={p.x - r}
-                y={p.y - r}
-                width={2 * r}
-                height={2 * r}
-                fill={done[i] ? '#30d158' : isNext ? '#ff2d55' : '#64d2ff'}
-              />
-            )}
-            <text x={p.x + r * 1.5} y={p.y - r * 1.2} fontSize={r * 3}>
-              {i < nFit ? i + 1 : `c${i - nFit + 1}`}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
+  nAll: number;
+  placed: boolean[];
+  labels: string[];
+  checkLabels: string[];
+  canUndo: boolean;
+  canExport: boolean;
+  /** the photo is loaded and drawn */
+  hasPhoto: boolean;
+  /** the corner positions of the plate, for a diagram */
+  worlds: V3[];
 }
+/** Handle for a parent that drives the marker (step buttons). */
+export interface MarkerControl {
+  /** select corner i (placed, or the first unplaced one); null = follow the first unplaced corner */
+  goTo(i: number | null): void;
+  /** take corner i off and ask for it again */
+  replace(i: number): void;
+  undo(): void;
+  exportClicks(): void;
+}
+
+const LOUPE_SIZE_V3 = Math.max(LOUPE_SIZE, 200);
+const ZOOM_MIN = 1,
+  ZOOM_MAX = 12;
+const clampZoom = (z: number) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 
 export function V3PhotoMarker({
   plate,
   slot,
   preset,
+  onState,
+  controlRef,
+  hideDiagram,
 }: {
   plate: PlateDescriptor;
   slot: Slot;
   preset?: PresetPhoto;
+  onState?: (s: MarkerState) => void;
+  controlRef?: Ref<MarkerControl>;
+  /** the parent shows its own diagram */
+  hideDiagram?: boolean;
 }) {
   const targets = useMemo(() => plate.targets(slot), [plate, slot]);
   const labels = useMemo(() => plate.targetLabels(slot), [plate, slot]);
@@ -158,8 +141,27 @@ export function V3PhotoMarker({
     snapped?: Pt;
     pos?: { left: number; top: number };
   } | null>(null);
+  // the corner the parent or a drag selected (null: follow the first corner not placed yet)
+  const [active, setActive] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [vpW, setVpW] = useState(0);
+  const [anchor, setAnchor] = useState<{
+    img: Pt;
+    cx: number;
+    cy: number;
+  } | null>(null);
+  const vp = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
   const cvs = useRef<HTMLCanvasElement>(null);
-  const drag = useRef<number | null>(null);
+  // the gesture under way: a corner being placed (nothing is set until release) or an existing one being moved
+  const gesture = useRef<
+    | { kind: 'place'; idx: number; id: number }
+    | { kind: 'peek'; id: number }
+    | { kind: 'move'; idx: number; id: number; before: Pts }
+    | null
+  >(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d0: number; z0: number; img: Pt } | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
   const importIn = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -168,12 +170,14 @@ export function V3PhotoMarker({
     setHistory((h) => [...h, pts]);
     setPts(next);
   };
-  const undo = () =>
+  const undo = () => {
+    setActive(null);
     setHistory((h) => {
       if (!h.length) return h;
       setPts(h[h.length - 1]);
       return h.slice(0, -1);
     });
+  };
 
   // print V F: both registrations are fitted from the same clicks and the one that passes is used
   const res = useMemo(
@@ -234,6 +238,16 @@ export function V3PhotoMarker({
     for (let i = 0; i < nAll; i++) if (!pts[i]) return i;
     return -1;
   })();
+  const cur = active ?? nextIdx;
+  const vpH =
+    typeof window === 'undefined'
+      ? 600
+      : Math.max(320, window.innerHeight - 240);
+  const fitW =
+    photo && vpW > 0
+      ? Math.min(vpW, (vpH * photo.canvas.width) / photo.canvas.height)
+      : 0;
+  const dispW = fitW * zoom;
 
   // ---- drawing -------------------------------------------------------------------------------------------
   useEffect(() => {
@@ -243,7 +257,8 @@ export function V3PhotoMarker({
     c.height = photo.canvas.height;
     const ctx = c.getContext('2d')!;
     ctx.drawImage(photo.canvas, 0, 0);
-    const u = c.width / 1000;
+    // marks are sized in screen pixels, so they stay the same size at any zoom
+    const u = dispW > 0 ? c.width / dispW : c.width / 1000;
     ctx.lineWidth = Math.max(1, 1.2 * u);
     ctx.font = `${Math.max(10, 13 * u)}px sans-serif`;
     const poly = (q: Pt[]) => {
@@ -289,6 +304,15 @@ export function V3PhotoMarker({
       }
       ctx.strokeStyle = col;
       const r = 7 * u + 3;
+      if (i === cur) {
+        ctx.save();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3 * u;
+        ctx.beginPath();
+        ctx.arc(p.pt.x, p.pt.y, r * 1.9, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.beginPath();
       ctx.moveTo(p.pt.x - r, p.pt.y);
       ctx.lineTo(p.pt.x + r, p.pt.y);
@@ -304,7 +328,7 @@ export function V3PhotoMarker({
         p.pt.y - r,
       );
     });
-  }, [photo, quads, pts, exclusions, selWin, camera]);
+  }, [photo, quads, pts, exclusions, selWin, camera, dispW, cur]);
   function checkErrAt(k: number): number | null {
     const e = prec?.checkErr;
     if (!e) return null;
@@ -316,13 +340,19 @@ export function V3PhotoMarker({
   }
 
   // ---- pointer ---------------------------------------------------------------------------------------------
-  const toImage = (e: React.PointerEvent): Pt => {
+  // The click is exactly the crosshair of the loupe: the point under the pointer, mapped through the canvas's
+  // on-screen rectangle to image pixels, so it is the same at every zoom level and scroll position.
+  const toImage = (e: { clientX: number; clientY: number }): Pt => {
     const c = cvs.current!;
     const r = c.getBoundingClientRect();
     return {
       x: ((e.clientX - r.left) / r.width) * c.width,
       y: ((e.clientY - r.top) / r.height) * c.height,
     };
+  };
+  const inImage = (p: Pt) => {
+    const c = cvs.current!;
+    return p.x >= 0 && p.y >= 0 && p.x <= c.width && p.y <= c.height;
   };
   const snap = (raw: Pt, alt: boolean): MarkedPoint => {
     if (alt || noSnap || !photo) return { raw, pt: raw, status: 'manual' };
@@ -335,20 +365,52 @@ export function V3PhotoMarker({
     setLoupe({
       at,
       snapped,
-      pos:
-        e.pointerType === 'touch'
-          ? {
-              left: Math.max(4, e.clientX - 80),
-              top: Math.max(4, e.clientY - 200),
-            }
-          : undefined,
+      pos: loupePos(
+        e.clientX,
+        e.clientY,
+        e.pointerType === 'touch' || e.pointerType === 'pen',
+        LOUPE_SIZE_V3,
+        window.innerWidth,
+        window.innerHeight,
+      ),
     });
+  /** The corner a press on empty photo places. */
+  const placeTarget = () =>
+    active !== null && !pts[active] ? active : nextIdx;
+  const cancelGesture = () => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (g?.kind === 'move') {
+      setPts(g.before);
+      setHistory((h) => h.slice(0, -1));
+    }
+    setLoupe(null);
+  };
   const onDown = (e: React.PointerEvent) => {
     if (!photo) return;
-    wrap.current?.focus();
+    wrap.current?.focus({ preventScroll: true }); // a focus scroll would move the photo under the pointer
+    if (e.pointerType === 'touch')
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size === 2) {
+      // two fingers: pinch and pan the photo, nothing is placed
+      cancelGesture();
+      const [a, b] = [...touches.current.values()];
+      const mid = { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 };
+      pinch.current = {
+        d0: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        z0: zoom,
+        img: toImage(mid),
+      };
+      return;
+    }
+    if (touches.current.size > 2) return;
     const p = toImage(e);
     const c = cvs.current!;
-    const reach = 14 * (c.width / c.getBoundingClientRect().width);
+    // grabbing a placed corner: a small radius while corners are still to be placed (so that a next corner close to a
+    // placed one can be placed), a larger one when all are placed; fingers need more (screen pixels)
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    const reachPx = nextIdx >= 0 ? (touch ? 12 : 7) : touch ? 20 : 14;
+    const reach = reachPx * (c.width / c.getBoundingClientRect().width);
     let best = -1,
       bd = Infinity;
     pts.forEach((q, i) => {
@@ -361,43 +423,173 @@ export function V3PhotoMarker({
     });
     if (best >= 0 && bd <= reach) {
       setHistory((h) => [...h, pts]);
-      drag.current = best;
+      gesture.current = {
+        kind: 'move',
+        idx: best,
+        id: e.pointerId,
+        before: pts,
+      };
+      setActive(best);
       c.setPointerCapture?.(e.pointerId);
+      loupeFor(e, pts[best]!.pt);
       return;
     }
-    if (nextIdx < 0 || !targets) return;
-    const mp = snap(p, e.altKey);
-    commit(setAt(pts, nextIdx, mp));
-    loupeFor(e, mp.raw, mp.status === 'snapped' ? mp.pt : undefined);
-  };
-  const onMove = (e: React.PointerEvent) => {
-    if (!photo) return;
-    const p = toImage(e);
-    const d = drag.current;
-    if (d !== null) {
-      setPts((q) => setAt(q, d, { raw: p, pt: p, status: 'manual' }));
+    const idx = placeTarget();
+    if (idx < 0 || !targets) {
+      // nothing to place: the loupe still follows the press (to look at a corner closely)
+      gesture.current = { kind: 'peek', id: e.pointerId };
+      c.setPointerCapture?.(e.pointerId);
       loupeFor(e, p);
       return;
     }
-    if (nextIdx >= 0) loupeFor(e, p);
-    else setLoupe(null);
+    gesture.current = { kind: 'place', idx, id: e.pointerId };
+    c.setPointerCapture?.(e.pointerId);
+    loupeFor(e, p);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!photo) return;
+    if (touches.current.has(e.pointerId))
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && touches.current.size === 2) {
+      const [a, b] = [...touches.current.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const vr = vp.current!.getBoundingClientRect();
+      setZoom(clampZoom(pinch.current.z0 * (d / pinch.current.d0)));
+      setAnchor({
+        img: pinch.current.img,
+        cx: (a.x + b.x) / 2 - vr.left,
+        cy: (a.y + b.y) / 2 - vr.top,
+      });
+      return;
+    }
+    const p = toImage(e);
+    const g = gesture.current;
+    if (g && g.id === e.pointerId) {
+      if (!inImage(p)) return cancelGesture(); // dragged off the photo: nothing is placed
+      if (g.kind === 'move') {
+        setPts((x) => setAt(x, g.idx, { raw: p, pt: p, status: 'manual' }));
+        loupeFor(e, p);
+      } else {
+        loupeFor(e, p);
+      }
+      return;
+    }
+    // a mouse hovering shows the loupe before the press
+    if (e.pointerType === 'mouse' && placeTarget() >= 0 && inImage(p))
+      loupeFor(e, p);
+    else if (!g) setLoupe(null);
   };
   const onUp = (e: React.PointerEvent) => {
-    const d = drag.current;
-    drag.current = null;
-    if (d === null) return;
-    const q = pts[d];
-    if (q && !noSnap && !e.altKey) {
-      const mp = snap(q.raw, false);
-      setPts((x) => setAt(x, d, mp));
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    gesture.current = null;
+    const p = toImage(e);
+    if (!inImage(p)) {
+      gesture.current = g;
+      return cancelGesture();
     }
+    setLoupe(null);
+    if (g.kind === 'peek') return;
+    if (g.kind === 'move') {
+      const moved = pts[g.idx];
+      if (moved && !noSnap && !e.altKey) {
+        const mp = snap(moved.raw, false);
+        setPts((x) => setAt(x, g.idx, mp));
+      }
+      return;
+    }
+    // released: the corner goes exactly where the crosshair is
+    const mp = snap(p, e.altKey);
+    const next = setAt(pts, g.idx, mp);
+    commit(next);
+    // after re-placing a corner in a full set, stay on the step after it; otherwise follow the first unplaced corner
+    const unplaced = Array.from({ length: nAll }, (_, i) => !next[i]).some(
+      Boolean,
+    );
+    setActive(
+      !unplaced && active !== null && g.idx + 1 < nAll ? g.idx + 1 : null,
+    );
+  };
+  const onCancel = (e: React.PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    if (gesture.current?.id === e.pointerId) cancelGesture();
   };
   const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && gesture.current) {
+      e.preventDefault();
+      cancelGesture();
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       undo();
     }
   };
+
+  // ---- zoom and pan of the photo -----------------------------------------------------------------------------------
+  // The photo is laid out inside a scrollable viewport. Zoom 1 fits the whole photo to it; zooming only changes the
+  // canvas's CSS size, so `toImage` (which reads the on-screen rectangle) stays exact at every zoom and scroll.
+  const zoomAt = useCallback(
+    (factor: number, clientX?: number, clientY?: number) => {
+      const v = vp.current,
+        c = cvs.current;
+      if (!v || !c) return;
+      const vr = v.getBoundingClientRect();
+      const cx = clientX === undefined ? vr.width / 2 : clientX - vr.left;
+      const cy = clientY === undefined ? vr.height / 2 : clientY - vr.top;
+      const r = c.getBoundingClientRect();
+      const img = {
+        x: ((vr.left + cx - r.left) / r.width) * c.width,
+        y: ((vr.top + cy - r.top) / r.height) * c.height,
+      };
+      setZoom((z) => clampZoom(z * factor));
+      setAnchor({ img, cx, cy });
+    },
+    [],
+  );
+  const zoomFit = () => {
+    setZoom(1);
+    setAnchor(null);
+    if (vp.current) {
+      vp.current.scrollLeft = 0;
+      vp.current.scrollTop = 0;
+    }
+  };
+  useLayoutEffect(() => {
+    const v = vp.current,
+      c = cvs.current;
+    if (!v || !c || !anchor || !dispW) return;
+    v.scrollLeft = (anchor.img.x / c.width) * dispW - anchor.cx;
+    v.scrollTop =
+      (anchor.img.y / c.height) * (dispW * (c.height / c.width)) - anchor.cy;
+  }, [anchor, zoom, dispW]);
+  useLayoutEffect(() => {
+    const v = outer.current;
+    if (!v) return;
+    const measure = () => setVpW(v.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(v);
+    return () => ro.disconnect();
+  }, [photo]);
+  useEffect(() => {
+    const v = vp.current;
+    if (!v) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomAt(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
+    };
+    v.addEventListener('wheel', onWheel, { passive: false });
+    return () => v.removeEventListener('wheel', onWheel);
+  }, [photo, zoomAt]);
+  useEffect(() => {
+    setZoom(1);
+    setAnchor(null);
+    setActive(null);
+  }, [photo]);
 
   // a dev task brings its photo (and, for review, its committed clicks) with it
   useEffect(() => {
@@ -537,6 +729,54 @@ export function V3PhotoMarker({
     setMsg(null);
   };
 
+  // ---- parent: step state and controls --------------------------------------------------------------------------
+  const placedList = useMemo(
+    () => Array.from({ length: nAll }, (_, i) => !!pts[i]),
+    [pts, nAll],
+  );
+  const canExport = !!photo && !!camera && !(res && !confirmed);
+  const worldsAll = useMemo(
+    () => [...(targets ?? []), ...checkWorlds],
+    [targets, checkWorlds],
+  );
+  useEffect(() => {
+    onState?.({
+      cur,
+      active,
+      nFit,
+      nAll,
+      placed: placedList,
+      labels,
+      checkLabels,
+      canUndo: history.length > 0,
+      canExport,
+      hasPhoto: !!photo,
+      worlds: worldsAll,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur, active, nFit, nAll, placedList, history.length, canExport, !!photo]);
+  useImperativeHandle(
+    controlRef,
+    () => ({
+      goTo: (i) => {
+        if (i === null) return setActive(null);
+        if (i < 0 || i >= nAll) return;
+        // only a placed corner or the first one not placed
+        if (pts[i] || i === nextIdx || nextIdx < 0) setActive(i);
+      },
+      replace: (i) => {
+        if (i < 0 || i >= nAll) return;
+        setHistory((h) => [...h, pts]);
+        setPts(setAt(pts, i, undefined as never));
+        setActive(i);
+      },
+      undo,
+      exportClicks,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pts, nAll, nextIdx, history, photo, camera, res, confirmed],
+  );
+
   // ---- view ------------------------------------------------------------------------------------------------------
   const hint =
     nextIdx < 0
@@ -628,28 +868,91 @@ export function V3PhotoMarker({
           {photo ? (
             <>
               <p className="note">{hint}</p>
-              <Schematic
-                view={slot.view}
-                worlds={[...(targets ?? []), ...checkWorlds]}
-                done={Array.from({ length: nAll }, (_, i) => !!pts[i])}
-                next={nextIdx}
-                nFit={nFit}
-              />
-              <canvas
-                ref={cvs}
-                aria-label={`Photo ${slot.key}`}
-                onPointerDown={onDown}
-                onPointerMove={onMove}
-                onPointerUp={onUp}
-                onPointerCancel={onUp}
-                onPointerLeave={() => drag.current === null && setLoupe(null)}
-              />
+              {!hideDiagram && (
+                <CornerDiagram
+                  view={slot.view}
+                  worlds={worldsAll}
+                  nFit={nFit}
+                  done={placedList}
+                  cur={cur}
+                />
+              )}
+              <div className="photobar" role="group" aria-label="Zoom">
+                <button
+                  className="ghost small"
+                  aria-label="Zoom out"
+                  disabled={zoom <= ZOOM_MIN}
+                  onClick={() => zoomAt(1 / 1.5)}
+                >
+                  -
+                </button>
+                <button
+                  className="ghost small"
+                  aria-label="Zoom in"
+                  disabled={zoom >= ZOOM_MAX}
+                  onClick={() => zoomAt(1.5)}
+                >
+                  +
+                </button>
+                <button
+                  className="ghost small"
+                  aria-label="Fit the whole photo"
+                  disabled={zoom === 1}
+                  onClick={zoomFit}
+                >
+                  Fit
+                </button>
+                <span className="note" data-testid="zoom-level">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <span className="note">
+                  Press and hold on the photo to see the magnifier, release to
+                  place. Esc cancels. Mouse wheel or two fingers zoom and pan.
+                </span>
+              </div>
+              <div ref={outer}>
+                <div
+                  ref={vp}
+                  className="photovp"
+                  data-testid={`viewport-${slot.key}`}
+                  style={{
+                    maxHeight: vpH,
+                    ...(zoom <= 1 && fitW > 0 ? { width: fitW + 2 } : {}),
+                  }}
+                >
+                  <canvas
+                    ref={cvs}
+                    aria-label={`Photo ${slot.key}`}
+                    style={{
+                      display: 'block',
+                      touchAction: 'none',
+                      cursor: 'crosshair',
+                      ...(dispW > 0 ? { width: dispW, height: 'auto' } : {}),
+                    }}
+                    onPointerDown={onDown}
+                    onPointerMove={onMove}
+                    onPointerUp={onUp}
+                    onPointerCancel={onCancel}
+                    onPointerLeave={() => !gesture.current && setLoupe(null)}
+                  />
+                </div>
+              </div>
               {loupe && (
                 <Loupe
                   source={photo.canvas}
                   at={loupe.at}
                   snapped={loupe.snapped}
                   pos={loupe.pos}
+                  size={LOUPE_SIZE_V3}
+                  marks={pts.flatMap((q, i) =>
+                    q
+                      ? [{ p: q.pt, colour: i >= nFit ? '#64d2ff' : '#ff2d55' }]
+                      : [],
+                  )}
+                  outlines={quads.map(({ w, px }) => ({
+                    pts: px,
+                    colour: KIND_COLOUR[w.kind],
+                  }))}
                 />
               )}
               {res && (

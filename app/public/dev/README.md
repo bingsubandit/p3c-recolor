@@ -25,6 +25,17 @@ Review tasks preload the committed clicks from `clicks/` (copies of `data/measur
 entries). T photos were measured with their own corner set, so only the corners that coincide with the marker's are
 preloaded; place the rest.
 
+### Task fields (instructions are data, not prose)
+
+Each task has `goal` (one line), `photoNote` (what the photo shows), `corners[]` (one short instruction per fit
+corner, click order; absent = the plate's own labels), `checks[]` (the held-out check corners), `notes[]` (callouts
+`{text, level: 'info'|'warn', at: [step, ...]}`, 0-based over corners then checks, shown only on those steps) and
+`schematic` (`front`, `top`, `top-x-up`, `wedge-k-down`, `wedge-k-up`: the view and the turn of the diagram, see
+`SCHEMATICS` in `src/lib/devTasks.ts`). The page shows one step at a time from these. The diagram is drawn from the
+plate's own corner positions, so it cannot drift from what the marker asks for. The photo opens fitted to the window;
+the buttons, mouse wheel and two-finger pinch zoom and pan; press and hold shows a magnifier, release places the
+corner exactly at its crosshair (Esc or leaving the photo cancels).
+
 ## Set N (plate A', robustness set)
 
 The tasks under the heading "Set N (robustness set, plate A')" are the natural-light photos APC_0020 to 0034 (APC_0018,
