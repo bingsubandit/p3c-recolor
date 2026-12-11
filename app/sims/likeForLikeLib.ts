@@ -33,11 +33,17 @@ export function setMC(photons: number, seed: number) {
   MC.seed = seed;
 }
 /** Deterministic where adding-doubling or the cell solver applies, else the v2 Monte Carlo kernel (CRN). */
+/** v2-interior diagnostic: send mirror-interior rows to adding-doubling too (laminate homogenised) instead of Monte Carlo. */
+export const FORCE_AD = { on: false };
 export function predictDet(
   m: ModelV2,
   recipe: RecipeRef,
   geometry: ObsGeometry,
 ): RGB {
+  // an enclosure backing is solved by adding-doubling only (ad.ts); mixed walls then use the homogenised laminate
+  const bk = geometry.backing as { kind?: string };
+  if (bk.kind === 'enclosure' || (FORCE_AD.on && bk.kind === 'mirror'))
+    return adPredictGrad(m, recipe, geometry, { grad: false }).value;
   const route = routeOf(m, recipe, geometry, {}, { cell: true });
   if (route === 'ad')
     return adPredictGrad(m, recipe, geometry, { grad: false }).value;
@@ -128,7 +134,15 @@ export interface Params {
   ri: number;
   deposit: number;
 }
-export type Interior = 'mirror' | 'cavity';
+export type Interior = 'mirror' | 'cavity' | 'enclosure';
+
+/**
+ * Geometry of the enclosure interior of a print-1 nub, from the print (no fitted number): 8 mm deep (the harness's
+ * cavity, gap 8 - 2 depth), 10.5 mm wide (the nub pitch 11.2 mm less the gap, `calibration-print-design.md`), square
+ * footprint (the enclosure model's), 5 % infill of 0.42 mm lines (the default colour process), walls and the far wall
+ * of the recipe at the wall depth (3 loops = 1.2 mm), the far wall seen edge-on like the viewed one.
+ */
+export const ENC = { thickness: 8, size: 10.5, density: 0.05, lineWidth: 0.42 };
 
 export function buildModel(p: Params, interior: Interior, alb: RGB[]): ModelV2 {
   return {
@@ -138,7 +152,7 @@ export function buildModel(p: Params, interior: Interior, alb: RGB[]): ModelV2 {
     interior:
       interior === 'mirror'
         ? { kind: 'mirror', rback: p.rback }
-        : { kind: 'cavity' },
+        : { kind: 'cavity' }, // the enclosure backing is explicit in the geometry; no interior parameter
     layer: PLATE_LAYER,
     depth: 1.2,
     blackModel: 'patch',
@@ -163,12 +177,25 @@ export function wallGeom(
         }
       : interior === 'mirror'
         ? { kind: 'mirror' }
-        : {
-            kind: 'cavity',
-            gap: 8 - 2 * depth,
-            farWall: { recipe, depth },
-            then: { kind: 'escape' },
-          };
+        : interior === 'enclosure'
+          ? {
+              kind: 'enclosure',
+              recipe,
+              size: ENC.size,
+              height: Math.max(0, ENC.thickness - 2 * depth),
+              wallDepth: depth,
+              bottomDepth: depth,
+              bottomFace: true,
+              density: ENC.density,
+              lineWidth: ENC.lineWidth,
+              then: { kind: 'escape' },
+            }
+          : {
+              kind: 'cavity',
+              gap: 8 - 2 * depth,
+              farWall: { recipe, depth },
+              then: { kind: 'escape' },
+            };
   return {
     mode: 'face',
     theta: 90,
@@ -320,7 +347,7 @@ export class Evaluator {
     readonly interior: Interior,
   ) {}
   protected glob(p: Params): string {
-    return `${this.interior === 'mirror' ? p.rback : 'c'}|${p.ri}|${p.deposit}`;
+    return `${this.interior === 'mirror' ? p.rback : this.interior}|${p.ri}|${p.deposit}`;
   }
   protected alb(p: Params, f: number): RGB {
     const key = `${f}|${p.mut[f]}|${this.glob(p)}`;

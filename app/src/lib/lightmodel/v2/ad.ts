@@ -804,7 +804,15 @@ function adEnclosureR(
   nd: Nodes,
   init: number,
 ): number {
-  const bottom = faceOptics(inp, b, nd, init, 'top', b.bottomDepth, b.then).R;
+  const bottom = faceOptics(
+    inp,
+    b,
+    nd,
+    init,
+    b.bottomFace ? 'face' : 'top',
+    b.bottomDepth,
+    b.then,
+  ).R;
   const wall = faceOptics(inp, b, nd, init, 'face', b.wallDepth, {
     kind: 'escape',
   }).R;

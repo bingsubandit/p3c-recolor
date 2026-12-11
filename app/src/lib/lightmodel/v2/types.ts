@@ -51,6 +51,8 @@ export type Backing =
       /** wall depth (wall loops x line width) and bottom shell depth, mm */
       wallDepth: number;
       bottomDepth: number;
+      /** the face opposite the aperture is a wall seen edge-on (laminate homogenised), not a shell (default false) */
+      bottomFace?: boolean;
       /** infill volume fraction (0 = empty) and its line width, mm */
       density: number;
       lineWidth: number;
