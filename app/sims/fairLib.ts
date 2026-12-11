@@ -705,6 +705,7 @@ export function buildObjective(
   data: FData,
   variant: VariantId,
   ri: number,
+  hold = -1,
 ): Objective {
   const spec = SPECS[variant];
   const { wins } = data;
@@ -725,6 +726,7 @@ export function buildObjective(
   ];
   wins.forEach((w, i) => {
     if (w.role === 'W') return;
+    if (w.fold === hold) return; // Stage 2: nothing of the held-out fold trains (plan section 14, item 6)
     const [s, k, wr] = kernelOf(i);
     const y = yc[i];
     const yW = yc[w.refW];
@@ -773,7 +775,7 @@ export function buildObjective(
       (c) => data.paperP1.reduce((a, p) => a + p[c], 0) / data.paperP1.length,
     );
     wins.forEach((w, i) => {
-      if (w.photoKey !== 'WDG:p1' || w.role !== 'W') return;
+      if (w.photoKey !== 'WDG:p1' || w.role !== 'W' || w.fold === hold) return;
       const [s] = kernelOf(i);
       terms.push({
         fold: 3,
@@ -789,7 +791,8 @@ export function buildObjective(
   }
   // fold-equal weights: objective = mean over folds of the fold mean
   const cnt = FOLDS.map((_, f) => terms.filter((t) => t.fold === f).length);
-  for (const t of terms) t.w = 1 / (FOLDS.length * cnt[t.fold]);
+  const nF = FOLDS.length - (hold >= 0 ? 1 : 0);
+  for (const t of terms) t.w = 1 / (nF * cnt[t.fold]);
   return { terms, spec, pred, ri, fields, yc, sMap: new Map() };
 }
 
@@ -1026,6 +1029,8 @@ export interface ScoreOut {
   folds: Record<string, { n: number; median: number; p90: number }>;
   M: number;
   P: number;
+  /** Per scored unit (window, or wedge tile) dE00 in each fold, for the paired bootstrap (Stage 2). */
+  per?: Record<string, { id: string; d: number }[]>;
 }
 /**
  * Common scorer of the plan: reference-relative reading and prediction on one fixed footing, dE00 per scored window.
@@ -1049,6 +1054,7 @@ export function commonScore(
     u = u.map((p) => ({ v: p.v.map((x) => s + (1 - s) * x) as RGB, g: p.g }));
   }
   const perFold: number[][] = FOLDS.map(() => []);
+  const perId: string[][] = FOLDS.map(() => []);
   const tiles = new Map<string, number[]>();
   wins.forEach((w, i) => {
     if (w.role !== 'sample') return;
@@ -1078,11 +1084,15 @@ export function commonScore(
       const a = tiles.get(w.tile!) ?? [];
       a.push(d);
       tiles.set(w.tile!, a);
-    } else perFold[w.fold].push(d);
+    } else {
+      perFold[w.fold].push(d);
+      perId[w.fold].push(w.id);
+    }
   });
   perFold[3] = [...tiles.values()].map(
     (a) => a.reduce((x, y) => x + y, 0) / a.length,
   );
+  perId[3] = [...tiles.keys()];
   const folds: ScoreOut['folds'] = {};
   FOLDS.forEach((f, i) => {
     folds[f] = {
@@ -1093,5 +1103,9 @@ export function commonScore(
   });
   const M = FOLDS.reduce((a, f) => a + folds[f].median, 0) / FOLDS.length;
   const P = FOLDS.reduce((a, f) => a + folds[f].p90, 0) / FOLDS.length;
-  return { folds, M, P };
+  const per: NonNullable<ScoreOut['per']> = {};
+  FOLDS.forEach((f, i) => {
+    per[f] = perFold[i].map((d, j) => ({ id: perId[i][j], d }));
+  });
+  return { folds, M, P, per };
 }
