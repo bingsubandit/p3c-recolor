@@ -22,9 +22,11 @@
 //    constraint, because a negative offset (the old fit found -5 to -7 % of white in red and green) is not physical
 //    and is what absorbed the model error.
 //  - s_g >= 0, the sheen: a grey specular glint, in reflectance units, so the light field multiplies it. Fresnel
-//    reflection of PLA (ri about 1.46 to 1.5) is ((n - 1)/(n + 1))^2 = 3.5 to 4 % at normal incidence; the kernel
-//    already contains the surface reflection of the model, so only the part of the environment (lamp, window) that is
-//    mirrored into the lens is extra, at most that Fresnel value and mostly far below it. Prior: half-normal with
+//    reflection of PLA (n about 1.46 to 1.5) is ((n - 1)/(n + 1))^2 = 3.5 to 4 % at normal incidence. The kernel has
+//    NO external surface reflection (photons start inside the face; only the internal reflectance ri acts: stage 0 of
+//    project/research/v2-fair-test/stage0/, kernel_black_surface.json: K albedo 0 predicts 0), so this sheen is the
+//    only place a surface term can enter here, at most the Fresnel value of the part of the environment (lamp, window)
+//    that is mirrored into the lens, mostly far below it. Prior: half-normal with
 //    sd SHEEN_SD = 0.02 (half of the Fresnel value). Faces seen flat-on (the camera along the normal sees only itself,
 //    a dark room) reflect no environment: the sheen is only estimated for roof (slanted) groups by default.
 //
