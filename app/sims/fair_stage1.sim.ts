@@ -3,7 +3,7 @@
 // lowest TRAINING objective is the fit). Data: the 6 folds of the stage 0 manifest (P3-corrected JPEG medians, RAW V1 and
 // V2), no locked set, plate A' set N unread.
 //
-// Env: VARIANT = R0 | Ta | Tc | TcS | Tc_b | Tc_c | TcS_b | TcS_c | J ; START = 0..3 (one start) or unset (all four, run as
+// Env: VARIANT = R0 | Ta | Ta_literal | Tc | TcS | Tc_b | Tc_c | TcS_b | TcS_c | J ; START = 0..3 (one start) or unset (all four, run as
 // four child processes on the four cores, then merged); MAXIT (default 120 LM iterations; J: coarse 30 + fine 60);
 // SIM_OUT (default ../project/research/v2-fair-test/stage1). Run (about an hour on 4 cores):
 //   npx vitest run -c sims/vitest.sims.config.ts sims/fair_stage1.sim.ts

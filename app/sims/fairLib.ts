@@ -627,14 +627,17 @@ export type VariantId =
 export interface VariantSpec {
   field: boolean;
   /** 'v1': one-point on P1, two-point elsewhere; 'two': two-point everywhere; 'ratio': one-point ratio, K windows are data. */
-  mode: 'v1' | 'two' | 'ratio';
+  mode: 'v1' | 'two' | 'twoK' | 'ratio';
   saunderson: boolean;
   /** Anchor of the ratio form: none (level from the physics), 'abs' (compare against W0 q: 0.85 fixed), 'paper' (wedge p1 W top). */
   anchor: 'none' | 'abs' | 'paper';
 }
 export const SPECS: Record<string, VariantSpec> = {
   R0: { field: false, mode: 'v1', saunderson: false, anchor: 'abs' },
-  Ta: { field: true, mode: 'two', saunderson: false, anchor: 'none' },
+  // T-a: the two-point map for the samples; the K windows stay ordinary ratio data ("as T-c, plus the two-point map", plan section 3)
+  Ta: { field: true, mode: 'twoK', saunderson: false, anchor: 'none' },
+  // T-a read literally (two-point only, K and W references define the footing): degenerate, K = W optics give zero residual
+  Ta_literal: { field: true, mode: 'two', saunderson: false, anchor: 'none' },
   Tc: { field: true, mode: 'ratio', saunderson: false, anchor: 'none' },
   TcS: { field: true, mode: 'ratio', saunderson: true, anchor: 'none' },
   Tc_b: { field: true, mode: 'ratio', saunderson: false, anchor: 'abs' },
@@ -727,7 +730,7 @@ export function buildObjective(
     const yW = yc[w.refW];
     const yK = w.refK >= 0 ? yc[w.refK] : ([0, 0, 0] as RGB);
     const v1p1 = spec.mode === 'v1' && w.fold <= 2;
-    if (spec.mode === 'ratio') {
+    if (spec.mode === 'ratio' || (spec.mode === 'twoK' && w.role === 'K')) {
       const q = y.map((x, c) => x / yW[c]) as RGB;
       terms.push({
         fold: w.fold,
