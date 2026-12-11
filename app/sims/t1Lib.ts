@@ -474,6 +474,11 @@ export interface T1Measured {
   rows: Record<string, { K: number[]; W: number[] }>;
   samples: Record<string, { mean: number[]; se: number[] }>;
 }
+/** Shadow flags (preregistration Amendment 1): unit labels flagged, and the row indices whose K or W pad is flagged. */
+export interface T1Excluded {
+  units: string[];
+  rows: number[];
+}
 export interface T1Score {
   units: {
     label: string;
@@ -491,6 +496,8 @@ export interface T1Score {
   medianDE00: Record<InteriorName, number>;
   included: number;
   chosen: InteriorName;
+  /** units not scored because of the shadow flags (Amendment 1); empty when none */
+  skippedUnits: string[];
 }
 
 /**
@@ -509,7 +516,11 @@ export interface T1Score {
  *  6. Each model's terminal x_m (predictT1) against x_eff; error |x_m - x_eff|; median over the counted pairs.
  *  7. The model with the lowest median is chosen. No other threshold, no tie rule.
  */
-export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
+export function scoreT1(
+  P: T1Predictions,
+  meas: T1Measured,
+  excluded?: T1Excluded,
+): T1Score {
   const rowOf = (row: number) => meas.rows[String(row)];
   const scale = (row: number, c: number) =>
     (P.pads.W[c] - P.pads.K[c]) / (rowOf(row).W[c] - rowOf(row).K[c]);
@@ -518,8 +529,20 @@ export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
       (c) => P.pads.K[c] + (raw[c] - rowOf(row).K[c]) * scale(row, c),
     );
   const rowOfTile = 1;
-  const units = P.units.map((up, i) => {
-    const u = unitsOf(P.variant)[i];
+  const flagged = new Set(excluded?.units ?? []);
+  const rowsOut = new Set(excluded?.rows ?? []);
+  const capUnits = unitsOf(P.variant);
+  // Amendment 1: a window flagged as shadowed is excluded; a flagged reference pad drops its row; the tile pair and
+  // every unit are normalised on row index 1 (the tile row), so that row out drops everything
+  const dropped = (u: (typeof capUnits)[number]) =>
+    rowsOut.has(u.row) ||
+    rowsOut.has(rowOfTile) ||
+    flagged.has(u.label) ||
+    flagged.has(`tile ${u.tile}`);
+  const skippedUnits = capUnits.filter(dropped).map((u) => u.label);
+  const units = P.units.flatMap((up, i) => {
+    const u = capUnits[i];
+    if (dropped(u)) return [];
     const sh = P.shells[u.tile];
     const tK = meas.samples[`tile ${u.tile} K`];
     const tW = meas.samples[`tile ${u.tile} W`];
@@ -566,8 +589,9 @@ export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
         linToLab(safe(vCap as RGB)),
       );
     }
-    return { label: up.label, xEff, included, err, dE00 };
+    return [{ label: up.label, xEff, included, err, dE00 }];
   });
+  if (!units.length) throw new Error('every unit is excluded');
   const medianAbsErr = {} as Record<InteriorName, number>;
   const medianAbsErrAll = {} as Record<InteriorName, number>;
   const medianDE00 = {} as Record<InteriorName, number>;
@@ -588,6 +612,7 @@ export function scoreT1(P: T1Predictions, meas: T1Measured): T1Score {
     medianDE00,
     included: units.reduce((n, u) => n + u.included.filter(Boolean).length, 0),
     chosen,
+    skippedUnits,
   };
 }
 
