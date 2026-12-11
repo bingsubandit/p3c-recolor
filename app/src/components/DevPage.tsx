@@ -12,6 +12,7 @@ import {
   type ReviewClicks,
   SCHEMATICS,
 } from '../lib/devTasks';
+import { t1Plan, T1_SHADOW_STEP } from '../lib/devT1';
 import { CornerDiagram } from './CornerDiagram';
 import {
   V3PhotoMarker,
@@ -66,6 +67,8 @@ function Task({
     };
   }, [plate, slot, ph, task]);
   const ctl = useRef<MarkerControl>(null);
+  // T1 tasks: null = the last step (shadows) is not answered yet; the export waits for it
+  const [shadowed, setShadowed] = useState<string[] | null>(null);
   const [st, setSt] = useState<MarkerState | null>(null);
   const started = useRef(false);
   const shown = useRef(false);
@@ -91,7 +94,14 @@ function Task({
     return <p className="note bad">Task {task.id} is not set up correctly.</p>;
   return (
     <div className="devtask">
-      <StepPanel task={task} photo={ph} st={st} ctl={ctl} />
+      <StepPanel
+        task={task}
+        photo={ph}
+        st={st}
+        ctl={ctl}
+        shadowed={shadowed}
+        setShadowed={setShadowed}
+      />
       <div className="devphoto">
         {err && <p className="note bad">{err}</p>}
         {preset && (
@@ -102,6 +112,7 @@ function Task({
             onState={setSt}
             controlRef={ctl}
             hideDiagram
+            shadowed={task.shadowUnits ? shadowed : undefined}
           />
         )}
       </div>
@@ -120,11 +131,15 @@ function StepPanel({
   photo,
   st,
   ctl,
+  shadowed,
+  setShadowed,
 }: {
   task: DevTask;
   photo: DevManifest['photos'][string];
   st: MarkerState | null;
   ctl: React.RefObject<MarkerControl | null>;
+  shadowed: string[] | null;
+  setShadowed: (s: string[] | null) => void;
 }) {
   const sch = SCHEMATICS[task.schematic];
   const review = task.mode === 'review';
@@ -204,6 +219,45 @@ function StepPanel({
                 )}
               </>
             )}
+            {done && task.shadowUnits && (
+              <div className="shadowstep" data-testid="shadow-step">
+                <h3>Last step: shadows</h3>
+                <p>{T1_SHADOW_STEP.question}</p>
+                <p className="note">{T1_SHADOW_STEP.instruction}</p>
+                <div className="actions wrap">
+                  {task.shadowUnits.map((u) => (
+                    <button
+                      key={u}
+                      className={`small${shadowed?.includes(u) ? '' : ' ghost'}`}
+                      aria-pressed={!!shadowed?.includes(u)}
+                      onClick={() =>
+                        setShadowed(
+                          shadowed?.includes(u)
+                            ? shadowed.filter((x) => x !== u)
+                            : [...(shadowed ?? []), u],
+                        )
+                      }
+                    >
+                      {u}
+                    </button>
+                  ))}
+                  <button
+                    className={`small${shadowed && shadowed.length === 0 ? '' : ' ghost'}`}
+                    aria-pressed={!!shadowed && shadowed.length === 0}
+                    onClick={() => setShadowed([])}
+                  >
+                    No shadow
+                  </button>
+                </div>
+                <p className="note">
+                  {shadowed === null
+                    ? 'Not answered yet: the export stays off until you do.'
+                    : shadowed.length === 0
+                      ? 'Answer: no unit is in a shadow.'
+                      : `Answer: shadowed: ${shadowed.join(', ')}.`}
+                </p>
+              </div>
+            )}
             {notes.map((x, i) => (
               <p
                 key={i}
@@ -275,6 +329,7 @@ function StepPanel({
             cur={cur}
             orient={sch.orient}
             caption={sch.caption}
+            plan={task.plate === 'T1' ? t1Plan() : undefined}
           />
         </>
       )}

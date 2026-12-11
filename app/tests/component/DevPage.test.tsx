@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { encode } from 'jpeg-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DevPage } from '../../src/components/DevPage';
+import type { V3 } from '../../src/lib/calibration/v3/types';
+import { T1_CHECK, T1_FIT, T1_UNIT_IDS } from '../../src/lib/devT1';
 import type { DevManifest } from '../../src/lib/devTasks';
 import './setup';
 
@@ -102,6 +104,23 @@ const manifest: DevManifest = {
       exportKey: 'N_A_F_P',
       mode: 'place',
       group: "Set N (robustness set, plate A')",
+    },
+    {
+      id: 't1-p',
+      title: 'T1 task',
+      plate: 'T1',
+      goal: 'Place the 8 corners of print T1.',
+      corners: T1_FIT.map((c) => c.text),
+      checks: T1_CHECK.map((c) => c.text),
+      schematic: 't1',
+      photo: 'P',
+      view: 'T',
+      piece: 0,
+      slot: 'T1_T',
+      exportKey: 'T1_P',
+      mode: 'place',
+      shadowUnits: T1_UNIT_IDS,
+      group: 'T1 test print, as printed',
     },
     {
       id: 'staged',
@@ -311,5 +330,65 @@ describe('DevPage', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[2]);
     expect(await screen.findByLabelText('Photo A_F')).toBeInTheDocument();
     expect(await screen.findByText(/Corner 1 of 6/)).toBeInTheDocument();
+  });
+  it('T1: after the corners comes the shadow step, the export waits for the answer and writes `shadowed`', async () => {
+    // overhead pinhole 400 mm above the base centre, f 155 px, principal at the photo centre: the 11 corners fall in
+    // the 64 x 48 test photo (image x and y follow plate x and y)
+    const px = (w: V3) => {
+      const d = 400 - w[2];
+      return [(155 * (w[0] - 128)) / d + 32, (155 * (w[1] - 128)) / d + 24];
+    };
+    // the canvas is shown 40 times larger, so that the grab radius (screen px) is small against the corner spacing
+    const S = 40;
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: W * S,
+      height: H * S,
+      right: W * S,
+      bottom: H * S,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[3]);
+    const canvas = await screen.findByLabelText('Photo T1_T');
+    const steps = await screen.findByTestId('steps');
+    expect(steps).toHaveTextContent('Step 1 of 11');
+    expect(steps).toHaveTextContent('Base corner 1');
+    expect(steps.querySelector('[data-plan="base"]')).toBeTruthy(); // the diagram draws the print
+    expect(steps.querySelector('[data-plan="tile M K"]')).toBeTruthy();
+    expect(screen.queryByTestId('shadow-step')).not.toBeInTheDocument();
+    for (const c of [...T1_FIT, ...T1_CHECK]) {
+      const [x, y] = px(c.world).map((v) => v * S);
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    const shadow = await screen.findByTestId('shadow-step');
+    expect(shadow).toHaveTextContent(
+      "Is any unit's top in a shadow (from the tall column or anything else)?",
+    );
+    expect(shadow).toHaveTextContent('Not answered yet');
+    const exportBtn = screen.getByRole('button', {
+      name: /Done: export clicks/,
+    });
+    expect(exportBtn).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'cap M cavity 18' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'W pad row 1' }));
+    expect(shadow).toHaveTextContent(
+      'Answer: shadowed: cap M cavity 18, W pad row 1.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'W pad row 1' }));
+    expect(shadow).toHaveTextContent('Answer: shadowed: cap M cavity 18.');
+    await userEvent.click(screen.getByRole('button', { name: 'No shadow' }));
+    expect(shadow).toHaveTextContent('Answer: no unit is in a shadow.');
+    await waitFor(() => expect(exportBtn).toBeEnabled());
   });
 });

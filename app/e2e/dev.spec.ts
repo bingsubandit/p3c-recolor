@@ -60,7 +60,7 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
     .getByTestId('dev-tasks')
     .getByRole('button', { name: 'Open' });
   const n = await buttons.count();
-  expect(n).toBe(22);
+  expect(n).toBe(28);
   for (let i = 0; i < n; i++) {
     await page.goto('/?dev');
     await page
@@ -99,6 +99,30 @@ test("?dev lists the set N tasks under their heading and opens one on plate A'",
     .poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]))
     .toEqual([2016, 1512]);
   await expect(page.getByText(/Corner 1 of 6/)).toBeVisible();
+});
+
+test('?dev lists the T1 tasks and opens the overhead photo on the T1 plate with the shadow step last', async ({ page }) => {
+  await page.goto('/?dev');
+  await expect(
+    page.getByRole('heading', { name: /T1 test print, as printed/ }),
+  ).toBeVisible();
+  await page
+    .getByTestId('dev-tasks')
+    .getByRole('listitem')
+    .filter({ hasText: 'APC_0050' })
+    .getByRole('button', { name: 'Open' })
+    .click();
+  const canvas = page.getByLabel('Photo T1_T');
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]))
+    .toEqual([2016, 1512]);
+  const steps = page.getByTestId('steps');
+  await expect(steps.getByTestId('step')).toContainText('Step 1 of 11');
+  await expect(steps.getByTestId('step')).toContainText('Base corner 1');
+  // the diagram draws the print (base and units), not only dots
+  await expect(steps.locator('svg [data-plan="base"]')).toBeVisible();
+  await expect(steps.locator('svg [data-corner]')).toHaveCount(11);
 });
 
 test('the normal page does not show the dev list', async ({ page }) => {

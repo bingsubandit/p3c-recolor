@@ -28,6 +28,20 @@ const hull = (pts: P[]): P[] => {
   return [...half(s), ...half([...s].reverse())];
 };
 
+/** Optional drawing of a print from above (T1): the base and the units, in the same bed mm as the corner worlds. */
+export interface DiagramPlan {
+  base: { x0: number; y0: number; x1: number; y1: number };
+  units: {
+    id: string;
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
+    xsplit?: number;
+    fill: string | [string, string];
+  }[];
+}
+
 export function CornerDiagram({
   view,
   worlds,
@@ -36,6 +50,7 @@ export function CornerDiagram({
   cur,
   orient = 'normal',
   caption,
+  plan,
 }: {
   view: 'F' | 'T';
   worlds: V3[];
@@ -45,6 +60,7 @@ export function CornerDiagram({
   cur: number;
   orient?: DiagramOrient;
   caption?: string;
+  plan?: DiagramPlan;
 }) {
   const proj = (w: V3): P => {
     if (view === 'F') return { x: w[0] + 0.5 * w[1], y: -(w[2] + 0.35 * w[1]) };
@@ -76,7 +92,41 @@ export function CornerDiagram({
         ] as V3[];
       })()
     : [];
-  const raw = [...worlds, ...extra].map(proj);
+  // plan rectangles: 4 corners of the base, then of each unit (tiles: the K half and the W half)
+  const rects: { fill: string; w: V3[]; id: string }[] = plan
+    ? [
+        {
+          id: 'base',
+          fill: '#3b3b3b',
+          w: [
+            [plan.base.x0, plan.base.y0, 0],
+            [plan.base.x1, plan.base.y0, 0],
+            [plan.base.x1, plan.base.y1, 0],
+            [plan.base.x0, plan.base.y1, 0],
+          ],
+        },
+        ...plan.units.flatMap((u) => {
+          const r = (xa: number, xb: number, fill: string, id: string) => ({
+            id,
+            fill,
+            w: [
+              [xa, u.y0, 0],
+              [xb, u.y0, 0],
+              [xb, u.y1, 0],
+              [xa, u.y1, 0],
+            ] as V3[],
+          });
+          return typeof u.fill === 'string'
+            ? [r(u.x0, u.x1, u.fill, u.id)]
+            : [
+                r(u.x0, u.xsplit!, '#222', `${u.id} K`),
+                r(u.xsplit!, u.x1, u.fill[1], `${u.id} W`),
+              ];
+        }),
+      ]
+    : [];
+  const rectW = rects.flatMap((r) => r.w);
+  const raw = [...worlds, ...extra, ...rectW].map(proj);
   const W = 320,
     pad = 22;
   const xs = raw.map((p) => p.x),
@@ -92,7 +142,8 @@ export function CornerDiagram({
     y: pad + ((p.y - y0) / ry) * (H - 2 * pad),
   }));
   const pts = all.slice(0, worlds.length);
-  const ex = all.slice(worlds.length);
+  const ex = all.slice(worlds.length, worlds.length + extra.length);
+  const rectPx = all.slice(worlds.length + extra.length);
   // corners that fall on (nearly) the same spot in this projection are pushed apart (a few relaxation passes), so
   // that every number is readable
   const MIN = 26;
@@ -110,7 +161,7 @@ export function CornerDiagram({
       }
   const dy0 = Math.max(0, 16 - Math.min(...pts.map((p) => p.y)));
   const dx0 = Math.max(0, 16 - Math.min(...pts.map((p) => p.x)));
-  for (const p of [...pts, ...ex]) {
+  for (const p of [...pts, ...ex, ...rectPx]) {
     p.y += dy0;
     p.x += dx0;
   }
@@ -187,7 +238,17 @@ export function CornerDiagram({
             </text>
           </g>
         )}
-        {!profile && body.length > 2 && (
+        {rects.map((r, i) => (
+          <polygon
+            key={r.id}
+            data-plan={r.id}
+            points={poly(rectPx.slice(4 * i, 4 * i + 4))}
+            fill={r.fill}
+            stroke="#888"
+            strokeWidth={0.6}
+          />
+        ))}
+        {!plan && !profile && body.length > 2 && (
           <polygon
             points={body.map((p) => `${p.x},${p.y}`).join(' ')}
             fill="#e7e3d8"

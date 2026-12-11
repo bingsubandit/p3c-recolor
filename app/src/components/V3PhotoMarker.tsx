@@ -108,6 +108,7 @@ export function V3PhotoMarker({
   onState,
   controlRef,
   hideDiagram,
+  shadowed,
 }: {
   plate: PlateDescriptor;
   slot: Slot;
@@ -116,6 +117,8 @@ export function V3PhotoMarker({
   controlRef?: Ref<MarkerControl>;
   /** the parent shows its own diagram */
   hideDiagram?: boolean;
+  /** T1 dev tasks: the units judged to be in a shadow (written to the export); null = not answered yet (blocks export) */
+  shadowed?: string[] | null;
 }) {
   const targets = useMemo(() => plate.targets(slot), [plate, slot]);
   const labels = useMemo(() => plate.targetLabels(slot), [plate, slot]);
@@ -664,6 +667,7 @@ export function V3PhotoMarker({
       checks: pts.slice(nFit),
       camera,
       exclusions,
+      shadowed: shadowed ?? undefined,
     });
     const blob = new Blob([JSON.stringify(file, null, 2)], {
       type: 'application/json',
@@ -734,7 +738,8 @@ export function V3PhotoMarker({
     () => Array.from({ length: nAll }, (_, i) => !!pts[i]),
     [pts, nAll],
   );
-  const canExport = !!photo && !!camera && !(res && !confirmed);
+  const canExport =
+    !!photo && !!camera && !(res && !confirmed) && shadowed !== null;
   const worldsAll = useMemo(
     () => [...(targets ?? []), ...checkWorlds],
     [targets, checkWorlds],
@@ -774,7 +779,7 @@ export function V3PhotoMarker({
       exportClicks,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pts, nAll, nextIdx, history, photo, camera, res, confirmed],
+    [pts, nAll, nextIdx, history, photo, camera, res, confirmed, shadowed],
   );
 
   // ---- view ------------------------------------------------------------------------------------------------------

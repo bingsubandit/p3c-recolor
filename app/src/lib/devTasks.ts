@@ -11,6 +11,7 @@ import {
   type Slot,
 } from './calibration/v3/clicks';
 import { cmykwPlan } from './calibration/v3/synth';
+import { t1Descriptor } from './devT1';
 import type { V3 } from './calibration/v3/types';
 
 /** The longest side the DNG decoder is asked for (the black_v scripts and the marker both use it). */
@@ -35,13 +36,18 @@ export interface TaskNote {
 }
 /** The schematics: the view they draw and how the plan is turned to match the photo. */
 export type SchematicId =
-  'front' | 'top' | 'top-x-up' | 'wedge-k-down' | 'wedge-k-up';
+  'front' | 'top' | 'top-x-up' | 'wedge-k-down' | 'wedge-k-up' | 't1';
 export const SCHEMATICS: Record<
   SchematicId,
   { orient: 'normal' | 'rot180' | 'x-up'; caption: string }
 > = {
   front: { orient: 'normal', caption: 'Front face, seen from the front' },
   top: { orient: 'normal', caption: 'Seen from above' },
+  t1: {
+    orient: 'normal',
+    caption:
+      'Print T1 from above as printed: the row with the tall column at the bottom, black blocks at the left. Your photo may be rotated or tilted',
+  },
   'top-x-up': {
     orient: 'x-up',
     caption:
@@ -61,7 +67,7 @@ export interface DevTask {
   id: string;
   title: string;
   /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops), 'A' = plate v3 A' (pieces A, B, C) */
-  plate: 'V' | 'VF' | 'A';
+  plate: 'V' | 'VF' | 'A' | 'T1';
   /** plate 'A': the click scheme of the T views of the row pieces (default: the marker's default) */
   clickScheme?: ClickScheme;
   /** heading the task is listed under (tasks without one come first, ungrouped) */
@@ -89,11 +95,14 @@ export interface DevTask {
   mode: 'place' | 'review';
   /** review tasks: committed clicks (path under dev/) to preload */
   clicks?: string;
+  /** T1: the unit labels of the last step ("tap each shadowed unit"); the answer goes into the export as `shadowed` */
+  shadowUnits?: string[];
   /** not shown until switched on (its image is not published yet) */
   staged?: boolean;
 }
 /** The marker's plate descriptor of a task. */
 export function devPlate(task: Pick<DevTask, 'plate' | 'clickScheme'>) {
+  if (task.plate === 'T1') return t1Descriptor();
   if (task.plate === 'A')
     return platePrimeDescriptor(cmykwPlan(), task.clickScheme);
   return task.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();

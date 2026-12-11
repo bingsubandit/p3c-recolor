@@ -662,6 +662,8 @@ export interface ClicksFile {
   vScheme?: VFSchemeId;
   /** print V F rescue: the user ticked that every window lies wholly inside its part on the overlay */
   overlayConfirmed?: boolean;
+  /** T1 dev tasks: the unit labels the user judged by eye to be in a shadow in this photo (empty = none) */
+  shadowed?: string[];
 }
 
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -727,6 +729,7 @@ export function buildClicksFile(a: {
   exclusions: Exclusion[];
   vScheme?: VFSchemeId;
   overlayConfirmed?: boolean;
+  shadowed?: string[];
 }): ClicksFile {
   const checkClicks = clicksOf(a.checkWorlds, a.checks);
   const prec = a.camera
@@ -789,6 +792,7 @@ export function buildClicksFile(a: {
     ...(a.overlayConfirmed !== undefined
       ? { overlayConfirmed: a.overlayConfirmed }
       : {}),
+    ...(a.shadowed ? { shadowed: a.shadowed } : {}),
   };
 }
 
