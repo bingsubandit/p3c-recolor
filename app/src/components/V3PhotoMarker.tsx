@@ -122,6 +122,10 @@ export function V3PhotoMarker({
 }) {
   const targets = useMemo(() => plate.targets(slot), [plate, slot]);
   const labels = useMemo(() => plate.targetLabels(slot), [plate, slot]);
+  const checkLabels = useMemo(
+    () => plate.checkLabels?.(slot) ?? [],
+    [plate, slot],
+  );
   const checkWorlds = useMemo(() => plate.checks(slot), [plate, slot]);
   const nFit = targets?.length ?? 0;
   const nAll = nFit + checkWorlds.length;
@@ -157,12 +161,21 @@ export function V3PhotoMarker({
       return h.slice(0, -1);
     });
 
+  // print V F: both registrations are fitted from the same clicks and the one that passes is used
+  const res = useMemo(
+    () => (photo && plate.rescue ? plate.rescue(slot, pts, photo.image) : null),
+    [photo, plate, slot, pts],
+  );
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => setConfirmed(false), [pts, exclusions]);
   const camera = useMemo(
     () =>
-      photo && targets
-        ? fitSlot(targets, pts.slice(0, nFit), photo.image)
-        : null,
-    [photo, targets, pts, nFit],
+      res
+        ? (res.chosen?.camera ?? null)
+        : photo && targets
+          ? fitSlot(targets, pts.slice(0, nFit), photo.image)
+          : null,
+    [photo, targets, pts, nFit, res],
   );
   const checkClicks: ClickPoint[] = useMemo(
     () =>
@@ -181,14 +194,16 @@ export function V3PhotoMarker({
   );
   const prec = useMemo(
     () =>
-      camera
-        ? cameraPrecision(
-            camera,
-            checkClicks,
-            targets ? clicksOf(targets, pts.slice(0, nFit)) : undefined,
-          )
-        : null,
-    [camera, checkClicks, targets, pts, nFit],
+      res?.chosen
+        ? res.chosen.prec
+        : camera
+          ? cameraPrecision(
+              camera,
+              checkClicks,
+              targets ? clicksOf(targets, pts.slice(0, nFit)) : undefined,
+            )
+          : null,
+    [camera, checkClicks, targets, pts, nFit, res],
   );
   const windows = useMemo(
     () => (camera ? plate.windows(slot, camera) : []),
@@ -393,6 +408,8 @@ export function V3PhotoMarker({
 
   const exportClicks = () => {
     if (!photo || !targets) return;
+    if (res && (!res.chosen || !confirmed)) return;
+    const used = res?.chosen;
     const file = buildClicksFile({
       appVersion: APP_VERSION,
       plate: plate.name,
@@ -404,8 +421,10 @@ export function V3PhotoMarker({
         width: photo.image.width,
         height: photo.image.height,
       },
-      targets,
-      points: pts.slice(0, nFit),
+      targets: used ? used.fitWorlds : targets,
+      points: used ? used.fitIdx.map((i) => pts[i]) : pts.slice(0, nFit),
+      vScheme: used?.id,
+      overlayConfirmed: res ? confirmed : undefined,
       checkWorlds,
       checks: pts.slice(nFit),
       camera,
@@ -481,7 +500,7 @@ export function V3PhotoMarker({
       ? 'All corners placed. Drag a marker to adjust; the boxes follow.'
       : nextIdx < nFit
         ? `Corner ${nextIdx + 1} of ${nFit}: click ${labels[nextIdx] ?? 'the marked corner'}.`
-        : `Check corner ${nextIdx - nFit + 1} of ${checkWorlds.length} (held out of the fit): click the corner marked c${nextIdx - nFit + 1} in the diagram.`;
+        : `Check corner ${nextIdx - nFit + 1} of ${checkWorlds.length} (held out of the fit): click ${checkLabels[nextIdx - nFit] ?? `the corner marked c${nextIdx - nFit + 1} in the diagram`}.`;
   return (
     <div
       ref={wrap}
@@ -522,14 +541,14 @@ export function V3PhotoMarker({
             </label>
             <button
               className="ghost small"
-              disabled={!photo || !camera}
+              disabled={!photo || !camera || (!!res && !confirmed)}
               onClick={exportClicks}
             >
               Export clicks
             </button>
             <button
               className="ghost small"
-              disabled={!photo}
+              disabled={!photo || !!plate.rescue}
               onClick={() => importIn.current?.click()}
             >
               Import clicks
@@ -590,7 +609,29 @@ export function V3PhotoMarker({
                   pos={loupe.pos}
                 />
               )}
-              {camera && (
+              {res && (
+                <div data-testid={`scheme-${slot.key}`}>
+                  <p
+                    className={res.chosen ? 'note' : 'note bad'}
+                    role={res.chosen ? 'status' : 'alert'}
+                  >
+                    {res.message}
+                  </p>
+                  {res.chosen && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        aria-label="Confirm the overlay"
+                        checked={confirmed}
+                        onChange={(e) => setConfirmed(e.target.checked)}
+                      />{' '}
+                      I looked at the overlay: every window lies wholly inside
+                      its own part.
+                    </label>
+                  )}
+                </div>
+              )}
+              {camera && !res && (
                 <div data-testid={`quality-${slot.key}`}>
                   <p className="note">
                     Camera fit: RMS {camera.rmsPx.toFixed(2)} px (limit 1.0).{' '}

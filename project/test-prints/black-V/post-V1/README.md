@@ -113,3 +113,25 @@ median / p90 dE00 (T tiles of V2, n per row):
 **Stop rule** (selected general model G1 median > max(P0r + 0.5, 5) on K10 C90 and K10 Y90; threshold 5.00 in every reading because P0r + 0.5 is 1.57 to 3.04): separate pieces C90K10 G1 2.30, Y90K10 G1 1.79; pooled 12 tiles G1 1.98 (P0r 2.09). Both readings agree: **no stop** (tiles only, because F is dropped).
 
 **Other registered V2 criteria** (plan 5.4, the V2 part only; L is not printed, so no rule is decidable as a whole): rule 1, G1 median 2.53 <= P0r 2.50 + 0.3 = 2.80 and p90 6.06 <= 5.21 + 1.0 = 6.21 (both met on the V2 tiles); rule 2 black-in-colour, G1 pooled median 1.98 <= P0r 2.09 + 0.5 = 2.59 (met). The K+W clause concerns L. No new threshold was added. P0r's seed spread was waived (amendment 2026-12-10). Reported as it came out: G1 beats G0 and G2 on the black mixes; on C10W90 (no black) all four are within 0.5 of each other (3.99 to 4.52) and above the black mixes; the worst single windows are the W-backed 0.4 mm tiles of the black mixes (G1 6.67 and 7.67, P0r 3.0 and 5.2). Photo notes: no clipping or crushing, 878 px or more per window.
+
+## F rescue (registration amendment), pre-registered 2026-12-10, before any V2 F value is measured
+
+**Cause (found from the click geometry alone, before any new click).** The print V F scheme maps the click "first/last black pin: top corner (against the background)" to the pin's FRONT top edge (y = 42, z = 11) (`app/src/lib/calibration/v3/clicks.ts`, `vTargets`). APC_0042 was taken from above (about 28 degrees elevation), so that silhouette corner is the pin's BACK top edge (y = 50, `VGEOM.UD` = 8 behind the front). Refitting the committed set A clicks with y = 50 gives rms 1.57 px and checks 0.6 and 2.8 px (against 4.11 and 2.9/3.9 with y = 42).
+
+**Amendment.** A second print V F scheme, "camera above the pin tops": it registers the base front corners at z = 0 and z = 1 and the back top corners (y = front + `UD`, z = 11) of both K pins and of the outer edge of each W pin (the left edge of the left W pin, the right edge of the right W pin). The held-out checks are the W pin front-bottom corners (x = 92, 98, 137, 143; y = 42; z = 1), which do not share the pin-top ambiguity. The app fits both F schemes and takes the one that passes the chi-square gate while the other fails; otherwise it refuses. Maia re-clicks APC_0042 with this scheme; the exported clicks go to `black_v_measure.sim.ts` (frozen, unchanged) as a CLICKS entry with `worlds` and `checkWorlds`.
+
+**Acceptance (fixed now).**
+
+- Every window lies wholly inside its part on the overlay, as confirmed by Maia (explicit confirmation tick before export).
+- Check errors at most 4 px, on checks that do not share the pin-top ambiguity (the W pin front-bottom corners above).
+- The chi-square gate of `quality.ts` passes for this scheme.
+- Reference readings are not an acceptance criterion.
+
+**Reporting.** The F scores are reported in their own table, labelled "F rescued (registration amendment)", against the frozen `predictions-*.json`. They do NOT change the stop-rule verdict already reported from T above (no stop).
+
+**Disclosure.**
+
+- F was dropped under the one-re-click rule (set A and set B both failed); this is a third attempt, not a re-click under that rule.
+- The cause was found from geometry alone, with the committed clicks; no V2 F colour was used to find it.
+- The set A and set B pin readings were seen (K pin 8 read 0.07 to 0.21, not about 0.01); they were not used.
+- T was already scored (above), so the F rescue is not blind to the T result. The predictions are frozen and were committed before any V2 value was read.

@@ -1,22 +1,14 @@
 /// <reference lib="webworker" />
-import type { BakeOptions, RecipeSpec } from './bakeCore';
-import { bakeRecipesV2 } from './bakeCoreV2';
-import type { Recipe } from './model';
-import type { ModelV2 } from './v2/types';
+import {
+  runBakeJobV2,
+  type BakeJobPayloadV2,
+  type BakeJobResultV2,
+} from './bakeCoreV2';
 
-export interface BakeJobV2 {
-  id: number;
-  model: ModelV2;
-  specs: RecipeSpec[];
-  opts: BakeOptions;
-}
-export interface BakeJobV2Result {
-  id: number;
-  recipes: Recipe[];
-}
+export type BakeJobV2 = BakeJobPayloadV2 & { id: number };
+export type BakeJobV2Result = BakeJobResultV2 & { id: number };
 
 self.onmessage = (e: MessageEvent<BakeJobV2>) => {
-  const { id, model, specs, opts } = e.data;
-  const recipes = bakeRecipesV2(model, specs, opts);
-  self.postMessage({ id, recipes } satisfies BakeJobV2Result);
+  const { id, ...job } = e.data;
+  self.postMessage({ id, ...runBakeJobV2(job) } satisfies BakeJobV2Result);
 };

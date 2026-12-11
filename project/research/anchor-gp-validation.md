@@ -44,3 +44,14 @@ RULES
 ## Implementation notes
 
 `app/src/lib/lightmodel/v2/anchorGp.ts` (design, GP, fit), `bakeCoreV2.ts` / `bakeV2.ts` (opt-in `anchorWalls` run option, default off, behind `?debug`), sims `app/sims/anchor_gp.sim.ts` (GATE=curve|valid), acceptance `app/sims/anchor_gp_accept.mjs`, bake times by `app/scripts/bake_v2_time.ts`.
+
+## Results (Dec 10 2026)
+
+Curve: run 48666489702, draws 301-304 (pooled p90 dE00 at L1..L5 = 4.85, 4.68, 4.51, 3.56, 2.18; MC seed-to-seed 3.27). Rule picks L5 (115 anchors).
+Validation: run 48668491474, draws 201-208, level L5, scored by `app/sims/anchor_gp_accept.mjs` (raw files in `anchor-gp/`).
+
+- R1: additive, CELL_FAST anchors: p90 2.381 against MC seed-to-seed p90 2.658. PASS. p50 0.271, p95 4.019; p90 by angle 90/60/30 = 1.90 / 2.35 / 3.77; per draw 1.57 to 4.49 (draw 208 is above the MC figure alone, informational).
+- R3: CELL_COARSE anchors: p90 2.665 against 2.658. FAIL by 0.007.
+- R4: rho median 0.994 (0.919 to 1.032); |rho-1| > 2 SE in 21 of 72 fits, so the additive form is not rejected. The rho form: p90 3.125 (fails).
+- Bake time on 4 workers, GitHub runner (runs 48673928028 anchor, 48673947512 MC, `scripts/bake_v2_time.ts`): anchor correction 5 filaments 126.6 s (anchors and fit 116.4 s), 6 filaments 230.6 s; the 3700-photon Monte Carlo bake 61.3 s and 123.1 s.
+- Before the pre-registered runs, a 4-recipe smoke test of the sim ran on draw 201 (a validation draw) on the dev box to check the plumbing (max dE00 3.8 at L5 for those 4 recipes); no decision was taken from it.

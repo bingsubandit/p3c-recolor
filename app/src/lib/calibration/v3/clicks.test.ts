@@ -3,10 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { fitCamera, project } from './camera';
 import {
   buildClicksFile,
+  type MarkedPoint,
   checkTargets,
   fitTargets,
   parseClicksFile,
   blackVDescriptor,
+  blackVRescueDescriptor,
+  fitVFSchemes,
+  vFAboveChecks,
+  vFAboveTargets,
   platePrimeDescriptor,
   vChecks,
   vTargets,
@@ -381,5 +386,117 @@ describe("plate v3 A' click scheme v2 (T views of the row pieces)", () => {
     expect(e.worlds).toEqual(tg);
     const old = parseClicksFile(JSON.stringify({ ...f, scheme: undefined }));
     expect(toMeasureEntry(old).scheme).toBe('v1');
+  });
+});
+
+describe('print V F rescue: camera above or below the pin tops', () => {
+  const vplan = planBlackV();
+  const W = 2400,
+    H = 1800,
+    f = 4000;
+  const image = { width: W, height: H };
+  const rd = blackVRescueDescriptor(vplan);
+  const camFor = (piece: number, elevDeg: number | null) => {
+    const b = vplan.pieces[piece].base;
+    const xc = (b.x0 + b.x1) / 2;
+    const dist = ((b.x1 - b.x0 + 8) * f) / (W * 0.95);
+    const yF = vplan.units[vplan.pieces[piece].units[0]].y0;
+    const el = elevDeg === null ? 0 : (elevDeg * Math.PI) / 180;
+    // null: a camera 5 mm above the bed, below the pin tops (z = 11)
+    const pos: [number, number, number] =
+      elevDeg === null
+        ? [xc, yF - dist, 5]
+        : [xc, yF - dist * Math.cos(el), 6 + dist * Math.sin(el)];
+    return lookAt(pos, [xc, yF, 6], f, W, H);
+  };
+  /** The clicks a person makes: the silhouette corners, i.e. the back top edge from above and the front top edge from below. */
+  const clicksFrom = (piece: number, elevDeg: number | null, seed: number) => {
+    const cam = camFor(piece, elevDeg);
+    const above = vFAboveTargets(vplan, piece);
+    const yFront = vplan.units[vplan.pieces[piece].units[0]].y0;
+    const worlds =
+      elevDeg === null
+        ? above.map((w, i) => (i >= 4 ? [w[0], yFront, w[2]] : w))
+        : above;
+    let sd = seed;
+    const g = () =>
+      ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5) * 0.6;
+    return [...worlds, ...vFAboveChecks(vplan, piece)].map((w): MarkedPoint => {
+      const q = project(cam, w as [number, number, number]);
+      const pt = { x: q.x + g(), y: q.y + g() };
+      return { raw: pt, pt, status: 'snapped' };
+    });
+  };
+  it('lists F slots only, 8 fit corners and 4 checks with labels', () => {
+    expect(rd.slots.map((s) => s.key)).toEqual(['V1_F', 'V2_F']);
+    const s = rd.slots[1];
+    expect(rd.targets(s)).toHaveLength(8);
+    expect(rd.targetLabels(s)).toHaveLength(8);
+    expect(rd.checks(s)).toHaveLength(4);
+    expect(rd.checkLabels!(s)).toHaveLength(4);
+    // V2 W pin front-bottom corners: x = 92, 98, 137, 143 at y = 42, z = 1
+    expect(rd.checks(s)).toEqual([
+      [92, 42, 1],
+      [98, 42, 1],
+      [137, 42, 1],
+      [143, 42, 1],
+    ]);
+    expect(rd.windows(s).length).toBeGreaterThan(10);
+  });
+  for (const piece of [0, 1])
+    it(`piece ${piece + 1}: a camera 28 degrees above picks "above"`, () => {
+      const r = rd.rescue!(rd.slots[piece], clicksFrom(piece, 28, 5), image);
+      expect(r.chosen?.id).toBe('above');
+      expect(r.fits.find((x) => x.id === 'below')!.passes).toBe(false);
+      expect(r.chosen!.prec!.checkErr.every((e) => e < 2)).toBe(true);
+    });
+  for (const piece of [0, 1])
+    it(`piece ${piece + 1}: a camera below the pin tops picks "below"`, () => {
+      const r = rd.rescue!(rd.slots[piece], clicksFrom(piece, null, 9), image);
+      expect(r.chosen?.id).toBe('below');
+      expect(r.fits.find((x) => x.id === 'above')!.passes).toBe(false);
+    });
+  it('refuses with a message when a click is far off or corners are missing', () => {
+    const pts = clicksFrom(1, 28, 5);
+    pts[4] = { raw: { x: 5, y: 5 }, pt: { x: 5, y: 5 }, status: 'manual' };
+    pts[5] = {
+      raw: { x: 99, y: 400 },
+      pt: { x: 99, y: 400 },
+      status: 'manual',
+    };
+    const bad = fitVFSchemes(vplan, 1, pts, image);
+    expect(bad.chosen).toBeNull();
+    expect(bad.message).toMatch(/re-click|Neither|Both/);
+    const part = fitVFSchemes(vplan, 1, pts.slice(0, 3), image);
+    expect(part.chosen).toBeNull();
+    expect(part.message).toMatch(/Place all/);
+  });
+  it('the export entry carries worlds, checks and checkWorlds in the black_v_measure CLICKS format', () => {
+    const s = rd.slots[1];
+    const pts = clicksFrom(1, 28, 5);
+    const r = rd.rescue!(s, pts, image);
+    const c = r.chosen!;
+    const f = buildClicksFile({
+      appVersion: '0.0.0',
+      plate: rd.name,
+      slot: s,
+      image: { name: 'APC.dng', sha256: 'ab', width: W, height: H },
+      targets: c.fitWorlds,
+      points: c.fitIdx.map((i) => pts[i]),
+      checkWorlds: rd.checks(s),
+      checks: pts.slice(8),
+      camera: c.camera,
+      exclusions: [],
+      vScheme: c.id,
+      overlayConfirmed: true,
+    });
+    const e = toMeasureEntry(parseClicksFile(JSON.stringify(f)), '/p/a.dng');
+    expect(e).toMatchObject({ key: 'V2_F', view: 'F', piece: 1 });
+    expect(e.clicks).toHaveLength(8);
+    expect(e.worlds).toHaveLength(8);
+    expect(e.checks).toHaveLength(4);
+    expect(e.checkWorlds).toHaveLength(4);
+    expect(f.vScheme).toBe('above');
+    expect(f.overlayConfirmed).toBe(true);
   });
 });

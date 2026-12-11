@@ -1,7 +1,16 @@
 import { ANGLES_DEG, type Recipe } from './model';
 import type { BakeOptions, RecipeSpec } from './bakeCore';
 import { bakeGeometry } from './v2/backing';
-import { adPredict } from './v2/hybrid';
+import {
+  ANCHOR_ANGLES,
+  anchorDesign,
+  correctedLin,
+  fitCorrection,
+  solveAnchorRows,
+  type AnchorCorrection,
+  type AnchorRow,
+} from './v2/anchorGp';
+import { adPredict, CELL_COARSE, CELL_FAST } from './v2/hybrid';
 import { DEFAULT_DEPOSIT } from './v2/model';
 import { predictRecipe } from './v2/predict';
 import type { ModelV2 } from './v2/types';
@@ -35,7 +44,7 @@ export function topLinV2(
 export function bakeRecipesV2(
   model: ModelV2,
   specs: RecipeSpec[],
-  opts: BakeOptions,
+  opts: BakeOptions & { correction?: AnchorCorrection },
   onEach?: (done: number) => void,
 ): Recipe[] {
   const m = bakeModelV2(model);
@@ -43,8 +52,13 @@ export function bakeRecipesV2(
   const out: Recipe[] = [];
   for (let i = 0; i < specs.length; i++) {
     const { comps, ratios } = specs[i];
+    // with a correction (anchor option), the angles it covers are AD * exp(GP delta), no Monte Carlo
     const lin = opts.angles.map((a) =>
-      [...predictRecipe(m, comps, ratios, a, opts.photons, seed)].map(r5),
+      [
+        ...(opts.correction?.angles.includes(a)
+          ? correctedLin(m, opts.correction, { comps, ratios }, a)
+          : predictRecipe(m, comps, ratios, a, opts.photons, seed)),
+      ].map(r5),
     );
     out.push({
       c: comps.map((x) => x + 1),
@@ -58,3 +72,52 @@ export function bakeRecipesV2(
 }
 
 export const DEFAULT_ANGLES_V2 = ANGLES_DEG;
+
+/**
+ * Anchor-recipe correction (project/research/anchor-gp-validation.md): the (spec, angle) rows of the anchor design that
+ * the cell solver has to run, and the fit of the correction from the solved rows. `cell` 'fast' is the validated setting.
+ */
+export const anchorRowsToSolve = (n: number, angles = ANCHOR_ANGLES) => {
+  const design = anchorDesign(n);
+  const rows = angles.flatMap((angle) =>
+    design.specs.map((_, spec) => ({ spec, angle })),
+  );
+  return { design, rows };
+};
+export const fitAnchorCorrection = (
+  n: number,
+  rows: AnchorRow[],
+  angles = ANCHOR_ANGLES,
+): AnchorCorrection =>
+  fitCorrection(n, anchorDesign(n).specs, rows, angles, false);
+
+/** Worker job: either a bake of recipes or a batch of anchor rows for the cell solver. */
+export type BakeJobPayloadV2 =
+  | {
+      kind?: 'bake';
+      model: ModelV2;
+      specs: RecipeSpec[];
+      opts: BakeOptions & { correction?: AnchorCorrection };
+    }
+  | {
+      kind: 'anchors';
+      model: ModelV2;
+      specs: RecipeSpec[];
+      rows: { spec: number; angle: number }[];
+      cell?: 'fast' | 'coarse';
+    };
+export type BakeJobResultV2 =
+  { recipes: Recipe[] } | { anchorRows: AnchorRow[] };
+
+export function runBakeJobV2(job: BakeJobPayloadV2): BakeJobResultV2 {
+  if (job.kind === 'anchors')
+    return {
+      anchorRows: solveAnchorRows(
+        bakeModelV2(job.model),
+        job.specs,
+        job.rows,
+        job.cell === 'coarse' ? CELL_COARSE : CELL_FAST,
+      ),
+    };
+  return { recipes: bakeRecipesV2(job.model, job.specs, job.opts) };
+}

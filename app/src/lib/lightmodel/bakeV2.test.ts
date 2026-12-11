@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import modelJson from '../../assets/model_cone.json';
 import { MIN_SUBLAYER_MM, recipeFeasible } from '../optimizer';
-import { bakeRecipesV2, topLinV2 } from './bakeCoreV2';
+import {
+  anchorRowsToSolve,
+  bakeRecipesV2,
+  fitAnchorCorrection,
+  runBakeJobV2,
+  topLinV2,
+} from './bakeCoreV2';
+import type { AnchorRow } from './v2/anchorGp';
 import { printableSpecs } from './bakeSpecsV2';
 import { modelFromJson } from './model';
 import { bakeGeometry } from './v2/backing';
@@ -100,4 +107,33 @@ describe('bakeRecipesV2', () => {
     const r = bakeRecipesV2(bare as typeof model, [specs[1]], opts);
     expect(r[0].top_lin).toEqual(a);
   }, 60000);
+});
+
+describe('anchor-recipe correction (opt-in)', () => {
+  it('bakes walls as AD * exp(delta) with no Monte Carlo and keeps top_lin', () => {
+    const m = { ...model, interior: { kind: 'cavity' as const } };
+    const n = 3;
+    const { design, rows } = anchorRowsToSolve(n, [90, 30]);
+    const res = runBakeJobV2({
+      kind: 'anchors',
+      model: m,
+      specs: design.specs,
+      rows,
+      cell: 'coarse',
+    }) as { anchorRows: AnchorRow[] };
+    const corr = fitAnchorCorrection(n, res.anchorRows, [90, 30]);
+    const sp = [{ comps: [0, 1], ratios: [0.4, 0.6] }];
+    const o = { photons: 1500, angles: [90, 30], seed: 5, correction: corr };
+    const a = bakeRecipesV2(m, sp, o);
+    const b = bakeRecipesV2(m, sp, { ...o, seed: 99 });
+    expect(a[0]!.lin).toEqual(b[0]!.lin); // deterministic: the seed does not matter
+    expect(a[0]!.top_lin).toBeDefined();
+    const mc = predictRecipe(m, [0, 1], [0.4, 0.6], 90, 20000, 5);
+    const wall = a[0]!.lin![0]!;
+    for (let c = 0; c < 3; c++) {
+      const ratio = wall[c]! / mc[c]!;
+      expect(ratio).toBeGreaterThan(0.9);
+      expect(ratio).toBeLessThan(1.1);
+    }
+  }, 120_000);
 });
