@@ -367,6 +367,48 @@ function frozenStart(): Record<string, number> {
   return p;
 }
 
+/**
+ * Misspecification: the data are synthetic from the truth model; the model evaluated has the optics of the truth except
+ * for the filaments in MIS (a deliberately wrong K: the shipped K). No fit moves anything (maxIter 0): the nuisance
+ * terms alone adjust to the wrong model. The in-fit residual (nuisance-corrected) must stay close to the absolute error.
+ */
+it.runIf(PMODE === 'misspec')(
+  'misspecified K: nuisance must not absorb it',
+  async () => {
+    const wins = windows();
+    const tr = truth();
+    const wrong = new Set(
+      (env.MIS ?? '3').split(',').filter(Boolean).map(Number),
+    );
+    // MISKF scales the wrong filaments' extinction instead of taking the shipped optics
+    const wrongFil = (f: ModelV2['filaments'][number], i: number) =>
+      env.MISKF
+        ? { ...f, mut: f.mut.map((x) => x * Number(env.MISKF)) as RGB }
+        : base().filaments[i];
+    const m: ModelV2 = {
+      ...tr,
+      filaments: tr.filaments.map((f, i) =>
+        wrong.has(i) ? wrongFil(f, i) : f,
+      ),
+    };
+    const start: Record<string, number> = { deposit: tr.deposit ?? 0.008 };
+    m.filaments.forEach((f, i) =>
+      f.mut.forEach((v, c) => {
+        start[`mut:${i}:${c}`] = v;
+        start[`alb:${i}:${c}`] = f.alb[c];
+      }),
+    );
+    const f = fitV2Sync(base(), [], {
+      ...jopts(wins, 1, 0, 40000),
+      startParams: start,
+    });
+    write(`misspec-${VARIANT}${sfx()}.json`, {
+      ...summ(f, 'misspec', 0),
+      absolute: absTable(m, wins),
+    });
+  },
+);
+
 it.runIf(PMODE === 'frozenabs')(
   'absolute diagnostics of the frozen fit',
   async () => {
