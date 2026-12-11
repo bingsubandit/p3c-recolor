@@ -224,21 +224,23 @@ it.runIf(PMODE === 'start')(
           ? { ...topParams(), ...kFrozen }
           : tag === 'sel'
             ? selParams()
-            : tag === 'selk'
-              ? { ...selParams(), ...kFrozen }
-              : tag === 'opt'
-                ? (readJson(
-                    join(
-                      ROOT,
-                      'project/test-prints/black-V/global-refit/real/parameters.json',
-                    ),
-                  ).params as Record<string, number>)
-                : pf
-                  ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
-                      .params as Record<string, number>)
-                  : /^lhs(\d+)$/.exec(tag)
-                    ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
-                    : startFor(tag, wins);
+            : tag === 'frozen'
+              ? frozenStart()
+              : tag === 'selk'
+                ? { ...selParams(), ...kFrozen }
+                : tag === 'opt'
+                  ? (readJson(
+                      join(
+                        ROOT,
+                        'project/test-prints/black-V/global-refit/real/parameters.json',
+                      ),
+                    ).params as Record<string, number>)
+                  : pf
+                    ? (readJson(join(IN, `profile-${VARIANT}-${pf[1]}.json`))
+                        .params as Record<string, number>)
+                    : /^lhs(\d+)$/.exec(tag)
+                      ? lhsFor(Number(/\d+/.exec(tag)![0]), wins)
+                      : startFor(tag, wins);
     const t0 = Date.now();
     const f = jfit(wins, fixD ? { ...st, ...fixD } : st, fixD);
     write(`start-${VARIANT}-${tag}${sfx()}.json`, {
@@ -350,6 +352,19 @@ function frozenModel(): ModelV2 {
     };
   });
   return { ...m, ri: fit.ri[0], deposit: fit.deposit[0] };
+}
+
+/** Natural parameters of the frozen takeover fit, as a start. */
+function frozenStart(): Record<string, number> {
+  const m = frozenModel();
+  const p: Record<string, number> = { deposit: m.deposit ?? 0.008 };
+  m.filaments.forEach((f, i) =>
+    f.mut.forEach((v, c) => {
+      p[`mut:${i}:${c}`] = v;
+      p[`alb:${i}:${c}`] = f.alb[c];
+    }),
+  );
+  return p;
 }
 
 it.runIf(PMODE === 'frozenabs')(
