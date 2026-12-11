@@ -419,32 +419,32 @@
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 20 degrees above, bright blue shade.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -463,32 +463,32 @@
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 50 degrees above, bright blue shade.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -507,32 +507,32 @@
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 40 degrees above, bright shade.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -551,32 +551,32 @@
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 35 degrees above, bright shade.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -595,32 +595,32 @@
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -639,32 +639,32 @@
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -683,32 +683,32 @@
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -727,32 +727,32 @@
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"
@@ -771,32 +771,32 @@
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle (closest) above, with a lit hot spot below the piece.",
       "corners": [
-        "Front-left foot of the first unit: where its wall meets the top of the black base.",
-        "Top of that wall, at the same left end.",
-        "Front-right foot of the last unit.",
-        "Top of the wall at the right end.",
-        "Top corner on the BACK edge of the roof, left end.",
-        "Top corner on the BACK edge of the roof, right end."
+        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
+        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
+        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
+        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
+        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
+        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
       ],
       "checks": [
-        "Outer front corner of the base plate, left (top face).",
-        "Outer front corner of the base plate, right (top face)."
+        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
+        "Base plate, outer front corner at the right end (top face), same rule."
       ],
       "notes": [
         {
-          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it.",
+          "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
           "level": "info",
           "at": [0]
         },
         {
-          "text": "The back edge of the roof is the highest edge, the one farther from the camera.",
+          "text": "The ridge is the top edge of the sloped roof, NOT the topmost outline of the piece: above it lies the flat top (4 mm deep), and the topmost outline is its BACK edge, 4 mm behind the ridge. That is the wrong place.",
           "level": "info",
           "at": [4, 5]
         },
         {
-          "text": "From above, the pin-top corner you see is the BACK edge of the roof, not the front edge of the wall.",
+          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
-          "at": [4, 5]
+          "at": [1, 3, 4, 5]
         }
       ],
       "schematic": "front"

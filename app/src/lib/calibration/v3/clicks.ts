@@ -95,12 +95,12 @@ export function kindOf(feature: string): WindowKind {
 }
 
 const F_LABELS = [
-  'front-left foot of the first unit (base top)',
-  'front-left corner of the first unit, top of the wall',
-  'front-right foot of the last unit (base top)',
-  'front-right corner of the last unit, top of the wall',
-  'first pin: back edge of the roof, top',
-  'last pin: back edge of the roof, top',
+  'left foot: left edge of the first unit (not the white end pin), base top',
+  'left wall top: same edge, where the wall ends and the roof begins',
+  'right foot: right edge of the last unit (not the white end pin), base top',
+  'right wall top: same edge, where the wall ends and the roof begins',
+  'left ridge: same edge, top of the sloped roof (not the far edge of the flat top)',
+  'right ridge: same edge, top of the sloped roof (not the far edge of the flat top)',
 ];
 const T_LABELS_V2 = [
   'base corner front-left',
