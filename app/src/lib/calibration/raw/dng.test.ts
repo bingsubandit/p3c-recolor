@@ -9,6 +9,7 @@ import { DngError, DNG_USER_MESSAGE, decodeDng } from './dng';
 import { linearToSrgb, srgbToLinear } from '../../color';
 import { samplePatch, type ImageLike } from '../measure';
 import { boxStats } from '../photoQuality';
+import { warpPoint } from './lens';
 import { applyOrientation, orientedPos } from './orient';
 
 const WL = 4095;
@@ -880,7 +881,7 @@ describe('decodeDng opcodes, ActiveArea and DefaultCrop', () => {
 
   it('warns about a required opcode it cannot apply, not about an optional one', () => {
     const unk = (flags: number) => ({
-      id: 1,
+      id: 6,
       flags,
       body: new DataView(new ArrayBuffer(8)),
     });
@@ -894,7 +895,7 @@ describe('decodeDng opcodes, ActiveArea and DefaultCrop', () => {
       }),
     );
     expect(req.warnings).toHaveLength(1);
-    expect(req.warnings[0]).toMatch(/WarpRectilinear in OpcodeList3/);
+    expect(req.warnings[0]).toMatch(/TrimBounds in OpcodeList3/);
     const opt = decodeDng(
       writeDng({
         width: 8,
@@ -905,5 +906,132 @@ describe('decodeDng opcodes, ActiveArea and DefaultCrop', () => {
       }),
     );
     expect(opt.warnings).toEqual([]);
+  });
+});
+
+describe('decodeDng WarpRectilinear', () => {
+  const warpOp = (planes: number[][], cx: number, cy: number, flags = 0) => {
+    const dv = new DataView(new ArrayBuffer(4 + planes.length * 48 + 16));
+    dv.setUint32(0, planes.length, false);
+    planes.forEach((pl, i) =>
+      pl.forEach((v, j) => dv.setFloat64(4 + i * 48 + j * 8, v, false)),
+    );
+    dv.setFloat64(4 + planes.length * 48, cx, false);
+    dv.setFloat64(12 + planes.length * 48, cy, false);
+    return { id: 1, flags, body: dv };
+  };
+  const plane = [1.02, -0.05, 0.01, 0, 0.002, -0.001];
+  // DNG 1.6 formula written out independently, on the active-area grid
+  const ref = (
+    x: number,
+    y: number,
+    aw: number,
+    ah: number,
+    cx: number,
+    cy: number,
+  ) => {
+    const ccx = cx * aw,
+      ccy = cy * ah;
+    const m = Math.max(
+      ...[
+        [0, 0],
+        [aw, 0],
+        [0, ah],
+        [aw, ah],
+      ].map(([a, b]) => Math.hypot(a - ccx, b - ccy)),
+    );
+    const dx = (x - ccx) / m,
+      dy = (y - ccy) / m;
+    const r2 = dx * dx + dy * dy;
+    const f =
+      plane[0] + plane[1] * r2 + plane[2] * r2 ** 2 + plane[3] * r2 ** 3;
+    return [
+      ccx +
+        m * (f * dx + 2 * plane[4] * dx * dy + plane[5] * (r2 + 2 * dx * dx)),
+      ccy +
+        m * (f * dy + plane[4] * (r2 + 2 * dy * dy) + 2 * plane[5] * dx * dy),
+    ];
+  };
+
+  it('returns the coefficients without resampling, and nothing without the opcode', () => {
+    const base = {
+      width: 80,
+      height: 60,
+      layout: 'linear' as const,
+      white: WL,
+      value: flat(1000),
+    };
+    const r = decodeDng(
+      writeDng({
+        ...base,
+        extra: [[51022, 7, opBytes([warpOp([plane], 0.5, 0.5)])]],
+      }),
+    );
+    expect(r.warnings).toEqual([]);
+    expect(r.opcodesApplied).toEqual(['OpcodeList3:WarpRectilinear']);
+    expect(r.lens?.planes[0]).toEqual({
+      kr: plane.slice(0, 4),
+      kt: plane.slice(4),
+    });
+    expect(r.lens?.m).toBeCloseTo(50, 9);
+    expect([r.lens?.cx, r.lens?.cy]).toEqual([40, 30]);
+    expect(px(r, 10, 10, 1)).toBeCloseTo(1000 / WL, 6);
+    expect(decodeDng(writeDng(base)).lens).toBeUndefined();
+  });
+
+  it('maps the warp onto the downscaled and cropped decode grid', () => {
+    const r = decodeDng(
+      writeDng({
+        width: 80,
+        height: 60,
+        layout: 'linear',
+        white: WL,
+        value: flat(1000),
+        extra: [
+          [50829, 4, [4, 6, 56, 76]],
+          [50719, 5, [8, 4]],
+          [50720, 5, [60, 40]],
+          [51022, 7, opBytes([warpOp([plane], 0.4, 0.6)])],
+        ],
+      }),
+      { maxDim: 30 },
+    );
+    expect(r.crop).toEqual({ x: 14, y: 8, width: 60, height: 40 });
+    const f = 2;
+    expect([r.image.width, r.image.height]).toEqual([30, 20]);
+    const lens = r.lens!;
+    for (const [u, v] of [
+      [0, 0],
+      [15, 10],
+      [29.5, 3],
+    ]) {
+      // decode point -> active-area point (crop origin 8, 4 inside the 70 x 52 active area), reference, back
+      const [ax, ay] = ref(u * f + 8, v * f + 4, 70, 52, 0.4, 0.6);
+      const got = warpPoint(lens, u, v);
+      expect(got.x).toBeCloseTo((ax - 8) / f, 9);
+      expect(got.y).toBeCloseTo((ay - 4) / f, 9);
+    }
+  });
+
+  it('a corrupt WarpRectilinear is a corrupt DNG', () => {
+    expect(() =>
+      decodeDng(
+        writeDng({
+          width: 8,
+          height: 8,
+          layout: 'linear',
+          value: flat(100),
+          extra: [
+            [
+              51022,
+              7,
+              opBytes([
+                { id: 1, flags: 0, body: new DataView(new ArrayBuffer(8)) },
+              ]),
+            ],
+          ],
+        }),
+      ),
+    ).toThrow();
   });
 });

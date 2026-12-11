@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitCamera, project } from './camera';
+import { warpPoint } from '../raw/lens';
 import type { V3 } from './types';
 import { clickTargets } from './layout';
 import { layoutBoxes } from './layout';
@@ -90,5 +91,47 @@ describe('fitCamera', () => {
   it('asks for 6 clicks in F and in T, for every piece', () => {
     for (const { photo, piece } of cases)
       expect(clickTargets(plan, photo, piece)).toHaveLength(6);
+  });
+});
+
+describe('fitCamera with a DNG lens warp', () => {
+  const lens = {
+    kind: 'rectilinear' as const,
+    planes: [
+      {
+        kr: [1.01, -0.06, 0.01, 0] as [number, number, number, number],
+        kt: [0.002, -0.001] as [number, number],
+      },
+    ],
+    cx: 1210,
+    cy: 890,
+    m: 1500,
+  };
+
+  it('project is the pinhole point put through the warp; without a lens it is unchanged', () => {
+    const { cam } = sceneCamera(plan, 'F', { piece: 0 });
+    const p: V3 = [10, 20, 3];
+    const a = project(cam, p);
+    const b = project({ ...cam, lens }, p);
+    const w = warpPoint(lens, a.x, a.y);
+    expect([b.x, b.y]).toEqual([w.x, w.y]);
+    expect(b.x).not.toBeCloseTo(a.x, 1);
+    expect(project({ ...cam, lens: undefined }, p)).toEqual(a);
+  });
+
+  it('recovers the pinhole from clicks on warped pixels', () => {
+    const { cam } = sceneCamera(plan, 'F', { piece: 0 });
+    const warped = { ...cam, lens };
+    const clicks = exactClicks(plan, 'F', warped, 0);
+    const naive = fitCamera(clicks);
+    const fit = fitCamera(clicks, { lens });
+    expect(fit.rmsPx).toBeLessThan(0.05);
+    expect(fit.rmsPx).toBeLessThan(naive.rmsPx);
+    for (const b of layoutBoxes(plan, 'F', undefined, 0))
+      for (const c of b.corners3d) {
+        const a = project(warped, c),
+          f = project(fit, c);
+        expect(Math.hypot(a.x - f.x, a.y - f.y)).toBeLessThan(0.05);
+      }
   });
 });

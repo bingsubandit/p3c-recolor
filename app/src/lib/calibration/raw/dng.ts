@@ -26,10 +26,12 @@
 // are applied per sample (DNG 1.6, chapter 7): list 1 coordinates are those of the full raw image, lists 2 and 3
 // are relative to the ActiveArea origin and normalised to the ActiveArea size. Phone DNGs carry the lens
 // vignetting only in this opcode (about 4x light falloff at the corners, 1.66x at r = 0.5); skipping it was a
-// bug (docs/bambu-studio-notes.md, "Our own mistakes"). Any other opcode with the "required" flag (bit 0 clear)
-// is not applied and puts a warning in `warnings` that the UI shows.
+// bug (docs/bambu-studio-notes.md, "Our own mistakes"). WarpRectilinear (1, OpcodeList3) is not resampled: its
+// coefficients are returned in `lens`, in the pixel grid of the decode, for the camera model (raw/lens.ts).
+// Any other opcode with the "required" flag (bit 0 clear) is not applied and puts a warning in `warnings`.
 import { DngError } from './errors';
 import { decodeLosslessJpeg } from './losslessJpeg';
+import { lensForDecode, parseWarpRectilinear, type LensWarp } from './lens';
 import { Tiff, type Ifd } from './tiff';
 import { linearToSrgb } from '../../color';
 import type { ImageLike } from '../measure';
@@ -53,6 +55,8 @@ export interface DngResult {
   tagsIgnored: string[];
   /** the rectangle of the sensor image that `image` shows (ActiveArea, then DefaultCrop), in raw px */
   crop: { x: number; y: number; width: number; height: number };
+  /** WarpRectilinear lens distortion in the pixel grid of `image` (as decoded, before orientation); absent without the opcode */
+  lens?: LensWarp;
   /** opcodes applied, e.g. 'OpcodeList3:FixVignetteRadial' */
   opcodesApplied: string[];
   /** problems the user must see: a required opcode this decoder cannot apply (the light would be uneven) */
@@ -530,6 +534,7 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
   const gains: GainFn[][] = [[], [], []];
   const opcodesApplied: string[] = [];
   const warnings: string[] = [];
+  let warpParsed: ReturnType<typeof parseWarpRectilinear> | undefined;
   OPCODE_LISTS.forEach((tag, li) => {
     const bytes = meta(tag);
     if (!bytes.length) return;
@@ -539,6 +544,15 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     const list = `OpcodeList${li + 1}`;
     for (const op of parseOpcodes(bytes)) {
       const name = OPCODE_NAMES[op.id] ?? `opcode ${op.id}`;
+      if (op.id === 1 && li === 2 && !warpParsed) {
+        try {
+          warpParsed = parseWarpRectilinear(op.params);
+          opcodesApplied.push(`${list}:${name}`);
+          continue;
+        } catch {
+          throw new DngError('corrupt', 'WarpRectilinear');
+        }
+      }
       const supported =
         (op.id === 3 || op.id === 9) && !(li === 0 && lin.length > 0);
       if (!supported) {
@@ -580,6 +594,9 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
       : Math.max(1, Math.ceil(long / maxDim));
   const ow = Math.ceil(cropW / f);
   const oh = Math.ceil(cropH / f);
+  const lens = warpParsed
+    ? lensForDecode(warpParsed, AW, AH, cropX, cropY, f)
+    : undefined;
   const sum = new Float32Array(ow * oh * 3);
   const cnt = new Float32Array(ow * oh * 3);
   const bytes = new Uint8Array(buf);
@@ -698,5 +715,6 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     },
     opcodesApplied,
     warnings,
+    ...(lens ? { lens } : {}),
   };
 }

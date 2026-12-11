@@ -2,6 +2,7 @@
 // normalised DLT, then a few Levenberg-Marquardt steps on the reprojection error. Image coordinates follow
 // the canvas convention: pixel (i, j) covers [i, i+1) x [j, j+1), so its centre is (i + 0.5, j + 0.5).
 import type { Pt } from '../measure';
+import { unwarpPoint, warpPoint, type LensWarp } from '../raw/lens';
 import type { CameraModel, ClickPoint, V3 } from './types';
 
 type Mat = number[][];
@@ -80,10 +81,9 @@ function solve(A: Mat, b: number[]): number[] | undefined {
 export function project(cam: CameraModel, p: V3): Pt {
   const P = cam.P;
   const w = P[8] * p[0] + P[9] * p[1] + P[10] * p[2] + P[11];
-  return {
-    x: (P[0] * p[0] + P[1] * p[1] + P[2] * p[2] + P[3]) / w,
-    y: (P[4] * p[0] + P[5] * p[1] + P[6] * p[2] + P[7]) / w,
-  };
+  const x = (P[0] * p[0] + P[1] * p[1] + P[2] * p[2] + P[3]) / w;
+  const y = (P[4] * p[0] + P[5] * p[1] + P[6] * p[2] + P[7]) / w;
+  return cam.lens ? warpPoint(cam.lens, x, y) : { x, y };
 }
 
 export const projectQuad = (
@@ -107,6 +107,27 @@ function rms(P: number[], pts: ClickPoint[]): number {
  * Throws on too few points.
  */
 export function fitCamera(
+  points: ClickPoint[],
+  opts?: FitOptions,
+): CameraModel {
+  const lens = opts?.lens;
+  if (!lens) return fitPinholeCamera(points, opts);
+  // the clicks are on uncorrected pixels: undo the lens warp, fit the pinhole, then reattach the warp
+  const corrected = points.map((c) => ({
+    ...c,
+    px: unwarpPoint(lens, c.px.x, c.px.y),
+  }));
+  const cam = fitPinholeCamera(corrected, opts);
+  const out: CameraModel = { ...cam, lens };
+  let s = 0;
+  for (const c of points) {
+    const q = project(out, c.world);
+    s += (q.x - c.px.x) ** 2 + (q.y - c.px.y) ** 2;
+  }
+  return { ...out, rmsPx: Math.sqrt(s / Math.max(1, points.length)) };
+}
+
+function fitPinholeCamera(
   points: ClickPoint[],
   opts?: FitOptions,
 ): CameraModel {
@@ -197,6 +218,8 @@ export interface FitOptions {
    * cropped photos.
    */
   principal?: Pt;
+  /** Lens warp of the photo (DNG WarpRectilinear, raw/lens.ts); the clicks are on uncorrected pixels. The principal point is then that of the corrected image. */
+  lens?: LensWarp;
 }
 
 function reprojection(P: number[], pts: ClickPoint[]): number[] {
