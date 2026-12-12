@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   PalettePanel,
@@ -487,3 +488,108 @@ function setup2(
     />,
   );
 }
+
+/** What a real colour picker does: many `input` events while dragging, then `change` when it closes. */
+const DRAG = ['#101010', '#406080', '#8040c0', '#12ab34'];
+function dragPicker(el: HTMLInputElement, steps = DRAG, change = true) {
+  for (const h of steps) fireEvent.input(el, { target: { value: h } });
+  if (change) fireEvent.change(el);
+}
+
+describe('colour pickers: a pick must stay picked', () => {
+  it('Adjust to print: the pick survives the recipe changing under the open picker, and is committed once on close', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = setup([row()]);
+    await user.click(container.querySelector('.rowhead')!);
+    const picker = () =>
+      container.querySelector<HTMLInputElement>('.adjust input[type="color"]')!;
+    const rerow = (recipe: Recipe) =>
+      rerender(
+        <PalettePanel
+          rows={[row({ recipe })]}
+          params={DEFAULT_PARAMS}
+          selected={[]}
+          onSelect={vi.fn()}
+          onPick={vi.fn()}
+          onTarget={vi.fn()}
+          onLock={vi.fn()}
+          onUnmerge={vi.fn()}
+        />,
+      );
+    dragPicker(picker(), DRAG, false);
+    // the picker is still open: nothing recorded yet, so no re-solve can start, and the swatch shows the pick
+    expect(C.count()).toBe(0);
+    expect(picker().value).toBe('#12ab34');
+    // a re-solve that switches the recipe (the old behaviour re-solved on every input event) must not revert it
+    rerow(R2);
+    expect(picker().value).toBe('#12ab34');
+    fireEvent.change(picker());
+    expect(C.count()).toBe(1);
+    expect(C.getObserved(recipeKey(R2))).toBeDefined();
+  });
+
+  it('Adjust to print: an input-only picker (no change event) commits on blur', async () => {
+    const user = userEvent.setup();
+    const { container } = setup([row()]);
+    await user.click(container.querySelector('.rowhead')!);
+    const el = container.querySelector<HTMLInputElement>(
+      '.adjust input[type="color"]',
+    )!;
+    dragPicker(el, DRAG, false);
+    fireEvent.blur(el);
+    expect(C.getObserved(recipeKey(R1))).toBeDefined();
+    expect(C.count()).toBe(1);
+  });
+
+  it('target picker: every input event and the change reach onTarget; the swatch follows the row', () => {
+    const seen: string[] = [];
+    // a parent that keeps the target in state, like App
+    function Host() {
+      const [target, setTarget] = useState('#2E8B57');
+      return (
+        <PalettePanel
+          rows={[row({ target })]}
+          params={DEFAULT_PARAMS}
+          selected={[]}
+          onSelect={vi.fn()}
+          onPick={vi.fn()}
+          onTarget={(_id, hex) => {
+            seen.push(hex);
+            setTarget(hex);
+          }}
+          onLock={vi.fn()}
+          onUnmerge={vi.fn()}
+        />
+      );
+    }
+    const { container } = render(<Host />);
+    const el = container.querySelector<HTMLInputElement>(
+      '.sw.big input[type="color"]',
+    )!;
+    dragPicker(el);
+    // the closing `change` may repeat the last value (harmless: the same target)
+    expect([...new Set(seen)]).toEqual([
+      '#101010',
+      '#406080',
+      '#8040C0',
+      '#12AB34',
+    ]);
+    expect(el.value).toBe('#12ab34');
+    expect(
+      container.querySelector<HTMLElement>('.sw.big')!.style.background,
+    ).toBe('rgb(18, 171, 52)');
+  });
+
+  it('see-through tint picker: a drag reaches onTransparency with the last tint', () => {
+    const onTransparency = vi.fn();
+    setup2([row({ kind: 'part', transparency: { kind: 'tinted' } })], {
+      onTransparency,
+      active: 1,
+    });
+    dragPicker(screen.getByLabelText('See-through tint') as HTMLInputElement);
+    expect(onTransparency).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ kind: 'tinted', tintHex: '#12AB34' }),
+    );
+  });
+});

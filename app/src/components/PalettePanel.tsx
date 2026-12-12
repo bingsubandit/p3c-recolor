@@ -430,6 +430,25 @@ function Adjust({ recipe }: { recipe: Recipe }) {
   const corrected = C.isCorrected(key);
   const lin = C.getObserved(key) ?? predictedLin(recipe, 90);
   const set = (kind: C.Nudge) => C.setObserved(key, C.nudgeLin(lin, kind));
+  // A picker fires `input` while the user drags and `change` when it closes. A correction re-solves the
+  // recipe (by-eye corrections are keyed by recipe), so committing on every `input` made the recipe, and with
+  // it this controlled swatch, switch under the open picker: the colour snapped back to the new recipe's
+  // prediction. The pick is held here while the picker is open and committed once, on `change` (or blur).
+  const [draft, setDraft] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const commit = (hex: string | null) => {
+    setDraft(null);
+    if (hex) C.setObserved(key, hexToLin(hex));
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  useEffect(() => {
+    const el = pickerRef.current;
+    if (!el) return;
+    const onChange = () => commitRef.current(el.value);
+    el.addEventListener('change', onChange);
+    return () => el.removeEventListener('change', onChange);
+  }, []);
   return (
     <div className="adjust">
       <div className="adjhead">
@@ -440,9 +459,12 @@ function Adjust({ recipe }: { recipe: Recipe }) {
           title="Pick the color you actually see on the printed swatch"
         >
           <input
+            ref={pickerRef}
             type="color"
-            value={linToHex(lin).toLowerCase()}
-            onChange={(e) => C.setObserved(key, hexToLin(e.target.value))}
+            aria-label="Observed print color"
+            value={draft ?? linToHex(lin).toLowerCase()}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+            onBlur={() => commit(draft)}
           />
         </label>
         {corrected && (
