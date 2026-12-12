@@ -278,3 +278,19 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   }
   expect(errs).toEqual([]);
 });
+
+test('the switch slider re-solves by itself, without Re-optimize all', async ({ page }) => {
+  await page.goto('/');
+  await upload(page, TEXTURED.glb);
+  await expect(page.locator('.palette .row')).toHaveCount(4, {
+    timeout: 30_000,
+  });
+  await page.getByText('Optimizer', { exact: true }).click();
+  await page.locator('details.advanced summary').click();
+  const cost = page.locator('.note.cost b');
+  await expect(cost).toBeVisible();
+  const before = await cost.textContent();
+  await page.getByLabel(/Fewer filament switches/).fill('6');
+  // never pressing "Re-optimize all": the summary follows the slider
+  await expect(cost).not.toHaveText(before!, { timeout: 15_000 });
+});

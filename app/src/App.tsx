@@ -148,6 +148,8 @@ interface TexInfo {
   warnings: string[];
 }
 
+const REOPT_DEBOUNCE_MS = 300;
+
 export default function App() {
   const [model, setModel] = useState<LoadedModel | null>(null);
   const [name, setName] = useState('model');
@@ -526,6 +528,23 @@ export default function App() {
         .recipes,
     });
   const reoptimizeAll = () => apply(pal, true);
+  // Slider and by-eye corrections re-solve the unlocked colors on their own, once after the user stops
+  // changing them. 300 ms: longer than the gap between slider-drag events and key repeats, short enough to feel
+  // immediate. The ref makes the timer call the newest closure (latest pal/params).
+  const reoptRef = useRef(reoptimizeAll);
+  reoptRef.current = reoptimizeAll;
+  const [reoptTick, setReoptTick] = useState(0);
+  const lastCorrVersion = useRef(corrVersion);
+  useEffect(() => {
+    if (corrVersion === lastCorrVersion.current) return;
+    lastCorrVersion.current = corrVersion;
+    setReoptTick((t) => t + 1);
+  }, [corrVersion]);
+  useEffect(() => {
+    if (reoptTick === 0 || !model) return;
+    const id = setTimeout(() => reoptRef.current(), REOPT_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [reoptTick, model]);
   // a background re-bake of the table after a filament change finished: solve the unlocked colours again
   const rebakeDone = useSyncExternalStore(
     Sets.subscribeRebake,
@@ -1119,12 +1138,13 @@ export default function App() {
                       max={6}
                       step={0.25}
                       value={6 - params.simplicityPenalty}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setParams({
                           ...params,
                           simplicityPenalty: 6 - +e.target.value,
-                        })
-                      }
+                        });
+                        setReoptTick((t) => t + 1);
+                      }}
                     />
                   </label>
                   <details className="advanced">
@@ -1205,7 +1225,11 @@ export default function App() {
                   <div className="actions">
                     <button onClick={reoptimizeAll}>Re-optimize all</button>
                   </div>
-                  <p className="note">Locked colors are skipped.</p>
+                  <p className="note">
+                    Changes here and corrections apply by themselves.
+                    "Re-optimize all" starts over, for example to drop colors
+                    you picked by hand. Locked colors are skipped.
+                  </p>
                 </div>
               </Section>
               <Section
@@ -1215,7 +1239,8 @@ export default function App() {
                 <p className="note">
                   Print a swatch of this model's colors (below), compare it with
                   the preview, then use "Adjust to print" in a color row to
-                  record what you actually see. Re-optimize then compensates.
+                  record what you actually see. The other colors re-optimize to
+                  compensate.
                 </p>
                 <div className="actions wrap">
                   <button
