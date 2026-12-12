@@ -4,7 +4,6 @@ import { DEFAULT_PARAMS } from '../optimizer';
 import { emptyState, solve, surfaceAreas } from '../palette';
 import { exportP3C } from '../threemf/export';
 import type { ColorAssignment, LoadedModel } from '../types';
-import { buildTexturedPackage } from './export3mf';
 import { makePng } from './testAssets';
 
 export const BIG = { W: 1000, H: 565 }; // 1 128 000 triangles
