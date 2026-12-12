@@ -44,7 +44,15 @@ vi.mock('../../src/components/Viewer', () => ({
   ),
 }));
 
+const solveSpy = vi.hoisted(() => vi.fn());
+vi.mock('../../src/lib/palette', async (orig) => {
+  const m = await orig<typeof import('../../src/lib/palette')>();
+  solveSpy.mockImplementation(m.solve);
+  return { ...m, solve: solveSpy };
+});
+
 import App from '../../src/App';
+import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
 
 beforeAll(() => installNodeImageDecoder());
@@ -223,6 +231,51 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('button', { name: 'No cap' }));
     expect(cap).toHaveValue(null);
     expect(screen.queryByRole('button', { name: 'No cap' })).toBeNull();
+  });
+
+  it('the switch slider re-solves once after the drag stops; locked rows stay', async () => {
+    const { user, container } = await loadPainted();
+    const rows = () =>
+      [...container.querySelectorAll('.palette .row')].map(
+        (r) => r.textContent,
+      );
+    await user.click(screen.getAllByRole('button', { name: 'Lock recipe' })[0]);
+    const lockedBefore = rows()[0];
+    solveSpy.mockClear();
+    const slider = screen.getByRole('slider', { name: /Fewer filament/ });
+    // a drag: several changes in quick succession
+    for (const v of ['5', '3', '1', '0']) {
+      fireEvent.change(slider, { target: { value: v } });
+    }
+    expect(solveSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(solveSpy).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
+    const [, , params, opts] = solveSpy.mock.calls[0] as unknown as [
+      unknown,
+      unknown,
+      { simplicityPenalty: number },
+      { force: boolean },
+    ];
+    expect(params.simplicityPenalty).toBe(6);
+    expect(opts.force).toBe(true);
+    expect(rows()[0]).toBe(lockedBefore);
+    await new Promise((r) => setTimeout(r, 600));
+    expect(solveSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('a by-eye correction re-solves without pressing Re-optimize', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    solveSpy.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Lighter' }));
+    await user.click(screen.getByRole('button', { name: 'Lighter' }));
+    expect(solveSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(solveSpy).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
+    expect(solveSpy.mock.calls[0][3]).toMatchObject({ force: true });
+    Corr.clearAll();
   });
 
   it('Re-optimize all keeps the palette; Clear model returns to the drop zone', async () => {
