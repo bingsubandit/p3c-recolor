@@ -36,7 +36,7 @@ test('?dev lists the marking tasks and opens a review task with its photo and cl
   await expect(steps).toContainText('Review the committed corner clicks');
   await expect(steps).toContainText(/Step 1 of 8/);
   await expect(
-    steps.getByRole('img', { name: /Diagram of the corners/ }),
+    steps.getByRole('img', { name: /Example drawing of the whole piece/ }),
   ).toBeVisible();
   const box = (await canvas.boundingBox())!;
   const vp = page.viewportSize()!;
@@ -79,7 +79,7 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
     await expect(steps.locator('.goal')).not.toBeEmpty();
     await expect(steps.getByTestId('step')).toContainText(/Step \d+ of \d+/);
     await expect(
-      steps.getByRole('img', { name: /Diagram of the corners/ }),
+      steps.getByRole('img', { name: /Example drawing of the whole piece/ }),
     ).toBeVisible();
     await expect(steps.locator('svg [data-corner]').first()).toBeVisible();
   }
@@ -126,10 +126,19 @@ test('?dev lists the T1 tasks and opens the overhead photo on the T1 plate with 
     .toEqual([1512, 2016]);
   const steps = page.getByTestId('steps');
   await expect(steps.getByTestId('step')).toContainText('Step 1 of 11');
-  await expect(steps.getByTestId('step')).toContainText('Base corner 1');
+  await expect(steps.getByTestId('step')).toContainText(
+    'Black base plate: the rounded corner',
+  );
   // the diagram draws the print (base and units), not only dots
-  await expect(steps.locator('svg [data-plan="base"]')).toBeVisible();
-  await expect(steps.locator('svg [data-corner]')).toHaveCount(11);
+  await expect(steps.locator('svg [data-part="base"]').first()).toBeVisible();
+  // the overview svg numbers all 11 points (the close-up shows only the near ones)
+  await expect(
+    steps
+      .getByTestId('step-example')
+      .locator('svg')
+      .first()
+      .locator('[data-corner]'),
+  ).toHaveCount(11);
 });
 
 test('the normal page does not show the dev list', async ({ page }) => {

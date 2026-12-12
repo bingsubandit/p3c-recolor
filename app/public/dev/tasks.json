@@ -516,18 +516,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 20 degrees above, bright blue shade.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -540,7 +528,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -562,18 +550,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 50 degrees above, bright blue shade.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -586,7 +562,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -608,18 +584,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 40 degrees above, bright shade.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -632,7 +596,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -654,18 +618,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about 35 degrees above, bright shade.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -678,7 +630,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -700,18 +652,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -724,7 +664,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -746,18 +686,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece B, then 2 check corners.",
       "photoNote": "Front view of piece B (gray unit first, at the left), seen from about 25 degrees (low angle) above, with a lit hot spot below the piece.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -770,7 +698,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -792,18 +720,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -816,7 +732,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -838,18 +754,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle above, with a lit hot spot below the piece.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -862,7 +766,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -884,18 +788,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the front face of piece A, then 2 check corners.",
       "photoNote": "Front view of piece A (cyan unit first, at the left), seen from about a low to medium angle (closest) above, with a lit hot spot below the piece.",
-      "corners": [
-        "Left foot: the left edge of the FIRST COLOURED UNIT (the border with the white end pin on its left), at the bottom where its wall meets the top of the black base.",
-        "Left wall top: straight above corner 1, on the same border, where the vertical wall ends and the sloped roof begins (the outline of the piece bends there).",
-        "Right foot: the right edge of the LAST COLOURED UNIT (the border with the white end pin on its right), at the bottom.",
-        "Right wall top: straight above corner 3, where the vertical wall ends and the sloped roof begins.",
-        "Left ridge: straight above corner 2 on the same border, the TOP edge of the sloped roof, where the roof meets the flat top strip.",
-        "Right ridge: straight above corner 4 on the same border, the top edge of the sloped roof, where it meets the flat top strip."
-      ],
-      "checks": [
-        "Base plate, outer front corner at the left end (top face). The black front face is only 1 mm thick: aim at the top edge of that thin band, a little above the line where the plate meets the paper.",
-        "Base plate, outer front corner at the right end (top face), same rule."
-      ],
       "notes": [
         {
           "text": "Click on the FRONT face of the piece: the side with the sloped roof strip on top and the black base plate in front of it. The corners belong to the first and last coloured unit, 6 mm inside the ends of the piece: the white pins at both ends are not part of the units, so do not click the outer ends of the piece.",
@@ -908,7 +800,7 @@
           "at": [4, 5]
         },
         {
-          "text": "The ridge is usually where the shade changes from the light flat top to the roof below it. The wall top (corners 2 and 4) is lower, about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
+          "text": "The wall top is lower than the ridge: about a third of the way up the unit (8 mm above the base, 4 mm below the ridge), where the left and right outline bends.",
           "level": "warn",
           "at": [1, 3, 4, 5]
         }
@@ -930,18 +822,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of piece B seen from above, then 2 check corners.",
       "photoNote": "Top-down view of piece B, turned so that x runs up: the first unit is at the BOTTOM of the photo and the black front strip of the base is on the right (the piece's front is the right side).",
-      "corners": [
-        "Base corner, front-left: the bottom-right end of the base, on the black strip side.",
-        "Base corner, front-right: the top-right end of the base.",
-        "First pin (the bottom one), left end, ridge (top).",
-        "First pin, left end, BACK edge of its top.",
-        "7th pin, left end, BACK edge of its top.",
-        "7th pin, right end, ridge (top)."
-      ],
-      "checks": [
-        "Back base corner, first end.",
-        "Back base corner, other end."
-      ],
       "notes": [
         {
           "text": "The piece is turned so that x runs up: the first unit is at the BOTTOM of the photo and the black front strip of the base is on the right. Click the top faces.",
@@ -976,18 +856,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
       "photoNote": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation).",
-      "corners": [
-        "Strip base corner, front-left: the K-half side, at the CYAN end.",
-        "Strip base corner, front-right: the K-half side, at the other end.",
-        "Strip base corner, back-right: the side away from the K half, at the other end.",
-        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
-        "First group (cyan), thickest tile, left front corner.",
-        "Last group, thickest tile, right front corner."
-      ],
-      "checks": [
-        "Where the K half meets the other half, at the first end.",
-        "Where the K half meets the other half, at the other end."
-      ],
       "notes": [
         {
           "text": "The K half is the black half of the strip base. The first group is the cyan one.",
@@ -1017,18 +885,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
       "photoNote": "Top-down view of the wedge piece C, K half DOWN, cyan end at the LEFT (the plate-map orientation).",
-      "corners": [
-        "Strip base corner, front-left: the K-half side, at the CYAN end.",
-        "Strip base corner, front-right: the K-half side, at the other end.",
-        "Strip base corner, back-right: the side away from the K half, at the other end.",
-        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
-        "First group (cyan), thickest tile, left front corner.",
-        "Last group, thickest tile, right front corner."
-      ],
-      "checks": [
-        "Where the K half meets the other half, at the first end.",
-        "Where the K half meets the other half, at the other end."
-      ],
       "notes": [
         {
           "text": "The K half is the black half of the strip base. The first group is the cyan one.",
@@ -1058,18 +914,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
       "photoNote": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right.",
-      "corners": [
-        "Strip base corner, front-left: the K-half side, at the CYAN end.",
-        "Strip base corner, front-right: the K-half side, at the other end.",
-        "Strip base corner, back-right: the side away from the K half, at the other end.",
-        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
-        "First group (cyan), thickest tile, left front corner.",
-        "Last group, thickest tile, right front corner."
-      ],
-      "checks": [
-        "Where the K half meets the other half, at the first end.",
-        "Where the K half meets the other half, at the other end."
-      ],
       "notes": [
         {
           "text": "The K half is the black half of the strip base. The first group is the cyan one.",
@@ -1099,18 +943,6 @@
       "group": "Set N (robustness set, plate A')",
       "goal": "Place the 6 corners of the wedge piece C seen from above, then 2 check corners.",
       "photoNote": "Top-down view of the wedge piece C, turned 180 degrees: K half UP, the white end at the LEFT and the cyan end at the RIGHT, so front-left is at the top right.",
-      "corners": [
-        "Strip base corner, front-left: the K-half side, at the CYAN end.",
-        "Strip base corner, front-right: the K-half side, at the other end.",
-        "Strip base corner, back-right: the side away from the K half, at the other end.",
-        "Strip base corner, back-left: the side away from the K half, at the CYAN end.",
-        "First group (cyan), thickest tile, left front corner.",
-        "Last group, thickest tile, right front corner."
-      ],
-      "checks": [
-        "Where the K half meets the other half, at the first end.",
-        "Where the K half meets the other half, at the other end."
-      ],
       "notes": [
         {
           "text": "The K half is the black half of the strip base. The first group is the cyan one.",
@@ -1140,21 +972,6 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Portrait photo taken from above on white paper. The cap row with the tall column is the left column, the tall magenta column at the bottom, so the black blocks are at the top. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
-      "corners": [
-        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
-        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
-        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
-        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
-        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
-        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
-      ],
-      "checks": [
-        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
-        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
-        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
-      ],
       "notes": [
         {
           "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
@@ -1182,7 +999,7 @@
           "at": [3, 4, 5, 6, 7]
         }
       ],
-      "schematic": "t1",
+      "schematic": "t1-portrait",
       "shadowUnits": [
         "K pad row 1",
         "cap M",
@@ -1214,21 +1031,6 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Portrait photo taken obliquely from one side (oblique-overhead). The cap row with the tall column is the left column, the tall magenta column at the bottom. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
-      "corners": [
-        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
-        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
-        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
-        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
-        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
-        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
-      ],
-      "checks": [
-        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
-        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
-        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
-      ],
       "notes": [
         {
           "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
@@ -1256,7 +1058,7 @@
           "at": [3, 4, 5, 6, 7]
         }
       ],
-      "schematic": "t1",
+      "schematic": "t1-portrait",
       "shadowUnits": [
         "K pad row 1",
         "cap M",
@@ -1288,21 +1090,6 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Landscape photo, low oblique view from the front: the cap row with the tall column is the front row (near the camera), the tall column at the right, black blocks at the left. Tops are seen at a grazing angle. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
-      "corners": [
-        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
-        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
-        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
-        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
-        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
-        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
-      ],
-      "checks": [
-        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
-        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
-        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
-      ],
       "notes": [
         {
           "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
@@ -1362,21 +1149,6 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Landscape photo from above, slightly tilted, on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
-      "corners": [
-        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
-        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
-        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
-        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
-        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
-        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
-      ],
-      "checks": [
-        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
-        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
-        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
-      ],
       "notes": [
         {
           "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
@@ -1436,21 +1208,6 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Landscape photo from above on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
-      "corners": [
-        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
-        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
-        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
-        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
-        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
-        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
-      ],
-      "checks": [
-        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
-        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
-        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
-      ],
       "notes": [
         {
           "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
@@ -1510,21 +1267,6 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Landscape photo, oblique view from the front above the table: the cap row with the tall column is the front row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
-      "corners": [
-        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
-        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
-        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
-        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
-        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
-        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
-        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
-      ],
-      "checks": [
-        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
-        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
-        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
-      ],
       "notes": [
         {
           "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",

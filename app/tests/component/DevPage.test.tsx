@@ -360,9 +360,9 @@ describe('DevPage', () => {
     const canvas = await screen.findByLabelText('Photo T1_T');
     const steps = await screen.findByTestId('steps');
     expect(steps).toHaveTextContent('Step 1 of 11');
-    expect(steps).toHaveTextContent('Base corner 1');
-    expect(steps.querySelector('[data-plan="base"]')).toBeTruthy(); // the diagram draws the print
-    expect(steps.querySelector('[data-plan="tile M K"]')).toBeTruthy();
+    expect(steps).toHaveTextContent('Black base plate: the rounded corner');
+    expect(steps.querySelector('[data-part="base"]')).toBeTruthy(); // the diagram draws the print
+    expect(steps.querySelector('[data-part="tile M K"]')).toBeTruthy();
     expect(screen.queryByTestId('shadow-step')).not.toBeInTheDocument();
     for (const c of [...T1_FIT, ...T1_CHECK]) {
       const [x, y] = px(c.world).map((v) => v * S);

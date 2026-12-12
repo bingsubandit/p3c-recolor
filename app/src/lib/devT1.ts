@@ -218,58 +218,88 @@ const arc = (xEnd: 'x0' | 'x1', yEnd: 'y0' | 'y1'): V3 => [
   B.z,
 ];
 
-interface Corner {
+export interface T1Corner {
   world: V3;
+  /** one sentence, the part first */
   text: string;
+  /** colour group of the example dot */
+  kind: 'base' | 'pin' | 'unit';
+  /** id of the part it is a corner of: 'base', a unit id, or `${tile id} K|W` for the half of a tile */
+  part: string;
 }
-/** The fit corners, in click order. Left = the black pad end of the rows; "outer edge" = the long edge of the row away from the other row. */
-export const T1_FIT: Corner[] = [
+/**
+ * The fit corners, in click order. "Black-block end" = the end of the rows with the black blocks; "tall-column end" =
+ * the other end; "outer long edge" = the long edge of a row away from the other row. The part is named first.
+ */
+export const T1_FIT: T1Corner[] = [
   {
     world: arc('x0', 'y0'),
-    text: 'Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).',
+    kind: 'base',
+    part: 'base',
+    text: 'Black base plate: the rounded corner at the black-block end, on the side of the row with the tall column. Click the outermost point of the curve (halfway round it).',
   },
   {
     world: arc('x1', 'y1'),
-    text: 'Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.',
+    kind: 'base',
+    part: 'base',
+    text: 'Black base plate: the rounded corner at the tall-column end, on the side of the tile row. Click the outermost point of the curve.',
   },
   {
     world: arc('x0', 'y1'),
-    text: 'Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.',
+    kind: 'base',
+    part: 'base',
+    text: 'Black base plate: the rounded corner at the black-block end, on the side of the tile row. Click the outermost point of the curve.',
   },
   {
     world: [161.5, 106, 6],
-    text: 'Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.',
+    kind: 'pin',
+    part: 'W pad row 1',
+    text: 'White block in the row with the tall column (the one just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.',
   },
   {
     world: [147.5, 120, 6],
-    text: 'The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.',
+    kind: 'pin',
+    part: 'W pad row 1',
+    text: 'The same white block: its top corner at the black-block end, on the side of the tile row. Click the corner of the flat top.',
   },
   {
     world: [83.5, 106, 12.6],
-    text: 'The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.',
+    kind: 'unit',
+    part: 'cap M',
+    text: 'First magenta cube after the black block, in the row with the tall column: its top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.',
   },
   {
     world: [168, 150, 6],
-    text: 'The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.',
+    kind: 'unit',
+    part: 'tile Y30W70 W',
+    text: 'Pale yellow tile in the tile row: its top corner at the white end of the tile, on the outer long edge. Click the corner of the flat top.',
   },
   {
     world: [88, 150, 12.6],
-    text: 'The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.',
+    kind: 'unit',
+    part: 'swap M cap over C',
+    text: 'Cube with the magenta top and cyan sides, in the tile row: its top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.',
   },
 ];
 /** Held-out check corners (not used in the fit). */
-export const T1_CHECK: Corner[] = [
+export const T1_CHECK: T1Corner[] = [
   {
     world: [188.5, 120, 20.6],
-    text: 'The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.',
+    kind: 'unit',
+    part: 'cap M cavity 18',
+    text: 'Tall magenta column: its top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.',
   },
   {
     world: [145.5, 120, 8.6],
-    text: 'The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.',
+    kind: 'unit',
+    part: 'cap M cavity 6',
+    text: 'Short magenta block next to the white block, in the row with the tall column: its top corner at the white-block end, on the side of the tile row.',
   },
   {
     world: [113.5, 120, 12.6],
-    text: 'The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row.',
+    kind: 'unit',
+    part: 'cap C',
+    text: 'Cyan cube in the row with the tall column: its top corner at the end towards the pale yellow cube, on the side of the tile row.',
   },
 ];
 

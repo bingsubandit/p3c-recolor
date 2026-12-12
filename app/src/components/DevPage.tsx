@@ -12,8 +12,10 @@ import {
   type ReviewClicks,
   SCHEMATICS,
 } from '../lib/devTasks';
-import { t1Plan, T1_SHADOW_STEP } from '../lib/devT1';
-import { CornerDiagram } from './CornerDiagram';
+import { devSteps, stepsMatch, type DevSteps } from '../lib/devSteps';
+import { T1_SHADOW_STEP } from '../lib/devT1';
+import { RealCrop, StepExample } from './StepExample';
+import type { MarkedPoint } from '../lib/calibration/v3/clicks';
 import {
   V3PhotoMarker,
   type MarkerControl,
@@ -66,6 +68,13 @@ function Task({
       live = false;
     };
   }, [plate, slot, ph, task]);
+  const ex = useMemo(
+    () =>
+      slot
+        ? devSteps(task.plate, plate, slot, SCHEMATICS[task.schematic].orient)
+        : null,
+    [task.plate, task.schematic, plate, slot],
+  );
   const ctl = useRef<MarkerControl>(null);
   // T1 tasks: null = the last step (shadows) is not answered yet; the export waits for it
   const [shadowed, setShadowed] = useState<string[] | null>(null);
@@ -97,6 +106,8 @@ function Task({
       <StepPanel
         task={task}
         photo={ph}
+        ex={ex}
+        real={task.clicks ? preset?.points : undefined}
         st={st}
         ctl={ctl}
         shadowed={shadowed}
@@ -129,6 +140,8 @@ const sentence = (t: string) =>
 function StepPanel({
   task,
   photo,
+  ex: exAll,
+  real,
   st,
   ctl,
   shadowed,
@@ -136,30 +149,39 @@ function StepPanel({
 }: {
   task: DevTask;
   photo: DevManifest['photos'][string];
+  /** the example drawing and the step annotations (null: the plate's own labels only) */
+  ex: DevSteps | null;
+  /** the committed (accepted) clicks of a review task, for the real-photo crop */
+  real?: (MarkedPoint | undefined)[];
   st: MarkerState | null;
   ctl: React.RefObject<MarkerControl | null>;
   shadowed: string[] | null;
   setShadowed: (s: string[] | null) => void;
 }) {
-  const sch = SCHEMATICS[task.schematic];
   const review = task.mode === 'review';
   const n = st?.nAll ?? 0;
   const cur = st?.cur ?? 0;
+  // the example is used only when its points are the marker's own corners (the ones the scorer expects)
+  const ex = st && exAll && stepsMatch(exAll, st.worlds) ? exAll : null;
   const texts = st
     ? [
         ...Array.from(
           { length: st.nFit },
           (_, i) =>
-            task.corners?.[i] ?? sentence(st.labels[i] ?? `Corner ${i + 1}`),
+            task.corners?.[i] ??
+            ex?.steps[i]?.text ??
+            sentence(st.labels[i] ?? `Point ${i + 1}`),
         ),
         ...Array.from(
           { length: n - st.nFit },
           (_, i) =>
             task.checks?.[i] ??
-            sentence(st.checkLabels[i] ?? `Check corner ${i + 1}`),
+            ex?.steps[st.nFit + i]?.text ??
+            sentence(st.checkLabels[i] ?? `Check point ${i + 1}`),
         ),
       ]
     : [];
+  const realPt = cur >= 0 ? real?.[cur] : undefined;
   const done = !!st && cur < 0;
   const isCheck = !!st && cur >= st.nFit;
   const placed = !!st && cur >= 0 && st.placed[cur];
@@ -321,16 +343,34 @@ function StepPanel({
               </button>
             )}
           </div>
-          <CornerDiagram
-            view={task.view}
-            worlds={st.worlds}
-            nFit={st.nFit}
-            done={st.placed}
-            cur={cur}
-            orient={sch.orient}
-            caption={sch.caption}
-            plan={task.plate === 'T1' ? t1Plan() : undefined}
-          />
+          {ex && (
+            <StepExample
+              ex={{
+                ...ex,
+                caption: [ex.caption, SCHEMATICS[task.schematic].caption]
+                  .filter(Boolean)
+                  .join('. '),
+              }}
+              worlds={st.worlds}
+              placed={st.placed}
+              cur={cur}
+            />
+          )}
+          {realPt && (
+            <details className="realphoto" data-testid="real-photo">
+              <summary>See this point on a real photo</summary>
+              <RealCrop
+                url={devUrl(photo.file)}
+                imgW={photo.width}
+                x={realPt.pt.x}
+                y={realPt.pt.y}
+              />
+              <p className="note">
+                The point as accepted in the earlier measurement, on this photo
+                ({photo.source}), enlarged 2 times.
+              </p>
+            </details>
+          )}
         </>
       )}
       <p className="note">

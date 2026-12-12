@@ -13,6 +13,7 @@ import {
 import { cmykwPlan } from './calibration/v3/synth';
 import { t1Descriptor } from './devT1';
 import type { V3 } from './calibration/v3/types';
+import type { Orient } from './devScene';
 
 /** The longest side the DNG decoder is asked for (the black_v scripts and the marker both use it). */
 export const DEV_DECODE_MAX_PX = 2400;
@@ -34,33 +35,43 @@ export interface TaskNote {
   level: 'warn' | 'info';
   at?: number[];
 }
-/** The schematics: the view they draw and how the plan is turned to match the photo. */
+/** The example views: how the plan is turned on the screen to match the photo, and a line saying so. */
 export type SchematicId =
-  'front' | 'top' | 'top-x-up' | 'wedge-k-down' | 'wedge-k-up' | 't1';
+  | 'front'
+  | 'top'
+  | 'top-x-up'
+  | 'wedge-k-down'
+  | 'wedge-k-up'
+  | 't1'
+  | 't1-portrait';
 export const SCHEMATICS: Record<
   SchematicId,
-  { orient: 'normal' | 'rot180' | 'x-up'; caption: string }
+  { orient: Orient; caption: string }
 > = {
-  front: { orient: 'normal', caption: 'Front face, seen from the front' },
-  top: { orient: 'normal', caption: 'Seen from above' },
+  front: { orient: 'normal', caption: '' },
+  top: { orient: 'normal', caption: '' },
   t1: {
     orient: 'normal',
     caption:
-      'Print T1 from above as printed: the row with the tall column at the bottom, black blocks at the left. Your photo may be rotated or tilted',
+      'Turned as in a landscape photo: the black blocks at the left, the row with the tall column at the bottom. Your photo may be rotated or tilted',
+  },
+  't1-portrait': {
+    orient: 'x-down',
+    caption:
+      'Turned as in the portrait photo: the black blocks at the top, the tall column at the bottom',
   },
   'top-x-up': {
     orient: 'x-up',
-    caption:
-      'Seen from above, turned as in the photo: first unit at the bottom',
+    caption: 'Turned as in the photo: the first unit at the bottom',
   },
   'wedge-k-down': {
     orient: 'normal',
-    caption: 'Wedge from above, K half down, cyan end at the left',
+    caption: 'Black half down, cyan end at the left',
   },
   'wedge-k-up': {
     orient: 'rot180',
     caption:
-      'Wedge from above, turned 180 degrees: K half up, cyan end at the right',
+      'Turned half a turn as in the photo: black half up, cyan end at the right',
   },
 };
 export interface DevTask {
