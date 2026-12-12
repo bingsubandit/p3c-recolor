@@ -48,9 +48,7 @@ describe('test-set generator', () => {
       const l = packedToLab(p);
       return Math.min(...cands.map((c) => deltaE00(l, c)));
     };
-    for (const c of generateSet('A')
-      .filter((x) => x.cls === 1 || x.cls === 2)
-      )
+    for (const c of generateSet('A').filter((x) => x.cls === 1 || x.cls === 2))
       for (const x of c.colors)
         c.cls === 1
           ? expect(reach(x.packed)).toBeLessThanOrEqual(
