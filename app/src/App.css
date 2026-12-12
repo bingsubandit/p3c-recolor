@@ -1616,3 +1616,57 @@ main.devpage {
     position: static;
   }
 }
+
+/* dev step example: the printed object drawn in 3D, with the dots of the points to click */
+.stepexample {
+  margin: 8px 0;
+}
+.stepexample svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border-radius: 6px;
+  background: #f4f2ec;
+}
+.stepexample figcaption {
+  font-size: 12px;
+  color: #77736a;
+}
+.stepexample .legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.stepexample .legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  vertical-align: -1px;
+}
+.stepexample .legend i.dash {
+  background: #fff;
+  border: 1.5px dashed #555;
+  box-sizing: border-box;
+}
+.realphoto > summary {
+  cursor: pointer;
+  font-size: 14px;
+  margin: 6px 0;
+}
+.realcrop {
+  position: relative;
+  border: 1px solid #b9b4a6;
+  border-radius: 4px;
+  overflow: hidden;
+  background-repeat: no-repeat;
+  background-color: #222;
+}
+.realcrop svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

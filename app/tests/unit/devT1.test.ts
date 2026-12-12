@@ -199,9 +199,12 @@ describe('T1 dev tasks', () => {
     for (const t of t1) {
       const plate = devPlate(t);
       expect(plate.id).toBe('T1');
-      expect(t.corners).toHaveLength(8);
-      expect(t.checks).toHaveLength(3);
-      expect(t.schematic).toBe('t1');
+      // the instructions are the plate's own sentences (devT1.ts), one per corner: not duplicated in the manifest
+      const slot = plate.slots[0];
+      expect(plate.targetLabels(slot)).toHaveLength(8);
+      expect(plate.checkLabels?.(slot)).toHaveLength(3);
+      expect(t.corners).toBeUndefined();
+      expect(['t1', 't1-portrait']).toContain(t.schematic);
       expect(t.shadowUnits).toEqual(T1_UNIT_IDS);
       expect(t.staged).toBeFalsy();
       expect(manifest.photos[t.photo].source).toBe(`${t.photo}.dng`);

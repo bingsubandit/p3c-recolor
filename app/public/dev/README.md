@@ -70,3 +70,15 @@ tasks (heading "Earlier review tasks", label "optional, not needed for the relea
 two frames each of A front (APC_0032, 0033), B front (0024, 0030) and C wedge (0028, 0029), and the only B top-down
 (0023). Chosen by geometry and sharpness only (variance of the Laplacian of the luminance of the dev JPEG, per frame; the
 two sharpest of each view type, B top-down has one frame), before any colour or window was read. The rest are labelled "optional".
+
+## Step examples (what the instruction panel draws)
+
+The panel draws the printed object in 3D for the current step (`src/lib/devScene.ts`, `src/lib/devSteps.ts`,
+`src/components/StepExample.tsx`): an overview with every point as a numbered dot (current one large, in the colour of
+its kind: base plate corner, pin top corner, unit corner, roof ridge end), the part it is on outlined, and a close-up
+with an arrow. Review tasks with committed clicks add "See this point on a real photo" (a 2x crop of the photo around
+the accepted click). The step sentence names the part first (colour, count from the left) and comes from `devSteps.ts`
+(plate A' and print V) or `devT1.ts` (T1). The point positions are never defined there: they are the plate
+descriptor's own corner list (the scorer's `targets` and `checks`); `tests/unit/devSteps.test.ts` checks, for every
+task, that each annotated point is a corner of the part its sentence names. `corners` / `checks` in a task still
+override the generated sentences.
