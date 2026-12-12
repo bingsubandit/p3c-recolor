@@ -1,5 +1,9 @@
-// The photo of the calibration card: choose a file, click the card's four OUTER corners (top left, top right,
-// bottom right, bottom left), optionally the white paper, and drag a marker to fix it. The sample windows
+// The photo of the calibration card: choose a file and the card is found automatically (a Web Worker, so the page
+// stays responsive; lib/calibration/cardDetectClient.ts). The outline is drawn with four corner handles; drag a
+// handle and the fine alignment is re-run from the dragged corners (unless "Snap corners to the card edges" is
+// off, which keeps the corners exactly where they were put). When the card is not found, the reasons are shown
+// and the four outer corners (top left, top right, bottom right, bottom left) are clicked by hand, as before
+// ("Place corners by hand" does that on request). Optionally the white paper is marked. The sample windows
 // of every cell and strip are drawn from the layout through the corners (lib/calibration/cardMeasure.ts).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -24,6 +28,8 @@ import type { QualityIssue } from '../lib/calibration/photoQuality';
 import type { RGB } from '../lib/color';
 import { loadDngShot, loadShot } from './PhotoMarker';
 import { isDngFile } from '../lib/calibration/raw/file';
+import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
+import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe } from './Loupe';
 
@@ -31,6 +37,8 @@ const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
 
 type Loaded = Awaited<ReturnType<typeof loadShot>>;
 type Marker = 'paper' | number;
+/** finding: the detector is running; found: its corners (or the user's tweak of them) are shown; manual: four clicks */
+type Phase = 'finding' | 'found' | 'manual';
 
 /** A small drawing of the card (cells in their predicted colours) with the four corners numbered. */
 export function CardExample({
@@ -142,6 +150,12 @@ export function CardMarker({
   const [pick, setPick] = useState<Marker | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loupeAt, setLoupeAt] = useState<Pt | null>(null);
+  const [phase, setPhase] = useState<Phase>('manual');
+  /** why the last automatic search was refused (plain language), or a note on a re-alignment */
+  const [detectNote, setDetectNote] = useState<string | null>(null);
+  const [refining, setRefining] = useState(false);
+  const [snap, setSnap] = useState(true);
+  const job = useRef<AbortController | null>(null);
   const cvs = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Marker | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
@@ -266,7 +280,7 @@ export function CardMarker({
       );
   };
   const onDown = (e: React.PointerEvent) => {
-    if (!photo) return;
+    if (!photo || phase === 'finding') return;
     const p = toImage(e);
     const c = cvs.current!;
     const reach = 14 * (c.width / c.getBoundingClientRect().width);
@@ -283,6 +297,7 @@ export function CardMarker({
       cand.sort((a, b) => a.d - b.d);
       if (cand[0] && cand[0].d <= reach) {
         drag.current = cand[0].m;
+        cancelJob();
         c.setPointerCapture(e.pointerId);
         return;
       }
@@ -298,26 +313,102 @@ export function CardMarker({
     if (d !== null) place(d, p);
   };
   const onUp = () => {
+    const d = drag.current;
     drag.current = null;
+    if (d !== null && d !== 'paper' && phase === 'found' && snap && full)
+      void refine(corners as Corners);
+  };
+  const cancelJob = () => {
+    job.current?.abort();
+    job.current = null;
+    setRefining(false);
+  };
+  useEffect(() => () => job.current?.abort(), []);
+  /** Search the whole photo for the card; refused: say why and fall back to the four clicks. */
+  const find = async (shot: Loaded) => {
+    cancelJob();
+    const ctl = (job.current = new AbortController());
+    setPhase('finding');
+    setDetectNote(null);
+    setCorners([]);
+    try {
+      const d = await detectCardInPhoto(shot.image, plan, {
+        signal: ctl.signal,
+      });
+      if (d.corners) {
+        setCorners(d.corners);
+        setPhase('found');
+        setDetectNote(
+          d.reasons.length
+            ? `Check that corner 1 is the card's top left: ${d.reasons.join('; ')}.`
+            : null,
+        );
+      } else {
+        setPhase('manual');
+        setDetectNote(refusalMessage(d.reasons));
+      }
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      setPhase('manual');
+      setDetectNote(
+        `Couldn't find the card: automatic detection failed (${(e as Error).message}).`,
+      );
+    }
+  };
+  /** After a corner was dragged: re-run the fine alignment from the user's corners. */
+  const refine = async (from: Corners) => {
+    if (!photo) return;
+    cancelJob();
+    const ctl = (job.current = new AbortController());
+    setRefining(true);
+    try {
+      const d = await detectCardInPhoto(photo.image, plan, {
+        from,
+        signal: ctl.signal,
+      });
+      if (d.corners) {
+        setCorners(d.corners);
+        setDetectNote(null);
+      } else
+        setDetectNote(
+          `Kept your corners: they could not be snapped to the card edges (${refusalMessage(d.reasons).replace(/^Couldn't find the card: /, '').replace(/\.$/, '')}).`,
+        );
+      setRefining(false);
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setRefining(false);
+    }
+  };
+  const byHand = () => {
+    cancelJob();
+    setPhase('manual');
+    setDetectNote(null);
+    setCorners([]);
+    setPick(null);
   };
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     setErr(null);
     try {
-      setPhoto(await (isDngFile(f) ? loadDngShot : loadShot)(f, 0));
+      const shot = await (isDngFile(f) ? loadDngShot : loadShot)(f, 0);
+      setPhoto(shot);
       setCorners([]);
       setPick(null);
+      void find(shot);
     } catch (e) {
       setErr(`Failed: ${(e as Error).message ?? String(e)}`);
     }
   };
 
   const hint =
-    expected === null
-      ? 'Drag a marker to fix it. White paper in the frame can be marked with the button above (optional).'
-      : expected === 'paper'
-        ? 'Click the white paper.'
-        : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
+    phase === 'finding'
+      ? 'Finding the card…'
+      : phase === 'found'
+        ? 'Drag a corner if the outline is off. White paper in the frame can be marked with the button above (optional).'
+        : expected === null
+          ? 'Drag a marker to fix it. White paper in the frame can be marked with the button above (optional).'
+          : expected === 'paper'
+            ? 'Click the white paper.'
+            : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
   const ok = result && typeof result !== 'string' ? result : null;
 
   return (
@@ -326,7 +417,21 @@ export function CardMarker({
         <button className="ghost" onClick={() => fileIn.current?.click()}>
           {photo ? 'Replace photo' : 'Choose photo'}
         </button>
+        {photo && phase === 'manual' && (
+          <button
+            className="ghost small"
+            onClick={() => void find(photo)}
+          >
+            Find the card automatically
+          </button>
+        )}
+        {photo && phase !== 'manual' && (
+          <button className="ghost small" onClick={byHand}>
+            Place corners by hand
+          </button>
+        )}
         {photo &&
+          phase === 'manual' &&
           [0, 1, 2, 3].map((i) => (
             <button
               key={i}
@@ -366,7 +471,39 @@ export function CardMarker({
       ))}
       {photo ? (
         <>
-          <p className="note">{hint}</p>
+          {phase === 'finding' && (
+            <p className="note" role="status">
+              <span className="spinner" aria-hidden="true" /> Finding the card…
+            </p>
+          )}
+          {phase !== 'finding' && <p className="note">{hint}</p>}
+          {refining && (
+            <p className="note" role="status">
+              <span className="spinner" aria-hidden="true" /> Snapping the
+              corners to the card edges…
+            </p>
+          )}
+          {detectNote && (
+            <p
+              className={phase === 'manual' ? 'note bad' : 'note'}
+              role={phase === 'manual' ? 'alert' : 'status'}
+            >
+              {detectNote}
+              {phase === 'manual' &&
+                ' Click the four outer corners of the card by hand.'}
+            </p>
+          )}
+          {phase === 'found' && (
+            <label className="note">
+              <input
+                type="checkbox"
+                checked={snap}
+                onChange={(e) => setSnap(e.target.checked)}
+              />{' '}
+              Snap corners to the card edges after I move one (turn off to keep
+              them exactly where I put them)
+            </label>
+          )}
           <canvas
             ref={cvs}
             aria-label={canvasLabel}

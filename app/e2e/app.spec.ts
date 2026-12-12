@@ -182,12 +182,9 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   expect(errs).toEqual([]);
 });
 
-// The swatch photo path: card photo -> four corners -> measured table -> Apply -> corrections recorded.
-test('swatch photo: card photo -> four corners -> table -> apply measured colors', async ({ page }) => {
+// The swatch photo path: card photo -> automatic outline -> measured table -> Apply -> corrections recorded.
+test('swatch photo: card photo -> automatic outline -> table -> apply measured colors', async ({ page }) => {
   const errs = watchErrors(page);
-  const clicks = JSON.parse(
-    readFileSync(fx('synth_swatch_clicks.json'), 'utf8'),
-  ) as { corners: { x: number; y: number }[]; w: number; h: number };
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
@@ -196,16 +193,10 @@ test('swatch photo: card photo -> four corners -> table -> apply measured colors
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
-  const canvas = dlg.getByLabel('Photo of the card');
-  await canvas.scrollIntoViewIfNeeded();
-  const b = (await canvas.boundingBox())!;
-  for (const p of clicks.corners)
-    await canvas.click({
-      position: {
-        x: (p.x / clicks.w) * b.width,
-        y: (p.y / clicks.h) * b.height,
-      },
-    });
+  // the card is found automatically (the four-click flow is covered by the calibration specs)
+  await expect(
+    dlg.getByText(/Drag a corner if the outline is off/),
+  ).toBeVisible();
   const table = dlg.getByRole('table', { name: 'Swatch measurements' });
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(3);
