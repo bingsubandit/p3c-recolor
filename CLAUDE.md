@@ -47,5 +47,8 @@ Single-person repo: no branch-then-merge process, no pull requests, no merge run
 
 ## Working habits
 
+- Be succinct: in replies, briefs and reports.
+- Turn repeated, chained or long commands into reusable scripts (in `tools/`), and call the script instead of retyping the command.
+- Lead only: save tokens. At the end of each finished step, consider how to cut agent token use for this project, e.g. adjust the workflow, sub-agent rules or briefs, and propose or make the change in this file.
 - Make independent tool calls together in one turn. Read by line range, not whole files.
 - Final report per finished step, under 40 lines: what changed, measured numbers, commits, open items.
