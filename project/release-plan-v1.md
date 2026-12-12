@@ -15,15 +15,15 @@ Version 1.0 is done when the release test below passes. Until then, no research 
 
 ## Work (no prints needed)
 
-| # | Item | Size | Status |
-|---|------|------|--------|
-| R1 | Remove the black-in-colours rule, its toggle and the opaque-dark role; direct opacity check for the notes; preview note on black+colour accuracy | M | in progress |
-| R2 | New user calibration plate for the v1 fit: pieces <= 130 mm, each with its own K and W refs, minimal print time, any filament set; wire into the calibration dialog; hide the legacy note and old-plate checkbox | M | |
-| R3 | One e2e test: fixture photo -> clicks -> fit (low photons) -> table applied -> preview changes | S | |
-| R4 | Swatch print photo -> corrections (`Corr.setFromMeasurement`) and re-solve, instead of the >= 10-nub refit | M | |
-| R5 | Switch slider and corrections re-solve on change (or say "applies on Re-optimize") | S | after R1 |
-| R6 | At release: dev page and `app/public/dev` out of the production build; `?debug` items gated consistently | S | last (Maia still uses the dev page) |
-| R7 | T1 used once as a fresh check of the frozen model: one click task on APC_0048 (rendered from the DNG), scored with the frozen code | S | |
+| #   | Item                                                                                                                                                                                                             | Size | Status                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------- |
+| R1  | Remove the black-in-colours rule, its toggle and the opaque-dark role; direct opacity check for the notes; preview note on black+colour accuracy                                                                 | M    | in progress                         |
+| R2  | New user calibration plate for the v1 fit: pieces <= 130 mm, each with its own K and W refs, minimal print time, any filament set; wire into the calibration dialog; hide the legacy note and old-plate checkbox | M    |                                     |
+| R3  | One e2e test: fixture photo -> clicks -> fit (low photons) -> table applied -> preview changes                                                                                                                   | S    |                                     |
+| R4  | Swatch print photo -> corrections (`Corr.setFromMeasurement`) and re-solve, instead of the >= 10-nub refit                                                                                                       | M    |                                     |
+| R5  | Switch slider and corrections re-solve on change (or say "applies on Re-optimize")                                                                                                                               | S    | after R1                            |
+| R6  | At release: dev page and `app/public/dev` out of the production build; `?debug` items gated consistently                                                                                                         | S    | last (Maia still uses the dev page) |
+| R7  | T1 used once as a fresh check of the frozen model: one click task on APC_0048 (rendered from the DNG), scored with the frozen code                                                                               | S    |                                     |
 
 Not in 1.0: per-palette-colour transparency (per-part works), transparency-aware mixes, 3MF texture input,
 plate v3, the v2 model.
