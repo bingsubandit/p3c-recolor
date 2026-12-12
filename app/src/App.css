@@ -1692,3 +1692,40 @@ main.devpage {
     animation-duration: 3s;
   }
 }
+.custommix {
+  background: #faf9f6;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 6px;
+}
+.custommix .mixrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.custommix .mixrow .sw {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.custommix .mixname {
+  width: 96px;
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custommix .mixrow input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+.custommix .mixval {
+  width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.custommix .note {
+  margin: 6px 0 0;
+}

@@ -156,6 +156,9 @@ export function cleanPalette(x: unknown): PaletteState | null {
     recipes,
     ...(Object.keys(transparency).length ? { transparency } : {}),
     locked: intList(x.locked),
+    ...(intList(x.custom).some((e) => e in targets)
+      ? { custom: intList(x.custom).filter((e) => e in targets) }
+      : {}),
     threshold: isNum(x.threshold) ? Math.max(0, x.threshold) : 0,
     links,
     separated: intList(x.separated),

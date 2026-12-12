@@ -105,6 +105,36 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
     page.getByRole('button', { name: /Print a swatch of this model/ }),
   ).toBeVisible();
 
+  // custom mix: raise a filament the row does not use; the row turns custom and locked
+  await page.locator('.palette .row .rowhead').first().click();
+  const sliders = page.locator('.custommix input[type="range"]');
+  await expect(sliders).toHaveCount(5);
+  let raised = -1;
+  for (let i = 0; i < 5 && raised < 0; i++)
+    if (
+      (await sliders.nth(i).inputValue()) === '0' &&
+      (await sliders.nth(i).isEnabled())
+    )
+      raised = i;
+  expect(raised).toBeGreaterThanOrEqual(0);
+  await sliders.nth(raised).fill('25');
+  await expect(sliders.nth(raised)).toHaveValue('25');
+  await expect(
+    page.locator('.palette .row').first().getByText('custom mix'),
+  ).toBeVisible();
+  const mix: string[] = [];
+  const slots: number[] = [];
+  let total = 0;
+  for (let i = 0; i < 5; i++) {
+    const v = +(await sliders.nth(i).inputValue());
+    total += v;
+    if (v > 0) {
+      slots.push(i + 1);
+      mix.push((v / 100).toFixed(4));
+    }
+  }
+  expect(total).toBe(100);
+
   const { name, zip } = await exportAndUnzip(page);
   expect(name).toBe('painted_cube_P3C.3mf');
   expect(zip.file('3D/3dmodel.model')).toBeTruthy();
@@ -113,6 +143,9 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
     await zip.file('Metadata/project_settings.config')!.async('string'),
   );
   expect(cfg.filament_colour.length).toBeGreaterThanOrEqual(5);
+  // the export carries the hand-set mix exactly
+  expect(cfg.filament_mixed_components).toContain(slots.join(','));
+  expect(cfg.filament_mixed_sublayer_ratios).toContain(mix.join(','));
   expect(errs).toEqual([]);
 });
 

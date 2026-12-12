@@ -50,6 +50,8 @@ import {
   summarize,
   surfaceAreas,
   toggleLock,
+  setCustomMix,
+  resetCustomMix,
   type SeeThroughSlotFn,
   unmerge,
   type PaletteState,
@@ -660,6 +662,7 @@ export default function App() {
           target: g.target,
           recipe,
           locked: g.locked,
+          custom: g.custom,
           kind: g.members.every((e) => model?.groupKinds?.[e] === 'part')
             ? ('part' as const)
             : ('paint' as const),
@@ -1031,6 +1034,11 @@ export default function App() {
                     if (g) apply(editTarget(pal, g.members, hex));
                   }}
                   onLock={(id) => setPal(toggleLock(pal, groups, id))}
+                  mixFilaments={fset.filaments}
+                  onCustomMix={(id, recipe) =>
+                    setPal(setCustomMix(pal, groups, id, recipe))
+                  }
+                  onResetMix={(id) => apply(resetCustomMix(pal, groups, id))}
                   hidden={hidden}
                   active={active}
                   onActive={setActive}

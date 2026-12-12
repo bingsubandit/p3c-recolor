@@ -68,6 +68,11 @@ export interface PaletteState {
   recipes: Record<number, Recipe>;
   /** Extruders whose group recipe is locked (re-optimize skips the group). */
   locked: number[];
+  /**
+   * Extruders whose group has a hand-set (custom) mix. Such a group is also in `locked`, so no re-solve
+   * replaces its recipe; "Reset to optimiser" (resetCustomMix) removes both.
+   */
+  custom?: number[];
   /** Merge colors whose targets are within this ΔE00 (0 = off). */
   threshold: number;
   /** Manual merges. */
@@ -88,6 +93,8 @@ export interface Group {
   target: string;
   area: number;
   locked: boolean;
+  /** the recipe was set by hand in the mix editor */
+  custom: boolean;
 }
 
 export function emptyState(
@@ -148,6 +155,7 @@ export function buildGroups(
     by.set(r, [...(by.get(r) ?? []), e]);
   }
   const locked = new Set(state.locked);
+  const custom = new Set(state.custom ?? []);
   return [...by.values()]
     .map((members) => {
       const area = members.reduce((s, e) => s + (areas[e] ?? 0), 0);
@@ -169,6 +177,7 @@ export function buildGroups(
         target,
         area,
         locked: members.some((e) => locked.has(e)),
+        custom: members.some((e) => custom.has(e)),
       };
     })
     .sort((a, b) => a.id - b.id);
@@ -476,7 +485,51 @@ export function setRecipe(
   const g = rootOf(groups, ext);
   const recipes = { ...state.recipes };
   for (const e of g.members) recipes[e] = recipe;
-  return { ...state, recipes };
+  // a recipe picked from the list replaces a hand-set mix (the lock stays)
+  const custom = state.custom?.filter((e) => !g.members.includes(e));
+  return { ...state, recipes, ...(custom ? { custom } : {}) };
+}
+
+/**
+ * The user sets the mix of a row by hand (mix editor). The group takes the recipe and is marked custom and
+ * locked, so Re-optimize, the switch-count cap and palette re-solves keep it.
+ */
+export function setCustomMix(
+  state: PaletteState,
+  groups: Group[],
+  ext: number,
+  recipe: Recipe,
+): PaletteState {
+  const g = rootOf(groups, ext);
+  const recipes = { ...state.recipes };
+  for (const e of g.members) recipes[e] = recipe;
+  const drop = (l: number[] | undefined) =>
+    (l ?? []).filter((e) => !g.members.includes(e));
+  return {
+    ...state,
+    recipes,
+    locked: [...drop(state.locked), g.id],
+    custom: [...drop(state.custom), g.id],
+  };
+}
+
+/** "Reset to optimiser": the group is no longer custom or locked and loses its recipe, so the next solve picks one. */
+export function resetCustomMix(
+  state: PaletteState,
+  groups: Group[],
+  ext: number,
+): PaletteState {
+  const g = rootOf(groups, ext);
+  const recipes = { ...state.recipes };
+  for (const e of g.members) delete recipes[e];
+  const drop = (l: number[] | undefined) =>
+    (l ?? []).filter((e) => !g.members.includes(e));
+  return {
+    ...state,
+    recipes,
+    locked: drop(state.locked),
+    custom: drop(state.custom),
+  };
 }
 
 /**
@@ -547,7 +600,9 @@ export function editTarget(
     if (!have.has(k)) links.push([members[0], members[i]]);
   }
   const recipes = { ...out.recipes };
-  for (const e of members) delete recipes[e];
+  // a hand-set mix stays when only the target colour changes
+  const keep = new Set(out.custom ?? []);
+  for (const e of members) if (!keep.has(e)) delete recipes[e];
   return {
     ...out,
     links,
@@ -564,7 +619,15 @@ export function toggleLock(
   const g = rootOf(groups, ext);
   const lockedNow = g.members.some((e) => state.locked.includes(e));
   const rest = state.locked.filter((e) => !g.members.includes(e));
-  return { ...state, locked: lockedNow ? rest : [...rest, g.id] };
+  // unlocking a custom mix keeps its recipe but it is no longer marked custom
+  const custom = lockedNow
+    ? state.custom?.filter((e) => !g.members.includes(e))
+    : state.custom;
+  return {
+    ...state,
+    locked: lockedNow ? rest : [...rest, g.id],
+    ...(custom ? { custom } : {}),
+  };
 }
 
 export function mergeManual(

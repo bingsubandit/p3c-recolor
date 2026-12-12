@@ -94,6 +94,8 @@ export function snapRatios(ratios: readonly number[]): number[] {
 let layerHeightMm = DEFAULT_LAYER_HEIGHT_MM;
 let sublayerMixing = true;
 export const getLayerHeightMm = (): number => layerHeightMm;
+/** True when the print process mixes with sub-layers (Studio's enable_mixed_color_sublayer). */
+export const getSublayerMixing = (): boolean => sublayerMixing;
 /**
  * Set the print process the recipes are chosen for (layer height in mm, sub-layer mixing on or off).
  * Changes which recipes are feasible, so it bumps the table epoch and notifies the same subscribers as

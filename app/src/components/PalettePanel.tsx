@@ -9,6 +9,9 @@ import {
   type OptimizerParams,
 } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
+import { moveRecipe, minMixShare } from '../lib/customMix';
+import { MAX_COMPONENTS } from '../lib/filaments';
+import { materialOf } from '../lib/materials';
 import type { Recipe } from '../lib/types';
 
 export interface Row {
@@ -22,6 +25,8 @@ export interface Row {
   previewHex: string;
   de: number;
   locked: boolean;
+  /** the mix was set by hand in the mix editor (it is also locked) */
+  custom?: boolean;
   /** 'part': a solid part printed through its volume (can be see-through); 'paint': surface colour only. Absent = paint. */
   kind?: 'part' | 'paint';
   /** see-through setting of a solid part (absent = opaque) */
@@ -119,6 +124,20 @@ interface Props {
   onShowAll?: () => void;
   /** set (or with undefined clear) the see-through setting of a solid-part layer */
   onTransparency?: (id: number, t: Transparency | undefined) => void;
+  /** filaments of the active set (the mix editor shows one slider per filament of the row's material; shown only when `onCustomMix` is given) */
+  mixFilaments?: MixFilament[];
+  /** the user set the mix of a layer by hand */
+  onCustomMix?: (id: number, recipe: Recipe) => void;
+  /** "Reset to optimiser": unlock the layer and solve it again */
+  onResetMix?: (id: number) => void;
+}
+
+export interface MixFilament {
+  /** 1-based physical slot */
+  slot: number;
+  name: string;
+  hex: string;
+  material?: string;
 }
 
 const Eye = ({ off }: { off: boolean }) => (
@@ -173,6 +192,9 @@ export function PalettePanel({
   onClearSelection,
   onShowAll,
   onTransparency,
+  mixFilaments,
+  onCustomMix,
+  onResetMix,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const [order, setOrder] = useState<LayerOrder>('model');
@@ -335,6 +357,14 @@ export function PalettePanel({
                           : 'see-through (no filament)'}
                       </span>
                     )}
+                    {r.custom && (
+                      <span
+                        className="badge part"
+                        title="You set this mix by hand. Re-optimize and the switch slider leave it alone."
+                      >
+                        custom mix
+                      </span>
+                    )}
                     {corrected && (
                       <span
                         className="badge corr"
@@ -395,6 +425,14 @@ export function PalettePanel({
                   )}
                   {r.seeThrough?.slot === undefined && (
                     <>
+                      {onCustomMix && mixFilaments && (
+                        <MixEditor
+                          row={r}
+                          filaments={mixFilaments}
+                          onChange={onCustomMix}
+                          onReset={onResetMix}
+                        />
+                      )}
                       <Adjust recipe={r.recipe} />
                       <Alternatives row={r} params={params} onPick={onPick} />
                     </>
@@ -483,6 +521,102 @@ function TargetPicker({
       }}
       onBlur={end}
     />
+  );
+}
+
+/**
+ * Custom mix: one slider per filament of the row's material. The sliders always sum to 100%; moving one
+ * rescales the non-zero others in proportion. A mix snaps to a printable one of the active table (customMix.ts),
+ * so the swatch and the match shown are the table's prediction, with no wait while dragging.
+ */
+function MixEditor({
+  row,
+  filaments,
+  onChange,
+  onReset,
+}: {
+  row: Row;
+  filaments: MixFilament[];
+  onChange: (id: number, recipe: Recipe) => void;
+  onReset?: (id: number) => void;
+}) {
+  const mat = materialOf(
+    filaments.find((f) => f.slot === row.recipe.slots[0]) ?? {},
+  );
+  const list = filaments.filter((f) => materialOf(f) === mat);
+  const slots = list.map((f) => f.slot);
+  const share = (slot: number) => {
+    const k = row.recipe.slots.indexOf(slot);
+    return k < 0 ? 0 : Math.round(row.recipe.ratios[k] * 100);
+  };
+  const used = row.recipe.slots.length;
+  const full = used >= MAX_COMPONENTS;
+  return (
+    <div className="custommix">
+      <div className="adjhead">
+        <span className="lab">Mix</span>
+        <span
+          className="sw"
+          style={{ background: row.previewHex }}
+          title="Predicted print of this mix"
+          aria-label="Predicted print of this mix"
+        />
+        <span className="note" aria-label="Match of this mix">
+          ΔE {row.de.toFixed(1)}
+        </span>
+        {row.custom && onReset && (
+          <button
+            type="button"
+            className="ghost small"
+            onClick={() => onReset(row.id)}
+          >
+            Reset to optimiser
+          </button>
+        )}
+      </div>
+      {list.map((f) => {
+        const v = share(f.slot);
+        return (
+          <label key={f.slot} className="mixrow">
+            <span
+              className="sw"
+              style={{ background: f.hex }}
+              aria-hidden="true"
+            />
+            <span className="mixname">{f.name}</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              aria-label={`Mix ${f.name}`}
+              value={v}
+              disabled={full && v === 0}
+              title={
+                full && v === 0
+                  ? 'At most 3 filaments per mix: set another one to 0% first'
+                  : undefined
+              }
+              onChange={(e) => {
+                const next = moveRecipe(
+                  row.recipe,
+                  slots,
+                  f.slot,
+                  +e.target.value,
+                );
+                if (next) onChange(row.id, next);
+              }}
+            />
+            <output className="mixval">{v}%</output>
+          </label>
+        );
+      })}
+      <p className="note">
+        Printable mixes only: steps of 5%, each filament at least{' '}
+        {Math.round(minMixShare() * 100)}%, up to {MAX_COMPONENTS} filaments. A
+        hand-set mix is locked.
+      </p>
+    </div>
   );
 }
 
