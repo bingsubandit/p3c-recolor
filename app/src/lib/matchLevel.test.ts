@@ -40,3 +40,17 @@ describe('matchLevel bands (no cap by prediction accuracy)', () => {
     expect(matchLevel(0.4)).toMatchObject({ label: 'Exact', cls: 'ok' });
   });
 });
+
+describe('match meter bars', () => {
+  it.each([
+    [0.4, 'Exact', 5],
+    [1.2, 'Very close', 5], // Very close fills all bars like Exact (Maia, Dec 12); the label still differs
+    [2.5, 'Close', 3],
+    [5, 'Noticeable difference', 2],
+    [9, 'Different', 1],
+  ])('dE %s (%s) fills %s bars', (de, label, bars) => {
+    const m = matchLevel(de);
+    expect(m.label).toBe(label);
+    expect(m.bars).toBe(bars);
+  });
+});

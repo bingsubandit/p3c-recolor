@@ -32,6 +32,8 @@ export interface MatchLevel {
   label: string;
   /** colour class of the badge */
   cls: 'ok' | 'good' | 'warn' | 'bad';
+  /** filled bars of the five-bar match meter: Exact and Very close both fill all five (Maia, Dec 12) */
+  bars: 1 | 2 | 3 | 4 | 5;
   /** the filaments cannot get near the wanted colour */
   far: boolean;
 }
@@ -42,6 +44,13 @@ const LABEL: Record<MatchLevelId, string> = {
   close: 'Close',
   noticeable: 'Noticeable difference',
   different: 'Different',
+};
+const BARS: Record<MatchLevelId, MatchLevel['bars']> = {
+  exact: 5,
+  veryClose: 5,
+  close: 3,
+  noticeable: 2,
+  different: 1,
 };
 const CLS: Record<MatchLevelId, MatchLevel['cls']> = {
   exact: 'ok',
@@ -64,5 +73,11 @@ export function matchLevel(de: number): MatchLevel {
   else if (x < PRINT_TOLERANCE_DE) id = 'close';
   else if (x <= DIFFERENT_DE) id = 'noticeable';
   else id = 'different';
-  return { id, label: LABEL[id], cls: CLS[id], far: id === 'different' };
+  return {
+    id,
+    label: LABEL[id],
+    cls: CLS[id],
+    bars: BARS[id],
+    far: id === 'different',
+  };
 }
