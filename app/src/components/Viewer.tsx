@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { hexToLin } from '../lib/color';
 import { predictedLin } from '../lib/optimizer';
 import {
@@ -8,6 +7,8 @@ import {
   transmissiveParams,
   type OpticsSource,
 } from '../lib/previewOptics';
+import { lightIntensities } from '../lib/viewerLighting';
+import { createTurntable } from '../lib/viewerControls';
 import { smoothNormals } from '../lib/smoothNormals';
 import type { ColorAssignment, LoadedModel } from '../lib/types';
 
@@ -128,6 +129,7 @@ export function Viewer({
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping; // colour-true: no tone curve
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0xf1f0ec);
     // the refraction buffer is blurred anyway (frosted FDM): half resolution costs little look, saves fill rate
@@ -137,8 +139,10 @@ export function Viewer({
     const threeScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
     camera.up.set(0, 0, 1);
-    threeScene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.68));
-    const dir = new THREE.DirectionalLight(0xffffff, Math.PI * 0.32);
+    // one colour-true rig for all modes (derivation in lib/viewerLighting.ts): ambient + headlight = 1
+    const li = lightIntensities();
+    threeScene.add(new THREE.AmbientLight(0xffffff, li.ambient));
+    const dir = new THREE.DirectionalLight(0xffffff, li.key);
     threeScene.add(dir, dir.target);
 
     const geo = new THREE.BufferGeometry();
@@ -152,7 +156,11 @@ export function Viewer({
     colorAttr.current = ca;
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
-    const opaque = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const opaque = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      // inverted faces (bad winding in OBJ/PLY) are shaded from the viewer's side instead of vanishing
+      side: THREE.DoubleSide,
+    });
     const mesh = new THREE.Mesh(geo, opaque);
     threeScene.add(mesh);
 
@@ -164,7 +172,7 @@ export function Viewer({
       bs,
       zMin: geo.boundingBox!.min.z,
     };
-    const controls = new OrbitControls(camera, renderer.domElement);
+    const controls = createTurntable(camera, renderer.domElement);
     controls.target.copy(bs.center);
     // Fit to view: the bounding sphere (radius r) just fits the narrower of the vertical and horizontal
     // half-angles, distance r / sin(half-angle), plus 15% margin.
@@ -217,12 +225,37 @@ export function Viewer({
         : hit.faceIndex;
       pickRef.current(model.states[tri] || (model.usedExtruders[0] ?? 1));
     };
+    // double-click focuses the orbit target on the surface point under the pointer
+    const onDbl = (e: MouseEvent) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(
+        new THREE.Vector2(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        ),
+        camera,
+      );
+      const hit = ray.intersectObject(mesh, false)[0];
+      if (!hit) return;
+      camera.position.add(hit.point.clone().sub(controls.target));
+      controls.target.copy(hit.point);
+      controls.update();
+    };
+    renderer.domElement.addEventListener('dblclick', onDbl);
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointerup', onUp);
 
     let raf = 0;
     const draw = () => {
       raf = 0;
+      // read-only camera state for tests: up stays the bed normal and the horizon level (right.z = 0)
+      camera.updateMatrixWorld();
+      const right = new THREE.Vector3().setFromMatrixColumn(
+        camera.matrixWorld,
+        0,
+      );
+      el.dataset.camUp = camera.up.toArray().join(',');
+      el.dataset.camRightZ = right.z.toFixed(6);
       dir.position.copy(camera.position);
       dir.target.position.copy(controls.target);
       renderer.render(threeScene, camera);
@@ -247,6 +280,7 @@ export function Viewer({
 
     return () => {
       cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener('dblclick', onDbl);
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointerup', onUp);
       ro.disconnect();
@@ -294,6 +328,8 @@ export function Viewer({
           ),
           attenuationDistance: p.attenuationDistance,
           roughness: p.roughness,
+          // matte like the opaque material: no headlight highlight, so see-through parts keep the same lighting
+          specularIntensity: 0,
           ior: p.ior,
           side: THREE.DoubleSide,
         }),

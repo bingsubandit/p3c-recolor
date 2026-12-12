@@ -1,0 +1,115 @@
+# Design system (proposal, Phase 1, Dec 12 2026)
+
+Status: proposal for Maia's approval. No app code changed. Tokens (`tokens.css`), the HTML mockups and PNGs are in the design scratch folder until approved. Method guidance: Anthropic's `knowledge-work-plugins/design` skills (Apache-2.0; read for process and checklists, nothing copied): design-system (tokens, components, states, docs), design-critique (hierarchy, consistency, first impression), accessibility-review (WCAG 2.1 AA).
+
+Why: the live app defaults to words over visuals, has no icons, hovers or easing, no consistent colours, and no menu bar. Rules below: visual first (words go to tooltips and secondary text), one accent, every action has an icon, everything animates the same way.
+
+## Colour
+
+Warm-neutral greys so model colours are the only saturated thing on screen; one deep-teal accent (same family as today's `#2f5d62`, lighter for AA headroom). Light first; dark is an optional override (`[data-theme="dark"]`).
+
+| Token                           | Light                                         | Use                                                 |
+| ------------------------------- | --------------------------------------------- | --------------------------------------------------- |
+| bg / surface / surface-2        | `#f4f4f2` / `#ffffff` / `#fafaf9`             | app and toolbars / panels / wells                   |
+| viewer                          | `#e9e9e6` (radial to `#dcdcd8`)               | 3D stage, neutral mid-light so white and black read |
+| border / border-strong          | `#e2e2de` / `#8e8e88`                         | dividers / control outlines                         |
+| text / text-2 / text-3          | `#1d1d1c` / `#51514d` / `#6b6b66`             | primary / secondary / smallest allowed              |
+| accent / hover / pressed / soft | `#1f6b73` / `#17565d` / `#104248` / `#e4f0f1` | primary action, selection, focus                    |
+| ok / warn / danger              | `#17703f` / `#8a5200` / `#b0281c`             | always with an icon or shape                        |
+| meter good / mid / bad          | `#1f6b73` / `#b87300` / `#c0392b`             | match meter                                         |
+
+Dark: bg `#161615`, surface `#1e1e1d`, text `#ecece9`, accent `#6fbac3`.
+
+Contrast (WCAG 2.1 AA: 4.5 text, 3 large text and UI graphics, computed from the hexes):
+
+| Pair                                                      | Ratio                   |
+| --------------------------------------------------------- | ----------------------- |
+| text on white / on bg                                     | 16.87 / 15.32           |
+| text-2 on white / on bg                                   | 7.97 / 7.24             |
+| text-3 on white / on bg                                   | 5.36 / 4.86             |
+| accent on white / on bg                                   | 6.16 / 5.59             |
+| white on accent / on accent-hover                         | 6.16 / 8.31             |
+| accent-hover on accent-soft                               | 7.14                    |
+| ok on ok-soft / warn on warn-soft / danger on danger-soft | 5.33 / 5.61 / 5.54      |
+| border-strong on white (control outlines, 1.4.11)         | 3.29                    |
+| meter mid on white / meter bad on white                   | 3.82 / 5.44             |
+| dark: text, text-2, text-3, accent on surface             | 14.10, 8.01, 5.13, 7.54 |
+| dark: on-accent on accent; border-strong on surface       | 7.37; 3.07              |
+
+Filament colours are data, not UI colours. A near-white filament (White) always gets an inset outline (30% ink) wherever it is drawn, so white reads on white. Status and match levels never rely on colour alone (icon, bar count, label).
+
+## Type, spacing, radii, elevation
+
+- Font: Inter if present, else system-ui. Numbers tabular. Scale (px): 11 caption and uppercase section labels (600, +0.06em), 12 secondary, 13 default UI, 15 panel title, 20 dialog and empty heading, 28 hero. Line height 1.25 tight, 1.4 UI, 1.55 body. Weights 400, 500, 600.
+- Spacing: 4 px base, steps 4, 8, 12, 16, 24, 32, 48.
+- Radii: 4 chips and inputs, 6 buttons, 8 cards and menus, 12 dialogs, pill for chips and bars.
+- Elevation: flat panels separated by borders; e1 floating viewer controls; e2 menus, popovers, tooltips; e3 dialogs (plus scrim `rgb(29 29 28 / .42)`).
+
+## Motion
+
+| Use                                          | Duration                                                          | Easing                             |
+| -------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
+| Hover and colour feedback                    | 100 ms                                                            | `cubic-bezier(.2,0,0,1)` (out)     |
+| Press, focus ring, thumb, hover-reveal icons | 160 ms                                                            | out                                |
+| Expand/collapse, panel slide                 | 240 ms                                                            | `cubic-bezier(.4,0,.2,1)` (in-out) |
+| Dialog and menu in                           | 200 ms (out); leaving uses `cubic-bezier(.4,0,1,1)` and is faster |                                    |
+
+Collapse animates `grid-template-rows: 0fr to 1fr` (no JS heights) and rotates the chevron 90 degrees. Under `prefers-reduced-motion: reduce` every duration becomes 1 ms (state changes stay, movement goes).
+
+## Icons
+
+Lucide (`lucide-static` 1.91.0), 24 px grid drawn at 16 px (14 small, 20 large), stroke 1.75, `currentColor`. Licence: ISC (checked in the package LICENSE); a subset derived from Feather is MIT. Both permit use and redistribution if the copyright and permission notices are kept: add the Lucide ISC and Feather MIT text to `Credits` and ship only the icons used (inline SVG).
+
+| Action                                | Icon                                                 | Action             | Icon                  |
+| ------------------------------------- | ---------------------------------------------------- | ------------------ | --------------------- |
+| Open model                            | `folder-open`                                        | Recent             | `history`             |
+| Export 3MF                            | `download`                                           | Export swatch card | `image`               |
+| Undo / Redo                           | `undo-2` / `redo-2`                                  | Reset palette      | `rotate-ccw`          |
+| Painted / Predicted                   | `palette` / `sparkles`                               | Wireframe          | `box`                 |
+| See-through                           | `droplets`                                           | Lighting           | `sun`                 |
+| Layers                                | `layers`                                             | Reset view         | `maximize`            |
+| Hide / show colour                    | `eye` / `eye-off`                                    | Lock / unlock mix  | `lock` / `lock-open`  |
+| Merge colours                         | `combine`                                            | Sort               | `arrow-down-up`       |
+| Palette size                          | `palette`                                            | Filament switches  | `repeat-2`            |
+| Printer / heads                       | `printer`                                            | Calibrate          | `aperture`            |
+| Trust chip                            | `shield-check`                                       | Warning            | `triangle-alert`      |
+| Wanted / How printed / After printing | `target` / `layers-2` / `camera`                     | Pick colour        | `pipette`             |
+| Nudges                                | `sun`, `moon`, `flame`, `snowflake`, `plus`, `minus` | Help / dev page    | `circle-help` / `bug` |
+| Close / confirm                       | `x` / `check`                                        | Upload (empty)     | `upload`              |
+
+## Components and states
+
+All interactive components: default, hover (`hover` fill), active (`pressed` fill, 0.5 px press), focus-visible (2 px accent ring with 2 px surface gap, never removed), disabled (text-3, border, no shadow, `not-allowed`), selected (`accent-soft` fill and accent text or a 3 px accent edge on rows).
+
+- **Mix bar.** Stacked pill, segment widths equal the ratios, filament colours, 1 px dark separators, inset outline. Sizes 8 px (rows), 14 px (option lists), 20 px with in-bar % (inspector). Percentages and filament name in a tooltip on hover (row size); in-bar at 20 px.
+- **Filament chip.** Dot plus name; slot variant adds the slot number and brand; selected, disabled variants.
+- **Wanted to will-print pair.** Two touching swatches (left wanted, right predicted print), outlined, small version 46x30 in rows, large 112x56 in the inspector with an arrow dot. The row never shows two competing "which one is it" swatches: the left is always the model's colour, the right is what prints.
+- **Match meter.** Five rising bars, filled count = level: Exact 5, Very close 4, Close 3, Noticeable 2, Different 1 (names from the row redesign; thresholds are theirs). Colours: 3 to 5 teal, 2 amber, 1 red. Honesty cap: bars above the level the calibration can honestly claim are hatched, caption "as close as we can predict" (see the components sheet). Label text appears in the inspector and tooltip, not in the list.
+- **Icon buttons.** 32 px (26 px inside rows), ghost by default, tooltip after 400 ms with the shortcut.
+- **Collapsible section.** Chevron, icon, title, summary hint at right, 240 ms.
+- **Sliders.** 6 px track, fill in the filament colour (white filament uses the outlined fill), 16 px thumb with border; hover grows 12%; disabled desaturates. Palette size has tick marks per allowed count; Switches shows its two ends as words below.
+- **Dialog.** 1060 px, radius 12, e3, scrim; stepper header (numbered, done = check), body, sticky footer with the one primary action.
+
+Pointer targets: 32 px toolbar, 26 px row actions (above the WCAG 2.2 AA minimum of 24 px; 44 px on touch layouts below).
+
+## App shell
+
+Order top to bottom: menu bar (32), toolbar (48), body, status bar (28).
+
+- **Menu bar.** Brand, then File (Open model…, Open recent, Export 3MF…, Export swatch card…, Close model), Edit (Undo, Redo, Reset palette), View (Show original / predicted print, Wireframe, See-through parts, Lighting presets, Layers, Reset view), Printer (printer and heads, filament set, Sets…), Calibrate (Calibrate for my filaments…, Swatch card, Calibration status), Help (How it works, Credits, Developer page only in debug). File name at right.
+- **Toolbar.** Left: open, undo, redo | Painted / Predicted print segmented control | see-through, wireframe, lighting, layers, reset view. Right: printer chip (P3C, 5 heads), Calibrate, then Export 3MF as the only filled button. Export opens the existing checklist dialog.
+- **Layout.** Left panel 312 px: palette header (count, sort, hide all, merge), Palette size slider, Switches slider, column caption, the rows. Centre: viewer with orientation gizmo, zoom and a vertical layer slider (layers feature). Right inspector 344 px. Status bar: trust chip (calibration state), set summary, layer height and walls, model size, Credits.
+- **Inspector instead of inline expansion: recommended.** For: the list keeps its position and every row keeps one height (inline expansion pushed the clicked row and the others around, the "super confusing" part); the full width of 344 px fits the three sections, a mix bar with sliders and a list of options without ragged buttons; the model stays visible next to the edited colour; same pattern as Figma, Blender and Photoshop, so it is known. Without a selection it shows a print summary (filament use, switches, print check), so it is never empty. Against: two places to look (row and inspector) and 344 px less viewer; it needs a selected row, so a merged multi-selection needs its own inspector state. Mitigation: the selected row is accented on the left edge and shares its pair swatch with the inspector header.
+- **Inspector sections** (row redesign): Wanted (target colour, hex, picker), How it's printed (current mix bar, filament sliders, other options as mix bar plus meter, sorted by match), After printing (pick the printed colour from a photo, six nudges).
+- **Responsive.** Under 1280 px the left panel narrows to 264 and the toolbar loses text labels (icons with tooltips). Under 1024 px the inspector becomes a drawer over the viewer that opens when a colour is selected (resizable 40%), the status bar keeps only the trust chip. Under 720 px (phone, mostly calibration photos) the menu bar collapses to a hamburger, the palette becomes a bottom sheet over the viewer, the inspector a full-height sheet, dialogs go full screen, targets grow to 44 px.
+
+## Empty state, calibration dialog
+
+- Empty: one drop zone (icon, "Drop a model to start", accepted formats as chips, Open model… primary, Try the example cube), the filament set as five chips below, Export disabled.
+- Calibration: stepper (Print card, Photograph, Check outline, Fit), the filament set as chips, the photo with the auto-detected card outline (dashed), numbered corner handles and cell boxes, "Card found automatically", actions as icon-and-label buttons, photo thumbnails, "What the app read" (12 swatches), checks as icon rows, agreement bar, four tip tiles (filters off, soft light, white paper, RAW) replacing the long instruction paragraph; the details stay in tooltips and a Help link.
+
+## Critique pass (design-critique and accessibility-review checklists on the mockups)
+
+Changed: inspector overflowed and cut off "After printing" (option rows made one line: swatch, bar, meter; names in tooltip); the arrow between the large swatch pair was missing; the tooltip sat on the wrong button; the "Card found" badge covered corner 1 (moved to the photo's bottom edge); hex shown twice in Wanted (hint removed); wrapping text in the inspector header and the photo field shortened; segment separators in the mix bar were white (invisible next to White) and are now dark; swatch outline raised to 30% so white reads on white; status bar icons realigned; no column captions meant the pair meaning was undiscoverable (added Colour / Mix / Match captions); empty state had a stray divider.
+
+Still open: keyboard order and menu mnemonics are specified but not built; screen-reader names for the mix bar ("Magenta 65 percent, Yellow 35 percent") and meter ("Noticeable, level 2 of 5") need `aria-label`s; real-font rendering on Windows untested; the meter thresholds belong to the row redesign.
