@@ -39,7 +39,7 @@ Goal (one sentence); files and areas in scope; what is out of scope; how to veri
 Single-person repo: no branch-then-merge process, no pull requests, no merge runners for single branches. Applies to every kind of change (docs, data, sims, code, UI).
 
 - Work in a FRESH CLONE of the remote, never in `/home/user/p3c-recolor` (stale, differently-rooted history).
-- After cloning, run once: `git config core.hooksPath .githooks` (enables the pre-push hook; also `git lfs install --local` and the LFS pull of `docs/testing.md` if tests need fixtures).
+- After cloning, run once: `git config core.hooksPath .githooks` (enables the pre-push hook).
 - Run local checks first: `cd app && npm run check` (about 2 min). It is exactly CI's quick gates (`tsc -b --noEmit`, `sudsy check` 0.0.4 over the repo, the fast vitest tier; no e2e, slow, mc or bench), and CI's `quick` job runs the same script (`tools/check.sh`). Plus `python3 tools/check_3mf.py` for 3MFs. A plain `tsc --noEmit` is not enough (CI's `tsc -b` is stricter).
 - The pre-push hook runs `npm run check` for any push to `main` and blocks it on failure. Never bypass it with `--no-verify`. Pushes to other branches (sim, scratch) skip it.
 - Then `git fetch origin main`, rebase or merge the newest origin/main into your work, and push straight to main with a plain `git push origin HEAD:main`. Never force-push main, never rewrite published history.
