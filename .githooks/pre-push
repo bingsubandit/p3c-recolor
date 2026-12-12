@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Blocks a push to main that would fail CI's quick gates. Setup per clone: git config core.hooksPath .githooks
+# Pushes that touch no main ref (sim and scratch branches, tags) skip the check: they push often and
+# are not deployed; CI still runs on them. Never bypass with --no-verify.
+root=$(git rev-parse --show-toplevel)
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: push to main, running npm run check"
+    [ -d "$root/app/node_modules" ] || (cd "$root/app" && npm ci) || exit 1
+    exec "$root/tools/check.sh"
+  fi
+done
+exit 0

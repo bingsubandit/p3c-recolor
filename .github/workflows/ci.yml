@@ -8,6 +8,27 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # CI's quick gates, literally the local `npm run check` (tools/check.sh, also run by the pre-push hook).
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run check
+
   # Name kept: the main job (typecheck, unit and component tests, build, e2e).
   test:
     runs-on: ubuntu-latest
@@ -27,7 +48,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npx tsc -b --noEmit
+      - run: npm run typecheck
       - name: Unit and component tests with coverage
         run: npm run test:coverage
       - run: npm run build

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# CI's quick gates, in one command (run from anywhere; also the git pre-push hook).
+# CI's `quick` job runs `npm run check`, so this cannot drift from CI.
+# Not included: e2e, slow tier, mc shards, bench, wasm, build (CI only).
+set -euo pipefail
+cd "$(dirname "$0")/../app"
+start=$SECONDS
+step() {
+  echo
+  echo "== $*"
+}
+step "typecheck (tsc -b --noEmit)"
+npm run --silent typecheck
+step "sudsy check (repo root)"
+npx --yes @sudsylint/sudsy@0.0.4 check ..
+step "fast vitest tier (no lightmodel, calibration, slow)"
+npm run --silent test:fast
+echo
+echo "check OK in $((SECONDS - start)) s"
