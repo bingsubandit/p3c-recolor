@@ -8,33 +8,33 @@ Why: the live app defaults to words over visuals, has no icons, hovers or easing
 
 Warm-neutral greys so model colours are the only saturated thing on screen; one deep-teal accent (same family as today's `#2f5d62`, lighter for AA headroom). Light first; dark is an optional override (`[data-theme="dark"]`).
 
-| Token | Light | Use |
-|---|---|---|
-| bg / surface / surface-2 | `#f4f4f2` / `#ffffff` / `#fafaf9` | app and toolbars / panels / wells |
-| viewer | `#e9e9e6` (radial to `#dcdcd8`) | 3D stage, neutral mid-light so white and black read |
-| border / border-strong | `#e2e2de` / `#8e8e88` | dividers / control outlines |
-| text / text-2 / text-3 | `#1d1d1c` / `#51514d` / `#6b6b66` | primary / secondary / smallest allowed |
-| accent / hover / pressed / soft | `#1f6b73` / `#17565d` / `#104248` / `#e4f0f1` | primary action, selection, focus |
-| ok / warn / danger | `#17703f` / `#8a5200` / `#b0281c` | always with an icon or shape |
-| meter good / mid / bad | `#1f6b73` / `#b87300` / `#c0392b` | match meter |
+| Token                           | Light                                         | Use                                                 |
+| ------------------------------- | --------------------------------------------- | --------------------------------------------------- |
+| bg / surface / surface-2        | `#f4f4f2` / `#ffffff` / `#fafaf9`             | app and toolbars / panels / wells                   |
+| viewer                          | `#e9e9e6` (radial to `#dcdcd8`)               | 3D stage, neutral mid-light so white and black read |
+| border / border-strong          | `#e2e2de` / `#8e8e88`                         | dividers / control outlines                         |
+| text / text-2 / text-3          | `#1d1d1c` / `#51514d` / `#6b6b66`             | primary / secondary / smallest allowed              |
+| accent / hover / pressed / soft | `#1f6b73` / `#17565d` / `#104248` / `#e4f0f1` | primary action, selection, focus                    |
+| ok / warn / danger              | `#17703f` / `#8a5200` / `#b0281c`             | always with an icon or shape                        |
+| meter good / mid / bad          | `#1f6b73` / `#b87300` / `#c0392b`             | match meter                                         |
 
 Dark: bg `#161615`, surface `#1e1e1d`, text `#ecece9`, accent `#6fbac3`.
 
 Contrast (WCAG 2.1 AA: 4.5 text, 3 large text and UI graphics, computed from the hexes):
 
-| Pair | Ratio |
-|---|---|
-| text on white / on bg | 16.87 / 15.32 |
-| text-2 on white / on bg | 7.97 / 7.24 |
-| text-3 on white / on bg | 5.36 / 4.86 |
-| accent on white / on bg | 6.16 / 5.59 |
-| white on accent / on accent-hover | 6.16 / 8.31 |
-| accent-hover on accent-soft | 7.14 |
-| ok on ok-soft / warn on warn-soft / danger on danger-soft | 5.33 / 5.61 / 5.54 |
-| border-strong on white (control outlines, 1.4.11) | 3.29 |
-| meter mid on white / meter bad on white | 3.82 / 5.44 |
-| dark: text, text-2, text-3, accent on surface | 14.10, 8.01, 5.13, 7.54 |
-| dark: on-accent on accent; border-strong on surface | 7.37; 3.07 |
+| Pair                                                      | Ratio                   |
+| --------------------------------------------------------- | ----------------------- |
+| text on white / on bg                                     | 16.87 / 15.32           |
+| text-2 on white / on bg                                   | 7.97 / 7.24             |
+| text-3 on white / on bg                                   | 5.36 / 4.86             |
+| accent on white / on bg                                   | 6.16 / 5.59             |
+| white on accent / on accent-hover                         | 6.16 / 8.31             |
+| accent-hover on accent-soft                               | 7.14                    |
+| ok on ok-soft / warn on warn-soft / danger on danger-soft | 5.33 / 5.61 / 5.54      |
+| border-strong on white (control outlines, 1.4.11)         | 3.29                    |
+| meter mid on white / meter bad on white                   | 3.82 / 5.44             |
+| dark: text, text-2, text-3, accent on surface             | 14.10, 8.01, 5.13, 7.54 |
+| dark: on-accent on accent; border-strong on surface       | 7.37; 3.07              |
 
 Filament colours are data, not UI colours. A near-white filament (White) always gets an inset outline (30% ink) wherever it is drawn, so white reads on white. Status and match levels never rely on colour alone (icon, bar count, label).
 
@@ -47,12 +47,12 @@ Filament colours are data, not UI colours. A near-white filament (White) always 
 
 ## Motion
 
-| Use | Duration | Easing |
-|---|---|---|
-| Hover and colour feedback | 100 ms | `cubic-bezier(.2,0,0,1)` (out) |
-| Press, focus ring, thumb, hover-reveal icons | 160 ms | out |
-| Expand/collapse, panel slide | 240 ms | `cubic-bezier(.4,0,.2,1)` (in-out) |
-| Dialog and menu in | 200 ms (out); leaving uses `cubic-bezier(.4,0,1,1)` and is faster | |
+| Use                                          | Duration                                                          | Easing                             |
+| -------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
+| Hover and colour feedback                    | 100 ms                                                            | `cubic-bezier(.2,0,0,1)` (out)     |
+| Press, focus ring, thumb, hover-reveal icons | 160 ms                                                            | out                                |
+| Expand/collapse, panel slide                 | 240 ms                                                            | `cubic-bezier(.4,0,.2,1)` (in-out) |
+| Dialog and menu in                           | 200 ms (out); leaving uses `cubic-bezier(.4,0,1,1)` and is faster |                                    |
 
 Collapse animates `grid-template-rows: 0fr to 1fr` (no JS heights) and rotates the chevron 90 degrees. Under `prefers-reduced-motion: reduce` every duration becomes 1 ms (state changes stay, movement goes).
 
@@ -60,22 +60,22 @@ Collapse animates `grid-template-rows: 0fr to 1fr` (no JS heights) and rotates t
 
 Lucide (`lucide-static` 1.91.0), 24 px grid drawn at 16 px (14 small, 20 large), stroke 1.75, `currentColor`. Licence: ISC (checked in the package LICENSE); a subset derived from Feather is MIT. Both permit use and redistribution if the copyright and permission notices are kept: add the Lucide ISC and Feather MIT text to `Credits` and ship only the icons used (inline SVG).
 
-| Action | Icon | Action | Icon |
-|---|---|---|---|
-| Open model | `folder-open` | Recent | `history` |
-| Export 3MF | `download` | Export swatch card | `image` |
-| Undo / Redo | `undo-2` / `redo-2` | Reset palette | `rotate-ccw` |
-| Painted / Predicted | `palette` / `sparkles` | Wireframe | `box` |
-| See-through | `droplets` | Lighting | `sun` |
-| Layers | `layers` | Reset view | `maximize` |
-| Hide / show colour | `eye` / `eye-off` | Lock / unlock mix | `lock` / `lock-open` |
-| Merge colours | `combine` | Sort | `arrow-down-up` |
-| Palette size | `palette` | Filament switches | `repeat-2` |
-| Printer / heads | `printer` | Calibrate | `aperture` |
-| Trust chip | `shield-check` | Warning | `triangle-alert` |
-| Wanted / How printed / After printing | `target` / `layers-2` / `camera` | Pick colour | `pipette` |
-| Nudges | `sun`, `moon`, `flame`, `snowflake`, `plus`, `minus` | Help / dev page | `circle-help` / `bug` |
-| Close / confirm | `x` / `check` | Upload (empty) | `upload` |
+| Action                                | Icon                                                 | Action             | Icon                  |
+| ------------------------------------- | ---------------------------------------------------- | ------------------ | --------------------- |
+| Open model                            | `folder-open`                                        | Recent             | `history`             |
+| Export 3MF                            | `download`                                           | Export swatch card | `image`               |
+| Undo / Redo                           | `undo-2` / `redo-2`                                  | Reset palette      | `rotate-ccw`          |
+| Painted / Predicted                   | `palette` / `sparkles`                               | Wireframe          | `box`                 |
+| See-through                           | `droplets`                                           | Lighting           | `sun`                 |
+| Layers                                | `layers`                                             | Reset view         | `maximize`            |
+| Hide / show colour                    | `eye` / `eye-off`                                    | Lock / unlock mix  | `lock` / `lock-open`  |
+| Merge colours                         | `combine`                                            | Sort               | `arrow-down-up`       |
+| Palette size                          | `palette`                                            | Filament switches  | `repeat-2`            |
+| Printer / heads                       | `printer`                                            | Calibrate          | `aperture`            |
+| Trust chip                            | `shield-check`                                       | Warning            | `triangle-alert`      |
+| Wanted / How printed / After printing | `target` / `layers-2` / `camera`                     | Pick colour        | `pipette`             |
+| Nudges                                | `sun`, `moon`, `flame`, `snowflake`, `plus`, `minus` | Help / dev page    | `circle-help` / `bug` |
+| Close / confirm                       | `x` / `check`                                        | Upload (empty)     | `upload`              |
 
 ## Components and states
 
