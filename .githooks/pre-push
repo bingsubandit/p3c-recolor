@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Blocks a push to main that would fail CI's quick gates. Setup per clone: git config core.hooksPath .githooks
-# Pushes that touch no main ref (sim and scratch branches, tags) skip the check: they push often and
-# are not deployed; CI still runs on them. Never bypass with --no-verify.
+# core.hooksPath replaces .git/hooks, so this file also does git-lfs's work (uploads LFS objects).
+# Setup per clone: git config core.hooksPath .githooks   (git lfs install --local is then not needed)
+# 1. LFS upload on every push. 2. Quick gates (npm run check) only for pushes to main: sim and
+# scratch branches push often and are not deployed. Never bypass with --no-verify.
+input=$(cat)
+if command -v git-lfs >/dev/null 2>&1; then
+  printf '%s\n' "$input" | git lfs pre-push "$@" || exit $?
+fi
 root=$(git rev-parse --show-toplevel)
-while read -r _ _ remote_ref _; do
-  if [ "$remote_ref" = "refs/heads/main" ]; then
-    echo "pre-push: push to main, running npm run check"
-    [ -d "$root/app/node_modules" ] || (cd "$root/app" && npm ci) || exit 1
-    exec "$root/tools/check.sh"
-  fi
-done
+if printf '%s\n' "$input" | awk '$3 == "refs/heads/main" { f = 1 } END { exit !f }'; then
+  echo "pre-push: push to main, running npm run check"
+  [ -d "$root/app/node_modules" ] || (cd "$root/app" && npm ci) || exit 1
+  "$root/tools/check.sh" || exit 1
+fi
 exit 0
