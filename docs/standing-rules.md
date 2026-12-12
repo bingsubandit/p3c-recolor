@@ -26,7 +26,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 - Long simulations and fits run on GitHub Actions, not on Maia's laptop (Dec 9: a local run took over 6 h with sleeps and 2-h command limits).
 - Do not propose new model parameters or model changes without registered evidence (Maia, Dec 9: "this is exactly how the black patch got added").
 - Decision (Maia, Dec 10): the recipe optimiser uses a filament in a mix either not at all or with a sub-layer of at least 0.024 mm, the same rule for every filament (no black-specific rule), expressed as a height so it adapts to the layer height (12% at 0.2 mm, 20% at 0.12 mm). Reason: 0.024 mm is the lowest film thickness at which the print V deposit uncertainty (G1 deposit 0.0036 mm, 95% upper 0.0131) changes the predicted colour by at most 2 dE00, the photo resolution (repeat photos agree to 1.3 to 1.9 dE00); the limiting case is M+K on flat tops, and a 10% limit-of-quantitation cross-check gives about 0.020 mm. Code: `MIN_SUBLAYER_MM` in `app/src/lib/optimizer.ts`, enforced in the feasible set (with sub-layer off, on the p/q snapped ratios).
-- Keep tests small: a full plate of about 2 h is too long.
+- Keep tests small: a full plate of about 2 h is too long. Internal test prints (ours, made once to measure printer or model constants) may take longer when that buys a better measurement: an up-front cost is fine (Maia, Dec 12). Print time and filament matter most for the user calibration plates, which every user prints.
 
 ## Printer and filament setup
 
