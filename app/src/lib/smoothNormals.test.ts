@@ -133,3 +133,28 @@ describe('smoothNormals', () => {
     expect(normals.every(Number.isFinite)).toBe(true);
   });
 });
+
+describe('normals for meshes that arrive without normals', () => {
+  it('computes unit normals from the winding, flat faces keep their own normal', () => {
+    // two coplanar triangles in z = 0 (counter-clockwise seen from +z) and one inverted copy
+    const up = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0,
+    ]);
+    const { normals } = smoothNormals(up);
+    for (let c = 0; c < 6; c++) {
+      expect(
+        Math.hypot(normals[c * 3], normals[c * 3 + 1], normals[c * 3 + 2]),
+      ).toBeCloseTo(1, 6);
+      expect(normals[c * 3 + 2]).toBeCloseTo(1, 6);
+    }
+    const down = smoothNormals(new Float32Array([0, 0, 0, 0, 1, 0, 1, 0, 0]));
+    expect(down.normals[2]).toBeCloseTo(-1, 6);
+  });
+
+  it('a degenerate triangle gives a finite normal, never NaN', () => {
+    const { normals } = smoothNormals(
+      new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0]),
+    );
+    expect([...normals].every(Number.isFinite)).toBe(true);
+  });
+});

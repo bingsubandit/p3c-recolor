@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** A flat plane of one vertex colour in OBJ (`v x y z r g b`), facing the default camera (view direction). */
+function planeObj(rgb: [number, number, number]) {
+  // default camera direction in the bed's Z-up frame (Viewer.tsx viewDir); OBJ is Y-up: placed (x, y, z) = (X, -Z, Y)
+  const n = [1, -1.6, 1.1];
+  const len = Math.hypot(...n);
+  const nz = n.map((v) => v / len);
+  const fileN = [nz[0], nz[2], -nz[1]]; // file coordinates (Y-up) of the placed normal
+  const cross = (u: number[], v: number[]) => [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  const u = cross(fileN, [0, 1, 0]);
+  const ul = Math.hypot(...u);
+  const U = u.map((v) => (v / ul) * 100);
+  const V = cross(
+    fileN,
+    U.map((v) => v / 100),
+  ).map((v) => v * 100);
+  const c = rgb.map((x) => x / 255).join(' ');
+  const P = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([s, t]) => [0, 1, 2].map((k) => s * U[k] + t * V[k]));
+  return Buffer.from(
+    P.map((p) => `v ${p.join(' ')} ${c}`).join('\n') + '\nf 1 2 3\nf 1 3 4\n',
+  );
+}
+
+/** sRGB value of the canvas pixel at the centre, read from a real screenshot (the pixels the user sees). */
+async function centre(page: Page): Promise<number[]> {
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  const png = await page.screenshot({
+    clip: {
+      x: box.x + box.width / 2 - 2,
+      y: box.y + box.height / 2 - 2,
+      width: 4,
+      height: 4,
+    },
+  });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + b64;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(img.width >> 1, img.height >> 1, 1, 1).data;
+    return [d[0], d[1], d[2]];
+  }, png.toString('base64'));
+}
+
+const COLOUR: [number, number, number] = [200, 100, 50];
+const TOL = 2; // of 255: 8-bit rounding of the sRGB encode plus the screenshot's colour handling
+
+test('lighting is colour-true in every mode: a face toward the camera shows its colour, modes agree', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[type="file"]:not([accept*="json"])')
+    .setInputFiles({
+      name: 'plane.obj',
+      mimeType: 'text/plain',
+      buffer: planeObj(COLOUR),
+    });
+  await expect(page.locator('.palette .row')).toHaveCount(1, {
+    timeout: 60_000,
+  });
+  await expect(page.locator('canvas').first()).toBeVisible();
+  await page.waitForTimeout(500);
+
+  await page.getByText(/^Painted \(/).click();
+  await page.waitForTimeout(500);
+  const painted = await centre(page);
+  test
+    .info()
+    .annotations.push({ type: 'painted', description: painted.join(',') });
+  painted.forEach((v, i) =>
+    expect(Math.abs(v - COLOUR[i])).toBeLessThanOrEqual(TOL),
+  );
+
+  await page.getByText('Predicted print').click();
+  const tp = page.locator('.tpick input');
+  await tp.setChecked(false);
+  await page.waitForTimeout(500);
+  const pred = await centre(page);
+  await tp.setChecked(true);
+  await page.waitForTimeout(800);
+  const predT = await centre(page);
+  test
+    .info()
+    .annotations.push({
+      type: 'centre',
+      description: JSON.stringify({ painted, pred, predT }),
+    });
+  // preview with and without the transparency switch renders the same lit colour
+  pred.forEach((v, i) =>
+    expect(Math.abs(v - predT[i])).toBeLessThanOrEqual(TOL),
+  );
+  // the preview is not black or the original: it is a lit, saturated print colour (guards a dead light)
+  expect(Math.max(...pred)).toBeGreaterThan(60);
+});
+
+test('camera is a turntable: after orbiting in circles the horizon stays level and up stays the bed normal', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[type="file"]:not([accept*="json"])')
+    .setInputFiles({
+      name: 'plane.obj',
+      mimeType: 'text/plain',
+      buffer: planeObj(COLOUR),
+    });
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  const host = page.locator('.viewer');
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let k = 0; k <= 60; k++) {
+    const a = (k / 60) * Math.PI * 4;
+    await page.mouse.move(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(await host.getAttribute('data-cam-up')).toBe('0,0,1');
+  expect(
+    Math.abs(Number(await host.getAttribute('data-cam-right-z'))),
+  ).toBeLessThan(1e-4);
+});
