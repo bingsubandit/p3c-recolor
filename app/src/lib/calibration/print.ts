@@ -28,6 +28,7 @@ import {
 } from '../strip';
 import { planSlots } from '../threemf/export';
 import { getActiveFilamentSet, getActivePrinter } from '../printers';
+import { opaqueDarkSlot } from '../filaments';
 import { recipeSameMaterial } from '../materials';
 import { MAX_MIXED_SLOTS } from '../printers/slots';
 import { PHOTO_PROTOCOL } from './photoText';
@@ -188,11 +189,17 @@ const mix = (a: number, ra: number, b: number): Recipe =>
 /** True when the active roles are those of the CMYKW interior list (3 colored, one black, one white). */
 const isCmykwShape = (av: number[]): boolean => {
   const r = getRoles();
+  const set = getActiveFilamentSet();
+  // direct property check on the active set (opaque dark = darkest, L* < 25, opaque by the opacity key)
+  const dark = set
+    ? opaqueDarkSlot(set)
+    : r.dark.length === 1
+      ? r.dark[0]
+      : undefined;
   return (
     av.length === 5 &&
     [1, 2, 3, 4, 5].every((s) => av.includes(s)) &&
-    r.dark.length === 1 &&
-    r.dark[0] === K &&
+    dark === K &&
     r.white === W
   );
 };

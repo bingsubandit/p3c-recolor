@@ -56,8 +56,6 @@ export interface SetFilament {
    * palette transparency): the optics still come from hex + TD or the calibration.
    */
   transparency?: FilamentTransparency;
-  /** force the "dark / opaque" role on or off; undefined = the darkest filament when L* < 25 */
-  opaqueDark?: boolean;
   /** optional fitted optics (per channel r,g,b); overrides the hex/TD default for this filament */
   optics?: { mut: RGB; alb: RGB };
 }
@@ -96,13 +94,34 @@ export interface FilamentRole {
   chroma: number;
   isLightest: boolean;
   isDarkest: boolean;
-  /** dark/opaque role (black-in-colored-mixes rule, v2 patch variant): dark AND opaque (lightmodel/v2/opacity.ts) */
+  /** the opaque dark filament (opaqueDarkIndex): calibration references and the v2 patch variant only */
   dark: boolean;
   /** white role (lightest, high L*, low chroma) */
   white: boolean;
 }
 
-/** Roles computed from the colors (and the explicit opaqueDark flags). */
+/**
+ * Index of the opaque dark filament (the darkest one, L* < 25, and opaque by the opacity key of
+ * lightmodel/v2/opacity.ts), or -1 when the set has none. A direct property check, not a user-set role.
+ */
+export function opaqueDarkIndex(fs: readonly SetFilament[]): number {
+  if (fs.length < 2) return -1;
+  const Ls = fs.map((f) => labOf(f.hex)[0]);
+  const i = Ls.indexOf(Math.min(...Ls));
+  return Ls[i] < DARK_L_MAX && filamentOpaque(fs[i]) ? i : -1;
+}
+
+/** True when the set has an opaque dark filament (a usable dark reference). */
+export const hasOpaqueDark = (fs: readonly SetFilament[]): boolean =>
+  opaqueDarkIndex(fs) >= 0;
+
+/** 1-based slot of the set's opaque dark filament, or undefined. */
+export function opaqueDarkSlot(set: FilamentSet): number | undefined {
+  const i = opaqueDarkIndex(set.filaments);
+  return i >= 0 ? set.filaments[i].slot : undefined;
+}
+
+/** Colour roles computed from the filament colours. */
 export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
   const labs = fs.map((f) => labOf(f.hex));
   const Ls = labs.map((l) => l[0]);
@@ -116,7 +135,8 @@ export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
     if (f.transparency || (whiteIdx >= 0 && Ls[i] <= Ls[whiteIdx])) return;
     whiteIdx = i;
   });
-  return fs.map((f, i) => {
+  const darkIdx = opaqueDarkIndex(fs);
+  return fs.map((_, i) => {
     const chroma = Math.hypot(labs[i][1], labs[i][2]);
     const isLightest = fs.length > 1 && i === lightest;
     const isDarkest = fs.length > 1 && i === darkest;
@@ -125,9 +145,7 @@ export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
       chroma,
       isLightest,
       isDarkest,
-      // opacity key (plan 2.7): a translucent black is not "dark" for the black-in-colours rule; the UI override stays
-      dark:
-        f.opaqueDark ?? (isDarkest && Ls[i] < DARK_L_MAX && filamentOpaque(f)),
+      dark: i === darkIdx,
       white: i === whiteIdx && Ls[i] >= WHITE_L_MIN && chroma <= WHITE_C_MAX,
     };
   });

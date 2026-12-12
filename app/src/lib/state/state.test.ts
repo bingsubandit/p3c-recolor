@@ -45,7 +45,7 @@ const project = () => ({
     separated: [],
     cap: 4,
   },
-  params: { maxBlack: 0.1, simplicityPenalty: 2, blackInColors: true },
+  params: { simplicityPenalty: 2 },
   tex: { sizeMm: 80, paletteSize: 6 },
   hidden: [2],
   active: 1,
@@ -62,6 +62,12 @@ describe('session v2 -> v3 (filament material)', () => {
     prefs: { panelWidth: 450, mode: 'painted', transparency: true },
     project: project(),
   };
+  it('loads an old session that still has the removed black-rule params, ignoring them', () => {
+    const p = project() as unknown as Record<string, unknown>;
+    p.params = { maxBlack: 0.1, simplicityPenalty: 2, blackInColors: true };
+    const got = parseSession({ v: 1, prefs: {}, project: p }).project!;
+    expect(got.params).toEqual({ simplicityPenalty: 2 });
+  });
   it('upgrades a stored v2 session unchanged; the version moves to 3', () => {
     const s = parseSession(JSON.parse(JSON.stringify(v2)));
     expect(s.v).toBe(3);
@@ -239,12 +245,12 @@ describe('corrupt or odd data starts clean and never throws', () => {
       x: { slots: [1], ratios: [1] },
     };
     (p.palette as Record<string, unknown>).locked = [1, 'a', 2.5];
-    p.params = { maxBlack: 'lots' };
+    p.params = { simplicityPenalty: 'lots' };
     p.hidden = 'nope';
     const got = parseSession({ v: 1, prefs: {}, project: p }).project!;
     expect(Object.keys(got.palette.recipes)).toEqual(['1']);
     expect(got.palette.locked).toEqual([1]);
-    expect(got.params.maxBlack).toBe(0.05);
+    expect(got.params.simplicityPenalty).toBe(1);
     expect(got.hidden).toEqual([]);
   });
 });

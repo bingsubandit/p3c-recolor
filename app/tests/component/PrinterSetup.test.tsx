@@ -94,12 +94,9 @@ describe('PrinterSetup', () => {
       }),
     );
     expect(setRoles(Sets.activeSet()).white).toBe(4);
-    // toggle dark on the first filament (?debug only)
+    // there is no dark/opaque override any more, not even under ?debug
     await user.click(screen.getByRole('button', { name: /^Slot 1:/ }));
-    await user.click(screen.getByLabelText('Dark or opaque filament 1'));
-    await waitFor(() =>
-      expect(Sets.activeSet().filaments[0].opaqueDark).toBe(true),
-    );
+    expect(screen.queryByLabelText('Dark or opaque filament 1')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     // remove it again
     await user.click(screen.getByRole('button', { name: 'Fewer filaments' }));

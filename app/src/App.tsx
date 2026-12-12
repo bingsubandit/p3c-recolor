@@ -85,6 +85,7 @@ import {
   assignmentFor,
   getTableEpoch,
   hasRecipe,
+  mixesBlackWithColour,
   setPrintProcess,
   subscribeTable,
   type OptimizerParams,
@@ -674,8 +675,7 @@ export default function App() {
     [
       pal,
       areas,
-      params.blackInColors,
-      params.maxBlack,
+      params.simplicityPenalty,
       model,
       corrVersion,
       tableEpoch,
@@ -814,7 +814,13 @@ export default function App() {
         </span>
         {usingStub && <span className="stubnote">stub 3mf I/O</span>}
         <span className="spacer" />
-        <TrustChip trust={trust} notes={notes} />
+        <TrustChip
+          trust={trust}
+          notes={notes}
+          blackMix={Object.values(pal.recipes).some(
+            (r) => hasRecipe(r) && mixesBlackWithColour(r),
+          )}
+        />
         {model && (
           <div className="exportbar">
             <button
@@ -1102,41 +1108,6 @@ export default function App() {
               )}
               <Section title="Optimizer">
                 <div className="controls">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={params.blackInColors}
-                      onChange={(e) =>
-                        setParams({
-                          ...params,
-                          blackInColors: e.target.checked,
-                        })
-                      }
-                    />
-                    Allow black in colored mixes{' '}
-                    <span className="hint">
-                      (less accurate; black is always used for grays)
-                    </span>
-                  </label>
-                  {debug && params.blackInColors && (
-                    <label>
-                      Max black in colors:{' '}
-                      <b>{Math.round(params.maxBlack * 100)}%</b>
-                      <input
-                        type="range"
-                        min={0}
-                        max={20}
-                        step={1}
-                        value={Math.round(params.maxBlack * 100)}
-                        onChange={(e) =>
-                          setParams({
-                            ...params,
-                            maxBlack: +e.target.value / 100,
-                          })
-                        }
-                      />
-                    </label>
-                  )}
                   <label>
                     <span className="two">
                       <span>Fewer filament switches</span>

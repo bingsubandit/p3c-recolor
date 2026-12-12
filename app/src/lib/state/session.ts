@@ -166,14 +166,9 @@ export function cleanPalette(x: unknown): PaletteState | null {
 function cleanParams(x: unknown): OptimizerParams {
   const o = isObj(x) ? x : {};
   return {
-    maxBlack: isNum(o.maxBlack) ? o.maxBlack : DEFAULT_PARAMS.maxBlack,
     simplicityPenalty: isNum(o.simplicityPenalty)
       ? o.simplicityPenalty
       : DEFAULT_PARAMS.simplicityPenalty,
-    blackInColors:
-      typeof o.blackInColors === 'boolean'
-        ? o.blackInColors
-        : DEFAULT_PARAMS.blackInColors,
   };
 }
 
