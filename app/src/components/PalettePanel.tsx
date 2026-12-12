@@ -1,18 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { hexToLin, linToHex } from '../lib/color';
 import * as C from '../lib/corrections';
+import { matchLevel } from '../lib/matchLevel';
 import {
-  optimizeColor,
-  predictedLin,
   recipeKey,
-  recipeText,
+  recipeNamesText,
   type OptimizerParams,
 } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
-import { moveRecipe, minMixShare } from '../lib/customMix';
-import { MAX_COMPONENTS } from '../lib/filaments';
-import { materialOf } from '../lib/materials';
 import type { Recipe } from '../lib/types';
+import { LevelBadge, RowEditor } from './RowEditor';
 
 export interface Row {
   /** Group id (smallest member extruder). */
@@ -21,6 +17,8 @@ export interface Row {
   /** Share of surface area, 0..1. */
   area: number;
   target: string;
+  /** the colour of the layer in the model (the target before any edit); absent = unknown */
+  modelTarget?: string;
   recipe: Recipe;
   previewHex: string;
   de: number;
@@ -64,41 +62,6 @@ export function orderRows(rows: Row[], order: LayerOrder): Row[] {
   return out;
 }
 
-/** Match as a percentage: 100 at dE 0, 0 at dE 20 or more. */
-export function matchPercent(de: number): number {
-  return Math.min(100, Math.max(0, Math.round(100 - 5 * de)));
-}
-
-/** Colour class and out-of-reach flag of a row's match. */
-export function matchWord(de: number): {
-  word: 'close' | 'fair' | 'far';
-  cls: 'ok' | 'good' | 'warn' | 'bad';
-  unreachable: boolean;
-} {
-  if (de <= 2) return { word: 'close', cls: 'ok', unreachable: false };
-  if (de <= 4) return { word: 'close', cls: 'good', unreachable: false };
-  if (de <= 6) return { word: 'fair', cls: 'warn', unreachable: false };
-  return { word: 'far', cls: 'bad', unreachable: true };
-}
-
-function Badge({ de }: { de: number }) {
-  const m = matchWord(de);
-  return (
-    <span
-      className={`badge ${m.cls}`}
-      title={`How close the printed colour should look to the target. 100% is identical; ΔE is the underlying colour distance.${m.unreachable ? ' The set cannot reach this color; the closest mix is shown.' : ''}`}
-    >
-      {matchPercent(de)}% match · <small>ΔE {de.toFixed(1)}</small>
-      {m.unreachable && (
-        <b className="unreach" aria-label="out of reach">
-          {' '}
-          !
-        </b>
-      )}
-    </span>
-  );
-}
-
 interface Props {
   rows: Row[];
   params: OptimizerParams;
@@ -128,8 +91,10 @@ interface Props {
   mixFilaments?: MixFilament[];
   /** the user set the mix of a layer by hand */
   onCustomMix?: (id: number, recipe: Recipe) => void;
-  /** "Reset to optimiser": unlock the layer and solve it again */
+  /** "Back to automatic": unlock the layer and solve it again */
   onResetMix?: (id: number) => void;
+  /** "Back to model colour": the layer takes its model colour again and is unpinned */
+  onResetTarget?: (id: number) => void;
 }
 
 export interface MixFilament {
@@ -195,6 +160,7 @@ export function PalettePanel({
   mixFilaments,
   onCustomMix,
   onResetMix,
+  onResetTarget,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const [order, setOrder] = useState<LayerOrder>('model');
@@ -223,7 +189,7 @@ export function PalettePanel({
     };
     return [...rows].sort((a, b) => at(a) - at(b));
   }, [rows, order, editing]);
-  const far = rows.filter((r) => matchWord(r.de).unreachable).length;
+  const far = rows.filter((r) => matchLevel(r.de).far).length;
   return (
     <div className="palette">
       <div className="layerbar">
@@ -302,36 +268,47 @@ export function PalettePanel({
                   onClick={(e) => e.stopPropagation()}
                   onChange={() => onSelect(r.id)}
                 />
-                <div className="sw-pair">
-                  <label
-                    className="sw big"
-                    style={{ background: r.target }}
-                    title="Target color (click to edit)"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <TargetPicker
-                      target={r.target}
-                      onPick={(hex) => onTarget(r.id, hex)}
-                      onOpen={(o) => setEditing(o ? r.id : null)}
+                <div
+                  className="sw-pair"
+                  role="group"
+                  aria-label="Wanted colour and what will print"
+                >
+                  <div className="swcol">
+                    <span
+                      className="sw big bordered"
+                      style={{ background: r.target }}
+                      role="img"
+                      aria-label={`Wanted colour ${r.target.toUpperCase()}`}
                     />
-                  </label>
-                  <span
-                    className="sw big"
-                    style={{ background: r.previewHex }}
-                    title={
-                      corrected ? 'Observed print color' : 'Predicted print'
-                    }
-                  />
+                    <small>Wanted</small>
+                  </div>
+                  <span className="arrow" aria-hidden="true">
+                    →
+                  </span>
+                  <div className="swcol">
+                    <span
+                      className="sw big bordered"
+                      style={{ background: r.previewHex }}
+                      role="img"
+                      aria-label={`Will print ${r.previewHex.toUpperCase()}`}
+                      title={
+                        corrected
+                          ? 'Predicted print, with the correction you recorded after printing'
+                          : 'Predicted print'
+                      }
+                    />
+                    <small>Will print</small>
+                  </div>
                 </div>
                 <div className="rowtext">
                   <div className="recipe">
                     <span className="ext">
                       {r.members.map((m) => '#' + m).join(' ')}
                     </span>{' '}
-                    {recipeText(r.recipe)}
+                    {recipeNamesText(r.recipe)}
                   </div>
                   <div className="badges">
-                    {!r.seeThrough && <Badge de={r.de} />}
+                    {!r.seeThrough && <LevelBadge de={r.de} />}
                     <span className="share" title="Share of surface area">
                       {fmtPct(r.area)}
                     </span>
@@ -368,9 +345,9 @@ export function PalettePanel({
                     {corrected && (
                       <span
                         className="badge corr"
-                        title="Uses a color you entered after printing"
+                        title="The predicted print of this mix uses a colour recorded after printing (or from a swatch photo). It applies to every project that uses this mix. Undo it under 'After printing' in the expanded row."
                       >
-                        corrected
+                        print correction applied
                       </span>
                     )}
                   </div>
@@ -424,18 +401,17 @@ export function PalettePanel({
                     <SeeThrough row={r} onChange={onTransparency} />
                   )}
                   {r.seeThrough?.slot === undefined && (
-                    <>
-                      {onCustomMix && mixFilaments && (
-                        <MixEditor
-                          row={r}
-                          filaments={mixFilaments}
-                          onChange={onCustomMix}
-                          onReset={onResetMix}
-                        />
-                      )}
-                      <Adjust recipe={r.recipe} />
-                      <Alternatives row={r} params={params} onPick={onPick} />
-                    </>
+                    <RowEditor
+                      row={r}
+                      params={params}
+                      mixFilaments={mixFilaments}
+                      onPick={onPick}
+                      onTarget={onTarget}
+                      onEditing={(o) => setEditing(o ? r.id : null)}
+                      onResetTarget={onResetTarget}
+                      onCustomMix={onCustomMix}
+                      onResetMix={onResetMix}
+                    />
                   )}
                 </>
               )}
@@ -475,252 +451,6 @@ const fmtPct = (a: number) =>
     : a >= 0.001
       ? (a * 100).toFixed(1)
       : '<0.1') + '%';
-
-/**
- * The target colour input. A picker fires `input` while the user drags and `change` when it closes. The pick
- * is held here as a draft while the picker is open, so a re-render never writes a derived value (a merged
- * row's mean, an upper-case copy) back into the open native picker; it is also sent on every `input`, so the
- * preview follows the drag. The draft is dropped on `change` or blur and the row's own target shows again.
- */
-function TargetPicker({
-  target,
-  onPick,
-  onOpen,
-}: {
-  target: string;
-  onPick: (hex: string) => void;
-  onOpen: (open: boolean) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const end = () => {
-    setDraft(null);
-    onOpen(false);
-  };
-  const endRef = useRef(end);
-  endRef.current = end;
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const onChange = () => endRef.current();
-    el.addEventListener('change', onChange);
-    return () => el.removeEventListener('change', onChange);
-  }, []);
-  return (
-    <input
-      ref={ref}
-      type="color"
-      value={draft ?? target.toLowerCase()}
-      onChange={(e) => {
-        const hex = e.target.value.toLowerCase();
-        if (e.nativeEvent.type !== 'change') {
-          setDraft(hex);
-          onOpen(true);
-        }
-        onPick(hex.toUpperCase());
-      }}
-      onBlur={end}
-    />
-  );
-}
-
-/**
- * Custom mix: one slider per filament of the row's material. The sliders always sum to 100%; moving one
- * rescales the non-zero others in proportion. A mix snaps to a printable one of the active table (customMix.ts),
- * so the swatch and the match shown are the table's prediction, with no wait while dragging.
- */
-function MixEditor({
-  row,
-  filaments,
-  onChange,
-  onReset,
-}: {
-  row: Row;
-  filaments: MixFilament[];
-  onChange: (id: number, recipe: Recipe) => void;
-  onReset?: (id: number) => void;
-}) {
-  const mat = materialOf(
-    filaments.find((f) => f.slot === row.recipe.slots[0]) ?? {},
-  );
-  const list = filaments.filter((f) => materialOf(f) === mat);
-  const slots = list.map((f) => f.slot);
-  const share = (slot: number) => {
-    const k = row.recipe.slots.indexOf(slot);
-    return k < 0 ? 0 : Math.round(row.recipe.ratios[k] * 100);
-  };
-  const used = row.recipe.slots.length;
-  const full = used >= MAX_COMPONENTS;
-  return (
-    <div className="custommix">
-      <div className="adjhead">
-        <span className="lab">Mix</span>
-        <span
-          className="sw"
-          style={{ background: row.previewHex }}
-          title="Predicted print of this mix"
-          aria-label="Predicted print of this mix"
-        />
-        <span className="note" aria-label="Match of this mix">
-          ΔE {row.de.toFixed(1)}
-        </span>
-        {row.custom && onReset && (
-          <button
-            type="button"
-            className="ghost small"
-            onClick={() => onReset(row.id)}
-          >
-            Reset to optimiser
-          </button>
-        )}
-      </div>
-      {list.map((f) => {
-        const v = share(f.slot);
-        return (
-          <label key={f.slot} className="mixrow">
-            <span
-              className="sw"
-              style={{ background: f.hex }}
-              aria-hidden="true"
-            />
-            <span className="mixname">{f.name}</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              aria-label={`Mix ${f.name}`}
-              value={v}
-              disabled={full && v === 0}
-              title={
-                full && v === 0
-                  ? 'At most 3 filaments per mix: set another one to 0% first'
-                  : undefined
-              }
-              onChange={(e) => {
-                const next = moveRecipe(
-                  row.recipe,
-                  slots,
-                  f.slot,
-                  +e.target.value,
-                );
-                if (next) onChange(row.id, next);
-              }}
-            />
-            <output className="mixval">{v}%</output>
-          </label>
-        );
-      })}
-      <p className="note">
-        Printable mixes only: steps of 5%, each filament at least{' '}
-        {Math.round(minMixShare() * 100)}%, up to {MAX_COMPONENTS} filaments. A
-        hand-set mix is locked.
-      </p>
-    </div>
-  );
-}
-
-function Adjust({ recipe }: { recipe: Recipe }) {
-  const key = recipeKey(recipe);
-  const corrected = C.isCorrected(key);
-  const lin = C.getObserved(key) ?? predictedLin(recipe, 90);
-  const set = (kind: C.Nudge) => C.setObserved(key, C.nudgeLin(lin, kind));
-  // A picker fires `input` while the user drags and `change` when it closes. A correction re-solves the
-  // recipe (by-eye corrections are keyed by recipe), so committing on every `input` made the recipe, and with
-  // it this controlled swatch, switch under the open picker: the colour snapped back to the new recipe's
-  // prediction. The pick is held here while the picker is open and committed once, on `change` (or blur).
-  const [draft, setDraft] = useState<string | null>(null);
-  const pickerRef = useRef<HTMLInputElement>(null);
-  const commit = (hex: string | null) => {
-    setDraft(null);
-    if (hex) C.setObserved(key, hexToLin(hex));
-  };
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
-  useEffect(() => {
-    const el = pickerRef.current;
-    if (!el) return;
-    const onChange = () => commitRef.current(el.value);
-    el.addEventListener('change', onChange);
-    return () => el.removeEventListener('change', onChange);
-  }, []);
-  return (
-    <div className="adjust">
-      <div className="adjhead">
-        <span className="lab">Adjust to print</span>
-        <label
-          className="sw"
-          style={{ background: linToHex(lin) }}
-          title="Pick the color you actually see on the printed swatch"
-        >
-          <input
-            ref={pickerRef}
-            type="color"
-            aria-label="Observed print color"
-            value={draft ?? linToHex(lin).toLowerCase()}
-            onInput={(e) => setDraft(e.currentTarget.value)}
-            onBlur={() => commit(draft)}
-          />
-        </label>
-        {corrected && (
-          <button className="ghost small" onClick={() => C.reset(key)}>
-            Reset
-          </button>
-        )}
-      </div>
-      <div className="nudges">
-        <button className="ghost small" onClick={() => set('lighter')}>
-          Lighter
-        </button>
-        <button className="ghost small" onClick={() => set('darker')}>
-          Darker
-        </button>
-        <button className="ghost small" onClick={() => set('warmer')}>
-          Warmer
-        </button>
-        <button className="ghost small" onClick={() => set('cooler')}>
-          Cooler
-        </button>
-        <button className="ghost small" onClick={() => set('moreSaturated')}>
-          More saturated
-        </button>
-        <button className="ghost small" onClick={() => set('lessSaturated')}>
-          Less saturated
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Alternatives({
-  row,
-  params,
-  onPick,
-}: {
-  row: Row;
-  params: OptimizerParams;
-  onPick: Props['onPick'];
-}) {
-  const alts = useMemo(
-    () => optimizeColor(row.target, params).alternatives,
-    [row.target, params, row.previewHex],
-  );
-  return (
-    <ul className="alts">
-      {alts.map((a) => (
-        <li
-          key={recipeKey(a.recipe)}
-          className={recipeKey(a.recipe) === recipeKey(row.recipe) ? 'sel' : ''}
-          onClick={() => onPick(row.id, a.recipe)}
-        >
-          <span className="sw" style={{ background: a.previewHex }} />
-          <span className="recipe">{recipeText(a.recipe)}</span>
-          <Badge de={a.de} />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** See-through setting of a solid part: filament, thickness and what it is seen over. */
 function SeeThrough({

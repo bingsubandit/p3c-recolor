@@ -158,7 +158,16 @@ describe('painted 3mf', () => {
     expect(screen.getByText(/3 colors/)).toBeInTheDocument();
     for (const e of ['#1', '#2', '#3'])
       expect(screen.getByText(e)).toBeInTheDocument();
-    expect(screen.getAllByText(/% match/).length).toBeGreaterThanOrEqual(3);
+    // every layer shows a match level in words (the ΔE00 number is its tooltip), never a percentage
+    const levels = [...container.querySelectorAll('.palette .rowtext .badge')]
+      .map((b) => b.textContent ?? '')
+      .filter((t) =>
+        /As close as we can predict|Noticeable difference|Different|Close|Exact/.test(
+          t,
+        ),
+      );
+    expect(levels.length).toBeGreaterThanOrEqual(3);
+    expect(container.textContent).not.toMatch(/% match/);
     expect(
       screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
     ).toBeInTheDocument();
@@ -267,6 +276,11 @@ describe('painted 3mf', () => {
   it('a by-eye correction re-solves without pressing Re-optimize', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
+    await user.click(
+      screen.getByRole('button', {
+        name: /After printing: my print looks different/,
+      }),
+    );
     solveSpy.mockClear();
     await user.click(screen.getByRole('button', { name: 'Lighter' }));
     await user.click(screen.getByRole('button', { name: 'Lighter' }));

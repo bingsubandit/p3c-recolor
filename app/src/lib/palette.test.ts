@@ -6,9 +6,13 @@ import {
   MAX_CAP,
   buildGroups,
   distinctMixed,
+  editTarget,
   emptyState,
+  meanTarget,
   mergeManual,
   mergeMany,
+  restoreTargets,
+  setCustomMix,
   setTransparency,
   solve,
   summarize,
@@ -194,6 +198,53 @@ describe('mergeMany', () => {
   it('fewer than two ids changes nothing', () => {
     const st = emptyState([1, 3], TARGETS);
     expect(mergeMany(st, [1]).links).toEqual([]);
+  });
+});
+
+describe('restoreTargets (Back to model colour)', () => {
+  it('a pinned row takes its model colour back, is unpinned and loses its recipe for a re-solve', () => {
+    const base = { ...emptyState([1, 3], TARGETS), threshold: 0 };
+    const solved = {
+      ...base,
+      recipes: solve(base, areas(), undefined).recipes,
+    };
+    const edited = editTarget(solved, [1], '#00FF00');
+    expect(edited.targets[1]).toBe('#00FF00');
+    expect(edited.separated).toContain(1);
+    const back = restoreTargets(edited, [1], TARGETS);
+    expect(back.targets[1]).toBe(TARGETS[1]);
+    expect(back.targets[3]).toBe(TARGETS[3]); // other rows untouched
+    expect(back.separated).not.toContain(1);
+    expect(back.recipes[1]).toBeUndefined();
+    expect(back.recipes[3]).toEqual(solved.recipes[3]);
+  });
+  it('a merged row gets each member its own colour; a hand-set mix keeps its recipe', () => {
+    const base = { ...emptyState([1, 2], TARGETS), threshold: 0 };
+    const recipes = solve(base, areas(), undefined).recipes;
+    const custom = setCustomMix(
+      { ...base, recipes },
+      buildGroups(base, areas()),
+      1,
+      {
+        slots: [1, 5],
+        ratios: [0.5, 0.5],
+      },
+    );
+    const edited = editTarget(custom, [1, 2], '#123456');
+    const back = restoreTargets(edited, [1, 2], TARGETS);
+    expect(back.targets[1]).toBe(TARGETS[1]);
+    expect(back.targets[2]).toBe(TARGETS[2]);
+    expect(back.recipes[1]).toEqual({ slots: [1, 5], ratios: [0.5, 0.5] });
+  });
+});
+
+describe('meanTarget', () => {
+  it('is the common colour, or the area-weighted Lab mean of different ones', () => {
+    expect(meanTarget([1], TARGETS, {})).toBe(TARGETS[1]);
+    expect(meanTarget([1, 1], { 1: '#102030' }, {})).toBe('#102030');
+    const m = meanTarget([1, 3], TARGETS, { 1: 0.5, 3: 0.5 });
+    expect(m).not.toBe(TARGETS[1]);
+    expect(m).not.toBe(TARGETS[3]);
   });
 });
 

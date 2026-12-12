@@ -8,7 +8,7 @@ Three persistent columns, modelled on Bambu Studio's Prepare tab.
 
 - **Left**: Printer card and a numbered filament slot list (colour chip, name, brand, calibrated check or estimate marker). Clicking a slot opens a picker with search, filters (brand, material, translucent, has TD) and "Custom filament...".
 - **Centre**: 3D viewer with a Painted | Split | Predicted slider.
-- **Right**: "Colour layers", in the style of Photoshop/Figma layers: thumbnails, eye, lock, hover outlines the region, selection syncs both ways, transparency per solid part, alternatives folded, "Adjust to print" buttons, a "!" marker for an unreachable colour with the closest mix shown.
+- **Right**: "Colour layers", in the style of Photoshop/Figma layers: thumbnails, eye, lock, hover outlines the region, selection syncs both ways, transparency per solid part, alternatives folded, three sections per expanded row (Wanted colour, How it's printed, After printing), match shown as a word level (`docs/match-levels.md`), a "!" marker for an unreachable colour with the closest mix shown.
 - **Top bar**: trust chip and the main Export button, always visible.
 - **Calibration** is its own full-screen mode with steps (1 Check set, 2 Print, 3 Photos, 4 Fit, 5 Result), keyed to (printer, filament set).
 - **Narrow screens (< 900 px)**: viewer on top at 50vh, sidebar and layers become tabs, Export a sticky bottom bar.

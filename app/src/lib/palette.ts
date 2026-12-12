@@ -114,6 +114,26 @@ export function emptyState(
   };
 }
 
+/** Colour of a group: the members' common colour, or their area-weighted mean in Lab. */
+export function meanTarget(
+  members: readonly number[],
+  targets: Record<number, string>,
+  areas: Record<number, number>,
+): string {
+  const first = targets[members[0]];
+  if (members.length < 2 || members.every((e) => targets[e] === first))
+    return first;
+  const area = members.reduce((s, e) => s + (areas[e] ?? 0), 0);
+  const w = (e: number) =>
+    area > 0 ? (areas[e] ?? 0) / area : 1 / members.length;
+  const m: Lab = [0, 0, 0];
+  for (const e of members) {
+    const l = hexToLab(targets[e]);
+    for (let k = 0; k < 3; k++) m[k] += l[k] * w(e);
+  }
+  return labToHex(m);
+}
+
 /** Union-find grouping: auto merge by target distance + manual links. */
 export function buildGroups(
   state: PaletteState,
@@ -159,18 +179,7 @@ export function buildGroups(
   return [...by.values()]
     .map((members) => {
       const area = members.reduce((s, e) => s + (areas[e] ?? 0), 0);
-      let target = state.targets[members[0]];
-      const same = members.every((e) => state.targets[e] === target);
-      if (members.length > 1 && !same) {
-        const w = (e: number) =>
-          area > 0 ? (areas[e] ?? 0) / area : 1 / members.length;
-        const m: Lab = [0, 0, 0];
-        for (const e of members) {
-          const l = hexToLab(state.targets[e]);
-          for (let k = 0; k < 3; k++) m[k] += l[k] * w(e);
-        }
-        target = labToHex(m);
-      }
+      const target = meanTarget(members, state.targets, areas);
       return {
         id: members[0],
         members,
@@ -608,6 +617,28 @@ export function editTarget(
     links,
     separated: [...new Set([...out.separated, ...members])],
     recipes,
+  };
+}
+
+/**
+ * "Back to model colour": the members take their own colours from the model again and are no longer pinned
+ * (they may merge by distance again). Recipes are cleared for a re-solve, except a hand-set mix.
+ */
+export function restoreTargets(
+  state: PaletteState,
+  members: readonly number[],
+  modelTargets: Record<number, string>,
+): PaletteState {
+  const targets = { ...state.targets };
+  for (const e of members) if (modelTargets[e]) targets[e] = modelTargets[e];
+  const keep = new Set(state.custom ?? []);
+  const recipes = { ...state.recipes };
+  for (const e of members) if (!keep.has(e)) delete recipes[e];
+  return {
+    ...state,
+    targets,
+    recipes,
+    separated: state.separated.filter((e) => !members.includes(e)),
   };
 }
 

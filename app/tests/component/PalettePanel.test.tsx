@@ -3,12 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  PalettePanel,
-  matchPercent,
-  matchWord,
-  type Row,
-} from '../../src/components/PalettePanel';
+import { PalettePanel, type Row } from '../../src/components/PalettePanel';
 import * as C from '../../src/lib/corrections';
 import { DEFAULT_PARAMS, recipeKey } from '../../src/lib/optimizer';
 import type { Recipe } from '../../src/lib/types';
@@ -47,32 +42,6 @@ function setup(rows: Row[], selected: number[] = []) {
   return { h, ...r };
 }
 
-describe('matchPercent', () => {
-  it.each([
-    [0, 100],
-    [1.6, 92],
-    [2, 90],
-    [4, 80],
-    [6, 70],
-    [20, 0],
-    [40, 0],
-    [-1, 100],
-  ])('ΔE %s -> %s%%', (de, pct) => expect(matchPercent(de)).toBe(pct));
-});
-
-describe('matchWord', () => {
-  it.each([
-    [0, 'close', false],
-    [2.1, 'close', false],
-    [4, 'close', false],
-    [4.1, 'fair', false],
-    [6, 'fair', false],
-    [6.1, 'far', true],
-  ])('ΔE %s -> %s', (de, word, unreachable) =>
-    expect(matchWord(de)).toMatchObject({ word, unreachable }),
-  );
-});
-
 describe('PalettePanel', () => {
   it('renders nothing for no rows', () => {
     const { container } = setup([]);
@@ -86,14 +55,16 @@ describe('PalettePanel', () => {
       row({ id: 3, members: [3], area: 0.0004, recipe: R2, de: 3 }),
     ]);
     expect(screen.getByText('#1 #4')).toBeInTheDocument();
-    expect(screen.getByText(/63% match/)).toBeInTheDocument();
-    expect(screen.getByLabelText('out of reach')).toBeInTheDocument();
-    expect(screen.getAllByText(/(98|85)% match/)).toHaveLength(2);
-    // the tooltip explains the percentage
-    expect(screen.getByText(/63% match/)).toHaveAttribute(
+    // dE 7.5 is past twice the print tolerance: Different, flagged out of reach; the number is in the tooltip
+    const different = screen.getByText('Different');
+    expect(different).toHaveAttribute(
       'title',
-      expect.stringContaining('100% is identical'),
+      expect.stringContaining('ΔE00 7.5'),
     );
+    expect(screen.getByLabelText('out of reach')).toBeInTheDocument();
+    // dE 0.4 and 3 are below the prediction floor: no claim of an exact match
+    expect(screen.getAllByText('As close as we can predict')).toHaveLength(2);
+    expect(screen.queryByText(/% match/)).toBeNull();
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('1.2%')).toBeInTheDocument();
     expect(screen.getByText('<0.1%')).toBeInTheDocument();
@@ -115,13 +86,22 @@ describe('PalettePanel', () => {
     expect([boxes[0].checked, boxes[1].checked]).toEqual([false, true]);
   });
 
-  it('target color picker calls onTarget with an uppercase hex', () => {
+  it('wanted colour picker calls onTarget with an uppercase hex; the hex field takes #abc and rejects junk', async () => {
+    const user = userEvent.setup();
     const { h, container } = setup([row()]);
-    const color = container.querySelector<HTMLInputElement>(
-      'input[type="color"]',
-    )!;
-    fireEvent.change(color, { target: { value: '#ff8800' } });
-    expect(h.onTarget).toHaveBeenCalledWith(1, '#FF8800');
+    await user.click(container.querySelector('.rowhead')!);
+    fireEvent.change(screen.getByLabelText('Wanted colour picker'), {
+      target: { value: '#ff8800' },
+    });
+    expect(h.onTarget).toHaveBeenLastCalledWith(1, '#FF8800');
+    const hex = screen.getByLabelText('Wanted colour hex');
+    await user.clear(hex);
+    await user.type(hex, 'zz12{Enter}');
+    expect(hex).toHaveAttribute('aria-invalid', 'true');
+    expect(h.onTarget).toHaveBeenCalledTimes(1);
+    await user.clear(hex);
+    await user.type(hex, '#1a2{Enter}');
+    expect(h.onTarget).toHaveBeenLastCalledWith(1, '#11AA22');
   });
 
   it('clicking the row opens lock / alternatives; lock, unlock label and unmerge fire callbacks', async () => {
@@ -167,7 +147,7 @@ describe('PalettePanel', () => {
     await user.click(container.querySelector('.rowhead')!);
     const alts = container.querySelectorAll('ul.alts li');
     expect(alts.length).toBeGreaterThan(1);
-    await user.click(alts[1]);
+    await user.click(alts[1].querySelector('button')!);
     expect(h.onPick).toHaveBeenCalledTimes(1);
     const [id, picked] = h.onPick.mock.calls[0];
     expect(id).toBe(1);
@@ -177,10 +157,15 @@ describe('PalettePanel', () => {
     );
   });
 
-  it('Adjust to print: nudges and the picker record corrections, Reset clears them', async () => {
+  it('After printing: nudges and the picker record corrections, Reset clears them', async () => {
     const user = userEvent.setup();
     const { container, rerender } = setup([row()]);
     await user.click(container.querySelector('.rowhead')!);
+    await user.click(
+      screen.getByRole('button', {
+        name: /After printing: my print looks different/,
+      }),
+    );
     const key = recipeKey(R1);
     expect(C.isCorrected(key)).toBe(false);
     expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
@@ -191,7 +176,7 @@ describe('PalettePanel', () => {
     expect(C.getObserved(key)![1]).toBeLessThan(lin1[1]);
     for (const n of ['Warmer', 'Cooler', 'More saturated', 'Less saturated'])
       await user.click(screen.getByRole('button', { name: n }));
-    fireEvent.change(container.querySelector('.adjust input[type="color"]')!, {
+    fireEvent.change(screen.getByLabelText('Colour on my print'), {
       target: { value: '#112233' },
     });
     expect(C.count()).toBe(1);
@@ -212,13 +197,37 @@ describe('PalettePanel', () => {
     expect(C.isCorrected(key)).toBe(false);
   });
 
-  it('shows the corrected badge for a recipe with an observation', () => {
+  it('shows the print-correction badge for a recipe with an observation', () => {
     C.setObservedHex(recipeKey(R1), '#336699');
     const { container } = setup([row()]);
     const badges = container.querySelector('.badges')!;
     expect(
-      within(badges as HTMLElement).getByText('corrected'),
+      within(badges as HTMLElement).getByText('print correction applied'),
     ).toBeInTheDocument();
+    expect(within(badges as HTMLElement).queryByText('corrected')).toBeNull();
+  });
+
+  it('no correction appears without an action: expanding, opening After printing and focusing its picker record nothing', async () => {
+    // Guard for a "corrected" badge on a row the user never corrected. Corrections are global and keyed by
+    // recipe (corrections.ts): a stored one (an earlier project, a swatch photo) shows on every row with that
+    // mix. This pins that merely looking at the controls, tabbing through them and focusing or blurring the
+    // picker without picking never creates one.
+    const user = userEvent.setup();
+    const { container } = setup([row()]);
+    expect(container.querySelector('.badge.corr')).toBeNull();
+    await user.click(container.querySelector('.rowhead')!);
+    await user.click(
+      screen.getByRole('button', {
+        name: /After printing: my print looks different/,
+      }),
+    );
+    const picker = screen.getByLabelText('Colour on my print');
+    picker.focus();
+    picker.blur();
+    expect(C.count()).toBe(0);
+    await user.tab();
+    expect(C.count()).toBe(0);
+    expect(container.querySelector('.badge.corr')).toBeNull();
   });
 
   it('hover reports the row to highlight; click selects it (sticky) and toggles it', async () => {
@@ -497,12 +506,24 @@ function dragPicker(el: HTMLInputElement, steps = DRAG, change = true) {
 }
 
 describe('colour pickers: a pick must stay picked', () => {
-  it('Adjust to print: the pick survives the recipe changing under the open picker, and is committed once on close', async () => {
+  const openAfter = async (
+    user: ReturnType<typeof userEvent.setup>,
+    c: HTMLElement,
+  ) => {
+    await user.click(c.querySelector('.rowhead')!);
+    await user.click(
+      screen.getByRole('button', {
+        name: /After printing: my print looks different/,
+      }),
+    );
+  };
+
+  it('After printing: the pick survives the recipe changing under the open picker, and is committed once on close', async () => {
     const user = userEvent.setup();
     const { container, rerender } = setup([row()]);
-    await user.click(container.querySelector('.rowhead')!);
+    await openAfter(user, container);
     const picker = () =>
-      container.querySelector<HTMLInputElement>('.adjust input[type="color"]')!;
+      screen.getByLabelText<HTMLInputElement>('Colour on my print');
     const rerow = (recipe: Recipe) =>
       rerender(
         <PalettePanel
@@ -528,20 +549,18 @@ describe('colour pickers: a pick must stay picked', () => {
     expect(C.getObserved(recipeKey(R2))).toBeDefined();
   });
 
-  it('Adjust to print: an input-only picker (no change event) commits on blur', async () => {
+  it('After printing: an input-only picker (no change event) commits on blur', async () => {
     const user = userEvent.setup();
     const { container } = setup([row()]);
-    await user.click(container.querySelector('.rowhead')!);
-    const el = container.querySelector<HTMLInputElement>(
-      '.adjust input[type="color"]',
-    )!;
+    await openAfter(user, container);
+    const el = screen.getByLabelText<HTMLInputElement>('Colour on my print');
     dragPicker(el, DRAG, false);
     fireEvent.blur(el);
     expect(C.getObserved(recipeKey(R1))).toBeDefined();
     expect(C.count()).toBe(1);
   });
 
-  it('target picker: a merged row never writes its mean back into the open picker', () => {
+  it('target picker: a merged row never writes its mean back into the open picker', async () => {
     const mean = '#0009F7';
     const props = {
       params: DEFAULT_PARAMS,
@@ -558,9 +577,8 @@ describe('colour pickers: a pick must stay picked', () => {
         {...props}
       />,
     );
-    const el = container.querySelector<HTMLInputElement>(
-      '.sw-pair input[type="color"]',
-    )!;
+    fireEvent.click(container.querySelector('.rowhead')!);
+    const el = screen.getByLabelText<HTMLInputElement>('Wanted colour picker');
     dragPicker(el, ['#0010f0'], false);
     // the parent re-derives the row's target as a mean of its members
     rerender(
@@ -599,9 +617,8 @@ describe('colour pickers: a pick must stay picked', () => {
         e.getAttribute('data-layer'),
       );
     expect(order()).toEqual(['2', '1']);
-    const el = container.querySelector<HTMLInputElement>(
-      '.row[data-layer="2"] .sw-pair input[type="color"]',
-    )!;
+    fireEvent.click(container.querySelector('.row[data-layer="2"] .rowhead')!);
+    const el = screen.getByLabelText<HTMLInputElement>('Wanted colour picker');
     dragPicker(el, ['#101010'], false);
     rerender(<PalettePanel rows={mk(9)} {...props} />);
     expect(order()).toEqual(['2', '1']);
@@ -631,9 +648,8 @@ describe('colour pickers: a pick must stay picked', () => {
       );
     }
     const { container } = render(<Host />);
-    const el = container.querySelector<HTMLInputElement>(
-      '.sw.big input[type="color"]',
-    )!;
+    fireEvent.click(container.querySelector('.rowhead')!);
+    const el = screen.getByLabelText<HTMLInputElement>('Wanted colour picker');
     dragPicker(el);
     // the closing `change` may repeat the last value (harmless: the same target)
     expect([...new Set(seen)]).toEqual([
@@ -643,9 +659,14 @@ describe('colour pickers: a pick must stay picked', () => {
       '#12AB34',
     ]);
     expect(el.value).toBe('#12ab34');
+    // both the header swatch and the picker's own swatch follow the row
     expect(
-      container.querySelector<HTMLElement>('.sw.big')!.style.background,
+      screen.getByRole('img', { name: 'Wanted colour #12AB34' }).style
+        .background,
     ).toBe('rgb(18, 171, 52)');
+    expect(el.closest<HTMLElement>('.sw')!.style.background).toBe(
+      'rgb(18, 171, 52)',
+    );
   });
 
   it('see-through tint picker: a drag reaches onTransparency with the last tint', () => {

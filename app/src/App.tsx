@@ -47,6 +47,8 @@ import {
   setTransparency,
   setRecipe,
   editTarget,
+  meanTarget,
+  restoreTargets,
   solve,
   summarize,
   surfaceAreas,
@@ -522,6 +524,13 @@ export default function App() {
 
   const areas = useMemo(() => (model ? areasOf(model) : {}), [model]);
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
+  /** the colour of every used extruder in the model, before any edit */
+  const modelTargets = useMemo(() => {
+    const t: Record<number, string> = {};
+    for (const e of model?.usedExtruders ?? [])
+      t[e] = model?.sourcePalette[e - 1] ?? '#808080';
+    return t;
+  }, [model]);
 
   /** Apply a new palette state and (re)solve the groups that need a recipe. */
   const apply = (next: PaletteState, force = false) =>
@@ -661,6 +670,7 @@ export default function App() {
           members: g.members,
           area: g.area,
           target: g.target,
+          modelTarget: meanTarget(g.members, modelTargets, areas),
           recipe,
           locked: g.locked,
           custom: g.custom,
@@ -678,7 +688,17 @@ export default function App() {
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal, areas, corrVersion, tableEpoch, stale, model, seeInfo],
+    [
+      groups,
+      pal,
+      areas,
+      corrVersion,
+      tableEpoch,
+      stale,
+      model,
+      seeInfo,
+      modelTargets,
+    ],
   );
   const assignments: ColorAssignment[] = useMemo(
     () =>
@@ -1034,6 +1054,10 @@ export default function App() {
                     const g = groups.find((x) => x.id === id);
                     if (g) apply(editTarget(pal, g.members, hex));
                   }}
+                  onResetTarget={(id) => {
+                    const g = groups.find((x) => x.id === id);
+                    if (g) apply(restoreTargets(pal, g.members, modelTargets));
+                  }}
                   onLock={(id) => setPal(toggleLock(pal, groups, id))}
                   mixFilaments={fset.filaments}
                   onCustomMix={(id, recipe) =>
@@ -1079,7 +1103,7 @@ export default function App() {
                 <p className="note">
                   Hover a layer to find it on the print, or click a region on
                   the model to jump to its layer. Open a layer for alternatives
-                  and "Adjust to print". Tick two or more layers to merge them.
+                  and "After printing". Tick two or more layers to merge them.
                   The eye hides a color in the viewer; the lock keeps
                   Re-optimize away from it.
                 </p>
@@ -1238,11 +1262,13 @@ export default function App() {
               </Section>
               <Section
                 title="Print check"
-                aside={Corr.count() ? `${Corr.count()} corrected` : undefined}
+                aside={
+                  Corr.count() ? `${Corr.count()} print corrections` : undefined
+                }
               >
                 <p className="note">
                   Print a swatch of this model's colors (below), compare it with
-                  the preview, then use "Adjust to print" in a color row to
+                  the preview, then use "After printing" in a color row to
                   record what you actually see. The other colors re-optimize to
                   compensate.
                 </p>

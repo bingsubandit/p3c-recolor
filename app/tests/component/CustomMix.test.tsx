@@ -88,13 +88,17 @@ function Harness({ onState }: { onState?: (s: PaletteState) => void }) {
 
 const open = async () => {
   await userEvent.click(screen.getAllByText(/#1/)[0]);
+  // the sliders are under "Fine-tune mix", collapsed by default
+  await userEvent.click(screen.getByRole('button', { name: 'Fine-tune mix' }));
 };
 const slider = (name: string) =>
   screen.getByRole('slider', { name: `Mix ${name}` }) as HTMLInputElement;
 const swatch = () =>
   (screen.getByLabelText('Predicted print of this mix') as HTMLElement).style
     .background;
-const de = () => screen.getByLabelText('Match of this mix').textContent;
+// the dE00 number is the tooltip of the match level
+const de = () =>
+  screen.getByLabelText('Match of this mix').getAttribute('title');
 
 describe('custom mix editor', () => {
   it('one slider per filament of the same material, all showing the current mix', async () => {
@@ -138,7 +142,7 @@ describe('custom mix editor', () => {
     expect(screen.getByText('custom mix')).toBeTruthy();
   });
 
-  it('a fourth filament cannot be raised; Reset to optimiser unlocks and re-solves', async () => {
+  it('a fourth filament cannot be raised; Back to automatic unlocks and re-solves', async () => {
     let state!: PaletteState;
     render(<Harness onState={(s) => (state = s)} />);
     await open();
@@ -152,7 +156,7 @@ describe('custom mix editor', () => {
       if (+slider(f.name).value === 0)
         expect(slider(f.name).disabled).toBe(nonzero.length >= 3);
     await userEvent.click(
-      screen.getByRole('button', { name: 'Reset to optimiser' }),
+      screen.getByRole('button', { name: 'Back to automatic' }),
     );
     expect(screen.queryByText('custom mix')).toBeNull();
     expect(state.locked).toEqual([]);

@@ -104,19 +104,30 @@ async function loadCube(page: Page) {
 }
 
 const RECIPE = '.rowtext .recipe';
+/** Expand a layer row (a click on a row that is already open would close it). */
+const openRow = async (row: Locator) => {
+  if (!(await row.evaluate((e) => e.classList.contains('open'))))
+    await row.locator('.rowhead').click();
+  await expect(row).toHaveClass(/open/);
+};
 
 // One browser flow for the colour inputs; the per-input behaviour (target, adjust, tint, filament) is covered
 // by component tests (tests/component/PalettePanel.test.tsx, FilamentPickerColour.test.tsx).
 test('colour pickers in a real browser: a pick stays picked, re-solves, repaints the preview and survives a reload', async ({ page }) => {
   await loadCube(page);
   const row = page.locator('.palette .row').nth(2);
-  const target = row.locator('.sw-pair .sw.big').first();
-  const input = target.locator('input[type="color"]');
+  // the header swatch shows the wanted colour; the picker lives in the expanded row's "Wanted colour" section
+  const target = row.getByRole('img', { name: /^Wanted colour #/ });
+  await openRow(row);
+  const input = row.getByLabel('Wanted colour picker');
   const recipe0 = await row.locator(RECIPE).first().innerText();
   const before = await canvasPng(page);
   await drag(input, DRAG);
   await expect(input).toHaveValue(END);
   await expect.poll(() => bg(target)).toBe(rgb(END));
+  await expect(row.getByLabel('Wanted colour hex')).toHaveValue(
+    END.toUpperCase(),
+  );
   await expect
     .poll(async () => row.locator(RECIPE).first().innerText())
     .not.toBe(recipe0);
@@ -134,17 +145,19 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
         page
           .locator('.palette .row')
           .nth(2)
-          .locator('.sw-pair .sw.big')
-          .first(),
+          .getByRole('img', { name: /^Wanted colour #/ }),
       ),
     )
     .toBe(rgb(END));
 
-  // Adjust to print: the user drags in the open picker and pauses. The pick must stay (it used to snap back
+  // After printing: the user drags in the open picker and pauses. The pick must stay (it used to snap back
   // to the predicted colour after 300 ms, when the recipe was re-solved under the open picker).
   const row2 = page.locator('.palette .row').nth(2);
-  await row2.locator('.rowhead').click();
-  const adjust = row2.getByLabel('Observed print color');
+  await openRow(row2);
+  await row2
+    .getByRole('button', { name: /After printing: my print looks different/ })
+    .click();
+  const adjust = row2.getByLabel('Colour on my print');
   const recipe1 = await row2.locator(RECIPE).first().innerText();
   await drag(adjust, ['#203040', '#c04080'], false);
   await page.waitForTimeout(1500);
@@ -164,11 +177,18 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   await expect(th).toHaveValue('10');
   const rows = page.locator('.palette .row');
   const n = await rows.count();
-  const other = rows.nth(0).locator('.sw-pair .sw.big input[type="color"]');
+  // (one row is open at a time: open each in turn)
+  await openRow(rows.nth(0));
+  const other = rows.nth(0).getByLabel('Wanted colour picker');
   const otherHex = await other.inputValue();
-  const mine = rows.nth(n - 1).locator('.sw-pair .sw.big input[type="color"]');
+  await rows
+    .nth(n - 1)
+    .locator('.rowhead')
+    .click();
+  const mine = rows.nth(n - 1).getByLabel('Wanted colour picker');
   await drag(mine, [otherHex, '#808080', otherHex], true);
   await expect(mine).toHaveValue(otherHex);
   await expect(rows).toHaveCount(n);
+  await openRow(rows.nth(0));
   await expect(other).toHaveValue(otherHex);
 });

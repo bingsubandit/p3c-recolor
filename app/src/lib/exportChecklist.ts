@@ -8,6 +8,7 @@ import {
   SEE_THROUGH_INFILL_PCT,
 } from './seeThrough';
 import type { SetNote } from './setNotes';
+import { DIFFERENT_DE } from './matchLevel';
 import type { Trust } from './trust';
 import type { Recipe } from './types';
 
@@ -135,7 +136,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       text: `${inp.trust.label}. ${inp.trust.detail}`,
       level: 'warn',
     });
-  const far = inp.layers.filter((l) => l.de > 6);
+  const far = inp.layers.filter((l) => l.de > DIFFERENT_DE);
   if (far.length)
     warnings.push({
       id: 'far',
