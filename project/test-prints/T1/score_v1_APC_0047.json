@@ -1,0 +1,141 @@
+{
+  "input": {
+    "source": {
+      "kind": "dng",
+      "file": "../data/photos/APC_0047.dng",
+      "sha256": "9bf82f38b0e520eb88889130a853074cec4e5cfa7d82937b649a775b83b6a9e9",
+      "width": 1512,
+      "height": 2016,
+      "decode": "readDngFile maxDim 2400 (linear sRGB, upright by the Orientation tag)"
+    },
+    "predictions": "../project/test-prints/T1/predictions_amended.json",
+    "tiltDeg": 42.15066697711322,
+    "fitRmsPx": 3.891253565327367,
+    "checkErrPx": [13.250607004037313, 0.5719316072228494, 7.9702330845892835],
+    "shadowed": [],
+    "excluded": {
+      "rows": [],
+      "units": []
+    }
+  },
+  "units": [
+    {
+      "label": "cap M",
+      "recipe": "M",
+      "row": 0,
+      "measuredRaw": [
+        0.20145823629726559,
+        0.05563532823365918,
+        0.10486092494459401
+      ],
+      "measuredLin": [
+        0.46223528787809975,
+        0.09684123022117436,
+        0.24724287526408106
+      ],
+      "measuredHex": "#B55888",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 5.100062086627474
+    },
+    {
+      "label": "cap C",
+      "recipe": "C",
+      "row": 0,
+      "measuredRaw": [
+        0.033105689050668775,
+        0.1266334073326139,
+        0.21705339162860307
+      ],
+      "measuredLin": [
+        0.040047269874091684,
+        0.2827582182587764,
+        0.584344064652349
+      ],
+      "measuredHex": "#3891C9",
+      "predictedLin": [0.05385, 0.29179, 0.72727],
+      "predictedHex": "#4293DE",
+      "dE00": 4.011085498817357
+    },
+    {
+      "label": "cap Y30W70",
+      "recipe": "Y30W70",
+      "row": 0,
+      "measuredRaw": [
+        0.30617694223556385,
+        0.285498749149523,
+        0.10853045635785502
+      ],
+      "measuredLin": [
+        0.7248448155098738,
+        0.6987661755022094,
+        0.2582686013263481
+      ],
+      "measuredHex": "#DDDA8B",
+      "predictedLin": [0.85041, 0.79216, 0.22925],
+      "predictedHex": "#EDE684",
+      "dE00": 4.311735356699455
+    },
+    {
+      "label": "cap M cavity 6",
+      "recipe": "M",
+      "row": 0,
+      "measuredRaw": [
+        0.16183403163512897,
+        0.03207206913883231,
+        0.07510326515516731
+      ],
+      "measuredLin": [
+        0.36286723729084736,
+        0.03513800930509832,
+        0.1578309672731415
+      ],
+      "measuredHex": "#A2356F",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 9.938606375165861
+    },
+    {
+      "label": "cap M cavity 18",
+      "recipe": "M",
+      "row": 0,
+      "measuredRaw": [
+        0.1947108525027647,
+        0.026260694491012263,
+        0.08358134052145584
+      ],
+      "measuredLin": [
+        0.44531445931029634,
+        0.019920227576455896,
+        0.1833047746879364
+      ],
+      "measuredHex": "#B22777",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 8.828015074122582
+    },
+    {
+      "label": "swap M cap over C",
+      "recipe": "M",
+      "row": 1,
+      "measuredRaw": [
+        0.15394168949299167,
+        0.0430106120618236,
+        0.09270299910733085
+      ],
+      "measuredLin": [
+        0.3492800853521026,
+        0.07066693666625098,
+        0.21779019298086724
+      ],
+      "measuredHex": "#A04B81",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 9.137000308079168
+    }
+  ],
+  "median": 6.964038580375028,
+  "skipped": [],
+  "normalisation": "per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65)",
+  "predictionPath": "calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch"
+}

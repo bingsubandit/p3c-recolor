@@ -1050,3 +1050,128 @@ The P3-corrected values of the JPEG sets (IMG_2751 stored medians, wedge photos 
 | tile Y30W70 K     | 0.2284 0.2314 0.1168 | 0.5834 0.6109 0.3069 |               |      |
 | tile Y30W70 W     | 0.3223 0.2872 0.1024 | 0.8490 0.7735 0.2597 |               |      |
 | W pad row 2       | 0.3226 0.3135 0.2823 | 0.8500 0.8500 0.8500 |               |      |
+
+<!-- T1_APC_0047 -->
+
+### T1 (as printed), frozen v1 check (release plan R7): APC_0047.dng
+
+16 windows read from APC_0047.dng (sha256 9bf82f38b0e520eb88889130a853074cec4e5cfa7d82937b649a775b83b6a9e9) with the clicks of the dev page, by `app/sims/t1_score.sim.ts` (windows of `src/lib/devT1.ts`; mean of the linear sRGB of the pixels in the projected quad). Normalisation: none at the reading level (`lin_raw`); `lin_norm` = per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65). Prediction: calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch. Per-unit records are in `measurements.json` under print "T1 (as printed), frozen v1 check (release plan R7)", photo_key T1_APC_0047. Median dE00 over 6 cap units: 6.96; flagged as shadowed: none.
+
+| Unit              | raw lin RGB          | normalised lin RGB   | predicted hex | dE00 |
+| ----------------- | -------------------- | -------------------- | ------------- | ---- |
+| K pad row 1       | 0.0259 0.0272 0.0311 | 0.0221 0.0223 0.0255 |               |      |
+| cap M             | 0.2015 0.0556 0.1049 | 0.4622 0.0968 0.2472 | #CA4681       | 5.10 |
+| cap C             | 0.0331 0.1266 0.2171 | 0.0400 0.2828 0.5843 | #4293DE       | 4.01 |
+| cap Y30W70        | 0.3062 0.2855 0.1085 | 0.7248 0.6988 0.2583 | #EDE684       | 4.31 |
+| cap M cavity 6    | 0.1618 0.0321 0.0751 | 0.3629 0.0351 0.1578 | #CA4681       | 9.94 |
+| W pad row 1       | 0.3561 0.3433 0.3055 | 0.8500 0.8500 0.8500 |               |      |
+| cap M cavity 18   | 0.1947 0.0263 0.0836 | 0.4453 0.0199 0.1833 | #CA4681       | 8.83 |
+| K pad row 2       | 0.0231 0.0242 0.0260 | 0.0221 0.0223 0.0255 |               |      |
+| swap M cap over C | 0.1539 0.0430 0.0927 | 0.3493 0.0707 0.2178 | #CA4681       | 9.14 |
+| tile M K          | 0.0848 0.0294 0.0552 | 0.1763 0.0356 0.1097 |               |      |
+| tile M W          | 0.2070 0.0318 0.0821 | 0.4821 0.0417 0.1873 |               |      |
+| tile C K          | 0.0287 0.0735 0.1167 | 0.0361 0.1492 0.2869 |               |      |
+| tile C W          | 0.0259 0.1485 0.2507 | 0.0292 0.3421 0.6730 |               |      |
+| tile Y30W70 K     | 0.2309 0.2364 0.1165 | 0.5418 0.5685 0.2865 |               |      |
+| tile Y30W70 W     | 0.3373 0.3034 0.1103 | 0.8078 0.7408 0.2684 |               |      |
+| W pad row 2       | 0.3542 0.3459 0.3121 | 0.8500 0.8500 0.8500 |               |      |
+
+<!-- T1_APC_0049 -->
+
+### T1 (as printed), frozen v1 check (release plan R7): APC_0049.dng
+
+16 windows read from APC_0049.dng (sha256 ce48cc44da67f35cdee195a7cfbb00dfad381781ce3ca3ba36adc12ec087de47) with the clicks of the dev page, by `app/sims/t1_score.sim.ts` (windows of `src/lib/devT1.ts`; mean of the linear sRGB of the pixels in the projected quad). Normalisation: none at the reading level (`lin_raw`); `lin_norm` = per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65). Prediction: calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch. Per-unit records are in `measurements.json` under print "T1 (as printed), frozen v1 check (release plan R7)", photo_key T1_APC_0049. Median dE00 over 6 cap units: 5.42; flagged as shadowed: none.
+
+| Unit              | raw lin RGB          | normalised lin RGB   | predicted hex | dE00 |
+| ----------------- | -------------------- | -------------------- | ------------- | ---- |
+| K pad row 1       | 0.0191 0.0181 0.0210 | 0.0221 0.0223 0.0255 |               |      |
+| cap M             | 0.2402 0.0353 0.1017 | 0.5451 0.0661 0.2733 | #CA4681       | 4.09 |
+| cap C             | 0.0227 0.1513 0.2871 | 0.0305 0.3613 0.8418 | #4293DE       | 5.43 |
+| cap Y30W70        | 0.3876 0.3542 0.1176 | 0.8938 0.8780 0.3220 | #EDE684       | 3.28 |
+| cap M cavity 6    | 0.2011 0.0326 0.0850 | 0.4527 0.0592 0.2218 | #CA4681       | 5.41 |
+| W pad row 1       | 0.3691 0.3432 0.2898 | 0.8500 0.8500 0.8500 |               |      |
+| cap M cavity 18   | 0.1990 0.0249 0.0749 | 0.4477 0.0395 0.1908 | #CA4681       | 6.64 |
+| K pad row 2       | 0.0202 0.0212 0.0244 | 0.0221 0.0223 0.0255 |               |      |
+| swap M cap over C | 0.1779 0.0387 0.1016 | 0.4307 0.0715 0.2918 | #CA4681       | 8.22 |
+| tile M K          | 0.1155 0.0395 0.0818 | 0.2690 0.0738 0.2236 |               |      |
+| tile M W          | 0.2531 0.0388 0.0947 | 0.6253 0.0717 0.2680 |               |      |
+| tile C K          | 0.0302 0.0829 0.1346 | 0.0481 0.1958 0.4054 |               |      |
+| tile C W          | 0.0222 0.1520 0.2651 | 0.0272 0.3904 0.8556 |               |      |
+| tile Y30W70 K     | 0.2432 0.2455 0.1110 | 0.5997 0.6535 0.3242 |               |      |
+| tile Y30W70 W     | 0.3489 0.3056 0.0957 | 0.8736 0.8227 0.2714 |               |      |
+| W pad row 2       | 0.3398 0.3153 0.2635 | 0.8500 0.8500 0.8500 |               |      |
+
+<!-- T1_APC_0050 -->
+
+### T1 (as printed), frozen v1 check (release plan R7): APC_0050.dng
+
+16 windows read from APC_0050.dng (sha256 a5c6beef89a7179ef983b9f0d5ccf1439b48d8e93fb6a63802b9901c0f4d05a7) with the clicks of the dev page, by `app/sims/t1_score.sim.ts` (windows of `src/lib/devT1.ts`; mean of the linear sRGB of the pixels in the projected quad). Normalisation: none at the reading level (`lin_raw`); `lin_norm` = per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65). Prediction: calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch. Per-unit records are in `measurements.json` under print "T1 (as printed), frozen v1 check (release plan R7)", photo_key T1_APC_0050. Median dE00 over 6 cap units: 7.99; flagged as shadowed: none.
+
+| Unit              | raw lin RGB          | normalised lin RGB   | predicted hex | dE00  |
+| ----------------- | -------------------- | -------------------- | ------------- | ----- |
+| K pad row 1       | 0.0236 0.0205 0.0197 | 0.0221 0.0223 0.0255 |               |       |
+| cap M             | 0.2409 0.0619 0.1122 | 0.4926 0.1204 0.2970 | #CA4681       | 6.97  |
+| cap C             | 0.0669 0.1698 0.2682 | 0.1157 0.3757 0.7545 | #4293DE       | 5.72  |
+| cap Y30W70        | 0.3953 0.3435 0.1256 | 0.8268 0.7869 0.3361 | #EDE684       | 4.33  |
+| cap M cavity 6    | 0.2387 0.0739 0.1255 | 0.4878 0.1488 0.3360 | #CA4681       | 9.71  |
+| W pad row 1       | 0.4061 0.3701 0.3007 | 0.8500 0.8500 0.8500 |               |       |
+| cap M cavity 18   | 0.1960 0.0251 0.0699 | 0.3953 0.0332 0.1726 | #CA4681       | 9.01  |
+| K pad row 2       | 0.0172 0.0154 0.0159 | 0.0221 0.0223 0.0255 |               |       |
+| swap M cap over C | 0.1822 0.0499 0.1076 | 0.4925 0.1327 0.4193 | #CA4681       | 11.52 |
+| tile M K          | 0.0997 0.0341 0.0680 | 0.2574 0.0821 0.2493 |               |       |
+| tile M W          | 0.2372 0.0349 0.0840 | 0.6492 0.0845 0.3180 |               |       |
+| tile C K          | 0.0389 0.0787 0.1163 | 0.0840 0.2245 0.4565 |               |       |
+| tile C W          | 0.0355 0.1588 0.2518 | 0.0744 0.4805 1.0381 |               |       |
+| tile Y30W70 K     | 0.2447 0.2373 0.0991 | 0.6708 0.7312 0.3828 |               |       |
+| tile Y30W70 W     | 0.3304 0.2680 0.0673 | 0.9150 0.8294 0.2461 |               |       |
+| W pad row 2       | 0.3076 0.2745 0.2080 | 0.8500 0.8500 0.8500 |               |       |
+
+<!-- T1_APC_0051 -->
+
+### T1 (as printed), frozen v1 check (release plan R7): APC_0051.dng
+
+16 windows read from APC_0051.dng (sha256 c5b67a775a6ae392cba3fa94c27d65f88923b923be99846ce4db53668e8e9579) with the clicks of the dev page, by `app/sims/t1_score.sim.ts` (windows of `src/lib/devT1.ts`; mean of the linear sRGB of the pixels in the projected quad). Normalisation: none at the reading level (`lin_raw`); `lin_norm` = per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65). Prediction: calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch. Per-unit records are in `measurements.json` under print "T1 (as printed), frozen v1 check (release plan R7)", photo_key T1_APC_0051. Median dE00 over 6 cap units: 5.60; flagged as shadowed: none.
+
+| Unit              | raw lin RGB          | normalised lin RGB   | predicted hex | dE00  |
+| ----------------- | -------------------- | -------------------- | ------------- | ----- |
+| K pad row 1       | 0.0362 0.0314 0.0307 | 0.0221 0.0223 0.0255 |               |       |
+| cap M             | 0.2288 0.0460 0.1036 | 0.5071 0.0606 0.2440 | #CA4681       | 4.08  |
+| cap C             | 0.0496 0.1620 0.2737 | 0.0559 0.3657 0.7533 | #4293DE       | 5.82  |
+| cap Y30W70        | 0.3893 0.3474 0.1249 | 0.9112 0.8532 0.3075 | #EDE684       | 2.52  |
+| cap M cavity 6    | 0.2083 0.0488 0.1024 | 0.4556 0.0680 0.2403 | #CA4681       | 5.39  |
+| W pad row 1       | 0.3650 0.3461 0.3060 | 0.8500 0.8500 0.8500 |               |       |
+| cap M cavity 18   | 0.1702 0.0224 0.0703 | 0.3594 0.0000 0.1441 | #CA4681       | 14.08 |
+| K pad row 2       | 0.0484 0.0420 0.0398 | 0.0221 0.0223 0.0255 |               |       |
+| swap M cap over C | 0.2213 0.0788 0.1373 | 0.4986 0.1346 0.3866 | #CA4681       | 10.42 |
+| tile M K          | 0.1409 0.0686 0.1012 | 0.2770 0.1033 0.2528 |               |       |
+| tile M W          | 0.2684 0.0572 0.1084 | 0.6284 0.0687 0.2796 |               |       |
+| tile C K          | 0.0411 0.0838 0.1300 | 0.0021 0.1497 0.3598 |               |       |
+| tile C W          | 0.0291 0.1698 0.2899 | 0.0000 0.4117 0.9520 |               |       |
+| tile Y30W70 K     | 0.2614 0.2626 0.1209 | 0.6093 0.6943 0.3261 |               |       |
+| tile Y30W70 W     | 0.3880 0.3370 0.1075 | 0.9581 0.9212 0.2764 |               |       |
+| W pad row 2       | 0.3488 0.3137 0.2623 | 0.8500 0.8500 0.8500 |               |       |
+
+<!-- T1_APC_0052 -->
+
+### T1 (as printed), frozen v1 check (release plan R7): APC_0052.dng
+
+16 windows read from APC_0052.dng (sha256 cf7d515b321817b0b5bc12797a50c8e1e630977984639059c6a02fd7cdfc9c95) with the clicks of the dev page, by `app/sims/t1_score.sim.ts` (windows of `src/lib/devT1.ts`; mean of the linear sRGB of the pixels in the projected quad). Normalisation: none at the reading level (`lin_raw`); `lin_norm` = per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65). Prediction: calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch. Per-unit records are in `measurements.json` under print "T1 (as printed), frozen v1 check (release plan R7)", photo_key T1_APC_0052. Median dE00 over 6 cap units: 5.49; flagged as shadowed: none.
+
+| Unit              | raw lin RGB          | normalised lin RGB   | predicted hex | dE00  |
+| ----------------- | -------------------- | -------------------- | ------------- | ----- |
+| K pad row 1       | 0.0207 0.0195 0.0200 | 0.0221 0.0223 0.0255 |               |       |
+| cap M             | 0.2211 0.0416 0.0878 | 0.4292 0.0733 0.2346 | #CA4681       | 6.00  |
+| cap C             | 0.0258 0.1306 0.2194 | 0.0324 0.2780 0.6401 | #4293DE       | 2.84  |
+| cap Y30W70        | 0.3742 0.3259 0.0900 | 0.7404 0.7272 0.2412 | #EDE684       | 3.12  |
+| cap M cavity 6    | 0.2038 0.0320 0.0768 | 0.3942 0.0510 0.2008 | #CA4681       | 7.90  |
+| W pad row 1       | 0.4281 0.3793 0.2875 | 0.8500 0.8500 0.8500 |               |       |
+| cap M cavity 18   | 0.2499 0.0326 0.0871 | 0.4877 0.0524 0.2325 | #CA4681       | 4.97  |
+| K pad row 2       | 0.0260 0.0250 0.0265 | 0.0221 0.0223 0.0255 |               |       |
+| swap M cap over C | 0.1741 0.0418 0.0888 | 0.3244 0.0609 0.2157 | #CA4681       | 10.77 |
+| tile M K          | 0.1085 0.0338 0.0668 | 0.1906 0.0424 0.1484 |               |       |
+| tile M W          | 0.2508 0.0337 0.0814 | 0.4809 0.0421 0.1931 |               |       |
+| tile C K          | 0.0310 0.0787 0.1150 | 0.0325 0.1456 0.2956 |               |       |
+| tile C W          | 0.0276 0.1583 0.2490 | 0.0255 0.3289 0.7046 |               |       |
+| tile Y30W70 K     | 0.2793 0.2667 0.1086 | 0.5391 0.5783 0.2760 |               |       |
+| tile Y30W70 W     | 0.4145 0.3484 0.1024 | 0.8149 0.7660 0.2573 |               |       |
+| W pad row 2       | 0.4317 0.3849 0.2966 | 0.8500 0.8500 0.8500 |               |       |
