@@ -19,7 +19,7 @@ test('swapping a filament keeps unaffected predictions, shows progress, re-solve
   await expect(rows).toHaveCount(3);
   const before = await rows.allInnerTexts();
   // row 3 (C + M) does not use slot 3; rows 1 and 2 do
-  expect(before[2]).toContain('C 65% · M 35%');
+  expect(before[2]).toContain('Cyan 65% · Magenta 35%');
 
   // swap the yellow for a pale green white
   await page.getByRole('button', { name: /^Slot 3:/ }).click();

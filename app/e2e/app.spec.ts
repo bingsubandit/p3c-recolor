@@ -107,6 +107,7 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
 
   // custom mix: raise a filament the row does not use; the row turns custom and locked
   await page.locator('.palette .row .rowhead').first().click();
+  await page.getByRole('button', { name: 'Fine-tune mix' }).click();
   const sliders = page.locator('.custommix input[type="range"]');
   await expect(sliders).toHaveCount(5);
   let raised = -1;
