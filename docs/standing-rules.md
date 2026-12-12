@@ -22,6 +22,12 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 - Work autonomously through the plan; report results, do not block on her. Real-model test step skipped; slug print deferred, site first.
 - Sea slug (third-party) is scrubbed from git history: keep it only in gitignored `reference/samples/` (tests skip when absent). The bundled example is a self-made painted cube.
 - Every sudsy bug gets a minimal repro in `project/sudsy-bugs/README.md`. Unit, component and e2e tests are all wanted.
+- One-step palette (Maia, Dec 12): choose the N printable mixes directly, minimising the area-weighted visible error over all model colours. Why: the two-step cluster-then-map picks clusters without knowing which mixes are printable, so error is lost between the steps. Design and pre-registered evaluation: `project/research/onestep-palette-2026-12.md`.
+- ΔE2000 throughout, for merging, mapping and the reported error (Maia, Dec 12). Why: one perceptual metric end to end; the old pipeline clustered in CIELAB Euclidean and reported ΔE00.
+- Out-of-gamut colours keep their hue (Maia, Dec 12), by hue-preserving gamut mapping per CIE 156. Why: a vivid blue printed as a purple reads as a wrong colour, worse than a duller blue.
+- The automatic "Merge colors closer than ΔE" setting is removed; manual merge stays (Maia, Dec 12). Why: the one-step solve decides how many distinct mixes there are; an extra threshold would double-count it.
+- The palette size slider is the direct limit on mixes (Maia, Dec 12). The per-colour switch penalty (`simplicityPenalty`, App.tsx) is replaced by an optional cost per extra component. Why: the slider says what she wants (how many mixes); the penalty only approximated it.
+- Custom mixes and target edits are fixed points of the solve (Maia, Dec 12). Why: a colour she set by hand must not move when the optimiser re-runs.
 - Default colour process ("0.20mm CMYK" on P3C): 0.2 mm layers, 3 walls arachne, 5% infill, top 5 / bottom 3, prime volume Saving. Flush into infill off for calibration prints. Use as calibration defaults.
 - Long simulations and fits run on GitHub Actions, not on Maia's laptop (Dec 9: a local run took over 6 h with sleeps and 2-h command limits).
 - Do not propose new model parameters or model changes without registered evidence (Maia, Dec 9: "this is exactly how the black patch got added").
