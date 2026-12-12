@@ -1,7 +1,7 @@
 @AGENTS.md
 @docs/standing-rules.md
 
-Current state of the work: `project/handoff-2026-12-04.md`. Research, calibration prints and generators live under `project/` (see `project/README.md`).
+Current state of the work: `project/handoff-2026-12-12.md` (plan of record: `project/release-plan-v1.md`). Research, calibration prints and generators live under `project/` (see `project/README.md`).
 
 # Agent rules (owner: Maia, Dec 3)
 
