@@ -181,6 +181,10 @@ A DNG can carry a WarpRectilinear opcode (OpcodeList3, id 1), common in Android 
 - **Sharing filaments:** `arrangeGrid` splits the cells by one slot at a time (recursive bisection, top half without the slot) so a layer passes through rows with few tool changes; the same cut orders the cells over the cards.
 - **Slices (bambu-studio-cli, default 0.20mm CMYK, total time):** bundled painted cube (3 cells, 1 row, 69 x 15.5 mm) 78 layers, 1 h 25 m; 15 mixes (1 card, 3 rows) 217 layers, 3 h 12 m; 40 mixes (3 cards) 217 layers, 7 h 10 m.
 
+## Several photos of one card (Maia, Dec 12)
+
+Both the calibration card and the swatch cards take 1 to 3 photos of the same card (`CardPhotos.tsx`, `lib/calibration/combine.ts`). Reason: the same unit's K/W-normalised colour varied by a median 3.0 dE00 between six photos (`project/test-prints/lighting/lighting_T1.md`), as large as the model error. Each photo is marked (four corners) and measured by `measureCard` on its own; the cells are combined in linear light after normalisation: mean for 2 photos, per-channel median for 3. A cell that fell back to the card-wide strips in one photo is read from the others (from all when it fell back in all). The results tables show the largest dE00 between two photos per cell, for information only (no threshold). The fit and the swatch corrections get the combined values. The instructions recommend 3 photos from slightly different positions.
+
 ## User calibration plate (release plan R2, Dec 12; legacy, no longer offered)
 
 `USER_PLATE` in `app/src/lib/calibration/print.ts` is the only plate the calibration dialog offers. Same nubs and observations as the first-time plate (22 interior recipes plus a K and a W reference nub per piece); only the layout changed.

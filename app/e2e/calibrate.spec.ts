@@ -77,3 +77,45 @@ test('calibration: card photo -> four corners -> fit -> table applied -> preview
   expect(await page.getByTestId('trust-chip').innerText()).not.toBe('');
   expect(errors).toEqual([]);
 });
+
+// Two photos of the same card under different light: each is marked on its own, the cells are combined, the
+// table shows the spread between the photos.
+test('calibration: a second photo of the card is combined and the spread is shown', async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page
+    .locator('.stage input[type=file]')
+    .setInputFiles(join(FIX, 'painted_cube.3mf'));
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page.getByRole('heading', { name: /Calibration$/ }).click();
+  await page
+    .getByRole('button', { name: /Calibrate for my filaments/ })
+    .click();
+  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const mark = async (testid: string, file: string, label: string) => {
+    const photo = dlg.getByTestId(testid);
+    await photo.getByLabel('Choose photo').setInputFiles(join(FIX, file));
+    const canvas = photo.getByLabel(label, { exact: true });
+    await canvas.scrollIntoViewIfNeeded();
+    const b = (await canvas.boundingBox())!;
+    for (const p of corners)
+      await canvas.click({
+        position: { x: (p.x / W) * b.width, y: (p.y / H) * b.height },
+      });
+  };
+  await mark('card-photo-1', 'synth_card.png', 'Photo of the card');
+  await expect(dlg.getByText(/Spread between photos/)).toHaveCount(0);
+  await dlg.getByRole('button', { name: /Add another photo/ }).click();
+  await mark(
+    'card-photo-2',
+    'synth_card_b.png',
+    'Extra photo 2, Photo of the card',
+  );
+  await expect(dlg.getByText('Spread between photos (dE00)')).toBeVisible();
+  await expect(
+    dlg.getByRole('button', { name: 'Fit and rebuild table' }),
+  ).toBeEnabled();
+  expect(errors).toEqual([]);
+});

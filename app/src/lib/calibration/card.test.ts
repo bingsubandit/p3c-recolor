@@ -273,6 +273,12 @@ if (process.env.UPDATE_FIXTURES) {
         new URL('synth_card_clicks.json', dir),
         JSON.stringify(corners),
       );
+      // a second photo of the same card under other light (same corners), for the two-photo e2e
+      writeFileSync(
+        new URL('synth_card_b.png', dir),
+        renderCardPhoto(plan, { shift: true, gradientX: -0.15, gradientY: 0.3 })
+          .png,
+      );
       expect(png.length).toBeGreaterThan(0);
     });
     it('writes the e2e swatch photo (3 palette mixes, one row) and clicks', () => {
