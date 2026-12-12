@@ -46,9 +46,11 @@ fair test has frozen its winner. The JPEGs carry no metadata (no EXIF, no GPS), 
 
 ## T1 (test print T1, as printed)
 
-The group "T1 test print, as printed" has one task per photo (APC_0047 to APC_0052, JPEGs from the phone, Display P3,
-re-encoded here as sRGB JPEG quality 90 with no metadata: `source` and `sourceSha256` in `tasks.json` are the original
-file, whose hash the exported clicks carry; the grid is the original's, no resampling; Maia agreed the photos may be public).
+The group "T1 test print, as printed" has one task, `t1-APC_0048-dng` (release plan R7: T1 is a fresh check of the frozen v1
+model; APC_0048 is the overhead photo, chosen by geometry before any colour was read). The photo is rendered from the DNG
+as above (`source` is the DNG, GPS and image-unique-id removed; `sourceSha256` is the hash of that stripped file, kept in
+`data/photos/APC_0048.dng`, and the exported clicks carry it). The original upload's hash is in `project/test-prints/T1/photos.md`.
+Maia agreed the photos may be public.
 Plate `T1` (`src/lib/devT1.ts`): the unit labels are as printed (Amendment 1 of `project/test-prints/T1/preregistration.md`:
 magenta where yellow was designed, Y30W70 where M30W70 was designed). The camera is fitted on known 3D points: three base
 corners at z = 1 (the outermost point of the rounded K base corner, 1.17 mm in from the sharp corner on both axes) and five

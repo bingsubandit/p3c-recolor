@@ -150,3 +150,11 @@ The candidate set of the primary-photo rule above was written from the descripti
 - rule step 1 (a flagged K or W reference pad drops the photo) and step 2 (the smallest tilt of the camera fit, the angle between the line from the camera to the centre of the base and the normal of the print plane, `cameraTiltDeg` in `app/src/lib/devT1.ts`, from the fit alone) are unchanged.
 
 Disclosure: the photos were looked at (opened as images, not measured) to write the instructions of the registration tasks; no window, colour or pixel value was read, printed or stored from any of them, and no script has opened them except to re-encode them (metadata removed, Display P3 converted to sRGB) for the dev page. The change of the candidate set is made before any camera fit exists, so it cannot depend on a tilt.
+
+### Amendment 1, confirmation (2026-12-12)
+
+Maia confirmed on 2026-12-12 that magenta and yellow were loaded swapped for T1 only, by accident, on this print only (not a setup of her printer: slot 3 normally holds Yellow). The as-printed reading of Amendment 1 is therefore confirmed, no longer a working assumption.
+
+### Use of T1 from 2026-12-12
+
+T1 is now used only as a fresh check of the frozen shipped v1 model (release plan R7). The primary photo is `APC_0048` (overhead, chosen by geometry before any colour was read); the dev page has the single task `t1-APC_0048-dng` rendered from its DNG. See `photos.md` for the hashes of all six uploaded DNGs.

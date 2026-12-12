@@ -5,6 +5,11 @@ test('?dev lists the marking tasks and opens a review task with its photo and cl
   const list = page.getByTestId('dev-tasks');
   await expect(list).toContainText('V1 F review (APC_0037)');
   await expect(list).toContainText('V2 front re-click (APC_0042)');
+  // T1: one task, on the DNG of APC_0048
+  await expect(list).toContainText(
+    'T1, from above, portrait (APC_0048, from the DNG)',
+  );
+  await expect(list).not.toContainText('APC_0047');
   await expect(
     list
       .getByRole('listitem')
@@ -60,7 +65,7 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
     .getByTestId('dev-tasks')
     .getByRole('button', { name: 'Open' });
   const n = await buttons.count();
-  expect(n).toBe(28);
+  expect(n).toBe(23);
   for (let i = 0; i < n; i++) {
     await page.goto('/?dev');
     await page
@@ -109,14 +114,14 @@ test('?dev lists the T1 tasks and opens the overhead photo on the T1 plate with 
   await page
     .getByTestId('dev-tasks')
     .getByRole('listitem')
-    .filter({ hasText: 'APC_0050' })
+    .filter({ hasText: 'APC_0048' })
     .getByRole('button', { name: 'Open' })
     .click();
   const canvas = page.getByLabel('Photo T1_T');
   await expect(canvas).toBeVisible();
   await expect
     .poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]))
-    .toEqual([2016, 1512]);
+    .toEqual([1512, 2016]);
   const steps = page.getByTestId('steps');
   await expect(steps.getByTestId('step')).toContainText('Step 1 of 11');
   await expect(steps.getByTestId('step')).toContainText('Base corner 1');

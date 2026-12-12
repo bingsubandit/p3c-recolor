@@ -61,7 +61,7 @@ describe('dev task photos: pipeline equivalence', () => {
       const d = decode(bytes, { useTArray: true });
       expect([d.width, d.height]).toEqual([p.width, p.height]);
       expect(bytes.length).toBe(p.bytes);
-      expect(bytes.length).toBeLessThan(1_000_000);
+      expect(bytes.length).toBeLessThan(1_500_000);
       expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(
         manifest.decode.maxPx,
       );
@@ -122,7 +122,7 @@ describe('dev tasks manifest', () => {
         for (const i of x.at ?? [0])
           expect(i, t.id).toBeLessThan(nFit + plate.checks(slot).length);
     }
-    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(28);
+    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(23);
   });
   it('review clicks preload every F corner and the shared T corners', () => {
     const plate = blackVDescriptor();
