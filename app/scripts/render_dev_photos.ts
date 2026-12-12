@@ -8,9 +8,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { encode } from 'jpeg-js';
 import { readDngFile } from '../src/lib/calibration/raw/file';
-import { DEV_DECODE_MAX_PX } from '../src/lib/devTasks';
 
 export const JPEG_QUALITY = 90;
+// the grid of public/dev/tasks.json `decode.maxPx` (devTasks.ts DEV_DECODE_MAX_PX; not imported, that module pulls in
+// build-time asset imports that tsx cannot load)
+export const DEV_DECODE_MAX_PX = 2400;
 
 export async function renderDevJpeg(
   dng: Uint8Array,

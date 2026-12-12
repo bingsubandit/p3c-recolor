@@ -189,15 +189,9 @@ describe('T1 geometry (dev page)', () => {
 
 describe('T1 dev tasks', () => {
   const t1 = manifest.tasks.filter((t) => t.plate === 'T1');
-  it('one task per photo, six photos, instructions for every corner, a shadow step', () => {
-    expect(t1.map((t) => t.photo)).toEqual([
-      'APC_0047',
-      'APC_0048',
-      'APC_0049',
-      'APC_0050',
-      'APC_0051',
-      'APC_0052',
-    ]);
+  it('one task, on the DNG of APC_0048, instructions for every corner, a shadow step', () => {
+    expect(t1.map((t) => t.id)).toEqual(['t1-APC_0048-dng']);
+    expect(t1.map((t) => t.photo)).toEqual(['APC_0048']);
     for (const t of t1) {
       const plate = devPlate(t);
       expect(plate.id).toBe('T1');
@@ -206,7 +200,7 @@ describe('T1 dev tasks', () => {
       expect(t.schematic).toBe('t1');
       expect(t.shadowUnits).toEqual(T1_UNIT_IDS);
       expect(t.staged).toBeFalsy();
-      expect(manifest.photos[t.photo].source).toBe(`${t.photo}.jpg`);
+      expect(manifest.photos[t.photo].source).toBe(`${t.photo}.dng`);
     }
   });
   it('the clicks file carries the shadow answer', () => {
