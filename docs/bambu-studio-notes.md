@@ -121,6 +121,8 @@ Source of truth: Maia's sliced `.gcode.3mf` (Bambu Studio 02.09.02.62, self-made
 - **False "sparse core" alarm (Dec 6).** An agent read `; FEATURE: Sparse infill` in layers 21-34 of plate v3 A' plus the 5% header and reported 5% gyroid cores in the pins. Maia's own slice showed 100% density (109% of region volume in one white-pin layer). See "Checking a sliced file": measure density, never read it from labels.
 - **The phone pipeline matters.** Turn Live Photo and filters off. Shadows crushed by processing cost 8–11 L* on dark nubs.
 
+- **Layer range in a multi-part object works headless (T2, Dec 12).** `Metadata/layer_config_ranges.xml` with `<object id="1">` (the 1-based order of the one object) and a `layer_height` 0.12 range z 7 to 8 sliced as 8 layers of 0.12 mm after the 0.2 mm layers (top z 7.96, 43 layers). A 2% sub-layer in such a layer is 0.0024 mm of extrusion height. See `project/test-prints/T2/legend.md`.
+
 ## Unverified assumptions
 
 - **Infill of mixed slots (WS4, `lightmodel/v2/backing.ts`).** The v2 model assumes Bambu prints the infill and the far wall of a mixed-colour slot with the same sub-layer pattern as the walls, i.e. the surface's own recipe. Not yet checked on a print. The infill backing form stays experimental until the geometry-probe print (WS14) verifies it.
