@@ -70,7 +70,11 @@ export interface DevTask {
   plate: 'V' | 'VF' | 'A' | 'T1';
   /** plate 'A': the click scheme of the T views of the row pieces (default: the marker's default) */
   clickScheme?: ClickScheme;
-  /** heading the task is listed under (tasks without one come first, ungrouped) */
+  /** list order, lowest first (ties keep the manifest order): T1 primary, other T1, set N priority, set N rest, earlier tasks */
+  rank?: number;
+  /** short tag shown after the title ("priority", "optional", ...) */
+  label?: string;
+  /** heading the task is listed under (headings appear in the order of the first listed task) */
   group?: string;
   /** one line: what to do ("Place the 6 corners of the front face of piece B.") */
   goal: string;

@@ -355,7 +355,10 @@ export function DevPage() {
     () => head.current?.scrollIntoView?.({ block: 'start' }),
     [],
   );
-  const tasks = m?.tasks.filter((t) => !t.staged) ?? [];
+  const tasks = (m?.tasks.filter((t) => !t.staged) ?? [])
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => (a.t.rank ?? 0) - (b.t.rank ?? 0) || a.i - b.i)
+    .map((x) => x.t);
   const task = tasks.find((t) => t.id === open);
   const groups = [...new Set(tasks.map((t) => t.group ?? ''))];
   return (
@@ -397,6 +400,11 @@ export function DevPage() {
                           {open === t.id ? 'Close' : 'Open'}
                         </button>{' '}
                         <strong>{t.title}</strong>{' '}
+                        {t.label && (
+                          <span className="note" data-testid="task-label">
+                            [{t.label}]
+                          </span>
+                        )}{' '}
                         <span className="note">
                           ({t.mode === 'review' ? 'review' : 'place'}, view{' '}
                           {t.view}, piece {t.piece})

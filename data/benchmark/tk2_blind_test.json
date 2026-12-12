@@ -1,0 +1,65 @@
+{
+  "title": "Translucent black (TK2), blind test",
+  "source": "project/research/tk-blind-test.md (headline table, 2026-12-03); test print \"P3C translucent black test v2\", measurements ledger section 11",
+  "status": "Not held out for the black question",
+  "n": 19,
+  "mixes": "K+W ramp (5), C+K (4), M+K (4), Y+K (4), Navy, Forest; wall dE00 against the W-nub-normalised measured Lab",
+  "rows": [
+    {
+      "method": "Ours, blind fit of TK (primary: wedge and two K nubs)",
+      "no_patch": [5.0, 10.3],
+      "patch": [9.1, 25.4]
+    },
+    {
+      "method": "Ours, blind fit, wedge only",
+      "no_patch": [5.2, 11.3],
+      "patch": [9.3, 25.7]
+    },
+    {
+      "method": "Ours, blind fit, white-strip wedge cells only",
+      "no_patch": [4.5, 9.9],
+      "patch": [7.6, 25.7]
+    },
+    {
+      "method": "Ours, prior: TK from hex #000000 + TD 5 mm (C, M, Y, W calibrated)",
+      "no_patch": [18.7, 27.0],
+      "patch": [24.2, 45.5]
+    },
+    {
+      "method": "Ours, prior: TK from hex #000000 + default TD 2.15 mm",
+      "no_patch": [24.2, 35.2],
+      "patch": [31.5, 51.7]
+    },
+    {
+      "method": "Ours, fully uncalibrated (all five from hex, TK TD 5)",
+      "no_patch": [14.5, 26.1],
+      "patch": [24.5, 45.8]
+    },
+    {
+      "method": "Ours, shipped optics, TK treated as the old opaque K",
+      "no_patch": [37.2, 47.1],
+      "patch": [43.1, 55.1]
+    },
+    {
+      "method": "Bambu FilamentMixer, K = #000000",
+      "no_patch": [12.2, 24.0],
+      "patch": null
+    },
+    {
+      "method": "Bambu FilamentMixer, K = #1A1A1A",
+      "no_patch": [10.0, 20.8],
+      "patch": null
+    },
+    {
+      "method": "Prusa ColorMix (published), K = #000000",
+      "no_patch": [16.1, 38.0],
+      "patch": null
+    },
+    {
+      "method": "Prusa ColorMix (published), K = #1A1A1A",
+      "no_patch": [14.4, 30.2],
+      "patch": null
+    }
+  ],
+  "note": "The TK prints influenced the black-patch and translucent-black decisions (docs/standing-rules.md, evaluation protocol). The numbers were produced outside bench.py by a blind fit of TK's optics (wedge and two K nubs), then scored on 19 mixes the fit never saw; they are copied here, not recomputed."
+}

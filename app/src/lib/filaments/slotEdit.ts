@@ -116,9 +116,6 @@ export function fromForm(
       : {}),
     ...(same && prev?.id ? { id: prev.id } : {}),
     ...(same && prev?.abbr ? { abbr: prev.abbr } : {}),
-    ...(same && prev?.opaqueDark !== undefined
-      ? { opaqueDark: prev.opaqueDark }
-      : {}),
     ...(same && prev?.optics ? { optics: prev.optics } : {}),
   };
 }

@@ -104,15 +104,14 @@ describe('optimizer: out-of-reach colors and helpers', () => {
     expect(r.outOfReach).toBe(false);
     expect(r.best.recipe.slots).toContain(5);
   });
-  it('black in colors is only allowed when enabled, and recipes are valid', () => {
-    const off = candidateRecipes({ ...DEFAULT_PARAMS, blackInColors: false });
-    const on = candidateRecipes({
-      ...DEFAULT_PARAMS,
-      blackInColors: true,
-      maxBlack: 0.2,
-    });
-    expect(on.length).toBeGreaterThanOrEqual(off.length);
-    for (const c of off) {
+  it('black is a normal candidate in colour mixes, and recipes are valid', () => {
+    const all = candidateRecipes(DEFAULT_PARAMS);
+    expect(
+      all.some(
+        (c) => c.recipe.slots.includes(4) && c.recipe.slots.some((s) => s <= 3),
+      ),
+    ).toBe(true);
+    for (const c of all) {
       expect(c.recipe.ratios.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
     }
   });

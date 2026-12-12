@@ -173,11 +173,11 @@ describe('painted 3mf', () => {
     );
   });
 
-  it('shows the black switch (off) to everyone, but hides the max-black slider and table version unless ?debug', async () => {
+  it('has no black-in-colours switch or slider, and hides the table version unless ?debug', async () => {
     await loadPainted();
     expect(
-      screen.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
-    ).not.toBeChecked();
+      screen.queryByRole('checkbox', { name: /Allow black in colored mixes/ }),
+    ).toBeNull();
     expect(screen.queryByText(/Max black in colors/)).toBeNull();
     expect(screen.queryByText(/Color table v?\d/)).toBeNull();
   });
@@ -191,18 +191,12 @@ describe('painted 3mf', () => {
     );
   });
 
-  it('"Allow black in colored mixes" reveals the max-black slider (?debug)', async () => {
+  it('?debug shows no black switch either: black is an ordinary filament', async () => {
     window.history.pushState({}, '', '/?debug');
-    const { user } = await loadPainted();
-    const box = screen.getByRole('checkbox', {
-      name: /Allow black in colored mixes/,
-    });
-    expect(box).not.toBeChecked();
-    expect(screen.queryByText(/Max black in colors/)).toBeNull();
-    await user.click(box);
-    expect(box).toBeChecked();
-    expect(screen.getByText(/Max black in colors/)).toBeInTheDocument();
-    await user.click(box);
+    await loadPainted();
+    expect(
+      screen.queryByRole('checkbox', { name: /Allow black in colored mixes/ }),
+    ).toBeNull();
     expect(screen.queryByText(/Max black in colors/)).toBeNull();
   });
 

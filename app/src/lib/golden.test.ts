@@ -62,7 +62,7 @@ async function compute() {
   for (const t of TARGETS)
     for (const p of [
       DEFAULT_PARAMS,
-      { ...DEFAULT_PARAMS, blackInColors: true, maxBlack: 0.2 },
+      { ...DEFAULT_PARAMS, simplicityPenalty: 0 },
     ]) {
       const r = optimizeColor(t, p);
       opt[t + JSON.stringify(p)] = r.alternatives.map((a) => [
@@ -74,10 +74,7 @@ async function compute() {
   const pred = RECIPES.map((r) =>
     [90, 60, 45, 30, 20, 10].map((a) => predictedLin(r, a).map(r4)),
   );
-  const cand = [
-    candidateRecipes().length,
-    candidateRecipes({ blackInColors: true, maxBlack: 0.1 }).length,
-  ];
+  const cand = [candidateRecipes().length];
   const cal = await buildCalibrationPrint(planCalibration());
   // the old plate design (no reference bands) must stay byte-identical to the pre-band export
   const calOld = await buildCalibrationPrint(

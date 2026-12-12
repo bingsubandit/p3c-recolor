@@ -7,9 +7,11 @@ test('?dev lists the marking tasks and opens a review task with its photo and cl
   await expect(list).toContainText('V2 front re-click (APC_0042)');
   // T1: one task, on the DNG of APC_0048
   await expect(list).toContainText(
-    'T1, from above, portrait (APC_0048, from the DNG)',
+    'T1, from above, portrait (APC_0048, from the DNG; the primary photo)',
   );
-  await expect(list).not.toContainText('APC_0047');
+  await expect(list).toContainText(
+    'T1, from above, near overhead (APC_0051, from the DNG',
+  );
   await expect(
     list
       .getByRole('listitem')
@@ -64,8 +66,8 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
   const buttons = page
     .getByTestId('dev-tasks')
     .getByRole('button', { name: 'Open' });
+  await expect(buttons).toHaveCount(28);
   const n = await buttons.count();
-  expect(n).toBe(23);
   for (let i = 0; i < n; i++) {
     await page.goto('/?dev');
     await page
@@ -133,4 +135,19 @@ test('?dev lists the T1 tasks and opens the overhead photo on the T1 plate with 
 test('the normal page does not show the dev list', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('dev-tasks')).toHaveCount(0);
+});
+
+test('?dev: the list is ordered T1 primary first and set N priority tasks are labelled', async ({ page }) => {
+  await page.goto('/?dev');
+  const items = page.getByTestId('dev-tasks').getByRole('listitem');
+  await expect(items).toHaveCount(28);
+  await expect(items.first()).toContainText('APC_0048');
+  await expect(items.first()).toContainText('primary');
+  await expect(items.nth(6)).toContainText('[priority]');
+  await expect(
+    page.getByTestId('task-label').filter({ hasText: /^\[priority\]$/ }),
+  ).toHaveCount(7);
+  await expect(items.last()).toContainText(
+    'optional, not needed for the release',
+  );
 });

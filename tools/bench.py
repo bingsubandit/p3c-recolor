@@ -497,7 +497,30 @@ def markdown(meta, summary, ds):
             L.append(f"| {r['recipe'][:40]} | {'yes' if r['in_sample'] else 'no'} | {lab} | "
                      + " | ".join(f"{r['predictions'][m]['dE00']:.1f}" for m in ms) + " |")  # fmt: skip
         L += ["", "</details>", ""]
+    L += tk2_section()
     return "\n".join(L)
+
+
+def tk2_section():
+    """Static section from data/benchmark/tk2_blind_test.json (numbers of the translucent-black blind test,
+    copied from project/research/tk-blind-test.md, not recomputed here)."""
+    p = os.path.join(ROOT, "data/benchmark/tk2_blind_test.json")
+    if not os.path.exists(p):
+        return []
+    t = json.load(open(p))
+
+    def cell(v):
+        return "n/a" if v is None else f"{v[0]:.1f} / {v[1]:.1f}"
+
+    L = [f"## {t['title']} (`tk2-blind-test`)", "",
+         f"**{t['status']}.** {t['note']}", "",
+         f"Source: {t['source']}. {t['n']} mixes: {t['mixes']}. Median / p90 dE00.", "",
+         "| Method | No black patch | Black patch on |", "|---|---|---|"]  # fmt: skip
+    L += [
+        f"| {r['method']} | {cell(r['no_patch'])} | {cell(r['patch'])} |"
+        for r in t["rows"]
+    ]
+    return L + [""]
 
 
 if __name__ == "__main__":

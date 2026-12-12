@@ -1,8 +1,9 @@
 // Project swatch print: a calibration plate (same nubs, bands, references and photo-measure flow) whose
 // interior is the mixes a model's palette actually uses, so printing and photographing it checks and refines
 // exactly those predictions. Geometry comes from planCalibration; nothing here touches the nubs.
-import { linToHex } from '../color';
+import { deltaE00, linToHex, linToLab, type RGB } from '../color';
 import {
+  basePredictedLin,
   getRoles,
   predictedLin,
   recipeKey,
@@ -151,4 +152,46 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
     /^# .*first-time calibration print\n/m,
     '## Plate and photo instructions\n',
   );
+}
+
+export interface SwatchMeasurement {
+  nub: number;
+  /** Recipe key (corrections.ts) the measurement is recorded under. */
+  key: string;
+  colors: string;
+  label: string;
+  /** Measured colour (linear light, normalised by the per-nub K/W method) and the uncorrected prediction. */
+  lin: RGB;
+  predictedHex: string;
+  measuredHex: string;
+  de: number;
+  /** measured - predicted in CIELAB. */
+  delta: [number, number, number];
+}
+
+/** Match measured nubs to the palette mixes on the plate (reference nubs are ignored). */
+export function swatchMeasurements(
+  s: SwatchPlan,
+  measured: { index: number; lin: RGB }[],
+): SwatchMeasurement[] {
+  const out: SwatchMeasurement[] = [];
+  for (const e of s.entries) {
+    const m = measured.find((x) => x.index === e.nub);
+    if (!m) continue;
+    const n = s.plan.nubs[e.nub];
+    const p = linToLab(basePredictedLin(n.recipe, 90));
+    const q = linToLab(m.lin);
+    out.push({
+      nub: e.nub,
+      key: recipeKey(n.recipe),
+      colors: e.colors.map(colorName).join('; '),
+      label: n.label,
+      lin: m.lin,
+      predictedHex: linToHex(basePredictedLin(n.recipe, 90)),
+      measuredHex: linToHex(m.lin),
+      de: deltaE00(q, p),
+      delta: [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
+    });
+  }
+  return out;
 }

@@ -202,9 +202,6 @@ function cleanSet(x: unknown): FilamentSet {
               },
             }
           : {}),
-        ...(typeof f.opaqueDark === 'boolean'
-          ? { opaqueDark: f.opaqueDark }
-          : {}),
         ...(isObj(f.optics)
           ? {
               optics: f.optics as unknown as {
@@ -438,20 +435,17 @@ export async function followFilamentCount(): Promise<void> {
 
 /** What a change to a filament list does to a stored calibration: any optics-relevant edit invalidates it. */
 const opticsSignature = (s: FilamentSet): string =>
-  JSON.stringify(
-    s.filaments.map((f) => [f.hex.toLowerCase(), f.td, f.opaqueDark, f.optics]),
-  );
+  JSON.stringify(s.filaments.map((f) => [f.hex.toLowerCase(), f.td, f.optics]));
 
 /** Indexes (0-based) of the filaments whose optics-relevant data differ; null when the lists cannot be compared slot by slot. */
 function changedSlots(prev: FilamentSet, next: FilamentSet): number[] | null {
   if (prev.filaments.length !== next.filaments.length) return null;
   if (recipePlanFor(prev).count !== recipePlanFor(next).count) return null;
   return next.filaments.flatMap((f, i) =>
-    JSON.stringify([f.hex.toLowerCase(), f.td, f.opaqueDark, f.optics]) ===
+    JSON.stringify([f.hex.toLowerCase(), f.td, f.optics]) ===
     JSON.stringify([
       prev.filaments[i].hex.toLowerCase(),
       prev.filaments[i].td,
-      prev.filaments[i].opaqueDark,
       prev.filaments[i].optics,
     ])
       ? []

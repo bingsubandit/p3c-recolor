@@ -46,11 +46,13 @@ fair test has frozen its winner. The JPEGs carry no metadata (no EXIF, no GPS), 
 
 ## T1 (test print T1, as printed)
 
-The group "T1 test print, as printed" has one task, `t1-APC_0048-dng` (release plan R7: T1 is a fresh check of the frozen v1
-model; APC_0048 is the overhead photo, chosen by geometry before any colour was read). The photo is rendered from the DNG
-as above (`source` is the DNG, GPS and image-unique-id removed; `sourceSha256` is the hash of that stripped file, kept in
-`data/photos/APC_0048.dng`, and the exported clicks carry it). The original upload's hash is in `project/test-prints/T1/photos.md`.
-Maia agreed the photos may be public.
+The group "T1 test print, as printed" has six tasks `t1-APC_0048-dng` ... `t1-APC_0052-dng`, each rendered from its DNG as
+above (release plan R7: T1 is a fresh check of the frozen v1 model). APC_0048 (overhead, chosen by geometry before any
+colour was read) is listed first and is the primary photo; the other five are the same print under other lighting and
+angles, for the robustness check in `project/test-prints/T1/photos.md`. `sourceSha256` is the hash of the DNG: for APC_0048
+the stripped file kept in `data/photos/APC_0048.dng` (GPS and image-unique-id removed), for the others the upload (not kept
+in the repo); the exported clicks carry it. The upload hashes are in `project/test-prints/T1/photos.md`. Maia agreed the
+photos may be public.
 Plate `T1` (`src/lib/devT1.ts`): the unit labels are as printed (Amendment 1 of `project/test-prints/T1/preregistration.md`:
 magenta where yellow was designed, Y30W70 where M30W70 was designed). The camera is fitted on known 3D points: three base
 corners at z = 1 (the outermost point of the rounded K base corner, 1.17 mm in from the sharp corner on both axes) and five
@@ -59,3 +61,12 @@ cyan cap 12.6 mm). The registered windows are drawn as geometry only (no value).
 tops are in a shadow; the answer is exported as `shadowed: [unit labels]` and the export waits for it. `sims/t1_score.sim.ts`
 takes the exported clicks and the photo (`CLICKS=... IMAGE=...`, DNG when there is one, else the P3 JPEG) and applies the
 shadow rule of the amendment. Nothing has been read from the photos yet.
+
+## List order and priority (Dec 12)
+
+The list is sorted by `rank` (stable; absent = 0) and each task can carry a `label` shown after its title. Ranks: 0 T1
+APC_0048 (primary), 1 the five other T1 photos, 2 set N priority, 3 set N optional, 4 the earlier V1 review and V2 re-click
+tasks (heading "Earlier review tasks", label "optional, not needed for the release"). Set N priority = 7 of the 14 tasks:
+two frames each of A front (APC_0032, 0033), B front (0024, 0030) and C wedge (0028, 0029), and the only B top-down
+(0023). Chosen by geometry and sharpness only (variance of the Laplacian of the luminance of the dev JPEG, per frame; the
+two sharpest of each view type, B top-down has one frame), before any colour or window was read. The rest are labelled "optional".

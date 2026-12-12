@@ -4,7 +4,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assignmentFor, predictedLin } from '../optimizer';
+import {
+  assignmentFor,
+  basePredictedLin,
+  predictedLin,
+  recipeKey,
+} from '../optimizer';
 import { linToHex } from '../color';
 import { MAX_PIECE_MM, piecesOf, stripBoxes } from '../strip';
 import type { Recipe } from '../types';
@@ -14,6 +19,7 @@ import {
   planSwatch,
   swatchCapacity,
   swatchLegendMarkdown,
+  swatchMeasurements,
   type SwatchColor,
 } from './swatch';
 
@@ -268,5 +274,28 @@ describe('swatch pieces (130 mm rule)', () => {
     expect(md).toMatch(/white paper must be in the frame/);
     expect(md).not.toMatch(/opaque black/);
     expect(md).not.toMatch(/optional \(only used if/);
+  });
+});
+
+describe('swatchMeasurements', () => {
+  it('pairs measured nubs with palette mixes (ignoring references), predicted uncorrected', () => {
+    const sw = planSwatch([
+      col(1, r([1, 5], [0.3, 0.7])),
+      col(2, r([2, 5], [0.2, 0.8])),
+    ])!;
+    const e = sw.entries[0];
+    const pred = basePredictedLin(sw.plan.nubs[e.nub].recipe, 90);
+    const lin = pred.map((x) => x * 0.5) as [number, number, number];
+    const ref = sw.plan.refs[0].black ?? 0;
+    const out = swatchMeasurements(sw, [
+      { index: e.nub, lin },
+      { index: ref, lin: [0.01, 0.01, 0.01] },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].key).toBe(recipeKey(sw.plan.nubs[e.nub].recipe));
+    expect(out[0].lin).toEqual(lin);
+    expect(out[0].predictedHex).toBe(linToHex(pred));
+    expect(out[0].delta[0]).toBeLessThan(0);
+    expect(out[0].de).toBeGreaterThan(5);
   });
 });

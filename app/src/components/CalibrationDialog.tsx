@@ -30,9 +30,12 @@ import type { MeasuredNub } from '../lib/calibration/measure';
 import {
   buildSwatchPrint,
   swatchLegendMarkdown,
+  swatchMeasurements,
   type SwatchPlan,
 } from '../lib/calibration/swatch';
+import * as Corr from '../lib/corrections';
 import * as Sets from '../lib/sets';
+import { opaqueDarkSlot } from '../lib/filaments';
 import {
   LOW_CONTRAST_MESSAGE,
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
@@ -74,12 +77,17 @@ import {
 
 function CalibrationDialogInner({
   onClose,
-  swatch,
+  swatch: swatchProp,
+  onApplied,
 }: {
   onClose: () => void;
+  /** After measured swatch colors were recorded as corrections: the app solves the palette again. */
+  onApplied?: () => void;
   /** Project swatch plate (a calibration plate whose nubs are the model's palette mixes). */
   swatch?: SwatchPlan | null;
 }) {
+  // the printed swatch is fixed for this dialog: solving again after applying must not renumber its nubs
+  const [swatch] = useState(swatchProp);
   // which plate: auto = new filaments only when some (not all) filaments are calibrated, else full
   const [plateChoice, setPlateChoice] = useState<
     'auto' | 'full' | 'quick' | 'new'
@@ -176,11 +184,11 @@ function CalibrationDialogInner({
   const bases = useMemo(() => {
     const m = currentModel();
     const r = getRoles();
+    const dark = opaqueDarkSlot(Sets.activeSet());
     return {
       whiteBase:
         r.white !== undefined ? m.measuredBase?.[r.white - 1] : undefined,
-      blackBase:
-        r.dark.length > 0 ? m.measuredBase?.[r.dark[0] - 1] : undefined,
+      blackBase: dark !== undefined ? m.measuredBase?.[dark - 1] : undefined,
     };
   }, [ver]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -368,6 +376,14 @@ function CalibrationDialogInner({
     }
   };
 
+  const swatchRows = swatch ? swatchMeasurements(swatch, measured) : [];
+  const applySwatch = () => {
+    for (const r of swatchRows) Corr.setFromMeasurement(r.key, r.lin);
+    setMsg(
+      `${swatchRows.length} measured color${swatchRows.length === 1 ? '' : 's'} recorded; the palette is solved again.`,
+    );
+    onApplied?.();
+  };
   const nMeasured = measured.length;
   const nRoof = buildRoofObservations(plan, roofMeasured).length;
   const canFit =
@@ -417,7 +433,8 @@ function CalibrationDialogInner({
             compared with the predictions and can refine the model.
             {swatch.dropped.length > 0 &&
               ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
-            Fitting needs at least 10 measured nubs (references count).
+            Any number of measured mixes is enough: each becomes a correction
+            for that exact recipe, and the palette is solved again with it.
           </p>
         )}
         {needsPaper && (
@@ -628,7 +645,46 @@ function CalibrationDialogInner({
           </>
         )}
 
-        {measured.length > 0 && (
+        {swatch && swatchRows.length > 0 && (
+          <table className="legend" aria-label="Swatch measurements">
+            <thead>
+              <tr>
+                <th>Palette color</th>
+                <th>Recipe</th>
+                <th>Predicted</th>
+                <th>Measured</th>
+                <th>dE00</th>
+                <th>Change (L, a, b)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {swatchRows.map((r) => (
+                <tr key={r.nub}>
+                  <td>{r.colors}</td>
+                  <td>{r.label}</td>
+                  <td>
+                    <span
+                      className="sw"
+                      style={{ background: r.predictedHex }}
+                    />{' '}
+                    {r.predictedHex}
+                  </td>
+                  <td>
+                    <span
+                      className="sw"
+                      style={{ background: r.measuredHex }}
+                    />{' '}
+                    {r.measuredHex}
+                  </td>
+                  <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
+                  <td>{r.delta.map((x) => x.toFixed(1)).join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {!swatch && measured.length > 0 && (
           <table className="legend">
             <thead>
               <tr>
@@ -670,85 +726,131 @@ function CalibrationDialogInner({
           </table>
         )}
 
-        <h4>3. Fit and rebuild</h4>
-        <p className="note">
-          Refits each filament's optics to the {nMeasured} measured nubs, then
-          rebakes the whole color table in background workers ({workers}{' '}
-          workers, a minute or two; the fit itself can take a few minutes).
-          Needs at least 10 measured nubs.
-        </p>
-        {blocked && (
-          <div className="note bad" role="alert">
-            <p>
-              The photo checks found a problem that makes the fit unreliable
-              (see the list under the photo). Retake the photo, or fit anyway.
-            </p>
-            <label>
-              <input
-                type="checkbox"
-                checked={photoOk}
-                onChange={(e) =>
-                  setOverrideKey(e.target.checked ? blockKey : '')
-                }
-              />{' '}
-              Fit anyway, I know the photo has problems
-            </label>
-          </div>
-        )}
-        <div className="actions wrap">
-          <button disabled={!canFit} onClick={() => void run()}>
-            Fit and rebuild table
-          </button>
-          {busy && stage && (
-            <button className="ghost" onClick={() => abort.current?.abort()}>
-              Cancel
-            </button>
-          )}
-        </div>
-        {stage && (
+        {swatch && (
           <>
+            <h4>3. Apply to the palette</h4>
             <p className="note">
-              {stage === 'fit'
-                ? 'Fitting filament optics…'
-                : 'Rebuilding color table…'}{' '}
-              {Math.round(frac * 100)}%
+              Records each measured color as the color of that recipe (the
+              prediction shifts by the same amount at every angle) and solves
+              the unlocked palette colors again, so the optimizer picks recipes
+              given what was actually printed. The filament optics are not
+              refitted.
             </p>
-            <div className="bar">
-              <i style={{ width: `${frac * 100}%` }} />
+            {blocked && (
+              <div className="note bad" role="alert">
+                <p>
+                  The photo checks found a problem (see the list under the
+                  photo). Retake the photo, or apply anyway.
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={photoOk}
+                    onChange={(e) =>
+                      setOverrideKey(e.target.checked ? blockKey : '')
+                    }
+                  />{' '}
+                  Apply anyway, I know the photo has problems
+                </label>
+              </div>
+            )}
+            <div className="actions wrap">
+              <button
+                disabled={swatchRows.length === 0 || !photoOk}
+                onClick={applySwatch}
+              >
+                Apply measured colors
+              </button>
             </div>
           </>
         )}
-        {summary && (
-          <table className="legend">
-            <thead>
-              <tr>
-                <th>Filament</th>
-                <th>Nubs</th>
-                <th>Median dE00 before</th>
-                <th>after</th>
-              </tr>
-            </thead>
-            <tbody>
-              {summary.perFilament.map((f) => (
-                <tr key={f.filament}>
-                  <td>{slotName(f.filament + 1)}</td>
-                  <td>{f.n}</td>
-                  <td>{f.before.toFixed(1)}</td>
-                  <td className={f.after <= f.before ? 'good' : 'bad'}>
-                    {f.after.toFixed(1)}
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td>
-                  <b>All</b>
-                </td>
-                <td>{nMeasured}</td>
-                <td>{summary.before.toFixed(1)}</td>
-                <td>{summary.after.toFixed(1)}</td>
-              </tr>
-            </tbody>
-          </table>
+        {!swatch && (
+          <>
+            <h4>3. Fit and rebuild</h4>
+            <p className="note">
+              Refits each filament's optics to the {nMeasured} measured nubs,
+              then rebakes the whole color table in background workers (
+              {workers} workers, a minute or two; the fit itself can take a few
+              minutes). Needs at least 10 measured nubs.
+            </p>
+            {blocked && (
+              <div className="note bad" role="alert">
+                <p>
+                  The photo checks found a problem that makes the fit unreliable
+                  (see the list under the photo). Retake the photo, or fit
+                  anyway.
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={photoOk}
+                    onChange={(e) =>
+                      setOverrideKey(e.target.checked ? blockKey : '')
+                    }
+                  />{' '}
+                  Fit anyway, I know the photo has problems
+                </label>
+              </div>
+            )}
+            <div className="actions wrap">
+              <button disabled={!canFit} onClick={() => void run()}>
+                Fit and rebuild table
+              </button>
+              {busy && stage && (
+                <button
+                  className="ghost"
+                  onClick={() => abort.current?.abort()}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+            {stage && (
+              <>
+                <p className="note">
+                  {stage === 'fit'
+                    ? 'Fitting filament optics…'
+                    : 'Rebuilding color table…'}{' '}
+                  {Math.round(frac * 100)}%
+                </p>
+                <div className="bar">
+                  <i style={{ width: `${frac * 100}%` }} />
+                </div>
+              </>
+            )}
+            {summary && (
+              <table className="legend">
+                <thead>
+                  <tr>
+                    <th>Filament</th>
+                    <th>Nubs</th>
+                    <th>Median dE00 before</th>
+                    <th>after</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.perFilament.map((f) => (
+                    <tr key={f.filament}>
+                      <td>{slotName(f.filament + 1)}</td>
+                      <td>{f.n}</td>
+                      <td>{f.before.toFixed(1)}</td>
+                      <td className={f.after <= f.before ? 'good' : 'bad'}>
+                        {f.after.toFixed(1)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td>
+                      <b>All</b>
+                    </td>
+                    <td>{nMeasured}</td>
+                    <td>{summary.before.toFixed(1)}</td>
+                    <td>{summary.after.toFixed(1)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+          </>
         )}
 
         <h4>Active calibration</h4>
@@ -805,6 +907,7 @@ function CalibrationDialogInner({
 export function CalibrationDialog(props: {
   onClose: () => void;
   swatch?: SwatchPlan | null;
+  onApplied?: () => void;
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   if (Sets.activeSet().filaments.length < 2)
