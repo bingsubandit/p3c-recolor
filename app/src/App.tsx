@@ -1333,6 +1333,7 @@ export default function App() {
       {showSwatchCal && swatch && (
         <CalibrationDialog
           swatch={swatch}
+          onApplied={reoptimizeAll}
           onClose={() => setShowSwatchCal(false)}
         />
       )}

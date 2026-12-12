@@ -163,6 +163,13 @@ test('swatch dialog shows the paper rule and no opaque-black slot reminder', asy
   // a swatch photo has one plate: the full plate / quick start choice stays hidden
   await expect(dialog.getByRole('radio', { name: /Full plate/ })).toBeHidden();
   await expect(dialog.getByRole('radio', { name: /Quick start/ })).toBeHidden();
+  // the photo path applies measured colors as corrections: no optics refit, no 10-nub minimum
+  await expect(
+    dialog.getByRole('button', { name: 'Apply measured colors' }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByRole('button', { name: /Fit and rebuild/ }),
+  ).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
