@@ -39,3 +39,6 @@ pairwise dE00 (and the mean distance to the per-unit mean), with the units that 
 (`shadowed` in the clicks) left out in the photos where they are shadowed. A small spread means the normalisation removes the
 lighting; a large one for some units points at the normalisation (or at unit height and gloss), independent of the model and
 of the predictions. APC_0048 stays the only photo that is scored against the predictions; the other five enter only this check.
+
+Scoring and the lighting check are ready (Dec 12): see `README.md` in this folder (`t1_score.sim.ts` for the frozen v1 table,
+`lighting_check.sim.ts` for the model-free spread across the six photos).

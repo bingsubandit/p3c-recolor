@@ -9,9 +9,18 @@
 // (sha256) and grid. Shadow flags of the clicks (`shadowed`) exclude windows and rows as Amendment 1 says.
 // Env: PRED (default ../project/test-prints/T1/predictions_amended.json), OUT (default ../project/test-prints/T1),
 // TAG (file name suffix, e.g. APC_0050, so that several photos do not overwrite each other).
+// Also (R7, frozen v1): score_v1<TAG>.md/.json = per cap unit measured hex, predicted hex (shipped v1 model, as-printed
+// recipe, no black patch), dE00 and the median (t1V1.ts); the shadow rule applies. LEDGER=1 appends the window readings
+// to data/measurements (measurements.json, README.md) as the ledger rule asks; LEDGER_FILE / LEDGER_README override the
+// paths (a dry run must not set LEDGER=1 on the repo's ledger).
 // Run from app/: CLICKS=.. IMAGE=.. TAG=APC_0050 npx vitest run -c sims/vitest.sims.config.ts sims/t1_score.sim.ts
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { normalizeLin } from '../src/lib/calibration/measure';
+import type { RGB } from '../src/lib/color';
+import { T1_UNITS } from '../src/lib/devT1';
+import { scoreT1V1, v1Markdown } from './t1V1';
+import { ledgerT1 } from './t1Ledger';
 import { it } from 'vitest';
 import { parseClicksFile } from '../src/lib/calibration/v3/clicks';
 import {
@@ -94,4 +103,37 @@ it.skipIf(!MEAS && !(CLICKS && IMAGE))('t1 score', async () => {
     md += `| ${u.label} | ${u.xEff.map(f).join(' ')} | ${u.included.join(',')} | ${u.err.planar.map(f).join(' ')} | ${u.err.atomic.map(f).join(' ')} | ${u.err.enclosure.map(f).join(' ')} |\n`;
   writeFileSync(join(OUT, `score${TAG}.md`), md);
   console.log(md);
+  const v1 = scoreT1V1(m, excluded);
+  const head = reading
+    ? `Photo ${reading.source.file} (${reading.source.kind}; sha256 ${reading.source.sha256}); camera tilt ${reading.registration.tiltDeg.toFixed(2)} deg, fit rms ${reading.registration.fitRmsPx.toFixed(2)} px.`
+    : `Readings ${MEAS}.`;
+  const v1md = v1Markdown(v1, head);
+  writeFileSync(join(OUT, `score_v1${TAG}.md`), v1md);
+  writeFileSync(
+    join(OUT, `score_v1${TAG}.json`),
+    JSON.stringify({ input, ...v1 }, null, 1) + '\n',
+  );
+  console.log(v1md);
+  if (reading && process.env.LEDGER === '1')
+    ledgerT1({
+      reading,
+      v1,
+      tag: process.env.TAG ?? reading.source.file,
+      ledgerFile:
+        process.env.LEDGER_FILE ?? '../data/measurements/measurements.json',
+      readmeFile: process.env.LEDGER_README ?? '../data/measurements/README.md',
+      normalise: (id) => {
+        const u =
+          T1_UNITS.find((x) => id === x.id) ??
+          T1_UNITS.find((x) => x.kind === 'tile' && id.startsWith(x.id + ' '));
+        const row = reading!.measured.rows[String(u!.row)];
+        const w = reading!.windows.find((x) => x.id === id)!;
+        return [
+          ...normalizeLin(w.mean as RGB, 'kw', {
+            white: row.W as RGB,
+            black: row.K as RGB,
+          }),
+        ];
+      },
+    });
 });
