@@ -86,11 +86,11 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.locator('canvas')).toBeVisible();
 
-  // the black switch is visible without ?debug (off by default); its max slider needs ?debug
+  // black is an ordinary filament: no black-in-colours switch any more
   await page.getByText('Optimizer', { exact: true }).click();
   await expect(
     page.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
-  ).not.toBeChecked();
+  ).toHaveCount(0);
   await expect(page.getByText(/Max black in colors/)).toHaveCount(0);
 
   // view toggle
@@ -116,16 +116,16 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   expect(errs).toEqual([]);
 });
 
-test('?debug shows the hidden black controls (black-in-colors reveals the slider)', async ({ page }) => {
+test('?debug has no black switch or slider either', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/?debug');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await page.getByText('Optimizer', { exact: true }).click();
-  await page
-    .getByRole('checkbox', { name: /Allow black in colored mixes/ })
-    .check();
-  await expect(page.getByText(/Max black in colors/)).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Max black in colors/)).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 

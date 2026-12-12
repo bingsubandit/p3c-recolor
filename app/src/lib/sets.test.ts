@@ -5,6 +5,8 @@ import {
   PRESETS,
   abbreviations,
   filamentRoles,
+  hasOpaqueDark,
+  opaqueDarkSlot,
   modelFromSet,
   muPrior,
   photonsFor,
@@ -99,13 +101,15 @@ describe('roles from colors', () => {
   it('RGB+W: white is the lightest low-chroma filament, no black', () => {
     expect(setRoles(preset('rgbw'))).toEqual({ dark: [], white: 4 });
   });
-  it('opaqueDark overrides the L* rule either way', () => {
+  it('the opaque dark filament is a direct property check; an old opaqueDark field is ignored', () => {
+    expect(opaqueDarkSlot(BUILTIN_SET)).toBe(4);
+    expect(hasOpaqueDark(preset('rgbw').filaments)).toBe(false);
     const s = preset('rgbw');
-    s.filaments[2].opaqueDark = true;
-    expect(setRoles(s).dark).toEqual([3]);
+    (s.filaments[2] as unknown as Record<string, unknown>).opaqueDark = true;
+    expect(setRoles(s).dark).toEqual([]);
     const k = preset('cmykw-extra');
-    k.filaments[3].opaqueDark = false;
-    expect(setRoles(k).dark).toEqual([]);
+    (k.filaments[3] as unknown as Record<string, unknown>).opaqueDark = false;
+    expect(setRoles(k).dark).toEqual([4]);
   });
   it('a single filament has no lightest/darkest', () => {
     const r = filamentRoles([{ slot: 1, name: 'x', hex: '#000000' }]);

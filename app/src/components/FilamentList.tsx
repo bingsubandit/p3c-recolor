@@ -1,7 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import * as Cal from '../lib/calibration/store';
-import { isDebug } from '../lib/debug';
-import { PRESETS, filamentRoles, type SetFilament } from '../lib/filaments';
+import { PRESETS, type SetFilament } from '../lib/filaments';
 import { colourSlotCount } from '../lib/printers';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import { aboveShippedNote, maxFilaments } from '../lib/printers/slots';
@@ -187,19 +186,6 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
           onApply={(f) => apply(open, f)}
           onRemove={() => remove(open)}
           onClose={() => setOpen(null)}
-          debugDark={
-            isDebug()
-              ? {
-                  checked: filamentRoles(set.filaments)[open]?.dark ?? false,
-                  onChange: (v) =>
-                    Sets.editActiveSet((fs) =>
-                      fs.map((x, k) =>
-                        k === open ? { ...x, opaqueDark: v } : x,
-                      ),
-                    ).catch(fail),
-                }
-              : undefined
-          }
         />
       )}
       {advanced && (

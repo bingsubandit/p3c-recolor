@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import type { Trust } from '../lib/trust';
-import type { SetNote } from '../lib/setNotes';
+import { BLACK_MIX_MESSAGE, type SetNote } from '../lib/setNotes';
 
 /** Top-bar chip saying how far the preview can be trusted; the popover explains it in words. */
 export function TrustChip({
   trust,
   notes = [],
+  blackMix = false,
 }: {
   trust: Trust;
   notes?: SetNote[];
+  /** a recipe in the palette mixes black with a colour */
+  blackMix?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -31,6 +34,11 @@ export function TrustChip({
                 {n.text}
               </p>
             ))}
+          {blackMix && (
+            <p className="note" data-testid="trust-note-black-mix">
+              {BLACK_MIX_MESSAGE}
+            </p>
+          )}
           <button className="ghost small" onClick={() => setOpen(false)}>
             Close
           </button>

@@ -34,6 +34,7 @@ import {
 } from '../lib/calibration/swatch';
 import * as Corr from '../lib/corrections';
 import * as Sets from '../lib/sets';
+import { opaqueDarkSlot } from '../lib/filaments';
 import {
   LOW_CONTRAST_MESSAGE,
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
@@ -185,11 +186,11 @@ function CalibrationDialogInner({
   const bases = useMemo(() => {
     const m = currentModel();
     const r = getRoles();
+    const dark = opaqueDarkSlot(Sets.activeSet());
     return {
       whiteBase:
         r.white !== undefined ? m.measuredBase?.[r.white - 1] : undefined,
-      blackBase:
-        r.dark.length > 0 ? m.measuredBase?.[r.dark[0] - 1] : undefined,
+      blackBase: dark !== undefined ? m.measuredBase?.[dark - 1] : undefined,
     };
   }, [ver]);
   const [msg, setMsg] = useState<string | null>(null);

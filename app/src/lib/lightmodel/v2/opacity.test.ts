@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { RGB } from '../../color';
-import { builtinModel, filamentRoles, type SetFilament } from '../../filaments';
+import {
+  builtinModel,
+  filamentRoles,
+  hasOpaqueDark,
+  type SetFilament,
+} from '../../filaments';
 import { v1ToV2 } from './model';
 import {
   filamentOpaque,
@@ -38,7 +43,7 @@ describe('opacity', () => {
   });
 });
 
-describe('filamentRoles dark role keyed to opacity', () => {
+describe('opaque dark filament keyed to opacity', () => {
   const set = (k: Partial<SetFilament>): SetFilament[] => [
     { slot: 1, name: 'White', hex: '#f5f5f5' },
     { slot: 2, name: 'Black', hex: '#101010', ...k },
@@ -51,9 +56,15 @@ describe('filamentRoles dark role keyed to opacity', () => {
     expect(filamentRoles(set({ td: 4 }))[1].dark).toBe(false);
     expect(filamentRoles(set({ optics: TK }))[1].dark).toBe(false);
   });
-  it('the UI override still wins', () => {
-    expect(filamentRoles(set({ td: 4, opaqueDark: true }))[1].dark).toBe(true);
-    expect(filamentRoles(set({ opaqueDark: false }))[1].dark).toBe(false);
+  it('the direct check (hasOpaqueDark) follows the opacity key; an old opaqueDark field changes nothing', () => {
+    expect(hasOpaqueDark(set({}))).toBe(true);
+    expect(hasOpaqueDark(set({ td: 4 }))).toBe(false);
+    expect(hasOpaqueDark(set({ optics: TK }))).toBe(false);
+    const old = { td: 4, opaqueDark: true } as Partial<SetFilament>;
+    expect(hasOpaqueDark(set(old))).toBe(false);
+    expect(filamentRoles(set({ opaqueDark: false } as object))[1].dark).toBe(
+      true,
+    );
   });
   it('a white filament is never dark', () => {
     for (const r of filamentRoles(set({})).slice(0, 1))

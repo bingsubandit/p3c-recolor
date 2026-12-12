@@ -1,7 +1,7 @@
 // Plain-language notes about the active filament set and printer, shown in the calibration dialog ("check
 // the set") and in the trust popover. Pure: no jargon, nothing about how the optimiser works inside.
 import type { FilamentStatus } from './sets';
-import { filamentRoles, type FilamentSet } from './filaments';
+import { filamentRoles, hasOpaqueDark, type FilamentSet } from './filaments';
 import { materialOf, nonPlaFilaments } from './materials';
 import { P3C_ID } from './printers';
 import { findPrinterModel } from './printers/catalogue';
@@ -24,6 +24,10 @@ export interface SetNote {
   /** a problem the user should act on (shown in the warning colour) */
   bad?: boolean;
 }
+
+/** Shown in the trust popover when a recipe mixes black with a colour (measured: median about 8 dE00 against about 3). */
+export const BLACK_MIX_MESSAGE =
+  'Some colours mix black with a colour; these are the least accurate mixes in the preview, so check them on a print.';
 
 export const SINGLE_FILAMENT_MESSAGE =
   'Add at least a second filament to calibrate mixes.';
@@ -62,7 +66,7 @@ export function setNotes(
         id: 'no-white',
         text: 'This set has no white filament. Put white paper in the photo so the white level can be read from it, or add a white filament.',
       });
-    if (!roles.some((r) => r.dark))
+    if (!hasOpaqueDark(fs))
       out.push({
         id: 'no-black',
         text: 'This set has no opaque black filament, so there is no dark reference. The calibration is an estimate until it is measured from a photo.',
