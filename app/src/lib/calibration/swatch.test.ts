@@ -286,7 +286,7 @@ describe('swatchMeasurements', () => {
     const e = sw.entries[0];
     const pred = basePredictedLin(sw.plan.nubs[e.nub].recipe, 90);
     const lin = pred.map((x) => x * 0.5) as [number, number, number];
-    const ref = sw.plan.refs[0].black;
+    const ref = sw.plan.refs[0].black ?? 0;
     const out = swatchMeasurements(sw, [
       { index: e.nub, lin },
       { index: ref, lin: [0.01, 0.01, 0.01] },

@@ -928,6 +928,7 @@ function CalibrationDialogInner({
 export function CalibrationDialog(props: {
   onClose: () => void;
   swatch?: SwatchPlan | null;
+  onApplied?: () => void;
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   if (Sets.activeSet().filaments.length < 2)
