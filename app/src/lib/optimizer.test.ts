@@ -6,6 +6,7 @@ import {
   candidateRecipes,
   minFractionAt,
   optimizeAll,
+  mixesBlackWithColour,
   optimizeColor,
   predictedLin,
   recipeFeasible,
@@ -31,28 +32,38 @@ describe('optimizer', () => {
     expect(res.best.de).toBeLessThan(0.5);
     expect(res.best.previewHex).toBe(hex);
   });
-  it('keeps black out of colored mixes by default, but allows grays', () => {
+  it('treats black as an ordinary filament: black+colour mixes are candidates and can win', () => {
+    const kColour = (r: { slots: number[] }) =>
+      r.slots.includes(4) && r.slots.some((s) => s <= 3);
+    expect(candidateRecipes().some((c) => kColour(c.recipe))).toBe(true);
     const navy = optimizeColor('#1F2A55');
-    for (const a of navy.alternatives) {
-      const colored = a.recipe.slots.some((s) => s <= 3);
-      expect(colored && a.recipe.slots.includes(4)).toBe(false);
-    }
+    expect(navy.alternatives.some((a) => kColour(a.recipe))).toBe(true);
+    expect(
+      candidateRecipes().every(
+        (c) => mixesBlackWithColour(c.recipe) === kColour(c.recipe),
+      ),
+    ).toBe(true);
     const k = table.recipes.find((r) => r.c.length === 1 && r.c[0] === 4)!;
     expect(
       optimizeColor(linToHex(k.lin[0] as [number, number, number])).best.recipe
         .slots,
     ).toEqual([4]);
   });
-  it('maxBlack limits black in colored mixes when enabled', () => {
-    const res = optimizeColor('#1F2A55', {
-      blackInColors: true,
-      maxBlack: 0.05,
-    });
-    for (const a of res.alternatives) {
-      const i = a.recipe.slots.indexOf(4);
-      const colored = a.recipe.slots.some((s) => s <= 3);
-      expect(i < 0 || !colored || a.recipe.ratios[i] <= 0.05 + 1e-9).toBe(true);
-    }
+  it('mixesBlackWithColour flags only black+colour recipes, not grays', () => {
+    expect(mixesBlackWithColour({ slots: [4, 5], ratios: [0.5, 0.5] })).toBe(
+      false,
+    );
+    expect(mixesBlackWithColour({ slots: [4], ratios: [1] })).toBe(false);
+    const k = candidateRecipes().find(
+      (c) => c.recipe.slots.includes(4) && c.recipe.slots.some((s) => s <= 3),
+    )!;
+    expect(mixesBlackWithColour(k.recipe)).toBe(true);
+  });
+  it('ignores the removed black-rule params (old callers) without changing results', () => {
+    const old = { blackInColors: false, maxBlack: 0.05 } as never;
+    expect(optimizeColor('#1F2A55', old).best.recipe).toEqual(
+      optimizeColor('#1F2A55').best.recipe,
+    );
   });
   it('interpolates and clamps angles', () => {
     const r = { slots: [3], ratios: [1] };

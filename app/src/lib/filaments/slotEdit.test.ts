@@ -16,7 +16,8 @@ const cur: SetFilament = {
   name: 'Magenta',
   hex: '#EC008C',
   td: 3,
-  opaqueDark: false,
+  // an old saved filament that still carries the removed opaqueDark field
+  ...({ opaqueDark: false } as object),
 };
 
 describe('slot edit helpers', () => {
@@ -41,12 +42,13 @@ describe('slot edit helpers', () => {
     )!;
     expect('td' in fromEntry(1, e)).toBe(false);
   });
-  it('editing keeps the stored id and role only while colour and TD are unchanged', () => {
+  it('editing keeps the stored id only while colour and TD are unchanged', () => {
     const same = fromForm(2, { ...formOf(cur), name: 'Magenta 2' }, cur);
-    expect(same).toMatchObject({ id: 'abc', opaqueDark: false, td: 3 });
+    expect(same).toMatchObject({ id: 'abc', td: 3 });
+    expect('opaqueDark' in same).toBe(false);
     const newTd = fromForm(2, { ...formOf(cur), td: '2' }, cur);
     expect(newTd.id).toBeUndefined();
-    expect(newTd.opaqueDark).toBeUndefined();
+    expect('opaqueDark' in newTd).toBe(false);
     const newHex = fromForm(2, { ...formOf(cur), hex: '#ff00ff' }, cur);
     expect(newHex.id).toBeUndefined();
   });

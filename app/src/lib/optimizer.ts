@@ -19,7 +19,7 @@ export interface TableRecipe {
 }
 /** Which slots play the "black" (dark, opaque) and "white" roles; drives the black-in-colored-mixes rule. */
 export interface Roles {
-  /** dark/opaque slots (1-based); mixing them into colored recipes is restricted by maxBlack/blackInColors */
+  /** opaque dark slots (1-based); only used to flag black+colour mixes (mixesBlackWithColour) and for the calibration references */
   dark: number[];
   /** lightest high-albedo slot, if any (1-based) */
   white?: number;
@@ -300,17 +300,9 @@ export function recipeLab(recipe: Recipe): Lab {
 export function candidateRecipes(
   params: Partial<OptimizerParams> = {},
 ): { recipe: Recipe; lab: Lab }[] {
-  const { maxBlack, blackInColors } = { ...DEFAULT_PARAMS, ...params };
+  void params;
   return entries
     .filter((e) => feasible(e))
-    .filter(
-      (e) =>
-        !(
-          e.black > 0 &&
-          e.colored &&
-          (!blackInColors || e.black > maxBlack + 1e-9)
-        ),
-    )
     .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }));
 }
 
@@ -398,19 +390,23 @@ export function previewHex(recipe: Recipe): string {
   return linToHex(predictedLin(recipe, 90));
 }
 
-// Black in colored (C/M/Y) mixes is predicted poorly (calibration check, Dec 2026: 5% K mixes
-// printed neutral where the model expected blue/green), so by default it is only used for
-// grays and near-blacks (K, K+W), which the model predicts well. maxBlack applies when enabled.
+// Black is an ordinary filament here: the black-in-colours rule (maxBlack, blackInColors) was removed
+// Dec 12 (Maia); see project/research/black-bandaids-2026-12.md.
 export interface OptimizerParams {
-  maxBlack: number;
   simplicityPenalty: number;
-  blackInColors: boolean;
 }
 export const DEFAULT_PARAMS: OptimizerParams = {
-  maxBlack: 0.05,
   simplicityPenalty: 1.0,
-  blackInColors: false,
 };
+
+/**
+ * True when the recipe mixes a dark filament with a colour (not dark, not white): the least accurate
+ * mixes (measured median about 8 dE00 against about 3 for the others).
+ */
+export function mixesBlackWithColour(recipe: Recipe): boolean {
+  const e = find(recipe);
+  return !!e && e.black > 0 && e.colored;
+}
 
 export interface Scored {
   recipe: Recipe;
@@ -429,19 +425,11 @@ export function optimizeColor(
   targetHex: string,
   params: Partial<OptimizerParams> = {},
 ): OptimizeResult {
-  const { maxBlack, simplicityPenalty, blackInColors } = {
-    ...DEFAULT_PARAMS,
-    ...params,
-  };
+  const { simplicityPenalty } = { ...DEFAULT_PARAMS, ...params };
   const target = hexToLab(targetHex);
   const scored = entries.filter(feasible).map((e) => {
     const de = deltaE00(target, effLab90(e));
-    const cost =
-      de +
-      simplicityPenalty * (e.recipe.slots.length - 1) +
-      (e.black > 0 && e.colored && (!blackInColors || e.black > maxBlack + 1e-9)
-        ? 1e3
-        : 0);
+    const cost = de + simplicityPenalty * (e.recipe.slots.length - 1);
     return { e, de, cost };
   });
   scored.sort((a, b) => a.cost - b.cost);

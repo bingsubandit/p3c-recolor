@@ -25,7 +25,6 @@ export function FilamentPicker({
   onApply,
   onRemove,
   onClose,
-  debugDark,
 }: {
   /** 1-based slot */
   slot: number;
@@ -34,8 +33,6 @@ export function FilamentPicker({
   onApply: (f: SetFilament) => void;
   onRemove: () => void;
   onClose: () => void;
-  /** ?debug only: the model-limit override of the dark / opaque role */
-  debugDark?: { checked: boolean; onChange: (v: boolean) => void };
 }) {
   const [view, setView] = useState<'list' | 'edit'>('list');
   const [editing, setEditing] = useState<'current' | 'new'>('new');
@@ -115,17 +112,6 @@ export function FilamentPicker({
                 Edit details
               </button>
             </div>
-            {debugDark && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  aria-label={`Dark or opaque filament ${slot}`}
-                  checked={debugDark.checked}
-                  onChange={(e) => debugDark.onChange(e.target.checked)}
-                />
-                debug: treat as dark / opaque
-              </label>
-            )}
             <input
               ref={search}
               type="search"

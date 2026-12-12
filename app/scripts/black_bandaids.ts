@@ -1,3 +1,5 @@
+// NOTE (Dec 12): the black-in-colours rule (blackInColors/maxBlack) and the opaqueDark flag were removed from the app; the
+// toggle variants B/B2 are gone and A now equals the former B2/C (black is an ordinary filament).
 // Behaviour of the two black band-aids on the shipped table (measurement only, changes nothing).
 //   npx tsx scripts/black_bandaids.ts
 // Variants: A = shipped default (dark role on, blackInColors off); B = toggle on (<= maxBlack 5%);
@@ -29,8 +31,6 @@ const name = (r: { slots: number[]; ratios: number[] }) =>
 const noDark: Table = { ...table, roles: { dark: [], white: 5 } };
 const variants: [string, Table, Parameters<typeof optimizeColor>[1]][] = [
   ['A default', table, {}],
-  ['B toggle<=5%', table, { blackInColors: true }],
-  ['B2 toggle, maxBlack 15%', table, { blackInColors: true, maxBlack: 0.15 }],
   ['C no dark role', noDark, {}],
 ];
 const des: Record<string, number[]> = {};
