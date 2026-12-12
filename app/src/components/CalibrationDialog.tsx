@@ -48,7 +48,8 @@ import {
 } from '../lib/setNotes';
 import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
-import { CardExample, CardMarker } from './CardMarker';
+import { CardExample } from './CardMarker';
+import { CardPhotos } from './CardPhotos';
 import { PlatePhotos } from './PlatePhotos';
 import {
   hasBlocking,
@@ -105,6 +106,8 @@ function CalibrationDialogInner({
   const pieces = useMemo(() => swatch?.cards ?? [], [swatch]);
   const [cardNubs, setCardNubs] = useState<MeasuredNub[]>([]);
   const [cardIssues, setCardIssues] = useState<QualityIssue[]>([]);
+  const [spreadBy, setSpreadBy] = useState<Map<number, number>[]>([]);
+  const [cardSpread, setCardSpread] = useState<Map<number, number>>(new Map());
   const [wallBy, setWallBy] = useState<MeasuredNub[][]>([]);
   const [wallIssuesBy, setWallIssuesBy] = useState<QualityIssue[][]>([]);
   const globalMeasured = (by: MeasuredNub[][]) =>
@@ -126,6 +129,15 @@ function CalibrationDialogInner({
         b[k] = v;
         return b;
       });
+  // across-photo spread per cell (dE00), global cell numbers
+  const spread = useMemo(() => {
+    if (!swatch) return cardSpread;
+    const m = new Map<number, number>();
+    pieces.forEach((pc, k) =>
+      spreadBy[k]?.forEach((v, i) => m.set(i + pc.offset, v)),
+    );
+    return m;
+  }, [swatch, cardSpread, spreadBy, pieces]);
   const measured = useMemo(
     () => (swatch ? globalMeasured(wallBy) : cardNubs),
     [swatch, wallBy, cardNubs, pieces],
@@ -422,7 +434,8 @@ function CalibrationDialogInner({
           click the four OUTER corners of the card, in this order: top left, top
           right, bottom right, bottom left (the card itself, not its foot). The
           app draws every cell and strip from them; drag a marker if a box is
-          off.
+          off. For a steadier result take 3 photos from slightly different
+          positions and add each one below (the cells are combined).
         </p>
         {swatch ? (
           pieces.map((pc, k) => (
@@ -434,11 +447,12 @@ function CalibrationDialogInner({
                 </h5>
               )}
               <CardExample plan={pc.plan} cur={-1} />
-              <CardMarker
+              <CardPhotos
                 key={`card-${k}-${pc.plan.nubs.length}`}
                 plan={pc.plan}
                 bases={bases}
                 onMeasured={setAt(setWallBy, k)}
+                onSpread={setAt(setSpreadBy, k)}
                 onQuality={setAt(setWallIssuesBy, k)}
                 canvasLabel={
                   pieces.length > 1
@@ -451,11 +465,12 @@ function CalibrationDialogInner({
         ) : (
           <>
             <CardExample plan={cardPlan} cur={-1} />
-            <CardMarker
+            <CardPhotos
               key={`card-${cardPlan.nubs.length}`}
               plan={cardPlan}
               bases={bases}
               onMeasured={setCardNubs}
+              onSpread={setCardSpread}
               onQuality={setCardIssues}
               canvasLabel="Photo of the card"
             />
@@ -471,6 +486,7 @@ function CalibrationDialogInner({
                 <th>Measured</th>
                 <th>dE00</th>
                 <th>Change (L, a, b)</th>
+                {spread.size > 0 && <th>Spread between photos (dE00)</th>}
               </tr>
             </thead>
             <tbody>
@@ -494,6 +510,9 @@ function CalibrationDialogInner({
                   </td>
                   <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
                   <td>{r.delta.map((x) => x.toFixed(1)).join(', ')}</td>
+                  {spread.size > 0 && (
+                    <td>{spread.get(r.nub)?.toFixed(1) ?? ''}</td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -509,6 +528,7 @@ function CalibrationDialogInner({
                 <th>Measured</th>
                 <th>Predicted</th>
                 <th>dE00</th>
+                {spread.size > 0 && <th>Spread between photos (dE00)</th>}
               </tr>
             </thead>
             <tbody>
@@ -535,6 +555,9 @@ function CalibrationDialogInner({
                       {linToHex(pred)}
                     </td>
                     <td className={de > 8 ? 'bad' : ''}>{de.toFixed(1)}</td>
+                    {spread.size > 0 && (
+                      <td>{spread.get(m.index)?.toFixed(1) ?? ''}</td>
+                    )}
                   </tr>
                 );
               })}
