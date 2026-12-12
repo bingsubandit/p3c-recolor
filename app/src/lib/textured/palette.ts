@@ -1,4 +1,4 @@
-import { linToHex, linToLab, srgbToLinear, type Lab } from '../color';
+import { labToHex, linToLab, srgbToLinear, type Lab } from '../color';
 
 export interface ColorSamples {
   /** linear rgb mean per bin */
@@ -196,7 +196,7 @@ export function reducePalette(
   // fold away tiny / near-duplicate clusters, then refine assignment
   const assignTo = (cs: Lab[]) => {
     const wsum = new Float64Array(cs.length);
-    const lin = new Float64Array(cs.length * 3);
+    const member = new Int32Array(s.n);
     for (let i = 0; i < s.n; i++) {
       let bi = 0,
         bd = Infinity;
@@ -208,9 +208,9 @@ export function reducePalette(
         }
       }
       wsum[bi] += s.w[i];
-      for (let q = 0; q < 3; q++) lin[bi * 3 + q] += s.w[i] * s.lin[i * 3 + q];
+      member[i] = bi;
     }
-    return { wsum, lin };
+    return { wsum, member };
   };
   for (let guard = 0; guard < 32 && centers.length > 1; guard++) {
     const { wsum } = assignTo(centers);
@@ -233,26 +233,89 @@ export function reducePalette(
     if (drop < 0) break;
     centers = centers.filter((_, c) => c !== drop);
   }
-  const { wsum, lin } = assignTo(centers);
+  const { wsum, member } = assignTo(centers);
   const order = centers
     .map((_, c) => c)
     .filter((c) => wsum[c] > 0)
     .sort((a, b) => wsum[b] - wsum[a]);
-  const hex = order.map((c) =>
-    linToHex([
-      lin[c * 3] / wsum[c],
-      lin[c * 3 + 1] / wsum[c],
-      lin[c * 3 + 2] / wsum[c],
-    ]),
-  );
-  const mean = (c: number): [number, number, number] => [
-    lin[c * 3] / wsum[c],
-    lin[c * 3 + 1] / wsum[c],
-    lin[c * 3 + 2] / wsum[c],
-  ];
+  // Representative = weighted geometric median of the cluster in CIELAB (robust location),
+  // not the mean: see weightedGeometricMedian.
+  const rep = order.map((c) => weightedGeometricMedian(s, member, c));
   return {
-    hex,
-    lab: order.map((c) => linToLab(mean(c))),
+    hex: rep.map((l) => labToHex(l)),
+    lab: rep,
     frac: order.map((c) => wsum[c] / s.total),
   };
+}
+
+/**
+ * Weighted geometric (spatial) median of the members of cluster c in CIELAB:
+ * argmin_y sum_i w_i |x_i - y|, by Weiszfeld's iteration with the Vardi-Zhang correction for
+ * iterates that coincide with a data point.
+ *
+ * Why not the mean: a palette entry stands in for every colour of its cluster. The mean of a
+ * cluster that holds a flat colour plus its shaded variants, anti-aliased edge blends and a small
+ * neighbouring region is pulled off the flat by every one of them (toward white for blends with a
+ * light neighbour, i.e. washed out), whereas the L1 location estimate has a 50% breakdown point:
+ * when one colour carries at least half of the cluster's area it is returned exactly, and for a
+ * smooth (photographic) cluster it sits next to the mean. It needs no tuning constant. The mean in
+ * linear light, as before, is the right quantity for averaging light, not for naming a colour.
+ */
+function weightedGeometricMedian(
+  s: ColorSamples,
+  member: Int32Array,
+  c: number,
+): Lab {
+  const idx: number[] = [];
+  let top = -1;
+  for (let i = 0; i < s.n; i++)
+    if (member[i] === c) {
+      idx.push(i);
+      if (top < 0 || s.w[i] > s.w[top]) top = i;
+    }
+  let y: Lab = [s.lab[top * 3], s.lab[top * 3 + 1], s.lab[top * 3 + 2]];
+  const EPS = 1e-9;
+  for (let it = 0; it < 100; it++) {
+    let nx = 0,
+      ny = 0,
+      nz = 0,
+      den = 0,
+      rx = 0,
+      ry = 0,
+      rz = 0,
+      wCoin = 0;
+    for (const i of idx) {
+      const dx = s.lab[i * 3] - y[0],
+        dy = s.lab[i * 3 + 1] - y[1],
+        dz = s.lab[i * 3 + 2] - y[2];
+      const d = Math.hypot(dx, dy, dz);
+      if (d < EPS) {
+        wCoin += s.w[i];
+        continue;
+      }
+      const k = s.w[i] / d;
+      nx += k * s.lab[i * 3];
+      ny += k * s.lab[i * 3 + 1];
+      nz += k * s.lab[i * 3 + 2];
+      den += k;
+      rx += k * dx;
+      ry += k * dy;
+      rz += k * dz;
+    }
+    if (den === 0) break;
+    const R = Math.hypot(rx, ry, rz);
+    // y sits on data of weight wCoin: optimal when that weight outweighs the pull of the rest
+    if (wCoin >= R) break;
+    const t = wCoin > 0 ? wCoin / R : 0;
+    const T: Lab = [nx / den, ny / den, nz / den];
+    const next: Lab = [
+      (1 - t) * T[0] + t * y[0],
+      (1 - t) * T[1] + t * y[1],
+      (1 - t) * T[2] + t * y[2],
+    ];
+    const moved = Math.hypot(next[0] - y[0], next[1] - y[1], next[2] - y[2]);
+    y = next;
+    if (moved < 1e-6) break;
+  }
+  return y;
 }
