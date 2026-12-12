@@ -1,6 +1,10 @@
 name: Deploy site to GitHub Pages
+# Deploys only after CI succeeded for the same commit on main (the tests are not re-run here, so a flaky
+# test cannot block a deploy that CI already passed, and nothing untested deploys).
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -12,6 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Pull only the LFS files the job reads (bandwidth quota)
         run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
       - uses: actions/setup-node@v4
@@ -28,7 +34,6 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npx vitest run
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     testTimeout: 120_000,
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
+    // slow tier: *.slow.test.ts, run by vitest.slow.config.ts (npm run test:slow)
+    exclude: ['**/node_modules/**', '**/*.slow.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       include: ['src/lib/**/*.ts'],

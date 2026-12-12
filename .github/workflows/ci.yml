@@ -98,6 +98,28 @@ jobs:
       - name: Light model and calibration tests, shard ${{ matrix.shard }}/4
         run: npx vitest run src/lib/lightmodel src/lib/calibration --shard=${{ matrix.shard }}/4
 
+  # Slow tier: *.slow.test.ts (vitest.slow.config.ts), see docs/testing.md.
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Slow tests (big models, card detector accuracy matrix)
+        run: npm run test:slow
+
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -116,6 +138,8 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - name: Card detector runtime on a 12 MP photo (measured, reported, not asserted)
+        run: npm run bench:card
       - name: Accuracy benchmark (fails if ours-calibrated gets worse on the held-out check print)
         run: python3 ../tools/bench.py --check --out ${{ runner.temp }}/bench
       - uses: actions/upload-artifact@v4

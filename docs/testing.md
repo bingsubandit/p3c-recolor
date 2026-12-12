@@ -6,6 +6,7 @@ Rule (Maia, Dec 12): test each behaviour at the cheapest level that can catch it
 
 - **Unit** (vitest, node): `src/lib/**/*.test.ts`, `tests/unit`. Pure functions and state logic: palette, optimizer, corrections, recipes, threemf/textured load and export, state migrate/autosave, filament sets. No DOM. Run: `npx vitest run`.
 - **Component** (vitest + jsdom + testing-library + user-event + jest-dom, all installed): `tests/component/*.test.tsx`, `src/components/*.test.tsx`. Opt in with `// @vitest-environment jsdom`. One component, or `<App />`, with real state (real `lib/state`, fake IndexedDB from `tests/helpers/fakeIdb.ts`, stub model). Drive it with `userEvent` and assert what the user sees or what lands in state and in the exported 3MF. jsdom has no WebGL, layout or real file dialogs.
+- **Slow** (vitest, node): `*.slow.test.ts(x)` files, config `app/vitest.slow.config.ts`, run with `npm run test:slow`. Not part of `npx vitest run`. Holds tests over the unit caps that must still pass: the four 1.1M-triangle big-model cases (`bigModels.slow.test.ts`, about 60 s) and the full card-detector accuracy matrix (`cardDetect.slow.test.ts`, about 100 s). The fast tier keeps a small case of each (`bigModels.test.ts`: 250k-element and small exports; `cardDetect.test.ts`: one clean and one refusal case). CI runs it as its own `slow` job, in parallel with the others, on every push. Name a file `*.slow.test.ts` to move it there.
 - **E2E** (Playwright, `e2e/*.spec.ts`, against `npm run build` + preview): whole user flows (load, recolour, export, reload), and only what needs a real browser: file drop and download, the WebGL canvas and picking, native `<input type=color>`/range behaviour, real layout (viewport, phone width), persistence across reload. Run: `npm run build && npx playwright test --trace off`.
 
 ## Picking the level
@@ -32,13 +33,20 @@ Do not use e2e for what jsdom can drive. Do not mock the state layer in a compon
 
 Measured Dec 12 on the 4-core dev box (LFS files for `app/public`, `src/assets`, `tests/fixtures` pulled):
 
-| Tier                                                  | Measured                                                 | Budget                                       |
-| ----------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------- |
-| Unit, no lightmodel/calibration (50 files, 594 tests) | 79 s wall; median file 0.2 s; 6 files over 10 s          | 90 s total; 1 s per test                     |
-| Component (19 files, 144 tests)                       | 28 s wall; `CalibrationDialog` 17.7 s (one test 13 s)    | 35 s total; 3 s per test                     |
-| E2E (50 tests, Chromium, 2 workers)                   | 5.2 min, of which `rebake.spec` 4.4 min; rest about 50 s | fast tier 90 s with 4 workers, 20 s per test |
-| MC (`lightmodel`, `calibration`, 20 test files)       | not measured here; runs in 4 CI shards                   | each shard under 10 min                      |
+| Tier                                                  | Measured                                                       | Budget                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| Unit, no lightmodel/calibration (50 files, 594 tests) | 79 s wall; median file 0.2 s; 6 files over 10 s                | 90 s total; 1 s per test                     |
+| Component (19 files, 144 tests)                       | 28 s wall; `CalibrationDialog` 17.7 s (one test 13 s)          | 35 s total; 3 s per test                     |
+| E2E (50 tests, 2 workers)                             | Chromium 3.2 min, WebKit 1.2 min (CI, run one after the other) | fast tier 90 s with 4 workers, 20 s per test |
+| MC (`lightmodel`, `calibration`, 20 test files)       | not measured here; runs in 4 CI shards                         | each shard under 10 min                      |
+| Slow (`*.slow.test.ts`)                               | big models about 60 s, card detector matrix about 100 s        | `slow` CI job under 10 min                   |
 
 How derived: total = measured wall time plus about 15 percent headroom, rounded; per-test caps are about 5x the median of the tests in that tier, so a single test cannot hide a 10x regression. Today's outliers (`synthV3`, `sets`, `persistence`, `pinLayoutComparison`, `devTasks`, `setMessages`, `CalibrationDialog` big-set test, `rebake`) are over the caps and are listed in `coverage-gaps.md` batch 9 to be shrunk or moved.
 
 Where slow tests go: anything over its cap, or needing Monte Carlo, runs on GitHub Actions: `sim.yml` for ablations and fits, `verify-nightly.yml` for physics verification, and a slow Playwright tier for long e2e (tag the title `@slow`, run with `--grep @slow` in its own CI job, skip with `--grep-invert @slow` in the fast tier). Slow tests still exist and still must pass; they just do not gate the dev loop.
+
+Timing is never a pass/fail assertion (a shared runner can be 2x slower than the dev box: the 12 MP card detection test failed at 3189 ms against 3000 ms). Runtimes that matter are measured numbers: the `bench` job runs `npm run bench:card` (`src/lib/calibration/cardDetect.bench.ts`, `vitest.bench.config.ts`) and prints the median in the job log and summary. The per-test caps above are budgets checked by reading the reporter, not by `expect(ms)`.
+
+## CI and deploy
+
+`ci.yml` jobs run in parallel on every push: `test` (tsc, unit and component with coverage, build, e2e on Chromium then WebKit), `mc` (4 shards), `slow`, `wasm`, `bench`. `pages.yml` does not run tests: it triggers on `workflow_run` of CI completing on `main` with conclusion success (and from a manual `workflow_dispatch`), checks out that run's `head_sha`, builds and deploys. A flaky test can therefore not block a deploy CI already passed, and nothing that failed CI deploys.

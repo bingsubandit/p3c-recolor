@@ -13,6 +13,8 @@
     "check": "sudsy check ..",
     "fixtures": "tsx scripts/make_fixtures.ts",
     "test:coverage": "vitest run --coverage --exclude 'src/lib/lightmodel/**' --exclude 'src/lib/calibration/**'",
+    "bench:card": "vitest run -c vitest.bench.config.ts --reporter=verbose --silent=false",
+    "test:slow": "vitest run -c vitest.slow.config.ts",
     "test:mc": "vitest run src/lib/lightmodel src/lib/calibration",
     "bench": "python3 ../tools/bench.py",
     "bench:v2-holdout": "tsx scripts/bench_v2_holdout.ts",
