@@ -2,8 +2,8 @@
 // The e2e test is for the code path (photo -> clicks -> fit -> table applied -> preview changes), not for
 // accuracy: every nub is a flat patch of its PREDICTED colour, except that the cyan, magenta and yellow
 // nubs are pushed away from the prediction (a "different printer"), so the fit has something to move.
-// Each piece is its own photo (1200 x 300): a paper-coloured background, the piece's dark base along the
-// bottom, the nubs side by side (12 mm cylinders, 14 mm pitch, 10 mm wall, 6 mm cone on top) from the
+// Each piece is its own photo (1200 x 420): a paper-coloured background, the piece's dark base along the
+// bottom, the nubs side by side (12 mm cylinders, 14 mm pitch, 18 mm wall with the 3 mm black and 7 mm white band at the bottom, 6 mm cone on top) from the
 // camera's front view. Regenerate with `UPDATE_FIXTURES=1 npx vitest run src/lib/calibration/userPlate.test.ts`.
 import { PNG } from 'pngjs';
 import { hexToLin, linToHex } from '../../src/lib/color';
@@ -11,9 +11,9 @@ import type { CalPlan } from '../../src/lib/calibration/print';
 import { STRIP } from '../../src/lib/strip';
 
 export const PHOTO_W = 1200;
-export const PHOTO_H = 300;
+export const PHOTO_H = 420;
 const MARGIN_X = 110;
-const BASE_Y = 240; // top of the base, image y
+const BASE_Y = 350; // top of the base, image y
 const BASE_H = 40;
 
 export interface PieceClicks {
@@ -60,9 +60,13 @@ export function renderPiecePhoto(piece: CalPlan): {
   };
   fill(0, 0, PHOTO_W, PHOTO_H, '#d9d6cf'); // paper / table
   fill(40, BASE_Y, PHOTO_W - 40, BASE_Y + BASE_H, '#131313'); // the piece's base
-  const wall = STRIP.wallHeight * s;
+  const wall = STRIP.bandedWallHeight * s;
   const cone = STRIP.coneHeight * s;
   const half = (STRIP.nubDiameter / 2) * s;
+  const kHex = piece.nubs.find((n) => n.kind === 'black')!.hex;
+  const wHex = piece.nubs.find((n) => n.kind === 'white')!.hex;
+  const kTop = STRIP.refBandK * s;
+  const wTop = (STRIP.refBandK + STRIP.refBandW) * s;
   piece.nubs.forEach((nub, i) => {
     const cx = MARGIN_X + i * pitch;
     const hex = shifted(
@@ -71,15 +75,35 @@ export function renderPiecePhoto(piece: CalPlan): {
         nub.recipe.slots.length === 1 &&
         nub.recipe.slots[0] <= 3,
     );
-    fill(cx - half, BASE_Y - wall, cx + half, BASE_Y, hex);
-    const c = rgbOf(hex);
+    // bottom to top: K band, W band, colour (black nub: all K; white nub: K band then all W)
+    const bands: [number, number, string][] =
+      nub.kind === 'black'
+        ? [[0, wall, kHex]]
+        : nub.kind === 'white'
+          ? [
+              [0, kTop, kHex],
+              [kTop, wall, wHex],
+            ]
+          : [
+              [0, kTop, kHex],
+              [kTop, wTop, wHex],
+              [wTop, wall, hex],
+            ];
+    for (const [z0, z1, h] of bands)
+      fill(cx - half, BASE_Y - z1, cx + half, BASE_Y - z0, h);
+    const c = rgbOf(
+      nub.kind === 'black' ? kHex : nub.kind === 'white' ? wHex : hex,
+    );
     for (let y = 0; y < cone; y++) {
       const w = half * (1 - y / cone);
       for (let x = Math.ceil(cx - w); x <= cx + w; x++)
         put(x, BASE_Y - wall - 1 - y, c);
     }
   });
-  const y = BASE_Y - wall / 2;
+  // the click is the middle of the colour wall: above the bands, below the cone (bandMarkerZ)
+  const y =
+    BASE_Y -
+    ((STRIP.refBandK + STRIP.refBandW + STRIP.bandedWallHeight) / 2) * s;
   return {
     png: PNG.sync.write(png),
     clicks: {

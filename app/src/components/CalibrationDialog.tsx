@@ -515,10 +515,10 @@ function CalibrationDialogInner({
               : 'Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. '}
             Each piece has its own plain black base, and its row starts with the
             black reference on the left and ends with the white one on the
-            right; every nub is normalized with its own piece's references. The
-            black reference also has a small hole in its tip and a pit in its
-            side (light traps for glare checks): leave them as printed, the app
-            does not use them. Print it with your usual filaments and 3+ walls.
+            right; a nub whose own bands are unusable falls back to its piece's
+            references. The black reference also has a small hole in its tip (a
+            light trap for glare checks): leave it as printed, the app does not
+            use it. Print it with your usual filaments and 3+ walls.
           </p>
         )}
         <div className="actions wrap">

@@ -335,7 +335,7 @@ export interface PlanOptions {
   maxPieces?: number;
   /** Black backdrop behind the back row of every piece (default true). */
   backdrop?: boolean;
-  /** Light traps in the black reference nubs (see StripPlan.lightTrap); needs unbanded nubs. */
+  /** Light traps in the black reference nubs (see StripPlan.lightTrap). */
   lightTrap?: boolean;
   /** Extra object settings of the export (see StripPlan.settings). */
   settings?: Record<string, string>;
@@ -343,17 +343,17 @@ export interface PlanOptions {
 
 /**
  * The calibration plate a user prints (R2, release plan v1): pieces of at most MAX_PIECE_MM, ONE row per
- * piece (no plinths, no raised rows, nothing taller than the 16 mm nubs; one photo per piece shows all its
- * nubs), each on its own plain rounded base with its own black and white reference nubs, no backdrop, no
- * per-nub bands (every nub is one solid recipe with a 10 mm wall, normalized by the piece's references).
- * Same nubs and observations as the first-time plate; only the layout and the reference scheme change.
+ * piece (no plinths, no raised rows, nothing taller than the 24 mm nubs; one photo per piece shows all its
+ * nubs), each on its own plain rounded base with its own black and white reference nubs, no backdrop.
+ * Per-nub black and white bands as on the banded plate (18 mm wall), so every nub is normalized by its own
+ * bands exactly as the evidence of the shipped model was measured. Same nubs and observations as the
+ * first-time plate; only the layout changed.
  */
 export const USER_PLATE: PlanOptions = {
   maxPieceWidth: MAX_PIECE_MM,
   rowsPerPiece: 1,
   // 4 pieces hold the 22 recipes of a CMYKW set; bigger sets (up to the 24-mix limit) need up to 6
   maxPieces: 6,
-  bands: false,
   backdrop: false,
   lightTrap: true,
   // no flat top face is measured (walls only; the optional roof photo reads the 45 degree cones). Should one
@@ -551,7 +551,7 @@ export function planCalibration(
     // black-left / white-right references already identify each row's left end
     endMarkers: !(hasK && hasW),
     ...(opts.backdrop === false ? { backdrop: false } : {}),
-    ...(opts.lightTrap && !banded ? { lightTrap: true } : {}),
+    ...(opts.lightTrap ? { lightTrap: true } : {}),
     ...(opts.settings ? { settings: opts.settings } : {}),
     assignments: asg,
     width: lay.width,
@@ -624,7 +624,7 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
     ...(plan.lightTrap
       ? [
           '',
-          `Each ${kName} reference nub has a small hole in its cone tip and a small pit in the wall to its right (45 degrees from the front). They are light traps (dark spots that show how much glare a photo has); the app does not use them and you do not mark them. Do not fill them.`,
+          `Each ${kName} reference nub has a small hole in its cone tip: a light trap (a dark spot that shows how much glare a photo has). The app does not use it and you do not mark it. Do not fill it.`,
         ]
       : []),
     '',

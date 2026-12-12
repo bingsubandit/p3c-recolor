@@ -10,10 +10,10 @@ const FIX = join(
   'fixtures',
   'files',
 );
-// 1200 x 300 synthetic photos of pieces 1 and 2 of the user plate, rendered from the plate layout
+// 1200 x 420 synthetic photos of pieces 1 and 2 of the user plate, rendered from the plate layout
 // (tests/helpers/userPlatePhoto.ts; a unit test keeps them in step), and the click points per piece.
 const W = 1200;
-const H = 300;
+const H = 420;
 const clicks = JSON.parse(
   readFileSync(join(FIX, 'synth_userplate_clicks.json'), 'utf8'),
 ) as { first: { x: number; y: number }; last: { x: number; y: number } }[];

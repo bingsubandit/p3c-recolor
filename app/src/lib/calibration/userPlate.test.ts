@@ -44,7 +44,7 @@ function expectChecklist(plan: ReturnType<typeof planCalibration>) {
   expect(boxes.some((b) => b.kind === 'plinth')).toBe(false);
   expect(boxes.some((b) => b.kind === 'backdrop')).toBe(false);
   // nothing taller than a nub; no unit more than twice the height of its neighbours
-  const top = STRIP.baseThickness + STRIP.wallHeight + STRIP.coneHeight;
+  const top = STRIP.baseThickness + STRIP.bandedWallHeight + STRIP.coneHeight;
   expect(Math.max(...boxes.map((b) => b.z1))).toBeCloseTo(top, 6);
   // one base per piece, holding all its geometry
   expect(boxes.filter((b) => b.kind === 'base')).toHaveLength(pcs.length);
@@ -54,7 +54,7 @@ describe('user calibration plate', () => {
   it('CMYKW: single-row pieces, own K and W references, the same 22 interior recipes as before', async () => {
     const plan = planCalibration(undefined, USER_PLATE);
     expectChecklist(plan);
-    expect(plan.bands).toBeUndefined();
+    expect(plan.bands).toBeDefined(); // per-nub black and white bands, as the shipped evidence was measured
     expect(plan.backdrop).toBe(false);
     expect(piecesOf(plan)).toHaveLength(4);
     expect(Math.max(...plan.rowLens)).toBeLessThanOrEqual(8);
@@ -147,7 +147,7 @@ describe('user calibration plate', () => {
     );
     expect(md).toContain('single-row pieces');
     expect(md).toContain('Take ONE photo per piece');
-    expect(md).toContain('light traps');
+    expect(md).toContain('light trap');
     expect(md).toContain('mirror angle');
     expect(md).toContain('piece 4: #');
     expect(md).not.toMatch(/backdrop|Row 1 is the back|old plate design/);
@@ -179,30 +179,29 @@ describe('synthetic photo fixture of the user plate (R3 e2e)', () => {
 });
 
 describe('light trap in the black reference nubs', () => {
-  it('adds a pit and an axial hole to the K nubs only, clear of the measured column', () => {
+  it('cuts an axial hole into the K nubs only; the wall faces are untouched', () => {
     const plan = planCalibration(undefined, USER_PLATE);
     expect(plan.lightTrap).toBe(true);
     const plain = buildStripMesh({ ...plan, lightTrap: false }, [0, 0]);
     const trap = buildStripMesh(plan, [0, 0]);
-    const nK = plan.nubs.filter((n) => n.kind === 'black').length;
-    expect(nK).toBe(piecesOf(plan).length);
     expect(trap.tris.length).toBeGreaterThan(plain.tris.length);
-    // the measured column: front +-asin(0.2 * dia / r) around the -y direction, wall heights 2..8 mm.
-    // No vertex of the pit (radius < r on the wall, i.e. the apex and the hole) lies in it.
     const r = STRIP.nubDiameter / 2;
     const k = plan.nubs.find((n) => n.kind === 'black')!;
-    const lim = Math.asin((0.2 * STRIP.nubDiameter) / r);
+    // every vertex of the K nub is either on the wall (radius r) or inside the 1.25 mm hole radius
+    // (the hole and its floor): nothing in between, so the measured wall column cannot touch the hole
     for (let v = 0; v < trap.verts.length; v += 3) {
       const dx = trap.verts[v] - k.x,
         dy = trap.verts[v + 1] - k.y,
         z = trap.verts[v + 2] - k.z0;
       const rad = Math.hypot(dx, dy);
-      if (rad < 1e-6 || rad > r + 1e-6) continue;
-      const fromFront = Math.abs(Math.atan2(dx, -dy));
-      if (fromFront < lim && z > 2 && z < 8)
-        expect(rad).toBeGreaterThanOrEqual(r - 1e-6); // only wall vertices, never an interior one
+      if (rad > r + 1e-6 || z < 0 || z > 30) continue; // another nub or the base
+      if (rad < 1e-6) continue;
+      expect(
+        Math.abs(rad - r) < 1e-4 ||
+          Math.abs(rad - STRIP.trapDiameter / 2) < 1e-4 ||
+          rad < STRIP.trapDiameter / 2,
+      ).toBe(true);
     }
-    // other nubs and the unbanded legacy plan are unchanged
     expect(planCalibration(undefined, {}).lightTrap).toBeUndefined();
     expect(plan.settings).toEqual({
       top_surface_pattern: 'concentric',

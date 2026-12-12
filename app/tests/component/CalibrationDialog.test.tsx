@@ -106,11 +106,11 @@ describe('CalibrationDialog', () => {
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
     expect(dlg.textContent).toMatch(/4 separate pieces/);
     expect(dlg.textContent).toMatch(/none over 130 mm/);
-    expect(dlg.textContent).toMatch(/10 mm wall/);
-    expect(dlg.textContent).toMatch(/its own piece's references/);
+    expect(dlg.textContent).toMatch(/3 mm black band/);
+    expect(dlg.textContent).toMatch(/its own black and white band/);
+    expect(dlg.textContent).toMatch(/middle of the color wall/);
     expect(dlg.textContent).toMatch(/light above the camera/);
     expect(dlg.textContent).toMatch(/straight on/);
-    expect(dlg.textContent).not.toMatch(/black band/);
     expect(dlg.textContent).not.toMatch(/backdrop/);
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
     expect(
