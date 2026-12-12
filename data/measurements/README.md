@@ -1025,3 +1025,28 @@ New measurement: three strips of 8 paper cells on RAW frames of print V, read fr
 Derived (reading / paper, luminance, stored readings of the bare W halves over the nearest cell in x): V1 T below strip 0.942, 0.968, 1.007, 0.975 (above strip 0.78 to 0.82); V2 T below strip 0.968, 0.939, 0.939 (above strip 0.83 to 0.86). The two strips of one frame differ by 8 to 18 % (light gradient), so the ratio depends on which strip is used. Other W-top over paper ratios, from readings already in the ledger (same formula): plate A' D10 to D12 W pin tops 0.914 to 0.991 (median 0.939, 9 values); coupon A W block on the overhead frames 0.967 and 0.982; wedge photo 1 (JPEG p30, secondary) 0.789 to 1.047. All RAW top values together: median 0.950, range 0.914 to 1.007 (18 values). Per-value tables: `stage0/paper.json`, `stage0/README.md`.
 
 The P3-corrected values of the JPEG sets (IMG_2751 stored medians, wedge photos 1 to 3) are a derived matrix correction, not a new measurement; they are in `stage0/manifest.json` (stored and corrected linear values of every window, with the source file hashes).
+
+<!-- T1_APC_0048 -->
+
+### T1 (as printed), frozen v1 check (release plan R7): APC_0048.dng
+
+16 windows read from APC_0048.dng (sha256 367f3139cc06345539a7db7d8f85f18627ab69eb3bcae663e5399edf48bc198a) with the clicks of the dev page, by `app/sims/t1_score.sim.ts` (windows of `src/lib/devT1.ts`; mean of the linear sRGB of the pixels in the projected quad). Normalisation: none at the reading level (`lin_raw`); `lin_norm` = per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65). Prediction: calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch. Per-unit records are in `measurements.json` under print "T1 (as printed), frozen v1 check (release plan R7)", photo_key T1_APC_0048. Median dE00 over 6 cap units: 5.06; flagged as shadowed: none.
+
+| Unit              | raw lin RGB          | normalised lin RGB   | predicted hex | dE00 |
+| ----------------- | -------------------- | -------------------- | ------------- | ---- |
+| K pad row 1       | 0.0296 0.0280 0.0283 | 0.0221 0.0223 0.0255 |               |      |
+| cap M             | 0.1643 0.0330 0.0771 | 0.4647 0.0392 0.2110 | #CA4681       | 6.47 |
+| cap C             | 0.0267 0.1107 0.1899 | 0.0126 0.2984 0.6400 | #4293DE       | 5.15 |
+| cap Y30W70        | 0.2815 0.2632 0.1032 | 0.8500 0.8078 0.3105 | #EDE684       | 2.95 |
+| cap M cavity 6    | 0.1608 0.0453 0.0841 | 0.4533 0.0801 0.2378 | #CA4681       | 4.96 |
+| W pad row 1       | 0.2815 0.2759 0.2451 | 0.8500 0.8500 0.8500 |               |      |
+| cap M cavity 18   | 0.1829 0.0361 0.0841 | 0.5259 0.0494 0.2376 | #CA4681       | 4.10 |
+| K pad row 2       | 0.0300 0.0295 0.0311 | 0.0221 0.0223 0.0255 |               |      |
+| swap M cap over C | 0.1546 0.0488 0.0947 | 0.3745 0.0783 0.2345 | #CA4681       | 8.17 |
+| tile M K          | 0.1090 0.0563 0.0760 | 0.2456 0.1004 0.1729 |               |      |
+| tile M W          | 0.2430 0.0705 0.1126 | 0.6248 0.1416 0.2932 |               |      |
+| tile C K          | 0.0584 0.0919 0.1274 | 0.1023 0.2041 0.3416 |               |      |
+| tile C W          | 0.0657 0.1756 0.2648 | 0.1232 0.4480 0.7928 |               |      |
+| tile Y30W70 K     | 0.2284 0.2314 0.1168 | 0.5834 0.6109 0.3069 |               |      |
+| tile Y30W70 W     | 0.3223 0.2872 0.1024 | 0.8490 0.7735 0.2597 |               |      |
+| W pad row 2       | 0.3226 0.3135 0.2823 | 0.8500 0.8500 0.8500 |               |      |
