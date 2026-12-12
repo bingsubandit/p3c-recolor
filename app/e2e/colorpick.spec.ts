@@ -1,18 +1,4 @@
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const FIX = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'tests',
-  'fixtures',
-  'files',
-);
-const upload = (page: Page, name: string) =>
-  page
-    .locator('input[type="file"]:not([accept*="json"])')
-    .setInputFiles(join(FIX, name));
 
 /**
  * What a real colour picker does: many `input` events while the user drags, then one `change` when it
@@ -34,6 +20,48 @@ async function drag(input: Locator, hexes: string[], withChange = true) {
     },
     { steps: hexes, withChange },
   );
+}
+
+/** A small vertex-coloured UV sphere in OBJ (`v x y z r g b`): 8 colour regions, clustered into palette rows. */
+function sphereObj(W = 40, H = 24) {
+  const REG = [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+    [0, 255, 255],
+    [255, 0, 255],
+    [40, 40, 40],
+    [230, 230, 230],
+  ];
+  const vid = (i: number, j: number) =>
+    j === 0 ? 0 : j === H ? 1 : 2 + (j - 1) * W + (i % W);
+  const L: string[] = [];
+  const put = (v: number, j: number, i: number) => {
+    const th = (Math.PI * j) / H,
+      ph = (2 * Math.PI * i) / W;
+    const c = REG[
+      Math.min(7, Math.floor((i / W) * 4) + (j > H / 2 ? 4 : 0))
+    ].map((x) => x / 255);
+    L[
+      v
+    ] = `v ${50 * Math.sin(th) * Math.cos(ph)} ${50 * Math.cos(th)} ${50 * Math.sin(th) * Math.sin(ph)} ${c.join(' ')}`;
+  };
+  put(0, 0, 0);
+  put(1, H, 0);
+  for (let j = 1; j < H; j++) for (let i = 0; i < W; i++) put(vid(i, j), j, i);
+  const F = (a: number, b: number, c: number) =>
+    L.push(`f ${a + 1} ${b + 1} ${c + 1}`);
+  for (let i = 0; i < W; i++) {
+    F(vid(i, 0), vid(i, 1), vid(i + 1, 1));
+    F(vid(i, H), vid(i + 1, H - 1), vid(i, H - 1));
+  }
+  for (let j = 1; j < H - 1; j++)
+    for (let i = 0; i < W; i++) {
+      F(vid(i, j), vid(i, j + 1), vid(i + 1, j));
+      F(vid(i + 1, j), vid(i, j + 1), vid(i + 1, j + 1));
+    }
+  return Buffer.from(L.join('\n') + '\n');
 }
 
 const DRAG = ['#101010', '#203040', '#406080', '#8040c0', '#c04080', '#12ab34'];
@@ -62,8 +90,16 @@ const rgb = (hex: string) => {
 
 async function loadCube(page: Page) {
   await page.goto('/');
-  await upload(page, 'painted_cube.3mf');
-  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page
+    .locator('input[type="file"]:not([accept*="json"])')
+    .setInputFiles({
+      name: 'sphere.obj',
+      mimeType: 'text/plain',
+      buffer: sphereObj(),
+    });
+  await expect(page.locator('.palette .row')).toHaveCount(8, {
+    timeout: 60_000,
+  });
   await expect(page.locator('canvas').first()).toBeVisible();
 }
 
@@ -73,7 +109,6 @@ const RECIPE = '.rowtext .recipe';
 // by component tests (tests/component/PalettePanel.test.tsx, FilamentPickerColour.test.tsx).
 test('colour pickers in a real browser: a pick stays picked, re-solves, repaints the preview and survives a reload', async ({ page }) => {
   await loadCube(page);
-  // row 3 is the blue front face, visible from the default camera
   const row = page.locator('.palette .row').nth(2);
   const target = row.locator('.sw-pair .sw.big').first();
   const input = target.locator('input[type="color"]');
@@ -92,7 +127,7 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
     Object.values(s.project?.palette?.targets ?? {}).includes('#12AB34'),
   );
   await page.reload();
-  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await expect(page.locator('.palette .row')).toHaveCount(8);
   await expect
     .poll(async () =>
       bg(
@@ -118,5 +153,22 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   await adjust.evaluate((el) =>
     el.dispatchEvent(new Event('change', { bubbles: true })),
   );
-  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await expect(page.locator('.palette .row')).toHaveCount(8);
+
+  // Merge by distance on: a pick dragged next to another row's colour neither absorbs that row nor changes it.
+  const th = page.getByLabel('Merge colors closer than ΔE');
+  await th.evaluate(
+    (el) => ((el.closest('details') as HTMLDetailsElement).open = true),
+  );
+  await drag(th, ['10']);
+  await expect(th).toHaveValue('10');
+  const rows = page.locator('.palette .row');
+  const n = await rows.count();
+  const other = rows.nth(0).locator('.sw-pair .sw.big input[type="color"]');
+  const otherHex = await other.inputValue();
+  const mine = rows.nth(n - 1).locator('.sw-pair .sw.big input[type="color"]');
+  await drag(mine, [otherHex, '#808080', otherHex], true);
+  await expect(mine).toHaveValue(otherHex);
+  await expect(rows).toHaveCount(n);
+  await expect(other).toHaveValue(otherHex);
 });

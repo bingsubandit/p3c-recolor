@@ -185,7 +185,22 @@ export function PalettePanel({
       ?.querySelector<HTMLElement>(`[data-layer="${active}"]`)
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [active]);
-  const shown = useMemo(() => orderRows(rows, order), [rows, order]);
+  // while a target picker is open the rows keep their places: a re-sort under the pointer would move the
+  // input (closing a native picker) and the colour being dragged
+  const [editing, setEditing] = useState<number | null>(null);
+  const frozen = useRef<number[]>([]);
+  const shown = useMemo(() => {
+    const sorted = orderRows(rows, order);
+    if (editing === null) {
+      frozen.current = sorted.map((r) => r.id);
+      return sorted;
+    }
+    const at = (r: Row) => {
+      const i = frozen.current.indexOf(r.id);
+      return i < 0 ? Infinity : i;
+    };
+    return [...rows].sort((a, b) => at(a) - at(b));
+  }, [rows, order, editing]);
   const far = rows.filter((r) => matchWord(r.de).unreachable).length;
   return (
     <div className="palette">
@@ -272,12 +287,10 @@ export function PalettePanel({
                     title="Target color (click to edit)"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="color"
-                      value={r.target}
-                      onChange={(e) =>
-                        onTarget(r.id, e.target.value.toUpperCase())
-                      }
+                    <TargetPicker
+                      target={r.target}
+                      onPick={(hex) => onTarget(r.id, hex)}
+                      onOpen={(o) => setEditing(o ? r.id : null)}
                     />
                   </label>
                   <span
@@ -424,6 +437,54 @@ const fmtPct = (a: number) =>
     : a >= 0.001
       ? (a * 100).toFixed(1)
       : '<0.1') + '%';
+
+/**
+ * The target colour input. A picker fires `input` while the user drags and `change` when it closes. The pick
+ * is held here as a draft while the picker is open, so a re-render never writes a derived value (a merged
+ * row's mean, an upper-case copy) back into the open native picker; it is also sent on every `input`, so the
+ * preview follows the drag. The draft is dropped on `change` or blur and the row's own target shows again.
+ */
+function TargetPicker({
+  target,
+  onPick,
+  onOpen,
+}: {
+  target: string;
+  onPick: (hex: string) => void;
+  onOpen: (open: boolean) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const end = () => {
+    setDraft(null);
+    onOpen(false);
+  };
+  const endRef = useRef(end);
+  endRef.current = end;
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onChange = () => endRef.current();
+    el.addEventListener('change', onChange);
+    return () => el.removeEventListener('change', onChange);
+  }, []);
+  return (
+    <input
+      ref={ref}
+      type="color"
+      value={draft ?? target.toLowerCase()}
+      onChange={(e) => {
+        const hex = e.target.value.toLowerCase();
+        if (e.nativeEvent.type !== 'change') {
+          setDraft(hex);
+          onOpen(true);
+        }
+        onPick(hex.toUpperCase());
+      }}
+      onBlur={end}
+    />
+  );
+}
 
 function Adjust({ recipe }: { recipe: Recipe }) {
   const key = recipeKey(recipe);

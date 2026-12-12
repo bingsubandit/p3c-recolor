@@ -541,6 +541,74 @@ describe('colour pickers: a pick must stay picked', () => {
     expect(C.count()).toBe(1);
   });
 
+  it('target picker: a merged row never writes its mean back into the open picker', () => {
+    const mean = '#0009F7';
+    const props = {
+      params: DEFAULT_PARAMS,
+      selected: [] as number[],
+      onSelect: vi.fn(),
+      onPick: vi.fn(),
+      onTarget: vi.fn(),
+      onLock: vi.fn(),
+      onUnmerge: vi.fn(),
+    };
+    const { container, rerender } = render(
+      <PalettePanel
+        rows={[row({ members: [1, 2], target: '#00FF00' })]}
+        {...props}
+      />,
+    );
+    const el = container.querySelector<HTMLInputElement>(
+      '.sw-pair input[type="color"]',
+    )!;
+    dragPicker(el, ['#0010f0'], false);
+    // the parent re-derives the row's target as a mean of its members
+    rerender(
+      <PalettePanel
+        rows={[row({ members: [1, 2], target: mean })]}
+        {...props}
+      />,
+    );
+    expect(el.value).toBe('#0010f0');
+    fireEvent.change(el);
+    expect(el.value).toBe(mean.toLowerCase());
+  });
+
+  it('target picker: rows keep their order while a picker is open under "Worst match first"', () => {
+    const props = {
+      params: DEFAULT_PARAMS,
+      selected: [] as number[],
+      onSelect: vi.fn(),
+      onPick: vi.fn(),
+      onTarget: vi.fn(),
+      onLock: vi.fn(),
+      onUnmerge: vi.fn(),
+    };
+    const mk = (de1: number) => [
+      row({ id: 1, members: [1], de: de1 }),
+      row({ id: 2, members: [2], de: 3 }),
+    ];
+    const { container, rerender } = render(
+      <PalettePanel rows={mk(1)} {...props} />,
+    );
+    fireEvent.change(screen.getByLabelText('Order of the layers'), {
+      target: { value: 'match' },
+    });
+    const order = () =>
+      [...container.querySelectorAll('.row')].map((e) =>
+        e.getAttribute('data-layer'),
+      );
+    expect(order()).toEqual(['2', '1']);
+    const el = container.querySelector<HTMLInputElement>(
+      '.row[data-layer="2"] .sw-pair input[type="color"]',
+    )!;
+    dragPicker(el, ['#101010'], false);
+    rerender(<PalettePanel rows={mk(9)} {...props} />);
+    expect(order()).toEqual(['2', '1']);
+    fireEvent.change(el);
+    expect(order()).toEqual(['1', '2']);
+  });
+
   it('target picker: every input event and the change reach onTarget; the swatch follows the row', () => {
     const seen: string[] = [];
     // a parent that keeps the target in state, like App

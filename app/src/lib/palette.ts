@@ -152,7 +152,8 @@ export function buildGroups(
     .map((members) => {
       const area = members.reduce((s, e) => s + (areas[e] ?? 0), 0);
       let target = state.targets[members[0]];
-      if (members.length > 1) {
+      const same = members.every((e) => state.targets[e] === target);
+      if (members.length > 1 && !same) {
         const w = (e: number) =>
           area > 0 ? (areas[e] ?? 0) / area : 1 / members.length;
         const m: Lab = [0, 0, 0];
@@ -523,6 +524,36 @@ export function setTarget(
   hex: string,
 ): PaletteState {
   return { ...state, targets: { ...state.targets, [ext]: hex } };
+}
+
+/**
+ * The user sets a row's colour (also called on every `input` of an open picker). Rule: an edited row is
+ * pinned. Its members all take the picked colour, stay one row through manual links (so the row id never
+ * changes) and are excluded from the merge-by-distance threshold, so the row neither absorbs another row nor
+ * is absorbed by one while it is dragged, and no other row's own target is touched. The pin is lifted by Unmerge
+ * (which separates) or by merging the row by hand. The recipes of the members are cleared for a re-solve.
+ */
+export function editTarget(
+  state: PaletteState,
+  members: readonly number[],
+  hex: string,
+): PaletteState {
+  let out = state;
+  for (const e of members) out = setTarget(out, e, hex);
+  const have = new Set(out.links.map(([a, b]) => `${a}:${b}`));
+  const links = [...out.links];
+  for (let i = 1; i < members.length; i++) {
+    const k = `${members[0]}:${members[i]}`;
+    if (!have.has(k)) links.push([members[0], members[i]]);
+  }
+  const recipes = { ...out.recipes };
+  for (const e of members) delete recipes[e];
+  return {
+    ...out,
+    links,
+    separated: [...new Set([...out.separated, ...members])],
+    recipes,
+  };
 }
 
 export function toggleLock(

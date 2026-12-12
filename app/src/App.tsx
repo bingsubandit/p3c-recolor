@@ -45,7 +45,7 @@ import {
   mergeMany,
   setTransparency,
   setRecipe,
-  setTarget,
+  editTarget,
   solve,
   summarize,
   surfaceAreas,
@@ -1027,13 +1027,8 @@ export default function App() {
                     setPal(setRecipe(pal, groups, id, recipe))
                   }
                   onTarget={(id, hex) => {
-                    const g = groups.find((x) => x.id === id)!;
-                    let n = pal;
-                    for (const e of g.members) n = setTarget(n, e, hex);
-                    // clear the group's recipes so it is re-optimized for the new target
-                    const recipes = { ...n.recipes };
-                    for (const e of g.members) delete recipes[e];
-                    apply({ ...n, recipes });
+                    const g = groups.find((x) => x.id === id);
+                    if (g) apply(editTarget(pal, g.members, hex));
                   }}
                   onLock={(id) => setPal(toggleLock(pal, groups, id))}
                   hidden={hidden}
