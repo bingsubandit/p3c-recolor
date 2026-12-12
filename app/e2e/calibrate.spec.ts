@@ -10,17 +10,17 @@ const FIX = join(
   'fixtures',
   'files',
 );
-// 1200 x 420 synthetic photos of pieces 1 and 2 of the user plate, rendered from the plate layout
-// (tests/helpers/userPlatePhoto.ts; a unit test keeps them in step), and the click points per piece.
+// 1200 x 420 synthetic photo of the calibration card, rendered from the card layout (tests/helpers/cardPhoto.ts; a
+// unit test keeps it in step), with a lighting gradient, and the four outer corners to click.
 const W = 1200;
 const H = 420;
-const clicks = JSON.parse(
-  readFileSync(join(FIX, 'synth_userplate_clicks.json'), 'utf8'),
-) as { first: { x: number; y: number }; last: { x: number; y: number } }[];
+const corners = JSON.parse(
+  readFileSync(join(FIX, 'synth_card_clicks.json'), 'utf8'),
+) as { x: number; y: number }[];
 
 // The whole user path of the first-time calibration: photo -> clicks -> fit -> table applied -> preview changes.
 // The fit and the rebake run with 100 photons (`?calphotons`): this checks the code path, not accuracy.
-test('calibration: fixture photos -> clicks -> fit -> table applied -> preview changes', async ({ page }) => {
+test('calibration: card photo -> four corners -> fit -> table applied -> preview changes', async ({ page }) => {
   test.setTimeout(600_000);
   page.setDefaultTimeout(30_000);
   const errors: string[] = [];
@@ -39,28 +39,29 @@ test('calibration: fixture photos -> clicks -> fit -> table applied -> preview c
     .getByRole('button', { name: /Calibrate for my filaments/ })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
-  // the user plate: separate pieces, no legacy note, no old-plate switch
-  await expect(dlg.getByText(/Piece 1 of 4: nubs 1 to 8/)).toBeVisible();
+  // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
+  await expect(dlg.getByTestId('card-description')).toContainText(
+    '12 color cells in 2 rows',
+  );
+  await expect(dlg.getByRole('radiogroup', { name: 'Plate' })).toHaveCount(0);
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);
   await expect(dlg.getByRole('checkbox', { name: /old plate/ })).toHaveCount(0);
   const fit = dlg.getByRole('button', { name: 'Fit and rebuild table' });
   await expect(fit).toBeDisabled();
 
-  // photos of pieces 1 and 2, first and last nub clicked in each (16 nubs >= the 10 a fit needs)
-  for (const k of [0, 1]) {
-    await dlg
-      .getByLabel('Choose photo')
-      .nth(k)
-      .setInputFiles(join(FIX, `synth_userplate_p${k + 1}.png`));
-    const canvas = dlg.getByLabel(`Photo of piece ${k + 1}`);
-    await canvas.scrollIntoViewIfNeeded();
-    const b = (await canvas.boundingBox())!;
-    for (const p of [clicks[k].first, clicks[k].last])
-      await canvas.click({
-        position: { x: (p.x / W) * b.width, y: (p.y / H) * b.height },
-      });
-    await expect(dlg.getByText(/normalized by/).nth(k)).toBeVisible();
-  }
+  // the photo of the card, its four outer corners clicked (12 cells + 2 strips >= the 10 a fit needs)
+  await dlg
+    .getByLabel('Choose photo')
+    .setInputFiles(join(FIX, 'synth_card.png'));
+  const canvas = dlg.getByLabel('Photo of the card');
+  await canvas.scrollIntoViewIfNeeded();
+  const b = (await canvas.boundingBox())!;
+  for (const p of corners)
+    await canvas.click({
+      position: { x: (p.x / W) * b.width, y: (p.y / H) * b.height },
+    });
+  await expect(dlg.getByText(/normalized by/)).toBeVisible();
+  await expect(dlg.getByText(/12 of 12/)).toBeVisible();
   await expect(dlg.locator('table.legend').first()).toBeVisible();
   await expect(fit).toBeEnabled();
 

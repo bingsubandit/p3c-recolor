@@ -19,13 +19,13 @@ import {
   slotName,
   type Table,
 } from '../lib/optimizer';
+import { splitPieces, type CalPlan } from '../lib/calibration/print';
 import {
-  buildCalibrationPrint,
-  splitPieces,
-  calibrationLegendMarkdown,
-  planCalibration,
-  USER_PLATE,
-} from '../lib/calibration/print';
+  buildCardPrint,
+  cardLegendMarkdown,
+  planCard,
+  CARD,
+} from '../lib/calibration/card';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import {
   buildSwatchPrint,
@@ -50,6 +50,7 @@ import {
 import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
 import { PhotoMarker } from './PhotoMarker';
+import { CardExample, CardMarker } from './CardMarker';
 import { PlatePhotos } from './PlatePhotos';
 import {
   hasBlocking,
@@ -88,40 +89,17 @@ function CalibrationDialogInner({
 }) {
   // the printed swatch is fixed for this dialog: solving again after applying must not renumber its nubs
   const [swatch] = useState(swatchProp);
-  // which plate: auto = new filaments only when some (not all) filaments are calibrated, else full
-  const [plateChoice, setPlateChoice] = useState<
-    'auto' | 'full' | 'quick' | 'new'
-  >('auto');
   // the plate depends on the active filament set (table swaps change it)
   const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   const statuses = Sets.calibrationStatus();
-  const uncalibrated = statuses.filter((f) => !f.calibrated).map((f) => f.slot);
-  const canNew =
-    uncalibrated.length > 0 && uncalibrated.length < statuses.length;
-  const plate =
-    plateChoice === 'auto' ? (canNew ? 'new' : 'full') : plateChoice;
-  const quick = plate === 'quick';
-  const newOnly = plate === 'new' && canNew;
-  const onlyKey = newOnly ? uncalibrated.join() : '';
-  const plans = useMemo(
-    () => ({
-      full: planCalibration(undefined, USER_PLATE),
-      quick: planCalibration(undefined, { ...USER_PLATE, quick: true }),
-      new: newOnly
-        ? planCalibration(undefined, { ...USER_PLATE, only: uncalibrated })
-        : null,
-    }),
+  // the user calibration is the card (Dec 12); a project swatch still uses a plate of nubs
+  const cardPlan = useMemo(
+    () => planCard(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [epoch, onlyKey],
+    [epoch],
   );
-  const plan = swatch
-    ? swatch.plan
-    : newOnly
-      ? plans.new!
-      : quick
-        ? plans.quick
-        : plans.full;
+  const plan: CalPlan | typeof cardPlan = swatch ? swatch.plan : cardPlan;
   // plain notes about the set; the low-contrast text has its own paragraph below
   const notes = setNotes(Sets.activeSet(), {
     calibratedOn: printerComparable(Sets.activePrinter())
@@ -132,7 +110,12 @@ function CalibrationDialogInner({
     ? setNeedsPaper(Sets.activeSet())
     : false;
   // a swatch is several pieces, each photographed and marked on its own (local nub numbers, offset to global)
-  const pieces = useMemo(() => splitPieces(plan), [plan]);
+  const pieces = useMemo(
+    () => (swatch ? splitPieces(swatch.plan) : []),
+    [swatch],
+  );
+  const [cardNubs, setCardNubs] = useState<MeasuredNub[]>([]);
+  const [cardIssues, setCardIssues] = useState<QualityIssue[]>([]);
   const [wallBy, setWallBy] = useState<MeasuredNub[][]>([]);
   const [roofBy, setRoofBy] = useState<MeasuredNub[][]>([]);
   const [wallIssuesBy, setWallIssuesBy] = useState<QualityIssue[][]>([]);
@@ -156,11 +139,14 @@ function CalibrationDialogInner({
         b[k] = v;
         return b;
       });
-  const measured = useMemo(() => globalMeasured(wallBy), [wallBy, pieces]);
+  const measured = useMemo(
+    () => (swatch ? globalMeasured(wallBy) : cardNubs),
+    [swatch, wallBy, cardNubs, pieces],
+  );
   const roofMeasured = useMemo(() => globalMeasured(roofBy), [roofBy, pieces]);
   const wallIssues = useMemo(
-    () => globalIssues(wallIssuesBy),
-    [wallIssuesBy, pieces],
+    () => (swatch ? globalIssues(wallIssuesBy) : cardIssues),
+    [swatch, wallIssuesBy, cardIssues, pieces],
   );
   const roofIssues = useMemo(
     () => globalIssues(roofIssuesBy),
@@ -215,9 +201,9 @@ function CalibrationDialogInner({
     try {
       const { bytes } = swatch
         ? await buildSwatchPrint(swatch)
-        : await buildCalibrationPrint(plan);
+        : await buildCardPrint(cardPlan);
       const r = await saveFile(
-        swatch ? 'p3c_swatch.3mf' : 'p3c_calibration.3mf',
+        swatch ? 'p3c_swatch.3mf' : 'p3c_calibration_card.3mf',
         bytes,
         'model/3mf',
       );
@@ -231,8 +217,8 @@ function CalibrationDialogInner({
   const getMd = async () => {
     try {
       const r = await saveFile(
-        swatch ? 'p3c_swatch_legend.md' : 'p3c_calibration_legend.md',
-        swatch ? swatchLegendMarkdown(swatch) : calibrationLegendMarkdown(plan),
+        swatch ? 'p3c_swatch_legend.md' : 'p3c_calibration_card_legend.md',
+        swatch ? swatchLegendMarkdown(swatch) : cardLegendMarkdown(cardPlan),
         'text/markdown',
       );
       setMsg(r.note ?? `Saved ${r.filename}.`);
@@ -262,7 +248,8 @@ function CalibrationDialogInner({
   const fitRoofOnly = async () => {
     setMsg(null);
     try {
-      await applyRoofFit(buildRoofObservations(plan, roofMeasured));
+      if (!swatch) return;
+      await applyRoofFit(buildRoofObservations(swatch.plan, roofMeasured));
       setMsg('Roof weight fitted and applied.');
     } catch (e) {
       fail(e);
@@ -285,13 +272,9 @@ function CalibrationDialogInner({
         {
           fit: {
             photons: lowPhotons ?? 3000,
-            // quick start has only solo nubs: they fix each filament's color (albedo) but say
-            // nothing about translucency, so keep the current translucency and only re-invert color
-            rounds: quick ? 0 : 2,
+            rounds: 2,
             invertIters: 14,
             finalPhotons: lowPhotons ? lowPhotons * 2 : 6000,
-            // calibrated filaments stay fixed when only the new ones were printed
-            ...(newOnly ? { free: uncalibrated.map((s) => s - 1) } : {}),
           },
           photons: lowPhotons ?? defaultPhotons(workers),
           workers,
@@ -306,9 +289,7 @@ function CalibrationDialogInner({
       );
       setSummary(res.summary);
       // the filaments this fit moved become calibrated in the filament library
-      const moved = [...new Set(obs.flatMap((o) => o.slots))].filter(
-        (f) => !newOnly || uncalibrated.includes(f + 1),
-      );
+      const moved = [...new Set(obs.flatMap((o) => o.slots))];
       await Sets.recordFit(res.fit.model, moved);
       const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
       await applyCalibration({
@@ -324,7 +305,9 @@ function CalibrationDialogInner({
         roofWeight: currentCalibration()?.roofWeight,
       });
       // the roof photo is fitted against the NEW table (now active)
-      const roofObs = buildRoofObservations(plan, roofMeasured);
+      const roofObs = swatch
+        ? buildRoofObservations(swatch.plan, roofMeasured)
+        : [];
       if (roofObs.length) await applyRoofFit(roofObs);
       setMsg(
         'Calibration applied. Predictions and previews now use the new table.',
@@ -338,15 +321,7 @@ function CalibrationDialogInner({
       setStage(null);
       abort.current = null;
     }
-  }, [
-    plan,
-    measured,
-    roofMeasured,
-    workers,
-    quick,
-    newOnly,
-    uncalibrated.join(),
-  ]);
+  }, [plan, measured, roofMeasured, workers, swatch]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -385,11 +360,10 @@ function CalibrationDialogInner({
     onApplied?.();
   };
   const nMeasured = measured.length;
-  const nRoof = buildRoofObservations(plan, roofMeasured).length;
-  const canFit =
-    nMeasured >= (newOnly ? Math.min(6, plan.nubs.length) : 10) &&
-    !busy &&
-    photoOk;
+  const nRoof = swatch
+    ? buildRoofObservations(swatch.plan, roofMeasured).length
+    : 0;
+  const canFit = nMeasured >= Math.min(10, cardPlan.cells) && !busy && photoOk;
   return (
     <div className="overlay" onClick={busy ? undefined : onClose}>
       <div
@@ -421,16 +395,17 @@ function CalibrationDialogInner({
         <h4>
           {swatch
             ? "1. Print the swatch of this model's colors"
-            : '1. Print the calibration plate'}
+            : '1. Print the calibration card'}
         </h4>
         {swatch && (
           <p className="note">
             {swatch.entries.length} mixes from your palette, plus black and
             white references in every row, on {pieces.length} separate piece
             {pieces.length === 1 ? '' : 's'} (each at most 130 mm, own base and
-            own references; {plan.width.toFixed(0)} x {plan.depth.toFixed(0)} mm
-            in all). Photograph each piece below; the measured colors are
-            compared with the predictions and can refine the model.
+            own references; {swatch.plan.width.toFixed(0)} x{' '}
+            {swatch.plan.depth.toFixed(0)} mm in all). Photograph each piece
+            below; the measured colors are compared with the predictions and can
+            refine the model.
             {swatch.dropped.length > 0 &&
               ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
             Any number of measured mixes is enough: each becomes a correction
@@ -455,75 +430,27 @@ function CalibrationDialogInner({
             ))}
           </div>
         )}
-        <div
-          className="actions wrap"
-          role="radiogroup"
-          aria-label="Plate"
-          hidden={!!swatch}
-        >
-          {canNew && (
-            <label>
-              <input
-                type="radio"
-                name="calplate"
-                checked={newOnly}
-                disabled={busy}
-                onChange={() => setPlateChoice('new')}
-              />{' '}
-              New filaments only ({plans.new?.nubs.length} nubs)
-            </label>
-          )}
-          <label>
-            <input
-              type="radio"
-              name="calplate"
-              checked={plate === 'full'}
-              disabled={busy}
-              onChange={() => setPlateChoice('full')}
-            />{' '}
-            Full plate, all filaments ({plans.full.nubs.length} nubs, best
-            accuracy)
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="calplate"
-              checked={quick}
-              disabled={busy}
-              onChange={() => setPlateChoice('quick')}
-            />{' '}
-            Quick start, solo colors only ({plans.quick.nubs.length} nubs)
-          </label>
-        </div>
         {!swatch && <CalibrationStatus filaments={statuses} />}
-        {!swatch && plan.mixedBudget && (
-          <p className="note bad" data-testid="mixed-budget-note">
-            Your set needs more mixed colors than Bambu Studio allows in one
-            print, so this plate tests {plan.mixedBudget.kept} of{' '}
-            {plan.mixedBudget.wanted} mixes.
-          </p>
-        )}
         {!swatch && (
-          <p className="note">
-            {newOnly
-              ? `${plan.nubs.length} round nubs: only recipes containing the new filament(s) (${uncalibrated.map((s) => slotName(s)).join(', ')}): solo, ramps with white and black, and pairs with the calibrated colors, between the usual black and white references. The calibrated filaments keep their fitted optics and are held fixed in the fit.`
-              : quick
-                ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
-                : `${plan.nubs.length} round nubs on ${pieces.length} separate piece${pieces.length === 1 ? '' : 's'} (${pieces.map((pc) => `${pc.plan.width.toFixed(0)} x ${pc.plan.depth.toFixed(0)}`).join(', ')} mm, none over 130 mm), one flat row each. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
-            {plan.bands
-              ? 'Nubs are 12 mm cylinders, 18 mm of wall plus a cone on top: a 3 mm black band at the bottom, a 7 mm white band above it, then the color. Every nub is normalized with its own black and white band, which cancels uneven light. '
-              : 'Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. '}
-            Each piece has its own plain black base, and its row starts with the
-            black reference on the left and ends with the white one on the
-            right; a nub whose own bands are unusable falls back to its piece's
-            references. The black reference also has a small hole in its tip (a
-            light trap for glare checks): leave it as printed, the app does not
-            use it. Print it with your usual filaments and 3+ walls.
+          <p className="note" data-testid="card-description">
+            One upright card, {cardPlan.width.toFixed(0)} x{' '}
+            {cardPlan.height.toFixed(0)} mm ({cardPlan.footWidth.toFixed(0)} x{' '}
+            {cardPlan.footDepth.toFixed(0)} mm on the bed with its black foot):{' '}
+            {cardPlan.cells} color cells in {cardPlan.rows} rows (each{' '}
+            {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how each
+            filament colors and how see-through it is. Between the cells stand
+            black ({CARD.kStripW} mm) and white ({CARD.wStripW} mm) strips,
+            alternating, so every cell has a black strip on one side and a white
+            strip on the other at its own height; the app reads each cell
+            against them, which cancels uneven light. The cells are printed like
+            your models, with the usual walls and sparse infill behind the face
+            (not solid). Print it standing up with your usual filaments and 3+
+            walls.
           </p>
         )}
         <div className="actions wrap">
           <button disabled={busy} onClick={() => void get3mf()}>
-            Download plate .3mf
+            Download card .3mf
           </button>
           <button className="ghost" onClick={() => void getMd()}>
             Download legend .md
@@ -531,45 +458,72 @@ function CalibrationDialogInner({
         </div>
 
         <h4>2. Photograph and mark</h4>
-        <p className="note">
-          {pieces.length > 1
-            ? 'Take ONE photo per piece (each piece has its own base and its own black and white references), '
-            : 'Take ONE photo of the whole plate '}
-          from the front and a little above (about 10-20 degrees), so every nub
-          is fully visible. {PHOTO_PROTOCOL} {GLARE_NOTE} Keep the light above
-          the camera (low light in front casts the cones onto the row behind)
-          and shoot straight on, not from the side. Then click the first and
-          last nub of the row
-          {pieces.every((pc) => pc.plan.rows === 1)
-            ? ''
-            : ' (back row first, then the next row)'}
-          ; the others are interpolated.{' '}
-          {plan.bands &&
-            'Click the middle of the color wall (above the white band, below the cone); the black, white and color sample boxes are drawn from there and can be dragged. A nub whose white band is shadowed or whose black band is glared is flagged and uses the row references.'}
-        </p>
-        {pieces.map((pc, k) => (
-          <div key={`wall-${k}`}>
-            {pieces.length > 1 && (
-              <h5>
-                Piece {k + 1} of {pieces.length}: nubs {pc.offset + 1} to{' '}
-                {pc.offset + pc.plan.nubs.length}
-              </h5>
-            )}
-            <PhotoMarker
-              key={`wall-${plate}-${plan.nubs.length}`}
-              kind="wall"
-              plan={pc.plan}
+        {swatch ? (
+          <>
+            <p className="note">
+              {pieces.length > 1
+                ? 'Take ONE photo per piece (each piece has its own base and its own black and white references), '
+                : 'Take ONE photo of the whole plate '}
+              from the front and a little above (about 10-20 degrees), so every
+              nub is fully visible. {PHOTO_PROTOCOL} {GLARE_NOTE} Keep the light
+              above the camera (low light in front casts the cones onto the row
+              behind) and shoot straight on, not from the side. Then click the
+              first and last nub of the row
+              {pieces.every((pc) => pc.plan.rows === 1)
+                ? ''
+                : ' (back row first, then the next row)'}
+              ; the others are interpolated.{' '}
+              {swatch.plan.bands &&
+                'Click the middle of the color wall (above the white band, below the cone); the black, white and color sample boxes are drawn from there and can be dragged. A nub whose white band is shadowed or whose black band is glared is flagged and uses the row references.'}
+            </p>
+            {pieces.map((pc, k) => (
+              <div key={`wall-${k}`}>
+                {pieces.length > 1 && (
+                  <h5>
+                    Piece {k + 1} of {pieces.length}: nubs {pc.offset + 1} to{' '}
+                    {pc.offset + pc.plan.nubs.length}
+                  </h5>
+                )}
+                <PhotoMarker
+                  key={`wall-${plan.nubs.length}`}
+                  kind="wall"
+                  plan={pc.plan}
+                  bases={bases}
+                  labelOffset={pc.offset}
+                  onMeasured={setAt(setWallBy, k)}
+                  onQuality={setAt(setWallIssuesBy, k)}
+                  canvasLabel={
+                    pieces.length > 1 ? `Photo of piece ${k + 1}` : undefined
+                  }
+                />
+              </div>
+            ))}
+          </>
+        ) : (
+          <>
+            <p className="note" data-testid="card-photo-help">
+              Take ONE photo of the card straight on (the camera level with the
+              card, square to it), the card filling most of the frame, in
+              diffuse light: a window on a cloudy day, or a lamp bounced off a
+              white wall, with no lamp at the mirror angle (no reflection of a
+              lamp may show on the card). {PHOTO_PROTOCOL} Then click the four
+              OUTER corners of the card, in this order: top left, top right,
+              bottom right, bottom left (the card itself, not its foot). The app
+              draws every cell and strip from them; drag a marker if a box is
+              off.
+            </p>
+            <CardExample plan={cardPlan} cur={-1} />
+            <CardMarker
+              key={`card-${cardPlan.nubs.length}`}
+              plan={cardPlan}
               bases={bases}
-              labelOffset={pc.offset}
-              onMeasured={setAt(setWallBy, k)}
-              onQuality={setAt(setWallIssuesBy, k)}
-              canvasLabel={
-                pieces.length > 1 ? `Photo of piece ${k + 1}` : undefined
-              }
+              onMeasured={setCardNubs}
+              onQuality={setCardIssues}
+              canvasLabel="Photo of the card"
             />
-          </div>
-        ))}
-        {isDebug() && (
+          </>
+        )}
+        {isDebug() && swatch && (
           <>
             <h4>Roofs (optional): photograph from 45 degrees</h4>
             <p className="note">
@@ -590,7 +544,7 @@ function CalibrationDialogInner({
                   </h5>
                 )}
                 <PhotoMarker
-                  key={`roof-${plate}-${plan.nubs.length}`}
+                  key={`roof-${plan.nubs.length}`}
                   kind="cone"
                   plan={pc.plan}
                   bases={bases}
@@ -768,10 +722,11 @@ function CalibrationDialogInner({
           <>
             <h4>3. Fit and rebuild</h4>
             <p className="note">
-              Refits each filament's optics to the {nMeasured} measured nubs,
+              Refits each filament's optics to the {nMeasured} measured cells,
               then rebakes the whole color table in background workers (
               {workers} workers, a minute or two; the fit itself can take a few
-              minutes). Needs at least 10 measured nubs.
+              minutes). Needs at least {Math.min(10, cardPlan.cells)} measured
+              cells.
             </p>
             {blocked && (
               <div className="note bad" role="alert">
@@ -823,7 +778,7 @@ function CalibrationDialogInner({
                 <thead>
                   <tr>
                     <th>Filament</th>
-                    <th>Nubs</th>
+                    <th>Cells</th>
                     <th>Median dE00 before</th>
                     <th>after</th>
                   </tr>

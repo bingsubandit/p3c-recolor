@@ -1,0 +1,432 @@
+// The photo of the calibration card: choose a file, click the card's four OUTER corners (top left, top right,
+// bottom right, bottom left), optionally the white paper, and drag a marker to fix it. The sample windows
+// of every cell and strip are drawn from the layout through the corners (lib/calibration/cardMeasure.ts).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  measureCard,
+  cardHomography,
+  cardQuality,
+  cellStrips,
+  cellWin,
+  project,
+  stripWin,
+  type CardMeasurement,
+  type Corners,
+} from '../lib/calibration/cardMeasure';
+import { CARD, type CardPlan } from '../lib/calibration/card';
+import {
+  NORM_LABEL,
+  paperHalf,
+  type MeasuredNub,
+  type Pt,
+} from '../lib/calibration/measure';
+import type { QualityIssue } from '../lib/calibration/photoQuality';
+import type { RGB } from '../lib/color';
+import { loadDngShot, loadShot } from './PhotoMarker';
+import { isDngFile } from '../lib/calibration/raw/file';
+import { PhotoIssues } from './PhotoIssues';
+import { Loupe } from './Loupe';
+
+const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
+
+type Loaded = Awaited<ReturnType<typeof loadShot>>;
+type Marker = 'paper' | number;
+
+/** A small drawing of the card (cells in their predicted colours) with the four corners numbered. */
+export function CardExample({
+  plan,
+  cur,
+}: {
+  plan: CardPlan;
+  /** corner to click now (0-3; others: none) */
+  cur: number;
+}) {
+  const W = 300,
+    s = W / plan.width,
+    H = plan.height * s;
+  const pts = [
+    [0, 0],
+    [W, 0],
+    [W, H],
+    [0, H],
+  ];
+  return (
+    <svg
+      role="img"
+      aria-label="Example: the four outer corners of the card"
+      viewBox={`-14 -14 ${W + 28} ${H + 28}`}
+      width={W + 28}
+      data-testid="card-example"
+    >
+      {plan.strips.map((st, i) => (
+        <rect
+          key={`s${i}`}
+          x={st.u0 * s}
+          y={0}
+          width={(st.u1 - st.u0) * s}
+          height={H}
+          fill={st.kind === 'black' ? '#151515' : '#f2f2f2'}
+          stroke="#888"
+          strokeWidth={0.4}
+        />
+      ))}
+      {plan.nubs.slice(0, plan.cells).map((n) => (
+        <g key={n.index}>
+          <rect
+            x={n.u0 * s}
+            y={n.v0 * s}
+            width={(n.u1 - n.u0) * s}
+            height={(n.v1 - n.v0) * s}
+            fill={n.hex}
+            stroke="#888"
+            strokeWidth={0.4}
+          />
+          <text
+            x={(n.u0 + n.u1) * s * 0.5}
+            y={(n.v0 + n.v1) * s * 0.5 + 3}
+            fontSize={9}
+            textAnchor="middle"
+            fill="#fff"
+            stroke="#000"
+            strokeWidth={0.3}
+          >
+            {n.index + 1}
+          </text>
+        </g>
+      ))}
+      {pts.map(([x, y], i) => (
+        <g key={i}>
+          <circle
+            cx={x}
+            cy={y}
+            r={i === cur ? 8 : 5}
+            fill={i === cur ? '#ff2d55' : '#ffd60a'}
+            stroke="#000"
+            strokeWidth={0.6}
+          />
+          <text
+            x={x + (i === 0 || i === 3 ? -11 : 11)}
+            y={y + (i < 2 ? -6 : 14)}
+            fontSize={11}
+            textAnchor="middle"
+            fill="currentColor"
+          >
+            {i + 1}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export interface CardMarkerProps {
+  plan: CardPlan;
+  bases?: { whiteBase?: RGB; blackBase?: RGB };
+  onMeasured: (nubs: MeasuredNub[]) => void;
+  onQuality?: (issues: QualityIssue[]) => void;
+  canvasLabel?: string;
+}
+
+export function CardMarker({
+  plan,
+  bases,
+  onMeasured,
+  onQuality,
+  canvasLabel = 'Photo of the card',
+}: CardMarkerProps) {
+  const [photo, setPhoto] = useState<Loaded | null>(null);
+  const [corners, setCorners] = useState<Pt[]>([]);
+  const [paper, setPaper] = useState<Pt | undefined>();
+  const [missingK, setMissingK] = useState(false);
+  const [missingW, setMissingW] = useState(false);
+  const [pick, setPick] = useState<Marker | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loupeAt, setLoupeAt] = useState<Pt | null>(null);
+  const cvs = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<Marker | null>(null);
+  const fileIn = useRef<HTMLInputElement>(null);
+  const white = bases?.whiteBase;
+  const black = bases?.blackBase;
+  const full = corners.length === 4;
+  const hasK = plan.refs.black !== undefined,
+    hasW = plan.refs.white !== undefined;
+
+  const result = useMemo<CardMeasurement | string | null>(() => {
+    if (!photo || !full) return null;
+    try {
+      return measureCard(
+        {
+          image: photo.image,
+          corners: corners as Corners,
+          paper,
+          missing: { black: missingK, white: missingW },
+        },
+        plan,
+        { whiteBase: white, blackBase: black },
+      );
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }, [photo, full, corners, paper, missingK, missingW, plan, white, black]);
+  const issues = useMemo(
+    () => (result ? cardQuality(result, plan) : []),
+    [result, plan],
+  );
+  const onQualityRef = useRef(onQuality);
+  onQualityRef.current = onQuality;
+  useEffect(() => onQualityRef.current?.(issues), [issues]);
+  const nubs = useMemo(
+    () => (result && typeof result !== 'string' ? result.nubs : []),
+    [result],
+  );
+  const onMeasuredRef = useRef(onMeasured);
+  onMeasuredRef.current = onMeasured;
+  useEffect(() => onMeasuredRef.current(nubs), [nubs]);
+
+  // ---- canvas drawing ------------------------------------------------------------------------
+  useEffect(() => {
+    const c = cvs.current;
+    if (!c || !photo) return;
+    c.width = photo.canvas.width;
+    c.height = photo.canvas.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(photo.canvas, 0, 0);
+    const u = c.width / 1000;
+    ctx.lineWidth = Math.max(1, 1.5 * u);
+    ctx.font = `${Math.max(10, 14 * u)}px sans-serif`;
+    const dot = (p: Pt, colour: string, text: string) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5 * u, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.fillText(text, p.x + 7 * u, p.y - 7 * u);
+    };
+    if (paper) {
+      const h = paperHalf(photo.image);
+      ctx.strokeStyle = '#0a84ff';
+      ctx.strokeRect(paper.x - h, paper.y - h, 2 * h, 2 * h);
+      ctx.fillStyle = '#0a84ff';
+      ctx.fillText('paper', paper.x - h, paper.y - h - 3 * u);
+    }
+    corners.forEach((p, i) => dot(p, '#ff2d55', String(i + 1)));
+    const H = full
+      ? cardHomography(plan.width, plan.height, corners as Corners)
+      : null;
+    if (!H) return;
+    const quad = (w: { u0: number; u1: number; v0: number; v1: number }) => {
+      const q = [
+        project(H, w.u0, w.v0),
+        project(H, w.u1, w.v0),
+        project(H, w.u1, w.v1),
+        project(H, w.u0, w.v1),
+      ];
+      ctx.beginPath();
+      q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.stroke();
+      return q[0];
+    };
+    ctx.strokeStyle = '#ff2d55';
+    quad({ u0: 0, u1: plan.width, v0: 0, v1: plan.height });
+    for (const n of plan.nubs.slice(0, plan.cells)) {
+      ctx.strokeStyle = '#ffd60a';
+      const p = quad(cellWin(n));
+      ctx.fillStyle = '#ffd60a';
+      ctx.fillText(String(n.index + 1), p.x, p.y - 3 * u);
+      const { k, w } = cellStrips(plan, n.col);
+      const v0 = (n.v0 + n.v1) / 2 - CARD.patch / 2,
+        v1 = v0 + CARD.patch;
+      if (k.nub >= 0) {
+        ctx.strokeStyle = '#30d158';
+        quad(stripWin(k, v0, v1));
+      }
+      if (w.nub >= 0) {
+        ctx.strokeStyle = '#0a84ff';
+        quad(stripWin(w, v0, v1));
+      }
+    }
+  }, [photo, corners, paper, plan, full]);
+
+  const toImage = (e: React.PointerEvent): Pt => {
+    const c = cvs.current!;
+    const r = c.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * c.width,
+      y: ((e.clientY - r.top) / r.height) * c.height,
+    };
+  };
+  const expected: Marker | null =
+    pick ?? (corners.length < 4 ? corners.length : null);
+  const place = (m: Marker, p: Pt) => {
+    if (m === 'paper') setPaper(p);
+    else
+      setCorners((c) =>
+        c.map((q, i) => (i === m ? p : q)).concat(m === c.length ? [p] : []),
+      );
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (!photo) return;
+    const p = toImage(e);
+    const c = cvs.current!;
+    const reach = 14 * (c.width / c.getBoundingClientRect().width);
+    if (!pick) {
+      const cand: { m: Marker; d: number }[] = corners.map((q, i) => ({
+        m: i,
+        d: Math.hypot(q.x - p.x, q.y - p.y),
+      }));
+      if (paper)
+        cand.push({
+          m: 'paper',
+          d: Math.hypot(paper.x - p.x, paper.y - p.y),
+        });
+      cand.sort((a, b) => a.d - b.d);
+      if (cand[0] && cand[0].d <= reach) {
+        drag.current = cand[0].m;
+        c.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    if (expected === null) return;
+    setPick(null);
+    place(expected, p);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const p = toImage(e);
+    setLoupeAt(d !== null || expected !== null ? p : null);
+    if (d !== null) place(d, p);
+  };
+  const onUp = () => {
+    drag.current = null;
+  };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null);
+    try {
+      setPhoto(await (isDngFile(f) ? loadDngShot : loadShot)(f, 0));
+      setCorners([]);
+      setPick(null);
+    } catch (e) {
+      setErr(`Failed: ${(e as Error).message ?? String(e)}`);
+    }
+  };
+
+  const hint =
+    expected === null
+      ? 'Drag a marker to fix it. White paper in the frame can be marked with the button above (optional).'
+      : expected === 'paper'
+        ? 'Click the white paper.'
+        : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
+  const ok = result && typeof result !== 'string' ? result : null;
+
+  return (
+    <>
+      <div className="actions wrap">
+        <button className="ghost" onClick={() => fileIn.current?.click()}>
+          {photo ? 'Replace photo' : 'Choose photo'}
+        </button>
+        {photo &&
+          [0, 1, 2, 3].map((i) => (
+            <button
+              key={i}
+              className="ghost small"
+              onClick={() => {
+                setCorners((c) => c.slice(0, i));
+                setPick(null);
+              }}
+              aria-label={`Re-pick the ${CORNER_NAMES[i]} corner`}
+              disabled={corners.length <= i}
+            >
+              Re-pick corner {i + 1}
+            </button>
+          ))}
+        {photo && (
+          <button className="ghost small" onClick={() => setPick('paper')}>
+            {paper ? 'Re-pick paper' : 'Mark white paper (optional)'}
+          </button>
+        )}
+      </div>
+      <input
+        ref={fileIn}
+        type="file"
+        accept="image/*,.dng,image/x-adobe-dng"
+        aria-label="Choose photo"
+        hidden
+        onChange={(e) => {
+          void onFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {err && <p className="note bad">{err}</p>}
+      {photo?.warnings?.map((w) => (
+        <p key={w} className="note bad" role="alert">
+          {w}
+        </p>
+      ))}
+      {photo ? (
+        <>
+          <p className="note">{hint}</p>
+          <canvas
+            ref={cvs}
+            aria-label={canvasLabel}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onPointerLeave={() => !drag.current && setLoupeAt(null)}
+          />
+          {loupeAt && <Loupe source={photo.canvas} at={loupeAt} />}
+          <PhotoIssues issues={issues} labelOffset={0} />
+          <div className="rowinfo">
+            {ok ? (
+              <span>
+                normalized by{' '}
+                {ok.nubs.some((n) => n.perNub)
+                  ? `each cell's own black and white strips (${ok.nubs.filter((n) => n.perNub).length} of ${plan.cells}; the rest by the card-wide strips)`
+                  : NORM_LABEL[ok.method]}
+                {ok.reasons.length > 0 &&
+                  ` (fallback: ${ok.reasons.join('; ')})`}
+              </span>
+            ) : typeof result === 'string' ? (
+              <span className="bad">{result}</span>
+            ) : (
+              <span>waiting for the four corners</span>
+            )}
+            {ok?.nubs
+              .filter((n) => n.warning)
+              .map((n) => (
+                <div key={n.index} className="note bad" role="alert">
+                  Cell {n.index + 1}: {n.warning}
+                </div>
+              ))}
+            {hasK && (
+              <label>
+                {' '}
+                <input
+                  type="checkbox"
+                  checked={missingK}
+                  onChange={(e) => setMissingK(e.target.checked)}
+                />{' '}
+                black strips unusable
+              </label>
+            )}
+            {hasW && (
+              <label>
+                {' '}
+                <input
+                  type="checkbox"
+                  checked={missingW}
+                  onChange={(e) => setMissingW(e.target.checked)}
+                />{' '}
+                white strips unusable
+              </label>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="note">No photo yet.</p>
+      )}
+    </>
+  );
+}

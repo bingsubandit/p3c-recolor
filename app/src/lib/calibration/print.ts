@@ -62,22 +62,25 @@ export interface CalPlan extends StripPlan {
   mixedBudget?: { wanted: number; kept: number; limit: number };
 }
 
-const rec = (slots: number[], ratios: number[]): Recipe => ({ slots, ratios });
-const pair = (a: number, b: number, ra: number): Recipe =>
+export const rec = (slots: number[], ratios: number[]): Recipe => ({
+  slots,
+  ratios,
+});
+export const pair = (a: number, b: number, ra: number): Recipe =>
   rec([a, b], [ra, 1 - ra]);
 
-interface Item {
+export interface Item {
   recipe: Recipe;
   role: CalNub['role'];
   label?: string;
 }
-const solo = (s: number, role: CalNub['role'] = 'solo'): Item => ({
+export const solo = (s: number, role: CalNub['role'] = 'solo'): Item => ({
   recipe: rec([s], [1]),
   role,
 });
 
 /** Recipe from [slot, percent] parts (multiples of 5, at most 3 components, each >= 5%), slots ascending. */
-const pct = (...parts: [number, number][]): Item => {
+export const pct = (...parts: [number, number][]): Item => {
   const sorted = [...parts].sort((x, y) => x[0] - y[0]);
   const recipe = rec(
     sorted.map((p) => p[0]),
@@ -184,11 +187,11 @@ export const activeSlots = (): number[] =>
     : ALL_FILAMENTS;
 
 /** Recipe of a (fraction ra) and b (1 - ra) with ascending slots. */
-const mix = (a: number, ra: number, b: number): Recipe =>
+export const mix = (a: number, ra: number, b: number): Recipe =>
   a < b ? rec([a, b], [ra, 1 - ra]) : rec([b, a], [1 - ra, ra]);
 
 /** True when the active roles are those of the CMYKW interior list (3 colored, one black, one white). */
-const isCmykwShape = (av: number[]): boolean => {
+export const isCmykwShape = (av: number[]): boolean => {
   const r = getRoles();
   const set = getActiveFilamentSet();
   // direct property check on the active set (opaque dark = darkest, L* < 25, opaque by the opacity key)
@@ -206,8 +209,15 @@ const isCmykwShape = (av: number[]): boolean => {
 };
 
 /**
+ * Black fractions of the generic interiors. Every component of a mix is 0 or at least 15%, above the
+ * minimum sub-layer rule (optimizer.ts MIN_SUBLAYER_MM: 12% at 0.2 mm layers); 5% and 10% black are not
+ * printable as a sub-layer.
+ */
+export const GENERIC_BLACK_FRACTIONS = [0.15, 0.2, 0.3, 0.5] as const;
+
+/**
  * Generic interior for any filament set: solos; every non-white, non-dark color with the lightest
- * (white) at 25/50/75 %; the dark filament with white at 5/10/20/50 %; all pairs of the remaining colors
+ * (white) at 25/50/75 %; the dark filament with white at 15/20/30/50 %; all pairs of the remaining colors
  * at 50/50 and then 75/25. Ordered by importance, so truncating to the plate keeps the front of the list.
  */
 export function genericInterior(
@@ -223,7 +233,7 @@ export function genericInterior(
       for (const w of [0.25, 0.5, 0.75])
         out.push({ recipe: mix(c, 1 - w, white), role: 'white-mix' });
   if (dark !== undefined && white !== undefined)
-    for (const k of [0.05, 0.1, 0.2, 0.5])
+    for (const k of GENERIC_BLACK_FRACTIONS)
       out.push({ recipe: mix(dark, k, white), role: 'black-mix' });
   for (const ra of [0.5, 0.75])
     for (let i = 0; i < colored.length; i++)
@@ -238,7 +248,7 @@ export function genericInterior(
 /**
  * Interior for calibrating only `only` (1-based slots) while the other available filaments are known:
  * per new filament its solo (a white/dark one is already a row reference), ramps with the white
- * (25/50/75 %) and with the dark filament (5/10/20/50 %, with the white for a new dark one), and 50/50
+ * (25/50/75 %) and with the dark filament (15/20/30/50 %, with the white for a new dark one), and 50/50
  * and 80/20 pairs with each already-calibrated colour. Duplicates dropped.
  */
 export function newFilamentsInterior(
@@ -263,14 +273,14 @@ export function newFilamentsInterior(
     if (!isRef) add(solo(f));
     if (f === dark) {
       if (white !== undefined)
-        for (const k of [0.05, 0.1, 0.2, 0.5])
+        for (const k of GENERIC_BLACK_FRACTIONS)
           add({ recipe: mix(f, k, white), role: 'black-mix' });
     } else if (f !== white) {
       if (white !== undefined)
         for (const w of [0.25, 0.5, 0.75])
           add({ recipe: mix(f, 1 - w, white), role: 'white-mix' });
       if (dark !== undefined)
-        for (const k of [0.05, 0.1, 0.2, 0.5])
+        for (const k of GENERIC_BLACK_FRACTIONS)
           add({ recipe: mix(dark, k, f), role: 'black-mix' });
     }
     for (const c of known)
@@ -284,7 +294,7 @@ const ord = (a: number, b: number, ra: number): [number, number, number] =>
   a < b ? [a, b, ra] : [b, a, 1 - ra];
 
 /** The available filament that prints darkest (black when present): base plate / plinth color. */
-function darkest(available: number[], black?: number): number {
+export function darkest(available: number[], black?: number): number {
   if (black !== undefined && available.includes(black)) return black;
   let best = available[0],
     bestL = Infinity;

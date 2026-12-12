@@ -337,7 +337,7 @@ export function planStrip(assignments: ColorAssignment[]): StripPlan {
 // ---- geometry --------------------------------------------------------------------------------------
 
 type V3 = [number, number, number];
-class Soup {
+export class Soup {
   verts: number[] = [];
   tris: number[] = [];
   states: number[] = [];
@@ -358,7 +358,7 @@ class Soup {
 }
 
 /** Closed prism: polygon (CCW, in the xy plane) extruded from z0 to z1. */
-function prismXY(
+export function prismXY(
   s: Soup,
   poly: [number, number][],
   z0: number,
