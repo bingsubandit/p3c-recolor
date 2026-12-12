@@ -23,6 +23,17 @@ export const isSupportedName = (n: string) =>
 const base = (n: string) =>
   decodeURIComponent(n.replace(/\\/g, '/').split('/').pop()!).toLowerCase();
 
+/**
+ * OBJ/PLY vertex colors are the surface albedo (MeshLab, Blender and CloudCompare show them
+ * as is). The material's diffuse color there is only a renderer default (MTL Kd 0.8, or our gray
+ * fallback), and multiplying it in darkened every palette color by 0.8 (sRGB), a 0.6 factor in
+ * linear light. A textured material keeps its own Kd/texture product.
+ */
+function whiteWhereVertexColored(b: Builder) {
+  if (!b.anyCol) return;
+  for (const m of b.materials) if (!m.tex) m.flat = 0xffffff;
+}
+
 const packSrgb = (c: THREE.Color) => c.getHex(THREE.SRGBColorSpace);
 
 class Builder {
@@ -434,6 +445,7 @@ async function readObj(
     ); // OBJLoader converts vertex colors to linear
   }
   if (!b.materials.length) b.materials.push({ flat: 0xcccccc, uvChannel: 0 });
+  whiteWhereVertexColored(b);
   return b.finish('obj', 'y', warnings);
 }
 
@@ -454,6 +466,7 @@ function readPly(main: InputFile): SourceMesh {
   const ca = g.getAttribute('color');
   // PLYLoader already converts sRGB bytes to its working (linear) space.
   b.add(g, new THREE.Matrix4(), () => 0, true, !!ca);
+  whiteWhereVertexColored(b);
   return b.finish('ply', 'z', []);
 }
 

@@ -1,0 +1,1207 @@
+// Automatic detection of the calibration card (card.ts) in a photo. Pure TypeScript, no DOM, so it runs in a Web
+// Worker. Returns the four outer face corners (top left, top right, bottom right, bottom left, in card
+// orientation, photo pixels with the origin at the photo's top-left corner and pixel centres at +0.5) and the
+// card homography, or no corners when it is not confident (the dialog then asks for the four clicks).
+//
+// Method (every step is a standard technique; the constants are derived where they appear):
+//  1. Coarse: model-free orientation of the strong straight edges (gradient-orientation histogram, as in a
+//     Hough orientation vote), then for each candidate direction a matched filter over (scale, translation):
+//     the card's 14 strip boundaries are vertical lines of known spacing and known contrast sign, so the score is
+//     the signed edge contrast summed along those lines (column integrals by cumulative sums). This is a
+//     similarity-transform template match; it needs no knowledge of the cell colours.
+//  2. Fine: model-based alignment of the full 8-parameter homography by iteratively reweighted Gauss-Newton on
+//     the four corners (the classic RAPiD / model-tracking formulation). Features are searched along the model
+//     normal at sub-pixel resolution: the strip boundaries as signed edges and the card's ends, with a search
+//     window that shrinks as the fit tightens (scale space in card millimetres). Cell
+//     colours are unknown, so the alignment uses only the strips (full height) and the card ends; direct
+//     intensity alignment (ECC / Lucas-Kanade) would need the cell colours masked, which leaves exactly this.
+//     Robust weights are Tukey's biweight (c = 4.685, 95 % efficiency at the normal).
+//  3. Confidence: the fraction of expected strip-boundary samples found at the final stage must be a majority
+//     (an M-estimator is only meaningful below the 50 % breakdown point), the robust residual must stay inside
+//     the margin the strip sample windows have (card.ts CARD: kStripW / 2 - kWindowW / 2 = 0.9 mm), and the strips
+//     must read in the right order (every black strip darker than every white strip).
+import type { ImageLike } from './measure';
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+export type Quad = [Pt, Pt, Pt, Pt];
+
+/** The part of a CardPlan the detector needs (a CardPlan satisfies it). */
+export interface CardLayout {
+  width: number;
+  height: number;
+  strips: { kind: 'black' | 'white'; u0: number; u1: number }[];
+}
+
+export interface CardDetection {
+  /** top left, top right, bottom right, bottom left of the card face; absent when refused */
+  corners?: Quad;
+  /** card mm to photo px, same convention as cardMeasure `cardHomography` (h33 = 1); absent when refused */
+  homography?: number[];
+  /** 0..1; only meaningful with corners */
+  confidence: number;
+  /** why it was refused, or warnings when accepted (for example an uncertain card orientation) */
+  reasons: string[];
+  /** the best hypothesis even when refused (for diagnostics and tests) */
+  candidate?: Quad;
+  /** share of the expected strip boundary samples found, and the robust residual (mm) */
+  stats?: { found: number; residualMm: number; ms: number };
+}
+
+export interface DetectOptions {
+  /** smallest card width as a fraction of the longer photo side (default 0.15) */
+  minCardFraction?: number;
+  /** start the fine alignment from these corners (for example the user's clicks) instead of searching */
+  from?: Quad;
+}
+
+// ---- small image helpers ------------------------------------------------------------------------------
+
+interface Gray {
+  w: number;
+  h: number;
+  d: Float32Array;
+}
+
+/** Area (box) resampling of `nc` channels supplied row by row, exact fractional coverage. */
+function areaResize(
+  sw: number,
+  sh: number,
+  nw: number,
+  nh: number,
+  nc: number,
+  row: (y: number, out: Float32Array[]) => void,
+): Gray[] {
+  const outs = Array.from({ length: nc }, () => new Float32Array(nw * nh));
+  const rx = sw / nw,
+    ry = sh / nh;
+  const bufs = Array.from({ length: nc }, () => new Float32Array(sw));
+  const hrow = new Float32Array(nw);
+  const x0 = new Int32Array(nw),
+    x1 = new Int32Array(nw);
+  for (let i = 0; i < nw; i++) {
+    x0[i] = Math.floor(i * rx);
+    x1[i] = Math.min(sw - 1, Math.ceil((i + 1) * rx) - 1);
+  }
+  for (let y = 0; y < sh; y++) {
+    row(y, bufs);
+    const j0 = Math.floor(y / ry),
+      j1 = Math.min(nh - 1, Math.ceil((y + 1) / ry) - 1);
+    for (let c = 0; c < nc; c++) {
+      const buf = bufs[c],
+        out = outs[c];
+      for (let i = 0; i < nw; i++) {
+        const a = i * rx,
+          b = (i + 1) * rx;
+        let s = 0;
+        for (let x = x0[i]; x <= x1[i]; x++)
+          s += buf[x] * (Math.min(x + 1, b) - Math.max(x, a));
+        hrow[i] = s / rx;
+      }
+      for (let j = j0; j <= j1; j++) {
+        const wgt = Math.min(y + 1, (j + 1) * ry) - Math.max(y, j * ry);
+        if (wgt <= 0) continue;
+        const o = j * nw;
+        for (let i = 0; i < nw; i++) out[o + i] += (hrow[i] * wgt) / ry;
+      }
+    }
+  }
+  return outs.map((d) => ({ w: nw, h: nh, d }));
+}
+
+function planesFromImage(img: ImageLike, nw: number, nh: number): Gray[] {
+  const { width: sw, data } = img;
+  return areaResize(sw, img.height, nw, nh, 3, (y, out) => {
+    let p = y * sw * 4;
+    for (let x = 0; x < sw; x++, p += 4) {
+      out[0][x] = data[p] as number;
+      out[1][x] = data[p + 1] as number;
+      out[2][x] = data[p + 2] as number;
+    }
+  });
+}
+
+function resizePlanes(g: Gray[], nw: number, nh: number): Gray[] {
+  return areaResize(g[0].w, g[0].h, nw, nh, g.length, (y, out) => {
+    for (let c = 0; c < g.length; c++)
+      for (let x = 0; x < g[0].w; x++) out[c][x] = g[c].d[y * g[0].w + x];
+  });
+}
+
+function lumaOf(p: Gray[]): Gray {
+  const d = new Float32Array(p[0].d.length);
+  for (let i = 0; i < d.length; i++)
+    d[i] = 0.2126 * p[0].d[i] + 0.7152 * p[1].d[i] + 0.0722 * p[2].d[i];
+  return { w: p[0].w, h: p[0].h, d };
+}
+
+/** Binomial [1 4 6 4 1] / 16 blur, sigma = 1 px, edges clamped. */
+function blur(g: Gray): Gray {
+  const { w, h } = g;
+  const t = new Float32Array(w * h),
+    o = new Float32Array(w * h);
+  const d = g.d;
+  for (let y = 0; y < h; y++) {
+    const r = y * w;
+    for (let x = 0; x < w; x++) {
+      const xm2 = r + Math.max(0, x - 2),
+        xm1 = r + Math.max(0, x - 1),
+        xp1 = r + Math.min(w - 1, x + 1),
+        xp2 = r + Math.min(w - 1, x + 2);
+      t[r + x] =
+        (d[xm2] + 4 * d[xm1] + 6 * d[r + x] + 4 * d[xp1] + d[xp2]) / 16;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const m2 = Math.max(0, y - 2) * w,
+      m1 = Math.max(0, y - 1) * w,
+      p1 = Math.min(h - 1, y + 1) * w,
+      p2 = Math.min(h - 1, y + 2) * w,
+      r = y * w;
+    for (let x = 0; x < w; x++)
+      o[r + x] =
+        (t[m2 + x] + 4 * t[m1 + x] + 6 * t[r + x] + 4 * t[p1 + x] + t[p2 + x]) /
+        16;
+  }
+  return { w, h, d: o };
+}
+
+/** Edge-difference baselines, px: a sharp edge shows over one pixel, a defocused one over three. */
+const BASES = [1, 3];
+
+/** Robust sigma (MAD) of the differences at distance `d` over all planes: flat-region noise of an edge filter. */
+function stepNoise(planes: Gray[], d: number): number {
+  const v: number[] = [];
+  // a regular subsample of about 20 000 differences is enough for a median
+  const n = planes.length * planes[0].w * planes[0].h;
+  const stride = Math.max(1, Math.floor(n / 20000));
+  for (const g of planes)
+    for (let i = 0; i + d < g.d.length; i += stride)
+      if ((i % g.w) + d < g.w) v.push(Math.abs(g.d[i + d] - g.d[i]));
+  // (never below the 8-bit rounding noise of a difference of two rounded values, sqrt(2/12) levels)
+  return Math.max(Math.sqrt(2 / 12), 1.4826 * median(v));
+}
+
+/** Bilinear sample; pixel centres at +0.5. */
+function sample(g: Gray, x: number, y: number): number {
+  const fx = Math.min(g.w - 1, Math.max(0, x - 0.5)),
+    fy = Math.min(g.h - 1, Math.max(0, y - 0.5));
+  const x0 = Math.floor(fx),
+    y0 = Math.floor(fy);
+  const x1 = Math.min(g.w - 1, x0 + 1),
+    y1 = Math.min(g.h - 1, y0 + 1);
+  const ax = fx - x0,
+    ay = fy - y0;
+  const d = g.d,
+    w = g.w;
+  return (
+    (d[y0 * w + x0] * (1 - ax) + d[y0 * w + x1] * ax) * (1 - ay) +
+    (d[y1 * w + x0] * (1 - ax) + d[y1 * w + x1] * ax) * ay
+  );
+}
+
+// ---- homography ---------------------------------------------------------------------------------------
+
+/** 4-point DLT, card rectangle [0,w] x [0,h] to the corners (same result as cardMeasure `cardHomography`). */
+export function quadHomography(w: number, h: number, c: Quad): number[] | null {
+  const src: [number, number][] = [
+    [0, 0],
+    [w, 0],
+    [w, h],
+    [0, h],
+  ];
+  const A: number[][] = [];
+  src.forEach(([u, v], i) => {
+    const { x, y } = c[i];
+    A.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);
+    A.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+  });
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++)
+      if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    if (Math.abs(A[p][i]) < 1e-12) return null;
+    [A[i], A[p]] = [A[p], A[i]];
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const f = A[r][i] / A[i][i];
+      for (let k = i; k <= n; k++) A[r][k] -= f * A[i][k];
+    }
+  }
+  return A.map((row, i) => row[n] / row[i]);
+}
+
+function proj(H: number[], u: number, v: number): Pt {
+  const d = H[6] * u + H[7] * v + 1;
+  return {
+    x: (H[0] * u + H[1] * v + H[2]) / d,
+    y: (H[3] * u + H[4] * v + H[5]) / d,
+  };
+}
+
+// ---- layout features ----------------------------------------------------------------------------------
+
+/** Boundaries of the strips: u and the sign of dI/du there (a black strip falls, a white strip rises). */
+function boundaries(layout: CardLayout) {
+  const out: { u: number; sign: number }[] = [];
+  for (const s of layout.strips) {
+    const sg = s.kind === 'black' ? -1 : 1;
+    out.push({ u: s.u0, sign: sg }, { u: s.u1, sign: -sg });
+  }
+  return out;
+}
+
+// ---- coarse stage -------------------------------------------------------------------------------------
+
+/** Candidate directions (radians, mod pi) of the strong straight-edge normals, strongest first. */
+function orientationPeaks(g: Gray, count: number): number[] {
+  const bins = 180;
+  const hist = new Float64Array(bins);
+  const { w, h, d } = g;
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const gx = d[y * w + x + 1] - d[y * w + x - 1],
+        gy = d[(y + 1) * w + x] - d[(y - 1) * w + x];
+      const m = Math.hypot(gx, gy);
+      if (m < 1e-6) continue;
+      let a = Math.atan2(gy, gx);
+      if (a < 0) a += Math.PI;
+      if (a >= Math.PI) a -= Math.PI;
+      hist[Math.min(bins - 1, Math.floor((a / Math.PI) * bins))] += m;
+    }
+  // circular Gaussian smoothing, sigma 2 bins (a perspective-spread bundle of lines stays one peak)
+  const sm = new Float64Array(bins);
+  for (let i = 0; i < bins; i++)
+    for (let k = -6; k <= 6; k++)
+      sm[i] += hist[(i + k + bins) % bins] * Math.exp(-(k * k) / 8);
+  const order = [...sm.keys()]
+    .filter(
+      (i) => sm[i] >= sm[(i + bins - 1) % bins] && sm[i] > sm[(i + 1) % bins],
+    )
+    .sort((a, b) => sm[b] - sm[a]);
+  const picked: number[] = [];
+  for (const i of order) {
+    if (picked.length >= count) break;
+    if (
+      picked.every(
+        (j) => Math.min(Math.abs(i - j), bins - Math.abs(i - j)) >= 8,
+      )
+    )
+      picked.push(i);
+  }
+  return picked.map((i) => ((i + 0.5) / bins) * Math.PI);
+}
+
+/** Frame in which direction `nu` (the strip normal) is +x and the strips run along +y. */
+function rotateFrame(g: Gray, nu: number): { f: Gray; cx: number; cy: number } {
+  const S = Math.ceil(Math.hypot(g.w, g.h));
+  const c = Math.cos(nu),
+    s = Math.sin(nu);
+  const f = new Float32Array(S * S);
+  const cx = g.w / 2,
+    cy = g.h / 2,
+    m = S / 2;
+  const { w, h, d } = g;
+  for (let yr = 0; yr < S; yr++) {
+    const b = yr + 0.5 - m;
+    for (let xr = 0; xr < S; xr++) {
+      const a = xr + 0.5 - m;
+      const x = cx + a * c - b * s,
+        y = cy + a * s + b * c;
+      if (x < 0.5 || y < 0.5 || x > w - 0.5 || y > h - 0.5) {
+        f[yr * S + xr] = 128;
+        continue;
+      }
+      const fx = x - 0.5,
+        fy = y - 0.5;
+      const x0 = fx | 0,
+        y0 = fy | 0;
+      const x1 = Math.min(w - 1, x0 + 1),
+        y1 = Math.min(h - 1, y0 + 1);
+      const ax = fx - x0,
+        ay = fy - y0;
+      f[yr * S + xr] =
+        (d[y0 * w + x0] * (1 - ax) + d[y0 * w + x1] * ax) * (1 - ay) +
+        (d[y1 * w + x0] * (1 - ax) + d[y1 * w + x1] * ax) * ay;
+    }
+  }
+  return { f: { w: S, h: S, d: f }, cx, cy };
+}
+
+function frameToImage(
+  nu: number,
+  cand: { f: Gray; cx: number; cy: number },
+  x: number,
+  y: number,
+): Pt {
+  const c = Math.cos(nu),
+    s = Math.sin(nu),
+    m = cand.f.w / 2;
+  const a = x - m,
+    b = y - m;
+  return { x: cand.cx + a * c - b * s, y: cand.cy + a * s + b * c };
+}
+
+/** Column cumulative sums of the x-derivative of a frame: the strip boundaries' signed contrast per row. */
+function columnSums(frame: Gray): Float32Array {
+  const S = frame.w;
+  const cs = new Float32Array((S + 1) * S);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const gx =
+        x > 0 && x < S - 1
+          ? (frame.d[y * S + x + 1] - frame.d[y * S + x - 1]) / 2
+          : 0;
+      cs[(y + 1) * S + x] = cs[y * S + x] + gx;
+    }
+  return cs;
+}
+
+/**
+ * Matched-filter score of the strip pattern: the signed boundary contrast per row, summed over the 14
+ * boundaries. The pattern spans `wpx` pixels from `tx`, its vertical centre is `yc`. `q` is a one-parameter
+ * perspective along the strips' normal (a card yawed about its vertical axis: the depth is 1 + q u / w, so the
+ * columns crowd towards the far end and the strips are shorter there); 0 is the plain similarity.
+ */
+function patternScore(
+  cs: Float32Array,
+  S: number,
+  bd: { u: number; sign: number }[],
+  layout: CardLayout,
+  wpx: number,
+  q: number,
+  tx: number,
+  yc: number,
+): number {
+  const w = layout.width;
+  const s = wpx / w;
+  const c = Math.sqrt(1 + q);
+  const at = (x: number, y: number) => {
+    const x0 = Math.floor(x),
+      y0 = Math.floor(y);
+    const ax = x - x0,
+      ay = y - y0;
+    return (
+      (cs[y0 * S + x0] * (1 - ax) + cs[y0 * S + x0 + 1] * ax) * (1 - ay) +
+      (cs[(y0 + 1) * S + x0] * (1 - ax) + cs[(y0 + 1) * S + x0 + 1] * ax) * ay
+    );
+  };
+  let sc = 0;
+  for (const b of bd) {
+    const f = b.u / w;
+    const d = 1 + q * f;
+    const x = tx + wpx * ((f * (1 + q)) / d);
+    const hp = layout.height * s * (c / d);
+    const y0 = yc - hp / 2,
+      y1 = yc + hp / 2;
+    if (x < 0 || x >= S - 1 || y0 < 0 || y1 >= S - 1 || hp < 1)
+      return -Infinity;
+    sc += (b.sign * (at(x, y1) - at(x, y0))) / hp;
+  }
+  return sc;
+}
+
+interface Seed {
+  wpx: number;
+  q: number;
+  tx: number;
+  yc: number;
+  score: number;
+}
+
+/**
+ * Best placements of the strip pattern in a frame (strips vertical): a similarity search (scale, x, y) on a
+ * coarse grid, the highest scores per scale and horizontal bin, non-maximum suppression (a period-shifted copy
+ * of the pattern scores almost as well as the true one, so several maxima are kept and the fine stage decides),
+ * then a local search that adds the perspective term `q`.
+ */
+function coarseSearch(
+  cs: Float32Array,
+  S: number,
+  layout: CardLayout,
+  scales: number[],
+  step: number,
+  keep: number,
+): Seed[] {
+  const bd = boundaries(layout);
+  const all: Seed[] = [];
+  for (const s of scales) {
+    const wpx = s * layout.width;
+    const hp = layout.height * s;
+    const binW = Math.max(step, Math.round(18 * s));
+    const bins = new Map<number, Seed>();
+    const offs = bd.map((b) => Math.round(b.u * s));
+    const sgn = bd.map((b) => b.sign);
+    const hh = Math.round(hp / 2);
+    const nb = offs.length;
+    for (let yc = hh + 1; yc + hh < S - 1; yc += step) {
+      const r0 = (yc - hh) * S,
+        r1 = (yc + hh) * S;
+      for (let tx = 0; tx + offs[nb - 1] < S; tx += step) {
+        let sc = 0;
+        for (let k = 0; k < nb; k++) {
+          const x = tx + offs[k];
+          sc += sgn[k] * (cs[r1 + x] - cs[r0 + x]);
+        }
+        sc /= Math.max(1, 2 * hh);
+        const key = Math.floor(tx / binW);
+        const cur = bins.get(key);
+        if (!cur || sc > cur.score)
+          bins.set(key, { wpx, q: 0, tx, yc, score: sc });
+      }
+    }
+    for (const m of bins.values()) if (m.score > 0) all.push(m);
+  }
+  all.sort((a, b) => b.score - a.score);
+  const out: Seed[] = [];
+  for (const m of all) {
+    if (out.length >= keep) break;
+    const s = m.wpx / layout.width;
+    if (
+      out.every(
+        (o) =>
+          Math.abs(o.tx - m.tx) > 9 * s ||
+          Math.abs(o.yc - m.yc) > 9 * s ||
+          Math.abs(Math.log(o.wpx / m.wpx)) > 0.08,
+      )
+    )
+      out.push(m);
+  }
+  // pattern search (coordinate steps, halved until they are below a tenth of a pixel) over scale, perspective
+  // term and position, from each similarity maximum
+  return out.map((m) => {
+    let best = m;
+    const s0 = m.wpx / layout.width;
+    let steps = { w: 0.03, q: 0.15, x: 1.5 * s0, y: 1.5 * s0 };
+    for (let level = 0; level < 6; level++) {
+      for (let guard = 0; guard < 40; guard++) {
+        let improved = false;
+        for (const [kw, kq, kx, ky] of [
+          [1, 0, 0, 0],
+          [-1, 0, 0, 0],
+          [0, 1, 0, 0],
+          [0, -1, 0, 0],
+          [0, 0, 1, 0],
+          [0, 0, -1, 0],
+          [0, 0, 0, 1],
+          [0, 0, 0, -1],
+        ]) {
+          const wpx = best.wpx * (1 + kw * steps.w);
+          const q = Math.max(-0.5, Math.min(0.5, best.q + kq * steps.q));
+          const tx = best.tx + kx * steps.x,
+            yc = best.yc + ky * steps.y;
+          const sc = patternScore(cs, S, bd, layout, wpx, q, tx, yc);
+          if (sc > best.score + 1e-9) {
+            best = { wpx, q, tx, yc, score: sc };
+            improved = true;
+          }
+        }
+        if (!improved) break;
+      }
+      steps = {
+        w: steps.w / 2,
+        q: steps.q / 2,
+        x: steps.x / 2,
+        y: steps.y / 2,
+      };
+    }
+    return best;
+  });
+}
+
+// ---- fine stage: robust model-based alignment --------------------------------------------------------
+
+interface Level {
+  /** colour planes (R, G, B), lightly blurred */
+  g: Gray[];
+  luma: Gray;
+  /** level px per original px */
+  k: number;
+  /** photo-wide noise sigma of the edge difference at each baseline (levels of 0..255) */
+  noise: number[];
+}
+
+interface Stage {
+  level: number;
+  /** search half-window along the strip boundaries, card mm */
+  r: number;
+  /** search half-window at the card's ends, card mm (the seed's strip length is much less certain) */
+  rEnd: number;
+  iter: number;
+}
+
+interface Probe {
+  u: number;
+  v: number;
+  /** 'u': the model normal is along +u (vertical lines), 'v': along +v (card ends) */
+  dir: 'u' | 'v';
+  /** expected sign of dI/dn (n: the +u or +v direction); 0 = either (ends) */
+  sign: number;
+}
+
+/**
+ * Probe points. Along every strip boundary: the signed edge. At the card's two ends, along the strip centres:
+ * the strips are the only full-height parts, so nothing but the end is met along them (a cell column would meet
+ * the row boundary). The black foot sits in front of the face, beyond one end (`foot`: +1 beyond v = height, -1
+ * beyond v = 0). Going out of the face: a white strip always gets darker (the foot, or the surroundings), a black
+ * strip gets lighter into the surroundings (no edge into the foot, so no probe there). The signs are of dI/dv.
+ */
+function buildProbes(layout: CardLayout, foot: 1 | -1): Probe[] {
+  const P: Probe[] = [];
+  const n = 16;
+  const vs = [...Array(n).keys()].map(
+    (i) => layout.height * (0.08 + (0.84 * i) / (n - 1)),
+  );
+  for (const b of boundaries(layout))
+    for (const v of vs) P.push({ u: b.u, v, dir: 'u', sign: b.sign });
+  for (const s of layout.strips)
+    for (const out of [-1, 1] as const) {
+      const u = (s.u0 + s.u1) / 2;
+      const v = out === 1 ? layout.height : 0;
+      if (s.kind === 'white') P.push({ u, v, dir: 'v', sign: -out });
+      else if (out !== foot) P.push({ u, v, dir: 'v', sign: out });
+    }
+  return P;
+}
+
+const TUKEY_C = 4.685;
+
+function cornersToVec(c: Quad): number[] {
+  return c.flatMap((p) => [p.x, p.y]);
+}
+function vecToCorners(v: number[]): Quad {
+  return [
+    { x: v[0], y: v[1] },
+    { x: v[2], y: v[3] },
+    { x: v[4], y: v[5] },
+    { x: v[6], y: v[7] },
+  ];
+}
+
+/** Solve the small symmetric system by Gaussian elimination. */
+function solve(A: number[][], b: number[]): number[] | null {
+  const n = b.length;
+  const M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++)
+      if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    if (Math.abs(M[p][i]) < 1e-12) return null;
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const f = M[r][i] / M[i][i];
+      for (let k = i; k <= n; k++) M[r][k] -= f * M[i][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+
+function median(a: number[]): number {
+  if (!a.length) return 0;
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/**
+ * One alignment stage on one pyramid level: iteratively reweighted Gauss-Newton on the eight corner
+ * coordinates. `vec` is in the level's pixels.
+ */
+function alignStage(
+  lv: Level,
+  layout: CardLayout,
+  vec0: number[],
+  stage: Stage,
+  probes: Probe[],
+): {
+  vec: number[];
+  found: number;
+  foundEnds: number;
+  foundAll: number;
+  residualMm: number;
+} {
+  const g = lv.g;
+  let vec = vec0.slice();
+  const dt = 0.5;
+  const profBuf = [0, 1, 2].map(() => new Float32Array(4096));
+  let found = 0,
+    foundEnds = 0,
+    foundAll = 0,
+    resMm = Infinity;
+  for (let it = 0; it < stage.iter; it++) {
+    const H = quadHomography(layout.width, layout.height, vecToCorners(vec));
+    if (!H) break;
+    // px per mm at the card centre fixes the search windows
+    const c0 = proj(H, layout.width / 2, layout.height / 2);
+    const cu = proj(H, layout.width / 2 + 1, layout.height / 2);
+    const cv = proj(H, layout.width / 2, layout.height / 2 + 1);
+    const pxmm = Math.sqrt(
+      Math.abs((cu.x - c0.x) * (cv.y - c0.y) - (cu.y - c0.y) * (cv.x - c0.x)),
+    );
+    const R = Math.max(1, stage.r * pxmm);
+    const nS = Math.floor(R / dt);
+    const nSe = Math.floor(Math.max(1, stage.rEnd * pxmm) / dt);
+    // measure
+    interface Obs {
+      e: number;
+      J: number[];
+      probe: number;
+    }
+    const resp: number[][] = [];
+    const pos: (Pt & { nx: number; ny: number })[] = [];
+    for (const pr of probes) {
+      const p = proj(H, pr.u, pr.v);
+      const q =
+        pr.dir === 'u' ? proj(H, pr.u + 0.5, pr.v) : proj(H, pr.u, pr.v + 0.5);
+      const q0 =
+        pr.dir === 'u' ? proj(H, pr.u - 0.5, pr.v) : proj(H, pr.u, pr.v - 0.5);
+      let nx = q.x - q0.x,
+        ny = q.y - q0.y;
+      const len = Math.hypot(nx, ny) || 1;
+      nx /= len;
+      ny /= len;
+      pos.push({ ...p, nx, ny });
+      const r: number[] = [];
+      const ns = pr.dir === 'u' ? nS : nSe;
+      // the profile along the normal, every half pixel, for each colour channel; the edge differences at every
+      // baseline are index differences of it (a baseline of d px is 2d half-pixel steps)
+      const maxBase = Math.max(...BASES);
+      const reach = ns + Math.ceil(maxBase / 2 / dt);
+      const prof = profBuf.map((o) => o.subarray(0, 2 * reach + 1));
+      for (let c = 0; c < 3; c++)
+        for (let j = -reach; j <= reach; j++)
+          prof[c][j + reach] = sample(
+            g[c],
+            p.x + nx * j * dt,
+            p.y + ny * j * dt,
+          );
+      for (let i = -ns; i <= ns; i++) {
+        // a boundary shows in at least one colour channel (a yellow cell beside the white strip only differs
+        // in blue), so the response is the best channel's
+        let val = -Infinity;
+        for (let c = 0; c < 3; c++)
+          for (let bi = 0; bi < BASES.length; bi++) {
+            const h = Math.round(BASES[bi] / 2 / dt);
+            const d = prof[c][i + h + reach] - prof[c][i - h + reach];
+            const z =
+              (pr.sign === 0 ? Math.abs(d) : pr.sign * d) / lv.noise[bi];
+            if (z > val) val = z;
+          }
+        r.push(val);
+      }
+      resp.push(r);
+    }
+    // responses are in noise sigmas; the gate is 3 sigma
+    const gate = 3;
+    const obs: Obs[] = [];
+    let nEdgeFound = 0,
+      nEdgeAll = 0,
+      nEndFound = [0, 0],
+      nEndAll = [0, 0];
+    // numeric Jacobian rows of the probe position w.r.t. the 8 corner coordinates
+    const posPlus: Pt[][] = [];
+    for (let j = 0; j < 8; j++) {
+      const v2 = vec.slice();
+      v2[j] += 0.5;
+      const H2 = quadHomography(layout.width, layout.height, vecToCorners(v2));
+      posPlus.push(H2 ? probes.map((pr) => proj(H2, pr.u, pr.v)) : []);
+    }
+    probes.forEach((pr, i) => {
+      const r = resp[i];
+      const nS = (r.length - 1) / 2;
+      const isEdgeLine = pr.dir === 'u';
+      if (isEdgeLine) nEdgeAll++;
+      else nEndAll[pr.v === 0 ? 0 : 1]++;
+      let bi = 0;
+      if (pr.dir === 'u') {
+        for (let k = 1; k < r.length; k++) if (r[k] > r[bi]) bi = k;
+      } else {
+        // card ends: the nearest edge above the gate (the foot's far edge and the table must not win)
+        bi = -1;
+        for (let k = 0; k < r.length; k++)
+          if (
+            r[k] > gate &&
+            (k === 0 || r[k] > r[k - 1]) &&
+            (k === r.length - 1 || r[k] >= r[k + 1]) &&
+            (bi < 0 || Math.abs(k - nS) < Math.abs(bi - nS))
+          )
+            bi = k;
+        if (bi < 0) return;
+      }
+      if (!(r[bi] > gate)) return;
+      let t = (bi - nS) * dt;
+      if (bi > 0 && bi < r.length - 1) {
+        const a = r[bi - 1],
+          b = r[bi],
+          c = r[bi + 1];
+        const den = a - 2 * b + c;
+        if (den < 0) t += (dt * 0.5 * (a - c)) / den;
+      }
+      if (isEdgeLine) nEdgeFound++;
+      else nEndFound[pr.v === 0 ? 0 : 1]++;
+      const { nx, ny } = pos[i];
+      const J: number[] = [];
+      for (let j = 0; j < 8; j++) {
+        const pp = posPlus[j][i];
+        J.push(
+          pp ? ((pp.x - pos[i].x) * nx + (pp.y - pos[i].y) * ny) / 0.5 : 0,
+        );
+      }
+      obs.push({ e: t, J, probe: i });
+    });
+    found = nEdgeAll ? nEdgeFound / nEdgeAll : 0;
+    // each end must be supported on its own: the strip boundaries leave the card's length free
+    foundEnds = Math.min(nEndFound[0] / nEndAll[0], nEndFound[1] / nEndAll[1]);
+    foundAll =
+      (nEdgeFound + nEndFound[0] + nEndFound[1]) /
+      (nEdgeAll + nEndAll[0] + nEndAll[1]);
+    if (obs.length < 12) {
+      resMm = Infinity;
+      found = 0;
+      foundEnds = 0;
+      foundAll = 0;
+      break;
+    }
+    // robust scale and Tukey weights
+    const e = obs.map((o) => o.e);
+    const mad = 1.4826 * median(e.map((x) => Math.abs(x - median(e))));
+    const sig = Math.max(mad, dt / Math.sqrt(12));
+    const A = Array.from({ length: 8 }, () => new Array(8).fill(0));
+    const b = new Array(8).fill(0);
+    let inl = 0,
+      ss = 0;
+    for (const o of obs) {
+      const z = o.e / (TUKEY_C * sig);
+      const w = Math.abs(z) < 1 ? (1 - z * z) ** 2 : 0;
+      if (w > 0) {
+        inl++;
+        ss += o.e * o.e;
+      }
+      for (let i = 0; i < 8; i++) {
+        b[i] += w * o.J[i] * o.e;
+        for (let j = 0; j < 8; j++) A[i][j] += w * o.J[i] * o.J[j];
+      }
+    }
+    resMm = Math.sqrt(ss / Math.max(1, inl)) / pxmm;
+    for (let i = 0; i < 8; i++) A[i][i] += 1e-3 * (A[i][i] + 1e-6) + 1e-9;
+    const d = solve(A, b);
+    if (!d) break;
+    const mx = Math.max(...d.map(Math.abs));
+    const lim = R;
+    const f = mx > lim ? lim / mx : 1;
+    vec = vec.map((x, i) => x + d[i] * f);
+    if (mx < 0.02) break;
+  }
+  return { vec, found, foundEnds, foundAll, residualMm: resMm };
+}
+
+// ---- verification -------------------------------------------------------------------------------------
+
+/** Mean and standard error of the luma over a grid of points in a card rectangle. */
+function readRect(
+  g: Gray,
+  H: number[],
+  u0: number,
+  u1: number,
+  v0: number,
+  v1: number,
+  nu = 8,
+  nv = 4,
+): { mean: number; se: number } {
+  const xs: number[] = [];
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nv; j++) {
+      const p = proj(
+        H,
+        u0 + ((u1 - u0) * (i + 0.5)) / nu,
+        v0 + ((v1 - v0) * (j + 0.5)) / nv,
+      );
+      if (p.x < 0 || p.y < 0 || p.x >= g.w || p.y >= g.h) continue;
+      xs.push(sample(g, p.x, p.y));
+    }
+  if (!xs.length) return { mean: NaN, se: Infinity };
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const v =
+    xs.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, xs.length - 1);
+  return { mean: m, se: Math.sqrt(v / xs.length) };
+}
+
+/**
+ * Share of the cell interiors that are flat along u (no gated edge): the card's cells are plain colour, so a
+ * pattern with edges inside the cell positions (a checkerboard, a barcode, a grid, texture) is not the card.
+ * Each cell is scanned along u at four heights, a margin of the fit tolerance away from the strips.
+ */
+function flatCellShare(
+  lv: Level,
+  H: number[],
+  layout: CardLayout,
+  tolMm: number,
+): number {
+  const st = layout.strips;
+  const gate = 3 * lv.noise[0];
+  const c0 = proj(H, 0, 0),
+    c1 = proj(H, 1, 0);
+  const pxmm = Math.hypot(c1.x - c0.x, c1.y - c0.y);
+  // the fit tolerance plus the blur footprint of the strip edges (3 sigma of the 1 px level blur)
+  const margin = tolMm + 3 / pxmm;
+  let flat = 0,
+    n = 0;
+  for (let i = 0; i + 1 < st.length; i++) {
+    const a = st[i].u1 + margin,
+      b = st[i + 1].u0 - margin;
+    if (b <= a) continue;
+    for (const f of [0.12, 0.37, 0.62, 0.87]) {
+      const v = layout.height * f;
+      const steps = Math.max(2, Math.floor(((b - a) * pxmm) / 0.5));
+      let edge = false;
+      for (let k = 0; k < steps && !edge; k++) {
+        const u = a + ((b - a) * (k + 0.5)) / steps;
+        const p = proj(H, u, v),
+          q = proj(H, u + 0.25 / pxmm, v);
+        for (let c = 0; c < 3; c++)
+          if (
+            Math.abs(sample(lv.g[c], q.x, q.y) - sample(lv.g[c], p.x, p.y)) *
+              2 >
+            gate
+          )
+            edge = true;
+      }
+      n++;
+      if (!edge) flat++;
+    }
+  }
+  return n ? flat / n : 1;
+}
+
+/**
+ * Every strip must look the same near its two ends as in its middle: the strips are plain full-height bars, so a
+ * change near an end means the fitted end lies off the card (in the foot or the background, or inside it). The
+ * allowed change is the lighting drift over the strip's length: 26 % along a 130 mm row (docs/standing-rules,
+ * photo protocol) is 5.6 % of the white level over the 28 mm height, plus three standard errors of the readings.
+ */
+function stripsUniform(
+  luma: Gray,
+  H: number[],
+  layout: CardLayout,
+  marginMm: number,
+): boolean {
+  const h = layout.height;
+  const band = 1.2;
+  const mids = layout.strips.map((s) => {
+    const m = (s.u1 - s.u0) / 4;
+    return readRect(luma, H, s.u0 + m, s.u1 - m, h / 2 - band, h / 2 + band);
+  });
+  const white = Math.max(...mids.map((r) => r.mean));
+  const drift = ((0.26 * h) / 130) * white;
+  // one glare spot spoils one strip (a strip is at most 8 mm wide, the spot is not wider than the card is tall); a
+  // fitted end off the card spoils the strips along most of its length, so the fit is refused when two change
+  const changed = layout.strips.filter((s, i) => {
+    const m = (s.u1 - s.u0) / 4;
+    return [
+      [marginMm, marginMm + band],
+      [h - marginMm - band, h - marginMm],
+    ].some(([v0, v1]) => {
+      const r = readRect(luma, H, s.u0 + m, s.u1 - m, v0, v1);
+      return (
+        Math.abs(r.mean - mids[i].mean) >
+        drift + 3 * Math.hypot(r.se, mids[i].se)
+      );
+    });
+  }).length;
+  return changed < 2;
+}
+
+/**
+ * Smallest share of strip boundaries that must be found. The layout repeats: shifted by one period (black strip
+ * to black strip, 37 mm) most boundaries land on another boundary of the same sign, so a copy of the pattern
+ * displaced by a period still matches that many (10 of 14) and is a fit that looks good on edges alone. A genuine
+ * fit must beat the best such self-match; and an M-estimator needs a majority anyway.
+ */
+export function minBoundaryShare(layout: CardLayout): number {
+  const b = boundaries(layout);
+  let best = 0;
+  for (const j of b)
+    for (const k of b) {
+      const P = k.u - j.u;
+      if (P <= 0.5 || j.sign !== k.sign) continue;
+      const m = b.filter((x) =>
+        b.some((y) => y.sign === x.sign && Math.abs(y.u - (x.u + P)) < 0.5),
+      ).length;
+      best = Math.max(best, m);
+    }
+  return Math.max(0.5, (best + 1) / b.length);
+}
+
+// ---- main ---------------------------------------------------------------------------------------------
+
+// Search half-windows: boundaries of the same sign are at least one cell (13 mm) apart, boundaries of the
+// opposite sign are never taken (the response is signed), so the first window can be just under half a cell
+// (6 mm); it then narrows with the fit. The end windows stay under half a row (7 mm), so an end is never taken
+// for the row boundary.
+const STAGES: Stage[] = [
+  { level: 0, r: 6, rEnd: 6, iter: 8 },
+  { level: 1, r: 3, rEnd: 3, iter: 8 },
+  { level: 1, r: 1.5, rEnd: 2, iter: 6 },
+  { level: 2, r: 0.8, rEnd: 1.5, iter: 5 },
+  { level: 2, r: 0.5, rEnd: 1, iter: 5 },
+];
+
+/** Margin of the narrowest sample window (card.ts CARD.kStripW / 2 - CARD.kWindowW / 2), mm. */
+export const DETECT_TOLERANCE_MM = 0.9;
+
+/** Coarse hypotheses carried into the cheap first fine stage, and into the full fine stages. */
+const COARSE_KEEP = 4;
+const CARRY_FIRST = 12;
+const CARRY_FULL = 3;
+
+/**
+ * Find the card in a photo. Refuses (no corners) when the strips are not found where the layout says;
+ * `reasons` then says why.
+ */
+export function detectCard(
+  img: ImageLike,
+  layout: CardLayout,
+  opts: DetectOptions = {},
+): CardDetection {
+  const t0 = performance.now();
+  const done = (
+    d: Omit<CardDetection, 'stats'> & { found?: number; res?: number },
+  ): CardDetection => {
+    const { found, res, ...rest } = d;
+    return {
+      ...rest,
+      stats:
+        found === undefined
+          ? undefined
+          : { found, residualMm: res ?? Infinity, ms: performance.now() - t0 },
+    };
+  };
+  const fail = (why: string): CardDetection =>
+    done({ confidence: 0, reasons: [why] });
+  if (img.width < 64 || img.height < 64) return fail('photo too small');
+
+  const L = Math.max(img.width, img.height);
+  const longs = [480, 1000, 1600].map((x) => Math.min(x, L));
+  const dims = longs.map((l) => ({
+    w: Math.max(2, Math.round((img.width * l) / L)),
+    h: Math.max(2, Math.round((img.height * l) / L)),
+  }));
+  // finest level from the photo, the others from it
+  const p2 = planesFromImage(img, dims[2].w, dims[2].h);
+  const p1 = resizePlanes(p2, dims[1].w, dims[1].h);
+  const p0 = resizePlanes(p1, dims[0].w, dims[0].h);
+  const levels: Level[] = [p0, p1, p2].map((p) => {
+    const g = p.map((q) => blur(q));
+    return {
+      g,
+      luma: lumaOf(g),
+      k: p[0].w / img.width,
+      noise: BASES.map((d) => stepNoise(g, d)),
+    };
+  });
+
+  // 1. coarse
+  const c0 = lumaOf(levels[0].g);
+  const nus = orientationPeaks(c0, 6);
+  if (!nus.length) return fail('no straight edges in the photo');
+  const minFrac = opts.minCardFraction ?? 0.15;
+  const sMin = (minFrac * c0.w) / layout.width,
+    sMax = Math.max(c0.w, c0.h) / layout.width;
+  const scales: number[] = [];
+  for (let s = sMin; s <= sMax; s *= 1.04) scales.push(s);
+  interface Hyp {
+    vec: number[];
+    found: number;
+    ends: number;
+    /** all probes pooled: the ranking of hypotheses */
+    all: number;
+    res: number;
+    cur: number;
+    score: number;
+    /** which end the foot is beyond (1: v = height) */
+    foot: 1 | -1;
+  }
+  let hyps: Hyp[] = [];
+  for (const nu of nus) {
+    const frame = rotateFrame(c0, nu);
+    const cs = columnSums(frame.f);
+    for (const b of coarseSearch(
+      cs,
+      frame.f.w,
+      layout,
+      scales,
+      3,
+      COARSE_KEEP,
+    )) {
+      // corners of the seed: left and right ends of the pattern, strip length from the perspective term
+      const s = b.wpx / layout.width;
+      const c = Math.sqrt(1 + b.q);
+      const hl = layout.height * s * c,
+        hr = (layout.height * s * c) / (1 + b.q);
+      const q0: Quad = [
+        frameToImage(nu, frame, b.tx, b.yc - hl / 2),
+        frameToImage(nu, frame, b.tx + b.wpx, b.yc - hr / 2),
+        frameToImage(nu, frame, b.tx + b.wpx, b.yc + hr / 2),
+        frameToImage(nu, frame, b.tx, b.yc + hl / 2),
+      ];
+      for (const foot of [1, -1] as const)
+        hyps.push({
+          vec: cornersToVec(q0),
+          found: 0,
+          ends: 0,
+          all: 0,
+          res: Infinity,
+          cur: 0,
+          score: b.score,
+          foot,
+        });
+    }
+  }
+  if (!hyps.length) return fail('no strip pattern found');
+  if (opts.from)
+    hyps = ([1, -1] as const).map((foot) => ({
+      vec: cornersToVec(opts.from!).map((x) => x * levels[0].k),
+      found: 0,
+      ends: 0,
+      all: 0,
+      res: Infinity,
+      cur: 0,
+      score: 1,
+      foot,
+    }));
+  hyps.sort((a, b) => b.score - a.score);
+  hyps = hyps.slice(0, CARRY_FIRST);
+
+  // 2. fine: stages in order; after the first stage only the hypotheses that found most strips go on
+  const probes = [buildProbes(layout, 1), buildProbes(layout, -1)];
+  const run = (h: Hyp, st: Stage) => {
+    const k = levels[st.level].k / levels[h.cur].k;
+    const v = h.vec.map((x) => x * k);
+    const r = alignStage(
+      levels[st.level],
+      layout,
+      v,
+      st,
+      probes[h.foot === 1 ? 0 : 1],
+    );
+    h.vec = r.vec;
+    h.cur = st.level;
+    h.found = r.found;
+    h.ends = r.foundEnds;
+    h.all = r.foundAll;
+    h.res = r.residualMm;
+  };
+  for (const h of hyps) run(h, STAGES[0]);
+  hyps.sort((a, b) => b.all - a.all || a.res - b.res);
+  hyps = hyps.slice(0, CARRY_FULL);
+  for (const h of hyps) for (const st of STAGES.slice(1)) run(h, st);
+  hyps.sort((a, b) => b.all - a.all || a.res - b.res);
+  const best = hyps[0];
+  const q = vecToCorners(best.vec.map((x) => x / levels[best.cur].k));
+
+  // 3. verification on the finest level
+  const lv = levels[2];
+  const luma = lv.luma;
+  const H = quadHomography(layout.width, layout.height, vecToCorners(best.vec));
+  if (!H || !Number.isFinite(best.res))
+    return done({
+      confidence: 0,
+      reasons: ['alignment failed'],
+      candidate: q,
+      found: best.found,
+    });
+  const reasons: string[] = [];
+  const cross = (a: Pt, b: Pt, c: Pt) =>
+    (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  const sg = [0, 1, 2, 3].map((i) =>
+    Math.sign(cross(q[i], q[(i + 1) % 4], q[(i + 2) % 4])),
+  );
+  if (!sg.every((x) => x === sg[0] && x !== 0))
+    reasons.push('the corners do not form a convex card');
+  if (best.found < minBoundaryShare(layout))
+    reasons.push(
+      `only ${(best.found * 100).toFixed(0)} % of the strip edges were found`,
+    );
+  if (best.ends < 0.5)
+    reasons.push(
+      `only ${(best.ends * 100).toFixed(0)} % of the card's top and bottom edge was found`,
+    );
+  if (
+    q.some(
+      (p) =>
+        p.x < -2 || p.y < -2 || p.x > img.width + 2 || p.y > img.height + 2,
+    )
+  )
+    reasons.push('the card reaches past the edge of the photo');
+  if (best.res > DETECT_TOLERANCE_MM)
+    reasons.push(`strip edges fit to only ${best.res.toFixed(2)} mm`);
+  const flat = flatCellShare(lv, H, layout, DETECT_TOLERANCE_MM);
+  if (flat < 0.5)
+    reasons.push(
+      `only ${(flat * 100).toFixed(0)} % of the cell area is plain colour`,
+    );
+  const px = Math.hypot(
+    proj(H, 1, 0).x - proj(H, 0, 0).x,
+    proj(H, 1, 0).y - proj(H, 0, 0).y,
+  );
+  if (!stripsUniform(luma, H, layout, DETECT_TOLERANCE_MM + 3 / px))
+    reasons.push(
+      'the strips change along their length (the card ends are not where the fit put them)',
+    );
+  // strips read black and white in order
+  const ks: number[] = [],
+    ws: number[] = [];
+  for (const s of layout.strips) {
+    const m = (s.u1 - s.u0) / 4;
+    const r = readRect(
+      luma,
+      H,
+      s.u0 + m,
+      s.u1 - m,
+      layout.height * 0.2,
+      layout.height * 0.8,
+    );
+    (s.kind === 'black' ? ks : ws).push(r.mean);
+  }
+  if (ks.length && ws.length && !(Math.max(...ks) < Math.min(...ws)))
+    reasons.push('the strips do not read black and white in order');
+  // orientation: the dark foot sits below the face, the surroundings above are lighter
+  const below = readRect(
+    luma,
+    H,
+    0,
+    layout.width,
+    layout.height + 0.4,
+    layout.height + 1.4,
+    40,
+    3,
+  );
+  const above = readRect(luma, H, 0, layout.width, -1.4, -0.4, 40, 3);
+  const flip = above.mean < below.mean;
+  const se = Math.hypot(below.se, above.se);
+  const sure = Math.abs(above.mean - below.mean) > 3 * se;
+  const out: Quad = flip ? [q[2], q[3], q[0], q[1]] : q;
+  if (reasons.length)
+    return done({
+      confidence: 0,
+      reasons,
+      candidate: out,
+      found: best.found,
+      res: best.res,
+    });
+  return done({
+    corners: out,
+    homography: quadHomography(layout.width, layout.height, out)!,
+    confidence:
+      best.found * flat * Math.max(0, 1 - best.res / DETECT_TOLERANCE_MM),
+    reasons: sure
+      ? []
+      : ['card orientation not certain (no dark foot seen under the face)'],
+    found: best.found,
+    res: best.res,
+  });
+}
