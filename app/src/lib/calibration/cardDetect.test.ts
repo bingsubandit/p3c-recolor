@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest';
+import { planCard } from './card';
+import { planSwatch } from './swatch';
+import { cardHomography } from './cardMeasure';
+import { detectCard, type CardDetection } from './cardDetect';
+import {
+  renderNonCard,
+  renderScene,
+  upscale,
+  type NonCard,
+  type SceneOpts,
+} from '../../../tests/helpers/cardScene';
+
+const plan = planCard();
+
+/** worst corner error in px; undefined when the detector refused */
+function cornerError(
+  d: CardDetection,
+  truth: { x: number; y: number }[],
+): number | undefined {
+  if (!d.corners) return undefined;
+  return Math.max(
+    ...d.corners.map((p, i) => Math.hypot(p.x - truth[i].x, p.y - truth[i].y)),
+  );
+}
+
+interface Case {
+  name: string;
+  opts: SceneOpts;
+  /** allowed worst corner error, px */
+  tol: number;
+}
+
+// tolerance: 1 px on clean photos (the goal: strips are 3 mm = 3 to 25 px wide), a little more where noise,
+// blur or glare act on the edges
+const CASES: Case[] = [
+  { name: 'clean', opts: {}, tol: 1 },
+  { name: 'roll 30', opts: { roll: 30 }, tol: 1 },
+  { name: 'roll 90', opts: { roll: 90, size: 0.55 }, tol: 1 },
+  { name: 'roll 135', opts: { roll: 135, size: 0.55 }, tol: 1 },
+  { name: 'roll 180 (upside down)', opts: { roll: 180 }, tol: 1 },
+  { name: 'roll -45', opts: { roll: -45, size: 0.55 }, tol: 1 },
+  { name: 'yaw 25', opts: { yaw: 25 }, tol: 1 },
+  { name: 'yaw -25', opts: { yaw: -25 }, tol: 1 },
+  { name: 'pitch 25', opts: { pitch: 25 }, tol: 1 },
+  { name: 'pitch -25', opts: { pitch: -25 }, tol: 1 },
+  {
+    name: 'yaw 20 pitch 15 roll 40',
+    opts: { yaw: 20, pitch: 15, roll: 40, size: 0.6 },
+    tol: 1,
+  },
+  { name: 'small (card 30 % of width)', opts: { size: 0.3 }, tol: 2 },
+  { name: 'large (card 92 % of width)', opts: { size: 0.92 }, tol: 1 },
+  { name: 'off-centre', opts: { size: 0.5, cx: 0.3, cy: 0.7 }, tol: 1 },
+  // 0.3 over the photo width is about the 26 % per 130 mm row the photo protocol allows for
+  { name: 'strong light gradient', opts: { light: 0.3, lightDir: 70 }, tol: 1 },
+  {
+    name: 'glare on a cell',
+    opts: { glare: { u: 45, v: 7, r: 6, k: 0.8 } },
+    tol: 1,
+  },
+  {
+    name: 'glare on a black strip',
+    opts: { glare: { u: 38.5, v: 14, r: 5, k: 0.9 } },
+    tol: 2,
+  },
+  { name: 'noise 5 levels', opts: { noise: 5 }, tol: 1.5 },
+  { name: 'blur 2 px', opts: { blur: 2 }, tol: 1.5 },
+  { name: 'JPEG q60', opts: { jpegQuality: 60 }, tol: 1.5 },
+  {
+    name: 'JPEG q40 + noise 3 + roll 20 + yaw 15',
+    opts: { jpegQuality: 40, noise: 3, roll: 20, yaw: 15 },
+    tol: 2,
+  },
+  { name: 'table texture', opts: { background: 'table', roll: 8 }, tol: 1 },
+  {
+    name: 'busy background (14 objects)',
+    opts: { background: 'busy', roll: 12, yaw: 15 },
+    tol: 1,
+  },
+  { name: 'dark table', opts: { background: 'dark' }, tol: 1 },
+  { name: 'cell colours shifted', opts: { shift: true, roll: 5 }, tol: 1 },
+];
+
+describe('card detection: synthetic photos', () => {
+  const rows: string[] = [];
+  for (const c of CASES)
+    it(c.name, () => {
+      const sc = renderScene(plan, { seed: 3, ...c.opts });
+      const t = performance.now();
+      const d = detectCard(sc.image, plan);
+      const ms = performance.now() - t;
+      const err = cornerError(d, sc.corners);
+      rows.push(
+        `${c.name.padEnd(40)} ${err === undefined ? 'REFUSED ' + d.reasons.join('; ') : err.toFixed(2) + ' px'}  conf ${d.confidence.toFixed(2)}  ${ms.toFixed(0)} ms`,
+      );
+      expect(
+        d.reasons.filter((r) => !r.startsWith('card orientation')),
+      ).toEqual([]);
+      expect(err).toBeDefined();
+      expect(err!).toBeLessThanOrEqual(c.tol);
+      // the homography is the card homography of the corners
+      const H = cardHomography(plan.width, plan.height, d.corners!)!;
+      d.homography!.forEach((v, i) => expect(v).toBeCloseTo(H[i], 6));
+      expect(d.confidence).toBeGreaterThan(0.5);
+    });
+  it('prints the table', () => {
+    console.log(
+      'card detection, worst corner error vs truth:\n' + rows.join('\n'),
+    );
+  });
+});
+
+describe('card detection: orientation', () => {
+  it('returns the corners in card orientation whatever the roll', () => {
+    for (const roll of [0, 90, 180, 270, 35, 215]) {
+      const sc = renderScene(plan, { roll, size: 0.55, seed: 5 });
+      const d = detectCard(sc.image, plan);
+      expect(cornerError(d, sc.corners)).toBeLessThan(1);
+    }
+  });
+});
+
+describe('card detection: other layouts and sizes', () => {
+  it('finds a swatch card with three rows', () => {
+    const colors = [1, 2, 3]
+      .flatMap((c) =>
+        Array.from({ length: 5 }, (_, i) => ({
+          slots: [c, 5],
+          ratios: [(i + 1) * 0.15, 1 - (i + 1) * 0.15],
+        })),
+      )
+      .map((recipe, i) => ({ id: i + 1, recipe, area: 0.1 }));
+    const p3 = planSwatch(colors as never)!.cards[0].plan;
+    expect(p3.rows).toBe(3);
+    const sc = renderScene(p3, { roll: 20, yaw: 10, size: 0.45, seed: 2 });
+    const d = detectCard(sc.image, p3);
+    expect(cornerError(d, sc.corners)).toBeLessThan(1.5);
+  });
+  it('a 12 MP photo takes about 2 s at most', () => {
+    const sc = renderScene(plan, {
+      width: 2000,
+      height: 1500,
+      roll: 17,
+      yaw: 12,
+      size: 0.6,
+      background: 'table',
+      noise: 2,
+      seed: 4,
+    });
+    const big = upscale(sc.image, 2);
+    expect(big.width * big.height).toBeGreaterThanOrEqual(12_000_000);
+    detectCard(sc.image, plan); // warm-up (JIT)
+    const t = performance.now();
+    const d = detectCard(big, plan);
+    const ms = performance.now() - t;
+    const err = cornerError(
+      d,
+      sc.corners.map((p) => ({ x: p.x * 2, y: p.y * 2 })),
+    );
+    console.log(
+      `12 MP: ${ms.toFixed(0)} ms, corner error ${err?.toFixed(2)} px`,
+    );
+    expect(err).toBeLessThan(2);
+    expect(ms).toBeLessThan(3000); // about 1.4 s warm on the dev box; the margin is for shared CI runners
+  });
+});
+
+describe('card detection: refusal', () => {
+  const kinds: NonCard[] = [
+    'noise',
+    'gradient',
+    'stripes',
+    'barcode',
+    'checker',
+    'grid',
+    'blocks',
+    'paper',
+    'table',
+  ];
+  it('refuses images without a card', () => {
+    const out: string[] = [];
+    let n = 0,
+      accepted = 0;
+    for (const k of kinds)
+      for (const seed of [1, 2]) {
+        const d = detectCard(renderNonCard(k, seed), plan);
+        n++;
+        if (d.corners) accepted++;
+        out.push(`${k}#${seed}: ${d.corners ? 'ACCEPTED' : d.reasons[0]}`);
+      }
+    for (const bg of ['paper', 'table', 'busy', 'dark'] as const)
+      for (const seed of [1]) {
+        const sc = renderScene(plan, { noCard: true, background: bg, seed });
+        const d = detectCard(sc.image, plan);
+        n++;
+        if (d.corners) accepted++;
+        out.push(
+          `scene without card ${bg}#${seed}: ${d.corners ? 'ACCEPTED' : d.reasons[0]}`,
+        );
+      }
+    console.log(`refusal: ${n - accepted} of ${n} refused\n` + out.join('\n'));
+    expect(accepted).toBe(0);
+  });
+  it('refuses a card that is cut off by the photo edge', () => {
+    const sc = renderScene(plan, { size: 0.9, cx: 0.85, seed: 6 });
+    const d = detectCard(sc.image, plan);
+    expect(d.corners).toBeUndefined();
+    expect(d.reasons.length).toBeGreaterThan(0);
+  });
+  it('refuses a card smaller than the minimum', () => {
+    const sc = renderScene(plan, { size: 0.08, seed: 7 });
+    expect(detectCard(sc.image, plan).corners).toBeUndefined();
+  });
+});
