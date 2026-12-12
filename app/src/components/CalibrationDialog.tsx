@@ -1,4 +1,4 @@
-import { isDebug } from '../lib/debug';
+import { calPhotonsOverride, isDebug } from '../lib/debug';
 import {
   useCallback,
   useEffect,
@@ -24,6 +24,7 @@ import {
   splitPieces,
   calibrationLegendMarkdown,
   planCalibration,
+  USER_PLATE,
 } from '../lib/calibration/print';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import {
@@ -37,7 +38,7 @@ import {
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
   setNeedsPaper,
 } from '../lib/calibration/referenceContrast';
-import { PHOTO_PROTOCOL } from '../lib/calibration/photoText';
+import { GLARE_NOTE, PHOTO_PROTOCOL } from '../lib/calibration/photoText';
 import {
   calibratedElsewhere,
   setNotes,
@@ -83,8 +84,6 @@ function CalibrationDialogInner({
   const [plateChoice, setPlateChoice] = useState<
     'auto' | 'full' | 'quick' | 'new'
   >('auto');
-  // photos of the old plate design (no per-nub black/white bands) still work
-  const [oldPlate, setOldPlate] = useState(false);
   // the plate depends on the active filament set (table swaps change it)
   const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
@@ -99,14 +98,14 @@ function CalibrationDialogInner({
   const onlyKey = newOnly ? uncalibrated.join() : '';
   const plans = useMemo(
     () => ({
-      full: planCalibration(undefined, { bands: !oldPlate }),
-      quick: planCalibration(undefined, { quick: true, bands: !oldPlate }),
+      full: planCalibration(undefined, USER_PLATE),
+      quick: planCalibration(undefined, { ...USER_PLATE, quick: true }),
       new: newOnly
-        ? planCalibration(undefined, { only: uncalibrated, bands: !oldPlate })
+        ? planCalibration(undefined, { ...USER_PLATE, only: uncalibrated })
         : null,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [oldPlate, epoch, onlyKey],
+    [epoch, onlyKey],
   );
   const plan = swatch
     ? swatch.plan
@@ -115,7 +114,6 @@ function CalibrationDialogInner({
       : quick
         ? plans.quick
         : plans.full;
-  const rowLens = plan.rowLens;
   // plain notes about the set; the low-contrast text has its own paragraph below
   const notes = setNotes(Sets.activeSet(), {
     calibratedOn: printerComparable(Sets.activePrinter())
@@ -264,6 +262,7 @@ function CalibrationDialogInner({
   };
   const run = useCallback(async () => {
     const obs = buildObservations(plan, measured);
+    const lowPhotons = calPhotonsOverride();
     const ac = new AbortController();
     abort.current = ac;
     setBusy(true);
@@ -277,16 +276,16 @@ function CalibrationDialogInner({
         currentTable() as unknown as RecipeTable,
         {
           fit: {
-            photons: 3000,
+            photons: lowPhotons ?? 3000,
             // quick start has only solo nubs: they fix each filament's color (albedo) but say
             // nothing about translucency, so keep the current translucency and only re-invert color
             rounds: quick ? 0 : 2,
             invertIters: 14,
-            finalPhotons: 6000,
+            finalPhotons: lowPhotons ? lowPhotons * 2 : 6000,
             // calibrated filaments stay fixed when only the new ones were printed
             ...(newOnly ? { free: uncalibrated.map((s) => s - 1) } : {}),
           },
-          photons: defaultPhotons(workers),
+          photons: lowPhotons ?? defaultPhotons(workers),
           workers,
           signal: ac.signal,
           onStage: (s) => {
@@ -493,40 +492,16 @@ function CalibrationDialogInner({
               ? `${plan.nubs.length} round nubs: only recipes containing the new filament(s) (${uncalibrated.map((s) => slotName(s)).join(', ')}): solo, ramps with white and black, and pairs with the calibrated colors, between the usual black and white references. The calibrated filaments keep their fitted optics and are held fixed in the fit.`
               : quick
                 ? `${plan.nubs.length} round nubs in one row: each color filament on its own between a black and a white reference. It fixes each filament's real color, which is the biggest error before calibration, but not how see-through it is; print the full plate later for best results.`
-                : `${plan.nubs.length} round nubs in ${rowLens.length} rows of ${rowLens.join(' + ')} on a ${plan.width.toFixed(0)} x ${plan.depth.toFixed(0)} mm plate; the back row stands on a black plinth so one photo sees both rows. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
+                : `${plan.nubs.length} round nubs on ${pieces.length} separate piece${pieces.length === 1 ? '' : 's'} (${pieces.map((pc) => `${pc.plan.width.toFixed(0)} x ${pc.plan.depth.toFixed(0)}`).join(', ')} mm, none over 130 mm), one flat row each. The mixes were chosen to pin down how each filament colors and how see-through it is.`}{' '}
             {plan.bands
               ? 'Nubs are 12 mm cylinders, 18 mm of wall plus a cone on top: a 3 mm black band at the bottom, a 7 mm white band above it, then the color. Every nub is normalized with its own black and white band, which cancels uneven light. '
               : 'Nubs are 12 mm cylinders with a 10 mm wall and a cone on top. '}
-            They stand on a black base with a black backdrop. Each row starts
-            with the black reference on the left and ends with the white one on
-            the right. Print it with your usual filaments and 3+ walls; the
-            plate sets its own shell layers (object settings), so the bands
-            print solid.
-          </p>
-        )}
-        {!swatch && (
-          <p className="note" data-testid="legacy-plate-note">
-            This first-time plate is the legacy plate: one wide plate (
-            {plan.width.toFixed(0)} mm) that does not follow the 130 mm piece
-            rule. Plate v3, split into small pieces, will replace it.
-          </p>
-        )}
-        {!swatch && (
-          <label>
-            <input
-              type="checkbox"
-              checked={oldPlate}
-              disabled={busy}
-              onChange={(e) => setOldPlate(e.target.checked)}
-            />{' '}
-            My photo is of the old plate design (one solid color per nub, no
-            bands)
-          </label>
-        )}
-        {!swatch && (
-          <p className="note">
-            Photos of the old design still work: tick the box and they are
-            normalized by the row references, as before.
+            Each piece has its own plain black base, and its row starts with the
+            black reference on the left and ends with the white one on the
+            right; every nub is normalized with its own piece's references. The
+            black reference also has a small hole in its tip and a pit in its
+            side (light traps for glare checks): leave them as printed, the app
+            does not use them. Print it with your usual filaments and 3+ walls.
           </p>
         )}
         <div className="actions wrap">
@@ -543,12 +518,15 @@ function CalibrationDialogInner({
           {pieces.length > 1
             ? 'Take ONE photo per piece (each piece has its own base and its own black and white references), '
             : 'Take ONE photo of the whole plate '}
-          from the front and a little above (about 10-20 degrees), so every row
-          is fully visible. {PHOTO_PROTOCOL} Keep the light above the camera
-          (low light in front casts the front cones onto the back row) and shoot
-          straight on, not from the side. Then click the first and last nub of
-          row 1 (the back row), then the first and last nub of row 2 if there is
-          one; the rows may sit at different heights.{' '}
+          from the front and a little above (about 10-20 degrees), so every nub
+          is fully visible. {PHOTO_PROTOCOL} {GLARE_NOTE} Keep the light above
+          the camera (low light in front casts the cones onto the row behind)
+          and shoot straight on, not from the side. Then click the first and
+          last nub of the row
+          {pieces.every((pc) => pc.plan.rows === 1)
+            ? ''
+            : ' (back row first, then the next row)'}
+          ; the others are interpolated.{' '}
           {plan.bands &&
             'Click the middle of the color wall (above the white band, below the cone); the black, white and color sample boxes are drawn from there and can be dragged. A nub whose white band is shadowed or whose black band is glared is flagged and uses the row references.'}
         </p>
@@ -561,7 +539,7 @@ function CalibrationDialogInner({
               </h5>
             )}
             <PhotoMarker
-              key={`wall-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
+              key={`wall-${plate}-${plan.nubs.length}`}
               kind="wall"
               plan={pc.plan}
               bases={bases}
@@ -595,7 +573,7 @@ function CalibrationDialogInner({
                   </h5>
                 )}
                 <PhotoMarker
-                  key={`roof-${plate}-${plan.nubs.length}-${oldPlate ? 'old' : 'banded'}`}
+                  key={`roof-${plate}-${plan.nubs.length}`}
                   kind="cone"
                   plan={pc.plan}
                   bases={bases}

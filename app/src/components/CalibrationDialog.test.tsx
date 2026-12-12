@@ -40,10 +40,11 @@ describe('CalibrationDialog photo and slot text', () => {
     expect(screen.getByText(/Live Photo/)).toBeTruthy();
     expect(screen.getByText(/RAW \(ProRAW or DNG\) is preferred/)).toBeTruthy();
     expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
-    // the first-time plate is marked as the legacy plate
-    expect(screen.getByTestId('legacy-plate-note').textContent).toMatch(
-      /legacy plate/,
-    );
+    // the user plate follows the piece rule: no legacy note, no old-plate switch
+    expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
+    expect(
+      screen.queryByRole('checkbox', { name: /old plate design/ }),
+    ).toBeNull();
   });
 
   it('says in its first line whether the set is calibrated and hides the plate v3 panel without ?debug', () => {

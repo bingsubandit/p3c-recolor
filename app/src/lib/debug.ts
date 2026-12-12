@@ -7,3 +7,13 @@ export const isDebug = (): boolean =>
 export const isDev = (): boolean =>
   typeof location !== 'undefined' &&
   new URLSearchParams(location.search).has('dev');
+
+/**
+ * `?calphotons=N` in the URL runs the calibration fit and rebake with N photons instead of the accuracy
+ * defaults (for the end-to-end test of the code path; the result is noisy, never use it for a real fit).
+ */
+export const calPhotonsOverride = (): number | undefined => {
+  if (typeof location === 'undefined') return undefined;
+  const v = Number(new URLSearchParams(location.search).get('calphotons'));
+  return Number.isFinite(v) && v >= 10 ? Math.round(v) : undefined;
+};

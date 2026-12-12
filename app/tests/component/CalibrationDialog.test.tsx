@@ -90,9 +90,9 @@ describe('CalibrationDialog', () => {
     expect(dlg.textContent).toMatch(/a little above/);
     expect(dlg.textContent).toMatch(/Live Photo/);
     expect(dlg.textContent).toMatch(/sun glare/);
-    expect(dlg.textContent).toMatch(/26 round nubs/);
+    expect(dlg.textContent).toMatch(/30 round nubs/);
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getByText('No photo yet.')).toBeTruthy();
+    expect(screen.getAllByText('No photo yet.')).toHaveLength(4);
     expect(
       (
         screen.getByRole('button', {
@@ -101,22 +101,23 @@ describe('CalibrationDialog', () => {
       ).disabled,
     ).toBe(true);
   });
-  it('explains the black/white bands, the light, and that old-design photos still work', async () => {
-    const user = userEvent.setup();
+  it('offers only the piece-split plate: single-row pieces, own references, no legacy note or old-plate switch', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
-    expect(dlg.textContent).toMatch(/3 mm black band/);
+    expect(dlg.textContent).toMatch(/4 separate pieces/);
+    expect(dlg.textContent).toMatch(/none over 130 mm/);
+    expect(dlg.textContent).toMatch(/10 mm wall/);
+    expect(dlg.textContent).toMatch(/its own piece's references/);
     expect(dlg.textContent).toMatch(/light above the camera/);
     expect(dlg.textContent).toMatch(/straight on/);
-    expect(dlg.textContent).toMatch(/middle of the color wall/);
-    expect(dlg.textContent).toMatch(/Photos of the old design still work/);
-    const old = screen.getByRole('checkbox', {
-      name: /old plate design/,
-    }) as HTMLInputElement;
-    expect(old.checked).toBe(false);
-    await user.click(old);
-    expect(dlg.textContent).toMatch(/10 mm wall/);
-    expect(dlg.textContent).not.toMatch(/3 mm black band/);
+    expect(dlg.textContent).not.toMatch(/black band/);
+    expect(dlg.textContent).not.toMatch(/backdrop/);
+    expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
+    expect(
+      screen.queryByRole('checkbox', { name: /old plate design/ }),
+    ).toBeNull();
+    // one photo area per piece
+    expect(screen.getAllByText(/^Piece \d+ of 4: nubs/).length).toBe(4);
   });
   it('hides the roof photo and roof fit unless ?debug', () => {
     render(<CalibrationDialog onClose={() => {}} />);
@@ -133,8 +134,8 @@ describe('CalibrationDialog', () => {
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
     expect(dlg.textContent).toMatch(/Roofs \(optional\)/);
     expect(dlg.textContent).toMatch(/camera-facing/);
-    expect(screen.getByText('No roof photo (optional).')).toBeTruthy();
-    expect(screen.getByLabelText('Choose 45 degree photo')).toBeTruthy();
+    expect(screen.getAllByText('No roof photo (optional).')).toHaveLength(4);
+    expect(screen.getAllByLabelText('Choose 45 degree photo')).toHaveLength(4);
     expect(
       (
         screen.getByRole('button', {
@@ -160,7 +161,8 @@ describe('CalibrationDialog', () => {
     await waitFor(() => expect(dl.saved).toHaveLength(2));
     const md = await dl.saved[1].blob.text();
     expect(md).toContain('ONE photo');
-    expect(md).toContain('Black reference on the LEFT');
+    expect(md).toContain('reference on the LEFT');
+    expect(md).toContain('single-row pieces');
     expect(md).toContain('Optional roof photo');
   });
   it('blocks fitting on a photo with a blocking quality issue until the user overrides it', async () => {
@@ -188,23 +190,27 @@ describe('CalibrationDialog', () => {
     }));
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
-    await user.upload(
-      screen.getByLabelText('Choose photo'),
-      new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
-    );
-    const canvas = await waitFor(() => {
-      const c = document.querySelector('canvas');
-      if (!c) throw new Error('no canvas yet');
-      return c;
-    });
-    for (const [x, y] of [
-      [60, 120],
-      [640, 120],
-      [60, 300],
-      [640, 300],
-    ])
-      fireEvent.pointerDown(canvas, { clientX: x, clientY: y, pointerId: 1 });
-    const issues = await screen.findByRole('group', { name: 'Photo quality' });
+    // two pieces (8 + 8 nubs) so there are at least 10 measured nubs
+    for (const k of [0, 1]) {
+      await user.upload(
+        screen.getAllByLabelText('Choose photo')[k],
+        new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
+      );
+      const canvas = await waitFor(() => {
+        const c = document.querySelectorAll('canvas')[k];
+        if (!c) throw new Error('no canvas yet');
+        return c;
+      });
+      // each piece is one row: its first and last nub
+      for (const [x, y] of [
+        [60, 120],
+        [640, 120],
+      ])
+        fireEvent.pointerDown(canvas, { clientX: x, clientY: y, pointerId: 1 });
+    }
+    const issues = (
+      await screen.findAllByRole('group', { name: 'Photo quality' })
+    )[0];
     expect(issues.textContent).toMatch(/Retake this photo before fitting/);
     expect(issues.textContent).toMatch(/HDR/);
     const fit = screen.getByRole('button', {

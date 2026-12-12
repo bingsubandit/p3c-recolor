@@ -52,6 +52,8 @@ export const STRIP = {
   refBandK: 3,
   refBandW: 7,
   bandedWallHeight: 18,
+  /** Light trap of a K reference nub (diameter of the openings, mm). */
+  trapDiameter: 2.5,
 } as const;
 
 /** z distance between the wall bottoms of consecutive rows for a wall of the given height. */
@@ -160,6 +162,15 @@ export interface StripPlan {
    * black and ends with a white reference nub: those already tell left from right.
    */
   endMarkers?: boolean;
+  /** Black backdrop behind each piece's back row (default true; the user plate has none: plain base only). */
+  backdrop?: boolean;
+  /**
+   * Light traps in the black reference nubs (not read by any fit): a 2.5 mm hole down the cone tip and a
+   * 4-facet pyramid pit in the wall beside the measured column. Plain (unbanded) plans only.
+   */
+  lightTrap?: boolean;
+  /** Extra object settings (model_settings.config keys) for the plan, e.g. the top surface pattern. */
+  settings?: Record<string, string>;
   /** Assignments used for the export; sourceExtruder k+1 is nub k, the last one is the base. */
   assignments: ColorAssignment[];
 }
@@ -393,6 +404,80 @@ function roundedRect(
   return out;
 }
 
+/**
+ * Round nub with two light traps (Maia, Dec 12; geometry of the T2 K pins adapted to the round nub):
+ * (1) a 2.5 mm axial hole cut into the cone tip, 6.75 mm deep with a 1.2 mm conical floor (cylinder wall
+ *     down to wall z 9.2, tip at 8.0 above z0);
+ * (2) a pyramid pit in the cylinder wall, 4 facets (2.4 mm) wide and 2.5 mm tall, centred at 315 degrees
+ *     (45 degrees right of the front, x = +4.2 mm), apex 2.5 mm from the axis. It lies at wall heights
+ *     z0 + 3.75 .. 6.25, entirely outside the measured column (front +-24 degrees, wall heights 2 .. 8 mm
+ *     are sampled), and below the axial hole, so the two never meet.
+ * Every vertex of the wall stays on the 64-facet cylinder, so the faces away from the pits are the same
+ * as an ordinary nub's.
+ */
+function roundNubTrap(
+  s: Soup,
+  cx: number,
+  cy: number,
+  z0: number,
+  state: number,
+  wallHeight: number = STRIP.wallHeight,
+) {
+  const r = STRIP.nubDiameter / 2,
+    rh = STRIP.trapDiameter / 2,
+    zw = z0 + wallHeight,
+    zr = zw + (r - rh), // cone height where its radius is the hole radius
+    zc = z0 + 9.2,
+    tipZ = z0 + 8,
+    n = STRIP.segments;
+  const ang = (i: number) => (2 * Math.PI * i) / n;
+  const at = (rad: number, i: number, z: number): V3 => [
+    cx + rad * Math.cos(ang(i)),
+    cy + rad * Math.sin(ang(i)),
+    z,
+  ];
+  const mid = z0 + wallHeight / 2,
+    hz0 = mid - rh,
+    hz1 = mid + rh;
+  const zs = [z0, hz0, hz1, zw];
+  const centre = Math.round((n * 315) / 360); // vertex index of the pit centre
+  const pit0 = centre - 2,
+    pit1 = centre + 2; // pit spans vertices pit0..pit1
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    for (let b = 0; b < 3; b++) {
+      if (b === 1 && i >= pit0 && i < pit1) continue; // the pit's mouth
+      const a0 = at(r, i, zs[b]),
+        a1 = at(r, j, zs[b]),
+        b0 = at(r, i, zs[b + 1]),
+        b1 = at(r, j, zs[b + 1]);
+      s.add(a0, a1, b1, state);
+      s.add(a0, b1, b0, state);
+    }
+    // cone ring from the wall top up to the hole radius
+    const q0 = at(rh, i, zr),
+      q1 = at(rh, j, zr),
+      p0 = at(r, i, zw),
+      p1 = at(r, j, zw);
+    s.add(p0, p1, q1, state);
+    s.add(p0, q1, q0, state);
+    // hole wall, floor cone, bottom disk
+    const c0 = at(rh, i, zc),
+      c1 = at(rh, j, zc);
+    s.add(c0, q1, c1, state);
+    s.add(c0, q0, q1, state);
+    s.add(c0, c1, [cx, cy, tipZ], state);
+    s.add([cx, cy, z0], at(r, j, z0), at(r, i, z0), state);
+  }
+  // the pit: a fan from its apex to the mouth loop (bottom edge left to right, up, top edge back, down)
+  const apex = at(2.5, centre, mid);
+  const loop: V3[] = [];
+  for (let i = pit0; i <= pit1; i++) loop.push(at(r, i, hz0));
+  for (let i = pit1; i >= pit0; i--) loop.push(at(r, i, hz1));
+  for (let k = 0; k < loop.length; k++)
+    s.add(loop[k], loop[(k + 1) % loop.length], apex, state);
+}
+
 /** Closed cylinder band of the nub radius from za to zb, centered at (cx, cy). */
 function roundBand(
   s: Soup,
@@ -552,7 +637,7 @@ export function stripBoxes(plan: StripPlan): StripBox[] {
           z0: bt,
           z1: z0,
         });
-      if (row === pc.firstRow) {
+      if (row === pc.firstRow && plan.backdrop !== false) {
         // backdrop: as tall as the back row's cone tips, standing on the back row's plinth
         const y0 = y + r + STRIP.backdropGap;
         out.push({
@@ -627,7 +712,9 @@ export function buildStripMesh(
               : `nub ${n.index + 1} ${p.band.toUpperCase()} band`,
             p.state,
           );
-        if (p.cone) roundNub(s, cx, cy, n.z0, p.state, wall, p.from);
+        if (plan.lightTrap && !banded && n.kind === 'black')
+          roundNubTrap(s, cx, cy, n.z0, p.state, wall);
+        else if (p.cone) roundNub(s, cx, cy, n.z0, p.state, wall, p.from);
         else roundBand(s, cx, cy, n.z0 + p.from, n.z0 + p.to, p.state);
       }
       continue;
@@ -725,7 +812,7 @@ export async function buildStripFromPlan(
     dominantState: base,
     ...(plan.bands
       ? { parts: mesh.parts, settings: { ...BANDED_SETTINGS } }
-      : { settings: { ...PLAIN_STRIP_SETTINGS } }),
+      : { settings: { ...PLAIN_STRIP_SETTINGS, ...plan.settings } }),
   };
   const model: LoadedModel = {
     positions: mesh.positions,
