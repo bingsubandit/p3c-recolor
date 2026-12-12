@@ -122,7 +122,7 @@ describe('dev tasks manifest', () => {
         for (const i of x.at ?? [0])
           expect(i, t.id).toBeLessThan(nFit + plate.checks(slot).length);
     }
-    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(23);
+    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(28);
   });
   it('review clicks preload every F corner and the shared T corners', () => {
     const plate = blackVDescriptor();

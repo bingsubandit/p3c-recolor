@@ -189,9 +189,13 @@ describe('T1 geometry (dev page)', () => {
 
 describe('T1 dev tasks', () => {
   const t1 = manifest.tasks.filter((t) => t.plate === 'T1');
-  it('one task, on the DNG of APC_0048, instructions for every corner, a shadow step', () => {
-    expect(t1.map((t) => t.id)).toEqual(['t1-APC_0048-dng']);
-    expect(t1.map((t) => t.photo)).toEqual(['APC_0048']);
+  it('six tasks on the DNGs, APC_0048 (primary) first, instructions for every corner, a shadow step', () => {
+    expect(t1.map((t) => t.id)).toEqual(
+      ['0048', '0047', '0049', '0050', '0051', '0052'].map(
+        (n) => `t1-APC_${n}-dng`,
+      ),
+    );
+    expect(t1[0].title).toContain('primary');
     for (const t of t1) {
       const plate = devPlate(t);
       expect(plate.id).toBe('T1');

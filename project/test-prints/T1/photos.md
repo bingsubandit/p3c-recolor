@@ -3,7 +3,7 @@
 T1 is now used only as a fresh check of the frozen shipped v1 model (`project/release-plan-v1.md`, R7). The primary
 photo is APC_0048 (taken straight from above, portrait; chosen by geometry before any colour was read). The dev page
 has one task for it, `t1-APC_0048-dng`, rendered from the DNG (`app/public/dev/photos/APC_0048.jpg`, 1512 x 2016, the
-decoder grid of `readDngFile`, no resampling). The six earlier JPEG tasks were removed. Scoring (`app/sims/t1_score.sim.ts`
+decoder grid of `readDngFile`, no resampling). The six earlier JPEG tasks were replaced by six DNG tasks, `t1-APC_0048-dng` first (primary) and `t1-APC_0047-dng`, `-0049`, `-0050`, `-0051`, `-0052-dng` after it (rendered images committed like the other dev photos; only APC_0048.dng is committed). Scoring (`app/sims/t1_score.sim.ts`
 with CLICKS and IMAGE=`data/photos/APC_0048.dng`) needs Maia's clicks and no model change.
 
 SHA-256 of the six DNGs as uploaded (original files, GPS and metadata included; only APC_0048 is kept, stripped, in the repo):
@@ -21,3 +21,13 @@ SHA-256 of the six DNGs as uploaded (original files, GPS and metadata included; 
 removed; its sha256 is 367f3139cc06345539a7db7d8f85f18627ab69eb3bcae663e5399edf48bc198a (the `sourceSha256` of the dev
 task and the hash the exported clicks carry). The rendered JPEG is byte-identical whether it is decoded from the upload
 or from the stripped file. The five other DNGs were kept only in a scratch folder and deleted.
+
+## Robustness check across the six photos (no scoring code yet)
+
+The six photos show the same print under different lighting and angles, so once all six have clicks (corner fit, windows,
+shadow flags) they give a model-free check of the per-unit K/W normalisation: for every unit, take its colour normalised by
+the K and W reference pads of that photo and compute the spread of that normalised colour across the photos, as the largest
+pairwise dE00 (and the mean distance to the per-unit mean), with the units that the existing shadow rule excludes
+(`shadowed` in the clicks) left out in the photos where they are shadowed. A small spread means the normalisation removes the
+lighting; a large one for some units points at the normalisation (or at unit height and gloss), independent of the model and
+of the predictions. APC_0048 stays the only photo that is scored against the predictions; the other five enter only this check.

@@ -287,6 +287,66 @@
         "width": 4224,
         "height": 3024
       }
+    },
+    "APC_0047": {
+      "file": "photos/APC_0047.jpg",
+      "width": 1512,
+      "height": 2016,
+      "bytes": 1232604,
+      "source": "APC_0047.dng",
+      "sourceSha256": "ccec4a91c1431c1319c6bcf092d2ec958caa43d3f45dda1c803a9ae5907b7c37",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0049": {
+      "file": "photos/APC_0049.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 865144,
+      "source": "APC_0049.dng",
+      "sourceSha256": "0831872919bf7e2e800efb08b8b36004bf4ebbee3b0a514c89ceb0b833a30ade",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0050": {
+      "file": "photos/APC_0050.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 825417,
+      "source": "APC_0050.dng",
+      "sourceSha256": "837204ad273d075f4230588edea011920b13b81bf5d8e7296a1e0315b69f357f",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0051": {
+      "file": "photos/APC_0051.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 815324,
+      "source": "APC_0051.dng",
+      "sourceSha256": "f7876c4a51df08379f5023facea6b88f67d04b30b8eb575624fb19ac8f301c77",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
+    },
+    "APC_0052": {
+      "file": "photos/APC_0052.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 764350,
+      "source": "APC_0052.dng",
+      "sourceSha256": "3fd3196a5f6175ef5f10e90d9d556f20541c103d75d9af673e47017c3b7f11c9",
+      "sourceSize": {
+        "width": 4224,
+        "height": 3024
+      }
     }
   },
   "tasks": [
@@ -1015,7 +1075,7 @@
     },
     {
       "id": "t1-APC_0048-dng",
-      "title": "T1, from above, portrait (APC_0048, from the DNG)",
+      "title": "T1, from above, portrait (APC_0048, from the DNG; the primary photo)",
       "plate": "T1",
       "photo": "APC_0048",
       "view": "T",
@@ -1026,6 +1086,366 @@
       "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
       "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
       "photoNote": "Portrait photo taken from above on white paper. The cap row with the tall column is the left column, the tall magenta column at the bottom, so the black blocks are at the top. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0047-dng",
+      "title": "T1, obliquely from the side, portrait (APC_0047, from the DNG; robustness check only)",
+      "plate": "T1",
+      "photo": "APC_0047",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0047",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Portrait photo taken obliquely from one side (oblique-overhead). The cap row with the tall column is the left column, the tall magenta column at the bottom. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0049-dng",
+      "title": "T1, low oblique from the front (APC_0049, from the DNG; robustness check only)",
+      "plate": "T1",
+      "photo": "APC_0049",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0049",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo, low oblique view from the front: the cap row with the tall column is the front row (near the camera), the tall column at the right, black blocks at the left. Tops are seen at a grazing angle. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0050-dng",
+      "title": "T1, from above, slightly tilted (APC_0050, from the DNG; robustness check only)",
+      "plate": "T1",
+      "photo": "APC_0050",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0050",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo from above, slightly tilted, on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0051-dng",
+      "title": "T1, from above, near overhead (APC_0051, from the DNG; robustness check only)",
+      "plate": "T1",
+      "photo": "APC_0051",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0051",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo from above on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
+      "corners": [
+        "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
+        "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",
+        "Base corner 3: the black base, at the black-pad end of the tile row, on the outer long edge. Click the outermost point of the rounded corner.",
+        "Top of the white block in the row with the tall column (the white block just before the gap and the tall column): its top corner at the tall-column end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The same white block: its top corner at the black-pad end, on the side of the tile row. Click the corner of the flat top.",
+        "The first magenta cube after the black block, in the row with the tall column: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot.",
+        "The pale yellow tile in the tile row: the top corner at its white-block end (the white half end), on the outer long edge. Click the corner of the flat top.",
+        "The cube with the magenta top and cyan sides, in the tile row: the top corner at the black-block end, on the outer long edge. Click the corner of the flat top, not the foot."
+      ],
+      "checks": [
+        "The tall magenta column: the top corner at the far end (away from the black blocks), on the side of the tile row. Click the corner of the flat top.",
+        "The short magenta block next to the white block, row with the tall column: the top corner at the white-block end, on the side of the tile row.",
+        "The cyan cube in the row with the tall column: the top corner at the end towards the pale yellow cube, on the side of the tile row."
+      ],
+      "notes": [
+        {
+          "text": "As printed, magenta stands where yellow was designed, and the pale yellow cube is the mixed one. Rows: the row with the tall column is the cap row; the other is the tile row (tiles over a black and a white half).",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The base corners are rounded. Click the outermost point of the curve, on the diagonal, where it meets the paper.",
+          "level": "info",
+          "at": [0, 1, 2]
+        },
+        {
+          "text": "Blocks and cubes are raised: click the corner of the flat top face, not the foot where it meets the black base. The white blocks and the cubes are 6 to 12.6 mm tall, the tall column 20.6 mm.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        },
+        {
+          "text": "The check corners are on the tall column, the short magenta block and the cyan cube. A column leans in the photo: click the top face, not the foot.",
+          "level": "info",
+          "at": [8]
+        },
+        {
+          "text": "If a corner is hidden behind a taller unit, do not guess: place it where you are most sure and tell Claude in the chat which one.",
+          "level": "warn",
+          "at": [3, 4, 5, 6, 7]
+        }
+      ],
+      "schematic": "t1",
+      "shadowUnits": [
+        "K pad row 1",
+        "cap M",
+        "cap C",
+        "cap Y30W70",
+        "cap M cavity 6",
+        "W pad row 1",
+        "cap M cavity 18",
+        "K pad row 2",
+        "swap M cap over C",
+        "tile M",
+        "tile C",
+        "tile Y30W70",
+        "W pad row 2"
+      ]
+    },
+    {
+      "id": "t1-APC_0052-dng",
+      "title": "T1, oblique from the front (APC_0052, from the DNG; robustness check only)",
+      "plate": "T1",
+      "photo": "APC_0052",
+      "view": "T",
+      "piece": 0,
+      "slot": "T1_T",
+      "exportKey": "T1_APC_0052",
+      "mode": "place",
+      "group": "T1 test print, as printed (Amendment 1: magenta where yellow was designed)",
+      "goal": "Place the 8 corners of print T1 in the photo, then 3 check corners, then say which units are in a shadow.",
+      "photoNote": "Landscape photo, oblique view from the front above the table: the cap row with the tall column is the front row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen.",
       "corners": [
         "Base corner 1: the black base, at the black-pad end of the row with the tall column, on the outer long edge. Click the outermost point of the rounded corner (halfway round the curve).",
         "Base corner 2: the black base, at the far end (the end with the tall column), on the side of the tile row. Click the outermost point of the rounded corner.",

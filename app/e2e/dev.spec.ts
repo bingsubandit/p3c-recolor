@@ -7,9 +7,11 @@ test('?dev lists the marking tasks and opens a review task with its photo and cl
   await expect(list).toContainText('V2 front re-click (APC_0042)');
   // T1: one task, on the DNG of APC_0048
   await expect(list).toContainText(
-    'T1, from above, portrait (APC_0048, from the DNG)',
+    'T1, from above, portrait (APC_0048, from the DNG; the primary photo)',
   );
-  await expect(list).not.toContainText('APC_0047');
+  await expect(list).toContainText(
+    'T1, from above, near overhead (APC_0051, from the DNG',
+  );
   await expect(
     list
       .getByRole('listitem')
@@ -65,7 +67,7 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
     .getByTestId('dev-tasks')
     .getByRole('button', { name: 'Open' });
   const n = await buttons.count();
-  expect(n).toBe(23);
+  expect(n).toBe(28);
   for (let i = 0; i < n; i++) {
     await page.goto('/?dev');
     await page
