@@ -24,17 +24,31 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     trace: 'off',
     acceptDownloads: true,
-    launchOptions: {
-      executablePath,
-      args: [
-        '--use-gl=angle',
-        '--use-angle=swiftshader',
-        '--enable-unsafe-swiftshader',
-        '--ignore-gpu-blocklist',
-      ],
-    },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Software GL for headless runs; Chromium-only flags.
+        launchOptions: {
+          executablePath,
+          args: [
+            '--use-gl=angle',
+            '--use-angle=swiftshader',
+            '--enable-unsafe-swiftshader',
+            '--ignore-gpu-blocklist',
+          ],
+        },
+      },
+    },
+    {
+      // Safari engine (Maia and iPhone users). The slow rebake flow stays on Chromium only.
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testIgnore: /rebake\.spec\.ts/,
+    },
+  ],
   // Serves the production build (run `npm run build` first). Never reuse a running server: a stale
   // preview of another checkout on the same port made 24 of 32 tests fail against an old UI.
   webServer: {

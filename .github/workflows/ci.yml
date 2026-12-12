@@ -31,9 +31,12 @@ jobs:
       - name: Unit and component tests with coverage
         run: npm run test:coverage
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: End-to-end tests
-        run: npx playwright test --trace off
+      - run: npx playwright install --with-deps chromium webkit
+      - name: End-to-end tests (Chromium)
+        run: npx playwright test --trace off --project=chromium
+      - name: End-to-end tests (WebKit)
+        if: always()
+        run: npx playwright test --trace off --project=webkit
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
