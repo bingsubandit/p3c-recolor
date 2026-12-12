@@ -1,5 +1,5 @@
 {
-  "note": "Joint wall + top-down wedge fit (2026-12-03, research/joint-fit). Same format and conventions as app/src/assets/model_cone.json: filament order C,M,Y,K,W; channels r,g,b; isotropic scattering (g=0); albedo inverted so each pure-filament wall matches measuredBase. Black patch (BOOST 3, FLOOR 5%) still required; see README.",
+  "note": "Joint wall + top-down wedge fit (2026-12-03, research/joint-fit). Filament order C,M,Y,K,W; channels r,g,b; isotropic scattering (g=0); albedo inverted so each pure-filament wall matches measuredBase. The black patch (BOOST 3, FLOOR 5%) this fit was made with was removed on 2026-12-10 (70c9a5e); the shipped recipes.json is re-baked without it (see its version string).",
   "mut": [
     [1.8791999999999998, 1.50336, 2.16],
     [1.3499999999999999, 3.1319999999999997, 2.25],
