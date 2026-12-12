@@ -34,6 +34,7 @@ import {
   printerKey,
   templateOf,
 } from './lib/printers';
+import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
@@ -1105,7 +1106,7 @@ export default function App() {
                       <input
                         type="range"
                         min={2}
-                        max={16}
+                        max={maxPaletteColors(printer.physicalSlots)}
                         step={1}
                         value={tex.paletteSize}
                         onChange={(e) =>

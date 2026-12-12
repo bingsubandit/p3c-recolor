@@ -11,8 +11,24 @@ These are the lessons from building P3C Recolor and its test prints. They apply 
 - **Layer 0 is not split.** The first layer of a mixed region prints as a single filament.
 - **Sub-layer mode off:** ratios snap to p/q with q ≤ 10, and whole layers alternate by deficit round-robin (`ToolOrdering.cpp`).
 - **Dialog limits:** at most 3 components per mix, each at least 10%. A 3mf can carry 5% steps (our exporter writes them) and Bambu slices them.
-- **Mixed slots** are numbered after the physical slots (6, 7, … on a 5-slot P3C). There are up to 24 mixed slots. Studio's own limit is 32 physical plus 64 mixed (Model.hpp 718-720); the app stays at 24 (`MAX_MIXED_SLOTS`, `printers/slots.ts`). The old calibration plate drops the mixes beyond 24 distinct ones, last in its priority list first (a 7-filament set wants 39), and says so in the dialog.
+- **Mixed slots** are numbered after the physical slots (6, 7, … on a 5-slot P3C). App exports take up to 64 mixed slots (`MAX_MIXED_SLOTS`, `printers/slots.ts`), Studio's own limit; the exporter refuses more with a message. Calibration prints stay at 24 distinct mixes (`CALIBRATION_MAX_MIXED_SLOTS`). The old calibration plate drops the mixes beyond 24 distinct ones, last in its priority list first (a 7-filament set wants 39), and says so in the dialog. See "Mixed filament limits and gradients" below.
 - **Painted top faces** carry their color down `top_color_penetration_layers` (5 in our template, about 1 mm at 0.2 mm). The cap is a single filament or mixed slot, repeated in every one of those layers. Painting gives no per-layer control.
+
+## Mixed filament limits and gradients (Studio 2.9.2, Dec 12)
+
+Read from Bambu Studio's source at tag `v02.09.02.62` (facts only, no code copied; the source is AGPL). Paths are under `src/`.
+
+- **Counts:** up to 32 physical plus 64 mixed filaments, 96 in total (`libslic3r/Model.hpp` 719-721). The GUI checks mixed <= 64 on every printer (`slic3r/GUI/Plater.cpp` 8607, 9740). Painted facets can carry states up to 96. Our exporter refuses more than 64 mixed (`MAX_STUDIO_MIXED`) or 96 in total (`MAX_STUDIO_TOTAL`); the texture palette slider goes to physical slots + 64, at most 96 minus the heads (`maxPaletteColors`). The paint encoder round-trips states 0..96 (`paint.test.ts`).
+- **Dialog:** up to 3 components per mix, each at least 10%. The validator only needs each ratio > 0, so a 3mf may carry 5% steps.
+- **Gradients (a mixed filament that changes ratio along Z):**
+  - Z only, never along X or Y.
+  - Exactly 2 components; the ratio runs over 10-90%.
+  - A run restarts after a gap (layers where the mixed filament is not used).
+  - Set per object or per part.
+  - `_range` is "a,b" (start and end ratio); `_curve` is "x,y|x,y" control points, interpolated with PCHIP.
+  - Ratio per layer: layer i of a run of N layers samples the range or the curve at t = (2i+1)/(2N), so the first layer is not exactly at the range start. The two sub-layers of a layer follow the usual rule, higher slot on top.
+  - Top-layer quirk (`libslic3r/GCode/ToolOrdering.cpp` 3341-3353): on the last layer of a run, if the dominant component (ratio >= 50%, component 0 on a tie) has the lower slot, the layer is not split and prints entirely in the dominant filament; the split would put the minority colour on the visible top surface.
+- **Test file:** a 64-tile plate with one mixed slot per tile (`app/tests/mixedTiles.ts`, `exportLimits.test.ts`) loads the exporter at the limit.
 
 ## 3mf structure that Bambu accepts
 

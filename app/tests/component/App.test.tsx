@@ -452,6 +452,14 @@ describe('textured import', () => {
     });
   }, 30000);
 
+  it('the palette slider goes up to physical slots + 64 (P3C: 69)', async () => {
+    await openGlb();
+    const slider = screen.getByLabelText(/Palette colors/) as HTMLInputElement;
+    expect(slider.max).toBe('69');
+    setPaletteSize(69);
+    expect(screen.getByText('69', { selector: 'b' })).toBeInTheDocument();
+  }, 30000);
+
   // Regression: the first palette-size change after a load used to be swallowed.
   it('the first palette-size change after loading is applied', async () => {
     const container = await openGlb();

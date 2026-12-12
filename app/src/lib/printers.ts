@@ -98,6 +98,7 @@ export const P3C_PROFILE: PrinterProfile = {
 /** Studio's limits at the pinned tag (Model.hpp 718-721): 32 physical and 64 mixed filaments in one project. */
 export const MAX_PHYSICAL_SLOTS = 32;
 export const MAX_STUDIO_MIXED = 64;
+export const MAX_STUDIO_TOTAL = 96;
 
 /** `other`: a physical head the optimiser does not use for colour (the user picks its filament use in Studio). */
 export type SlotRole = 'colour' | 'other';

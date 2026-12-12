@@ -1,6 +1,12 @@
 // How many filaments a catalogue model can use and what switching between them costs, in plain words
 // (UI stage 3). Pure functions over the catalogue; nothing here marks a printer as tested or untested.
-import { MAX_MIX_COMPONENTS, P3C_ID, type PrinterProfile } from '../printers';
+import {
+  MAX_MIX_COMPONENTS,
+  MAX_STUDIO_MIXED,
+  MAX_STUDIO_TOTAL,
+  P3C_ID,
+  type PrinterProfile,
+} from '../printers';
 import type { PrinterModel } from './catalogue';
 
 /**
@@ -10,12 +16,32 @@ import type { PrinterModel } from './catalogue';
  */
 export const MAX_PHYSICAL_FILAMENTS = 32;
 
+/** Bambu Studio's limit on physical plus mixed filaments in one project (Model.hpp 719-721 at tag v02.09.02.62). */
+export const MAX_STUDIO_TOTAL_FILAMENTS = MAX_STUDIO_TOTAL;
+
 /**
- * Most mixed slots (blended filaments) one print may use. Bambu Studio's own limit is 32 physical plus 64
- * mixed filaments (BambuStudio Model.hpp lines 718-720 at tag v02.09.02.62); the app stays at 24, the
- * count its exporter and Bambu's mixed-filament dialog have been checked with (docs/bambu-studio-notes.md).
+ * Most mixed slots (blended filaments) one app export may use: Bambu Studio's own limit of 64 mixed
+ * filaments (Model.hpp 719-721 and the GUI checks in Plater.cpp at tag v02.09.02.62). The physical plus
+ * mixed total must also stay within 96 (`MAX_STUDIO_TOTAL_FILAMENTS`).
  */
-export const MAX_MIXED_SLOTS = 24;
+export const MAX_MIXED_SLOTS = MAX_STUDIO_MIXED;
+
+/**
+ * Most distinct mixed slots a calibration print uses. Stays at 24, the count the calibration prints and
+ * Bambu's mixed-filament dialog have been checked with (docs/bambu-studio-notes.md); not raised with the
+ * export cap so the prints do not change.
+ */
+export const CALIBRATION_MAX_MIXED_SLOTS = 24;
+
+/**
+ * Most colours a textured model's palette may ask for: one painted state per physical slot (the solo
+ * colours) plus up to 64 mixed ones, and never more than the 96 painted states left after the heads.
+ */
+export const maxPaletteColors = (physicalSlots: number): number =>
+  Math.min(
+    physicalSlots + MAX_STUDIO_MIXED,
+    MAX_STUDIO_TOTAL_FILAMENTS - physicalSlots,
+  );
 
 /** Tool heads or rack nozzles are the slots; other printers feed filaments through swap units (AMS). */
 const holdsToolsInMachine = (m: PrinterModel): boolean =>

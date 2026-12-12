@@ -13,7 +13,7 @@ import {
 } from '../../optimizer';
 import { getActiveFilamentSet, getActivePrinter } from '../../printers';
 import { recipeSameMaterial } from '../../materials';
-import { MAX_MIXED_SLOTS } from '../../printers/slots';
+import { CALIBRATION_MAX_MIXED_SLOTS } from '../../printers/slots';
 import { getActiveBed } from '../../printers';
 import type { Box } from '../../printers/catalogue';
 import type { TexturedRaw } from '../../textured/types';
@@ -85,7 +85,7 @@ export const WEDGE_STEPS = [0, 0.2, 0.4, 0.8, 1.6];
 /** Wedge groups per strip row (40 mm each). */
 export const GROUPS_PER_ROW = 4;
 /** Mixed slots of a printer (Bambu Studio: up to 24). */
-export { MAX_MIXED_SLOTS };
+export { CALIBRATION_MAX_MIXED_SLOTS };
 
 export interface PlanV3 extends PlateV3Plan {
   /** Prime tower corner in plate coordinates (add geometry.origin for bed coordinates). */
@@ -402,7 +402,7 @@ export function planCalibrationV3(
     if (isRef(r)) continue;
     if (r.slots.length > Math.max(1, printer.maxMixComponents)) continue;
     if (r.slots.length > 1) {
-      if (mixed >= MAX_MIXED_SLOTS) continue;
+      if (mixed >= CALIBRATION_MAX_MIXED_SLOTS) continue;
       mixed++;
     }
     others.push(r);

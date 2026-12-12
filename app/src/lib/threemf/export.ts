@@ -10,6 +10,7 @@ import {
   colourSlots,
   MAX_PHYSICAL_SLOTS,
   MAX_STUDIO_MIXED,
+  MAX_STUDIO_TOTAL,
   P3C_ID,
   P3C_PROFILE,
   TEMPLATE_APPLICATION,
@@ -493,7 +494,11 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   const plan = planSlots(mapped, printer.physicalSlots, model.usedExtruders);
   if (plan.mixed.length > MAX_STUDIO_MIXED)
     throw new Error(
-      `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}.`,
+      `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}. Reduce the number of mixed filaments (Max mixed filaments).`,
+    );
+  if (plan.total > MAX_STUDIO_TOTAL)
+    throw new Error(
+      `Bambu Studio takes at most ${MAX_STUDIO_TOTAL} filaments in total (physical plus mixed), this export needs ${plan.total}.`,
     );
   // unmapped colors fall back to the white filament (else the first non-see-through filament)
   const WHITE_SLOT = phys(

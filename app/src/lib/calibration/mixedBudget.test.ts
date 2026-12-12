@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PRESETS, type FilamentSet } from '../filaments';
 import * as Sets from '../sets';
-import { MAX_MIXED_SLOTS } from '../printers/slots';
+import { CALIBRATION_MAX_MIXED_SLOTS } from '../printers/slots';
 import { planCalibration } from './print';
 
 const mem = new Map<string, string>();
@@ -25,18 +25,20 @@ describe('mixed slot budget of the calibration plan', () => {
     await Sets.saveSet(preset('cmykw-extra'));
     for (const bands of [true, false]) {
       const p = planCalibration(undefined, { bands });
-      expect(distinctMixed(p).size).toBeLessThanOrEqual(MAX_MIXED_SLOTS);
+      expect(distinctMixed(p).size).toBeLessThanOrEqual(
+        CALIBRATION_MAX_MIXED_SLOTS,
+      );
       expect(p.mixedBudget).toEqual({
         wanted: 39,
-        kept: MAX_MIXED_SLOTS,
-        limit: MAX_MIXED_SLOTS,
+        kept: CALIBRATION_MAX_MIXED_SLOTS,
+        limit: CALIBRATION_MAX_MIXED_SLOTS,
       });
       const physical = 5;
       const mixedSlots = p.nubs
         .filter((n) => n.recipe.slots.length > 1)
         .map((n) => n.slot);
       expect(Math.max(...mixedSlots)).toBeLessThanOrEqual(
-        physical + MAX_MIXED_SLOTS + 1, // + the base plate slot is solo, so none
+        physical + CALIBRATION_MAX_MIXED_SLOTS + 1, // + the base plate slot is solo, so none
       );
       expect(Math.max(...p.nubs.map((n) => n.slot))).toBe(
         physical + distinctMixed(p).size,

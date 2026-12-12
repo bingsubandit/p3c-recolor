@@ -62,8 +62,8 @@ describe('paint codec', () => {
     },
   );
 
-  it('synthetic states 0..70 round-trip, alone and as children', () => {
-    for (let s = 0; s <= 70; s++) {
+  it('synthetic states 0..96 (the Studio painted-state limit) round-trip, alone and as children', () => {
+    for (let s = 0; s <= 96; s++) {
       const leaf: PaintNode = { state: s };
       const enc = encodePaint(leaf);
       if (s > 0) expect(decodePaint(enc)).toEqual(leaf);

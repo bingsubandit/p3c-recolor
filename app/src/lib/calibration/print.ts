@@ -31,7 +31,7 @@ import { planSlots } from '../threemf/export';
 import { getActiveFilamentSet, getActivePrinter } from '../printers';
 import { opaqueDarkSlot } from '../filaments';
 import { recipeSameMaterial } from '../materials';
-import { MAX_MIXED_SLOTS } from '../printers/slots';
+import { CALIBRATION_MAX_MIXED_SLOTS } from '../printers/slots';
 import { GLARE_NOTE, PHOTO_PROTOCOL } from './photoText';
 import type { Recipe } from '../types';
 
@@ -467,7 +467,7 @@ export function planCalibration(
       if (it.recipe.slots.length < 2) return true;
       const k = recipeKey(it.recipe);
       if (seenMix.has(k)) return true;
-      if (seenMix.size >= MAX_MIXED_SLOTS) return false;
+      if (seenMix.size >= CALIBRATION_MAX_MIXED_SLOTS) return false;
       seenMix.add(k);
       return true;
     });
@@ -475,11 +475,11 @@ export function planCalibration(
       inner.length = 0;
       inner.push(...kept);
     }
-    if (wantedMix > MAX_MIXED_SLOTS)
+    if (wantedMix > CALIBRATION_MAX_MIXED_SLOTS)
       mixedBudget = {
         wanted: wantedMix,
         kept: seenMix.size,
-        limit: MAX_MIXED_SLOTS,
+        limit: CALIBRATION_MAX_MIXED_SLOTS,
       };
   }
   const half = Math.ceil(inner.length / nRows);
