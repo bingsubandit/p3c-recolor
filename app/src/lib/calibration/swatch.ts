@@ -1,25 +1,28 @@
-// Project swatch print: a calibration plate (same nubs, bands, references and photo-measure flow) whose
-// interior is the mixes a model's palette actually uses, so printing and photographing it checks and refines
-// exactly those predictions. Geometry comes from planCalibration; nothing here touches the nubs.
+// Project swatch print (R4, Dec 12): the calibration CARD (card.ts: upright grid wall, K | cell | W strips) whose
+// cells are the mixes a model's palette actually uses, so printing and photographing it checks and refines
+// exactly those predictions, measured by the same measureCard path as the user calibration card. One cell per
+// palette recipe (every recipe, solos of black and white too); a palette that does not fit one card is spread
+// over more cards on the same plate, each photographed on its own.
 import { deltaE00, linToHex, linToLab, type RGB } from '../color';
 import {
   basePredictedLin,
-  getRoles,
   predictedLin,
   recipeKey,
   recipeText,
   slotName,
 } from '../optimizer';
 import type { Recipe } from '../types';
-import { MAX_PIECE_MM, piecesOf } from '../strip';
+import { activeSlots, type Item } from './print';
 import {
-  activeSlots,
-  plateShape,
-  buildCalibrationPrint,
-  calibrationLegendMarkdown,
-  planCalibration,
-  type CalPlan,
-} from './print';
+  arrangeGrid,
+  buildCardsPrint,
+  cardWithinLimit,
+  CARD,
+  planCardGrid,
+  type CardNub,
+  type CardPlan,
+} from './card';
+import { PHOTO_PROTOCOL, GLARE_NOTE } from './photoText';
 
 /** One palette colour (group) with the recipe the app chose for it. */
 export interface SwatchColor {
@@ -33,21 +36,37 @@ export interface SwatchColor {
   area?: number;
 }
 
+/** Cells per card: at most 3 rows of 6 (see `swatchShape`). */
+export const SWATCH_COLS = 6;
+export const SWATCH_MAX_ROWS = 3;
+export const SWATCH_CARD_CELLS = SWATCH_COLS * SWATCH_MAX_ROWS;
+/**
+ * Cards on one plate: 3 feet of 30 mm with 8 mm gaps make a 106 mm deep object, inside the 130 mm piece rule
+ * (check_3mf.py measures the whole object; a 4th card would make it 144 mm). 54 mixes; the rest are listed as left off.
+ */
+export const SWATCH_MAX_CARDS = 3;
+
 export interface SwatchEntry {
-  /** Index of the plan nub that prints this colour's recipe. */
+  /** Global nub number (card offset + the nub's index on its card), the index of `swatchMeasurements` input. */
   nub: number;
+  /** Index into `cards`. */
+  card: number;
   colors: SwatchColor[];
   predictedHex: string;
 }
 
+export interface SwatchCard {
+  plan: CardPlan;
+  /** Global number of this card's first nub. */
+  offset: number;
+}
+
 export interface SwatchPlan {
-  /** A normal calibration plan (custom interior), so the photo-measure and fit flow accepts it. */
-  plan: CalPlan;
+  /** The cards, each photographed and marked on its own (local nub numbers, plus `offset` for the global ones). */
+  cards: SwatchCard[];
   entries: SwatchEntry[];
   /** Palette colours left off because the plate is full (largest areas are kept). */
   dropped: SwatchColor[];
-  /** Colours whose recipe is a single reference filament (black or white): every row already has them. */
-  asReference: SwatchColor[];
   /** Most mixes one plate holds. */
   capacity: number;
 }
@@ -57,39 +76,48 @@ const colorName = (c: SwatchColor): string =>
     ? `Colors ${c.members.join(', ')}`
     : `Color ${c.id}`;
 
-/** Most distinct recipes the swatch holds: its rows (CAL_PIECE_ROWS per piece, CAL_MAX_PIECES pieces) of nubs per row minus each row's references. */
-export function swatchCapacity(available: number[] = activeSlots()): number {
-  const roles = getRoles();
-  const hasK = roles.dark.some((s) => available.includes(s));
-  const hasW = roles.white !== undefined && available.includes(roles.white);
-  const { perRow, maxRows } = plateShape(MAX_PIECE_MM);
-  return maxRows * (perRow - (hasK ? 1 : 0) - (hasW ? 1 : 0));
+/** Most distinct recipes the swatch plate holds. */
+export const swatchCapacity = (): number =>
+  SWATCH_MAX_CARDS * SWATCH_CARD_CELLS;
+
+/**
+ * Grid of one card for c cells. At most 3 rows: a 4th row makes a 56 mm tall wall on a 10 mm deep, 30 mm foot
+ * (5.6 : 1, too slender to stand through a long print) and adds layers for every card on the plate, while 3 rows
+ * (42 mm, 2.7 : 1 across 114 mm) still fill a 4:3 photo to two thirds of its width. 1 to 3 cells make one row,
+ * 4 to 12 two (like the user card), more three; columns then follow from the rows.
+ */
+export function swatchShape(c: number): { rows: number; cols: number } {
+  const rows =
+    c <= 3
+      ? 1
+      : Math.min(SWATCH_MAX_ROWS, Math.max(2, Math.ceil(c / SWATCH_COLS)));
+  return { rows, cols: Math.ceil(c / rows) };
+}
+
+/** Sizes of the cards for n cells: as few cards as possible (18 cells each), cells shared out evenly. */
+export function swatchCardSizes(n: number): number[] {
+  const k = Math.ceil(n / SWATCH_CARD_CELLS);
+  return Array.from(
+    { length: k },
+    (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0),
+  );
 }
 
 /**
- * Plan the swatch plate for a palette. Recipes are deduplicated (colours sharing a recipe share a nub).
- * Solos of the black and white reference filaments are left out (each row carries them already); solos of
- * other filaments stay as references for their mixes. Returns null when nothing is left to print.
+ * Plan the swatch for a palette. Recipes are deduplicated (colours sharing a recipe share a cell); every other
+ * recipe gets a cell, black and white solos included. Cells are ordered so that rows (and cards) share filaments.
+ * Returns null when nothing is left to print.
  */
 export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
   const available = activeSlots();
-  const roles = getRoles();
-  const refSlots = new Set(
-    [...roles.dark, roles.white].filter((s) => s !== undefined),
-  );
-  const asReference: SwatchColor[] = [];
   const byKey = new Map<string, SwatchColor[]>();
   for (const c of [...colors].sort((a, b) => a.id - b.id)) {
     if (!c.recipe.slots.every((s) => available.includes(s))) continue;
-    if (c.recipe.slots.length === 1 && refSlots.has(c.recipe.slots[0])) {
-      asReference.push(c);
-      continue;
-    }
     const k = recipeKey(c.recipe);
     byKey.set(k, [...(byKey.get(k) ?? []), c]);
   }
   let groups = [...byKey.values()];
-  const capacity = swatchCapacity(available);
+  const capacity = swatchCapacity();
   const dropped: SwatchColor[] = [];
   if (groups.length > capacity) {
     const area = (g: SwatchColor[]) => g.reduce((a, c) => a + (c.area ?? 0), 0);
@@ -100,58 +128,82 @@ export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
     groups = groups.filter((g) => keep.has(g));
   }
   if (!groups.length) return null;
-  const plan = planCalibration(available, {
-    interior: groups.map((g) => g[0].recipe),
-    maxPieceWidth: MAX_PIECE_MM,
-  });
-  // interior nubs are the non-reference ones, in order
-  const interior = plan.nubs.filter(
-    (n) => !plan.refs.some((r) => r.black === n.index || r.white === n.index),
-  );
-  const entries: SwatchEntry[] = interior.map((n, i) => {
-    n.usedBy = groups[i].flatMap((c) => c.members ?? [c.id]);
-    return {
-      nub: n.index,
-      colors: groups[i],
-      predictedHex: linToHex(predictedLin(n.recipe, 90)),
+  const groupOf = new Map<Item, SwatchColor[]>();
+  const items: Item[] = groups.map((g) => {
+    const it: Item = {
+      recipe: g[0].recipe,
+      role: g[0].recipe.slots.length === 1 ? 'solo' : 'pair',
     };
+    groupOf.set(it, g);
+    return it;
   });
-  return { plan, entries, dropped, asReference, capacity };
+  const sizes = swatchCardSizes(items.length);
+  const perCard = arrangeGrid(items, sizes.length, sizes[0]);
+  const cards: SwatchCard[] = [];
+  const entries: SwatchEntry[] = [];
+  let offset = 0;
+  for (const list of perCard) {
+    const { rows, cols } = swatchShape(list.length);
+    const plan = planCardGrid(available, arrangeGrid(list, rows, cols), cols);
+    plan.nubs.slice(0, plan.cells).forEach((n, i) => {
+      const g = groupOf.get(list.find((it) => it.recipe === n.recipe)!)!;
+      n.usedBy = g.flatMap((c) => c.members ?? [c.id]);
+      entries.push({
+        nub: offset + i,
+        card: cards.length,
+        colors: g,
+        predictedHex: linToHex(predictedLin(n.recipe, 90)),
+      });
+    });
+    cards.push({ plan, offset });
+    offset += plan.nubs.length;
+  }
+  return { cards, entries, dropped, capacity };
 }
 
-export const buildSwatchPrint = (s: SwatchPlan) =>
-  buildCalibrationPrint(s.plan);
+/** The card nub with this global number. */
+export function swatchNub(
+  s: SwatchPlan,
+  nub: number,
+): { card: SwatchCard; nub: CardNub } | undefined {
+  for (const card of s.cards) {
+    const n = card.plan.nubs[nub - card.offset];
+    if (n && nub >= card.offset) return { card, nub: n };
+  }
+}
 
-/** Legend: the calibration legend (photo instructions, nub table) with the palette mapping prepended. */
+/** Every card is one photo: its foot within a 130 mm piece. */
+export const swatchWithinLimit = (s: SwatchPlan): boolean =>
+  s.cards.every((c) => cardWithinLimit(c.plan));
+
+export const buildSwatchPrint = (s: SwatchPlan) =>
+  buildCardsPrint(s.cards.map((c) => c.plan));
+
+/** Legend: the palette mapping, then the card layout and photo instructions. */
 export function swatchLegendMarkdown(s: SwatchPlan): string {
-  const base = calibrationLegendMarkdown(s.plan);
   const head = [
     "# Project swatch print: this model's colors",
     '',
-    `Each nub is the mix the app chose for one palette color (${s.entries.length} mixes on ${piecesOf(s.plan).length} separate piece(s), each at most ${MAX_PIECE_MM} mm wide and deep: ${piecesOf(s.plan).map((p) => `${p.width.toFixed(0)} x ${p.depth.toFixed(0)} mm`).join(', ')}; every row of every piece has its own black and white reference nubs). Print it with the same filaments as your model, photograph EACH piece as described below (one photo per piece) and load the photos in the app's calibration dialog ("Photograph a printed swatch") to compare each measured color with its prediction and refine the model. Without a photo, compare the nubs with the preview by eye and use "Adjust to print" in the model's color rows to record what you see.`,
+    `Each cell is the mix the app chose for one palette color (${s.entries.length} mixes on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'}: ${s.cards.map((c) => `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} cells`).join('; ')}; each card stands on its own black foot of at most 130 mm). It is the same kind of card as the calibration card: black (${CARD.kStripW} mm) and white (${CARD.wStripW} mm) strips alternate between the cells, so every cell has a black strip on one side and a white strip on the other at its own height. Print it standing up with the same filaments as your model and your usual process (3+ walls; the cells are not solid, they have the same walls and sparse infill behind the face as your model). Do not change the settings of the object.`,
     '',
-    '| # | Palette color | Target hex | Recipe | Predicted hex |',
-    '|---|---|---|---|---|',
+    `Take ONE photo of EACH card straight on from the front, the card filling most of the frame, in diffuse light with no lamp at the mirror angle. ${PHOTO_PROTOCOL} ${GLARE_NOTE}`,
+    '',
+    `In the app ("Photograph a printed swatch") load each photo and click the four OUTER corners of that card (top left, top right, bottom right, bottom left; the card without its foot). The app reads each cell against the black and white strips beside it, shows each measured color next to its prediction, and can record them as corrections.`,
+    '',
+    '| # | Card, row, col | Palette color | Target hex | Recipe | Predicted hex |',
+    '|---|---|---|---|---|---|',
     ...s.entries.map((e) => {
-      const n = s.plan.nubs[e.nub];
-      return `| ${n.index + 1} | ${e.colors.map(colorName).join('; ')} | ${[...new Set(e.colors.map((c) => c.target))].join(', ')} | ${recipeText(n.recipe)} (${n.recipe.slots.map(slotName).join(' + ')}) | ${e.predictedHex} |`;
+      const { nub: n } = swatchNub(s, e.nub)!;
+      return `| ${e.nub + 1} | ${e.card + 1}, ${n.row + 1}, ${n.col + 1} | ${e.colors.map(colorName).join('; ')} | ${[...new Set(e.colors.map((c) => c.target))].join(', ')} | ${recipeText(n.recipe)} (${n.recipe.slots.map(slotName).join(' + ')}) | ${e.predictedHex} |`;
     }),
     '',
   ];
-  if (s.asReference.length)
-    head.push(
-      `${s.asReference.map(colorName).join('; ')}: plain ${s.asReference.map((c) => slotName(c.recipe.slots[0])).join('/')}, already printed as the row reference nubs.`,
-      '',
-    );
   if (s.dropped.length)
     head.push(
       `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The largest-area colors were kept.`,
       '',
     );
-  return `${head.join('\n')}\n${base}`.replace(
-    /^# .*first-time calibration print\n/m,
-    '## Plate and photo instructions\n',
-  );
+  return head.join('\n');
 }
 
 export interface SwatchMeasurement {
@@ -160,7 +212,7 @@ export interface SwatchMeasurement {
   key: string;
   colors: string;
   label: string;
-  /** Measured colour (linear light, normalised by the per-nub K/W method) and the uncorrected prediction. */
+  /** Measured colour (linear light, normalised by the per-cell K/W method) and the uncorrected prediction. */
   lin: RGB;
   predictedHex: string;
   measuredHex: string;
@@ -169,7 +221,7 @@ export interface SwatchMeasurement {
   delta: [number, number, number];
 }
 
-/** Match measured nubs to the palette mixes on the plate (reference nubs are ignored). */
+/** Match measured cells (global nub numbers) to the palette mixes on the cards (reference strips are ignored). */
 export function swatchMeasurements(
   s: SwatchPlan,
   measured: { index: number; lin: RGB }[],
@@ -178,7 +230,7 @@ export function swatchMeasurements(
   for (const e of s.entries) {
     const m = measured.find((x) => x.index === e.nub);
     if (!m) continue;
-    const n = s.plan.nubs[e.nub];
+    const n = swatchNub(s, e.nub)!.nub;
     const p = linToLab(basePredictedLin(n.recipe, 90));
     const q = linToLab(m.lin);
     out.push({

@@ -73,7 +73,7 @@ export function SwatchPrint({
       </div>
       <p className="note">
         {swatch
-          ? `A small test plate with the ${swatch.entries.length} mixes chosen for this model (plus black and white references), and a legend of each nub's palette color and predicted hex. Print it, then photograph it to refine the predictions, or compare it by eye and use "Adjust to print" in a color row.${swatch.dropped.length ? ` The plate holds ${swatch.capacity} mixes; ${swatch.dropped.length} smaller color(s) are left off.` : ''}`
+          ? `A small upright card (like the calibration card) with the ${swatch.entries.length} mixes chosen for this model, one cell each between black and white reference strips, and a legend of each cell's palette color and predicted hex. Print it, then photograph it to refine the predictions, or compare it by eye and use "Adjust to print" in a color row.${swatch.dropped.length ? ` The plate holds ${swatch.capacity} mixes; ${swatch.dropped.length} smaller color(s) are left off.` : ''}`
           : 'No mixes to print yet.'}
       </p>
       {msg && <p className="note">{msg}</p>}

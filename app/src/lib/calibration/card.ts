@@ -64,6 +64,9 @@ export const CARD = {
   kWindowW: 1.2,
 } as const;
 
+/** gap between two cards on one plate, mm */
+export const CARD_GAP = 8;
+
 /** Every component of a mix on the card is at least this (the minimum sub-layer rule, optimizer.ts MIN_SUBLAYER_MM). */
 export const CARD_MIN_FRACTION = 0.15;
 
@@ -194,6 +197,39 @@ export function arrangeRows(items: Item[]): { rows: Item[][]; cols: number } {
   return { rows: [row1, row2], cols };
 }
 
+/**
+ * Any number of rows (the project swatch, Dec 12): the rows share filaments like `arrangeRows`, by recursive
+ * bisection. The top half of the rows (floor(rows / 2)) takes the cells without the slot s whose "without" group
+ * is closest to the top half's capacity (the rest, and a short top, fill from the other group), then each half is
+ * arranged the same way. Every row but the last is full (at most `cols` cells); the last may be short.
+ */
+export function arrangeGrid(
+  items: Item[],
+  nRows: number,
+  cols: number,
+): Item[][] {
+  if (nRows <= 1) return [items];
+  const top = Math.floor(nRows / 2);
+  const cap = top * cols;
+  const slots = [...new Set(items.flatMap((it) => it.recipe.slots))];
+  let best: { s: number; d: number } | undefined;
+  for (const s of slots) {
+    const without = items.filter((it) => !it.recipe.slots.includes(s)).length;
+    const d = Math.abs(without - cap);
+    if (!best || d < best.d) best = { s, d };
+  }
+  const without = best
+    ? items.filter((it) => !it.recipe.slots.includes(best!.s))
+    : [];
+  const withS = best
+    ? items.filter((it) => it.recipe.slots.includes(best!.s))
+    : items;
+  const a = without.slice(0, cap);
+  const b = [...withS, ...without.slice(cap)];
+  while (a.length < cap && b.length) a.push(b.shift()!);
+  return [...arrangeGrid(a, top, cols), ...arrangeGrid(b, nRows - top, cols)];
+}
+
 export interface CardNub {
   index: number;
   /** 0 / 1 for a colour cell, -1 for the K and W reference strips */
@@ -238,6 +274,8 @@ export interface CardPlan {
   footWidth: number;
   footDepth: number;
   strips: CardStrip[];
+  /** empty positions of a short last row (printed in the base filament, not measured) */
+  blanks: { u0: number; u1: number; v0: number; v1: number }[];
   /** plan indices of the K / W reference nubs (absent: the set has none; paper must be marked) */
   refs: { black?: number; white?: number };
   available: number[];
@@ -270,6 +308,24 @@ export function planCard(available: number[] = activeSlots()): CardPlan {
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const { rows, cols } = arrangeRows(inner);
+  return planCardGrid(av, rows, cols);
+}
+
+/**
+ * The card for given rows of cells (`rows[r]` left to right, at most `cols` each; a short row leaves blanks).
+ * The user card is two such rows; a project swatch card has 1 to 3 (`swatch.ts`).
+ */
+export function planCardGrid(
+  av: number[],
+  rows: Item[][],
+  cols: number,
+): CardPlan {
+  const roles = getRoles();
+  const kSlot = roles.dark.find((s) => av.includes(s));
+  const wSlot =
+    roles.white !== undefined && av.includes(roles.white)
+      ? roles.white
+      : undefined;
   const cellItems = rows.flat();
   const hasK = kSlot !== undefined,
     hasW = wSlot !== undefined;
@@ -303,12 +359,21 @@ export function planCard(available: number[] = activeSlots()): CardPlan {
     u += w + (i < cols ? CARD.cellW : 0);
   }
   const width = u;
-  const height = CARD.rows * CARD.cellH;
+  const nRows = rows.length;
+  const height = nRows * CARD.cellH;
+  const rowOf: number[] = [],
+    colOf: number[] = [];
+  rows.forEach((row, r) =>
+    row.forEach((_, c) => {
+      rowOf.push(r);
+      colOf.push(c);
+    }),
+  );
   const nubs: CardNub[] = items.map((it, i) => {
     const isCell = i < cellItems.length;
     const lin = predictedLin(it.recipe, 90);
-    const r = isCell ? (i < rows[0].length ? 0 : 1) : -1;
-    const c = isCell ? (r === 0 ? i : i - rows[0].length) : 0;
+    const r = isCell ? rowOf[i] : -1;
+    const c = isCell ? colOf[i] : 0;
     const left = isCell ? strips[c].u1 : 0;
     const solo1 = it.recipe.slots.length === 1 ? it.recipe.slots[0] : 0;
     return {
@@ -334,16 +399,27 @@ export function planCard(available: number[] = activeSlots()): CardPlan {
       v1: isCell ? (r + 1) * CARD.cellH : 0,
     };
   });
+  const blanks: CardPlan['blanks'] = [];
+  rows.forEach((row, r) => {
+    for (let c = row.length; c < cols; c++)
+      blanks.push({
+        u0: strips[c].u1,
+        u1: strips[c].u1 + CARD.cellW,
+        v0: r * CARD.cellH,
+        v1: (r + 1) * CARD.cellH,
+      });
+  });
   return {
     nubs,
     cells: cellItems.length,
     cols,
-    rows: CARD.rows,
+    rows: nRows,
     width,
     height,
     footWidth: width + 2 * CARD.footSide,
     footDepth: CARD.footFront + CARD.depth + CARD.footBack,
     strips,
+    blanks,
     refs,
     available: av,
     baseSlot,
@@ -363,17 +439,25 @@ export const cardWithinLimit = (p: CardPlan): boolean =>
 
 // ---- mesh and 3MF ---------------------------------------------------------------------------------
 
+/** Where a card stands in a multi-card print: plan nub i prints as state `offset + i + 1`; the foot and blanks as `base`. */
+export interface CardStates {
+  offset: number;
+  base: number;
+}
+
 /**
- * Parts (one 3MF part each, own filament): foot, one box per strip, one per cell. The wall stands on the foot;
- * its face is at y = centre - depth / 2 - ... (front, facing -y, the front of the printer).
+ * Adds the parts of one card to a soup (one 3MF part each, own filament): foot, one box per strip, one per cell,
+ * one per blank. The wall stands on the foot; its face is at y = centre - depth / 2 (front, facing -y, the front
+ * of the printer).
  */
-export function buildCardMesh(
+export function addCardParts(
+  s: Soup,
   plan: CardPlan,
-  center: [number, number] = bedCenter(),
+  center: [number, number],
+  st: CardStates,
 ) {
-  const s = new Soup();
   const [bx, by] = center;
-  const base = plan.nubs.length + 1;
+  const base = st.base;
   const T = CARD.footThickness;
   const yFace = by - CARD.depth / 2;
   const yBack = by + CARD.depth / 2;
@@ -414,12 +498,12 @@ export function buildCardMesh(
     base,
   );
   const zTop = T + plan.height;
-  plan.strips.forEach((st, i) =>
+  plan.strips.forEach((sp, i) =>
     box(
-      `${st.kind === 'black' ? 'K' : 'W'} strip ${i + 1}`,
-      st.nub >= 0 ? st.nub + 1 : base,
-      x0 + st.u0,
-      x0 + st.u1,
+      `${sp.kind === 'black' ? 'K' : 'W'} strip ${i + 1}`,
+      sp.nub >= 0 ? st.offset + sp.nub + 1 : base,
+      x0 + sp.u0,
+      x0 + sp.u1,
       T,
       zTop,
     ),
@@ -427,12 +511,19 @@ export function buildCardMesh(
   for (const n of plan.nubs.slice(0, plan.cells))
     box(
       `cell ${n.index + 1} ${n.label}`,
-      n.index + 1,
+      st.offset + n.index + 1,
       x0 + n.u0,
       x0 + n.u1,
       zTop - n.v1,
       zTop - n.v0,
     );
+  plan.blanks.forEach((b, i) =>
+    box(`blank ${i + 1}`, base, x0 + b.u0, x0 + b.u1, zTop - b.v1, zTop - b.v0),
+  );
+}
+
+/** The soup as the arrays the exporter takes. */
+export function soupMesh(s: Soup) {
   const verts = Float32Array.from(s.verts);
   const tris = Uint32Array.from(s.tris);
   const positions = new Float32Array(tris.length * 3);
@@ -448,15 +539,40 @@ export function buildCardMesh(
   };
 }
 
+export function buildCardMesh(
+  plan: CardPlan,
+  center: [number, number] = bedCenter(),
+) {
+  const s = new Soup();
+  addCardParts(s, plan, center, { offset: 0, base: plan.nubs.length + 1 });
+  return soupMesh(s);
+}
+
 /**
  * Object settings of the card: none. Walls, sparse infill and shells are the process defaults (0.20mm CMYK:
  * 3 walls, 5 % infill), so a cell's face sees the same kind of interior as a printed model.
  */
 export const CARD_SETTINGS: Record<string, string> = {};
 
-export async function buildCardPrint(plan: CardPlan = planCard()) {
-  const mesh = buildCardMesh(plan);
-  const base = plan.nubs.length + 1;
+/** One or several cards on one plate (the swatch has up to 3, side by side front to back, each its own foot). */
+export async function buildCardsPrint(plans: CardPlan[]) {
+  const [bx, by] = bedCenter();
+  const pitch = plans[0].footDepth + CARD_GAP;
+  const s = new Soup();
+  const total = plans.reduce((a, p) => a + p.nubs.length, 0);
+  const base = total + 1;
+  let offset = 0;
+  const asg: ColorAssignment[] = [];
+  plans.forEach((plan, k) => {
+    const cy = by + (k - (plans.length - 1) / 2) * pitch;
+    addCardParts(s, plan, [bx, cy], { offset, base });
+    plan.nubs.forEach((n, i) =>
+      asg.push(assignmentFor(offset + i + 1, n.recipe)),
+    );
+    offset += plan.nubs.length;
+  });
+  asg.push(assignmentFor(base, { slots: [plans[0].baseSlot], ratios: [1] }));
+  const mesh = soupMesh(s);
   const used = [...new Set(mesh.states)].sort((a, b) => a - b);
   const raw: TexturedRaw = {
     kind: 'textured',
@@ -472,12 +588,17 @@ export async function buildCardPrint(plan: CardPlan = planCard()) {
     positions: mesh.positions,
     states: mesh.states,
     usedExtruders: used,
-    sourcePalette: plan.assignments.map((a) => a.previewHex),
+    sourcePalette: asg.map((a) => a.previewHex),
     raw,
   };
-  const bytes = await exportP3C(model, plan.assignments, {
+  const bytes = await exportP3C(model, asg, {
     projectOverrides: { ...TEST_PRINT_PROJECT_OVERRIDES },
   });
+  return { bytes, model, assignments: asg };
+}
+
+export async function buildCardPrint(plan: CardPlan = planCard()) {
+  const { bytes, model } = await buildCardsPrint([plan]);
   return { bytes, plan, model };
 }
 

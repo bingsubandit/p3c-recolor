@@ -19,7 +19,6 @@ import {
   slotName,
   type Table,
 } from '../lib/optimizer';
-import { splitPieces, type CalPlan } from '../lib/calibration/print';
 import {
   buildCardPrint,
   cardLegendMarkdown,
@@ -41,7 +40,7 @@ import {
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
   setNeedsPaper,
 } from '../lib/calibration/referenceContrast';
-import { GLARE_NOTE, PHOTO_PROTOCOL } from '../lib/calibration/photoText';
+import { PHOTO_PROTOCOL } from '../lib/calibration/photoText';
 import {
   calibratedElsewhere,
   setNotes,
@@ -49,18 +48,12 @@ import {
 } from '../lib/setNotes';
 import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
-import { PhotoMarker } from './PhotoMarker';
 import { CardExample, CardMarker } from './CardMarker';
 import { PlatePhotos } from './PlatePhotos';
 import {
   hasBlocking,
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
-import {
-  buildRoofObservations,
-  fitRoofWeight,
-  type RoofFit,
-} from '../lib/calibration/roof';
 import { buildObservations } from '../lib/calibration/observations';
 import { fitAndBake, type FitSummary } from '../lib/calibration/fit';
 import {
@@ -73,7 +66,6 @@ import {
   resetCalibration,
   subscribe,
   toFile,
-  updateRoofWeight,
 } from '../lib/calibration/store';
 
 function CalibrationDialogInner({
@@ -93,13 +85,13 @@ function CalibrationDialogInner({
   const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   const statuses = Sets.calibrationStatus();
-  // the user calibration is the card (Dec 12); a project swatch still uses a plate of nubs
+  // the user calibration is the card (Dec 12); a project swatch is one or more cards of the same kind
   const cardPlan = useMemo(
     () => planCard(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [epoch],
   );
-  const plan: CalPlan | typeof cardPlan = swatch ? swatch.plan : cardPlan;
+  const plan = cardPlan;
   // plain notes about the set; the low-contrast text has its own paragraph below
   const notes = setNotes(Sets.activeSet(), {
     calibratedOn: printerComparable(Sets.activePrinter())
@@ -109,17 +101,12 @@ function CalibrationDialogInner({
   const needsPaper = REQUIRE_PAPER_WHEN_LOW_CONTRAST
     ? setNeedsPaper(Sets.activeSet())
     : false;
-  // a swatch is several pieces, each photographed and marked on its own (local nub numbers, offset to global)
-  const pieces = useMemo(
-    () => (swatch ? splitPieces(swatch.plan) : []),
-    [swatch],
-  );
+  // a swatch is one or more cards, each photographed and marked on its own (local nub numbers, offset to global)
+  const pieces = useMemo(() => swatch?.cards ?? [], [swatch]);
   const [cardNubs, setCardNubs] = useState<MeasuredNub[]>([]);
   const [cardIssues, setCardIssues] = useState<QualityIssue[]>([]);
   const [wallBy, setWallBy] = useState<MeasuredNub[][]>([]);
-  const [roofBy, setRoofBy] = useState<MeasuredNub[][]>([]);
   const [wallIssuesBy, setWallIssuesBy] = useState<QualityIssue[][]>([]);
-  const [roofIssuesBy, setRoofIssuesBy] = useState<QualityIssue[][]>([]);
   const globalMeasured = (by: MeasuredNub[][]) =>
     pieces.flatMap((pc, k) =>
       (by[k] ?? []).map((m) => ({ ...m, index: m.index + pc.offset })),
@@ -143,27 +130,17 @@ function CalibrationDialogInner({
     () => (swatch ? globalMeasured(wallBy) : cardNubs),
     [swatch, wallBy, cardNubs, pieces],
   );
-  const roofMeasured = useMemo(() => globalMeasured(roofBy), [roofBy, pieces]);
   const wallIssues = useMemo(
     () => (swatch ? globalIssues(wallIssuesBy) : cardIssues),
     [swatch, wallIssuesBy, cardIssues, pieces],
   );
-  const roofIssues = useMemo(
-    () => globalIssues(roofIssuesBy),
-    [roofIssuesBy, pieces],
-  );
-  const [roofFit, setRoofFit] = useState<RoofFit | null>(null);
   // photo quality: a blocking issue stops fitting until the user overrides it for exactly these issues
   const [overrideKey, setOverrideKey] = useState('');
-  const blockKey = [wallIssues, roofIssues]
-    .map((l) =>
-      l
-        .filter((i) => i.severity === 'block')
-        .map((i) => `${i.code}:${i.nubs.join(',')}`)
-        .join(';'),
-    )
-    .join('|');
-  const blocked = hasBlocking(wallIssues) || hasBlocking(roofIssues);
+  const blockKey = wallIssues
+    .filter((i) => i.severity === 'block')
+    .map((i) => `${i.code}:${i.nubs.join(',')}`)
+    .join(';');
+  const blocked = hasBlocking(wallIssues);
   const photoOk = !blocked || overrideKey === blockKey;
   const ver = useSyncExternalStore(subscribe, getVersion);
   // stable reference: a new object each render would re-run the measurements
@@ -232,29 +209,6 @@ function CalibrationDialogInner({
     1,
     Math.min(8, (navigator.hardwareConcurrency || 4) - 1),
   );
-  const applyRoofFit = async (
-    roofObs: ReturnType<typeof buildRoofObservations>,
-  ) => {
-    const f = fitRoofWeight(roofObs);
-    setRoofFit(f);
-    Sets.recordRoofWeight(f.weight);
-    await updateRoofWeight(f.weight, {
-      n: f.n,
-      wall: f.wall,
-      raw: f.raw,
-      fitted: f.fitted,
-    });
-  };
-  const fitRoofOnly = async () => {
-    setMsg(null);
-    try {
-      if (!swatch) return;
-      await applyRoofFit(buildRoofObservations(swatch.plan, roofMeasured));
-      setMsg('Roof weight fitted and applied.');
-    } catch (e) {
-      fail(e);
-    }
-  };
   const run = useCallback(async () => {
     const obs = buildObservations(plan, measured);
     const lowPhotons = calPhotonsOverride();
@@ -304,11 +258,6 @@ function CalibrationDialogInner({
         },
         roofWeight: currentCalibration()?.roofWeight,
       });
-      // the roof photo is fitted against the NEW table (now active)
-      const roofObs = swatch
-        ? buildRoofObservations(swatch.plan, roofMeasured)
-        : [];
-      if (roofObs.length) await applyRoofFit(roofObs);
       setMsg(
         'Calibration applied. Predictions and previews now use the new table.',
       );
@@ -321,7 +270,7 @@ function CalibrationDialogInner({
       setStage(null);
       abort.current = null;
     }
-  }, [plan, measured, roofMeasured, workers, swatch]);
+  }, [plan, measured, workers]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -360,9 +309,6 @@ function CalibrationDialogInner({
     onApplied?.();
   };
   const nMeasured = measured.length;
-  const nRoof = swatch
-    ? buildRoofObservations(swatch.plan, roofMeasured).length
-    : 0;
   const canFit = nMeasured >= Math.min(10, cardPlan.cells) && !busy && photoOk;
   return (
     <div className="overlay" onClick={busy ? undefined : onClose}>
@@ -398,14 +344,21 @@ function CalibrationDialogInner({
             : '1. Print the calibration card'}
         </h4>
         {swatch && (
-          <p className="note">
-            {swatch.entries.length} mixes from your palette, plus black and
-            white references in every row, on {pieces.length} separate piece
-            {pieces.length === 1 ? '' : 's'} (each at most 130 mm, own base and
-            own references; {swatch.plan.width.toFixed(0)} x{' '}
-            {swatch.plan.depth.toFixed(0)} mm in all). Photograph each piece
-            below; the measured colors are compared with the predictions and can
-            refine the model.
+          <p className="note" data-testid="swatch-description">
+            {swatch.entries.length} mixes from your palette, one cell each, on{' '}
+            {swatch.cards.length} upright card
+            {swatch.cards.length === 1 ? '' : 's'} (
+            {swatch.cards
+              .map(
+                (c) =>
+                  `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} cells`,
+              )
+              .join('; ')}
+            ), each on its own black foot, like the calibration card: black and
+            white strips between the cells give every cell its own references.
+            Print it standing up with your usual filaments and 3+ walls, then
+            photograph each card below; the measured colors are compared with
+            the predictions and can refine the model.
             {swatch.dropped.length > 0 &&
               ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
             Any number of measured mixes is enough: each becomes a correction
@@ -458,60 +411,45 @@ function CalibrationDialogInner({
         </div>
 
         <h4>2. Photograph and mark</h4>
+        <p className="note" data-testid="card-photo-help">
+          {swatch && pieces.length > 1
+            ? 'Take ONE photo per card (each card has its own black and white strips), '
+            : 'Take ONE photo of the card '}
+          straight on (the camera level with the card, square to it), the card
+          filling most of the frame, in diffuse light: a window on a cloudy day,
+          or a lamp bounced off a white wall, with no lamp at the mirror angle
+          (no reflection of a lamp may show on the card). {PHOTO_PROTOCOL} Then
+          click the four OUTER corners of the card, in this order: top left, top
+          right, bottom right, bottom left (the card itself, not its foot). The
+          app draws every cell and strip from them; drag a marker if a box is
+          off.
+        </p>
         {swatch ? (
-          <>
-            <p className="note">
-              {pieces.length > 1
-                ? 'Take ONE photo per piece (each piece has its own base and its own black and white references), '
-                : 'Take ONE photo of the whole plate '}
-              from the front and a little above (about 10-20 degrees), so every
-              nub is fully visible. {PHOTO_PROTOCOL} {GLARE_NOTE} Keep the light
-              above the camera (low light in front casts the cones onto the row
-              behind) and shoot straight on, not from the side. Then click the
-              first and last nub of the row
-              {pieces.every((pc) => pc.plan.rows === 1)
-                ? ''
-                : ' (back row first, then the next row)'}
-              ; the others are interpolated.{' '}
-              {swatch.plan.bands &&
-                'Click the middle of the color wall (above the white band, below the cone); the black, white and color sample boxes are drawn from there and can be dragged. A nub whose white band is shadowed or whose black band is glared is flagged and uses the row references.'}
-            </p>
-            {pieces.map((pc, k) => (
-              <div key={`wall-${k}`}>
-                {pieces.length > 1 && (
-                  <h5>
-                    Piece {k + 1} of {pieces.length}: nubs {pc.offset + 1} to{' '}
-                    {pc.offset + pc.plan.nubs.length}
-                  </h5>
-                )}
-                <PhotoMarker
-                  key={`wall-${plan.nubs.length}`}
-                  kind="wall"
-                  plan={pc.plan}
-                  bases={bases}
-                  labelOffset={pc.offset}
-                  onMeasured={setAt(setWallBy, k)}
-                  onQuality={setAt(setWallIssuesBy, k)}
-                  canvasLabel={
-                    pieces.length > 1 ? `Photo of piece ${k + 1}` : undefined
-                  }
-                />
-              </div>
-            ))}
-          </>
+          pieces.map((pc, k) => (
+            <div key={`card-${k}`}>
+              {pieces.length > 1 && (
+                <h5>
+                  Card {k + 1} of {pieces.length}: cells {pc.offset + 1} to{' '}
+                  {pc.offset + pc.plan.cells}
+                </h5>
+              )}
+              <CardExample plan={pc.plan} cur={-1} />
+              <CardMarker
+                key={`card-${k}-${pc.plan.nubs.length}`}
+                plan={pc.plan}
+                bases={bases}
+                onMeasured={setAt(setWallBy, k)}
+                onQuality={setAt(setWallIssuesBy, k)}
+                canvasLabel={
+                  pieces.length > 1
+                    ? `Photo of card ${k + 1}`
+                    : 'Photo of the card'
+                }
+              />
+            </div>
+          ))
         ) : (
           <>
-            <p className="note" data-testid="card-photo-help">
-              Take ONE photo of the card straight on (the camera level with the
-              card, square to it), the card filling most of the frame, in
-              diffuse light: a window on a cloudy day, or a lamp bounced off a
-              white wall, with no lamp at the mirror angle (no reflection of a
-              lamp may show on the card). {PHOTO_PROTOCOL} Then click the four
-              OUTER corners of the card, in this order: top left, top right,
-              bottom right, bottom left (the card itself, not its foot). The app
-              draws every cell and strip from them; drag a marker if a box is
-              off.
-            </p>
             <CardExample plan={cardPlan} cur={-1} />
             <CardMarker
               key={`card-${cardPlan.nubs.length}`}
@@ -523,82 +461,6 @@ function CalibrationDialogInner({
             />
           </>
         )}
-        {isDebug() && swatch && (
-          <>
-            <h4>Roofs (optional): photograph from 45 degrees</h4>
-            <p className="note">
-              Every nub has a 45 degree cone on top. A second photo taken from
-              about 45 degrees above the front (same lighting, the whole plate
-              in frame) shows how sloped surfaces really print compared with
-              walls. Click the first and last nub of each row as before, but on
-              the camera-facing slope of the cone. This is optional: without it
-              roofs are treated like walls (above 30 degrees). The wall photo
-              above is still required for the main fit; the roof weight is
-              fitted afterwards, or on its own with the button below.
-            </p>
-            {pieces.map((pc, k) => (
-              <div key={`roof-${k}`}>
-                {pieces.length > 1 && (
-                  <h5>
-                    Piece {k + 1} of {pieces.length}
-                  </h5>
-                )}
-                <PhotoMarker
-                  key={`roof-${plan.nubs.length}`}
-                  kind="cone"
-                  plan={pc.plan}
-                  bases={bases}
-                  labelOffset={pc.offset}
-                  onMeasured={setAt(setRoofBy, k)}
-                  onQuality={setAt(setRoofIssuesBy, k)}
-                  chooseLabel="Choose 45 degree photo"
-                  emptyText="No roof photo (optional)."
-                  canvasLabel={
-                    pieces.length > 1
-                      ? `Roof photo of piece ${k + 1}`
-                      : 'Roof photo'
-                  }
-                />
-              </div>
-            ))}
-            <div className="actions wrap">
-              <button
-                className="ghost"
-                disabled={busy || nRoof < 3 || !photoOk}
-                onClick={() => void fitRoofOnly()}
-              >
-                Fit roof weight
-              </button>
-            </div>
-            {roofFit && (
-              <table className="legend" aria-label="Roof fit">
-                <thead>
-                  <tr>
-                    <th>Roof model ({roofFit.n} cones)</th>
-                    <th>Median dE00</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Roof = wall (weight 0, current default)</td>
-                    <td>{roofFit.wall.toFixed(1)}</td>
-                  </tr>
-                  <tr>
-                    <td>Raw 45 degree model (weight 1)</td>
-                    <td>{roofFit.raw.toFixed(1)}</td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <b>Fitted (weight {roofFit.weight.toFixed(2)})</b>
-                    </td>
-                    <td>{roofFit.fitted.toFixed(1)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-          </>
-        )}
-
         {swatch && swatchRows.length > 0 && (
           <table className="legend" aria-label="Swatch measurements">
             <thead>
@@ -811,7 +673,7 @@ function CalibrationDialogInner({
         <h4>Active calibration</h4>
         <p className="note">
           {cal
-            ? `${cal.roofWeight ? `Roof weight ${cal.roofWeight.toFixed(2)}. ` : ''}Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
+            ? `${isDebug() && cal.roofWeight ? `Roof weight ${cal.roofWeight.toFixed(2)}. ` : ''}Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
             : 'Using the default calibration.'}
         </p>
         <div className="actions wrap">

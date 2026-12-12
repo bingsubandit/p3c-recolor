@@ -149,7 +149,7 @@ test('Export and the trust chip are in the top bar, visible at 1440x900 without 
   expect(errs).toEqual([]);
 });
 
-test('swatch dialog shows the paper rule and no opaque-black slot reminder', async ({ page }) => {
+test('swatch dialog is the card format: paper rule, one photo per card, no roof photo, no plate choice, no opaque-black slot reminder', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
@@ -160,16 +160,59 @@ test('swatch dialog shows the paper rule and no opaque-black slot reminder', asy
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
   await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
   await expect(dialog).toContainText('white paper must be in the frame');
-  // a swatch photo has one plate: the full plate / quick start choice stays hidden
+  // the swatch is a grid card like the calibration card: four corners, no nub plate, no roof photo
+  await expect(dialog.getByTestId('swatch-description')).toContainText(
+    'upright card',
+  );
+  await expect(dialog.getByTestId('card-photo-help')).toContainText(
+    'four OUTER corners',
+  );
+  await expect(dialog.getByTestId('card-example')).toBeVisible();
+  await expect(dialog.getByText(/Roofs/)).toHaveCount(0);
+  await expect(dialog.getByText(/Plate photos/)).toHaveCount(0);
   await expect(dialog.getByRole('radio', { name: /Full plate/ })).toBeHidden();
   await expect(dialog.getByRole('radio', { name: /Quick start/ })).toBeHidden();
-  // the photo path applies measured colors as corrections: no optics refit, no 10-nub minimum
+  // the photo path applies measured colors as corrections: no optics refit, no 10-cell minimum
   await expect(
     dialog.getByRole('button', { name: 'Apply measured colors' }),
   ).toBeDisabled();
   await expect(
     dialog.getByRole('button', { name: /Fit and rebuild/ }),
   ).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+// The swatch photo path: card photo -> four corners -> measured table -> Apply -> corrections recorded.
+test('swatch photo: card photo -> four corners -> table -> apply measured colors', async ({ page }) => {
+  const errs = watchErrors(page);
+  const clicks = JSON.parse(
+    readFileSync(fx('synth_swatch_clicks.json'), 'utf8'),
+  ) as { corners: { x: number; y: number }[]; w: number; h: number };
+  await page.goto('/');
+  await upload(page, ['painted_cube.3mf']);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page
+    .getByRole('button', { name: /Photograph a printed swatch/ })
+    .click();
+  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
+  const canvas = dlg.getByLabel('Photo of the card');
+  await canvas.scrollIntoViewIfNeeded();
+  const b = (await canvas.boundingBox())!;
+  for (const p of clicks.corners)
+    await canvas.click({
+      position: {
+        x: (p.x / clicks.w) * b.width,
+        y: (p.y / clicks.h) * b.height,
+      },
+    });
+  const table = dlg.getByRole('table', { name: 'Swatch measurements' });
+  await expect(table).toBeVisible();
+  await expect(table.locator('tbody tr')).toHaveCount(3);
+  const apply = dlg.getByRole('button', { name: 'Apply measured colors' });
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(dlg.getByText(/3 measured colors recorded/)).toBeVisible();
   expect(errs).toEqual([]);
 });
 

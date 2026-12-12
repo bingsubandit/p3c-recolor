@@ -45,10 +45,11 @@ export function renderCardPhoto(
 ): { png: Buffer; corners: Corners } {
   const gx = opts.gradientX ?? 0.25,
     gy = opts.gradientY ?? 0.1;
-  const W = CARD_PHOTO_W,
-    H = CARD_PHOTO_H;
+  const W = CARD_PHOTO_W;
   const s = 1000 / plan.width;
   const cardH = plan.height * s;
+  // a taller card (a 3-row swatch card) or a narrower one gets a taller photo
+  const H = Math.max(CARD_PHOTO_H, Math.ceil(60 + cardH + 90));
   const corners: Corners = [
     { x: 110, y: 60 },
     { x: 1090, y: 55 },

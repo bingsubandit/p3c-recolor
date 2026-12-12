@@ -76,7 +76,7 @@ describe('CalibrationDialog photo and slot text', () => {
     expect(screen.queryByTestId('low-contrast-note')).toBeNull();
   });
 
-  it('the swatch dialog shows one photo area per piece', () => {
+  it('the swatch dialog shows one photo area per card', () => {
     const swatch = planSwatch(
       Array.from({ length: 19 }, (_, i) => ({
         id: i + 1,
@@ -88,9 +88,15 @@ describe('CalibrationDialog photo and slot text', () => {
       })),
     );
     render(<CalibrationDialog onClose={() => {}} swatch={swatch} />);
-    expect(screen.getAllByText(/^Piece \d+ of \d+: nubs/).length).toBe(
-      swatch!.plan.pieces!.length,
+    expect(screen.getAllByText(/^Card \d+ of \d+: cells/).length).toBe(
+      swatch!.cards.length,
     );
+    expect(swatch!.cards.length).toBeGreaterThan(1);
+    expect(screen.getAllByLabelText(/^Choose photo/).length).toBe(
+      swatch!.cards.length,
+    );
+    // no roof photo, no nub-plate marker on the swatch path
+    expect(screen.queryByText(/Roofs/)).toBeNull();
     expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
   });

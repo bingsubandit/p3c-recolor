@@ -171,6 +171,16 @@ A DNG can carry a WarpRectilinear opcode (OpcodeList3, id 1), common in Android 
 - **Light trap:** skipped on the card (a hole in a box part needs a non-convex mesh; not worth it). The nub plate's trap stays on the legacy plate.
 - **Measurement:** the user clicks the 4 outer corners (one photo); a homography maps card mm to pixels; each cell is two-point normalised (`normalizeLin` 'kw') with the K and W strips beside it over the same rows; W is scaled by `W_BLEED`. A cell whose strips are glared, clipped, uneven or not brighter than black falls back to the card-wide strips (median of the usable full-height strips) with a warning; no usable strips: paper (marked in frame) or the fit is blocked.
 
+## Project swatch card (release plan R4, Dec 12; replaces the swatch nub plate)
+
+`app/src/lib/calibration/swatch.ts` plans it, `card.ts` (`planCardGrid`, `arrangeGrid`, `buildCardsPrint`) builds it, and the dialog photographs it with the same `CardMarker` and `measureCard` as the user card (four outer corners, per-cell K and W strips, card-wide and paper fallbacks, no change to the normalisation). `swatchMeasurements` then pairs cells with palette recipes and "Apply measured colors" calls `Corr.setFromMeasurement` as before. The roof photo is gone from the swatch path; the nub plate code stays for old data and tests.
+
+- **Cells:** one per distinct palette recipe, every recipe (solos of black and white too), colours with the same recipe share a cell.
+- **Grid per card:** 1 row up to 3 cells, 2 rows up to 12 (like the user card), 3 rows up to 18; at most 6 columns (114 mm). A 4th row is not used: a 56 mm wall on a 10 mm deep, 30 mm foot is 5.6 : 1 and adds layers for every card, while 3 rows (42 mm, 114 mm wide) still fill a 4:3 photo. Short last rows get blank cells printed in the base filament (not measured).
+- **More than 18 mixes:** up to 3 cards on one plate (54 mixes; the rest are listed as left off), cells shared out evenly, one photo per card. 3 cards of 30 mm feet with 8 mm gaps are 106 mm deep, inside the 130 mm rule for `check_3mf.py`, which measures the whole object (a 4th card would make 144 mm).
+- **Sharing filaments:** `arrangeGrid` splits the cells by one slot at a time (recursive bisection, top half without the slot) so a layer passes through rows with few tool changes; the same cut orders the cells over the cards.
+- **Slices (bambu-studio-cli, default 0.20mm CMYK, total time):** bundled painted cube (3 cells, 1 row, 69 x 15.5 mm) 78 layers, 1 h 25 m; 15 mixes (1 card, 3 rows) 217 layers, 3 h 12 m; 40 mixes (3 cards) 217 layers, 7 h 10 m.
+
 ## User calibration plate (release plan R2, Dec 12; legacy, no longer offered)
 
 `USER_PLATE` in `app/src/lib/calibration/print.ts` is the only plate the calibration dialog offers. Same nubs and observations as the first-time plate (22 interior recipes plus a K and a W reference nub per piece); only the layout changed.

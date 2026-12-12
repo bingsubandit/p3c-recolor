@@ -12,16 +12,19 @@ import {
   CARD,
   CARD_MIXES,
   CARD_MIN_FRACTION,
+  arrangeGrid,
   arrangeRows,
   buildCardMesh,
   buildCardPrint,
   cardGenericCells,
   cardLegendMarkdown,
   planCard,
+  planCardGrid,
 } from './card';
 import { measureCard, cardQuality } from './cardMeasure';
 import { buildObservations } from './observations';
-import { genericInterior, newFilamentsInterior } from './print';
+import { planSwatch } from './swatch';
+import { genericInterior, newFilamentsInterior, pct } from './print';
 import { hasBlocking } from './photoQuality';
 import { bedCenter } from '../textured';
 import { renderCardPhoto } from '../../../tests/helpers/cardPhoto';
@@ -87,6 +90,39 @@ describe('card plan', () => {
     const { rows } = arrangeRows(items);
     expect(rows.flat()).toHaveLength(items.length);
     expect(rows[0].length).toBeLessThanOrEqual(Math.ceil(items.length / 2));
+  });
+  it('arrangeGrid keeps every cell, fills rows to the column count and keeps filament-sharing rows', () => {
+    const items = CARD_MIXES.map((m) => pct(...m));
+    for (const [rows, cols] of [
+      [3, 4],
+      [2, 6],
+      [1, 12],
+      [4, 3],
+    ] as const) {
+      const g = arrangeGrid(items, rows, cols);
+      expect(g).toHaveLength(rows);
+      expect(g.flat()).toHaveLength(items.length);
+      expect(new Set(g.flat())).toEqual(new Set(items));
+      for (const row of g) expect(row.length).toBeLessThanOrEqual(cols);
+    }
+    // 3 rows: the top row misses at least one filament that other rows use
+    const used = (l: typeof items) =>
+      new Set(l.flatMap((it) => it.recipe.slots));
+    const g3 = arrangeGrid(items, 3, 4);
+    expect(used(g3[0]).size).toBeLessThan(used(items).size);
+  });
+  it('a short last row leaves blank cells (printed in the base filament, not measured), 1 to 3 rows are planned', () => {
+    const items = CARD_MIXES.slice(0, 7).map((m) => pct(...m));
+    const p = planCardGrid([1, 2, 3, 4, 5], arrangeGrid(items, 2, 4), 4);
+    expect(p.cells).toBe(7);
+    expect(p.rows).toBe(2);
+    expect(p.blanks).toHaveLength(1);
+    expect(p.height).toBe(2 * CARD.cellH);
+    const m = buildCardMesh(p, [0, 0]);
+    expect(m.parts).toHaveLength(1 + p.strips.length + p.cells + 1);
+    const p3 = planCardGrid([1, 2, 3, 4, 5], arrangeGrid(items, 3, 3), 3);
+    expect(p3.height).toBe(3 * CARD.cellH);
+    expect(p3.blanks).toHaveLength(2);
   });
   it('generic cells and the generic plate interiors obey the minimum sub-layer rule', () => {
     const lists = [
@@ -238,6 +274,39 @@ if (process.env.UPDATE_FIXTURES) {
         JSON.stringify(corners),
       );
       expect(png.length).toBeGreaterThan(0);
+    });
+    it('writes the e2e swatch photo (3 palette mixes, one row) and clicks', () => {
+      const sw = planSwatch([
+        {
+          id: 1,
+          target: '#336699',
+          recipe: { slots: [1, 5], ratios: [0.3, 0.7] },
+        },
+        {
+          id: 2,
+          target: '#993366',
+          recipe: { slots: [2, 5], ratios: [0.2, 0.8] },
+        },
+        {
+          id: 3,
+          target: '#669933',
+          recipe: { slots: [3, 5], ratios: [0.4, 0.6] },
+        },
+      ])!;
+      const { png, corners } = renderCardPhoto(sw.cards[0].plan, {
+        shift: true,
+      });
+      const dir = new URL('../../../tests/fixtures/files/', import.meta.url);
+      writeFileSync(new URL('synth_swatch.png', dir), png);
+      writeFileSync(
+        new URL('synth_swatch_clicks.json', dir),
+        JSON.stringify({
+          corners,
+          w: PNG.sync.read(png).width,
+          h: PNG.sync.read(png).height,
+        }),
+      );
+      expect(sw.cards[0].plan.cells).toBe(3);
     });
   });
 }

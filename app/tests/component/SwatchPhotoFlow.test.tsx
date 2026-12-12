@@ -1,39 +1,38 @@
 // @vitest-environment jsdom
-// Swatch photo flow: measured nubs become per-recipe corrections and the palette is solved again (no optics refit).
+// Swatch photo flow: measured card cells become per-recipe corrections and the palette is solved again (no optics refit).
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MeasuredNub } from '../../src/lib/calibration/measure';
-import { planSwatch } from '../../src/lib/calibration/swatch';
+import { planSwatch, swatchNub } from '../../src/lib/calibration/swatch';
 import * as Corr from '../../src/lib/corrections';
 import { basePredictedLin, recipeKey } from '../../src/lib/optimizer';
 import { linToHex } from '../../src/lib/color';
 import './setup';
 
-// a stand-in photo marker: its button reports every plate nub of its piece as measured, a bit darker than predicted
-vi.mock('../../src/components/PhotoMarker', async () => {
+// a stand-in card marker: its button reports every cell of its card as measured, a bit darker than predicted
+vi.mock('../../src/components/CardMarker', async (orig) => {
   const { basePredictedLin: base } = await import('../../src/lib/optimizer');
+  const real = await orig<typeof import('../../src/components/CardMarker')>();
   return {
-    PhotoMarker: (p: {
-      kind: string;
+    ...real,
+    CardMarker: (p: {
       plan: { nubs: { index: number; recipe: never }[] };
-      labelOffset?: number;
       onMeasured: (m: MeasuredNub[]) => void;
-    }) =>
-      p.kind === 'wall' ? (
-        <button
-          onClick={() =>
-            p.onMeasured(
-              p.plan.nubs.map((n, i) => {
-                const lin = base(n.recipe, 90).map((x) => x * 0.8);
-                return { index: i, raw: lin, lin } as unknown as MeasuredNub;
-              }),
-            )
-          }
-        >
-          fake measure
-        </button>
-      ) : null,
+    }) => (
+      <button
+        onClick={() =>
+          p.onMeasured(
+            p.plan.nubs.map((n, i) => {
+              const lin = base(n.recipe, 90).map((x) => x * 0.8);
+              return { index: i, raw: lin, lin } as unknown as MeasuredNub;
+            }),
+          )
+        }
+      >
+        fake measure
+      </button>
+    ),
   };
 });
 
@@ -59,7 +58,7 @@ describe('swatch photo flow', () => {
       },
     ])!;
 
-  it('records each measured mix as a correction, re-solves, and needs no minimum nub count', async () => {
+  it('records each measured card cell as a correction, re-solves, and needs no minimum cell count', async () => {
     const user = userEvent.setup();
     const onApplied = vi.fn();
     const sw = swatch();
@@ -87,7 +86,7 @@ describe('swatch photo flow', () => {
     expect(onApplied).toHaveBeenCalledTimes(1);
     expect(Corr.count()).toBe(2);
     for (const e of sw.entries) {
-      const r = sw.plan.nubs[e.nub].recipe;
+      const r = swatchNub(sw, e.nub)!.nub.recipe;
       const lin = Corr.getObserved(recipeKey(r))!;
       expect(linToHex(lin)).toBe(
         linToHex(basePredictedLin(r, 90).map((x) => x * 0.8) as never),
