@@ -22,6 +22,7 @@ Goal (one sentence); files and areas in scope; what is out of scope; how to veri
 ## Rules
 
 - Long simulations and slow test sets run on GitHub Actions (`.github/workflows/sim.yml`, `app/sims/README.md`), not on the 4-core dev box. A runner dispatches and monitors them and collects the artifacts.
+- Testing: follow `docs/testing.md` (cheapest level that catches the behaviour; regression test per fix; test for every new control).
 - Lint and format with sudsy only (hooks in `.claude/settings.json`; `sudsy check`).
 - Keep unit, component and e2e tests; do not delete or weaken a test to make a run pass.
 - Never score a model change on data used to fit or select it (`docs/goals.md`, "honest evaluation").
