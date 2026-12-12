@@ -195,7 +195,7 @@ describe('switching filament sets', () => {
     const r = optimizeColor('#E0302F');
     expect(r.best.recipe.slots.every((s) => s <= 3)).toBe(true);
     expect(recipeText({ slots: [1, 3], ratios: [0.5, 0.5] })).toBe(
-      'C 50% · Y 50%',
+      'Cyan 50% · Yellow 50%',
     );
     // no dark/white filament: nothing is restricted by the black rules; only the minimum sub-layer
     // (12% at 0.2 mm) removes the recipes with a 5% or 10% component

@@ -25,13 +25,6 @@ Each colour layer shows how close the predicted print is to the wanted colour as
 - **Print tolerance in ΔE00 (3.3).** ISO 12647-2 gives ΔE*ab 5. ΔE*ab is converted to ΔE00 with the ratio the Paravina study measured at its acceptability point, 1.8 / 2.7 = 2/3 (the perceptibility point gives the same ratio, 0.8 / 1.2): 5 × 2/3 = 3.33.
 - **Different (6.7).** The one boundary that is a stated rule rather than a measurement: a mix that misses by more than twice the print tolerance (2 × 3.33 = 6.67) is out of tolerance by more than the tolerance itself, and is flagged as out of reach (the "far from the painted color" count and the export warning use the same number, `DIFFERENT_DE`). It replaces the old unexplained 6. If a better source for the gross-error boundary turns up, change `DIFFERENT_DE` and this table.
 
-## Honesty cap
+## No cap by prediction accuracy
 
-The ΔE00 shown is between the wanted colour and the app's prediction of the print, not of a measured print. The prediction itself is wrong by about 3 to 5 ΔE00:
-
-- calibrated, unseen mixes: median 3.68, p90 5.67 on the held-out calibration check print (`data/benchmark/results.md`, "Calibration check print, paper normalisation"); 3.34 / 6.06 with paper+K normalisation; 3.37 median on the model test print (no longer a clean set);
-- the goal in `docs/goals.md` is a median of 5 or less after calibration; before calibration the benchmark medians are 5.8 to 8.3.
-
-Two prints whose predictions differ by less than the prediction error cannot be told apart by the app, so it does not claim to. Any ΔE00 below `PREDICTION_FLOOR_DE` = 3.7 (the held-out calibrated median, 3.68, rounded up) shows **"As close as we can predict"** instead of Exact, Very close or Close. With the floor at 3.7 the visible words are therefore: As close as we can predict (below 3.7), Noticeable difference (3.7 to 6.7), Different (above 6.7). The first three bands of the table appear only if the floor is lowered, which should happen when a new locked test set shows a lower median error (change the constant and the test, and say which set justified it). A floor that depends on the calibration state (uncalibrated is worse, 5.8 or more) is not done yet.
-
-Honest evaluation: the floor uses only the held-out check print and the Prusa sets; no constant here was fitted or chosen on a set that is also used to score a model.
+Maia decided (Dec 12) that the level shows only how close the proposed print colour is to the target, on the perceptual thresholds above. It is not capped or softened by how accurate the app's prediction is (about 3 to 5 ΔE00 after calibration, `data/benchmark/results.md`); the trust chip and the calibration status already say how far the prediction can be trusted. An earlier draft capped everything below 3.7 at "As close as we can predict"; it was removed.

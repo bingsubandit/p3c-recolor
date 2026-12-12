@@ -62,8 +62,9 @@ describe('PalettePanel', () => {
       expect.stringContaining('ΔE00 7.5'),
     );
     expect(screen.getByLabelText('out of reach')).toBeInTheDocument();
-    // dE 0.4 and 3 are below the prediction floor: no claim of an exact match
-    expect(screen.getAllByText('As close as we can predict')).toHaveLength(2);
+    // dE 0.4 is Exact and dE 3 is Close: no cap by the accuracy of the prediction
+    expect(screen.getByText('Exact')).toBeInTheDocument();
+    expect(screen.getByText('Close')).toBeInTheDocument();
     expect(screen.queryByText(/% match/)).toBeNull();
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('1.2%')).toBeInTheDocument();
@@ -90,11 +91,11 @@ describe('PalettePanel', () => {
     const user = userEvent.setup();
     const { h, container } = setup([row()]);
     await user.click(container.querySelector('.rowhead')!);
-    fireEvent.change(screen.getByLabelText('Wanted colour picker'), {
+    fireEvent.change(screen.getByLabelText('Target colour picker'), {
       target: { value: '#ff8800' },
     });
     expect(h.onTarget).toHaveBeenLastCalledWith(1, '#FF8800');
-    const hex = screen.getByLabelText('Wanted colour hex');
+    const hex = screen.getByLabelText('Target colour hex');
     await user.clear(hex);
     await user.type(hex, 'zz12{Enter}');
     expect(hex).toHaveAttribute('aria-invalid', 'true');
@@ -578,7 +579,7 @@ describe('colour pickers: a pick must stay picked', () => {
       />,
     );
     fireEvent.click(container.querySelector('.rowhead')!);
-    const el = screen.getByLabelText<HTMLInputElement>('Wanted colour picker');
+    const el = screen.getByLabelText<HTMLInputElement>('Target colour picker');
     dragPicker(el, ['#0010f0'], false);
     // the parent re-derives the row's target as a mean of its members
     rerender(
@@ -618,7 +619,7 @@ describe('colour pickers: a pick must stay picked', () => {
       );
     expect(order()).toEqual(['2', '1']);
     fireEvent.click(container.querySelector('.row[data-layer="2"] .rowhead')!);
-    const el = screen.getByLabelText<HTMLInputElement>('Wanted colour picker');
+    const el = screen.getByLabelText<HTMLInputElement>('Target colour picker');
     dragPicker(el, ['#101010'], false);
     rerender(<PalettePanel rows={mk(9)} {...props} />);
     expect(order()).toEqual(['2', '1']);
@@ -649,7 +650,7 @@ describe('colour pickers: a pick must stay picked', () => {
     }
     const { container } = render(<Host />);
     fireEvent.click(container.querySelector('.rowhead')!);
-    const el = screen.getByLabelText<HTMLInputElement>('Wanted colour picker');
+    const el = screen.getByLabelText<HTMLInputElement>('Target colour picker');
     dragPicker(el);
     // the closing `change` may repeat the last value (harmless: the same target)
     expect([...new Set(seen)]).toEqual([
@@ -661,7 +662,7 @@ describe('colour pickers: a pick must stay picked', () => {
     expect(el.value).toBe('#12ab34');
     // both the header swatch and the picker's own swatch follow the row
     expect(
-      screen.getByRole('img', { name: 'Wanted colour #12AB34' }).style
+      screen.getByRole('img', { name: 'Target colour #12AB34' }).style
         .background,
     ).toBe('rgb(18, 171, 52)');
     expect(el.closest<HTMLElement>('.sw')!.style.background).toBe(

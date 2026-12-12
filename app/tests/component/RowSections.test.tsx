@@ -95,9 +95,9 @@ describe('the row header', () => {
   it('shows two labelled, bordered swatches and the recipe with filament names', () => {
     render(<Harness />);
     const grp = screen.getAllByRole('group', {
-      name: 'Wanted colour and what will print',
+      name: 'Target colour and what will print',
     })[0];
-    expect(within(grp).getByText('Wanted')).toBeInTheDocument();
+    expect(within(grp).getByText('Target colour')).toBeInTheDocument();
     expect(within(grp).getByText('Will print')).toBeInTheDocument();
     for (const sw of within(grp).getAllByRole('img'))
       expect(sw).toHaveClass('bordered');
@@ -107,12 +107,12 @@ describe('the row header', () => {
   });
 });
 
-describe('Wanted colour changes only the target', () => {
+describe('Target colour changes only the target', () => {
   it('a typed colour sets the target and the mix is solved again', async () => {
     render(<Harness />);
     await open();
     const before = recipeKey(state.recipes[1]);
-    const hex = screen.getByLabelText('Wanted colour hex');
+    const hex = screen.getByLabelText('Target colour hex');
     await userEvent.clear(hex);
     await userEvent.type(hex, '#00AA33{Enter}');
     expect(state.targets[1]).toBe('#00AA33');
@@ -127,7 +127,7 @@ describe('Wanted colour changes only the target', () => {
     const back = screen.getByRole('button', { name: 'Back to model colour' });
     expect(back).toBeDisabled(); // nothing to go back from
     const optimiser = recipeKey(state.recipes[1]);
-    const hex = screen.getByLabelText('Wanted colour hex');
+    const hex = screen.getByLabelText('Target colour hex');
     await userEvent.clear(hex);
     await userEvent.type(hex, '#00AA33{Enter}');
     expect(state.separated).toContain(1);

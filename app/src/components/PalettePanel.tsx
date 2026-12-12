@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as C from '../lib/corrections';
 import { matchLevel } from '../lib/matchLevel';
-import {
-  recipeKey,
-  recipeNamesText,
-  type OptimizerParams,
-} from '../lib/optimizer';
+import { recipeKey, recipeText, type OptimizerParams } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
 import { LevelBadge, RowEditor } from './RowEditor';
@@ -271,16 +267,16 @@ export function PalettePanel({
                 <div
                   className="sw-pair"
                   role="group"
-                  aria-label="Wanted colour and what will print"
+                  aria-label="Target colour and what will print"
                 >
                   <div className="swcol">
                     <span
                       className="sw big bordered"
                       style={{ background: r.target }}
                       role="img"
-                      aria-label={`Wanted colour ${r.target.toUpperCase()}`}
+                      aria-label={`Target colour ${r.target.toUpperCase()}`}
                     />
-                    <small>Wanted</small>
+                    <small>Target colour</small>
                   </div>
                   <span className="arrow" aria-hidden="true">
                     →
@@ -305,7 +301,7 @@ export function PalettePanel({
                     <span className="ext">
                       {r.members.map((m) => '#' + m).join(' ')}
                     </span>{' '}
-                    {recipeNamesText(r.recipe)}
+                    {recipeText(r.recipe)}
                   </div>
                   <div className="badges">
                     {!r.seeThrough && <LevelBadge de={r.de} />}

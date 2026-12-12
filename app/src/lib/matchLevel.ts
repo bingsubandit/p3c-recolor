@@ -11,9 +11,6 @@
 //  - Print tolerance: ISO 12647-2 allows dEab 5 on CMYK solids (X-Rite quotes 2 to 5 as the usual printing
 //    limits). It is converted to dE00 with the dE00/dEab ratio of the Paravina study at its acceptability
 //    point, 1.8 / 2.7 = 2/3, giving 3.3.
-//  - Prediction accuracy of this app after calibration: median dE00 3.68 on the held-out calibration check
-//    print (data/benchmark/results.md, "Calibration check print, paper normalisation"; 3.34 with paper+K
-//    normalisation, 3.37 on the model test print, which is no longer a clean set).
 
 /** 50:50 perceptibility threshold (Paravina 2015). Below it two surface colours look the same. */
 export const PERCEPTIBLE_DE = 0.8;
@@ -26,11 +23,8 @@ export const PRINT_TOLERANCE_DE = 5 * (ACCEPTABLE_DE / 2.7);
  * the tolerance itself. This is the one boundary derived by a stated rule instead of read from a study.
  */
 export const DIFFERENT_DE = 2 * PRINT_TOLERANCE_DE;
-/** The app's own prediction error (median dE00 on unseen mixes after calibration); see the header. */
-export const PREDICTION_FLOOR_DE = 3.7;
-
 export type MatchLevelId =
-  'exact' | 'veryClose' | 'close' | 'asClose' | 'noticeable' | 'different';
+  'exact' | 'veryClose' | 'close' | 'noticeable' | 'different';
 
 export interface MatchLevel {
   id: MatchLevelId;
@@ -46,7 +40,6 @@ const LABEL: Record<MatchLevelId, string> = {
   exact: 'Exact',
   veryClose: 'Very close',
   close: 'Close',
-  asClose: 'As close as we can predict',
   noticeable: 'Noticeable difference',
   different: 'Different',
 };
@@ -54,28 +47,22 @@ const CLS: Record<MatchLevelId, MatchLevel['cls']> = {
   exact: 'ok',
   veryClose: 'ok',
   close: 'good',
-  asClose: 'ok',
   noticeable: 'warn',
   different: 'bad',
 };
 
 /**
  * Level of a dE00. Bands: below 0.8 Exact, to 1.8 Very close, to 3.3 Close, to 6.7 Noticeable difference,
- * above Different. `floor` is the honesty cap: a dE00 below it is not told apart from "as good as the
- * prediction can be" (pass 0 to see the uncapped bands).
+ * above Different. The level says how close the proposed print colour is to the target; it is not capped by
+ * the accuracy of the prediction (Maia, Dec 12).
  */
-export function matchLevel(
-  de: number,
-  floor: number = PREDICTION_FLOOR_DE,
-): MatchLevel {
+export function matchLevel(de: number): MatchLevel {
   const x = Math.max(0, de);
   let id: MatchLevelId;
-  if (x < floor) id = 'asClose';
-  else if (x < PERCEPTIBLE_DE) id = 'exact';
+  if (x < PERCEPTIBLE_DE) id = 'exact';
   else if (x < ACCEPTABLE_DE) id = 'veryClose';
   else if (x < PRINT_TOLERANCE_DE) id = 'close';
   else if (x <= DIFFERENT_DE) id = 'noticeable';
   else id = 'different';
-  // the cap never softens a dE00 at or above the floor
   return { id, label: LABEL[id], cls: CLS[id], far: id === 'different' };
 }

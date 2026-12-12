@@ -493,17 +493,8 @@ export function slotName(slot: number): string {
   );
 }
 
+/** A mix written with full filament names: "Cyan 15% · White 85%". Short codes are not used anywhere. */
 export function recipeText(recipe: Recipe): string {
-  return recipe.slots
-    .map((s, i) => `${slotLabel(s)} ${Math.round(recipe.ratios[i] * 100)}%`)
-    .join(' · ');
-}
-
-/**
- * The mix written for the palette panel: filament names, not the short codes of `recipeText` (a code such as
- * "P" says nothing to someone who has not set the abbreviations): "Cyan 15% · White 85%".
- */
-export function recipeNamesText(recipe: Recipe): string {
   return recipe.slots
     .map((s, i) => `${slotName(s)} ${Math.round(recipe.ratios[i] * 100)}%`)
     .join(' · ');

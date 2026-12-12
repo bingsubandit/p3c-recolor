@@ -16,7 +16,7 @@ import {
   optimizeColor,
   predictedLin,
   recipeKey,
-  recipeNamesText,
+  recipeText,
   type OptimizerParams,
 } from '../lib/optimizer';
 import type { Recipe } from '../lib/types';
@@ -110,7 +110,7 @@ interface Props {
 
 /**
  * The expanded row of a colour layer: three sections, each saying what it changes.
- *  - Wanted colour: the target only.
+ *  - Target colour: the target only.
  *  - How it's printed: the recipe only (a mix option, the sliders, back to automatic).
  *  - After printing: the correction of the predicted print of this mix; neither target nor recipe.
  */
@@ -131,8 +131,8 @@ export function RowEditor({
   return (
     <div className="roweditor">
       <Section
-        title="Wanted colour"
-        changes="The colour you want on the model. The mix is solved again for it."
+        title="Target colour"
+        changes="The colour you want on the model, as the model has it or as you set it. The mix is solved again for it."
         className="wanted"
       >
         <WantedColour
@@ -226,7 +226,7 @@ function WantedColour({
       <input
         type="text"
         className={`hexfield ${bad ? 'bad' : ''}`}
-        aria-label="Wanted colour hex"
+        aria-label="Target colour hex"
         aria-invalid={bad}
         spellCheck={false}
         maxLength={7}
@@ -287,7 +287,7 @@ function TargetPicker({
     <input
       ref={ref}
       type="color"
-      aria-label="Wanted colour picker"
+      aria-label="Target colour picker"
       value={draft ?? target.toLowerCase()}
       onChange={(e) => {
         const hex = e.target.value.toLowerCase();
@@ -341,7 +341,7 @@ function MixOptions({
                   style={{ background: a.previewHex }}
                   aria-hidden="true"
                 />
-                <span className="recipe">{recipeNamesText(a.recipe)}</span>
+                <span className="recipe">{recipeText(a.recipe)}</span>
                 <LevelBadge de={a.de} />
               </button>
             </li>

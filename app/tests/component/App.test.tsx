@@ -162,9 +162,7 @@ describe('painted 3mf', () => {
     const levels = [...container.querySelectorAll('.palette .rowtext .badge')]
       .map((b) => b.textContent ?? '')
       .filter((t) =>
-        /As close as we can predict|Noticeable difference|Different|Close|Exact/.test(
-          t,
-        ),
+        /Very close|Noticeable difference|Different|Close|Exact/.test(t),
       );
     expect(levels.length).toBeGreaterThanOrEqual(3);
     expect(container.textContent).not.toMatch(/% match/);
