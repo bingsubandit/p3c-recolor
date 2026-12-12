@@ -12,13 +12,14 @@
   "perClass": [
     {
       "cls": 1,
-      "name": "in-gamut flats",
+      "name": "reachable flats",
       "uniqueColours": [5, 6, 12, 3, 4, 9, 10, 6],
-      "insideShareMean": 0.9332376953978379,
-      "excessMean": 8.608177890893245,
-      "excessP95": 12.952839712583017,
-      "excessMax": 16.40974400659361,
-      "reachFloorMean": 8.63592806358076
+      "insideShareMean": 0.9483470482485735,
+      "excessMean": 0.528413596002373,
+      "excessP95": 0.8046651361594429,
+      "excessMax": 1.18630414550715,
+      "reachableShare": 1,
+      "reachFloorMean": 0.5214825534699843
     },
     {
       "cls": 2,
@@ -28,6 +29,7 @@
       "excessMean": null,
       "excessP95": null,
       "excessMax": null,
+      "reachableShare": 0,
       "reachFloorMean": 12.384089916224307
     },
     {
@@ -38,6 +40,7 @@
       "excessMean": 7.474877718900178,
       "excessP95": 11.335285261751592,
       "excessMax": 13.673877625895202,
+      "reachableShare": 0.028570151122239113,
       "reachFloorMean": 7.786057842719554
     },
     {
@@ -48,6 +51,7 @@
       "excessMean": 4.961363119655296,
       "excessP95": 6.726527510477748,
       "excessMax": 8.194620394278537,
+      "reachableShare": 0.018076596680915262,
       "reachFloorMean": 9.69187403422935
     },
     {
@@ -58,6 +62,7 @@
       "excessMean": 6.690155241265094,
       "excessP95": 9.782722191337422,
       "excessMax": 16.624823771405364,
+      "reachableShare": 0.03190381371531709,
       "reachFloorMean": 8.019698968384557
     },
     {
@@ -68,6 +73,7 @@
       "excessMean": 9.57840121707441,
       "excessP95": 13.770163337159902,
       "excessMax": 18.901515452159906,
+      "reachableShare": 0.014065212673611112,
       "reachFloorMean": 9.475462734797912
     }
   ]

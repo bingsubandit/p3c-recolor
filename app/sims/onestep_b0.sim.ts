@@ -22,6 +22,7 @@ import {
 import {
   CLASS_IDS,
   CLASS_NAMES,
+  REPEAT_NOISE_DE00,
   buildManifest,
   generateSet,
   type SeedSetName,
@@ -87,6 +88,7 @@ it(`onestep ${MODE} ${SET}`, () => {
         excessMean: ok.length ? mean(ok.map((e) => e.mean)) : null,
         excessP95: ok.length ? mean(ok.map((e) => e.p95)) : null,
         excessMax: ok.length ? Math.max(...ok.map((e) => e.max)) : null,
+        reachableShare: mean(idx.map((i) => share(geos[i]))),
         reachFloorMean: mean(idx.map((i) => mean_w(geos[i].reach, geos[i].w))),
       };
     });
@@ -146,6 +148,10 @@ it(`onestep ${MODE} ${SET}`, () => {
   }
   write(`b0-seed${SET}.md`, lines.join('\n'));
 });
+
+const share = (g: { reach: number[]; w: number[] }): number =>
+  g.reach.reduce((s, x, i) => s + (x <= REPEAT_NOISE_DE00 ? g.w[i] : 0), 0) /
+  g.w.reduce((s, x) => s + x, 0);
 
 function mean_w(v: number[], w: number[]): number {
   let s = 0,

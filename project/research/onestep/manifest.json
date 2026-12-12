@@ -1,12 +1,12 @@
 {
-  "generatorVersion": 1,
+  "generatorVersion": 2,
   "seedSets": {
     "A": [1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108],
     "B": [2201, 2202, 2203, 2204, 2205, 2206, 2207, 2208]
   },
   "hashes": {
-    "A": "ba39ef59a1f41c81f10b32b74e42df4ddd58904044341d595826abe1a2f31634",
-    "B": "44f0c5846ff0a1e0731888e1e38722aa5568d3abacde29ca7a1b265391bc1fbd"
+    "A": "744aa3b9fbb2a8c3cb61f5140397ae65cdcde902bde56ed23a9f71baacf972e8",
+    "B": "e6b157544c918058b3c45204775eaf553f6622014a14e6889a0ffc83c2b6c68e"
   },
   "cases": {
     "A": [
@@ -14,7 +14,7 @@
         "id": "A-1101-c1",
         "cls": 1,
         "colors": 5,
-        "hash": "9faf54416365fd9e870b01d2eb92190a1c51189b13f4da2cf6f9eae5910f6ebd"
+        "hash": "bfe4857a634a9afcec7ddcf806b931683290a7ec48bd8aea8581f9eeee384ccf"
       },
       {
         "id": "A-1101-c2",
@@ -50,7 +50,7 @@
         "id": "A-1102-c1",
         "cls": 1,
         "colors": 6,
-        "hash": "68122531b9aa3b85d72b2e1c7848528b03998b957695b256dcfa687510fabad2"
+        "hash": "9f90a91a1fb795d64f1a4ec661857926a97bfed1654532f9cc9ffc6550bbab09"
       },
       {
         "id": "A-1102-c2",
@@ -86,7 +86,7 @@
         "id": "A-1103-c1",
         "cls": 1,
         "colors": 12,
-        "hash": "a1c16181c8a690ce8281df0895b4d2a421c08f71fb241fbd5506528ac226f7b2"
+        "hash": "a332d0c4a020f5e1a9c7a6deda90324f7204412638e9dbb33367021a1fc7efac"
       },
       {
         "id": "A-1103-c2",
@@ -122,7 +122,7 @@
         "id": "A-1104-c1",
         "cls": 1,
         "colors": 3,
-        "hash": "10ee171601133dcf15f49048683fb814a57833cb33c54f7a504d1c9162587bf1"
+        "hash": "58c3159a44f7039c8803d7dac170ad4dd13970b7d6dd390810e5134825eb73c8"
       },
       {
         "id": "A-1104-c2",
@@ -158,7 +158,7 @@
         "id": "A-1105-c1",
         "cls": 1,
         "colors": 4,
-        "hash": "f72e5158cbfd6e0b1f66d0ee0c6da454f69d3214d1cafb47886655a7cc32b10f"
+        "hash": "cfb37d221ddaaa46b1559ae781877948e41e7310990d11ffb1b3e4d9af26fe8e"
       },
       {
         "id": "A-1105-c2",
@@ -194,7 +194,7 @@
         "id": "A-1106-c1",
         "cls": 1,
         "colors": 9,
-        "hash": "12333cab85eaf7511d7935b82c5a1e0da8096b0ca1666ea4614a346c1f00040e"
+        "hash": "5fa0b57048f07087cdd719dfa8a2202fe8d0b699cc5629200b9af2404a1905fe"
       },
       {
         "id": "A-1106-c2",
@@ -230,7 +230,7 @@
         "id": "A-1107-c1",
         "cls": 1,
         "colors": 10,
-        "hash": "269fb8fe1e5130a7c3170176cc8d15e8f00a5af0de951f88314b9e6f128d2880"
+        "hash": "f566a7ebf8f2a6f6512393d12585fd4558fea41a84c83d62b81727a7a01582ab"
       },
       {
         "id": "A-1107-c2",
@@ -266,7 +266,7 @@
         "id": "A-1108-c1",
         "cls": 1,
         "colors": 6,
-        "hash": "26439f458547a267580a3afb96f0686de976dfba6335e4991f51a07c70209ad1"
+        "hash": "cff21ea3d383eab4b2ad0fc22efc89a8e943219ec4a34beb4c22cea4c1cd670e"
       },
       {
         "id": "A-1108-c2",
@@ -304,7 +304,7 @@
         "id": "B-2201-c1",
         "cls": 1,
         "colors": 4,
-        "hash": "c9b1748541659c1bbca72f63cb37b2ba4e04311682fcf88ecfc60b0ffc4159b4"
+        "hash": "14f95573f1425cf3416f9032d75edb115d626b67bd00c5333ce2692f7308dc37"
       },
       {
         "id": "B-2201-c2",
@@ -340,7 +340,7 @@
         "id": "B-2202-c1",
         "cls": 1,
         "colors": 8,
-        "hash": "8c5b0d5ed322848bbc395b214de5901c193074c55153dc7d8214f06b7622d8d3"
+        "hash": "b88dfc8be3149895976fff67294ce2c87fb10e0d8ae6c20f79f6c65a6ee192e6"
       },
       {
         "id": "B-2202-c2",
@@ -376,7 +376,7 @@
         "id": "B-2203-c1",
         "cls": 1,
         "colors": 9,
-        "hash": "88f7eb5a323c5a14fcafa4a93f15effda4ade37eab96be7a6f2c706dc9f6934d"
+        "hash": "bef223105dafd17e5f2005c6486ee53b2e7c1ae42def3141806ef8eca62154f5"
       },
       {
         "id": "B-2203-c2",
@@ -412,7 +412,7 @@
         "id": "B-2204-c1",
         "cls": 1,
         "colors": 7,
-        "hash": "66dadb1ae9e1255fc9e35ac78d809995a78dbcf188f5daf4a25ba0e8bf372d61"
+        "hash": "338a65eabad15d9c698229db98f7370111f74404b9b96f6fe8bae2f39fbd1fc4"
       },
       {
         "id": "B-2204-c2",
@@ -448,7 +448,7 @@
         "id": "B-2205-c1",
         "cls": 1,
         "colors": 4,
-        "hash": "475726852ebd1ee0d6e2e79538996760bd50cac17190c581aac49cee3dcd5838"
+        "hash": "624619570bc2abf7381c53f98a0a4f8ba828d57f1053be4ea031ec675c0f0c4c"
       },
       {
         "id": "B-2205-c2",
@@ -484,7 +484,7 @@
         "id": "B-2206-c1",
         "cls": 1,
         "colors": 8,
-        "hash": "3f5bcf844a23cfc9b8eb91fc45e260896b0233706914bb871e7a0824e2f0a14b"
+        "hash": "b3ab0a120ceec26a3536152ccc3ee2011ee33b9952b7a7c30edf3003001994a8"
       },
       {
         "id": "B-2206-c2",
@@ -520,7 +520,7 @@
         "id": "B-2207-c1",
         "cls": 1,
         "colors": 7,
-        "hash": "c60a61f6af8b7260e5eb9ade04ff456fe9331490d3642ed79a2c341dbfa6caf1"
+        "hash": "58c7e61a057047f7f690ca9b233e1baba0ea1dcd2e88f7d16ef87d1a54dbb25a"
       },
       {
         "id": "B-2207-c2",
@@ -556,7 +556,7 @@
         "id": "B-2208-c1",
         "cls": 1,
         "colors": 3,
-        "hash": "c6e0901a6b53faa114326781c179565162e00b25682f70691d3d4fed7a987931"
+        "hash": "edf070bb61af83bbfa1f37ceba4916d8c2ccd4dcd131147a5d8d0141f0e9af05"
       },
       {
         "id": "B-2208-c2",

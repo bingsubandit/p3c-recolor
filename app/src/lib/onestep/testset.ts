@@ -2,31 +2,39 @@
 // (project/research/onestep-palette-2026-12.md, "Evaluation protocol").
 //
 // Six mesh classes, each a weighted list of sRGB colours (the colour histogram of a surface):
-//   1 in-gamut flats, 2 out-of-gamut vivid blues/purples/greens, 3 neutrals and pastels (including colours
+//   1 reachable flats (candidate predictions plus noise-size perturbations), 2 out-of-gamut vivid blues/purples/greens, 3 neutrals and pastels (including colours
 //   lighter than white and darker than black), 4 Lambert-shaded ramps, 5 anti-aliased edge blends,
 //   6 noise textures with thousands of colours.
 // A colour list stands for a mesh: the palette solvers only ever see the area-weighted colour histogram, so no
 // triangles are generated in step 1 (the textured and painted paths, plan steps 5 and 6, use real meshes).
 //
+// Gamut membership never depends on a gamut model: class 1 is built from candidate predictions of the shipped
+// table, class 2 colours are farther than REPEAT_NOISE_DE00 from every candidate (revision 1, see the design note).
+// The generator therefore reads the shipped table (the manifest freezes its sha256).
+//
 // Seed sets are fixed constants. A is the dev set (pre-registered choices only); B is the locked test set,
-// scored once. Everything here is table-independent, so the same sets serve every table.
+// scored once. The sets depend on the shipped table only through class 1 and 2 (hash frozen in the manifest).
 import { createHash } from 'node:crypto';
 import {
+  deltaE00,
   labToLin,
   linToLab,
   linearToSrgb,
   srgbToLinear,
   type Lab,
 } from '../color';
+import { candidateRecipes, isDefaultTable } from '../optimizer';
 
 export type SeedSetName = 'A' | 'B';
 export const SEED_SETS: Record<SeedSetName, readonly number[]> = {
   A: [1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108],
   B: [2201, 2202, 2203, 2204, 2205, 2206, 2207, 2208],
 };
+/** Repeat-photo agreement (1.3 ΔE00, see optimizer.ts MIN_SUBLAYER_MM): the noise figure of the protocol. */
+export const REPEAT_NOISE_DE00 = 1.3;
 export const CLASS_NAMES = [
   '',
-  'in-gamut flats',
+  'reachable flats',
   'out-of-gamut vivid',
   'neutrals and pastels',
   'Lambert ramps',
@@ -136,11 +144,47 @@ const logWeight = (r: () => number): number =>
 
 // ---- the six classes ------------------------------------------------------------------------------
 
+let candCache: Lab[] | null = null;
+/** Candidate predictions (effLab90 of the feasible recipes) of the shipped table, in table order. */
+export function shippedCandidateLabs(): Lab[] {
+  if (!isDefaultTable())
+    throw new Error('test sets are defined on the shipped table');
+  return (candCache ??= candidateRecipes().map((c) => c.lab));
+}
+const reachOf = (lab: Lab, cands: readonly Lab[]): number => {
+  let m = Infinity;
+  for (const c of cands) {
+    const d = deltaE00(lab, c);
+    if (d < m) m = d;
+  }
+  return m;
+};
+const gauss = (r: () => number): number =>
+  Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+
+/**
+ * 3 to 12 colours, each a candidate prediction plus a random Lab offset; kept when the sRGB byte colour is within
+ * REPEAT_NOISE_DE00 of the candidate (so every colour is reachable to within the photo noise by construction).
+ */
 function genFlats(r: () => number): WeightedColor[] {
+  const cands = shippedCandidateLabs();
   const acc = new Acc();
   const k = intBetween(r, 3, 12);
   for (let i = 0; i < k; i++)
-    acc.add(randomLabColor(r, 30, 80, 0, 30), logWeight(r));
+    for (;;) {
+      const c = cands[Math.floor(r() * cands.length)];
+      const mag = (REPEAT_NOISE_DE00 * Math.cbrt(r())) / Math.sqrt(3);
+      const lab: Lab = [
+        c[0] + mag * gauss(r),
+        c[1] + mag * gauss(r),
+        c[2] + mag * gauss(r),
+      ];
+      const p = labToPacked(lab);
+      if (p !== null && deltaE00(packedToLab(p), c) <= REPEAT_NOISE_DE00) {
+        acc.add(p, logWeight(r));
+        break;
+      }
+    }
   return acc.sorted();
 }
 
@@ -162,7 +206,12 @@ function genVivid(r: () => number): WeightedColor[] {
       if (Math.max(R, G, B) < 190 || Math.min(R, G, B) > 70) continue;
       const lab = packedToLab(pack(R, G, B));
       const h = hueDeg(lab);
-      if (chroma(lab) >= 55 && h >= h0 && h <= h1) {
+      if (
+        chroma(lab) >= 55 &&
+        h >= h0 &&
+        h <= h1 &&
+        reachOf(lab, shippedCandidateLabs()) > REPEAT_NOISE_DE00
+      ) {
         acc.add(pack(R, G, B), logWeight(r));
         break;
       }
@@ -251,8 +300,6 @@ function genNoiseTexture(r: () => number): WeightedColor[] {
   const cols = [0, 1, 2].map(() =>
     packedToLin(randomLabColor(r, 25, 90, 0, 70)),
   );
-  const gauss = (): number =>
-    Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
   const acc = new Acc();
   for (let y = 0; y < TEX_SIZE; y++)
     for (let x = 0; x < TEX_SIZE; x++) {
@@ -263,7 +310,7 @@ function genNoiseTexture(r: () => number): WeightedColor[] {
         return ab * (1 - 0.5 * t2) + cols[2][c] * 0.5 * t2;
       });
       const s = lin.map(
-        (v) => linearToSrgb(v) * 255 + TEX_NOISE_SIGMA * gauss(),
+        (v) => linearToSrgb(v) * 255 + TEX_NOISE_SIGMA * gauss(r),
       );
       const [R, G, B] = s.map((v) => Math.min(255, Math.max(0, Math.round(v))));
       acc.add(pack(R, G, B), 1);
@@ -324,7 +371,7 @@ export interface Manifest {
   >;
 }
 /** Bump when the generator changes (which changes every hash). */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 export function buildManifest(): Manifest {
   const sets = { A: generateSet('A'), B: generateSet('B') };
   const cases = (s: TestCase[]) =>

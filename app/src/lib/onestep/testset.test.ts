@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { deltaE00 } from '../color';
 import {
   CLASS_IDS,
   SEED_SETS,
   buildManifest,
   generateCase,
+  REPEAT_NOISE_DE00,
   generateSet,
+  packedToLab,
   setHash,
+  shippedCandidateLabs,
 } from './testset';
 
-// Hashes of the pre-registered sets (generator version 1). Changing the generator changes them on purpose:
+// Hashes of the pre-registered sets (generator version 2). Changing the generator changes them on purpose:
 // bump GENERATOR_VERSION and update them in the same commit, before any scoring (honest-evaluation rule).
 const FROZEN_A =
-  'ba39ef59a1f41c81f10b32b74e42df4ddd58904044341d595826abe1a2f31634';
+  '744aa3b9fbb2a8c3cb61f5140397ae65cdcde902bde56ed23a9f71baacf972e8';
 const FROZEN_B =
-  '44f0c5846ff0a1e0731888e1e38722aa5568d3abacde29ca7a1b265391bc1fbd';
+  'e6b157544c918058b3c45204775eaf553f6622014a14e6889a0ffc83c2b6c68e';
 
 describe('test-set generator', () => {
   it('is deterministic: same seeds, same hash', () => {
@@ -37,6 +41,22 @@ describe('test-set generator', () => {
         expect(Number.isInteger(x.w) && x.w >= 1).toBe(true);
       }
     }
+  });
+  it('class 1 is reachable by construction, class 2 is farther than the noise figure from every candidate', () => {
+    const cands = shippedCandidateLabs();
+    const reach = (p: number) => {
+      const l = packedToLab(p);
+      return Math.min(...cands.map((c) => deltaE00(l, c)));
+    };
+    for (const c of generateSet('A')
+      .filter((x) => x.cls === 1 || x.cls === 2)
+      )
+      for (const x of c.colors)
+        c.cls === 1
+          ? expect(reach(x.packed)).toBeLessThanOrEqual(
+              REPEAT_NOISE_DE00 + 1e-9,
+            )
+          : expect(reach(x.packed)).toBeGreaterThan(REPEAT_NOISE_DE00);
   });
   it('ramps are ordered 48 steps, textures have thousands of colours', () => {
     const s = generateSet('A');
