@@ -352,6 +352,9 @@
   "tasks": [
     {
       "id": "v2-f-0042",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V2 front re-click (APC_0042)",
       "plate": "VF",
       "photo": "APC_0042",
@@ -374,6 +377,9 @@
     },
     {
       "id": "review-V1_F_APC_0037",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 F review (APC_0037)",
       "plate": "V",
       "photo": "APC_0037",
@@ -389,6 +395,9 @@
     },
     {
       "id": "review-V1_F_APC_0036",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 F review (APC_0036)",
       "plate": "V",
       "photo": "APC_0036",
@@ -404,6 +413,9 @@
     },
     {
       "id": "review-V1_F_APC_0045",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 F review (APC_0045)",
       "plate": "V",
       "photo": "APC_0045",
@@ -419,6 +431,9 @@
     },
     {
       "id": "review-V1_F_APC_0046",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 F review (APC_0046)",
       "plate": "V",
       "photo": "APC_0046",
@@ -434,6 +449,9 @@
     },
     {
       "id": "review-V1_T_APC_0043",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 T review (APC_0043)",
       "plate": "V",
       "photo": "APC_0043",
@@ -449,6 +467,9 @@
     },
     {
       "id": "review-V1_T_APC_0044",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 T review (APC_0044)",
       "plate": "V",
       "photo": "APC_0044",
@@ -464,6 +485,9 @@
     },
     {
       "id": "review-V1_T_APC_0035",
+      "rank": 4,
+      "label": "optional, not needed for the release",
+      "group": "Earlier review tasks (optional, not needed for the release)",
       "title": "V1 T review (APC_0035)",
       "plate": "V",
       "photo": "APC_0035",
@@ -479,6 +503,8 @@
     },
     {
       "id": "setn-B_F-0021",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, B front, about 20 degrees (APC_0021)",
       "plate": "A",
       "photo": "APC_0021",
@@ -523,6 +549,8 @@
     },
     {
       "id": "setn-B_F-0024",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, B front, about 50 degrees (APC_0024)",
       "plate": "A",
       "photo": "APC_0024",
@@ -567,6 +595,8 @@
     },
     {
       "id": "setn-A_F-0025",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, A front, about 40 degrees (APC_0025)",
       "plate": "A",
       "photo": "APC_0025",
@@ -611,6 +641,8 @@
     },
     {
       "id": "setn-A_F-0026",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, A front, about 35 degrees (APC_0026)",
       "plate": "A",
       "photo": "APC_0026",
@@ -655,6 +687,8 @@
     },
     {
       "id": "setn-B_F-0030",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, B front, about 25 degrees (APC_0030)",
       "plate": "A",
       "photo": "APC_0030",
@@ -699,6 +733,8 @@
     },
     {
       "id": "setn-B_F-0031",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, B front, about 25 degrees (APC_0031)",
       "plate": "A",
       "photo": "APC_0031",
@@ -743,6 +779,8 @@
     },
     {
       "id": "setn-A_F-0032",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, A front, a low to medium angle (APC_0032)",
       "plate": "A",
       "photo": "APC_0032",
@@ -787,6 +825,8 @@
     },
     {
       "id": "setn-A_F-0033",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, A front, a low to medium angle (APC_0033)",
       "plate": "A",
       "photo": "APC_0033",
@@ -831,6 +871,8 @@
     },
     {
       "id": "setn-A_F-0034",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, A front, a low to medium angle (APC_0034)",
       "plate": "A",
       "photo": "APC_0034",
@@ -875,6 +917,8 @@
     },
     {
       "id": "setn-B_T-0023",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, B top-down, x runs up (APC_0023)",
       "plate": "A",
       "photo": "APC_0023",
@@ -919,6 +963,8 @@
     },
     {
       "id": "setn-C_T-0020",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, C wedge, K half down (APC_0020)",
       "plate": "A",
       "photo": "APC_0020",
@@ -958,6 +1004,8 @@
     },
     {
       "id": "setn-C_T-0028",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, C wedge, K half down, cyan end left (APC_0028)",
       "plate": "A",
       "photo": "APC_0028",
@@ -997,6 +1045,8 @@
     },
     {
       "id": "setn-C_T-0027",
+      "rank": 3,
+      "label": "optional",
       "title": "Set N, C wedge, K half up, white end left (APC_0027)",
       "plate": "A",
       "photo": "APC_0027",
@@ -1036,6 +1086,8 @@
     },
     {
       "id": "setn-C_T-0029",
+      "rank": 2,
+      "label": "priority",
       "title": "Set N, C wedge, K half up, white end left, vignette (APC_0029)",
       "plate": "A",
       "photo": "APC_0029",
@@ -1075,6 +1127,8 @@
     },
     {
       "id": "t1-APC_0048-dng",
+      "rank": 0,
+      "label": "primary: the clean check of the frozen v1",
       "title": "T1, from above, portrait (APC_0048, from the DNG; the primary photo)",
       "plate": "T1",
       "photo": "APC_0048",
@@ -1147,6 +1201,8 @@
     },
     {
       "id": "t1-APC_0047-dng",
+      "rank": 1,
+      "label": "robustness check only, not scored",
       "title": "T1, obliquely from the side, portrait (APC_0047, from the DNG; robustness check only)",
       "plate": "T1",
       "photo": "APC_0047",
@@ -1219,6 +1275,8 @@
     },
     {
       "id": "t1-APC_0049-dng",
+      "rank": 1,
+      "label": "robustness check only, not scored",
       "title": "T1, low oblique from the front (APC_0049, from the DNG; robustness check only)",
       "plate": "T1",
       "photo": "APC_0049",
@@ -1291,6 +1349,8 @@
     },
     {
       "id": "t1-APC_0050-dng",
+      "rank": 1,
+      "label": "robustness check only, not scored",
       "title": "T1, from above, slightly tilted (APC_0050, from the DNG; robustness check only)",
       "plate": "T1",
       "photo": "APC_0050",
@@ -1363,6 +1423,8 @@
     },
     {
       "id": "t1-APC_0051-dng",
+      "rank": 1,
+      "label": "robustness check only, not scored",
       "title": "T1, from above, near overhead (APC_0051, from the DNG; robustness check only)",
       "plate": "T1",
       "photo": "APC_0051",
@@ -1435,6 +1497,8 @@
     },
     {
       "id": "t1-APC_0052-dng",
+      "rank": 1,
+      "label": "robustness check only, not scored",
       "title": "T1, oblique from the front (APC_0052, from the DNG; robustness check only)",
       "plate": "T1",
       "photo": "APC_0052",

@@ -61,3 +61,12 @@ cyan cap 12.6 mm). The registered windows are drawn as geometry only (no value).
 tops are in a shadow; the answer is exported as `shadowed: [unit labels]` and the export waits for it. `sims/t1_score.sim.ts`
 takes the exported clicks and the photo (`CLICKS=... IMAGE=...`, DNG when there is one, else the P3 JPEG) and applies the
 shadow rule of the amendment. Nothing has been read from the photos yet.
+
+## List order and priority (Dec 12)
+
+The list is sorted by `rank` (stable; absent = 0) and each task can carry a `label` shown after its title. Ranks: 0 T1
+APC_0048 (primary), 1 the five other T1 photos, 2 set N priority, 3 set N optional, 4 the earlier V1 review and V2 re-click
+tasks (heading "Earlier review tasks", label "optional, not needed for the release"). Set N priority = 7 of the 14 tasks:
+two frames each of A front (APC_0032, 0033), B front (0024, 0030) and C wedge (0028, 0029), and the only B top-down
+(0023). Chosen by geometry and sharpness only (variance of the Laplacian of the luminance of the dev JPEG, per frame; the
+two sharpest of each view type, B top-down has one frame), before any colour or window was read. The rest are labelled "optional".

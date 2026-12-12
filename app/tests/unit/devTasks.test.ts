@@ -89,6 +89,35 @@ describe('dev tasks manifest', () => {
       if (t.mode === 'review') expect(t.clicks).toBeTruthy();
     }
   });
+  it('list order: T1 primary, other T1, 7 set N priority tasks (labelled), the rest optional, earlier tasks last', () => {
+    const rank = (t: { rank?: number }) => t.rank ?? 0;
+    const sorted = [...manifest.tasks].sort((a, b) => rank(a) - rank(b));
+    expect(sorted[0].id).toBe('t1-APC_0048-dng');
+    expect(sorted.slice(1, 6).every((t) => t.id.startsWith('t1-'))).toBe(true);
+    const pr = sorted.filter(
+      (t) => t.id.startsWith('setn-') && t.label === 'priority',
+    );
+    expect(pr.map((t) => t.id).sort()).toEqual([
+      'setn-A_F-0032',
+      'setn-A_F-0033',
+      'setn-B_F-0024',
+      'setn-B_F-0030',
+      'setn-B_T-0023',
+      'setn-C_T-0028',
+      'setn-C_T-0029',
+    ]);
+    expect(sorted.slice(6, 13).map((t) => t.label)).toEqual(
+      Array(7).fill('priority'),
+    );
+    expect(sorted.slice(13, 20).every((t) => t.label === 'optional')).toBe(
+      true,
+    );
+    expect(
+      sorted
+        .slice(20)
+        .every((t) => t.label?.startsWith('optional, not needed')),
+    ).toBe(true);
+  });
   it("the set N tasks are plate A' tasks, one per photo, under one heading", () => {
     const n = manifest.tasks.filter((t) => t.id.startsWith('setn-'));
     expect(n.length).toBe(14);

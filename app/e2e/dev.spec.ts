@@ -66,8 +66,8 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
   const buttons = page
     .getByTestId('dev-tasks')
     .getByRole('button', { name: 'Open' });
+  await expect(buttons).toHaveCount(28);
   const n = await buttons.count();
-  expect(n).toBe(28);
   for (let i = 0; i < n; i++) {
     await page.goto('/?dev');
     await page
@@ -135,4 +135,19 @@ test('?dev lists the T1 tasks and opens the overhead photo on the T1 plate with 
 test('the normal page does not show the dev list', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('dev-tasks')).toHaveCount(0);
+});
+
+test('?dev: the list is ordered T1 primary first and set N priority tasks are labelled', async ({ page }) => {
+  await page.goto('/?dev');
+  const items = page.getByTestId('dev-tasks').getByRole('listitem');
+  await expect(items).toHaveCount(28);
+  await expect(items.first()).toContainText('APC_0048');
+  await expect(items.first()).toContainText('primary');
+  await expect(items.nth(6)).toContainText('[priority]');
+  await expect(
+    page.getByTestId('task-label').filter({ hasText: /^\[priority\]$/ }),
+  ).toHaveCount(7);
+  await expect(items.last()).toContainText(
+    'optional, not needed for the release',
+  );
 });
