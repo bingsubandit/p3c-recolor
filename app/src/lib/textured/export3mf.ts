@@ -33,6 +33,11 @@ const hex8 = (n: number) => n.toString(16).padStart(8, '0');
  * coordinates. Writing each triangle with its own three vertices (a "triangle soup") leaves every edge open,
  * and Bambu Studio then reports the object as broken and repairs it.
  */
+/** Append items without spreading them into call arguments (a spread of over about 100k items overflows the stack). */
+function pushAll<T>(dst: T[], src: readonly T[]): void {
+  for (let i = 0; i < src.length; i++) dst.push(src[i]);
+}
+
 export function weldedMeshXml(
   verts: ArrayLike<number>,
   tris: ArrayLike<number>,
@@ -86,11 +91,12 @@ function buildPartsPackage(
     `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>`,
   ];
   parts.forEach((p, k) => {
+    // no spread: a mesh part has millions of lines, far over the argument limit
     obj.push(
       `  <object id="${k + 1}" p:UUID="${hex8(k + 1)}-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>`,
-      ...weldedMeshXml(raw.verts, raw.tris, p.first, p.count),
-      '   </mesh>\n  </object>',
     );
+    pushAll(obj, weldedMeshXml(raw.verts, raw.tris, p.first, p.count));
+    obj.push('   </mesh>\n  </object>');
   });
   obj.push(' </resources>\n <build/>\n</model>');
   zip.file('3D/Objects/object_1.model', obj.join('\n'));
@@ -203,10 +209,12 @@ export function buildTexturedPackage(
     return r;
   };
 
-  const obj: string[] = [];
-  obj.push(
+  const obj: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n  <object id="1" p:UUID="00000001-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>`,
-    ...weldedMeshXml(raw.verts, raw.tris, 0, nt, (t) => {
+  ];
+  pushAll(
+    obj,
+    weldedMeshXml(raw.verts, raw.tris, 0, nt, (t) => {
       const p = fix(raw.paint[t]);
       return p ? ` paint_color="${p}"` : '';
     }),

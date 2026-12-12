@@ -246,7 +246,7 @@ export function buildProjectSettings(
       const b = v.length / n;
       const o: unknown[] = [];
       for (let i = 0; i < N; i++)
-        o.push(...v.slice(tIdx(i) * b, (tIdx(i) + 1) * b));
+        for (let j = tIdx(i) * b; j < (tIdx(i) + 1) * b; j++) o.push(v[j]);
       out[k] = o;
     } else out[k] = v;
   }
