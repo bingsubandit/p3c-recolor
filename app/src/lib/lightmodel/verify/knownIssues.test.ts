@@ -3,6 +3,7 @@ import { COSC } from '../mc';
 import { runKernel } from '../v2/kernel';
 import { defaultQuad, interp, solveSlab } from './ad';
 import { slabCase, v1Run, v2Input, v2Run } from './harness';
+import { oracleStaircase } from './oracle';
 import { absorberOverMirror, coneAverage } from './refs';
 import { ALPHA_CASE, compare, compareToValue, seedList } from './stats';
 
@@ -83,15 +84,15 @@ describe('v2 thin slab with a back-reflector fold', () => {
   });
 });
 
-describe('v1 and v2 disagree on a thin sloped wall with a mirror behind', () => {
-  // Open, not attributed to either kernel (which is right is undefined for overlapping per-layer back
-  // planes). Face at 60 deg, layer 0.185 mm (riser run w 0.107), D 0.16 mm, mu_t 9.2, albedo 0.84, Ri 0.6,
-  // mirror r 1: v1 0.2690 +- 0.0013, v2 0.3047 +- 0.0005 (10 seeds, 60000/20000 photons). v2 does not move
-  // with the majorant (mumax 60, 300, 1500 agree to 0.001 on a related case), so it is not a flight-end
-  // artefact. The gap shrinks with depth and is within noise by D about 0.2 to 0.3 mm (theta 60: D/w 2 gives
-  // v1 0.3552 vs v2 0.3565) and is absent for walls (theta 90) and, within 3%, for an escape backing. The
-  // random and grid slow sets exclude this regime (harness.ts, thinSlopedMinDepth); printed walls
-  // (D >= 0.4 mm) are outside it.
+describe('thin sloped wall with a mirror behind: the engine against the oracle, v1 against its fold', () => {
+  // Was open ("v1 and v2 disagree", Dec 12), attributed to neither kernel. Cause (Dec 13): both kernels reflected the mirror
+  // about x = j w + D in the layer where a flight ends, which is not a mirror at all for a flight that crosses the
+  // underside of the next layer (it was moved up to 2 w sideways). That is not reciprocal, so the forward walk (v1) and the
+  // reciprocal walk (v2) estimated different quantities. The engine now traces the sawtooth mirror geometrically
+  // (wasm/kernel.rs back_face); the independent oracle (oracle.ts) gives forward = adjoint for it. v1 keeps the fold
+  // (shipped, not changed until set N and Maia decide), so v1 and the engine still differ where photons reach the back.
+  // Face at 60 deg, layer 0.185 mm (riser run w 0.107), D 0.16 mm, mu_t 9.2, albedo 0.84, Ri 0.6, mirror r 1:
+  // v1 0.2698 +- 0.0011, engine 0.2998 +- 0.0004, oracle sawtooth forward 0.3000 +- 0.0011, adjoint 0.3003 +- 0.0001.
   const c = slabCase({
     mode: 'face',
     theta: 60,
@@ -102,10 +103,42 @@ describe('v1 and v2 disagree on a thin sloped wall with a mirror behind', () => 
     ri: 0.6,
     backing: { kind: 'mirror', r: 1 },
   });
-  it.fails('v1 forward and v2 reciprocal agree (v1 reads 12% low)', () => {
-    const a = SEEDS.map((s) => v1Run(c, 60000, s));
+  const oracle = (dir: 'forward' | 'adjoint', n: number) =>
+    SEEDS.map(
+      (seed) =>
+        oracleStaircase({
+          theta: 60,
+          layer: 0.185,
+          depth: 0.16,
+          ri: 0.6,
+          rback: 1,
+          backing: 'sawtooth',
+          direction: dir,
+          mut: [9.2],
+          alb: [0.84],
+          zend: [0.185],
+          photons: n,
+          seed,
+        }).value,
+    );
+  it('the engine reads the oracle (geometric mirror), forward and adjoint', () => {
     const b = SEEDS.map((s) => v2Run(c, 20000, 1000 + s));
-    const r = compare(a, b);
-    expect(r.p, `v1 ${r.a.mean} v2 ${r.b.mean}`).toBeGreaterThan(ALPHA_CASE);
+    const fwd = compare(oracle('forward', 100000), b);
+    const adj = compare(oracle('adjoint', 100000), b);
+    expect(fwd.p, `oracle fwd ${fwd.a.mean} v2 ${fwd.b.mean}`).toBeGreaterThan(
+      ALPHA_CASE,
+    );
+    expect(adj.p, `oracle adj ${adj.a.mean} v2 ${adj.b.mean}`).toBeGreaterThan(
+      ALPHA_CASE,
+    );
   });
+  it.fails(
+    'v1 forward (per-layer fold) and the engine agree (v1 reads 10% low)',
+    () => {
+      const a = SEEDS.map((s) => v1Run(c, 60000, s));
+      const b = SEEDS.map((s) => v2Run(c, 20000, 1000 + s));
+      const r = compare(a, b);
+      expect(r.p, `v1 ${r.a.mean} v2 ${r.b.mean}`).toBeGreaterThan(ALPHA_CASE);
+    },
+  );
 });

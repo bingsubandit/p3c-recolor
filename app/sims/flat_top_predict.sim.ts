@@ -10,6 +10,12 @@
 //       mirror interior) for the flat tops; roofs as B;
 //   b   the frozen v2 fit project/research/v2-takeover-fit/parameters.json (cavity interior, no dark patch);
 //   d   routing: roofs from A, flat tops from B.
+// Amendment 4 (AMEND4=1, same PMODE values, the registered file is not touched): the arms with the geometric sawtooth mirror
+//   Bg  = B-geo, the same call as B (the engine now traces the mirror backing of a sloped face geometrically); roofs by
+//         the engine's Monte Carlo, flat tops by adding-doubling (identical to B);
+//   Cg  = Cp-geo, the same call as Cp (flat tops by the engine's Monte Carlo at 10 degrees over the mirror interior,
+//         where the old per-layer fold acted); roofs as Bg.
+//   Writes predictions_amendment4.json with the two new arms and their distance to the registered B and Cp.
 // Cells: the 16 T tops, 16 F roofs and 16 T roofs of plate A' (observation builder of the app, nominal camera psiF = psiT
 // = 0). Per cell and arm: Rx (the cell), RK and RW (the model's reference pins of the same geometry); the scorer forms
 // v = RK + q (RW - RK) from the photo and scores dE00(Rx, v) (project/test-prints/plate-v3-A/predictions.md).
@@ -23,7 +29,7 @@ import { execSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { linToHex, type RGB } from '../src/lib/color';
+import { deltaE00, linToHex, linToLab, type RGB } from '../src/lib/color';
 import { predictedLin } from '../src/lib/optimizer';
 import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model';
 import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
@@ -53,7 +59,8 @@ const PHOTONS = Number(process.env.PHOTONS ?? 200000);
 const PARAMS = '../project/research/v2-takeover-fit/parameters.json';
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 
-type Arm = 'b' | 'B' | 'Cp';
+type Arm = 'b' | 'B' | 'Cp' | 'Bg' | 'Cg';
+const AMEND4 = process.env.AMEND4 === '1';
 const SLOT = ['C', 'M', 'Y', 'K', 'W'];
 const label = (r: RecipeRef) =>
   r.comps
@@ -85,6 +92,8 @@ const MODELS: Record<Arm, ModelV2> = {
   b: frozenFit(),
   B: flatTopModel(),
   Cp: flatTopModel(),
+  Bg: flatTopModel(),
+  Cg: flatTopModel(),
 };
 
 interface Item {
@@ -149,9 +158,16 @@ function plan() {
       ([recipe, geometry], i): Item => ({
         arm,
         recipe,
-        geometry: arm === 'Cp' ? bakeGeometry(MODELS.Cp, recipe, 10) : geometry,
+        geometry:
+          arm === 'Cp' || arm === 'Cg'
+            ? bakeGeometry(MODELS[arm], recipe, 10)
+            : geometry,
         // the cell window (x 2 to 8.5 of a 10.5 mm unit) lies half over the K half and half over the W half of the core
-        ...(CORE === 'printed' && i === 0 && o.feature === 'top' && arm !== 'Cp'
+        ...(CORE === 'printed' &&
+        i === 0 &&
+        o.feature === 'top' &&
+        arm !== 'Cp' &&
+        arm !== 'Cg'
           ? { coreKW: true }
           : {}),
       }),
@@ -165,14 +181,18 @@ function uniqueMc(): Item[] {
   const seen = new Set<string>();
   const out: Item[] = [];
   for (const o of obs)
-    for (const arm of (o.feature === 'top'
-      ? ['b', 'B', 'Cp']
-      : ['b', 'B']) as Arm[])
+    for (const arm of (AMEND4
+      ? o.feature === 'top'
+        ? ['Bg', 'Cg']
+        : ['Bg']
+      : o.feature === 'top'
+        ? ['b', 'B', 'Cp']
+        : ['b', 'B']) as Arm[])
       for (const it of itemsOf(o, arm)) {
         const k = keyOf(it);
         if (seen.has(k)) continue;
         seen.add(k);
-        if (arm === 'Cp' || !isAd(it)) out.push(it);
+        if (arm === 'Cp' || arm === 'Cg' || !isAd(it)) out.push(it);
       }
   return out;
 }
@@ -196,6 +216,97 @@ it('shard', () => {
     JSON.stringify({ photons: PHOTONS, seeds: PHOTON_SEEDS, res }),
   );
 }, 21_600_000);
+
+/** Amendment 4: the two arms with the geometric mirror, and their distance to the registered B and Cp (a check, no data). */
+function writeAmendment4(
+  obs: ReturnType<typeof plan>['obs'],
+  itemsOf: ReturnType<typeof plan>['itemsOf'],
+  value: (it: Item) => RGB,
+) {
+  const reg = JSON.parse(
+    readFileSync(join(OUT, 'predictions.json'), 'utf8'),
+  ) as {
+    cells: {
+      id: string;
+      arms: Record<string, { Rx: RGB; RK: RGB; RW: RGB }>;
+    }[];
+  };
+  const tri = (vals: RGB[]) => ({
+    Rx: vals[0].map(r5),
+    RK: vals[1].map(r5),
+    RW: vals[2].map(r5),
+  });
+  const lab = (v: RGB) => linToLab(v.map((x) => Math.max(1e-4, x)) as RGB);
+  const dist: Record<string, number[]> = {
+    'B-geo vs B': [],
+    'Cp-geo vs Cp': [],
+  };
+  const maxAbs: Record<string, number> = { 'B-geo vs B': 0, 'Cp-geo vs Cp': 0 };
+  const cells = obs.map((o) => {
+    const flat = o.feature === 'top';
+    const bg = tri(itemsOf(o, 'Bg').map(value));
+    const cg = flat ? tri(itemsOf(o, 'Cg').map(value)) : bg;
+    const old = reg.cells.find((c) => c.id === o.id)!.arms;
+    for (const [name, mine, theirs] of [
+      ['B-geo vs B', bg, old.B],
+      ['Cp-geo vs Cp', cg, old.Cp],
+    ] as [string, typeof bg, typeof bg][]) {
+      dist[name].push(deltaE00(lab(mine.Rx as RGB), lab(theirs.Rx as RGB)));
+      for (const k of ['Rx', 'RK', 'RW'] as const)
+        for (let c = 0; c < 3; c++)
+          maxAbs[name] = Math.max(
+            maxAbs[name],
+            Math.abs(mine[k][c] - theirs[k][c]),
+          );
+    }
+    return {
+      id: o.id,
+      feature: o.feature,
+      arms: { 'B-geo': bg, 'Cp-geo': cg },
+      hex: {
+        'B-geo': linToHex(bg.Rx as RGB),
+        'Cp-geo': linToHex(cg.Rx as RGB),
+      },
+    };
+  });
+  const q = (v: number[], f: number) =>
+    [...v].sort((a, b) => a - b)[Math.floor(f * (v.length - 1))];
+  const out = {
+    registered: new Date().toISOString().slice(0, 10),
+    note: 'Amendment 4 arms, computed from code only (no print data). The registered predictions.json is not changed.',
+    appCommit: execSync('git rev-parse HEAD').toString().trim(),
+    arms: {
+      'B-geo':
+        'the call of B ({...v1ToV2(m), blackModel physical, black NO_BLACK, deposit 0}) in the engine with the geometric sawtooth mirror; roofs by engine Monte Carlo, flat tops by adding-doubling',
+      'Cp-geo':
+        'the call of Cp in the engine with the geometric sawtooth mirror: flat tops by the engine Monte Carlo at 10 degrees (v1 wall geometry, mirror interior), roofs as B-geo',
+    },
+    photons: PHOTONS,
+    seeds: PHOTON_SEEDS,
+    distanceToRegistered: Object.fromEntries(
+      Object.keys(dist).map((k) => [
+        k,
+        {
+          dE00Median: q(dist[k], 0.5),
+          dE00Max: q(dist[k], 1),
+          maxAbsDifferenceAnyValue: maxAbs[k],
+          byClass: Object.fromEntries(
+            ['top', 'roofF', 'roofT'].map((f) => {
+              const v = dist[k].filter((_, i) => obs[i].feature === f);
+              return [f, { n: v.length, median: q(v, 0.5), max: q(v, 1) }];
+            }),
+          ),
+        },
+      ]),
+    ),
+    cells,
+  };
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(
+    join(OUT, 'predictions_amendment4.json'),
+    JSON.stringify(out, null, 1),
+  );
+}
 
 it('all or merge', () => {
   if (MODE === 'shard') return;
@@ -229,7 +340,7 @@ it('all or merge', () => {
       );
       return [0, 1, 2].map((c) => 0.5 * (kv[c] + wv[c])) as RGB;
     }
-    if (it.arm !== 'Cp' && isAd(it))
+    if (it.arm !== 'Cp' && it.arm !== 'Cg' && isAd(it))
       return adPredict(MODELS[it.arm], it.recipe, it.geometry).value;
     if (!store.has(k)) {
       if (MODE === 'merge') throw new Error('missing MC item ' + k);
@@ -238,6 +349,10 @@ it('all or merge', () => {
     return store.get(k)!;
   };
   const { obs, itemsOf } = plan();
+  if (AMEND4) {
+    writeAmendment4(obs, itemsOf, value);
+    return;
+  }
   const cells = obs.map((o) => {
     const flat = o.feature === 'top';
     const tri = (vals: RGB[]) => ({

@@ -72,6 +72,9 @@ const cases = (extra: Partial<KernelInput>) => {
 };
 
 describe('zero interfaces are the legacy kernel, bit for bit', () => {
+  // Frozen from the kernel before interfaces existed. Two entries (face 45 with a mirror behind, without and with the
+  // gradients) were re-frozen on Dec 13 when the mirror behind a sloped face became the geometric sawtooth mirror (before,
+  // a per-layer fold); every other entry (walls, tops, Lambert and escape backings) is bit-identical to the original.
   it('matches outputs frozen from the kernel before interfaces existed', () => {
     expect(cases({})).toEqual(golden);
   });
