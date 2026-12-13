@@ -3,7 +3,8 @@ import {
   type Case,
   type CaseBacking,
   randomCase,
-  thinSlopedMinDepth,
+  mirrorSloped,
+  oracleRun,
   slabCase,
   supportedByV1,
   v1Run,
@@ -40,7 +41,10 @@ const wall = (
 ) => slabCase({ mode: 'face', theta: 90, ...o });
 
 function agree(c: Case, n = N, seeds = SEEDS) {
-  const a = seeds.map((s) => v1Run(c, V1_BOOST * n, s));
+  // a sloped face with a mirror behind: v1 folds, the engine traces the mirror, so the oracle is the reference
+  const a = mirrorSloped(c)
+    ? seeds.map((s) => oracleRun(c, n, s))
+    : seeds.map((s) => v1Run(c, V1_BOOST * n, s));
   const b = seeds.map((s) => v2Run(c, n, 1000 + s));
   return compare(a, b);
 }
@@ -64,7 +68,10 @@ function checkAll(cases: Case[], n = N, seeds = SEEDS) {
     if (process.env.VERIFY_VERBOSE) console.log(c.name, fmt(r));
     if (r.p < ALPHA_CASE) fails.push(`${c.name}: ${fmt(r)}`);
   }
-  expect(fails, 'cases where v1 and v2 disagree').toEqual([]);
+  expect(
+    fails,
+    'cases where the reference (v1, or the oracle for a sloped mirror) and v2 disagree',
+  ).toEqual([]);
   expect(
     fisherCombine(ps),
     `combined evidence of a small systematic offset; lowest p:\n${all
@@ -170,11 +177,6 @@ describe.skipIf(!SLOW)('v1 vs v2 on a full grid (VERIFY_SLOW)', () => {
             [1, 40],
             [3, 80],
           ]) {
-            // Thin sloped walls are the excluded regime (see thinSlopedMinDepth in harness.ts).
-            if (
-              depth < thinSlopedMinDepth(theta, 0.2, backing.kind === 'mirror')
-            )
-              continue;
             for (const alb of [0.3, 0.9, 0.995])
               cases.push(
                 slabCase({

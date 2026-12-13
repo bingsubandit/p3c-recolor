@@ -4,6 +4,7 @@
  */
 import { Rng, reflectSlope } from '../mc';
 import { runKernel } from '../v2/kernel';
+import { oracleStaircase } from './oracle';
 import type { Backing, KernelInput, ObsGeometry } from '../v2/types';
 
 export type CaseBacking =
@@ -138,22 +139,37 @@ export const riserRun = (theta: number, layer: number) =>
   theta >= 90 ? 0 : layer / Math.tan((theta * Math.PI) / 180);
 
 /**
- * Smallest wall depth outside the "thin sloped wall" regime, where v1 and v2 disagree and which is right is
- * undefined (a staircase of thin slivers whose per-layer back planes overlap or leave gaps). Below the riser
- * run w the solid is disconnected slivers (any backing). With a mirror behind, the disagreement extends to
- * depths of the order of one layer height P plus w (measured, theta 60 and 75: v2 0.3047 vs v1 0.2690 at
- * D 0.16 mm; gap within noise from D about 0.2 to 0.3 mm; see knownIssues.test.ts). Walls (theta 90) are
- * unaffected.
+ * There is no excluded "thin sloped wall" regime any more (`thinSlopedMinDepth`, removed Dec 13). It existed because
+ * v1 and the engine disagreed on a thin sloped wall with a mirror behind, and the disagreement was the mirror: v1 folds
+ * the flight at the back plane of the layer where it ends, which is not reciprocal when the flight crosses the
+ * underside of the next layer. Without a mirror the two kernels agree at every depth, also below the riser run w where
+ * the layers are disconnected slivers (checked at theta 30, 60, 75, escape and filament-core backings, D / w = 0.6,
+ * 1.02, 1.1, mu_t 10 and 40: every p above 0.01). A mirror behind a sloped face is compared with the independent oracle
+ * (oracle.ts, geometric sawtooth mirror) instead of v1: `mirrorSloped`, `oracleRun`.
  */
-export const thinSlopedMinDepth = (
-  theta: number,
-  layer: number,
-  mirror: boolean,
-) => {
-  const w = riserRun(theta, layer);
-  if (w === 0) return 0;
-  return mirror ? 2 * (w + layer) : 1.1 * w;
-};
+/** A sloped face with a mirror behind: the engine's geometric mirror is checked against the oracle, not against v1's fold. */
+export const mirrorSloped = (c: Case) =>
+  c.mode === 'face' && c.theta < 90 && c.backing.kind === 'mirror';
+
+/** Oracle (geometric sawtooth mirror, adjoint walk) of a sloped mirror case. */
+export function oracleRun(c: Case, photons: number, seed: number): number {
+  if (!mirrorSloped(c) || c.backing.kind !== 'mirror')
+    throw new Error('the oracle covers a sloped face with a mirror behind');
+  return oracleStaircase({
+    theta: c.theta,
+    layer: c.layer,
+    depth: c.depth,
+    ri: c.ri,
+    rback: c.backing.r,
+    backing: 'sawtooth',
+    direction: 'adjoint',
+    mut: c.fil.map((k) => c.mut[k]),
+    alb: c.fil.map((k) => c.alb[k]),
+    zend: c.zend,
+    photons,
+    seed,
+  }).value;
+}
 
 /** Random geometries from a fixed seed list. */
 export function randomCase(seed: number): Case {
@@ -165,7 +181,7 @@ export function randomCase(seed: number): Case {
   const nsub = 1 + Math.floor(r.random() * 3);
   const zend = Array.from({ length: nsub }, (_, i) => (layer * (i + 1)) / nsub);
   const mut = Array.from({ length: nm }, () =>
-    Math.exp(u(Math.log(8), Math.log(120))),
+    Math.exp(u(Math.log(1), Math.log(120))),
   );
   const alb = Array.from(
     { length: nm },
@@ -182,10 +198,7 @@ export function randomCase(seed: number): Case {
           ? { kind: 'escape' }
           : { kind: 'core', material: Math.floor(r.random() * nm) };
   const theta = pick([90, 90, 75, 60, 45, 35, 25]);
-  // Excluded: thin sloped walls (see `thinSlopedMinDepth`). The draw is clipped to the first depth outside them.
-  const bkind = backing.kind;
-  const minDepth = thinSlopedMinDepth(theta, layer, bkind === 'mirror');
-  const depth = Math.max(Math.exp(u(Math.log(0.1), Math.log(3))), minDepth);
+  const depth = Math.exp(u(Math.log(0.1), Math.log(3)));
   return {
     name: `random seed ${seed}: theta ${'x'}`,
     mode: 'face',
