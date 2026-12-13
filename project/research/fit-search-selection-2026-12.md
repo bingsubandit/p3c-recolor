@@ -45,3 +45,32 @@ about 3x the coordinate search's kernel steps, so a cheaper variant is declared 
 Q4 run: `lmfast` = `lm` with 2 rounds (photon targets 2 and 1 x the leverage target) and at most 4 iterations per
 round. `cmaes` ran far above the time limit in the smoke run; it stays a candidate and its time is reported as measured.
 Q4 is run per realisation (3 jobs per candidate, 5 fit seeds each) and pooled afterwards.
+
+## Results (Dec 13; Actions runs 49081732427 Q4, 49086080042 locked sets)
+
+Q4, prior start + 1.3 dE00 photo noise, 5 fit seeds x 3 realisations (n = 15 fits), fit-to-truth dE00 median / p90,
+fit-to-fit median, time per fit on the Actions runner (coord 63 s there against 54 s on the dev box, factor 0.86):
+
+| search | fit-to-truth | fit-to-fit | runner s (dev-box s) | x1.25 control, truth |
+| --- | --- | --- | --- | --- |
+| coord | 4.47 / 9.55 | 3.31 | 63 (54) | 0.97 |
+| lm (3x6) | 1.52 / 3.10 | 1.44 | 121 (104) | 0.82 |
+| lmfast (2x4) | 1.88 / 3.34 | 1.24 | 81 (69) | 0.74 |
+| multistart | 2.50 / 5.12 | 1.94 | 123 (106); x125 209 | 1.20 |
+| cmaes | not finished: more than 50 min for 5 fits (over 10 min per fit); stopped | | | |
+
+Rule: lowest median within 90 s gives `lmfast` (lm is at 104 s, multistart at 106 s, cmaes far over).
+
+Locked sets, user-fit path, engine prediction, old = coord, new = lmfast (each scored once):
+
+| set | coord median / p90 | lmfast median / p90 |
+| --- | --- | --- |
+| check print (11 mixes) | 9.69 / 13.44 | 5.69 / 9.18 |
+| check print, paper normalisation | 10.25 / 12.86 | 5.51 / 10.39 |
+| model test print (28, in-sample) | 5.10 / 9.64 | 3.60 / 7.60 |
+| quick-black (6, partly in-sample) | 12.48 / 18.74 | 11.92 / 17.11 |
+| Prusa holdout, 4-fold CV (97) | 4.12 / 8.81 | 5.40 / 10.15 |
+
+The Prusa holdout got worse (mean 5.14 to 5.98), which is a stop condition of the step: the default stays `coord`.
+Open question for the lead: the 15-filament Prusa fit has 121 x 3/4 observations over 45 parameters and a legacy start;
+LM fits the training data more tightly there (fits also took 100-180 s). Not investigated further, no tuning on this set.
