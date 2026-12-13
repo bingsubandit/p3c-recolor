@@ -1,15 +1,17 @@
+@import "./styles/tokens.css";
+@import "./styles/ui.css";
+
 :root {
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
-  color: #2a2a28;
-  background: #faf9f6;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
 }
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
+  font: 400 var(--fs-md) / var(--lh-ui) var(--font);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
 }

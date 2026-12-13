@@ -4,6 +4,8 @@ Files imported on Dec 3 2026 from the old shared project-files folder, so the re
 
 ## Map
 
+- Research docs cite `app/sims/*`, `app/scripts/*` and fit-engine paths (`calibration/fitv2`, `lightmodel/v2/gpu`, ...) that were removed in the consolidation; they live at the git tag `archive/pre-consolidation-2026-12`.
+
 - `handoff-2026-12-04.md`: current state and open work (`handoff-2026-12-03.md` is the older one).
 - `community-research.md`, `spoolmix-deep-dive.md`: prior art.
 - `research/`: reports (`*.md`) and their script folders (`*-scripts/`, `joint-fit/`, `flat-surfaces/`).

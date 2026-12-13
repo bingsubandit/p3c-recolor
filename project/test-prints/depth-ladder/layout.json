@@ -1,6 +1,6 @@
 {
-  "widthMm": 119,
-  "footMm": [127, 40],
+  "widthMm": 123,
+  "footMm": [129, 40],
   "cardKStrip": 3,
   "items": [
     {
@@ -17,127 +17,159 @@
       "u1": 13,
       "depth": 3,
       "state": 1,
-      "name": "cell 1 Y depth 3"
+      "name": "cell 2 Y depth 3"
     },
     {
       "kind": "strip",
       "u0": 13,
-      "u1": 19,
+      "u1": 17,
       "depth": 10,
       "state": 4,
-      "name": "W strip 2"
+      "name": "W strip 3"
+    },
+    {
+      "kind": "strip",
+      "u0": 17,
+      "u1": 20,
+      "depth": 10,
+      "state": 3,
+      "name": "K strip 4"
     },
     {
       "kind": "cell",
-      "u0": 19,
-      "u1": 29,
+      "u0": 20,
+      "u1": 30,
       "depth": 3,
       "state": 2,
-      "name": "cell 2 W depth 3"
+      "name": "cell 5 W depth 3"
     },
     {
       "kind": "strip",
-      "u0": 29,
-      "u1": 32,
+      "u0": 30,
+      "u1": 33,
       "depth": 10,
       "state": 3,
-      "name": "K strip 3"
+      "name": "K strip 6"
     },
     {
       "kind": "cell",
-      "u0": 32,
-      "u1": 42,
-      "depth": 6,
-      "state": 1,
-      "name": "cell 3 Y depth 6"
-    },
-    {
-      "kind": "strip",
-      "u0": 42,
-      "u1": 48,
-      "depth": 10,
-      "state": 4,
-      "name": "W strip 4"
-    },
-    {
-      "kind": "cell",
-      "u0": 48,
-      "u1": 58,
+      "u0": 33,
+      "u1": 43,
       "depth": 6,
       "state": 2,
-      "name": "cell 4 W depth 6"
+      "name": "cell 7 W depth 6"
     },
     {
       "kind": "strip",
-      "u0": 58,
-      "u1": 61,
+      "u0": 43,
+      "u1": 46,
       "depth": 10,
       "state": 3,
-      "name": "K strip 5"
+      "name": "K strip 8"
+    },
+    {
+      "kind": "strip",
+      "u0": 46,
+      "u1": 50,
+      "depth": 10,
+      "state": 4,
+      "name": "W strip 9"
     },
     {
       "kind": "cell",
-      "u0": 61,
-      "u1": 71,
-      "depth": 10,
+      "u0": 50,
+      "u1": 60,
+      "depth": 6,
       "state": 1,
-      "name": "cell 5 Y depth 10"
+      "name": "cell 10 Y depth 6"
     },
     {
       "kind": "strip",
-      "u0": 71,
+      "u0": 60,
+      "u1": 63,
+      "depth": 10,
+      "state": 3,
+      "name": "K strip 11"
+    },
+    {
+      "kind": "cell",
+      "u0": 63,
+      "u1": 73,
+      "depth": 10,
+      "state": 1,
+      "name": "cell 12 Y depth 10"
+    },
+    {
+      "kind": "strip",
+      "u0": 73,
       "u1": 77,
       "depth": 10,
       "state": 4,
-      "name": "W strip 6"
-    },
-    {
-      "kind": "cell",
-      "u0": 77,
-      "u1": 87,
-      "depth": 10,
-      "state": 2,
-      "name": "cell 6 W depth 10"
+      "name": "W strip 13"
     },
     {
       "kind": "strip",
-      "u0": 87,
+      "u0": 77,
+      "u1": 80,
+      "depth": 10,
+      "state": 3,
+      "name": "K strip 14"
+    },
+    {
+      "kind": "cell",
+      "u0": 80,
       "u1": 90,
       "depth": 10,
-      "state": 3,
-      "name": "K strip 7"
-    },
-    {
-      "kind": "cell",
-      "u0": 90,
-      "u1": 100,
-      "depth": 20,
-      "state": 1,
-      "name": "cell 7 Y depth 20"
+      "state": 2,
+      "name": "cell 15 W depth 10"
     },
     {
       "kind": "strip",
-      "u0": 100,
-      "u1": 106,
+      "u0": 90,
+      "u1": 93,
       "depth": 10,
-      "state": 4,
-      "name": "W strip 8"
+      "state": 3,
+      "name": "K strip 16"
     },
     {
       "kind": "cell",
-      "u0": 106,
-      "u1": 116,
+      "u0": 93,
+      "u1": 103,
       "depth": 20,
       "state": 2,
-      "name": "cell 8 W depth 20"
+      "name": "cell 17 W depth 20"
     },
     {
       "kind": "strip",
-      "u0": 116,
-      "u1": 119,
+      "u0": 103,
+      "u1": 106,
       "depth": 10,
       "state": 3,
-      "name": "K strip 9"
+      "name": "K strip 18"
+    },
+    {
+      "kind": "strip",
+      "u0": 106,
+      "u1": 110,
+      "depth": 10,
+      "state": 4,
+      "name": "W strip 19"
+    },
+    {
+      "kind": "cell",
+      "u0": 110,
+      "u1": 120,
+      "depth": 20,
+      "state": 1,
+      "name": "cell 20 Y depth 20"
+    },
+    {
+      "kind": "strip",
+      "u0": 120,
+      "u1": 123,
+      "depth": 10,
+      "state": 3,
+      "name": "K strip 21"
     }
   ]
 }

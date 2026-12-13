@@ -77,7 +77,7 @@ test('layers: a see-through part without a clear filament says what to add and e
     page.getByText('Add a clear or tinted filament to print this see-through.'),
   ).toBeVisible();
   // the export checklist warns that the print stays opaque
-  await page.getByRole('button', { name: /^Export unpainted_cube/ }).click();
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
   await expect(page.getByTestId('cl-see-through-none')).toContainText('opaque');
 });
 
@@ -124,7 +124,7 @@ test('layers: a see-through part is exported with its own 100% infill in the cle
   await page.getByLabel('See-through', { exact: true }).selectOption('clear');
   await expect(page.getByText('see-through (estimate)')).toBeVisible();
   await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
-  await page.getByRole('button', { name: /^Export unpainted_cube/ }).click();
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Before you export' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
   const [download] = await Promise.all([
@@ -154,7 +154,7 @@ test('export checklist opens before export, lists slots and settings, and the do
   await expect(page.locator('.palette .row')).toHaveCount(3);
   let downloads = 0;
   page.on('download', () => downloads++);
-  await page.getByRole('button', { name: /^Export painted_cube/ }).click();
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Before you export' });
   await expect(dlg).toBeVisible();
   expect(downloads).toBe(0);
@@ -177,7 +177,7 @@ test('export checklist opens before export, lists slots and settings, and the do
   await expect(dlg).toBeHidden();
   expect(downloads).toBe(0);
 
-  await page.getByRole('button', { name: /^Export painted_cube/ }).click();
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg

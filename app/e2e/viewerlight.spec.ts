@@ -74,7 +74,7 @@ test('lighting is colour-true in every mode: a face toward the camera shows its 
   await expect(page.locator('canvas').first()).toBeVisible();
   await page.waitForTimeout(500);
 
-  await page.getByText(/^Painted \(/).click();
+  await page.getByRole('button', { name: /^Painted \(/ }).click();
   await page.waitForTimeout(500);
   const painted = await centre(page);
   test
@@ -84,12 +84,16 @@ test('lighting is colour-true in every mode: a face toward the camera shows its 
     expect(Math.abs(v - COLOUR[i])).toBeLessThanOrEqual(TOL),
   );
 
-  await page.getByText('Predicted print').click();
-  const tp = page.locator('.tpick input');
-  await tp.setChecked(false);
+  await page.getByRole('button', { name: 'Predicted print' }).click();
+  const see = page.getByRole('button', { name: 'Show transparency' });
+  const setSee = async (on: boolean) => {
+    if ((await see.getAttribute('aria-pressed')) !== String(on))
+      await see.click();
+  };
+  await setSee(false);
   await page.waitForTimeout(500);
   const pred = await centre(page);
-  await tp.setChecked(true);
+  await setSee(true);
   await page.waitForTimeout(800);
   const predT = await centre(page);
   test
