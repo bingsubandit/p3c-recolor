@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as C from '../lib/corrections';
 import { uncalibratedIn, type FilamentCal } from '../lib/filamentStatus';
 import { matchLevel } from '../lib/matchLevel';
@@ -7,6 +7,7 @@ import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
 import { Icon } from './Icon';
 import { Meter, MixBar } from './Meter';
+import { Popover } from './Popover';
 
 export interface Row {
   /** Group id (smallest member extruder). */
@@ -47,7 +48,7 @@ export interface SeeInfo {
 }
 
 export type LayerOrder = 'model' | 'area' | 'match';
-const ORDERS: { id: LayerOrder; label: string }[] = [
+export const ORDERS: { id: LayerOrder; label: string }[] = [
   { id: 'model', label: 'Model order' },
   { id: 'area', label: 'Largest first' },
   { id: 'match', label: 'Worst match first' },
@@ -77,8 +78,10 @@ interface Props {
   onMerge?: () => void;
   /** untick every row */
   onClearSelection?: () => void;
-  /** show every hidden layer again */
-  onShowAll?: () => void;
+  /** display order of the colours (the saved project keeps the model order) */
+  order?: LayerOrder;
+  /** list only the colours that are far from the target (ignored while none is) */
+  farOnly?: boolean;
   /** filaments of the active set: names and colours for the mix bars */
   mixFilaments?: MixFilament[];
   /** calibration state per filament of the set; rows that mix an uncalibrated one carry a marker */
@@ -115,12 +118,12 @@ export function PalettePanel({
   onToggleHidden,
   onMerge,
   onClearSelection,
-  onShowAll,
+  order = 'model',
+  farOnly = false,
   mixFilaments,
   calStates = [],
   freezeOrder = false,
 }: Props) {
-  const [order, setOrder] = useState<LayerOrder>('model');
   const listRef = useRef<HTMLDivElement>(null);
   // a region picked in the viewer brings its row into view
   useEffect(() => {
@@ -132,7 +135,11 @@ export function PalettePanel({
   // while a target picker is open the rows keep their places: a re-sort would move the row being edited
   const frozen = useRef<number[]>([]);
   const shown = useMemo(() => {
-    const sorted = orderRows(rows, order);
+    const keep = (rs: Row[]) =>
+      farOnly && rs.some((r) => matchLevel(r.de).far)
+        ? rs.filter((r) => matchLevel(r.de).far)
+        : rs;
+    const sorted = keep(orderRows(rows, order));
     if (!freezeOrder) {
       frozen.current = sorted.map((r) => r.id);
       return sorted;
@@ -141,41 +148,10 @@ export function PalettePanel({
       const i = frozen.current.indexOf(r.id);
       return i < 0 ? Infinity : i;
     };
-    return [...rows].sort((a, b) => at(a) - at(b));
-  }, [rows, order, freezeOrder]);
-  const far = rows.filter((r) => matchLevel(r.de).far).length;
+    return keep([...rows]).sort((a, b) => at(a) - at(b));
+  }, [rows, order, farOnly, freezeOrder]);
   return (
     <div className="palette">
-      <div className="layerbar">
-        {far > 0 && (
-          <span className="layercount">
-            <b className="unreach" title="Colors the set cannot reach">
-              {far} far from the target
-            </b>
-          </span>
-        )}
-        {rows.length > 1 && (
-          <label className="orderpick">
-            <span className="vh">Order of the layers</span>
-            <select
-              aria-label="Order of the layers"
-              value={order}
-              onChange={(e) => setOrder(e.target.value as LayerOrder)}
-            >
-              {ORDERS.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {onShowAll && hidden.length > 0 && (
-          <button className="ghost small" onClick={onShowAll}>
-            Show all
-          </button>
-        )}
-      </div>
       <div className="rowcaps" aria-hidden="true">
         <span>Colour</span>
         <span>Mix</span>
@@ -302,12 +278,12 @@ export function PalettePanel({
                   <button
                     type="button"
                     className={`iconbtn hidebtn ${isHidden ? 'on' : ''}`}
-                    aria-label={isHidden ? 'Show color' : 'Hide color'}
+                    aria-label={isHidden ? 'Show colour' : 'Hide colour'}
                     aria-pressed={isHidden}
                     title={
                       isHidden
-                        ? 'Show this color in the viewer'
-                        : 'Hide this color in the viewer'
+                        ? 'Show this colour in the viewer'
+                        : 'Hide this colour in the viewer'
                     }
                     onClick={() => onToggleHidden?.(r.id)}
                   >
@@ -342,7 +318,7 @@ export function PalettePanel({
             className="ghost small"
             disabled={selected.length < 2}
             onClick={onMerge}
-            title="Print the ticked colors as one color"
+            title="Print the ticked colours as one colour"
           >
             Merge selected
           </button>
@@ -368,3 +344,95 @@ export const fmtPct = (a: number) =>
     : a >= 0.001
       ? (a * 100).toFixed(1)
       : '<0.1') + '%';
+
+/**
+ * Icons in the palette header: sort (arrow-up-down), the far-from-target filter, show all hidden colours, and
+ * a slot for the settings popover. The state lives with the caller; `PalettePanel` reads `order` and `farOnly`.
+ */
+export function PaletteTools({
+  rows,
+  order,
+  onOrder,
+  farOnly,
+  onFarOnly,
+  hiddenCount = 0,
+  onShowAll,
+  children,
+}: {
+  rows: Row[];
+  order: LayerOrder;
+  onOrder: (o: LayerOrder) => void;
+  farOnly: boolean;
+  onFarOnly: (on: boolean) => void;
+  hiddenCount?: number;
+  onShowAll?: () => void;
+  children?: ReactNode;
+}) {
+  const far = rows.filter((r) => matchLevel(r.de).far).length;
+  const label = `${far} ${far === 1 ? 'colour is' : 'colours are'} far from the target`;
+  return (
+    <span className="paltools">
+      {far > 0 && (
+        <button
+          type="button"
+          className={`iconbtn farbtn ${farOnly ? 'on' : ''}`}
+          aria-label={label}
+          aria-pressed={farOnly}
+          data-tip={`${label} (the set cannot reach them). ${farOnly ? 'Showing only these.' : 'Click to list only these.'}`}
+          onClick={() => onFarOnly(!farOnly)}
+        >
+          <Icon name="triangle-alert" />
+          <span className="popbadge" aria-hidden="true">
+            {far}
+          </span>
+        </button>
+      )}
+      {onShowAll && hiddenCount > 0 && (
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label="Show all hidden colours"
+          data-tip={`Show all hidden colours (${hiddenCount})`}
+          onClick={onShowAll}
+        >
+          <Icon name="eye" />
+        </button>
+      )}
+      {rows.length > 1 && (
+        <Popover
+          icon="arrow-up-down"
+          label="Sort colours"
+          tip={`Sort colours: ${ORDERS.find((o) => o.id === order)?.label.toLowerCase()}`}
+          pressed={order !== 'model'}
+        >
+          {(close) => (
+            <div
+              role="menu"
+              aria-label="Order of the colours"
+              className="popitems"
+            >
+              {ORDERS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={order === o.id}
+                  onClick={() => {
+                    onOrder(o.id);
+                    close();
+                  }}
+                >
+                  <span className="chk">
+                    {order === o.id && <Icon name="check" />}
+                  </span>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </Popover>
+      )}
+      {children}
+    </span>
+  );
+}

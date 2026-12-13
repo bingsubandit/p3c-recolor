@@ -19,6 +19,8 @@ export type MenuEntry =
       radio?: boolean;
       /** shortcut shown at the right of the item (display only; the app binds the keys) */
       shortcut?: string;
+      /** one-line explanation shown as the tooltip */
+      hint?: string;
       onSelect: () => void;
     }
   | { kind: 'sep'; id: string };
@@ -175,6 +177,7 @@ export function MenuBar({
                       items.current[`${m.id}/${it.id}`] = el;
                     }}
                     tabIndex={-1}
+                    title={it.hint}
                     aria-checked={it.checked}
                     aria-disabled={it.disabled || undefined}
                     onKeyDown={(e) => itemKey(e, m, idx)}

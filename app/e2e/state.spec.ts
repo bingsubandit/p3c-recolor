@@ -41,7 +41,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
 
   // change: hide the first row, lock the second, painted view, wider panel (keyboard)
   const rows = page.locator('.palette .row');
-  await rows.nth(0).getByRole('button', { name: 'Hide color' }).click();
+  await rows.nth(0).getByRole('button', { name: 'Hide colour' }).click();
   await rows.nth(1).getByRole('button', { name: 'Keep this mix' }).click();
   await page.getByRole('button', { name: 'Painted', exact: true }).click();
   const w0 = await panelWidth(page);
@@ -63,7 +63,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
     page
       .locator('.palette .row')
       .nth(0)
-      .getByRole('button', { name: 'Show color' }),
+      .getByRole('button', { name: 'Show colour' }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(
     page
@@ -142,8 +142,8 @@ test('selecting a row highlights it; the eye hides it', async ({ page }) => {
   const row = page.locator('.palette .row').nth(1);
   await row.locator('.rowhead').click();
   await expect(row).toHaveClass(/active/);
-  await row.getByRole('button', { name: 'Hide color' }).click();
+  await row.getByRole('button', { name: 'Hide colour' }).click();
   await expect(row).toHaveClass(/hid/);
-  await row.getByRole('button', { name: 'Show color' }).click();
+  await row.getByRole('button', { name: 'Show colour' }).click();
   await expect(row).not.toHaveClass(/hid/);
 });

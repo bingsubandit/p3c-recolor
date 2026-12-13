@@ -147,7 +147,7 @@ export function SeeThrough({
       )}
       <p className="note">
         {t
-          ? 'The part is printed through its volume with 100% infill in the clear or tinted filament. The color shown for it is an estimate, not calibrated.'
+          ? 'The part is printed through its volume with 100% infill in the clear or tinted filament. The colour shown for it is an estimate, not calibrated.'
           : 'Pick Clear or Tinted to print this part see-through.'}
       </p>
     </div>

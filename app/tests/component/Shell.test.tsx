@@ -94,7 +94,8 @@ describe('StatusBar', () => {
     render(
       <StatusBar
         trust={<span>Estimates</span>}
-        summary="Uncalibrated estimates"
+        note="Assumes 3+ walls"
+        noteTip="Uncalibrated estimates from hex colours and TD"
         layerHeight={0.2}
         walls={3}
         credits={<button>Credits</button>}
@@ -102,7 +103,17 @@ describe('StatusBar', () => {
     );
     const bar = screen.getByRole('contentinfo');
     expect(bar).toHaveTextContent('Estimates');
-    expect(bar).toHaveTextContent('Uncalibrated estimates');
+    // the short note is the text; the long sentence is its tooltip and accessible name
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent('Assumes 3+ walls');
+    expect(note).toHaveAttribute(
+      'data-tip',
+      'Uncalibrated estimates from hex colours and TD',
+    );
+    expect(note).toHaveAccessibleName(
+      'Uncalibrated estimates from hex colours and TD',
+    );
+    expect(note).toHaveAttribute('tabindex', '0');
     expect(screen.getByTestId('print-facts')).toHaveTextContent(
       '0.20 mm · 3 walls',
     );
@@ -110,7 +121,7 @@ describe('StatusBar', () => {
   });
 
   it('leaves out layer height and walls when the printer template has none', () => {
-    render(<StatusBar trust={null} summary="x" credits={null} />);
+    render(<StatusBar trust={null} note="x" noteTip="x" credits={null} />);
     expect(screen.queryByTestId('print-facts')).toBeNull();
   });
 });

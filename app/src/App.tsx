@@ -9,17 +9,26 @@ import {
 } from 'react';
 import './App.css';
 import './styles/workspace.css';
-import { PalettePanel, type Row } from './components/PalettePanel';
+import {
+  PalettePanel,
+  PaletteTools,
+  type LayerOrder,
+  type Row,
+} from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
 import { PrinterPanel } from './components/PrinterPanel';
-import { CalCount, FilamentDots } from './components/FilamentStatus';
 import { Icon } from './components/Icon';
 import { Section } from './components/Section';
 import { ExportDialog } from './components/ExportDialog';
 import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
-import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
+import {
+  saveSwatch,
+  swatchHint,
+  useSwatchPlan,
+} from './components/SwatchPrint';
+import { Popover } from './components/Popover';
 import { Splitter } from './components/Splitter';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
@@ -211,6 +220,8 @@ export default function App() {
   /** the current model's files are in the project store (false for the ?stub model) */
   const hasStoredModel = useRef(false);
   const [info, setInfo] = useState<string | null>(null);
+  const [order, setOrder] = useState<LayerOrder>('model');
+  const [farOnly, setFarOnly] = useState(false);
   const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion);
   const corrFile = useRef<HTMLInputElement>(null);
   const [showCal, setShowCal] = useState(false);
@@ -1048,6 +1059,19 @@ export default function App() {
     () => (estimate ? filamentRows(estimate, fset.filaments, heads) : []),
     [estimate, fset, heads],
   );
+  const corrCount = Corr.count();
+  const exportCorrections = async () => {
+    try {
+      const r = await saveFile(
+        `${name}_corrections.json`,
+        Corr.exportJSON(),
+        'application/json',
+      );
+      setInfo(r.note ?? `Saved ${r.filename}.`);
+    } catch (e) {
+      setError(`Export failed: ${(e as Error).message}`);
+    }
+  };
   const canExport = !!model && setupProblems.length === 0 && !stale;
   const menus: MenuDef[] = [
     {
@@ -1066,6 +1090,20 @@ export default function App() {
           icon: 'download',
           disabled: !canExport,
           onSelect: () => setShowChecklist(true),
+        },
+        { kind: 'sep', id: 'f1' },
+        {
+          id: 'corr-export',
+          label: 'Export print corrections…',
+          icon: 'file-down',
+          disabled: !corrCount,
+          onSelect: () => void exportCorrections(),
+        },
+        {
+          id: 'corr-import',
+          label: 'Import print corrections…',
+          icon: 'upload',
+          onSelect: () => corrFile.current?.click(),
         },
       ],
     },
@@ -1092,10 +1130,22 @@ export default function App() {
         { kind: 'sep', id: 'e1' },
         {
           id: 'reopt',
-          label: 'Re-optimize all colors',
+          label: 'Re-optimize all colours',
           icon: 'rotate-ccw',
           disabled: !model,
           onSelect: () => applyEdit(pal, undefined, true),
+        },
+        {
+          id: 'corr-reset',
+          label: corrCount
+            ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
+            : 'Reset print corrections',
+          icon: 'x',
+          disabled: !corrCount,
+          onSelect: () => {
+            Corr.clearAll();
+            setInfo('All print corrections reset.');
+          },
         },
       ],
     },
@@ -1105,7 +1155,7 @@ export default function App() {
       items: [
         {
           id: 'painted',
-          label: 'Show painted colors',
+          label: 'Show painted colours',
           checked: mode === 'painted',
           radio: true,
           disabled: !model,
@@ -1168,6 +1218,25 @@ export default function App() {
           icon: 'aperture',
           onSelect: () => setShowCal(true),
         },
+        { kind: 'sep', id: 'c1' },
+        {
+          id: 'swatch-print',
+          label: "Print a swatch of this model's colours",
+          icon: 'file-down',
+          hint: swatchHint(swatch),
+          disabled: !swatch || stale,
+          onSelect: () => {
+            if (swatch) void saveSwatch(swatch, name).then(setInfo);
+          },
+        },
+        {
+          id: 'swatch-photo',
+          label: 'Photograph a printed swatch…',
+          icon: 'camera',
+          hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
+          disabled: !swatch || stale,
+          onSelect: () => setShowSwatchCal(true),
+        },
       ],
     },
     {
@@ -1198,7 +1267,7 @@ export default function App() {
                 <button
                   className="ui-btn ghost"
                   onClick={onClearClick}
-                  title="Remove the model and its colors, locks and hidden rows. Printer setup and calibration are kept."
+                  title="Remove the model and its colours, locks and hidden rows. Printer setup and calibration are kept."
                 >
                   {confirmClear ? 'Really clear?' : 'Clear model'}
                 </button>
@@ -1232,6 +1301,22 @@ export default function App() {
             : 'Open a model first')
         }
       />
+      <input
+        ref={corrFile}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          try {
+            setInfo(`Imported ${Corr.importJSON(await f.text())} corrections.`);
+          } catch (er) {
+            setError(`Could not import corrections: ${(er as Error).message}`);
+          }
+        }}
+      />
       <main
         className={model ? 'workspace has-model' : 'workspace'}
         data-inspector={
@@ -1248,142 +1333,29 @@ export default function App() {
                 <span className="palcount">
                   {groups.length} colour{groups.length === 1 ? '' : 's'}
                 </span>
-                <FilamentDots cal={calStates} filaments={fset.filaments} />
-                <button
-                  type="button"
-                  className="iconbtn sheethandle"
-                  aria-label={
-                    sheetOpen ? 'Fold the palette down' : 'Open the palette'
-                  }
-                  aria-expanded={sheetOpen}
-                  onClick={() => setSheetOpen(!sheetOpen)}
+                <PaletteTools
+                  rows={rowList}
+                  order={order}
+                  onOrder={setOrder}
+                  farOnly={farOnly}
+                  onFarOnly={setFarOnly}
+                  hiddenCount={hidden.length}
+                  onShowAll={() => {
+                    record();
+                    setHidden([]);
+                  }}
                 >
-                  <Icon name="grip-horizontal" />
-                </button>
-              </div>
-              <div className="palctl">
-                <label className="sliderrow">
-                  <span className="two">
-                    <span>Fewer filament switches</span>
-                    <span>Closer color</span>
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={6}
-                    step={0.25}
-                    value={6 - params.simplicityPenalty}
-                    onChange={(e) => {
-                      record('switches');
-                      setParams({
-                        ...params,
-                        simplicityPenalty: 6 - +e.target.value,
-                      });
-                      setReoptTick((t) => t + 1);
-                    }}
-                  />
-                </label>
-                {source && (
-                  <label className="sliderrow">
-                    <span className="two">
-                      <span>
-                        Palette colors: <b>{tex.paletteSize}</b>
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      aria-label="Palette colors"
-                      min={2}
-                      max={maxPaletteColors(printer.physicalSlots)}
-                      step={1}
-                      value={tex.paletteSize}
-                      onChange={(e) =>
-                        setTex({ ...tex, paletteSize: +e.target.value })
-                      }
-                    />
-                  </label>
-                )}
-              </div>
-              {lessCertain > 0 && (
-                <p className="certnote" role="status">
-                  <Icon name="circle-alert" size={16} />
-                  <span>
-                    {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
-                    certain: {uncalUsed.join(' and ')}{' '}
-                    {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
-                  </span>
-                </p>
-              )}
-            </header>
-            <div className="leftscroll">
-              <PalettePanel
-                rows={rowList}
-                selected={selected}
-                onSelect={select}
-                onLock={onLock}
-                mixFilaments={fset.filaments}
-                calStates={calStates}
-                freezeOrder={editingTarget}
-                hidden={hidden}
-                active={active}
-                onActive={setActive}
-                onHover={setHover}
-                onToggleHidden={toggleHidden}
-                onShowAll={() => {
-                  record();
-                  setHidden([]);
-                }}
-                onClearSelection={() => setSelected([])}
-                onMerge={() => {
-                  applyEdit(mergeMany(pal, selected));
-                  setSelected([]);
-                }}
-              />
-              <div className="tools">
-                {source && (
-                  <Section title="Textured model" defaultOpen>
-                    <div className="controls">
+                  <Popover
+                    icon="settings"
+                    label="Palette settings"
+                    tip="Palette settings: merge close colours, limit mixed filaments"
+                    badge={pal.threshold > 0 || pal.cap !== null}
+                    pressed={pal.threshold > 0 || pal.cap !== null}
+                    className="settings"
+                  >
+                    <div className="setpop">
                       <label>
-                        Size (longest side, mm)
-                        <input
-                          type="number"
-                          min={5}
-                          max={250}
-                          step={1}
-                          value={tex.sizeMm}
-                          onChange={(e) => {
-                            const v = +e.target.value;
-                            if (v >= 5 && v <= 250)
-                              setTex({ ...tex, sizeMm: v });
-                          }}
-                        />
-                      </label>
-                      {texInfo && (
-                        <p className="note">
-                          {texInfo.tris.toLocaleString()} triangles,{' '}
-                          {texInfo.leaves.toLocaleString()} painted facets
-                          {processing ? ' (updating…)' : ''}
-                        </p>
-                      )}
-                      {texInfo?.warnings.map((w, i) => (
-                        <p key={i} className="note">
-                          {w}
-                        </p>
-                      ))}
-                    </div>
-                  </Section>
-                )}
-                <Section title="Optimizer">
-                  <div className="controls">
-                    <details className="advanced">
-                      <summary>
-                        Advanced
-                        {(pal.threshold > 0 || pal.cap !== null) && (
-                          <span className="aside"> (in use)</span>
-                        )}
-                      </summary>
-                      <label>
-                        Merge colors closer than ΔE:{' '}
+                        Merge colours closer than ΔE:{' '}
                         <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
                         <input
                           type="range"
@@ -1391,7 +1363,7 @@ export default function App() {
                           max={20}
                           step={0.5}
                           value={pal.threshold}
-                          aria-label="Merge colors closer than ΔE"
+                          aria-label="Merge colours closer than ΔE"
                           onChange={(e) =>
                             apply({ ...pal, threshold: +e.target.value })
                           }
@@ -1437,7 +1409,7 @@ export default function App() {
                           {summary.mixedCount} mixed filament
                           {summary.mixedCount === 1 ? '' : 's'}
                           {pal.cap !== null && summary.mixedCount > pal.cap
-                            ? ` (over the cap of ${pal.cap}; locked or hand-picked colors)`
+                            ? ` (over the cap of ${pal.cap}; locked or hand-picked colours)`
                             : ''}
                           . Total area-weighted ΔE00:{' '}
                           <b>{summary.cost.toFixed(2)}</b>
@@ -1449,94 +1421,141 @@ export default function App() {
                           )}
                         </p>
                       )}
-                    </details>
-                    <div className="actions">
-                      <button onClick={reoptimizeAll}>Re-optimize all</button>
+                      <button
+                        type="button"
+                        className="ghost"
+                        data-tip="Start over, for example to drop colours you picked by hand. Locked colours are skipped. Other changes apply by themselves."
+                        data-tip-pos="up"
+                        onClick={reoptimizeAll}
+                      >
+                        <Icon name="rotate-ccw" />
+                        Re-optimize all
+                      </button>
                     </div>
-                    <p className="note">
-                      Changes here and corrections apply by themselves.
-                      "Re-optimize all" starts over, for example to drop colors
-                      you picked by hand. Locked colors are skipped.
-                    </p>
-                  </div>
-                </Section>
-                <Section
-                  title="Print check"
-                  aside={
-                    Corr.count()
-                      ? `${Corr.count()} print corrections`
-                      : undefined
+                  </Popover>
+                </PaletteTools>
+                <button
+                  type="button"
+                  className="iconbtn sheethandle"
+                  aria-label={
+                    sheetOpen ? 'Fold the palette down' : 'Open the palette'
                   }
+                  aria-expanded={sheetOpen}
+                  onClick={() => setSheetOpen(!sheetOpen)}
                 >
-                  <p className="note">
-                    Print a swatch of this model's colors (below), compare it
-                    with the preview, then use "After printing" in a color row
-                    to record what you actually see. The other colors
-                    re-optimize to compensate.
-                  </p>
-                  <div className="actions wrap">
-                    <button
-                      className="ghost small"
-                      disabled={!Corr.count()}
-                      onClick={async () => {
-                        try {
-                          const r = await saveFile(
-                            `${name}_corrections.json`,
-                            Corr.exportJSON(),
-                            'application/json',
-                          );
-                          setInfo(r.note ?? `Saved ${r.filename}.`);
-                        } catch (e) {
-                          setError(`Export failed: ${(e as Error).message}`);
-                        }
-                      }}
-                    >
-                      Export corrections
-                    </button>
-                    <button
-                      className="ghost small"
-                      onClick={() => corrFile.current?.click()}
-                    >
-                      Import corrections
-                    </button>
-                    <button
-                      className="ghost small"
-                      disabled={!Corr.count()}
-                      onClick={() => {
-                        Corr.clearAll();
-                        setInfo('All corrections reset.');
-                      }}
-                    >
-                      Reset all
-                    </button>
-                  </div>
-                  {info && <p className="note">{info}</p>}
+                  <Icon name="grip-horizontal" />
+                </button>
+              </div>
+              <div className="palctl">
+                <label className="sliderrow">
+                  <span className="two">
+                    <span>Fewer filament switches</span>
+                    <span>Closer colour</span>
+                  </span>
                   <input
-                    ref={corrFile}
-                    type="file"
-                    accept=".json,application/json"
-                    hidden
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!f) return;
-                      try {
-                        setInfo(
-                          `Imported ${Corr.importJSON(await f.text())} corrections.`,
-                        );
-                      } catch (er) {
-                        setError(
-                          `Could not import corrections: ${(er as Error).message}`,
-                        );
-                      }
+                    type="range"
+                    min={0}
+                    max={6}
+                    step={0.25}
+                    value={6 - params.simplicityPenalty}
+                    onChange={(e) => {
+                      record('switches');
+                      setParams({
+                        ...params,
+                        simplicityPenalty: 6 - +e.target.value,
+                      });
+                      setReoptTick((t) => t + 1);
                     }}
                   />
-                </Section>
-                <SwatchPrint
-                  swatch={stale ? null : swatch}
-                  name={name}
-                  onPhotograph={() => setShowSwatchCal(true)}
-                />
+                </label>
+                {source && (
+                  <label className="sliderrow">
+                    <span className="two">
+                      <span>
+                        Palette colors: <b>{tex.paletteSize}</b>
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      aria-label="Palette colours"
+                      min={2}
+                      max={maxPaletteColors(printer.physicalSlots)}
+                      step={1}
+                      value={tex.paletteSize}
+                      onChange={(e) =>
+                        setTex({ ...tex, paletteSize: +e.target.value })
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+              {lessCertain > 0 && (
+                <p className="certnote" role="status">
+                  <Icon name="circle-alert" size={16} />
+                  <span>
+                    {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
+                    certain: {uncalUsed.join(' and ')}{' '}
+                    {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
+                  </span>
+                </p>
+              )}
+            </header>
+            <div className="leftscroll">
+              <PalettePanel
+                rows={rowList}
+                selected={selected}
+                onSelect={select}
+                onLock={onLock}
+                mixFilaments={fset.filaments}
+                calStates={calStates}
+                freezeOrder={editingTarget}
+                order={order}
+                farOnly={farOnly}
+                hidden={hidden}
+                active={active}
+                onActive={setActive}
+                onHover={setHover}
+                onToggleHidden={toggleHidden}
+                onClearSelection={() => setSelected([])}
+                onMerge={() => {
+                  applyEdit(mergeMany(pal, selected));
+                  setSelected([]);
+                }}
+              />
+              <div className="tools">
+                {source && (
+                  <Section title="Textured model" defaultOpen>
+                    <div className="controls">
+                      <label>
+                        Size (longest side, mm)
+                        <input
+                          type="number"
+                          min={5}
+                          max={250}
+                          step={1}
+                          value={tex.sizeMm}
+                          onChange={(e) => {
+                            const v = +e.target.value;
+                            if (v >= 5 && v <= 250)
+                              setTex({ ...tex, sizeMm: v });
+                          }}
+                        />
+                      </label>
+                      {texInfo && (
+                        <p className="note">
+                          {texInfo.tris.toLocaleString()} triangles,{' '}
+                          {texInfo.leaves.toLocaleString()} painted facets
+                          {processing ? ' (updating…)' : ''}
+                        </p>
+                      )}
+                      {texInfo?.warnings.map((w, i) => (
+                        <p key={i} className="note">
+                          {w}
+                        </p>
+                      ))}
+                    </div>
+                  </Section>
+                )}
               </div>
             </div>
           </aside>
@@ -1572,7 +1591,7 @@ export default function App() {
                 onMode={setMode}
                 paintedLabel={
                   source
-                    ? `Painted (${model.sourcePalette.length} colors)`
+                    ? `Painted (${model.sourcePalette.length} colours)`
                     : 'Painted'
                 }
                 onResetView={() => setResetTick((t) => t + 1)}
@@ -1610,6 +1629,19 @@ export default function App() {
               onCalibrate={() => setShowCal(true)}
               onFiles={(fs) => void openFiles(fs)}
             />
+          )}
+          {info && (
+            <div className="stageinfo" role="status">
+              <span>{info}</span>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label="Dismiss"
+                onClick={() => setInfo(null)}
+              >
+                <Icon name="x" />
+              </button>
+            </div>
           )}
           <input
             ref={fileInput}
@@ -1712,36 +1744,29 @@ export default function App() {
         />
       )}
       <StatusBar
-        cal={
-          <CalCount
-            cal={calStates}
-            filaments={fset.filaments}
-            onCalibrate={() => setShowCal(true)}
-          />
-        }
         trust={
           <TrustChip
             trust={trust}
             notes={notes}
+            cal={calStates}
+            filaments={fset.filaments}
+            onCalibrate={() => setShowCal(true)}
             blackMix={Object.values(pal.recipes).some(
               (r) => hasRecipe(r) && mixesBlackWithColour(r),
             )}
           />
         }
-        summary={
-          <>
-            {debug && `Color table ${TABLE_VERSION}. `}Predictions assume 3+
-            walls and{' '}
-            {fset.builtin
-              ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
-              : Cal.currentCalibration() &&
-                  !Cal.currentCalibration()?.meta.uncalibrated
-                ? `your calibrated ${fset.name} filaments.`
-                : trust.kind === 'partial'
-                  ? `${fset.name}: some filaments measured, the rest estimated from hex colors and TD; calibrate for accuracy.`
-                  : `${fset.name}: uncalibrated estimates from hex colors and TD; calibrate for accuracy.`}{' '}
-          </>
-        }
+        note={`${debug ? `Colour table ${TABLE_VERSION} · ` : ''}Assumes 3+ walls`}
+        noteTip={`${debug ? `Colour table ${TABLE_VERSION}. ` : ''}Predictions assume 3+ walls and ${
+          fset.builtin
+            ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
+            : Cal.currentCalibration() &&
+                !Cal.currentCalibration()?.meta.uncalibrated
+              ? `your calibrated ${fset.name} filaments.`
+              : trust.kind === 'partial'
+                ? `${fset.name}: some filaments measured, the rest estimated from hex colours and TD; calibrate for accuracy.`
+                : `${fset.name}: uncalibrated estimates from hex colours and TD; calibrate for accuracy.`
+        }`}
         layerHeight={layerHeight}
         walls={walls}
         credits={<Credits open={creditsOpen} onOpenChange={setCreditsOpen} />}

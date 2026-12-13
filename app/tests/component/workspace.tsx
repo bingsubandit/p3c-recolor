@@ -1,6 +1,10 @@
 import { useState, type ComponentProps } from 'react';
 import { Inspector } from '../../src/components/Inspector';
-import { PalettePanel } from '../../src/components/PalettePanel';
+import {
+  PalettePanel,
+  PaletteTools,
+  type LayerOrder,
+} from '../../src/components/PalettePanel';
 import type { OptimizerParams } from '../../src/lib/optimizer';
 import type { Transparency } from '../../src/lib/palette';
 import type { Recipe } from '../../src/lib/types';
@@ -21,10 +25,11 @@ export function Workspace({
   onCustomMix,
   onResetTarget,
   onEditing,
+  onShowAll,
   active: activeProp,
   onActive,
   ...panel
-}: Omit<PanelProps, 'freezeOrder'> & {
+}: Omit<PanelProps, 'freezeOrder' | 'order' | 'farOnly'> & {
   params: OptimizerParams;
   onPick: (id: number, recipe: Recipe) => void;
   onTarget: (id: number, hex: string) => void;
@@ -33,15 +38,30 @@ export function Workspace({
   onCustomMix?: (id: number, recipe: Recipe) => void;
   onResetTarget?: (id: number) => void;
   onEditing?: (open: boolean) => void;
+  /** show every hidden colour again (a header icon, as in the app) */
+  onShowAll?: () => void;
 }) {
+  const [order, setOrder] = useState<LayerOrder>('model');
+  const [farOnly, setFarOnly] = useState(false);
   const [own, setOwn] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const active = activeProp === undefined ? own : activeProp;
   const row = panel.rows.find((r) => r.id === active) ?? null;
   return (
     <>
+      <PaletteTools
+        rows={panel.rows}
+        order={order}
+        onOrder={setOrder}
+        farOnly={farOnly}
+        onFarOnly={setFarOnly}
+        hiddenCount={panel.hidden?.length ?? 0}
+        onShowAll={onShowAll}
+      />
       <PalettePanel
         {...panel}
+        order={order}
+        farOnly={farOnly}
         active={active}
         freezeOrder={editing}
         onActive={(id) => {

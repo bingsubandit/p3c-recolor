@@ -19,7 +19,7 @@ import {
 } from './optimizer';
 
 describe('optimizer', () => {
-  it('picks the entry whose color equals the target (penalty 0)', () => {
+  it('picks the entry whose colour equals the target (penalty 0)', () => {
     // a recipe the minimum sub-layer rule allows (the first 3-color one has a 5% component)
     const t = table.recipes.find(
       (r) =>

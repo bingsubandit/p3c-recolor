@@ -423,12 +423,6 @@
   flex: 1;
   min-width: 0;
 }
-.ui-status .note-line {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .ui-status .facts {
   display: inline-flex;
   align-items: center;
@@ -580,7 +574,7 @@
   .ui-seg .ui-btn {
     min-height: 36px;
   }
-  .ui-status .note-line,
+  .ui-status .statnote,
   .ui-status .facts {
     display: none;
   }
@@ -693,5 +687,44 @@
     right: 8px;
     width: auto;
     max-width: none;
+  }
+}
+
+/* assumption note in the status bar: short text, the full sentence is the tooltip */
+.ui-status .statnote {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: help;
+}
+.ui-status .statnote:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.trust .caldots {
+  margin-left: 2px;
+}
+.trust .pop .calcount {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 6px;
+}
+/* the dots inside the trust chip need no tooltips of their own (the chip opens the details, the dots keep
+   their accessible names); a nowrap tooltip below the status bar also made the page scroll sideways */
+.trust .caldot[data-tip]::after {
+  display: none;
+}
+@media (max-width: 719px) {
+  .ui-status .statnote {
+    display: none;
   }
 }

@@ -82,7 +82,7 @@ test('empty state', async ({ page }) => {
   expect(errs).toEqual([]);
 });
 
-test('painted cube: colors listed, options work, export is a valid 3mf', async ({ page }) => {
+test('painted cube: colours listed, options work, export is a valid 3mf', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
@@ -91,11 +91,11 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await expect(page.locator('canvas')).toBeVisible();
 
   // black is an ordinary filament: no black-in-colours switch any more
-  await page.getByText('Optimizer', { exact: true }).click();
+  await page.getByRole('button', { name: 'Palette settings' }).click();
   await expect(
-    page.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
+    page.getByRole('checkbox', { name: /Allow black in coloured mixes/ }),
   ).toHaveCount(0);
-  await expect(page.getByText(/Max black in colors/)).toHaveCount(0);
+  await expect(page.getByText(/Max black in colours/)).toHaveCount(0);
 
   // view toggle
   await page.getByRole('button', { name: 'Painted', exact: true }).click();
@@ -107,9 +107,11 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await expect(
     page.getByRole('button', { name: 'Print palette strip' }),
   ).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
   await expect(
-    page.getByRole('button', { name: /Print a swatch of this model/ }),
+    page.getByRole('menuitem', { name: /Print a swatch of this model/ }),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // hand-set mix: raise a filament the row does not use; the row is kept (locked)
   await page.locator('.palette .row .rowhead').first().click();
@@ -167,11 +169,11 @@ test('?debug has no black switch or slider either', async ({ page }) => {
   await page.goto('/?debug');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page.getByText('Optimizer', { exact: true }).click();
+  await page.getByRole('button', { name: 'Palette settings' }).click();
   await expect(
-    page.getByRole('checkbox', { name: /Allow black in colored mixes/ }),
+    page.getByRole('checkbox', { name: /Allow black in coloured mixes/ }),
   ).toHaveCount(0);
-  await expect(page.getByText(/Max black in colors/)).toHaveCount(0);
+  await expect(page.getByText(/Max black in colours/)).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
@@ -200,8 +202,9 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
   await page
-    .getByRole('button', { name: /Photograph a printed swatch/ })
+    .getByRole('menuitem', { name: /Photograph a printed swatch/ })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
   await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
@@ -220,7 +223,7 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   await expect(dialog.getByRole('radio', { name: /Quick start/ })).toBeHidden();
   // the photo path applies measured colors as corrections: no optics refit, no 10-cell minimum
   await expect(
-    dialog.getByRole('button', { name: 'Apply measured colors' }),
+    dialog.getByRole('button', { name: 'Apply measured colours' }),
   ).toBeDisabled();
   await expect(
     dialog.getByRole('button', { name: /Fit and rebuild/ }),
@@ -229,13 +232,14 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
 });
 
 // The swatch photo path: card photo -> automatic outline -> measured table -> Apply -> corrections recorded.
-test('swatch photo: card photo -> automatic outline -> table -> apply measured colors', async ({ page }) => {
+test('swatch photo: card photo -> automatic outline -> table -> apply measured colours', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
   await page
-    .getByRole('button', { name: /Photograph a printed swatch/ })
+    .getByRole('menuitem', { name: /Photograph a printed swatch/ })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
@@ -246,10 +250,10 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   const table = dlg.getByRole('table', { name: 'Swatch measurements' });
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(3);
-  const apply = dlg.getByRole('button', { name: 'Apply measured colors' });
+  const apply = dlg.getByRole('button', { name: 'Apply measured colours' });
   await expect(apply).toBeEnabled();
   await apply.click();
-  await expect(dlg.getByText(/3 measured colors recorded/)).toBeVisible();
+  await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();
   expect(errs).toEqual([]);
 });
 
@@ -278,7 +282,7 @@ test('palette size slider re-clusters a textured model', async ({ page }) => {
   await expect(page.locator('.palette .row')).toHaveCount(4, {
     timeout: 30_000,
   });
-  const slider = page.getByLabel(/Palette colors/);
+  const slider = page.getByLabel(/Palette colours/);
   // two successive changes: the last one wins
   await slider.fill('3');
   await page.waitForTimeout(600);
@@ -316,7 +320,7 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
   await expect(page.locator('.palette .row')).toHaveCount(4, {
     timeout: 30_000,
   });
-  await page.getByLabel(/Palette colors/).fill('2');
+  await page.getByLabel(/Palette colours/).fill('2');
   await expect(page.locator('.palette .row')).toHaveCount(2, {
     timeout: 3_000,
   });
@@ -338,7 +342,10 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   await upload(page, ['painted_cube.3mf']);
   await expect(page.getByRole('heading', { name: 'Palette' })).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await expect(page.getByText(/uncalibrated estimates/)).toBeVisible();
+  await expect(page.getByRole('note')).toHaveAttribute(
+    'data-tip',
+    /uncalibrated estimates/,
+  );
   const { name, zip } = await exportAndUnzip(page);
   expect(name).toBe('painted_cube_P3C.3mf');
   const cfg = JSON.parse(
@@ -366,8 +373,7 @@ test('the switch slider re-solves by itself, without Re-optimize all', async ({ 
   await expect(page.locator('.palette .row')).toHaveCount(4, {
     timeout: 30_000,
   });
-  await page.getByText('Optimizer', { exact: true }).click();
-  await page.locator('details.advanced summary').click();
+  await page.getByRole('button', { name: 'Palette settings' }).click();
   const cost = page.locator('.note.cost b');
   await expect(cost).toBeVisible();
   const before = await cost.textContent();

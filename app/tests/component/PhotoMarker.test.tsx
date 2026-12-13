@@ -84,7 +84,7 @@ async function loadAndMark(opts: { bands: boolean }) {
 }
 
 describe('PhotoMarker overlay', () => {
-  it('draws three sample boxes per nub on a banded plate: color above white above black', async () => {
+  it('draws three sample boxes per nub on a banded plate: colour above white above black', async () => {
     const plan = await loadAndMark({ bands: true });
     await waitFor(() => expect(boxes).toHaveLength(plan.nubs.length * 3));
     // nub 1 (first of row 1) is drawn K, W, colour in that order

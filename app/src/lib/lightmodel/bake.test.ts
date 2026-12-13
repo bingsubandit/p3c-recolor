@@ -11,7 +11,7 @@ const dE = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   deltaE00(linToLab([a[0], a[1], a[2]]), linToLab([b[0], b[1], b[2]]));
 
 describe('invertAlbedo', () => {
-  it('reproduces the measured base color within 1 dE00', () => {
+  it('reproduces the measured base colour within 1 dE00', () => {
     // (near-white yellow R cannot be hit at low photon counts: the estimate saturates below the target)
     for (const f of [0, 3]) {
       const meas = model.measuredBase![f];

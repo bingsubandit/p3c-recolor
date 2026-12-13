@@ -73,7 +73,7 @@ describe('merging', () => {
     expect(m[0]).toBeGreaterThan(Math.min(a[0], b[0]) - 0.6);
     expect(m[0]).toBeLessThan(Math.max(a[0], b[0]) + 0.6);
   });
-  it('merged colors share one recipe; manual merge and unmerge work', () => {
+  it('merged colours share one recipe; manual merge and unmerge work', () => {
     let s = { ...st(), threshold: 4 };
     let sol = solve(s, areas());
     expect(sol.recipes[1]).toEqual(sol.recipes[2]);
@@ -186,7 +186,7 @@ describe('setTransparency', () => {
 });
 
 describe('mergeMany', () => {
-  it('links every extruder to the first, so three colors become one group', () => {
+  it('links every extruder to the first, so three colours become one group', () => {
     const st = mergeMany(
       { ...emptyState([1, 3, 5], TARGETS), threshold: 0 },
       [1, 3, 5],

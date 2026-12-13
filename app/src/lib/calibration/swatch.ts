@@ -73,8 +73,8 @@ export interface SwatchPlan {
 
 const colorName = (c: SwatchColor): string =>
   c.members && c.members.length > 1
-    ? `Colors ${c.members.join(', ')}`
-    : `Color ${c.id}`;
+    ? `Colours ${c.members.join(', ')}`
+    : `Colour ${c.id}`;
 
 /** Most distinct recipes the swatch plate holds. */
 export const swatchCapacity = (): number =>
@@ -182,15 +182,15 @@ export const buildSwatchPrint = (s: SwatchPlan) =>
 /** Legend: the palette mapping, then the card layout and photo instructions. */
 export function swatchLegendMarkdown(s: SwatchPlan): string {
   const head = [
-    "# Project swatch print: this model's colors",
+    "# Project swatch print: this model's colours",
     '',
-    `Each cell is the mix the app chose for one palette color (${s.entries.length} mixes on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'}: ${s.cards.map((c) => `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} cells`).join('; ')}; each card stands on its own black foot of at most 130 mm). It is the same kind of card as the calibration card: black (${CARD.kStripW} mm) and white (${CARD.wStripW} mm) strips alternate between the cells, so every cell has a black strip on one side and a white strip on the other at its own height. Print it standing up with the same filaments as your model and your usual process (3+ walls; the cells are not solid, they have the same walls and sparse infill behind the face as your model). Do not change the settings of the object.`,
+    `Each cell is the mix the app chose for one palette colour (${s.entries.length} mixes on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'}: ${s.cards.map((c) => `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} cells`).join('; ')}; each card stands on its own black foot of at most 130 mm). It is the same kind of card as the calibration card: black (${CARD.kStripW} mm) and white (${CARD.wStripW} mm) strips alternate between the cells, so every cell has a black strip on one side and a white strip on the other at its own height. Print it standing up with the same filaments as your model and your usual process (3+ walls; the cells are not solid, they have the same walls and sparse infill behind the face as your model). Do not change the settings of the object.`,
     '',
     `Take ONE photo of EACH card straight on from the front, the card filling most of the frame, in diffuse light with no lamp at the mirror angle. ${PHOTO_PROTOCOL} ${GLARE_NOTE}`,
     '',
-    `In the app ("Photograph a printed swatch") load each photo and click the four OUTER corners of that card (top left, top right, bottom right, bottom left; the card without its foot). The app reads each cell against the black and white strips beside it, shows each measured color next to its prediction, and can record them as corrections.`,
+    `In the app ("Photograph a printed swatch") load each photo and click the four OUTER corners of that card (top left, top right, bottom right, bottom left; the card without its foot). The app reads each cell against the black and white strips beside it, shows each measured colour next to its prediction, and can record them as corrections.`,
     '',
-    '| # | Card, row, col | Palette color | Target hex | Recipe | Predicted hex |',
+    '| # | Card, row, col | Palette colour | Target hex | Recipe | Predicted hex |',
     '|---|---|---|---|---|---|',
     ...s.entries.map((e) => {
       const { nub: n } = swatchNub(s, e.nub)!;
@@ -200,7 +200,7 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
   ];
   if (s.dropped.length)
     head.push(
-      `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The largest-area colors were kept.`,
+      `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The largest-area colours were kept.`,
       '',
     );
   return head.join('\n');

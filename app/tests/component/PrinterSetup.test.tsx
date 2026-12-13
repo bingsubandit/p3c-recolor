@@ -47,7 +47,7 @@ describe('PrinterSetup', () => {
     );
     expect(screen.getByText(/This set is calibrated/)).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Rebuild color table' }),
+      screen.queryByRole('button', { name: 'Rebuild colour table' }),
     ).toBeNull();
     expect(screen.getByTestId('table-status')).toHaveTextContent(
       /fitted built-in table/,
@@ -231,13 +231,13 @@ describe('PrinterSetup', () => {
     expect(Sets.activePrinter().id).toBe('bambu-p3c');
   });
 
-  it('rebuilds the color table with progress and labels it uncalibrated', async () => {
+  it('rebuilds the colour table with progress and labels it uncalibrated', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup photons={150} />);
     await chooseSet(user, /^CMY \(3\)/);
     await screen.findAllByText(/231 recipes/);
     await user.click(
-      screen.getByRole('button', { name: 'Rebuild color table' }),
+      screen.getByRole('button', { name: 'Rebuild colour table' }),
     );
     expect(
       await screen.findByText(/Built 231 recipes/, undefined, {

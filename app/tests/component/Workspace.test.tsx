@@ -19,6 +19,8 @@ import type { PrintEstimate } from '../../src/lib/printEstimate';
 import type { FilamentRow } from '../../src/lib/printSummary';
 import { StatusBar } from '../../src/components/StatusBar';
 import { Toolbar } from '../../src/components/Toolbar';
+import { TrustChip } from '../../src/components/TrustChip';
+import { trustState } from '../../src/lib/trust';
 import { filamentCalStates } from '../../src/lib/filamentStatus';
 import type { FilamentStatus } from '../../src/lib/sets';
 import './setup';
@@ -322,19 +324,45 @@ describe('calibration state per filament', () => {
     );
   });
 
-  it('the status bar shows the count slot between the trust chip and the summary', () => {
+  it('the trust chip carries the filament dots; its popover holds the count and the way to calibrate the rest', async () => {
+    const user = userEvent.setup();
+    const onCalibrate = vi.fn();
+    const trust = trustState(
+      CAL.map((c) => ({
+        slot: c.slot,
+        name: c.name,
+        calibrated: c.state !== 'uncalibrated',
+      })),
+    );
     render(
       <StatusBar
-        trust={<span>Trust</span>}
-        cal={<CalCount cal={CAL} filaments={FILS} onCalibrate={vi.fn()} />}
-        summary="Summary"
+        trust={
+          <TrustChip
+            trust={trust}
+            cal={CAL}
+            filaments={FILS}
+            onCalibrate={onCalibrate}
+          />
+        }
+        note="Assumes 3+ walls"
+        noteTip="x"
         credits={null}
       />,
     );
     const bar = screen.getByRole('contentinfo');
-    expect(bar.textContent).toMatch(
-      /Trust.*4 of 5 filaments calibrated.*Summary/,
+    // closed: one chip with the dots, no second "N of M" chip beside it
+    expect(within(bar).queryByTestId('cal-count')).toBeNull();
+    expect(
+      within(screen.getByTestId('trust-chip')).getAllByRole('listitem'),
+    ).toHaveLength(5);
+    await user.click(within(bar).getByRole('button', { name: /./ }));
+    expect(screen.getByTestId('cal-count')).toHaveTextContent(
+      '4 of 5 filaments calibrated',
     );
+    await user.click(
+      screen.getByRole('button', { name: 'Calibrate the rest' }),
+    );
+    expect(onCalibrate).toHaveBeenCalledTimes(1);
   });
 
   it('the filament list of the Printer and filaments panel names each state in words', () => {
@@ -509,7 +537,7 @@ describe('Inspector', () => {
       within(head).getByRole('button', { name: 'Close inspector' }),
     );
     await user.click(
-      within(head).getByRole('button', { name: 'Hide color in the viewer' }),
+      within(head).getByRole('button', { name: 'Hide colour in the viewer' }),
     );
     await user.click(
       within(head).getByRole('button', { name: 'Keep this mix' }),

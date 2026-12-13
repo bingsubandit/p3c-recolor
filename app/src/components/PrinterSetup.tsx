@@ -92,15 +92,15 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
       <p className="note" data-testid="table-status">
         {set.builtin
           ? calibrated
-            ? 'Color table: your calibration.'
-            : 'Color table: fitted built-in table.'
+            ? 'Colour table: your calibration.'
+            : 'Colour table: fitted built-in table.'
           : quick
-            ? `Color table: instant estimate (linear mix of the hex colors, ${plan.count} recipes). Uncalibrated: rebuild it for light-transport predictions.`
+            ? `Colour table: instant estimate (linear mix of the hex colours, ${plan.count} recipes). Uncalibrated: rebuild it for light-transport predictions.`
             : calibrated?.meta.partial
-              ? `Color table: ${plan.count} recipes from your calibrated filaments plus default optics for the rest. Open Calibrate and print the new filaments only.`
+              ? `Colour table: ${plan.count} recipes from your calibrated filaments plus default optics for the rest. Open Calibrate and print the new filaments only.`
               : calibrated?.meta.uncalibrated
-                ? `Color table: ${plan.count} recipes baked from default optics (hex + TD). Uncalibrated: predictions are estimates until you calibrate.`
-                : 'Color table: from your calibration.'}
+                ? `Colour table: ${plan.count} recipes baked from default optics (hex + TD). Uncalibrated: predictions are estimates until you calibrate.`
+                : 'Colour table: from your calibration.'}
       </p>
       {!set.builtin && (
         <>
@@ -124,7 +124,7 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
                 disabled={problems.length > 0}
                 onClick={() => void rebuild()}
               >
-                Rebuild color table
+                Rebuild colour table
               </button>
               <p className="note">
                 {plan.count} recipes (pairs and triples
@@ -133,7 +133,7 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
                 {fmtSeconds(
                   estimateBakeSeconds(plan.count, photonCount, workers),
                 )}{' '}
-                on this device. Optics are guessed from hex color and TD
+                on this device. Optics are guessed from hex colour and TD
                 (default {DEFAULT_TD} mm): treat predictions as uncalibrated.
               </p>
             </>

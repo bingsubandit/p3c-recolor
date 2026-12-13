@@ -513,22 +513,7 @@ button:not(.ui-btn):disabled {
   position: absolute;
   inset: 0 -4px;
 }
-/* persistent top bar: trust chip and Export stay in view */
-.badge .unreach {
-  color: var(--danger);
-}
-@media (max-width: 700px) {
-}
 
-details.advanced {
-  margin-bottom: 12px;
-}
-details.advanced > summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
 /* stage 3: printer card and filament slot list */
 aside.left > .panel {
   margin-bottom: 12px;
@@ -903,22 +888,6 @@ details.setupadv > summary {
 }
 
 /* colour layers v2 */
-.layerbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 2px 2px 6px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.layercount {
-  flex: 1;
-}
-.orderpick select {
-  font-size: 12px;
-  padding: 2px 4px;
-}
 .vh {
   position: absolute;
   width: 1px;
@@ -1001,9 +970,6 @@ details.setupadv > summary {
 }
 .cl-warn li.stop {
   background: var(--danger-soft);
-}
-.layercount {
-  flex-basis: 100%;
 }
 
 .rebake {

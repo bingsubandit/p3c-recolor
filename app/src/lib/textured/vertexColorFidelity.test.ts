@@ -196,7 +196,7 @@ function worst(hex: string[], flats = sRGBflats) {
 describe('vertex-color palette fidelity', () => {
   for (const [name, make] of FORMATS) {
     describe(name, () => {
-      it('reads vertex colors back as the sRGB source (round trip)', async () => {
+      it('reads vertex colours back as the sRGB source (round trip)', async () => {
         const src = await loadSource(make());
         // one vertex per flat column: its linear value must match the file's sRGB
         // (OBJ is un-indexed by the loader: find the vertex by position)

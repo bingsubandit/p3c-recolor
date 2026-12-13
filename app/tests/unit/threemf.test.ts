@@ -40,7 +40,7 @@ const area = (p: Float32Array, t: number) => {
 };
 
 describe('painted cube fixture', () => {
-  it('loads with 3 paint colors, build transform applied, split triangle expanded', async () => {
+  it('loads with 3 paint colours, build transform applied, split triangle expanded', async () => {
     const m = await load(cube());
     expect(m.sourcePalette).toEqual(CUBE_COLORS);
     expect(m.usedExtruders).toEqual([1, 2, 3]);

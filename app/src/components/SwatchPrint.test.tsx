@@ -1,22 +1,14 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { saveFile } from '../lib/download';
 import { planSwatch } from '../lib/calibration/swatch';
-import { SwatchPrint } from './SwatchPrint';
+import { saveSwatch, swatchHint } from './SwatchPrint';
 
 vi.mock('../lib/download', () => ({
   saveFile: vi.fn(async (filename: string) => ({ filename })),
 }));
 
 afterEach(() => {
-  cleanup();
   vi.clearAllMocks();
 });
 
@@ -25,32 +17,27 @@ const swatch = planSwatch([
   { id: 2, target: '#334455', recipe: { slots: [2, 3], ratios: [0.5, 0.5] } },
 ]);
 
-describe('SwatchPrint', () => {
-  it('downloads the 3mf and the legend', async () => {
-    render(<SwatchPrint swatch={swatch} name="duck" onPhotograph={() => {}} />);
-    fireEvent.click(screen.getByText("Print a swatch of this model's colors"));
-    await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(2));
+describe('swatch print', () => {
+  it('downloads the 3mf and the legend and says where they went', async () => {
+    const msg = await saveSwatch(swatch!, 'duck');
+    expect(saveFile).toHaveBeenCalledTimes(2);
     const [a, b] = vi.mocked(saveFile).mock.calls;
     expect(a[0]).toBe('duck_swatch.3mf');
     expect((a[1] as Uint8Array).byteLength).toBeGreaterThan(1000);
     expect(b[0]).toBe('duck_swatch_legend.md');
     expect(b[1] as string).toContain('#aabbcc');
+    expect(msg).toBe('Saved duck_swatch.3mf and duck_swatch_legend.md.');
   });
 
-  it('is disabled with nothing to print and opens the photo flow', () => {
-    const open = vi.fn();
-    const { rerender } = render(
-      <SwatchPrint swatch={null} name="duck" onPhotograph={open} />,
+  it('reports a cancelled download', async () => {
+    vi.mocked(saveFile).mockRejectedValueOnce(
+      Object.assign(new Error('x'), { code: 'declined' }),
     );
-    expect(
-      (
-        screen.getByText(
-          "Print a swatch of this model's colors",
-        ) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-    rerender(<SwatchPrint swatch={swatch} name="duck" onPhotograph={open} />);
-    fireEvent.click(screen.getByText(/Photograph a printed swatch/));
-    expect(open).toHaveBeenCalled();
+    expect(await saveSwatch(swatch!, 'duck')).toBe('Download cancelled.');
+  });
+
+  it('the hint counts the mixes, or says there is nothing to print', () => {
+    expect(swatchHint(swatch)).toContain(`${swatch!.entries.length} mixes`);
+    expect(swatchHint(null)).toBe('No mixes to print yet.');
   });
 });

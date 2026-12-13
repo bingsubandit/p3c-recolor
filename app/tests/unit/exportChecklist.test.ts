@@ -28,7 +28,7 @@ const layer = (id: number, slots: number[], de = 1) => ({
 });
 
 describe('export checklist', () => {
-  it('lists every slot with how many colors use it and flags unused ones', () => {
+  it('lists every slot with how many colours use it and flags unused ones', () => {
     const c = buildChecklist({
       ...base,
       layers: [layer(1, [1]), layer(2, [1, 3]), layer(3, [4])],
@@ -57,12 +57,12 @@ describe('export checklist', () => {
     ]);
   });
 
-  it('a calibrated set with reachable colors has no warnings', () => {
+  it('a calibrated set with reachable colours has no warnings', () => {
     const c = buildChecklist({ ...base, layers: [layer(1, [1])] });
     expect(c.warnings).toEqual([]);
   });
 
-  it('warns about estimates, far colors and a see-through layer without a clear filament (exported opaque)', () => {
+  it('warns about estimates, far colours and a see-through layer without a clear filament (exported opaque)', () => {
     const c = buildChecklist({
       ...base,
       trust: estimate,
@@ -81,7 +81,7 @@ describe('export checklist', () => {
     expect(c.studioSteps.join(' ')).not.toContain('see-through');
   });
 
-  it('a see-through layer with a filament says its infill and that the color is an estimate', () => {
+  it('a see-through layer with a filament says its infill and that the colour is an estimate', () => {
     const c = buildChecklist({
       ...base,
       layers: [
@@ -128,7 +128,7 @@ describe('export checklist', () => {
     expect(five.studioSteps[1]).toContain(
       'show 5 filaments (one per print head)',
     );
-    expect(five.studioSteps[1]).toContain('1 mixed color');
+    expect(five.studioSteps[1]).toContain('1 mixed colour');
     const six = buildChecklist({
       ...base,
       physicalSlots: 6,

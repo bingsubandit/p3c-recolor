@@ -75,7 +75,7 @@ describe('swatch photo flow', () => {
       screen.queryByRole('button', { name: /Fit and rebuild/ }),
     ).toBeNull();
     const apply = screen.getByRole('button', {
-      name: 'Apply measured colors',
+      name: 'Apply measured colours',
     }) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'fake measure' }));

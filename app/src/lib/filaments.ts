@@ -364,7 +364,7 @@ export function validateSet(
       `${n} filaments do not fit the printer's ${physicalSlots} slots; remove some or choose another printer profile.`,
     );
   set.filaments.forEach((f, i) => {
-    if (!isHex(f.hex)) out.push(`Filament ${i + 1}: invalid color.`);
+    if (!isHex(f.hex)) out.push(`Filament ${i + 1}: invalid colour.`);
     if (!f.name.trim()) out.push(`Filament ${i + 1}: name is empty.`);
     if (f.td !== undefined && !(f.td > 0))
       out.push(`Filament ${i + 1}: TD must be positive.`);
@@ -576,7 +576,7 @@ export function quickTable(
     };
   });
   return {
-    version: `quick estimate (linear mix of hex colors, ${recipes.length} recipes)`,
+    version: `quick estimate (linear mix of hex colours, ${recipes.length} recipes)`,
     ...tableMeta(set),
     uncalibrated: true,
     angles_deg: [90, 60, 30, 10],

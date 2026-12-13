@@ -237,14 +237,14 @@ describe('Export dialog stepper', () => {
         warnings: [
           {
             id: 'empty',
-            text: 'There are no colors to export.',
+            text: 'There are no colours to export.',
             level: 'stop',
           },
           { id: 'trust', text: 'Estimated colours.', level: 'warn' },
         ],
       },
     });
-    expect(screen.getByTestId('cl-empty')).toHaveTextContent('no colors');
+    expect(screen.getByTestId('cl-empty')).toHaveTextContent('no colours');
     expect(screen.getByTestId('cl-trust')).toHaveTextContent(
       'Estimated colours.',
     );

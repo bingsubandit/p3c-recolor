@@ -20,7 +20,7 @@ export function CalibrationStatus({
         {n === filaments.length
           ? `All ${n} filaments are calibrated.`
           : n === 0
-            ? 'No filament is calibrated yet (optics are guessed from hex color and TD).'
+            ? 'No filament is calibrated yet (optics are guessed from hex colour and TD).'
             : `${n} of ${filaments.length} filaments are calibrated; the others use hex + TD defaults.`}
       </p>
       <ul>

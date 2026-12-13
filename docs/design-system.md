@@ -179,3 +179,16 @@ Calibration dialog as a stepper and viewer lighting presets.
 | Backlit               | ambient 0.12; key az 180 el 25 share 0.8; white background                                        | A light panel behind the model: see-through material glows, opaque parts stay dark.  |
 
 Deviations from the mockups: the camera-position drawing is a small stand-in; the photo list shows a state text per photo instead of "Outline confirmed" (the app cannot know the user confirmed); the dial sits bottom left of the viewport. Backlit changes the background to white and lights from behind; three.js transmission samples the rendered scene, not lights, so its translucency comes from the bright background, not from light passing through.
+
+## Build step 5 (Dec 13, live)
+
+Left panel and wording polish. Visual first, words in tooltips.
+
+- **Palette header** (`PalettePanel.tsx`: `PaletteTools`, `components/Popover.tsx`): icons for sort (`arrow-up-down`, a menu of Model order, Largest first, Worst match first), the far-from-target filter (`triangle-alert` with a count badge; pressed lists only those rows; shown only while a colour is far), show all hidden colours (`eye`, only while something is hidden) and palette settings (`settings`). The "N far from the target" label, the Model order select and the Show all text button are gone. The filament dots moved to the status chip.
+- **Palette settings popover**: Merge colours closer than DeltaE, Max mixed filaments (with No cap), the mixed-filament count and total DeltaE00, Re-optimize all (its explanation is a tooltip). These are live controls (`palette.ts` threshold and cap), only moved from the old Optimizer fold. The gear shows a dot while either is in use.
+- **Removed**: the Optimizer and Print check sections and the two swatch buttons with their paragraph. The print check lives in the export stepper (step 2). The corrections actions moved to menus: File > Export / Import print corrections, Edit > Reset N print corrections. Results of these and of the swatch download show in a dismissible status note on the stage (`.stageinfo`).
+- **Swatches** moved to the Calibrate menu: "Print a swatch of this model's colours" and "Photograph a printed swatch..." (the explanation is the item's tooltip, `MenuEntry.hint`). `SwatchPrint.tsx` now exports `saveSwatch` and `swatchHint`.
+- **Status bar**: one chip (`TrustChip`): trust icon, short label and the filament dots; its popover holds the details, "N of M filaments calibrated" and "Calibrate the rest". The long "Predictions assume 3+ walls..." sentence is a short chip "Assumes 3+ walls" whose tooltip (and accessible name) carries the full text. Hidden under 720 px.
+- **Spelling**: British "colour" in all user-facing strings (a script over string literals, JSX text and regex literals; code identifiers, CSS and file formats unchanged).
+- **Checks run**: design-critique (one primary action, one accent, no duplicate blocks, icons carry tooltips) and accessibility-review (every icon button has an accessible name, popovers are dialogs with Escape returning focus, tooltips show on keyboard focus, the status note is focusable, state never by colour alone). Fixed on the way: a long nowrap tooltip in the header and dots tooltips in the status bar made the phone page scroll sideways.
+
