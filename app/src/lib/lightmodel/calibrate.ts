@@ -14,6 +14,7 @@ import {
   type EngineObs,
 } from './engine';
 import { fitTarget, mcSdDE00, photonsFor } from './photonBudget';
+import { cmaes, levenbergMarquardt } from './leastSquares';
 
 /** slots are 0-based filament indices (0=C .. 4=W); measuredLin is white-normalised linear RGB. */
 export interface Observation {
@@ -44,10 +45,21 @@ export interface FitOptions {
    * involve a fixed filament still constrain the free ones. Default: every filament in the observations.
    */
   free?: number[];
+  /**
+   * Search method (leastSquares.ts; selection rule in project/research/fit-search-selection-2026-12.md).
+   * `coord`: per-coordinate multiplicative steps. `lm`: Levenberg-Marquardt in log mu_t with sample size growth.
+   * `multistart`: `coord` from three starts, confirmed at 4x photons. `cmaes`: CMA-ES on log mu_t.
+   */
+  search?: FitSearch;
+  /** LM rounds (sample size growth: the photon target halves each round) and iterations per round */
+  lmRounds?: number;
+  lmIters?: number;
   /** keep albedo fixed instead of re-inverting from the pure observation */
   fixedAlbedo?: boolean;
   onProgress?: (fraction: number, objective: number) => void;
 }
+
+export type FitSearch = 'coord' | 'lm' | 'multistart' | 'cmaes';
 
 export interface FitResult {
   /** new optics of the fitted filament (fitFilament only) */
@@ -60,6 +72,16 @@ export interface FitResult {
   /** observation-level noise target the photons were planned for (absent with fixed photons) */
   mcTarget?: number;
 }
+
+/** box of the bounded searches: mu_t0 x [1/B, B] (five octaves around the prior; TD-based estimates are within about 10x) */
+const MU_BOX = 32;
+/** forward-difference step of the LM Jacobian in log mu_t (reflectance is smooth in log mu_t over about this scale) */
+const FD_STEP = 0.1;
+/** multistart: start scales of mu_t (a factor 2 is the spread of TD-based extinction estimates) */
+const START_SCALES = [1, 2, 0.5];
+/** CMA-ES: initial sd in log mu_t (a factor 1.65), objective evaluations */
+const CMA_SIGMA0 = 0.5;
+const CMA_EVALS = 400;
 
 const DEFAULT_STEPS = [
   [0.3, 0.6, 1.6, 3.0],
@@ -173,6 +195,8 @@ function fitCore(
     }
   };
   let steps = 0;
+  // added to every observation seed; multistart's confirmation scores the finalists on fresh photons
+  let seedOff = 0;
 
   // pure-filament observation (prefer 90 deg) or measuredBase as albedo inversion target
   const pureTarget = (f: number): readonly number[] | undefined => {
@@ -187,7 +211,7 @@ function fitCore(
   const evalObsP = (i: number, c: number, n: number) => {
     if (eo[i]) {
       setEng(obs[i].slots, c);
-      const r = engineChannel(m2, eo[i]!, c, n, seed + i * 7);
+      const r = engineChannel(m2, eo[i]!, c, n, seed + seedOff + i * 7);
       pred[i][c] = r.value;
       vari[i][c] = r.variance;
       steps += r.steps;
@@ -202,7 +226,7 @@ function fitCore(
         ch[c].alb,
         obs[i].angle,
         n,
-        seed + i * 7 + c,
+        seed + seedOff + i * 7 + c,
       );
     }
   };
@@ -270,10 +294,12 @@ function fitCore(
     .sort((a, b) => a - b);
   const mcTarget =
     opts.mcTarget ?? fitTarget(perFilament[perFilament.length >> 1] ?? 1);
+  const search = opts.search ?? 'coord';
   const stepSets = opts.stepSets ?? DEFAULT_STEPS.slice(0, opts.rounds ?? 3);
   // progressive precision: round r aims at mcTarget x 2^(rounds - 1 - r) (coarse steps change the objective far more
   // than the noise); the last round is at the target
-  const tauOf = (r: number) => mcTarget * 2 ** (stepSets.length - 1 - r);
+  const nRounds = search === 'lm' ? (opts.lmRounds ?? 3) : stepSets.length;
+  const tauOf = (r: number) => mcTarget * 2 ** (nRounds - 1 - r);
   evalAll();
   replan(tauOf(0));
   evalAll();
@@ -282,40 +308,203 @@ function fitCore(
 
   const keys = targets.flatMap((f) => [0, 1, 2].map((c) => [f, c] as const));
   const totalSteps = keys.length * stepSets.reduce((n, s) => n + s.length, 0);
-  let stepNo = 0;
-  for (let r = 0; r < stepSets.length; r++) {
-    if (r > 0) {
-      replan(tauOf(r));
-      evalAll();
-      best = objective();
-    }
-    for (const [f, c] of keys) {
-      const aff = involves[f];
-      let m0 = ch[c].mut[f];
-      let a0 = ch[c].alb[f];
-      const tgt = pureTarget(f);
-      for (const fct of stepSets[r]) {
-        ch[c].mut[f] = m0 * fct;
-        ch[c].alb[f] =
-          opts.fixedAlbedo || !tgt ? a0 : invertCh(f, c, tgt[c], nPure[f], a0);
-        const old = aff.map((i) => [pred[i][c], vari[i][c]]);
-        aff.forEach((i) => evalObs(i, c));
-        const v = objective();
-        if (v < best) {
-          best = v;
-          m0 = ch[c].mut[f];
-          a0 = ch[c].alb[f];
-        } else {
-          aff.forEach((i, k) => {
-            [pred[i][c], vari[i][c]] = old[k];
-          });
-          ch[c].mut[f] = m0;
-          ch[c].alb[f] = a0;
-        }
+
+  // coordinate search: multiplicative steps per (filament, channel), keep what lowers the summed dE00
+  const coordSearch = (onFrac: (fr: number) => void): void => {
+    let stepNo = 0;
+    for (let r = 0; r < stepSets.length; r++) {
+      if (r > 0) {
+        replan(tauOf(r));
+        evalAll();
+        best = objective();
       }
-      stepNo += stepSets[r].length;
-      opts.onProgress?.(Math.min(1, stepNo / totalSteps), best);
+      for (const [f, c] of keys) {
+        const aff = involves[f];
+        let m0 = ch[c].mut[f];
+        let a0 = ch[c].alb[f];
+        const tgt = pureTarget(f);
+        for (const fct of stepSets[r]) {
+          ch[c].mut[f] = m0 * fct;
+          ch[c].alb[f] =
+            opts.fixedAlbedo || !tgt
+              ? a0
+              : invertCh(f, c, tgt[c], nPure[f], a0);
+          const old = aff.map((i) => [pred[i][c], vari[i][c]]);
+          aff.forEach((i) => evalObs(i, c));
+          const v = objective();
+          if (v < best) {
+            best = v;
+            m0 = ch[c].mut[f];
+            a0 = ch[c].alb[f];
+          } else {
+            aff.forEach((i, k) => {
+              [pred[i][c], vari[i][c]] = old[k];
+            });
+            ch[c].mut[f] = m0;
+            ch[c].alb[f] = a0;
+          }
+        }
+        stepNo += stepSets[r].length;
+        onFrac(Math.min(1, stepNo / totalSteps));
+        opts.onProgress?.(Math.min(1, stepNo / totalSteps), best);
+      }
     }
+  };
+
+  // parametrised searches (lm, cmaes) work on x = log mu_t of every (filament, channel) key; `curX` is the point
+  // whose predictions are in pred/vari, `moveTo` brings the state to x re-evaluating only what changed
+  const curX = keys.map(([f, c]) => Math.log(ch[c].mut[f]));
+  const setKey = (k: number, lx: number) => {
+    const [f, c] = keys[k];
+    ch[c].mut[f] = Math.exp(lx);
+    const tgt = pureTarget(f);
+    if (!opts.fixedAlbedo && tgt)
+      ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
+  };
+  const moveTo = (x: number[]) => {
+    const touched = new Set<number>();
+    x.forEach((v, k) => {
+      if (v === curX[k]) return;
+      setKey(k, v);
+      curX[k] = v;
+      const [f, c] = keys[k];
+      for (const i of involves[f]) touched.add(i * 3 + c);
+    });
+    for (const t of touched) evalObs(Math.floor(t / 3), t % 3);
+  };
+  // residual vector: Lab difference of every observation scaled by dE00/dE76, so that ||r||^2 = sum of dE00^2
+  const residualNow = (): number[] => {
+    const r: number[] = [];
+    for (const i of scope) {
+      const lab = linToLab(pred[i] as RGB);
+      const d = [lab[0] - labs[i][0], lab[1] - labs[i][1], lab[2] - labs[i][2]];
+      const n76 = Math.hypot(d[0], d[1], d[2]);
+      const w = n76 > 1e-9 ? de(i) / n76 : 1;
+      r.push(w * d[0], w * d[1], w * d[2]);
+    }
+    return r;
+  };
+  const x0 = curX.slice();
+  const lo = x0.map((v) => v - Math.log(MU_BOX));
+  const hi = x0.map((v) => v + Math.log(MU_BOX));
+
+  if (search === 'lm') {
+    const iters = opts.lmIters ?? 6;
+    const total = nRounds * iters;
+    let done = 0;
+    for (let r = 0; r < nRounds; r++) {
+      if (r > 0) {
+        replan(tauOf(r));
+        evalAll();
+      }
+      const res = levenbergMarquardt(curX.slice(), {
+        lo,
+        hi,
+        maxIter: iters,
+        residual: (x) => {
+          moveTo(x);
+          return residualNow();
+        },
+        jacobian: (x, r0) => {
+          moveTo(x);
+          const cols = x.map((_, k) => {
+            const [f, c] = keys[k];
+            const step = x[k] + FD_STEP <= hi[k] ? FD_STEP : -FD_STEP;
+            const m0 = ch[c].mut[f];
+            const a0 = ch[c].alb[f];
+            const old = involves[f].map((i) => [pred[i][c], vari[i][c]]);
+            setKey(k, x[k] + step);
+            involves[f].forEach((i) => evalObs(i, c));
+            const rp = residualNow();
+            involves[f].forEach((i, j) => {
+              [pred[i][c], vari[i][c]] = old[j];
+            });
+            ch[c].mut[f] = m0;
+            ch[c].alb[f] = a0;
+            return rp.map((v, q) => (v - r0[q]) / step);
+          });
+          return r0.map((_, q) => cols.map((cl) => cl[q]));
+        },
+        onIter: () => {
+          done++;
+          opts.onProgress?.(Math.min(1, done / total), objective());
+        },
+      });
+      // LM may leave the state at a rejected trial: bring it back to the accepted point
+      moveTo(res.x);
+    }
+  } else if (search === 'cmaes') {
+    replan(tauOf(Math.min(1, nRounds - 1)));
+    evalAll();
+    const res = cmaes(
+      (x) => {
+        moveTo(x);
+        return objective();
+      },
+      curX.slice(),
+      {
+        lo,
+        hi,
+        sigma0: CMA_SIGMA0,
+        maxEvals: CMA_EVALS,
+        seed,
+        onGeneration: (e, b) =>
+          opts.onProgress?.(Math.min(1, e / CMA_EVALS), b),
+      },
+    );
+    moveTo(res.x);
+  } else if (search === 'multistart') {
+    const base = ch.map((c) => c.mut.slice());
+    const finals: { mut: number[][]; alb: number[][] }[] = [];
+    START_SCALES.forEach((sc, si) => {
+      if (si > 0) {
+        for (const [f, c] of keys) {
+          ch[c].mut[f] = base[c][f] * sc;
+          const tgt = pureTarget(f);
+          if (!opts.fixedAlbedo && tgt)
+            ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
+        }
+        replan(tauOf(0));
+        evalAll();
+        best = objective();
+      }
+      coordSearch((fr) =>
+        opts.onProgress?.((si + fr) / START_SCALES.length, best),
+      );
+      finals.push({
+        mut: ch.map((c) => Array.from(c.mut)),
+        alb: ch.map((c) => Array.from(c.alb)),
+      });
+    });
+    // confirmation: score the finalists on fresh photons (4x, new seed) and keep the lowest objective
+    seedOff = 7919;
+    const keep = nObs.slice();
+    for (const i of scope) nObs[i] *= 4;
+    let pick = 0;
+    let pickV = Infinity;
+    finals.forEach((fin, k) => {
+      for (let c = 0; c < 3; c++)
+        for (let f = 0; f < nF; f++) {
+          ch[c].mut[f] = fin.mut[c][f];
+          ch[c].alb[f] = fin.alb[c][f];
+        }
+      for (const i of scope) for (let c = 0; c < 3; c++) evalObs(i, c);
+      const v = objective();
+      if (v < pickV) {
+        pickV = v;
+        pick = k;
+      }
+    });
+    seedOff = 0;
+    for (const i of scope) nObs[i] = keep[i];
+    for (let c = 0; c < 3; c++)
+      for (let f = 0; f < nF; f++) {
+        ch[c].mut[f] = finals[pick].mut[c][f];
+        ch[c].alb[f] = finals[pick].alb[c][f];
+      }
+    evalAll();
+  } else {
+    coordSearch(() => undefined);
   }
   // final polish: re-invert the albedo at higher photons (less inversion noise), then re-score. Fixed photons: the
   // given finalPhotons (default 3x). Planned photons: the pure patch anchors every recipe of its filament, so it gets
