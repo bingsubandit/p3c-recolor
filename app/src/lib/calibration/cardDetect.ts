@@ -33,6 +33,8 @@ export interface CardLayout {
   width: number;
   height: number;
   strips: { kind: 'black' | 'white'; u0: number; u1: number }[];
+  /** rows of cells (a CardPlan has it; absent: one row) */
+  rows?: number;
 }
 
 export interface CardDetection {
@@ -559,10 +561,12 @@ function buildProbes(layout: CardLayout, foot: 1 | -1): Probe[] {
     for (const v of vs) P.push({ u: b.u, v, dir: 'u', sign: b.sign });
   for (const s of layout.strips)
     for (const out of [-1, 1] as const) {
-      const u = (s.u0 + s.u1) / 2;
       const v = out === 1 ? layout.height : 0;
-      if (s.kind === 'white') P.push({ u, v, dir: 'v', sign: -out });
-      else if (out !== foot) P.push({ u, v, dir: 'v', sign: out });
+      for (const f of [-0.25, 0, 0.25]) {
+        const u = (s.u0 + s.u1) / 2 + f * (s.u1 - s.u0);
+        if (s.kind === 'white') P.push({ u, v, dir: 'v', sign: -out });
+        else if (out !== foot) P.push({ u, v, dir: 'v', sign: out });
+      }
     }
   return P;
 }
@@ -767,15 +771,24 @@ function alignStage(
       break;
     }
     // robust scale and Tukey weights
-    const e = obs.map((o) => o.e);
-    const mad = 1.4826 * median(e.map((x) => Math.abs(x - median(e))));
-    const sig = Math.max(mad, dt / Math.sqrt(12));
+    // (one scale per kind of probe: a strip boundary is a sharp step, a card end is the edge of a foot or the table,
+    // so its residuals are larger; one pooled scale from the many boundary probes made every end an outlier)
+    const scaleOf = (end: boolean) => {
+      const e = obs
+        .filter((o) => (probes[o.probe].dir === 'v') === end)
+        .map((o) => o.e);
+      if (e.length < 3) return Infinity;
+      const mad = 1.4826 * median(e.map((x) => Math.abs(x - median(e))));
+      return Math.max(mad, dt / Math.sqrt(12));
+    };
+    const sigs = [scaleOf(false), scaleOf(true)];
     const A = Array.from({ length: 8 }, () => new Array(8).fill(0));
     const b = new Array(8).fill(0);
     let inl = 0,
       ss = 0;
     for (const o of obs) {
-      const z = o.e / (TUKEY_C * sig);
+      const sg = sigs[probes[o.probe].dir === 'v' ? 1 : 0];
+      const z = Number.isFinite(sg) ? o.e / (TUKEY_C * sg) : Infinity;
       const w = Math.abs(z) < 1 ? (1 - z * z) ** 2 : 0;
       if (w > 0) {
         inl++;
@@ -881,7 +894,7 @@ function flatCellShare(
  * Every strip must look the same near its two ends as in its middle: the strips are plain full-height bars, so a
  * change near an end means the fitted end lies off the card (in the foot or the background, or inside it). The
  * allowed change is the lighting drift over the strip's length: 26 % along a 130 mm row (docs/standing-rules,
- * photo protocol) is 5.6 % of the white level over the 28 mm height, plus three standard errors of the readings.
+ * photo protocol) is 4.0 % of the white level over the 20 mm height, plus three standard errors of the readings.
  */
 function stripsUniform(
   luma: Gray,
@@ -897,7 +910,7 @@ function stripsUniform(
   });
   const white = Math.max(...mids.map((r) => r.mean));
   const drift = ((0.26 * h) / 130) * white;
-  // one glare spot spoils one strip (a strip is at most 8 mm wide, the spot is not wider than the card is tall); a
+  // one glare spot spoils one strip (a strip is at most 6 mm wide, the spot is not wider than the card is tall); a
   // fitted end off the card spoils the strips along most of its length, so the fit is refused when two change
   const changed = layout.strips.filter((s, i) => {
     const m = (s.u1 - s.u0) / 4;
@@ -917,8 +930,8 @@ function stripsUniform(
 
 /**
  * Smallest share of strip boundaries that must be found. The layout repeats: shifted by one period (black strip
- * to black strip, 37 mm) most boundaries land on another boundary of the same sign, so a copy of the pattern
- * displaced by a period still matches that many (10 of 14) and is a fit that looks good on edges alone. A genuine
+ * to black strip, 29 mm) most boundaries land on another boundary of the same sign, so a copy of the pattern
+ * displaced by a period still matches that many and is a fit that looks good on edges alone. A genuine
  * fit must beat the best such self-match; and an M-estimator needs a majority anyway.
  */
 export function minBoundaryShare(layout: CardLayout): number {
@@ -938,25 +951,40 @@ export function minBoundaryShare(layout: CardLayout): number {
 
 // ---- main ---------------------------------------------------------------------------------------------
 
-// Search half-windows: boundaries of the same sign are at least one cell (13 mm) apart, boundaries of the
-// opposite sign are never taken (the response is signed), so the first window can be just under half a cell
-// (6 mm); it then narrows with the fit. The end windows stay under half a row (7 mm), so an end is never taken
-// for the row boundary.
-const STAGES: Stage[] = [
-  { level: 0, r: 6, rEnd: 6, iter: 8 },
-  { level: 1, r: 3, rEnd: 3, iter: 8 },
-  { level: 1, r: 1.5, rEnd: 2, iter: 6 },
-  { level: 2, r: 0.8, rEnd: 1.5, iter: 5 },
-  { level: 2, r: 0.5, rEnd: 1, iter: 5 },
-];
+// Search half-windows. Boundaries of the same sign are one cell apart (the card's 10 mm), boundaries of the
+// opposite sign are never taken (the response is signed), so the first window is just under half the smallest
+// same-sign gap (0.46 of it, 4.6 mm for the slim card, 6 mm at most); it then narrows with the fit. The end
+// windows stay under half a row, so an end is never taken for the row boundary.
+const NEAR_HALF = 0.46;
+function stagesFor(layout: CardLayout): Stage[] {
+  const b = boundaries(layout);
+  let gap = Infinity;
+  for (const p of b)
+    for (const q of b)
+      if (p !== q && p.sign === q.sign)
+        gap = Math.min(gap, Math.abs(p.u - q.u));
+  const r0 = Math.min(6, NEAR_HALF * gap);
+  const rEnd0 = Math.min(6, NEAR_HALF * layout.height);
+  return [
+    { level: 0, r: r0, rEnd: rEnd0, iter: 8 },
+    { level: 1, r: Math.min(3, r0), rEnd: Math.min(3, rEnd0), iter: 8 },
+    { level: 1, r: 1.5, rEnd: 2, iter: 6 },
+    { level: 2, r: 0.8, rEnd: 1.5, iter: 5 },
+    { level: 2, r: 0.5, rEnd: 1, iter: 5 },
+  ];
+}
 
 /** Margin of the narrowest sample window (card.ts CARD.kStripW / 2 - CARD.kWindowW / 2), mm. */
 export const DETECT_TOLERANCE_MM = 0.9;
 
-/** Coarse hypotheses carried into the cheap first fine stage, and into the full fine stages. */
-const COARSE_KEEP = 4;
-const CARRY_FIRST = 12;
-const CARRY_FULL = 3;
+/**
+ * Coarse hypotheses carried into the cheap first fine stage, and into the full fine stages. The slim card has
+ * 9 strips (18 boundaries, 4 periods of 29 mm): a copy displaced by a period matches 14 of them, so with the old
+ * 4 / 12 / 3 a yawed card (25 degrees) or a busy background kept the displaced copy among the survivors.
+ */
+const COARSE_KEEP = 8;
+const CARRY_FIRST = 24;
+const CARRY_FULL = 6;
 
 /**
  * Find the card in a photo. Refuses (no corners) when the strips are not found where the layout says;
@@ -1095,6 +1123,7 @@ export function detectCard(
     h.all = r.foundAll;
     h.res = r.residualMm;
   };
+  const STAGES = stagesFor(layout);
   for (const h of hyps) run(h, STAGES[0]);
   hyps.sort((a, b) => b.all - a.all || a.res - b.res);
   hyps = hyps.slice(0, CARRY_FULL);

@@ -81,9 +81,9 @@ export const swatchCapacity = (): number =>
   SWATCH_MAX_CARDS * SWATCH_CARD_CELLS;
 
 /**
- * Grid of one card for c cells. At most 3 rows: a 4th row makes a 56 mm tall wall on a 10 mm deep, 30 mm foot
- * (5.6 : 1, too slender to stand through a long print) and adds layers for every card on the plate, while 3 rows
- * (42 mm, 2.7 : 1 across 114 mm) still fill a 4:3 photo to two thirds of its width. 1 to 3 cells make one row,
+ * Grid of one card for c cells. At most 3 rows: a 4th row makes a 40 mm tall wall on a 10 mm deep, 30 mm foot
+ * (4 : 1, too slender to stand through a long print) and adds layers for every card on the plate, while 3 rows
+ * (30 mm, 3 : 1 across 90 mm) still fill a 4:3 photo to two thirds of its width. 1 to 3 cells make one row,
  * 4 to 12 two (like the user card), more three; columns then follow from the rows.
  */
 export function swatchShape(c: number): { rows: number; cols: number } {

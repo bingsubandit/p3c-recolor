@@ -164,13 +164,13 @@ export function winPx(H: Homography, w: Win): number {
 
 // ---- windows --------------------------------------------------------------------------------------
 
-/** Window of a strip at the rows [v0, v1]: centred, 1.2 mm wide for black, the patch wide for white. */
+/** Window of a strip at the rows [v0, v1]: centred, `CARD.kWindowW` (1.2 mm) wide for black, `CARD.wWindowW` (2 mm) for white. */
 export function stripWin(
   s: { kind: 'black' | 'white'; u0: number; u1: number },
   v0: number,
   v1: number,
 ): Win {
-  const half = (s.kind === 'black' ? CARD.kWindowW : CARD.patch) / 2;
+  const half = (s.kind === 'black' ? CARD.kWindowW : CARD.wWindowW) / 2;
   const m = (s.u0 + s.u1) / 2;
   return { u0: m - half, u1: m + half, v0, v1 };
 }
@@ -193,6 +193,26 @@ export function cellStrips(plan: CardPlan, col: number) {
   const a = plan.strips[col],
     b = plan.strips[col + 1];
   return a.kind === 'black' ? { k: a, w: b } : { k: b, w: a };
+}
+
+/**
+ * Ordinary least-squares straight line through (u, y) points, evaluated at `at`. One point: its value; none: NaN.
+ * The flat-field of a row: the white strips read the light along the row, a straight line in u is the standard
+ * first-order model of its gradient (lamp falloff, vignetting over a card this narrow), and the cell at u sees the
+ * line's value there instead of the reading of one strip beside it.
+ */
+export function lineAt(pts: { u: number; y: number }[], at: number): number {
+  const n = pts.length;
+  if (!n) return NaN;
+  const mu = pts.reduce((a, p) => a + p.u, 0) / n;
+  const my = pts.reduce((a, p) => a + p.y, 0) / n;
+  let suu = 0,
+    suy = 0;
+  for (const p of pts) {
+    suu += (p.u - mu) * (p.u - mu);
+    suy += (p.u - mu) * (p.y - my);
+  }
+  return suu > 0 ? my + (suy / suu) * (at - mu) : my;
 }
 
 // ---- measurement ----------------------------------------------------------------------------------
@@ -267,6 +287,27 @@ export function measureCard(
   const fallback: number[] = [];
   const flaws = new Map<number, BandFlaw>();
   const nubs: MeasuredNub[] = [];
+  // flat-field of each row: the white strips' readings at the row's measuring band, usable ones only
+  const rowWhites = new Map<number, { u: number; rgb: RGB }[]>();
+  const bandOf = (n: { v0: number; v1: number }) => ({
+    v0: n.v0 + (CARD.cellH - CARD.patch) / 2,
+    v1: n.v1 - (CARD.cellH - CARD.patch) / 2,
+  });
+  const whitesOfRow = (row: number) => {
+    let l = rowWhites.get(row);
+    if (!l) {
+      l = [];
+      const b = bandOf({ v0: row * CARD.cellH, v1: (row + 1) * CARD.cellH });
+      for (const s of plan.strips) {
+        if (s.kind !== 'white' || s.nub < 0) continue;
+        const r = sampleWin(img, H, stripWin(s, b.v0, b.v1));
+        if (!r.some((v) => v >= CLIP_LIN))
+          l.push({ u: (s.u0 + s.u1) / 2, rgb: r });
+      }
+      rowWhites.set(row, l);
+    }
+    return l;
+  };
   let patchPx = Infinity,
     stripPx = Infinity;
   for (const n of plan.nubs) {
@@ -308,11 +349,8 @@ export function measureCard(
       nubs.push(row());
       continue;
     }
-    const kw = stripWin(
-      k,
-      n.v0 + (CARD.cellH - CARD.patch) / 2,
-      n.v1 - (CARD.cellH - CARD.patch) / 2,
-    );
+    const band = bandOf(n);
+    const kw = stripWin(k, band.v0, band.v1);
     const ww = stripWin(w, kw.v0, kw.v1);
     stripPx = Math.min(stripPx, winPx(H, kw), winPx(H, ww));
     const mid = (kw.v0 + kw.v1) / 2;
@@ -331,7 +369,20 @@ export function measureCard(
       );
       continue;
     }
-    const W = Wr.map((v) => v * W_BLEED) as RGB;
+    // white at the cell's centre: the straight line through the row's white strips (the strip beside the cell
+    // when fewer than two are usable, which is also the single-strip case of lineAt)
+    const rowW = whitesOfRow(n.row);
+    const uc = (n.u0 + n.u1) / 2;
+    const Wc: RGB =
+      rowW.length >= 2
+        ? ([0, 1, 2].map((c) =>
+            lineAt(
+              rowW.map((p) => ({ u: p.u, y: p.rgb[c] })),
+              uc,
+            ),
+          ) as RGB)
+        : Wr;
+    const W = Wc.map((v) => v * W_BLEED) as RGB;
     nubs.push({
       index: n.index,
       raw,

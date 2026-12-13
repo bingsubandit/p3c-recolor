@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe('CalibrationDialog', () => {
-  it('a big set still gets one card of at most 12 cells (no mixed-slot overflow note)', async () => {
+  it('a big set still gets one card of at most 16 cells (no mixed-slot overflow note)', async () => {
     await Sets.saveSet(
       JSON.parse(JSON.stringify(PRESETS.find((p) => p.id === 'cmykw-extra')!)),
     );
@@ -30,7 +30,7 @@ describe('CalibrationDialog', () => {
       const cells = /(\d+) color cells in 2 rows/.exec(
         screen.getByTestId('card-description').textContent!,
       );
-      expect(Number(cells![1])).toBeLessThanOrEqual(12);
+      expect(Number(cells![1])).toBeLessThanOrEqual(16);
     } finally {
       await Sets.resetSetupForTests();
     }
@@ -90,7 +90,7 @@ describe('CalibrationDialog', () => {
     expect(dlg.textContent).toMatch(/Live Photo/);
     expect(dlg.textContent).toMatch(/mirror angle/);
     expect(dlg.textContent).toMatch(/four\s+OUTER corners of the card/);
-    expect(dlg.textContent).toMatch(/12 color cells in 2 rows/);
+    expect(dlg.textContent).toMatch(/16 color cells in 2 rows/);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getAllByText('No photo yet.')).toHaveLength(1);
     expect(screen.getByTestId('card-example')).toBeTruthy();
@@ -106,8 +106,8 @@ describe('CalibrationDialog', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
     expect(screen.queryByRole('radiogroup', { name: 'Plate' })).toBeNull();
-    expect(dlg.textContent).toMatch(/One upright card, 114 x 28 mm/);
-    expect(dlg.textContent).toMatch(/black \(3 mm\) and white \(8 mm\) strips/);
+    expect(dlg.textContent).toMatch(/One upright card, 119 x 20 mm/);
+    expect(dlg.textContent).toMatch(/black \(3 mm\) and white \(6 mm\) strips/);
     expect(dlg.textContent).toMatch(/not solid/);
     expect(dlg.textContent).not.toMatch(/round nubs|Quick start|Piece 1 of/);
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();

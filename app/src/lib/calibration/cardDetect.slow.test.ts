@@ -58,12 +58,12 @@ const CASES: Case[] = [
   { name: 'strong light gradient', opts: { light: 0.3, lightDir: 70 }, tol: 1 },
   {
     name: 'glare on a cell',
-    opts: { glare: { u: 45, v: 7, r: 6, k: 0.8 } },
+    opts: { glare: { u: 37, v: 5, r: 4, k: 0.8 } },
     tol: 1,
   },
   {
     name: 'glare on a black strip',
-    opts: { glare: { u: 38.5, v: 14, r: 5, k: 0.9 } },
+    opts: { glare: { u: 30.5, v: 10, r: 5, k: 0.9 } },
     tol: 2,
   },
   { name: 'noise 5 levels', opts: { noise: 5 }, tol: 1.5 },

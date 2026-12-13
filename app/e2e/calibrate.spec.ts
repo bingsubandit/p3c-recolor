@@ -41,7 +41,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
   await expect(dlg.getByTestId('card-description')).toContainText(
-    '12 color cells in 2 rows',
+    '16 color cells in 2 rows',
   );
   await expect(dlg.getByRole('radiogroup', { name: 'Plate' })).toHaveCount(0);
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);
@@ -49,7 +49,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   const fit = dlg.getByRole('button', { name: 'Fit and rebuild table' });
   await expect(fit).toBeDisabled();
 
-  // the photo of the card: the card is found automatically (12 cells + 2 strips >= the 10 a fit needs)
+  // the photo of the card: the card is found automatically (16 cells + 2 strips >= the 10 a fit needs)
   await dlg
     .getByLabel('Choose photo')
     .setInputFiles(join(FIX, 'synth_card.png'));
@@ -57,7 +57,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
   await expect(dlg.getByText(/normalized by/)).toBeVisible();
-  await expect(dlg.getByText(/12 of 12/)).toBeVisible();
+  await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   await expect(dlg.locator('table.legend').first()).toBeVisible();
   await expect(fit).toBeEnabled();
 
@@ -145,7 +145,7 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
-  await expect(dlg.getByText(/12 of 12/)).toBeVisible();
+  await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   await expect(dlg.getByText(/Couldn't find the card/)).toHaveCount(0);
   await expect(dlg.getByRole('button', { name: /Re-pick the/ })).toHaveCount(0);
   await expect(dlg.locator('table.legend').first()).toBeVisible();
@@ -166,7 +166,7 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up();
   await expect(dlg.getByText(/Snapping the corners/)).toHaveCount(0);
-  await expect(dlg.getByText(/12 of 12/)).toBeVisible();
+  await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   await expect(dlg.getByText(/Kept your corners/)).toHaveCount(0);
 
   // by hand and back
@@ -178,6 +178,6 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
-  await expect(dlg.getByText(/12 of 12/)).toBeVisible();
+  await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   expect(errors).toEqual([]);
 });

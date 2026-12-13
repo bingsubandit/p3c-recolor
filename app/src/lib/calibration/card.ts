@@ -5,8 +5,9 @@
 // each cell its own part. Fitted by the frozen v1 fit (fit.ts), which receives the same observations as for
 // the nub plate: the 90 degree wall colour per recipe, K and W from their strips.
 //
-// Geometry (mm): cell face 13 x 14, depth 10; black strips 3 wide, white strips 8 wide; the wall stands on a
-// plain black foot. Coordinates of the card face: u to the right from the left edge, v DOWN from the top.
+// Geometry (mm): cell face 10 x 10, depth 10; black strips 3 wide, white strips 6 wide; the wall stands on a
+// plain black foot (slim card, Dec 13: 16 cells in 2 rows of 8, 119 x 20 mm). Coordinates of the card face: u to
+// the right from the left edge, v DOWN from the top.
 import { linToHex, linToLab } from '../color';
 import {
   assignmentFor,
@@ -43,25 +44,26 @@ import {
 
 export const CARD = {
   /** colour cell face, mm */
-  cellW: 13,
-  cellH: 14,
+  cellW: 10,
+  cellH: 10,
   /** depth of the wall behind the face (cells and strips), mm */
   depth: 10,
   /** reference strips (full height of the card) */
   kStripW: 3,
-  wStripW: 8,
-  /** most colour cells: 2 rows of 6 */
-  maxCells: 12,
+  wStripW: 6,
+  /** most colour cells: 2 rows of 8 */
+  maxCells: 16,
   rows: 2,
   /** black foot: thickness, how far it sticks out in front of the face and behind the wall, extra width per side */
   footThickness: 1.5,
   footFront: 10,
   footBack: 10,
   footSide: 4,
-  /** measured patch (square, centred in the cell), mm: 4.5 to 5 mm from the cell edge and so from any other colour */
-  patch: 4,
-  /** width of the sample window in a strip: the white one is the patch, the black one stays 0.9 mm off its edges */
+  /** measured patch (square, centred in the cell), mm: 3.5 mm from the cell edge and so from any other colour */
+  patch: 3,
+  /** width of the sample window in a strip: the black one stays 0.9 mm off its edges, the white one 2 mm */
   kWindowW: 1.2,
+  wWindowW: 2,
 } as const;
 
 /** gap between two cards on one plate, mm */
@@ -71,8 +73,9 @@ export const CARD_GAP = 8;
 export const CARD_MIN_FRACTION = 0.15;
 
 /**
- * The 12 colour cells of the built-in CMYKW set, as [slot, percent] parts (C1 M2 Y3 K4 W5): the three solos
- * and nine mixes, every component at least 15 %. Design: gamut-weighted A-optimal, Dec 12 (lead's researcher,
+ * The 16 colour cells of the built-in CMYKW set, as [slot, percent] parts (C1 M2 Y3 K4 W5): the three solos
+ * and thirteen mixes, every component at least 15 %. The first 12 are the Dec 12 design, the last four the next
+ * greedy picks of the 16-cell design (Dec 13, researcher's slim-card study). Design: gamut-weighted A-optimal, Dec 12 (lead's researcher,
  * scratch oedX/v2.py: candidate mixes on a 5 % grid with every component >= 15 %, the design that minimises
  * the A-optimal variance of the optics parameters with the gamut-weighted, per-class measurement noise).
  * ONE constant: swap it to change the card. The grid arrangement (rows sharing filaments) is made by
@@ -124,13 +127,31 @@ export const CARD_MIXES: [number, number][][] = [
     [2, 20],
     [3, 65],
   ],
+  [
+    [2, 85],
+    [4, 15],
+  ],
+  [
+    [4, 45],
+    [5, 55],
+  ],
+  [
+    [1, 25],
+    [2, 35],
+    [5, 40],
+  ],
+  [
+    [1, 60],
+    [2, 25],
+    [3, 15],
+  ],
 ];
 
 /**
  * Cells for any other filament set (a precomputed design for the built-in sets comes later): the same rule as
  * the card list. References K and W are the strips; the cells are every coloured solo, then feasible mixes in
  * order of importance (black + white, each colour with black at 15 %, with white, pairs of colours, then with
- * white again), every component >= 15 %, cut at 12 cells.
+ * white again), every component >= 15 %, cut at `CARD.maxCells` (16) cells.
  */
 export function cardGenericCells(
   available: number[],
