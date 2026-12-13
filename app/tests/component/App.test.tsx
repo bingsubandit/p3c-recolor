@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -33,6 +34,7 @@ vi.mock('../../src/components/Viewer', () => ({
     assignments: unknown[];
     transparency?: boolean;
     seeThrough?: Record<number, number[]>;
+    onPickRegion?: (extruder: number) => void;
   }) => (
     <div
       data-testid="viewer"
@@ -40,7 +42,12 @@ vi.mock('../../src/components/Viewer', () => ({
       data-transparency={String(!!p.transparency)}
       data-seethrough={p.seeThrough ? JSON.stringify(p.seeThrough) : ''}
       data-assignments={p.assignments.length}
-    />
+    >
+      {/* stands for a click on the model: the real viewer reports the extruder of the picked triangle */}
+      <button type="button" onClick={() => p.onPickRegion?.(2)}>
+        pick region 2
+      </button>
+    </div>
   ),
 }));
 
@@ -52,6 +59,7 @@ vi.mock('../../src/lib/palette', async (orig) => {
 });
 
 import App from '../../src/App';
+import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
 
@@ -73,7 +81,7 @@ const fileInput = (c: HTMLElement) =>
 async function loadPainted(user = userEvent.setup()) {
   const r = render(<App />);
   await user.upload(fileInput(r.container), fixtureFile('painted_cube.3mf'));
-  await screen.findByRole('heading', { name: 'Colors' });
+  await screen.findByRole('heading', { name: 'Palette' });
   return { user, ...r };
 }
 
@@ -90,9 +98,11 @@ describe('App shell', () => {
     expect(
       screen.getByRole('button', { name: 'Try the example' }),
     ).toBeInTheDocument();
+    // without a model there is no palette and no inspector: the drop zone has the whole stage
+    expect(screen.queryByRole('complementary', { name: 'Palette' })).toBeNull();
     expect(
-      screen.getByText(/Load a model to see its colors/),
-    ).toBeInTheDocument();
+      screen.queryByRole('complementary', { name: 'Inspector' }),
+    ).toBeNull();
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 
@@ -100,7 +110,7 @@ describe('App shell', () => {
     window.history.pushState({}, '', '/?stub');
     render(<App />);
     expect(
-      await screen.findByRole('heading', { name: 'Colors' }),
+      await screen.findByRole('heading', { name: 'Palette' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toBeInTheDocument();
   });
@@ -114,7 +124,7 @@ describe('App shell', () => {
     ).toBeInTheDocument();
     await user.upload(fileInput(container), new File(['not a zip'], 'bad.3mf'));
     expect(await screen.findByText(/Could not load model/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Colors' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Palette' })).toBeNull();
   });
 
   it('asks for the model file when only sidecars are dropped', async () => {
@@ -155,16 +165,23 @@ describe('painted 3mf', () => {
       'predicted',
     );
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
-    expect(screen.getByText(/3 colors/)).toBeInTheDocument();
-    for (const e of ['#1', '#2', '#3'])
-      expect(screen.getByText(e)).toBeInTheDocument();
-    // every layer shows a match level in words (the ΔE00 number is its tooltip), never a percentage
-    const levels = [...container.querySelectorAll('.palette .rowtext .badge')]
-      .map((b) => b.textContent ?? '')
+    expect(screen.getByText('3 colours')).toBeInTheDocument();
+    expect(
+      [...container.querySelectorAll('.palette .rowname .name')].map(
+        (n) => n.textContent,
+      ),
+    ).toEqual(['Colour 1', 'Colour 2', 'Colour 3']);
+    // every row shows a five-bar match meter (the words and the ΔE00 number are its label and tooltip)
+    const levels = [...container.querySelectorAll('.palette .meter .bars')]
+      .map((b) => b.getAttribute('aria-label') ?? '')
       .filter((t) =>
-        /Very close|Noticeable difference|Different|Close|Exact/.test(t),
+        /^(Very close|Noticeable difference|Different|Close|Exact), level [1-5] of 5$/.test(
+          t,
+        ),
       );
-    expect(levels.length).toBeGreaterThanOrEqual(3);
+    expect(levels).toHaveLength(3);
+    // with nothing selected the inspector is the print summary
+    expect(screen.getByTestId('print-summary')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/% match/);
     expect(
       screen.getByRole('button', { name: 'Export 3MF' }),
@@ -285,10 +302,14 @@ describe('painted 3mf', () => {
       [...container.querySelectorAll('.palette .row')].map(
         (r) => r.textContent,
       );
-    await user.click(screen.getAllByRole('button', { name: 'Lock recipe' })[0]);
+    await user.click(
+      screen.getAllByRole('button', { name: 'Keep this mix' })[0],
+    );
     const lockedBefore = rows()[0];
     solveSpy.mockClear();
-    const slider = screen.getByRole('slider', { name: /Fewer filament/ });
+    const slider = screen.getByRole('slider', {
+      name: /Fewer filament switches/,
+    });
     // a drag: several changes in quick succession
     for (const v of ['5', '3', '1', '0']) {
       fireEvent.change(slider, { target: { value: v } });
@@ -315,18 +336,34 @@ describe('painted 3mf', () => {
     await user.click(container.querySelector('.rowhead')!);
     await user.click(
       screen.getByRole('button', {
-        name: /After printing: my print looks different/,
+        name: /^After printing/,
       }),
     );
-    solveSpy.mockClear();
-    await user.click(screen.getByRole('button', { name: 'Lighter' }));
-    await user.click(screen.getByRole('button', { name: 'Lighter' }));
-    expect(solveSpy).not.toHaveBeenCalled();
-    await waitFor(() => expect(solveSpy).toHaveBeenCalledTimes(1), {
-      timeout: 3000,
-    });
-    expect(solveSpy.mock.calls[0][3]).toMatchObject({ force: true });
-    Corr.clearAll();
+    // The re-solve is debounced by REOPT_DEBOUNCE_MS. A real-time wait made this test depend on the machine:
+    // under load the two clicks were more than 300 ms apart, the timer fired between them and two solves ran.
+    // Fake only the timers from here, click synchronously and move the clock by hand (docs/testing.md:
+    // timing is never an assertion).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      solveSpy.mockClear();
+      const lighter = screen.getByRole('button', { name: 'Lighter' });
+      fireEvent.click(lighter);
+      act(() => void vi.advanceTimersByTime(REOPT_DEBOUNCE_MS - 100));
+      fireEvent.click(lighter);
+      // 200 ms after the first click and 100 ms after the second: nothing yet, and the second click
+      // restarted the timer
+      act(() => void vi.advanceTimersByTime(REOPT_DEBOUNCE_MS - 1));
+      expect(solveSpy).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(1));
+      expect(solveSpy).toHaveBeenCalledTimes(1);
+      expect(solveSpy.mock.calls[0][3]).toMatchObject({ force: true });
+      // and only once
+      act(() => void vi.advanceTimersByTime(REOPT_DEBOUNCE_MS * 3));
+      expect(solveSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      Corr.clearAll();
+    }
   });
 
   it('Re-optimize all keeps the palette; Clear model returns to the drop zone', async () => {
@@ -437,6 +474,170 @@ describe('painted 3mf', () => {
       expect(container.querySelectorAll('.palette .row')).toHaveLength(1),
     );
     expect(screen.getByRole('button', { name: 'Export 3MF' })).toBeEnabled();
+  });
+});
+
+describe('selection, lock and undo', () => {
+  const rowAt = (c: HTMLElement, i: number) =>
+    c.querySelectorAll('.palette .row')[i];
+  const lockOf = (c: HTMLElement, i: number) =>
+    rowAt(c, i).querySelector('.lockbtn') as HTMLElement;
+  const recipeOf = (c: HTMLElement, i: number) =>
+    rowAt(c, i).querySelector('.mixbar')!.getAttribute('aria-label');
+  /** pick the option of the open inspector that differs from the current mix */
+  async function pickOther(user: ReturnType<typeof userEvent.setup>) {
+    const list = screen.getByRole('list', { name: 'Mix options' });
+    const other = within(list)
+      .getAllByRole('listitem')
+      .find((li) => !li.classList.contains('sel'))!;
+    await user.click(within(other as HTMLElement).getByRole('button'));
+  }
+
+  it('a click on the model selects its colour: the row is accented and the inspector shows it', async () => {
+    const { user, container } = await loadPainted();
+    expect(screen.queryByRole('heading', { name: 'Colour 2' })).toBeNull();
+    expect(screen.getByTestId('print-summary')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'pick region 2' }));
+    expect(container.querySelector('.row.active')).toHaveAttribute(
+      'data-layer',
+      '2',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Colour 2' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('print-summary')).toBeNull();
+    // closing returns to the summary
+    await user.click(screen.getByRole('button', { name: 'Close inspector' }));
+    expect(screen.getByTestId('print-summary')).toBeInTheDocument();
+    expect(container.querySelector('.row.active')).toBeNull();
+  });
+
+  it('a hand-set mix locks the row; the lock gives the automatic mix back; undo restores the hand-set mix', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    const automatic = recipeOf(container, 0);
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
+    await pickOther(user);
+    const hand = recipeOf(container, 0);
+    expect(hand).not.toBe(automatic);
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('.row.locked .lockbadge')).not.toBeNull();
+    expect(
+      screen.getByText('Mix kept. Click the lock for automatic.'),
+    ).toBeInTheDocument();
+    // one click on the lock: automatic again, unlocked
+    await user.click(lockOf(container, 0));
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
+    expect(recipeOf(container, 0)).toBe(automatic);
+    expect(
+      screen.queryByText('Mix kept. Click the lock for automatic.'),
+    ).toBeNull();
+    // undo brings the hand-set mix and its lock back; redo takes it away again
+    await user.keyboard('{Control>}z{/Control}');
+    expect(recipeOf(container, 0)).toBe(hand);
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(recipeOf(container, 0)).toBe(automatic);
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('Undo and Redo are in the toolbar and the Edit menu, disabled until there is something to do', async () => {
+    const { user, container } = await loadPainted();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
+    await user.click(container.querySelector('.rowhead')!);
+    await pickOther(user);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(screen.getByRole('menuitem', { name: /^Undo/ })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+    expect(screen.getByRole('menuitem', { name: /^Redo/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await user.click(screen.getByRole('menuitem', { name: /^Undo/ }));
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Ctrl+Z inside the hex field is left to the field, not the palette', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    await pickOther(user);
+    const hex = screen.getByLabelText('Target colour hex');
+    hex.focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('loading another model clears the undo trail', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    await pickOther(user);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    await user.upload(fileInput(container), fixtureFile('painted_cube.3mf'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled(),
+    );
+  });
+});
+
+describe('calibration state per filament in the app', () => {
+  afterEach(async () => {
+    await Sets.resetSetupForTests();
+  });
+
+  it('the shipped set is calibrated: the status bar says so and no row is marked', async () => {
+    const { container } = await loadPainted();
+    expect(screen.getByTestId('cal-count')).toHaveTextContent(
+      '5 of 5 filaments calibrated',
+    );
+    expect(container.querySelectorAll('.palette .calmark')).toHaveLength(0);
+    expect(
+      screen.queryByRole('button', { name: 'Calibrate the rest' }),
+    ).toBeNull();
+  });
+
+  it('a custom set has no calibrated filament: the count, the rows and the Printer panel say it', async () => {
+    await Sets.saveSet({
+      id: 'cmy-b2',
+      name: 'CMY',
+      filaments: [
+        ['Cyan', '#0086D6'],
+        ['Magenta', '#EC008C'],
+        ['Yellow', '#F4EE2A'],
+      ].map(([name, hex], i) => ({ slot: i + 1, name, hex, td: 3 })),
+    });
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await user.upload(fileInput(container), fixtureFile('painted_cube.3mf'));
+    await screen.findByRole('heading', { name: 'Palette' });
+    expect(screen.getByTestId('cal-count')).toHaveTextContent(
+      '0 of 3 filaments calibrated',
+    );
+    expect(
+      container.querySelectorAll('.palette .calmark').length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/less certain: .* not calibrated/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Printer' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: /Printer and filaments/ }),
+    );
+    const dlg = screen.getByRole('dialog', { name: 'Printer and filaments' });
+    expect(within(dlg).getByTestId('filament-status')).toHaveTextContent(
+      'Not calibrated',
+    );
+    await user.click(
+      within(dlg).getByRole('button', { name: 'Hide printer and filaments' }),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Printer and filaments' }),
+    ).toBeNull();
   });
 });
 
@@ -598,7 +799,7 @@ describe('see-through parts', () => {
       fileInput(r.container),
       fixtureFile('unpainted_cube.3mf'),
     );
-    await screen.findByRole('heading', { name: 'Colors' });
+    await screen.findByRole('heading', { name: 'Palette' });
     await user.click(r.container.querySelector('.rowhead')!);
     return { user, ...r };
   }
@@ -644,8 +845,9 @@ describe('see-through parts', () => {
     await Sets.saveSet(CLEAR_SET);
     const { user, container } = await openCube();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
-    expect(container.querySelector('.rowhead .recipe')).toHaveTextContent(
-      /Cl\w* 100%/,
+    expect(container.querySelector('.rowhead .mixbar')).toHaveAttribute(
+      'aria-label',
+      'Clear 100 percent',
     );
   });
 

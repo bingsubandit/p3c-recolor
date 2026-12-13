@@ -5,6 +5,10 @@ export function Toolbar({
   hasModel,
   seeThrough,
   onSeeThrough,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   printerLabel,
   onOpen,
   onPrinter,
@@ -16,6 +20,10 @@ export function Toolbar({
   hasModel: boolean;
   seeThrough: boolean;
   onSeeThrough: (on: boolean) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   printerLabel: string;
   onOpen: () => void;
   onPrinter: () => void;
@@ -35,6 +43,26 @@ export function Toolbar({
         onClick={onOpen}
       >
         <Icon name="folder-open" />
+      </button>
+      <button
+        type="button"
+        className="ui-btn ui-ibtn ghost"
+        aria-label="Undo"
+        data-tip="Undo (Ctrl+Z)"
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
+        <Icon name="undo-2" />
+      </button>
+      <button
+        type="button"
+        className="ui-btn ui-ibtn ghost"
+        aria-label="Redo"
+        data-tip="Redo (Shift+Ctrl+Z)"
+        disabled={!canRedo}
+        onClick={onRedo}
+      >
+        <Icon name="redo-2" />
       </button>
       <span className="sep" aria-hidden="true" />
       <button

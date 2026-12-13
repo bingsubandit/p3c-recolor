@@ -1,10 +1,14 @@
 import { useState, type DragEvent } from 'react';
+import { CAL_LABEL, type FilamentCal } from '../lib/filamentStatus';
+import { CalIcon } from './FilamentStatus';
 import { Icon } from './Icon';
 
 export interface EmptyChip {
   slot: number;
   name: string;
   hex: string;
+  /** calibration state of the filament */
+  cal?: FilamentCal;
 }
 
 /** Empty state: drop zone, optional calibration card, the filament set as chips. */
@@ -77,10 +81,20 @@ export function EmptyState({
         style={{ padding: 0, margin: 0, listStyle: 'none' }}
       >
         {chips.map((c) => (
-          <li key={c.slot} className="ui-chip">
+          <li
+            key={c.slot}
+            className="ui-chip"
+            data-state={c.cal?.state}
+            aria-label={
+              c.cal
+                ? `${c.name}: ${CAL_LABEL[c.cal.state].toLowerCase()}`
+                : undefined
+            }
+          >
             <b>{c.slot}</b>
             <span className="dot" style={{ background: c.hex }} />
             {c.name}
+            {c.cal && <CalIcon state={c.cal.state} />}
           </li>
         ))}
       </ul>

@@ -103,34 +103,40 @@ async function loadCube(page: Page) {
   await expect(page.locator('canvas').first()).toBeVisible();
 }
 
-const RECIPE = '.rowtext .recipe';
-/** Expand a layer row (a click on a row that is already open would close it). */
+const RECIPE = '.rowtext .mixbar';
+/** The mix of a row, as the accessible name of its bar. */
+const mixOf = (row: Locator) =>
+  row.locator(RECIPE).first().getAttribute('aria-label');
+/** Select a layer row: its inspector (the right panel) opens. A click on the selected row would deselect it. */
 const openRow = async (row: Locator) => {
-  if (!(await row.evaluate((e) => e.classList.contains('open'))))
+  if (!(await row.evaluate((e) => e.classList.contains('active'))))
     await row.locator('.rowhead').click();
-  await expect(row).toHaveClass(/open/);
+  await expect(row).toHaveClass(/active/);
 };
+const inspector = (page: Page) => page.locator('aside.right');
 
 // One browser flow for the colour inputs; the per-input behaviour (target, adjust, tint, filament) is covered
 // by component tests (tests/component/PalettePanel.test.tsx, FilamentPickerColour.test.tsx).
 test('colour pickers in a real browser: a pick stays picked, re-solves, repaints the preview and survives a reload', async ({ page }) => {
   await loadCube(page);
   const row = page.locator('.palette .row').nth(2);
-  // the header swatch shows the wanted colour; the picker lives in the expanded row's "Target colour" section
+  // the row's swatch shows the target colour; the picker lives in the inspector's "Target colour" section
   const target = row.getByRole('img', { name: /^Target colour #/ });
   await openRow(row);
-  const input = row.getByLabel('Target colour picker');
-  const recipe0 = await row.locator(RECIPE).first().innerText();
+  const ins = inspector(page);
+  const input = ins.getByLabel('Target colour picker');
+  const recipe0 = await mixOf(row);
   const before = await canvasPng(page);
   await drag(input, DRAG);
   await expect(input).toHaveValue(END);
   await expect.poll(() => bg(target)).toBe(rgb(END));
-  await expect(row.getByLabel('Target colour hex')).toHaveValue(
+  await expect
+    .poll(() => bg(ins.getByRole('img', { name: /^Target colour #/ })))
+    .toBe(rgb(END));
+  await expect(ins.getByLabel('Target colour hex')).toHaveValue(
     END.toUpperCase(),
   );
-  await expect
-    .poll(async () => row.locator(RECIPE).first().innerText())
-    .not.toBe(recipe0);
+  await expect.poll(async () => mixOf(row)).not.toBe(recipe0);
   await expect
     .poll(async () => !(await canvasPng(page)).equals(before))
     .toBe(true);
@@ -154,15 +160,13 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   // to the predicted colour after 300 ms, when the recipe was re-solved under the open picker).
   const row2 = page.locator('.palette .row').nth(2);
   await openRow(row2);
-  await row2
-    .getByRole('button', { name: /After printing: my print looks different/ })
-    .click();
-  const adjust = row2.getByLabel('Colour on my print');
-  const recipe1 = await row2.locator(RECIPE).first().innerText();
+  await ins.getByRole('button', { name: /^After printing/ }).click();
+  const adjust = ins.getByLabel('Colour on my print');
+  const recipe1 = await mixOf(row2);
   await drag(adjust, ['#203040', '#c04080'], false);
   await page.waitForTimeout(1500);
   await expect(adjust).toHaveValue('#c04080');
-  expect(await row2.locator(RECIPE).first().innerText()).toBe(recipe1);
+  expect(await mixOf(row2)).toBe(recipe1);
   await adjust.evaluate((el) =>
     el.dispatchEvent(new Event('change', { bubbles: true })),
   );
@@ -177,18 +181,14 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   await expect(th).toHaveValue('10');
   const rows = page.locator('.palette .row');
   const n = await rows.count();
-  // (one row is open at a time: open each in turn)
+  // (one row is selected at a time: select each in turn)
   await openRow(rows.nth(0));
-  const other = rows.nth(0).getByLabel('Target colour picker');
-  const otherHex = await other.inputValue();
-  await rows
-    .nth(n - 1)
-    .locator('.rowhead')
-    .click();
-  const mine = rows.nth(n - 1).getByLabel('Target colour picker');
+  const otherHex = await ins.getByLabel('Target colour picker').inputValue();
+  await openRow(rows.nth(n - 1));
+  const mine = ins.getByLabel('Target colour picker');
   await drag(mine, [otherHex, '#808080', otherHex], true);
   await expect(mine).toHaveValue(otherHex);
   await expect(rows).toHaveCount(n);
   await openRow(rows.nth(0));
-  await expect(other).toHaveValue(otherHex);
+  await expect(ins.getByLabel('Target colour picker')).toHaveValue(otherHex);
 });

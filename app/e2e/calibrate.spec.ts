@@ -33,10 +33,9 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(rows).toHaveCount(3);
   const before = await rows.evaluateAll((r) => r.map((e) => e.innerHTML));
 
-  // the Calibration section is collapsed once a model is loaded
-  await page.getByRole('heading', { name: /Calibration$/ }).click();
   await page
-    .getByRole('button', { name: /Calibrate for my filaments/ })
+    .locator('.ui-toolbar')
+    .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
@@ -85,9 +84,9 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page.getByRole('heading', { name: /Calibration$/ }).click();
   await page
-    .getByRole('button', { name: /Calibrate for my filaments/ })
+    .locator('.ui-toolbar')
+    .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   const mark = async (testid: string, file: string, label: string) => {
@@ -133,9 +132,9 @@ test('calibration: the card is found automatically and a dragged corner is re-al
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page.getByRole('heading', { name: /Calibration$/ }).click();
   await page
-    .getByRole('button', { name: /Calibrate for my filaments/ })
+    .locator('.ui-toolbar')
+    .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg

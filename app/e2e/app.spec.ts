@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openPrinter } from './helpers';
 import JSZip from 'jszip';
 
 const FIX = join(
@@ -83,7 +84,7 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   const errs = watchErrors(page);
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
-  await expect(page.getByRole('heading', { name: 'Colors' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Palette' })).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.locator('canvas')).toBeVisible();
 
@@ -108,9 +109,8 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
     page.getByRole('button', { name: /Print a swatch of this model/ }),
   ).toBeVisible();
 
-  // custom mix: raise a filament the row does not use; the row turns custom and locked
+  // hand-set mix: raise a filament the row does not use; the row is kept (locked)
   await page.locator('.palette .row .rowhead').first().click();
-  await page.getByRole('button', { name: 'Fine-tune mix' }).click();
   const sliders = page.locator('.custommix input[type="range"]');
   await expect(sliders).toHaveCount(5);
   let raised = -1;
@@ -123,8 +123,15 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   expect(raised).toBeGreaterThanOrEqual(0);
   await sliders.nth(raised).fill('25');
   await expect(sliders.nth(raised)).toHaveValue('25');
+  // a hand-set mix keeps itself: the lock is filled and the inspector says so
   await expect(
-    page.locator('.palette .row').first().getByText('custom mix'),
+    page
+      .locator('.palette .row')
+      .first()
+      .getByRole('button', { name: 'Keep this mix' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByText('Mix kept. Click the lock for automatic.'),
   ).toBeVisible();
   const mix: string[] = [];
   const slots: number[] = [];
@@ -316,17 +323,18 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
 test('switching to a CMY set: bake-free quick table, export uses mixed slots after the 5 physical ones', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/');
+  const printer = await openPrinter(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
-  await page.getByText('Advanced', { exact: true }).click();
+  await printer.getByText('Advanced', { exact: true }).click();
   await expect(page.getByTestId('table-status')).toContainText(
     /instant estimate/,
   );
   await upload(page, ['painted_cube.3mf']);
-  await expect(page.getByRole('heading', { name: 'Colors' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Palette' })).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.getByText(/uncalibrated estimates/)).toBeVisible();
   const { name, zip } = await exportAndUnzip(page);

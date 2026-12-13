@@ -22,11 +22,12 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   const rows = page.locator('.palette .row');
   await expect(rows).toHaveCount(3);
 
-  // select: clicking a layer marks it and opens its alternatives
+  // select: clicking a layer marks it and opens it in the inspector with its alternatives
+  await expect(page.getByTestId('print-summary')).toBeVisible();
   await rows.nth(1).locator('.rowhead').click();
   await expect(rows.nth(1)).toHaveClass(/active/);
-  await expect(rows.nth(1)).toHaveClass(/open/);
-  await expect(rows.nth(1).locator('.alts')).toBeVisible();
+  await expect(page.locator('aside.right .alts')).toBeVisible();
+  await expect(page.getByTestId('print-summary')).toHaveCount(0);
   // painted colors are surface-only: no see-through control
   await expect(page.getByLabel('See-through', { exact: true })).toHaveCount(0);
 
@@ -37,10 +38,10 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(rows.nth(0)).not.toHaveClass(/hid/);
   await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0);
 
-  // lock
-  await rows.nth(2).getByRole('button', { name: 'Lock recipe' }).click();
+  // lock: filled means keep this mix
+  await rows.nth(2).getByRole('button', { name: 'Keep this mix' }).click();
   await expect(
-    rows.nth(2).getByRole('button', { name: 'Unlock recipe' }),
+    rows.nth(2).getByRole('button', { name: 'Keep this mix' }),
   ).toHaveAttribute('aria-pressed', 'true');
 
   // order only changes the display

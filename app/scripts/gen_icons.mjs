@@ -22,6 +22,22 @@ const NAMES = [
   'menu',
   'circle-dashed',
   'check',
+  'lock',
+  'lock-open',
+  'eye',
+  'eye-off',
+  'circle-alert',
+  'circle-check',
+  'undo-2',
+  'redo-2',
+  'arrow-right',
+  'chevron-right',
+  'repeat',
+  'target',
+  'layers',
+  'camera',
+  'grip-horizontal',
+  'clock',
 ];
 const out = {};
 for (const n of NAMES) {

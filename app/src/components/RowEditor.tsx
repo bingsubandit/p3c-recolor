@@ -6,93 +6,69 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Icon, type IconName } from './Icon';
+import { Meter, MixBar, mixLabel } from './Meter';
 import { hexToLin, linToHex } from '../lib/color';
 import * as C from '../lib/corrections';
 import { moveRecipe, minMixShare } from '../lib/customMix';
 import { MAX_COMPONENTS } from '../lib/filaments';
-import { matchLevel } from '../lib/matchLevel';
 import { materialOf } from '../lib/materials';
 import {
   optimizeColor,
   predictedLin,
   recipeKey,
-  recipeText,
   type OptimizerParams,
 } from '../lib/optimizer';
 import type { Recipe } from '../lib/types';
 import type { MixFilament, Row } from './PalettePanel';
 
-/** Match level as a badge; the dE00 number is in the tooltip. */
-export function LevelBadge({ de }: { de: number }) {
-  const m = matchLevel(de);
-  return (
-    <span
-      className={`badge ${m.cls}`}
-      title={`ΔE00 ${de.toFixed(1)}: how far the predicted print is from the wanted colour (0 is identical).${m.far ? ' The set cannot reach this colour; the closest mix is shown.' : ''}`}
-    >
-      {m.label}
-      {m.far && (
-        <b className="unreach" aria-label="out of reach">
-          {' '}
-          !
-        </b>
-      )}
-    </span>
-  );
-}
-
-/** A section heading with its one-line "what this changes". */
-function Section({
+/** A collapsible inspector section with its icon and a one-line "what this changes". */
+function Sec({
   title,
+  icon,
   changes,
   children,
   className = '',
+  defaultOpen = true,
+  hint,
 }: {
   title: string;
+  icon: IconName;
   changes: string;
   children: ReactNode;
   className?: string;
-}) {
-  return (
-    <section className={`rsec ${className}`}>
-      <h4>{title}</h4>
-      <p className="rhint">{changes}</p>
-      {children}
-    </section>
-  );
-}
-
-/** A collapsed-by-default block: its content is not rendered until it is opened. */
-function Disclosure({
-  label,
-  children,
-  hint,
-  className = '',
-}: {
-  label: string;
+  defaultOpen?: boolean;
   hint?: string;
-  children: ReactNode;
-  className?: string;
 }) {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(defaultOpen);
   const id = useId();
   return (
-    <div className={`disc ${on ? 'on' : ''} ${className}`}>
-      <button
-        type="button"
-        className="disc-btn"
-        aria-expanded={on}
-        aria-controls={id}
-        onClick={() => setOn(!on)}
-      >
-        <span className="caret" aria-hidden="true">
-          {on ? '▾' : '▸'}
-        </span>
-        {label}
-        {hint && <span className="disc-hint">{hint}</span>}
-      </button>
-      {on && <div id={id}>{children}</div>}
-    </div>
+    <section className={`rsec ${on ? 'on' : ''} ${className}`}>
+      <h4>
+        <button
+          type="button"
+          className="sechead"
+          aria-expanded={on}
+          aria-controls={id}
+          onClick={() => setOn(!on)}
+        >
+          <Icon
+            name="chevron-down"
+            size={14}
+            className={`chev ${on ? '' : 'shut'}`}
+          />
+          <Icon name={icon} size={16} />
+          {title}
+          {hint && <span className="disc-hint">{hint}</span>}
+        </button>
+      </h4>
+      {on && (
+        <div id={id} className="secbody">
+          <p className="rhint">{changes}</p>
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -105,14 +81,15 @@ interface Props {
   onEditing: (open: boolean) => void;
   onResetTarget?: (id: number) => void;
   onCustomMix?: (id: number, recipe: Recipe) => void;
-  onResetMix?: (id: number) => void;
+  /** more tooltip text for the meters (the prediction is less certain) */
+  uncertain?: (recipe: Recipe) => string;
 }
 
 /**
- * The expanded row of a colour layer: three sections, each saying what it changes.
+ * The three sections of the inspector for one colour, each saying what it changes.
  *  - Target colour: the target only.
- *  - How it's printed: the recipe only (a mix option, the sliders, back to automatic).
- *  - After printing: the correction of the predicted print of this mix; neither target nor recipe.
+ *  - How it's printed: the mix only (the sliders or another option; either keeps the mix, i.e. locks the row).
+ *  - After printing: the correction of the predicted print of this mix; neither target nor mix.
  */
 export function RowEditor({
   row,
@@ -123,15 +100,16 @@ export function RowEditor({
   onEditing,
   onResetTarget,
   onCustomMix,
-  onResetMix,
+  uncertain,
 }: Props) {
   const key = recipeKey(row.recipe);
   const corrected = C.isCorrected(key);
   const pickMix = (recipe: Recipe) => (onCustomMix ?? onPick)(row.id, recipe);
   return (
     <div className="roweditor">
-      <Section
+      <Sec
         title="Target colour"
+        icon="target"
         changes="The colour you want on the model, as the model has it or as you set it. The mix is solved again for it."
         className="wanted"
       >
@@ -141,44 +119,39 @@ export function RowEditor({
           onEditing={onEditing}
           onResetTarget={onResetTarget}
         />
-      </Section>
-      <Section
+      </Sec>
+      <Sec
         title="How it's printed"
-        changes="Which filaments are mixed. The wanted colour stays as it is."
+        icon="layers"
+        changes="Which filaments are mixed. Setting it by hand keeps the mix; the target stays as it is."
         className="how"
       >
-        <h5>Mix options</h5>
-        <MixOptions row={row} params={params} onPick={pickMix} />
+        <MixBar recipe={row.recipe} filaments={mixFilaments} large />
         {onCustomMix && mixFilaments && (
-          <Disclosure label="Fine-tune mix" className="finetune">
-            <MixEditor
-              row={row}
-              filaments={mixFilaments}
-              onChange={onCustomMix}
-            />
-          </Disclosure>
+          <MixEditor
+            row={row}
+            filaments={mixFilaments}
+            onChange={onCustomMix}
+          />
         )}
-        {onResetMix && (
-          <div className="rbtns">
-            <button
-              type="button"
-              className="ghost small"
-              disabled={!row.custom && !row.locked}
-              title="Let the optimiser choose this mix again and unlock the layer"
-              onClick={() => onResetMix(row.id)}
-            >
-              Back to automatic
-            </button>
-          </div>
-        )}
-      </Section>
-      <Disclosure
-        label="After printing: my print looks different"
+        <MixOptions
+          row={row}
+          params={params}
+          filaments={mixFilaments}
+          onPick={pickMix}
+          uncertain={uncertain}
+        />
+      </Sec>
+      <Sec
+        title="After printing"
+        icon="camera"
+        changes="Tell the app what your print of this mix looks like. This corrects the prediction for this mix; it does not change the target colour."
         hint={corrected ? 'print correction applied' : undefined}
         className="after"
+        defaultOpen={false}
       >
         <AfterPrinting recipe={row.recipe} />
-      </Disclosure>
+      </Sec>
     </div>
   );
 }
@@ -302,19 +275,26 @@ function TargetPicker({
   );
 }
 
-/** The best mixes for the wanted colour, five first. Clicking one uses it and locks the row. */
+/** The best mixes for the target colour, best match first, five to start with. Clicking one uses it and keeps it. */
 function MixOptions({
   row,
   params,
+  filaments,
   onPick,
+  uncertain,
 }: {
   row: Row;
   params: OptimizerParams;
+  filaments?: MixFilament[];
   onPick: (recipe: Recipe) => void;
+  uncertain?: (recipe: Recipe) => string;
 }) {
   const [all, setAll] = useState(false);
   const alts = useMemo(
-    () => optimizeColor(row.target, params).alternatives,
+    () =>
+      [...optimizeColor(row.target, params).alternatives].sort(
+        (a, b) => a.de - b.de,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [row.target, params, row.previewHex],
   );
@@ -322,6 +302,7 @@ function MixOptions({
   const shown = all ? alts : alts.slice(0, 5);
   return (
     <>
+      <h5 className="caps">Other options</h5>
       <ul className="alts" aria-label="Mix options">
         {shown.map((a) => {
           const k = recipeKey(a.recipe);
@@ -334,6 +315,7 @@ function MixOptions({
               <button
                 type="button"
                 className="altbtn"
+                aria-label={`Use ${mixLabel(a.recipe, filaments)}`}
                 onClick={() => onPick(a.recipe)}
               >
                 <span
@@ -341,8 +323,8 @@ function MixOptions({
                   style={{ background: a.previewHex }}
                   aria-hidden="true"
                 />
-                <span className="recipe">{recipeText(a.recipe)}</span>
-                <LevelBadge de={a.de} />
+                <MixBar recipe={a.recipe} filaments={filaments} />
+                <Meter de={a.de} extra={uncertain?.(a.recipe)} />
               </button>
             </li>
           );
@@ -386,24 +368,8 @@ function MixEditor({
   };
   const used = row.recipe.slots.length;
   const full = used >= MAX_COMPONENTS;
-  const lvl = matchLevel(row.de);
   return (
     <div className="custommix">
-      <div className="adjhead">
-        <span
-          className="sw bordered"
-          style={{ background: row.previewHex }}
-          title="Predicted print of this mix"
-          aria-label="Predicted print of this mix"
-        />
-        <span
-          className="note"
-          aria-label="Match of this mix"
-          title={`ΔE00 ${row.de.toFixed(1)}`}
-        >
-          {lvl.label}
-        </span>
-      </div>
       {list.map((f) => {
         const v = share(f.slot);
         return (
@@ -443,8 +409,7 @@ function MixEditor({
       })}
       <p className="note">
         Printable mixes only: steps of 5%, each filament at least{' '}
-        {Math.round(minMixShare() * 100)}%, up to {MAX_COMPONENTS} filaments. A
-        hand-set mix is locked.
+        {Math.round(minMixShare() * 100)}%, up to {MAX_COMPONENTS} filaments.
       </p>
     </div>
   );
@@ -470,10 +435,6 @@ function AfterPrinting({ recipe }: { recipe: Recipe }) {
   const set = (kind: C.Nudge) => C.setObserved(key, C.nudgeLin(lin, kind));
   return (
     <div className="afterprint">
-      <p className="rhint">
-        Tell the app what your print of this mix looks like. This corrects the
-        prediction for this mix; it does not change the wanted colour.
-      </p>
       <ObservedPicker recipeKey={key} lin={lin} />
       <div className="nudges" role="group" aria-label="Nudge the print colour">
         {NUDGES.map(([k, label]) => (

@@ -3,7 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { PalettePanel, type Row } from '../../src/components/PalettePanel';
+import { type Row } from '../../src/components/PalettePanel';
+import { Workspace as PalettePanel } from './workspace';
 import * as C from '../../src/lib/corrections';
 import { DEFAULT_PARAMS, recipeKey } from '../../src/lib/optimizer';
 import type { Recipe } from '../../src/lib/types';
@@ -48,27 +49,62 @@ describe('PalettePanel', () => {
     expect(container.querySelectorAll('.row')).toHaveLength(0);
   });
 
-  it('shows members, recipe, badge and area share formats', () => {
-    setup([
+  it('a row has a name, the target and will-print swatches, a mix bar and a meter; no inline editor', () => {
+    const { container } = setup([
       row({ id: 1, members: [1, 4], area: 0.5, de: 7.5 }),
       row({ id: 2, members: [2], area: 0.0123, recipe: R2, de: 0.4 }),
       row({ id: 3, members: [3], area: 0.0004, recipe: R2, de: 3 }),
     ]);
-    expect(screen.getByText('#1 #4')).toBeInTheDocument();
-    // dE 7.5 is past twice the print tolerance: Different, flagged out of reach; the number is in the tooltip
-    const different = screen.getByText('Different');
-    expect(different).toHaveAttribute(
-      'title',
+    expect(
+      [...container.querySelectorAll('.rowname .name')].map(
+        (n) => n.textContent,
+      ),
+    ).toEqual(['Colour 1', 'Colour 2', 'Colour 3']);
+    // the meter is five bars; the words are only in the accessible name and the tooltip
+    // dE 7.5 is past twice the print tolerance (Different, 1 bar); dE 0.4 is Exact (5); dE 3 is Close (3)
+    expect(
+      screen.getByRole('img', { name: 'Different, level 1 of 5' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Exact, level 5 of 5' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Close, level 3 of 5' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Exact')).toBeNull();
+    expect(container.querySelector('.meter[data-bars="1"]')).toHaveAttribute(
+      'data-tip',
       expect.stringContaining('ΔE00 7.5'),
     );
-    expect(screen.getByLabelText('out of reach')).toBeInTheDocument();
-    // dE 0.4 is Exact and dE 3 is Close: no cap by the accuracy of the prediction
-    expect(screen.getByText('Exact')).toBeInTheDocument();
-    expect(screen.getByText('Close')).toBeInTheDocument();
-    expect(screen.queryByText(/% match/)).toBeNull();
-    expect(screen.getByText('50%')).toBeInTheDocument();
-    expect(screen.getByText('1.2%')).toBeInTheDocument();
-    expect(screen.getByText('<0.1%')).toBeInTheDocument();
+    expect(screen.getByText('1 far from the target')).toBeInTheDocument();
+    // a row is the same fixed block whatever it holds: no editor, no options, no slider
+    expect(container.querySelector('.inspector')).toBeNull();
+    expect(container.querySelector('ul.alts')).toBeNull();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(
+      screen.getAllByRole('img', { name: /^Target colour #/ }),
+    ).toHaveLength(3);
+    expect(screen.getAllByRole('img', { name: /^Will print #/ })).toHaveLength(
+      3,
+    );
+  });
+
+  it('the area share is in the inspector, with its formats', async () => {
+    const user = userEvent.setup();
+    const { container } = setup([
+      row({ id: 1, area: 0.5 }),
+      row({ id: 2, members: [2], area: 0.0123, recipe: R2 }),
+      row({ id: 3, members: [3], area: 0.0004, recipe: R2 }),
+    ]);
+    const share = () =>
+      container.querySelector('.inspector .share')!.textContent;
+    const heads = container.querySelectorAll('.rowhead');
+    await user.click(heads[0]);
+    expect(share()).toContain('50% of surface');
+    await user.click(heads[1]);
+    expect(share()).toContain('1.2% of surface');
+    await user.click(heads[2]);
+    expect(share()).toContain('<0.1% of surface');
   });
 
   it('ticking a row calls onSelect without expanding it', async () => {
@@ -105,15 +141,22 @@ describe('PalettePanel', () => {
     expect(h.onTarget).toHaveBeenLastCalledWith(1, '#11AA22');
   });
 
-  it('clicking the row opens lock / alternatives; lock, unlock label and unmerge fire callbacks', async () => {
+  it('clicking a row selects it and the inspector shows it; the lock does not select; unmerge is in the inspector', async () => {
     const user = userEvent.setup();
     const { h, container, rerender } = setup([row({ members: [1, 2] })]);
-    await user.click(container.querySelector('.rowhead')!);
-    expect(container.querySelector('.row.open')).not.toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Lock recipe' }));
-    // the lock icon button sits in the row head and does not toggle the row
-    expect(container.querySelector('.row.open')).not.toBeNull();
+    expect(container.querySelector('.inspector')).toBeNull();
+    // the lock sits in the row and does not select it
+    await user.click(screen.getByRole('button', { name: 'Keep this mix' }));
     expect(h.onLock).toHaveBeenCalledWith(1);
+    expect(container.querySelector('.inspector')).toBeNull();
+    await user.click(container.querySelector('.rowhead')!);
+    expect(container.querySelector('.row.active')).not.toBeNull();
+    expect(
+      within(container.querySelector('.inspector') as HTMLElement).getByRole(
+        'heading',
+        { name: 'Colour 1' },
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Unmerge (2)' }));
     expect(h.onUnmerge).toHaveBeenCalledWith(1);
     rerender(
@@ -124,15 +167,11 @@ describe('PalettePanel', () => {
         {...h}
       />,
     );
-    expect(
-      screen.getByRole('button', { name: 'Unlock recipe' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Unlock recipe' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    // clicking the head again collapses
+    for (const b of screen.getAllByRole('button', { name: 'Keep this mix' }))
+      expect(b).toHaveAttribute('aria-pressed', 'true');
+    // clicking the selected row again deselects it: the inspector closes
     await user.click(container.querySelector('.rowhead')!);
-    expect(container.querySelector('.row.open')).toBeNull();
+    expect(container.querySelector('.inspector')).toBeNull();
   });
 
   it('single-member rows have no Unmerge button', async () => {
@@ -164,7 +203,7 @@ describe('PalettePanel', () => {
     await user.click(container.querySelector('.rowhead')!);
     await user.click(
       screen.getByRole('button', {
-        name: /After printing: my print looks different/,
+        name: /^After printing/,
       }),
     );
     const key = recipeKey(R1);
@@ -198,14 +237,17 @@ describe('PalettePanel', () => {
     expect(C.isCorrected(key)).toBe(false);
   });
 
-  it('shows the print-correction badge for a recipe with an observation', () => {
+  it('shows the print-correction badge for a recipe with an observation', async () => {
     C.setObservedHex(recipeKey(R1), '#336699');
     const { container } = setup([row()]);
-    const badges = container.querySelector('.badges')!;
+    // the row itself carries no badge; the inspector says so for the selected row
+    expect(container.querySelector('.badge.corr')).toBeNull();
+    await userEvent.setup().click(container.querySelector('.rowhead')!);
+    const head = container.querySelector('.inshead') as HTMLElement;
     expect(
-      within(badges as HTMLElement).getByText('print correction applied'),
+      within(head).getByText('print correction applied'),
     ).toBeInTheDocument();
-    expect(within(badges as HTMLElement).queryByText('corrected')).toBeNull();
+    expect(within(head).queryByText('corrected')).toBeNull();
   });
 
   it('no correction appears without an action: expanding, opening After printing and focusing its picker record nothing', async () => {
@@ -219,7 +261,7 @@ describe('PalettePanel', () => {
     await user.click(container.querySelector('.rowhead')!);
     await user.click(
       screen.getByRole('button', {
-        name: /After printing: my print looks different/,
+        name: /^After printing/,
       }),
     );
     const picker = screen.getByLabelText('Colour on my print');
@@ -265,17 +307,17 @@ describe('PalettePanel', () => {
     ).toBeInTheDocument();
   });
 
-  it('the eye toggles hiding without opening the row; eye and lock are right-aligned buttons', async () => {
+  it('the eye toggles hiding without selecting the row; eye and lock are right-aligned buttons', async () => {
     const user = userEvent.setup();
     const onToggleHidden = vi.fn();
     const { container } = setup2([row()], { onToggleHidden });
     await user.click(screen.getByRole('button', { name: 'Hide color' }));
     expect(onToggleHidden).toHaveBeenCalledWith(1);
-    expect(container.querySelector('.row.open')).toBeNull();
+    expect(container.querySelector('.inspector')).toBeNull();
     const btns = container.querySelectorAll('.rowhead > .rowbtns > button');
     expect([...btns].map((b) => b.getAttribute('aria-label'))).toEqual([
       'Hide color',
-      'Lock recipe',
+      'Keep this mix',
     ]);
   });
 
@@ -406,12 +448,17 @@ describe('PalettePanel', () => {
     expect(screen.queryByText(/Estimate, not calibrated/)).toBeNull();
   });
 
-  it('a region picked in the viewer (active) opens its layer', () => {
+  it('a region picked in the viewer (active) shows its colour in the inspector', () => {
     const { container } = setup2([row(), row({ id: 2, members: [2] })], {
       active: 2,
     });
-    expect(container.querySelector('.row[data-layer="2"].open')).not.toBeNull();
-    expect(container.querySelector('.row[data-layer="1"].open')).toBeNull();
+    expect(
+      container.querySelector('.row[data-layer="2"].active'),
+    ).not.toBeNull();
+    expect(container.querySelector('.row[data-layer="1"].active')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Colour 2' }),
+    ).toBeInTheDocument();
   });
 
   it('orders the layers by size or by worst match without touching the rows', async () => {
@@ -437,9 +484,7 @@ describe('PalettePanel', () => {
       'match',
     );
     expect(ids()).toEqual(['3', '2', '1']);
-    expect(
-      screen.getByText(/1 far from the painted color/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/1 far from the target/)).toBeInTheDocument();
   });
 
   it('merge bar: needs two ticked layers, Show all appears when something is hidden', async () => {
@@ -514,7 +559,7 @@ describe('colour pickers: a pick must stay picked', () => {
     await user.click(c.querySelector('.rowhead')!);
     await user.click(
       screen.getByRole('button', {
-        name: /After printing: my print looks different/,
+        name: /^After printing/,
       }),
     );
   };
@@ -660,11 +705,11 @@ describe('colour pickers: a pick must stay picked', () => {
       '#12AB34',
     ]);
     expect(el.value).toBe('#12ab34');
-    // both the header swatch and the picker's own swatch follow the row
-    expect(
-      screen.getByRole('img', { name: 'Target colour #12AB34' }).style
-        .background,
-    ).toBe('rgb(18, 171, 52)');
+    // the row swatch, the inspector swatch and the picker's own swatch follow the row
+    for (const sw of screen.getAllByRole('img', {
+      name: 'Target colour #12AB34',
+    }))
+      expect(sw.style.background).toBe('rgb(18, 171, 52)');
     expect(el.closest<HTMLElement>('.sw')!.style.background).toBe(
       'rgb(18, 171, 52)',
     );

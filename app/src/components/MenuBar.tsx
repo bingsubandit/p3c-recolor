@@ -17,6 +17,8 @@ export type MenuEntry =
       /** set for toggles (menuitemcheckbox) and radio choices (menuitemradio, with `radio`) */
       checked?: boolean;
       radio?: boolean;
+      /** shortcut shown at the right of the item (display only; the app binds the keys) */
+      shortcut?: string;
       onSelect: () => void;
     }
   | { kind: 'sep'; id: string };
@@ -191,6 +193,7 @@ export function MenuBar({
                       it.icon && <Icon name={it.icon} />
                     )}
                     {it.label}
+                    {it.shortcut && <kbd className="kbd">{it.shortcut}</kbd>}
                   </button>
                 );
               })}

@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openPrinter } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -15,6 +16,7 @@ const trust = (page: Page) => page.getByTestId('trust-chip');
 
 test('choosing a printer shows its bed and a plain-language switch note', async ({ page }) => {
   await page.goto('/');
+  await openPrinter(page);
   await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
   await expect(page.getByTestId('switch-note')).toContainText('own print head');
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
@@ -29,13 +31,14 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
   await expect(trust(page)).toContainText(
     'Calibrated on a P3C, not on this printer',
   );
-  await expect(page.locator('aside.left')).not.toContainText(
-    /verified|tested/i,
-  );
+  await expect(
+    page.getByRole('dialog', { name: 'Printer and filaments' }),
+  ).not.toContainText(/verified|tested/i);
 });
 
 test('changing the filament count: bounded by the model, with a note above the shipped heads', async ({ page }) => {
   await page.goto('/');
+  await openPrinter(page);
   const more = page.getByRole('button', { name: 'More filaments' });
   await more.click();
   await page.getByRole('button', { name: 'Close' }).click();
@@ -55,6 +58,7 @@ test('changing the filament count: bounded by the model, with a note above the s
 
 test('picking a filament from the database fills the slot and the trust chip turns honest', async ({ page }) => {
   await page.goto('/');
+  await openPrinter(page);
   await expect(trust(page)).toContainText('Calibrated for this printer');
   await page.getByRole('button', { name: /^Slot 2:/ }).click();
   await page.getByLabel('Search filaments').fill('prusament');
@@ -77,6 +81,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
 
 test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
   await page.goto('/');
+  await openPrinter(page);
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Frosty');
@@ -97,6 +102,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await openPrinter(page);
   await expect(trust(page)).toContainText(
     'Calibrated for this printer and these filaments',
   );
@@ -136,6 +142,7 @@ test('credits popover carries the OpenPrintTag attribution', async ({ page }) =>
 
 test('P3C head count and per-slot "use for colours": any N', async ({ page }) => {
   await page.goto('/');
+  await openPrinter(page);
   const heads = page.getByLabel('Print heads');
   await expect(heads).toHaveValue('5');
   await heads.fill('6');
