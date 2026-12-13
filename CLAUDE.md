@@ -21,6 +21,7 @@ Goal (one sentence); files and areas in scope; what is out of scope; how to veri
 
 ## Rules
 
+- Decisions only from correct data (`docs/standing-rules.md`, Dec 13): no design decision or result for Maia from off-protocol measurements (fallback references, clipped regions, substitute pipelines); report a failed measurement and ask for a re-shoot. Brief every agent with it.
 - Long simulations and slow test sets run on GitHub Actions (`.github/workflows/sim.yml`, `app/sims/README.md`), not on the 4-core dev box. A runner dispatches and monitors them and collects the artifacts.
 - Testing: follow `docs/testing.md` (cheapest level that catches the behaviour; regression test per fix; test for every new control).
 - Lint and format with sudsy only (hooks in `.claude/settings.json`; `sudsy check`).
