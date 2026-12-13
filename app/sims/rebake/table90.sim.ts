@@ -2,10 +2,7 @@ import { it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import modelJson from '../../src/assets/model_cone.json' with { type: 'json' };
 import tableJson from '../../src/assets/recipes.json' with { type: 'json' };
-import {
-  modelFromJson,
-  type ModelJson,
-} from '../../src/lib/lightmodel/model';
+import { modelFromJson, type ModelJson } from '../../src/lib/lightmodel/model';
 import { bake90 } from '../../src/lib/lightmodel/bakeCore';
 import { engineModel } from '../../src/lib/lightmodel/engine';
 import type { RGB } from '../../src/lib/color';

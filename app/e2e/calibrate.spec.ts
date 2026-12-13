@@ -90,6 +90,22 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
     .poll(async () => rows.evaluateAll((r) => r.map((e) => e.innerHTML)))
     .not.toEqual(before);
   expect(await page.getByTestId('trust-chip').innerText()).not.toBe('');
+  // the recipes the palette uses are re-baked at the finer target in the background (refine.ts) and stored with the
+  // calibration; the note is gone when it is done. The photons are the same 100, so only the code path is checked.
+  const refined = () =>
+    page.evaluate(() => {
+      const j = JSON.parse(
+        localStorage.getItem('p3c-recolor.calibration.v1') ?? 'null',
+      );
+      return {
+        n: j?.meta?.refined?.recipes?.length ?? 0,
+        version: (j?.table?.version ?? '') as string,
+      };
+    });
+  await expect.poll(async () => (await refined()).n).toBeGreaterThan(0);
+  await expect(page.getByTestId('refining')).toHaveCount(0);
+  const done = await refined();
+  expect(done.version).toContain(`90 deg refined for ${done.n} recipes`);
   expect(errors).toEqual([]);
 });
 

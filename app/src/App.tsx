@@ -81,6 +81,7 @@ import {
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
+import { cancelRefine, requestRefine } from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
 import {
@@ -602,6 +603,14 @@ export default function App() {
     if (stale && model) setPal(initPalette(model, params, pal, seeFn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, model]);
+
+  // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
+  // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
+  useEffect(() => {
+    if (!stale)
+      requestRefine(Object.values(pal.recipes).filter((r) => hasRecipe(r)));
+  }, [pal.recipes, stale, tableEpoch, calActive]);
+  useEffect(() => cancelRefine, []);
 
   const areas = useMemo(() => (model ? areasOf(model) : {}), [model]);
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
