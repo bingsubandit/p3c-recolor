@@ -24,7 +24,7 @@ test.describe('phone layout (390x844)', () => {
     expect(viewer!.height).toBeLessThan(844 * 0.6);
     const canvas = await page.locator('canvas').boundingBox();
     expect(canvas!.height).toBeGreaterThan(300);
-    const exp = page.getByRole('button', { name: /^Export painted_cube/ });
+    const exp = page.getByRole('button', { name: /^Export 3MF/ });
     await expect(exp).toBeInViewport({ ratio: 1 });
     // still reachable after scrolling to the end of the page
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -79,4 +79,40 @@ test('phone: the trust popover stays inside the screen', async ({ page }) => {
     .boundingBox();
   expect(pop!.x).toBeGreaterThanOrEqual(0);
   expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
+});
+
+test('breakpoints: 1280 drops the toolbar labels, 1024 stacks the panels as tabs, 720 collapses the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const label = page.locator('.ui-toolbar .calibrate-btn .lbl');
+  await expect(label).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'File' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Printer' })).toBeHidden();
+
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(label).toBeHidden();
+  // the icon button keeps its name for assistive tech and the pointer
+  await expect(
+    page.locator('.ui-toolbar').getByRole('button', { name: 'Calibrate' }),
+  ).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Printer' })).toBeHidden();
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(page.getByRole('tab', { name: 'Printer' })).toBeVisible();
+
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect(page.getByRole('menuitem', { name: 'File' })).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'File' })).toBeVisible();
+});
+
+test('menu bar: File opens, arrow keys move, Escape closes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.getByRole('menuitem', { name: 'File' }).click();
+  await expect(page.getByRole('menu', { name: 'File' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('menu', { name: 'Edit' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
 });

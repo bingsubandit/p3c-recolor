@@ -37,6 +37,8 @@ interface Props {
   highlight?: number[] | null;
   /** click on the model (no drag): the source extruder under the pointer */
   onPickRegion?: (extruder: number) => void;
+  /** increase to refit the camera to the model (Reset view) */
+  resetTick?: number;
 }
 
 /** Linear colour of the viewer background, used to fade out the regions that are not highlighted. */
@@ -108,6 +110,7 @@ export function Viewer({
   hidden = EMPTY,
   highlight = null,
   onPickRegion,
+  resetTick = 0,
 }: Props) {
   const pickRef = useRef(onPickRegion);
   pickRef.current = onPickRegion;
@@ -440,17 +443,10 @@ export function Viewer({
     render.current();
   }, [model, mode, assignments, smooth, highlight, seeThrough]);
 
-  return (
-    <>
-      <div className="viewer" ref={host} />
-      <button
-        type="button"
-        className="ghost small reset-view"
-        aria-label="Reset view"
-        onClick={() => resetView.current()}
-      >
-        Reset view
-      </button>
-    </>
-  );
+  // the Reset view control lives in the viewport overlay (ViewToggle); each tick refits the camera
+  useEffect(() => {
+    if (resetTick) resetView.current();
+  }, [resetTick]);
+
+  return <div className="viewer" ref={host} />;
 }

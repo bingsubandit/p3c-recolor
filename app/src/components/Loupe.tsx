@@ -139,7 +139,7 @@ export function Loupe({
               border: '2px solid #fff',
               borderRadius: 8,
               boxShadow: '0 2px 10px rgba(0,0,0,0.5)',
-              background: '#222',
+              background: 'var(--text)',
             }
           : undefined
       }
