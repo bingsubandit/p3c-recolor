@@ -137,3 +137,59 @@ test('camera is a turntable: after orbiting in circles the horizon stays level a
     Math.abs(Number(await host.getAttribute('data-cam-right-z'))),
   ).toBeLessThan(1e-4);
 });
+
+test('lighting presets: Colour-true is the default and exact; Overhead darkens a camera-facing face, shows the direction dial and survives a reload', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page
+    .locator('input[type="file"]:not([accept*="json"])')
+    .setInputFiles({
+      name: 'plane.obj',
+      mimeType: 'text/plain',
+      buffer: planeObj(COLOUR),
+    });
+  await expect(page.locator('.palette .row')).toHaveCount(1, {
+    timeout: 60_000,
+  });
+  await expect(page.locator('canvas').first()).toBeVisible();
+  await page.getByRole('button', { name: /^Painted \(/ }).click();
+  const menu = page.getByRole('button', { name: /^Lighting:/ });
+  await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
+  await expect(
+    page.getByRole('slider', { name: 'Light direction' }),
+  ).toHaveCount(0);
+  await page.waitForTimeout(500);
+  const exact = await centre(page);
+  exact.forEach((v, i) =>
+    expect(Math.abs(v - COLOUR[i])).toBeLessThanOrEqual(TOL),
+  );
+
+  await menu.click();
+  await page.getByRole('menuitemradio', { name: 'Overhead' }).click();
+  await expect(menu).toHaveAccessibleName('Lighting: Overhead');
+  const dial = page.getByRole('slider', { name: 'Light direction' });
+  await expect(dial).toBeVisible();
+  await page.waitForTimeout(500);
+  const overhead = await centre(page);
+  // a lamp straight above lights a face that looks along the camera (30 degrees up) less than the headlight does,
+  // and no preset is brighter than the face's own colour (peak shade 1)
+  expect(overhead.some((v, i) => COLOUR[i] - v > 10)).toBe(true);
+  overhead.forEach((v, i) => expect(v).toBeLessThanOrEqual(COLOUR[i] + TOL));
+  // moving the light changes the shading again
+  await dial.focus();
+  for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(500);
+  expect(await centre(page)).not.toEqual(overhead);
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('p3c.viewerLight')!).id,
+    ),
+  ).toBe('overhead');
+
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: /^Lighting:/ }),
+  ).toHaveAccessibleName('Lighting: Overhead');
+  expect(errors).toEqual([]);
+});

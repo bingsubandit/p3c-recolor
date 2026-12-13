@@ -7,7 +7,15 @@ import {
   transmissiveParams,
   type OpticsSource,
 } from '../lib/previewOptics';
-import { lightIntensities } from '../lib/viewerLighting';
+import {
+  lightIntensities,
+  lightSetup,
+  lightVector,
+  presetOf,
+  type LightDir,
+  type LightId,
+  type LightSetup,
+} from '../lib/viewerLighting';
 import { createTurntable } from '../lib/viewerControls';
 import { smoothNormals } from '../lib/smoothNormals';
 import type { ColorAssignment, LoadedModel } from '../lib/types';
@@ -39,12 +47,15 @@ interface Props {
   onPickRegion?: (extruder: number) => void;
   /** increase to refit the camera to the model (Reset view) */
   resetTick?: number;
+  /** lighting preset (lib/viewerLighting.ts) and the key light's direction; default Colour-true */
+  light?: { id: LightId; dir?: LightDir };
 }
 
 /** Linear colour of the viewer background, used to fade out the regions that are not highlighted. */
 const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
 const FADE = 0.7;
 const EMPTY: number[] = [];
+const DEFAULT_VIEWER_LIGHT = { id: 'colour-true' as LightId };
 
 /**
  * three.js multiplies the transmitted light by the diffuse colour as well as by the attenuation colour.
@@ -111,7 +122,11 @@ export function Viewer({
   highlight = null,
   onPickRegion,
   resetTick = 0,
+  light = DEFAULT_VIEWER_LIGHT,
 }: Props) {
+  const lightRef = useRef(light);
+  lightRef.current = light;
+  const applyLight = useRef<() => void>(() => {});
   const pickRef = useRef(onPickRegion);
   pickRef.current = onPickRegion;
   const host = useRef<HTMLDivElement>(null);
@@ -142,11 +157,44 @@ export function Viewer({
     const threeScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
     camera.up.set(0, 0, 1);
-    // one colour-true rig for all modes (derivation in lib/viewerLighting.ts): ambient + headlight = 1
+    // one rig for all modes (derivation and presets in lib/viewerLighting.ts). Colour-true: ambient + headlight = 1.
+    // The other presets: a hemisphere fill and up to three directional lights, placed from the camera's azimuth.
     const li = lightIntensities();
-    threeScene.add(new THREE.AmbientLight(0xffffff, li.ambient));
-    const dir = new THREE.DirectionalLight(0xffffff, li.key);
-    threeScene.add(dir, dir.target);
+    const amb = new THREE.AmbientLight(0xffffff, li.ambient);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+    hemi.position.set(0, 0, 1);
+    const dirs = [0, 1, 2].map(() => new THREE.DirectionalLight(0xffffff, 0));
+    threeScene.add(amb, hemi);
+    for (const d of dirs) threeScene.add(d, d.target);
+    let setup: LightSetup | null = null;
+    let headlight = true;
+    const applyPreset = () => {
+      const l = lightRef.current;
+      const p = presetOf(l.id);
+      headlight = !!p.headlight;
+      renderer.setClearColor(p.background);
+      if (headlight) {
+        setup = null;
+        amb.intensity = li.ambient;
+        hemi.intensity = 0;
+        dirs[0].intensity = li.key;
+        dirs[1].intensity = dirs[2].intensity = 0;
+      } else {
+        setup = lightSetup(p, l.dir);
+        amb.intensity = 0;
+        hemi.intensity = 1;
+        hemi.color.setScalar(setup.sky);
+        hemi.groundColor.setScalar(setup.ground);
+        dirs.forEach(
+          (d, i) => (d.intensity = setup!.lights[i]?.intensity ?? 0),
+        );
+      }
+    };
+    applyLight.current = () => {
+      applyPreset();
+      render.current();
+    };
+    applyPreset();
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(model.positions, 3));
@@ -259,8 +307,20 @@ export function Viewer({
       );
       el.dataset.camUp = camera.up.toArray().join(',');
       el.dataset.camRightZ = right.z.toFixed(6);
-      dir.position.copy(camera.position);
-      dir.target.position.copy(controls.target);
+      const tg = controls.target;
+      if (headlight || !setup) {
+        dirs[0].position.copy(camera.position);
+      } else {
+        const camAz = Math.atan2(
+          camera.position.y - tg.y,
+          camera.position.x - tg.x,
+        );
+        setup.lights.forEach((l, i) => {
+          const v = lightVector(l.az, l.el, camAz);
+          dirs[i].position.set(tg.x + v[0], tg.y + v[1], tg.z + v[2]);
+        });
+      }
+      for (const d of dirs) d.target.position.copy(tg);
       renderer.render(threeScene, camera);
     };
     const request = () => {
@@ -442,6 +502,11 @@ export function Viewer({
     ca.needsUpdate = true;
     render.current();
   }, [model, mode, assignments, smooth, highlight, seeThrough]);
+
+  // a new preset or key direction: set the intensities and the background, draw again
+  useEffect(() => {
+    applyLight.current();
+  }, [light.id, light.dir?.az, light.dir?.el]);
 
   // the Reset view control lives in the viewport overlay (ViewToggle); each tick refits the camera
   useEffect(() => {

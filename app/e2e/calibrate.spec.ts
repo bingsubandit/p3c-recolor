@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -20,6 +20,15 @@ const corners = JSON.parse(
 
 // The whole user path of the first-time calibration: photo -> automatic outline -> fit -> table applied -> preview changes.
 // The fit and the rebake run with 100 photons (`?calphotons`): this checks the code path, not accuracy.
+/** Steps 1 and 2 of the dialog are read-only: go to "Upload and confirm". */
+async function toUpload(dlg: Locator) {
+  await dlg.getByRole('button', { name: /Next: take photos/ }).click();
+  await expect(dlg.getByTestId('tip-paper')).toBeVisible();
+  await dlg.getByRole('button', { name: /Next: upload photos/ }).click();
+}
+const confirm = (dlg: Locator) =>
+  dlg.getByRole('button', { name: 'Confirm the card, read colours' });
+
 test('calibration: card photo -> automatic outline -> fit -> table applied -> preview changes', async ({ page }) => {
   test.setTimeout(600_000);
   page.setDefaultTimeout(30_000);
@@ -45,8 +54,12 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(dlg.getByRole('radiogroup', { name: 'Plate' })).toHaveCount(0);
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);
   await expect(dlg.getByRole('checkbox', { name: /old plate/ })).toHaveCount(0);
-  const fit = dlg.getByRole('button', { name: 'Fit and rebuild table' });
-  await expect(fit).toBeDisabled();
+  await toUpload(dlg);
+  // nothing is read yet: the card cannot be confirmed and there is no fit button before the results step
+  await expect(confirm(dlg)).toBeDisabled();
+  await expect(
+    dlg.getByRole('button', { name: 'Fit and rebuild table' }),
+  ).toHaveCount(0);
 
   // the photo of the card: the card is found automatically (16 cells + 2 strips >= the 10 a fit needs)
   await dlg
@@ -57,7 +70,14 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   ).toBeVisible();
   await expect(dlg.getByText(/normalized by/)).toBeVisible();
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
+  await expect(dlg.getByTestId('card-found')).toBeVisible();
+  await expect(
+    dlg.getByRole('list', { name: 'What the app read' }).locator('li'),
+  ).toHaveCount(16);
+  await expect(confirm(dlg)).toBeEnabled();
+  await confirm(dlg).click();
   await expect(dlg.locator('table.legend').first()).toBeVisible();
+  const fit = dlg.getByRole('button', { name: 'Fit and rebuild table' });
   await expect(fit).toBeEnabled();
 
   await fit.click();
@@ -89,6 +109,7 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
     .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  await toUpload(dlg);
   const mark = async (testid: string, file: string, label: string) => {
     const photo = dlg.getByTestId(testid);
     await photo.getByLabel('Choose photo').setInputFiles(join(FIX, file));
@@ -107,14 +128,18 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
       });
   };
   await mark('card-photo-1', 'synth_card.png', 'Photo of the card');
+  await confirm(dlg).click();
   await expect(dlg.getByText(/Spread between photos/)).toHaveCount(0);
+  await dlg.getByRole('button', { name: /Back/ }).click();
   await dlg.getByRole('button', { name: /Add another photo/ }).click();
   await mark(
     'card-photo-2',
     'synth_card_b.png',
     'Extra photo 2, Photo of the card',
   );
+  await confirm(dlg).click();
   await expect(dlg.getByText('Spread between photos (dE00)')).toBeVisible();
+  await expect(dlg.getByText(/Photos agree: median spread/)).toBeVisible();
   await expect(
     dlg.getByRole('button', { name: 'Fit and rebuild table' }),
   ).toBeEnabled();
@@ -137,6 +162,7 @@ test('calibration: the card is found automatically and a dragged corner is re-al
     .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  await toUpload(dlg);
   await dlg
     .getByLabel('Choose photo')
     .setInputFiles(join(FIX, 'synth_card.png'));
@@ -147,7 +173,9 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   await expect(dlg.getByText(/Couldn't find the card/)).toHaveCount(0);
   await expect(dlg.getByRole('button', { name: /Re-pick the/ })).toHaveCount(0);
-  await expect(dlg.locator('table.legend').first()).toBeVisible();
+  await expect(
+    dlg.getByRole('list', { name: 'What the app read' }).locator('li'),
+  ).toHaveCount(16);
 
   // drag the top right corner 8 px off the card: released, the alignment runs again and the card is still measured
   const canvas = dlg.getByLabel('Photo of the card');
@@ -178,5 +206,8 @@ test('calibration: the card is found automatically and a dragged corner is re-al
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
+  // confirming reads the table: the measured cells with their dE00
+  await confirm(dlg).click();
+  await expect(dlg.locator('table.legend').first()).toBeVisible();
   expect(errors).toEqual([]);
 });

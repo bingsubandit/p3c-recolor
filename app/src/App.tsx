@@ -27,6 +27,14 @@ import { TrustChip } from './components/TrustChip';
 import { MenuBar, type MenuDef } from './components/MenuBar';
 import { Toolbar } from './components/Toolbar';
 import { ViewToggle } from './components/ViewToggle';
+import { LightDial } from './components/LightPicker';
+import {
+  dirOf,
+  loadLightPrefs,
+  saveLightPrefs,
+  type LightPrefs,
+} from './lib/viewerLightPrefs';
+import { LIGHT_PRESETS, presetOf, type LightId } from './lib/viewerLighting';
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { trustState } from './lib/trust';
@@ -215,6 +223,15 @@ export default function App() {
   }, [active]);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
+  // viewer lighting preset and key direction, kept in localStorage
+  const [lightPrefs, setLightPrefs] = useState<LightPrefs>(() =>
+    loadLightPrefs(),
+  );
+  const changeLight = (next: LightPrefs) => {
+    setLightPrefs(next);
+    saveLightPrefs(next);
+  };
+  const pickLight = (id: LightId) => changeLight({ ...lightPrefs, id });
   const [showPrinter, setShowPrinter] = useState(false);
   // phone: the palette is a bottom sheet that can be folded down to its header
   const [sheetOpen, setSheetOpen] = useState(true);
@@ -1110,6 +1127,16 @@ export default function App() {
           disabled: !model,
           onSelect: () => setTransparencyPick(!transparency),
         },
+        { kind: 'sep', id: 's2' },
+        ...LIGHT_PRESETS.map((p) => ({
+          id: `light-${p.id}`,
+          label: `Lighting: ${p.label}`,
+          checked: lightPrefs.id === p.id,
+          radio: true,
+          disabled: !model,
+          onSelect: () => pickLight(p.id),
+        })),
+        { kind: 'sep', id: 's3' },
         {
           id: 'reset',
           label: 'Reset view',
@@ -1533,6 +1560,7 @@ export default function App() {
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}
+                light={{ id: lightPrefs.id, dir: dirOf(lightPrefs) }}
                 onPickRegion={(e) => {
                   const g = groups.find((x) => x.members.includes(e));
                   if (g) setActive(g.id);
@@ -1548,7 +1576,25 @@ export default function App() {
                     : 'Painted'
                 }
                 onResetView={() => setResetTick((t) => t + 1)}
+                light={lightPrefs.id}
+                onLight={pickLight}
               />
+              {!presetOf(lightPrefs.id).headlight && (
+                <LightDial
+                  dir={dirOf(lightPrefs)}
+                  onChange={(d) =>
+                    changeLight({
+                      ...lightPrefs,
+                      dirs: { ...lightPrefs.dirs, [lightPrefs.id]: d },
+                    })
+                  }
+                  onReset={() => {
+                    const dirs = { ...lightPrefs.dirs };
+                    delete dirs[lightPrefs.id];
+                    changeLight({ ...lightPrefs, dirs });
+                  }}
+                />
+              )}
             </>
           ) : (
             <EmptyState

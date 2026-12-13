@@ -48,6 +48,23 @@ import {
 } from '../lib/setNotes';
 import { printerComparable, printerKey } from '../lib/printers';
 import { CalibrationStatus } from './CalibrationStatus';
+import { FilamentChip } from './FilamentStatus';
+import { Icon } from './Icon';
+import { Stepper } from './Stepper';
+import {
+  AgreementBar,
+  CAL_STEPS,
+  CameraPositions,
+  CheckRow,
+  PHOTO_TIPS,
+  PHOTO_WIDE,
+  TipTile,
+} from './CalibrationSteps';
+import { estimateCard } from '../lib/calibration/cardEstimate';
+import { filamentCalStates } from '../lib/filamentStatus';
+import { PRINT_TOLERANCE_DE } from '../lib/matchLevel';
+import { gramsRangeText, timeRangeText } from '../lib/printSummary';
+import type { PrintEstimate } from '../lib/printEstimate';
 import { CardExample } from './CardMarker';
 import { CardPhotos } from './CardPhotos';
 import { PlatePhotos } from './PlatePhotos';
@@ -320,41 +337,95 @@ function CalibrationDialogInner({
     onApplied?.();
   };
   const nMeasured = measured.length;
-  const canFit = nMeasured >= Math.min(10, cardPlan.cells) && !busy && photoOk;
-  return (
-    <div className="overlay" onClick={busy ? undefined : onClose}>
-      <div
-        className="dialog cal"
-        role="dialog"
-        aria-label="Calibrate"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="dhead">
-          <h3>
-            {swatch
-              ? 'Check and refine with a swatch'
-              : 'First-time calibration'}
-          </h3>
-          <button className="ghost small" disabled={busy} onClick={onClose}>
-            Close
-          </button>
-        </div>
+  const minCells = Math.min(10, cardPlan.cells);
+  const enough = nMeasured >= minCells;
+  const canFit = enough && !busy && photoOk;
+  // the colour cells (the reference strips are measured too, but are not shown as colours read)
+  const readCells = measured.filter((m) => m.index < cardPlan.cells);
 
-        {!swatch && (
-          <p className="note" data-testid="calibration-summary">
-            {statuses.every((f) => f.calibrated)
-              ? 'Your filament set is already calibrated; calibrate again only to refine it.'
-              : statuses.some((f) => f.calibrated)
-                ? 'Your filament set is partly calibrated; the filaments not yet calibrated use guessed colors.'
-                : 'Your filament set is not calibrated yet.'}
-          </p>
-        )}
-        <h4>
-          {swatch
-            ? "1. Print the swatch of this model's colors"
-            : '1. Print the calibration card'}
-        </h4>
-        {swatch && (
+  // ---- the card flow: four steps (the swatch keeps one page, below) --------------------------
+  const [step, setStep] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const printer = Sets.activePrinter();
+  const calStates = filamentCalStates(
+    statuses,
+    printerComparable(printer) ? printerKey(printer) : undefined,
+  );
+  // the card print is built once per filament set (the download saves these bytes); its estimate fills the tiles
+  const printP = useRef<ReturnType<typeof buildCardPrint> | null>(null);
+  const getPrint = () => (printP.current ??= buildCardPrint(cardPlan));
+  const [estimate, setEstimate] = useState<PrintEstimate | null>(null);
+  useEffect(() => {
+    printP.current = null;
+    if (swatch) return;
+    let live = true;
+    setEstimate(null);
+    getPrint()
+      .then(
+        (p) => live && setEstimate(estimateCard(p.model, cardPlan, printer)),
+      )
+      .catch(() => live && setEstimate(null));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardPlan, swatch]);
+  const downloadCard = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { bytes } = await getPrint();
+      const r = await saveFile('p3c_calibration_card.3mf', bytes, 'model/3mf');
+      setMsg(r.note ?? `Saved ${r.filename}.`);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // agreement of the current predictions with the measured cells, before any fit (median dE00)
+  const agreement = useMemo(() => {
+    if (swatch || !measured.length) return null;
+    const des = measured.map((m) =>
+      deltaE00(
+        linToLab(m.lin),
+        linToLab(predictedLin(plan.nubs[m.index].recipe, 90)),
+      ),
+    );
+    des.sort((a, b) => a - b);
+    const k = des.length >> 1;
+    return des.length % 2 ? des[k] : (des[k - 1] + des[k]) / 2;
+    // the table epoch: a fit changes the predictions
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swatch, measured, plan, epoch]);
+  const spreadMedian = useMemo(() => {
+    const v = [...spread.values()].sort((a, b) => a - b);
+    return v.length ? v[v.length >> 1] : null;
+  }, [spread]);
+
+  const title = swatch
+    ? 'Check and refine with a swatch'
+    : 'Calibrate for my filaments';
+  const filamentHex = (slot: number) =>
+    Sets.activeSet().filaments.find((f) => f.slot === slot)?.hex;
+
+  if (swatch)
+    return (
+      <div className="overlay" onClick={busy ? undefined : onClose}>
+        <div
+          className="dialog cal"
+          role="dialog"
+          aria-label="Calibrate"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="dhead">
+            <h3>{title}</h3>
+            <button className="ghost small" disabled={busy} onClick={onClose}>
+              Close
+            </button>
+          </div>
+          <h4>1. Print the swatch of this model's colors</h4>
           <p className="note" data-testid="swatch-description">
             {swatch.entries.length} mixes from your palette, one cell each, on{' '}
             {swatch.cards.length} upright card
@@ -375,69 +446,45 @@ function CalibrationDialogInner({
             Any number of measured mixes is enough: each becomes a correction
             for that exact recipe, and the palette is solved again with it.
           </p>
-        )}
-        {needsPaper && (
-          <p className="note bad" data-testid="low-contrast-note">
-            {LOW_CONTRAST_MESSAGE}
-          </p>
-        )}
-        {notes.length > 0 && (
-          <div data-testid="set-notes">
-            {notes.map((n) => (
-              <p
-                key={n.id}
-                className={n.bad ? 'note bad' : 'note'}
-                data-testid={`set-note-${n.id}`}
-              >
-                {n.text}
-              </p>
-            ))}
+          {needsPaper && (
+            <p className="note bad" data-testid="low-contrast-note">
+              {LOW_CONTRAST_MESSAGE}
+            </p>
+          )}
+          {notes.length > 0 && (
+            <div data-testid="set-notes">
+              {notes.map((n) => (
+                <p
+                  key={n.id}
+                  className={n.bad ? 'note bad' : 'note'}
+                  data-testid={`set-note-${n.id}`}
+                >
+                  {n.text}
+                </p>
+              ))}
+            </div>
+          )}
+          <div className="actions wrap">
+            <button disabled={busy} onClick={() => void get3mf()}>
+              Download card .3mf
+            </button>
+            <button className="ghost" onClick={() => void getMd()}>
+              Download legend .md
+            </button>
           </div>
-        )}
-        {!swatch && <CalibrationStatus filaments={statuses} />}
-        {!swatch && (
-          <p className="note" data-testid="card-description">
-            One upright card, {cardPlan.width.toFixed(0)} x{' '}
-            {cardPlan.height.toFixed(0)} mm ({cardPlan.footWidth.toFixed(0)} x{' '}
-            {cardPlan.footDepth.toFixed(0)} mm on the bed with its black foot):{' '}
-            {cardPlan.cells} color cells in {cardPlan.rows} rows (each{' '}
-            {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how each
-            filament colors and how see-through it is. Between the cells stand
-            black ({CARD.kStripW} mm) and white ({CARD.wStripW} mm) strips,
-            alternating, so every cell has a black strip on one side and a white
-            strip on the other at its own height; the app reads each cell
-            against them, which cancels uneven light. The cells are printed like
-            your models, with the usual walls and sparse infill behind the face
-            (not solid). Print it standing up with your usual filaments and 3+
-            walls.
+          <h4>2. Photograph and mark</h4>
+          <p className="note" data-testid="card-photo-help">
+            {pieces.length > 1
+              ? 'Take ONE photo per card (each card has its own black and white strips), '
+              : 'Take ONE photo of the card '}
+            straight on (the camera level with the card, square to it), the card
+            filling most of the frame, in diffuse light with no lamp at the
+            mirror angle. {PHOTO_PROTOCOL} The card is found automatically; drag
+            a corner if the outline is off, or click the four OUTER corners of
+            the card yourself: top left, top right, bottom right, bottom left
+            (the card itself, not its foot).
           </p>
-        )}
-        <div className="actions wrap">
-          <button disabled={busy} onClick={() => void get3mf()}>
-            Download card .3mf
-          </button>
-          <button className="ghost" onClick={() => void getMd()}>
-            Download legend .md
-          </button>
-        </div>
-
-        <h4>2. Photograph and mark</h4>
-        <p className="note" data-testid="card-photo-help">
-          {swatch && pieces.length > 1
-            ? 'Take ONE photo per card (each card has its own black and white strips), '
-            : 'Take ONE photo of the card '}
-          straight on (the camera level with the card, square to it), the card
-          filling most of the frame, in diffuse light: a window on a cloudy day,
-          or a lamp bounced off a white wall, with no lamp at the mirror angle
-          (no reflection of a lamp may show on the card). {PHOTO_PROTOCOL} Then
-          click the four OUTER corners of the card, in this order: top left, top
-          right, bottom right, bottom left (the card itself, not its foot). The
-          app draws every cell and strip from them; drag a marker if a box is
-          off. For a steadier result take 3 photos from slightly different
-          positions and add each one below (the cells are combined).
-        </p>
-        {swatch ? (
-          pieces.map((pc, k) => (
+          {pieces.map((pc, k) => (
             <div key={`card-${k}`}>
               {pieces.length > 1 && (
                 <h5>
@@ -460,10 +507,269 @@ function CalibrationDialogInner({
                 }
               />
             </div>
-          ))
-        ) : (
-          <>
-            <CardExample plan={cardPlan} cur={-1} />
+          ))}
+          {swatchRows.length > 0 && (
+            <table className="legend" aria-label="Swatch measurements">
+              <thead>
+                <tr>
+                  <th>Palette color</th>
+                  <th>Recipe</th>
+                  <th>Predicted</th>
+                  <th>Measured</th>
+                  <th>dE00</th>
+                  <th>Change (L, a, b)</th>
+                  {spread.size > 0 && <th>Spread between photos (dE00)</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {swatchRows.map((r) => (
+                  <tr key={r.nub}>
+                    <td>{r.colors}</td>
+                    <td>{r.label}</td>
+                    <td>
+                      <span
+                        className="sw"
+                        style={{ background: r.predictedHex }}
+                      />{' '}
+                      {r.predictedHex}
+                    </td>
+                    <td>
+                      <span
+                        className="sw"
+                        style={{ background: r.measuredHex }}
+                      />{' '}
+                      {r.measuredHex}
+                    </td>
+                    <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
+                    <td>{r.delta.map((x) => x.toFixed(1)).join(', ')}</td>
+                    {spread.size > 0 && (
+                      <td>{spread.get(r.nub)?.toFixed(1) ?? ''}</td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <h4>3. Apply to the palette</h4>
+          <p className="note">
+            Records each measured color as the color of that recipe (the
+            prediction shifts by the same amount at every angle) and solves the
+            unlocked palette colors again, so the optimizer picks recipes given
+            what was actually printed. The filament optics are not refitted.
+          </p>
+          {blocked && (
+            <div className="note bad" role="alert">
+              <p>
+                The photo checks found a problem (see the list under the photo).
+                Retake the photo, or apply anyway.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={photoOk}
+                  onChange={(e) =>
+                    setOverrideKey(e.target.checked ? blockKey : '')
+                  }
+                />{' '}
+                Apply anyway, I know the photo has problems
+              </label>
+            </div>
+          )}
+          <div className="actions wrap">
+            <button
+              disabled={swatchRows.length === 0 || !photoOk}
+              onClick={applySwatch}
+            >
+              Apply measured colors
+            </button>
+          </div>
+          {msg && <p className="note">{msg}</p>}
+        </div>
+      </div>
+    );
+
+  const hasPaperLine = needsPaper ? 'Required for this set.' : undefined;
+  return (
+    <div className="overlay xd-overlay" onClick={busy ? undefined : onClose}>
+      <div
+        className="dialog xd calx cal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Calibrate"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="xd-head">
+          <Icon name="aperture" size={20} />
+          <h2>{title}</h2>
+          <button
+            className="ui-btn ghost ui-ibtn"
+            aria-label="Help with the photos"
+            data-tip="Help: how to photograph the card"
+            onClick={() => {
+              setHelpOpen(true);
+              setStep(1);
+            }}
+          >
+            <Icon name="circle-help" />
+          </button>
+          <button
+            className="ui-btn ghost ui-ibtn"
+            aria-label="Close"
+            disabled={busy}
+            onClick={onClose}
+          >
+            <Icon name="x" />
+          </button>
+        </header>
+        <Stepper
+          steps={CAL_STEPS}
+          step={step}
+          label="Calibration steps"
+          onStep={busy ? undefined : setStep}
+        />
+
+        <div className="xd-body">
+          {step === 0 && (
+            <div className="cal-cols">
+              <div>
+                <p className="note" data-testid="calibration-summary">
+                  {statuses.every((f) => f.calibrated)
+                    ? 'Your filament set is already calibrated; calibrate again only to refine it.'
+                    : statuses.some((f) => f.calibrated)
+                      ? 'Your filament set is partly calibrated; the filaments not yet calibrated use guessed colors.'
+                      : 'Your filament set is not calibrated yet.'}
+                </p>
+                <div className="cal-chips" aria-label="Filaments of the set">
+                  {calStates.map((c) => (
+                    <FilamentChip
+                      key={c.slot}
+                      cal={c}
+                      filament={
+                        { hex: filamentHex(c.slot) } as Parameters<
+                          typeof FilamentChip
+                        >[0]['filament']
+                      }
+                    />
+                  ))}
+                </div>
+                {needsPaper && (
+                  <p className="note bad" data-testid="low-contrast-note">
+                    {LOW_CONTRAST_MESSAGE}
+                  </p>
+                )}
+                {notes.length > 0 && (
+                  <div data-testid="set-notes">
+                    {notes.map((n) => (
+                      <p
+                        key={n.id}
+                        className={n.bad ? 'note bad' : 'note'}
+                        data-testid={`set-note-${n.id}`}
+                      >
+                        {n.text}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                <div className="cal-tiles">
+                  <div className="tile" data-testid="card-time">
+                    <span className="tl">
+                      <Icon name="clock" size={14} />
+                      Print time
+                    </span>
+                    <span className="tv">
+                      {estimate ? timeRangeText(estimate.seconds) : '…'}
+                    </span>
+                    <span className="ts">estimate</span>
+                  </div>
+                  <div className="tile" data-testid="card-grams">
+                    <span className="tl">
+                      <Icon name="weight" size={14} />
+                      Filament
+                    </span>
+                    <span className="tv">
+                      {estimate ? gramsRangeText(estimate.grams) : '…'}
+                    </span>
+                    <span className="ts">
+                      {estimate
+                        ? `${estimate.filaments.filter((f) => f.grams > 0).length} spools`
+                        : 'estimate'}
+                    </span>
+                  </div>
+                </div>
+                <p className="note" data-testid="card-description">
+                  One upright card, {cardPlan.width.toFixed(0)} x{' '}
+                  {cardPlan.height.toFixed(0)} mm (
+                  {cardPlan.footWidth.toFixed(0)} x{' '}
+                  {cardPlan.footDepth.toFixed(0)} mm on the bed with its black
+                  foot): {cardPlan.cells} color cells in {cardPlan.rows} rows
+                  (each {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how
+                  each filament colors and how see-through it is. Between the
+                  cells stand black ({CARD.kStripW} mm) and white (
+                  {CARD.wStripW} mm) strips, alternating, so every cell has a
+                  black strip on one side and a white strip on the other at its
+                  own height; the app reads each cell against them, which
+                  cancels uneven light. The cells are printed like your models,
+                  with the usual walls and sparse infill behind the face (not
+                  solid). Print it standing up with your usual filaments and 3+
+                  walls.
+                </p>
+              </div>
+              <div className="cal-preview">
+                <CardExample plan={cardPlan} cur={-1} />
+                <button className="ui-btn ghost" onClick={() => void getMd()}>
+                  <Icon name="file-text" />
+                  Download legend .md
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="cal-cols tips">
+              <div>
+                <div className="cal-tips">
+                  {PHOTO_TIPS.map((t) => (
+                    <TipTile
+                      key={t.id}
+                      tip={t}
+                      extra={t.id === 'paper' ? hasPaperLine : undefined}
+                    />
+                  ))}
+                </div>
+                <div className="cal-tips wide">
+                  {PHOTO_WIDE.map((t) => (
+                    <TipTile key={t.id} tip={t} />
+                  ))}
+                </div>
+                <details
+                  className="cal-help"
+                  open={helpOpen}
+                  onToggle={(e) => setHelpOpen(e.currentTarget.open)}
+                  data-testid="card-photo-help"
+                >
+                  <summary>Help: the photo instructions in full</summary>
+                  <p className="note">
+                    Take ONE photo of the card straight on (the camera level
+                    with the card, square to it), the card filling most of the
+                    frame, in diffuse light: a window on a cloudy day, or a lamp
+                    bounced off a white wall, with no lamp at the mirror angle
+                    (no reflection of a lamp may show on the card).{' '}
+                    {PHOTO_PROTOCOL} In the next step the card is found
+                    automatically; if the outline is off, drag a corner, or
+                    click the four OUTER corners of the card yourself: top left,
+                    top right, bottom right, bottom left (the card itself, not
+                    its foot). For a steadier result take 3 photos from slightly
+                    different positions and add each one (the cells are
+                    combined).
+                  </p>
+                </details>
+              </div>
+              <CameraPositions />
+            </div>
+          )}
+
+          {/* mounted on every step once reached, so the photos survive going back */}
+          <div hidden={step !== 2} data-testid="step-photos">
             <CardPhotos
               key={`card-${cardPlan.nubs.length}`}
               plan={cardPlan}
@@ -472,271 +778,336 @@ function CalibrationDialogInner({
               onSpread={setCardSpread}
               onQuality={setCardIssues}
               canvasLabel="Photo of the card"
-            />
-          </>
-        )}
-        {swatch && swatchRows.length > 0 && (
-          <table className="legend" aria-label="Swatch measurements">
-            <thead>
-              <tr>
-                <th>Palette color</th>
-                <th>Recipe</th>
-                <th>Predicted</th>
-                <th>Measured</th>
-                <th>dE00</th>
-                <th>Change (L, a, b)</th>
-                {spread.size > 0 && <th>Spread between photos (dE00)</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {swatchRows.map((r) => (
-                <tr key={r.nub}>
-                  <td>{r.colors}</td>
-                  <td>{r.label}</td>
-                  <td>
-                    <span
-                      className="sw"
-                      style={{ background: r.predictedHex }}
-                    />{' '}
-                    {r.predictedHex}
-                  </td>
-                  <td>
-                    <span
-                      className="sw"
-                      style={{ background: r.measuredHex }}
-                    />{' '}
-                    {r.measuredHex}
-                  </td>
-                  <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
-                  <td>{r.delta.map((x) => x.toFixed(1)).join(', ')}</td>
-                  {spread.size > 0 && (
-                    <td>{spread.get(r.nub)?.toFixed(1) ?? ''}</td>
+              aside={
+                <>
+                  <h4>What the app read</h4>
+                  {readCells.length ? (
+                    <ul className="cal-read" aria-label="What the app read">
+                      {readCells.map((m) => (
+                        <li
+                          key={m.index}
+                          style={{ background: linToHex(m.lin) }}
+                          data-tip={`Cell ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
+                          aria-label={`Cell ${m.index + 1}, ${linToHex(m.lin)}`}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="note">Nothing read yet.</p>
                   )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+                  <p className="note">
+                    {readCells.length
+                      ? `${readCells.length} cells read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} are needed`}.`
+                      : `Choose a photo; at least ${minCells} cells must be read.`}
+                  </p>
+                </>
+              }
+            />
+          </div>
 
-        {!swatch && measured.length > 0 && (
-          <table className="legend">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Recipe</th>
-                <th>Measured</th>
-                <th>Predicted</th>
-                <th>dE00</th>
-                {spread.size > 0 && <th>Spread between photos (dE00)</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {measured.map((m) => {
-                const n = plan.nubs[m.index];
-                const pred = predictedLin(n.recipe, 90);
-                const de = deltaE00(linToLab(m.lin), linToLab(pred));
-                return (
-                  <tr key={m.index}>
-                    <td>{m.index + 1}</td>
-                    <td>{n.label}</td>
-                    <td>
-                      <span
-                        className="sw"
-                        style={{ background: linToHex(m.lin) }}
-                      />{' '}
-                      {linToHex(m.lin)}
-                    </td>
-                    <td>
-                      <span
-                        className="sw"
-                        style={{ background: linToHex(pred) }}
-                      />{' '}
-                      {linToHex(pred)}
-                    </td>
-                    <td className={de > 8 ? 'bad' : ''}>{de.toFixed(1)}</td>
-                    {spread.size > 0 && (
-                      <td>{spread.get(m.index)?.toFixed(1) ?? ''}</td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-
-        {swatch && (
-          <>
-            <h4>3. Apply to the palette</h4>
-            <p className="note">
-              Records each measured color as the color of that recipe (the
-              prediction shifts by the same amount at every angle) and solves
-              the unlocked palette colors again, so the optimizer picks recipes
-              given what was actually printed. The filament optics are not
-              refitted.
-            </p>
-            {blocked && (
-              <div className="note bad" role="alert">
-                <p>
-                  The photo checks found a problem (see the list under the
-                  photo). Retake the photo, or apply anyway.
-                </p>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={photoOk}
-                    onChange={(e) =>
-                      setOverrideKey(e.target.checked ? blockKey : '')
-                    }
-                  />{' '}
-                  Apply anyway, I know the photo has problems
-                </label>
-              </div>
-            )}
-            <div className="actions wrap">
-              <button
-                disabled={swatchRows.length === 0 || !photoOk}
-                onClick={applySwatch}
-              >
-                Apply measured colors
-              </button>
-            </div>
-          </>
-        )}
-        {!swatch && (
-          <>
-            <h4>3. Fit and rebuild</h4>
-            <p className="note">
-              Refits each filament's optics to the {nMeasured} measured cells,
-              then rebakes the whole color table in background workers (
-              {workers} workers, a minute or two; the fit itself can take a few
-              minutes). Needs at least {Math.min(10, cardPlan.cells)} measured
-              cells.
-            </p>
-            {blocked && (
-              <div className="note bad" role="alert">
-                <p>
-                  The photo checks found a problem that makes the fit unreliable
-                  (see the list under the photo). Retake the photo, or fit
-                  anyway.
-                </p>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={photoOk}
-                    onChange={(e) =>
-                      setOverrideKey(e.target.checked ? blockKey : '')
-                    }
-                  />{' '}
-                  Fit anyway, I know the photo has problems
-                </label>
-              </div>
-            )}
-            <div className="actions wrap">
-              <button disabled={!canFit} onClick={() => void run()}>
-                Fit and rebuild table
-              </button>
-              {busy && stage && (
-                <button
-                  className="ghost"
-                  onClick={() => abort.current?.abort()}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-            {stage && (
-              <>
-                <p className="note">
-                  {stage === 'fit'
-                    ? 'Fitting filament optics…'
-                    : 'Rebuilding color table…'}{' '}
-                  {Math.round(frac * 100)}%
-                </p>
-                <div className="bar">
-                  <i style={{ width: `${frac * 100}%` }} />
-                </div>
-              </>
-            )}
-            {summary && (
-              <table className="legend">
-                <thead>
-                  <tr>
-                    <th>Filament</th>
-                    <th>Cells</th>
-                    <th>Median dE00 before</th>
-                    <th>after</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.perFilament.map((f) => (
-                    <tr key={f.filament}>
-                      <td>{slotName(f.filament + 1)}</td>
-                      <td>{f.n}</td>
-                      <td>{f.before.toFixed(1)}</td>
-                      <td className={f.after <= f.before ? 'good' : 'bad'}>
-                        {f.after.toFixed(1)}
-                      </td>
-                    </tr>
+          {step === 3 && (
+            <div className="cal-cols results">
+              <div>
+                <h4>Does the prediction match your print?</h4>
+                {agreement !== null && (
+                  <AgreementBar
+                    label={summary ? 'Before the fit' : 'Predicted vs printed'}
+                    de={summary ? summary.before : agreement}
+                  />
+                )}
+                {summary && (
+                  <AgreementBar label="After the fit" de={summary.after} />
+                )}
+                <h4>Checks</h4>
+                <ul className="cal-checks" aria-label="Checks">
+                  <CheckRow state={enough ? 'ok' : 'bad'}>
+                    {readCells.length} of {cardPlan.cells} cells read
+                    {enough ? '' : `; at least ${minCells} are needed to fit`}
+                  </CheckRow>
+                  {wallIssues.length === 0 && (
+                    <CheckRow state="ok">No photo problems found</CheckRow>
+                  )}
+                  {wallIssues.map((i, k) => (
+                    <CheckRow
+                      key={`${i.code}-${k}`}
+                      state={i.severity === 'block' ? 'bad' : 'warn'}
+                      detail={`To fix: ${i.retake}${i.nubs.length ? ` Affected: cell${i.nubs.length > 1 ? 's' : ''} ${i.nubs.map((n) => n + 1).join(', ')}.` : ''}`}
+                    >
+                      {i.message}
+                    </CheckRow>
                   ))}
-                  <tr>
-                    <td>
-                      <b>All</b>
-                    </td>
-                    <td>{nMeasured}</td>
-                    <td>{summary.before.toFixed(1)}</td>
-                    <td>{summary.after.toFixed(1)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-          </>
-        )}
-
-        <h4>Active calibration</h4>
-        <p className="note">
-          {cal
-            ? `${isDebug() && cal.roofWeight ? `Roof weight ${cal.roofWeight.toFixed(2)}. ` : ''}Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
-            : 'Using the default calibration.'}
-        </p>
-        <div className="actions wrap">
-          <button
-            className="ghost small"
-            disabled={!cal || busy}
-            onClick={() => void exportCal()}
-          >
-            Export calibration
-          </button>
-          <button
-            className="ghost small"
-            disabled={busy}
-            onClick={() => importIn.current?.click()}
-          >
-            Import calibration
-          </button>
-          <button
-            className="ghost small"
-            disabled={!cal || busy}
-            onClick={() =>
-              void resetCalibration().then(() =>
-                setMsg('Reset to the default calibration.'),
-              )
-            }
-          >
-            Reset to default calibration
-          </button>
+                  {spreadMedian !== null && (
+                    <CheckRow
+                      state={spreadMedian <= PRINT_TOLERANCE_DE ? 'ok' : 'warn'}
+                    >
+                      Photos agree: median spread ΔE00 {spreadMedian.toFixed(1)}
+                    </CheckRow>
+                  )}
+                </ul>
+                {blocked && (
+                  <div className="note bad" role="alert">
+                    <p>
+                      The photo checks found a problem that makes the fit
+                      unreliable (see the list above). Retake the photo, or fit
+                      anyway.
+                    </p>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={photoOk}
+                        onChange={(e) =>
+                          setOverrideKey(e.target.checked ? blockKey : '')
+                        }
+                      />{' '}
+                      Fit anyway, I know the photo has problems
+                    </label>
+                  </div>
+                )}
+                <p className="note">
+                  Refits each filament's optics to the {nMeasured} measured
+                  cells, then rebakes the whole color table in background
+                  workers ({workers} workers, a minute or two; the fit itself
+                  can take a few minutes). Needs at least {minCells} measured
+                  cells.
+                </p>
+                <div className="actions wrap">
+                  <button
+                    className="ui-btn primary"
+                    disabled={!canFit}
+                    onClick={() => void run()}
+                  >
+                    Fit and rebuild table
+                  </button>
+                  {busy && stage && (
+                    <button
+                      className="ui-btn"
+                      onClick={() => abort.current?.abort()}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+                {stage && (
+                  <>
+                    <p className="note">
+                      {stage === 'fit'
+                        ? 'Fitting filament optics…'
+                        : 'Rebuilding color table…'}{' '}
+                      {Math.round(frac * 100)}%
+                    </p>
+                    <div className="bar">
+                      <i style={{ width: `${frac * 100}%` }} />
+                    </div>
+                  </>
+                )}
+              </div>
+              <div>
+                <h4>Filaments</h4>
+                <CalibrationStatus filaments={statuses} />
+                {summary && (
+                  <table className="legend">
+                    <thead>
+                      <tr>
+                        <th>Filament</th>
+                        <th>Cells</th>
+                        <th>Median dE00 before</th>
+                        <th>after</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.perFilament.map((f) => (
+                        <tr key={f.filament}>
+                          <td>{slotName(f.filament + 1)}</td>
+                          <td>{f.n}</td>
+                          <td>{f.before.toFixed(1)}</td>
+                          <td className={f.after <= f.before ? 'good' : 'bad'}>
+                            {f.after.toFixed(1)}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td>
+                          <b>All</b>
+                        </td>
+                        <td>{nMeasured}</td>
+                        <td>{summary.before.toFixed(1)}</td>
+                        <td>{summary.after.toFixed(1)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+                {measured.length > 0 && (
+                  <table className="legend">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Recipe</th>
+                        <th>Measured</th>
+                        <th>Predicted</th>
+                        <th>dE00</th>
+                        {spread.size > 0 && (
+                          <th>Spread between photos (dE00)</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {measured.map((m) => {
+                        const n = plan.nubs[m.index];
+                        const pred = predictedLin(n.recipe, 90);
+                        const de = deltaE00(linToLab(m.lin), linToLab(pred));
+                        return (
+                          <tr key={m.index}>
+                            <td>{m.index + 1}</td>
+                            <td>{n.label}</td>
+                            <td>
+                              <span
+                                className="sw"
+                                style={{ background: linToHex(m.lin) }}
+                              />{' '}
+                              {linToHex(m.lin)}
+                            </td>
+                            <td>
+                              <span
+                                className="sw"
+                                style={{ background: linToHex(pred) }}
+                              />{' '}
+                              {linToHex(pred)}
+                            </td>
+                            <td className={de > 8 ? 'bad' : ''}>
+                              {de.toFixed(1)}
+                            </td>
+                            {spread.size > 0 && (
+                              <td>{spread.get(m.index)?.toFixed(1) ?? ''}</td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+                <h4>Active calibration</h4>
+                <p className="note">
+                  {cal
+                    ? `${isDebug() && cal.roofWeight ? `Roof weight ${cal.roofWeight.toFixed(2)}. ` : ''}Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
+                    : 'Using the default calibration.'}
+                </p>
+                <div className="actions wrap">
+                  <button
+                    className="ui-btn"
+                    disabled={!cal || busy}
+                    onClick={() => void exportCal()}
+                  >
+                    Export calibration
+                  </button>
+                  <button
+                    className="ui-btn"
+                    disabled={busy}
+                    onClick={() => importIn.current?.click()}
+                  >
+                    Import calibration
+                  </button>
+                  <button
+                    className="ui-btn"
+                    disabled={!cal || busy}
+                    onClick={() =>
+                      void resetCalibration().then(() =>
+                        setMsg('Reset to the default calibration.'),
+                      )
+                    }
+                  >
+                    Reset to default calibration
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          <input
+            ref={importIn}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              void importCal(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          {msg && (
+            <p className="note" role="status">
+              {msg}
+            </p>
+          )}
+          {isDebug() && <PlatePhotos />}
         </div>
-        <input
-          ref={importIn}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={(e) => {
-            void importCal(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        {msg && <p className="note">{msg}</p>}
-        {isDebug() && <PlatePhotos />}
+
+        <footer className="xd-foot">
+          {step < 2 ? (
+            <button
+              className="ui-btn"
+              disabled={busy}
+              onClick={() => void downloadCard()}
+            >
+              <Icon name="download" />
+              Download card .3mf
+            </button>
+          ) : (
+            <button
+              className="ui-btn"
+              disabled={busy}
+              onClick={() => setStep(step - 1)}
+            >
+              <Icon name="arrow-left" />
+              Back
+            </button>
+          )}
+          <span className="spacer" />
+          {step > 0 && step < 2 && (
+            <button className="ui-btn" onClick={() => setStep(step - 1)}>
+              <Icon name="arrow-left" />
+              Back
+            </button>
+          )}
+          {step === 0 && (
+            <button
+              className="ui-btn primary"
+              data-primary
+              onClick={() => setStep(1)}
+            >
+              Next: take photos
+              <Icon name="arrow-right" />
+            </button>
+          )}
+          {step === 1 && (
+            <button
+              className="ui-btn primary"
+              data-primary
+              onClick={() => setStep(2)}
+            >
+              Next: upload photos
+              <Icon name="arrow-right" />
+            </button>
+          )}
+          {step === 2 && (
+            <button
+              className="ui-btn primary"
+              data-primary
+              disabled={!enough}
+              data-tip={
+                enough
+                  ? undefined
+                  : `At least ${minCells} cells must be read from a photo first`
+              }
+              onClick={() => setStep(3)}
+            >
+              <Icon name="check" />
+              Confirm the card, read colours
+            </button>
+          )}
+          {step === 3 && (
+            <button className="ui-btn" disabled={busy} onClick={onClose}>
+              Done
+            </button>
+          )}
+        </footer>
       </div>
     </div>
   );

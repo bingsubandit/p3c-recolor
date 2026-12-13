@@ -27,6 +27,11 @@
  * Sloped faces (theta < 90): every boundary behind the surface is a sawtooth like the surface itself. A ray in solid
  * that reaches a gap meets a riser or the underside or top of a block; it is cut there, reflects with probability Ri
  * about that face's normal, and otherwise crosses the gap in a straight line to the first solid face (entry is free).
+ * A mirror backing (term 0) of a sloped face is the same sawtooth offset by the wall depth: the flight is cut at the
+ * first back riser or back tread (the underside of the layer above) and reflects there with probability rback (riser
+ * flips ux, tread flips uz), otherwise the photon is absorbed. Before Dec 13 the mirror was folded about x = j w + D in
+ * the layer where the flight ended, which moves a flight that crossed a back tread up to 2 w sideways: not reciprocal
+ * (verify/oracle.ts has both). Walls (w = 0) keep the plane fold, which is exact there.
  *
  * Interface planes (opt-in, KernelInput.interfaces; absent or zero gives the exact legacy path, no plane logic runs):
  * layer planes are horizontal, at multiples of the layer height (z in face mode, depth from the region start in top

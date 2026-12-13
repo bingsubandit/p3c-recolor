@@ -42,6 +42,15 @@ const NAMES = [
   'file-down',
   'arrow-left',
   'panel-right-open',
+  'sun',
+  'file-text',
+  'smartphone',
+  'ruler',
+  'move',
+  'image',
+  'square',
+  'square-check',
+  'crosshair',
 ];
 const out = {};
 for (const n of NAMES) {

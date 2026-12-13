@@ -161,3 +161,54 @@ only photo of the tops and of `roofT`. Roofs from the front: A from APC_0032, 00
 fails the pins-and-paper gates, or if the lead asks for a frame median; they add no cell. 0021, 0025, 0026, 0031, 0034 are other
 frames of the same views and add no cell, so they are not clicked. 0020, 0027, 0028, 0029 are the wedge piece: no cell here.
 Cell value rule: median over the passing photos of the cell's view and piece (one photo is fine).
+
+## Amendment 4 (2026-12-13, before any set N photo is scored): the geometric mirror, arms B-geo and Cp-geo
+
+Lead decision. Nothing above is changed; the registered `predictions.json` (sha256 in `SHA256SUMS`) keeps every arm and number.
+
+**Why (a defect found by a numerical reference, no print data involved).** Both Monte Carlo kernels reflected the mirror backing of
+a sloped face about the plane x = j w + D in the layer where a flight ends. A photon that crosses the underside of the next
+layer (a back tread) was moved up to 2 w sideways instead of reflected. That is not a mirror, it is not reciprocal (the forward
+walk of v1 and the reciprocal walk of the engine estimated different quantities) and the engine's value moved with the
+Woodcock majorant. An independent tracer (`app/src/lib/lightmodel/verify/oracle.ts`, no code shared with `mc.ts` or
+`kernel.rs`) shows it: M80/Y20, red channel, 30 degrees, rback 0.935: geometric sawtooth mirror forward 0.679, adjoint 0.678;
+per-layer fold forward 0.428, adjoint 0.497 or 0.483 (by majorant). The engine now traces the sawtooth mirror geometrically
+(`app/wasm/kernel.rs`, `back_face`, commit f4331d4 merged as 7556746): same optics, same call, 90 degrees and tops bit-identical
+(parity fixture: only the 58 sloped-mirror cases moved). Shipped v1 (`mc.ts`), `recipes.json` and the optimiser are not changed,
+so arm A still carries the fold. The inputs of this decision were the probe of the consolidation plan (v1 against the engine
+on 24 recipes, no print data), the oracle and the verify suite; no set N photo, window, click or lighting statistic.
+
+**Arms added** (`predictions_amendment4.json`, sha256 in `SHA256SUMS`; code: `app/sims/flat_top_predict.sim.ts` with
+`AMEND4=1`; Actions run 49066547878 at commit 755674606a426285d6bd51f9b75932c57ee2500f, 8 shards in `shards_amendment4/`;
+200000 photons, seeds 7 and 13, the same call as B and C': `{...v1ToV2(m), blackModel: 'physical', black: NO_BLACK, deposit: 0}`):
+
+| Arm    | What it is                                                                                                                                                  | Against the registered arm of the same call                                  |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| B-geo  | B on the engine with the geometric mirror: roofs (45 degree, engine Monte Carlo), flat tops by adding-doubling                                              | identical to B in every value (Rx, RK, RW, 48 cells): dE00 0, max abs diff 0 |
+| Cp-geo | C' on the engine with the geometric mirror: flat tops by the engine Monte Carlo at 10 degrees (v1 wall geometry, mirror interior), roofs as B-geo (so as B) | tops (n 16) differ from C': dE00 median 7.18, max 23.22; roofs identical     |
+
+B-geo equals B because the 45 degree roof cells have a cavity behind the wall, a far wall and escape, and their pins are solid
+slabs: no mirror terminal is reached, and flat tops by adding-doubling never meet a sloped mirror. The only registered arm that
+had the fold was C' (10 degree wall geometry with the mirror interior), so Cp-geo is the arm the fix actually changes.
+
+**Decision rule (what changes).** Everything else of the rule and of Amendments 2 and 3 is unchanged.
+
+1. _Roofs family, B-geo against A._ It is tested exactly like B (paired per-cell dE00, one-sided exact Wilcoxon, median
+   difference >= 1.3). Its 24 roof cells equal B's to the last printed digit, so its statistic and p equal B's: it is the same
+   hypothesis as "B replaces A" under another name, not a second test, and the Holm family of stage 1 stays the two
+   hypotheses of Amendment 3 (tops, roofs). The correction for the extra comparison is therefore none, stated: had the two
+   arms differed, B-geo would have been a third hypothesis (Holm over three: smallest p against 0.05/3, then 0.05/2, then
+   0.05); the scoring step will assert equality of the two arms' cell values before scoring and, if they ever differ, applies the
+   three-hypothesis Holm instead.
+2. _Tops, step 3 (can the engine replace v1 at 10 degrees)._ The engine at 10 degrees is now Cp-geo, so the tie check "A
+   replaces Cp-geo" (unadjusted 0.05, as for C') decides that step. C' (the old fold) is kept in the file and reported against A
+   and B; it no longer decides. If B is the tops winner, Cp-geo is reported against A and B and decides nothing, as C' did.
+   Cp-geo is not part of the Holm stages 1 and 2 (it never replaces anything there), so it adds no multiplicity to them.
+3. _Reported, no decision:_ the A-versus-Cp-geo table noise, and the dE00 of Cp-geo against C' per cell.
+
+**Honest-evaluation status.** The model was changed because a numerical reference disagreed with it, not because of any print
+or photo. No click file or score for set N exists in the repository: `app/public/dev/clicks` holds only APC_0035 to 0046 (not
+set N), and no score output exists. One pre-existing item is disclosed: `app/src/lib/calibration/v3/clicks.setn.test.ts`
+(commit 50965ff, Dec 11, before the registration) holds six corner clicks of APC_0021 as a regression test of the corner
+geometry (unit edges, wall-top bend, ridge). They place camera corners only, read no cell window and fed nothing in the
+predictions.

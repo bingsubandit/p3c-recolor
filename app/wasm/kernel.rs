@@ -331,6 +331,52 @@ fn gap_face(
     None
 }
 
+/// Staircase mirror backing (theta < 90): the back of layer j is the riser x = j w + e (e: the end of the last region)
+/// and the underside of the layer above, so the whole backing is the same sawtooth as the outer surface, offset by e. A
+/// ray that starts in front of it meets either a back riser (normal along x) or, going down, a back tread (the
+/// underside of the layer above, normal along z). Returns the distance to the first such face within `tmax` and true
+/// for a riser. Depths d < 0 count as in front: the outer surface is `first_change`'s.
+#[allow(clippy::too_many_arguments)]
+fn back_face(
+    e: f64,
+    x: f64,
+    z: f64,
+    ux: f64,
+    uz: f64,
+    tmax: f64,
+    p: f64,
+    w: f64,
+) -> Option<(f64, bool)> {
+    let mut j = (z / p).floor();
+    let mut ta = 0.0;
+    for layer in 0..600 {
+        let tb = if uz > 0.0 {
+            ((j + 1.0) * p - z) / uz
+        } else if uz < 0.0 {
+            (j * p - z) / uz
+        } else {
+            f64::INFINITY
+        };
+        // entering a layer shifts the depth frame by w: a back tread if the new frame puts the point behind
+        if layer > 0 && x + ux * ta - j * w >= e {
+            return Some((ta, false));
+        }
+        // the back riser of this layer, crossed going deeper
+        if ux > 0.0 {
+            let t = (j * w + e - x) / ux;
+            if t > ta && t <= tb.min(tmax) {
+                return Some((t, true));
+            }
+        }
+        if !(tb <= tmax) {
+            return None;
+        }
+        ta = tb;
+        j += if uz > 0.0 { 1.0 } else { -1.0 };
+    }
+    None
+}
+
 struct Tail<'a> {
     n: usize,
     mu: &'a [f64],
@@ -582,6 +628,13 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
     // sloped faces with a cavity: the gap's faces are traced exactly (gap_face)
     let stair_gap = !top_mode && wst > 0.0 && (lay_a.has_gap() || lay_b.has_gap());
     let gap_span = [lay_a.gap_span(), lay_b.gap_span()];
+    // sloped faces with a mirror backing: the back riser and the back treads are traced exactly (back_face), so the
+    // forward and the reciprocal estimators see the same geometry; the flat-wall fold below is exact only at wst = 0
+    let back_e = [
+        if lay_a.term == 0 && lay_a.n > 0 { lay_a.end[lay_a.n - 1] } else { f64::INFINITY },
+        if lay_b.term == 0 && lay_b.n > 0 { lay_b.end[lay_b.n - 1] } else { f64::INFINITY },
+    ];
+    let stair_back = !top_mode && !trans && wst > 0.0 && (back_e[0].is_finite() || back_e[1].is_finite());
 
     let nb = 2 * nm + 1;
     out.clear();
@@ -918,6 +971,52 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
                 } else {
                     (f64::INFINITY, false)
                 };
+                if stair_back && back_e[ci].is_finite() {
+                    // solid -> mirror backing before the flight ends and before the outer surface (and before a gap
+                    // face, which is nearer if the gap lies in front of the back): reflect with probability r_back
+                    // about the face's normal (a riser flips ux, a back tread flips uz), otherwise absorb
+                    let tmax = (s + EPS).min(outer.0);
+                    let e = back_e[ci];
+                    let reach_in = x + ux.max(0.0) * tmax - ((z + uz.min(0.0) * tmax) / p).floor() * wst;
+                    let face = if reach_in + EPS < e {
+                        None
+                    } else {
+                        back_face(e, x, z, ux, uz, tmax, p, wst)
+                    };
+                    let gap_t = if stair_gap {
+                        let (gap0, gap1) = gap_span[ci];
+                        let reach_out = x + ux.min(0.0) * tmax - ((z + uz.max(0.0) * tmax) / p).floor() * wst;
+                        if reach_in + EPS < gap0 || reach_out - EPS >= gap1 {
+                            f64::INFINITY
+                        } else {
+                            gap_face(lc, x, z, ux, uz, false, tmax, p, wst).map_or(f64::INFINITY, |f| f.0)
+                        }
+                    } else {
+                        f64::INFINITY
+                    };
+                    if let Some((t, riser)) = face {
+                        if t < gap_t {
+                            x += ux * t;
+                            z += uz * t;
+                            y += uy * t;
+                            let refl = lc.term_r;
+                            if rng.random() >= refl {
+                                break;
+                            }
+                            if lc.term_flag && want_rb {
+                                s_rb += 1.0 / refl;
+                            }
+                            if riser {
+                                ux = -ux;
+                                x += if ux > 0.0 { EPS } else { -EPS };
+                            } else {
+                                uz = -uz;
+                                z += if uz > 0.0 { EPS } else { -EPS };
+                            }
+                            continue;
+                        }
+                    }
+                }
                 if stair_gap {
                     // solid -> gap before the flight ends and before the outer surface: Fresnel at that face, flipping
                     // the component normal to it; the flight is cut there (memoryless). EPS covers a face that
