@@ -111,7 +111,10 @@ export interface Cam16 {
 }
 /** CAM16 lightness, colourfulness and hue of a linear sRGB colour (Y = 1 is the reference white). */
 export function cam16(lin: RGB): Cam16 {
-  const xyz = linToXyz(lin).map((x) => x * 100) as RGB;
+  return cam16FromXyz(linToXyz(lin).map((x) => x * 100) as RGB);
+}
+/** CAM16 of a CIE XYZ colour on the Y = 100 scale (not clipped to any gamut). */
+export function cam16FromXyz(xyz: RGB): Cam16 {
   const rgb = mul(M16, xyz);
   const [R, G, B] = rgb.map((x, i) => CAM.adapt(CAM.Dc[i] * x));
   const a = R - (12 * G) / 11 + B / 11;
@@ -129,6 +132,76 @@ export function cam16(lin: RGB): Cam16 {
     Math.sqrt(J / 100) *
     Math.pow(1.64 - Math.pow(0.29, CAM.n), 0.73);
   return { h, J, M: C * Math.pow(CAM.FL, 0.25) };
+}
+
+const M16_INV: number[][] = (() => {
+  const [[a, b, c], [d, e, f], [g, h, i]] = M16;
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  return [
+    [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det],
+    [(f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det],
+    [(d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det],
+  ];
+})();
+/**
+ * Inverse of cam16FromXyz: CIE XYZ (Y = 100 scale) of the colour with CAM16 lightness J, colourfulness M and
+ * hue h (degrees). The standard CAM16 inverse model (Li et al. 2017, Color Res. Appl. 42, 703), with the
+ * same viewing conditions as the forward model above.
+ */
+export function xyzFromCam16(J: number, M: number, h: number): RGB {
+  const hr = (h * Math.PI) / 180;
+  const A = CAM.Aw * Math.pow(Math.max(0, J) / 100, 1 / (SURROUND_C * CAM.z));
+  const p2 = A / CAM.Nbb + 0.305;
+  const C = M / Math.pow(CAM.FL, 0.25);
+  const t = Math.pow(
+    C /
+      (Math.sqrt(Math.max(0, J) / 100) *
+        Math.pow(1.64 - Math.pow(0.29, CAM.n), 0.73)),
+    1 / 0.9,
+  );
+  let a = 0,
+    b = 0;
+  if (t > 0 && Number.isFinite(t)) {
+    const et = 0.25 * (Math.cos(hr + 2) + 3.8);
+    const p1 = ((50000 / 13) * NC * CAM.Nbb * et) / t;
+    const sh = Math.sin(hr),
+      ch = Math.cos(hr);
+    const p3 = 21 / 20;
+    if (Math.abs(sh) >= Math.abs(ch)) {
+      const p4 = p1 / sh;
+      b =
+        (p2 * (2 + p3) * (460 / 1403)) /
+        (p4 +
+          (2 + p3) * (220 / 1403) * (ch / sh) -
+          27 / 1403 +
+          p3 * (6300 / 1403));
+      a = b * (ch / sh);
+    } else {
+      const p5 = p1 / ch;
+      a =
+        (p2 * (2 + p3) * (460 / 1403)) /
+        (p5 +
+          (2 + p3) * (220 / 1403) -
+          (27 / 1403 - p3 * (6300 / 1403)) * (sh / ch));
+      b = a * (sh / ch);
+    }
+  }
+  const Ra = (460 * p2 + 451 * a + 288 * b) / 1403;
+  const Ga = (460 * p2 - 891 * a - 261 * b) / 1403;
+  const Ba = (460 * p2 - 220 * a - 6300 * b) / 1403;
+  const unadapt = (x: number) => {
+    const v = Math.abs(x - 0.1);
+    return (
+      ((Math.sign(x - 0.1) * 100) / CAM.FL) *
+      Math.pow((27.13 * v) / Math.max(1e-12, 400 - v), 1 / 0.42)
+    );
+  };
+  const rgb: RGB = [
+    unadapt(Ra) / CAM.Dc[0],
+    unadapt(Ga) / CAM.Dc[1],
+    unadapt(Ba) / CAM.Dc[2],
+  ];
+  return mul(M16_INV, rgb);
 }
 
 /**
