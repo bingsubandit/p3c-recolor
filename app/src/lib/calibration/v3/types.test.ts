@@ -6,7 +6,6 @@ import type {
   ObsGeometry,
   Prediction,
 } from '../../lightmodel/v2/types';
-import type { FitV2Options, FitV2Result } from '../fitv2/types';
 import type { FeatureKind, ObservationV2 } from './types';
 
 const recipe = { comps: [0], ratios: [1] };
@@ -123,24 +122,6 @@ const obs: ObservationV2 = {
 
 const prediction: Prediction = { value: [0.1, 0.2, 0.3] };
 
-const options: FitV2Options = { blackModel: 'select' };
-const optionsFull: FitV2Options = {
-  free: [5],
-  blackModel: 'physical',
-  fitG: true,
-  interior: 'cavity',
-  raw: { F: true, T: false },
-};
-
-const result: FitV2Result = {
-  model: modelCavity,
-  nuisance: {},
-  posteriorSd: {},
-  residuals: [],
-  warnings: [],
-  work: { photonSteps: 0, passes: 0 },
-};
-
 describe('v3 / v2 contracts', () => {
   it('instantiates every union member', () => {
     expect(backings.map((b) => b.kind)).toHaveLength(7);
@@ -151,14 +132,6 @@ describe('v3 / v2 contracts', () => {
       'transmit',
     ]);
     expect(features).toHaveLength(13);
-    expect([
-      modelMirror,
-      modelCavity,
-      obs,
-      prediction,
-      options,
-      optionsFull,
-      result,
-    ]).toHaveLength(7);
+    expect([modelMirror, modelCavity, obs, prediction]).toHaveLength(4);
   });
 });

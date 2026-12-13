@@ -23,7 +23,6 @@ import {
 import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
-import type { FitV2Result } from './calibration/fitv2/types';
 import type { RGB } from './color';
 import type { Table } from './optimizer';
 import {
@@ -939,7 +938,7 @@ export async function recordFit(
  * RAW; `extra.roofWeight` is kept with the v2 shared terms.
  */
 export async function recordFitV2(
-  result: Pick<FitV2Result, 'model'>,
+  result: { model: ModelV2 },
   free?: number[],
   extra: {
     photos?: { raw: boolean }[];
