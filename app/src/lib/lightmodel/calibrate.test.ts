@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, type RGB } from '../color';
 import modelJson from '../../assets/model_cone.json';
-import { fitAll, fitFilament, solveMonotone, type Observation } from './calibrate';
+import {
+  fitAll,
+  fitFilament,
+  solveMonotone,
+  type Observation,
+} from './calibrate';
+import { planCard } from '../calibration/card';
 import { engineModel, engineObs, engineRgb } from './engine';
 import { cloneModel, modelFromJson, predict, type Model } from './model';
 
@@ -96,7 +102,14 @@ describe('solveMonotone', () => {
     expect(n).toBeLessThanOrEqual(10);
   });
   it('clamps at the bracket end when the target is out of reach', () => {
-    const x = solveMonotone((u) => u - 100, 1, 0, 11.5, () => 1e-6, 14);
+    const x = solveMonotone(
+      (u) => u - 100,
+      1,
+      0,
+      11.5,
+      () => 1e-6,
+      14,
+    );
     expect(x).toBe(11.5);
   });
 });
@@ -141,5 +154,50 @@ describe('fitAll with planned photons (engine, 90 degrees)', () => {
     expect(mean(res.after)).toBeLessThan(2);
     // cost is measured in kernel steps, not seconds: this fit spends 1.1e8 (6 s); the app's 18 nubs about 7e8 (40 s)
     expect(res.steps!).toBeLessThan(5e8);
+  }, 300000);
+});
+
+describe('the card fit in the app', () => {
+  it('fits the 18-nub card of a perturbed truth within the kernel-step and time budget', () => {
+    const truth = cloneModel(model);
+    for (const f of truth.filaments) f.mut = f.mut.map((x) => x * 1.25) as RGB;
+    const mt = engineModel(truth);
+    const obs: Observation[] = planCard([1, 2, 3, 4, 5]).nubs.map((n) => {
+      const slots = n.recipe.slots.map((s) => s - 1);
+      return {
+        slots,
+        ratios: [...n.recipe.ratios],
+        angle: 90,
+        measuredLin: engineRgb(
+          mt,
+          engineObs(mt, slots, n.recipe.ratios),
+          100000,
+          3,
+        ).value,
+      };
+    });
+    const t0 = Date.now();
+    // the app's settings: planned photons, 2 rounds
+    const res = fitAll(model, obs, { rounds: 2 });
+    const secs = (Date.now() - t0) / 1000;
+    const mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length;
+    console.log(
+      'card fit',
+      obs.length,
+      'obs',
+      secs.toFixed(0),
+      's, steps',
+      res.steps,
+      'target',
+      res.mcTarget?.toFixed(2),
+      'dE00 mean before',
+      mean(res.before).toFixed(2),
+      'after',
+      mean(res.after).toFixed(2),
+    );
+    expect(mean(res.after)).toBeLessThan(mean(res.before));
+    expect(mean(res.after)).toBeLessThan(2.5);
+    // ~9e8 steps = 50 s on one core of the dev box; the bound is 3 minutes on a core 3x slower
+    expect(res.steps!).toBeLessThan(3e9);
   }, 300000);
 });

@@ -1,5 +1,5 @@
 import { engineModel, engineObs, engineRgb } from './engine';
-import { MC_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
+import { BAKE_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
 import {
   ANGLES_DEG,
   enumerateRecipes,
@@ -16,7 +16,7 @@ export interface BakeOptions {
   /**
    * Bake the 90-degree column on the engine instead of the v1 kernel. With `photons` the engine runs a fixed count;
    * without it each recipe gets the photons that bring its Monte Carlo noise to `mcTarget` dE00 (default
-   * MC_TARGET_DE00; photonBudget.ts): a pilot run of ENGINE_PILOT photons measures the variance, a second run at the
+   * BAKE_TARGET_DE00; photonBudget.ts): a pilot run of ENGINE_PILOT photons measures the variance, a second run at the
    * planned count (capped at `maxPhotons`) gives the value.
    */
   engine90?: { photons?: number; mcTarget?: number; maxPhotons?: number };
@@ -55,7 +55,7 @@ export function bake90(
     n = photonsFor(
       mcSdDE00(p.value, p.variance),
       ENGINE_PILOT,
-      cfg.mcTarget ?? MC_TARGET_DE00,
+      cfg.mcTarget ?? BAKE_TARGET_DE00,
       { min: ENGINE_PILOT, max: cfg.maxPhotons ?? 200000 },
     );
   }

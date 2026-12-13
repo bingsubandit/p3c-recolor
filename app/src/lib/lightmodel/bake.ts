@@ -5,7 +5,7 @@ import {
   type BakeOptions,
   type RecipeSpec,
 } from './bakeCore';
-import { MC_TARGET_DE00 } from './photonBudget';
+import { BAKE_TARGET_DE00 } from './photonBudget';
 import { planRecipes, type Model, type Recipe } from './model';
 // `?worker&inline` embeds the worker source in the main bundle (blob URL), which is what
 // vite-plugin-singlefile needs: a plain `new Worker(new URL(...))` is emitted as a separate
@@ -154,7 +154,7 @@ export async function bakeTable(
   const stamp = new Date().toISOString().slice(0, 10);
   return {
     ...(base ?? {}),
-    version: `${stamp} rebake (${opts.photons} photons${opts.engine90 ? `, 90 deg on the engine ${opts.engine90.photons ?? `to ${opts.engine90.mcTarget ?? MC_TARGET_DE00} dE00`}` : ''}${run.onlySlot !== undefined ? `, slot ${run.onlySlot + 1} only` : ''})`,
+    version: `${stamp} rebake (${opts.photons} photons${opts.engine90 ? `, 90 deg on the engine ${opts.engine90.photons ?? `to ${opts.engine90.mcTarget ?? BAKE_TARGET_DE00} dE00`}` : ''}${run.onlySlot !== undefined ? `, slot ${run.onlySlot + 1} only` : ''})`,
     measured_base_lin:
       model.measuredBase?.map((b) => [...b]) ?? base?.measured_base_lin ?? [],
     angles_deg: opts.angles,

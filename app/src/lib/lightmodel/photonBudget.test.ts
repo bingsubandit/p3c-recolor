@@ -4,7 +4,9 @@ import modelJson from '../../assets/model_cone.json';
 import { modelFromJson } from './model';
 import { engineModel, engineObs, engineRgb } from './engine';
 import {
+  BAKE_TARGET_DE00,
   cappedTarget,
+  fitTarget,
   MC_SHARE,
   MC_TARGET_DE00,
   mcSdDE00,
@@ -17,9 +19,16 @@ describe('photon budget derivation', () => {
     expect(PHOTO_NOISE_DE00).toBe(REPEAT_NOISE_DE00);
     expect(MC_TARGET_DE00).toBeCloseTo(1.3 / 3, 12);
     // MC noise adds in quadrature: a third of the photo noise inflates the total by 5.4 %
-    expect(
-      Math.sqrt(1 + MC_SHARE ** 2) - 1,
-    ).toBeCloseTo(0.054, 3);
+    expect(Math.sqrt(1 + MC_SHARE ** 2) - 1).toBeCloseTo(0.054, 3);
+  });
+
+  it('the fit target follows the leverage sqrt(n / p); the bake target is the rule at the cost of the v1 column', () => {
+    expect(fitTarget(8)).toBeCloseTo(MC_TARGET_DE00 * 2, 12); // p = 2
+    expect(fitTarget(1)).toBeCloseTo(MC_TARGET_DE00 * Math.sqrt(0.5), 12);
+    expect(fitTarget(0)).toBe(fitTarget(1));
+    // 610 cpu-s at the rule's target against 97 cpu-s of the v1 column (cost ~ 1 / target^2)
+    expect(MC_TARGET_DE00 * Math.sqrt(610 / 97)).toBeCloseTo(1.09, 2);
+    expect(BAKE_TARGET_DE00).toBe(1.1);
   });
 
   it('photonsFor follows variance ~ 1/N, rounds up to 100 and clamps', () => {
@@ -46,12 +55,18 @@ describe('photon budget derivation', () => {
     const m = engineModel(modelFromJson(modelJson));
     const o = engineObs(m, [0, 3], [0.85, 0.15]); // a dark mix: the noisiest kind
     const n = 2000;
-    const runs = Array.from({ length: 6 }, (_, s) => engineRgb(m, o, n, 100 + 10 * s));
+    const runs = Array.from({ length: 6 }, (_, s) =>
+      engineRgb(m, o, n, 100 + 10 * s),
+    );
     const sd = mcSdDE00(runs[0].value, runs[0].variance);
-    const mean = [0, 1, 2].map((c) => runs.reduce((a, r) => a + r.value[c], 0) / runs.length);
+    const mean = [0, 1, 2].map(
+      (c) => runs.reduce((a, r) => a + r.value[c], 0) / runs.length,
+    );
     // the six runs' spread in units of the reported standard error: chi-square with 3 channels and 5 dof of mean
     const z = runs.map((r) =>
-      [0, 1, 2].map((c) => (r.value[c] - mean[c]) / Math.sqrt(runs[0].variance[c])),
+      [0, 1, 2].map(
+        (c) => (r.value[c] - mean[c]) / Math.sqrt(runs[0].variance[c]),
+      ),
     );
     const rms = Math.sqrt(
       z.flat().reduce((a, d) => a + d * d, 0) / (3 * (runs.length - 1)),

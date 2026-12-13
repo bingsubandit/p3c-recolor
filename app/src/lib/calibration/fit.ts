@@ -6,7 +6,11 @@ import {
   type FitResult,
   type Observation,
 } from '../lightmodel/calibrate';
-import { bakeTable, type BakeOptions, type RecipeTable } from '../lightmodel/bake';
+import {
+  bakeTable,
+  type BakeOptions,
+  type RecipeTable,
+} from '../lightmodel/bake';
 import type { Model } from '../lightmodel/model';
 import { median } from './stats';
 import FitWorker from './fit.worker?worker&inline';

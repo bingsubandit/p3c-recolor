@@ -11,6 +11,21 @@
 // bring a measured sd s0 at N0 photons down to the target are N = N0 (s0 / target)^2 (`photonsFor`). Dark and
 // strongly absorbing recipes need most: their sd in dE00 per photon is 3 to 5 times that of a light colour.
 //
+// Leverage. A fitted prediction averages over the observations that carry its filament: with p effective parameters
+// per filament and channel (mu_t; the albedo is pinned to the pure patch) and n observations, the fit passes an
+// observation-level noise sigma on as roughly sigma sqrt(p / n) (the leverage of a least-squares fit). The
+// observation-level target that keeps the fitted prediction at MC_TARGET_DE00 is therefore
+// MC_TARGET_DE00 sqrt(n / p) (`fitTarget`): about 0.9 dE00 for the card's 6 to 9 observations per filament. The
+// synthetic test (sims/enginefit/e5.sim.ts) finds the fit-to-fit spread of the predictions flat from 0.87 to 1.3 and
+// 3x worse by 2.6, at one fifth to one half of the cost of the 0.43 target.
+//
+// Rebake. A table entry is looked up as it is: no averaging, so its noise is the entry's own. The target that the
+// rule gives (MC_TARGET_DE00) costs 610 cpu-s for the 1905 recipes at 90 degrees on the dev box; the v1 kernel column
+// it replaces cost 97 cpu-s (4000 photons, all four angles 386 cpu-s). `BAKE_TARGET_DE00` is the target at the cost of
+// the column it replaces, MC_TARGET_DE00 sqrt(610 / 97) = 1.09, rounded to 1.1: the rebake takes no longer than
+// before, and the 90-degree column is 3 to 5 times quieter than the v1 column (3.5 to 5.9 dE00 median at 4000
+// photons). The rule's own target costs 6x as much.
+//
 // Variance reduction that is not photons: fixed seeds per observation (common random numbers) make the objective
 // a deterministic, smooth function of the optics (sample average approximation), so the search compares
 // candidates on the same photons; the remaining error of the fitted optics is the sample error of those photons,
@@ -24,7 +39,10 @@ export const MC_SHARE = 1 / 3;
 export const MC_TARGET_DE00 = PHOTO_NOISE_DE00 * MC_SHARE;
 
 /** dE00 sd of a prediction from its channel variances (independent channels). */
-export function mcSdDE00(value: ArrayLike<number>, variance: ArrayLike<number>): number {
+export function mcSdDE00(
+  value: ArrayLike<number>,
+  variance: ArrayLike<number>,
+): number {
   const v: RGB = [value[0], value[1], value[2]];
   const lab = linToLab(v);
   let q = 0;
@@ -35,6 +53,15 @@ export function mcSdDE00(value: ArrayLike<number>, variance: ArrayLike<number>):
   }
   return Math.sqrt(q);
 }
+
+/** effective parameters per filament and channel of the fit (mu_t; the albedo follows from the pure patch) */
+export const FIT_PARAMETERS = 2;
+/** observation-level noise target of a fit whose filaments each have `n` observations (leverage, see the header) */
+export function fitTarget(n: number, p = FIT_PARAMETERS): number {
+  return MC_TARGET_DE00 * Math.sqrt(Math.max(1, n) / p);
+}
+/** target of the rebake's 90-degree column: the rule's target at the cost of the v1 column it replaces */
+export const BAKE_TARGET_DE00 = 1.1;
 
 export interface PhotonLimits {
   min: number;

@@ -13,7 +13,7 @@ import {
   engineObs,
   type EngineObs,
 } from './engine';
-import { MC_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
+import { fitTarget, mcSdDE00, photonsFor } from './photonBudget';
 
 /** slots are 0-based filament indices (0=C .. 4=W); measuredLin is white-normalised linear RGB. */
 export interface Observation {
@@ -29,7 +29,7 @@ export interface FitOptions {
    * Monte Carlo noise needs to reach `mcTarget` (photonBudget.ts), re-planned at the start of every round.
    */
   photons?: number;
-  /** dE00 sd of one prediction that the planned photons aim for (default MC_TARGET_DE00) */
+  /** dE00 sd of one observation's prediction that the planned photons aim for (default `fitTarget` of the observations per filament) */
   mcTarget?: number;
   /** coordinate-search rounds; each uses progressively finer multiplicative steps */
   rounds?: number;
@@ -57,6 +57,8 @@ export interface FitResult {
   after: number[];
   /** kernel steps spent by the engine (a machine independent cost measure) */
   steps?: number;
+  /** observation-level noise target the photons were planned for (absent with fixed photons) */
+  mcTarget?: number;
 }
 
 const DEFAULT_STEPS = [
@@ -145,7 +147,6 @@ function fitCore(
   opts: FitOptions,
 ): FitResult {
   const fixedN = opts.photons;
-  const mcTarget = opts.mcTarget ?? MC_TARGET_DE00;
   const seed = opts.seed ?? 11;
   const iters = opts.invertIters ?? 14;
   const model = cloneModel(model0);
@@ -263,6 +264,12 @@ function fitCore(
       for (let c = 0; c < 3; c++) evalObs(i, c);
   };
 
+  // the target follows from the observations per fitted filament (leverage, photonBudget.ts)
+  const perFilament = targets
+    .map((f) => involves[f].length)
+    .sort((a, b) => a - b);
+  const mcTarget =
+    opts.mcTarget ?? fitTarget(perFilament[perFilament.length >> 1] ?? 1);
   const stepSets = opts.stepSets ?? DEFAULT_STEPS.slice(0, opts.rounds ?? 3);
   // progressive precision: round r aims at mcTarget x 2^(rounds - 1 - r) (coarse steps change the objective far more
   // than the noise); the last round is at the target
@@ -313,7 +320,8 @@ function fitCore(
   // final polish: re-invert the albedo at higher photons (less inversion noise), then re-score. Fixed photons: the
   // given finalPhotons (default 3x). Planned photons: the pure patch anchors every recipe of its filament, so it gets
   // 4x the photons (half the noise) of an observation at the target.
-  const fp = opts.finalPhotons ?? (fixedN === undefined ? undefined : fixedN * 3);
+  const fp =
+    opts.finalPhotons ?? (fixedN === undefined ? undefined : fixedN * 3);
   if (!opts.fixedAlbedo && (fp === undefined || fp > (fixedN ?? 0))) {
     if (fp === undefined) replan(mcTarget);
     for (const [f, c] of keys) {
@@ -336,6 +344,7 @@ function fitCore(
     before,
     after: deltas(),
     steps,
+    ...(fixedN === undefined ? { mcTarget } : {}),
   };
 }
 
