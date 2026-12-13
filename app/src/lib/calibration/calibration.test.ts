@@ -187,11 +187,11 @@ describe('filament-set aware plan', () => {
     const p = planCalibration(undefined, { quick: true });
     expect(p.rowLens).toEqual([5]);
     expect(p.nubs.map((n) => n.label)).toEqual([
-      'K 100%',
-      'C 100%',
-      'M 100%',
-      'Y 100%',
-      'W 100%',
+      'Black 100%',
+      'Cyan 100%',
+      'Magenta 100%',
+      'Yellow 100%',
+      'White 100%',
     ]);
     expect(p.refs).toEqual([{ black: 0, white: 4 }]);
     expect(planCalibration([1, 2, 3, 5], { quick: true }).rowLens).toEqual([4]);
@@ -209,11 +209,11 @@ describe('filament-set aware plan', () => {
       p.refs.every((r) => r.black === undefined && r.white !== undefined),
     ).toBe(true);
     expect(p.nubs.map((n) => n.label)).toEqual([
-      'K 100%',
-      'C 90% · K 10%',
-      'W 100%',
-      'M 90% · K 10%',
-      'W 100%',
+      'Black 100%',
+      'Cyan 90% · Black 10%',
+      'White 100%',
+      'Magenta 90% · Black 10%',
+      'White 100%',
     ]);
     expect(p.endMarkers).toBe(true);
   });
