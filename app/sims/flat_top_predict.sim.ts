@@ -91,6 +91,24 @@ interface Item {
   arm: Arm;
   recipe: RecipeRef;
   geometry: ObsGeometry;
+  /** flat top over the 4 mm K|W core halves (amendment 1): the mean of the K-core and the W-core chains */
+  coreKW?: boolean;
+}
+const CORE = (process.env.CORE ?? 'printed') as 'printed' | 'none';
+const K_MAT = 3;
+const W_MAT = 4;
+/** The top chain with the 4 mm core of material `mat` inserted between the bottom shell and the 1 mm K base. */
+function withCore(g: ObsGeometry, mat: number): ObsGeometry {
+  const b = g.backing;
+  if (b.kind !== 'cavity' || b.then.kind !== 'solid')
+    throw new Error('unexpected top backing');
+  return {
+    ...g,
+    backing: {
+      ...b,
+      then: { kind: 'solid', material: mat, thickness: 4, then: b.then },
+    },
+  };
 }
 const keyOf = (it: Item) => it.arm + predKeyOf(it);
 const isAd = (it: Item) =>
@@ -128,10 +146,14 @@ function plan() {
       [o.ref!.w.recipe, o.ref!.w.geometry],
     ] as [RecipeRef, ObsGeometry][];
     return parts.map(
-      ([recipe, geometry]): Item => ({
+      ([recipe, geometry], i): Item => ({
         arm,
         recipe,
         geometry: arm === 'Cp' ? bakeGeometry(MODELS.Cp, recipe, 10) : geometry,
+        // the cell window (x 2 to 8.5 of a 10.5 mm unit) lies half over the K half and half over the W half of the core
+        ...(CORE === 'printed' && i === 0 && o.feature === 'top' && arm !== 'Cp'
+          ? { coreKW: true }
+          : {}),
       }),
     );
   };
@@ -199,6 +221,14 @@ it('all or merge', () => {
   }
   const value = (it: Item): RGB => {
     const k = keyOf(it);
+    if (it.coreKW) {
+      const [kv, wv] = [K_MAT, W_MAT].map(
+        (mat) =>
+          adPredict(MODELS[it.arm], it.recipe, withCore(it.geometry, mat))
+            .value,
+      );
+      return [0, 1, 2].map((c) => 0.5 * (kv[c] + wv[c])) as RGB;
+    }
     if (it.arm !== 'Cp' && isAd(it))
       return adPredict(MODELS[it.arm], it.recipe, it.geometry).value;
     if (!store.has(k)) {
@@ -261,6 +291,10 @@ it('all or merge', () => {
     },
     geometry:
       'observation builder of plate A prime (buildObservationsV3): top = cavity 6 mm + 1 mm far wall of the recipe + 1 mm K + paper 0.9; roofs = 45 deg face, 3 loops 1.26 mm, cavity 5.48 mm, escape; references = pins of the same geometry',
+    core:
+      CORE === 'printed'
+        ? 'amendment 1 (2026-12-13): flat tops of arms b, B and d over the as-printed core: the mean of the chains with a 4 mm K core and a 4 mm W core under the 1 mm bottom shell, then the 1 mm K base and paper'
+        : 'original: 1 mm K then paper under the bottom shell',
     photons: PHOTONS,
     seeds: PHOTON_SEEDS,
     cells,
