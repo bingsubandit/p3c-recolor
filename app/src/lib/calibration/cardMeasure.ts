@@ -4,7 +4,11 @@
 // rows of the card (same height, so a vertical lighting gradient cancels). The strips' full-height readings
 // give the K and W nubs and the card-wide references, used when a cell's own strips are unusable (glare,
 // clipped, not brighter than black, uneven light) or the set has none (paper).
-import { srgbToLinear, type RGB } from '../color';
+// Measurement guards (set N Amendment 5, guards.ts): a window whose position error (from the corners' covariance) can
+// carry it off its patch (G3), that straddles an edge (G4) or is clipped (G5) is not read; a cell whose own black or
+// white strip is flawed is NOT filled in from the card's other strips (Maia, Dec 13: decisions only from correct
+// data): the cell is unreadable and the photo has to be retaken.
+import { linearToSrgb, srgbToLinear, type RGB } from '../color';
 import {
   CLIP_LIN,
   DEFAULT_BLACK_BASE,
@@ -18,12 +22,26 @@ import {
   paperHalf,
   samplePatch,
   type Anchors,
-  type BandFlaw,
   type ImageLike,
   type MeasuredNub,
   type Pt,
   type RowMeasurement,
 } from './measure';
+import {
+  HAND_CLICK_SIGMA_PX,
+  MAD_TO_SIGMA,
+  MEDIAN_SE_FACTOR,
+  PIX_CORR,
+  clippingTest,
+  containment,
+  containmentZ,
+  insetPx,
+  maxSemiAxis,
+  propagate2,
+  homogeneity,
+  type Containment,
+  type WindowSample,
+} from './guards';
 import { median } from './stats';
 import { encodedToLinearSrgb } from './photoDecode';
 import { CARD, type CardPlan } from './card';
@@ -39,6 +57,12 @@ export interface CardShot {
   paper?: Pt;
   /** the user marked a reference as unusable */
   missing?: { black?: boolean; white?: boolean };
+  /**
+   * Covariance (px^2, 8 x 8: x0 y0 x1 y1 ...) of the four corners: the detector's own (CardDetection.cov) when the
+   * corners are its result. Absent: the corners were placed by hand, each coordinate independent with
+   * HAND_CLICK_SIGMA_PX (clicks.ts: an unsnapped or hand click, 1.5 px).
+   */
+  cornerCov?: number[][];
 }
 
 // ---- homography -----------------------------------------------------------------------------------
@@ -118,8 +142,22 @@ function pixelLin(img: ImageLike, x: number, y: number): RGB {
   ];
 }
 
-/** Median linear colour of the photo pixels of a card window (a grid of points through the homography). */
-export function sampleWin(img: ImageLike, H: Homography, w: Win): RGB {
+/** What a card window reads: its median colour, and what guards G4 and G5 need. */
+export interface WinRead {
+  med: RGB;
+  /** linear luma of each grid point with its distance (card mm) to the window's nearest edge */
+  luma: WindowSample[];
+  /** share of grid points with any channel at or above CLIP_LIN */
+  clipFrac: number;
+  /** photo pixels in the window (its projected area) and photo pixels per grid point */
+  areaPx: number;
+  pxPerSample: number;
+  /** quantisation step of the luma (linear units): one 8-bit level at the window's brightness; 0 for float data */
+  lumaLsb: number;
+}
+
+/** Read the photo pixels of a card window (a grid of points through the homography; about 1.5 px apart). */
+export function readWin(img: ImageLike, H: Homography, w: Win): WinRead {
   const a = project(H, w.u0, w.v0),
     b = project(H, w.u1, w.v0),
     c = project(H, w.u1, w.v1),
@@ -134,17 +172,50 @@ export function sampleWin(img: ImageLike, H: Homography, w: Win): RGB {
     Math.max(3, Math.ceil(Math.max(side(a, d), side(b, c)) / 1.5)),
   );
   const ch: number[][] = [[], [], []];
+  const luma: WindowSample[] = [];
+  let clip = 0;
   for (let j = 0; j < nv; j++)
     for (let i = 0; i < nu; i++) {
-      const p = project(
-        H,
-        w.u0 + ((i + 0.5) / nu) * (w.u1 - w.u0),
-        w.v0 + ((j + 0.5) / nv) * (w.v1 - w.v0),
-      );
+      const u = w.u0 + ((i + 0.5) / nu) * (w.u1 - w.u0),
+        v = w.v0 + ((j + 0.5) / nv) * (w.v1 - w.v0);
+      const p = project(H, u, v);
       const l = pixelLin(img, p.x, p.y);
       for (let k = 0; k < 3; k++) ch[k].push(l[k]);
+      if (l.some((x) => x >= CLIP_LIN)) clip++;
+      luma.push({
+        d: Math.min(u - w.u0, w.u1 - u, v - w.v0, w.v1 - v),
+        s: u - (w.u0 + w.u1) / 2,
+        t: v - (w.v0 + w.v1) / 2,
+        l: 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2],
+      });
     }
-  return ch.map((v) => median(v)) as RGB;
+  const n = nu * nv;
+  const areaPx =
+    Math.abs(
+      [a, b, c, d].reduce((s, p, i) => {
+        const q = [a, b, c, d][(i + 1) % 4];
+        return s + (p.x * q.y - q.x * p.y);
+      }, 0),
+    ) / 2;
+  const mLuma = median(luma.map((p) => p.l));
+  const e0 = linearToSrgb(Math.max(0, Math.min(1, mLuma)));
+  const lumaLsb =
+    img.linear && img.dataF32
+      ? 0
+      : Math.abs(srgbToLinear(Math.min(1, e0 + 1 / 255)) - srgbToLinear(e0));
+  return {
+    med: ch.map((v) => median(v)) as RGB,
+    luma,
+    lumaLsb,
+    clipFrac: clip / n,
+    areaPx,
+    pxPerSample: Math.max(1, areaPx / n),
+  };
+}
+
+/** Median linear colour of the photo pixels of a card window (a grid of points through the homography). */
+export function sampleWin(img: ImageLike, H: Homography, w: Win): RGB {
+  return readWin(img, H, w).med;
 }
 
 /** Size in photo px of a window (the smaller side, from its centre lines). */
@@ -218,10 +289,12 @@ export function lineAt(pts: { u: number; y: number }[], at: number): number {
 // ---- measurement ----------------------------------------------------------------------------------
 
 export interface CardMeasurement extends RowMeasurement {
-  /** cells (plan indices) that fell back to the card-wide references */
-  fallback: number[];
-  /** per cell: why (flaw of its own strips) */
-  flaws: Map<number, BandFlaw>;
+  /**
+   * Cells (plan indices) that could not be read from this photo, with why in plain words: a flawed black or white
+   * strip of their own (glare, clipped, uneven light, marked missing), or a measuring window that may lie off its
+   * patch (G3), straddles an edge (G4) or is clipped (G5). They are left out: no other strips stand in for them.
+   */
+  unreadable: Map<number, string>;
   /** window sizes (px, smaller side) of the patch and of the narrowest strip window */
   patchPx: number;
   stripPx: number;
@@ -229,6 +302,38 @@ export interface CardMeasurement extends RowMeasurement {
   cutOff: boolean;
   /** white strips read at or above the clip level (indices of plan.strips) */
   clippedStrips: number[];
+  /** the guards of this photo: windows tested, and where the corners' covariance came from */
+  guards: {
+    windows: number;
+    /** z of G3 */
+    z: number;
+    failedG3: number;
+    failedG4: number;
+    failedG5: number;
+    cov: 'detector' | 'hand';
+    /** largest 1-sigma position error (px) of any window corner */
+    maxU: number;
+  };
+}
+
+/** Plain words for the G3, G4 and G5 verdicts of a cell's windows (cardQuality shows them). */
+export const GUARD_TEXT = {
+  g3: 'the measuring spot may lie off its patch, because the card corners are not known precisely enough',
+  g4: 'the measuring spot straddles an edge',
+  g5: 'the measuring spot is over-exposed',
+} as const;
+
+/** Covariance of the 8 corner coordinates when each is placed independently with a standard deviation of `sigmaPx`. */
+export const cornerCovOf = (sigmaPx: number): number[][] =>
+  Array.from({ length: 8 }, (_, i) =>
+    Array.from({ length: 8 }, (_, j) => (i === j ? sigmaPx ** 2 : 0)),
+  );
+
+/** A window to guard: the window read, the whole patch it must lie inside (card mm). */
+interface GuardWin {
+  key: string;
+  win: Win;
+  part: Win;
 }
 
 export function measureCard(
@@ -241,13 +346,148 @@ export function measureCard(
   if (!H)
     throw new Error('The four corners do not form a card; mark them again.');
   const vAll = { v0: CARD.patch / 2, v1: plan.height - CARD.patch / 2 };
+  const bandOf = (n: { v0: number; v1: number }) => ({
+    v0: n.v0 + (CARD.cellH - CARD.patch) / 2,
+    v1: n.v1 - (CARD.cellH - CARD.patch) / 2,
+  });
+
+  // ---- G3: where each window may land. The corners' covariance (the detector's, or independent hand clicks) is
+  // propagated to every window corner through the homography: J is the 2 x 8 Jacobian of the corner's position in
+  // the photo with respect to the 8 corner coordinates (central differences of 0.5 px, the homography is smooth).
+  const covSource = shot.cornerCov ? 'detector' : 'hand';
+  const cov = shot.cornerCov ?? cornerCovOf(HAND_CLICK_SIGMA_PX);
+  const cornerVec = shot.corners.flatMap((p) => [p.x, p.y]);
+  const shifted = cornerVec.flatMap((_, k) =>
+    [0.5, -0.5].map((d) => {
+      const v = cornerVec.slice();
+      v[k] += d;
+      return cardHomography(plan.width, plan.height, [
+        { x: v[0], y: v[1] },
+        { x: v[2], y: v[3] },
+        { x: v[4], y: v[5] },
+        { x: v[6], y: v[7] },
+      ]);
+    }),
+  );
+  const jac = (u: number, v: number): number[][] => {
+    const rows: number[][] = [[], []];
+    for (let k = 0; k < 8; k++) {
+      const hp = shifted[2 * k],
+        hm = shifted[2 * k + 1];
+      if (!hp || !hm) {
+        rows[0].push(0);
+        rows[1].push(0);
+        continue;
+      }
+      const a = project(hp, u, v),
+        b = project(hm, u, v);
+      rows[0].push(a.x - b.x);
+      rows[1].push(a.y - b.y);
+    }
+    return rows;
+  };
+  const guardWins: GuardWin[] = [];
+  const cellPart = (n: {
+    u0: number;
+    u1: number;
+    v0: number;
+    v1: number;
+  }): Win => ({
+    u0: n.u0,
+    u1: n.u1,
+    v0: n.v0,
+    v1: n.v1,
+  });
+  const stripPart = (s: { u0: number; u1: number }): Win => ({
+    u0: s.u0,
+    u1: s.u1,
+    v0: 0,
+    v1: plan.height,
+  });
+  plan.strips.forEach((s, i) => {
+    if (s.nub >= 0)
+      guardWins.push({
+        key: `s${i}`,
+        win: stripWin(s, vAll.v0, vAll.v1),
+        part: stripPart(s),
+      });
+  });
+  for (const n of plan.nubs) {
+    if (n.kind !== 'recipe') continue;
+    guardWins.push({ key: `c${n.index}`, win: cellWin(n), part: cellPart(n) });
+    const { k, w } = cellStrips(plan, n.col);
+    if (k.nub < 0 || w.nub < 0) continue;
+    const band = bandOf(n);
+    guardWins.push(
+      {
+        key: `k${n.index}`,
+        win: stripWin(k, band.v0, band.v1),
+        part: stripPart(k),
+      },
+      {
+        key: `w${n.index}`,
+        win: stripWin(w, band.v0, band.v1),
+        part: stripPart(w),
+      },
+    );
+  }
+  const z = containmentZ(guardWins.length);
+  const g3 = new Map<string, Containment>();
+  let maxU = 0;
+  for (const g of guardWins) {
+    const corner = (w: Win): [number, number][] => [
+      [w.u0, w.v0],
+      [w.u1, w.v0],
+      [w.u1, w.v1],
+      [w.u0, w.v1],
+    ];
+    const part = corner(g.part).map(([u, v]) => project(H, u, v));
+    let inset = Infinity,
+      u = 0;
+    for (const [cu, cv] of corner(g.win)) {
+      inset = Math.min(inset, insetPx(part, project(H, cu, cv)));
+      u = Math.max(u, maxSemiAxis(propagate2(jac(cu, cv), cov)));
+    }
+    maxU = Math.max(maxU, u);
+    g3.set(g.key, containment(inset, u, z));
+  }
+  const nW = guardWins.length;
+  const failed = { g3: 0, g4: 0, g5: 0 };
+  /** Read a guarded window; `bad` says why it must not be used (undefined: usable). */
+  const guarded = (
+    key: string,
+    w: Win,
+  ): { read: WinRead; bad?: keyof typeof GUARD_TEXT } => {
+    const read = readWin(img, H, w);
+    const c = g3.get(key);
+    if (c && !c.pass) {
+      failed.g3++;
+      return { read, bad: 'g3' };
+    }
+    const g4 = homogeneity(read.luma, nW, read.pxPerSample, read.lumaLsb);
+    if (!g4.pass) {
+      failed.g4++;
+      return { read, bad: 'g4' };
+    }
+    if (!clippingTest(read.clipFrac, read.areaPx, 0.5, nW).pass) {
+      failed.g5++;
+      return { read, bad: 'g5' };
+    }
+    return { read };
+  };
+
   // card-wide references: every usable strip over its full height
   const fullK: RGB[] = [],
     fullW: RGB[] = [];
   const clippedStrips: number[] = [];
+  const stripOk = new Map<number, boolean>();
   plan.strips.forEach((s, i) => {
     if (s.nub < 0) return;
-    const r = sampleWin(img, H, stripWin(s, vAll.v0, vAll.v1));
+    const { read: rd, bad } = guarded(`s${i}`, stripWin(s, vAll.v0, vAll.v1));
+    const r = rd.med;
+    // a strip that fails G3 or G4 is not a reference; a white strip that is clipped is reported as before
+    stripOk.set(i, !bad || bad === 'g5');
+    if (bad === 'g3' || bad === 'g4') return;
     if (s.kind === 'black') {
       if (
         r.reduce((x, y) => x + y, 0) / 3 <= MAX_NUB_BLACK &&
@@ -284,26 +524,21 @@ export function measureCard(
       `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference strips.`,
     );
   const twoPoint = choice.method === 'kw';
-  const fallback: number[] = [];
-  const flaws = new Map<number, BandFlaw>();
+  const unreadable = new Map<number, string>();
   const nubs: MeasuredNub[] = [];
   // flat-field of each row: the white strips' readings at the row's measuring band, usable ones only
   const rowWhites = new Map<number, { u: number; rgb: RGB }[]>();
-  const bandOf = (n: { v0: number; v1: number }) => ({
-    v0: n.v0 + (CARD.cellH - CARD.patch) / 2,
-    v1: n.v1 - (CARD.cellH - CARD.patch) / 2,
-  });
   const whitesOfRow = (row: number) => {
     let l = rowWhites.get(row);
     if (!l) {
       l = [];
       const b = bandOf({ v0: row * CARD.cellH, v1: (row + 1) * CARD.cellH });
-      for (const s of plan.strips) {
-        if (s.kind !== 'white' || s.nub < 0) continue;
+      plan.strips.forEach((s, i) => {
+        if (s.kind !== 'white' || s.nub < 0 || stripOk.get(i) === false) return;
         const r = sampleWin(img, H, stripWin(s, b.v0, b.v1));
         if (!r.some((v) => v >= CLIP_LIN))
-          l.push({ u: (s.u0 + s.u1) / 2, rgb: r });
-      }
+          l!.push({ u: (s.u0 + s.u1) / 2, rgb: r });
+      });
       rowWhites.set(row, l);
     }
     return l;
@@ -312,15 +547,18 @@ export function measureCard(
     stripPx = Infinity;
   for (const n of plan.nubs) {
     let raw: RGB;
+    let patchBad: keyof typeof GUARD_TEXT | undefined;
     if (n.kind === 'recipe') {
       const cw = cellWin(n);
-      raw = sampleWin(img, H, cw);
+      const g = guarded(`c${n.index}`, cw);
+      raw = g.read.med;
+      patchBad = g.bad;
       patchPx = Math.min(patchPx, winPx(H, cw));
     } else
       raw =
         (n.kind === 'black' ? anchors.black : anchors.white) ??
         ([0, 0, 0] as RGB);
-    const row = (warning?: string): MeasuredNub => ({
+    const row = (): MeasuredNub => ({
       index: n.index,
       raw,
       lin: normalizeLin(raw, choice.method!, anchors),
@@ -328,7 +566,6 @@ export function measureCard(
       whiteBase,
       blackBase,
       perNub: false,
-      ...(warning ? { warning } : {}),
     });
     if (n.kind !== 'recipe') {
       // reference strips: measured against the card-wide references (they have nothing of their own)
@@ -338,6 +575,10 @@ export function measureCard(
       )
         continue;
       nubs.push(row());
+      continue;
+    }
+    if (patchBad) {
+      unreadable.set(n.index, GUARD_TEXT[patchBad]);
       continue;
     }
     if (!twoPoint) {
@@ -354,18 +595,27 @@ export function measureCard(
     const ww = stripWin(w, kw.v0, kw.v1);
     stripPx = Math.min(stripPx, winPx(H, kw), winPx(H, ww));
     const mid = (kw.v0 + kw.v1) / 2;
-    const K = sampleWin(img, H, kw);
-    const Wr = sampleWin(img, H, ww);
+    const gk = guarded(`k${n.index}`, kw);
+    const gw = guarded(`w${n.index}`, ww);
+    // the strips' own clipping is the existing 'clipped' flaw (diagnoseBands), so G5 is not asked of a strip here
+    const stripBad = [gk.bad, gw.bad].find((b) => b === 'g3' || b === 'g4');
+    if (stripBad) {
+      unreadable.set(
+        n.index,
+        `${GUARD_TEXT[stripBad]} (its own black or white strip)`,
+      );
+      continue;
+    }
+    const K = gk.read.med;
+    const Wr = gw.read.med;
     const top = sampleWin(img, H, { ...ww, v1: mid });
     const bot = sampleWin(img, H, { ...ww, v0: mid });
     const flaw = diagnoseBands(K, Wr, top, bot);
     if (flaw || shot.missing?.black || shot.missing?.white) {
-      if (flaw) flaws.set(n.index, flaw);
-      fallback.push(n.index);
-      nubs.push(
-        row(
-          `${flaw?.text ?? 'a reference marked missing'}; using the card's other strips`,
-        ),
+      // Maia, Dec 13: no fallback to the card's other strips; the cell is unreadable
+      unreadable.set(
+        n.index,
+        flaw ? flaw.text : 'a reference was marked as unusable',
       );
       continue;
     }
@@ -383,15 +633,15 @@ export function measureCard(
           ) as RGB)
         : Wr;
     const W = Wc.map((v) => v * W_BLEED) as RGB;
+    const bases2 = { white: W, black: K, whiteBase, blackBase };
+    const lin = normalizeLin(raw, 'kw', bases2);
+    // standard error of the cell's value from the patch alone: the median of n_eff = area / PIX_CORR independent
+    // samples (guards.ts straddleTest), per channel, carried through the same normalisation
     nubs.push({
       index: n.index,
       raw,
-      lin: normalizeLin(raw, 'kw', {
-        white: W,
-        black: K,
-        whiteBase,
-        blackBase,
-      }),
+      lin,
+      se: patchSe(img, H, cellWin(n), raw, bases2, lin),
       norm: 'kw',
       whiteBase,
       blackBase,
@@ -406,13 +656,47 @@ export function measureCard(
     method: choice.method,
     reasons: choice.reasons,
     ...(strict.refusal ? { refusal: strict.refusal } : {}),
-    fallback,
-    flaws,
+    unreadable,
     patchPx: Number.isFinite(patchPx) ? patchPx : 0,
     stripPx: Number.isFinite(stripPx) ? stripPx : 0,
     cutOff: !shot.corners.every(inFrame),
     clippedStrips,
+    guards: {
+      windows: nW,
+      z,
+      failedG3: failed.g3,
+      failedG4: failed.g4,
+      failedG5: failed.g5,
+      cov: covSource,
+      maxU,
+    },
   };
+}
+
+/** Per-channel standard error of a cell's normalised colour from the sampling error of its patch's median. */
+function patchSe(
+  img: ImageLike,
+  H: Homography,
+  w: Win,
+  raw: RGB,
+  bases: { white: RGB; black: RGB; whiteBase: RGB; blackBase: RGB },
+  lin: RGB,
+): RGB {
+  const r = readWin(img, H, w);
+  const med = r.luma.map((p) => p.l);
+  const m = median(med);
+  const mad = median(med.map((x) => Math.abs(x - m)));
+  // relative spread of the patch's luma, applied to each channel: sigma / median, then the median's standard
+  // error sqrt(pi / 2) sigma / sqrt(n_eff), n_eff = area / PIX_CORR
+  const rel =
+    m > 0
+      ? (MEDIAN_SE_FACTOR * MAD_TO_SIGMA * mad) /
+        m /
+        Math.sqrt(Math.max(1, r.areaPx / PIX_CORR))
+      : 0;
+  const raw2 = raw.map((v) => v * (1 + rel)) as RGB;
+  const lin2 = normalizeLin(raw2, 'kw', bases);
+  return lin2.map((v, c) => Math.abs(v - lin[c])) as RGB;
 }
 
 // ---- photo quality --------------------------------------------------------------------------------
@@ -470,16 +754,17 @@ export function cardQuality(
       retake:
         'Retake with all strips in frame, lit like the cells and not glared, or put a white sheet of paper in the photo and click it.',
     });
-  const cells = plan.cells;
-  if (m.fallback.length)
+  if (m.unreadable.size) {
+    const idx = [...m.unreadable.keys()].sort((a, b) => a - b);
     issues.push({
-      code: 'reference-fallback',
-      severity: m.fallback.length / cells >= 0.5 ? 'block' : 'warn',
-      nubs: m.fallback,
-      message: `${m.fallback.length} cell${m.fallback.length === 1 ? '' : 's'} could not use ${m.fallback.length === 1 ? 'its' : 'their'} own black and white strips (${[...new Set([...m.flaws.values()].map((f) => f.text))].join('; ') || 'marked missing'}); the card-wide strips are used instead.`,
+      code: 'cell-unreadable',
+      severity: idx.length / plan.cells >= 0.5 ? 'block' : 'warn',
+      nubs: idx,
+      message: `${idx.length} cell${idx.length === 1 ? '' : 's'} could not be read from this photo (${[...new Set(m.unreadable.values())].join('; ')}). ${idx.length === 1 ? 'It is' : 'They are'} left out, and no other strips are used in ${idx.length === 1 ? 'its' : 'their'} place.`,
       retake:
-        'Use diffuse light with no lamp at the mirror angle, no hard shadow across the card, and exposure set so the white strips are light grey.',
+        'Retake the photo with the whole card in frame, square on and in even, diffuse light with no glare, and with the corners marked precisely.',
     });
+  }
   if (m.clippedStrips.length)
     issues.push({
       code: 'clipped-highlights',

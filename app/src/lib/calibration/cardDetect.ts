@@ -20,6 +20,7 @@
 //     (an M-estimator is only meaningful below the 50 % breakdown point), the robust residual must stay inside
 //     the margin the strip sample windows have (card.ts CARD: kStripW / 2 - kWindowW / 2 = 0.9 mm), and the strips
 //     must read in the right order (every black strip darker than every white strip).
+import { invert } from './guards';
 import type { ImageLike } from './measure';
 
 export interface Pt {
@@ -50,6 +51,12 @@ export interface CardDetection {
   candidate?: Quad;
   /** share of the expected strip boundary samples found, and the robust residual (mm) */
   stats?: { found: number; residualMm: number; ms: number };
+  /**
+   * Covariance (photo px^2, 8 x 8, in the order of `corners`: x0 y0 x1 y1 ...) of the corner coordinates from the
+   * final robust fit: s^2 (J^T W J)^-1 with J the Jacobian of the probe positions at the solution, W the Tukey
+   * weights and s^2 the weighted residual variance of the Tukey fit (see `alignStage`). Guard G3 (guards.ts) uses it.
+   */
+  cov?: number[][];
 }
 
 export interface DetectOptions {
@@ -627,6 +634,8 @@ function alignStage(
   foundEnds: number;
   foundAll: number;
   residualMm: number;
+  /** covariance of `vec` (level px^2), from the last iteration's Jacobian and Tukey weights; undefined when not estimable */
+  cov?: number[][];
 } {
   const g = lv.g;
   let vec = vec0.slice();
@@ -636,6 +645,7 @@ function alignStage(
     foundEnds = 0,
     foundAll = 0,
     resMm = Infinity;
+  let cov: number[][] | undefined;
   for (let it = 0; it < stage.iter; it++) {
     const H = quadHomography(layout.width, layout.height, vecToCorners(vec));
     if (!H) break;
@@ -785,7 +795,9 @@ function alignStage(
     const A = Array.from({ length: 8 }, () => new Array(8).fill(0));
     const b = new Array(8).fill(0);
     let inl = 0,
-      ss = 0;
+      ss = 0,
+      sumW = 0,
+      ssW = 0;
     for (const o of obs) {
       const sg = sigs[probes[o.probe].dir === 'v' ? 1 : 0];
       const z = Number.isFinite(sg) ? o.e / (TUKEY_C * sg) : Infinity;
@@ -793,6 +805,8 @@ function alignStage(
       if (w > 0) {
         inl++;
         ss += o.e * o.e;
+        sumW += w;
+        ssW += w * o.e * o.e;
       }
       for (let i = 0; i < 8; i++) {
         b[i] += w * o.J[i] * o.e;
@@ -800,6 +814,15 @@ function alignStage(
       }
     }
     resMm = Math.sqrt(ss / Math.max(1, inl)) / pxmm;
+    // covariance of the corner coordinates (the detector has none of its own): the Gauss-Newton covariance of the
+    // weighted fit, s^2 (J^T W J)^-1, with s^2 = sum w e^2 / (sum w - 8): the Tukey-weighted residual variance of the
+    // inlier probes, 8 parameters fitted. The probes are treated as independent, which a boundary's many probes are
+    // not exactly (they share one edge), so this is a lower bound; the G3 margin of 2 px absorbs the difference.
+    const Ai = invert(A.map((r) => r.slice()));
+    cov =
+      Ai && sumW > 8
+        ? Ai.map((r) => r.map((v) => (v * ssW) / (sumW - 8)))
+        : undefined;
     for (let i = 0; i < 8; i++) A[i][i] += 1e-3 * (A[i][i] + 1e-6) + 1e-9;
     const d = solve(A, b);
     if (!d) break;
@@ -809,7 +832,7 @@ function alignStage(
     vec = vec.map((x, i) => x + d[i] * f);
     if (mx < 0.02) break;
   }
-  return { vec, found, foundEnds, foundAll, residualMm: resMm };
+  return { vec, found, foundEnds, foundAll, residualMm: resMm, cov };
 }
 
 // ---- verification -------------------------------------------------------------------------------------
@@ -1052,6 +1075,8 @@ export function detectCard(
     score: number;
     /** which end the foot is beyond (1: v = height) */
     foot: 1 | -1;
+    /** covariance of vec at its level (alignStage) */
+    cov?: number[][];
   }
   let hyps: Hyp[] = [];
   for (const nu of nus) {
@@ -1122,6 +1147,7 @@ export function detectCard(
     h.ends = r.foundEnds;
     h.all = r.foundAll;
     h.res = r.residualMm;
+    h.cov = r.cov;
   };
   const STAGES = stagesFor(layout);
   for (const h of hyps) run(h, STAGES[0]);
@@ -1214,6 +1240,18 @@ export function detectCard(
   const se = Math.hypot(below.se, above.se);
   const sure = Math.abs(above.mean - below.mean) > 3 * se;
   const out: Quad = flip ? [q[2], q[3], q[0], q[1]] : q;
+  // covariance in photo px^2, in the order of `out`
+  const k2 = levels[best.cur].k ** 2;
+  const perm = flip ? [2, 3, 0, 1] : [0, 1, 2, 3];
+  const idx = (a: number, i: number) => 2 * perm[a] + i;
+  const cov = best.cov
+    ? Array.from({ length: 8 }, (_, r) =>
+        Array.from(
+          { length: 8 },
+          (_, c) => best.cov![idx(r >> 1, r & 1)][idx(c >> 1, c & 1)] / k2,
+        ),
+      )
+    : undefined;
   if (reasons.length)
     return done({
       confidence: 0,
@@ -1224,6 +1262,7 @@ export function detectCard(
     });
   return done({
     corners: out,
+    cov,
     homography: quadHomography(layout.width, layout.height, out)!,
     confidence:
       best.found * flat * Math.max(0, 1 - best.res / DETECT_TOLERANCE_MM),

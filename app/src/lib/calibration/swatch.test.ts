@@ -11,7 +11,8 @@ import type { Recipe } from '../types';
 import { PNG } from 'pngjs';
 import { deltaE00, linToLab } from '../color';
 import { cardWithinLimit } from './card';
-import { cardQuality, measureCard } from './cardMeasure';
+import { cardQuality, cornerCovOf, measureCard } from './cardMeasure';
+import { SNAPPED_CLICK_SIGMA_PX } from './guards';
 import { hasBlocking } from './photoQuality';
 import { renderCardPhoto } from '../../../tests/helpers/cardPhoto';
 import {
@@ -289,11 +290,15 @@ describe('swatch card photo (synthetic, same measureCard path as the calibration
     });
     const p = PNG.sync.read(png);
     const m = measureCard(
-      { image: { width: p.width, height: p.height, data: p.data }, corners },
+      {
+        image: { width: p.width, height: p.height, data: p.data },
+        corners,
+        cornerCov: cornerCovOf(SNAPPED_CLICK_SIGMA_PX),
+      },
       plan,
     );
     expect(m.method).toBe('kw');
-    expect(m.fallback).toEqual([]);
+    expect([...m.unreadable]).toEqual([]);
     expect(hasBlocking(cardQuality(m, plan))).toBe(false);
     const rows = swatchMeasurements(
       sw,

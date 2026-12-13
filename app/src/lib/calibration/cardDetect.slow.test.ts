@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { planCard } from './card';
 import { planSwatch } from './swatch';
-import { cardHomography } from './cardMeasure';
+import { cardHomography, measureCard } from './cardMeasure';
+import { fromDetector } from './cardDetectJob';
 import { detectCard, type CardDetection } from './cardDetect';
 import {
   renderNonCard,
@@ -110,6 +111,33 @@ describe('card detection: synthetic photos', () => {
     console.log(
       'card detection, worst corner error vs truth:\n' + rows.join('\n'),
     );
+  });
+});
+
+// Guard G3 with the detector's own covariance (cardDetect.ts `cov`): every sample window of every case must lie inside
+// its patch by more than z u + 2 px, u the 1-sigma position error propagated from the corners' covariance.
+describe('card detection: G3 with the detector covariance', () => {
+  const rows: string[] = [];
+  for (const c of CASES)
+    it(c.name, () => {
+      const sc = renderScene(plan, { seed: 3, ...c.opts });
+      const d = detectCard(sc.image, plan);
+      expect(d.cov).toBeDefined();
+      const m = measureCard(
+        {
+          image: sc.image,
+          corners: d.corners!.map(fromDetector) as never,
+          cornerCov: d.cov,
+        },
+        plan,
+      );
+      rows.push(
+        `${c.name.padEnd(40)} G3 failed ${m.guards.failedG3}/${m.guards.windows}  max u ${m.guards.maxU.toFixed(2)} px  unreadable ${m.unreadable.size}`,
+      );
+      expect(m.guards.failedG3).toBe(0);
+    });
+  it('prints the table', () => {
+    console.log('card G3 with the detector covariance:\n' + rows.join('\n'));
   });
 });
 

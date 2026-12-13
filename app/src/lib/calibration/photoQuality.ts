@@ -40,6 +40,8 @@ export type IssueCode =
   | 'low-contrast'
   | 'no-reference'
   | 'reference-fallback'
+  /** card: a cell's own strips or measuring spot failed a guard; the cell is left out, never filled in from other strips */
+  | 'cell-unreadable'
   // v3 plate only (calibration/v3/quality.ts)
   | 'camera-fit'
   | 'yaw'

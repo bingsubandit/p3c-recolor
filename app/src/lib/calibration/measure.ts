@@ -190,6 +190,8 @@ export interface MeasuredNub {
   perNub?: boolean;
   /** banded plate: why this nub fell back to the row references (shadow edge, glare, ...) */
   warning?: string;
+  /** card: standard error (per channel, normalised linear) of this value from its patch's sampling error; the cross-photo flag G6 (guards.ts) uses it */
+  se?: RGB;
   /** banded plate: the nub's own K and W band readings (raw, decoded linear, before the W bleed factor): the v2 joint fit reads them as windows */
   bands?: { k: RGB; w: RGB };
 }

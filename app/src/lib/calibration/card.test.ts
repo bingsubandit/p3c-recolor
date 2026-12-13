@@ -22,7 +22,15 @@ import {
   planCard,
   planCardGrid,
 } from './card';
-import { measureCard, cardQuality, lineAt } from './cardMeasure';
+import {
+  measureCard,
+  cardQuality,
+  cardHomography,
+  cornerCovOf,
+  lineAt,
+  project,
+} from './cardMeasure';
+import { SNAPPED_CLICK_SIGMA_PX } from './guards';
 import { buildObservations } from './observations';
 import { planSwatch } from './swatch';
 import { genericInterior, newFilamentsInterior, pct } from './print';
@@ -214,15 +222,16 @@ describe('card plan', () => {
 
 describe('card measurement (synthetic photo)', () => {
   const plan = planCard();
+  // the render's corners are exact: as precise as a snapped click (guard G3 needs a covariance)
+  const cornerCov = cornerCovOf(SNAPPED_CLICK_SIGMA_PX);
   it('reads every cell against its own strips: the lighting gradient cancels', () => {
     const { png, corners } = renderCardPhoto(plan, {
       gradientX: 0.3,
       gradientY: 0.12,
     });
-    const m = measureCard({ image: toImage(png), corners }, plan);
+    const m = measureCard({ image: toImage(png), corners, cornerCov }, plan);
     expect(m.method).toBe('kw');
-    expect([...m.flaws]).toEqual([]);
-    expect(m.fallback).toEqual([]);
+    expect([...m.unreadable]).toEqual([]);
     expect(m.nubs).toHaveLength(plan.nubs.length);
     expect(m.nubs.slice(0, 16).every((n) => n.perNub)).toBe(true);
     // the render holds the predicted colours: measured within 3 dE00 (8-bit and window noise)
@@ -241,9 +250,9 @@ describe('card measurement (synthetic photo)', () => {
   });
   it('flat-fields along the row: with a steep left-right light gradient every cell, near or far from the ends, reads true', () => {
     const { png, corners } = renderCardPhoto(plan, { gradientX: 0.4 });
-    const m = measureCard({ image: toImage(png), corners }, plan);
+    const m = measureCard({ image: toImage(png), corners, cornerCov }, plan);
     expect(m.method).toBe('kw');
-    expect(m.fallback).toEqual([]);
+    expect([...m.unreadable]).toEqual([]);
     const err = (i: number) =>
       deltaE00(
         linToLab(m.nubs[i].lin),
@@ -255,13 +264,13 @@ describe('card measurement (synthetic photo)', () => {
   });
   it('gives the fit the same observations as the nub plate: 90 degree wall colour per recipe, K and W included', () => {
     const { png, corners } = renderCardPhoto(plan);
-    const m = measureCard({ image: toImage(png), corners }, plan);
+    const m = measureCard({ image: toImage(png), corners, cornerCov }, plan);
     const obs = buildObservations(plan, m.nubs);
     expect(obs).toHaveLength(18);
     expect(obs.every((o) => o.angle === 90)).toBe(true);
     expect(obs[0].slots).toEqual([plan.nubs[0].recipe.slots[0] - 1]);
   });
-  it('a glared black strip makes its cells fall back to the card-wide strips, with a warning', () => {
+  it('a glared black strip makes its cells unreadable: no fallback to the card-wide strips (Dec 13 rule)', () => {
     const { png, corners } = renderCardPhoto(plan);
     const p = PNG.sync.read(png);
     // brighten the first black strip (left edge of the card) over its whole height
@@ -271,12 +280,66 @@ describe('card measurement (synthetic photo)', () => {
         const i = (y * p.width + x) * 4;
         for (let k = 0; k < 3; k++) p.data[i + k] = 200;
       }
-    const m = measureCard({ image: img, corners }, plan);
-    expect(m.fallback).toContain(0);
-    expect(m.nubs[0].warning).toMatch(/card's other strips/);
-    expect(
-      cardQuality(m, plan).some((i) => i.code === 'reference-fallback'),
-    ).toBe(true);
+    const m = measureCard({ image: img, corners, cornerCov }, plan);
+    expect(m.unreadable.has(0)).toBe(true);
+    // the cell is left out, not read with other references
+    expect(m.nubs.some((n) => n.index === 0)).toBe(false);
+    expect(m.nubs.every((n) => !n.warning)).toBe(true);
+    const issue = cardQuality(m, plan).find(
+      (i) => i.code === 'cell-unreadable',
+    );
+    expect(issue?.nubs).toContain(0);
+    expect(issue?.message).toMatch(/left out/);
+    expect(issue?.retake).toMatch(/Retake/);
+  });
+  it('guards: corners without a covariance count as hand clicks (1.5 px), too imprecise for the 1.2 mm strip windows at this resolution', () => {
+    const { png, corners } = renderCardPhoto(plan);
+    const m = measureCard({ image: toImage(png), corners }, plan);
+    expect(m.guards.cov).toBe('hand');
+    expect(m.guards.failedG3).toBeGreaterThan(0);
+    expect(m.unreadable.size).toBeGreaterThan(0);
+    expect([...m.unreadable.values()].join(' ')).toMatch(/off its patch/);
+    const issue = cardQuality(m, plan).find(
+      (i) => i.code === 'cell-unreadable',
+    );
+    expect(issue?.message).toMatch(/left out/);
+    // the precise corners of the same photo read every cell
+    const p = measureCard({ image: toImage(png), corners, cornerCov }, plan);
+    expect(p.unreadable.size).toBe(0);
+    expect(p.guards.cov).toBe('detector');
+    expect(p.guards.maxU).toBeLessThan(m.guards.maxU);
+  });
+  it('guards: corners 5 mm off put the windows over the wrong patches: the measurement fails, nothing is read', () => {
+    const { png, corners } = renderCardPhoto(plan);
+    const H = cardHomography(plan.width, plan.height, corners)!;
+    const a = project(H, 0, 0),
+      b = project(H, 5, 0);
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const off = corners.map((c) => ({
+      x: c.x + dx,
+      y: c.y + dy,
+    })) as typeof corners;
+    // the strips' windows now sit on cells or edges: no usable black or white reference is left
+    expect(() =>
+      measureCard({ image: toImage(png), corners: off, cornerCov }, plan),
+    ).toThrow(/No usable reference/);
+  });
+  it('guards: a clipped patch (G5) is unreadable', () => {
+    const { png, corners } = renderCardPhoto(plan);
+    const p = PNG.sync.read(png);
+    const H = cardHomography(plan.width, plan.height, corners)!;
+    const n = plan.nubs.find((q) => q.kind === 'recipe' && q.index === 3)!;
+    const c = project(H, (n.u0 + n.u1) / 2, (n.v0 + n.v1) / 2);
+    for (let y = Math.round(c.y) - 40; y <= Math.round(c.y) + 40; y++)
+      for (let x = Math.round(c.x) - 40; x <= Math.round(c.x) + 40; x++) {
+        const i = (y * p.width + x) * 4;
+        p.data[i] = p.data[i + 1] = p.data[i + 2] = 255;
+      }
+    const img: ImageLike = { width: p.width, height: p.height, data: p.data };
+    const m = measureCard({ image: img, corners, cornerCov }, plan);
+    expect(m.unreadable.get(3)).toMatch(/over-exposed/);
+    expect(m.guards.failedG5).toBeGreaterThan(0);
   });
   it('a corner outside the photo is flagged as blocking', () => {
     const { png, corners } = renderCardPhoto(plan);

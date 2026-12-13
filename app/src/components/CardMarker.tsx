@@ -172,7 +172,14 @@ export function CardMarker({
 }: CardMarkerProps) {
   const [thumb, setThumb] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Loaded | null>(null);
-  const [corners, setCorners] = useState<Pt[]>([]);
+  const [corners, setCornersRaw] = useState<Pt[]>([]);
+  /** covariance of the corners when they are the detector's result; undefined for corners placed by hand (guards G3) */
+  const [cornerCov, setCornerCov] = useState<number[][] | undefined>();
+  /** corners set by the user (a click, a drag, clearing) have no detector covariance */
+  const setCorners: typeof setCornersRaw = (c) => {
+    setCornerCov(undefined);
+    setCornersRaw(c);
+  };
   const [paper, setPaper] = useState<Pt | undefined>();
   const [missingK, setMissingK] = useState(false);
   const [missingW, setMissingW] = useState(false);
@@ -201,6 +208,7 @@ export function CardMarker({
         {
           image: photo.image,
           corners: corners as Corners,
+          cornerCov,
           paper,
           missing: { black: missingK, white: missingW },
         },
@@ -210,7 +218,18 @@ export function CardMarker({
     } catch (e) {
       return (e as Error).message;
     }
-  }, [photo, full, corners, paper, missingK, missingW, plan, white, black]);
+  }, [
+    photo,
+    full,
+    corners,
+    cornerCov,
+    paper,
+    missingK,
+    missingW,
+    plan,
+    white,
+    black,
+  ]);
   const issues = useMemo(
     () => (result ? cardQuality(result, plan) : []),
     [result, plan],
@@ -377,6 +396,7 @@ export function CardMarker({
       });
       if (d.corners) {
         setCorners(d.corners);
+        setCornerCov(d.cov);
         setPhase('found');
         setDetectNote(
           d.reasons.length
@@ -408,6 +428,7 @@ export function CardMarker({
       });
       if (d.corners) {
         setCorners(d.corners);
+        setCornerCov(d.cov);
         setDetectNote(null);
       } else
         setDetectNote(

@@ -79,6 +79,7 @@ export function detectInPhoto(
     confidence: d.confidence,
     reasons: d.reasons,
     stats: d.stats,
+    cov: d.cov,
     corners,
     homography:
       corners &&

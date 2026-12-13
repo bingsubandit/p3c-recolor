@@ -1,7 +1,11 @@
 // One to three photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker. A list of the
 // photos (thumbnail, name, state) sits beside the one shown; the others stay mounted (hidden) so nothing is lost.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { combineMeasurements, MAX_PHOTOS } from '../lib/calibration/combine';
+import {
+  combineMeasurements,
+  MAX_PHOTOS,
+  UNREADABLE_NOTE,
+} from '../lib/calibration/combine';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import {
@@ -45,7 +49,14 @@ export function CardPhotos({
   const [nubsBy, setNubsBy] = useState<MeasuredNub[][]>([]);
   const [issuesBy, setIssuesBy] = useState<QualityIssue[][]>([]);
   const [infoBy, setInfoBy] = useState<MarkerInfo[]>([]);
-  const combined = useMemo(() => combineMeasurements(nubsBy), [nubsBy]);
+  const asked = useMemo(
+    () => plan.nubs.filter((n) => n.kind === 'recipe').map((n) => n.index),
+    [plan],
+  );
+  const combined = useMemo(
+    () => combineMeasurements(nubsBy, asked),
+    [nubsBy, asked],
+  );
   const issues = useMemo(() => issuesBy.flat(), [issuesBy]);
   const refs = useRef({ onMeasured, onQuality, onSpread });
   refs.current = { onMeasured, onQuality, onSpread };
@@ -136,6 +147,13 @@ export function CardPhotos({
             <Icon name="camera" />
             Add another photo
           </button>
+        )}
+        {combined.unreadable.length > 0 && (
+          <p className="note bad" role="status">
+            {combined.unreadable.length} cell
+            {combined.unreadable.length === 1 ? '' : 's'} could not be read.{' '}
+            {UNREADABLE_NOTE}
+          </p>
         )}
         {aside}
       </div>
