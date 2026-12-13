@@ -1,4 +1,6 @@
+import type { LightId } from '../lib/viewerLighting';
 import { Icon } from './Icon';
+import { LightMenu } from './LightPicker';
 
 export type ViewKind = 'painted' | 'predicted';
 
@@ -8,11 +10,15 @@ export function ViewToggle({
   onMode,
   paintedLabel = 'Painted',
   onResetView,
+  light,
+  onLight,
 }: {
   mode: ViewKind;
   onMode: (m: ViewKind) => void;
   paintedLabel?: string;
   onResetView: () => void;
+  light?: LightId;
+  onLight?: (id: LightId) => void;
 }) {
   return (
     <div className="ui-float" role="group" aria-label="View">
@@ -49,6 +55,7 @@ export function ViewToggle({
       >
         <Icon name="maximize" />
       </button>
+      {light && onLight && <LightMenu value={light} onChange={onLight} />}
     </div>
   );
 }

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,25 +88,97 @@ describe('CalibrationDialog', () => {
       await Sets.resetSetupForTests();
     }
   });
-  it('describes the one-photo, straight-on card workflow without a normalization choice', () => {
+  it('splits the card workflow into four steps: print, photos (all instructions), upload and confirm, results', async () => {
+    const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
-    expect(dlg.textContent).toMatch(/ONE photo of the card/);
-    expect(dlg.textContent).toMatch(/straight on/);
-    expect(dlg.textContent).toMatch(/Live Photo/);
-    expect(dlg.textContent).toMatch(/mirror angle/);
-    expect(dlg.textContent).toMatch(/four\s+OUTER corners of the card/);
+    const steps = within(
+      screen.getByRole('list', { name: 'Calibration steps' }),
+    );
+    expect(steps.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      '1Print the card',
+      '2Take photos',
+      '3Upload and confirm',
+      '4Results',
+    ]);
+    // step 1: the card, the set, the estimate; no photo instructions yet
     expect(dlg.textContent).toMatch(/16 color cells in 2 rows/);
-    expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getAllByText('No photo yet.')).toHaveLength(1);
     expect(screen.getByTestId('card-example')).toBeTruthy();
     expect(
-      (
-        screen.getByRole('button', {
-          name: 'Fit and rebuild table',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      within(screen.getByLabelText('Filaments of the set')).getAllByRole('img'),
+    ).toHaveLength(5);
+    expect(screen.queryByTestId('card-photo-help')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
+    // step 2: the instructions
+    await user.click(screen.getByRole('button', { name: /Next: take photos/ }));
+    const help = screen.getByTestId('card-photo-help').textContent!;
+    expect(help).toMatch(/ONE photo of the card/);
+    expect(help).toMatch(/straight on/);
+    expect(help).toMatch(/Live Photo/);
+    expect(help).toMatch(/mirror angle/);
+    expect(help).toMatch(/four\s+OUTER corners of the card/);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByRole('button', { name: /Download card/ })).toBeTruthy();
+    // step 3: upload and confirm; Confirm needs cells read from a photo
+    await user.click(
+      screen.getByRole('button', { name: /Next: upload photos/ }),
+    );
+    expect(screen.getAllByText('No photo yet.')).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { name: 'What the app read' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Choose a photo; at least 10 cells must be read/),
+    ).toBeTruthy();
+    const confirm = screen.getByRole('button', {
+      name: 'Confirm the card, read colours',
+    }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: 'Fit and rebuild table' }),
+    ).toBeNull();
+    // going back keeps the way open
+    await user.click(screen.getByRole('button', { name: /Back/ }));
+    expect(screen.getByTestId('tip-paper')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Back/ }));
+    expect(screen.getByTestId('card-description')).toBeTruthy();
+  });
+  it('the paper tile of step 2 says white paper is required for a set that needs it', async () => {
+    await Sets.saveSet({
+      id: 'cmy',
+      name: 'CMY',
+      filaments: [
+        { slot: 1, name: 'Cyan', hex: '#0086d6' },
+        { slot: 2, name: 'Magenta', hex: '#ec008c' },
+        { slot: 3, name: 'Yellow', hex: '#f4ee2a' },
+      ],
+    });
+    try {
+      const user = userEvent.setup();
+      render(<CalibrationDialog onClose={() => {}} />);
+      expect(screen.getByTestId('low-contrast-note').textContent).toMatch(
+        /white paper/i,
+      );
+      await user.click(
+        screen.getByRole('button', { name: /Next: take photos/ }),
+      );
+      expect(screen.getByTestId('tip-paper').textContent).toMatch(
+        /Required for this set/,
+      );
+    } finally {
+      await Sets.resetSetupForTests();
+    }
+  });
+  it('step 1 shows the estimated print time and filament weight of the card', async () => {
+    render(<CalibrationDialog onClose={() => {}} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('card-time').textContent).toMatch(
+        /≈ .*(min|h)/,
+      ),
+    );
+    expect(screen.getByTestId('card-grams').textContent).toMatch(
+      /≈ [\d.]+–[\d.]+ g/,
+    );
   });
   it('offers only the card: no plate choice, no nub plates, no legacy note or old-plate switch', () => {
     render(<CalibrationDialog onClose={() => {}} />);
@@ -178,6 +256,10 @@ describe('CalibrationDialog', () => {
     }));
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
+    await user.click(screen.getByRole('button', { name: /Next: take photos/ }));
+    await user.click(
+      screen.getByRole('button', { name: /Next: upload photos/ }),
+    );
     await user.upload(
       screen.getByLabelText('Choose photo'),
       new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
@@ -200,6 +282,14 @@ describe('CalibrationDialog', () => {
     )[0];
     expect(issues.textContent).toMatch(/Retake this photo before fitting/);
     expect(issues.textContent).toMatch(/black and white strips/);
+    // the results step: the problem is a check row, the fit waits for the override
+    await user.click(
+      screen.getByRole('button', { name: 'Confirm the card, read colours' }),
+    );
+    const checks = within(screen.getByRole('list', { name: 'Checks' }));
+    expect(
+      checks.getAllByRole('listitem').some((l) => l.dataset.state === 'bad'),
+    ).toBe(true);
     const fit = screen.getByRole('button', {
       name: 'Fit and rebuild table',
     }) as HTMLButtonElement;

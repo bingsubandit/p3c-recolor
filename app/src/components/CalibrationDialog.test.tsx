@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_SET, type FilamentSet } from '../lib/filaments';
 import { planSwatch } from '../lib/calibration/swatch';
@@ -33,12 +34,21 @@ const translucentBlack: FilamentSet = {
 };
 
 describe('CalibrationDialog photo and slot text', () => {
-  it('requires white paper and names the black slot of the CMYKW set', () => {
+  it('step 2 requires white paper (the help has the full protocol) and names no black slot for the CMYKW set', async () => {
     render(<CalibrationDialog onClose={() => {}} />);
-    expect(screen.getByText(/white paper must be in the frame/)).toBeTruthy();
-    expect(screen.queryByText(/paper in frame is optional/)).toBeNull();
-    expect(screen.getByText(/Live Photo/)).toBeTruthy();
-    expect(screen.getByText(/RAW \(ProRAW or DNG\) is preferred/)).toBeTruthy();
+    // the photo instructions live in step 2, not in step 1
+    expect(screen.queryByTestId('card-photo-help')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Next: take photos/ }),
+    );
+    const help = within(screen.getByTestId('card-photo-help'));
+    expect(help.getByText(/white paper must be in the frame/)).toBeTruthy();
+    expect(help.queryByText(/paper in frame is optional/)).toBeNull();
+    expect(help.getByText(/Live Photo/)).toBeTruthy();
+    expect(help.getByText(/RAW \(ProRAW or DNG\) is preferred/)).toBeTruthy();
+    // the four tips are tiles
+    for (const id of ['filters', 'light', 'paper', 'raw', 'flat', 'many'])
+      expect(screen.getByTestId(`tip-${id}`)).toBeTruthy();
     expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
     // the user plate follows the piece rule: no legacy note, no old-plate switch
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();

@@ -32,6 +32,7 @@ import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe } from './Loupe';
+import { Icon } from './Icon';
 
 const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
 
@@ -39,6 +40,30 @@ type Loaded = Awaited<ReturnType<typeof loadShot>>;
 type Marker = 'paper' | number;
 /** finding: the detector is running; found: its corners (or the user's tweak of them) are shown; manual: four clicks */
 type Phase = 'finding' | 'found' | 'manual';
+
+/** What a photo list needs to know of one marker. */
+export interface MarkerInfo {
+  /** a small JPEG of the photo (data URL), or null while there is none */
+  thumb: string | null;
+  /** no photo yet, or the phase of the marker */
+  state: 'empty' | Phase;
+  /** cells measured from this photo */
+  cells: number;
+}
+
+/** A 120 px wide JPEG of the photo for the photo list; null where canvases cannot encode. */
+function thumbOf(src: HTMLCanvasElement): string | null {
+  try {
+    const w = 120,
+      c = document.createElement('canvas');
+    c.width = w;
+    c.height = Math.max(1, Math.round((src.height / src.width) * w));
+    c.getContext('2d')?.drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL?.('image/jpeg', 0.6) || null;
+  } catch {
+    return null;
+  }
+}
 
 /** A small drawing of the card (cells in their predicted colours) with the four corners numbered. */
 export function CardExample({
@@ -132,6 +157,8 @@ export interface CardMarkerProps {
   bases?: { whiteBase?: RGB; blackBase?: RGB };
   onMeasured: (nubs: MeasuredNub[]) => void;
   onQuality?: (issues: QualityIssue[]) => void;
+  /** the thumbnail, phase and cell count, for the photo list of the dialog */
+  onInfo?: (info: MarkerInfo) => void;
   canvasLabel?: string;
 }
 
@@ -140,8 +167,10 @@ export function CardMarker({
   bases,
   onMeasured,
   onQuality,
+  onInfo,
   canvasLabel = 'Photo of the card',
 }: CardMarkerProps) {
+  const [thumb, setThumb] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Loaded | null>(null);
   const [corners, setCorners] = useState<Pt[]>([]);
   const [paper, setPaper] = useState<Pt | undefined>();
@@ -196,6 +225,17 @@ export function CardMarker({
   const onMeasuredRef = useRef(onMeasured);
   onMeasuredRef.current = onMeasured;
   useEffect(() => onMeasuredRef.current(nubs), [nubs]);
+  const onInfoRef = useRef(onInfo);
+  onInfoRef.current = onInfo;
+  useEffect(
+    () =>
+      onInfoRef.current?.({
+        thumb,
+        state: photo ? phase : 'empty',
+        cells: nubs.length,
+      }),
+    [thumb, photo, phase, nubs.length],
+  );
 
   // ---- canvas drawing ------------------------------------------------------------------------
   useEffect(() => {
@@ -391,6 +431,7 @@ export function CardMarker({
     try {
       const shot = await (isDngFile(f) ? loadDngShot : loadShot)(f, 0);
       setPhoto(shot);
+      setThumb(thumbOf(shot.canvas));
       setCorners([]);
       setPick(null);
       void find(shot);
@@ -403,9 +444,9 @@ export function CardMarker({
     phase === 'finding'
       ? 'Finding the card…'
       : phase === 'found'
-        ? 'Drag a corner if the outline is off. White paper in the frame can be marked with the button above (optional).'
+        ? 'Drag a corner if the outline is off.'
         : expected === null
-          ? 'Drag a marker to fix it. White paper in the frame can be marked with the button above (optional).'
+          ? 'Drag a marker to fix it.'
           : expected === 'paper'
             ? 'Click the white paper.'
             : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
@@ -415,6 +456,7 @@ export function CardMarker({
     <>
       <div className="actions wrap">
         <button className="ghost" onClick={() => fileIn.current?.click()}>
+          <Icon name={photo ? 'image' : 'upload'} />
           {photo ? 'Replace photo' : 'Choose photo'}
         </button>
         {photo && phase === 'manual' && (
@@ -427,6 +469,7 @@ export function CardMarker({
         )}
         {photo && phase !== 'manual' && (
           <button className="ghost small" onClick={byHand}>
+            <Icon name="crosshair" />
             Place corners by hand
           </button>
         )}
@@ -448,6 +491,7 @@ export function CardMarker({
           ))}
         {photo && (
           <button className="ghost small" onClick={() => setPick('paper')}>
+            <Icon name={paper ? 'square-check' : 'square'} />
             {paper ? 'Re-pick paper' : 'Mark white paper (optional)'}
           </button>
         )}
@@ -476,7 +520,12 @@ export function CardMarker({
               <span className="spinner" aria-hidden="true" /> Finding the card…
             </p>
           )}
-          {phase !== 'finding' && <p className="note">{hint}</p>}
+          {phase !== 'finding' && (
+            <p className="note hint">
+              {phase === 'found' && <Icon name="move" />}
+              {hint}
+            </p>
+          )}
           {refining && (
             <p className="note" role="status">
               <span className="spinner" aria-hidden="true" /> Snapping the
@@ -504,15 +553,23 @@ export function CardMarker({
               them exactly where I put them)
             </label>
           )}
-          <canvas
-            ref={cvs}
-            aria-label={canvasLabel}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
-            onPointerLeave={() => !drag.current && setLoupeAt(null)}
-          />
+          <div className="canvas-wrap">
+            {phase === 'found' && (
+              <p className="found" data-testid="card-found" role="status">
+                <Icon name="circle-check" />
+                Card found automatically
+              </p>
+            )}
+            <canvas
+              ref={cvs}
+              aria-label={canvasLabel}
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+              onPointerLeave={() => !drag.current && setLoupeAt(null)}
+            />
+          </div>
           {loupeAt && <Loupe source={photo.canvas} at={loupeAt} />}
           <PhotoIssues issues={issues} labelOffset={0} />
           <div className="rowinfo">

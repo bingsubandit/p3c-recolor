@@ -1288,3 +1288,58 @@ button.sheethandle:not(.ui-btn) {
     height: 44px;
   }
 }
+
+/* ---- viewer lighting: preset menu and light direction dial ---- */
+.light-menu {
+  position: relative;
+}
+.light-menu .ui-dd {
+  min-width: 190px;
+}
+.light-menu .ui-dd small {
+  color: var(--text-3);
+}
+.light-dial {
+  position: absolute;
+  left: var(--s-3);
+  bottom: var(--s-3);
+  z-index: 5;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: var(--e-1);
+  display: grid;
+  place-items: center;
+}
+.light-dial svg {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 50%;
+}
+.light-dial svg:focus-visible {
+  box-shadow: var(--ring);
+}
+.light-dial .dial-bg {
+  fill: var(--bg);
+  stroke: var(--border);
+}
+.light-dial .dial-ring {
+  fill: none;
+  stroke: var(--border);
+  stroke-dasharray: 2 3;
+}
+.light-dial .dial-cam {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+}
+.light-dial .dial-ray {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.light-dial .dial-dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}

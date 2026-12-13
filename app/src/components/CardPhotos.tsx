@@ -1,16 +1,31 @@
-// One to three photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker.
+// One to three photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker. A list of the
+// photos (thumbnail, name, state) sits beside the one shown; the others stay mounted (hidden) so nothing is lost.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { combineMeasurements, MAX_PHOTOS } from '../lib/calibration/combine';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
-import { CardMarker, type CardMarkerProps } from './CardMarker';
+import {
+  CardMarker,
+  type CardMarkerProps,
+  type MarkerInfo,
+} from './CardMarker';
+import { Icon } from './Icon';
 
 export interface CardPhotosProps extends CardMarkerProps {
   /** the combined cells (see lib/calibration/combine.ts) */
   onMeasured: (nubs: MeasuredNub[]) => void;
   /** per cell: spread in dE00 across the photos (cells with two or more) */
   onSpread?: (spread: Map<number, number>) => void;
+  /** cells of the combined measurement, to draw as "what the app read" next to the list (dialog layout) */
+  aside?: React.ReactNode;
 }
+
+const STATE_TEXT: Record<MarkerInfo['state'], string> = {
+  empty: 'No photo yet',
+  finding: 'Finding the card…',
+  found: 'Outline found',
+  manual: 'Corners by hand',
+};
 
 /**
  * One to three photos of the same card, each marked and measured on its own (CardMarker); the cells are combined
@@ -22,11 +37,14 @@ export function CardPhotos({
   onMeasured,
   onQuality,
   onSpread,
+  aside,
   canvasLabel = 'Photo of the card',
 }: CardPhotosProps) {
   const [count, setCount] = useState(1);
+  const [shown, setShown] = useState(0);
   const [nubsBy, setNubsBy] = useState<MeasuredNub[][]>([]);
   const [issuesBy, setIssuesBy] = useState<QualityIssue[][]>([]);
+  const [infoBy, setInfoBy] = useState<MarkerInfo[]>([]);
   const combined = useMemo(() => combineMeasurements(nubsBy), [nubsBy]);
   const issues = useMemo(() => issuesBy.flat(), [issuesBy]);
   const refs = useRef({ onMeasured, onQuality, onSpread });
@@ -49,31 +67,78 @@ export function CardPhotos({
         return b;
       });
   return (
-    <>
-      {Array.from({ length: count }, (_, k) => (
-        <div key={k} data-testid={`card-photo-${k + 1}`}>
-          {count > 1 && <h5>Photo {k + 1} of the same card</h5>}
-          <CardMarker
-            plan={plan}
-            bases={bases}
-            onMeasured={setAt(setNubsBy, k)}
-            onQuality={setAt(setIssuesBy, k)}
-            canvasLabel={
-              k === 0 ? canvasLabel : `Extra photo ${k + 1}, ${canvasLabel}`
-            }
-          />
-        </div>
-      ))}
-      {count < MAX_PHOTOS && (
-        <div className="actions wrap">
+    <div className="cal-photos">
+      <div className="cal-photo-main">
+        {Array.from({ length: count }, (_, k) => (
+          <div key={k} data-testid={`card-photo-${k + 1}`} hidden={k !== shown}>
+            {count > 1 && <h5>Photo {k + 1} of the same card</h5>}
+            <CardMarker
+              plan={plan}
+              bases={bases}
+              onMeasured={setAt(setNubsBy, k)}
+              onQuality={setAt(setIssuesBy, k)}
+              onInfo={setAt(setInfoBy, k)}
+              canvasLabel={
+                k === 0 ? canvasLabel : `Extra photo ${k + 1}, ${canvasLabel}`
+              }
+            />
+          </div>
+        ))}
+      </div>
+      <div className="cal-photo-side">
+        <h4>Photos</h4>
+        <ul className="cal-photo-list" aria-label="Photos">
+          {Array.from({ length: count }, (_, k) => {
+            const i = infoBy[k];
+            const st = i?.state ?? 'empty';
+            return (
+              <li key={k}>
+                <button
+                  type="button"
+                  className={k === shown ? 'on' : ''}
+                  aria-current={k === shown ? 'true' : undefined}
+                  onClick={() => setShown(k)}
+                >
+                  <span className="thumb">
+                    {i?.thumb ? (
+                      <img src={i.thumb} alt="" />
+                    ) : (
+                      <Icon name="image" />
+                    )}
+                  </span>
+                  <span className="meta">
+                    <b>Photo {k + 1}</b>
+                    <small>
+                      {k === shown && st !== 'empty'
+                        ? 'Showing now'
+                        : STATE_TEXT[st]}
+                    </small>
+                  </span>
+                  {st !== 'empty' && st !== 'finding' && i && i.cells > 0 && (
+                    <span className="ok" aria-label="cells read">
+                      <Icon name="circle-check" />
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {count < MAX_PHOTOS && (
           <button
-            className="ghost small"
-            onClick={() => setCount((c) => c + 1)}
+            type="button"
+            className="cal-add"
+            onClick={() => {
+              setCount((c) => c + 1);
+              setShown(count);
+            }}
           >
-            Add another photo of this card
+            <Icon name="camera" />
+            Add another photo
           </button>
-        </div>
-      )}
-    </>
+        )}
+        {aside}
+      </div>
+    </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { CAL_LABEL, type FilamentCal } from '../lib/filamentStatus';
 import { CalIcon } from './FilamentStatus';
 import { Icon } from './Icon';
+import { Stepper } from './Stepper';
 
 const STEPS = ['Summary', 'Match in Studio', 'Download'] as const;
 
@@ -170,20 +171,7 @@ export function ExportDialog({
             <Icon name="x" />
           </button>
         </header>
-        <ol className="xd-steps" aria-label="Export steps">
-          {STEPS.map((label, i) => (
-            <li
-              key={label}
-              className={i < step ? 'done' : i === step ? 'now' : ''}
-              aria-current={i === step ? 'step' : undefined}
-            >
-              <span className="xd-no">
-                {i < step ? <Icon name="check" size={14} /> : i + 1}
-              </span>
-              {label}
-            </li>
-          ))}
-        </ol>
+        <Stepper steps={STEPS} step={step} label="Export steps" />
 
         <div className="xd-body">
           {step === 0 && (
