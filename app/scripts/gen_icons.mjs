@@ -51,6 +51,9 @@ const NAMES = [
   'square',
   'square-check',
   'crosshair',
+  'arrow-up-down',
+  'settings',
+  'funnel',
 ];
 const out = {};
 for (const n of NAMES) {

@@ -33,7 +33,7 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       expect(screen.queryByTestId('mixed-budget-note')).toBeNull();
-      const cells = /(\d+) color cells in 2 rows/.exec(
+      const cells = /(\d+) colour cells in 2 rows/.exec(
         screen.getByTestId('card-description').textContent!,
       );
       expect(Number(cells![1])).toBeLessThanOrEqual(16);
@@ -102,7 +102,7 @@ describe('CalibrationDialog', () => {
       '4Results',
     ]);
     // step 1: the card, the set, the estimate; no photo instructions yet
-    expect(dlg.textContent).toMatch(/16 color cells in 2 rows/);
+    expect(dlg.textContent).toMatch(/16 colour cells in 2 rows/);
     expect(screen.getByTestId('card-example')).toBeTruthy();
     expect(
       within(screen.getByLabelText('Filaments of the set')).getAllByRole('img'),

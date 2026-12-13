@@ -54,7 +54,7 @@ describe('textured fixtures: load -> convert -> export', () => {
     });
   }
 
-  it('palette size limits the number of colors; size scales the model', async () => {
+  it('palette size limits the number of colours; size scales the model', async () => {
     const src = await loadSource(fixtureSet(TEXTURED_SETS.glb));
     const two = convertSource(src, { sizeMm: 20, paletteSize: 2 });
     expect(two.model.sourcePalette.length).toBeLessThanOrEqual(2);
@@ -208,7 +208,7 @@ describe('palette reduction', () => {
     expect(p.hex).toHaveLength(1);
     expect(p.frac[0]).toBeCloseTo(1, 6);
   });
-  it('k larger than the number of distinct colors is clamped', () => {
+  it('k larger than the number of distinct colours is clamped', () => {
     const p = reducePalette(
       hist([
         [0xff0000, 1],
@@ -234,7 +234,7 @@ describe('palette reduction', () => {
     const [L] = hexToLab(p.hex[0]);
     expect(L).toBeGreaterThan(0);
   });
-  it('colors are sorted by descending share', () => {
+  it('colours are sorted by descending share', () => {
     const p = reducePalette(
       hist([
         [0xff0000, 1],
@@ -246,7 +246,7 @@ describe('palette reduction', () => {
     expect(p.frac[0]).toBeGreaterThanOrEqual(p.frac[1]);
     expect(p.frac[1]).toBeGreaterThanOrEqual(p.frac[2]);
   });
-  it('accepts precomputed linear colors in the histogram', () => {
+  it('accepts precomputed linear colours in the histogram', () => {
     const h = new ColorHistogram();
     h.add(0x808080, 2, [0.5, 0.5, 0.5]);
     const s = h.finish();

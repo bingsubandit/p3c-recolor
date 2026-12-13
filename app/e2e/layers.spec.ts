@@ -32,11 +32,13 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(page.getByLabel('See-through', { exact: true })).toHaveCount(0);
 
   // hide and show all
-  await rows.nth(0).getByRole('button', { name: 'Hide color' }).click();
+  await rows.nth(0).getByRole('button', { name: 'Hide colour' }).click();
   await expect(rows.nth(0)).toHaveClass(/hid/);
-  await page.getByRole('button', { name: 'Show all' }).click();
+  await page.getByRole('button', { name: 'Show all hidden colours' }).click();
   await expect(rows.nth(0)).not.toHaveClass(/hid/);
-  await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Show all hidden colours' }),
+  ).toHaveCount(0);
 
   // lock: filled means keep this mix
   await rows.nth(2).getByRole('button', { name: 'Keep this mix' }).click();
@@ -45,9 +47,11 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   ).toHaveAttribute('aria-pressed', 'true');
 
   // order only changes the display
-  await page.getByLabel('Order of the layers').selectOption('area');
+  await page.getByRole('button', { name: 'Sort colours' }).click();
+  await page.getByRole('menuitemradio', { name: 'Largest first' }).click();
   await expect(rows).toHaveCount(3);
-  await page.getByLabel('Order of the layers').selectOption('model');
+  await page.getByRole('button', { name: 'Sort colours' }).click();
+  await page.getByRole('menuitemradio', { name: 'Model order' }).click();
 
   // merge: needs two ticked layers; three merge into one, unmerge brings them back
   const merge = page.getByRole('button', { name: 'Merge selected' });

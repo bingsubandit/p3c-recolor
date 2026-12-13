@@ -49,7 +49,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
   await expect(dlg.getByTestId('card-description')).toContainText(
-    '16 color cells in 2 rows',
+    '16 colour cells in 2 rows',
   );
   await expect(dlg.getByRole('radiogroup', { name: 'Plate' })).toHaveCount(0);
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);

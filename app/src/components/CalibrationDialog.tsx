@@ -332,7 +332,7 @@ function CalibrationDialogInner({
   const applySwatch = () => {
     for (const r of swatchRows) Corr.setFromMeasurement(r.key, r.lin);
     setMsg(
-      `${swatchRows.length} measured color${swatchRows.length === 1 ? '' : 's'} recorded; the palette is solved again.`,
+      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; the palette is solved again.`,
     );
     onApplied?.();
   };
@@ -425,7 +425,7 @@ function CalibrationDialogInner({
               Close
             </button>
           </div>
-          <h4>1. Print the swatch of this model's colors</h4>
+          <h4>1. Print the swatch of this model's colours</h4>
           <p className="note" data-testid="swatch-description">
             {swatch.entries.length} mixes from your palette, one cell each, on{' '}
             {swatch.cards.length} upright card
@@ -439,10 +439,10 @@ function CalibrationDialogInner({
             ), each on its own black foot, like the calibration card: black and
             white strips between the cells give every cell its own references.
             Print it standing up with your usual filaments and 3+ walls, then
-            photograph each card below; the measured colors are compared with
+            photograph each card below; the measured colours are compared with
             the predictions and can refine the model.
             {swatch.dropped.length > 0 &&
-              ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller color(s) are not on it.`}{' '}
+              ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller colour(s) are not on it.`}{' '}
             Any number of measured mixes is enough: each becomes a correction
             for that exact recipe, and the palette is solved again with it.
           </p>
@@ -512,7 +512,7 @@ function CalibrationDialogInner({
             <table className="legend" aria-label="Swatch measurements">
               <thead>
                 <tr>
-                  <th>Palette color</th>
+                  <th>Palette colour</th>
                   <th>Recipe</th>
                   <th>Predicted</th>
                   <th>Measured</th>
@@ -552,9 +552,9 @@ function CalibrationDialogInner({
           )}
           <h4>3. Apply to the palette</h4>
           <p className="note">
-            Records each measured color as the color of that recipe (the
+            Records each measured colour as the colour of that recipe (the
             prediction shifts by the same amount at every angle) and solves the
-            unlocked palette colors again, so the optimizer picks recipes given
+            unlocked palette colours again, so the optimizer picks recipes given
             what was actually printed. The filament optics are not refitted.
           </p>
           {blocked && (
@@ -580,7 +580,7 @@ function CalibrationDialogInner({
               disabled={swatchRows.length === 0 || !photoOk}
               onClick={applySwatch}
             >
-              Apply measured colors
+              Apply measured colours
             </button>
           </div>
           {msg && <p className="note">{msg}</p>}
@@ -636,7 +636,7 @@ function CalibrationDialogInner({
                   {statuses.every((f) => f.calibrated)
                     ? 'Your filament set is already calibrated; calibrate again only to refine it.'
                     : statuses.some((f) => f.calibrated)
-                      ? 'Your filament set is partly calibrated; the filaments not yet calibrated use guessed colors.'
+                      ? 'Your filament set is partly calibrated; the filaments not yet calibrated use guessed colours.'
                       : 'Your filament set is not calibrated yet.'}
                 </p>
                 <div className="cal-chips" aria-label="Filaments of the set">
@@ -701,9 +701,9 @@ function CalibrationDialogInner({
                   {cardPlan.height.toFixed(0)} mm (
                   {cardPlan.footWidth.toFixed(0)} x{' '}
                   {cardPlan.footDepth.toFixed(0)} mm on the bed with its black
-                  foot): {cardPlan.cells} color cells in {cardPlan.rows} rows
+                  foot): {cardPlan.cells} colour cells in {cardPlan.rows} rows
                   (each {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how
-                  each filament colors and how see-through it is. Between the
+                  each filament colours and how see-through it is. Between the
                   cells stand black ({CARD.kStripW} mm) and white (
                   {CARD.wStripW} mm) strips, alternating, so every cell has a
                   black strip on one side and a white strip on the other at its
@@ -865,7 +865,7 @@ function CalibrationDialogInner({
                 )}
                 <p className="note">
                   Refits each filament's optics to the {nMeasured} measured
-                  cells, then rebakes the whole color table in background
+                  cells, then rebakes the whole colour table in background
                   workers ({workers} workers, a minute or two; the fit itself
                   can take a few minutes). Needs at least {minCells} measured
                   cells.
@@ -892,7 +892,7 @@ function CalibrationDialogInner({
                     <p className="note">
                       {stage === 'fit'
                         ? 'Fitting filament optics…'
-                        : 'Rebuilding color table…'}{' '}
+                        : 'Rebuilding colour table…'}{' '}
                       {Math.round(frac * 100)}%
                     </p>
                     <div className="bar">

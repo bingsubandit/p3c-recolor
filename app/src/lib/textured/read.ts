@@ -304,7 +304,7 @@ async function readGltf(
       sc.uvChannel = map.channel ?? 0;
     } else if (map)
       warnings.push(
-        `material "${m.name}": texture could not be decoded, using flat color`,
+        `material "${m.name}": texture could not be decoded, using flat colour`,
       );
     i = b.materials.length;
     b.materials.push(sc);
@@ -381,7 +381,7 @@ async function readObj(
         const bytes = byName.get(key);
         if (!bytes) {
           warnings.push(
-            `texture "${file}" for material "${name}" was not provided; using flat color`,
+            `texture "${file}" for material "${name}" was not provided; using flat colour`,
           );
           texByFile.set(key, null);
         } else {

@@ -1,19 +1,19 @@
 import { Icon } from './Icon';
 import type { ReactNode } from 'react';
 
-/** Status bar: calibration trust chip, set summary, layer height and walls, credits. */
+/** Status bar: the trust chip, a short assumption note (full text in its tooltip), layer height and walls, credits. */
 export function StatusBar({
   trust,
-  cal,
-  summary,
+  note,
+  noteTip,
   layerHeight,
   walls,
   credits,
 }: {
   trust: ReactNode;
-  /** "N of M filaments calibrated" with its dots */
-  cal?: ReactNode;
-  summary: ReactNode;
+  /** short assumption chip text; the full sentence is its tooltip */
+  note: ReactNode;
+  noteTip: string;
   layerHeight?: number;
   walls?: number;
   credits: ReactNode;
@@ -21,8 +21,18 @@ export function StatusBar({
   return (
     <footer className="ui-status" aria-label="Status">
       {trust}
-      {cal}
-      <span className="grow note-line">{summary}</span>
+      <span
+        className="statnote"
+        tabIndex={0}
+        role="note"
+        aria-label={noteTip}
+        data-tip={noteTip}
+        data-tip-pos="up"
+      >
+        <Icon name="info" size={14} />
+        {note}
+      </span>
+      <span className="grow" />
       {layerHeight !== undefined && walls !== undefined && (
         <span className="facts" data-testid="print-facts">
           <Icon name="box" size={14} />

@@ -76,7 +76,9 @@ describe('PalettePanel', () => {
       'data-tip',
       expect.stringContaining('ΔE00 7.5'),
     );
-    expect(screen.getByText('1 far from the target')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '1 colour is far from the target' }),
+    ).toBeInTheDocument();
     // a row is the same fixed block whatever it holds: no editor, no options, no slider
     expect(container.querySelector('.inspector')).toBeNull();
     expect(container.querySelector('ul.alts')).toBeNull();
@@ -298,12 +300,12 @@ describe('PalettePanel', () => {
     const rows = container.querySelectorAll('.row');
     expect(rows[1].className).toContain('active');
     expect(rows[0].className).toContain('hid');
-    expect(screen.getByRole('button', { name: 'Show color' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Show colour' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     expect(
-      screen.getByRole('button', { name: 'Hide color' }),
+      screen.getByRole('button', { name: 'Hide colour' }),
     ).toBeInTheDocument();
   });
 
@@ -311,17 +313,17 @@ describe('PalettePanel', () => {
     const user = userEvent.setup();
     const onToggleHidden = vi.fn();
     const { container } = setup2([row()], { onToggleHidden });
-    await user.click(screen.getByRole('button', { name: 'Hide color' }));
+    await user.click(screen.getByRole('button', { name: 'Hide colour' }));
     expect(onToggleHidden).toHaveBeenCalledWith(1);
     expect(container.querySelector('.inspector')).toBeNull();
     const btns = container.querySelectorAll('.rowhead > .rowbtns > button');
     expect([...btns].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Hide color',
+      'Hide colour',
       'Keep this mix',
     ]);
   });
 
-  it('a solid part has a see-through control; a paint color has none', async () => {
+  it('a solid part has a see-through control; a paint colour has none', async () => {
     const user = userEvent.setup();
     const onTransparency = vi.fn();
     const { container } = setup2(
@@ -474,17 +476,30 @@ describe('PalettePanel', () => {
         r.getAttribute('data-layer'),
       );
     expect(ids()).toEqual(['1', '2', '3']);
-    await user.selectOptions(
-      screen.getByLabelText('Order of the layers'),
-      'area',
-    );
+    const sort = async (name: string) => {
+      await user.click(screen.getByRole('button', { name: 'Sort colours' }));
+      await user.click(screen.getByRole('menuitemradio', { name }));
+    };
+    await sort('Largest first');
     expect(ids()).toEqual(['2', '3', '1']);
-    await user.selectOptions(
-      screen.getByLabelText('Order of the layers'),
-      'match',
+    await user.click(screen.getByRole('button', { name: 'Sort colours' }));
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Largest first' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await user.click(
+      screen.getByRole('menuitemradio', { name: 'Worst match first' }),
     );
     expect(ids()).toEqual(['3', '2', '1']);
-    expect(screen.getByText(/1 far from the target/)).toBeInTheDocument();
+    // the far filter lists only the colours the set cannot reach, and toggles back
+    const far = screen.getByRole('button', {
+      name: '1 colour is far from the target',
+    });
+    expect(far).toHaveAttribute('aria-pressed', 'false');
+    await user.click(far);
+    expect(far).toHaveAttribute('aria-pressed', 'true');
+    expect(ids()).toEqual(['3']);
+    await user.click(far);
+    expect(ids()).toEqual(['3', '2', '1']);
   });
 
   it('merge bar: needs two ticked layers, Show all appears when something is hidden', async () => {
@@ -500,7 +515,9 @@ describe('PalettePanel', () => {
     expect(
       screen.getByRole('button', { name: 'Merge selected' }),
     ).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Show all' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Show all hidden colours' }),
+    );
     expect(onShowAll).toHaveBeenCalled();
     rerender(
       <PalettePanel
@@ -655,9 +672,10 @@ describe('colour pickers: a pick must stay picked', () => {
     const { container, rerender } = render(
       <PalettePanel rows={mk(1)} {...props} />,
     );
-    fireEvent.change(screen.getByLabelText('Order of the layers'), {
-      target: { value: 'match' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sort colours' }));
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Worst match first' }),
+    );
     const order = () =>
       [...container.querySelectorAll('.row')].map((e) =>
         e.getAttribute('data-layer'),

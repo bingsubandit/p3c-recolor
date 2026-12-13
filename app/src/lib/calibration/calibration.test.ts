@@ -177,13 +177,13 @@ describe('filament-set aware plan', () => {
     expect(p.nubs).toHaveLength(3 + 6 + 2);
     for (const n of p.nubs) expect(hasRecipe(n.recipe)).toBe(true);
   });
-  it('without black and white: colors only, no references', () => {
+  it('without black and white: colours only, no references', () => {
     const p = planCalibration([1, 2, 3]);
     expect(p.nubs).toHaveLength(9);
     expect(p.refs).toEqual([{}, {}]);
     expect(p.nubs.every((n) => n.role !== 'ref')).toBe(true);
   });
-  it('quick start: one row of solo colors between the references', () => {
+  it('quick start: one row of solo colours between the references', () => {
     const p = planCalibration(undefined, { quick: true });
     expect(p.rowLens).toEqual([5]);
     expect(p.nubs.map((n) => n.label)).toEqual([

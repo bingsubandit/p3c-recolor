@@ -76,10 +76,10 @@ function checkCube(res: ReturnType<typeof convertSource>) {
   const frac = areaByState(model.positions, model.states, 4);
   LAYOUT_COLORS.forEach((c, i) => {
     const pi = model.sourcePalette.findIndex((h) => dist(h, c) < 0.02);
-    expect(pi, `palette has color ${i}`).toBeGreaterThanOrEqual(0);
+    expect(pi, `palette has colour ${i}`).toBeGreaterThanOrEqual(0);
     expect(
       Math.abs(frac[pi] - LAYOUT_FRAC[i]),
-      `area of color ${i}: ${frac[pi]}`,
+      `area of colour ${i}: ${frac[pi]}`,
     ).toBeLessThan(0.03);
   });
 }
@@ -103,7 +103,7 @@ describe('textured import', () => {
     checkCube(convertSource(src, { sizeMm: 80, paletteSize: 4 }));
   });
 
-  it('size input rescales; palette slider limits colors', async () => {
+  it('size input rescales; palette slider limits colours', async () => {
     const src = await loadSource(makeCubeGltf(png, 'glb').files);
     const r = convertSource(src, { sizeMm: 40, paletteSize: 2 });
     expect(r.model.sourcePalette.length).toBeLessThanOrEqual(2);

@@ -86,8 +86,8 @@ describe('recipe enumeration for any filament count', () => {
   });
 });
 
-describe('roles from colors', () => {
-  it('the built-in set is C, M, Y colored, K dark, W white', () => {
+describe('roles from colours', () => {
+  it('the built-in set is C, M, Y coloured, K dark, W white', () => {
     const r = filamentRoles(BUILTIN_SET.filaments);
     expect(r.map((x) => x.dark)).toEqual([false, false, false, true, false]);
     expect(r.map((x) => x.white)).toEqual([false, false, false, false, true]);
@@ -225,7 +225,7 @@ describe('switching filament sets', () => {
     await Sets.selectSet('nope'); // no-op
     expect(Sets.activeSet()).toBe(BUILTIN_SET);
   });
-  it('a calibrated custom set keeps its table across renames but loses it when colors change', async () => {
+  it('a calibrated custom set keeps its table across renames but loses it when colours change', async () => {
     const set = preset('cmy');
     await Sets.saveSet(set);
     const Cal = await import('./calibration/store');

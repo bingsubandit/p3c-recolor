@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe('corrections', () => {
-  it('observed color replaces the prediction at 90 deg and shifts all angles by the same Lab delta', () => {
+  it('observed colour replaces the prediction at 90 deg and shifts all angles by the same Lab delta', () => {
     const before90 = predictedLin(R, 90),
       before50 = predictedLin(R, 20);
     expect(before90).toEqual(basePredictedLin(R, 90));

@@ -87,7 +87,7 @@ export function settingLines(
   add('Bottom layers', num('bottom_shell_layers', ''));
   const sub = first(settings.enable_mixed_color_sublayer);
   if (sub !== undefined)
-    add('Mixed colors by sub-layers', sub === '1' ? 'on' : 'off');
+    add('Mixed colours by sub-layers', sub === '1' ? 'on' : 'off');
   add('Prime volume', first(settings.prime_volume_mode));
   const flush = first(settings.flush_into_infill);
   if (flush !== undefined)
@@ -107,7 +107,7 @@ function studioListLine(inp: ChecklistInput, mixedCount: number): string {
   if (empty.length)
     t += `, of which slot${empty.length === 1 ? '' : 's'} ${empty.join(', ')} ${empty.length === 1 ? 'is' : 'are'} not used for colour (leave ${empty.length === 1 ? 'it' : 'them'} as ${empty.length === 1 ? 'it is' : 'they are'})`;
   if (mixedCount > 0)
-    t += `, then ${mixedCount} mixed color${mixedCount === 1 ? '' : 's'} added by this file. Leave them as they are`;
+    t += `, then ${mixedCount} mixed colour${mixedCount === 1 ? '' : 's'} added by this file. Leave them as they are`;
   return t + '.';
 }
 
@@ -143,7 +143,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   if (far.length)
     warnings.push({
       id: 'far',
-      text: `${far.length === 1 ? '1 color is' : `${far.length} colors are`} far from the painted color (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed, as the preview shows.`,
+      text: `${far.length === 1 ? '1 colour is' : `${far.length} colours are`} far from the painted colour (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed, as the preview shows.`,
       level: 'warn',
     });
   const ids = (l: readonly ChecklistLayer[]) =>
@@ -155,7 +155,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   if (printed.length)
     warnings.push({
       id: 'see-through',
-      text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The color shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
+      text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
   if (opaque.length)
@@ -170,7 +170,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   if (inp.layers.length === 0)
     warnings.push({
       id: 'empty',
-      text: 'There are no colors to export.',
+      text: 'There are no colours to export.',
       level: 'stop',
     });
 
@@ -178,7 +178,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     `Open the file in Bambu Studio. It should show the ${inp.printerName} and the print profile above, not a custom printer.`,
     studioListLine(inp, mixedCount),
     'Check that the spool loaded in each slot is the one listed above, in the same order.',
-    'Slice and look at the layer preview: mixed colors appear as thin stripes of their filaments in each layer.',
+    'Slice and look at the layer preview: mixed colours appear as thin stripes of their filaments in each layer.',
   ];
   if (printed.length)
     studioSteps.push(

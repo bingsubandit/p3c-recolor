@@ -56,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('color edge cases', () => {
+describe('colour edge cases', () => {
   it('hex parsing: 3-digit, no hash, 8-digit alpha ignored', () => {
     expect(linToHex(hexToLin('#fff'))).toBe('#FFFFFF');
     expect(linToHex(hexToLin('00ff00'))).toBe('#00FF00');
@@ -80,7 +80,7 @@ describe('color edge cases', () => {
       for (let i = 0; i < 3; i++) expect(x2[i]).toBeCloseTo(xyz[i], 5);
     }
   });
-  it('deltaE00 is symmetric, zero for identical colors, and handles gray/neutral axis', () => {
+  it('deltaE00 is symmetric, zero for identical colours, and handles gray/neutral axis', () => {
     const a = hexToLab('#808080'),
       b = hexToLab('#818181');
     expect(deltaE00(a, a)).toBe(0);
@@ -92,13 +92,13 @@ describe('color edge cases', () => {
   });
 });
 
-describe('optimizer: out-of-reach colors and helpers', () => {
-  it('a saturated neon color is flagged out of reach', () => {
+describe('optimizer: out-of-reach colours and helpers', () => {
+  it('a saturated neon colour is flagged out of reach', () => {
     const r = optimizeColor('#00FF00', DEFAULT_PARAMS);
     expect(r.alternatives.length).toBeGreaterThan(0);
     expect(r.best.de).toBeGreaterThan(OUT_OF_REACH);
   });
-  it('a color made of the filaments themselves is an excellent match', () => {
+  it('a colour made of the filaments themselves is an excellent match', () => {
     const r = optimizeColor('#FFFFFF', DEFAULT_PARAMS);
     expect(r.best.de).toBeLessThan(OUT_OF_REACH);
     expect(r.outOfReach).toBe(false);
@@ -147,7 +147,7 @@ describe('palette state transitions', () => {
     const flat = new Float32Array([0, 0, 0, 1, 1, 1, 2, 2, 2]); // collinear
     expect(surfaceAreas(flat, [1], 1)).toEqual({ 1: 0 });
   });
-  it('emptyState fills missing targets with gray; solve of no colors is empty', () => {
+  it('emptyState fills missing targets with gray; solve of no colours is empty', () => {
     const s = emptyState([1, 2], { 1: '#FF0000' });
     expect(s.targets).toEqual({ 1: '#FF0000', 2: '#808080' });
     const e = emptyState([], {});
@@ -173,7 +173,7 @@ describe('palette state transitions', () => {
     expect(setTarget(s, 3, '#000000').targets[3]).toBe('#000000');
     expect(s.targets[3]).toBe('#2040E0');
   });
-  it('manual merge of two colors yields one group; summarize reports cost and mix count', () => {
+  it('manual merge of two colours yields one group; summarize reports cost and mix count', () => {
     let s = emptyState([1, 2, 3], T);
     s = mergeManual(s, 1, 3);
     s = { ...s, recipes: solve(s, A, DEFAULT_PARAMS, { force: true }).recipes };
@@ -219,7 +219,7 @@ describe('corrections edge cases', () => {
     C.setObserved('nonsense', [0.1, 0.2, 0.3]);
     expect(C.labDelta('nonsense')).toBeUndefined();
   });
-  it('every nudge changes the color in its named direction and stays in gamut', () => {
+  it('every nudge changes the colour in its named direction and stays in gamut', () => {
     const base = hexToLin('#808080');
     const [L0] = linToLab(base);
     expect(linToLab(C.nudgeLin(base, 'lighter'))[0]).toBeGreaterThan(L0);

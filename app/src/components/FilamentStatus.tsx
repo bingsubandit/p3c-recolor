@@ -97,10 +97,13 @@ export function CalCount({
   cal,
   filaments,
   onCalibrate,
+  dots = true,
 }: {
   cal: FilamentCal[];
   filaments: MixFilament[];
   onCalibrate: () => void;
+  /** show the dots strip too (off where a chip already shows it) */
+  dots?: boolean;
 }) {
   const n = calibratedCount(cal);
   const all = n === cal.length;
@@ -110,7 +113,7 @@ export function CalCount({
         <CalIcon state={all ? 'calibrated' : 'uncalibrated'} />
         {n} of {cal.length} filaments calibrated
       </span>
-      <FilamentDots cal={cal} filaments={filaments} />
+      {dots && <FilamentDots cal={cal} filaments={filaments} />}
       {!all && (
         <button type="button" className="linkbtn" onClick={onCalibrate}>
           Calibrate the rest

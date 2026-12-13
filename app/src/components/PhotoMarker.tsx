@@ -377,7 +377,7 @@ export function PhotoMarker({
     kind === 'cone'
       ? 'the middle of the camera-facing slope of the cone of'
       : markerZ !== undefined
-        ? 'the middle of the color wall (above the white band, below the cone) of'
+        ? 'the middle of the colour wall (above the white band, below the cone) of'
         : 'the middle of the vertical wall of';
   const hint = !expected
     ? 'Drag markers to fix them.'

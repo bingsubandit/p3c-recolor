@@ -1,14 +1,27 @@
 import { useState } from 'react';
 import { Icon } from './Icon';
+import { CalCount, FilamentDots } from './FilamentStatus';
+import type { FilamentCal } from '../lib/filamentStatus';
+import type { MixFilament } from './PalettePanel';
 import type { Trust } from '../lib/trust';
 import { BLACK_MIX_MESSAGE, type SetNote } from '../lib/setNotes';
 
-/** Top-bar chip saying how far the preview can be trusted; the popover explains it in words. */
+/**
+ * The one status chip: how far the preview can be trusted (icon and short label) with the filaments as dots.
+ * The popover has the details, the "N of M filaments calibrated" count and the way to calibrate the rest.
+ */
 export function TrustChip({
   trust,
   notes = [],
   blackMix = false,
+  cal,
+  filaments = [],
+  onCalibrate,
 }: {
+  /** per-filament calibration state of the set */
+  cal?: FilamentCal[];
+  filaments?: MixFilament[];
+  onCalibrate?: () => void;
   trust: Trust;
   notes?: SetNote[];
   /** a recipe in the palette mixes black with a colour */
@@ -27,10 +40,24 @@ export function TrustChip({
           size={14}
         />
         {trust.label}
+        {cal && cal.length > 0 && (
+          <FilamentDots cal={cal} filaments={filaments} />
+        )}
       </button>
       {open && (
         <div className="pop" role="dialog" aria-label="About the preview">
           <p>{trust.detail}</p>
+          {cal && cal.length > 0 && onCalibrate && (
+            <CalCount
+              cal={cal}
+              filaments={filaments}
+              dots={false}
+              onCalibrate={() => {
+                setOpen(false);
+                onCalibrate();
+              }}
+            />
+          )}
           {/* the 'printer' note repeats what the chip text above already says */}
           {notes
             .filter((n) => n.id !== 'printer')

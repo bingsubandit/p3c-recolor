@@ -169,7 +169,7 @@ describe('App shell', () => {
 });
 
 describe('painted 3mf', () => {
-  it('lists the 3 paint colors with recipes, area shares and a viewer', async () => {
+  it('lists the 3 paint colours with recipes, area shares and a viewer', async () => {
     const { container } = await loadPainted();
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
@@ -219,10 +219,10 @@ describe('painted 3mf', () => {
   it('has no black-in-colours switch or slider, and hides the table version unless ?debug', async () => {
     await loadPainted();
     expect(
-      screen.queryByRole('checkbox', { name: /Allow black in colored mixes/ }),
+      screen.queryByRole('checkbox', { name: /Allow black in coloured mixes/ }),
     ).toBeNull();
-    expect(screen.queryByText(/Max black in colors/)).toBeNull();
-    expect(screen.queryByText(/Color table v?\d/)).toBeNull();
+    expect(screen.queryByText(/Max black in colours/)).toBeNull();
+    expect(screen.queryByText(/Colour table v?\d/)).toBeNull();
   });
 
   it('shows Export in the toolbar and the estimate chip in the status bar', async () => {
@@ -239,7 +239,7 @@ describe('painted 3mf', () => {
     const { user } = await loadPainted();
     await user.click(screen.getByRole('menuitem', { name: 'View' }));
     await user.click(
-      screen.getByRole('menuitemradio', { name: 'Show painted colors' }),
+      screen.getByRole('menuitemradio', { name: 'Show painted colours' }),
     );
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
@@ -266,6 +266,78 @@ describe('painted 3mf', () => {
     ).toBeInTheDocument();
   });
 
+  it('the status bar has one trust chip with the calibration count inside it, and a short assumption note with the full text as tooltip', async () => {
+    const { user } = await loadPainted();
+    const bar = screen.getByRole('contentinfo');
+    // one chip: the "N of M filaments calibrated" count is not a second chip beside it
+    expect(within(bar).queryByTestId('cal-count')).toBeNull();
+    expect(within(bar).getByTestId('trust-chip')).toBeInTheDocument();
+    expect(
+      within(bar).getByTestId('trust-chip').querySelector('.caldots'),
+    ).not.toBeNull();
+    const note = within(bar).getByRole('note');
+    expect(note).toHaveTextContent(/^Assumes 3\+ walls$/);
+    expect(note).toHaveAttribute(
+      'data-tip',
+      expect.stringMatching(/^Predictions assume 3\+ walls and /),
+    );
+    await user.click(within(bar).getByRole('button', { name: /calibrated/i }));
+    expect(
+      within(bar).getByRole('dialog', { name: 'About the preview' }),
+    ).toContainElement(within(bar).getByTestId('cal-count'));
+  });
+
+  it('print corrections live in the File and Edit menus: Import reads a file, Export saves it, Reset clears', async () => {
+    const { user, container } = await loadPainted();
+    const pick = async (menu: string, item: RegExp) => {
+      await user.click(screen.getByRole('menuitem', { name: menu }));
+      return screen.getByRole('menuitem', { name: item });
+    };
+    try {
+      Corr.clearAll();
+      // nothing recorded: nothing to export or reset
+      expect(await pick('File', /Export print corrections/)).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await user.keyboard('{Escape}');
+      expect(await pick('Edit', /Reset print corrections/)).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await user.keyboard('{Escape}');
+      // import: a file made from one recorded correction
+      Corr.setObservedHex(
+        Corr.recipeKey({ slots: [1, 5], ratios: [0.5, 0.5] }),
+        '#808080',
+      );
+      const text = Corr.exportJSON();
+      Corr.clearAll();
+      await user.upload(
+        container.querySelector<HTMLInputElement>(
+          'input[type="file"][accept*="json"]',
+        )!,
+        new File([text], 'c.json', { type: 'application/json' }),
+      );
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Imported 1 corrections.',
+      );
+      expect(Corr.count()).toBe(1);
+      // export
+      await user.click(await pick('File', /Export print corrections/));
+      await waitFor(() => expect(dl.saved).toHaveLength(1));
+      expect(dl.saved[0].filename).toBe('painted_cube_corrections.json');
+      // reset
+      await user.click(await pick('Edit', /Reset 1 print correction/));
+      expect(Corr.count()).toBe(0);
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'All print corrections reset.',
+      );
+    } finally {
+      Corr.clearAll();
+    }
+  });
+
   it('the status bar shows the layer height and walls of the printer profile', async () => {
     await loadPainted();
     expect(screen.getByTestId('print-facts')).toHaveTextContent(
@@ -277,31 +349,59 @@ describe('painted 3mf', () => {
     window.history.pushState({}, '', '/?debug');
     await loadPainted();
     expect(
-      screen.queryByRole('checkbox', { name: /Allow black in colored mixes/ }),
+      screen.queryByRole('checkbox', { name: /Allow black in coloured mixes/ }),
     ).toBeNull();
-    expect(screen.queryByText(/Max black in colors/)).toBeNull();
+    expect(screen.queryByText(/Max black in colours/)).toBeNull();
   });
 
-  it('merge and cap controls sit in a closed Advanced fold under the switch slider', async () => {
-    const { container } = await loadPainted();
-    const fold =
-      container.querySelector<HTMLDetailsElement>('details.advanced')!;
-    expect(fold).not.toBeNull();
-    expect(fold.open).toBe(false);
-    expect(fold.textContent).toMatch(/Advanced/);
+  it('merge and cap controls sit in the palette settings popover, closed until the gear is pressed', async () => {
+    const { user, container } = await loadPainted();
+    expect(container.querySelector('details.advanced')).toBeNull();
     expect(
-      fold.querySelector('input[aria-label="Max mixed filaments"]'),
-    ).not.toBeNull();
+      screen.queryByRole('spinbutton', { name: 'Max mixed filaments' }),
+    ).toBeNull();
+    const gear = screen.getByRole('button', { name: 'Palette settings' });
+    expect(gear).toHaveAttribute('aria-expanded', 'false');
+    await user.click(gear);
+    expect(gear).toHaveAttribute('aria-expanded', 'true');
+    const pop = screen.getByRole('dialog', { name: 'Palette settings' });
+    expect(
+      within(pop).getByRole('spinbutton', { name: 'Max mixed filaments' }),
+    ).toBeInTheDocument();
+    expect(
+      within(pop).getByRole('slider', { name: 'Merge colours closer than ΔE' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Merge and limit')).toBeNull();
+    // Escape closes it and returns the focus to the gear
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: 'Palette settings' }),
+    ).toBeNull();
+    expect(gear).toHaveFocus();
   });
 
-  it('Advanced: max mixed filaments cap and "No cap" reset', async () => {
+  it('the old Optimizer and Print check sections and the Model order select are gone', async () => {
+    const { container } = await loadPainted();
+    expect(screen.queryByText('Optimizer')).toBeNull();
+    expect(screen.queryByText('Print check')).toBeNull();
+    expect(screen.queryByLabelText('Order of the layers')).toBeNull();
+    expect(container.querySelector('.layerbar')).toBeNull();
+  });
+
+  it('palette settings: max mixed filaments cap and "No cap" reset', async () => {
     const { user } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Palette settings' }));
     const cap = screen.getByRole('spinbutton', { name: 'Max mixed filaments' });
     await user.type(cap, '0');
     expect(cap).toHaveValue(0);
     expect(screen.getByRole('button', { name: 'No cap' })).toBeInTheDocument();
     expect(screen.getByText(/0 mixed filaments/)).toBeInTheDocument();
+    // a setting in use is marked on the gear
+    expect(
+      screen
+        .getByRole('button', { name: 'Palette settings' })
+        .querySelector('.popbadge'),
+    ).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'No cap' }));
     expect(cap).toHaveValue(null);
     expect(screen.queryByRole('button', { name: 'No cap' })).toBeNull();
@@ -379,6 +479,7 @@ describe('painted 3mf', () => {
 
   it('Re-optimize all keeps the palette; Clear model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Palette settings' }));
     await user.click(screen.getByRole('button', { name: 'Re-optimize all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
@@ -418,13 +519,31 @@ describe('painted 3mf', () => {
   });
 
   it('has no separate palette strip button; the swatch flow is the project print', async () => {
-    await loadPainted();
+    const { user } = await loadPainted();
     expect(
       screen.queryByRole('button', { name: 'Print palette strip' }),
     ).toBeNull();
+    // the swatch actions live in the Calibrate menu, with the explanation as their tooltip
+    await user.click(screen.getByRole('menuitem', { name: 'Calibrate' }));
+    const print = screen.getByRole('menuitem', {
+      name: /Print a swatch of this model/,
+    });
+    expect(print).toHaveAttribute(
+      'title',
+      expect.stringMatching(/upright card/),
+    );
     expect(
-      screen.getByRole('button', { name: /Print a swatch of this model/ }),
-    ).toBeInTheDocument();
+      screen.getByRole('menuitem', { name: /Photograph a printed swatch/ }),
+    ).toBeEnabled();
+    await user.click(print);
+    await waitFor(() => expect(dl.saved).toHaveLength(2));
+    expect(dl.saved.map((d) => d.filename)).toEqual([
+      'painted_cube_swatch.3mf',
+      'painted_cube_swatch_legend.md',
+    ]);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Saved painted_cube_swatch.3mf',
+    );
   });
 
   it('exports a valid P3C 3mf download', async () => {
@@ -599,19 +718,19 @@ describe('selection, lock and undo', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     // hide a row, undo shows it again
     const hide = container.querySelector<HTMLElement>(
-      'button[aria-label="Hide color"]',
+      'button[aria-label="Hide colour"]',
     )!;
     await user.click(hide);
     expect(
-      container.querySelectorAll('button[aria-label="Show color"]'),
+      container.querySelectorAll('button[aria-label="Show colour"]'),
     ).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(
-      container.querySelectorAll('button[aria-label="Show color"]'),
+      container.querySelectorAll('button[aria-label="Show colour"]'),
     ).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(
-      container.querySelectorAll('button[aria-label="Show color"]'),
+      container.querySelectorAll('button[aria-label="Show colour"]'),
     ).toHaveLength(1);
   });
 
@@ -642,8 +761,11 @@ describe('calibration state per filament in the app', () => {
     await Sets.resetSetupForTests();
   });
 
-  it('the shipped set is calibrated: the status bar says so and no row is marked', async () => {
-    const { container } = await loadPainted();
+  it('the shipped set is calibrated: the one status chip says so and no row is marked', async () => {
+    const { container, user } = await loadPainted();
+    await user.click(
+      within(screen.getByTestId('trust-chip')).getByRole('button'),
+    );
     expect(screen.getByTestId('cal-count')).toHaveTextContent(
       '5 of 5 filaments calibrated',
     );
@@ -667,6 +789,9 @@ describe('calibration state per filament in the app', () => {
     const { container } = render(<App />);
     await user.upload(fileInput(container), fixtureFile('painted_cube.3mf'));
     await screen.findByRole('heading', { name: 'Palette' });
+    await user.click(
+      within(screen.getByTestId('trust-chip')).getByRole('button'),
+    );
     expect(screen.getByTestId('cal-count')).toHaveTextContent(
       '0 of 3 filaments calibrated',
     );
@@ -739,11 +864,11 @@ describe('textured import', () => {
   }
   const rows = (c: HTMLElement) => c.querySelectorAll('.palette .row').length;
   const setPaletteSize = (n: number) =>
-    fireEvent.change(screen.getByLabelText(/Palette colors/), {
+    fireEvent.change(screen.getByLabelText(/Palette colours/), {
       target: { value: String(n) },
     });
 
-  it('changing the palette size reduces the number of colors (debounced re-run)', async () => {
+  it('changing the palette size reduces the number of colours (debounced re-run)', async () => {
     const container = await openGlb();
     setPaletteSize(3); // two successive changes: the last one wins
     await new Promise((r) => setTimeout(r, 500));
@@ -756,7 +881,7 @@ describe('textured import', () => {
 
   it('the palette slider goes up to physical slots + 64 (P3C: 69)', async () => {
     await openGlb();
-    const slider = screen.getByLabelText(/Palette colors/) as HTMLInputElement;
+    const slider = screen.getByLabelText(/Palette colours/) as HTMLInputElement;
     expect(slider.max).toBe('69');
     setPaletteSize(69);
     expect(screen.getByText('69', { selector: 'b' })).toBeInTheDocument();

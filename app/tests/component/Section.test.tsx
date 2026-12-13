@@ -20,12 +20,12 @@ describe('Section', () => {
   });
   it('defaultOpen opens it and the aside is shown only when given', () => {
     const { container, rerender } = render(
-      <Section title="Colors" defaultOpen aside="3 colors">
+      <Section title="Colors" defaultOpen aside="3 colours">
         x
       </Section>,
     );
     expect(container.querySelector('details')!.open).toBe(true);
-    expect(screen.getByText('3 colors')).toHaveClass('aside');
+    expect(screen.getByText('3 colours')).toHaveClass('aside');
     rerender(
       <Section title="Colors" defaultOpen>
         x

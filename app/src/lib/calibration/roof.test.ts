@@ -233,7 +233,7 @@ describe('roof photo measurement', () => {
     expect(cone.halfW).toBeLessThan(wall.halfW);
     expect(cone.halfH).toBeLessThan(wall.halfH);
   });
-  it('measures cone colors normalized per row by the cone references', () => {
+  it('measures cone colours normalized per row by the cone references', () => {
     const w = 560,
       h = 280;
     const data = new Uint8ClampedArray(w * h * 4);

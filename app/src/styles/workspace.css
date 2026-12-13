@@ -115,9 +115,6 @@ aside.right {
   overflow-y: auto;
   padding: 0 var(--s-2) var(--s-4);
 }
-.palette .layerbar {
-  padding: var(--s-2) var(--s-2) 0;
-}
 .rowcaps {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) 18px 34px 58px;
@@ -1342,4 +1339,158 @@ button.sheethandle:not(.ui-btn) {
   fill: var(--accent);
   stroke: var(--surface);
   stroke-width: 1.5;
+}
+
+/* ---- palette header tools and popovers ---- */
+.paltools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.palrow .iconbtn {
+  position: relative;
+}
+.popwrap {
+  position: relative;
+  display: inline-flex;
+}
+.popbadge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 8px;
+  height: 8px;
+  padding: 0 3px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 9px / 8px var(--font);
+  box-sizing: content-box;
+}
+.farbtn .popbadge {
+  background: var(--warn);
+  height: 12px;
+  line-height: 12px;
+  min-width: 6px;
+  top: -2px;
+  right: -2px;
+}
+.farbtn.on {
+  color: var(--warn);
+}
+.popmenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 200px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--e-2);
+  padding: var(--s-2);
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+.popmenu.end {
+  right: 0;
+}
+.popmenu.start {
+  left: 0;
+}
+.popitems {
+  display: flex;
+  flex-direction: column;
+}
+.popitems button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  justify-content: flex-start;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+  padding: 6px var(--s-2);
+  filter: none;
+  white-space: nowrap;
+}
+.popitems button:hover {
+  background: var(--hover);
+}
+.popitems button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.popitems .chk {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  color: var(--accent);
+}
+.setpop {
+  width: 264px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.setpop label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.setpop input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.setpop .inline {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.setpop .note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.setpop > button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.stageinfo {
+  position: absolute;
+  z-index: 5;
+  top: var(--s-2);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90%, 640px);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--e-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.palcount {
+  white-space: nowrap;
+}
+.setpop input[type="number"] {
+  width: 96px;
+}
+/* tooltips of the palette header icons wrap and stay inside the panel (a long nowrap one made the page scroll sideways) */
+.paltools [data-tip]::after {
+  left: auto;
+  right: 0;
+  translate: none;
+  width: max-content;
+  max-width: 220px;
+  white-space: normal;
 }

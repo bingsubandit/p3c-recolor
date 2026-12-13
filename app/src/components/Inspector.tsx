@@ -96,7 +96,7 @@ export function Inspector({
                 className="badge part"
                 title={
                   row.seeThrough?.slot !== undefined
-                    ? 'Printed through its volume in a clear or tinted filament. The color shown is an estimate, not calibrated.'
+                    ? 'Printed through its volume in a clear or tinted filament. The colour shown is an estimate, not calibrated.'
                     : 'The set has no clear or tinted filament, so this part is exported opaque.'
                 }
               >
@@ -144,7 +144,7 @@ export function Inspector({
             type="button"
             className={`iconbtn ${hidden ? 'on' : ''}`}
             aria-label={
-              hidden ? 'Show color in the viewer' : 'Hide color in the viewer'
+              hidden ? 'Show colour in the viewer' : 'Hide colour in the viewer'
             }
             aria-pressed={hidden}
             onClick={() => onToggleHidden?.(row.id)}

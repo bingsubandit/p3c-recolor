@@ -202,11 +202,11 @@ describe('project swatch plan (grid card)', () => {
     );
   });
 
-  it('legend lists card, palette color, target and predicted hex, and the photo protocol', () => {
+  it('legend lists card, palette colour, target and predicted hex, and the photo protocol', () => {
     const s = planSwatch(palette)!;
     const md = swatchLegendMarkdown(s);
-    expect(md).toContain('| Palette color | Target hex |');
-    expect(md).toContain('Color 1; Color 3');
+    expect(md).toContain('| Palette colour | Target hex |');
+    expect(md).toContain('Colour 1; Colour 3');
     expect(md).toContain('#112233');
     expect(md).toContain(s.entries[0].predictedHex);
     expect(md).toMatch(/four OUTER corners/);
