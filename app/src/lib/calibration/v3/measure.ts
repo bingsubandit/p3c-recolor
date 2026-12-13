@@ -18,6 +18,7 @@ import type {
   V3Photo,
 } from './types';
 import type { RGB } from '../../color';
+import { checkRegistration, type RegistrationReport } from './registration';
 
 /** Number of clicks the scheme asks for, per photo of one piece (clickTargets). */
 export const CLICKS_REQUIRED: Record<'F' | 'T', number> = { F: 6, T: 6 };
@@ -361,4 +362,43 @@ export function pinGradient(
     sxx += (p.x - mx) ** 2;
   }
   return my > 0 && sxx > 0 ? ((sxy / sxx) * 10) / my : undefined;
+}
+
+/** Thrown by measureV3Guarded when G1, G2 or G3 fail: the photo is not measured. */
+export class RegistrationRefused extends Error {
+  readonly report: RegistrationReport;
+  constructor(report: RegistrationReport) {
+    super(
+      `The photo's registration was not accepted: ${report.reasons.join('; ')}.`,
+    );
+    this.report = report;
+  }
+}
+
+/**
+ * measureV3 behind the registration guards G1 to G3 (set N Amendment 5): the camera is fitted (weighted by the click
+ * sigmas) and tested first, and the photo is not measured, RegistrationRefused is thrown, unless it is accepted. The
+ * held-out `photo.checks` are required (G2). Use this for every photo whose readings are scored; measureV3 alone
+ * keeps the unguarded behaviour for synthetic and diagnostic callers.
+ */
+export function measureV3Guarded(
+  plan: PlateV3Plan,
+  photo: V3Photo,
+  opts: Parameters<typeof measureV3>[2] = {},
+): MeasuredV3 & { registration: RegistrationReport } {
+  const camera = fitCamera(
+    photo.clicks,
+    opts.camera === 'dlt'
+      ? undefined
+      : { principal: { x: photo.image.width / 2, y: photo.image.height / 2 } },
+  );
+  const registration = checkRegistration(plan, {
+    view: photo.id === 'T' ? 'T' : 'F',
+    piece: photo.piece,
+    clicks: photo.clicks,
+    checks: photo.checks ?? [],
+    camera,
+  });
+  if (!registration.accepted) throw new RegistrationRefused(registration);
+  return { ...measureV3(plan, photo, opts), registration };
 }

@@ -3,6 +3,7 @@
 // the window is recomputed, and the standard deviation of the signed dE00 to the nominal colour is the window's
 // sigma. The verdicts (kept in full, weighted, excluded) and the class verdicts follow from it.
 import { deltaE00, linToLab, type Lab, type RGB } from '../../color';
+import { frameAgreement, frameCentre } from '../guards';
 import type { FeatureKind, WindowUncertainty } from './types';
 import type { WindowEstimate } from './lightfield';
 
@@ -243,56 +244,24 @@ const med = (a: number[]): number => {
 };
 
 /**
- * Merge the estimates of one window from the frames of one view (each frame registered on its own): the
- * inverse-variance mean with chi-square outlier rejection (2 frames: both kept unless they disagree by more
- * than 3 sigma; 4 or more: the worst is dropped while it is beyond 3 sigma), the median for 3 frames. The
- * frame disagreement beyond what the statistical errors explain becomes `sh.frames`. F and T are never merged
- * (the caller only passes frames of one view).
+ * Merge the estimates of one window from the frames of one view (each frame registered on its own): the per-channel
+ * median of the frames (the mean for 2, the middle one for 3) and, for 4 or more, Huber's M-estimator with MAD scale
+ * (guards.ts frameCentre). No frame is ever dropped (set N Amendment 5, G6): the cross-photo flag `frameChi2.flag` is
+ * set when the frames disagree beyond their own errors (chi-square about their inverse-variance mean above
+ * chi2_0.99(n - 1), each frame's error being its statistical and shared error in quadrature) and is only reported.
+ * The disagreement beyond what the statistical errors explain becomes `sh.frames`. F and T are never merged (the
+ * caller only passes frames of one view).
  */
 export function mergeEstimates(fs: WindowEstimate[]): WindowEstimate {
   if (fs.length === 1) return fs[0];
-  let use = fs;
+  const use = fs;
   const lumOf = (f: WindowEstimate) => mean3(f.v);
   const sd = (f: WindowEstimate) => Math.max(1e-6, f.ind.stat * lumOf(f));
   const shared = (f: WindowEstimate) =>
     Math.hypot(f.sh.field * lumOf(f), f.sh.glare);
-  if (fs.length === 2) {
-    const [a, b] = fs;
-    const z =
-      Math.abs(lumOf(a) - lumOf(b)) /
-      Math.sqrt(
-        sd(a) ** 2 +
-          sd(b) ** 2 +
-          shared(a) ** 2 / 2 +
-          shared(b) ** 2 / 2 +
-          1e-12,
-      );
-    if (z > 3) use = [sd(a) <= sd(b) ? a : b];
-  } else if (fs.length >= 4) {
-    use = [...fs];
-    for (;;) {
-      const m = med(use.map(lumOf));
-      const dev = use.map(
-        (f) => Math.abs(lumOf(f) - m) / Math.hypot(sd(f), shared(f)),
-      );
-      const worst = dev.indexOf(Math.max(...dev));
-      if (dev[worst] > 3 && use.length > 3)
-        use = use.filter((_, i) => i !== worst);
-      else break;
-    }
-  }
   const n = use.length;
   const base = use[0];
-  let v: RGB;
-  if (use.length === 3)
-    v = [0, 1, 2].map((c) => med(use.map((f) => f.v[c]))) as RGB;
-  else {
-    const w = use.map((f) => 1 / sd(f) ** 2);
-    const ws = w.reduce((s, x) => s + x, 0);
-    v = [0, 1, 2].map(
-      (c) => use.reduce((s, f, i) => s + w[i] * f.v[c], 0) / ws,
-    ) as RGB;
-  }
+  const v = [0, 1, 2].map((c) => frameCentre(use.map((f) => f.v[c]))) as RGB;
   const meanStat = use.reduce((s, f) => s + f.ind.stat, 0) / n;
   // the median of 3 is a little noisier than the mean
   const stat = ((use.length === 3 ? 1.25 : 1) * meanStat) / Math.sqrt(n);
@@ -306,11 +275,10 @@ export function mergeEstimates(fs: WindowEstimate[]): WindowEstimate {
   const avg = (get: (f: WindowEstimate) => number) =>
     use.reduce((s, f) => s + get(f), 0) / n;
   const scale = [0, 1, 2].map((c) => med(fs.map((f) => f.scale[c]))) as RGB;
-  const expectedSd = Math.max(1e-6, mean3(v) * meanStat);
-  const frameChi2 = {
-    chi2: lums.reduce((s, x) => s + (x - mu) ** 2, 0) / expectedSd ** 2,
-    dof: n - 1,
-  };
+  const frameChi2 = frameAgreement(
+    lums,
+    use.map((f) => Math.hypot(sd(f), shared(f))),
+  );
   return {
     ...base,
     frameChi2,

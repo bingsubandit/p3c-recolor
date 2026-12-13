@@ -155,6 +155,8 @@ export interface CameraModel {
   /** Row-major 3x4. */
   P: number[];
   rmsPx: number;
+  /** Principal point (px) of the pinhole fit (FitOptions.principal); absent for the free DLT camera. The guards need it. */
+  principal?: Pt;
   /**
    * DNG WarpRectilinear lens distortion (raw/lens.ts). `P` is the pinhole of the corrected image; `project`
    * maps its points through the warp onto the uncorrected pixels that were clicked. Absent: pinhole only.

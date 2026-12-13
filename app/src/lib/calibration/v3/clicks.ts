@@ -1,6 +1,7 @@
 // Click plan and click file of the v3 photo marker: which photo slots a plate has (one per piece and view), the
 // registered corners to click (clickTargets) and the two held-out check corners per slot, the windows to draw, and
 // the exported clicks JSON that the measurement scripts take as their click source.
+import { HAND_CLICK_SIGMA_PX, SNAPPED_CLICK_SIGMA_PX } from '../guards';
 import { checkErrors, fitCamera } from './camera';
 import { BASE_Z, ROOF_RUN, clickTargets, layoutBoxes } from './layout';
 import { cameraPrecision, type CameraPrecision } from './quality';
@@ -676,7 +677,7 @@ export async function sha256Hex(data: ArrayBuffer): Promise<string> {
 /** Principal point of the pinhole fit: the image centre, as in measureV3. */
 /** Click noise in px by how the point was placed: a snapped corner about 0.3, an unsnapped or hand click about 1.5. */
 export const clickSigma = (status: PointStatus): number =>
-  status === 'snapped' ? 0.3 : 1.5;
+  status === 'snapped' ? SNAPPED_CLICK_SIGMA_PX : HAND_CLICK_SIGMA_PX;
 
 /** The marked points as clicks with their sigma (for the camera-fit chi-square and the placement sigma). */
 export function clicksOf(
@@ -818,6 +819,7 @@ export function toMeasureEntry(f: ClicksFile, file?: string) {
     sigmas: f.points.map((p) => clickSigma(p.status)),
     checks: f.checks.map((c) => c.px),
     checkWorlds: f.checks.map((c) => c.world),
+    checkSigmas: f.checks.map((c) => clickSigma(c.status)),
     exclusions: f.exclusions,
   };
 }

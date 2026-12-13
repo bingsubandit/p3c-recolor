@@ -8,7 +8,16 @@ import {
   type NubGeom,
   type QualityIssue,
 } from '../photoQuality';
-import { cameraCentre, checkErrors, project, projectQuad } from './camera';
+import { chi2Upper } from '../guards';
+import {
+  DEFAULT_CLICK_SIGMA,
+  cameraCentre,
+  checkErrors,
+  project,
+  projectQuad,
+} from './camera';
+
+export { DEFAULT_CLICK_SIGMA };
 import { unitCorners, unitFrontY } from './layout';
 import { pinPlace, piecePins } from './pins';
 import { lumPercentile, p30Level, quadPixels } from './sample';
@@ -215,8 +224,6 @@ export interface CameraPrecision {
   retake: string;
 }
 
-/** Click noise assumed when a point carries no sigma, px (a hand click; snapped corners carry 0.3). */
-export const DEFAULT_CLICK_SIGMA = 1;
 /** Error of the camera's prediction at a check corner on top of the check's own click noise, px. */
 const CHECK_PREDICTION_SIGMA = 0.5;
 /** Chi-square probability below which a residual set is improbable given the click sigmas (p < 0.01 blocks). */
@@ -225,17 +232,8 @@ export const CHI2_WARN_P = 0.05;
 /** Parameters of the default (pinhole, fixed principal point) camera fit. */
 const FIT_PARAMS = 7;
 
-/** Upper-tail critical value of the chi-square distribution with k dof (Wilson-Hilferty), for p in (0, 0.5). */
-export function chi2Critical(k: number, p: number): number {
-  // z of the upper tail p by the Beasley-Springer-Moro-like rational approximation of the normal quantile
-  const t = Math.sqrt(-2 * Math.log(p));
-  const z =
-    t -
-    (2.515517 + 0.802853 * t + 0.010328 * t * t) /
-      (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
-  const c = 2 / (9 * k);
-  return k * (1 - c + z * Math.sqrt(c)) ** 3;
-}
+/** Upper-tail critical value of the chi-square distribution with k dof (exact for 1 and 2, Wilson-Hilferty above; guards.ts). */
+export const chi2Critical = chi2Upper;
 
 export interface CameraPrecision {
   /** neither blocking nor a warning */

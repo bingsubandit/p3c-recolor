@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CONTAIN_MARGIN_PX,
+  chi2Upper,
+  clippingTest,
+  containment,
+  containmentZ,
+  frameAgreement,
+  frameCentre,
+  homogeneity,
+  insetPx,
+  invert,
+  maxSemiAxis,
+  normalUpper,
+  propagate2,
+  type WindowSample,
+} from './guards';
+
+/** Deterministic noise: a small LCG, Box-Muller. */
+function rng(seed: number) {
+  let a = seed >>> 0 || 1;
+  const u = () => {
+    a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+    return (a + 0.5) / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+}
+
+/** The pixels of a w x h window whose left part (x < edge) has level a and the rest level b, with noise. */
+function window(
+  w: number,
+  h: number,
+  level: (x: number, y: number) => number,
+  sigma: number,
+  seed = 1,
+): WindowSample[] {
+  const g = rng(seed);
+  const out: WindowSample[] = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      out.push({
+        d: Math.min(x + 0.5, w - x - 0.5, y + 0.5, h - y - 0.5),
+        s: x + 0.5 - w / 2,
+        t: y + 0.5 - h / 2,
+        l: level(x, y) + g() * sigma,
+      });
+  return out;
+}
+
+describe('quantiles', () => {
+  it('chi2Upper reproduces the tables (exact for 1 and 2 degrees, Wilson-Hilferty above)', () => {
+    expect(chi2Upper(1, 0.05)).toBeCloseTo(3.84, 1);
+    expect(chi2Upper(1, 0.01)).toBeCloseTo(6.63, 1);
+    expect(chi2Upper(2, 0.01)).toBeCloseTo(9.21, 2);
+    expect(chi2Upper(5, 0.01)).toBeCloseTo(15.09, 0);
+    expect(chi2Upper(10, 0.01)).toBeCloseTo(23.21, 0);
+  });
+  it('normalUpper: 1.645 at 5 %, 2.326 at 1 %, 3.09 at 0.1 %', () => {
+    expect(normalUpper(0.05)).toBeCloseTo(1.645, 2);
+    expect(normalUpper(0.01)).toBeCloseTo(2.326, 2);
+    expect(normalUpper(0.001)).toBeCloseTo(3.09, 2);
+  });
+  it('invert and the covariance helpers', () => {
+    const A = [
+      [4, 1],
+      [2, 3],
+    ];
+    const I = invert(A)!;
+    expect(I[0][0] * 4 + I[0][1] * 2).toBeCloseTo(1);
+    expect(
+      invert([
+        [1, 2],
+        [2, 4],
+      ]),
+    ).toBeUndefined();
+    const C = propagate2(
+      [
+        [1, 0],
+        [0, 2],
+      ],
+      [
+        [4, 0],
+        [0, 1],
+      ],
+    );
+    expect(C).toEqual([
+      [4, 0],
+      [0, 4],
+    ]);
+    expect(
+      maxSemiAxis([
+        [9, 0],
+        [0, 1],
+      ]),
+    ).toBeCloseTo(3);
+  });
+});
+
+describe('G3: containment', () => {
+  it('a window needs z u + 2 px inside its part', () => {
+    const z = containmentZ(60);
+    expect(z).toBeCloseTo(normalUpper(0.05 / 240), 6);
+    const need = z * 1.5 + CONTAIN_MARGIN_PX;
+    expect(containment(need + 0.1, 1.5, z).pass).toBe(true);
+    // a box shifted half over its edge: its corners are on or past the part's edge
+    expect(containment(0, 1.5, z).pass).toBe(false);
+    expect(containment(-5, 0.1, z).pass).toBe(false);
+  });
+  it('insetPx is the distance to the nearest edge, negative outside', () => {
+    const q = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    expect(insetPx(q, { x: 3, y: 5 })).toBeCloseTo(3);
+    expect(insetPx(q, { x: -2, y: 5 })).toBeCloseTo(-2);
+  });
+});
+
+describe('G4: straddle / homogeneity', () => {
+  const N = 60;
+  it('a clean box passes', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6])
+      expect(
+        homogeneity(
+          window(20, 20, () => 100, 2, seed),
+          N,
+        ).pass,
+      ).toBe(true);
+  });
+  it('a box with a smooth lighting gradient passes (the halves differ, but by less than their error allows)', () => {
+    const w = window(20, 20, (x) => 100 + 0.02 * x, 2);
+    expect(homogeneity(w, N).pass).toBe(true);
+  });
+  it('a box shifted half over an edge fails: the edge through its middle (halves test)', () => {
+    const w = window(20, 20, (x) => (x < 10 ? 100 : 160), 2);
+    expect(homogeneity(w, N).pass).toBe(false);
+  });
+  it('a box 40 % over an edge fails (the halves differ)', () => {
+    const w = window(20, 20, (x) => (x < 12 ? 100 : 160), 2);
+    expect(homogeneity(w, N).pass).toBe(false);
+  });
+  it('a flat 8-bit box, whose MAD is 0, does not call a one-level step an edge, but a clear step still fails', () => {
+    // quantised and noise-free: ring one level above the core
+    const one = window(
+      20,
+      20,
+      (x, y) => (x < 2 || y < 2 || x > 17 || y > 17 ? 101 : 100),
+      0,
+    );
+    expect(homogeneity(one, N, 1, 1).pass).toBe(true);
+    const ten = window(
+      20,
+      20,
+      (x, y) => (x < 2 || y < 2 || x > 17 || y > 17 ? 110 : 100),
+      0,
+    );
+    expect(homogeneity(ten, N, 1, 1).pass).toBe(false);
+  });
+  it('too few pixels cannot be tested: the box is unreadable', () => {
+    expect(
+      homogeneity(
+        window(3, 3, () => 100, 1),
+        N,
+      ).pass,
+    ).toBe(false);
+  });
+});
+
+describe('G5: clipping', () => {
+  it('a window with no clipped pixel passes at any size; a clipped one fails', () => {
+    expect(clippingTest(0, 40, 0.5, 60).pass).toBe(true);
+    // 300 px: n_eff 50, limit 0.5 - 3.1 * 0.5 / sqrt(50) = 0.28
+    expect(clippingTest(0.1, 300, 0.5, 60).pass).toBe(true);
+    expect(clippingTest(0.45, 300, 0.5, 60).pass).toBe(false);
+    expect(clippingTest(0.45, 300, 0.5, 60).limit).toBeLessThan(0.5);
+    // the larger the window, the closer the limit to 1 - q
+    expect(clippingTest(0, 30000, 0.5, 60).limit).toBeGreaterThan(0.45);
+    // a higher statistic quantile tolerates less clipping
+    expect(clippingTest(0.2, 3000, 0.9, 60).pass).toBe(false);
+  });
+});
+
+describe('G6: cross-photo agreement', () => {
+  it('three frames with one outlier raise the flag; the value stays the median and no frame is dropped', () => {
+    const v = [0.2, 0.205, 0.4];
+    const se = [0.005, 0.005, 0.005];
+    const a = frameAgreement(v, se);
+    expect(a.flag).toBe(true);
+    expect(a.dof).toBe(2);
+    expect(frameCentre(v)).toBe(0.205);
+  });
+  it('agreeing frames do not raise it, and a single frame cannot', () => {
+    expect(
+      frameAgreement([0.2, 0.203, 0.198], [0.005, 0.005, 0.005]).flag,
+    ).toBe(false);
+    expect(frameAgreement([0.2], [0.01]).flag).toBe(false);
+  });
+  it('two frames: the mean; four or more: Huber with MAD scale, which resists one bad frame', () => {
+    expect(frameCentre([0.2, 0.3])).toBeCloseTo(0.25);
+    const v = [0.2, 0.202, 0.198, 0.201, 0.9];
+    const h = frameCentre(v);
+    expect(h).toBeGreaterThan(0.198);
+    expect(h).toBeLessThan(0.23);
+    // Huber is not the plain mean
+    expect(h).toBeLessThan(v.reduce((s, x) => s + x, 0) / v.length);
+  });
+});

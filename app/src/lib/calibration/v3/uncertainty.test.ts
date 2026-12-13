@@ -132,14 +132,33 @@ describe('merging the frames of one view', () => {
     expect(m.v[0]).toBeCloseTo(0.401, 6);
     expect(m.sh.frames).toBeGreaterThan(0);
   });
-  it('2 frames: inverse-variance mean; a frame 3 sigma away is rejected', () => {
+  it('2 frames: the mean, whatever their distance; a far frame is never dropped, it raises the G6 flag (Amendment 5)', () => {
     const a = frame(0.4),
-      b = frame(0.4004, { ind: { stat: 0.006 } });
+      b = frame(0.4004);
     const m = mergeEstimates([a, b]);
-    expect(m.v[0]).toBeGreaterThan(0.4);
-    expect(m.v[0]).toBeLessThan(0.4002);
+    expect(m.v[0]).toBeCloseTo(0.4002, 6);
+    expect(m.frameChi2!.flag).toBe(false);
     const far = mergeEstimates([a, frame(0.6)]);
-    expect(far.v[0]).toBeCloseTo(0.4, 6);
+    expect(far.v[0]).toBeCloseTo(0.5, 6);
+    expect(far.frameChi2!.flag).toBe(true);
+    expect(far.frameChi2!.dof).toBe(1);
+  });
+  it('3 frames with one outlier: the flag is raised and the value is the median of all three', () => {
+    const m = mergeEstimates([frame(0.4), frame(0.401), frame(0.5)]);
+    expect(m.frameChi2!.flag).toBe(true);
+    expect(m.v[0]).toBeCloseTo(0.401, 6);
+  });
+  it('4 or more frames: Huber with MAD scale resists one bad frame, which is kept and flagged', () => {
+    const m = mergeEstimates([
+      frame(0.4),
+      frame(0.401),
+      frame(0.399),
+      frame(0.4005),
+      frame(0.7),
+    ]);
+    expect(m.v[0]).toBeLessThan(0.43);
+    expect(m.frameChi2!.flag).toBe(true);
+    expect(m.frameChi2!.dof).toBe(4);
   });
   it('independent noise shrinks with frames, shared components do not', () => {
     const m = mergeEstimates([frame(0.4), frame(0.4), frame(0.4), frame(0.4)]);

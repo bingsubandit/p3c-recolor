@@ -23,6 +23,12 @@ import {
   unprojectToZ,
 } from '../src/lib/calibration/v3/camera';
 import { qualityV3 } from '../src/lib/calibration/v3/quality';
+import { pinPlace } from '../src/lib/calibration/v3/pins';
+import {
+  checkRegistration,
+  partOf,
+} from '../src/lib/calibration/v3/registration';
+import { windowGuards } from '../src/lib/calibration/v3/windowGuards';
 import { statOf } from '../src/lib/calibration/v3/sample';
 import {
   PAPER_CLIP_MAX,
@@ -30,109 +36,11 @@ import {
   type PaperCell,
 } from '../src/lib/calibration/v3/paper';
 import { quadPixels } from '../src/lib/calibration/v3/sample';
-import { coreHalves, pinPlace } from '../src/lib/calibration/v3/pins';
 import { wedgeY0 } from '../src/lib/calibration/v3/wedge';
 import { cmykwPlan } from '../src/lib/calibration/v3/synth';
-import type { FeatureBox, V3, V3Photo } from '../src/lib/calibration/v3/types';
+import type { V3, V3Photo } from '../src/lib/calibration/v3/types';
 
-type Quad = [V3, V3, V3, V3];
 const plan = cmykwPlan();
-const g = plan.geometry;
-const vert = (
-  x0: number,
-  x1: number,
-  y: number,
-  z0: number,
-  z1: number,
-): Quad => [
-  [x0, y, z0],
-  [x1, y, z0],
-  [x1, y, z1],
-  [x0, y, z1],
-];
-const flat = (
-  x0: number,
-  x1: number,
-  y0: number,
-  y1: number,
-  z: number,
-): Quad => [
-  [x0, y0, z],
-  [x1, y0, z],
-  [x1, y1, z],
-  [x0, y1, z],
-];
-const roof = (x0: number, x1: number, y: number): Quad => [
-  [x0, y, g.zRF],
-  [x1, y, g.zRF],
-  [x1, y + 4, g.zTop],
-  [x0, y + 4, g.zTop],
-];
-
-/** The whole part (face) a window belongs to, as a 3D quad (the registered "own part"). */
-function partOf(f: FeatureBox & { id: string }): Quad {
-  const k = f.unit ?? 0;
-  const isPin = f.feature.startsWith('pin');
-  const pl = isPin ? pinPlace(plan, k) : undefined;
-  const u = isPin ? undefined : plan.units[k];
-  const x0 = pl ? pl.x0 : u!.x0;
-  const x1 = pl ? pl.x0 + pl.w : u!.x0 + g.uw;
-  const y = pl ? pl.y0 : u!.y0;
-  switch (f.feature) {
-    case 'wall':
-    case 'pinMid':
-      return vert(x0, x1, y, g.zW1, g.zRF);
-    case 'pinLow':
-      return vert(x0, x1, y, g.zK0, g.zK1);
-    case 'skinK':
-    case 'skinW': {
-      const h = coreHalves(plan, k);
-      const [a, b] = f.feature === 'skinK' ? h.K : h.W;
-      return vert(a, b, y, g.zK0, g.zK1);
-    }
-    case 'roofF':
-    case 'roofT':
-    case 'pinRoofF':
-    case 'pinRoofT':
-      return roof(x0, x1, y);
-    case 'top':
-    case 'pinTop':
-      return flat(x0, x1, y + 4, y + g.ud, g.zTop);
-    case 'wedgeK':
-    case 'wedgeW': {
-      const grp = plan.wedge[f.group!];
-      const y0 = wedgeY0(plan, grp.row);
-      const edge = y0 + g.sd / 2;
-      const a = grp.x0 + f.tile! * g.tile;
-      const z = g.sbase + grp.tiles[f.tile!];
-      return f.feature === 'wedgeK'
-        ? flat(a, a + g.tile, y0, edge, z)
-        : flat(a, a + g.tile, edge, y0 + g.sd, z);
-    }
-    default:
-      throw new Error('no part for ' + f.feature);
-  }
-}
-
-/** Distance (px) of a point inside a convex quad to its nearest edge (negative outside). */
-function inset(q: { x: number; y: number }[], px: number, py: number): number {
-  const area = q.reduce(
-    (s, p, i) => s + (p.x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * p.y),
-    0,
-  );
-  const sgn = area >= 0 ? 1 : -1;
-  let m = Infinity;
-  for (let i = 0; i < 4; i++) {
-    const a = q[i],
-      b = q[(i + 1) % 4];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    m = Math.min(
-      m,
-      (sgn * ((b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x))) / len,
-    );
-  }
-  return m;
-}
 
 // ---- the paper-strip rule (erratum of Dec 6)
 type P2 = [number, number];
@@ -305,6 +213,10 @@ it('measure', async () => {
     /** click scheme and the plate points the clicks belong to (clicks JSON); absent: clickTargets (scheme v1) */
     scheme?: string;
     worlds?: [number, number, number][];
+    /** held-out check corners (clicks JSON): px, plate points and click sigmas */
+    checks?: [number, number][];
+    checkWorlds?: [number, number, number][];
+    checkSigmas?: number[];
   };
   // an entry is the old click record, or {clicksFile, file?}: a clicks JSON exported by the app's v3 photo marker
   // (lib/calibration/v3/clicks.ts: points, exclusions); `file` overrides the image path (the JSON holds the name)
@@ -361,6 +273,37 @@ it('measure', async () => {
           }
         : { x: image.width / 2, y: image.height / 2 };
     const camera = fitCamera(photo.clicks, { principal });
+    // registration acceptance (Amendment 5): G1 to G3 first; a photo that fails them is not measured at all
+    const registration = checkRegistration(plan, {
+      view: e.view,
+      piece: e.piece,
+      clicks: photo.clicks,
+      checks: (e.checks ?? []).map((c, i) => ({
+        px: { x: c[0], y: c[1] },
+        world: e.checkWorlds![i],
+        sigma: e.checkSigmas?.[i],
+      })),
+      camera,
+    });
+    if (!registration.accepted) {
+      const { windows, ...g3 } = registration.g3;
+      writeFileSync(
+        join(out, e.key + '.json'),
+        JSON.stringify({
+          key: e.key,
+          file: e.file,
+          view: e.view,
+          piece: e.piece,
+          refused: true,
+          reasons: registration.reasons,
+          g1: registration.g1,
+          g2: registration.g2,
+          g3: { ...g3, failed: windows.filter((w) => !w.pass) },
+        }),
+      );
+      console.log('REFUSED', e.key, registration.reasons.join('; '));
+      continue;
+    }
     const feats = layoutBoxes(plan, photo.id, camera, photo.piece);
     const rd = feats.map((f) => {
       const s = statOf(
@@ -389,39 +332,23 @@ it('measure', async () => {
     const readings = m.readings.map((r, i) => {
       const f = feats[i];
       const win = projectQuad(m.camera, f.corners3d);
-      const part = projectQuad(m.camera, partOf(f));
       const px = quadPixels(image, win);
-      let minIn = Infinity;
-      // pixel centres of the window: re-enumerate the pixels' centres inside the window quad
-      const xs = win.map((p) => p.x),
-        ys = win.map((p) => p.y);
-      for (
-        let y = Math.floor(Math.min(...ys));
-        y <= Math.ceil(Math.max(...ys));
-        y++
-      )
-        for (
-          let x = Math.floor(Math.min(...xs));
-          x <= Math.ceil(Math.max(...xs));
-          x++
-        )
-          if (inset(win, x + 0.5, y + 0.5) >= 0)
-            minIn = Math.min(minIn, inset(part, x + 0.5, y + 0.5));
       const ex = e.exclusions?.find((x) => x.id === r.id);
+      // G4 and G5 of Amendment 5 (windows that straddle an edge or are clipped are unreadable); the old
+      // "2 px inside its part" gate is now G3 of the registration, with the corner uncertainty
+      const wpx = quadPixels(image, win, true);
+      const wg = windowGuards(wpx, win, feats.length);
       const why = ex
         ? `excluded: ${ex.reason}${ex.text ? ` (${ex.text})` : ''}`
         : px.n < 30
           ? `${px.n} px`
-          : minIn < 2
-            ? `pixel ${minIn.toFixed(1)} px inside its part`
-            : '';
+          : !wg.g4.pass
+            ? `straddles an edge (G4: t ${wg.g4.t.toFixed(1)} > ${wg.g4.z.toFixed(1)})`
+            : !wg.g5.pass
+              ? `clipped (G5: ${(100 * wg.g5.clipFrac).toFixed(0)} % > ${(100 * wg.g5.limit).toFixed(0)} %)`
+              : '';
       if (why) gate.push({ id: r.id, reason: why });
-      return why
-        ? { ...r, n: 0, nRaw: r.n, gate: why }
-        : {
-            ...r,
-            minInsetPx: Number.isFinite(minIn) ? +minIn.toFixed(1) : null,
-          };
+      return why ? { ...r, n: 0, nRaw: r.n, gate: why } : { ...r };
     });
     let ruleCells: RuleCell[] | undefined;
     if (process.env.PAPER_RULE) {
@@ -476,7 +403,7 @@ it('measure', async () => {
         overlay: feats.map((f) => ({
           id: f.id,
           win: proj(f.corners3d),
-          part: proj(partOf(f)),
+          part: proj(partOf(plan, f)),
         })),
         clickReproj: targets.map((t) => {
           const p = project(m.camera, t);

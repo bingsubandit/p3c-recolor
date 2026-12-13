@@ -4,6 +4,7 @@
 // white pins are corrected for light bleeding into their darker neighbours, and every window gets its own
 // components of uncertainty (statistical, field, black, bleed, glare). Nothing here fails a photo: a doubtful
 // window gets a larger sigma (uncertainty.ts turns the components into dE00 and decides what is kept).
+import { PIX_CORR } from '../guards';
 import { cameraCentre } from './camera';
 import {
   chooseField,
@@ -84,8 +85,6 @@ export const GLARE = {
 /** Statistical sigma floors. */
 const STAT_FLOOR_REL = 0.003;
 const STAT_FLOOR_ABS = 0.0008;
-/** Pixels per independent sample (demosaicing and the lens PSF correlate neighbours). */
-const PIX_CORR = 6;
 
 export interface WindowEstimate {
   id: string;
@@ -115,8 +114,8 @@ export interface WindowEstimate {
   };
   /** Geometric mirror factor in [0, 1] (1 = at the mirror direction). */
   mirror: number;
-  /** Frame-to-frame scatter of this window as a chi-square over its statistical error (set by the merge). */
-  frameChi2?: { chi2: number; dof: number };
+  /** G6 (guards.ts frameAgreement): frame-to-frame scatter of this window as a chi-square over the frames' errors, and the flag chi2 > chi2_0.99(dof). Set by the merge; reported, no frame is dropped. */
+  frameChi2?: { chi2: number; dof: number; flag: boolean };
   n: number;
   clipFrac: number;
   crushFrac: number;

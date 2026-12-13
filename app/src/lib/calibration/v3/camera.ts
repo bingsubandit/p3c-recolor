@@ -222,12 +222,24 @@ export interface FitOptions {
   lens?: LensWarp;
 }
 
+/**
+ * Click noise assumed when a point carries no sigma, px (a hand click; snapped corners carry 0.3, clicks.ts
+ * clickSigma). Also the weight of such a point in the fit.
+ */
+export const DEFAULT_CLICK_SIGMA = 1;
+
+/**
+ * Residuals of the fit, in units of each click's own sigma. The fit is the weighted least-squares estimate, the
+ * maximum likelihood estimate for independent Gaussian click noise of sigma_i, and so the estimator whose cost is
+ * exactly the chi-square that guard G1 tests (guards.ts, quality.ts cameraPrecision).
+ */
 function reprojection(P: number[], pts: ClickPoint[]): number[] {
   const cam: CameraModel = { kind: 'dlt', P, rmsPx: 0 };
   const r: number[] = [];
   for (const c of pts) {
     const pr = project(cam, c.world);
-    r.push(pr.x - c.px.x, pr.y - c.px.y);
+    const sg = c.sigma ?? DEFAULT_CLICK_SIGMA;
+    r.push((pr.x - c.px.x) / sg, (pr.y - c.px.y) / sg);
   }
   return r;
 }
@@ -287,7 +299,7 @@ function lm(
   return cur;
 }
 
-type V = [number, number, number];
+export type V = [number, number, number];
 const vcross = (a: V, b: V): V => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
@@ -298,8 +310,50 @@ const vscale = (a: V, s: number): V => [a[0] * s, a[1] * s, a[2] * s];
 const vsub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const vunit = (a: V): V => vscale(a, 1 / (Math.hypot(...a) || 1));
 
+/** The 3x4 camera of focal length f (px), rotation rows R, translation t and principal point pp. */
+export function pinholeP(pp: Pt, f: number, R: V[], t: V): number[] {
+  return [
+    f * R[0][0] + pp.x * R[2][0],
+    f * R[0][1] + pp.x * R[2][1],
+    f * R[0][2] + pp.x * R[2][2],
+    f * t[0] + pp.x * t[2],
+    f * R[1][0] + pp.y * R[2][0],
+    f * R[1][1] + pp.y * R[2][1],
+    f * R[1][2] + pp.y * R[2][2],
+    f * t[1] + pp.y * t[2],
+    R[2][0],
+    R[2][1],
+    R[2][2],
+    t[2],
+  ];
+}
+
+/** Focal length, rotation rows and translation of a pinhole camera P with the principal point pp (inverse of pinholeP). */
+export function decomposePinhole(
+  P: number[],
+  pp: Pt,
+): { f: number; R: V[]; t: V } {
+  const s3 = Math.hypot(P[8], P[9], P[10]);
+  const row = (i: number): V => [
+    P[4 * i] / s3,
+    P[4 * i + 1] / s3,
+    P[4 * i + 2] / s3,
+  ];
+  const r3 = vunit(row(2));
+  const a1 = vsub(row(0), vscale(r3, pp.x));
+  const a2 = vsub(row(1), vscale(r3, pp.y));
+  const f = (Math.hypot(...a1) + Math.hypot(...a2)) / 2;
+  const r1 = vunit(vsub(a1, vscale(r3, vdot(a1, r3))));
+  const t3 = P[11] / s3;
+  return {
+    f,
+    R: [r1, vcross(r3, r1), r3],
+    t: [(P[3] / s3 - pp.x * t3) / f, (P[7] / s3 - pp.y * t3) / f, t3],
+  };
+}
+
 /** Rotation by the rotation vector d applied to the rows of R (R' = exp(d) R). */
-function rotateRows(R: V[], d: V): V[] {
+export function rotateRows(R: V[], d: V): V[] {
   const th = Math.hypot(...d);
   if (th < 1e-14) return R;
   const k = vscale(d, 1 / th);
@@ -341,34 +395,12 @@ function fitPinhole(dlt: CameraModel, pts: ClickPoint[], pp: Pt): CameraModel {
     0,
   );
   if (w0 < 0) P = P.map((v) => -v);
-  const s3 = Math.hypot(P[8], P[9], P[10]);
-  const row = (i: number): V => [
-    P[4 * i] / s3,
-    P[4 * i + 1] / s3,
-    P[4 * i + 2] / s3,
-  ];
-  const r3 = vunit(row(2));
-  const a1 = vsub(row(0), vscale(r3, pp.x));
-  const a2 = vsub(row(1), vscale(r3, pp.y));
-  let f = (Math.hypot(...a1) + Math.hypot(...a2)) / 2;
-  const r1 = vunit(vsub(a1, vscale(r3, vdot(a1, r3))));
-  let R: V[] = [r1, vcross(r3, r1), r3];
-  const t3 = P[11] / s3;
-  let t: V = [(P[3] / s3 - pp.x * t3) / f, (P[7] / s3 - pp.y * t3) / f, t3];
-  const build = (fv: number, Rm: V[], tv: V): number[] => [
-    fv * Rm[0][0] + pp.x * Rm[2][0],
-    fv * Rm[0][1] + pp.x * Rm[2][1],
-    fv * Rm[0][2] + pp.x * Rm[2][2],
-    fv * tv[0] + pp.x * tv[2],
-    fv * Rm[1][0] + pp.y * Rm[2][0],
-    fv * Rm[1][1] + pp.y * Rm[2][1],
-    fv * Rm[1][2] + pp.y * Rm[2][2],
-    fv * tv[1] + pp.y * tv[2],
-    Rm[2][0],
-    Rm[2][1],
-    Rm[2][2],
-    tv[2],
-  ];
+  const d0 = decomposePinhole(P, pp);
+  let f = d0.f;
+  let R: V[] = d0.R;
+  let t: V = d0.t;
+  const build = (fv: number, Rm: V[], tv: V): number[] =>
+    pinholeP(pp, fv, Rm, tv);
   // alternate: LM over (f, delta rotation, t) with the rotation re-based after every outer pass
   for (let outer = 0; outer < 6; outer++) {
     const R0 = R;
@@ -387,7 +419,7 @@ function fitPinhole(dlt: CameraModel, pts: ClickPoint[], pp: Pt): CameraModel {
     t = [x[4], x[5], x[6]];
   }
   const out = normaliseP(build(f, R, t));
-  return { kind: 'dlt', P: out, rmsPx: rms(out, pts) };
+  return { kind: 'dlt', P: out, rmsPx: rms(out, pts), principal: pp };
 }
 
 const sumSq = (v: number[]): number => v.reduce((s, x) => s + x * x, 0);
