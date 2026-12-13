@@ -577,15 +577,20 @@ function freeze(): void {
   const sel = JSON.parse(
     readFileSync(join(dir, 'step2-selection.json'), 'utf8'),
   );
-  if (!sel.chosen) throw new Error('no chosen candidate (tie): not frozen');
+  // CHOSEN overrides the pre-declared order (owner decision, recorded in the config as a revision)
+  const chosen: string | null = process.env.CHOSEN ?? sel.chosen;
+  if (!chosen) throw new Error('no chosen candidate (tie): not frozen');
   const manifest = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8'));
-  const c = CANDIDATES[sel.chosen as string];
+  const c = CANDIDATES[chosen];
   const body = {
-    version: 1,
+    version: process.env.CHOSEN ? 2 : 1,
+    revision: process.env.CHOSEN
+      ? 'Dec 13 2026, after seeing seed A results: the owner chose hpminde-cam16-hull over the pre-declared order pick sclip-hull (hue preference; ramp gap 0.165). First freeze configSha256 ceb205c3edcaede20771b50e13ae926386cdbf2aa46348613d0b58d1e77c1ce4.'
+      : undefined,
     frozenOn: 'seed set A only; seed set B has not been scored or looked at',
     note: 'project/research/onestep/step2-seedA.md',
     pi: {
-      name: sel.chosen,
+      name: chosen,
       space: c.space,
       method: c.method,
       boundary: c.kind,
