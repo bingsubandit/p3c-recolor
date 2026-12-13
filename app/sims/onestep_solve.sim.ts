@@ -3,7 +3,11 @@
 //
 //   ONESTEP_MODE=dev     PI=<candidate>  score one gamut-map candidate (or PI=none, no map) on SET=A
 //   ONESTEP_MODE=report  SIM_IN=<dir with step2-pi-*.json>  apply the pre-declared order, write the decision
-//                        note tables and the frozen config
+//                        tables and step2-selection.json
+//   ONESTEP_MODE=freeze  write step2-frozen-config.json from step2-selection.json (the chosen Π, settings,
+//                        hashes of the table, the test sets and the code)
+//   PI=frozen            dev mode with the Π of the frozen config; on SET=B (LOCKED_RUN=1) it first checks
+//                        that the code files still have the frozen hashes
 //
 // Candidates (PI): hpminde-cam16-smgbd, hpminde-lab-smgbd, sclip-smgbd, hpminde-cam16-hull, hpminde-lab-hull,
 // sclip-hull, none. SET=B is refused unless LOCKED_RUN=1 (the locked run is a later step).
@@ -56,7 +60,30 @@ const OUT =
   process.env.SIM_OUT ?? join(process.cwd(), '../project/research/onestep');
 const MODE = process.env.ONESTEP_MODE ?? 'dev';
 const SET = (process.env.SET ?? 'A') as SeedSetName;
-const PI = process.env.PI ?? 'none';
+let PI = process.env.PI ?? 'none';
+const FROZEN_FILE = join(OUT, 'step2-frozen-config.json');
+/** Files whose hashes the frozen config pins: a later change to the method has to re-freeze knowingly. */
+const FROZEN_CODE = [
+  'src/lib/gamut.ts',
+  'src/lib/onestep/pmedian.ts',
+  'src/lib/onestep/medoid.ts',
+  'src/lib/onestep/metrics.ts',
+];
+const sha = (b: string | Buffer): string =>
+  createHash('sha256').update(b).digest('hex');
+const codeHashes = (): Record<string, string> =>
+  Object.fromEntries(
+    FROZEN_CODE.map((f) => [f, sha(readFileSync(join(process.cwd(), f)))]),
+  );
+if (PI === 'frozen') {
+  const cfg = JSON.parse(readFileSync(FROZEN_FILE, 'utf8'));
+  PI = cfg.pi.name;
+  if ((process.env.SET ?? 'A') === 'B') {
+    const now = codeHashes();
+    for (const [f, h] of Object.entries(cfg.codeSha256))
+      if (now[f] !== h) throw new Error(`frozen config: ${f} has changed`);
+  }
+}
 const NS = [4, 8, 16, 24];
 const LAMBDAS = [0.25, 0.5, 1, 2];
 mkdirSync(OUT, { recursive: true });
@@ -109,6 +136,7 @@ export function chooseK(cands: Lab[]): {
 
 it(`onestep step 2 ${MODE} ${PI} ${SET}`, () => {
   if (MODE === 'report') return report();
+  if (MODE === 'freeze') return freeze();
   const t0 = Date.now();
   const cr = candidateRecipes();
   const cands = cr.map((c) => c.lab);
@@ -528,5 +556,79 @@ function report(): void {
       null,
       1,
     ),
+  );
+}
+
+// ---- freeze: the single locked run on seed set B is fixed in advance ---------------------------------------
+
+/** Canonical JSON (sorted keys) for hashing. */
+function canonical(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(canonical).join(',')}]`;
+  if (x && typeof x === 'object')
+    return `{${Object.entries(x as Record<string, unknown>)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
+      .join(',')}}`;
+  return JSON.stringify(x);
+}
+
+function freeze(): void {
+  const dir = process.env.SIM_IN ?? OUT;
+  const sel = JSON.parse(
+    readFileSync(join(dir, 'step2-selection.json'), 'utf8'),
+  );
+  if (!sel.chosen) throw new Error('no chosen candidate (tie): not frozen');
+  const manifest = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8'));
+  const c = CANDIDATES[sel.chosen as string];
+  const body = {
+    version: 1,
+    frozenOn: 'seed set A only; seed set B has not been scored or looked at',
+    note: 'project/research/onestep/step2-seedA.md',
+    pi: {
+      name: sel.chosen,
+      space: c.space,
+      method: c.method,
+      boundary: c.kind,
+      smgbdK: sel.K,
+      boundaryPoints:
+        'effLab90 predictions of the feasible recipes of the shipped table (candidateRecipes())',
+      neutralRule:
+        'zero chroma in the space: along the lightness axis, clamped to the gamut axis interval',
+      focalPoint:
+        'SCLIP focal point and SMGBD centre: axis point at the mean lightness of the predictions',
+      selectionOrder: sel.steps,
+    },
+    solver: {
+      clients: 'unique model colours with area weights, after Π',
+      facilities:
+        'feasible recipes of the shipped table, predicted at walls (effLab90)',
+      distance: 'ΔE00(Π(t), predicted print colour)',
+      alwaysOpenFree: 'pure filaments (single-slot recipes)',
+      greedy: 'lazy greedy (Minoux)',
+      swaps: 'FasterPAM-style eager swaps from the greedy prefix of size N',
+      lambda: 0,
+      lambdaNote:
+        'the per-component cost is opt-in (slider); no pre-declared criterion chooses a value',
+      N: NS,
+      variants: [
+        'free (N counts free mixed recipes; primary)',
+        'all (N counts every palette entry)',
+      ],
+      rowTarget: 'weighted ΔE00 medoid of the original member colours',
+    },
+    metrics:
+      "area-weighted mean and P95 ΔE00 to the original t, split into mapping ΔE00(t, Π(t)) and quantisation ΔE00(Π(t), print); ΔH'00; chroma-weighted CAM16 hue error; ramp continuity; online lower-bound gap",
+    sets: {
+      A: manifest.hashes.A,
+      B: manifest.hashes.B,
+      generatorVersion: manifest.generatorVersion,
+    },
+    tableSha256: tableHash,
+    codeSha256: codeHashes(),
+    seedATablesSha256: sha(readFileSync(join(dir, 'step2-seedA-tables.md'))),
+  };
+  write(
+    'step2-frozen-config.json',
+    JSON.stringify({ ...body, configSha256: sha(canonical(body)) }, null, 1),
   );
 }
