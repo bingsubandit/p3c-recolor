@@ -354,23 +354,22 @@ describe('painted 3mf', () => {
     expect(screen.queryByText(/Max black in colours/)).toBeNull();
   });
 
-  it('merge and cap controls sit in the palette settings popover, closed until the gear is pressed', async () => {
+  it('the palette size control sits in the palette settings popover, closed until the gear is pressed', async () => {
     const { user, container } = await loadPainted();
     expect(container.querySelector('details.advanced')).toBeNull();
-    expect(
-      screen.queryByRole('spinbutton', { name: 'Max mixed filaments' }),
-    ).toBeNull();
+    expect(screen.queryByRole('slider', { name: 'Palette size' })).toBeNull();
     const gear = screen.getByRole('button', { name: 'Palette settings' });
     expect(gear).toHaveAttribute('aria-expanded', 'false');
     await user.click(gear);
     expect(gear).toHaveAttribute('aria-expanded', 'true');
     const pop = screen.getByRole('dialog', { name: 'Palette settings' });
     expect(
-      within(pop).getByRole('spinbutton', { name: 'Max mixed filaments' }),
+      within(pop).getByRole('slider', { name: 'Palette size' }),
     ).toBeInTheDocument();
-    expect(
-      within(pop).getByRole('slider', { name: 'Merge colours closer than ΔE' }),
-    ).toBeInTheDocument();
+    // the merge threshold and the cap are gone
+    expect(within(pop).queryByLabelText(/Merge colours closer/)).toBeNull();
+    expect(within(pop).queryByLabelText(/Max mixed filaments/)).toBeNull();
+    expect(within(pop).getByTestId('error-curve')).toBeInTheDocument();
     expect(screen.queryByText('Merge and limit')).toBeNull();
     // Escape closes it and returns the focus to the gear
     await user.keyboard('{Escape}');
@@ -388,23 +387,24 @@ describe('painted 3mf', () => {
     expect(container.querySelector('.layerbar')).toBeNull();
   });
 
-  it('palette settings: max mixed filaments cap and "No cap" reset', async () => {
+  it('palette settings: the palette size slider limits the mixed colours, and its top end is "no limit"', async () => {
     const { user } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
-    const cap = screen.getByRole('spinbutton', { name: 'Max mixed filaments' });
-    await user.type(cap, '0');
-    expect(cap).toHaveValue(0);
-    expect(screen.getByRole('button', { name: 'No cap' })).toBeInTheDocument();
+    const size = screen.getByRole('slider', { name: 'Palette size' });
+    expect(screen.getByText('no limit')).toBeInTheDocument();
+    fireEvent.change(size, { target: { value: '0' } });
+    expect(screen.getByText(/0 mixed colours/)).toBeInTheDocument();
     expect(screen.getByText(/0 mixed filaments/)).toBeInTheDocument();
-    // a setting in use is marked on the gear
+    // a size in use is marked on the gear
     expect(
       screen
         .getByRole('button', { name: 'Palette settings' })
         .querySelector('.popbadge'),
     ).not.toBeNull();
-    await user.click(screen.getByRole('button', { name: 'No cap' }));
-    expect(cap).toHaveValue(null);
-    expect(screen.queryByRole('button', { name: 'No cap' })).toBeNull();
+    fireEvent.change(size, {
+      target: { value: (size as HTMLInputElement).max },
+    });
+    expect(screen.getByText('no limit')).toBeInTheDocument();
   });
 
   it('the switch slider re-solves once after the drag stops; locked rows stay', async () => {
@@ -419,23 +419,23 @@ describe('painted 3mf', () => {
     const lockedBefore = rows()[0];
     solveSpy.mockClear();
     const slider = screen.getByRole('slider', {
-      name: /Fewer filament switches/,
+      name: /Simpler mixes or closer colour/,
     });
-    // a drag: several changes in quick succession
-    for (const v of ['5', '3', '1', '0']) {
+    // a drag: several changes in quick succession (the "Simpler mixes" end is 0)
+    for (const v of ['1.5', '1', '0.5', '0']) {
       fireEvent.change(slider, { target: { value: v } });
     }
     expect(solveSpy).not.toHaveBeenCalled();
     await waitFor(() => expect(solveSpy).toHaveBeenCalledTimes(1), {
       timeout: 3000,
     });
-    const [, , params, opts] = solveSpy.mock.calls[0] as unknown as [
+    const [state, , , opts] = solveSpy.mock.calls[0] as unknown as [
+      { lambda?: number },
       unknown,
       unknown,
-      { simplicityPenalty: number },
       { force: boolean },
     ];
-    expect(params.simplicityPenalty).toBe(6);
+    expect(state.lambda).toBe(2);
     expect(opts.force).toBe(true);
     expect(rows()[0]).toBe(lockedBefore);
     await new Promise((r) => setTimeout(r, 600));
@@ -699,21 +699,27 @@ describe('selection, lock and undo', () => {
 
   it('Undo and Redo also cover hiding a row and the switch slider', async () => {
     const { user, container } = await loadPainted();
-    const slider = screen.getByRole('slider', { name: /switches/i });
+    const slider = screen.getByRole('slider', { name: /closer colour/i });
     const before = (slider as HTMLInputElement).value;
     fireEvent.change(slider, { target: { value: '1' } });
     expect((slider as HTMLInputElement).value).toBe('1');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(
-      (screen.getByRole('slider', { name: /switches/i }) as HTMLInputElement)
-        .value,
+      (
+        screen.getByRole('slider', {
+          name: /closer colour/i,
+        }) as HTMLInputElement
+      ).value,
     ).toBe(before);
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(
-      (screen.getByRole('slider', { name: /switches/i }) as HTMLInputElement)
-        .value,
+      (
+        screen.getByRole('slider', {
+          name: /closer colour/i,
+        }) as HTMLInputElement
+      ).value,
     ).toBe('1');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     // hide a row, undo shows it again

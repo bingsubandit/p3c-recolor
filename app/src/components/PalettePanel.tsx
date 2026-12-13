@@ -28,6 +28,8 @@ export interface Row {
   kind?: 'part' | 'paint';
   /** see-through setting of a solid part (absent = opaque) */
   transparency?: Transparency;
+  /** ΔE00 the gamut map moved the target by (present only when the colour is outside what the set can print) */
+  mapped?: number;
   /** what the see-through setting resolves to (present whenever `transparency` is) */
   seeThrough?: SeeInfo;
 }
@@ -251,6 +253,17 @@ export function PalettePanel({
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>
                 <span className="calslot">
+                  {r.mapped !== undefined && (
+                    <span
+                      className="mapmark"
+                      role="img"
+                      data-testid="mapped-mark"
+                      aria-label={`Outside what this set can print: the closest printable colour with the same hue is matched (moved by ΔE ${r.mapped.toFixed(1)})`}
+                      data-tip={`Outside what this set can print. The target is first moved to the closest printable colour of the same hue (ΔE ${r.mapped.toFixed(1)}), then matched.`}
+                    >
+                      <Icon name="triangle-alert" size={16} />
+                    </span>
+                  )}
                   {unc.length > 0 && (
                     <span
                       className="calmark"

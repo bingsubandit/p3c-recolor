@@ -377,7 +377,7 @@ test('the switch slider re-solves by itself, without Re-optimize all', async ({ 
   const cost = page.locator('.note.cost b');
   await expect(cost).toBeVisible();
   const before = await cost.textContent();
-  await page.getByLabel(/Fewer filament switches/).fill('6');
+  await page.getByLabel(/Simpler mixes or closer colour/).fill('0');
   // never pressing "Re-optimize all": the summary follows the slider
   await expect(cost).not.toHaveText(before!, { timeout: 15_000 });
 });

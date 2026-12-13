@@ -159,10 +159,18 @@ export function cleanPalette(x: unknown): PaletteState | null {
     ...(intList(x.custom).some((e) => e in targets)
       ? { custom: intList(x.custom).filter((e) => e in targets) }
       : {}),
-    threshold: isNum(x.threshold) ? Math.max(0, x.threshold) : 0,
     links,
     separated: intList(x.separated),
-    cap: isNum(x.cap) ? Math.max(0, Math.floor(x.cap)) : null,
+    // `cap` of older sessions is the palette size; the merge threshold is gone
+    ...(isNum(x.size) || isNum(x.cap)
+      ? {
+          size: Math.max(
+            0,
+            Math.floor(isNum(x.size) ? x.size : (x.cap as number)),
+          ),
+        }
+      : {}),
+    ...(isNum(x.lambda) ? { lambda: Math.max(0, x.lambda) } : {}),
   };
 }
 

@@ -50,13 +50,13 @@ describe('custom mix state', () => {
     expect(n.locked).toContain(2);
   });
 
-  it('re-optimize, a forced solve and the switch cap keep it', () => {
+  it('re-optimize, a forced solve and the palette size keep it', () => {
     const { s, groups } = start();
     const n = setCustomMix(s, groups, 2, CUSTOM);
     expect(solve(n, areas, undefined, { force: true }).recipes[2]).toEqual(
       CUSTOM,
     );
-    const capped = solve({ ...n, cap: 1 }, areas, undefined, { force: true });
+    const capped = solve({ ...n, size: 1 }, areas, undefined, { force: true });
     expect(capped.recipes[2]).toEqual(CUSTOM);
     // it counts in the mix count and the summary
     expect(

@@ -1,9 +1,8 @@
-// Palette logic: surface-area shares, merging similar colors, capping the number of mixed filaments,
-// locks. Pure functions over a small PaletteState so the UI stays thin.
+// Palette logic: surface-area shares, manual merges, the one-step solve (closest printable recipes with at most
+// N mixed ones), locks. Pure functions over a small PaletteState so the UI stays thin.
 import { deltaE00, hexToLab, labToHex, type Lab } from './color';
 import {
   candidateRecipes,
-  optimizeColor,
   recipeKey,
   recipeLab,
   type OptimizerParams,
@@ -11,9 +10,7 @@ import {
 } from './optimizer';
 import type { Recipe } from './types';
 
-import { MAX_MIXED_SLOTS } from './printers/slots';
-
-export const MAX_CAP = MAX_MIXED_SLOTS;
+import { mappingDe, oneStepSolve, type Client } from './onestep/solve';
 
 /** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
 export function surfaceAreas(
@@ -73,14 +70,14 @@ export interface PaletteState {
    * replaces its recipe; "Reset to optimiser" (resetCustomMix) removes both.
    */
   custom?: number[];
-  /** Merge colors whose targets are within this ΔE00 (0 = off). */
-  threshold: number;
   /** Manual merges. */
   links: [number, number][];
-  /** Extruders excluded from merging (after an explicit unmerge). */
+  /** Extruders marked as unmerged (kept for saved sessions). */
   separated: number[];
-  /** Max number of distinct multi-slot recipes; null = no cap. */
-  cap: number | null;
+  /** Palette size: most distinct mixed recipes the solve may open (locked and hand-set ones are free); absent or null = no limit. */
+  size?: number | null;
+  /** Per-component cost of a mixed recipe, 0 (closest colour) to LAMBDA_MAX (simplest mixes); absent = 0. */
+  lambda?: number;
   /** Transparency per extruder (members of a group share it); only for 'part' groups; absent = opaque. */
   transparency?: Record<number, Transparency>;
 }
@@ -107,10 +104,8 @@ export function emptyState(
     targets: t,
     recipes: {},
     locked: [],
-    threshold: 0,
     links: [],
     separated: [],
-    cap: null,
   };
 }
 
@@ -155,18 +150,6 @@ export function buildGroups(
       rb = find(b);
     if (ra !== rb) parent.set(Math.max(ra, rb), Math.min(ra, rb));
   };
-  const sep = new Set(state.separated);
-  if (state.threshold > 0) {
-    const labs = new Map(exts.map((e) => [e, hexToLab(state.targets[e])]));
-    for (let i = 0; i < exts.length; i++) {
-      if (sep.has(exts[i])) continue;
-      for (let j = i + 1; j < exts.length; j++) {
-        if (sep.has(exts[j])) continue;
-        if (deltaE00(labs.get(exts[i])!, labs.get(exts[j])!) <= state.threshold)
-          union(exts[i], exts[j]);
-      }
-    }
-  }
   for (const [a, b] of state.links)
     if (parent.has(a) && parent.has(b)) union(a, b);
   const by = new Map<number, number[]>();
@@ -296,10 +279,11 @@ export function groupSeeThroughSlot(
 }
 
 /**
- * Choose recipes for all groups. Locked groups keep their recipe. Unlocked groups with a consistent
- * recipe keep it unless `force` (or a cap is set). Without a cap each free group takes its best
- * single-color optimizer result; with a cap, a joint set of at most `cap` multi-slot recipes
- * (counting those of locked groups) is chosen to minimize total area-weighted ΔE00.
+ * Choose recipes for all groups. Locked groups keep their recipe. Unlocked groups with a consistent recipe keep
+ * it unless `force`, a palette size or a per-component cost is set. The free groups are clients of the one-step
+ * solve (lib/onestep/solve.ts): their targets go through the gamut map, then at most `size` mixed recipes are
+ * opened to minimise the area-weighted ΔE00; the recipes of locked, hand-set and kept groups are open for
+ * free.
  */
 export function solve(
   state: PaletteState,
@@ -309,11 +293,12 @@ export function solve(
 ): Solution {
   const p = { ...DEFAULT_PARAMS, ...params };
   const groups = buildGroups(state, areas);
-  const cap =
-    state.cap === null
+  const size =
+    state.size === null || state.size === undefined
       ? null
-      : Math.max(0, Math.min(MAX_CAP, Math.floor(state.cap)));
-  const force = !!opts.force || cap !== null;
+      : Math.max(0, Math.floor(state.size));
+  const lambda = state.lambda ?? 0;
+  const force = !!opts.force || size !== null || lambda > 0;
   const chosen = new Map<number, Recipe>(); // group id -> recipe
   const free: Group[] = [];
   for (const g of groups) {
@@ -333,29 +318,17 @@ export function solve(
     else if (!force && consistent && have[0]) chosen.set(g.id, have[0]);
     else free.push(g);
   }
-
-  if (cap === null) {
-    for (const g of free)
-      chosen.set(g.id, optimizeColor(g.target, p).best.recipe);
-  } else {
-    const fixedMixed = distinctMixed(chosen.values());
-    // Uncapped (normal optimizer) answer; use it directly if it already fits the cap.
-    const normal = new Map(
-      free.map((g) => [g.id, optimizeColor(g.target, p).best.recipe]),
-    );
-    const total = distinctMixed([...chosen.values(), ...normal.values()])
-      .length;
-    if (total <= cap) normal.forEach((r, id) => chosen.set(id, r));
-    else
-      selectCapped(
-        free,
-        state,
-        areas,
-        p,
-        Math.max(0, cap - fixedMixed.length),
-        [...chosen.values()],
-        chosen,
-      );
+  if (free.length) {
+    const clients: Client[] = free.map((g) => ({
+      lab: hexToLab(g.target),
+      w: g.area || 1e-9,
+    }));
+    const r = oneStepSolve(clients, {
+      N: size,
+      lambda,
+      pinned: [...chosen.values()],
+    });
+    free.forEach((g, i) => chosen.set(g.id, r.recipes[i]));
   }
 
   const recipes: Record<number, Recipe> = {};
@@ -365,6 +338,35 @@ export function solve(
     recipes,
     ...summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot),
   };
+}
+
+/**
+ * Mean ΔE00(Π(t), print) against the number of free mixed recipes opened (greedy, nested): entry k is the
+ * error with k recipes, k = 0..number of free groups. Locked, hand-set and see-through groups are not clients.
+ */
+export function errorCurve(
+  state: PaletteState,
+  areas: Record<number, number>,
+  seeThroughSlot?: SeeThroughSlotFn,
+): number[] {
+  const groups = buildGroups(state, areas);
+  const pinned: Recipe[] = [];
+  const clients: Client[] = [];
+  for (const g of groups) {
+    if (groupSeeThroughSlot(state, g, seeThroughSlot) !== undefined) continue;
+    if (g.locked && state.recipes[g.members[0]])
+      pinned.push(state.recipes[g.members[0]]);
+    else clients.push({ lab: hexToLab(g.target), w: g.area || 1e-9 });
+  }
+  if (!clients.length) return [0];
+  return oneStepSolve(clients, { N: 0, lambda: 0, pinned }).curve;
+}
+
+/** ΔE00 from each group's target to the colour the gamut map moves it to (0 when it is printable). */
+export function mappedGroups(groups: readonly Group[]): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const g of groups) out[g.id] = mappingDe(g.target);
+  return out;
 }
 
 /** Cost / mix-count summary of the current recipes (used by the UI and by solve). */
@@ -386,99 +388,6 @@ export function summarize(
     uncappedCost,
     mixedCount: distinctMixed(Object.values(state.recipes)).length,
   };
-}
-
-const SLOT_TIEBREAK = 0.02; // tiny preference for fewer filaments among near-equal recipes
-
-/** Joint selection of <= `budget` new multi-slot recipes (plus any pure / already-fixed ones) for the free groups. */
-function selectCapped(
-  free: Group[],
-  state: PaletteState,
-  areas: Record<number, number>,
-  params: OptimizerParams,
-  budget: number,
-  fixed: Recipe[],
-  out: Map<number, Recipe>,
-): void {
-  if (!free.length) return;
-  const cands = candidateRecipes(params);
-  const fixedKeys = new Set(fixed.map(recipeKey));
-  // always-available recipes: pure filaments and recipes of locked/fixed groups
-  const always: number[] = [];
-  const optional: number[] = [];
-  cands.forEach((c, i) =>
-    (c.recipe.slots.length === 1 || fixedKeys.has(recipeKey(c.recipe))
-      ? always
-      : optional
-    ).push(i),
-  );
-  const w = free.map((g) => g.area || 1e-9);
-  // D[g][c]: weighted cost of group g using candidate c
-  const D = free.map((g, gi) =>
-    cands.map(
-      (c) =>
-        w[gi] *
-        (memberDe(g, state, areas, c.lab) +
-          SLOT_TIEBREAK * (c.recipe.slots.length - 1)),
-    ),
-  );
-  const cur = free.map((_, gi) => Math.min(...always.map((c) => D[gi][c])));
-  const total = (sel: number[]) =>
-    free.reduce(
-      (s, _, gi) => s + Math.min(cur[gi], ...sel.map((c) => D[gi][c])),
-      0,
-    );
-
-  let sel: number[] = [];
-  for (let k = 0; k < budget; k++) {
-    let bestC = -1,
-      bestGain = 1e-9;
-    const base = total(sel);
-    for (const c of optional) {
-      if (sel.includes(c)) continue;
-      let t = 0;
-      for (let gi = 0; gi < free.length; gi++) {
-        let m = Math.min(cur[gi], D[gi][c]);
-        for (const s of sel) m = Math.min(m, D[gi][s]);
-        t += m;
-      }
-      if (base - t > bestGain) {
-        bestGain = base - t;
-        bestC = c;
-      }
-    }
-    if (bestC < 0) break;
-    sel.push(bestC);
-  }
-  // swap refinement (k-medoids style)
-  let improved = true,
-    guard = 0;
-  while (improved && guard++ < 20) {
-    improved = false;
-    for (let i = 0; i < sel.length; i++) {
-      const rest = sel.filter((_, j) => j !== i);
-      let bestC = sel[i],
-        bestT = total(sel);
-      for (const c of optional) {
-        if (sel.includes(c)) continue;
-        const t = total([...rest, c]);
-        if (t < bestT - 1e-9) {
-          bestT = t;
-          bestC = c;
-        }
-      }
-      if (bestC !== sel[i]) {
-        sel = [...rest.slice(0, i), bestC, ...rest.slice(i)];
-        improved = true;
-      }
-    }
-  }
-  const allowed = [...always, ...sel];
-  free.forEach((g, gi) => {
-    let bi = allowed[0];
-    for (const c of allowed) if (D[gi][c] < D[gi][bi]) bi = c;
-    out.set(g.id, cands[bi].recipe);
-  });
 }
 
 // ---- state transitions used by the UI -------------------------------------------------------------
@@ -591,8 +500,7 @@ export function setTarget(
 /**
  * The user sets a row's colour (also called on every `input` of an open picker). Rule: an edited row is
  * pinned. Its members all take the picked colour, stay one row through manual links (so the row id never
- * changes) and are excluded from the merge-by-distance threshold, so the row neither absorbs another row nor
- * is absorbed by one while it is dragged, and no other row's own target is touched. The pin is lifted by Unmerge
+ * changes), and no other row's own target is touched. The pin is lifted by Unmerge
  * (which separates) or by merging the row by hand. The recipes of the members are cleared for a re-solve.
  */
 export function editTarget(

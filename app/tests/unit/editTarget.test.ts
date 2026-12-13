@@ -3,19 +3,22 @@ import {
   buildGroups,
   editTarget,
   emptyState,
+  mergeManual,
   type PaletteState,
 } from '../../src/lib/palette';
 
 const areas = { 1: 1, 2: 1, 3: 1, 4: 1 };
-const start = (): PaletteState => ({
-  ...emptyState([1, 2, 3, 4], {
-    1: '#ff0000',
-    2: '#00ff00',
-    3: '#0000ff',
-    4: '#f01010',
-  }),
-  threshold: 8,
-});
+const start = (): PaletteState =>
+  mergeManual(
+    emptyState([1, 2, 3, 4], {
+      1: '#ff0000',
+      2: '#00ff00',
+      3: '#0000ff',
+      4: '#f01010',
+    }),
+    1,
+    4,
+  );
 const rows = (s: PaletteState) =>
   buildGroups(s, areas).map((g) => [g.id, g.members, g.target]);
 const edit = (s: PaletteState, ext: number, hex: string) => {
@@ -23,7 +26,7 @@ const edit = (s: PaletteState, ext: number, hex: string) => {
   return editTarget(s, g.members, hex);
 };
 
-describe('editTarget with a merge threshold (colour picker drag)', () => {
+describe('editTarget with a merged row (colour picker drag)', () => {
   it('dragging a row next to another colour neither absorbs it nor touches its target', () => {
     let s = start();
     for (const h of ['#00ee10', '#0010f0', '#0000ee', '#802080', '#33608c'])
@@ -35,7 +38,7 @@ describe('editTarget with a merge threshold (colour picker drag)', () => {
     ]);
   });
 
-  it('the row keeps its id and shows the picked colour, also for a row merged by the threshold', () => {
+  it('the row keeps its id and shows the picked colour, also for a row merged by hand', () => {
     let s = start();
     const ids = () => buildGroups(s, areas).map((g) => g.id);
     const before = ids();

@@ -40,10 +40,10 @@ const project = () => ({
       2: { slots: [2, 3], ratios: [0.5, 0.5] },
     },
     locked: [2],
-    threshold: 3,
     links: [[1, 2]] as [number, number][],
     separated: [],
-    cap: 4,
+    size: 4,
+    lambda: 0.5,
   },
   params: { simplicityPenalty: 2 },
   tex: { sizeMm: 80, paletteSize: 6 },
@@ -54,6 +54,23 @@ const full = (): SessionState => ({
   v: SESSION_VERSION,
   prefs: { panelWidth: 500, mode: 'painted', transparency: false },
   project: project(),
+});
+
+describe('older palette fields', () => {
+  it('a stored cap becomes the palette size; the merge threshold is dropped', () => {
+    const p = JSON.parse(JSON.stringify(full()));
+    delete p.project.palette.size;
+    delete p.project.palette.lambda;
+    p.project.palette.cap = 3;
+    p.project.palette.threshold = 5;
+    const got = parseSession(p).project!.palette as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(got.size).toBe(3);
+    expect(got.threshold).toBeUndefined();
+    expect(got.cap).toBeUndefined();
+  });
 });
 
 describe('session v2 -> v3 (filament material)', () => {

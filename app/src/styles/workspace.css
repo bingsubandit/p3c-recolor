@@ -263,7 +263,8 @@ aside.right {
   align-items: center;
   justify-content: center;
 }
-.calmark {
+.calmark,
+.mapmark {
   display: inline-flex;
   color: var(--warn);
   cursor: help;
@@ -1493,4 +1494,12 @@ button.sheethandle:not(.ui-btn) {
   width: max-content;
   max-width: 220px;
   white-space: normal;
+}
+
+.errcurve {
+  margin: 0;
+  color: var(--text-3);
+}
+.errcurve figcaption {
+  font-size: var(--fs-xs);
 }
