@@ -5,7 +5,7 @@
 // each cell its own part. Fitted by the frozen v1 fit (fit.ts), which receives the same observations as for
 // the nub plate: the 90 degree wall colour per recipe, K and W from their strips.
 //
-// Geometry (mm): cell face 10 x 10, depth 10; black strips 3 wide, white strips 6 wide; the wall stands on a
+// Geometry (mm): cell face 10 x 10, depth 6; black strips 3 wide, white strips 6 wide; the wall stands on a
 // plain black foot (slim card, Dec 13: 16 cells in 2 rows of 8, 119 x 20 mm). Coordinates of the card face: u to
 // the right from the left edge, v DOWN from the top.
 import { linToHex, linToLab } from '../color';
@@ -47,7 +47,7 @@ export const CARD = {
   cellW: 10,
   cellH: 10,
   /** depth of the wall behind the face (cells and strips), mm */
-  depth: 10,
+  depth: 6,
   /** reference strips (full height of the card) */
   kStripW: 3,
   wStripW: 6,
@@ -56,9 +56,9 @@ export const CARD = {
   rows: 2,
   /** black foot: thickness, how far it sticks out in front of the face and behind the wall, extra width per side */
   footThickness: 1.5,
-  footFront: 10,
-  footBack: 10,
-  footSide: 4,
+  footFront: 4,
+  footBack: 4,
+  footSide: 2,
   /** measured patch (square, centred in the cell), mm: 3.5 mm from the cell edge and so from any other colour */
   patch: 3,
   /** width of the sample window in a strip: the black one stays 0.9 mm off its edges, the white one 2 mm */
