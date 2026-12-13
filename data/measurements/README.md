@@ -1175,3 +1175,44 @@ The P3-corrected values of the JPEG sets (IMG_2751 stored medians, wedge photos 
 | tile Y30W70 K     | 0.2793 0.2667 0.1086 | 0.5391 0.5783 0.2760 |               |       |
 | tile Y30W70 W     | 0.4145 0.3484 0.1024 | 0.8149 0.7660 0.2573 |               |       |
 | W pad row 2       | 0.4317 0.3849 0.2966 | 0.8500 0.8500 0.8500 |               |       |
+
+<!-- DEPTH_LADDER -->
+
+## P3C depth ladder (v2, K separators). Date: 2026-12-13
+
+- Files: `project/test-prints/depth-ladder/` (3MF, layout.json, legend.md, predictions.json); results `project/test-prints/depth-ladder/results/` (per-photo JSON with every window, `report.txt`, `RESULTS.md`); overlays `project/measurements/overlays/depth_ladder_APC_005{3,4,5}.png`.
+- Photos: `data/photos/APC_0053.dng`, `APC_0054.dng`, `APC_0055.dng` (Maia, iPhone 16 ProRAW, hand-held, oblique, not frontal; GPS, ImageUniqueID and Photo Identifier stripped). Original sha256: 2c13e45f6b60dd5af39c31da3003eb9e05e4ef9ba3ecfcf19350a17c66c6f02d, 691710782cb0e989184c6e9cc555df20e3cfa651992e0205969cf4070fee1c38, 4e4c5dbea410456d8e34cfe4e33f49c53cde83ed2bbd57b63f4f401fe67420e7. Stripped sha256: 2b0a0fe8ba36ed89d31d523ceeb770254755042814815fdce7ace5346bf2ee7f, 2d60d2567b11cc5c17440327792169dc08d8b2f63d3b7e2198059981f2efc68c, 3b9e09738a387bcc2ef6d7be2b8f4f8dc9ddedfa44a3dbec2fea2e398280471c.
+- Slot 4 black: not stated (presumed Overture opaque, the default).
+- Decode: `data/measurements/scripts/bleed_decode.ts` (readDngFile, linear sRGB, as-shot white balance). Measure: `app/sims/depth_ladder_measure.sim.ts`. Report: `data/measurements/scripts/depth_ladder_report.py`. Ledger: `data/measurements/scripts/depth_ladder_ledger.py` (63 records in `measurements.json`: 24 cells and 39 strips, with the 33 edge-bleed windows per cell).
+- Normalization ("lab" below = the registered one): cardMeasure.ts two-point 'kw' per cell: raw = median linear sRGB of the 3 x 3 mm patch at the cell centre (rows 3.5 to 6.5 of the 10 mm face), K = K strip(s) beside the cell (1.2 mm window; mean of the two for a W cell), W = straight-line fit (lineAt) through the unclipped 2 mm windows of the four W strips at the cell centre, x W_BLEED 1.01; v = q (0.85 - Kbase) + Kbase. A cell whose own strips are flawed (diagnoseBands) falls back to the card-wide medians of the full-height strips (fb). Per-swatch values: Lab (registered), Lab own strips only (no fallback), raw and normalised linear RGB are in `measurements.json`.
+
+| Photo    | Cell | fb  | raw lin RGB          | normalised lin RGB   | Lab (registered)   | Lab own strips     |
+| -------- | ---- | --- | -------------------- | -------------------- | ------------------ | ------------------ |
+| APC_0053 | Y3   | yes | 0.7612 0.7214 0.0450 | 0.7943 0.6679 0.0449 | 84.48 -10.32 72.86 | 79.68 -9.20 80.49  |
+| APC_0053 | W3   | yes | 0.9747 1.0801 0.9984 | 1.0179 1.0004 0.9887 | 100.13 0.41 0.86   | 96.88 3.41 -4.29   |
+| APC_0053 | W6   | yes | 0.8789 1.0064 0.9545 | 0.9176 0.9322 0.9451 | 97.23 -0.30 -0.92  | 94.43 2.02 -5.07   |
+| APC_0053 | Y6   | yes | 0.6004 0.5942 0.0000 | 0.6259 0.5500 0.0004 | 77.67 -12.63 78.43 | 75.79 -11.90 77.01 |
+| APC_0053 | Y10  |     | 0.5904 0.5751 0.0000 | 0.5922 0.5085 0.0000 | 75.43 -11.41 76.73 | 75.43 -11.41 76.73 |
+| APC_0053 | W10  |     | 0.8125 0.9230 0.8909 | 0.8320 0.8388 0.8832 | 93.48 0.69 -2.72   | 93.48 0.69 -2.72   |
+| APC_0053 | W20  |     | 0.8110 0.9116 0.8849 | 0.8419 0.8445 0.8788 | 93.73 0.65 -2.06   | 93.73 0.65 -2.06   |
+| APC_0053 | Y20  |     | 0.5877 0.5445 0.0000 | 0.6227 0.5208 0.0144 | 76.43 -9.97 72.96  | 76.43 -9.97 72.96  |
+| APC_0054 | Y3   | yes | 0.7098 0.6819 0.0247 | 0.7608 0.6523 0.0193 | 83.43 -11.78 78.06 | 76.86 -8.82 78.12  |
+| APC_0054 | W3   | yes | 0.9554 1.0471 0.9567 | 1.0265 1.0044 1.0003 | 100.34 0.73 0.51   | 95.01 4.10 -2.91   |
+| APC_0054 | W6   | yes | 0.8794 0.9805 0.9191 | 0.9443 0.9402 0.9607 | 97.73 0.57 -1.08   | 93.23 3.21 -3.97   |
+| APC_0054 | Y6   | yes | 0.5986 0.5893 0.0000 | 0.6404 0.5630 0.0000 | 78.40 -12.76 79.16 | 75.21 -11.18 76.56 |
+| APC_0054 | Y10  |     | 0.5585 0.5540 0.0000 | 0.5592 0.4863 0.0000 | 73.98 -11.73 75.48 | 73.98 -11.73 75.48 |
+| APC_0054 | W10  |     | 0.7879 0.8896 0.8584 | 0.8210 0.8287 0.8835 | 93.06 0.89 -3.36   | 93.06 0.89 -3.36   |
+| APC_0054 | W20  |     | 0.7818 0.8728 0.8232 | 0.8305 0.8384 0.8612 | 93.38 0.17 -1.47   | 93.38 0.17 -1.47   |
+| APC_0054 | Y20  |     | 0.5394 0.5108 0.0000 | 0.5896 0.5146 0.0118 | 75.72 -11.69 73.00 | 75.72 -11.69 73.00 |
+| APC_0055 | Y3   | yes | 0.1626 0.1281 0.0000 | 0.7552 0.5857 0.0000 | 80.71 -7.67 81.46  | 80.20 -8.44 80.97  |
+| APC_0055 | W3   | yes | 0.2075 0.2021 0.1770 | 0.9729 0.9424 0.9130 | 97.90 0.57 2.06    | 97.22 0.03 2.39    |
+| APC_0055 | W6   |     | 0.1886 0.1880 0.1751 | 0.8644 0.8632 0.8842 | 94.53 0.50 -1.21   | 94.53 0.50 -1.21   |
+| APC_0055 | Y6   |     | 0.1579 0.1302 0.0030 | 0.7142 0.5707 0.0000 | 79.62 -8.87 80.45  | 79.62 -8.87 80.45  |
+| APC_0055 | Y10  |     | 0.1639 0.1359 0.0136 | 0.7490 0.6009 0.0000 | 81.24 -9.20 81.80  | 81.24 -9.20 81.80  |
+| APC_0055 | W10  |     | 0.1878 0.1889 0.1717 | 0.8779 0.8741 0.8783 | 94.96 0.24 -0.19   | 94.96 0.24 -0.19   |
+| APC_0055 | W20  |     | 0.1852 0.1835 0.1694 | 0.8686 0.8488 0.8675 | 94.07 1.22 -0.82   | 94.07 1.22 -0.82   |
+| APC_0055 | Y20  |     | 0.1369 0.1127 0.0000 | 0.6431 0.5180 0.0000 | 76.51 -8.92 77.82  | 76.51 -8.92 77.82  |
+
+Correction (Dec 13): the shallow-cell brightening in the table above is not reliable. In APC_0053 and APC_0054 the depth-3 and depth-6 cells (Y3, W3, W6, Y6, the `fb` rows) sat in a specular hot spot, 2 of the 4 W strips clipped, and those cells were normalised with the card-wide fallback reference (a systematic error). In APC_0055 (no clipping) Y is 80.7 / 79.6 / 81.2 / 76.5 L* for depth 3 / 6 / 10 / 20. Cross-check (not stored, owner's phone JPEG, hand-held; linear sRGB, per-channel linear fit across the four W strips x 0.9, central 60% of each cell), L*/a*/b*: Y3 87.4/-12.4/85.1, Y6 88.1/-15.1/80.8, Y10 87.9/-14.6/75.8, Y20 86.1/-12.5/85.2; W L* 96.9 / 96.0 / 96.1 / 95.9. Whites within 1 L*, no monotonic yellow order; highlight compression by the phone means this cannot exclude small differences. Conclusion: no detectable depth effect, inconclusive between 6 and 10 mm; needs a frontal, evenly lit, upright RAW reshoot. See `project/test-prints/depth-ladder/RESULTS.md`.
+
+Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measurements.json` (print "P3C depth ladder (v2, K separators)", swatch "K strip N" / "W strip N").

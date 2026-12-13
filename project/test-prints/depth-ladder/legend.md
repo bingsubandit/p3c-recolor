@@ -45,3 +45,7 @@ For every cell read the window at several insets from the cell edge (square patc
 ## Photo protocol
 
 3 photos straight on, frontal (camera axis normal to the face, card filling the frame), diffuse light with no lamp at the mirror angle, white paper in frame, RAW/ProRAW if possible, Live Photo and filters off. Take each photo afresh (re-aim between them) so the mean of 3 averages the camera pose and exposure. Say which black is in slot 4.
+
+## Result (Dec 13)
+
+Depth 6 rejected: c(6) - c(20) is 2.0 (Y) and 1.8 (W) dE00, rule threshold 0.75; the card keeps depth 10. Photos hand-held and oblique with clipped and glared references, noise about 1 dE00. See `RESULTS.md`.

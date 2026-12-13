@@ -119,6 +119,7 @@ Source of truth: Maia's sliced `.gcode.3mf` (Bambu Studio 02.09.02.62, self-made
 ## Our own mistakes worth remembering
 
 - **Test prints too big.** The first sub-layer test was 41 g of solid columns. Keep tests minimal: only what the measurement needs, normal infill unless the optics need solid, and no redundant references.
+- **Calibration strips photographed oblique and unevenly lit (depth ladder, Dec 13).** Photograph calibration strips frontal and evenly lit: a hot spot that clips the W references forces a fallback normalisation and fakes a depth trend.
 - **Layer height alone doesn't change a flush wall's color.** Don't add "layer height only" control columns.
 - **Every test needs a way to tell bands apart** in the photo, such as divider stripes. Insets or size steps confuse more than they help.
 - **Hand-merged 3mf files broke (Dec 3).** Splicing the TK wedge into the app's nub plate reused object ids 1 and 2. Never merge 3mf files without running `tools/check_3mf.py` on the result.
