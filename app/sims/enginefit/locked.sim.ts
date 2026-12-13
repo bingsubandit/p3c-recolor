@@ -32,7 +32,10 @@ const OUT =
   process.env.SIM_OUT ?? '/tmp/claude-0/s/258095967343/scratchpad/ef_out';
 mkdirSync(OUT, { recursive: true });
 const data = JSON.parse(
-  readFileSync(process.env.LOCKED ?? `${OUT}/locked.json`, 'utf8'),
+  readFileSync(
+    process.env.LOCKED ?? new URL('./locked.json', import.meta.url).pathname,
+    'utf8',
+  ),
 );
 const arm = process.env.ARM ?? 'new';
 const set = process.env.SET ?? 'ledger';
@@ -43,8 +46,17 @@ const APP_V1 = {
   invertIters: 14,
   finalPhotons: 6000,
 };
+// SEARCH (coord | lm | multistart | cmaes, with LMROUNDS/LMITERS for lm) picks the fit search of the new arm; the
+// fit-search step compares ARM=new SEARCH=coord (the old search) with the chosen one on the engine fit and engine prediction
+const searchOpts = {
+  ...(process.env.SEARCH ? { search: process.env.SEARCH } : {}),
+  ...(process.env.LMROUNDS ? { lmRounds: Number(process.env.LMROUNDS) } : {}),
+  ...(process.env.LMITERS ? { lmIters: Number(process.env.LMITERS) } : {}),
+};
 const fit = (m: Model, obs: Observation[]) =>
-  arm === 'new' ? fitAll(m, obs, { rounds: 2 }) : fitAllV1(m, obs, APP_V1);
+  arm === 'new'
+    ? fitAll(m, obs, { rounds: 2, ...(searchOpts as object) })
+    : fitAllV1(m, obs, APP_V1);
 const pred = (m: Model, slots: number[], ratios: number[]): RGB => {
   if (arm === 'old') return predict(m, slots, ratios, 90, PH, 7) as RGB;
   const em = engineModel(m);
@@ -134,7 +146,7 @@ it('locked', () => {
     res.fold = { k, n: des.length, des, ids: [...test] };
   }
   writeFileSync(
-    `${OUT}/locked_${arm}_${set}_${process.env.FOLD ?? 'x'}.json`,
+    `${OUT}/locked_${arm}_${process.env.SEARCH ?? 'coord'}${process.env.LMROUNDS ?? ''}_${set}_${process.env.FOLD ?? 'x'}.json`,
     JSON.stringify(res),
   );
   console.log(JSON.stringify(res).slice(0, 600));

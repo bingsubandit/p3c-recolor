@@ -47,11 +47,11 @@ export interface FitOptions {
   free?: number[];
   /**
    * Search method (leastSquares.ts; selection rule in project/research/fit-search-selection-2026-12.md).
-   * `coord`: per-coordinate multiplicative steps. `lm`: Levenberg-Marquardt in log mu_t with sample size growth.
+   * Default `lm`. `coord`: per-coordinate multiplicative steps (the former default). `lm`: Levenberg-Marquardt in log mu_t with sample size growth.
    * `multistart`: `coord` from three starts, confirmed at 4x photons. `cmaes`: CMA-ES on log mu_t.
    */
   search?: FitSearch;
-  /** LM rounds (sample size growth: the photon target halves each round) and iterations per round */
+  /** LM rounds (sample size growth: the photon target halves each round, default 2) and iterations per round (default 4) */
   lmRounds?: number;
   lmIters?: number;
   /** keep albedo fixed instead of re-inverting from the pure observation */
@@ -73,6 +73,13 @@ export interface FitResult {
   mcTarget?: number;
 }
 
+/**
+ * Default search: Levenberg-Marquardt with 2 rounds of at most 4 iterations (`lmfast` of the selection in
+ * project/research/fit-search-selection-2026-12.md: lowest Q4 fit-to-truth median within the 90 s limit).
+ */
+const DEFAULT_SEARCH: FitSearch = 'lm';
+const LM_ROUNDS = 2;
+const LM_ITERS = 4;
 /** box of the bounded searches: mu_t0 x [1/B, B] (five octaves around the prior; TD-based estimates are within about 10x) */
 const MU_BOX = 32;
 /** forward-difference step of the LM Jacobian in log mu_t (reflectance is smooth in log mu_t over about this scale) */
@@ -294,11 +301,12 @@ function fitCore(
     .sort((a, b) => a - b);
   const mcTarget =
     opts.mcTarget ?? fitTarget(perFilament[perFilament.length >> 1] ?? 1);
-  const search = opts.search ?? 'coord';
+  const search = opts.search ?? DEFAULT_SEARCH;
   const stepSets = opts.stepSets ?? DEFAULT_STEPS.slice(0, opts.rounds ?? 3);
   // progressive precision: round r aims at mcTarget x 2^(rounds - 1 - r) (coarse steps change the objective far more
   // than the noise); the last round is at the target
-  const nRounds = search === 'lm' ? (opts.lmRounds ?? 3) : stepSets.length;
+  const nRounds =
+    search === 'lm' ? (opts.lmRounds ?? LM_ROUNDS) : stepSets.length;
   const tauOf = (r: number) => mcTarget * 2 ** (nRounds - 1 - r);
   evalAll();
   replan(tauOf(0));
@@ -389,7 +397,7 @@ function fitCore(
   const hi = x0.map((v) => v + Math.log(MU_BOX));
 
   if (search === 'lm') {
-    const iters = opts.lmIters ?? 6;
+    const iters = opts.lmIters ?? LM_ITERS;
     const total = nRounds * iters;
     let done = 0;
     for (let r = 0; r < nRounds; r++) {
