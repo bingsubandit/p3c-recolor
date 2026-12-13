@@ -1149,7 +1149,7 @@ export default function App() {
         { kind: 'sep', id: 'e1' },
         {
           id: 'reopt',
-          label: 'Re-optimize all colours',
+          label: 'Re-optimise all colours',
           icon: 'rotate-ccw',
           disabled: !model,
           onSelect: () => applyEdit(pal, undefined, true),
@@ -1398,6 +1398,7 @@ export default function App() {
                         />
                       </label>
                       <ErrorCurve
+                        now={summary?.cost}
                         curve={curve}
                         size={pal.size ?? null}
                         max={sizeMax}
@@ -1423,7 +1424,7 @@ export default function App() {
                         onClick={reoptimizeAll}
                       >
                         <Icon name="rotate-ccw" />
-                        Re-optimize all
+                        Re-optimise all
                       </button>
                     </div>
                   </Popover>
@@ -1467,7 +1468,7 @@ export default function App() {
                   <label className="sliderrow">
                     <span className="two">
                       <span>
-                        Palette colors: <b>{tex.paletteSize}</b>
+                        Palette colours: <b>{tex.paletteSize}</b>
                       </span>
                     </span>
                     <input

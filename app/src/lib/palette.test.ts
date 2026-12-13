@@ -136,6 +136,11 @@ describe('palette size (at most N mixed recipes)', () => {
     for (let i = 1; i < c.length; i++)
       expect(c[i]).toBeLessThanOrEqual(c[i - 1] + 1e-9);
     expect(c.length).toBeGreaterThan(3);
+    // it is the error against the original colours: the value at the solved size is the shown total
+    const full = solve(st(), areas(), {}, { force: true });
+    expect(c[c.length - 1]).toBeCloseTo(full.cost, 6);
+    const two = solve({ ...st(), size: 2 }, areas());
+    expect(c[2]).toBeCloseTo(two.cost, 6);
   });
   it('locked recipes are open for free and kept', () => {
     let s: PaletteState = { ...st(), size: 2 };

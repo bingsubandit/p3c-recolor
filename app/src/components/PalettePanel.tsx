@@ -261,7 +261,7 @@ export function PalettePanel({
                       aria-label={`Outside what this set can print: the closest printable colour with the same hue is matched (moved by ΔE ${r.mapped.toFixed(1)})`}
                       data-tip={`Outside what this set can print. The target is first moved to the closest printable colour of the same hue (ΔE ${r.mapped.toFixed(1)}), then matched.`}
                     >
-                      <Icon name="triangle-alert" size={16} />
+                      <Icon name="circle-dashed" size={16} />
                     </span>
                   )}
                   {unc.length > 0 && (

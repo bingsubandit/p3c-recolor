@@ -10,7 +10,13 @@ import {
 } from './optimizer';
 import type { Recipe } from './types';
 
-import { mappingDe, oneStepSolve, type Client } from './onestep/solve';
+import {
+  buildProblem,
+  mappingDe,
+  oneStepSolve,
+  solveSize,
+  type Client,
+} from './onestep/solve';
 
 /** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
 export function surfaceAreas(
@@ -341,8 +347,10 @@ export function solve(
 }
 
 /**
- * Mean ΔE00(Π(t), print) against the number of free mixed recipes opened (greedy, nested): entry k is the
- * error with k recipes, k = 0..number of free groups. Locked, hand-set and see-through groups are not clients.
+ * Area-weighted ΔE00 to the ORIGINAL target colours, the same number as `summarize(...).cost` (the total shown
+ * in the settings), against the number of free mixed recipes opened: entry k is the error when the solve may
+ * open k recipes (greedy and swaps), k = 0..number of free groups. Locked and hand-set groups keep their
+ * recipe and add their fixed share; see-through groups are left out, as in `summarize`.
  */
 export function errorCurve(
   state: PaletteState,
@@ -351,15 +359,32 @@ export function errorCurve(
 ): number[] {
   const groups = buildGroups(state, areas);
   const pinned: Recipe[] = [];
-  const clients: Client[] = [];
+  const free: Group[] = [];
+  let fixed = 0;
   for (const g of groups) {
     if (groupSeeThroughSlot(state, g, seeThroughSlot) !== undefined) continue;
-    if (g.locked && state.recipes[g.members[0]])
-      pinned.push(state.recipes[g.members[0]]);
-    else clients.push({ lab: hexToLab(g.target), w: g.area || 1e-9 });
+    const r = state.recipes[g.members[0]];
+    if (g.locked && r) {
+      pinned.push(r);
+      fixed += g.area * groupDe(g, state, areas, r);
+    } else free.push(g);
   }
-  if (!clients.length) return [0];
-  return oneStepSolve(clients, { N: 0, lambda: 0, pinned }).curve;
+  if (!free.length) return [fixed];
+  const clients: Client[] = free.map((g) => ({
+    lab: hexToLab(g.target),
+    w: g.area || 1e-9,
+  }));
+  const pr = buildProblem(clients, { N: 0, lambda: 0, pinned });
+  const out: number[] = [];
+  for (let k = 0; k <= free.length; k++) {
+    const a = solveSize(pr, k).assign;
+    let c = fixed;
+    free.forEach((g, i) => {
+      c += g.area * groupDe(g, state, areas, pr.facilities[a[i]].recipe);
+    });
+    out.push(c);
+  }
+  return out;
 }
 
 /** ΔE00 from each group's target to the colour the gamut map moves it to (0 when it is printable). */

@@ -107,10 +107,19 @@ export interface OneStepResult {
 }
 
 /** Solve for the closest printable recipes of weighted target colours. */
-export function oneStepSolve(
+export interface Problem {
+  inp: PMedianInput;
+  facilities: { recipe: Recipe; lab: Lab }[];
+  mapped: Lab[];
+  mapDe: number[];
+  w: Float64Array;
+}
+
+/** Distance matrix and facilities of a solve (the expensive part, shared by every palette size). */
+export function buildProblem(
   clients: readonly Client[],
   opts: OneStepOptions,
-): OneStepResult {
+): Problem {
   const g = activeGamut();
   const facilities = g.cands.slice();
   const index = new Map(facilities.map((c, j) => [recipeKey(c.recipe), j]));
@@ -153,6 +162,27 @@ export function oneStepSolve(
           )
         : undefined,
   };
+  return { inp, facilities, mapped, mapDe, w };
+}
+
+/** Solve for up to N free recipes on a built problem (greedy, swaps); the facility of each client. */
+export function solveSize(
+  p: Problem,
+  N: number,
+): { free: number[]; assign: Int32Array } {
+  const n = p.inp.n;
+  const free =
+    n > 0 ? solvePMedian(p.inp, Math.max(0, Math.min(N, n))).free : [];
+  return { free, assign: n > 0 ? assign(p.inp, free) : new Int32Array(0) };
+}
+
+export function oneStepSolve(
+  clients: readonly Client[],
+  opts: OneStepOptions,
+): OneStepResult {
+  const pr = buildProblem(clients, opts);
+  const { inp, facilities, mapped, mapDe, w } = pr;
+  const { n, d } = inp;
   const N = Math.max(0, Math.min(opts.N ?? n, n));
   const sol = n > 0 ? solvePMedian(inp, N) : { free: [] as number[] };
   const a = n > 0 ? assign(inp, sol.free) : new Int32Array(0);

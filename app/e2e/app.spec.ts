@@ -367,7 +367,7 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   expect(errs).toEqual([]);
 });
 
-test('the switch slider re-solves by itself, without Re-optimize all', async ({ page }) => {
+test('the switch slider re-solves by itself, without Re-optimise all', async ({ page }) => {
   await page.goto('/');
   await upload(page, TEXTURED.glb);
   await expect(page.locator('.palette .row')).toHaveCount(4, {
@@ -378,6 +378,6 @@ test('the switch slider re-solves by itself, without Re-optimize all', async ({ 
   await expect(cost).toBeVisible();
   const before = await cost.textContent();
   await page.getByLabel(/Simpler mixes or closer colour/).fill('0');
-  // never pressing "Re-optimize all": the summary follows the slider
+  // never pressing "Re-optimise all": the summary follows the slider
   await expect(cost).not.toHaveText(before!, { timeout: 15_000 });
 });

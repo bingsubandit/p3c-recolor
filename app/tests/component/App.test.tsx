@@ -379,6 +379,34 @@ describe('painted 3mf', () => {
     expect(gear).toHaveFocus();
   });
 
+  it('the error curve states ΔE00 against the original colours: its number is the total shown below it', async () => {
+    const { user } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Palette settings' }));
+    const pop = screen.getByRole('dialog', { name: 'Palette settings' });
+    const curveNow = parseFloat(
+      within(pop).getByTestId('error-curve').querySelector('figcaption b')!
+        .textContent!,
+    );
+    const total = parseFloat(pop.querySelector('.note.cost b')!.textContent!);
+    expect(Math.abs(curveNow - total)).toBeLessThan(0.06);
+    expect(within(pop).getByTestId('error-curve')).toHaveTextContent(
+      /against your colours/,
+    );
+    // the marked point follows a smaller palette size too
+    fireEvent.change(
+      within(pop).getByRole('slider', { name: 'Palette size' }),
+      {
+        target: { value: '1' },
+      },
+    );
+    const c2 = parseFloat(
+      within(pop).getByTestId('error-curve').querySelector('figcaption b')!
+        .textContent!,
+    );
+    const t2 = parseFloat(pop.querySelector('.note.cost b')!.textContent!);
+    expect(Math.abs(c2 - t2)).toBeLessThan(0.06);
+  });
+
   it('the old Optimizer and Print check sections and the Model order select are gone', async () => {
     const { container } = await loadPainted();
     expect(screen.queryByText('Optimizer')).toBeNull();
@@ -393,7 +421,9 @@ describe('painted 3mf', () => {
     const size = screen.getByRole('slider', { name: 'Palette size' });
     expect(screen.getByText('no limit')).toBeInTheDocument();
     fireEvent.change(size, { target: { value: '0' } });
-    expect(screen.getByText(/0 mixed colours/)).toBeInTheDocument();
+    expect(
+      screen.getByText('0 mixed colours', { selector: 'b' }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/0 mixed filaments/)).toBeInTheDocument();
     // a size in use is marked on the gear
     expect(
@@ -442,7 +472,7 @@ describe('painted 3mf', () => {
     expect(solveSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('a by-eye correction re-solves without pressing Re-optimize', async () => {
+  it('a by-eye correction re-solves without pressing Re-optimise', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await user.click(
@@ -477,10 +507,10 @@ describe('painted 3mf', () => {
     }
   });
 
-  it('Re-optimize all keeps the palette; Clear model returns to the drop zone', async () => {
+  it('Re-optimise all keeps the palette; Clear model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
-    await user.click(screen.getByRole('button', { name: 'Re-optimize all' }));
+    await user.click(screen.getByRole('button', { name: 'Re-optimise all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
     await user.click(screen.getByRole('button', { name: 'Really clear?' }));

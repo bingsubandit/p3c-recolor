@@ -84,7 +84,7 @@ function Harness({ onState }: { onState?: (s: PaletteState) => void }) {
           }))
         }
       >
-        Re-optimize all
+        Re-optimise all
       </button>
     </>
   );
@@ -140,7 +140,7 @@ describe('custom mix editor', () => {
     expect(sum).toBe(100);
   });
 
-  it('a hand-set mix locks the row; Re-optimize keeps it', async () => {
+  it('a hand-set mix locks the row; Re-optimise keeps it', async () => {
     render(<Harness />);
     await open();
     expect(lock()).toHaveAttribute('aria-pressed', 'false');
@@ -150,7 +150,7 @@ describe('custom mix editor', () => {
       screen.getByText('Mix kept. Click the lock for automatic.'),
     ).toBeTruthy();
     const before = slider('White').value;
-    await userEvent.click(screen.getByText('Re-optimize all'));
+    await userEvent.click(screen.getByText('Re-optimise all'));
     expect(slider('White').value).toBe(before);
     expect(lock()).toHaveAttribute('aria-pressed', 'true');
   });
