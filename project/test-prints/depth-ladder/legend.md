@@ -1,18 +1,22 @@
 # Depth ladder (1 h test print, Dec 13 2026)
 
-File: `P3C depth ladder.3mf` (Bambu Studio 2.9.2, P3C, slots: 1 C, 2 M, 3 Y, 4 K Overture opaque black, 5 Bambu white; C and M are listed but unused). One piece, 127 x 40 mm on a 1.5 mm black foot, one row 119 mm long, faces 10 mm tall. Rebuild: `cd app && SIM_OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/depth_ladder_make.sim.ts`. Predictions: `sims/depth_ladder_pred.sim.ts` -> `predictions.json`/`.txt`.
+File: `P3C depth ladder.3mf` (Bambu Studio 2.9.2, P3C, slots: 1 C, 2 M, 3 Y, 4 K Overture opaque black, 5 Bambu white; C and M are listed but unused). One piece, 129 x 40 mm on a 1.5 mm black foot, one row 123 mm long, faces 10 mm tall. Rebuild: `cd app && SIM_OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/depth_ladder_make.sim.ts`. Predictions: `sims/depth_ladder_pred.sim.ts` -> `predictions.json`/`.txt`.
 
-Headless slice (CLI): exit 0, 58 layers, estimated 58 m, 20.1 g (Y 2.9, K 12.2, W 5.0), 103 tool changes. `tools/check_3mf.py`: OK (two unused-slot warnings, C and M).
+Headless slice (CLI, version 2, Dec 13): exit 0, 58 layers, estimated 65 m, 22.1 g (Y 2.9, K 13.6, W 5.6), 103 tool changes. Version 1 (superseded, W cells touched the W strips): 58 m, 20.1 g. `tools/check_3mf.py`: OK (two unused-slot warnings, C and M).
 
 Process: default "0.20mm CMYK" (0.2 mm layers, 3 walls arachne, 5 % infill, top 5, bottom 3), flush into infill, objects and support off. Nothing set per part: every cell has the process walls and the default sparse infill behind its face, as on the calibration card.
 
-## Layout (left to right, mm from the left edge; face plane y = front)
+## Layout (version 2, Dec 13: no white touches white)
 
-K 3 | Y3 10 | W 6 | W3 10 | K 3 | Y6 10 | W 6 | W6 10 | K 3 | Y10 10 | W 6 | W10 10 | K 3 | Y20 10 | W 6 | W20 10 | K 3
+Left to right, strips 10 mm deep, cells 10 x 10 mm face (K strips 3 mm, W reference strips 4 mm):
 
-(K strips are black, W strips white, as the slim card: K 3 mm, W 6 mm; every strip 10 mm deep like the card's. Cells: yellow `Y<d>` and white `W<d>`, d = depth behind the face in mm: 3, 6, 10, 20.) All faces are in one plane; deeper cells reach further back. Exact positions: `layout.json`. 127 mm foot width is under the 130 mm limit; the tallest unit is the same height as the rest (face 10 mm), so no shadows.
+K | Y3 | W | K | W3 | K | W6 | K | W | Y6 | K | Y10 | W | K | W10 | K | W20 | K | W | Y20 | K
 
-Checklist (`docs/bambu-studio-notes.md`): vertical wall only (the question is wall depth); Y and W are the filaments under test, K and W strips are references in every cell's neighbourhood; black foot to hold it; 127 mm; K and W references beside every cell; no repeats.
+Every white cell (W3, W6, W10, W20) has a K strip on both sides, so no white cell touches white and there is a visible edge (and no sideways diffusion) between a white cell and any white reference; the W reference sits one K strip away from each white cell (W3: left; W6: right; W10: left; W20: right). Y cells touch a W strip on one side and a K strip on the other (Y3 and Y20 have the piece end on the other side). Depths d = 3, 6, 10, 20 mm behind the face; all faces in one plane. The card's 6 mm W strips do not fit a 130 mm piece with nine K strips, so the W references are 4 mm (2 mm window). Positions: `layout.json`; views: `depth-ladder-top.png`, `depth-ladder-front.png`. Piece 129 mm (foot side margin 3 mm).
+
+**Superseded version 1** (K | Y3 | W | W3 | K | Y6 | W | W6 | ...): each W cell touched a W strip (one L-shaped white body from above). Replaced the same day before printing. Its predictions are unchanged in value (the models do not see neighbours; `predictions.json` is the same set of numbers).
+
+Checklist (`docs/bambu-studio-notes.md`): vertical wall only (the question is wall depth); Y and W cells are the filaments under test, K and W strips are references; black foot to hold it; 129 mm; no repeats; no tall units.
 
 ## Question
 
