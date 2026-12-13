@@ -5,6 +5,7 @@ export function Toolbar({
   hasModel,
   seeThrough,
   onSeeThrough,
+  onSummary,
   canUndo = false,
   canRedo = false,
   onUndo,
@@ -20,6 +21,8 @@ export function Toolbar({
   hasModel: boolean;
   seeThrough: boolean;
   onSeeThrough: (on: boolean) => void;
+  /** opens the print summary drawer (under 1024 px the inspector is a drawer and has no other way in) */
+  onSummary?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -76,6 +79,18 @@ export function Toolbar({
       >
         <Icon name="droplets" />
       </button>
+      {onSummary && (
+        <button
+          type="button"
+          className="ui-btn ui-ibtn ghost narrow-only"
+          aria-label="Print summary"
+          data-tip="Print summary"
+          disabled={!hasModel}
+          onClick={onSummary}
+        >
+          <Icon name="panel-right-open" />
+        </button>
+      )}
       <span className="grow" />
       <div className="right">
         <button

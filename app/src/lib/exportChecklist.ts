@@ -89,6 +89,9 @@ export function settingLines(
   if (sub !== undefined)
     add('Mixed colors by sub-layers', sub === '1' ? 'on' : 'off');
   add('Prime volume', first(settings.prime_volume_mode));
+  const flush = first(settings.flush_into_infill);
+  if (flush !== undefined)
+    add('Flush into infill', flush === '1' ? 'on' : 'off');
   return out;
 }
 

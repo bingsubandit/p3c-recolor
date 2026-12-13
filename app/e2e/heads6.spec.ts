@@ -56,13 +56,15 @@ test('6 heads with 5 filaments: head 6 is not for colour, chips are clean, the e
   if (SHOTS) await page.screenshot({ path: join(SHOTS, 'heads6.png') });
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  const dlg = page.getByRole('dialog', { name: 'Before you export' });
+  const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
+  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
   await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
     'should show 6 filaments (one per print head), of which slot 6 is not used for colour',
   );
   await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
     'your 5 spools',
   );
+  await dlg.getByRole('button', { name: /^Next: download/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg.getByRole('button', { name: /^Download sphere/ }).click(),

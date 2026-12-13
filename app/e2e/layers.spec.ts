@@ -126,8 +126,10 @@ test('layers: a see-through part is exported with its own 100% infill in the cle
   await expect(page.getByText('see-through (estimate)')).toBeVisible();
   await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  const dlg = page.getByRole('dialog', { name: 'Before you export' });
+  const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
+  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
+  await dlg.getByRole('button', { name: /^Next: download/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg
@@ -156,7 +158,7 @@ test('export checklist opens before export, lists slots and settings, and the do
   let downloads = 0;
   page.on('download', () => downloads++);
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  const dlg = page.getByRole('dialog', { name: 'Before you export' });
+  const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(dlg).toBeVisible();
   expect(downloads).toBe(0);
   await expect(
@@ -165,6 +167,7 @@ test('export checklist opens before export, lists slots and settings, and the do
   await expect(
     dlg.getByRole('list', { name: 'Filaments to load' }),
   ).toContainText('Overture');
+  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
   const settings = dlg.getByLabel('Print settings');
   await expect(settings).toContainText('Layer height');
   await expect(settings).toContainText('0.2 mm');
@@ -179,6 +182,8 @@ test('export checklist opens before export, lists slots and settings, and the do
   expect(downloads).toBe(0);
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
+  await dlg.getByRole('button', { name: /^Next: download/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg

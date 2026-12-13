@@ -15,6 +15,8 @@ import { Inspector } from '../../src/components/Inspector';
 import { DEFAULT_PARAMS } from '../../src/lib/optimizer';
 import { PalettePanel, type Row } from '../../src/components/PalettePanel';
 import { PrintSummary } from '../../src/components/PrintSummary';
+import type { PrintEstimate } from '../../src/lib/printEstimate';
+import type { FilamentRow } from '../../src/lib/printSummary';
 import { StatusBar } from '../../src/components/StatusBar';
 import { Toolbar } from '../../src/components/Toolbar';
 import { filamentCalStates } from '../../src/lib/filamentStatus';
@@ -347,28 +349,47 @@ describe('calibration state per filament', () => {
 });
 
 describe('PrintSummary', () => {
-  const switches = {
-    perLayer: Uint16Array.from([0, 1, 2, 2, 1]),
-    total: 6,
-    mean: 1.2,
-    max: 2,
-  };
-  it('shows filament use in percent, the switches tile and per-layer bars, and a slot for the estimates without invented numbers', () => {
-    render(
-      <PrintSummary
-        shares={[
-          { slot: 1, share: 0.5 },
-          { slot: 3, share: 0.45 },
-          { slot: 4, share: 0.05 },
-        ]}
-        filaments={FILS}
-        switches={switches}
-        layerHeight={0.2}
-      />,
-    );
+  const estimate = {
+    layers: 5,
+    seconds: 3 * 3600,
+    grams: 20,
+    modelGrams: 18,
+    wasteGrams: 2,
+    filaments: [],
+    switches: {
+      perLayer: Uint16Array.from([0, 1, 2, 2, 1]),
+      total: 6,
+      mean: 1.2,
+      max: 2,
+      into: new Map<number, number>(),
+    },
+  } as unknown as PrintEstimate;
+  const rows: FilamentRow[] = [
+    { head: 1, name: 'Cyan', hex: '#0086d6', grams: 10, share: 0.5 },
+    { head: 3, name: 'Yellow', hex: '#f4ee2a', grams: 9, share: 0.45 },
+    { head: 4, name: 'Black', hex: '#000000', grams: 1, share: 0.05 },
+  ];
+  it('shows time and weight as ranges with ≈, layers, switches, filament use with grams and per-layer bars', () => {
+    render(<PrintSummary estimate={estimate} rows={rows} layerHeight={0.2} />);
     const sum = screen.getByTestId('print-summary');
-    expect(within(sum).getByText('Cyan').nextSibling).toHaveTextContent('50%');
-    expect(within(sum).getByText('Black').nextSibling).toHaveTextContent(
+    expect(screen.getByTestId('estimate-time')).toHaveTextContent(
+      '≈ 2.4–3.6 h',
+    );
+    expect(screen.getByTestId('estimate-grams')).toHaveTextContent(
+      '≈ 16.0–24.0 g',
+    );
+    expect(screen.getByTestId('estimate-grams')).toHaveTextContent('3 spools');
+    expect(screen.getByTestId('estimate-layers')).toHaveTextContent('5');
+    expect(screen.getByTestId('estimate-layers')).toHaveTextContent(
+      '0.20 mm each',
+    );
+    expect(within(sum).getByText('Cyan').nextSibling).toHaveTextContent(
+      '≈ 10.0 g',
+    );
+    expect(within(sum).getByText('Cyan').parentElement).toHaveTextContent(
+      '50%',
+    );
+    expect(within(sum).getByText('Black').parentElement).toHaveTextContent(
       '<10%',
     );
     expect(
@@ -381,19 +402,16 @@ describe('PrintSummary', () => {
       '1.2 per layer',
     );
     expect(sum.querySelectorAll('.spark i')).toHaveLength(5);
-    const slot = screen.getByTestId('estimate-slot');
-    expect(slot).toHaveTextContent('Not yet');
-    // nothing like a time or a weight is shown
-    expect(sum.textContent).not.toMatch(/\d\s?(g|min|h)\b/);
     expect(sum.textContent).toMatch(
       /Click a colour in the list or on the model to edit it\./,
     );
   });
 
   it('with no colours it says so and draws no bars', () => {
-    render(<PrintSummary shares={[]} filaments={FILS} switches={null} />);
+    render(<PrintSummary estimate={null} rows={[]} />);
     expect(screen.getByText('No colours to print yet.')).toBeInTheDocument();
     expect(screen.getByTestId('switch-tile')).toHaveTextContent('–');
+    expect(screen.getByTestId('estimate-time')).toHaveTextContent('–');
     expect(document.querySelector('.spark')).toBeNull();
   });
 });

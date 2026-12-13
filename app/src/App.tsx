@@ -16,7 +16,7 @@ import { PrinterPanel } from './components/PrinterPanel';
 import { CalCount, FilamentDots } from './components/FilamentStatus';
 import { Icon } from './components/Icon';
 import { Section } from './components/Section';
-import { ExportChecklist } from './components/ExportChecklist';
+import { ExportDialog } from './components/ExportDialog';
 import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
@@ -42,7 +42,12 @@ import {
 import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
 import { filamentCalStates, uncalibratedIn } from './lib/filamentStatus';
-import { filamentShares, switchesPerLayer } from './lib/printSummary';
+import {
+  estimateFromGeometry,
+  processOf,
+  sliceGeometry,
+} from './lib/printEstimate';
+import { filamentRows } from './lib/printSummary';
 import {
   calibratedElsewhere,
   printerShortName,
@@ -134,6 +139,13 @@ import {
   type StoredFile,
 } from './lib/state/session';
 
+/** What Undo restores: the palette (recipes, locks, targets), which rows are hidden and the switch slider. */
+interface UndoSnap {
+  pal: PaletteState;
+  hidden: number[];
+  params: OptimizerParams;
+}
+
 const areasOf = (m: LoadedModel) =>
   surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
 
@@ -196,6 +208,11 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
+  // under 1024 px the inspector is a drawer: the summary button opens it with nothing selected
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  useEffect(() => {
+    if (active !== null) setSummaryOpen(false);
+  }, [active]);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
   const [showPrinter, setShowPrinter] = useState(false);
@@ -204,7 +221,7 @@ export default function App() {
   // a target picker is open in the inspector: the palette rows keep their places
   const [editingTarget, setEditingTarget] = useState(false);
   // undo / redo of palette edits
-  const [hist, setHist] = useState<History<PaletteState>>(emptyHistory);
+  const [hist, setHist] = useState<History<UndoSnap>>(emptyHistory);
   {
     // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
     // before the epoch is read so every memo below sees them
@@ -576,7 +593,13 @@ export default function App() {
         .recipes,
     });
   /** A user edit: the state it replaces goes on the undo trail (edits with one `key` in a row are one step). */
-  const record = (key?: string) => setHist((h) => pushHistory(h, pal, key));
+  const snap = (): UndoSnap => ({ pal, hidden, params });
+  const record = (key?: string) => setHist((h) => pushHistory(h, snap(), key));
+  const restore = (s: UndoSnap) => {
+    setPal(s.pal);
+    setHidden(s.hidden);
+    setParams(s.params);
+  };
   const applyEdit = (next: PaletteState, key?: string, force = false) => {
     record(key);
     apply(next, force);
@@ -586,16 +609,16 @@ export default function App() {
     setPal(next);
   };
   const undo = () => {
-    const r = undoHistory(hist, pal);
+    const r = undoHistory(hist, snap());
     if (!r) return;
     setHist(r.history);
-    setPal(r.state);
+    restore(r.state);
   };
   const redo = () => {
-    const r = redoHistory(hist, pal);
+    const r = redoHistory(hist, snap());
     if (!r) return;
     setHist(r.history);
-    setPal(r.state);
+    restore(r.state);
   };
   const undoRef = useRef(undo);
   undoRef.current = undo;
@@ -844,8 +867,10 @@ export default function App() {
     );
     setActive((a) => (a === null || ids.has(a) ? a : null));
   }, [groups, model]);
-  const toggleHidden = (id: number) =>
+  const toggleHidden = (id: number) => {
+    record();
     setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+  };
   const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => {
     if (!confirmClear) return;
@@ -871,6 +896,7 @@ export default function App() {
     setSelected([]);
     setHidden([]);
     setActive(null);
+    setSummaryOpen(false);
     setHover(null);
     setSource(null);
     setTexInfo(null);
@@ -912,28 +938,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showChecklist, fset, printer, rowList, trust, notes],
   );
-  const doExport = async () => {
-    if (!model) return;
-    setShowChecklist(false);
-    setError(null);
-    try {
-      const bytes = await exportP3C(model, assignments, {
-        seeThroughExtruders: seeExtruders,
-      });
-      const r = await saveFile(
-        `${name}${exportSuffix}.3mf`,
-        bytes,
-        'model/3mf',
-      );
-      if (r.note) setError(r.note);
-    } catch (e) {
-      const er = e as { message?: string; code?: string };
-      setError(
-        er.code === 'declined'
-          ? 'Export cancelled.'
-          : `Export failed: ${er.message ?? String(e)}`,
-      );
-    }
+  /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
+  const buildExport = () =>
+    exportP3C(model!, assignments, { seeThroughExtruders: seeExtruders });
+  const saveExport = async (bytes: Uint8Array) => {
+    const r = await saveFile(`${name}${exportSuffix}.3mf`, bytes, 'model/3mf');
+    return { note: r.note };
   };
 
   const printerLabel = `${printer.name.replace(/^Bambu Lab /, '')}${
@@ -981,25 +991,47 @@ export default function App() {
       rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
     [rowList, calStates],
   );
-  const shares = useMemo(
-    () => (stale ? [] : filamentShares(pal.recipes, areas)),
-    [pal.recipes, areas, stale],
+  // print estimate: the slicing of the mesh (slow) does not depend on the mixes, so it is kept per model and
+  // process; the estimate itself follows every recipe change
+  const objectSettings = (
+    model?.raw as { settings?: Record<string, string> } | undefined
+  )?.settings;
+  const proc = useMemo(
+    () => processOf(processSettings, objectSettings),
+    [processSettings, objectSettings],
   );
-  const canExport = !!model && setupProblems.length === 0 && !stale;
-  const switches = useMemo(
+  const geometry = useMemo(
     () =>
-      model && !stale && activeRow === null
-        ? switchesPerLayer(
+      model && !stale
+        ? sliceGeometry(
             model.positions,
             model.states,
             model.usedExtruders[0] ?? 1,
-            pal.recipes,
-            layerHeight ?? 0.2,
+            proc,
           )
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, stale, activeRow === null, pal.recipes, layerHeight],
+    [model, stale, proc],
   );
+  const heads = useMemo(() => colourSlots(printer), [printer]);
+  const estimate = useMemo(
+    () =>
+      geometry && !stale
+        ? estimateFromGeometry(geometry, {
+            recipes: pal.recipes,
+            physical: (s) => heads[s - 1] ?? s,
+            groupKinds: model?.groupKinds,
+            process: proc,
+          })
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [geometry, stale, pal.recipes, heads, proc],
+  );
+  const useRows = useMemo(
+    () => (estimate ? filamentRows(estimate, fset.filaments, heads) : []),
+    [estimate, fset, heads],
+  );
+  const canExport = !!model && setupProblems.length === 0 && !stale;
   const menus: MenuDef[] = [
     {
       id: 'file',
@@ -1152,6 +1184,10 @@ export default function App() {
         hasModel={!!model}
         seeThrough={transparency}
         onSeeThrough={setTransparencyPick}
+        onSummary={() => {
+          setActive(null);
+          setSummaryOpen((o) => !o);
+        }}
         canUndo={canUndo(hist)}
         canRedo={canRedo(hist)}
         onUndo={undo}
@@ -1171,7 +1207,9 @@ export default function App() {
       />
       <main
         className={model ? 'workspace has-model' : 'workspace'}
-        data-inspector={active !== null && activeRow ? 'open' : 'closed'}
+        data-inspector={
+          (active !== null && activeRow) || summaryOpen ? 'open' : 'closed'
+        }
         data-sheet={sheetOpen ? 'open' : 'folded'}
         style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
       >
@@ -1209,6 +1247,7 @@ export default function App() {
                     step={0.25}
                     value={6 - params.simplicityPenalty}
                     onChange={(e) => {
+                      record('switches');
                       setParams({
                         ...params,
                         simplicityPenalty: 6 - +e.target.value,
@@ -1263,7 +1302,10 @@ export default function App() {
                 onActive={setActive}
                 onHover={setHover}
                 onToggleHidden={toggleHidden}
-                onShowAll={() => setHidden([])}
+                onShowAll={() => {
+                  record();
+                  setHidden([]);
+                }}
                 onClearSelection={() => setSelected([])}
                 onMerge={() => {
                   applyEdit(mergeMany(pal, selected));
@@ -1583,20 +1625,24 @@ export default function App() {
               />
             ) : (
               <PrintSummary
-                shares={shares}
-                filaments={fset.filaments}
-                switches={switches}
+                estimate={estimate}
+                rows={useRows}
                 layerHeight={layerHeight}
+                onClose={() => setSummaryOpen(false)}
               />
             )}
           </aside>
         )}
       </main>
       {checklist && model && (
-        <ExportChecklist
+        <ExportDialog
           list={checklist}
+          estimate={estimate}
+          rows={useRows}
+          cal={calStates}
           fileName={`${name}${exportSuffix}.3mf`}
-          onExport={() => void doExport()}
+          build={buildExport}
+          save={saveExport}
           onClose={() => setShowChecklist(false)}
         />
       )}

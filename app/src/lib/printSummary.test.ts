@@ -1,79 +1,86 @@
 import { describe, expect, it } from 'vitest';
-import { filamentShares, switchesPerLayer } from './printSummary';
+import type { PrintEstimate } from './printEstimate';
+import {
+  compareText,
+  durationText,
+  filamentRows,
+  gramsRangeText,
+  gramsText,
+  insideRange,
+  shareText,
+  timeRangeText,
+} from './printSummary';
 
-describe('filamentShares', () => {
-  it('weights each filament of a mix by area share and ratio, and sums to 1', () => {
-    const r = filamentShares(
-      {
-        1: { slots: [1, 2], ratios: [0.5, 0.5] },
-        2: { slots: [2], ratios: [1] },
-      },
-      { 1: 0.6, 2: 0.4 },
+const est = (use: [number, number][]): PrintEstimate =>
+  ({
+    grams: use.reduce((a, [, g]) => a + g, 0),
+    filaments: use.map(([slot, grams]) => ({
+      slot,
+      grams,
+      modelGrams: grams,
+      wasteGrams: 0,
+    })),
+  }) as PrintEstimate;
+
+describe('filamentRows', () => {
+  const set = [
+    { name: 'Cyan', brand: 'Snapmaker', hex: '#0086D6' },
+    { name: 'Magenta', hex: '#EC008C' },
+    { name: 'White', hex: '#FFFFFF' },
+  ];
+  it('names every used head from the set (head k of the colour slots holds filament k) with its share', () => {
+    const r = filamentRows(
+      est([
+        [1, 6],
+        [3, 2],
+        [5, 12],
+      ]),
+      set,
+      [1, 2, 5],
     );
-    expect(r.map((x) => x.slot)).toEqual([1, 2]);
-    expect(r[0].share).toBeCloseTo(0.3);
-    expect(r[1].share).toBeCloseTo(0.7);
-    expect(r.reduce((s, x) => s + x.share, 0)).toBeCloseTo(1);
+    expect(r.map((x) => [x.head, x.name])).toEqual([
+      [1, 'Cyan'],
+      [3, 'Filament 3'],
+      [5, 'White'],
+    ]);
+    expect(r[0].brand).toBe('Snapmaker');
+    expect(r.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1);
+    expect(r[2].share).toBeCloseTo(0.6);
   });
-
-  it('is empty without recipes or area', () => {
-    expect(filamentShares({}, {})).toEqual([]);
-    expect(
-      filamentShares({ 1: { slots: [1], ratios: [1] } }, { 1: 0 }),
-    ).toEqual([]);
-  });
-
-  it('ignores colours without a recipe yet', () => {
-    const r = filamentShares(
-      { 1: { slots: [3], ratios: [1] } },
-      { 1: 0.5, 2: 0.5 },
-    );
-    expect(r).toEqual([{ slot: 3, share: 1 }]);
+  it('leaves out heads that print nothing and handles no use', () => {
+    expect(filamentRows(est([[1, 0]]), set, [1, 2, 5])).toEqual([]);
+    expect(filamentRows(est([]), set, [1, 2, 5])).toEqual([]);
   });
 });
 
-/** A flat triangle at height z0..z1 (a vertical sliver) with the given extruder. */
-const tri = (z0: number, z1: number) => [0, 0, z0, 1, 0, z0, 0, 0, z1];
-
-describe('switchesPerLayer', () => {
-  const recipes = {
-    1: { slots: [1], ratios: [1] },
-    2: { slots: [2, 3], ratios: [0.5, 0.5] },
-    3: { slots: [1, 2], ratios: [0.5, 0.5] },
-  };
-
-  it('counts one change fewer than the filaments present in a layer', () => {
-    // extruder 1 over 0..1 mm, extruder 2 over 0.4..1 mm; 0.2 mm layers
-    const positions = new Float32Array([...tri(0, 1), ...tri(0.4, 1)]);
-    const r = switchesPerLayer(positions, [1, 2], 1, recipes, 0.2);
-    expect(r.perLayer.length).toBe(5);
-    // layers 0 and 1: filament 1 only; layers 2..4: filaments 1, 2, 3
-    expect([...r.perLayer]).toEqual([0, 0, 2, 2, 2]);
-    expect(r.total).toBe(6);
-    expect(r.max).toBe(2);
-    expect(r.mean).toBeCloseTo(1.2);
+describe('wording', () => {
+  it('durations', () => {
+    expect(durationText(42 * 60)).toBe('42 min');
+    expect(durationText(3 * 3600)).toBe('3 h');
+    expect(durationText(3 * 3600 + 42 * 60 + 20)).toBe('3 h 42 min');
+    expect(durationText(-5)).toBe('0 min');
   });
-
-  it('state 0 uses the fallback extruder', () => {
-    const positions = new Float32Array(tri(0, 0.4));
-    const r = switchesPerLayer(positions, [0], 2, recipes, 0.2);
-    expect([...r.perLayer]).toEqual([1, 1]);
+  it('a time is a range with ≈: minutes under two hours, hours above', () => {
+    expect(timeRangeText(89 * 60, 0.2)).toBe('≈ 70–105 min');
+    expect(timeRangeText(10 * 3600, 0.2)).toBe('≈ 8.0–12.0 h');
   });
-
-  it('a single filament needs no change; no triangles or a bad layer height give nothing', () => {
-    const positions = new Float32Array(tri(0, 1));
-    expect(switchesPerLayer(positions, [1], 1, recipes, 0.2).total).toBe(0);
-    expect(
-      switchesPerLayer(new Float32Array(0), [], 1, recipes, 0.2).perLayer,
-    ).toHaveLength(0);
-    expect(
-      switchesPerLayer(positions, [1], 1, recipes, 0).perLayer,
-    ).toHaveLength(0);
+  it('a weight is a range with ≈ and a single filament one value with ≈', () => {
+    expect(gramsRangeText(16.42, 0.2)).toBe('≈ 13.1–19.7 g');
+    expect(gramsRangeText(150, 0.2)).toBe('≈ 120–180 g');
+    expect(gramsText(6.24)).toBe('≈ 6.2 g');
+    expect(gramsText(120.4)).toBe('≈ 120 g');
   });
-
-  it('shares of one layer from two colours that overlap in height merge into one count', () => {
-    const positions = new Float32Array([...tri(0, 0.2), ...tri(0, 0.2)]);
-    const r = switchesPerLayer(positions, [2, 3], 1, recipes, 0.2);
-    expect([...r.perLayer]).toEqual([2]);
+  it('shares', () => {
+    expect(shareText(0.27)).toBe('27%');
+    expect(shareText(0.05)).toBe('<10%');
+    expect(shareText(0)).toBe('0%');
+  });
+  it('compares with the value Studio shows', () => {
+    expect(compareText(80, 100)).toBe('20% below Studio');
+    expect(compareText(105, 100)).toBe('5% above Studio');
+    expect(compareText(100, 100)).toBe('equal to Studio');
+    expect(compareText(100, 0)).toBeNull();
+    expect(insideRange(100, 115, 0.2)).toBe(true);
+    expect(insideRange(100, 130, 0.2)).toBe(false);
   });
 });

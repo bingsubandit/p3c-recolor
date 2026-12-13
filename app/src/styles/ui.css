@@ -603,6 +603,10 @@
   .ui-toolbar .primary {
     flex: 1;
   }
+  /* five icon buttons plus Export (the summary button is new): drop the divider so Export keeps its width */
+  .ui-toolbar .sep {
+    display: none;
+  }
   .ui-toolbar [data-tip]::after {
     top: auto;
     bottom: calc(100% + 8px);

@@ -61,5 +61,12 @@ export const ICON_PATHS = {
   'grip-horizontal':
     '<circle cx="12" cy="9" r="1"/> <circle cx="19" cy="9" r="1"/> <circle cx="5" cy="9" r="1"/> <circle cx="12" cy="15" r="1"/> <circle cx="19" cy="15" r="1"/> <circle cx="5" cy="15" r="1"/>',
   clock: '<circle cx="12" cy="12" r="10"/> <path d="M12 6v6l4 2"/>',
+  weight:
+    '<circle cx="12" cy="5" r="3"/> <path d="M6.5 8a2 2 0 0 0-1.905 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.925-2.54L19.4 9.5A2 2 0 0 0 17.48 8Z"/>',
+  'file-down':
+    '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/> <path d="M14 2v5a1 1 0 0 0 1 1h5"/> <path d="M12 18v-6"/> <path d="m9 15 3 3 3-3"/>',
+  'arrow-left': '<path d="m12 19-7-7 7-7"/> <path d="M19 12H5"/>',
+  'panel-right-open':
+    '<rect width="18" height="18" x="3" y="3" rx="2"/> <path d="M15 3v18"/> <path d="m10 15-3-3 3-3"/>',
 } as const;
 export type IconName = keyof typeof ICON_PATHS;

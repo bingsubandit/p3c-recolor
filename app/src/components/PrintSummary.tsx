@@ -1,6 +1,12 @@
-import type { FilamentShare, LayerSwitches } from '../lib/printSummary';
+import type { PrintEstimate } from '../lib/printEstimate';
+import {
+  gramsRangeText,
+  gramsText,
+  shareText,
+  timeRangeText,
+  type FilamentRow,
+} from '../lib/printSummary';
 import { Icon } from './Icon';
-import type { MixFilament } from './PalettePanel';
 
 const BUCKETS = 60;
 
@@ -23,113 +29,136 @@ export function sparkBars(
   return out;
 }
 
-const pct = (v: number) =>
-  v >= 0.1 ? `${Math.round(v * 100)}%` : v > 0 ? '<10%' : '0%';
-
 /**
- * Inspector with nothing selected: what the print needs. Today: how the filaments share the surface and how
- * many filament changes a layer needs (estimates from the palette and the mesh). Time, weight and layer
- * count have a reserved slot; they arrive with the print estimates and are not faked here.
+ * Inspector with nothing selected: what the print needs. Time, weight, layers and filament changes are estimates
+ * of Bambu Studio's figures from the export itself (lib/printEstimate.ts); time and weight are ranges because the
+ * estimate differs from Studio's slice by up to about a fifth.
  */
 export function PrintSummary({
-  shares,
-  filaments,
-  switches,
+  estimate,
+  rows,
   layerHeight,
+  onClose,
 }: {
-  shares: FilamentShare[];
-  filaments: MixFilament[];
-  switches: LayerSwitches | null;
+  estimate: PrintEstimate | null;
+  rows: FilamentRow[];
   layerHeight?: number;
+  /** closes the drawer under 1024 px (the button is hidden on wider screens) */
+  onClose?: () => void;
 }) {
-  const bars = switches ? sparkBars(switches.perLayer) : [];
+  const sw = estimate?.switches ?? null;
+  const bars = sw ? sparkBars(sw.perLayer) : [];
   const top = Math.max(1, ...bars);
   return (
     <div className="summary" data-testid="print-summary">
       <header className="sumhead">
         <h2>Print summary</h2>
         <span className="note">≈ estimates</span>
+        {onClose && (
+          <button
+            type="button"
+            className="ui-btn ui-ibtn ghost narrow-only"
+            aria-label="Close summary"
+            onClick={onClose}
+          >
+            <Icon name="x" />
+          </button>
+        )}
       </header>
-      <div className="tiles">
-        <div className="tile pending" data-testid="estimate-slot">
+      <div className="tiles" data-testid="estimate-slot">
+        <div className="tile" data-testid="estimate-time">
           <span className="tl">
             <Icon name="clock" size={14} />
-            Time, filament weight and layers
+            Print time
           </span>
-          <span className="tv">Not yet</span>
-          <span className="ts">They appear here with the print estimates.</span>
+          <span className="tv">
+            {estimate ? timeRangeText(estimate.seconds) : '–'}
+          </span>
+          <span className="ts">Studio will show its own</span>
+        </div>
+        <div className="tile" data-testid="estimate-grams">
+          <span className="tl">
+            <Icon name="weight" size={14} />
+            Filament
+          </span>
+          <span className="tv">
+            {estimate ? gramsRangeText(estimate.grams) : '–'}
+          </span>
+          <span className="ts">
+            {rows.length
+              ? `${rows.length} ${rows.length === 1 ? 'spool' : 'spools'}`
+              : ''}
+          </span>
+        </div>
+        <div className="tile" data-testid="estimate-layers">
+          <span className="tl">
+            <Icon name="layers" size={14} />
+            Layers
+          </span>
+          <span className="tv">
+            {estimate ? estimate.layers.toLocaleString('en') : '–'}
+          </span>
+          <span className="ts">
+            {estimate && layerHeight ? `${layerHeight.toFixed(2)} mm each` : ''}
+          </span>
         </div>
         <div className="tile" data-testid="switch-tile">
           <span className="tl">
             <Icon name="repeat" size={14} />
             Switches
           </span>
-          <span className="tv">
-            {switches ? switches.total.toLocaleString('en') : '–'}
-          </span>
+          <span className="tv">{sw ? sw.total.toLocaleString('en') : '–'}</span>
           <span className="ts">
-            {switches && switches.perLayer.length
-              ? `${switches.mean.toFixed(1)} per layer`
-              : ''}
+            {sw && sw.perLayer.length ? `${sw.mean.toFixed(1)} per layer` : ''}
           </span>
         </div>
       </div>
       <h3 className="caps">Filament use</h3>
-      {shares.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="note">No colours to print yet.</p>
       ) : (
         <>
           <div
             className="usebar"
             role="img"
-            aria-label={shares
-              .map(
-                (s) =>
-                  `${filaments.find((f) => f.slot === s.slot)?.name ?? `Filament ${s.slot}`} ${Math.round(s.share * 100)} percent`,
-              )
+            aria-label={rows
+              .map((r) => `${r.name} ${Math.round(r.share * 100)} percent`)
               .join(', ')}
           >
-            {shares.map((s) => (
+            {rows.map((r) => (
               <span
-                key={s.slot}
-                style={{
-                  flexGrow: s.share,
-                  background:
-                    filaments.find((f) => f.slot === s.slot)?.hex ?? '#888888',
-                }}
+                key={r.head}
+                style={{ flexGrow: r.share, background: r.hex }}
               />
             ))}
           </div>
           <ul className="uselist">
-            {shares.map((s) => {
-              const f = filaments.find((x) => x.slot === s.slot);
-              return (
-                <li key={s.slot}>
-                  <span
-                    className="dot"
-                    style={{ background: f?.hex ?? '#888888' }}
-                    aria-hidden="true"
-                  />
-                  <span className="uname">
-                    {f?.name ?? `Filament ${s.slot}`}
-                  </span>
-                  <span className="uval">{pct(s.share)}</span>
-                </li>
-              );
-            })}
+            {rows.map((r) => (
+              <li key={r.head}>
+                <span
+                  className="dot"
+                  style={{ background: r.hex }}
+                  aria-hidden="true"
+                />
+                <span className="uname">{r.name}</span>
+                <span className="ugrams">{gramsText(r.grams)}</span>
+                <span className="uval">{shareText(r.share)}</span>
+              </li>
+            ))}
           </ul>
           <p className="note">
-            Share of the coloured surface; grams come with the estimates.
+            Weights include what each change flushes. Studio will show its own
+            figures.
           </p>
         </>
       )}
-      {bars.length > 0 && (
+      {bars.length > 0 && sw && (
         <>
           <h3 className="caps">Switches per layer</h3>
           <div
             className="spark"
             role="img"
-            aria-label={`Switches per layer: up to ${switches!.max}, ${switches!.perLayer.length} layers${layerHeight ? ` of ${layerHeight.toFixed(2)} mm` : ''}`}
+            aria-label={`Switches per layer: up to ${sw.max}, ${sw.perLayer.length} layers${layerHeight ? ` of ${layerHeight.toFixed(2)} mm` : ''}`}
           >
             {bars.map((v, i) => (
               <i
@@ -140,8 +169,8 @@ export function PrintSummary({
           </div>
           <div className="sparkcap">
             <span>Layer 1</span>
-            <span>0 to {switches!.max} per layer</span>
-            <span>Layer {switches!.perLayer.length}</span>
+            <span>0 to {sw.max} per layer</span>
+            <span>Layer {sw.perLayer.length}</span>
           </div>
         </>
       )}

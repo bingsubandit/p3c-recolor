@@ -51,6 +51,7 @@ describe('export checklist', () => {
     expect(lines['Top layers']).toBe('5');
     expect(lines['Bottom layers']).toBe('3');
     expect(lines['Print profile']).toBe('0.20mm CMYK');
+    expect(lines['Flush into infill']).toBe('on');
     expect(settingLines({ layer_height: ['0.12'] })).toEqual([
       { label: 'Layer height', value: '0.12 mm' },
     ]);

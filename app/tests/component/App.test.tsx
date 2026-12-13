@@ -85,6 +85,14 @@ async function loadPainted(user = userEvent.setup()) {
   return { user, ...r };
 }
 
+/** Walks the Export 3MF stepper to its last step (Summary, Match in Studio, Download). */
+async function toDownloadStep(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    await screen.findByRole('button', { name: /^Next: settings/ }),
+  );
+  await user.click(screen.getByRole('button', { name: /^Next: download/ }));
+}
+
 describe('App shell', () => {
   it('renders the empty state with a drop zone and example button', () => {
     render(<App />);
@@ -251,7 +259,7 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('menuitem', { name: 'File' }));
     await user.click(screen.getByRole('menuitem', { name: 'Export 3MF…' }));
     expect(
-      await screen.findByRole('dialog', { name: 'Before you export' }),
+      await screen.findByRole('dialog', { name: 'Export 3MF' }),
     ).toBeInTheDocument();
   });
 
@@ -421,6 +429,7 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
     // Export first opens the checklist; the download is its button
     expect(dl.saved).toHaveLength(0);
+    await toDownloadStep(user);
     await user.click(
       await screen.findByRole('button', {
         name: 'Download painted_cube_P3C.3mf',
@@ -440,17 +449,20 @@ describe('painted 3mf', () => {
     const { user } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
     const dlg = await screen.findByRole('dialog', {
-      name: 'Before you export',
+      name: 'Export 3MF',
     });
     expect(
       within(dlg).getByRole('list', { name: 'Filaments to load' }).children,
     ).toHaveLength(5);
+    // the step after it holds the settings to keep in Studio
+    await user.click(
+      within(dlg).getByRole('button', { name: /^Next: settings/ }),
+    );
     expect(within(dlg).getByText('Layer height')).toBeInTheDocument();
     expect(within(dlg).getByText('0.2 mm')).toBeInTheDocument();
+    await user.click(within(dlg).getByRole('button', { name: 'Back' }));
     await user.click(within(dlg).getAllByRole('button', { name: 'Cancel' })[0]);
-    expect(
-      screen.queryByRole('dialog', { name: 'Before you export' }),
-    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Export 3MF' })).toBeNull();
     expect(dl.saved).toHaveLength(0);
   });
 
@@ -563,6 +575,43 @@ describe('selection, lock and undo', () => {
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('Undo and Redo also cover hiding a row and the switch slider', async () => {
+    const { user, container } = await loadPainted();
+    const slider = screen.getByRole('slider', { name: /switches/i });
+    const before = (slider as HTMLInputElement).value;
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect((slider as HTMLInputElement).value).toBe('1');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(
+      (screen.getByRole('slider', { name: /switches/i }) as HTMLInputElement)
+        .value,
+    ).toBe(before);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(
+      (screen.getByRole('slider', { name: /switches/i }) as HTMLInputElement)
+        .value,
+    ).toBe('1');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    // hide a row, undo shows it again
+    const hide = container.querySelector<HTMLElement>(
+      'button[aria-label="Hide color"]',
+    )!;
+    await user.click(hide);
+    expect(
+      container.querySelectorAll('button[aria-label="Show color"]'),
+    ).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(
+      container.querySelectorAll('button[aria-label="Show color"]'),
+    ).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(
+      container.querySelectorAll('button[aria-label="Show color"]'),
+    ).toHaveLength(1);
+  });
+
   it('Ctrl+Z inside the hex field is left to the field, not the palette', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
@@ -660,9 +709,13 @@ describe('textured import', () => {
       expect(screen.getByText(/painted facets/)).toBeInTheDocument();
       expect(screen.getByLabelText(/Size \(longest side/)).toHaveValue(80);
       await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-      await user.click(
-        await screen.findByRole('button', { name: /^Download .*_P3C\.3mf$/ }),
-      );
+      await toDownloadStep(user);
+      // the file is built when the dialog opens; a large textured model takes a moment
+      const download = await screen.findByRole('button', {
+        name: /^Download .*_P3C\.3mf$/,
+      });
+      await waitFor(() => expect(download).toBeEnabled(), { timeout: 15000 });
+      await user.click(download);
       await waitFor(() => expect(dl.saved).toHaveLength(1));
       expect(dl.saved[0].filename).toMatch(/_P3C\.3mf$/);
       const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
@@ -874,8 +927,9 @@ describe('see-through parts', () => {
     expect(await screen.findByTestId('cl-see-through')).toHaveTextContent(
       '100% infill',
     );
+    await toDownloadStep(user);
     await user.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: /^Download unpainted_cube_P3C\.3mf$/,
       }),
     );

@@ -38,6 +38,10 @@ const NAMES = [
   'camera',
   'grip-horizontal',
   'clock',
+  'weight',
+  'file-down',
+  'arrow-left',
+  'panel-right-open',
 ];
 const out = {};
 for (const n of NAMES) {

@@ -1,114 +1,104 @@
-// Print summary data of the inspector that exists before the print estimates (step 3): how the filaments are
-// shared over the coloured surface, and how many filament changes each layer needs. Both are estimates from
-// the palette and the mesh, not a slicer's numbers; time, weight and layer count come with the estimates.
-import type { Recipe } from './types';
+// What the print summary and the export dialog show of a print estimate (lib/printEstimate.ts): one row per
+// filament in its head, and the wording of times and weights. An estimate is never shown as a bare number: the
+// error against Bambu Studio's own slices is about 17 % at the 90th percentile for time and 16 % for weight, so
+// both are shown as a range with "≈" (see ESTIMATE_ERROR, docs/print-estimates.md).
+import { ESTIMATE_ERROR, type PrintEstimate } from './printEstimate';
 
-export interface FilamentShare {
-  slot: number;
-  /** share of the coloured surface printed in this filament, 0..1 (sums to 1 over the slots) */
+export interface FilamentRow {
+  /** head (physical slot, 1-based) the filament sits in */
+  head: number;
+  name: string;
+  brand?: string;
+  hex: string;
+  /** grams printed into this filament, waste included */
+  grams: number;
+  /** share of all filament used, 0..1 */
   share: number;
 }
 
+interface SetFilamentLike {
+  name: string;
+  brand?: string;
+  hex: string;
+}
+
 /**
- * Share of each filament over the model's surface: a colour of area share a printed as a mix with ratios r adds
- * a * r to each of its filaments. Surface, not volume: the weight in grams (step 3) replaces it.
+ * The filaments the print uses, in head order. `heads[k]` is the head of the k-th filament of the set (the
+ * printer's colour slots), `filaments[k]` that filament.
  */
-export function filamentShares(
-  recipes: Record<number, Recipe>,
-  areas: Record<number, number>,
-): FilamentShare[] {
-  const by = new Map<number, number>();
-  let total = 0;
-  for (const [k, a] of Object.entries(areas)) {
-    const r = recipes[+k];
-    if (!r || !(a > 0)) continue;
-    r.slots.forEach((s, i) => {
-      by.set(s, (by.get(s) ?? 0) + a * r.ratios[i]);
+export function filamentRows(
+  estimate: PrintEstimate,
+  filaments: readonly SetFilamentLike[],
+  heads: readonly number[],
+): FilamentRow[] {
+  const total = estimate.grams;
+  return estimate.filaments
+    .filter((u) => u.grams > 0)
+    .map((u) => {
+      const k = heads.indexOf(u.slot);
+      const f = filaments[k];
+      return {
+        head: u.slot,
+        name: f?.name ?? `Filament ${u.slot}`,
+        brand: f?.brand,
+        hex: f?.hex ?? '#888888',
+        grams: u.grams,
+        share: total > 0 ? u.grams / total : 0,
+      };
     });
-    total += a;
-  }
-  if (!(total > 0)) return [];
-  return [...by.entries()]
-    .sort((x, y) => x[0] - y[0])
-    .map(([slot, v]) => ({ slot, share: v / total }));
 }
 
-export interface LayerSwitches {
-  /** filament changes needed inside each layer, bottom layer first */
-  perLayer: Uint16Array;
-  total: number;
-  /** mean over the layers */
-  mean: number;
-  max: number;
+/** "3 h 42 min", "42 min", "1 h" */
+export function durationText(seconds: number): string {
+  const m = Math.max(0, Math.round(seconds / 60));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h === 0) return `${r} min`;
+  return r === 0 ? `${h} h` : `${h} h ${r} min`;
 }
 
-/**
- * Filament changes per layer, estimated from the mesh: a layer prints every filament of every colour that has a
- * triangle in its height range, and needs one change fewer than that many filaments. A lower bound: the change
- * between layers is not counted. `positions` is the render mesh (9 numbers per triangle, z up), `states` the
- * source extruder per triangle (0 = `fallback`), `recipes` the mix per extruder.
- */
-export function switchesPerLayer(
-  positions: Float32Array,
-  states: ArrayLike<number>,
-  fallback: number,
-  recipes: Record<number, Recipe>,
-  layerHeight: number,
-): LayerSwitches {
-  const n = states.length;
-  const empty: LayerSwitches = {
-    perLayer: new Uint16Array(0),
-    total: 0,
-    mean: 0,
-    max: 0,
-  };
-  if (!n || !(layerHeight > 0)) return empty;
-  let zmin = Infinity,
-    zmax = -Infinity;
-  for (let i = 0; i < n; i++) {
-    const o = i * 9;
-    for (let k = 2; k < 9; k += 3) {
-      const z = positions[o + k];
-      if (z < zmin) zmin = z;
-      if (z > zmax) zmax = z;
-    }
+/** The time as a range: minutes (to 5) under two hours, hours with a decimal above. "≈ 3.0–4.5 h", "≈ 50–75 min". */
+export function timeRangeText(
+  seconds: number,
+  error: number = ESTIMATE_ERROR.time,
+): string {
+  const lo = seconds * (1 - error);
+  const hi = seconds * (1 + error);
+  if (hi < 7200) {
+    const r = (s: number) => Math.max(1, Math.round(s / 300) * 5);
+    return `≈ ${r(lo)}–${r(hi)} min`;
   }
-  const layers = Math.max(1, Math.ceil((zmax - zmin) / layerHeight - 1e-6));
-  // a mask per extruder: bit (slot - 1) for every filament of its mix (slots 1..32 as in Studio)
-  const masks = new Map<number, number>();
-  for (const [k, r] of Object.entries(recipes)) {
-    let m = 0;
-    for (const s of r.slots) if (s >= 1 && s <= 32) m |= 1 << (s - 1);
-    masks.set(+k, m >>> 0);
-  }
-  const seen = new Uint32Array(layers);
-  for (let i = 0; i < n; i++) {
-    const m = masks.get(states[i] || fallback);
-    if (!m) continue;
-    const o = i * 9;
-    const z0 = Math.min(positions[o + 2], positions[o + 5], positions[o + 8]);
-    const z1 = Math.max(positions[o + 2], positions[o + 5], positions[o + 8]);
-    const a = Math.max(0, Math.floor((z0 - zmin) / layerHeight + 1e-6));
-    const b = Math.min(
-      layers - 1,
-      Math.max(a, Math.ceil((z1 - zmin) / layerHeight - 1e-6) - 1),
-    );
-    for (let l = a; l <= b; l++) seen[l] |= m;
-  }
-  const perLayer = new Uint16Array(layers);
-  let total = 0,
-    max = 0;
-  for (let l = 0; l < layers; l++) {
-    let v = seen[l],
-      c = 0;
-    while (v) {
-      v &= v - 1;
-      c++;
-    }
-    const s = Math.max(0, c - 1);
-    perLayer[l] = s;
-    total += s;
-    if (s > max) max = s;
-  }
-  return { perLayer, total, mean: total / layers, max };
+  return `≈ ${(lo / 3600).toFixed(1)}–${(hi / 3600).toFixed(1)} h`;
 }
+
+/** The weight as a range: one decimal under 100 g, whole grams above. "≈ 35–48 g". */
+export function gramsRangeText(
+  grams: number,
+  error: number = ESTIMATE_ERROR.grams,
+): string {
+  const f = (g: number) => (g < 100 ? g.toFixed(1) : String(Math.round(g)));
+  return `≈ ${f(grams * (1 - error))}–${f(grams * (1 + error))} g`;
+}
+
+/** One value with "≈": for a single filament, whose error is larger than the total's. */
+export const gramsText = (grams: number): string =>
+  `≈ ${grams < 100 ? grams.toFixed(1) : Math.round(grams)} g`;
+
+/** Percent share for a bar or a list: "<10%" under 10 %. */
+export const shareText = (v: number): string =>
+  v >= 0.1 ? `${Math.round(v * 100)}%` : v > 0 ? '<10%' : '0%';
+
+/** How far an estimate is from what Bambu Studio shows: "5% below Studio", "equal", null without a Studio value. */
+export function compareText(ours: number, studio: number): string | null {
+  if (!(studio > 0) || !(ours > 0)) return null;
+  const d = (ours / studio - 1) * 100;
+  if (Math.abs(d) < 0.5) return 'equal to Studio';
+  return `${Math.abs(d).toFixed(0)}% ${d < 0 ? 'below' : 'above'} Studio`;
+}
+
+/** Whether Studio's value lies inside the stated range of our estimate. */
+export const insideRange = (
+  ours: number,
+  studio: number,
+  error: number,
+): boolean => studio >= ours * (1 - error) && studio <= ours * (1 + error);

@@ -982,11 +982,7 @@ details.setupadv > summary {
   border: 1px solid rgb(29 29 28 / 0.2);
 }
 
-/* export checklist */
-.dialog.checklist h4 {
-  margin: 14px 0 6px;
-  font-size: 13px;
-}
+/* export dialog warnings (the dialog itself: styles/workspace.css) */
 .cl-warn {
   list-style: none;
   margin: 10px 0 0;
@@ -1006,71 +1002,8 @@ details.setupadv > summary {
 .cl-warn li.stop {
   background: var(--danger-soft);
 }
-.cl-slots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-.cl-slots li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.cl-slots li.unused {
-  opacity: 0.55;
-}
-.cl-name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-.cl-name small {
-  color: var(--text-3);
-}
-.cl-name small.hint {
-  color: var(--warn);
-}
-.cl-use {
-  font-size: 12px;
-  color: var(--text-3);
-  text-align: right;
-}
-.cl-settings {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 4px 16px;
-  font-size: 13px;
-}
-.cl-settings div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  border-bottom: 1px solid var(--bg);
-  padding: 2px 0;
-}
-.cl-settings dt {
-  color: var(--text-3);
-}
-.cl-settings dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.cl-steps {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  line-height: 1.5;
-}
 .layercount {
   flex-basis: 100%;
-}
-.dialog.checklist .actions {
-  margin-top: 14px;
 }
 
 .rebake {
