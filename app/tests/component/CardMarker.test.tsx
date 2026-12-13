@@ -228,6 +228,30 @@ describe('CardMarker automatic detection', () => {
     expect(detect).toHaveBeenCalledTimes(1);
   });
 
+  it("snaps four hand clicks to the card edges: a click has no covariance (guard G3), the detector's answer has", async () => {
+    detect.mockResolvedValueOnce(found());
+    const { user, canvas } = await upload();
+    await screen.findByText(/Drag a corner/);
+    await user.click(
+      screen.getByRole('button', { name: 'Place corners by hand' }),
+    );
+    const snapped = C.map((p) => ({ x: p.x + 0.4, y: p.y - 0.3 })) as Corners;
+    detect.mockResolvedValueOnce({ ...found(snapped), cov: [] });
+    for (const p of C)
+      fireEvent.pointerDown(canvas, {
+        clientX: p.x,
+        clientY: p.y,
+        pointerId: 1,
+      });
+    await waitFor(() => expect(detect).toHaveBeenCalledTimes(2));
+    // only the fourth click starts the snap, from the four clicked corners
+    const from = detect.mock.calls[1][2].from as Corners;
+    from.forEach((q, i) => {
+      expect(q.x).toBeCloseTo(C[i].x, 6);
+      expect(q.y).toBeCloseTo(C[i].y, 6);
+    });
+  });
+
   it('falls back to the four clicks when the detector itself fails to run', async () => {
     detect.mockRejectedValueOnce(new Error('worker blocked'));
     await upload();

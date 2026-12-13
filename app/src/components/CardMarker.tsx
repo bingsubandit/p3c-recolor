@@ -190,8 +190,12 @@ export function CardMarker({
   /** why the last automatic search was refused (plain language), or a note on a re-alignment */
   const [detectNote, setDetectNote] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
+  /** a corner is being dragged */
+  const [dragging, setDragging] = useState(false);
   const [snap, setSnap] = useState(true);
   const job = useRef<AbortController | null>(null);
+  /** the search of the whole photo found no card: snapping hand clicks would only repeat the refusal */
+  const searchRefused = useRef(false);
   const cvs = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Marker | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
@@ -201,7 +205,7 @@ export function CardMarker({
   const hasK = plan.refs.black !== undefined,
     hasW = plan.refs.white !== undefined;
 
-  const result = useMemo<CardMeasurement | string | null>(() => {
+  const live = useMemo<CardMeasurement | string | null>(() => {
     if (!photo || !full) return null;
     try {
       return measureCard(
@@ -230,6 +234,14 @@ export function CardMarker({
     white,
     black,
   ]);
+  // While a corner is dragged or being snapped, the corners have no covariance (a click is 1.5 px), so every window
+  // would fail G3 at once and the table below the photo would collapse and move the photo under the pointer. The
+  // last settled reading stays on screen until the snap has finished; a snap that fails leaves the hand corners, which
+  // are then read (and refused) on their own.
+  const settled = useRef<typeof live>(null);
+  const pending = dragging || refining;
+  if (!pending || settled.current === null) settled.current = live;
+  const result = pending ? settled.current : live;
   const issues = useMemo(
     () => (result ? cardQuality(result, plan) : []),
     [result, plan],
@@ -356,6 +368,7 @@ export function CardMarker({
       cand.sort((a, b) => a.d - b.d);
       if (cand[0] && cand[0].d <= reach) {
         drag.current = cand[0].m;
+        setDragging(true);
         cancelJob();
         c.setPointerCapture(e.pointerId);
         return;
@@ -364,6 +377,13 @@ export function CardMarker({
     if (expected === null) return;
     setPick(null);
     place(expected, p);
+    // the fourth corner of a hand-marked card: snap the four clicks to the card edges like a dragged corner, so the
+    // measurement has the detector's covariance (G3) instead of the 1.5 px of a click
+    if (snap && !searchRefused.current && expected !== 'paper') {
+      const c4 = corners.map((q, i) => (i === expected ? p : q));
+      if (expected === corners.length) c4.push(p);
+      if (c4.length === 4) void refine(c4 as Corners);
+    }
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -374,7 +394,15 @@ export function CardMarker({
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d !== null && d !== 'paper' && phase === 'found' && snap && full)
+    setDragging(false);
+    if (
+      d !== null &&
+      d !== 'paper' &&
+      phase !== 'finding' &&
+      snap &&
+      full &&
+      !searchRefused.current
+    )
       void refine(corners as Corners);
   };
   const cancelJob = () => {
@@ -390,6 +418,7 @@ export function CardMarker({
     setPhase('finding');
     setDetectNote(null);
     setCorners([]);
+    searchRefused.current = false;
     try {
       const d = await detectCardInPhoto(shot.image, plan, {
         signal: ctl.signal,
@@ -404,11 +433,13 @@ export function CardMarker({
             : null,
         );
       } else {
+        searchRefused.current = true;
         setPhase('manual');
         setDetectNote(refusalMessage(d.reasons));
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
+      searchRefused.current = true;
       setPhase('manual');
       setDetectNote(
         `Couldn't find the card: automatic detection failed (${(e as Error).message}).`,
@@ -560,10 +591,11 @@ export function CardMarker({
             >
               {detectNote}
               {phase === 'manual' &&
+                !full &&
                 ' Click the four outer corners of the card by hand.'}
             </p>
           )}
-          {phase === 'found' && (
+          {(phase === 'found' || full) && (
             <label className="note">
               <input
                 type="checkbox"
