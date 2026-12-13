@@ -23,7 +23,7 @@ import {
 export const SESSION_VERSION = 3;
 export const PANEL_MIN = 280;
 export const PANEL_MAX = 720;
-export const PANEL_DEFAULT = 380;
+export const PANEL_DEFAULT = 344;
 
 export type ViewMode = 'painted' | 'predicted';
 

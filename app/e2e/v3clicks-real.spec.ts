@@ -27,7 +27,8 @@ test('real photo APC_0011 (piece A, T): snap versus the frozen set D clicks (inf
   ).find((e) => e.key === 'D11_T_A')!.clicks;
   await page.goto('/?debug');
   await page
-    .getByRole('button', { name: /Calibrate for my filaments/ })
+    .locator('.ui-toolbar')
+    .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByText(/Plate photos \(v3\)/).click();

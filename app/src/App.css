@@ -28,11 +28,6 @@
   padding: 2px 8px;
   border-radius: 10px;
 }
-main {
-  flex: 1;
-  display: grid;
-  min-height: 0;
-}
 .stage {
   position: relative;
   min-height: 0;
@@ -501,10 +496,6 @@ button:not(.ui-btn):disabled {
   outline: 2px solid var(--accent);
 }
 
-/* draggable splitter between the viewer and the side panel */
-main {
-  grid-template-columns: 1fr 6px var(--panel-w, 380px);
-}
 .splitter {
   cursor: col-resize;
   background: var(--border);
@@ -522,16 +513,6 @@ main {
   position: absolute;
   inset: 0 -4px;
 }
-aside {
-  border-left: 0;
-  min-width: 0;
-}
-@media (max-width: 1279px) {
-  main {
-    grid-template-columns: 1fr 6px var(--panel-w, 340px);
-  }
-}
-
 /* persistent top bar: trust chip and Export stay in view */
 .badge .unreach {
   color: var(--danger);
@@ -539,16 +520,6 @@ aside {
 @media (max-width: 700px) {
 }
 
-/* stage 2: three columns (printer | viewer | colors) */
-main {
-  grid-template-columns: 300px 1fr 6px var(--panel-w, 380px);
-}
-aside.left {
-  border-right: 1px solid var(--border);
-}
-.tabs {
-  display: none;
-}
 details.advanced {
   margin-bottom: 12px;
 }
@@ -558,74 +529,6 @@ details.advanced > summary {
   color: var(--accent);
   margin-bottom: 8px;
 }
-@media (max-width: 1279px) {
-  main {
-    grid-template-columns: 260px 1fr 6px var(--panel-w, 340px);
-  }
-}
-
-/* narrow screens (under 1024): viewer on top (50vh), side columns as tabs */
-@media (max-width: 1023px) {
-  .app {
-    height: auto;
-    min-height: 100dvh;
-  }
-  main {
-    display: flex;
-    flex-direction: column;
-  }
-  .stage {
-    order: 1;
-    height: 50vh;
-    min-height: 280px;
-    flex: none;
-  }
-  .splitter {
-    display: none;
-  }
-  .tabs {
-    order: 2;
-    display: flex;
-    gap: 6px;
-    padding: 8px 12px 0;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-  }
-  .tabs button {
-    flex: 1;
-    background: transparent;
-    color: var(--text-2);
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-    padding: 10px;
-    font-size: 14px;
-  }
-  .tabs button.on {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
-    font-weight: 600;
-  }
-  aside {
-    overflow: visible;
-    border: 0;
-  }
-  aside.left {
-    order: 3;
-  }
-  aside.right {
-    order: 4;
-  }
-  main[data-tab="colors"] aside.left,
-  main[data-tab="setup"] aside.right {
-    display: none;
-  }
-  .iconbtn {
-    width: 40px;
-    height: 40px;
-  }
-}
-
 /* stage 3: printer card and filament slot list */
 aside.left > .panel {
   margin-bottom: 12px;

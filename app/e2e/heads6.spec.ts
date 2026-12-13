@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
+import { openPrinter } from './helpers';
 import { PNG } from 'pngjs';
 
 const FIX = join(
@@ -22,6 +23,7 @@ test('6 heads with 5 filaments: head 6 is not for colour, chips are clean, the e
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'sphere_vertex_colors.ply'));
   await expect(page.locator('.palette .row').first()).toBeVisible();
+  await openPrinter(page);
   await page.getByLabel('Print heads').fill('6');
   const six = page.getByLabel('Slot 6 use for colours');
   await expect(six).toHaveAttribute('aria-pressed', 'false');

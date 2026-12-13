@@ -26,7 +26,8 @@ async function openSlot(
 ) {
   await page.goto('/?debug');
   await page
-    .getByRole('button', { name: /Calibrate for my filaments/ })
+    .locator('.ui-toolbar')
+    .getByRole('button', { name: 'Calibrate' })
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByText(/Plate photos \(v3\)/).click();

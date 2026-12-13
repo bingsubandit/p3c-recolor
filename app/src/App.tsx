@@ -8,14 +8,19 @@ import {
   useSyncExternalStore,
 } from 'react';
 import './App.css';
+import './styles/workspace.css';
 import { PalettePanel, type Row } from './components/PalettePanel';
+import { Inspector } from './components/Inspector';
+import { PrintSummary } from './components/PrintSummary';
+import { PrinterPanel } from './components/PrinterPanel';
+import { CalCount, FilamentDots } from './components/FilamentStatus';
+import { Icon } from './components/Icon';
 import { Section } from './components/Section';
 import { ExportChecklist } from './components/ExportChecklist';
 import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import { SwatchPrint, useSwatchPlan } from './components/SwatchPrint';
 import { Splitter } from './components/Splitter';
-import { PrinterSetup } from './components/PrinterSetup';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
@@ -25,6 +30,19 @@ import { ViewToggle } from './components/ViewToggle';
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { trustState } from './lib/trust';
+import {
+  canRedo,
+  canUndo,
+  emptyHistory,
+  pushHistory,
+  redoHistory,
+  undoHistory,
+  type History,
+} from './lib/history';
+import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
+import { toggleKeepMix } from './lib/keepMix';
+import { filamentCalStates, uncalibratedIn } from './lib/filamentStatus';
+import { filamentShares, switchesPerLayer } from './lib/printSummary';
 import {
   calibratedElsewhere,
   printerShortName,
@@ -57,12 +75,11 @@ import {
   solve,
   summarize,
   surfaceAreas,
-  toggleLock,
   setCustomMix,
-  resetCustomMix,
   type SeeThroughSlotFn,
   unmerge,
   type PaletteState,
+  type Transparency,
 } from './lib/palette';
 import { Viewer, type ViewMode } from './components/Viewer';
 import {
@@ -158,8 +175,6 @@ interface TexInfo {
   warnings: string[];
 }
 
-const REOPT_DEBOUNCE_MS = 300;
-
 export default function App() {
   const [model, setModel] = useState<LoadedModel | null>(null);
   const [name, setName] = useState('model');
@@ -183,6 +198,13 @@ export default function App() {
   const [showChecklist, setShowChecklist] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
+  const [showPrinter, setShowPrinter] = useState(false);
+  // phone: the palette is a bottom sheet that can be folded down to its header
+  const [sheetOpen, setSheetOpen] = useState(true);
+  // a target picker is open in the inspector: the palette rows keep their places
+  const [editingTarget, setEditingTarget] = useState(false);
+  // undo / redo of palette edits
+  const [hist, setHist] = useState<History<PaletteState>>(emptyHistory);
   {
     // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
     // before the epoch is read so every memo below sees them
@@ -236,9 +258,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, calActive, tableEpoch, printer, calibratedOn],
   );
+  // calibration state of every filament of the set (per filament, from the stored optics)
+  const calStates = useMemo(
+    () =>
+      filamentCalStates(
+        Sets.calibrationStatus(),
+        printerComparable(printer) ? printerKey(printer) : undefined,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fset, calActive, tableEpoch, printer],
+  );
   const [mode, setMode] = useState<ViewMode>('predicted');
-  // narrow screens show one of the two side columns at a time
-  const [tab, setTab] = useState<'colors' | 'setup'>('colors');
   // transparency preview: the light-model optics (calibrated ones when there are any, else the cheap
   // TD/hex estimate; never the Monte Carlo fallback of currentModel()), on by default when a filament
   // of the set is clearly see-through; the user's choice overrides that
@@ -276,6 +306,7 @@ export default function App() {
       restoreRef.current = null;
       setModel(m);
       setSelected([]);
+      setHist(emptyHistory());
       const same =
         saved &&
         m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
@@ -544,6 +575,57 @@ export default function App() {
       recipes: solve(next, areas, params, { force, seeThroughSlot: seeFn })
         .recipes,
     });
+  /** A user edit: the state it replaces goes on the undo trail (edits with one `key` in a row are one step). */
+  const record = (key?: string) => setHist((h) => pushHistory(h, pal, key));
+  const applyEdit = (next: PaletteState, key?: string, force = false) => {
+    record(key);
+    apply(next, force);
+  };
+  const setEdit = (next: PaletteState, key?: string) => {
+    record(key);
+    setPal(next);
+  };
+  const undo = () => {
+    const r = undoHistory(hist, pal);
+    if (!r) return;
+    setHist(r.history);
+    setPal(r.state);
+  };
+  const redo = () => {
+    const r = redoHistory(hist, pal);
+    if (!r) return;
+    setHist(r.history);
+    setPal(r.state);
+  };
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+  const redoRef = useRef(redo);
+  redoRef.current = redo;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      // text fields keep their own undo
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.isContentEditable ||
+          t.tagName === 'TEXTAREA' ||
+          t.tagName === 'SELECT' ||
+          (t.tagName === 'INPUT' &&
+            !['range', 'checkbox', 'radio', 'color', 'button'].includes(
+              (t as HTMLInputElement).type,
+            )))
+      )
+        return;
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) redoRef.current();
+      else undoRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const reoptimizeAll = () => apply(pal, true);
   // Slider and by-eye corrections re-solve the unlocked colors on their own, once after the user stops
   // changing them. 300 ms: longer than the gap between slider-drag events and key repeats, short enough to feel
@@ -784,6 +866,7 @@ export default function App() {
     hasStoredModel.current = false;
     restoreRef.current = null;
     setModel(null);
+    setHist(emptyHistory());
     setPal(emptyState([], {}));
     setSelected([]);
     setHidden([]);
@@ -856,12 +939,6 @@ export default function App() {
   const printerLabel = `${printer.name.replace(/^Bambu Lab /, '')}${
     /heads?\b/.test(printer.name) ? '' : ` · ${printer.physicalSlots} heads`
   }`;
-  const showPrinter = () => {
-    setTab('setup');
-    document
-      .querySelector('aside.left')
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  };
   const processSettings = templateOf(printer).settings as Record<
     string,
     unknown
@@ -870,7 +947,59 @@ export default function App() {
   const layerHeight =
     Number(firstOf(processSettings.layer_height)) || undefined;
   const walls = Number(firstOf(processSettings.wall_loops)) || undefined;
+  const activeRow = useMemo(
+    () => rowList.find((r) => r.id === active) ?? null,
+    [rowList, active],
+  );
+  /** one lock: filled = keep this mix; clicking it again gives the automatic mix back */
+  const onLock = (id: number) => {
+    const r = toggleKeepMix(pal, groups, id);
+    if (r.solve) applyEdit(r.state);
+    else setEdit(r.state);
+  };
+  const onTransparency = (id: number, t: Transparency | undefined) => {
+    if (!model) return;
+    const r = setTransparency(pal, groups, model.groupKinds, id, t);
+    if (!r.ok) return;
+    // the group changes between optimised and one single slot: solve it again
+    const g = groups.find((x) => x.members.includes(id));
+    const recipes = { ...r.state.recipes };
+    const was = pal.transparency?.[id]?.kind;
+    if (g && (!t || !was || seeFn(t) !== seeFn(pal.transparency![id])))
+      for (const e of g.members) delete recipes[e];
+    applyEdit({ ...r.state, recipes });
+  };
+  // colours whose mix uses a filament that is not calibrated: less certain
+  const uncalUsed = useMemo(() => {
+    const names = new Set<string>();
+    for (const r of rowList)
+      for (const n of uncalibratedIn(r.recipe, calStates)) names.add(n);
+    return [...names];
+  }, [rowList, calStates]);
+  const lessCertain = useMemo(
+    () =>
+      rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
+    [rowList, calStates],
+  );
+  const shares = useMemo(
+    () => (stale ? [] : filamentShares(pal.recipes, areas)),
+    [pal.recipes, areas, stale],
+  );
   const canExport = !!model && setupProblems.length === 0 && !stale;
+  const switches = useMemo(
+    () =>
+      model && !stale && activeRow === null
+        ? switchesPerLayer(
+            model.positions,
+            model.states,
+            model.usedExtruders[0] ?? 1,
+            pal.recipes,
+            layerHeight ?? 0.2,
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model, stale, activeRow === null, pal.recipes, layerHeight],
+  );
   const menus: MenuDef[] = [
     {
       id: 'file',
@@ -896,11 +1025,28 @@ export default function App() {
       label: 'Edit',
       items: [
         {
+          id: 'undo',
+          label: 'Undo',
+          icon: 'undo-2',
+          shortcut: 'Ctrl+Z',
+          disabled: !canUndo(hist),
+          onSelect: undo,
+        },
+        {
+          id: 'redo',
+          label: 'Redo',
+          icon: 'redo-2',
+          shortcut: 'Shift+Ctrl+Z',
+          disabled: !canRedo(hist),
+          onSelect: redo,
+        },
+        { kind: 'sep', id: 'e1' },
+        {
           id: 'reopt',
           label: 'Re-optimize all colors',
           icon: 'rotate-ccw',
           disabled: !model,
-          onSelect: reoptimizeAll,
+          onSelect: () => applyEdit(pal, undefined, true),
         },
       ],
     },
@@ -949,7 +1095,7 @@ export default function App() {
           id: 'setup',
           label: 'Printer and filaments…',
           icon: 'printer',
-          onSelect: showPrinter,
+          onSelect: () => setShowPrinter(true),
         },
       ],
     },
@@ -1006,9 +1152,13 @@ export default function App() {
         hasModel={!!model}
         seeThrough={transparency}
         onSeeThrough={setTransparencyPick}
+        canUndo={canUndo(hist)}
+        canRedo={canRedo(hist)}
+        onUndo={undo}
+        onRedo={redo}
         printerLabel={printerLabel}
         onOpen={() => fileInput.current?.click()}
-        onPrinter={showPrinter}
+        onPrinter={() => setShowPrinter(!showPrinter)}
         onCalibrate={() => setShowCal(true)}
         onExport={() => setShowChecklist(true)}
         exportDisabled={!model || setupProblems.length > 0 || stale}
@@ -1020,45 +1170,314 @@ export default function App() {
         }
       />
       <main
-        data-tab={tab}
+        className={model ? 'workspace has-model' : 'workspace'}
+        data-inspector={active !== null && activeRow ? 'open' : 'closed'}
+        data-sheet={sheetOpen ? 'open' : 'folded'}
         style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
       >
-        <div className="tabs" role="tablist" aria-label="Side panels">
-          <button
-            role="tab"
-            aria-selected={tab === 'colors'}
-            className={tab === 'colors' ? 'on' : ''}
-            onClick={() => setTab('colors')}
-          >
-            {model ? 'Colors' : 'Start'}
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'setup'}
-            className={tab === 'setup' ? 'on' : ''}
-            onClick={() => setTab('setup')}
-          >
-            Printer
-          </button>
-        </div>
-        <aside className="left">
-          <PrinterSetup />
-          <Section
-            title="Calibration"
-            defaultOpen={!model}
-            aside={calActive ? 'custom' : undefined}
-          >
-            <button className="ghost" onClick={() => setShowCal(true)}>
-              Calibrate for my filaments…
-            </button>
-            <p className="note">
-              First-time setup: print a plate of reference mixes, photograph it,
-              and refit the color model to your filaments. Existing colors keep
-              their recipes; use "Re-optimize all" to apply the new table.
-            </p>
-          </Section>
-        </aside>
+        {model && (
+          <aside className="left" aria-label="Palette">
+            <header className="palhead">
+              <div className="palrow">
+                <h2>Palette</h2>
+                <span className="palcount">
+                  {groups.length} colour{groups.length === 1 ? '' : 's'}
+                </span>
+                <FilamentDots cal={calStates} filaments={fset.filaments} />
+                <button
+                  type="button"
+                  className="iconbtn sheethandle"
+                  aria-label={
+                    sheetOpen ? 'Fold the palette down' : 'Open the palette'
+                  }
+                  aria-expanded={sheetOpen}
+                  onClick={() => setSheetOpen(!sheetOpen)}
+                >
+                  <Icon name="grip-horizontal" />
+                </button>
+              </div>
+              <div className="palctl">
+                <label className="sliderrow">
+                  <span className="two">
+                    <span>Fewer filament switches</span>
+                    <span>Closer color</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={6}
+                    step={0.25}
+                    value={6 - params.simplicityPenalty}
+                    onChange={(e) => {
+                      setParams({
+                        ...params,
+                        simplicityPenalty: 6 - +e.target.value,
+                      });
+                      setReoptTick((t) => t + 1);
+                    }}
+                  />
+                </label>
+                {source && (
+                  <label className="sliderrow">
+                    <span className="two">
+                      <span>
+                        Palette colors: <b>{tex.paletteSize}</b>
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      aria-label="Palette colors"
+                      min={2}
+                      max={maxPaletteColors(printer.physicalSlots)}
+                      step={1}
+                      value={tex.paletteSize}
+                      onChange={(e) =>
+                        setTex({ ...tex, paletteSize: +e.target.value })
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+              {lessCertain > 0 && (
+                <p className="certnote" role="status">
+                  <Icon name="circle-alert" size={16} />
+                  <span>
+                    {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
+                    certain: {uncalUsed.join(' and ')}{' '}
+                    {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
+                  </span>
+                </p>
+              )}
+            </header>
+            <div className="leftscroll">
+              <PalettePanel
+                rows={rowList}
+                selected={selected}
+                onSelect={select}
+                onLock={onLock}
+                mixFilaments={fset.filaments}
+                calStates={calStates}
+                freezeOrder={editingTarget}
+                hidden={hidden}
+                active={active}
+                onActive={setActive}
+                onHover={setHover}
+                onToggleHidden={toggleHidden}
+                onShowAll={() => setHidden([])}
+                onClearSelection={() => setSelected([])}
+                onMerge={() => {
+                  applyEdit(mergeMany(pal, selected));
+                  setSelected([]);
+                }}
+              />
+              <div className="tools">
+                {source && (
+                  <Section title="Textured model" defaultOpen>
+                    <div className="controls">
+                      <label>
+                        Size (longest side, mm)
+                        <input
+                          type="number"
+                          min={5}
+                          max={250}
+                          step={1}
+                          value={tex.sizeMm}
+                          onChange={(e) => {
+                            const v = +e.target.value;
+                            if (v >= 5 && v <= 250)
+                              setTex({ ...tex, sizeMm: v });
+                          }}
+                        />
+                      </label>
+                      {texInfo && (
+                        <p className="note">
+                          {texInfo.tris.toLocaleString()} triangles,{' '}
+                          {texInfo.leaves.toLocaleString()} painted facets
+                          {processing ? ' (updating…)' : ''}
+                        </p>
+                      )}
+                      {texInfo?.warnings.map((w, i) => (
+                        <p key={i} className="note">
+                          {w}
+                        </p>
+                      ))}
+                    </div>
+                  </Section>
+                )}
+                <Section title="Optimizer">
+                  <div className="controls">
+                    <details className="advanced">
+                      <summary>
+                        Advanced
+                        {(pal.threshold > 0 || pal.cap !== null) && (
+                          <span className="aside"> (in use)</span>
+                        )}
+                      </summary>
+                      <label>
+                        Merge colors closer than ΔE:{' '}
+                        <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
+                        <input
+                          type="range"
+                          min={0}
+                          max={20}
+                          step={0.5}
+                          value={pal.threshold}
+                          aria-label="Merge colors closer than ΔE"
+                          onChange={(e) =>
+                            apply({ ...pal, threshold: +e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Max mixed filaments
+                        <span className="inline">
+                          <input
+                            type="number"
+                            min={0}
+                            max={MAX_CAP}
+                            step={1}
+                            placeholder="no cap"
+                            value={pal.cap ?? ''}
+                            aria-label="Max mixed filaments"
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              apply({
+                                ...pal,
+                                cap:
+                                  v === ''
+                                    ? null
+                                    : Math.max(
+                                        0,
+                                        Math.min(MAX_CAP, Math.floor(+v)),
+                                      ),
+                              });
+                            }}
+                          />
+                          {pal.cap !== null && (
+                            <button
+                              className="ghost small"
+                              onClick={() => apply({ ...pal, cap: null })}
+                            >
+                              No cap
+                            </button>
+                          )}
+                        </span>
+                      </label>
+                      {summary && (
+                        <p className="note cost">
+                          {summary.mixedCount} mixed filament
+                          {summary.mixedCount === 1 ? '' : 's'}
+                          {pal.cap !== null && summary.mixedCount > pal.cap
+                            ? ` (over the cap of ${pal.cap}; locked or hand-picked colors)`
+                            : ''}
+                          . Total area-weighted ΔE00:{' '}
+                          <b>{summary.cost.toFixed(2)}</b>
+                          {summary.cost - summary.uncappedCost > 0.005 && (
+                            <>
+                              {' '}
+                              (best possible {summary.uncappedCost.toFixed(2)})
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </details>
+                    <div className="actions">
+                      <button onClick={reoptimizeAll}>Re-optimize all</button>
+                    </div>
+                    <p className="note">
+                      Changes here and corrections apply by themselves.
+                      "Re-optimize all" starts over, for example to drop colors
+                      you picked by hand. Locked colors are skipped.
+                    </p>
+                  </div>
+                </Section>
+                <Section
+                  title="Print check"
+                  aside={
+                    Corr.count()
+                      ? `${Corr.count()} print corrections`
+                      : undefined
+                  }
+                >
+                  <p className="note">
+                    Print a swatch of this model's colors (below), compare it
+                    with the preview, then use "After printing" in a color row
+                    to record what you actually see. The other colors
+                    re-optimize to compensate.
+                  </p>
+                  <div className="actions wrap">
+                    <button
+                      className="ghost small"
+                      disabled={!Corr.count()}
+                      onClick={async () => {
+                        try {
+                          const r = await saveFile(
+                            `${name}_corrections.json`,
+                            Corr.exportJSON(),
+                            'application/json',
+                          );
+                          setInfo(r.note ?? `Saved ${r.filename}.`);
+                        } catch (e) {
+                          setError(`Export failed: ${(e as Error).message}`);
+                        }
+                      }}
+                    >
+                      Export corrections
+                    </button>
+                    <button
+                      className="ghost small"
+                      onClick={() => corrFile.current?.click()}
+                    >
+                      Import corrections
+                    </button>
+                    <button
+                      className="ghost small"
+                      disabled={!Corr.count()}
+                      onClick={() => {
+                        Corr.clearAll();
+                        setInfo('All corrections reset.');
+                      }}
+                    >
+                      Reset all
+                    </button>
+                  </div>
+                  {info && <p className="note">{info}</p>}
+                  <input
+                    ref={corrFile}
+                    type="file"
+                    accept=".json,application/json"
+                    hidden
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      try {
+                        setInfo(
+                          `Imported ${Corr.importJSON(await f.text())} corrections.`,
+                        );
+                      } catch (er) {
+                        setError(
+                          `Could not import corrections: ${(er as Error).message}`,
+                        );
+                      }
+                    }}
+                  />
+                </Section>
+                <SwatchPrint
+                  swatch={stale ? null : swatch}
+                  name={name}
+                  onPhotograph={() => setShowSwatchCal(true)}
+                />
+              </div>
+            </div>
+          </aside>
+        )}
         <section className="stage">
+          {error && (
+            <div className="error stageerr" role="alert">
+              {error}
+            </div>
+          )}
           <RebakeBanner />
           {model ? (
             <>
@@ -1096,6 +1515,7 @@ export default function App() {
                 slot: i + 1,
                 name: f.name,
                 hex: f.hex,
+                cal: calStates[i],
               }))}
               onOpen={() => fileInput.current?.click()}
               onExample={() => void loadExample()}
@@ -1116,329 +1536,61 @@ export default function App() {
             }}
           />
         </section>
-        <Splitter
-          value={panelWidth}
-          min={PANEL_MIN}
-          max={PANEL_MAX}
-          onChange={(w) => setPanelWidth(clampPanel(w))}
-          onReset={() => setPanelWidth(PANEL_DEFAULT)}
-        />
-        <aside className="right">
-          {error && <div className="error">{error}</div>}
-          {model ? (
-            <>
-              <Section
-                title="Colors"
-                defaultOpen
-                aside={
-                  summary &&
-                  `${groups.length} colors · ${summary.mixedCount} mixes`
+        {model && (
+          <Splitter
+            value={panelWidth}
+            min={PANEL_MIN}
+            max={PANEL_MAX}
+            onChange={(w) => setPanelWidth(clampPanel(w))}
+            onReset={() => setPanelWidth(PANEL_DEFAULT)}
+          />
+        )}
+        {model && (
+          <aside className="right" aria-label="Inspector">
+            {activeRow ? (
+              <Inspector
+                row={activeRow}
+                rows={rowList}
+                params={params}
+                mixFilaments={fset.filaments}
+                calStates={calStates}
+                hidden={hidden.includes(activeRow.id)}
+                onClose={() => setActive(null)}
+                onLock={onLock}
+                onToggleHidden={toggleHidden}
+                onPick={(id, recipe) =>
+                  setEdit(setRecipe(pal, groups, id, recipe))
                 }
-              >
-                <PalettePanel
-                  rows={rowList}
-                  params={params}
-                  selected={selected}
-                  onSelect={select}
-                  onPick={(id, recipe) =>
-                    setPal(setRecipe(pal, groups, id, recipe))
-                  }
-                  onTarget={(id, hex) => {
-                    const g = groups.find((x) => x.id === id);
-                    if (g) apply(editTarget(pal, g.members, hex));
-                  }}
-                  onResetTarget={(id) => {
-                    const g = groups.find((x) => x.id === id);
-                    if (g) apply(restoreTargets(pal, g.members, modelTargets));
-                  }}
-                  onLock={(id) => setPal(toggleLock(pal, groups, id))}
-                  mixFilaments={fset.filaments}
-                  onCustomMix={(id, recipe) =>
-                    setPal(setCustomMix(pal, groups, id, recipe))
-                  }
-                  onResetMix={(id) => apply(resetCustomMix(pal, groups, id))}
-                  hidden={hidden}
-                  active={active}
-                  onActive={setActive}
-                  onHover={setHover}
-                  onToggleHidden={toggleHidden}
-                  onShowAll={() => setHidden([])}
-                  onClearSelection={() => setSelected([])}
-                  onMerge={() => {
-                    apply(mergeMany(pal, selected));
-                    setSelected([]);
-                  }}
-                  onTransparency={(id, t) => {
-                    const r = setTransparency(
-                      pal,
-                      groups,
-                      model.groupKinds,
-                      id,
-                      t,
-                    );
-                    if (!r.ok) return;
-                    // the group changes between optimised and one single slot: solve it again
-                    const g = groups.find((x) => x.members.includes(id));
-                    const recipes = { ...r.state.recipes };
-                    const was = pal.transparency?.[id]?.kind;
-                    if (
-                      g &&
-                      (!t || !was || seeFn(t) !== seeFn(pal.transparency![id]))
-                    )
-                      for (const e of g.members) delete recipes[e];
-                    apply({ ...r.state, recipes });
-                  }}
-                  onUnmerge={(id) => {
-                    setSelected([]);
-                    setPal(unmerge(pal, groups, id));
-                  }}
-                />
-                <p className="note">
-                  Hover a layer to find it on the print, or click a region on
-                  the model to jump to its layer. Open a layer for alternatives
-                  and "After printing". Tick two or more layers to merge them.
-                  The eye hides a color in the viewer; the lock keeps
-                  Re-optimize away from it.
-                </p>
-              </Section>
-              {source && (
-                <Section title="Textured model" defaultOpen>
-                  <div className="controls">
-                    <label>
-                      Size (longest side, mm)
-                      <input
-                        type="number"
-                        min={5}
-                        max={250}
-                        step={1}
-                        value={tex.sizeMm}
-                        onChange={(e) => {
-                          const v = +e.target.value;
-                          if (v >= 5 && v <= 250) setTex({ ...tex, sizeMm: v });
-                        }}
-                      />
-                    </label>
-                    <label>
-                      Palette colors: <b>{tex.paletteSize}</b>
-                      <input
-                        type="range"
-                        min={2}
-                        max={maxPaletteColors(printer.physicalSlots)}
-                        step={1}
-                        value={tex.paletteSize}
-                        onChange={(e) =>
-                          setTex({ ...tex, paletteSize: +e.target.value })
-                        }
-                      />
-                    </label>
-                    {texInfo && (
-                      <p className="note">
-                        {texInfo.tris.toLocaleString()} triangles,{' '}
-                        {texInfo.leaves.toLocaleString()} painted facets
-                        {processing ? ' (updating…)' : ''}
-                      </p>
-                    )}
-                    {texInfo?.warnings.map((w, i) => (
-                      <p key={i} className="note">
-                        {w}
-                      </p>
-                    ))}
-                  </div>
-                </Section>
-              )}
-              <Section title="Optimizer">
-                <div className="controls">
-                  <label>
-                    <span className="two">
-                      <span>Fewer filament switches</span>
-                      <span>Closer color</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={6}
-                      step={0.25}
-                      value={6 - params.simplicityPenalty}
-                      onChange={(e) => {
-                        setParams({
-                          ...params,
-                          simplicityPenalty: 6 - +e.target.value,
-                        });
-                        setReoptTick((t) => t + 1);
-                      }}
-                    />
-                  </label>
-                  <details className="advanced">
-                    <summary>
-                      Advanced
-                      {(pal.threshold > 0 || pal.cap !== null) && (
-                        <span className="aside"> (in use)</span>
-                      )}
-                    </summary>
-                    <label>
-                      Merge colors closer than ΔE:{' '}
-                      <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
-                      <input
-                        type="range"
-                        min={0}
-                        max={20}
-                        step={0.5}
-                        value={pal.threshold}
-                        aria-label="Merge colors closer than ΔE"
-                        onChange={(e) =>
-                          apply({ ...pal, threshold: +e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Max mixed filaments
-                      <span className="inline">
-                        <input
-                          type="number"
-                          min={0}
-                          max={MAX_CAP}
-                          step={1}
-                          placeholder="no cap"
-                          value={pal.cap ?? ''}
-                          aria-label="Max mixed filaments"
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            apply({
-                              ...pal,
-                              cap:
-                                v === ''
-                                  ? null
-                                  : Math.max(
-                                      0,
-                                      Math.min(MAX_CAP, Math.floor(+v)),
-                                    ),
-                            });
-                          }}
-                        />
-                        {pal.cap !== null && (
-                          <button
-                            className="ghost small"
-                            onClick={() => apply({ ...pal, cap: null })}
-                          >
-                            No cap
-                          </button>
-                        )}
-                      </span>
-                    </label>
-                    {summary && (
-                      <p className="note cost">
-                        {summary.mixedCount} mixed filament
-                        {summary.mixedCount === 1 ? '' : 's'}
-                        {pal.cap !== null && summary.mixedCount > pal.cap
-                          ? ` (over the cap of ${pal.cap}; locked or hand-picked colors)`
-                          : ''}
-                        . Total area-weighted ΔE00:{' '}
-                        <b>{summary.cost.toFixed(2)}</b>
-                        {summary.cost - summary.uncappedCost > 0.005 && (
-                          <>
-                            {' '}
-                            (best possible {summary.uncappedCost.toFixed(2)})
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </details>
-                  <div className="actions">
-                    <button onClick={reoptimizeAll}>Re-optimize all</button>
-                  </div>
-                  <p className="note">
-                    Changes here and corrections apply by themselves.
-                    "Re-optimize all" starts over, for example to drop colors
-                    you picked by hand. Locked colors are skipped.
-                  </p>
-                </div>
-              </Section>
-              <Section
-                title="Print check"
-                aside={
-                  Corr.count() ? `${Corr.count()} print corrections` : undefined
+                onTarget={(id, hex) => {
+                  const g = groups.find((x) => x.id === id);
+                  if (g)
+                    applyEdit(editTarget(pal, g.members, hex), `target:${id}`);
+                }}
+                onEditing={setEditingTarget}
+                onResetTarget={(id) => {
+                  const g = groups.find((x) => x.id === id);
+                  if (g)
+                    applyEdit(restoreTargets(pal, g.members, modelTargets));
+                }}
+                onCustomMix={(id, recipe) =>
+                  setEdit(setCustomMix(pal, groups, id, recipe), `mix:${id}`)
                 }
-              >
-                <p className="note">
-                  Print a swatch of this model's colors (below), compare it with
-                  the preview, then use "After printing" in a color row to
-                  record what you actually see. The other colors re-optimize to
-                  compensate.
-                </p>
-                <div className="actions wrap">
-                  <button
-                    className="ghost small"
-                    disabled={!Corr.count()}
-                    onClick={async () => {
-                      try {
-                        const r = await saveFile(
-                          `${name}_corrections.json`,
-                          Corr.exportJSON(),
-                          'application/json',
-                        );
-                        setInfo(r.note ?? `Saved ${r.filename}.`);
-                      } catch (e) {
-                        setError(`Export failed: ${(e as Error).message}`);
-                      }
-                    }}
-                  >
-                    Export corrections
-                  </button>
-                  <button
-                    className="ghost small"
-                    onClick={() => corrFile.current?.click()}
-                  >
-                    Import corrections
-                  </button>
-                  <button
-                    className="ghost small"
-                    disabled={!Corr.count()}
-                    onClick={() => {
-                      Corr.clearAll();
-                      setInfo('All corrections reset.');
-                    }}
-                  >
-                    Reset all
-                  </button>
-                </div>
-                {info && <p className="note">{info}</p>}
-                <input
-                  ref={corrFile}
-                  type="file"
-                  accept=".json,application/json"
-                  hidden
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!f) return;
-                    try {
-                      setInfo(
-                        `Imported ${Corr.importJSON(await f.text())} corrections.`,
-                      );
-                    } catch (er) {
-                      setError(
-                        `Could not import corrections: ${(er as Error).message}`,
-                      );
-                    }
-                  }}
-                />
-              </Section>
-              <SwatchPrint
-                swatch={stale ? null : swatch}
-                name={name}
-                onPhotograph={() => setShowSwatchCal(true)}
+                onTransparency={onTransparency}
+                onUnmerge={(id) => {
+                  setSelected([]);
+                  setEdit(unmerge(pal, groups, id));
+                }}
               />
-            </>
-          ) : (
-            <p className="note intro">
-              Load a model to see its colors matched to{' '}
-              {fset.builtin
-                ? 'Cyan, Magenta, Yellow, Black and White'
-                : fset.filaments.map((f) => f.name).join(', ')}{' '}
-              filaments.
-            </p>
-          )}
-        </aside>
+            ) : (
+              <PrintSummary
+                shares={shares}
+                filaments={fset.filaments}
+                switches={switches}
+                layerHeight={layerHeight}
+              />
+            )}
+          </aside>
+        )}
       </main>
       {checklist && model && (
         <ExportChecklist
@@ -1446,6 +1598,17 @@ export default function App() {
           fileName={`${name}${exportSuffix}.3mf`}
           onExport={() => void doExport()}
           onClose={() => setShowChecklist(false)}
+        />
+      )}
+      {showPrinter && (
+        <PrinterPanel
+          cal={calStates}
+          filaments={fset.filaments}
+          onClose={() => setShowPrinter(false)}
+          onCalibrate={() => {
+            setShowPrinter(false);
+            setShowCal(true);
+          }}
         />
       )}
       {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
@@ -1457,6 +1620,13 @@ export default function App() {
         />
       )}
       <StatusBar
+        cal={
+          <CalCount
+            cal={calStates}
+            filaments={fset.filaments}
+            onCalibrate={() => setShowCal(true)}
+          />
+        }
         trust={
           <TrustChip
             trust={trust}

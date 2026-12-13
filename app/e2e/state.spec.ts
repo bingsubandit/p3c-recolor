@@ -42,7 +42,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
   // change: hide the first row, lock the second, painted view, wider panel (keyboard)
   const rows = page.locator('.palette .row');
   await rows.nth(0).getByRole('button', { name: 'Hide color' }).click();
-  await rows.nth(1).getByRole('button', { name: 'Lock recipe' }).click();
+  await rows.nth(1).getByRole('button', { name: 'Keep this mix' }).click();
   await page.getByRole('button', { name: 'Painted', exact: true }).click();
   const w0 = await panelWidth(page);
   await page.getByRole('separator').focus();
@@ -54,7 +54,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
       s.project?.hidden?.length === 1 &&
       s.project.palette.locked.length === 1 &&
       s.prefs.mode === 'painted' &&
-      s.prefs.panelWidth > 380,
+      s.prefs.panelWidth > 344,
   );
 
   await page.reload();
@@ -69,8 +69,8 @@ test('state survives a reload; clearing the model survives a reload too', async 
     page
       .locator('.palette .row')
       .nth(1)
-      .getByRole('button', { name: 'Unlock recipe' }),
-  ).toBeVisible();
+      .getByRole('button', { name: 'Keep this mix' }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(
     page.getByRole('button', { name: 'Painted', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -115,8 +115,10 @@ test('corrupt stored state starts clean without errors', async ({ page }) => {
   expect(errs).toEqual([]);
 });
 
-test('splitter: drag resizes within limits, double-click resets', async ({ page }) => {
+test('splitter: drag resizes the inspector within limits, double-click resets', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  await upload(page, 'painted_cube.3mf');
   const sep = page.getByRole('separator');
   const box = (await sep.boundingBox())!;
   const w0 = await panelWidth(page);
@@ -131,7 +133,7 @@ test('splitter: drag resizes within limits, double-click resets', async ({ page 
   await page.mouse.up();
   expect(await panelWidth(page)).toBe(720);
   await sep.dblclick();
-  expect(await panelWidth(page)).toBe(380);
+  expect(await panelWidth(page)).toBe(344);
 });
 
 test('selecting a row highlights it; the eye hides it', async ({ page }) => {

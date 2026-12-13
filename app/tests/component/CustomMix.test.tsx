@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { PalettePanel, type Row } from '../../src/components/PalettePanel';
+import { type Row } from '../../src/components/PalettePanel';
+import { toggleKeepMix } from '../../src/lib/keepMix';
+import { Workspace } from './workspace';
 import { assignmentFor, DEFAULT_PARAMS } from '../../src/lib/optimizer';
 import {
   buildGroups,
   emptyState,
   groupDe,
-  resetCustomMix,
   setCustomMix,
   solve,
-  toggleLock,
   type PaletteState,
 } from '../../src/lib/palette';
 import './setup';
@@ -51,26 +51,30 @@ function Harness({ onState }: { onState?: (s: PaletteState) => void }) {
   }));
   return (
     <>
-      <PalettePanel
+      <Workspace
         rows={rows}
         params={DEFAULT_PARAMS}
         selected={[]}
         onSelect={() => {}}
         onPick={() => {}}
         onTarget={() => {}}
-        onLock={(id) => setPal(toggleLock(pal, groups, id))}
+        onLock={(id) =>
+          setPal((p) => {
+            const r = toggleKeepMix(p, groups, id);
+            return r.solve
+              ? {
+                  ...r.state,
+                  recipes: {
+                    ...r.state.recipes,
+                    ...solve(r.state, areas).recipes,
+                  },
+                }
+              : r.state;
+          })
+        }
         onUnmerge={() => {}}
         mixFilaments={FILS}
         onCustomMix={(id, r) => setPal(setCustomMix(pal, groups, id, r))}
-        onResetMix={(id) =>
-          setPal((p) => {
-            const n = resetCustomMix(p, groups, id);
-            return {
-              ...n,
-              recipes: { ...n.recipes, ...solve(n, areas).recipes },
-            };
-          })
-        }
       />
       <button
         onClick={() =>
@@ -87,18 +91,27 @@ function Harness({ onState }: { onState?: (s: PaletteState) => void }) {
 }
 
 const open = async () => {
-  await userEvent.click(screen.getAllByText(/#1/)[0]);
-  // the sliders are under "Fine-tune mix", collapsed by default
-  await userEvent.click(screen.getByRole('button', { name: 'Fine-tune mix' }));
+  await userEvent.click(screen.getByText('Colour 1'));
 };
+const lock = () =>
+  within(document.querySelector('.inspector') as HTMLElement).getByRole(
+    'button',
+    {
+      name: 'Keep this mix',
+    },
+  );
 const slider = (name: string) =>
   screen.getByRole('slider', { name: `Mix ${name}` }) as HTMLInputElement;
+// the inspector header shows what will print and its match; both follow the sliders
 const swatch = () =>
-  (screen.getByLabelText('Predicted print of this mix') as HTMLElement).style
-    .background;
-// the dE00 number is the tooltip of the match level
+  (
+    within(document.querySelector('.inshead') as HTMLElement).getByRole('img', {
+      name: /^Will print/,
+    }) as HTMLElement
+  ).style.background;
+// the dE00 number is in the meter's tooltip
 const de = () =>
-  screen.getByLabelText('Match of this mix').getAttribute('title');
+  document.querySelector('.insmatch .meter')!.getAttribute('data-tip');
 
 describe('custom mix editor', () => {
   it('one slider per filament of the same material, all showing the current mix', async () => {
@@ -127,22 +140,22 @@ describe('custom mix editor', () => {
     expect(sum).toBe(100);
   });
 
-  it('marks the row custom and locked; Re-optimize keeps it', async () => {
+  it('a hand-set mix locks the row; Re-optimize keeps it', async () => {
     render(<Harness />);
     await open();
-    expect(screen.queryByText('custom mix')).toBeNull();
+    expect(lock()).toHaveAttribute('aria-pressed', 'false');
     fireEvent.change(slider('White'), { target: { value: '60' } });
-    expect(screen.getByText('custom mix')).toBeTruthy();
+    expect(lock()).toHaveAttribute('aria-pressed', 'true');
     expect(
-      screen.getAllByRole('button', { name: 'Unlock recipe' }).length,
-    ).toBe(1);
+      screen.getByText('Mix kept. Click the lock for automatic.'),
+    ).toBeTruthy();
     const before = slider('White').value;
     await userEvent.click(screen.getByText('Re-optimize all'));
     expect(slider('White').value).toBe(before);
-    expect(screen.getByText('custom mix')).toBeTruthy();
+    expect(lock()).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('a fourth filament cannot be raised; Back to automatic unlocks and re-solves', async () => {
+  it('a fourth filament cannot be raised; clicking the lock unlocks and re-solves', async () => {
     let state!: PaletteState;
     render(<Harness onState={(s) => (state = s)} />);
     await open();
@@ -155,10 +168,10 @@ describe('custom mix editor', () => {
     for (const f of FILS.slice(0, 5))
       if (+slider(f.name).value === 0)
         expect(slider(f.name).disabled).toBe(nonzero.length >= 3);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Back to automatic' }),
-    );
-    expect(screen.queryByText('custom mix')).toBeNull();
+    await userEvent.click(lock());
+    expect(
+      screen.queryByText('Mix kept. Click the lock for automatic.'),
+    ).toBeNull();
     expect(state.locked).toEqual([]);
     expect(JSON.stringify(state.recipes[1])).toBe(optimiser);
   });
