@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { hexToLab } from './color';
-import { assignmentFor, optimizeColor } from './optimizer';
+import { deltaE00, hexToLab } from './color';
+import { assignmentFor, candidateRecipes, recipeLab } from './optimizer';
+import { mapLab } from './onestep/solve';
+import type { Recipe } from './types';
 import {
   type PaletteState,
-  MAX_CAP,
   buildGroups,
   distinctMixed,
   editTarget,
   emptyState,
+  errorCurve,
   meanTarget,
   mergeManual,
   mergeMany,
@@ -58,11 +60,11 @@ describe('surfaceAreas', () => {
 });
 
 describe('merging', () => {
-  it('threshold 0 = off; larger threshold groups close targets with area-weighted mean', () => {
+  it('there is no automatic merge; a manual merge groups colours with the area-weighted mean', () => {
     const s = st();
     expect(buildGroups(s, areas())).toHaveLength(10);
-    const g = buildGroups({ ...s, threshold: 4 }, areas());
-    expect(g.length).toBeLessThan(10);
+    const g = buildGroups(mergeManual(mergeManual(s, 1, 2), 3, 4), areas());
+    expect(g).toHaveLength(8);
     const reds = g.find((x) => x.members.includes(1))!;
     expect(reds.members).toEqual([1, 2]);
     const blues = g.find((x) => x.members.includes(3))!;
@@ -74,7 +76,7 @@ describe('merging', () => {
     expect(m[0]).toBeLessThan(Math.max(a[0], b[0]) + 0.6);
   });
   it('merged colours share one recipe; manual merge and unmerge work', () => {
-    let s = { ...st(), threshold: 4 };
+    let s = mergeManual(mergeManual(st(), 1, 2), 3, 4);
     let sol = solve(s, areas());
     expect(sol.recipes[1]).toEqual(sol.recipes[2]);
     s = { ...s, recipes: sol.recipes };
@@ -82,7 +84,7 @@ describe('merging', () => {
     expect(
       buildGroups(s, areas()).find((x) => x.members.includes(1))!.members,
     ).toEqual([1]);
-    s = mergeManual({ ...s, threshold: 0 }, 6, 7);
+    s = mergeManual(s, 6, 7);
     const g = buildGroups(s, areas());
     expect(g.find((x) => x.members.includes(6))!.members).toEqual([6, 7]);
     sol = solve(s, areas());
@@ -94,37 +96,61 @@ describe('merging', () => {
   });
 });
 
-describe('capped selection', () => {
+describe('palette size (at most N mixed recipes)', () => {
   const base = solve(st(), areas(), {}, { force: true });
   it('uncapped solution uses several mixes', () => {
     expect(base.mixedCount).toBeGreaterThan(3);
   });
-  for (const cap of [0, 1, 2, 3, 5]) {
-    it(`cap ${cap}: respects the cap and never beats the uncapped optimum`, () => {
-      const r = solve({ ...st(), cap }, areas());
-      expect(r.mixedCount).toBeLessThanOrEqual(cap);
+  for (const size of [0, 1, 2, 3, 5]) {
+    it(`size ${size}: respects the size and never beats the unlimited optimum`, () => {
+      const r = solve({ ...st(), size }, areas());
+      expect(r.mixedCount).toBeLessThanOrEqual(size);
       expect(r.cost).toBeGreaterThanOrEqual(r.uncappedCost - 1e-9);
       expect(r.cost).toBeGreaterThanOrEqual(base.cost - 1e-6 - 0 * 1); // free choice can only be better
     });
   }
-  it('cost decreases (weakly) as the cap grows', () => {
-    const c = [0, 2, 4, 8].map((cap) => solve({ ...st(), cap }, areas()).cost);
+  it('cost decreases (weakly) as the size grows', () => {
+    const c = [0, 2, 4, 8].map(
+      (size) => solve({ ...st(), size }, areas()).cost,
+    );
     for (let i = 1; i < c.length; i++)
       expect(c[i]).toBeLessThanOrEqual(c[i - 1] + 1e-6);
   });
-  it('cap above the number of mixes leaves the normal optimizer result', () => {
-    const r = solve({ ...st(), cap: MAX_CAP }, areas());
-    expect(r.recipes[5]).toEqual(optimizeColor(TARGETS[5]).best.recipe);
+  it('a size above the number of groups gives every group its closest printable recipe', () => {
+    const r = solve({ ...st(), size: 64 }, areas());
+    const t = hexToLab(TARGETS[5]);
+    const mine = deltaE00(t, recipeLab(r.recipes[5]));
+    const best = Math.min(...candidateRecipes().map((c) => deltaE00(t, c.lab)));
+    expect(mine).toBeLessThanOrEqual(best + 1e-6);
   });
-  it('locked recipes count toward the cap and are kept', () => {
-    let s: PaletteState = { ...st(), cap: 2 };
+  it('a per-component cost lambda gives simpler mixes and a higher error', () => {
+    const a = solve({ ...st(), lambda: 0 }, areas());
+    const b = solve({ ...st(), lambda: 2 }, areas());
+    const comps = (r: Record<number, Recipe>) =>
+      Object.values(r).reduce((s, x) => s + x.slots.length, 0);
+    expect(comps(b.recipes)).toBeLessThan(comps(a.recipes));
+    expect(b.cost).toBeGreaterThanOrEqual(a.cost - 1e-9);
+  });
+  it('the error curve falls with each recipe opened and ends at the unlimited error', () => {
+    const c = errorCurve(st(), areas());
+    for (let i = 1; i < c.length; i++)
+      expect(c[i]).toBeLessThanOrEqual(c[i - 1] + 1e-9);
+    expect(c.length).toBeGreaterThan(3);
+    // it is the error against the original colours: the value at the solved size is the shown total
+    const full = solve(st(), areas(), {}, { force: true });
+    expect(c[c.length - 1]).toBeCloseTo(full.cost, 6);
+    const two = solve({ ...st(), size: 2 }, areas());
+    expect(c[2]).toBeCloseTo(two.cost, 6);
+  });
+  it('locked recipes are open for free and kept', () => {
+    let s: PaletteState = { ...st(), size: 2 };
     const locked = { slots: [1, 2, 3], ratios: [0.3, 0.3, 0.4] };
     s = { ...s, recipes: { ...s.recipes, 8: locked } };
     s = toggleLock(s, buildGroups(s, areas()), 8);
     const r = solve(s, areas());
     expect(r.recipes[8]).toEqual(locked);
     expect(distinctMixed(Object.values(r.recipes)).length).toBeLessThanOrEqual(
-      2,
+      3,
     );
   });
 });
@@ -140,7 +166,11 @@ describe('lock', () => {
     const again = solve(s, areas(), {}, { force: true });
     expect(again.recipes[1]).toEqual(r5);
     expect(again.recipes[5]).toEqual(r1);
-    expect(again.recipes[3]).toEqual(optimizeColor(TARGETS[3]).best.recipe);
+    // the free group takes the printable recipe closest to its gamut-mapped target
+    const t3 = mapLab(hexToLab(TARGETS[3]));
+    expect(deltaE00(t3, recipeLab(again.recipes[3]))).toBeLessThanOrEqual(
+      Math.min(...candidateRecipes().map((c) => deltaE00(t3, c.lab))) + 1e-6,
+    );
     expect(assignmentFor(1, again.recipes[1]).recipe).toEqual(r5);
   });
 });
@@ -187,10 +217,7 @@ describe('setTransparency', () => {
 
 describe('mergeMany', () => {
   it('links every extruder to the first, so three colours become one group', () => {
-    const st = mergeMany(
-      { ...emptyState([1, 3, 5], TARGETS), threshold: 0 },
-      [1, 3, 5],
-    );
+    const st = mergeMany(emptyState([1, 3, 5], TARGETS), [1, 3, 5]);
     const g = buildGroups(st, {});
     expect(g).toHaveLength(1);
     expect(g[0].members).toEqual([1, 3, 5]);
@@ -203,7 +230,7 @@ describe('mergeMany', () => {
 
 describe('restoreTargets (Back to model colour)', () => {
   it('a pinned row takes its model colour back, is unpinned and loses its recipe for a re-solve', () => {
-    const base = { ...emptyState([1, 3], TARGETS), threshold: 0 };
+    const base = emptyState([1, 3], TARGETS);
     const solved = {
       ...base,
       recipes: solve(base, areas(), undefined).recipes,
@@ -219,7 +246,7 @@ describe('restoreTargets (Back to model colour)', () => {
     expect(back.recipes[3]).toEqual(solved.recipes[3]);
   });
   it('a merged row gets each member its own colour; a hand-set mix keeps its recipe', () => {
-    const base = { ...emptyState([1, 2], TARGETS), threshold: 0 };
+    const base = emptyState([1, 2], TARGETS);
     const recipes = solve(base, areas(), undefined).recipes;
     const custom = setCustomMix(
       { ...base, recipes },
@@ -292,8 +319,8 @@ describe('see-through groups and the optimiser', () => {
       base.recipes,
     );
   });
-  it('the cap counts only the other groups and the see-through slot is no mix', () => {
-    const s = { ...withSee(), cap: 1 };
+  it('the size counts only the other groups and the see-through slot is no mix', () => {
+    const s = { ...withSee(), size: 1 };
     const r = solve(s, areas(), {}, { seeThroughSlot: slotOf });
     expect(distinctMixed(Object.values(r.recipes)).length).toBeLessThanOrEqual(
       1,

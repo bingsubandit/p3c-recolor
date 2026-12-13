@@ -33,7 +33,7 @@ function setup() {
     {
       id: 'edit',
       label: 'Edit',
-      items: [{ id: 'reopt', label: 'Re-optimize all', onSelect: vi.fn() }],
+      items: [{ id: 'reopt', label: 'Re-optimise all', onSelect: vi.fn() }],
     },
     {
       id: 'help',
@@ -103,7 +103,7 @@ describe('MenuBar', () => {
     await user.keyboard('{ArrowDown}{ArrowRight}');
     expect(screen.getByRole('menu', { name: 'Edit' })).toBeInTheDocument();
     expect(
-      screen.getByRole('menuitem', { name: 'Re-optimize all' }),
+      screen.getByRole('menuitem', { name: 'Re-optimise all' }),
     ).toHaveFocus();
     await user.keyboard('{ArrowLeft}{ArrowLeft}');
     expect(screen.getByRole('menu', { name: 'Help' })).toBeInTheDocument();

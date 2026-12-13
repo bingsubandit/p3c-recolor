@@ -7,7 +7,8 @@ import {
   type PaintNode,
   type Vec3,
 } from '../threemf/paint';
-import { ColorHistogram, reducePalette, type Palette } from './palette';
+import { ColorHistogram, type Palette } from './palette';
+import { onestepPalette } from './onestepPalette';
 import type {
   ConvertOptions,
   ConvertResult,
@@ -223,7 +224,7 @@ export function convertToPainted(
 
   // 2. palette
   const samples = hist.finish();
-  const palette = reducePalette(samples, opts.paletteSize);
+  const palette = onestepPalette(samples, opts.paletteSize, opts.lambda ?? 0);
   const nPal = palette.hex.length;
   const t2 = performance.now();
 
@@ -237,17 +238,7 @@ export function convertToPainted(
       SRGB_LIN[(packed >> 8) & 255],
       SRGB_LIN[packed & 255],
     ]);
-    let bd = Infinity;
-    c = 0;
-    for (let i = 0; i < nPal; i++) {
-      const q = palette.lab[i];
-      const d =
-        (lab[0] - q[0]) ** 2 + (lab[1] - q[1]) ** 2 + (lab[2] - q[2]) ** 2;
-      if (d < bd) {
-        bd = d;
-        c = i;
-      }
-    }
+    c = palette.classify(lab);
     cache[packed] = c;
     return c;
   };

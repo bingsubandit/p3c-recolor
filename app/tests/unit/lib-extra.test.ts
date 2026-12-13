@@ -156,7 +156,7 @@ describe('palette state transitions', () => {
   });
   it('setTarget / setRecipe / toggleLock / unmerge are immutable and shared across a merged group', () => {
     let s = emptyState([1, 2, 3], T);
-    s = { ...s, threshold: 5 };
+    s = mergeManual(s, 1, 2);
     s = { ...s, recipes: solve(s, A, DEFAULT_PARAMS).recipes };
     const groups = buildGroups(s, A);
     expect(groups.map((g) => g.members)).toEqual([[1, 2], [3]]);
@@ -189,9 +189,9 @@ describe('palette state transitions', () => {
     expect(isMixed({ slots: [1, 2], ratios: [0.5, 0.5] })).toBe(true);
     expect(isMixed({ slots: [1], ratios: [1] })).toBe(false);
   });
-  it('a cap of 0 forces single-filament recipes', () => {
+  it('a palette size of 0 forces single-filament recipes', () => {
     let s = emptyState([1, 3], { 1: '#E0A020', 3: '#2040E0' });
-    s = { ...s, cap: 0 };
+    s = { ...s, size: 0 };
     const sol = solve(s, { 1: 0.5, 3: 0.5 }, DEFAULT_PARAMS, { force: true });
     for (const r of Object.values(sol.recipes)) expect(r.slots).toHaveLength(1);
     expect(sol.mixedCount).toBe(0);

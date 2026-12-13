@@ -81,12 +81,14 @@ import {
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
+import { cancelRefine, requestRefine } from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
 import { saveFile } from './lib/download';
 import {
-  MAX_CAP,
   buildGroups,
   emptyState,
+  errorCurve,
+  mappedGroups,
   groupDe,
   mergeMany,
   setTransparency,
@@ -103,6 +105,8 @@ import {
   type PaletteState,
   type Transparency,
 } from './lib/palette';
+import { ErrorCurve } from './components/ErrorCurve';
+import { LAMBDA_MAX, MAPPED_DE00 } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import {
   FALLBACK_THICKNESS_MM,
@@ -166,7 +170,7 @@ interface UndoSnap {
 const areasOf = (m: LoadedModel) =>
   surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
 
-/** Fresh palette state for a model; keeps merge threshold / cap from `keep`. */
+/** Fresh palette state for a model; keeps the palette size and the simpler-mixes setting from `keep`. */
 function initPalette(
   m: LoadedModel,
   params: OptimizerParams,
@@ -178,8 +182,8 @@ function initPalette(
     targets[e] = m.sourcePalette[e - 1] ?? '#808080';
   const base = {
     ...emptyState(m.usedExtruders, targets),
-    threshold: keep?.threshold ?? 0,
-    cap: keep?.cap ?? null,
+    ...(keep?.size != null ? { size: keep.size } : {}),
+    ...(keep?.lambda ? { lambda: keep.lambda } : {}),
     // see-through settings belong to the extruders, so they survive a re-solve
     ...(keep?.transparency ? { transparency: keep.transparency } : {}),
   };
@@ -603,6 +607,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, model]);
 
+  // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
+  // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
+  useEffect(() => {
+    if (!stale)
+      requestRefine(Object.values(pal.recipes).filter((r) => hasRecipe(r)));
+  }, [pal.recipes, stale, tableEpoch, calActive]);
+  useEffect(() => cancelRefine, []);
+
   const areas = useMemo(() => (model ? areasOf(model) : {}), [model]);
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
   /** the colour of every used extruder in the model, before any edit */
@@ -797,6 +809,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeMismatch]);
 
+  // how far the gamut map moves each row's target (the colour is outside what the set can print)
+  const mapDe = useMemo(
+    () => (stale ? {} : mappedGroups(groups)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, pal.targets, tableEpoch, stale],
+  );
+  const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
+  const curve = useMemo(
+    () => (model && !stale ? errorCurve(pal, areas, seeFn) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pal, areas, tableEpoch, stale, model, fset],
+  );
   const rowList: Row[] = useMemo(
     () =>
       (stale ? [] : groups).map((g) => {
@@ -823,6 +847,9 @@ export default function App() {
               : assignmentFor(g.id, recipe).previewHex,
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
+          ...(!printed && mapDe[g.id] > MAPPED_DE00
+            ? { mapped: mapDe[g.id] }
+            : {}),
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -836,6 +863,7 @@ export default function App() {
       model,
       seeInfo,
       modelTargets,
+      mapDe,
     ],
   );
   const assignments: ColorAssignment[] = useMemo(
@@ -853,16 +881,7 @@ export default function App() {
   const summary = useMemo(
     () => (model && !stale ? summarize(pal, areas, params, seeFn) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      pal,
-      areas,
-      params.simplicityPenalty,
-      model,
-      corrVersion,
-      tableEpoch,
-      stale,
-      fset,
-    ],
+    [pal, areas, model, corrVersion, tableEpoch, stale, fset],
   );
   const swatchColors = useMemo(
     () =>
@@ -1130,7 +1149,7 @@ export default function App() {
         { kind: 'sep', id: 'e1' },
         {
           id: 'reopt',
-          label: 'Re-optimize all colours',
+          label: 'Re-optimise all colours',
           icon: 'rotate-ccw',
           disabled: !model,
           onSelect: () => applyEdit(pal, undefined, true),
@@ -1348,71 +1367,47 @@ export default function App() {
                   <Popover
                     icon="settings"
                     label="Palette settings"
-                    tip="Palette settings: merge close colours, limit mixed filaments"
-                    badge={pal.threshold > 0 || pal.cap !== null}
-                    pressed={pal.threshold > 0 || pal.cap !== null}
+                    tip="Palette settings: how many mixed colours the palette may use"
+                    badge={pal.size != null}
+                    pressed={pal.size != null}
                     className="settings"
                   >
                     <div className="setpop">
                       <label>
-                        Merge colours closer than ΔE:{' '}
-                        <b>{pal.threshold === 0 ? 'off' : pal.threshold}</b>
+                        Palette size:{' '}
+                        <b>
+                          {pal.size == null
+                            ? 'no limit'
+                            : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
+                        </b>
                         <input
                           type="range"
                           min={0}
-                          max={20}
-                          step={0.5}
-                          value={pal.threshold}
-                          aria-label="Merge colours closer than ΔE"
-                          onChange={(e) =>
-                            apply({ ...pal, threshold: +e.target.value })
-                          }
+                          max={sizeMax}
+                          step={1}
+                          value={pal.size ?? sizeMax}
+                          aria-label="Palette size"
+                          onChange={(e) => {
+                            const v = +e.target.value;
+                            applyEdit(
+                              { ...pal, size: v >= sizeMax ? null : v },
+                              'size',
+                              true,
+                            );
+                          }}
                         />
                       </label>
-                      <label>
-                        Max mixed filaments
-                        <span className="inline">
-                          <input
-                            type="number"
-                            min={0}
-                            max={MAX_CAP}
-                            step={1}
-                            placeholder="no cap"
-                            value={pal.cap ?? ''}
-                            aria-label="Max mixed filaments"
-                            onChange={(e) => {
-                              const v = e.target.value;
-                              apply({
-                                ...pal,
-                                cap:
-                                  v === ''
-                                    ? null
-                                    : Math.max(
-                                        0,
-                                        Math.min(MAX_CAP, Math.floor(+v)),
-                                      ),
-                              });
-                            }}
-                          />
-                          {pal.cap !== null && (
-                            <button
-                              className="ghost small"
-                              onClick={() => apply({ ...pal, cap: null })}
-                            >
-                              No cap
-                            </button>
-                          )}
-                        </span>
-                      </label>
+                      <ErrorCurve
+                        now={summary?.cost}
+                        curve={curve}
+                        size={pal.size ?? null}
+                        max={sizeMax}
+                      />
                       {summary && (
                         <p className="note cost">
                           {summary.mixedCount} mixed filament
-                          {summary.mixedCount === 1 ? '' : 's'}
-                          {pal.cap !== null && summary.mixedCount > pal.cap
-                            ? ` (over the cap of ${pal.cap}; locked or hand-picked colours)`
-                            : ''}
-                          . Total area-weighted ΔE00:{' '}
-                          <b>{summary.cost.toFixed(2)}</b>
+                          {summary.mixedCount === 1 ? '' : 's'}. Total
+                          area-weighted ΔE00: <b>{summary.cost.toFixed(2)}</b>
                           {summary.cost - summary.uncappedCost > 0.005 && (
                             <>
                               {' '}
@@ -1429,7 +1424,7 @@ export default function App() {
                         onClick={reoptimizeAll}
                       >
                         <Icon name="rotate-ccw" />
-                        Re-optimize all
+                        Re-optimise all
                       </button>
                     </div>
                   </Popover>
@@ -1449,20 +1444,21 @@ export default function App() {
               <div className="palctl">
                 <label className="sliderrow">
                   <span className="two">
-                    <span>Fewer filament switches</span>
+                    <span>Simpler mixes</span>
                     <span>Closer colour</span>
                   </span>
                   <input
                     type="range"
+                    aria-label="Simpler mixes or closer colour"
                     min={0}
-                    max={6}
-                    step={0.25}
-                    value={6 - params.simplicityPenalty}
+                    max={LAMBDA_MAX}
+                    step={0.05}
+                    value={LAMBDA_MAX - (pal.lambda ?? 0)}
                     onChange={(e) => {
                       record('switches');
-                      setParams({
-                        ...params,
-                        simplicityPenalty: 6 - +e.target.value,
+                      setPal({
+                        ...pal,
+                        lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
                       });
                       setReoptTick((t) => t + 1);
                     }}
@@ -1472,7 +1468,7 @@ export default function App() {
                   <label className="sliderrow">
                     <span className="two">
                       <span>
-                        Palette colors: <b>{tex.paletteSize}</b>
+                        Palette colours: <b>{tex.paletteSize}</b>
                       </span>
                     </span>
                     <input

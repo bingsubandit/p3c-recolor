@@ -91,6 +91,14 @@ describe('PalettePanel', () => {
     );
   });
 
+  it('a row whose target the gamut map moved carries the out-of-gamut marker; printable rows do not', () => {
+    setup([row({ id: 1, mapped: 6.4 }), row({ id: 2, members: [2] })]);
+    const marks = screen.getAllByTestId('mapped-mark');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveAccessibleName(/Outside what this set can print/);
+    expect(marks[0]).toHaveAccessibleName(/6\.4/);
+  });
+
   it('the area share is in the inspector, with its formats', async () => {
     const user = userEvent.setup();
     const { container } = setup([

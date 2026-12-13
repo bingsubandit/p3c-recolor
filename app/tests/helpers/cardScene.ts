@@ -5,7 +5,7 @@
 // card orientation, pixel centres at +0.5). Deterministic (seeded).
 import jpeg from 'jpeg-js';
 import { hexToLin, linToHex } from '../../src/lib/color';
-import type { CardPlan } from '../../src/lib/calibration/card';
+import { CARD, type CardPlan } from '../../src/lib/calibration/card';
 import type { ImageLike } from '../../src/lib/calibration/measure';
 
 export interface Pt {
@@ -266,10 +266,10 @@ export function renderScene(
                 lin = lin.map((c) => Math.min(1.2, c + gk));
               }
             } else if (
-              u >= -4 &&
-              u <= plan.width + 4 &&
+              u >= -CARD.footSide &&
+              u <= plan.width + CARD.footSide &&
               v > plan.height &&
-              v < plan.height + 6
+              v < plan.height + CARD.footFront
             )
               lin = foot;
           }

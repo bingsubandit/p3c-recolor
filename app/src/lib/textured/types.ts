@@ -47,6 +47,8 @@ export interface ConvertOptions {
   sizeMm: number;
   /** Palette size N (2..16). */
   paletteSize: number;
+  /** Per-component cost of the one-step palette (mean-ΔE00 units); 0 = closest colour. */
+  lambda?: number;
   /** Max subdivision depth per triangle. */
   maxDepth: number;
   /** Soft cap on total leaf triangles. */

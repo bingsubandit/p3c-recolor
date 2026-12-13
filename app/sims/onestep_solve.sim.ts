@@ -61,7 +61,10 @@ const OUT =
 const MODE = process.env.ONESTEP_MODE ?? 'dev';
 const SET = (process.env.SET ?? 'A') as SeedSetName;
 let PI = process.env.PI ?? 'none';
-const FROZEN_FILE = join(OUT, 'step2-frozen-config.json');
+const FROZEN_FILE = join(
+  process.cwd(),
+  '../project/research/onestep/step2-frozen-config.json',
+);
 /** Files whose hashes the frozen config pins: a later change to the method has to re-freeze knowingly. */
 const FROZEN_CODE = [
   'src/lib/gamut.ts',

@@ -43,6 +43,8 @@ export interface CalibrationMeta {
   partial?: boolean;
   /** roof fit: median dE00 of the cone observations if roofs print like walls / raw 45 deg / fitted */
   roof?: { n: number; wall: number; raw: number; fitted: number };
+  /** recipes whose 90-degree value was re-baked at the refined target (refine.ts); `key` identifies the optics */
+  refined?: { key: string; recipes: string[] };
 }
 export interface Calibration {
   /**

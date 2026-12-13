@@ -172,14 +172,7 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   );
   await expect(page.locator('.palette .row')).toHaveCount(8);
 
-  // Merge by distance on: a pick dragged next to another row's colour neither absorbs that row nor changes it.
-  await page.getByRole('button', { name: 'Palette settings' }).click();
-  const th = page.getByLabel('Merge colours closer than ΔE');
-  await drag(th, ['10']);
-  await expect(th).toHaveValue('10');
-  // the settings popover covers the first rows: Escape closes it
-  await page.keyboard.press('Escape');
-  await expect(th).toBeHidden();
+  // A pick dragged next to another row's colour neither absorbs that row nor changes it (no automatic merge).
   const rows = page.locator('.palette .row');
   const n = await rows.count();
   // (one row is selected at a time: select each in turn)
