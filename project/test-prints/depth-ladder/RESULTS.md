@@ -15,6 +15,15 @@ Rule (fixed before the print): depth 6 if |c(6) - c(20)| < 0.75 dE00 (mean of 3 
 
 (a*, b* per photo in `results/report.txt`.) c(6) - c(20): Y 2.01 dE00 (dE00 of the mean colours; mean of the three per-photo values 2.17: 1.87, 2.37, 2.27), W 1.80 (mean of per-photo 2.18: 2.72, 2.69, 1.14). Both above 0.75 whichever way "mean of 3 photos" is read, so the result is 10. Sensitivity (not part of the rule, same photos): own strips only without fallback Y 0.90 / W 2.37; nearest W strip instead of the line Y 0.88 / W 1.22; row-median K Y 1.17 / W 2.17. W fails in every variant. Also c(10) - c(20): Y 0.91, W 0.61 dE00; c(3) - c(20): Y 4.68, W 4.21.
 
+## Correction (Dec 13)
+
+The registered rule's verdict stands: keep depth 10, the conservative default. But the claim "matches the box model" / "shallower cells are brighter" is withdrawn.
+
+- In APC_0053 and APC_0054 the depth-3 and depth-6 cells sat in a specular hot spot, and 2 of the 4 W strips clipped. Those cells (Y3, W3, W6, Y6) were normalised with the card-wide fallback reference (`fb` in the ledger). That is a systematic error concentrated on exactly the shallow cells, not random noise, so the earlier statement "noise only inflates |c(6) - c(20)|" does not cover it.
+- In APC_0055 (no clipping) the Y trend mostly vanishes: Y3 80.7, Y6 79.6, Y10 81.2, Y20 76.5 L*.
+- Cross-check on the owner's phone JPEG (hand-held; not stored in the repo; sRGB to linear to Lab; per-channel linear fit across the four W strips x 0.9; central 60% of each cell), L*/a*/b*: Y3 87.4/-12.4/85.1, Y6 88.1/-15.1/80.8, Y10 87.9/-14.6/75.8, Y20 86.1/-12.5/85.2. W L*: W3 96.9, W6 96.0, W10 96.1, W20 95.9. Whites are within 1 L*. Yellows show no monotonic depth order; Y3 is about Y20, and the mid-row b* dip suggests position or lighting. The owner sees no visible difference between depths. Caveat: phone processing compresses highlights, so this cannot exclude small differences either.
+- Conclusion: no detectable depth effect; the test is inconclusive between 6 and 10 mm. Resolving it needs a frontal, evenly lit, upright RAW reshoot (3 photos), re-scored under the same registered rule.
+
 ## Photo quality (card checks of cardMeasure.ts and photoQuality.ts thresholds)
 
 The three photos are hand-held and oblique (the protocol asked for frontal), not clean:
@@ -35,7 +44,7 @@ Orientation: the ladder is mirror-symmetric in its strips (the detector can not 
 
 ## Backing models (report only, not a model score)
 
-Measured mean L*(d) - L*(20) (registered): Y 6.65 / 2.34 / 0.66 / 0 (d = 3 / 6 / 10 / 20), W 5.73 / 2.77 / 0.11 / 0. Predicted: cavity 0 everywhere; planar 5 %: Y -2.04 / -1.58 / -1.04, W -0.71 / -0.54 / -0.35; box: Y +3.11 / +1.54 / +0.71, W +2.08 / +1.07 / +0.51. Both fail the rule as the box model predicts (planar: Y fails, W passes; cavity: both pass). Measured shallower cells are brighter, the sign of the enclosure box, larger in size at 3 and 6 mm (W 6: 2.8 against 1.1). Absolute colours are not comparable (predicted hex is a generic Y and W; measured Y b* about 75 against 60): absolute dE00 predicted vs measured Y 3.6 to 6.0 (cavity), 4.1 to 9.1 (planar), 5.1 to 6.0 (box); W 1.9 to 4.8 (cavity), 1.9 to 5.1 (planar), 2.4 to 4.9 (box).
+Measured mean L*(d) - L*(20) (registered): Y 6.65 / 2.34 / 0.66 / 0 (d = 3 / 6 / 10 / 20), W 5.73 / 2.77 / 0.11 / 0. Predicted: cavity 0 everywhere; planar 5 %: Y -2.04 / -1.58 / -1.04, W -0.71 / -0.54 / -0.35; box: Y +3.11 / +1.54 / +0.71, W +2.08 / +1.07 / +0.51. Both fail the rule as the box model predicts (planar: Y fails, W passes; cavity: both pass). The measured shallower cells were brighter, the sign of the enclosure box, but this agreement is not supported once the hot-spot cells (Y3, W3, W6, Y6 in APC_0053 and APC_0054, normalised with the fallback reference) are discounted; see "Correction (Dec 13)". The size at 3 and 6 mm (W 6: 2.8 against 1.1) is therefore not evidence for the box model. Absolute colours are not comparable (predicted hex is a generic Y and W; measured Y b* about 75 against 60): absolute dE00 predicted vs measured Y 3.6 to 6.0 (cavity), 4.1 to 9.1 (planar), 5.1 to 6.0 (box); W 1.9 to 4.8 (cavity), 1.9 to 5.1 (planar), 2.4 to 4.9 (box).
 
 ## Edge bleed (secondary readout, no prediction)
 

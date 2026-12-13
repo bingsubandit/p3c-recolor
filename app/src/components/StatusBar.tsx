@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { RefineStatus } from './RefineStatus';
 import type { ReactNode } from 'react';
 
 /** Status bar: the trust chip, a short assumption note (full text in its tooltip), layer height and walls, credits. */
@@ -32,6 +33,7 @@ export function StatusBar({
         <Icon name="info" size={14} />
         {note}
       </span>
+      <RefineStatus />
       <span className="grow" />
       {layerHeight !== undefined && walls !== undefined && (
         <span className="facts" data-testid="print-facts">

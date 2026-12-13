@@ -37,3 +37,11 @@ subject to a single-thread fit time of at most 90 s (the fit runs in one worker;
 choice is also stopped if the time is above 3 min, or if a locked set gets worse (Prusa holdout 4-fold CV, check print
 (paper), model test print (in-sample)), each scored once with old against new through the user-fit path
 (`app/sims/enginefit/locked.sim.ts`).
+
+## Addendum before the Q4 run (same day, after a no-photo-noise smoke run of `lm` and `cmaes` from the prior)
+
+The smoke run (prior start, no photo noise, 1 seed; not part of the selection) showed `lm` at 3 x 6 iterations costing
+about 3x the coordinate search's kernel steps, so a cheaper variant is declared now as a further candidate before the
+Q4 run: `lmfast` = `lm` with 2 rounds (photon targets 2 and 1 x the leverage target) and at most 4 iterations per
+round. `cmaes` ran far above the time limit in the smoke run; it stays a candidate and its time is reported as measured.
+Q4 is run per realisation (3 jobs per candidate, 5 fit seeds each) and pooled afterwards.

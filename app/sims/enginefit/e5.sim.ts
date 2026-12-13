@@ -1,5 +1,5 @@
 import { it } from 'vitest';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import modelJson from '../../src/assets/model_cone.json' with { type: 'json' };
 import tableJson from '../../src/assets/recipes.json' with { type: 'json' };
 import {
@@ -21,6 +21,7 @@ import { deltaE00, linToLab, labToLin, type RGB } from '../../src/lib/color';
 
 // Q4 synthetic user-fit test. Truth = the shipped model on the engine; 18 card nubs at 90 degrees from the truth at
 // 200k photons; optional photo noise of PHOTO dE00 (isotropic Lab, rms magnitude PHOTO) from a fixed generator.
+// SEARCH=coord|lm|multistart|cmaes selects the fit search (calibrate.ts; project/research/fit-search-selection-2026-12.md).
 // ENGINE=0: legacy v1 fit with the app's former settings; ENGINE=1: the engine fit with its planned photons.
 // START=x125: truth mu_t x 1.25; START=prior: the hex + TD pre-calibration of the built-in set.
 // SEEDS fit seeds on the same observations (fit-to-fit = MC only); PHOTO_REAL realisations of the photo noise
@@ -29,7 +30,7 @@ const OUT =
   process.env.SIM_OUT ?? '/tmp/claude-0/s/258095967343/scratchpad/ef_out';
 mkdirSync(OUT, { recursive: true });
 const tag =
-  `t${process.env.TAU ?? ''}_r${process.env.ROUNDS ?? ''}_` +
+  `${process.env.SEARCH ?? 'coord'}${process.env.LMROUNDS ?? ''}${process.env.LMITERS ?? ''}_x${process.env.REAL0 ?? 0}_t${process.env.TAU ?? ''}_r${process.env.ROUNDS ?? ''}_` +
   `${process.env.ENGINE ?? 1}_${process.env.START ?? 'x125'}_${process.env.PHOTO ?? 0}`;
 const log = (...a: unknown[]) => {
   const t = a.map(String).join(' ');
@@ -108,7 +109,8 @@ it('e5', () => {
   const allVt: number[] = [],
     allPair: number[] = [];
   const cvs: string[] = [];
-  for (let real = 0; real < R; real++) {
+  const real0 = Number(process.env.REAL0 ?? 0);
+  for (let real = real0; real < real0 + R; real++) {
     const obs = mkObs(real);
     const fits: Model[] = [];
     const preds: RGB[][] = [];
@@ -120,6 +122,13 @@ it('e5', () => {
         ...(useEngine
           ? {
               rounds: Number(process.env.ROUNDS ?? 2),
+              ...(process.env.SEARCH ? { search: process.env.SEARCH } : {}),
+              ...(process.env.LMROUNDS
+                ? { lmRounds: Number(process.env.LMROUNDS) }
+                : {}),
+              ...(process.env.LMITERS
+                ? { lmIters: Number(process.env.LMITERS) }
+                : {}),
               ...(process.env.TAU ? { mcTarget: Number(process.env.TAU) } : {}),
             }
           : {}),
@@ -175,6 +184,7 @@ it('e5', () => {
         .join(' | '),
     );
   }
+  writeFileSync(`${OUT}/e5_${tag}.json`, JSON.stringify({ allVt, allPair }));
   log(
     `ALL ${tag}: fit-to-fit median ${q(allPair, 0.5).toFixed(2)} p90 ${q(allPair, 0.9).toFixed(2)}; fit-to-truth median ${q(allVt, 0.5).toFixed(2)} p90 ${q(allVt, 0.9).toFixed(2)}`,
   );
