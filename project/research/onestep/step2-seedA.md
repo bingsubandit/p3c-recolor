@@ -62,3 +62,9 @@ Per class and N, and B0 (penalty 1 and 0) beside every candidate: `step2-seedA-t
 `step2-frozen-config.json`: Π = SCLIP, CIELAB, convex hull (SMGBD K = 8 recorded); greedy + swaps, lambda 0, N in {4, 8, 16, 24}, both variants; table sha256 `3ac1e919...bac11`; set B hash `e6b15754...6c68e`; sha256 of gamut.ts, pmedian.ts, medoid.ts, metrics.ts (the locked run refuses a changed file: `PI=frozen LOCKED_RUN=1 SET=B`); `configSha256` below.
 
 configSha256: `ceb205c3edcaede20771b50e13ae926386cdbf2aa46348613d0b58d1e77c1ce4`
+
+## Revision 1 (Dec 13 2026): the choice is changed to hpminde-cam16-hull
+
+The selection order was revised after seeing the seed A results. Maia's standing preference is to keep the hue, and the pre-declared order (ramp continuity first) did not weigh it: it picked sclip-hull over hpminde-cam16-hull by a ramp gap of only 0.165 (1.316 against 1.481), at the price of a class 2 hue error of 8.41 against 3.93 degrees and 0.35 worse mean ΔE00. The new choice is **HPMINDE in CAM16-UCS hue planes on the convex hull (hpminde-cam16-hull)**. This is a decision on the development set (seed A) only; seed set B was not run and its colours were not viewed.
+
+`step2-frozen-config.json` was re-frozen (version 2, `CHOSEN=hpminde-cam16-hull ONESTEP_MODE=freeze`). First freeze (sclip-hull) configSha256: `ceb205c3edcaede20771b50e13ae926386cdbf2aa46348613d0b58d1e77c1ce4`. New configSha256: `15399ac500d5a5c2925c7b797f048baa1f7a22158ef62d61a74825680e39776b`. Code hashes are unchanged. Declared cost: the neutral jump of this map is 5.67 ΔE00 (below L 20), against 0.00 for SCLIP.

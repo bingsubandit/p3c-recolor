@@ -1,11 +1,12 @@
 {
-  "version": 1,
+  "version": 2,
+  "revision": "Dec 13 2026, after seeing seed A results: the owner chose hpminde-cam16-hull over the pre-declared order pick sclip-hull (hue preference; ramp gap 0.165). First freeze configSha256 ceb205c3edcaede20771b50e13ae926386cdbf2aa46348613d0b58d1e77c1ce4.",
   "frozenOn": "seed set A only; seed set B has not been scored or looked at",
   "note": "project/research/onestep/step2-seedA.md",
   "pi": {
-    "name": "sclip-hull",
-    "space": "lab",
-    "method": "sclip",
+    "name": "hpminde-cam16-hull",
+    "space": "cam16ucs",
+    "method": "hpminde",
     "boundary": "hull",
     "smgbdK": 8,
     "boundaryPoints": "effLab90 predictions of the feasible recipes of the shipped table (candidateRecipes())",
@@ -47,5 +48,5 @@
     "src/lib/onestep/metrics.ts": "2a289db38bc691a12a68a0709e818b44f1f4aa0c47affa2c5668addcbb333b11"
   },
   "seedATablesSha256": "7f1fd1605988e489f76b843c959866b421dd88f137299fe765b3edb835e3648d",
-  "configSha256": "ceb205c3edcaede20771b50e13ae926386cdbf2aa46348613d0b58d1e77c1ce4"
+  "configSha256": "15399ac500d5a5c2925c7b797f048baa1f7a22158ef62d61a74825680e39776b"
 }
