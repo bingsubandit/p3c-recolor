@@ -84,7 +84,7 @@ length stays free per photo).
 The held-out check corners of the clicking scheme must be visible. The wedge's K-half back corner at x1 and the base back corners
 in oblique top views are hidden by taller parts (G2 calls hidden checks invalid). The replacement is chosen by a rule that uses
 the plate model alone and no photo: the candidate points are all vertices of the convex solids of `plateSolids` of the piece
-(plate mm, in a fixed order: solid order, then plane triple order). A candidate is *robustly visible* when the ray test of item
+(plate mm, in a fixed order: solid order, then plane triple order). A candidate is _robustly visible_ when the ray test of item
 (b)2 shows it from every camera of the view's nominal pose set: F views, camera 400 mm away looking at the piece's centre, azimuth
 -30 to +30 degrees in steps of 15, elevation 10 to 60 degrees in steps of 10 (the clicking guide's "low to medium angle" and about
 50 degrees); T views, azimuth 0 to 330 degrees in steps of 30, elevation 60 to 90 degrees in steps of 10 (a top-down photo held
