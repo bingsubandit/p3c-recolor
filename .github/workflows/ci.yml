@@ -2,9 +2,12 @@ name: CI
 on:
   push:
   pull_request:
+# On main every run finishes (a newer push only replaces a still-pending run), so the Pages deploy, which
+# waits for a successful CI run on main, is not starved when several pushes land close together.
+# Other refs cancel their older runs.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
