@@ -253,13 +253,12 @@ function CalibrationDialogInner({
         obs,
         currentTable() as unknown as RecipeTable,
         {
-          fit: {
-            photons: lowPhotons ?? 3000,
-            rounds: 2,
-            invertIters: 14,
-            finalPhotons: lowPhotons ? lowPhotons * 2 : 6000,
-          },
+          // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
+          fit: lowPhotons
+            ? { photons: lowPhotons, rounds: 2, finalPhotons: lowPhotons * 2 }
+            : { rounds: 2 },
           photons: lowPhotons ?? defaultPhotons(workers),
+          engine90: lowPhotons ? { photons: lowPhotons } : {},
           workers,
           signal: ac.signal,
           onStage: (s) => {

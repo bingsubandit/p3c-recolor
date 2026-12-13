@@ -6,7 +6,11 @@ import {
   type FitResult,
   type Observation,
 } from '../lightmodel/calibrate';
-import { bakeTable, type RecipeTable } from '../lightmodel/bake';
+import {
+  bakeTable,
+  type BakeOptions,
+  type RecipeTable,
+} from '../lightmodel/bake';
 import type { Model } from '../lightmodel/model';
 import { median } from './stats';
 import FitWorker from './fit.worker?worker&inline';
@@ -94,6 +98,8 @@ export async function fitAndBake(
   opts: {
     fit?: RunFitOptions;
     photons?: number;
+    /** 90-degree column on the engine (default: planned photons); `false` keeps the v1 kernel */
+    engine90?: BakeOptions['engine90'] | false;
     workers?: number;
     onFit?: (fraction: number) => void;
     onBake?: (done: number, total: number) => void;
@@ -111,6 +117,7 @@ export async function fitAndBake(
   const table = await bakeTable(fit.model, {
     base,
     photons: opts.photons,
+    ...(opts.engine90 === false ? {} : { engine90: opts.engine90 ?? {} }),
     workers: opts.workers,
     onProgress: opts.onBake,
     signal: opts.signal,

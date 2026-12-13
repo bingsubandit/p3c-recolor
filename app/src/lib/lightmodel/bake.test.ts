@@ -66,3 +66,65 @@ describe('partial bake', () => {
     expect(merged[1]).toBe(base.recipes[1]);
   });
 });
+
+describe('engine 90-degree column', () => {
+  const specs = [
+    { comps: [0], ratios: [1] },
+    { comps: [0, 3], ratios: [0.85, 0.15] },
+    { comps: [1, 2, 4], ratios: [0.3, 0.3, 0.4] },
+  ];
+  const angles = [90, 60, 30, 10];
+  it('moves only the 90-degree column; the slope columns are the v1 kernel as before', () => {
+    const v1 = bakeRecipes(model, specs, { photons: 600, angles });
+    const en = bakeRecipes(model, specs, {
+      photons: 600,
+      angles,
+      engine90: { photons: 4000 },
+    });
+    for (let i = 0; i < specs.length; i++) {
+      expect(en[i].lin!.slice(1)).toEqual(v1[i].lin!.slice(1));
+      expect(en[i].lin![0]).not.toEqual(v1[i].lin![0]);
+    }
+  });
+  it('plans photons from the noise target: two seeds agree within the target (x sqrt 2)', () => {
+    const tau = 1;
+    const a = bakeRecipes(model, specs, {
+      photons: 100,
+      angles: [90],
+      seed: 3,
+      engine90: { mcTarget: tau },
+    });
+    const b = bakeRecipes(model, specs, {
+      photons: 100,
+      angles: [90],
+      seed: 8,
+      engine90: { mcTarget: tau },
+    });
+    for (let i = 0; i < specs.length; i++)
+      expect(dE(a[i].lin![0], b[i].lin![0])).toBeLessThan(tau * Math.SQRT2 * 3);
+  });
+  it('agrees with the v1 kernel at 90 degrees within the known v1 bias (continuity of the 90 to 60 interpolation)', () => {
+    // the 90 -> 60 step of the same model is the natural size of a column difference; the engine/v1 gap at 90
+    // degrees must be small next to it, or the interpolation between the columns would show a kink
+    const v1 = bakeRecipes(model, specs.slice(1), {
+      photons: 60000,
+      angles: [90, 60],
+    });
+    const en = bakeRecipes(model, specs.slice(1), {
+      photons: 100,
+      angles: [90],
+      engine90: { mcTarget: 0.5 },
+    });
+    for (let i = 0; i < en.length; i++) {
+      const gap = dE(en[i].lin![0], v1[i].lin![0]);
+      const step = dE(v1[i].lin![0], v1[i].lin![1]);
+      console.log(
+        'engine90 vs v1 gap',
+        gap.toFixed(2),
+        'v1 90->60 step',
+        step.toFixed(2),
+      );
+      expect(gap).toBeLessThan(Math.max(1.5, step));
+    }
+  }, 120000);
+});
