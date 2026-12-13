@@ -85,3 +85,47 @@ get mid-ranks, the p value is the exact proportion of the 2^n sign assignments w
 
 Reported alongside, no decision: p90, mean, every cell value, per-class medians, the A-versus-C' table noise (the baked
 table against 200000 photons of the same optics).
+
+## Amendment 1 (2026-12-13, before any set N photo is read): the core under the tower floor, and the registered psi method
+
+Written after the first registration (commit 0fd67a6; `predictions_original.json` sha256
+`088e5a501f3776a1ba7bed3d5e0d2570e9a420516c40afaf8cec6f63b56af8b9`, README at that commit
+`d9229ce550e7dc60a803c7936f528d7e17fd20b825cf42e7fa725cdeceeead27`). Nothing above this heading is changed.
+
+**Why.** The original registration modelled what lies under the 1 mm bottom shell of a tower as 1 mm K then paper, a
+simplification carried over from set D. The print has, under every tower, the 4 mm K|W core halves (z 1 to 5, K and W
+solid), then the 1 mm K base. Set N is unread, so correcting it is still pre-registration (lead decision, Dec 13).
+
+**What moved.** Model: the planar top chain with a 4 mm core of K, or of W, inserted between the bottom shell and the 1 mm K
+base. The cell window of a top (x 2 to 8.5 mm of the 10.5 mm unit, p30 over y 4.8 to 7.2) lies (5.25 - 2) / 6.5 = 0.5 over
+the K half and 0.5 over the W half, so the registered `Rx` is the mean of the two chains' linear values (area weights; the
+planar model has no lateral transport). The pin references (`RK`, `RW`), roofs and arm C' do not touch this floor, and
+arm A (the v1 table) does not model it. dE00 between the original and the amended `Rx`, per arm and class:
+
+| Arm   | tops (n 16)           | roofF, roofT (n 16 each) |
+| ----- | --------------------- | ------------------------ |
+| A, C' | 0.00 median, 0.00 max | 0.00, 0.00               |
+| B, d  | 0.21 median, 4.26 max | 0.00, 0.00               |
+| b     | 0.12 median, 3.86 max | 0.00, 0.00               |
+
+The largest moves are single-colour or lightly pigmented tops over W (Y 4.26, C 1.77, M-Y-W 0.90, Y-W 1.33); K-bearing
+mixes do not move. This is above 0.1 dE00, so the amended file replaces the original: **`predictions.json` (amended) is
+the registered file from now on**; `predictions_original.json` is kept unchanged as the superseded first registration
+(its tops of arms b, B and d assumed 1 mm K under the shell). The Monte Carlo items are the same shards, so nothing else
+changed; `CORE=none` of `app/sims/flat_top_predict.sim.ts` reproduces the original file cell for cell. Code: commit
+27037160eb1002bbe0a84445f29e40d0915760e0 (`appCommit` in `predictions.json`). The decision rule is unchanged.
+
+**psi (registered method).** As in the set D registration, the camera psi of a photo is fitted at scoring time from the
+pins and paper only (never from a unit window), and the model arms b, B, C' and d are recomputed with the same code at the
+registering commit with that psi; arm A does not depend on it. This is the registered method, not a choice made after the data.
+
+## Amendment 2 (2026-12-13, before any set N photo is read): which cells set N can score
+
+The first registration counted 48 cells and a readable-cell threshold of 38. Set N has no top-down photo of piece A: its
+only top-down photo of a row piece is APC_0023 (piece B, `app/public/dev/tasks.json`, `setn-B_T-0023`); APC_0018, 0019 and
+0022 are back views and carry no task (`app/public/dev/README.md`, "Set N"). So the cells set N can score are the 8 tops
+`T:top:8..15` and the 8 roofs-from-above `T:roofT:8..15` of piece B and the 16 roofs-from-the-front `F:roofF:0..15` of both
+pieces (front photos: A 0025, 0026, 0032, 0033, 0034; B 0021, 0024, 0030, 0031): **32 cells**. The 16 other predictions
+(`T:top:0..7`, `T:roofT:0..7`) stay in the file and are not scored. The readable-cell threshold is the registered 100 of 128
+scaled to 32 cells and rounded up: **25**. Everything else (the arms, the rule, its thresholds) is unchanged. The decision
+statistics pool the 32 cells; the per-class medians (top n 8, roofT n 8, roofF n 16) are reported.
