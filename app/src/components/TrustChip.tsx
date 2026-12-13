@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './Icon';
 import type { Trust } from '../lib/trust';
 import { BLACK_MIX_MESSAGE, type SetNote } from '../lib/setNotes';
 
@@ -21,6 +22,10 @@ export function TrustChip({
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
       >
+        <Icon
+          name={trust.kind === 'calibrated' ? 'shield-check' : 'triangle-alert'}
+          size={14}
+        />
         {trust.label}
       </button>
       {open && (

@@ -18,6 +18,13 @@ describe('Credits', () => {
     expect(t).toContain('Copyright 2025 PRUSA RESEARCH A.S.');
     expect(t).toContain('Permission is hereby granted, free of charge');
     expect(t).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
+    // icon licences: Lucide (ISC) and the Feather-derived icons (MIT)
+    expect(screen.getByTestId('credits-icons-line')).toHaveTextContent(
+      'Lucide',
+    );
+    const icons = screen.getByTestId('credits-icons-licence').textContent ?? '';
+    expect(icons).toContain('ISC License');
+    expect(icons).toContain('Copyright (c) 2013-present Cole Bemis');
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

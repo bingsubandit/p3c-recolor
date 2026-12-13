@@ -53,7 +53,7 @@ test('6 heads with 5 filaments: head 6 is not for colour, chips are clean, the e
   if (SHOTS) await page.waitForTimeout(500);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, 'heads6.png') });
 
-  await page.getByRole('button', { name: /^Export sphere/ }).click();
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Before you export' });
   await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
     'should show 6 filaments (one per print head), of which slot 6 is not used for colour',

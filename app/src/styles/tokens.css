@@ -1,0 +1,151 @@
+/* P3C Recolor design tokens (proposal, Dec 12 2026). Light theme first; dark is an optional override. */
+:root {
+  /* Neutrals: warm-neutral greys, so model colours are the only saturated thing on screen */
+  --bg: #f4f4f2; /* app background, toolbars */
+  --surface: #ffffff; /* panels, cards, dialogs */
+  --surface-2: #fafaf9; /* inset wells, table stripes */
+  --viewer: #e9e9e6; /* 3D stage; neutral mid-light so white and black models both read */
+  --border: #e2e2de; /* dividers */
+  --border-strong: #8e8e88; /* control outlines, 3.29:1 on white (WCAG 1.4.11) */
+  --hover: #ededea; /* hover fill for ghost controls */
+  --pressed: #e2e2de;
+  --text: #1d1d1c;
+  --text-2: #51514d;
+  --text-3: #6b6b66; /* smallest allowed secondary text: 5.36:1 on white */
+  /* One accent (deep teal, same family as the live app's #2f5d62 but with AA headroom) */
+  --accent: #1f6b73;
+  --accent-hover: #17565d;
+  --accent-pressed: #104248;
+  --accent-soft: #e4f0f1; /* selected row, focus halo background */
+  --on-accent: #ffffff;
+  --focus: #1f6b73;
+  /* Status (always paired with an icon or shape, never colour alone) */
+  --ok: #17703f;
+  --ok-soft: #e3f3ea;
+  --warn: #8a5200;
+  --warn-soft: #fbefd9;
+  --danger: #b0281c;
+  --danger-soft: #fbe6e3;
+  /* Match meter graphics (3:1 or better against white) */
+  --meter-good: #1f6b73;
+  --meter-mid: #b87300;
+  --meter-bad: #c0392b;
+  --meter-off: #dcdcd7;
+  --info: #2f4a9a; /* calibrated on another printer */
+  --info-soft: #e8ecf7;
+  /* Filament swatch colours (data, not UI; shown for the CMYKW set) */
+  --f-cyan: #0086d6;
+  --f-magenta: #ec0080;
+  --f-yellow: #f5e92c;
+  --f-black: #141414;
+  --f-white: #f4f3ee;
+
+  /* Type: system stack, Inter first when present; 13 px is the desktop-app UI size */
+  --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --fs-xs: 11px; /* captions, badges (uppercase section labels use 11/600/0.06em) */
+  --fs-sm: 12px; /* secondary text, tooltips */
+  --fs-md: 13px; /* default UI text */
+  --fs-lg: 15px; /* panel titles, dialog step titles */
+  --fs-xl: 20px; /* dialog and empty-state headings */
+  --fs-2xl: 28px; /* empty-state hero only */
+  --lh-tight: 1.25;
+  --lh-ui: 1.4;
+  --lh-body: 1.55;
+
+  /* Spacing: 4 px base, 8 px rhythm */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  /* Radii */
+  --r-xs: 4px; /* chips, inputs, small swatches */
+  --r-sm: 6px; /* buttons */
+  --r-md: 8px; /* cards, menus */
+  --r-lg: 12px; /* dialogs, floating panels */
+  --r-pill: 999px;
+  /* Elevation */
+  --e-0: none; /* flat: panels separated by borders */
+  --e-1: 0 1px 2px rgb(29 29 28 / 0.07); /* floating viewer controls, raised buttons */
+  --e-2:
+    0 6px 16px rgb(29 29 28 / 0.12), 0 1px 3px rgb(29 29 28 / 0.08); /* menus, popovers, tooltips */
+  --e-3:
+    0 20px 56px rgb(29 29 28 / 0.22), 0 2px 6px rgb(29 29 28 / 0.08); /* dialogs */
+  --scrim: rgb(29 29 28 / 0.42);
+  --ring:
+    0 0 0 2px var(--surface), 0 0 0 4px var(--focus); /* focus-visible ring, 2 px gap + 2 px line */
+
+  /* Motion: fast = colour/opacity feedback, base = press and small moves, panel = expand and slide */
+  --dur-fast: 100ms;
+  --dur-base: 160ms;
+  --dur-panel: 240ms;
+  --dur-dialog: 200ms;
+  --tip-delay: 400ms; /* tooltips appear after this much hover (a delay, not movement: kept under reduced motion) */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* things entering or settling */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* things leaving */
+  --ease-inout: cubic-bezier(
+    0.4,
+    0,
+    0.2,
+    1
+  ); /* things that move and stay on screen (expand, collapse) */
+
+  /* Layout */
+  --menubar-h: 32px;
+  --toolbar-h: 48px;
+  --statusbar-h: 28px;
+  --left-w: 312px;
+  --right-w: 344px;
+  --row-h: 48px;
+}
+[data-theme="dark"] {
+  --bg: #161615;
+  --surface: #1e1e1d;
+  --surface-2: #232322;
+  --viewer: #2a2a28;
+  --border: #323230;
+  --border-strong: #6a6a65;
+  --hover: #2b2b29;
+  --pressed: #353533;
+  --text: #ecece9;
+  --text-2: #b4b4ae;
+  --text-3: #8f8f89;
+  --accent: #6fbac3;
+  --accent-hover: #8cc9d0;
+  --accent-pressed: #a6d6dc;
+  --accent-soft: #1c3236;
+  --on-accent: #0e2326;
+  --focus: #6fbac3;
+  --ok: #6fcf97;
+  --ok-soft: #1a2e22;
+  --warn: #e6b160;
+  --warn-soft: #33281a;
+  --danger: #f08a80;
+  --danger-soft: #3a1f1c;
+  --meter-good: #6fbac3;
+  --meter-mid: #e0a03a;
+  --meter-bad: #ef7466;
+  --meter-off: #45453f;
+  --info: #8fa6ee;
+  --info-soft: #1d2540;
+  --e-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --e-2: 0 6px 16px rgb(0 0 0 / 0.5);
+  --e-3: 0 20px 56px rgb(0 0 0 / 0.6);
+  --scrim: rgb(0 0 0 / 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-panel: 1ms;
+    --dur-dialog: 1ms;
+  }
+  * {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

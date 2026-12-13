@@ -49,7 +49,7 @@ async function exportAndUnzip(page: Page) {
     page.waitForEvent('download'),
     (async () => {
       // Export opens the checklist; its Download button saves the file
-      await page.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }).click();
+      await page.getByRole('button', { name: /^Export 3MF/ }).click();
       await page
         .getByRole('button', { name: /^Download .*_P3C\.3mf$/ })
         .click();
@@ -73,8 +73,9 @@ test('empty state', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'P3C Recolor' }),
   ).toBeVisible();
-  await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export' })).toHaveCount(0);
+  await expect(page.getByText(/Drop a model to start/)).toBeVisible();
+  // the new shell keeps Export in the toolbar, but it cannot be used without a model
+  await expect(page.getByRole('button', { name: 'Export 3MF' })).toBeDisabled();
   expect(errs).toEqual([]);
 });
 
@@ -94,8 +95,10 @@ test('painted cube: colors listed, options work, export is a valid 3mf', async (
   await expect(page.getByText(/Max black in colors/)).toHaveCount(0);
 
   // view toggle
-  await page.getByRole('button', { name: 'Painted colors' }).click();
-  await page.getByRole('button', { name: 'Predicted print' }).click();
+  await page.getByRole('button', { name: 'Painted', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Predicted print', exact: true })
+    .click();
 
   // the strip dialog is gone: one project print, the swatch
   await expect(
@@ -163,13 +166,13 @@ test('?debug has no black switch or slider either', async ({ page }) => {
   expect(errs).toEqual([]);
 });
 
-test('Export and the trust chip are in the top bar, visible at 1440x900 without scrolling', async ({ page }) => {
+test('Export is in the toolbar and the trust chip in the status bar, visible at 1440x900 without scrolling', async ({ page }) => {
   const errs = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  const exp = page.getByRole('button', { name: /^Export painted_cube/ });
+  const exp = page.getByRole('button', { name: /^Export 3MF/ });
   await expect(exp).toBeInViewport();
   const box = await exp.boundingBox();
   expect(box!.y + box!.height).toBeLessThan(80);
@@ -294,7 +297,7 @@ test('clear model returns to the drop zone', async ({ page }) => {
   await upload(page, ['painted_cube.3mf']);
   await page.getByRole('button', { name: 'Clear model' }).click();
   await page.getByRole('button', { name: 'Really clear?' }).click();
-  await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
+  await expect(page.getByText(/Drop a model to start/)).toBeVisible();
 });
 
 // Regression: the first palette-size change after loading a textured model used to be swallowed.
