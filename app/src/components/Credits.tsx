@@ -3,12 +3,26 @@ import {
   OPENPRINTTAG_LICENCE,
   OPENPRINTTAG_LINE,
   OPENPRINTTAG_URL,
+  LUCIDE_LICENCE,
+  LUCIDE_LINE,
 } from '../lib/credits';
 import { OPENPRINTTAG_META } from '../lib/filaments/openprinttag';
 
 /** Small credits / about popover: the filament data licence text lives here. */
-export function Credits() {
-  const [open, setOpen] = useState(false);
+export function Credits({
+  open: openProp,
+  onOpenChange,
+}: {
+  /** controlled state (the Help menu opens it too); uncontrolled when absent */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+} = {}) {
+  const [own, setOwn] = useState(false);
+  const open = openProp ?? own;
+  const setOpen = (v: boolean) => {
+    setOwn(v);
+    onOpenChange?.(v);
+  };
   return (
     <span className="credits">
       <button
@@ -34,6 +48,11 @@ export function Credits() {
           <details>
             <summary>Licence text</summary>
             <pre data-testid="credits-licence">{OPENPRINTTAG_LICENCE}</pre>
+          </details>
+          <p data-testid="credits-icons-line">{LUCIDE_LINE}.</p>
+          <details>
+            <summary>Icon licences</summary>
+            <pre data-testid="credits-icons-licence">{LUCIDE_LICENCE}</pre>
           </details>
           <button className="ghost small" onClick={() => setOpen(false)}>
             Close

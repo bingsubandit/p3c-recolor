@@ -43,7 +43,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
   const rows = page.locator('.palette .row');
   await rows.nth(0).getByRole('button', { name: 'Hide color' }).click();
   await rows.nth(1).getByRole('button', { name: 'Lock recipe' }).click();
-  await page.getByRole('button', { name: 'Painted colors' }).click();
+  await page.getByRole('button', { name: 'Painted', exact: true }).click();
   const w0 = await panelWidth(page);
   await page.getByRole('separator').focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
@@ -72,17 +72,17 @@ test('state survives a reload; clearing the model survives a reload too', async 
       .getByRole('button', { name: 'Unlock recipe' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Painted colors' }),
-  ).toHaveClass(/on/);
+    page.getByRole('button', { name: 'Painted', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   expect(await panelWidth(page)).toBe(w0 + 48);
 
   // clear the model: gone after a reload, the panel width (a global pref) stays
   await page.getByRole('button', { name: 'Clear model' }).click();
   await page.getByRole('button', { name: 'Really clear?' }).click();
-  await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
+  await expect(page.getByText(/Drop a model to start/)).toBeVisible();
   await saved(page, (s) => s.project === null);
   await page.reload();
-  await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
+  await expect(page.getByText(/Drop a model to start/)).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(0);
   const blobs = await page.evaluate(
     () =>
@@ -111,7 +111,7 @@ test('corrupt stored state starts clean without errors', async ({ page }) => {
     }
   });
   await page.goto('/');
-  await expect(page.getByText(/Drop a painted \.3mf/)).toBeVisible();
+  await expect(page.getByText(/Drop a model to start/)).toBeVisible();
   expect(errs).toEqual([]);
 });
 

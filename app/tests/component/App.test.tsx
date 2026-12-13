@@ -83,12 +83,12 @@ describe('App shell', () => {
     expect(
       screen.getByRole('heading', { name: 'P3C Recolor' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Drop a painted \.3mf/)).toBeInTheDocument();
+    expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Choose file…' }),
+      screen.getByRole('button', { name: 'Open model…' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Load example' }),
+      screen.getByRole('button', { name: 'Try the example' }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Load a model to see its colors/),
@@ -139,7 +139,7 @@ describe('App shell', () => {
       ),
     );
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Load example' }));
+    await user.click(screen.getByRole('button', { name: 'Try the example' }));
     expect(
       await screen.findByText(/No bundled example found/),
     ).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe('painted 3mf', () => {
     expect(levels.length).toBeGreaterThanOrEqual(3);
     expect(container.textContent).not.toMatch(/% match/);
     expect(
-      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
+      screen.getByRole('button', { name: 'Export 3MF' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Textured model' }),
@@ -176,12 +176,12 @@ describe('painted 3mf', () => {
 
   it('view toggle switches the viewer mode', async () => {
     const { user } = await loadPainted();
-    await user.click(screen.getByRole('button', { name: 'Painted colors' }));
+    await user.click(screen.getByRole('button', { name: /^Painted$/ }));
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
       'painted',
     );
-    await user.click(screen.getByRole('button', { name: 'Predicted print' }));
+    await user.click(screen.getByRole('button', { name: /^Predicted print$/ }));
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
       'predicted',
@@ -197,12 +197,51 @@ describe('painted 3mf', () => {
     expect(screen.queryByText(/Color table v?\d/)).toBeNull();
   });
 
-  it('shows the estimate chip and Export in the top bar', async () => {
-    const { container } = await loadPainted();
-    const header = container.querySelector('header')!;
-    expect(header).toContainElement(screen.getByTestId('trust-chip'));
-    expect(header).toContainElement(
-      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
+  it('shows Export in the toolbar and the estimate chip in the status bar', async () => {
+    await loadPainted();
+    expect(screen.getByRole('group', { name: 'Toolbar' })).toContainElement(
+      screen.getByRole('button', { name: 'Export 3MF' }),
+    );
+    expect(screen.getByRole('contentinfo')).toContainElement(
+      screen.getByTestId('trust-chip'),
+    );
+  });
+
+  it('the menu bar drives the app: View switches the mode, Help opens Credits, File exports', async () => {
+    const { user } = await loadPainted();
+    await user.click(screen.getByRole('menuitem', { name: 'View' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: 'Show painted colors' }),
+    );
+    expect(screen.getByTestId('viewer')).toHaveAttribute(
+      'data-mode',
+      'painted',
+    );
+    expect(screen.getByRole('button', { name: /^Painted$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'View' }));
+    await user.click(
+      screen.getByRole('menuitemcheckbox', { name: 'See-through parts' }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Show transparency' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('menuitem', { name: 'Help' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Credits' }));
+    expect(screen.getByRole('dialog', { name: 'Credits' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'File' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Export 3MF…' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Before you export' }),
+    ).toBeInTheDocument();
+  });
+
+  it('the status bar shows the layer height and walls of the printer profile', async () => {
+    await loadPainted();
+    expect(screen.getByTestId('print-facts')).toHaveTextContent(
+      '0.20 mm · 3 walls',
     );
   });
 
@@ -296,7 +335,7 @@ describe('painted 3mf', () => {
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
     await user.click(screen.getByRole('button', { name: 'Really clear?' }));
-    expect(screen.getByText(/Drop a painted \.3mf/)).toBeInTheDocument();
+    expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 
@@ -342,9 +381,7 @@ describe('painted 3mf', () => {
 
   it('exports a valid P3C 3mf download', async () => {
     const { user } = await loadPainted();
-    await user.click(
-      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
     // Export first opens the checklist; the download is its button
     expect(dl.saved).toHaveLength(0);
     await user.click(
@@ -364,9 +401,7 @@ describe('painted 3mf', () => {
 
   it('Export opens the checklist with the slots and settings; Cancel exports nothing', async () => {
     const { user } = await loadPainted();
-    await user.click(
-      screen.getByRole('button', { name: 'Export painted_cube_P3C.3mf' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
     const dlg = await screen.findByRole('dialog', {
       name: 'Before you export',
     });
@@ -396,12 +431,12 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
     await user.click(screen.getByRole('button', { name: 'Really clear?' }));
     await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
-    expect(
-      await screen.findByRole('button', {
-        name: 'Export unpainted_cube_P3C.3mf',
-      }),
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll('.palette .row')).toHaveLength(1);
+    // the second model's name replaces the first (Export 3MF exists without a model too, so it cannot prove the load)
+    expect(await screen.findByText('unpainted_cube')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(container.querySelectorAll('.palette .row')).toHaveLength(1),
+    );
+    expect(screen.getByRole('button', { name: 'Export 3MF' })).toBeEnabled();
   });
 });
 
@@ -423,9 +458,7 @@ describe('textured import', () => {
       );
       expect(screen.getByText(/painted facets/)).toBeInTheDocument();
       expect(screen.getByLabelText(/Size \(longest side/)).toHaveValue(80);
-      await user.click(
-        screen.getByRole('button', { name: /^Export .*_P3C\.3mf$/ }),
-      );
+      await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
       await user.click(
         await screen.findByRole('button', { name: /^Download .*_P3C\.3mf$/ }),
       );
@@ -489,14 +522,14 @@ describe('Show transparency toggle', () => {
 
   it('is off for the opaque built-in set and can be switched on', async () => {
     const { user } = await loadPainted();
-    const box = screen.getByRole('checkbox', { name: 'Show transparency' });
-    expect(box).not.toBeChecked();
+    const box = screen.getByRole('button', { name: 'Show transparency' });
+    expect(box).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-transparency',
       'false',
     );
     await user.click(box);
-    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-transparency',
       'true',
@@ -521,8 +554,8 @@ describe('Show transparency toggle', () => {
       })),
     });
     const { user } = await loadPainted();
-    const box = screen.getByRole('checkbox', { name: 'Show transparency' });
-    expect(box).toBeChecked();
+    const box = screen.getByRole('button', { name: 'Show transparency' });
+    expect(box).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-transparency',
       'true',
@@ -625,9 +658,7 @@ describe('see-through parts', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
-    await user.click(
-      screen.getByRole('button', { name: /^Export unpainted_cube/ }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     expect(await screen.findByTestId('cl-see-through-none')).toHaveTextContent(
       'exported opaque',
     );
@@ -637,9 +668,7 @@ describe('see-through parts', () => {
     await Sets.saveSet(CLEAR_SET);
     const { user } = await openCube();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
-    await user.click(
-      screen.getByRole('button', { name: /^Export unpainted_cube/ }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     expect(await screen.findByTestId('cl-see-through')).toHaveTextContent(
       '100% infill',
     );

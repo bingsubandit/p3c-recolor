@@ -19,6 +19,11 @@ import { PrinterSetup } from './components/PrinterSetup';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
+import { MenuBar, type MenuDef } from './components/MenuBar';
+import { Toolbar } from './components/Toolbar';
+import { ViewToggle } from './components/ViewToggle';
+import { StatusBar } from './components/StatusBar';
+import { EmptyState } from './components/EmptyState';
 import { trustState } from './lib/trust';
 import {
   calibratedElsewhere,
@@ -176,6 +181,8 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
+  const [resetTick, setResetTick] = useState(0);
   {
     // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
     // before the epoch is read so every memo below sees them
@@ -196,7 +203,6 @@ export default function App() {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   const printer = Sets.activePrinter();
   const fset = Sets.activeSet();
-  const nFil = fset.filaments.length;
   const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
     Cal.subscribe,
@@ -254,7 +260,6 @@ export default function App() {
   const [params, setParams] = useState<OptimizerParams>(DEFAULT_PARAMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [drag, setDrag] = useState(false);
   const [source, setSource] = useState<SourceMesh | null>(null);
   const [tex, setTex] = useState<TexParams>({
     sizeMm: DEFAULT_CONVERT.sizeMm,
@@ -848,53 +853,172 @@ export default function App() {
     }
   };
 
+  const printerLabel = `${printer.name.replace(/^Bambu Lab /, '')}${
+    /heads?\b/.test(printer.name) ? '' : ` · ${printer.physicalSlots} heads`
+  }`;
+  const showPrinter = () => {
+    setTab('setup');
+    document
+      .querySelector('aside.left')
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const processSettings = templateOf(printer).settings as Record<
+    string,
+    unknown
+  >;
+  const firstOf = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+  const layerHeight =
+    Number(firstOf(processSettings.layer_height)) || undefined;
+  const walls = Number(firstOf(processSettings.wall_loops)) || undefined;
+  const canExport = !!model && setupProblems.length === 0 && !stale;
+  const menus: MenuDef[] = [
+    {
+      id: 'file',
+      label: 'File',
+      items: [
+        {
+          id: 'open',
+          label: 'Open model…',
+          icon: 'folder-open',
+          onSelect: () => fileInput.current?.click(),
+        },
+        {
+          id: 'export',
+          label: 'Export 3MF…',
+          icon: 'download',
+          disabled: !canExport,
+          onSelect: () => setShowChecklist(true),
+        },
+      ],
+    },
+    {
+      id: 'edit',
+      label: 'Edit',
+      items: [
+        {
+          id: 'reopt',
+          label: 'Re-optimize all colors',
+          icon: 'rotate-ccw',
+          disabled: !model,
+          onSelect: reoptimizeAll,
+        },
+      ],
+    },
+    {
+      id: 'view',
+      label: 'View',
+      items: [
+        {
+          id: 'painted',
+          label: 'Show painted colors',
+          checked: mode === 'painted',
+          radio: true,
+          disabled: !model,
+          onSelect: () => setMode('painted'),
+        },
+        {
+          id: 'predicted',
+          label: 'Show predicted print',
+          checked: mode === 'predicted',
+          radio: true,
+          disabled: !model,
+          onSelect: () => setMode('predicted'),
+        },
+        { kind: 'sep', id: 's1' },
+        {
+          id: 'see',
+          label: 'See-through parts',
+          checked: transparency,
+          disabled: !model,
+          onSelect: () => setTransparencyPick(!transparency),
+        },
+        {
+          id: 'reset',
+          label: 'Reset view',
+          icon: 'maximize',
+          disabled: !model,
+          onSelect: () => setResetTick((t) => t + 1),
+        },
+      ],
+    },
+    {
+      id: 'printer',
+      label: 'Printer',
+      items: [
+        {
+          id: 'setup',
+          label: 'Printer and filaments…',
+          icon: 'printer',
+          onSelect: showPrinter,
+        },
+      ],
+    },
+    {
+      id: 'calibrate',
+      label: 'Calibrate',
+      items: [
+        {
+          id: 'cal',
+          label: 'Calibrate for my filaments…',
+          icon: 'aperture',
+          onSelect: () => setShowCal(true),
+        },
+      ],
+    },
+    {
+      id: 'help',
+      label: 'Help',
+      items: [
+        {
+          id: 'credits',
+          label: 'Credits',
+          icon: 'info',
+          onSelect: () => setCreditsOpen(true),
+        },
+      ],
+    },
+  ];
   return (
-    <div className="app">
-      <header>
-        <h1>P3C Recolor</h1>
-        <span className="sub">
-          Match painted colors to your {nFil} filaments and preview the print
-        </span>
-        {usingStub && <span className="stubnote">stub 3mf I/O</span>}
-        <span className="spacer" />
-        <TrustChip
-          trust={trust}
-          notes={notes}
-          blackMix={Object.values(pal.recipes).some(
-            (r) => hasRecipe(r) && mixesBlackWithColour(r),
-          )}
-        />
-        {model && (
-          <div className="exportbar">
-            <button
-              className="primary"
-              disabled={setupProblems.length > 0 || stale}
-              title={
-                setupProblems[0] ??
-                `Open in Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`
-              }
-              onClick={() => setShowChecklist(true)}
-            >
-              Export {name}
-              {exportSuffix}.3mf
-            </button>
-          </div>
-        )}
-        {model && (
-          <div className="modelbar">
-            <span className="modelname" title={name}>
-              {name}
-            </span>
-            <button
-              className="ghost"
-              onClick={onClearClick}
-              title="Remove the model and its colors, locks and hidden rows. Printer setup and calibration are kept."
-            >
-              {confirmClear ? 'Really clear?' : 'Clear model'}
-            </button>
-          </div>
-        )}
-      </header>
+    <div className="app shell">
+      <MenuBar
+        menus={menus}
+        trailing={
+          <>
+            {usingStub && <span className="stubnote">stub 3mf I/O</span>}
+            {model && (
+              <div className="ui-docname modelbar">
+                <span className="modelname" title={name}>
+                  {name}
+                </span>
+                <button
+                  className="ui-btn ghost"
+                  onClick={onClearClick}
+                  title="Remove the model and its colors, locks and hidden rows. Printer setup and calibration are kept."
+                >
+                  {confirmClear ? 'Really clear?' : 'Clear model'}
+                </button>
+              </div>
+            )}
+          </>
+        }
+      />
+      <Toolbar
+        hasModel={!!model}
+        seeThrough={transparency}
+        onSeeThrough={setTransparencyPick}
+        printerLabel={printerLabel}
+        onOpen={() => fileInput.current?.click()}
+        onPrinter={showPrinter}
+        onCalibrate={() => setShowCal(true)}
+        onExport={() => setShowChecklist(true)}
+        exportDisabled={!model || setupProblems.length > 0 || stale}
+        exportTip={
+          setupProblems[0] ??
+          (model
+            ? `Save ${name}${exportSuffix}.3mf for Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`
+            : 'Open a model first')
+        }
+      />
       <main
         data-tab={tab}
         style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
@@ -947,68 +1071,37 @@ export default function App() {
                 seeThrough={seeColors}
                 hidden={hiddenExtruders}
                 highlight={highlight}
+                resetTick={resetTick}
                 onPickRegion={(e) => {
                   const g = groups.find((x) => x.members.includes(e));
                   if (g) setActive(g.id);
                 }}
               />
               {processing && <div className="processing">Processing…</div>}
-              <div className="toggle">
-                <button
-                  className={mode === 'painted' ? 'on' : ''}
-                  onClick={() => setMode('painted')}
-                >
-                  {source
+              <ViewToggle
+                mode={mode}
+                onMode={setMode}
+                paintedLabel={
+                  source
                     ? `Painted (${model.sourcePalette.length} colors)`
-                    : 'Painted colors'}
-                </button>
-                <button
-                  className={mode === 'predicted' ? 'on' : ''}
-                  onClick={() => setMode('predicted')}
-                >
-                  Predicted print
-                </button>
-                <label className="tpick">
-                  <input
-                    type="checkbox"
-                    checked={transparency}
-                    onChange={(e) => setTransparencyPick(e.target.checked)}
-                  />
-                  Show transparency
-                </label>
-              </div>
+                    : 'Painted'
+                }
+                onResetView={() => setResetTick((t) => t + 1)}
+              />
             </>
           ) : (
-            <div
-              className={`drop ${drag ? 'drag' : ''}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDrag(true);
-              }}
-              onDragLeave={() => setDrag(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDrag(false);
-                const fs = [...e.dataTransfer.files];
-                if (fs.length) void openFiles(fs);
-              }}
-            >
-              <p className="big">
-                {processing
-                  ? 'Processing…'
-                  : busy
-                    ? 'Loading…'
-                    : 'Drop a painted .3mf, or a textured model (.glb .gltf .obj .ply)'}
-              </p>
-              <div className="actions">
-                <button onClick={() => fileInput.current?.click()}>
-                  Choose file…
-                </button>
-                <button className="ghost" onClick={() => void loadExample()}>
-                  Load example
-                </button>
-              </div>
-            </div>
+            <EmptyState
+              status={processing ? 'Processing…' : busy ? 'Loading…' : null}
+              chips={fset.filaments.map((f, i) => ({
+                slot: i + 1,
+                name: f.name,
+                hex: f.hex,
+              }))}
+              onOpen={() => fileInput.current?.click()}
+              onExample={() => void loadExample()}
+              onCalibrate={() => setShowCal(true)}
+              onFiles={(fs) => void openFiles(fs)}
+            />
           )}
           <input
             ref={fileInput}
@@ -1363,19 +1456,34 @@ export default function App() {
           onClose={() => setShowSwatchCal(false)}
         />
       )}
-      <footer>
-        {debug && `Color table ${TABLE_VERSION}. `}Predictions assume 3+ walls
-        and{' '}
-        {fset.builtin
-          ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
-          : Cal.currentCalibration() &&
-              !Cal.currentCalibration()?.meta.uncalibrated
-            ? `your calibrated ${fset.name} filaments.`
-            : trust.kind === 'partial'
-              ? `${fset.name}: some filaments measured, the rest estimated from hex colors and TD; calibrate for accuracy.`
-              : `${fset.name}: uncalibrated estimates from hex colors and TD; calibrate for accuracy.`}{' '}
-        <Credits />
-      </footer>
+      <StatusBar
+        trust={
+          <TrustChip
+            trust={trust}
+            notes={notes}
+            blackMix={Object.values(pal.recipes).some(
+              (r) => hasRecipe(r) && mixesBlackWithColour(r),
+            )}
+          />
+        }
+        summary={
+          <>
+            {debug && `Color table ${TABLE_VERSION}. `}Predictions assume 3+
+            walls and{' '}
+            {fset.builtin
+              ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
+              : Cal.currentCalibration() &&
+                  !Cal.currentCalibration()?.meta.uncalibrated
+                ? `your calibrated ${fset.name} filaments.`
+                : trust.kind === 'partial'
+                  ? `${fset.name}: some filaments measured, the rest estimated from hex colors and TD; calibrate for accuracy.`
+                  : `${fset.name}: uncalibrated estimates from hex colors and TD; calibrate for accuracy.`}{' '}
+          </>
+        }
+        layerHeight={layerHeight}
+        walls={walls}
+        credits={<Credits open={creditsOpen} onOpenChange={setCreditsOpen} />}
+      />
     </div>
   );
 }
