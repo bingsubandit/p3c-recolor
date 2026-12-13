@@ -1,5 +1,5 @@
-// Builds the depth-ladder print (project/test-prints/depth-ladder/): one row, K | cell | W | cell | ... | K,
-// Y and W cells (10 x 10 mm face) at depths 3, 6, 10, 20 mm, reference strips of the card (K 3 mm, W 6 mm, depth 10 mm)
+// Builds the depth-ladder print (project/test-prints/depth-ladder/): one row (sequence in SEQ below),
+// Y and W cells (10 x 10 mm face) at depths 3, 6, 10, 20 mm, reference strips (K 3 mm, W 4 mm, depth 10 mm)
 // on one black foot. Same exporter, process and flush settings as the calibration card (src/lib/calibration/card.ts).
 // Run: SIM_OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/depth_ladder_make.sim.ts
 import { it } from 'vitest';
@@ -21,23 +21,21 @@ const Y = 3,
   W = 5; // filament slots of the P3C set
 const CELL = 10; // face width and height, mm
 const K_W = 3,
-  W_W = 6; // strip widths of the card
+  W_W = 4; // K strip as on the card; W reference 4 mm (the card's 6 mm does not fit a 130 mm piece with 9 K strips)
 const STRIP_DEPTH = 10; // strips as on the card
-const DEPTHS = [3, 6, 10, 20];
 const FOOT_T = 1.5,
   FOOT_FRONT = 10,
   FOOT_BACK = 10,
-  FOOT_SIDE = 4;
+  FOOT_SIDE = 3;
 // states: 1 Y cells, 2 W cells, 3 K strips, 4 W strips, 5 foot
 const ST = { Y: 1, W: 2, K: 3, WS: 4, foot: 5 };
 
 it('depth ladder 3mf', async () => {
-  const cells: { name: string; state: number; depth: number }[] = [];
-  for (const d of DEPTHS) {
-    cells.push({ name: `Y depth ${d}`, state: ST.Y, depth: d });
-    cells.push({ name: `W depth ${d}`, state: ST.W, depth: d });
-  }
-  // strips: K W K W K W K W K (cells + 1), left to right
+  // Sequence (Dec 13 fix: every W cell has K on both sides, so white never touches white; the W reference stays one
+  // K strip away): K Y3 W K W3 K W6 K W Y6 K Y10 W K W10 K W20 K W Y20 K
+  const SEQ = 'K Y3 W K W3 K W6 K W Y6 K Y10 W K W10 K W20 K W Y20 K'.split(
+    ' ',
+  );
   const items: {
     kind: 'strip' | 'cell';
     u0: number;
@@ -47,33 +45,32 @@ it('depth ladder 3mf', async () => {
     name: string;
   }[] = [];
   let u = 0;
-  for (let i = 0; i <= cells.length; i++) {
-    const k = i % 2 === 0;
-    const w = k ? K_W : W_W;
-    items.push({
-      kind: 'strip',
-      u0: u,
-      u1: u + w,
-      depth: STRIP_DEPTH,
-      state: k ? ST.K : ST.WS,
-      name: `${k ? 'K' : 'W'} strip ${i + 1}`,
-    });
-    u += w;
-    if (i < cells.length) {
-      const c = cells[i];
+  SEQ.forEach((t, i) => {
+    if (t === 'K' || t === 'W') {
+      const w = t === 'K' ? K_W : W_W;
+      items.push({
+        kind: 'strip',
+        u0: u,
+        u1: u + w,
+        depth: STRIP_DEPTH,
+        state: t === 'K' ? ST.K : ST.WS,
+        name: `${t} strip ${i + 1}`,
+      });
+      u += w;
+    } else {
       items.push({
         kind: 'cell',
         u0: u,
         u1: u + CELL,
-        depth: c.depth,
-        state: c.state,
-        name: `cell ${i + 1} ${c.name}`,
+        depth: +t.slice(1),
+        state: t[0] === 'Y' ? ST.Y : ST.W,
+        name: `cell ${i + 1} ${t[0]} depth ${t.slice(1)}`,
       });
       u += CELL;
     }
-  }
+  });
   const width = u;
-  const maxD = Math.max(...DEPTHS);
+  const maxD = Math.max(...items.map((i) => i.depth));
   const footW = width + 2 * FOOT_SIDE,
     footD = FOOT_FRONT + maxD + FOOT_BACK;
   const [bx, by] = bedCenter();
