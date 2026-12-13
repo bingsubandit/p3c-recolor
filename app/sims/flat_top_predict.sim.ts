@@ -1,0 +1,270 @@
+// Plate A' set N: frozen predictions of the flat tops and 45 degree roofs, written BEFORE any set N photo is read
+// (project/test-prints/plate-A-prime/setN-predictions/README.md). Reads no photo and no measurement.
+// Arms:
+//   A   v1 as shipped: recipes.json through the optimiser (flat face -> the 10 degree entry, 45 degree roof -> the
+//       90 degree wall entry, as `predictedLin` does with the shipped roof weight 0);
+//   B   the shipped optics in the v2 engine with every v2-only term null (scripts/flat_top_lin.ts: v1ToV2, physical
+//       black model, NO_BLACK, deposit 0), flat tops by adding-doubling in the planar top geometry of the 3MF
+//       (hollow tower, 3 walls, 5 shell layers), roofs by the engine's Monte Carlo (the old plan's candidate c);
+//   Cp  the same optics and model as B, the engine's Monte Carlo at 10 degrees (the v1 wall geometry at 10 degrees,
+//       mirror interior) for the flat tops; roofs as B;
+//   b   the frozen v2 fit project/research/v2-takeover-fit/parameters.json (cavity interior, no dark patch);
+//   d   routing: roofs from A, flat tops from B.
+// Cells: the 16 T tops, 16 F roofs and 16 T roofs of plate A' (observation builder of the app, nominal camera psiF = psiT
+// = 0). Per cell and arm: Rx (the cell), RK and RW (the model's reference pins of the same geometry); the scorer forms
+// v = RK + q (RW - RK) from the photo and scores dE00(Rx, v) (project/test-prints/plate-v3-A/predictions.md).
+// Monte Carlo items (roofs, Cp) are 200000 photons with seeds 7 and 13, averaged. PMODE:
+//   all    (default) every item in one process (smoke test with a small PHOTONS);
+//   shard  SHARD=i/n SIM_OUT=<dir>: the MC items with index % n == i; prints one `PRED {json}` line per item, writes shard_i.json;
+//   merge  PRED_FILE=<concatenated PRED lines> and/or SHARDS=<dir with shard_*.json> OUT=<dir>: writes predictions.json.
+//   npx vitest run -c sims/vitest.sims.config.ts sims/flat_top_predict.sim.ts
+import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import { linToHex, type RGB } from '../src/lib/color';
+import { predictedLin } from '../src/lib/optimizer';
+import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model';
+import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import { bakeGeometry } from '../src/lib/lightmodel/v2/backing';
+import { adPredict } from '../src/lib/lightmodel/v2/hybrid';
+import { predictObs } from '../src/lib/lightmodel/v2/predict';
+import { v1ToV2 } from '../src/lib/lightmodel/v2/model';
+import { NO_BLACK } from '../src/lib/lightmodel/v2/materials';
+import type {
+  ModelV2,
+  ObsGeometry,
+  RecipeRef,
+} from '../src/lib/lightmodel/v2/types';
+import { flatTopModel } from '../scripts/flat_top_lin';
+import {
+  PHOTON_SEEDS,
+  plateAPlan,
+  plateObservations,
+  predKeyOf,
+  syntheticPhotos,
+} from './plateALib';
+
+const MODE = process.env.PMODE ?? 'all';
+const OUT =
+  process.env.OUT ?? '../project/test-prints/plate-A-prime/setN-predictions';
+const PHOTONS = Number(process.env.PHOTONS ?? 200000);
+const PARAMS = '../project/research/v2-takeover-fit/parameters.json';
+const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+
+type Arm = 'b' | 'B' | 'Cp';
+const SLOT = ['C', 'M', 'Y', 'K', 'W'];
+const label = (r: RecipeRef) =>
+  r.comps
+    .map((c, i) => `${SLOT[c]}${Math.round(r.ratios[i] * 100)}`)
+    .join('')
+    .replace(/^([CMYKW])100$/, '$1');
+
+/** b: the frozen fit on the shipped v2 base (scripts/v2_takeover_predict.ts), physical black model with no terms. */
+function frozenFit(): ModelV2 {
+  const fit = JSON.parse(readFileSync(PARAMS, 'utf8'));
+  const base: ModelV2 = {
+    ...v1ToV2(modelFromJson(modelJson as unknown as ModelJson)),
+    interior: { kind: 'cavity' },
+    blackModel: 'physical',
+    black: { ...NO_BLACK },
+    dark: [],
+  };
+  ['C', 'M', 'Y', 'K', 'W'].forEach((n, f) => {
+    const o = fit.optics_value_sd_per_channel_rgb[n];
+    base.filaments[f].mut = o.mut.map((v: number[]) => v[0]) as RGB;
+    base.filaments[f].alb = o.alb.map((v: number[]) => v[0]) as RGB;
+    base.filaments[f].g = 0;
+  });
+  base.ri = fit.ri[0];
+  base.deposit = fit.deposit[0];
+  return base;
+}
+const MODELS: Record<Arm, ModelV2> = {
+  b: frozenFit(),
+  B: flatTopModel(),
+  Cp: flatTopModel(),
+};
+
+interface Item {
+  arm: Arm;
+  recipe: RecipeRef;
+  geometry: ObsGeometry;
+}
+const keyOf = (it: Item) => it.arm + predKeyOf(it);
+const isAd = (it: Item) =>
+  adPredict(MODELS[it.arm], it.recipe, it.geometry).exact;
+const mcOf = (it: Item): RGB => {
+  const runs = PHOTON_SEEDS.map(
+    (seed) =>
+      predictObs(MODELS[it.arm], it.recipe, it.geometry, {
+        photons: PHOTONS,
+        seed,
+      }).value,
+  );
+  return [0, 1, 2].map(
+    (c) => runs.reduce((s, r) => s + r[c], 0) / runs.length,
+  ) as RGB;
+};
+
+const v1Value = (recipe: RecipeRef, flat: boolean): RGB =>
+  predictedLin(
+    { slots: recipe.comps.map((c) => c + 1), ratios: [...recipe.ratios] },
+    flat ? 0 : 45,
+  );
+
+/** The cells and, per cell and arm, the three items (cell, K pin, W pin). */
+function plan() {
+  const p = plateAPlan();
+  const obs = plateObservations(p, syntheticPhotos(p), {
+    psiF: 0,
+    psiT: 0,
+  }).filter((o) => ['top', 'roofF', 'roofT'].includes(o.feature));
+  const itemsOf = (o: (typeof obs)[number], arm: Arm) => {
+    const parts = [
+      [o.recipe, o.geometry],
+      [o.ref!.k.recipe, o.ref!.k.geometry],
+      [o.ref!.w.recipe, o.ref!.w.geometry],
+    ] as [RecipeRef, ObsGeometry][];
+    return parts.map(
+      ([recipe, geometry]): Item => ({
+        arm,
+        recipe,
+        geometry: arm === 'Cp' ? bakeGeometry(MODELS.Cp, recipe, 10) : geometry,
+      }),
+    );
+  };
+  return { obs, itemsOf };
+}
+
+function uniqueMc(): Item[] {
+  const { obs, itemsOf } = plan();
+  const seen = new Set<string>();
+  const out: Item[] = [];
+  for (const o of obs)
+    for (const arm of (o.feature === 'top'
+      ? ['b', 'B', 'Cp']
+      : ['b', 'B']) as Arm[])
+      for (const it of itemsOf(o, arm)) {
+        const k = keyOf(it);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        if (arm === 'Cp' || !isAd(it)) out.push(it);
+      }
+  return out;
+}
+
+it('shard', () => {
+  if (MODE !== 'shard') return;
+  const [si, sn] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+  const res: { key: string; value: RGB }[] = [];
+  uniqueMc().forEach((it, idx) => {
+    if (idx % sn !== si) return;
+    const value = mcOf(it);
+    res.push({ key: keyOf(it), value });
+    console.log(
+      'PRED ' + JSON.stringify({ key: keyOf(it), photons: PHOTONS, value }),
+    );
+  });
+  const dir = process.env.SIM_OUT ?? '.';
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, `shard_${si}.json`),
+    JSON.stringify({ photons: PHOTONS, seeds: PHOTON_SEEDS, res }),
+  );
+}, 21_600_000);
+
+it('all or merge', () => {
+  if (MODE === 'shard') return;
+  const store = new Map<string, RGB>();
+  if (MODE === 'merge') {
+    const add = (r: { key: string; photons: number; value: RGB }) => {
+      if (r.photons !== PHOTONS) throw new Error('photon count mismatch');
+      store.set(r.key, r.value);
+    };
+    if (process.env.PRED_FILE)
+      for (const l of readFileSync(process.env.PRED_FILE, 'utf8').split('\n')) {
+        const m = l.match(/PRED (\{.*\})/);
+        if (m) add(JSON.parse(m[1]));
+      }
+    if (process.env.SHARDS)
+      for (const f of readdirSync(process.env.SHARDS))
+        if (/^shard_\d+\.json$/.test(f)) {
+          const d = JSON.parse(
+            readFileSync(join(process.env.SHARDS, f), 'utf8'),
+          );
+          for (const r of d.res) add({ ...r, photons: d.photons });
+        }
+  }
+  const value = (it: Item): RGB => {
+    const k = keyOf(it);
+    if (it.arm !== 'Cp' && isAd(it))
+      return adPredict(MODELS[it.arm], it.recipe, it.geometry).value;
+    if (!store.has(k)) {
+      if (MODE === 'merge') throw new Error('missing MC item ' + k);
+      store.set(k, mcOf(it));
+    }
+    return store.get(k)!;
+  };
+  const { obs, itemsOf } = plan();
+  const cells = obs.map((o) => {
+    const flat = o.feature === 'top';
+    const tri = (vals: RGB[]) => ({
+      Rx: vals[0].map(r5),
+      RK: vals[1].map(r5),
+      RW: vals[2].map(r5),
+    });
+    const parts = [o.recipe, o.ref!.k.recipe, o.ref!.w.recipe];
+    const arms: Record<string, ReturnType<typeof tri>> = {
+      A: tri(parts.map((r) => v1Value(r, flat))),
+      b: tri(itemsOf(o, 'b').map(value)),
+      B: tri(itemsOf(o, 'B').map(value)),
+    };
+    if (flat) arms.Cp = tri(itemsOf(o, 'Cp').map(value));
+    // Cp changes only the flat tops; its roofs are B's
+    else arms.Cp = arms.B;
+    arms.d = flat ? arms.B : arms.A;
+    return {
+      id: o.id,
+      unit: o.unit,
+      piece: o.piece,
+      feature: o.feature,
+      recipe: label(o.recipe),
+      comps: o.recipe.comps,
+      ratios: o.recipe.ratios,
+      psi: o.geometry.psi,
+      theta: o.geometry.theta,
+      arms,
+      hex: Object.fromEntries(
+        Object.entries(arms).map(([k, v]) => [k, linToHex(v.Rx as RGB)]),
+      ),
+    };
+  });
+  const sha = (f: string) =>
+    createHash('sha256').update(readFileSync(f)).digest('hex');
+  const out = {
+    registered: new Date().toISOString().slice(0, 10),
+    note: 'Frozen before any set N photo is read. Nominal camera (psiF = psiT = 0); arm A does not depend on the camera.',
+    appCommit: execSync('git rev-parse HEAD').toString().trim(),
+    inputs: {
+      'app/src/assets/model_cone.json': sha('src/assets/model_cone.json'),
+      'app/src/assets/recipes.json': sha('src/assets/recipes.json'),
+      'project/research/v2-takeover-fit/parameters.json': sha(PARAMS),
+    },
+    arms: {
+      A: 'v1 as shipped (recipes.json via predictedLin: flat -> 10 deg entry, 45 deg roof -> 90 deg wall entry)',
+      B: 'shipped optics in the v2 engine, {...v1ToV2(m), blackModel physical, black NO_BLACK, deposit 0}; flat tops by adding-doubling in the planar top geometry of the 3MF; roofs by engine Monte Carlo',
+      Cp: 'same model as B; flat tops by the engine Monte Carlo at 10 degrees (v1 wall geometry, mirror interior); roofs as B',
+      b: 'frozen v2 fit (parameters.json): cavity interior, physical black model with no terms, deposit and ri as fitted; tops by adding-doubling, roofs by Monte Carlo',
+      d: 'routing: roofs from A, flat tops from B',
+    },
+    geometry:
+      'observation builder of plate A prime (buildObservationsV3): top = cavity 6 mm + 1 mm far wall of the recipe + 1 mm K + paper 0.9; roofs = 45 deg face, 3 loops 1.26 mm, cavity 5.48 mm, escape; references = pins of the same geometry',
+    photons: PHOTONS,
+    seeds: PHOTON_SEEDS,
+    cells,
+  };
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, 'predictions.json'), JSON.stringify(out, null, 1));
+}, 21_600_000);
