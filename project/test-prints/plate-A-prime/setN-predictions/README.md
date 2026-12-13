@@ -129,3 +129,35 @@ pieces (front photos: A 0025, 0026, 0032, 0033, 0034; B 0021, 0024, 0030, 0031):
 (`T:top:0..7`, `T:roofT:0..7`) stay in the file and are not scored. The readable-cell threshold is the registered 100 of 128
 scaled to 32 cells and rounded up: **25**. Everything else (the arms, the rule, its thresholds) is unchanged. The decision
 statistics pool the 32 cells; the per-class medians (top n 8, roofT n 8, roofF n 16) are reported.
+
+## Amendment 3 (2026-12-13, before any photo is clicked or read): class-specific tests, photo set
+
+Lead decision. It replaces the pooled test of the decision rule; the arms, the "replaces" thresholds (median difference >= 1.3
+dE00, one-sided exact Wilcoxon p, mid-ranks, zero differences dropped) and the pins-and-paper photo gates are unchanged.
+
+**Two families of cells** (the 32 scorable cells of Amendment 2):
+
+- **Tops**, n = 8 (`T:top:8..15`). Question: flat top at 10 degrees (A) against the planar adding-doubling top (B), and the
+  engine's 10 degree Monte Carlo (C') against A.
+- **Roofs**, n = 24 (`T:roofT:8..15` and `F:roofF:0..15`). Question: the 45 degree rule, A (the 90 degree wall value, the
+  shipped roof weight 0) against B (the engine at 45 degrees). C' equals B on roofs.
+
+Per family the statistic is the paired per-cell dE00 of the two arms, one-sided exact Wilcoxon, and "X replaces Y" needs the
+median difference >= 1.3 **and** p below the Holm threshold. **Holm-Bonferroni, alpha 0.05, over the two families**, applied
+separately to each stage: the smaller of the two p values is compared with 0.025 and, if it passes, the other with 0.05
+(if the smaller fails, neither family is decided). Stages: (1) B vs A in each family; (2) b against the winner of stage 1, per
+family, again as a pair of two with Holm; (3) the C' tie check at tops: "A replaces C'" is tested at an unadjusted 0.05 (the
+conservative direction for a tie: a tie is declared only if A cannot be shown better even without correction). The tops family
+decides tops ("flat tops from adding-doubling", "engine at 10 degrees may replace v1 at 10 degrees"); the roofs family decides
+the 45 degree rule independently. d and per-class medians are reported only. With n = 8 the smallest exact p is 1/256 = 0.0039,
+so the rule can fire for tops.
+
+**Readability thresholds per family**, the registered 100 of 128 scaled and rounded up: tops ceil(100/128 x 8) = 7 of 8; roofs
+ceil(100/128 x 24) = 19 of 24. A family below its threshold is INCONCLUSIVE, the other family is still decided.
+
+**Photos (the manifest's priority tasks, chosen earlier by geometry and sharpness only).** APC_0023 (piece B from above) is the
+only photo of the tops and of `roofT`. Roofs from the front: A from APC_0032, 0033; B from APC_0024, 0030. Full coverage needs
+3 photos: **0023, 0024, 0032**. 0030 and 0033 are the second frames of the same views: they are clicked only if a round-1 photo
+fails the pins-and-paper gates, or if the lead asks for a frame median; they add no cell. 0021, 0025, 0026, 0031, 0034 are other
+frames of the same views and add no cell, so they are not clicked. 0020, 0027, 0028, 0029 are the wedge piece: no cell here.
+Cell value rule: median over the passing photos of the cell's view and piece (one photo is fine).
