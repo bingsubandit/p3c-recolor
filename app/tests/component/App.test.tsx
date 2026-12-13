@@ -91,6 +91,9 @@ async function toDownloadStep(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByRole('button', { name: /^Next: settings/ }),
   );
   await user.click(screen.getByRole('button', { name: /^Next: download/ }));
+  // the file is built when the dialog opens; the button stays disabled until it is ready (slow on CI)
+  const btn = await screen.findByRole('button', { name: /^Download / });
+  await waitFor(() => expect(btn).toBeEnabled(), { timeout: 20000 });
 }
 
 describe('App shell', () => {
