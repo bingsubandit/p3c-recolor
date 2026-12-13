@@ -1,3 +1,5 @@
+import { engineModel, engineObs, engineRgb } from './engine';
+import { MC_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
 import {
   ANGLES_DEG,
   enumerateRecipes,
@@ -7,9 +9,17 @@ import {
 } from './model';
 
 export interface BakeOptions {
+  /** photons of the v1 kernel (the slope columns, and 90 degrees without `engine90`) */
   photons: number;
   angles: number[];
   seed?: number;
+  /**
+   * Bake the 90-degree column on the engine instead of the v1 kernel. With `photons` the engine runs a fixed count;
+   * without it each recipe gets the photons that bring its Monte Carlo noise to `mcTarget` dE00 (default
+   * MC_TARGET_DE00; photonBudget.ts): a pilot run of ENGINE_PILOT photons measures the variance, a second run at the
+   * planned count (capped at `maxPhotons`) gives the value.
+   */
+  engine90?: { photons?: number; mcTarget?: number; maxPhotons?: number };
 }
 export interface RecipeSpec {
   comps: number[];
@@ -26,6 +36,33 @@ export function selectRecipes(onlySlot?: number, nFil = 5): RecipeSpec[] {
 
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 
+/** photons of the pilot run that measures a recipe's noise */
+export const ENGINE_PILOT = 1000;
+
+/** 90-degree prediction of a recipe on the engine; `steps` counts the kernel steps spent (the cost). */
+export function bake90(
+  m2: ReturnType<typeof engineModel>,
+  comps: readonly number[],
+  ratios: readonly number[],
+  cfg: NonNullable<BakeOptions['engine90']>,
+  seed: number,
+  cost?: { steps: number; photons: number },
+) {
+  const o = engineObs(m2, comps, ratios);
+  let n = cfg.photons;
+  if (n === undefined) {
+    const p = engineRgb(m2, o, ENGINE_PILOT, seed);
+    n = photonsFor(
+      mcSdDE00(p.value, p.variance),
+      ENGINE_PILOT,
+      cfg.mcTarget ?? MC_TARGET_DE00,
+      { min: ENGINE_PILOT, max: cfg.maxPhotons ?? 200000 },
+    );
+  }
+  if (cost) cost.photons += n;
+  return engineRgb(m2, o, n, seed).value;
+}
+
 /** Synchronous bake of a list of recipes (used by the worker, node and the main-thread fallback). */
 export function bakeRecipes(
   model: Model,
@@ -34,10 +71,14 @@ export function bakeRecipes(
   onEach?: (done: number) => void,
 ): Recipe[] {
   const out: Recipe[] = [];
+  const m2 = opts.engine90 ? engineModel(model) : undefined;
   for (let i = 0; i < specs.length; i++) {
     const { comps, ratios } = specs[i];
     const lin = opts.angles.map((a) =>
-      predict(model, comps, ratios, a, opts.photons, opts.seed ?? 7).map(r5),
+      (m2 && a === 90
+        ? Array.from(bake90(m2, comps, ratios, opts.engine90!, opts.seed ?? 7))
+        : predict(model, comps, ratios, a, opts.photons, opts.seed ?? 7)
+      ).map(r5),
     );
     out.push({
       c: comps.map((x) => x + 1),

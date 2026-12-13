@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, type RGB } from '../color';
 import modelJson from '../../assets/model_cone.json';
-import { fitFilament, type Observation } from './calibrate';
+import { fitAll, fitFilament, solveMonotone, type Observation } from './calibrate';
+import { engineModel, engineObs, engineRgb } from './engine';
 import { cloneModel, modelFromJson, predict, type Model } from './model';
 
 const model = modelFromJson(modelJson);
@@ -75,4 +76,70 @@ describe('fitFilament', () => {
     expect(mean(e1)).toBeLessThan(2);
     expect(Math.max(...e1)).toBeLessThan(3);
   }, 120000);
+});
+
+describe('solveMonotone', () => {
+  it('finds the root of a steep monotone function in few evaluations', () => {
+    let n = 0;
+    const x = solveMonotone(
+      (u) => {
+        n++;
+        return 1 - Math.exp(-u) - 0.97;
+      },
+      0.5,
+      0,
+      11.5,
+      () => 1e-3,
+      14,
+    );
+    expect(x).toBeCloseTo(-Math.log(0.03), 1);
+    expect(n).toBeLessThanOrEqual(10);
+  });
+  it('clamps at the bracket end when the target is out of reach', () => {
+    const x = solveMonotone((u) => u - 100, 1, 0, 11.5, () => 1e-6, 14);
+    expect(x).toBe(11.5);
+  });
+});
+
+describe('fitAll with planned photons (engine, 90 degrees)', () => {
+  it('recovers a perturbed truth within a bounded kernel cost', () => {
+    // truth: yellow and black perturbed, observations from the engine at 100k photons
+    const truth = cloneModel(model);
+    truth.filaments[2].mut = truth.filaments[2].mut.map((x) => x * 1.6) as RGB;
+    truth.filaments[3].mut = truth.filaments[3].mut.map((x) => x * 0.7) as RGB;
+    const mt = engineModel(truth);
+    const mk = (slots: number[], ratios: number[]): Observation => ({
+      slots,
+      ratios,
+      angle: 90,
+      measuredLin: engineRgb(mt, engineObs(mt, slots, ratios), 100000, 3).value,
+    });
+    const train = [
+      mk([2], [1]),
+      mk([3], [1]),
+      mk([4], [1]),
+      mk([2, 4], [0.5, 0.5]),
+      mk([2, 4], [0.25, 0.75]),
+      mk([2, 3], [0.9, 0.1]),
+      mk([2, 3], [0.85, 0.15]),
+    ];
+    const t0 = Date.now();
+    const res = fitAll(model, train, { rounds: 2, mcTarget: 1.3, seed: 5 });
+    const secs = (Date.now() - t0) / 1000;
+    const mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length;
+    console.log(
+      'planned fit',
+      secs.toFixed(1),
+      's, steps',
+      res.steps,
+      'before',
+      mean(res.before).toFixed(2),
+      'after',
+      mean(res.after).toFixed(2),
+    );
+    expect(mean(res.after)).toBeLessThan(mean(res.before) / 2);
+    expect(mean(res.after)).toBeLessThan(2);
+    // cost is measured in kernel steps, not seconds: this fit spends 1.1e8 (6 s); the app's 18 nubs about 7e8 (40 s)
+    expect(res.steps!).toBeLessThan(5e8);
+  }, 300000);
 });

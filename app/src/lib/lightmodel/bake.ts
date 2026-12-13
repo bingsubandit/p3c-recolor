@@ -5,6 +5,7 @@ import {
   type BakeOptions,
   type RecipeSpec,
 } from './bakeCore';
+import { MC_TARGET_DE00 } from './photonBudget';
 import { planRecipes, type Model, type Recipe } from './model';
 // `?worker&inline` embeds the worker source in the main bundle (blob URL), which is what
 // vite-plugin-singlefile needs: a plain `new Worker(new URL(...))` is emitted as a separate
@@ -46,6 +47,8 @@ export interface BakeRunOptions {
   specs?: RecipeSpec[];
   /** 0-based filament index: only bake recipes containing it (merge into `base`). */
   onlySlot?: number;
+  /** 90-degree column on the engine with planned photons (see BakeOptions.engine90); the other angles stay on the v1 kernel */
+  engine90?: BakeOptions['engine90'];
   /** Previous table; with onlySlot the other recipes are kept from it. */
   base?: RecipeTable;
   /** number of workers (default hardwareConcurrency-1, min 1, max 8); 0 = main thread */
@@ -95,6 +98,7 @@ export async function bakeTable(
     photons: run.photons ?? defaultPhotons(canWorker ? nw : 1),
     angles: run.angles ?? DEFAULT_ANGLES,
     seed: run.seed,
+    ...(run.engine90 ? { engine90: run.engine90 } : {}),
   };
 
   if (canWorker) {
@@ -150,7 +154,7 @@ export async function bakeTable(
   const stamp = new Date().toISOString().slice(0, 10);
   return {
     ...(base ?? {}),
-    version: `${stamp} rebake (${opts.photons} photons${run.onlySlot !== undefined ? `, slot ${run.onlySlot + 1} only` : ''})`,
+    version: `${stamp} rebake (${opts.photons} photons${opts.engine90 ? `, 90 deg on the engine ${opts.engine90.photons ?? `to ${opts.engine90.mcTarget ?? MC_TARGET_DE00} dE00`}` : ''}${run.onlySlot !== undefined ? `, slot ${run.onlySlot + 1} only` : ''})`,
     measured_base_lin:
       model.measuredBase?.map((b) => [...b]) ?? base?.measured_base_lin ?? [],
     angles_deg: opts.angles,
