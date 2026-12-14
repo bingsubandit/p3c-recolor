@@ -12,7 +12,7 @@ Run `bash tools/check.sh` for the quick gate. See `docs/testing.md` for addition
 
 ## Git workflow
 
-- Work in a FRESH CLONE of the remote, never in `/home/user/p3c-recolor` (stale, differently-rooted history).
+- Start from a fresh clone of the current remote.
 - After cloning, run once: `git config core.hooksPath .githooks` (enables the pre-push hook, which also does git-lfs's own hook work: LFS upload on every push, plus post-checkout, post-commit and post-merge; `git lfs install --local` is then not needed and its "Hook already exists" warning can be ignored).
 - Run local checks first: `cd app && npm run check` (about 2 min). It is exactly CI's quick gates (`tsc -b --noEmit`, `sudsy check` 0.0.4 over the repo, the fast vitest tier; no e2e, slow, mc or bench), and CI's `quick` job runs the same script (`tools/check.sh`). Plus `python3 tools/check_3mf.py` for 3MFs. A plain `tsc --noEmit` is not enough (CI's `tsc -b` is stricter).
 - The pre-push hook runs `npm run check` for any push to `main` and blocks it on failure. Never bypass it with `--no-verify`. Pushes to other branches (sim, scratch) skip it.
