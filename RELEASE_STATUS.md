@@ -16,7 +16,7 @@ Stages from `project/release-plan-v2.md`; state from `project/handoff.md`. Only 
 
 | Stage                        | Finish with                                                                                                                     | State                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 2 remaining item(s), 0 in progress |
+| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 1 remaining item(s), 0 in progress |
 | 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | no status recorded                       |
 | 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | no status recorded                       |
 | 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | no status recorded                       |
@@ -27,7 +27,6 @@ Stages from `project/release-plan-v2.md`; state from `project/handoff.md`. Only 
 Stage 0 remaining (handoff, "Remaining in stage 0"):
 
 - the 0P rehearsal (below, "Next executable action");
-- the first registry record: release/registry.json does not exist until a Pages run with the build manifest, the artifact smoke check and the live comparison (pages.yml) has gone green on main; then run tools/update_release_registry.py and commit it (release/README.md). Until then RELEASE_STATUS.md says unverified.
 
 Stage 0 in progress (handoff, "In progress"): none.
 

@@ -9,7 +9,7 @@ This is the single current handoff. Update it whenever durable state changes or 
 ## Commit
 
 - `main` at 74d4dd4 when this file was written (everything below is in it; the 0C e2e is in 4e821a4, 38fd305, 0524a26 and 74d4dd4). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
-- The site on GitHub Pages was deployed from c962426 (deployment 8569867251, 14:15Z) and is **not verified**: it was deployed before the build manifest and the artifact smoke check existed (live state: `RELEASE_STATUS.md`, "Live now"). A local `npm run build` of c962426 gives an `index.html` byte-identical to the served page (method: [`release-verification.md`](../docs/workflows/release-verification.md)); that shows the same source and build, not that the app behaves.
+- What is live and verified is recorded in `release/registry.json` and shown in `RELEASE_STATUS.md` ("Live now"); refresh it with `tools/update_release_registry.py` after each green Pages run ([`release/README.md`](../release/README.md)). A verified build id and artifact digest show that the served bytes equal the tested build; a local rebuild comparison is in [`release-verification.md`](../docs/workflows/release-verification.md).
 
 ## Last verified result
 
@@ -47,7 +47,6 @@ In progress:
 Remaining in stage 0:
 
 - the 0P rehearsal (below, "Next executable action");
-- the first registry record: `release/registry.json` does not exist until a Pages run with the build manifest, the artifact smoke check and the live comparison (`pages.yml`) has gone green on `main`; then run `tools/update_release_registry.py` and commit it ([`release/README.md`](../release/README.md)). Until then `RELEASE_STATUS.md` says **unverified**.
 
 Open technical items (none has a fix yet; each is a detector or photo limit, not a release blocker by itself):
 
