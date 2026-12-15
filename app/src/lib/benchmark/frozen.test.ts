@@ -9,6 +9,7 @@ import { realLfsFile } from '../../../tests/helpers/lfsFile';
 import { DETECTOR_VERSION } from './intake';
 import {
   FROZEN_FILES,
+  FROZEN_FILES_V2,
   FROZEN_PHOTOS,
   HASHES_FILE,
   loadFrozen,
@@ -28,8 +29,26 @@ describe('frozen files are pinned by HASHES.md', () => {
       readFileSync(resolve(ROOT, HASHES_FILE), 'utf8'),
     );
     expect([...hashes.keys()].sort()).toEqual(
-      [FROZEN_FILES.mask, FROZEN_FILES.targets].sort(),
+      [
+        FROZEN_FILES.mask,
+        FROZEN_FILES.targets,
+        FROZEN_FILES_V2.mask,
+        FROZEN_FILES_V2.targets,
+      ].sort(),
     );
+    expect(hashes.get(FROZEN_FILES.targets)).toBe(
+      '751f34cbf75a97c10a73a4487e34f2b94b2fb1120475d96fef739122bdd909be',
+    );
+    expect(hashes.get(FROZEN_FILES.mask)).toBe(
+      'ce6a99e618118e1baa53701f3d3605f667828c82971f926a486ded5c406f395a',
+    );
+    expect(hashes.get(FROZEN_FILES_V2.targets)).toBe(
+      'c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272',
+    );
+    expect(hashes.get(FROZEN_FILES_V2.mask)).toBe(
+      '5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86',
+    );
+    loadFrozen(ROOT, FROZEN_FILES_V2); // throws on any difference
     expect(sha256Hex(f.targetsJson)).toBe(hashes.get(FROZEN_FILES.targets));
     expect(sha256Hex(f.maskJson)).toBe(hashes.get(FROZEN_FILES.mask));
   });
@@ -63,6 +82,31 @@ describe('frozen files are pinned by HASHES.md', () => {
     }
   });
 
+  it('targets-v2 has the target values of targets-v1 bit for bit; only se and status differ', () => {
+    const a = JSON.parse(loadFrozen(ROOT).targetsJson) as TargetTable;
+    const b = JSON.parse(
+      loadFrozen(ROOT, FROZEN_FILES_V2).targetsJson,
+    ) as TargetTable;
+    expect(b.schema).toBe('targets-v2');
+    expect(b.regions.map((g) => g.regionId)).toEqual(
+      a.regions.map((g) => g.regionId),
+    );
+    for (const [i, g] of a.regions.entries()) {
+      const h = b.regions[i];
+      expect(JSON.stringify(h.perPhoto)).toBe(JSON.stringify(g.perPhoto));
+      expect(JSON.stringify(h.combined?.rel)).toBe(
+        JSON.stringify(g.combined?.rel),
+      );
+      expect(JSON.stringify(h.combined?.spread)).toBe(
+        JSON.stringify(g.combined?.spread),
+      );
+      expect(h.combined?.n).toBe(g.combined?.n);
+    }
+    expect(
+      b.regions.filter((g) => g.status === 'disagree').length,
+    ).toBeLessThan(a.regions.filter((g) => g.status === 'disagree').length);
+  });
+
   it('maxNumberDiff sees a number change and a structure change', () => {
     expect(maxNumberDiff({ a: [1, 2] }, { a: [1, 2] })).toBe(0);
     expect(maxNumberDiff({ a: [1, 2] }, { a: [1, 2.5] })).toBe(0.5);
@@ -79,7 +123,20 @@ describe.skipIf(!present)('regeneration from the four accepted DNGs', () => {
   it('equals the committed targets and mask within 1e-9 (twice: deterministic)', () => {
     const frozen = loadFrozen(ROOT);
     for (let run = 0; run < 2; run++) {
-      const { built } = regenerate(ROOT);
+      const { built, builtV2 } = regenerate(ROOT);
+      const frozenV2 = loadFrozen(ROOT, FROZEN_FILES_V2);
+      expect(
+        maxNumberDiff(
+          JSON.parse(builtV2.targetsJson),
+          JSON.parse(frozenV2.targetsJson),
+        ),
+      ).toBeLessThanOrEqual(1e-9);
+      expect(
+        maxNumberDiff(
+          JSON.parse(builtV2.maskJson),
+          JSON.parse(frozenV2.maskJson),
+        ),
+      ).toBeLessThanOrEqual(1e-9);
       const dt = maxNumberDiff(
         JSON.parse(built.targetsJson),
         JSON.parse(frozen.targetsJson),

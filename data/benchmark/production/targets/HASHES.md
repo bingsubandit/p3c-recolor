@@ -25,3 +25,26 @@ Inputs (all in the header of targets-v1.json too):
 - generated at commit 63ed8f9 by `app/benchmark/freeze.bench.ts`; piece card-2026-12-13
 - note: four-photo combination is a new version, not a reproduction of the registered Dec 13 three-photo combined
   figure (stage 1 plan, section 3 item 8)
+
+## card-2026-12-13, version 2 (Dec 15 2026, between-photo variance term)
+
+Rule change, decided on synthetic validity (false-alarm rate, power, coverage on synthetic photos with known se, tau and
+photo offsets: `app/src/lib/benchmark/targetsV2.test.ts`), NOT on scores. The card is opened development data.
+v1 flagged every region "disagree" (Cochran Q on luma with weights 1/se^2, no between-photo term). v2 tests each channel
+with weights 1/(se^2 + tau^2), tau pooled per channel, leave-one-region-out, against F(K-1, nu), Bonferroni over the
+three channels. The target values (rel, spread, perPhoto) are v1's bit for bit; combined.se and status differ.
+
+| Hash line below | What                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| targets-v2      | targets-v1 values; combined.se with the between-photo term; status from the F test; tau, nu, Q, photo effects          |
+| mask-v2         | same rule as mask-v1 (every card cell calibrated: fit, estimate: development); the "photos disagree" reasons follow v2 |
+
+```
+c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272  data/benchmark/production/targets/dec13/targets-v2.json
+5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86  data/benchmark/production/targets/dec13/mask-v2.json
+```
+
+- pooled tau per channel (rel units) 0.01181501985626707, 0.010341778222469821, 0.011195273851345037; nu 24.033571543939015; 16 cells with two or more photos
+- regions flagged disagree under v2: 6 of 16 (v1: 16)
+- combine rule registered-2026-12-13-on-rel+between-photo-v2; generated at commit 27460ab by `app/benchmark/freeze.bench.ts` (FREEZE=v2)
+- mask-v2 differs from mask-v1 only in the reasons of regions whose status changed

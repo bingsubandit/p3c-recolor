@@ -8,6 +8,7 @@ import { intakePhoto, type PhotoReading } from './intake';
 import { memoryCache, sha256Hex } from './registrationCache';
 import { loadRegistry, type Piece } from './registry';
 import { buildTargets, type BuiltTargets } from './targets';
+import { buildTargetsV2, type BuiltTargetsV2 } from './targetsV2';
 
 export const FROZEN_PIECE_ID = 'card-2026-12-13';
 /** The four accepted photos (APC_0058, the oblique one, is refused at intake and stays out of the targets). */
@@ -21,6 +22,11 @@ export const FROZEN_DIR = 'data/benchmark/production/targets';
 export const FROZEN_FILES = {
   targets: `${FROZEN_DIR}/dec13/targets-v1.json`,
   mask: `${FROZEN_DIR}/dec13/mask-v1.json`,
+} as const;
+/** targets-v2 (between-photo variance term; same target values) and mask-v2; v1 stays loadable and pinned. */
+export const FROZEN_FILES_V2 = {
+  targets: `${FROZEN_DIR}/dec13/targets-v2.json`,
+  mask: `${FROZEN_DIR}/dec13/mask-v2.json`,
 } as const;
 export const HASHES_FILE = `${FROZEN_DIR}/HASHES.md`;
 
@@ -39,6 +45,7 @@ export function regenerate(root: string): {
   piece: Piece;
   readings: PhotoReading[];
   built: BuiltTargets;
+  builtV2: BuiltTargetsV2;
 } {
   const piece = loadPiece(root);
   const plan = planCard();
@@ -51,7 +58,12 @@ export function regenerate(root: string): {
       { plan, cache },
     ),
   );
-  return { piece, readings, built: buildTargets(piece, readings) };
+  return {
+    piece,
+    readings,
+    built: buildTargets(piece, readings),
+    builtV2: buildTargetsV2(piece, readings),
+  };
 }
 
 /** `sha256  path` lines of HASHES.md (two spaces, as sha256sum prints them) to a path to hash map. */
@@ -72,7 +84,10 @@ export interface Frozen {
 }
 
 /** The committed files, hashed from their bytes; throws when a hash differs from HASHES.md. */
-export function loadFrozen(root: string): Frozen {
+export function loadFrozen(
+  root: string,
+  files: typeof FROZEN_FILES | typeof FROZEN_FILES_V2 = FROZEN_FILES,
+): Frozen {
   const hashes = parseHashes(readFileSync(resolve(root, HASHES_FILE), 'utf8'));
   const one = (path: string) => {
     const text = readFileSync(resolve(root, path), 'utf8');
@@ -80,12 +95,12 @@ export function loadFrozen(root: string): Frozen {
     if (hashes.get(path) !== sha)
       throw new Error(
         `${path}: sha256 ${sha} differs from ${HASHES_FILE} (${hashes.get(path) ?? 'no entry'}). ` +
-          'A frozen file is never edited: make a new version (targets-v2).',
+          'A frozen file is never edited: make a new version (targets-v3).',
       );
     return { text, sha };
   };
-  const t = one(FROZEN_FILES.targets);
-  const k = one(FROZEN_FILES.mask);
+  const t = one(files.targets);
+  const k = one(files.mask);
   return {
     targetsJson: t.text,
     maskJson: k.text,

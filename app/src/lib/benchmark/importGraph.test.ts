@@ -53,6 +53,7 @@ const chain = (seen: Map<string, string | null>, f: string): string => {
 describe('the target build and the scorer import no predictor code', () => {
   for (const entry of [
     'lib/benchmark/targets.ts',
+    'lib/benchmark/targetsV2.ts',
     'lib/benchmark/intake.ts',
     'lib/benchmark/registrationCache.ts',
     'lib/benchmark/score.ts',
