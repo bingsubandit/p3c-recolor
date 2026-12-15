@@ -34,6 +34,111 @@ interface Case {
   tol: number;
 }
 
+// Back-lit photos (APC_0057, 0059, 0060: the card seen from slightly above with a lamp behind it): beyond the face's
+// top edge the top faces of the walls show as a band, lit more or less than the face; the white strips' last
+// millimetre glows (the solid top shell behind the wall); the foot and the table shade the face's lower edge.
+// The detector must put the card's edges on the face's own edges whatever the band beyond the top does, so the
+// cases span the band's brightness from darker than the black strips to 2.5 times the face, its depth, the
+// glow and shade, a dark table, blur, a small card, tilt and yaw. Tolerance 1 px like the front-lit cases (1.5 for
+// blur 2 px as there); the scenes are not the photos.
+const BL_TOP = { depth: 2, k: 1.8 };
+const BL_GLOW = { depth: 1, k: 0.2 };
+const BL_FOOT = { depth: 1, k: 0.35 };
+const BL_ALL: SceneOpts = {
+  topFace: BL_TOP,
+  shellGlow: BL_GLOW,
+  footShade: BL_FOOT,
+  cardShade: { k: -0.3 },
+};
+const BACKLIT_CASES: Case[] = [
+  {
+    name: 'back-lit: top face 0.15 x the face',
+    opts: { topFace: { depth: 2, k: 0.15 }, seed: 13 },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: top face 0.6 x the face',
+    opts: { topFace: { depth: 2, k: 0.6 } },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: top face as bright as the face',
+    opts: { topFace: { depth: 2, k: 1 } },
+    tol: 1,
+  },
+  { name: 'back-lit: top face 1.8 x', opts: { topFace: BL_TOP }, tol: 1 },
+  {
+    name: 'back-lit: top face 2.5 x, foot shade',
+    opts: {
+      topFace: { depth: 1.5, k: 2.5 },
+      footShade: { depth: 1, k: 0.4 },
+      seed: 7,
+    },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: glow and foot shade',
+    opts: { shellGlow: BL_GLOW, footShade: BL_FOOT },
+    tol: 1,
+  },
+  { name: 'back-lit: all four', opts: BL_ALL, tol: 1 },
+  {
+    name: 'back-lit: top face 4 mm deep',
+    opts: { topFace: { depth: 4, k: 1.8 }, footShade: BL_FOOT, seed: 9 },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: dark table',
+    opts: { ...BL_ALL, background: 'dark', seed: 12 },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: blur 2 px',
+    opts: { ...BL_ALL, blur: 2, seed: 14 },
+    tol: 1.5,
+  },
+  {
+    name: 'back-lit: small (card 30 % of width)',
+    opts: { ...BL_ALL, size: 0.3, seed: 15 },
+    tol: 2,
+  },
+  {
+    name: 'back-lit: pitch 15',
+    opts: { ...BL_ALL, pitch: 15, seed: 4 },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: pitch -10, dim top, glow',
+    opts: {
+      topFace: { depth: 2.5, k: 0.8 },
+      shellGlow: { depth: 1, k: 0.25 },
+      pitch: -10,
+      seed: 8,
+    },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: pitch 20, top face 3.5 mm',
+    opts: {
+      ...BL_ALL,
+      topFace: { depth: 3.5, k: 1.5 },
+      pitch: 20,
+      seed: 11,
+    },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: yaw 20 roll 5',
+    opts: { ...BL_ALL, yaw: 20, roll: 5, seed: 5 },
+    tol: 1,
+  },
+  {
+    name: 'back-lit: noise 3, JPEG q85',
+    opts: { ...BL_ALL, noise: 3, jpegQuality: 85, seed: 6 },
+    tol: 1,
+  },
+];
+
 // tolerance: 1 px on clean photos (the goal: strips are 3 mm = 3 to 25 px wide), a little more where noise,
 // blur or glare act on the edges
 const CASES: Case[] = [
@@ -83,6 +188,7 @@ const CASES: Case[] = [
   },
   { name: 'dark table', opts: { background: 'dark' }, tol: 1 },
   { name: 'cell colours shifted', opts: { shift: true, roll: 5 }, tol: 1 },
+  ...BACKLIT_CASES,
 ];
 
 describe('card detection: synthetic photos', () => {
@@ -164,6 +270,27 @@ describe('card detection: other layouts and sizes', () => {
     const p3 = planSwatch(colors as never)!.cards[0].plan;
     expect(p3.rows).toBe(3);
     const sc = renderScene(p3, { roll: 20, yaw: 10, size: 0.45, seed: 2 });
+    const d = detectCard(sc.image, p3);
+    expect(cornerError(d, sc.corners)).toBeLessThan(1.5);
+  });
+  it('finds a back-lit swatch card with three rows', () => {
+    // the rows have a colour change in most columns (colours 1 to 3 over the rows), as the row boundaries need
+    const colors = [1, 2, 3]
+      .flatMap((c) =>
+        Array.from({ length: 5 }, (_, i) => ({
+          slots: [c, 5],
+          ratios: [(i + 1) * 0.15, 1 - (i + 1) * 0.15],
+        })),
+      )
+      .map((recipe, i) => ({ id: i + 1, recipe, area: 0.1 }));
+    const p3 = planSwatch(colors as never)!.cards[0].plan;
+    const sc = renderScene(p3, {
+      ...BL_ALL,
+      roll: 20,
+      yaw: 10,
+      size: 0.45,
+      seed: 2,
+    });
     const d = detectCard(sc.image, p3);
     expect(cornerError(d, sc.corners)).toBeLessThan(1.5);
   });

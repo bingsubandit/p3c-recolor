@@ -38,6 +38,15 @@ export interface SceneOpts {
   cardShade?: { k: number; q?: number };
   /** a shadow edge across the card face: everything from v = `v` mm down is darkened by the factor 1 - k */
   shadow?: { v: number; k: number };
+  /**
+   * the card seen from slightly above with light from behind (APC_0057, 0059): the top faces show as a band of
+   * `depth` mm beyond v = 0 in the colour of the column below, times `k` (k > 1: lit brighter than the face)
+   */
+  topFace?: { depth: number; k: number };
+  /** white strips' last `depth` mm under the top brighter by the factor 1 + k (the solid top shell behind the wall) */
+  shellGlow?: { depth: number; k: number };
+  /** the face darkens toward the foot: times 1 - k exp(-(h - v) / depth) (the foot and table shade it) */
+  footShade?: { depth: number; k: number };
   /** Gaussian noise sigma (8-bit levels) */
   noise?: number;
   /** camera blur sigma, px */
@@ -260,12 +269,51 @@ export function renderScene(
             const d = Mi[6] * px + Mi[7] * py + Mi[8];
             const u = (Mi[0] * px + Mi[1] * py + Mi[2]) / d;
             const v = (Mi[3] * px + Mi[4] * py + Mi[5]) / d;
-            if (u >= 0 && u <= plan.width && v >= 0 && v <= plan.height) {
+            if (
+              o.topFace &&
+              u >= 0 &&
+              u <= plan.width &&
+              v < 0 &&
+              v >= -o.topFace.depth
+            ) {
+              const si = stripAt[Math.min(nu - 1, Math.round(u / du))];
+              const ci = si >= 0 ? -1 : cellIndex(u, 0.01);
+              const base =
+                si >= 0
+                  ? plan.strips[si].kind === 'black'
+                    ? kLin
+                    : wLin
+                  : ci >= 0
+                    ? cellCol[ci]
+                    : [0.12, 0.12, 0.12];
+              lin = base.map((c) => Math.min(1, c * o.topFace!.k));
+            } else if (
+              u >= 0 &&
+              u <= plan.width &&
+              v >= 0 &&
+              v <= plan.height
+            ) {
               const si = stripAt[Math.min(nu - 1, Math.round(u / du))];
               if (si >= 0) lin = plan.strips[si].kind === 'black' ? kLin : wLin;
               else {
                 const ci = cellIndex(u, v);
                 lin = ci >= 0 ? cellCol[ci] : [0.12, 0.12, 0.12];
+              }
+              if (
+                o.shellGlow &&
+                v < o.shellGlow.depth &&
+                si >= 0 &&
+                plan.strips[si].kind === 'white'
+              ) {
+                const f = 1 + o.shellGlow.k;
+                lin = lin.map((c) => c * f);
+              }
+              if (o.footShade) {
+                const f =
+                  1 -
+                  o.footShade.k *
+                    Math.exp(-(plan.height - v) / o.footShade.depth);
+                lin = lin.map((c) => c * f);
               }
               if (o.cardShade) {
                 const t = v / plan.height - 0.5;

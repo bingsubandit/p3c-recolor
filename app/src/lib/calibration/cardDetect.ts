@@ -526,6 +526,11 @@ function coarseSearch(
 interface Level {
   /** colour planes (R, G, B), lightly blurred */
   g: Gray[];
+  /**
+   * the same planes in linear light, resampled and blurred in linear light (an optical blur and an area average
+   * both mix radiances, not the gamma-encoded values), used to localise an edge
+   */
+  gl: Gray[];
   luma: Gray;
   /** level px per original px */
   k: number;
@@ -549,6 +554,14 @@ interface Probe {
   dir: 'u' | 'v';
   /** expected sign of dI/dn (n: the +u or +v direction); 0 = either (ends) */
   sign: number;
+  /**
+   * which feature of the card the probe is on: 'b' strip boundaries, 'foot' the white strips' end at the foot, 'far'
+   * the other end, 'row' the row boundaries between the strips. Each group has its own robust scale and its own found
+   * share.
+   */
+  group: 'b' | 'foot' | 'far' | 'row';
+  /** which of the edges above the gate a card-end probe takes: the one nearest the model, or the strongest */
+  pick: 'nearest' | 'strongest';
 }
 
 /**
@@ -558,23 +571,90 @@ interface Probe {
  * beyond v = 0). Going out of the face: a white strip always gets darker (the foot, or the surroundings), a black
  * strip gets lighter into the surroundings (no edge into the foot, so no probe there). The signs are of dI/dv.
  */
-function buildProbes(layout: CardLayout, foot: 1 | -1): Probe[] {
+function buildProbes(layout: CardLayout, foot: 1 | -1, fine: boolean): Probe[] {
   const P: Probe[] = [];
   const n = 16;
   const vs = [...Array(n).keys()].map(
     (i) => layout.height * (0.08 + (0.84 * i) / (n - 1)),
   );
   for (const b of boundaries(layout))
-    for (const v of vs) P.push({ u: b.u, v, dir: 'u', sign: b.sign });
+    for (const v of vs)
+      P.push({
+        u: b.u,
+        v,
+        dir: 'u',
+        sign: b.sign,
+        group: 'b',
+        pick: 'strongest',
+      });
+  const rows = layout.rows ?? 1;
+  // The far end is not a feature of the face: seen from above with light from behind, the face's last edge is
+  // followed by the lit top faces, the table and the shade, so no edge there marks the card's end. The coarse
+  // levels use it to find the card; the fine stages of a card with rows take the height from the face's own
+  // features (the foot, the row boundaries) and leave the far end to the uniformity check. A 1-row card has no row
+  // boundary, so it keeps the far probes at every stage.
+  const farProbes = rows < 2 || !fine;
   for (const s of layout.strips)
     for (const out of [-1, 1] as const) {
       const v = out === 1 ? layout.height : 0;
       for (const f of [-0.25, 0, 0.25]) {
         const u = (s.u0 + s.u1) / 2 + f * (s.u1 - s.u0);
-        if (s.kind === 'white') P.push({ u, v, dir: 'v', sign: -out });
-        else if (out !== foot) P.push({ u, v, dir: 'v', sign: out });
+        if (out === foot) {
+          // the foot: where the white strip meets the black foot is the face's own edge, and the strongest darkening
+          // along the probe is that edge (the nearest one can be the shell's glow edge inside the face)
+          if (s.kind === 'white')
+            P.push({
+              u,
+              v,
+              dir: 'v',
+              sign: -out,
+              group: 'foot',
+              pick: fine ? 'strongest' : 'nearest',
+            });
+        } else if (farProbes) {
+          if (s.kind === 'white')
+            P.push({
+              u,
+              v,
+              dir: 'v',
+              sign: -out,
+              group: 'far',
+              pick: 'nearest',
+            });
+          else
+            P.push({
+              u,
+              v,
+              dir: 'v',
+              sign: out,
+              group: 'far',
+              pick: 'nearest',
+            });
+        }
       }
     }
+  if (rows >= 2) {
+    // The row boundaries, between the strips along the cell columns, at v = k h / rows. A boundary is a step of
+    // either sign (the colours of two rows may differ either way), the strongest one in the window is taken.
+    const st = layout.strips;
+    for (let r = 1; r < rows; r++) {
+      const v = (layout.height * r) / rows;
+      for (let i = 0; i + 1 < st.length; i++) {
+        const a = st[i].u1,
+          b = st[i + 1].u0;
+        if (b - a < 1) continue;
+        for (const f of [-0.25, 0, 0.25])
+          P.push({
+            u: (a + b) / 2 + f * (b - a),
+            v,
+            dir: 'v',
+            sign: 0,
+            group: 'row',
+            pick: 'strongest',
+          });
+      }
+    }
+  }
   return P;
 }
 
@@ -622,6 +702,8 @@ function median(a: number[]): number {
  * One alignment stage on one pyramid level: iteratively reweighted Gauss-Newton on the eight corner
  * coordinates. `vec` is in the level's pixels.
  */
+/** Index of a card-end probe group in the found-share counters (the strip boundaries have their own counters). */
+const END_GROUP = { foot: 0, far: 1, row: 2 } as const;
 function alignStage(
   lv: Level,
   layout: CardLayout,
@@ -666,6 +748,7 @@ function alignStage(
       probe: number;
     }
     const resp: number[][] = [];
+    const profs: { p: Float32Array[]; reach: number; l: Float32Array[] }[] = [];
     const pos: (Pt & { nx: number; ny: number })[] = [];
     for (const pr of probes) {
       const p = proj(H, pr.u, pr.v);
@@ -680,7 +763,16 @@ function alignStage(
       ny /= len;
       pos.push({ ...p, nx, ny });
       const r: number[] = [];
-      const ns = pr.dir === 'u' ? nS : nSe;
+      const rowH = layout.height / (layout.rows ?? 1);
+      const ns =
+        pr.dir === 'u'
+          ? nS
+          : pr.group === 'row'
+            ? Math.min(
+                nSe,
+                Math.floor(Math.max(1, NEAR_HALF * rowH * pxmm) / dt),
+              )
+            : nSe;
       // the profile along the normal, every half pixel, for each colour channel; the edge differences at every
       // baseline are index differences of it (a baseline of d px is 2d half-pixel steps)
       const maxBase = Math.max(...BASES);
@@ -708,14 +800,23 @@ function alignStage(
         r.push(val);
       }
       resp.push(r);
+      const pl = [0, 1, 2].map(() => new Float32Array(2 * reach + 1));
+      for (let c = 0; c < 3; c++)
+        for (let j = -reach; j <= reach; j++)
+          pl[c][j + reach] = sample(
+            lv.gl[c],
+            p.x + nx * j * dt,
+            p.y + ny * j * dt,
+          );
+      profs.push({ p: prof.map((a) => Float32Array.from(a)), reach, l: pl });
     }
     // responses are in noise sigmas; the gate is 3 sigma
     const gate = 3;
     const obs: Obs[] = [];
     let nEdgeFound = 0,
       nEdgeAll = 0,
-      nEndFound = [0, 0],
-      nEndAll = [0, 0];
+      nEndFound = [0, 0, 0],
+      nEndAll = [0, 0, 0];
     // numeric Jacobian rows of the probe position w.r.t. the 8 corner coordinates
     const posPlus: Pt[][] = [];
     for (let j = 0; j < 8; j++) {
@@ -729,34 +830,79 @@ function alignStage(
       const nS = (r.length - 1) / 2;
       const isEdgeLine = pr.dir === 'u';
       if (isEdgeLine) nEdgeAll++;
-      else nEndAll[pr.v === 0 ? 0 : 1]++;
+      else if (pr.group !== 'b') nEndAll[END_GROUP[pr.group]]++;
       let bi = 0;
       if (pr.dir === 'u') {
         for (let k = 1; k < r.length; k++) if (r[k] > r[bi]) bi = k;
       } else {
-        // card ends: the nearest edge above the gate (the foot's far edge and the table must not win)
+        // card ends: the edge above the gate nearest the model (the foot's far edge and the table must not win), or
+        // for the foot and the row boundaries the strongest (`pick`)
         bi = -1;
         for (let k = 0; k < r.length; k++)
           if (
             r[k] > gate &&
             (k === 0 || r[k] > r[k - 1]) &&
             (k === r.length - 1 || r[k] >= r[k + 1]) &&
-            (bi < 0 || Math.abs(k - nS) < Math.abs(bi - nS))
+            (bi < 0 ||
+              (pr.pick === 'strongest'
+                ? r[k] > r[bi]
+                : Math.abs(k - nS) < Math.abs(bi - nS)))
           )
             bi = k;
         if (bi < 0) return;
       }
       if (!(r[bi] > gate)) return;
       let t = (bi - nS) * dt;
-      if (bi > 0 && bi < r.length - 1) {
-        const a = r[bi - 1],
-          b = r[bi],
-          c = r[bi + 1];
+      {
+        // Localise in linear light: the edge response above only finds the edge (the gate and the noise model are
+        // in the encoded levels, unchanged); where it lies is the maximum of the same difference of means taken in
+        // linear light, in the colour channel and at the baseline that responded most. Optical blur and area
+        // averaging are linear in radiance, so in encoded values the edge's midpoint is pulled toward the dark
+        // side by the curve (a bright rim against a dark band moves by a fraction of a pixel).
+        const { p: pf, reach, l: pl } = profs[i];
+        let bc = 0,
+          bb = 0,
+          bv = -Infinity;
+        for (let c = 0; c < 3; c++)
+          for (let q = 0; q < BASES.length; q++) {
+            const h = Math.round(BASES[q] / 2 / dt);
+            const d = pf[c][bi - nS + h + reach] - pf[c][bi - nS - h + reach];
+            const z = (pr.sign === 0 ? Math.abs(d) : pr.sign * d) / lv.noise[q];
+            if (z > bv) {
+              bv = z;
+              bc = c;
+              bb = q;
+            }
+          }
+        const h = Math.round(BASES[bb] / 2 / dt);
+        // an edge of either sign (sign 0) is followed in the sign it has
+        const sgn =
+          pr.sign !== 0
+            ? pr.sign
+            : Math.sign(
+                pf[bc][bi - nS + h + reach] - pf[bc][bi - nS - h + reach],
+              ) || 1;
+        const f = (k: number) => {
+          const a = k + h + reach,
+            b = k - h + reach;
+          if (a < 0 || b < 0 || a >= pl[bc].length || b >= pl[bc].length)
+            return -Infinity;
+          return sgn * (pl[bc][a] - pl[bc][b]);
+        };
+        // the maximum within one baseline of the encoded maximum, then the parabola through its neighbours
+        let k0 = bi - nS;
+        for (let k = bi - nS - 2 * h; k <= bi - nS + 2 * h; k++)
+          if (f(k) > f(k0)) k0 = k;
+        t = k0 * dt;
+        const a = f(k0 - 1),
+          b = f(k0),
+          c = f(k0 + 1);
         const den = a - 2 * b + c;
-        if (den < 0) t += (dt * 0.5 * (a - c)) / den;
+        if (Number.isFinite(a) && Number.isFinite(c) && den < 0)
+          t += (dt * 0.5 * (a - c)) / den;
       }
       if (isEdgeLine) nEdgeFound++;
-      else nEndFound[pr.v === 0 ? 0 : 1]++;
+      else if (pr.group !== 'b') nEndFound[END_GROUP[pr.group]]++;
       const { nx, ny } = pos[i];
       const J: number[] = [];
       for (let j = 0; j < 8; j++) {
@@ -769,10 +915,14 @@ function alignStage(
     });
     found = nEdgeAll ? nEdgeFound / nEdgeAll : 0;
     // each end must be supported on its own: the strip boundaries leave the card's length free
-    foundEnds = Math.min(nEndFound[0] / nEndAll[0], nEndFound[1] / nEndAll[1]);
+    foundEnds = Math.min(
+      ...[0, 1, 2]
+        .filter((g) => nEndAll[g] > 0)
+        .map((g) => nEndFound[g] / nEndAll[g]),
+    );
     foundAll =
-      (nEdgeFound + nEndFound[0] + nEndFound[1]) /
-      (nEdgeAll + nEndAll[0] + nEndAll[1]);
+      (nEdgeFound + nEndFound[0] + nEndFound[1] + nEndFound[2]) /
+      (nEdgeAll + nEndAll[0] + nEndAll[1] + nEndAll[2]);
     if (obs.length < 12) {
       resMm = Infinity;
       found = 0;
@@ -783,15 +933,22 @@ function alignStage(
     // robust scale and Tukey weights
     // (one scale per kind of probe: a strip boundary is a sharp step, a card end is the edge of a foot or the table,
     // so its residuals are larger; one pooled scale from the many boundary probes made every end an outlier)
-    const scaleOf = (end: boolean) => {
+    const scaleOf = (grp: Probe['group']) => {
       const e = obs
-        .filter((o) => (probes[o.probe].dir === 'v') === end)
+        .filter((o) => probes[o.probe].group === grp)
         .map((o) => o.e);
       if (e.length < 3) return Infinity;
-      const mad = 1.4826 * median(e.map((x) => Math.abs(x - median(e))));
+      // MAD about zero, not about the median: the model is the reference, so a group whose edges all lie off it by the
+      // same amount (a far end that is the shade, not the card) must show as outliers, not become its own centre
+      const mad = 1.4826 * median(e.map((x) => Math.abs(x)));
       return Math.max(mad, dt / Math.sqrt(12));
     };
-    const sigs = [scaleOf(false), scaleOf(true)];
+    const sigOf = {
+      b: scaleOf('b'),
+      foot: scaleOf('foot'),
+      far: scaleOf('far'),
+      row: scaleOf('row'),
+    };
     const A = Array.from({ length: 8 }, () => new Array(8).fill(0));
     const b = new Array(8).fill(0);
     let inl = 0,
@@ -799,7 +956,7 @@ function alignStage(
       sumW = 0,
       ssW = 0;
     for (const o of obs) {
-      const sg = sigs[probes[o.probe].dir === 'v' ? 1 : 0];
+      const sg = sigOf[probes[o.probe].group];
       const z = Number.isFinite(sg) ? o.e / (TUKEY_C * sg) : Infinity;
       const w = Math.abs(z) < 1 ? (1 - z * z) ** 2 : 0;
       if (w > 0) {
@@ -1066,6 +1223,28 @@ function stagesFor(layout: CardLayout): Stage[] {
   ];
 }
 
+/** The fine stages: the finest level. Only there is the height taken from the face's own features (buildProbes). */
+const FINE_LEVEL = 2;
+
+/**
+ * The two bands beside the card's ends, 1 mm wide at 0.4 mm from the end: below v = height and above v = 0. The black
+ * foot sits in front of the face, so the band beyond the foot's end is darker than the band beyond the other end.
+ */
+function endBands(luma: Gray, H: number[], layout: CardLayout) {
+  const below = readRect(
+    luma,
+    H,
+    0,
+    layout.width,
+    layout.height + 0.4,
+    layout.height + 1.4,
+    40,
+    3,
+  );
+  const above = readRect(luma, H, 0, layout.width, -1.4, -0.4, 40, 3);
+  return { below, above };
+}
+
 /** Margin of the narrowest sample window (card.ts CARD.kStripW / 2 - CARD.kWindowW / 2), mm. */
 export const DETECT_TOLERANCE_MM = 0.9;
 
@@ -1114,9 +1293,30 @@ export function detectCard(
   const p2 = planesFromImage(img, dims[2].w, dims[2].h);
   const p1 = resizePlanes(p2, dims[1].w, dims[1].h);
   const p0 = resizePlanes(p1, dims[0].w, dims[0].h);
-  const levels: Level[] = [p0, p1, p2].map((p) => {
+  // linear-light planes: the sRGB decoding (IEC 61966-2-1), then the same resampling and blur as the encoded planes
+  const pls: Gray[][] = (() => {
+    const lut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const c = i / 255;
+      lut[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
+    const { width: sw, data } = img;
+    const l2 = areaResize(sw, img.height, dims[2].w, dims[2].h, 3, (y, out) => {
+      let p = y * sw * 4;
+      for (let x = 0; x < sw; x++, p += 4) {
+        out[0][x] = lut[data[p] as number];
+        out[1][x] = lut[data[p + 1] as number];
+        out[2][x] = lut[data[p + 2] as number];
+      }
+    });
+    const l1 = resizePlanes(l2, dims[1].w, dims[1].h);
+    const l0 = resizePlanes(l1, dims[0].w, dims[0].h);
+    return [l0, l1, l2];
+  })();
+  const levels: Level[] = [p0, p1, p2].map((p, li) => {
     const g = p.map((q) => blur(q));
     return {
+      gl: pls[li].map((q) => blur(q)),
       g,
       luma: lumaOf(g),
       k: p[0].w / img.width,
@@ -1199,7 +1399,10 @@ export function detectCard(
   hyps = hyps.slice(0, CARRY_FIRST);
 
   // 2. fine: stages in order; after the first stage only the hypotheses that found most strips go on
-  const probes = [buildProbes(layout, 1), buildProbes(layout, -1)];
+  const probes = [false, true].map((fine) => [
+    buildProbes(layout, 1, fine),
+    buildProbes(layout, -1, fine),
+  ]);
   const run = (h: Hyp, st: Stage) => {
     const k = levels[st.level].k / levels[h.cur].k;
     const v = h.vec.map((x) => x * k);
@@ -1208,7 +1411,7 @@ export function detectCard(
       layout,
       v,
       st,
-      probes[h.foot === 1 ? 0 : 1],
+      probes[st.level === FINE_LEVEL ? 1 : 0][h.foot === 1 ? 0 : 1],
     );
     h.vec = r.vec;
     h.cur = st.level;
@@ -1223,7 +1426,31 @@ export function detectCard(
   hyps.sort((a, b) => b.all - a.all || a.res - b.res);
   hyps = hyps.slice(0, CARRY_FULL);
   for (const h of hyps) for (const st of STAGES.slice(1)) run(h, st);
-  hyps.sort((a, b) => b.all - a.all || a.res - b.res);
+  // Which end is the foot decides before the fit's quality does: with the light from behind, the wrong orientation
+  // can fit the strips as well as the right one (they are symmetric), and only the foot tells them apart. The test
+  // is the one that sets the output order below (the band beyond the foot's end is darker than the band beyond the
+  // other end); a hypothesis that passes it ranks first, then the share of edges found, then the residual.
+  const footSeen = new Map(
+    hyps.map((h) => {
+      const Hh = quadHomography(
+        layout.width,
+        layout.height,
+        vecToCorners(h.vec),
+      );
+      if (!Hh) return [h, 0] as const;
+      const { below, above } = endBands(levels[h.cur].luma, Hh, layout);
+      return [
+        h,
+        (h.foot === 1 ? below.mean < above.mean : above.mean < below.mean)
+          ? 1
+          : 0,
+      ] as const;
+    }),
+  );
+  hyps.sort(
+    (a, b) =>
+      footSeen.get(b)! - footSeen.get(a)! || b.all - a.all || a.res - b.res,
+  );
   const best = hyps[0];
   const q = vecToCorners(best.vec.map((x) => x / levels[best.cur].k));
 
@@ -1294,17 +1521,7 @@ export function detectCard(
   if (ks.length && ws.length && !(Math.max(...ks) < Math.min(...ws)))
     reasons.push('the strips do not read black and white in order');
   // orientation: the dark foot sits below the face, the surroundings above are lighter
-  const below = readRect(
-    luma,
-    H,
-    0,
-    layout.width,
-    layout.height + 0.4,
-    layout.height + 1.4,
-    40,
-    3,
-  );
-  const above = readRect(luma, H, 0, layout.width, -1.4, -0.4, 40, 3);
+  const { below, above } = endBands(luma, H, layout);
   const flip = above.mean < below.mean;
   const se = Math.hypot(below.se, above.se);
   const sure = Math.abs(above.mean - below.mean) > 3 * se;
