@@ -7,6 +7,7 @@ import {
   entryPrinter,
   filamentId,
   inFamily,
+  forgetOptics,
   loadLibrary,
   putOptics,
   saveLibrary,
@@ -1350,6 +1351,26 @@ export async function recordFitV2(
     persist();
   }
   notify();
+}
+
+/**
+ * Forget the calibration of the active set: its stored table and model, and the fits of its filaments in the
+ * library (the status and the optics the estimate uses come from there). The set returns to its automatic
+ * estimate. Other sets that use the same filaments lose those fits too, since a fit belongs to the filament.
+ */
+export async function resetActiveCalibration(): Promise<void> {
+  const lib = loadLibrary();
+  let any = false;
+  for (const f of activeSet().filaments) any = forgetOptics(f, lib) || any;
+  if (any) {
+    if (!Object.keys(lib.entries).length) {
+      delete lib.shared;
+      delete lib.sharedByFamily;
+    }
+    saveLibrary(lib);
+  }
+  await Cal.resetCalibration();
+  await applyActive();
 }
 
 /** Update the roof weight kept with the shared terms. */

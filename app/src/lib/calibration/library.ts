@@ -1,7 +1,7 @@
 // Filament library: fitted optics stored per filament identity, so a calibration is reused wherever the
 // filament appears (another set, a swapped-out neighbour). The light model's optics are per filament
 // (mut, albedo per channel) plus shared terms (surface reflection, depth, layer); both live here.
-import { KEYS, ls } from '../state/storage';
+import { KEYS, lsMem } from '../state/storage';
 import { BUILTIN_SET, type SetFilament } from '../filaments';
 import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
@@ -125,7 +125,7 @@ const sameColor = (e: LibraryEntry, f: SetFilament) =>
 export function loadLibrary(): Library {
   try {
     const j = JSON.parse(
-      ls()?.getItem(LIBRARY_KEY) ?? 'null',
+      lsMem()?.getItem(LIBRARY_KEY) ?? 'null',
     ) as Library | null;
     if (
       j &&
@@ -163,14 +163,14 @@ export const sharedV2 = (lib: Library): SharedTermsV2 | undefined =>
   lib.sharedByFamily?.v2;
 export function saveLibrary(l: Library): void {
   try {
-    ls()?.setItem(LIBRARY_KEY, JSON.stringify(l));
+    lsMem()?.setItem(LIBRARY_KEY, JSON.stringify(l));
   } catch {
     /* storage unavailable or full: the optics still apply for this session */
   }
 }
 export const clearLibrary = (): void => {
   try {
-    ls()?.removeItem(LIBRARY_KEY);
+    lsMem()?.removeItem(LIBRARY_KEY);
   } catch {
     /* ignore */
   }
@@ -216,6 +216,19 @@ export function lookupOptics(
   }
   // no stored fit: the caller estimates from the published hex and TD (genericOptics.ts)
   return undefined;
+}
+
+/** Remove a filament's stored fit (and the record under the key the shipped filament had earlier); true when there was one. */
+export function forgetOptics(f: SetFilament, lib: Library): boolean {
+  const id = filamentId(f);
+  const old = f.id ? undefined : (legacyCache ??= legacyBuiltinKeys()).get(id);
+  let any = false;
+  for (const k of [id, old])
+    if (k && lib.entries[k]) {
+      delete lib.entries[k];
+      any = true;
+    }
+  return any;
 }
 
 export interface Putting {

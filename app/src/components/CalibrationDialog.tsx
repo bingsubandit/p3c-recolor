@@ -81,7 +81,6 @@ import {
   currentTable,
   getVersion,
   parseCalibration,
-  resetCalibration,
   subscribe,
   toFile,
 } from '../lib/calibration/store';
@@ -1046,7 +1045,7 @@ function CalibrationDialogInner({
                     className="ui-btn"
                     disabled={!cal || busy}
                     onClick={() =>
-                      void resetCalibration().then(() =>
+                      void Sets.resetActiveCalibration().then(() =>
                         setMsg('Reset to the default calibration.'),
                       )
                     }
