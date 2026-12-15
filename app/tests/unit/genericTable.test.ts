@@ -10,7 +10,7 @@ import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../../src/lib/genericOptics';
 import { bakeTable } from '../../src/lib/lightmodel/bake';
 import { ownerTable } from '../../src/lib/historical/ownerFit';
 import { defaultTable } from '../../src/lib/optimizer';
-import { NOMINAL_PROCESS_HEX } from '../../src/lib/publishedFilaments';
+import { FOGRA39_PROCESS_HEX } from '../../src/lib/publishedFilaments';
 import * as Cal from '../../src/lib/calibration/store';
 import * as Sets from '../../src/lib/sets';
 
@@ -25,7 +25,7 @@ describe('the built-in set starts from the generic estimate', () => {
     expect(defaultTable.version).not.toContain('joint wall+wedge fit');
     expect(defaultTable.recipes.length).toBe(recipePlanFor(BUILTIN_SET).count);
     expect(defaultTable.uncalibrated).toBe(true);
-    // pure cyan, 90 degrees: the owner table has 0.0539 in red, the generic estimate inverts the nominal hex
+    // pure cyan, 90 degrees: the owner table has 0.0539 in red, the generic estimate inverts the FOGRA39 hex
     expect(defaultTable.recipes[0].lin[0][0]).not.toBeCloseTo(
       ownerTable.recipes[0].lin[0][0],
       2,
@@ -40,7 +40,7 @@ describe('the built-in set starts from the generic estimate', () => {
   it('C, M and Y hexes come from the app metadata, not from a fitted table', () => {
     BUILTIN_SET.filaments
       .slice(0, 3)
-      .forEach((f, i) => expect(f.hex).toBe(NOMINAL_PROCESS_HEX[i]));
+      .forEach((f, i) => expect(f.hex).toBe(FOGRA39_PROCESS_HEX[i]));
   });
 
   it('equals the in-browser path (modelFromSet + bakeTable) at the same seed and photons', async () => {

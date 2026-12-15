@@ -5,6 +5,7 @@ import * as Sets from '../sets';
 import * as Cal from './store';
 import { LIBRARY_KEY, filamentId, loadLibrary, lookupOptics } from './library';
 import { cloneModel } from '../lightmodel/model';
+import { NOMINAL_PROCESS_HEX } from '../publishedFilaments';
 
 const mem = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -78,6 +79,31 @@ describe('filament library', () => {
     expect(lookupOptics(K, lib)?.optics.mut).toEqual([9, 9, 9]);
     // with an empty library there is no fit (0B-B: no owner-fitted fallback)
     expect(lookupOptics(K, { version: 1, entries: {} })).toBeUndefined();
+  });
+
+  it('optics stored for the built-in C, M, Y under their nominal hexes (before the FOGRA39 stand-ins) are still found', () => {
+    NOMINAL_PROCESS_HEX.forEach((hex, i) => {
+      const f = BUILTIN_SET.filaments[i];
+      expect(f.hex).not.toBe(hex);
+      const id = filamentId({ ...f, hex });
+      const lib = {
+        version: 1 as const,
+        entries: {
+          [id]: {
+            id,
+            brand: f.brand,
+            name: f.name,
+            hex,
+            optics: { mut: [3, 3, 3], alb: [0.5, 0.5, 0.5] },
+            fittedAt: '2026-01-01T00:00:00.000Z',
+            source: 'calibration',
+          },
+        },
+      } as ReturnType<typeof loadLibrary>;
+      expect(lookupOptics(f, lib)?.optics.mut).toEqual([3, 3, 3]);
+      // another colour under the same name is not captured
+      expect(lookupOptics({ ...f, hex: '#123456' }, lib)).toBeUndefined();
+    });
   });
 
   it('with an empty library no built-in entry has a fit, in either family', () => {

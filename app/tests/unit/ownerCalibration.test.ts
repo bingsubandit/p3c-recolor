@@ -33,7 +33,9 @@ describe('owner calibration file', () => {
     const c = parseCalibration(text, 5);
     expect(c.meta.provenance).toBe('historical owner fit, 2026-12-10');
     expect(c.meta.printer).toBe('bambu-p3c');
-    expect(c.meta.identity).toBe(Sets.setIdentity(BUILTIN_SET));
+    // made with the built-in set's nominal C, M, Y hexes, before the FOGRA39 stand-ins: still matched to it
+    expect(c.meta.identity).toContain('#0086d6');
+    expect(c.meta.identity).not.toBe(Sets.setIdentity(BUILTIN_SET));
     expect(Sets.calibrationCompatibility(c)).toEqual({ ok: true });
   });
 

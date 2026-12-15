@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, hexToLab } from './color';
 import { assignmentFor, candidateRecipes, recipeLab } from './optimizer';
-import { mapLab } from './onestep/solve';
+import { activeGamut, mapLab } from './onestep/solve';
 import type { Recipe } from './types';
 import {
   type PaletteState,
@@ -118,10 +118,15 @@ describe('palette size (at most N mixed recipes)', () => {
   });
   it('a size above the number of groups gives every group its closest printable recipe', () => {
     const r = solve({ ...st(), size: 64 }, areas());
-    const t = hexToLab(TARGETS[5]);
-    const mine = deltaE00(t, recipeLab(r.recipes[5]));
-    const best = Math.min(...candidateRecipes().map((c) => deltaE00(t, c.lab)));
-    expect(mine).toBeLessThanOrEqual(best + 1e-6);
+    // the closest to the colour the gamut map sends the target to (the one-step design), for every group, not
+    // only for the one target that happened to be inside the gamut of one default table
+    const g = activeGamut();
+    for (const k of Object.keys(TARGETS).map(Number)) {
+      const t = g.map(hexToLab(TARGETS[k]));
+      const mine = deltaE00(t, recipeLab(r.recipes[k]));
+      const best = Math.min(...g.cands.map((c) => deltaE00(t, c.lab)));
+      expect(mine).toBeLessThanOrEqual(best + 1e-6);
+    }
   });
   it('a per-component cost lambda gives simpler mixes and a higher error', () => {
     const a = solve({ ...st(), lambda: 0 }, areas());

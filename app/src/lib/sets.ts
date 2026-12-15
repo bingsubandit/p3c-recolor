@@ -25,6 +25,7 @@ import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
 import { calPhotonsOverride } from './debug';
+import { NOMINAL_PROCESS_HEX } from './publishedFilaments';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
 import type { Table } from './optimizer';
 import {
@@ -918,7 +919,10 @@ export function calibrationCompatibility(
       reason:
         'The file does not say which filaments it was made for, so it cannot be matched to this set',
     };
-  if (c.meta.identity !== setIdentity())
+  if (
+    c.meta.identity !== setIdentity() &&
+    !(activeSet().builtin && c.meta.identity === legacyBuiltinIdentity())
+  )
     return {
       ok: false,
       reason:
@@ -995,6 +999,17 @@ export function ticketValid(t: RequestTicket): boolean {
   return (
     state.setId === t.setId &&
     activeSet().id === t.setId &&
+/** Identity of the built-in set as it was before the FOGRA39 cyan, magenta and yellow: files made then still match it. */
+function legacyBuiltinIdentity(): string {
+  return setIdentity({
+    ...BUILTIN_SET,
+    filaments: BUILTIN_SET.filaments.map((f, i) => ({
+      ...f,
+      hex: i < 3 ? NOMINAL_PROCESS_HEX[i] : f.hex,
+    })),
+  });
+}
+
     configDigest() === t.digest &&
     Cal.getActiveKey() === t.key &&
     Cal.contextIsCurrent(t.cal) &&

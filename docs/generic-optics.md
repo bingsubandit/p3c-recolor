@@ -30,8 +30,25 @@ quick linear mix is shown and the trust chip says "Provisional preview"; if it f
 An export waits for it (`finishEstimate`) and solves the unlocked colours again. Each table records its prediction
 source, solver, seed and photons (`Table.prediction`). The built-in set ships the same estimate pre-baked
 (`app/src/assets/generic_table.json`, 4000 photons, seed 7; generator `tests/unit/genericTableGen.slow.test.ts`,
-checked against the in-browser path by `tests/unit/genericTable.test.ts`). Its C, M, Y hexes are the app's typical
-process-colour hexes (`NOMINAL_PROCESS_HEX`), not a Snapmaker value and not read from a fitted table.
+checked against the in-browser path by `tests/unit/genericTable.test.ts`). Its C, M, Y hexes are the FOGRA39 process
+solids (`FOGRA39_PROCESS_HEX`, next section), not a Snapmaker value and not read from a fitted table.
+
+### C, M, Y stand-ins (FOGRA39)
+
+Snapmaker publishes no hex or TD for its Cyan, Magenta and Yellow, so the built-in set uses the ISO 12647-2 (FOGRA39)
+process solid primaries: Cyan `#0097DA`, Magenta `#D80B7B`, Yellow `#F7E000`, with no TD. They come from the D50 Lab of the
+solids (C 55/-37/-50, M 48/74/-3, Y 89/-5/93), Bradford adaptation to D65, linear sRGB clamped to [0,1] (the cyan red is out of
+gamut and clamps to 0), sRGB encoded; the values are those of `fogra39ProcessSolids` in
+`project/test-prints/card-2026-12-13/predictions/predictions-clean.json` (not re-derived).
+
+- Source: FOGRA39 characterisation data, https://registry.color.org/cmyk-registry/chardata/FOGRA39.txt, sha256
+  `b615b1d5ff43e123e71c212467ce44ff83975cf5f87175a544c62766544de350`.
+- Disclosure: these are printing-ink stand-ins, not measured Snapmaker PLA. The filament will differ.
+- Honest evaluation: the Dec 13 card was scored with these values in the pre-registered arm E2c, so that card is not a clean
+  test of this choice. The choice is made because FOGRA39 is a sourced standard and matches the pre-registered arm, not
+  because of any score.
+- The CMY preset (`filaments.ts`) and the Bambu project template keep their own nominal hexes (`#0086D6`, `#EC008C`,
+  `#F4EE2A`); only the built-in set's C, M, Y and its pre-baked table changed.
 
 ## The owner fit as a calibration file
 
