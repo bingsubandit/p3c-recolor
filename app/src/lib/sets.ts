@@ -1070,11 +1070,13 @@ export async function recordFit(
   roofWeight?: number,
   /** origin of the fit (captureTicket before it started): a fit for another configuration is refused */
   ticket?: RequestTicket,
+  /** an imported calibration file records its own date, printer and source (default: now, the active printer, 'calibration') */
+  origin?: { fittedAt?: string; printer?: string; source?: 'import' },
 ): Promise<void> {
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
   const lib = loadLibrary();
-  const now = new Date().toISOString();
+  const now = origin?.fittedAt ?? new Date().toISOString();
   const idx = free ?? s.filaments.map((_, i) => i);
   let stamped = false;
   const filaments = s.filaments.map((f, i) => {
@@ -1088,8 +1090,8 @@ export async function recordFit(
       optics: model.filaments[i],
       base: model.measuredBase?.[i] as RGB | undefined,
       fittedAt: now,
-      source: 'calibration',
-      printer: printerKey(activePrinter()),
+      source: origin?.source ?? 'calibration',
+      printer: origin?.printer ?? printerKey(activePrinter()),
     });
     return g;
   });

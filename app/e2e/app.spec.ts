@@ -189,7 +189,7 @@ test('Export is in the toolbar and the trust chip in the status bar, visible at 
   expect(box!.y + box!.height).toBeLessThan(80);
   const chip = page.getByTestId('trust-chip');
   await expect(chip).toBeInViewport();
-  await expect(chip).toContainText('Calibrated for this printer');
+  await expect(chip).toContainText('Estimate only');
   await chip.getByRole('button').click();
   await expect(
     page.getByRole('dialog', { name: 'About the preview' }),

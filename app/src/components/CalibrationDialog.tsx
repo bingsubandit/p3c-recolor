@@ -338,6 +338,14 @@ function CalibrationDialogInner({
       );
       const ok = Sets.calibrationCompatibility(c);
       if (!ok.ok) throw new Error(ok.reason);
+      // record the imported optics per filament first, so the set counts as calibrated (with the file's own date
+      // and printer) as soon as the table swap re-renders the trust chip
+      if (!c.modelV2 && !c.meta.uncalibrated && !c.meta.partial)
+        await Sets.recordFit(c.model, undefined, c.roofWeight, ticket, {
+          fittedAt: c.meta.fittedAt,
+          printer: c.meta.printer,
+          source: 'import',
+        });
       if (!(await applyCalibration(c, true, ticket.cal)))
         throw new Sets.StaleResultError();
       setMsg('Calibration imported and applied.');
