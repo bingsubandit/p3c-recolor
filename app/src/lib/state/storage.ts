@@ -19,6 +19,8 @@ export const KEYS = {
   calibrationSetPrefix: 'p3c-recolor.calibration.v1.set.',
   /** per-filament optics library (calibration/library.ts, global) */
   library: 'p3c-recolor.filament-library.v1',
+  /** plans of the calibration cards that were exported, newest first (calibration/cardPlanStore.ts, global) */
+  printedCards: 'p3c-recolor.printed-cards.v1',
 } as const;
 
 export const IDB_NAME = 'p3c-recolor';
