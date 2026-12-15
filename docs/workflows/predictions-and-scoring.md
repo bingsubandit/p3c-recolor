@@ -13,12 +13,12 @@ The order matters and is fixed: **predict, commit, only then read the photos, th
 
 ## Commands
 
-From `app/`. Scratch outputs go outside the repository.
+From `app/`. Scratch outputs go to any scratch path you choose, inside or outside the repository; in the repository use `app/scratch/` (gitignored). The commands below write to `$SCRATCH`; set it first, for example `SCRATCH=scratch` (relative to `app/`; `mkdir -p scratch`).
 
 1. Pre-register (before any photo colour is read). Run, then commit the file and its sha256 in the predictions README:
 
 ```bash
-LAYOUT=../project/test-prints/card-2026-12-13/layout.json OUT=/tmp/pred-clean.json PHOTONS=20000 \
+LAYOUT=../project/test-prints/card-2026-12-13/layout.json OUT=$SCRATCH/pred-clean.json PHOTONS=20000 \
   npx vitest run -c sims/vitest.sims.config.ts sims/card_predictions_clean.sim.ts   # about 2 min
 # E0, E2 and H arms: sims/card_predictions.sim.ts, same variables
 ```
@@ -29,7 +29,7 @@ LAYOUT=../project/test-prints/card-2026-12-13/layout.json OUT=/tmp/pred-clean.js
 ```bash
 PHOTOS=../data/photos/APC_0056.dng,../data/photos/APC_0060.dng CARD=../project/test-prints/card-2026-12-13 \
   npx vitest run -c sims/vitest.sims.config.ts sims/card_score_renorm.sim.ts
-CARD=../project/test-prints/card-2026-12-13 OUT=/tmp/score-out \
+CARD=../project/test-prints/card-2026-12-13 OUT=$SCRATCH/score-out \
   npx vitest run -c sims/vitest.sims.config.ts sims/card_score.sim.ts          # about 1 s
 ```
 
@@ -38,20 +38,20 @@ Variables of the scorer (documented in its header): `MEASURED`, `RERUN`, `NAME`,
 ```bash
 MEASURED=intake/measured-dll.json RERUN=intake/measured-e2c-bases-dll.json NAME=scores-dll \
   COMBOS=APC_0056.dng+APC_0060.dng,APC_0057.dng+APC_0059.dng \
-  CARD=../project/test-prints/card-2026-12-13 OUT=/tmp/score-out \
+  CARD=../project/test-prints/card-2026-12-13 OUT=$SCRATCH/score-out \
   npx vitest run -c sims/vitest.sims.config.ts sims/card_score.sim.ts
 ```
 
 ## Outputs
 
-- Predictions: a JSON per arm group with the layout hash. Committed ones: `project/test-prints/card-2026-12-13/predictions/predictions.json` (sha256 423a2086...ef61) and `predictions-clean.json` (sha256 c31ea2cf...4077).
+- Predictions: a JSON per arm group with the layout hash. Committed ones: `project/test-prints/card-2026-12-13/predictions/predictions.json` (sha256 `423a2086b40bd19d1d5bc1b3d400029e4d2c319d362a24fa7b57c33f8428ef61`) and `predictions-clean.json` (sha256 `c31ea2cf609077da12114a614cba92ac8d14ef783d27ddacaf7eb22d0b444077`).
 - Scores: `scores*.json` and tables (`.md`) per set. Committed: `project/test-prints/card-2026-12-13/score/` (`README.md` has the method and results; `scores-dll.json` is the four-photo set).
 - Ledger rows in `data/measurements/` ([`card-intake.md`](card-intake.md)).
 
 ## Failure handling and honesty rules
 
 - **Scoring reveals the holdout.** Score each test set once per change, at the end, and report what comes out. Once a test set influenced a decision, say so and stop calling it held out (`docs/standing-rules.md`, "Evaluation protocol"). After the card is used to calibrate, its cells are fit data: a calibrated fit must be scored on recipes that are not on the card.
-- A predictions file that does not match its recorded hash: compare values, not bytes. The committed JSON is re-indented by the formatter, so a fresh output differs in bytes; parse both and compare. If the values differ, stop: either the code changed since the pre-registration (see below) or the pre-registration is not the file you think.
+- A predictions file that does not match its recorded hash: compare values, not bytes. The committed JSON is re-indented by the formatter, so a fresh output differs in bytes; parse both and compare with `python3 tools/json_equal.py A.json B.json` (prints True or False; exit 0 if equal, 1 if not). If the values differ, stop: either the code changed since the pre-registration (see below) or the pre-registration is not the file you think.
 - **The scoring rule is frozen.** The scorer (`app/sims/lib/cardScore.ts`, run by `app/sims/card_score.sim.ts`) combines the photos by the rule in force at registration, copied unchanged from commit 08a8e24 into `app/sims/lib/combineRegistered2026-12-13.ts` (the median of the accepted photos of a cell, so the mean of two; a single-photo cell from that photo), not by the app's `combine.ts`, which changed later (688880f, a67162f: log-space Huber, pooled sigma, back-light set-aside). The committed `scores.json` and `scores-dll.json` therefore reproduce at every commit, as parsed JSON (the committed files are re-indented) except for one recorded input hash in `scores-dll.json`, that of `measured-e2c-bases-dll.json` before it was re-indented; a vitest, `app/tests/unit/cardScoreReproduces.test.ts`, checks both in about a second. Do not edit the frozen module. `CURRENT=1` on the scorer writes a separate `*-current` report under the app's present rule, labelled "current pipeline (not the registered rule)"; it is information, not the registered score.
 - Never tune a prediction, model constant or detector after seeing the scores.
 
@@ -66,6 +66,8 @@ MEASURED=intake/measured-dll.json RERUN=intake/measured-e2c-bases-dll.json NAME=
 Dec 15 2026, c962426 (clean clone, LFS pulled for APC_0056 and APC_0060):
 
 - `card_predictions_clean.sim.ts` at 20000 photons took 2 min 9 s; parsed JSON equals `predictions-clean.json` exactly (only the byte hash differs, formatting).
-- `card_score.sim.ts` default set ran in 1 s; it does not equal the committed `scores.json` (E0 solos median 10.612 against 10.601; key `nub0LastPhoto` against `nub0APC_0060`).
-- `card_score.sim.ts` with the four-photo variables ran in 1 s; with `combine.ts` checked out from 08a8e24 the output equals `scores-dll.json` exactly (the one difference is the recorded sha256 of an input file, formatting); at current main it differs as described above.
+- `card_score.sim.ts` default set ran in 1 s; at that time it did not equal the committed `scores.json` (E0 solos median 10.612 against 10.601; key `nub0LastPhoto` against `nub0APC_0060`). Fixed by the frozen scorer (eee632d); see the Dec 15 entry below.
+- `card_score.sim.ts` with the four-photo variables ran in 1 s; with `combine.ts` checked out from 08a8e24 the output equals `scores-dll.json` exactly (the one difference is the recorded sha256 of an input file, formatting); at that main it differed as described above (fixed by eee632d).
 - Not run: `card_predictions.sim.ts` (E0, E2, H arms) and `card_score_renorm.sim.ts`.
+
+Dec 15 2026, 74d4dd4 (clean clone, no LFS pulled; the test reads only JSON): `cd app && npx vitest run tests/unit/cardScoreReproduces.test.ts` printed "Test Files 1 passed (1)", "Tests 2 passed (2)" in 418 ms. The committed `scores.json` and `scores-dll.json` reproduce at this commit through the frozen scorer `app/sims/lib/combineRegistered2026-12-13.ts`.

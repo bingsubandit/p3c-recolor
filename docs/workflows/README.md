@@ -23,4 +23,4 @@ Plain-language procedures, one per job. Each has inputs, commands you can copy (
 
 ## Smallest prediction fixture
 
-`app/sims/card_predictions_clean.sim.ts` (about 2 min, no photos needed): it regenerates the clean predictions of the Dec 13 card, which must equal `project/test-prints/card-2026-12-13/predictions/predictions-clean.json` as parsed JSON. The command is in [`predictions-and-scoring.md`](predictions-and-scoring.md). It is the fixture the 0P rehearsal uses (`project/handoff.md`, "Next executable action").
+`app/sims/card_predictions_clean.sim.ts` (about 2 min, no photos needed): it regenerates the clean predictions of the Dec 13 card, which must equal `project/test-prints/card-2026-12-13/predictions/predictions-clean.json` as parsed JSON (`python3 tools/json_equal.py A.json B.json`). The command is in [`predictions-and-scoring.md`](predictions-and-scoring.md). It is the fixture the 0P rehearsal uses (`project/handoff.md`, "Next executable action").

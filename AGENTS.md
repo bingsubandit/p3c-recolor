@@ -31,7 +31,7 @@ Next deliverable (plan v2): show the owner a clean-browser estimate, a user-cali
 
 Single-person repository: every kind of change goes straight to `main`. No pull requests.
 
-- Start from a fresh clone of the current remote, never from an old working copy.
+- Start from a fresh clone of the current remote, never from an old working copy. Clone with `GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/bingsubandit/p3c-recolor.git` (a plain clone pulls about 918 MiB of LFS, and the monthly LFS bandwidth is 1 GiB). Then pull only the LFS paths you need: `git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"` for the app and its tests, other paths only when a task reads them ([`docs/workflows/setup.md`](docs/workflows/setup.md)).
 - After cloning, run once: `git config core.hooksPath .githooks` (enables the pre-push hook, which also does git-lfs's own hook work: LFS upload on every push, plus post-checkout, post-commit and post-merge; `git lfs install --local` is then not needed and its "Hook already exists" warning can be ignored).
 - Run local checks first: `cd app && npm run check` (about 2 min). It is exactly CI's quick gates (`tsc -b --noEmit`, `sudsy check` 0.0.4 over the repo, the link and handoff check, the fast vitest tier; no e2e, slow, mc or bench), and CI's `quick` job runs the same script (`tools/check.sh`). Plus `python3 tools/check_3mf.py` for 3MFs. A plain `tsc --noEmit` is not enough (CI's `tsc -b` is stricter).
 - The pre-push hook runs `npm run check` for any push to `main` and blocks it on failure. Never bypass it with `--no-verify`. Pushes to other branches (sim, scratch) skip it.

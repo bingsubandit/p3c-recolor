@@ -8,7 +8,7 @@ This is the single current handoff. Update it whenever durable state changes or 
 
 ## Commit
 
-- `main` at c962426 when this file was written (everything below is in it). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
+- `main` at 74d4dd4 when this file was updated (everything below is in it; the 0C e2e is in 4e821a4, 38fd305, 0524a26 and 74d4dd4). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
 - The site on GitHub Pages was deployed from c962426 (deployment 8569867251, 14:15Z) and is **not verified**: no build id and no clean-profile smoke check exist yet. A local `npm run build` of c962426 gives an `index.html` byte-identical to the served page (method: [`release-verification.md`](../docs/workflows/release-verification.md)); that shows the same source and build, not that the app behaves.
 
 ## Last verified result
@@ -38,14 +38,16 @@ Dec 13 card (design `test-prints/card-2026-12-13/`, 16 cells, 6 mm deep, hollow 
 - Intake: [`test-prints/card-2026-12-13/intake/README.md`](test-prints/card-2026-12-13/intake/README.md). APC_0056 (14 of 16 cells), 0057, 0059, 0060 (16) are accepted; 0058 is refused (about 60 degrees, not a calibration angle).
 - Scores: [`test-prints/card-2026-12-13/score/`](test-prints/card-2026-12-13/score/). The sealed colours were opened for the scoring; the card's cells are fit data once used to calibrate.
 
+Done on Dec 15, stage 0C (clean-browser acceptance e2e, 4e821a4, 38fd305, 0524a26, 74d4dd4): the e2e covers the starter set, a second set, storage failure, invalid photos, profile change and no owner asset. It found and fixed three bugs: a storage failure was silent, reset did not clear the library fits, and an unreadable photo showed the browser's raw error text. The correction leak and the 3MF whitespace bug were fixed earlier (e2d4adf, 220191e).
+
 In progress:
 
-- Stage 0C clean-browser acceptance e2e: another agent, not yet on `main`. Also 0C: the correction leak and the 3MF whitespace bug are fixed (e2d4adf, 220191e); clean-browser paths are what the e2e covers.
+- The release status page and the build id: another agent (tools/release_status*, `RELEASE_STATUS.md`, `pages.yml`, the app footer). Not described here.
 
 Remaining in stage 0:
 
 - the 0P rehearsal (below, "Next executable action");
-- the release status page (plan v2, "Make the current release answerable in one page"; generator and registry do not exist yet).
+- the release status page (plan v2, "Make the current release answerable in one page"), in progress as above.
 
 Open technical items (none has a fix yet; each is a detector or photo limit, not a release blocker by itself):
 
@@ -63,7 +65,7 @@ Interrupted work, closed by the plan (do not resume without a gate; state in `de
 
 Run the 0P rehearsal: in a disposable clone with no agent history and no global project settings, give a fresh session only the task "Read the repository entry point, report release readiness and reproduce the smallest prediction fixture." The smallest prediction fixture is `app/sims/card_predictions_clean.sim.ts` (command in [`predictions-and-scoring.md`](../docs/workflows/predictions-and-scoring.md), about 2 min). Run it once without provider integrations before cutover and once more in the incoming provider's environment; record each separately. No push, deployment, paid run, print or Bambu access.
 
-Before it: wait for the 0C e2e to land on `main`, so the rehearsal checks a green `main`.
+Before it: check that `main` is green (the 0C e2e is on it).
 
 ## Expected output
 
@@ -94,7 +96,6 @@ Stop and report when: the fresh session needs a verbal hint that a document or s
 
 ## Loose ends
 
-- Root debris from Dec 9: `full.log`, `smoke.log`, `vt.log`, `xrep2.out` are tracked at the repository root. Remove them after checking that nothing reads them.
 - Scratch and sim branches on origin: about 87 (`git ls-remote --heads origin`), for example `fitsearch-sim`, `rebake-sims`, `sim-*`, `claude/*`. Archive by commit, then delete, only with the owner's go-ahead.
 - The tag `archive/pre-consolidation-2026-12` was never pushed (the agent proxy refused it). The code the research docs cite is in `main`'s history at 91152c9.
 - Release control: require an explicitly approved commit for public deployment (plan v2). Do not disable hosting.

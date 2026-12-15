@@ -1,6 +1,6 @@
 # P3C Recolor release and implementation plan
 
-**Proposed revision · 14 December 2026 · baseline [0a67bd0](https://github.com/bingsubandit/p3c-recolor/tree/0a67bd0)**
+**Adopted 15 December 2026 · baseline [0a67bd0](https://github.com/bingsubandit/p3c-recolor/tree/0a67bd0)**
 
 ## Calibration handoff status
 
