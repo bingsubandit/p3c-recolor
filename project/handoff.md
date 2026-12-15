@@ -15,7 +15,7 @@ This is the single current handoff. Update it whenever durable state changes or 
 
 - `bash tools/check.sh` (the quick gate) passed on c962426 plus the 0P documentation changes: 1122 tests passed, 8 skipped, "check OK in 235 s". CI on `main` for c962426: success (run 49557309000); Pages deploy: success (run 49560356266).
 - The Dec 13 card, scored against the pre-registered arms: [`test-prints/card-2026-12-13/score/README.md`](test-prints/card-2026-12-13/score/README.md) (tables and method) and the ledger in [`../data/measurements/README.md`](../data/measurements/README.md). Do not read scores from this file.
-- Reproduction status of that scoring (Dec 15, details in [`predictions-and-scoring.md`](../docs/workflows/predictions-and-scoring.md)): the clean predictions reproduce exactly; the scores reproduce exactly only with `combine.ts` as of 08a8e24 (688880f changed it later).
+- Reproduction status of that scoring (Dec 15, details in [`predictions-and-scoring.md`](../docs/workflows/predictions-and-scoring.md)): the clean predictions reproduce exactly, and the committed scores reproduce at every commit: the scorer uses the photo-combination rule frozen at registration (`app/sims/lib/combineRegistered2026-12-13.ts`, from 08a8e24), checked by `app/tests/unit/cardScoreReproduces.test.ts`.
 
 ## Open work and artifacts
 
