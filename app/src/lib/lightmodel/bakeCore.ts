@@ -1,12 +1,8 @@
 import { engineModel, engineObs, engineRgb } from './engine';
+import { CONVENTIONS, snapshotFromModel } from './material';
+import { isUnsupported, predict as predictApi } from './predictApi';
 import { BAKE_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
-import {
-  ANGLES_DEG,
-  enumerateRecipes,
-  predict,
-  type Model,
-  type Recipe,
-} from './model';
+import { ANGLES_DEG, enumerateRecipes, type Model, type Recipe } from './model';
 
 export interface BakeOptions {
   /** photons of the v1 kernel (the slope columns, and 90 degrees without `engine90`) */
@@ -71,15 +67,39 @@ export function bakeRecipes(
   onEach?: (done: number) => void,
 ): Recipe[] {
   const out: Recipe[] = [];
-  const m2 = opts.engine90 ? engineModel(model) : undefined;
+  // 1A M2: every prediction goes through the shared `predict` interface; the numbers are those of the former direct
+  // calls (v1 `predict`, `bake90`), see predictApi.test.ts. A bare Model is wrapped here until the workers pass snapshots.
+  const snap = snapshotFromModel(model, {
+    kind: 'historical',
+    inputs: { hex: '', td: null, tdAssumed: false },
+  });
+  const process = {
+    version: snap.process.version,
+    layerMm: snap.process.layerMm,
+    depthMm: snap.process.depthMm,
+  };
+  const e90 = opts.engine90;
   for (let i = 0; i < specs.length; i++) {
     const { comps, ratios } = specs[i];
-    const lin = opts.angles.map((a) =>
-      (m2 && a === 90
-        ? Array.from(bake90(m2, comps, ratios, opts.engine90!, opts.seed ?? 7))
-        : predict(model, comps, ratios, a, opts.photons, opts.seed ?? 7)
-      ).map(r5),
-    );
+    const lin = opts.angles.map((a) => {
+      const engine = !!e90 && a === 90;
+      const r = predictApi({
+        materials: snap,
+        recipe: { comps, ratios, order: 'slot-ascending-bottom' },
+        geometry: { surface: 'wall', angleDeg: a, process },
+        boundary: { backing: 'hollow', interfaces: CONVENTIONS.interface },
+        observable: { kind: 'linear-rgb-reflectance' },
+        budget: engine
+          ? e90!.photons !== undefined
+            ? { photons: e90!.photons }
+            : { targetSdDE00: e90!.mcTarget, maxPhotons: e90!.maxPhotons }
+          : { photons: opts.photons },
+        seed: opts.seed ?? 7,
+        route: engine ? 'engine-kernel' : 'v1-mc',
+      });
+      if (isUnsupported(r)) throw new Error(`bake: unsupported (${r.reason})`);
+      return Array.from(r.value).map(r5);
+    });
     out.push({
       c: comps.map((x) => x + 1),
       r: ratios.map((x) => Math.round(x * 1e4) / 1e4),
