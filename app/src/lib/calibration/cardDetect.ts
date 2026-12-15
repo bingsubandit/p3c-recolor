@@ -728,6 +728,7 @@ function alignStage(
     foundAll = 0,
     resMm = Infinity;
   let cov: number[][] | undefined;
+  let before2: number[] | undefined;
   for (let it = 0; it < stage.iter; it++) {
     const H = quadHomography(layout.width, layout.height, vecToCorners(vec));
     if (!H) break;
@@ -986,8 +987,24 @@ function alignStage(
     const mx = Math.max(...d.map(Math.abs));
     const lim = R;
     const f = mx > lim ? lim / mx : 1;
+    const prev = vec;
     vec = vec.map((x, i) => x + d[i] * f);
-    if (mx < 0.02) break;
+    // Converged when the step is statistically insignificant: the Newton decrement d^T (J^T W J) d / s^2 is the
+    // chi-square the step removes (the fit's own scale s^2 as in the covariance above), and under 1 % of one
+    // degree of freedom is a step of a tenth of a standard error. A clipped step is never converged.
+    const s2 = Math.max(sumW > 8 ? ssW / (sumW - 8) : 0, (dt * dt) / 12);
+    const decrement = (step: number[]) => {
+      let c = 0;
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) c += step[i] * A[i][j] * step[j];
+      return c / s2;
+    };
+    if (f === 1 && decrement(d) < 0.01) break;
+    // A limit cycle: the picked edges flip between two sets (a probe on the gate, a quantised sample) and the fit
+    // alternates between two states for ever. It is the same test on the displacement over two steps: back where it
+    // was two steps ago, to within a tenth of a standard error.
+    if (before2 && decrement(vec.map((x, i) => x - before2![i])) < 0.01) break;
+    before2 = prev;
   }
   return { vec, found, foundEnds, foundAll, residualMm: resMm, cov };
 }
@@ -1214,12 +1231,24 @@ function stagesFor(layout: CardLayout): Stage[] {
         gap = Math.min(gap, Math.abs(p.u - q.u));
   const r0 = Math.min(6, NEAR_HALF * gap);
   const rEnd0 = Math.min(6, NEAR_HALF * layout.height);
+  // Iterations. Gauss-Newton runs to convergence (alignStage stops when the step is insignificant); the count is
+  // only the bound on how long a step-limited fit may need. A step is clipped to the search radius r, and a seed
+  // that is still a valid placement of the card is off by less than half the card's width (beyond that it is
+  // another copy of the strip pattern, which the coarse search keeps as its own hypothesis), so ceil(W / 2 / r)
+  // steps always suffice. (A fixed 5 to 8 stopped a yawed card's far end short, 37 px off, when the cell colours
+  // gave the strip edges there little help; a period-displaced copy then outranked the true placement.)
+  const it = (r: number) => Math.ceil(layout.width / 2 / r);
   return [
-    { level: 0, r: r0, rEnd: rEnd0, iter: 8 },
-    { level: 1, r: Math.min(3, r0), rEnd: Math.min(3, rEnd0), iter: 8 },
-    { level: 1, r: 1.5, rEnd: 2, iter: 6 },
-    { level: 2, r: 0.8, rEnd: 1.5, iter: 5 },
-    { level: 2, r: 0.5, rEnd: 1, iter: 5 },
+    { level: 0, r: r0, rEnd: rEnd0, iter: it(r0) },
+    {
+      level: 1,
+      r: Math.min(3, r0),
+      rEnd: Math.min(3, rEnd0),
+      iter: it(Math.min(3, r0)),
+    },
+    { level: 1, r: 1.5, rEnd: 2, iter: it(1.5) },
+    { level: 2, r: 0.8, rEnd: 1.5, iter: it(0.8) },
+    { level: 2, r: 0.5, rEnd: 1, iter: it(0.5) },
   ];
 }
 
