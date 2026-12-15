@@ -47,6 +47,14 @@ def lfs_oids():
 
 
 OIDS = lfs_oids()
+# filament identities confirmed by Maia, Dec 15 (the white's exact name is in predictions/README.md)
+MATERIAL_ID = {
+    "Cyan": "Snapmaker CMYK PLA Cyan",
+    "Magenta": "Snapmaker CMYK PLA Magenta",
+    "Yellow": "Snapmaker CMYK PLA Yellow",
+    "Black": "Overture opaque black PLA",
+    "White": "Bambu PLA Jade White",
+}
 SLOT = {"Cyan": 1, "Magenta": 2, "Yellow": 3, "Black": 4, "White": 5}
 
 
@@ -172,7 +180,7 @@ def card_piece():
         "materials": [
             {
                 "slot": i + 1,
-                "materialId": f"{f['brand']} {f['name']}",
+                "materialId": MATERIAL_ID[f["name"]],
                 "brand": f["brand"],
                 "sku": None,
                 "hex": f["hex"],
@@ -181,8 +189,17 @@ def card_piece():
                 if f["td"] is not None
                 else None,
                 "lot": None,
+                "identitySource": "Maia, Dec 15",
             }
             for i, f in enumerate(preds["filaments"])
+        ]
+        + [
+            {
+                "slot": 6,
+                "materialId": None,
+                "empty": True,
+                "identitySource": "Maia, Dec 15",
+            }
         ],
         "orientation": "upright, front face toward the camera",
         "backing": {
@@ -222,7 +239,7 @@ def card_piece():
                 "materials[*].sku",
                 "SKU and colour code per slot are with the owner (the sliced 3MF uses the generic id GFL99)",
             ),
-            m("materials[*].lot", "lot and spool ids not recorded"),
+            m("materials[*].lot", "not recorded by owner"),
             m("materials[*].td", "no TD published or recorded for Snapmaker CMYK PLA"),
             m("materials[*].tdSource", "no TD, so no source"),
             m(

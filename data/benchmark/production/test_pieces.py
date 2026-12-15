@@ -52,6 +52,23 @@ class PiecesDetection(unittest.TestCase):
             if ph["detection"]["status"] == "refused":
                 self.assertEqual(ph["detection"]["reason"], "; ".join(it["reasons"]))
 
+    def test_materials_are_the_ones_the_owner_confirmed(self):
+        mats = self.piece["materials"]
+        self.assertEqual(len(mats), 6)
+        self.assertEqual(mats[0]["materialId"], "Snapmaker CMYK PLA Cyan")
+        self.assertEqual(mats[3]["materialId"], "Overture opaque black PLA")
+        self.assertEqual(mats[4]["materialId"], "Bambu PLA Jade White")
+        self.assertTrue(mats[5]["empty"])
+        self.assertTrue(all(x.get("lot") is None for x in mats))
+        self.assertIn(
+            "not recorded by owner",
+            [
+                x["reason"]
+                for x in self.piece["missing"]
+                if x["path"] == "materials[*].lot"
+            ],
+        )
+
     def test_regenerated_file_is_current(self):
         r = subprocess.run(
             [sys.executable, os.path.join(HERE, "build_pieces.py"), "--check"],

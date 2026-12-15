@@ -28,53 +28,64 @@
       "materials": [
         {
           "slot": 1,
-          "materialId": "Snapmaker Cyan",
+          "materialId": "Snapmaker CMYK PLA Cyan",
           "brand": "Snapmaker",
           "sku": null,
           "hex": "#0097DA",
           "td": null,
           "tdSource": null,
-          "lot": null
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
         },
         {
           "slot": 2,
-          "materialId": "Snapmaker Magenta",
+          "materialId": "Snapmaker CMYK PLA Magenta",
           "brand": "Snapmaker",
           "sku": null,
           "hex": "#D80B7B",
           "td": null,
           "tdSource": null,
-          "lot": null
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
         },
         {
           "slot": 3,
-          "materialId": "Snapmaker Yellow",
+          "materialId": "Snapmaker CMYK PLA Yellow",
           "brand": "Snapmaker",
           "sku": null,
           "hex": "#F7E000",
           "td": null,
           "tdSource": null,
-          "lot": null
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
         },
         {
           "slot": 4,
-          "materialId": "Overture Black",
+          "materialId": "Overture opaque black PLA",
           "brand": "Overture",
           "sku": null,
           "hex": "#0d110e",
           "td": 0.7,
           "tdSource": "predictions-clean.json filaments",
-          "lot": null
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
         },
         {
           "slot": 5,
-          "materialId": "Bambu White",
+          "materialId": "Bambu PLA Jade White",
           "brand": "Bambu",
           "sku": null,
           "hex": "#ffffff",
           "td": 5,
           "tdSource": "predictions-clean.json filaments",
-          "lot": null
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
+        },
+        {
+          "slot": 6,
+          "materialId": null,
+          "empty": true,
+          "identitySource": "Maia, Dec 15"
         }
       ],
       "orientation": "upright, front face toward the camera",
@@ -695,7 +706,7 @@
         },
         {
           "path": "materials[*].lot",
-          "reason": "lot and spool ids not recorded"
+          "reason": "not recorded by owner"
         },
         {
           "path": "materials[*].td",
