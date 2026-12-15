@@ -18,15 +18,15 @@
 
 **Next deliverable** · Show Maia a clean-browser estimate, a user-calibrated estimate and the matching exported assignments on one existing fixture. For each, show which code actually ran, where the material parameters came from, and which deployment, if any, was verified. No new print, solver promotion or broad rewrite is necessary to deliver this.
 
-| Sequence | Finish with | Decision that follows |
-|---|---|---|
-| 0 · Trace and stabilize | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | Can the team trust the inputs to the next comparison? |
-| 1 · Measure | One replay command, independent scoring targets and a list of unknowns | Which real failure, if any, justifies the next print? |
-| 2 · Select | Freeze one working prediction configuration for the opaque workflow | Carry forward the incumbent if the timebox expires. Record any failed gate. |
-| 3 · Deliver | Working general sets, tops and transparency from import through slicing | Confirm each on development stock. Keep work moving if one capability is blocked. |
-| 4 · Control costs throughout | One queue of costed, decision-specific jobs | Reuse or combine evidence before spending. |
-| 5 · Confirm | Frozen evaluation on all five new Bambu PLA Palette filaments | Publish the result as recorded, including any failure. |
-| 6 · Release | One signed-off candidate and a verified live build | Announce only after the required gates pass. |
+| Sequence                     | Finish with                                                                                                                     | Decision that follows                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | Can the team trust the inputs to the next comparison?                             |
+| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | Which real failure, if any, justifies the next print?                             |
+| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | Carry forward the incumbent if the timebox expires. Record any failed gate.       |
+| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | Confirm each on development stock. Keep work moving if one capability is blocked. |
+| 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | Reuse or combine evidence before spending.                                        |
+| 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | Publish the result as recorded, including any failure.                            |
+| 6 · Release                  | One signed-off candidate and a verified live build                                                                              | Announce only after the required gates pass.                                      |
 
 **Authority** · This consolidated handoff supersedes the earlier implementation-plan drafts. Once adopted in the repository, link it from the root README and the lead's instructions. Mark the older one-model release plan historical. Retain measurement rules and the original research record. All actions below are proposed work. A source inspection cannot establish the live deployment.
 
@@ -34,12 +34,12 @@
 
 Keep both user workflows and all three release requirements. Start with the four checks below. They need no filament. All work in this revision is proposed. The reproduced setup failures came from temporary module-level probes on the baseline commit.
 
-| Order | Deliverable | Acceptance check |
-|---|---|---|
-| 1 | Isolate each set and its pending work | Switching from two to three filaments during a build cannot change the new set or its saved state. |
-| 2 | Make the actual estimate match the advertised estimate | A fresh set reaches a TD-aware prediction without an advanced manual rebuild. It cannot silently inherit fitted owner values. |
-| 3 | Verify the exact card before slicing | Slot permutations produce equivalent material recipes. The card and the accepted measurements cover every parameter being fitted. |
-| 4 | Separate measurement from prediction | Two competing model snapshots produce identical evaluation targets from the same held-out capture. |
+| Order | Deliverable                                            | Acceptance check                                                                                                                  |
+| ----- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Isolate each set and its pending work                  | Switching from two to three filaments during a build cannot change the new set or its saved state.                                |
+| 2     | Make the actual estimate match the advertised estimate | A fresh set reaches a TD-aware prediction without an advanced manual rebuild. It cannot silently inherit fitted owner values.     |
+| 3     | Verify the exact card before slicing                   | Slot permutations produce equivalent material recipes. The card and the accepted measurements cover every parameter being fitted. |
+| 4     | Separate measurement from prediction                   | Two competing model snapshots produce identical evaluation targets from the same held-out capture.                                |
 
 **First physical decision** · Only after these checks pass, use the original set for the first missing end-to-end evidence. Start with the completed calibration print and existing photos. Before spending material, slice and cost the whole proposed job including its validation regions. The next print must answer a named open decision. Keep Bambu reserved.
 
@@ -51,11 +51,11 @@ Calibration is optional. Users can select filaments, preview, optimize, export a
 
 **Both workflows are shipping requirements.** No pre-calibrated set ships. No calibration prompt may block printing solely because a fit is absent. General filament sets, top-surface methods and transparency all gate the first public release. Intermediate milestones are internal.
 
-| State | Prediction source | Required behavior |
-|---|---|---|
-| Estimate | User-entered or published colour and TD, common documented priors and process settings | Show “Estimated”. Enable preview, optimization and normal recoloured export. If TD is missing, disclose any generic assumption and allow editing. |
-| User calibrated | Compatible measurements from the user's own workflow | Show provenance. Use the fitted model consistently for preview, optimization and export. Offer reset to estimates. |
-| Changed, incomplete or stale | Fresh estimate for the changed configuration unless a compatible whole-set fit exists | Explain what changed. Rebuild predictions and invalidate incompatible corrections. Keep printing available with estimates. |
+| State                        | Prediction source                                                                      | Required behavior                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estimate                     | User-entered or published colour and TD, common documented priors and process settings | Show “Estimated”. Enable preview, optimization and normal recoloured export. If TD is missing, disclose any generic assumption and allow editing. |
+| User calibrated              | Compatible measurements from the user's own workflow                                   | Show provenance. Use the fitted model consistently for preview, optimization and export. Offer reset to estimates.                                |
+| Changed, incomplete or stale | Fresh estimate for the changed configuration unless a compatible whole-set fit exists  | Explain what changed. Rebuild predictions and invalidate incompatible corrections. Keep printing available with estimates.                        |
 
 Keep the formula, generic material priors and process assumptions versioned. Trace the **values** used by the estimate, including defaults inside workers. A generic initializer must not copy fitted optics from corresponding owner slots. To test this, change the archived owner assets to sentinel values in a test build. Estimates for identical inputs must remain unchanged under a fixed seed. Test with calibration storage empty and after reset. Exercise the complete estimate-only path with no card, account or saved fit and verify the exported recipes match the preview. Physical feasibility and corrupt-file checks still apply.
 
@@ -75,13 +75,13 @@ The finished product takes a supported coloured or textured model and a user-sel
 
 #### Move authority into shared files
 
-| Current dependency at 0a67bd0 | Migration and verification |
-|---|---|
-| Root `CLAUDE.md` carries the operating rules. `AGENTS.md` is mainly a generated Sudsy block. | Put a short provider-neutral start sequence in `AGENTS.md` outside managed blocks. Link it from the root README. Preserve essential rules directly or through explicit relative Markdown links with a reading order. Make `CLAUDE.md` a thin pointer while Claude remains in use. Check that regenerating the Sudsy block preserves the shared instructions. |
-| `.claude/agents/{implementer,researcher,runner}.md` assigns model tiers, tools and mandatory delegation. | Extract task scopes, expected evidence, escalation and stop conditions into shared procedures. One agent can perform these tasks sequentially. Keep any required independent review explicit and mark it pending if unavailable. Model names, concurrency and tool syntax belong only in optional adapters. |
-| `.claude/skills/sudsy/SKILL.md`, `.claude/settings.json` and `.mcp.json` assume editor events or optional integrations. | Keep one tracked playbook per skill in `docs/workflows/` with inputs, runnable CLI, outputs, failure handling and checks. Link or generate any provider wrappers from that source. Preserve pinned versions. Run the documented lint, format and verification commands with hooks and MCP disabled. Keep ordinary Git hooks and CI functional. |
+| Current dependency at 0a67bd0                                                                                                                                                                | Migration and verification                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root `CLAUDE.md` carries the operating rules. `AGENTS.md` is mainly a generated Sudsy block.                                                                                                 | Put a short provider-neutral start sequence in `AGENTS.md` outside managed blocks. Link it from the root README. Preserve essential rules directly or through explicit relative Markdown links with a reading order. Make `CLAUDE.md` a thin pointer while Claude remains in use. Check that regenerating the Sudsy block preserves the shared instructions.              |
+| `.claude/agents/{implementer,researcher,runner}.md` assigns model tiers, tools and mandatory delegation.                                                                                     | Extract task scopes, expected evidence, escalation and stop conditions into shared procedures. One agent can perform these tasks sequentially. Keep any required independent review explicit and mark it pending if unavailable. Model names, concurrency and tool syntax belong only in optional adapters.                                                               |
+| `.claude/skills/sudsy/SKILL.md`, `.claude/settings.json` and `.mcp.json` assume editor events or optional integrations.                                                                      | Keep one tracked playbook per skill in `docs/workflows/` with inputs, runnable CLI, outputs, failure handling and checks. Link or generate any provider wrappers from that source. Preserve pinned versions. Run the documented lint, format and verification commands with hooks and MCP disabled. Keep ordinary Git hooks and CI functional.                            |
 | `docs/standing-rules.md` references a dated handoff and routes workflow rules back to Claude. Historical briefs contain session trailers, paths and assumptions about pushing and deploying. | Preserve scientific and owner decisions with their rationale. Replace active circular pointers, fixed session URLs, model-specific attribution and machine paths. Record the current authorized Git, CI and deployment procedures once. Never fabricate attribution or infer persistent write authority from a historical chat. Keep past reports and Git history intact. |
-| Research commands refer to scratch scripts, local paths and expiring CI artifacts. | Recover release-critical scripts, configurations, seeds, manifests, input hashes and expected results now. Use repository-relative entry points and documented dependencies. For missing evidence record what cannot be reproduced and which claim it affects. Do not rerun every archived investigation. |
+| Research commands refer to scratch scripts, local paths and expiring CI artifacts.                                                                                                           | Recover release-critical scripts, configurations, seeds, manifests, input hashes and expected results now. Use repository-relative entry points and documented dependencies. For missing evidence record what cannot be reproduced and which claim it affects. Do not rerun every archived investigation.                                                                 |
 
 Keep one source of truth per topic. The README covers installation and human navigation. `AGENTS.md` routes contributors to the current status, owner rules, workflow index and relevant tests. The release report owns verified build facts. The decision ledger owns rationale and rejected alternatives. The dataset manifest owns measurement eligibility. Historical handoffs remain evidence, with a link to their successor. Keep the normal startup reading short.
 
@@ -112,13 +112,13 @@ Start with a one-day inventory inside stage 0. Stop at the time limit, list unre
 
 Use one small machine-readable registry plus runtime evidence. Generate a concise `RELEASE_STATUS.md` or equivalent CI report from them. Keep human decisions in one ledger. Avoid maintaining duplicate lists in handoffs.
 
-| What Maia should see | Evidence required |
-|---|---|
-| Live now | Deployment URL, observed build ID, source SHA, artifact digest and date of last successful clean-profile smoke check. Show **unverified** while missing. |
-| Candidate | Tested artifact and SHA, changes since live, unresolved gate, owner and next action. Keep branch HEAD, candidate and live distinct. |
-| Prediction path | For estimate, calibrated, top, mixed wall and transparent part, show initialization, fitting method, transport solver, corrections, table provenance and actual fallback reason. |
-| Accuracy and cost | Latest comparable score by workflow and material set, eligible samples, failures, runtime and spending. Link the report. Mark unknown or stale after a relevant change. |
-| Work outside production | What was retained, disabled, archived or removed, why, and the single condition that would justify revisiting it. |
+| What Maia should see    | Evidence required                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live now                | Deployment URL, observed build ID, source SHA, artifact digest and date of last successful clean-profile smoke check. Show **unverified** while missing.                         |
+| Candidate               | Tested artifact and SHA, changes since live, unresolved gate, owner and next action. Keep branch HEAD, candidate and live distinct.                                              |
+| Prediction path         | For estimate, calibrated, top, mixed wall and transparent part, show initialization, fitting method, transport solver, corrections, table provenance and actual fallback reason. |
+| Accuracy and cost       | Latest comparable score by workflow and material set, eligible samples, failures, runtime and spending. Link the report. Mark unknown or stale after a relevant change.          |
+| Work outside production | What was retained, disabled, archived or removed, why, and the single condition that would justify revisiting it.                                                                |
 
 Build a manifest containing the source revision, build ID, enabled routes, solver/configuration versions and asset hashes. Attach the artifact digest after packaging. Expose the build ID and effective prediction details in a local diagnostics view without collecting user data. A cached table must identify the solver that generated it. Capture the route actually taken by the worker, including fallbacks, rather than inferring it from a feature flag.
 
@@ -128,15 +128,15 @@ Run the browser smoke matrix against the built artifact in CI. Include both work
 
 This is the starting list to verify. Neither deployment status nor acceptance against real prints is implied.
 
-| Component | Evidence in source | Disposition for this release |
-|---|---|---|
-| Historical owner table and fallback optics | Default table, model and library lookups | Reproduction fixtures only after cleanup. Keep generic metadata separate. |
-| Instant linear preview and TD-based estimator | Both present in `filaments.ts` | Keep provisional and final estimates distinct. Trace which feeds export. |
-| Coordinate search and reciprocal Monte Carlo kernel | Normal calibration dialog, engine and 90° rebake | Current control. The rejected full v2 proposal did not retire this kernel. |
-| LM and other parameter searches | Implemented alternatives in `calibrate.ts` | Keep comparison evidence. No universal solver switch. |
-| Adding-doubling (AD) | Flat-top calculation in `bakeCoreV2.ts`. The v2 table build requires a v2 model and debug mode in `bakeV2.ts`. | Retain as a candidate for compatible slab geometries. No assumption that the normal UI uses it. |
-| 2D cell solver and anchor GP | Optional routes in `v2/hybrid.ts` and `bakeV2.ts` | Preserve deterministic comparison fixtures. No default promotion on simulation agreement alone. |
-| Transparent solid parts | `v2/transparent.ts` calls the Monte Carlo kernel | Keep experimental until stage 3C passes. Separate transparent mixtures. |
+| Component                                           | Evidence in source                                                                                             | Disposition for this release                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Historical owner table and fallback optics          | Default table, model and library lookups                                                                       | Reproduction fixtures only after cleanup. Keep generic metadata separate.                       |
+| Instant linear preview and TD-based estimator       | Both present in `filaments.ts`                                                                                 | Keep provisional and final estimates distinct. Trace which feeds export.                        |
+| Coordinate search and reciprocal Monte Carlo kernel | Normal calibration dialog, engine and 90° rebake                                                               | Current control. The rejected full v2 proposal did not retire this kernel.                      |
+| LM and other parameter searches                     | Implemented alternatives in `calibrate.ts`                                                                     | Keep comparison evidence. No universal solver switch.                                           |
+| Adding-doubling (AD)                                | Flat-top calculation in `bakeCoreV2.ts`. The v2 table build requires a v2 model and debug mode in `bakeV2.ts`. | Retain as a candidate for compatible slab geometries. No assumption that the normal UI uses it. |
+| 2D cell solver and anchor GP                        | Optional routes in `v2/hybrid.ts` and `bakeV2.ts`                                                              | Preserve deterministic comparison fixtures. No default promotion on simulation agreement alone. |
+| Transparent solid parts                             | `v2/transparent.ts` calls the Monte Carlo kernel                                                               | Keep experimental until stage 3C passes. Separate transparent mixtures.                         |
 
 ### Close the loose ends
 
@@ -155,13 +155,13 @@ This is the starting list to verify. Neither deployment status nor acceptance ag
 
 ### 0B. Make calibration ownership explicit
 
-| Starting point in the repository | Required change |
-|---|---|
-| `app/src/lib/sets.ts`, `filaments.ts`, `filamentStatus.ts`, `trust.ts` | Replace automatic selection of a locked calibrated set with editable setup. Keep useful catalogue metadata. Remove privileged status, implicit forks and copying of fitted values. A printer preset may remain. |
-| `calibration/store.ts`, `calibration/library.ts`, `state/storage.ts` under `app/src/lib/` | Persist provenance, configuration, calibration ID and schema version. Return an explicit uncalibrated state when no compatible user fit exists. Never silently restore the owner's optics. |
-| `app/src/lib/optimizer.ts`, `corrections.ts`, `App.tsx` | Bind active predictions, caches and corrections to a calibration context. Slot numbers and ratios alone are insufficient. Invalidate in-flight work when the context changes. |
+| Starting point in the repository                                                                                                | Required change                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app/src/lib/sets.ts`, `filaments.ts`, `filamentStatus.ts`, `trust.ts`                                                          | Replace automatic selection of a locked calibrated set with editable setup. Keep useful catalogue metadata. Remove privileged status, implicit forks and copying of fitted values. A printer preset may remain.                |
+| `calibration/store.ts`, `calibration/library.ts`, `state/storage.ts` under `app/src/lib/`                                       | Persist provenance, configuration, calibration ID and schema version. Return an explicit uncalibrated state when no compatible user fit exists. Never silently restore the owner's optics.                                     |
+| `app/src/lib/optimizer.ts`, `corrections.ts`, `App.tsx`                                                                         | Bind active predictions, caches and corrections to a calibration context. Slot numbers and ratios alone are insufficient. Invalidate in-flight work when the context changes.                                                  |
 | `app/src/components/CalibrationDialog.tsx`, `app/src/lib/calibration/fit.ts`, `lightmodel/calibrate.ts`, `lightmodel/engine.ts` | Use the same fresh metadata-derived initialization and production fit for every first calibration. Make any reuse of previous user measurements explicit and reproducible. Validate before atomically replacing a working fit. |
-| Production bundle, debug routes and public assets | Exclude owner-specific fitted tables, photos, test tasks and privileged overrides from normal builds. Verify the emitted bundle and network requests. Keep intentional development entry points separate. |
+| Production bundle, debug routes and public assets                                                                               | Exclude owner-specific fitted tables, photos, test tasks and privileged overrides from normal builds. Verify the emitted bundle and network requests. Keep intentional development entry points separate.                      |
 
 Use stable material identities and recipe fractions, a printer/process fingerprint, and compatible model and calibration versions. The fingerprint must include settings that change deposition or geometry. A verified slot permutation can remap material identities. Otherwise require confirmation or recalibration. Never infer a spool identity from hex alone.
 
@@ -194,14 +194,14 @@ Use a provisional label during calculation. Automatically start or reuse a compa
 
 ### What survived earlier investigations
 
-| Question | Starting disposition at the baseline commit |
-|---|---|
-| Was v2 adopted? | The complete replacement failed selection. The reciprocal kernel survives in the user fit and 90° rebake with v1-style assumptions. Preserve this distinction in run metadata. |
-| Which parameter search is configured? | Two rounds of coordinate search in the normal dialog. LM exists as a candidate and did not pass the prior universal switch rule. |
-| Did the built-in refit or rebake replace the old table? | No. Archive both investigations. The old table becomes a historical comparator. |
-| Was black fixed? | The multiplier and recipe restriction were removed. Physical accuracy for dark mixtures remains unresolved. |
-| Were camera fitting, photon changes or air-gap modeling established as necessary? | No general improvement established for the customer workflow. Record the exact active settings from code. Leave further work closed until a measured failure warrants it. |
-| Are tops and transparency complete? | Roof blending defaults to zero. The old table lacks dedicated flat-top values. Transparent solid-part support is experimental. Transparent mixtures need a separate test. |
+| Question                                                                          | Starting disposition at the baseline commit                                                                                                                                    |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Was v2 adopted?                                                                   | The complete replacement failed selection. The reciprocal kernel survives in the user fit and 90° rebake with v1-style assumptions. Preserve this distinction in run metadata. |
+| Which parameter search is configured?                                             | Two rounds of coordinate search in the normal dialog. LM exists as a candidate and did not pass the prior universal switch rule.                                               |
+| Did the built-in refit or rebake replace the old table?                           | No. Archive both investigations. The old table becomes a historical comparator.                                                                                                |
+| Was black fixed?                                                                  | The multiplier and recipe restriction were removed. Physical accuracy for dark mixtures remains unresolved.                                                                    |
+| Were camera fitting, photon changes or air-gap modeling established as necessary? | No general improvement established for the customer workflow. Record the exact active settings from code. Leave further work closed until a measured failure warrants it.      |
+| Are tops and transparency complete?                                               | Roof blending defaults to zero. The old table lacks dedicated flat-top values. Transparent solid-part support is experimental. Transparent mixtures need a separate test.      |
 
 The historical 11-mixture result of median 3.68 and p90 5.67 ΔE00 used the owner's fitted optics and paper normalization. The coordinate-search study reported 9.69 and 13.44 on its check-print evaluation under different fitting conditions. Neither establishes the accuracy of a fresh user completing today's card. Do not subtract these scores to estimate a solver effect. Start each public-workflow score as **unknown**.
 
@@ -239,13 +239,13 @@ Use the current representation of RGB extinction in inverse mm and single-scatte
 4. **Keep inference and display consistent.** Fitting and table generation can use different numerical methods only after a matched-parameter comparison bounds the discrepancy. Include material, process, recipe order, geometry, solver and correction versions in cache keys. Preserve physical stack order even when logical material IDs are remapped.
 5. **Migrate incrementally.** Wrap the existing wall predictor first and compare its output to the old call with identical inputs. Then wire the fit, table generation, browser worker and benchmark through that boundary. Keep specialized implementations behind adapters. Do not launch a v3 migration.
 
-| Case | First route to evaluate | Required comparison |
-|---|---|---|
-| Uniform solo-wall inversion | Deterministic AD for eligible slabs | Same target, backing, angle, interfaces and normalization. Compare forward values, recovered parameters and downstream mixtures against independent Monte Carlo runs. |
-| Flat top stack | AD with deposited order and actual thickness | Cross-check against the reference calculation, then validate actual sliced tops in stage 3B. |
-| Mixed side walls, skins and slopes | Existing Monte Carlo control. Use the 2D cell solver only where supported. | Inspect angle-specific errors and runtime. Plain 1D AD is an approximation here. |
-| Transparent slab | Existing kernel, with AD eligible for matched parallel layers | Test reflection and transmission separately. Do not use a slab result to claim volumetric or haze accuracy. |
-| Other complex geometry | Validated reference solver within its supported domain | Report unsupported cases explicitly. No automatic claim of full 3D prediction. |
+| Case                               | First route to evaluate                                                    | Required comparison                                                                                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uniform solo-wall inversion        | Deterministic AD for eligible slabs                                        | Same target, backing, angle, interfaces and normalization. Compare forward values, recovered parameters and downstream mixtures against independent Monte Carlo runs. |
+| Flat top stack                     | AD with deposited order and actual thickness                               | Cross-check against the reference calculation, then validate actual sliced tops in stage 3B.                                                                          |
+| Mixed side walls, skins and slopes | Existing Monte Carlo control. Use the 2D cell solver only where supported. | Inspect angle-specific errors and runtime. Plain 1D AD is an approximation here.                                                                                      |
+| Transparent slab                   | Existing kernel, with AD eligible for matched parallel layers              | Test reflection and transmission separately. Do not use a slab result to claim volumetric or haze accuracy.                                                           |
+| Other complex geometry             | Validated reference solver within its supported domain                     | Report unsupported cases explicitly. No automatic claim of full 3D prediction.                                                                                        |
 
 **One bounded numerical decision.** During stage 2A, permit a single no-print parity check of AD for solo inversion if the adapter is ready. Use fixed representative fixtures including dark, saturated, bright and high-TD cases. Commit tolerances and cost limits before evaluation. Compare against converged reference estimates with independent seeds. Record worst discrepancy, inversion failures, mixture changes, cold and warm time. Adopt only if agreement passes and stability or runtime improves without a release regression. Otherwise retain the incumbent, record why and continue. No extra day or physical job. This check is separate from evaluating a change in material physics.
 
@@ -271,12 +271,12 @@ The baseline before guards is `μt = 3.06 × (TD / 2.5)^(-0.4) × (1.02 − max(
 
 **Run one matched comparison.** These arms require no observations of a new user's filament.
 
-| Arm | Input and purpose |
-|---|---|
-| E0 | Linear-light interpolation of published colours by deposited fraction. Fast reference for what the quick preview delivers. |
-| E1 | Production physics with TD masked for every material. Isolates the value of the colour-dependent optical model. |
-| E2 | Same physics with available TD. Compare paired errors against E1 only where at least one ingredient actually changes. Report the all-material result separately. |
-| E3 | One regularized correction learned on development materials only. Predict a small adjustment to log extinction from lightness, chroma, log TD and a missing-TD indicator. Shrink toward E2. Re-invert solo colours. No spool identifiers or fitted parameters from the withheld material. Skip if data coverage is insufficient. |
+| Arm | Input and purpose                                                                                                                                                                                                                                                                                                                |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E0  | Linear-light interpolation of published colours by deposited fraction. Fast reference for what the quick preview delivers.                                                                                                                                                                                                       |
+| E1  | Production physics with TD masked for every material. Isolates the value of the colour-dependent optical model.                                                                                                                                                                                                                  |
+| E2  | Same physics with available TD. Compare paired errors against E1 only where at least one ingredient actually changes. Report the all-material result separately.                                                                                                                                                                 |
+| E3  | One regularized correction learned on development materials only. Predict a small adjustment to log extinction from lightness, chroma, log TD and a missing-TD indicator. Shrink toward E2. Re-invert solo colours. No spool identifiers or fitted parameters from the withheld material. Skip if data coverage is insufficient. |
 
 Use strict material-disjoint development folds. Remove every mixture involving a withheld material from training. Deduplicate equivalent SKUs across names. Score solos separately from mixtures. In evaluation only, compare published solo colour to measured solo colour. A repeat using measured solo inputs is a diagnostic for metadata error and is ineligible as an estimate-only result. Test missing TD by masking known values as well as reporting naturally missing values. Preserve a separate group with matched similar hex and different TD if available.
 
@@ -357,16 +357,16 @@ Track cumulative material by spool, purge, machine hours and human minutes. The 
 
 ### Proposed job ceiling
 
-| Work | Jobs | Reuse |
-|---|---:|---|
-| Cleanup, replay, empirical comparison | 0 | Existing data and synthetic fixtures |
-| Original set | 1 | Card already printed and photographed. One potential model for validation. |
-| Alternative sets | 2 | Generalization and material holdouts |
-| Tops | 1 | Matched slopes and walls |
-| Transparency | 2 | Thickness and mixture series |
-| Bambu | 2 | Ordinary calibration and independent evaluation |
-| Contingency | 2 | Integration confirmation or a documented unresolved failure |
-| **Remaining ceiling** | **10** | Includes two contingency jobs. One of the original eleven jobs is complete. |
+| Work                                  |   Jobs | Reuse                                                                       |
+| ------------------------------------- | -----: | --------------------------------------------------------------------------- |
+| Cleanup, replay, empirical comparison |      0 | Existing data and synthetic fixtures                                        |
+| Original set                          |      1 | Card already printed and photographed. One potential model for validation.  |
+| Alternative sets                      |      2 | Generalization and material holdouts                                        |
+| Tops                                  |      1 | Matched slopes and walls                                                    |
+| Transparency                          |      2 | Thickness and mixture series                                                |
+| Bambu                                 |      2 | Ordinary calibration and independent evaluation                             |
+| Contingency                           |      2 | Integration confirmation or a documented unresolved failure                 |
+| **Remaining ceiling**                 | **10** | Includes two contingency jobs. One of the original eleven jobs is complete. |
 
 Use the existing 130 mm piece limit and validate every 3MF. Before a job, record the decision, competing predictions, minimum detectable difference, missing evidence, selected regions, assigned references, slicer settings, grams including purge, elapsed print time, manual minutes and stop rule. Combine jobs only if references and construction remain valid. Prefer cases where competing predictions diverge beyond measured repeatability. If every outcome leads to the same decision, cancel the job.
 
@@ -376,14 +376,14 @@ Use the existing 130 mm piece limit and validate every 3MF. Before a job, record
 
 **Material identity confirmed.** Bambu PLA Palette White is distinct from the PLA Basic Jade White used previously. Treat the complete Palette CMYKW set as a fresh material family. Record the five exact SKU identifiers separately. Never substitute Jade White's TD, hex or optics. Only use information available to customers for each Palette product. If unpublished, follow the same missing-value rule as for every other set.
 
-| Point of commitment | Required action |
-|---|---|
-| Before any Bambu measurements | Pass the three capability gates on development stock. Freeze commit, starting priors, card algorithm, reference protocol, primary predictor, optional comparators, solver settings, metrics, physical evaluation design, exclusions, retry rules and pass criteria. Hash and commit the manifest. |
-| Before calibration | Start with empty storage. Use only metadata available to a customer. Lock estimate-only predictions for the common recipe list. Predefine how any optimizer-selected recipes will be generated. |
-| Job A | Print the ordinary customer card. Run the frozen user workflow once using the first valid ordinary capture. Fitting Bambu-specific parameters through that procedure is allowed. No manual corrections, hand-selected best photo or global tuning. |
-| Before evaluation readings | Save the fitted state and hash all predictions, assignments, actual recipes and sliced settings. For recipes chosen by either optimizer, predict the union under both frozen states. Preserve separate target-to-print scores for each optimizer's own choices. |
-| Job B | Print the independent evaluation object. Include previously unseen ordinary, pastel, dark, neutral, low-dose and multi-colour recipes with matched surface regions. Keep repeats and shared card recipes outside the primary unseen score. Score all frozen predictors against the same eligible measurements. |
-| After opening results | Publish the primary result, failures and exclusions. If another method wins and is selected using these results, classify that choice as development. Disclose all uses of this set for subsequent development. |
+| Point of commitment           | Required action                                                                                                                                                                                                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before any Bambu measurements | Pass the three capability gates on development stock. Freeze commit, starting priors, card algorithm, reference protocol, primary predictor, optional comparators, solver settings, metrics, physical evaluation design, exclusions, retry rules and pass criteria. Hash and commit the manifest.              |
+| Before calibration            | Start with empty storage. Use only metadata available to a customer. Lock estimate-only predictions for the common recipe list. Predefine how any optimizer-selected recipes will be generated.                                                                                                                |
+| Job A                         | Print the ordinary customer card. Run the frozen user workflow once using the first valid ordinary capture. Fitting Bambu-specific parameters through that procedure is allowed. No manual corrections, hand-selected best photo or global tuning.                                                             |
+| Before evaluation readings    | Save the fitted state and hash all predictions, assignments, actual recipes and sliced settings. For recipes chosen by either optimizer, predict the union under both frozen states. Preserve separate target-to-print scores for each optimizer's own choices.                                                |
+| Job B                         | Print the independent evaluation object. Include previously unseen ordinary, pastel, dark, neutral, low-dose and multi-colour recipes with matched surface regions. Keep repeats and shared card recipes outside the primary unseen score. Score all frozen predictors against the same eligible measurements. |
+| After opening results         | Publish the primary result, failures and exclusions. If another method wins and is selected using these results, classify that choice as development. Disclose all uses of this set for subsequent development.                                                                                                |
 
 A reserved recipe subset can test later recipe generalization. It cannot recreate a second new material family. A failed capture permits a protocol-defined reshoot, with all attempts retained. A valid poor prediction is a result. A failed user calibration counts against workflow reliability. Do not spend Bambu to validate transparency if those materials do not span the required optical behavior.
 
@@ -393,12 +393,12 @@ A reserved recipe subset can test later recipe generalization. It cannot recreat
 
 Keep a single ordered list of unmet release requirements. At each checkpoint, identify the next user-visible demonstration, the owner, remaining budget and the result that would change the decision. Limit optional accuracy research to one active comparison across the project. Interface implementation, export checks and fixture work for the other capabilities continue independently.
 
-| Outcome | Required next action |
-|---|---|
-| Pass | Promote the smallest verified component. Record the exact route and retain the previous control for regression. |
-| Mixed result | Separate parameter initialization, fitting, numerical method, physical assumption and UI changes. Decide on each using its own evidence. No component inherits a pass or failure from a bundled experiment. |
-| Fail or timebox expires | Keep the incumbent, close the investigation and assign the next release deliverable. State which measurements, code and tests survive. No automatic successor experiment. |
-| A mandatory capability still fails | Keep that gate open. Assign the smallest corrective change tied to a reproducible failure. Escalate an exhausted budget with the evidence and options. Continue unrelated work. |
+| Outcome                            | Required next action                                                                                                                                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pass                               | Promote the smallest verified component. Record the exact route and retain the previous control for regression.                                                                                             |
+| Mixed result                       | Separate parameter initialization, fitting, numerical method, physical assumption and UI changes. Decide on each using its own evidence. No component inherits a pass or failure from a bundled experiment. |
+| Fail or timebox expires            | Keep the incumbent, close the investigation and assign the next release deliverable. State which measurements, code and tests survive. No automatic successor experiment.                                   |
+| A mandatory capability still fails | Keep that gate open. Assign the smallest corrective change tied to a reproducible failure. Escalate an exhausted budget with the evidence and options. Continue unrelated work.                             |
 
 For every investigation append one row containing the gate, hypothesis, baseline, changed component, data IDs, commands, score and cost, decision, surviving assets, owner and reopening condition. A fresh idea alone does not reopen a closed investigation. Tie further work to new evidence or a specific unmet gate. Prohibit selecting a method on Bambu and reusing its score as independent confirmation.
 
@@ -410,15 +410,15 @@ Before booking confirmation, fill a one-page acceptance table with the sample id
 
 If a weak result only concerns one printer condition, mark that limitation against its specific claim. Missing support for general sets, tops or transparency still blocks public release. Do not silently narrow those requirements.
 
-| Gate | Evidence required |
-|---|---|
-| Estimate-only | Clean launch through sliced export without calibration, visible uncertainty, no owner data dependency. Publish performance by family against a predeclared simple colour-only baseline. Require no regression in median or p90 against that baseline. |
-| User calibration | Ordinary card and normal photo, no special equipment. Proposed unseen opaque wall median ≤5 ΔE00, p90 ≤8 and median variation across repeated fits ≤1.5. Report each tested family separately and compare with estimates. |
-| General sets | Stage 3A including a missing-role case. No privileged material roles or hidden calibration dependency. |
-| Tops and slopes | Stage 3B, verified export and real-model confirmation. Proposed top median ≤5 ΔE00 and continuity improvement beyond repeatability on challenge cases. |
-| Transparency | Stage 3C including mixed materials. Use development repeats to set an achievable error floor and product-relevant maximum tolerance for each metric before locking confirmation. If acceptable tolerances cannot be defined, keep this gate open. |
-| Reserved CMYKW evaluation | Both public modes scored under the frozen Bambu protocol. Apply the declared opaque criteria. Disclose the one-set limitation. |
-| Integration | Supported painted and textured examples import, optimize, export, slice and preserve geometry, assignments and transparency. Confirm the preview against a useful model. Remove debug assets and document support limits, assumptions and recovery. |
+| Gate                      | Evidence required                                                                                                                                                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estimate-only             | Clean launch through sliced export without calibration, visible uncertainty, no owner data dependency. Publish performance by family against a predeclared simple colour-only baseline. Require no regression in median or p90 against that baseline. |
+| User calibration          | Ordinary card and normal photo, no special equipment. Proposed unseen opaque wall median ≤5 ΔE00, p90 ≤8 and median variation across repeated fits ≤1.5. Report each tested family separately and compare with estimates.                             |
+| General sets              | Stage 3A including a missing-role case. No privileged material roles or hidden calibration dependency.                                                                                                                                                |
+| Tops and slopes           | Stage 3B, verified export and real-model confirmation. Proposed top median ≤5 ΔE00 and continuity improvement beyond repeatability on challenge cases.                                                                                                |
+| Transparency              | Stage 3C including mixed materials. Use development repeats to set an achievable error floor and product-relevant maximum tolerance for each metric before locking confirmation. If acceptable tolerances cannot be defined, keep this gate open.     |
+| Reserved CMYKW evaluation | Both public modes scored under the frozen Bambu protocol. Apply the declared opaque criteria. Disclose the one-set limitation.                                                                                                                        |
+| Integration               | Supported painted and textured examples import, optimize, export, slice and preserve geometry, assignments and transparency. Confirm the preview against a useful model. Remove debug assets and document support limits, assumptions and recovery.   |
 
 If a gate fails, name the specific failed requirement and smallest discriminating test. Continue unrelated capability work. Any change to acceptance criteria after results requires a dated decision and fresh confirmation for the changed claim. A failed Bambu evaluation remains on record even if the product later improves.
 

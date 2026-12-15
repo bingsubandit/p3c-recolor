@@ -8,24 +8,24 @@ Take ONE photo straight on from the front, the card filling most of the frame, i
 
 In the app click the four OUTER corners of the card (top left, top right, bottom right, bottom left; the card without its foot). The app finds every cell and strip from the layout and reads each cell against the black and white strips beside it.
 
-| # | Row, col | Recipe | Filament slot | Predicted hex |
-|---|---|---|---|---|
-| 1 | 1, 1 | Magenta 100% | 2 | #CA4681 |
-| 2 | 1, 2 | Yellow 100% | 3 | #EACF48 |
-| 3 | 1, 3 | Black 15% · White 85% | 6 (mix 4+5) | #75798A |
-| 4 | 1, 4 | Magenta 35% · Yellow 50% · Black 15% | 7 (mix 2+3+4) | #444042 |
-| 5 | 1, 5 | Magenta 15% · Yellow 15% · White 70% | 8 (mix 2+3+5) | #E8AF8D |
-| 6 | 1, 6 | Yellow 85% · Black 15% | 9 (mix 3+4) | #464B46 |
-| 7 | 1, 7 | Magenta 85% · Black 15% | 10 (mix 2+4) | #43374A |
-| 8 | 1, 8 | Black 45% · White 55% | 11 (mix 4+5) | #4F5366 |
-| 9 | 2, 1 | Cyan 100% | 1 | #4293DE |
-| 10 | 2, 2 | Cyan 35% · Magenta 35% · Yellow 30% | 12 (mix 1+2+3) | #74664C |
-| 11 | 2, 3 | Cyan 85% · Black 15% | 13 (mix 1+4) | #2D3E51 |
-| 12 | 2, 4 | Cyan 15% · Magenta 70% · Yellow 15% | 14 (mix 1+2+3) | #915458 |
-| 13 | 2, 5 | Cyan 50% · Magenta 35% · Yellow 15% | 15 (mix 1+2+3) | #60645D |
-| 14 | 2, 6 | Cyan 15% · Magenta 20% · Yellow 65% | 16 (mix 1+2+3) | #997F47 |
-| 15 | 2, 7 | Cyan 25% · Magenta 35% · White 40% | 17 (mix 1+2+5) | #8E7FB7 |
-| 16 | 2, 8 | Cyan 60% · Magenta 25% · Yellow 15% | 18 (mix 1+2+3) | #57715C |
+| #   | Row, col | Recipe                               | Filament slot  | Predicted hex |
+| --- | -------- | ------------------------------------ | -------------- | ------------- |
+| 1   | 1, 1     | Magenta 100%                         | 2              | #CA4681       |
+| 2   | 1, 2     | Yellow 100%                          | 3              | #EACF48       |
+| 3   | 1, 3     | Black 15% · White 85%                | 6 (mix 4+5)    | #75798A       |
+| 4   | 1, 4     | Magenta 35% · Yellow 50% · Black 15% | 7 (mix 2+3+4)  | #444042       |
+| 5   | 1, 5     | Magenta 15% · Yellow 15% · White 70% | 8 (mix 2+3+5)  | #E8AF8D       |
+| 6   | 1, 6     | Yellow 85% · Black 15%               | 9 (mix 3+4)    | #464B46       |
+| 7   | 1, 7     | Magenta 85% · Black 15%              | 10 (mix 2+4)   | #43374A       |
+| 8   | 1, 8     | Black 45% · White 55%                | 11 (mix 4+5)   | #4F5366       |
+| 9   | 2, 1     | Cyan 100%                            | 1              | #4293DE       |
+| 10  | 2, 2     | Cyan 35% · Magenta 35% · Yellow 30%  | 12 (mix 1+2+3) | #74664C       |
+| 11  | 2, 3     | Cyan 85% · Black 15%                 | 13 (mix 1+4)   | #2D3E51       |
+| 12  | 2, 4     | Cyan 15% · Magenta 70% · Yellow 15%  | 14 (mix 1+2+3) | #915458       |
+| 13  | 2, 5     | Cyan 50% · Magenta 35% · Yellow 15%  | 15 (mix 1+2+3) | #60645D       |
+| 14  | 2, 6     | Cyan 15% · Magenta 20% · Yellow 65%  | 16 (mix 1+2+3) | #997F47       |
+| 15  | 2, 7     | Cyan 25% · Magenta 35% · White 40%   | 17 (mix 1+2+5) | #8E7FB7       |
+| 16  | 2, 8     | Cyan 60% · Magenta 25% · Yellow 15%  | 18 (mix 1+2+3) | #57715C       |
 
 Card: 119 x 20 mm, 16 cells.
 
