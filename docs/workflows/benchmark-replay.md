@@ -36,4 +36,4 @@ On CI both steps run in the `bench` job of `.github/workflows/ci.yml` and the re
 
 ## Verified runs
 
-Dec 15 2026, c962426: `python3 tools/bench.py --help` printed the usage above. `python3 tools/bench.py --check --out <scratch>` was started on the loaded dev box: the hex methods finished in 7 s and the ledger and inversions in 405 s; at the time of writing it had not finished (CI allows the whole `bench` job 25 min), so the final `--check` verdict is not recorded here. Not run: `--full` and `npm run bench:card`.
+Dec 15 2026, c962426: `python3 tools/bench.py --help` printed the usage above. `python3 tools/bench.py --check --out <scratch>` finished with exit 0 in 906 s on the loaded 4-core dev box (hex methods 7 s, ledger and inversions 405 s) and printed `[bench] OK: ours_cal median on the check print = 3.68 (limit 4.1)`. Not run: `--full` and `npm run bench:card`.
