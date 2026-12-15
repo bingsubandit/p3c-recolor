@@ -60,6 +60,107 @@ export function chi2Upper(k: number, p: number): number {
   return k * (1 - c + z * Math.sqrt(c)) ** 3;
 }
 
+/** ln Gamma(x), x > 0: Lanczos approximation (g = 7, n = 9; relative error about 1e-15). */
+function lnGamma(x: number): number {
+  const c = [
+    0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+    771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+  ];
+  if (x < 0.5)
+    return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
+  x -= 1;
+  let a = c[0];
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+  return (
+    0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a)
+  );
+}
+
+/** Regularised incomplete beta I_x(a, b): continued fraction of Numerical Recipes 6.4 (Lentz). */
+function betaInc(x: number, a: number, b: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const bt = Math.exp(
+    lnGamma(a + b) -
+      lnGamma(a) -
+      lnGamma(b) +
+      a * Math.log(x) +
+      b * Math.log(1 - x),
+  );
+  const cf = (x: number, a: number, b: number) => {
+    const tiny = 1e-300;
+    let c = 1;
+    let d = 1 - ((a + b) * x) / (a + 1);
+    d = 1 / (Math.abs(d) < tiny ? tiny : d);
+    let h = d;
+    for (let m = 1; m <= 500; m++) {
+      const m2 = 2 * m;
+      let aa = (m * (b - m) * x) / ((a + m2 - 1) * (a + m2));
+      d = 1 + aa * d;
+      d = 1 / (Math.abs(d) < tiny ? tiny : d);
+      c = 1 + aa / c;
+      if (Math.abs(c) < tiny) c = tiny;
+      h *= d * c;
+      aa = (-(a + m) * (a + b + m) * x) / ((a + m2) * (a + m2 + 1));
+      d = 1 + aa * d;
+      d = 1 / (Math.abs(d) < tiny ? tiny : d);
+      c = 1 + aa / c;
+      if (Math.abs(c) < tiny) c = tiny;
+      const del = d * c;
+      h *= del;
+      if (Math.abs(del - 1) < 1e-14) break;
+    }
+    return h;
+  };
+  return x < (a + 1) / (a + b + 2)
+    ? (bt * cf(x, a, b)) / a
+    : 1 - (bt * cf(1 - x, b, a)) / b;
+}
+
+/** Upper tail P(T > t) of Student's t with nu degrees of freedom, t >= 0. */
+function studentTail(nu: number, t: number): number {
+  return 0.5 * betaInc(nu / (nu + t * t), nu / 2, 0.5);
+}
+
+/** Upper tail P(F > f) of F(d1, d2). */
+function fTail(d1: number, d2: number, f: number): number {
+  return betaInc(d2 / (d2 + d1 * f), d2 / 2, d1 / 2);
+}
+
+/** Bisection of a decreasing tail function for the value whose tail is p (bracket grown by doubling). */
+function invertTail(tail: (x: number) => number, p: number): number {
+  let lo = 0;
+  let hi = 1;
+  while (tail(hi) > p && hi < 1e12) hi *= 2;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (tail(mid) > p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Upper-tail quantile of Student's t with nu degrees of freedom, P(T > t) = p, p in (0, 0.5]: the quantile of the
+ * pivot (x - mu) / s when the variance behind s is estimated with nu degrees of freedom (Student 1908; Gosset's
+ * correction). nu = Infinity is the normal quantile.
+ */
+export function studentUpper(nu: number, p: number): number {
+  if (!Number.isFinite(nu)) return normalUpper(p);
+  return invertTail((t) => studentTail(nu, t), p);
+}
+
+/**
+ * Upper-tail quantile of F(d1, d2), P(F > f) = p: the quantile of (chi-square(d1) / d1) / (s^2 / sigma^2) when the
+ * variance behind s^2 is estimated with d2 degrees of freedom. d2 = Infinity is chi2Upper(d1, p) / d1.
+ */
+export function fUpper(d1: number, d2: number, p: number): number {
+  if (!Number.isFinite(d2)) return chi2Upper(d1, p) / d1;
+  return invertTail((f) => fTail(d1, d2, f), p);
+}
+
 // ---- small matrix helpers -----------------------------------------------------------------------------------
 
 /** Inverse of a small square matrix by Gauss-Jordan with partial pivoting; undefined when singular. */
@@ -429,6 +530,36 @@ export function pooledSigmaB(
 }
 
 /**
+ * Effective degrees of freedom nu of the pooled sigma_b^2 estimate, so that the estimate behaves like sigma^2
+ * chi-square(nu) / nu: nu = 2 / Var(estimate / sigma^2). The estimate is the median of n = 3 (cells) values
+ * V = chi-square(k) / (k m_k), k = K - 1, m_k the median of chi-square(k) / k, each of median 1 (the per-channel
+ * variances of one cell, taken independent). The sample median of n independent values with density f at their median
+ * has asymptotic variance 1 / (4 n f^2) (Serfling 1980, Thm 2.3.3; Stuart and Ord 1994, 10.8); for values of mixed k,
+ * f is the mean of the densities at 1, f_V(1) = k m_k g_k(k m_k) with g_k the chi-square(k) density. So
+ * nu = 8 n f(1)^2: nu = 0.96 n for k = 2 (3 photos; 46 for 16 cells), 1.2 n for k = 3 (the median of a chi-square(1)
+ * nu = 8 n f(1)^2 (nu = 2 / Var). For k = 2 (3 photos) f(1) = ln2 / 2 and nu = 0.96 n: 46 for the 16 cells of a card
+ * (48 values), against 2 n for the mean of the same values, an efficiency of 0.48. The variance of the estimate is
+ * asymptotic (n large); scripts/false_alarm_study.ts checks the finite-sample behaviour. The three channels of a cell
+ * are taken independent, as they are in the synthetic cards. Infinity when no cell has 2 readings.
+ */
+export function pooledSigmaBDof(cells: readonly LogReading[][]): number {
+  let n = 0;
+  let f = 0;
+  for (const rs of cells) {
+    const k = rs.length - 1;
+    if (k < 1) continue;
+    const m = chi2Upper(k, 0.5) / k;
+    const x = k * m;
+    const g = Math.exp(
+      (k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lnGamma(k / 2),
+    );
+    n += 3;
+    f += 3 * x * g;
+  }
+  return n ? 8 * n * (f / n) ** 2 : Infinity;
+}
+
+/**
  * Huber's M-estimator of location with known per-value variances (the scales are known here, so no MAD): minimises
  * sum rho_k(r_i / s_i) with the Huber function and k = 1.345 (HUBER_K, 95 % efficiency at the normal, Huber 1981),
  * by iteratively reweighted least squares from the inverse-variance mean; the criterion is convex, so the start does
@@ -477,11 +608,14 @@ export function cellCentre(
  * G6 for one cell's readings: chi-square of the log readings about their inverse-variance mean with variances
  * se^2 + sigma_b^2, 3 (K - 1) degrees of freedom, against the upper quantile at GUARD_ALPHA / nCells (Bonferroni over the
  * cells tested: the family-wise error of the guard family is GUARD_ALPHA). The flag is reported, nothing is dropped.
+ * sigma_b is itself an estimate with `nu` degrees of freedom (pooledSigmaBDof; Infinity for the fixed prior): the
+ * statistic chi2 / dof then follows F(dof, nu), not chi-square(dof) / dof, and the limit is the F quantile.
  */
 export function crossPhotoAgreement(
   rs: readonly LogReading[],
   sigmaB: number,
   nCells: number,
+  nu = Infinity,
 ): FrameAgreement {
   const K = rs.length;
   if (K < 2) return { chi2: 0, dof: 0, flag: false };
@@ -496,7 +630,7 @@ export function crossPhotoAgreement(
   return {
     chi2,
     dof,
-    flag: chi2 > chi2Upper(dof, GUARD_ALPHA / Math.max(1, nCells)),
+    flag: chi2 > dof * fUpper(dof, nu, GUARD_ALPHA / Math.max(1, nCells)),
   };
 }
 
@@ -559,14 +693,17 @@ export function readingZ(
   };
 }
 
-/** One-sided z limit of the back-light test and two-sided z limit of the glare test, each a Bonferroni family over `nReadings` readings sharing GUARD_ALPHA between them. */
-export function backGlareLimits(nReadings: number): {
+/** One-sided z limit of the back-light test and two-sided z limit of the glare test, each a Bonferroni family over `nReadings` readings sharing GUARD_ALPHA between them; Student-t quantiles with `nu` degrees of freedom of sigma_b (normal for the fixed prior). */
+export function backGlareLimits(
+  nReadings: number,
+  nu = Infinity,
+): {
   back: number;
   grey: number;
 } {
   const m = Math.max(1, nReadings);
   return {
-    back: normalUpper(GUARD_ALPHA / (2 * m)),
-    grey: normalUpper(GUARD_ALPHA / (4 * m)),
+    back: studentUpper(nu, GUARD_ALPHA / (2 * m)),
+    grey: studentUpper(nu, GUARD_ALPHA / (4 * m)),
   };
 }

@@ -7,10 +7,13 @@ import {
   containmentZ,
   frameAgreement,
   frameCentre,
+  fUpper,
   huberCentre,
   logReading,
   pooledSigmaB,
+  pooledSigmaBDof,
   readingZ,
+  studentUpper,
   homogeneity,
   insetPx,
   invert,
@@ -63,6 +66,16 @@ describe('quantiles', () => {
     expect(normalUpper(0.05)).toBeCloseTo(1.645, 2);
     expect(normalUpper(0.01)).toBeCloseTo(2.326, 2);
     expect(normalUpper(0.001)).toBeCloseTo(3.09, 2);
+  });
+  it('studentUpper and fUpper reproduce the tables and tend to the normal and chi-square limits', () => {
+    expect(studentUpper(10, 0.025)).toBeCloseTo(2.228, 3);
+    expect(studentUpper(1, 0.25)).toBeCloseTo(1, 6);
+    expect(studentUpper(46, 5e-4)).toBeCloseTo(3.515, 2);
+    expect(studentUpper(Infinity, 0.001)).toBeCloseTo(normalUpper(0.001), 9);
+    expect(studentUpper(1e7, 0.001)).toBeCloseTo(3.09, 2);
+    expect(fUpper(3, 10, 0.05)).toBeCloseTo(3.708, 3);
+    expect(fUpper(6, 1e9, 0.01) * 6).toBeCloseTo(16.81, 1);
+    expect(fUpper(6, Infinity, 0.01)).toBe(chi2Upper(6, 0.01) / 6);
   });
   it('invert and the covariance helpers', () => {
     const A = [
@@ -213,6 +226,20 @@ describe('G6: cross-photo agreement', () => {
 });
 
 describe('cross-photo error model (Dec 15)', () => {
+  it('pooledSigmaBDof: the degrees of freedom of the median estimate (0.96 per value for 3 photos), Infinity without data', () => {
+    const cell = (K: number) =>
+      Array.from({ length: K }, () => logReading([0.2, 0.3, 0.4]));
+    // 16 cells of 3 photos: n = 48 values, f(1) = ln2 / 2, nu = 8 n f^2 = 0.96 n
+    expect(
+      pooledSigmaBDof(Array.from({ length: 16 }, () => cell(3))),
+    ).toBeCloseTo(0.96 * 48, 0);
+    expect(pooledSigmaBDof([cell(1)])).toBe(Infinity);
+    expect(pooledSigmaBDof([])).toBe(Infinity);
+    // more photos, more degrees of freedom
+    expect(pooledSigmaBDof([cell(4), cell(4)])).toBeGreaterThan(
+      pooledSigmaBDof([cell(3), cell(3)]),
+    );
+  });
   it('pooledSigmaB recovers sigma_b from normal data, with and without se, and shrugs off a minority of bad cells', () => {
     const z = rng(11);
     const cells = (K: number, sigma: number, bad = 0) =>
