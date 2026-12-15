@@ -4,6 +4,10 @@
  * project/test-prints/card-2026-12-13/predictions/README.md.
  * Run: CARD=../project/test-prints/card-2026-12-13 OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/card_score.sim.ts
  * Writes OUT/scores.json and OUT/tables.md.
+ * Optional, for another set of readings (the back-lit detector's, Dec 15): MEASURED (a file under CARD, default
+ * intake/measured.json; its hash is checked only for the default), RERUN (the measureCard re-run on the E2c bases,
+ * default intake/measured-e2c-bases.json), NAME (output stem, default scores / tables: NAME.json, NAME.md) and
+ * COMBOS (photo names joined by +, several separated by a comma: further combinations next to the combination of all).
  */
 import { it } from 'vitest';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -20,7 +24,6 @@ const GROUPS: Record<string, number[]> = {
   others: [5, 10, 12, 13, 14, 15, 16],
   all: Array.from({ length: 16 }, (_, i) => i + 1),
 };
-const PHOTOS = ['APC_0056.dng', 'APC_0060.dng', 'combined'] as const;
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const q = (xs: number[], p: number) => {
@@ -48,12 +51,14 @@ it('card score', () => {
   const rd = (f: string) => readFileSync(`${dir}/${f}`);
   const pBuf = rd('predictions/predictions.json');
   const cBuf = rd('predictions/predictions-clean.json');
-  const mBuf = rd('intake/measured.json');
+  const measuredFile = process.env.MEASURED ?? 'intake/measured.json';
+  const mBuf = rd(measuredFile);
+  const rerunFile = process.env.RERUN ?? 'intake/measured-e2c-bases.json';
   const hashes = {
-    'intake/measured-e2c-bases.json': sha(rd('intake/measured-e2c-bases.json')),
+    [rerunFile]: sha(rd(rerunFile)),
     'predictions.json': sha(pBuf),
     'predictions-clean.json': sha(cBuf),
-    'intake/measured.json': sha(mBuf),
+    [measuredFile]: sha(mBuf),
   };
   if (
     hashes['predictions.json'] !==
@@ -62,11 +67,27 @@ it('card score', () => {
       'c31ea2cf609077da12114a614cba92ac8d14ef783d27ddacaf7eb22d0b444077'
   )
     throw new Error('prediction hash mismatch');
+  if (
+    measuredFile === 'intake/measured.json' &&
+    hashes[measuredFile] !==
+      '87d4a6506a19f3925354ec35f5f26db28f5faca026d56f2324a6d6540ab35346'
+  )
+    throw new Error('measured.json hash mismatch');
   const P = JSON.parse(pBuf.toString());
   const C = JSON.parse(cBuf.toString());
   const M: { photo: string; nubs: MeasuredNub[] }[] = JSON.parse(
     mBuf.toString(),
   );
+  const photoNames = M.map((p) => p.photo);
+  const combos = (process.env.COMBOS ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((c) => c.split('+'));
+  const PHOTOS = [
+    ...photoNames,
+    'combined',
+    ...combos.map((c) => `combined(${c.join('+')})`),
+  ];
   const bases = C.scoringBases as Record<string, { bK: RGB; bW: RGB }>;
   const predLab = (arm: Arm, cell: number): Lab => {
     const src = arm === 'E2c' || arm === 'E2c-rb1' ? C : P;
@@ -93,8 +114,8 @@ it('card score', () => {
     const asNub = (n: MeasuredNub): MeasuredNub => ({ ...n, lin: lin(arm, n) });
     const sets = M.map((p) => p.nubs.filter((n) => n.index < 16).map(asNub));
     sets.forEach((s, k) => {
-      per[arm][PHOTOS[k]] = {};
-      for (const n of s) per[arm][PHOTOS[k]][n.index + 1] = linToLab(n.lin);
+      per[arm][photoNames[k]] = {};
+      for (const n of s) per[arm][photoNames[k]][n.index + 1] = linToLab(n.lin);
     });
     // the pipeline's rule (combine.ts): the mean of two photos, one photo where only one read the cell
     const comb = combineMeasurements(sets, [...Array(16).keys()]);
@@ -109,6 +130,15 @@ it('card score', () => {
       };
     per[arm].combined = {};
     for (const n of comb.nubs) per[arm].combined[n.index + 1] = linToLab(n.lin);
+    for (const c of combos) {
+      const sub = combineMeasurements(
+        c.map((name) => sets[photoNames.indexOf(name)]),
+        [...Array(16).keys()],
+      );
+      const key = `combined(${c.join('+')})`;
+      per[arm][key] = {};
+      for (const n of sub.nubs) per[arm][key][n.index + 1] = linToLab(n.lin);
+    }
   }
   const stats: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const arm of ARMS) {
@@ -167,7 +197,7 @@ it('card score', () => {
   }
   // cross-check: the affine route (floored) against a measureCard re-run on the E2c bases (sims/card_score_renorm.sim.ts)
   const rerun: { photo: string; nubs: MeasuredNub[] }[] = JSON.parse(
-    rd('intake/measured-e2c-bases.json').toString(),
+    rd(rerunFile).toString(),
   );
   let maxDiff = 0;
   for (const p of M)
@@ -181,10 +211,10 @@ it('card score', () => {
     }
   const check = {
     maxAbsDiffAffineVsMeasureCardRerun: maxDiff,
-    nub0APC_0060: {
-      sealedLin: M[1].nubs[0].lin,
-      affine: lin('E2c', M[1].nubs[0]),
-      rerun: rerun[1].nubs[0].lin,
+    nub0LastPhoto: {
+      sealedLin: M[M.length - 1].nubs[0].lin,
+      affine: lin('E2c', M[M.length - 1].nubs[0]),
+      rerun: rerun[rerun.length - 1].nubs[0].lin,
     },
   };
   const scores = {
@@ -204,11 +234,14 @@ it('card score', () => {
     stats,
     cells,
   };
-  writeFileSync(`${out}/scores.json`, `${JSON.stringify(scores, null, 1)}\n`);
+  writeFileSync(
+    `${out}/${process.env.NAME ?? 'scores'}.json`,
+    `${JSON.stringify(scores, null, 1)}\n`,
+  );
 
   const f = (x: unknown, d = 2) => (typeof x === 'number' ? x.toFixed(d) : '-');
   let md = '';
-  for (const ph of ['combined', 'APC_0056.dng', 'APC_0060.dng']) {
+  for (const ph of ['combined', ...PHOTOS.filter((p) => p !== 'combined')]) {
     md += `\n### ${ph}\n\n| arm | group | n | median | p90 | worst | mean dL | mean da | mean db |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
     for (const arm of ARMS)
       for (const g of Object.keys(GROUPS)) {
@@ -234,5 +267,5 @@ it('card score', () => {
       }).join(' | ') +
       ' |\n';
   }
-  writeFileSync(`${out}/tables.md`, md);
+  writeFileSync(`${out}/${process.env.NAME ?? 'tables'}.md`, md);
 });

@@ -117,3 +117,119 @@ Scored on Dec 15 2026 against the opened measurements of APC_0056 and APC_0060, 
 | 14   | Cyan 15% · Magenta 20% · Yellow 65%  | 22.78 | 3.09  | 1.73 | 3.38   | 3.68       |
 | 15   | Cyan 25% · Magenta 35% · White 40%   | 17.04 | 12.46 | 4.12 | 9.17   | 9.28       |
 | 16   | Cyan 60% · Magenta 25% · Yellow 15%  | 32.25 | 19.36 | 1.69 | 10.99  | 10.56      |
+
+## Added photos 0057 and 0059 (back-lit detector)
+
+Scored on Dec 15 2026 after the back-lit detector (`intake/README.md`, "Back-lit detector (DLL)") made APC_0057 and APC_0059 readable. Same rule, same pre-registered predictions (`../predictions/predictions.json` and `predictions-clean.json`, the same sha256 as above, committed e0c8b6b and 299d8f8 before any colour of these photos was opened), same arms E0, E2, H, E2c, E2c-rb1. No prediction, model, constant or scoring rule was changed.
+
+- **Disclosure:** the detector was selected on these photos' geometry (the outlines of 0057 and 0059 were the failing case; the colours were sealed while it was built and were opened only after it was fixed and pushed). The predictions were committed before and are unchanged; the detector choice cannot have used the colours. The readings of 0056 and 0060 come from the same new detector, so their corners differ slightly from the first scored set (the earlier set is kept: `measured.json`, `scores.json`, the tables above).
+- **Inputs:** `../intake/measured-dll.json` (the readings of 0056, 0057, 0059 and 0060 by the new detector, intake bases) and `../intake/measured-e2c-bases-dll.json` (`measureCard` re-run on the E2c bases, `score/renorm-check-dll.json`: largest absolute difference to the affine route 1.1e-16). Scripts: `app/sims/card_score_renorm.sim.ts` and `app/sims/card_score.sim.ts` with the optional variables `MEASURED`, `OUTFILE`, `CHECKFILE`, `RERUN`, `NAME`, `COMBOS` (documented in the file headers; their defaults reproduce the tables above exactly). Output: `scores-dll.json`, `scores-dll.md` (also the per-photo and per-cell tables not repeated here).
+- **Mapping and combination:** as above. "combined" is all four accepted photos by the pipeline rule (`combine.ts`: the median of the accepted photos of a cell, the mean of two, Huber's estimator from four); cells 6 and 7 come from 0057, 0059 and 0060 (0056 did not read them). Also in `scores-dll.json`: `combined(APC_0056.dng+APC_0060.dng)` (the old pair read by the new detector) and `combined(APC_0057.dng+APC_0059.dng)`.
+- **G6** flags all 16 cells of the four-photo combination (photos disagree beyond their standard errors). Largest between-photo dE00: cell 9 (cyan) 9.8, cell 2 (yellow) 7.4, cell 8 6.5, cell 1 6.3, cell 16 5.7. APC_0057 is the odd photo: its solos read lighter than the others (E0 mean dL on solos -5.2 against +1.6 to +3.4 in the other three). No photo was dropped.
+
+### combined: all four photos (0056, 0057, 0059, 0060)
+
+| arm     | group       | n     | median | p90   | worst | mean dL | mean da | mean db |
+| ------- | ----------- | ----- | ------ | ----- | ----- | ------- | ------- | ------- |
+| E0      | solos       | 3/3   | 10.27  | 11.22 | 11.46 | 1.57    | 8.06    | -3.83   |
+| E0      | black mixes | 6/6   | 40.00  | 59.25 | 62.77 | 41.74   | 12.31   | 17.81   |
+| E0      | others      | 7/7   | 23.36  | 32.20 | 33.72 | 19.79   | 11.56   | -7.10   |
+| E0      | all         | 16/16 | 27.42  | 51.71 | 62.77 | 24.61   | 11.19   | 2.86    |
+| E2      | solos       | 3/3   | 9.37   | 12.69 | 13.52 | -1.98   | 5.98    | -3.17   |
+| E2      | black mixes | 6/6   | 14.87  | 21.72 | 22.36 | 6.95    | 5.78    | 9.28    |
+| E2      | others      | 7/7   | 14.44  | 18.26 | 19.76 | -6.26   | 10.41   | -11.61  |
+| E2      | all         | 16/16 | 13.26  | 20.42 | 22.36 | -0.51   | 7.84    | -2.19   |
+| H       | solos       | 3/3   | 4.71   | 7.13  | 7.73  | -0.00   | 4.13    | -6.84   |
+| H       | black mixes | 6/6   | 5.53   | 7.33  | 7.83  | 2.41    | 3.02    | -1.73   |
+| H       | others      | 7/7   | 2.68   | 3.68  | 3.77  | -1.00   | 1.89    | 0.36    |
+| H       | all         | 16/16 | 3.69   | 7.28  | 7.83  | 0.47    | 2.73    | -1.77   |
+| E2c     | solos       | 3/3   | 5.88   | 6.96  | 7.23  | -2.74   | 3.18    | -1.24   |
+| E2c     | black mixes | 6/6   | 15.55  | 22.19 | 23.62 | 8.41    | 5.03    | 9.64    |
+| E2c     | others      | 7/7   | 9.16   | 11.08 | 11.49 | -3.85   | 4.41    | -7.07   |
+| E2c     | all         | 16/16 | 9.16   | 18.47 | 23.62 | 0.96    | 4.41    | 0.29    |
+| E2c-rb1 | solos       | 3/3   | 5.88   | 6.95  | 7.22  | -2.62   | 3.76    | -1.09   |
+| E2c-rb1 | black mixes | 6/6   | 15.55  | 21.96 | 23.40 | 8.27    | 4.88    | 9.62    |
+| E2c-rb1 | others      | 7/7   | 9.29   | 11.16 | 11.38 | -4.02   | 4.31    | -6.89   |
+| E2c-rb1 | all         | 16/16 | 9.25   | 18.28 | 23.40 | 0.85    | 4.42    | 0.39    |
+
+### APC_0057.dng
+
+| arm     | group       | n     | median | p90   | worst | mean dL | mean da | mean db |
+| ------- | ----------- | ----- | ------ | ----- | ----- | ------- | ------- | ------- |
+| E0      | solos       | 3/3   | 8.13   | 13.22 | 14.50 | -5.18   | 4.66    | -0.41   |
+| E0      | black mixes | 6/6   | 39.16  | 58.76 | 61.58 | 41.12   | 11.44   | 18.33   |
+| E0      | others      | 7/7   | 23.00  | 31.17 | 31.37 | 18.68   | 10.55   | -6.77   |
+| E0      | all         | 16/16 | 26.40  | 51.13 | 61.58 | 22.62   | 9.78    | 3.83    |
+| E2      | solos       | 3/3   | 8.06   | 16.14 | 18.15 | -8.73   | 2.59    | 0.25    |
+| E2      | black mixes | 6/6   | 14.86  | 21.59 | 22.53 | 6.33    | 4.90    | 9.79    |
+| E2      | others      | 7/7   | 13.55  | 18.43 | 18.77 | -7.37   | 9.39    | -11.28  |
+| E2      | all         | 16/16 | 13.32  | 19.72 | 22.53 | -2.49   | 6.43    | -1.22   |
+| H       | solos       | 3/3   | 6.20   | 9.59  | 10.43 | -6.75   | 0.73    | -3.42   |
+| H       | black mixes | 6/6   | 5.07   | 7.09  | 7.75  | 1.79    | 2.14    | -1.22   |
+| H       | others      | 7/7   | 2.60   | 4.39  | 5.21  | -2.11   | 0.88    | 0.69    |
+| H       | all         | 16/16 | 4.45   | 7.09  | 10.43 | -1.52   | 1.33    | -0.80   |
+| E2c     | solos       | 3/3   | 9.39   | 11.88 | 12.51 | -9.53   | -0.25   | 2.24    |
+| E2c     | black mixes | 6/6   | 15.53  | 22.02 | 23.72 | 7.78    | 4.11    | 10.20   |
+| E2c     | others      | 7/7   | 9.30   | 10.25 | 10.58 | -4.97   | 3.38    | -6.68   |
+| E2c     | all         | 16/16 | 9.80   | 18.19 | 23.72 | -1.04   | 2.97    | 1.32    |
+| E2c-rb1 | solos       | 3/3   | 9.39   | 11.88 | 12.50 | -9.40   | 0.34    | 2.39    |
+| E2c-rb1 | black mixes | 6/6   | 15.54  | 21.79 | 23.51 | 7.64    | 3.96    | 10.17   |
+| E2c-rb1 | others      | 7/7   | 9.31   | 10.31 | 10.51 | -5.14   | 3.28    | -6.51   |
+| E2c-rb1 | all         | 16/16 | 9.81   | 18.00 | 23.51 | -1.15   | 2.98    | 1.42    |
+
+### APC_0059.dng
+
+| arm     | group       | n     | median | p90   | worst | mean dL | mean da | mean db |
+| ------- | ----------- | ----- | ------ | ----- | ----- | ------- | ------- | ------- |
+| E0      | solos       | 3/3   | 10.36  | 11.24 | 11.46 | 1.59    | 8.16    | -3.80   |
+| E0      | black mixes | 6/6   | 44.25  | 59.90 | 64.07 | 43.39   | 12.01   | 17.97   |
+| E0      | others      | 7/7   | 24.35  | 32.73 | 35.96 | 20.46   | 11.39   | -7.48   |
+| E0      | all         | 16/16 | 27.67  | 55.49 | 64.07 | 25.52   | 11.02   | 2.76    |
+| E2      | solos       | 3/3   | 9.37   | 12.76 | 13.60 | -1.96   | 6.08    | -3.14   |
+| E2      | black mixes | 6/6   | 15.24  | 21.65 | 22.22 | 8.59    | 5.48    | 9.44    |
+| E2      | others      | 7/7   | 14.03  | 18.48 | 21.20 | -5.59   | 10.23   | -11.99  |
+| E2      | all         | 16/16 | 13.60  | 21.14 | 22.22 | 0.41    | 7.67    | -2.29   |
+| H       | solos       | 3/3   | 4.71   | 7.25  | 7.88  | 0.02    | 4.22    | -6.81   |
+| H       | black mixes | 6/6   | 6.18   | 8.75  | 8.77  | 4.06    | 2.72    | -1.58   |
+| H       | others      | 7/7   | 2.87   | 3.50  | 3.79  | -0.33   | 1.72    | -0.02   |
+| H       | all         | 16/16 | 3.62   | 8.30  | 8.77  | 1.38    | 2.56    | -1.88   |
+| E2c     | solos       | 3/3   | 5.88   | 7.01  | 7.29  | -2.72   | 3.27    | -1.21   |
+| E2c     | black mixes | 6/6   | 15.92  | 22.15 | 23.54 | 10.11   | 4.75    | 9.70    |
+| E2c     | others      | 7/7   | 9.17   | 11.54 | 13.27 | -3.17   | 4.24    | -7.49   |
+| E2c     | all         | 16/16 | 9.94   | 18.54 | 23.54 | 1.90    | 4.25    | 0.13    |
+| E2c-rb1 | solos       | 3/3   | 5.88   | 7.00  | 7.28  | -2.60   | 3.86    | -1.06   |
+| E2c-rb1 | black mixes | 6/6   | 15.91  | 21.92 | 23.32 | 9.97    | 4.60    | 9.68    |
+| E2c-rb1 | others      | 7/7   | 9.31   | 11.68 | 12.75 | -3.34   | 4.15    | -7.32   |
+| E2c-rb1 | all         | 16/16 | 9.83   | 18.35 | 23.32 | 1.79    | 4.26    | 0.23    |
+
+### combined: 0056 and 0060 only, read by the new detector (to compare with the first scored set above)
+
+| arm     | group       | n     | median | p90   | worst | mean dL | mean da | mean db |
+| ------- | ----------- | ----- | ------ | ----- | ----- | ------- | ------- | ------- |
+| E0      | solos       | 3/3   | 10.55  | 10.76 | 10.81 | 2.47    | 9.73    | -4.43   |
+| E0      | black mixes | 6/6   | 38.93  | 57.60 | 60.24 | 41.02   | 12.38   | 17.53   |
+| E0      | others      | 7/7   | 22.91  | 32.09 | 32.36 | 19.61   | 11.71   | -6.99   |
+| E0      | all         | 16/16 | 27.98  | 50.42 | 60.24 | 24.42   | 11.59   | 2.68    |
+| E2      | solos       | 3/3   | 8.39   | 12.50 | 13.53 | -1.09   | 7.65    | -3.78   |
+| E2      | black mixes | 6/6   | 14.88  | 20.88 | 21.85 | 6.23    | 5.85    | 9.00    |
+| E2      | others      | 7/7   | 14.21  | 18.52 | 19.28 | -6.45   | 10.55   | -11.51  |
+| E2      | all         | 16/16 | 13.26  | 19.60 | 21.85 | -0.69   | 8.24    | -2.37   |
+| H       | solos       | 3/3   | 4.19   | 7.57  | 8.41  | 0.89    | 5.79    | -7.44   |
+| H       | black mixes | 6/6   | 4.98   | 6.79  | 6.92  | 1.69    | 3.09    | -2.02   |
+| H       | others      | 7/7   | 2.52   | 4.06  | 4.12  | -1.18   | 2.03    | 0.47    |
+| H       | all         | 16/16 | 4.02   | 6.79  | 8.41  | 0.28    | 3.13    | -1.95   |
+| E2c     | solos       | 3/3   | 5.54   | 7.00  | 7.36  | -1.84   | 4.85    | -1.86   |
+| E2c     | black mixes | 6/6   | 15.57  | 21.39 | 23.16 | 7.67    | 5.08    | 9.40    |
+| E2c     | others      | 7/7   | 9.16   | 10.67 | 10.86 | -4.03   | 4.55    | -6.94   |
+| E2c     | all         | 16/16 | 9.20   | 17.92 | 23.16 | 0.77    | 4.80    | 0.14    |
+| E2c-rb1 | solos       | 3/3   | 5.54   | 6.99  | 7.35  | -1.72   | 5.43    | -1.71   |
+| E2c-rb1 | black mixes | 6/6   | 15.58  | 21.16 | 22.95 | 7.53    | 4.92    | 9.38    |
+| E2c-rb1 | others      | 7/7   | 9.26   | 10.71 | 11.13 | -4.20   | 4.45    | -6.77   |
+| E2c-rb1 | all         | 16/16 | 9.28   | 17.74 | 22.95 | 0.66    | 4.81    | 0.24    |
+
+### Reading
+
+- Overall dE00 (all 16 cells), median / p90 / worst, combined of four: E0 27.42 / 51.71 / 62.77, E2 13.26 / 20.42 / 22.36, H 3.69 / 7.28 / 7.83, E2c 9.16 / 18.47 / 23.62, E2c-rb1 9.25 / 18.28 / 23.40. The first scored set (0056 + 0060): E2c 9.10 / 17.74 / 23.71, E2c-rb1 9.19 / 17.56 / 23.51; the same two photos by the new detector: E2c 9.20 / 17.92 / 23.16.
+- The ranking of the arms and the failures are unchanged by the two added photos: black mixes (cells 4, 6, 7, 11) stay at 15 to 24 dE00 for E2 and E2c; H is the owner's history and is best, as before; E0 is far off on black mixes (prior with no black measured).
+- Per photo, E2c median / p90 / worst: 0057 9.80 / 18.19 / 23.72, 0059 9.94 / 18.54 / 23.54 (0060 9.34 / 17.63 / 23.16, 0056 8.75 / 13.35 / 20.19 with 14 cells). 0057's solos are the worst of the four photos for E2c (median 9.39, mean dL -9.5): that photo reads the solos lighter; the cause (its lighting) is not investigated here.
+- The card's cells are fit data once the card is used to calibrate; these are the numbers for the estimates only.
