@@ -60,3 +60,27 @@ Config workaround: none found.
 - Practical: the formatted layout is kept (Maia's decision, Dec 4); edit tables in that layout and expect a one-cell edit in the widest column to rewrite the table; to prove a diff has no number changes compare with whitespace collapsed (`git diff -w` does not ignore the dashes; use `--word-diff`).
 
 Note on `no-eval` at tools/dump_calplate_v3.py:25: true by the rule's letter, false positive in substance: the `exec` runs a patched head of the repo's own generator source, not external input (the line already carries `sudsy-disable-next-line no-eval`).
+
+## 3. Markdown formatter rewrites bare `*` characters to `_` (sudsy 0.0.4)
+
+r.md:
+
+```md
+Scratch branches: sim-_, rebake-_.
+```
+
+`npx @sudsylint/sudsy@0.0.4 format r.md` prints `1 file(s) checked, 1 reformatted, 0 unchanged` and the file becomes:
+
+```md
+Scratch branches: sim-_, rebake-_.
+```
+
+The text now names different branches (a glob became a name ending in an underscore). Notes from the variants tried:
+
+- Two or more bare `*` in one paragraph are needed: they are read as one emphasis pair and rewritten to the `_` form. A single `sim-*` in a line (`x sim-*`) is left alone.
+- With three (`sim-*, rebake-*, claude/*.`) the first stays and the others change: `sim-*, rebake-_, claude/_.`
+- The `*` is not emphasis: it follows `-` or `/` and is followed by `,` or `.`, so it has no word to emphasise.
+
+Workaround: write an ellipsis or a word instead of `*` (tools/release_status.py does this), or put the glob in backticks (inline code is left alone).
+
+Found in RELEASE_STATUS.md, generated from a handoff bullet that listed `sim-*` and other branch globs.

@@ -6,8 +6,8 @@
 
 Every figure is read from a file; a missing file or field stops the script with an error (no silent
 defaults). The output depends only on committed file contents, never on the clock or on git HEAD, so a
-regenerate-and-diff check is stable. Live CI state is not queried (no network): the CI result shown is
-the one the handoff records, labelled as such.
+regenerate-and-diff check is stable. The live state comes from release/registry.json (updated by tools/update_release_registry.py), not from
+the handoff; no network is used here.
 """
 
 import argparse
@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "RELEASE_STATUS.md")
@@ -104,6 +105,52 @@ def f2(x):
     return f"{x:.2f}"
 
 
+STALE_DAYS = 14
+REGISTRY_FIELDS = (
+    "url",
+    "last_verified_sha",
+    "build_id",
+    "artifact_digest",
+    "smoke_date",
+    "run_id",
+)
+
+
+def live_now(handoff_updated):
+    """Lines of the 'Live now' section, from release/registry.json (see release/README.md)."""
+    p = os.path.join(ROOT, "release", "registry.json")
+    why = None
+    reg = {}
+    if not os.path.isfile(p):
+        why = "release/registry.json is missing"
+    else:
+        reg = load_json("release/registry.json")
+        gone = [k for k in REGISTRY_FIELDS if not reg.get(k)]
+        if gone:
+            why = f"release/registry.json lacks {', '.join(gone)}"
+    if why is None:
+        age = (handoff_updated - date.fromisoformat(reg["smoke_date"])).days
+        if age > STALE_DAYS:
+            why = f"the last smoke check ({reg['smoke_date']}) is {age} days older than the handoff"
+            state = "stale"
+        else:
+            state = "verified"
+    else:
+        state = "unverified"
+    if state == "unverified":
+        return [
+            f"- **unverified**: {why}. Nothing records an observed build id, artifact digest or clean-profile smoke check for the live site. "
+            "Run `python3 tools/update_release_registry.py` after a green Pages run (`release/README.md`)."
+        ]
+    return [
+        f"- **{state}**"
+        + (f" ({why})" if state == "stale" else "")
+        + f": {reg['url']}",
+        f"- Build id `{reg['build_id']}`, source `{reg['last_verified_sha']}`, artifact digest `{reg['artifact_digest']}`.",
+        f"- Smoke check and live comparison passed on {reg['smoke_date']} (Pages run {reg['run_id']}). Source: `release/registry.json`.",
+    ]
+
+
 def build():
     plan = read("project/release-plan-v2.md")
     hand = read("project/handoff.md")
@@ -115,28 +162,20 @@ def build():
     updated_m = re.search(r"^- Last updated: (.+?)\.\s*$", hand, re.M)
     if not updated_m:
         fail(f"{H}: no 'Last updated' line")
+    try:
+        handoff_updated = datetime.strptime(updated_m.group(1), "%b %d %Y").date()
+    except ValueError:
+        fail(f"{H}: 'Last updated' is not like 'Dec 15 2026': {updated_m.group(1)!r}")
 
-    # Deployed state
-    dep_m = re.search(
-        r"deployed from ([0-9a-f]{7,40}) \(deployment (\d+), ([^)]+)\) and is \*\*([^*]+)\*\*",
-        hand,
-    )
-    if not dep_m:
-        fail(
-            f"{H}: no 'deployed from <sha> (deployment <id>, <time>) and is **<state>**' sentence"
-        )
-    ci_m = re.search(
-        r"CI on `main` for ([0-9a-f]{7,40}): (\w+) \(run (\d+)\); Pages deploy: (\w+) \(run (\d+)\)",
-        hand,
-    )
-    if not ci_m:
-        fail(
-            f"{H}: no 'CI on `main` for <sha>: <result> (run <id>); Pages deploy: <result> (run <id>)' sentence"
-        )
+    live = live_now(handoff_updated)
 
     # Stage checklist
     srows = stages(plan)
-    inprog = bullets(section(hand, "Open work and artifacts", H), "In progress:", H)
+    inprog = [
+        b
+        for b in bullets(section(hand, "Open work and artifacts", H), "In progress:", H)
+        if b.strip(" .").lower() != "none"
+    ]
     remain = bullets(
         section(hand, "Open work and artifacts", H), "Remaining in stage 0:", H
     )
@@ -224,15 +263,7 @@ def build():
     o.append("")
     o.append("## Live now")
     o.append("")
-    o.append(
-        f"- Deployed commit `{dep_m.group(1)}` (deployment {dep_m.group(2)}, {dep_m.group(3)}): **{dep_m.group(4)}**. "
-        "No observed build id, artifact digest or clean-profile smoke check is recorded (source: `project/handoff.md`, \"Commit\"). "
-        "The build id is now shown in the app's status bar; recording it for a deployment is still open."
-    )
-    o.append(
-        f"- Last CI result recorded in the handoff (not queried live; this script is offline): commit `{ci_m.group(1)}` "
-        f"CI {ci_m.group(2)} (run {ci_m.group(3)}), Pages deploy {ci_m.group(4)} (run {ci_m.group(5)})."
-    )
+    o += live
     o.append("")
     o.append("## Stage checklist")
     o.append("")
@@ -253,9 +284,12 @@ def build():
     o.append("")
     o += [f"- {md(b)}" for b in remain]
     o.append("")
-    o.append("Stage 0 in progress (handoff, \"In progress\"):")
-    o.append("")
-    o += [f"- {md(b)}" for b in inprog]
+    if inprog:
+        o.append("Stage 0 in progress (handoff, \"In progress\"):")
+        o.append("")
+        o += [f"- {md(b)}" for b in inprog]
+    else:
+        o.append("Stage 0 in progress (handoff, \"In progress\"): none.")
     o.append("")
     o.append("## Accuracy benchmark (`tools/bench.py --check`)")
     o.append("")

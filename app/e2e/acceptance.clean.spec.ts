@@ -4,41 +4,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { openPrinter } from './helpers';
+import { exportOk, loadCube as load, openPrinter } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, '..', 'tests', 'fixtures', 'files');
-const CUBE = join(FIX, 'painted_cube.3mf');
-const CHECK = join(HERE, '..', '..', 'tools', 'check_3mf.py');
-const URL = '/?calphotons=100';
 
 const trust = (p: Page) => p.getByTestId('trust-chip');
-
-async function load(page: Page, url = URL) {
-  await page.goto(url);
-  await page.locator('.stage input[type=file]').setInputFiles(CUBE);
-  await expect(page.locator('.palette .row')).toHaveCount(3);
-}
-
-/** Export through the public dialog; returns the downloaded file's text-independent checker output and bytes. */
-async function exportOk(page: Page) {
-  await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await expect(
-    dlg.getByRole('button', { name: /^Next: settings/ }),
-  ).toBeEnabled({ timeout: 120_000 });
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    dlg.getByRole('button', { name: /^Download / }).click(),
-  ]);
-  const path = (await download.path())!;
-  const out = execFileSync('python3', [CHECK, path], { encoding: 'utf8' });
-  expect(out).toContain('OK');
-  await expect(dlg).toBeHidden();
-  return { out, path };
-}
 
 const card = (d: Locator) => d.getByLabel('Choose photo');
 

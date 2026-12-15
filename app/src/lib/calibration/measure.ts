@@ -133,32 +133,64 @@ export interface Anchors {
 
 const floor = (v: number) => Math.max(1e-5, v);
 
-/** Map a raw linear reading to the model's white-normalised linear scale. */
-export function normalizeLin(raw: RGB, mode: NormMode, a: Anchors): RGB {
-  const bW = a.whiteBase ?? DEFAULT_WHITE_BASE;
-  const bK = a.blackBase ?? DEFAULT_BLACK_BASE;
+/**
+ * Reference-relative reading of a raw linear value: no model enters. 'kw': (raw - K) / (W - K); 'white': raw / W;
+ * 'paper': raw / (paper * PAPER_TO_WHITE); all unfloored. 'black' has no relative scale (it only removes the
+ * black offset: rel = raw - K, in raw units); it is not a score target (see `isRelative`).
+ */
+export function relativeToRefs(raw: RGB, mode: NormMode, a: Anchors): RGB {
   const out: RGB = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
-    let v: number;
     if (mode === 'paper') {
       if (!a.paper) throw new Error('No paper reference');
-      v = (raw[c] / (a.paper[c] * PAPER_TO_WHITE)) * bW[c];
+      out[c] = raw[c] / (a.paper[c] * PAPER_TO_WHITE);
     } else if (mode === 'black') {
       if (!a.black) throw new Error('No black reference');
-      v = raw[c] - a.black[c] + bK[c];
+      out[c] = raw[c] - a.black[c];
     } else if (mode === 'white') {
       if (!a.white) throw new Error('No white reference');
-      v = (raw[c] / a.white[c]) * bW[c];
+      out[c] = raw[c] / a.white[c];
     } else {
       if (!a.white || !a.black) throw new Error('No black/white references');
       const den = a.white[c] - a.black[c];
       if (den <= 0)
         throw new Error('White reference is not brighter than black');
-      v = ((raw[c] - a.black[c]) / den) * (bW[c] - bK[c]) + bK[c];
+      out[c] = (raw[c] - a.black[c]) / den;
     }
+  }
+  return out;
+}
+
+/** True when `relativeToRefs` gives a reference-relative value (every mode but 'black'). */
+export const isRelative = (mode: NormMode): boolean => mode !== 'black';
+
+/**
+ * Map a reference-relative value onto the model's scale (the customer's fit input), floored at 1e-5. Only
+ * the bases enter. 'kw': rel * (bW - bK) + bK; 'white' and 'paper': rel * bW; 'black': rel + bK.
+ */
+export function toModelScale(
+  rel: RGB,
+  mode: NormMode,
+  a: Pick<Anchors, 'whiteBase' | 'blackBase'>,
+): RGB {
+  const bW = a.whiteBase ?? DEFAULT_WHITE_BASE;
+  const bK = a.blackBase ?? DEFAULT_BLACK_BASE;
+  const out: RGB = [0, 0, 0];
+  for (let c = 0; c < 3; c++) {
+    const v =
+      mode === 'kw'
+        ? rel[c] * (bW[c] - bK[c]) + bK[c]
+        : mode === 'black'
+          ? rel[c] + bK[c]
+          : rel[c] * bW[c];
     out[c] = floor(v);
   }
   return out;
+}
+
+/** Map a raw linear reading to the model's white-normalised linear scale (= toModelScale of relativeToRefs). */
+export function normalizeLin(raw: RGB, mode: NormMode, a: Anchors): RGB {
+  return toModelScale(relativeToRefs(raw, mode, a), mode, a);
 }
 
 /** One photographed row: where its nubs are and which plan nub each position is. */
@@ -190,6 +222,18 @@ export interface MeasuredNub {
   perNub?: boolean;
   /** banded plate: why this nub fell back to the row references (shadow edge, glare, ...) */
   warning?: string;
+  /**
+   * card: the reading relative to the references that were used (unfloored, independent of the bases; 'black'
+   * mode: the offset-removed raw value, see `isRelative`), its standard error, and the K and W readings it was
+   * made against (W after the bleed factor), plus their strip indices in `plan.strips` (null: card-wide
+   * references). `lin` = floor(toModelScale(rel)).
+   */
+  rel?: RGB;
+  relSe?: RGB;
+  refK?: RGB;
+  refW?: RGB;
+  stripK?: number | null;
+  stripW?: number | null;
   /** card: standard error (per channel, normalised linear) of this value from its patch's sampling error; the cross-photo flag G6 (guards.ts) uses it */
   se?: RGB;
   /** banded plate: the nub's own K and W band readings (raw, decoded linear, before the W bleed factor): the v2 joint fit reads them as windows */

@@ -8,3 +8,9 @@ __pycache__/
 # local experiments
 app/scratch/
 app/result.json
+
+# sealed measurement data and the Palette raw set (stage 1 plan, section 3.7): never in git, never read by agents
+**/sealed-*
+**/sealed/
+data/palette*/
+**/sealed.json
