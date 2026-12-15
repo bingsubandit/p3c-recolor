@@ -935,7 +935,7 @@ function CalibrationDialogInner({
                       Import card plan
                       <input
                         type="file"
-                        accept=".md,.3mf,.json,text/markdown"
+                        accept=".md,.3mf,text/markdown"
                         data-testid="card-plan-import"
                         hidden
                         onChange={(e) => {
