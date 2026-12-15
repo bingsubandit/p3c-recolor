@@ -62,113 +62,253 @@ function mulT(a: number[], b: number[]): number[] {
   return r;
 }
 
-/** Value of attribute `name` inside the tag text between [from, to), or undefined. */
-function attr(
-  text: string,
-  from: number,
-  to: number,
-  name: string,
-): string | undefined {
-  const tag = text.slice(from, to);
-  const key = ' ' + name + '="';
-  const i = tag.indexOf(key);
-  if (i < 0) return undefined;
-  const s = i + key.length;
-  return tag.slice(s, tag.indexOf('"', s));
+/** XML whitespace (S production): space, tab, CR, LF. */
+const isS = (c: number): boolean =>
+  c === 0x20 || c === 0x09 || c === 0x0d || c === 0x0a;
+const isNameEnd = (c: number): boolean => isS(c) || c === 0x2f || c === 0x3e; // S / >
+
+interface Tag {
+  name: string;
+  /** true for `</name>` */
+  closing: boolean;
+  selfClose: boolean;
+  attrs: Record<string, string>;
+  /** index just after the closing `>` */
+  end: number;
 }
 
-function parseMesh(text: string, from: number, to: number): Mesh {
-  const vs = text.indexOf('<vertices', from);
-  const ts = text.indexOf('<triangles', from);
-  const vert: number[] = [];
-  let p = vs;
-  while (vs >= 0) {
-    p = text.indexOf('<vertex ', p);
-    if (p < 0 || p >= ts || p >= to) break;
-    const e = text.indexOf('>', p);
-    vert.push(
-      parseFloat(attr(text, p, e, 'x')!),
-      parseFloat(attr(text, p, e, 'y')!),
-      parseFloat(attr(text, p, e, 'z')!),
-    );
-    p = e;
-  }
-  const tri: number[] = [];
-  const paint: (string | undefined)[] = [];
-  let dialect: PaintDialect = 'bambu';
-  p = ts;
-  while (ts >= 0) {
-    p = text.indexOf('<triangle ', p);
-    if (p < 0 || p >= to) break;
-    const e = text.indexOf('>', p);
-    tri.push(
-      parseInt(attr(text, p, e, 'v1')!, 10),
-      parseInt(attr(text, p, e, 'v2')!, 10),
-      parseInt(attr(text, p, e, 'v3')!, 10),
-    );
-    const bambu = attr(text, p, e, 'paint_color');
-    if (bambu !== undefined) paint.push(bambu);
-    else {
-      const prusa = attr(text, p, e, 'slic3rpe:mmu_segmentation');
-      if (prusa !== undefined) dialect = 'prusa';
-      paint.push(prusa);
+function decodeEntities(v: string): string {
+  return v.replace(
+    /&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g,
+    (_, e) => {
+      if (e[0] === '#')
+        return String.fromCodePoint(
+          e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10),
+        );
+      return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e as 'amp']!;
+    },
+  );
+}
+
+function malformed(text: string, at: number, why: string): never {
+  throw new Error(
+    `3mf model XML is malformed (${why}) near "${text.slice(at, at + 40).replace(/\s+/g, ' ')}"`,
+  );
+}
+
+/**
+ * Read the next element tag at or after `from` (comments, processing instructions, CDATA and the doctype
+ * are skipped). Names end at XML whitespace (space, tab, CR, LF), `/` or `>`; attributes are
+ * `S+ name S* = S* "value"|'value'`. Returns undefined at the end of the text.
+ */
+function nextTag(text: string, from: number): Tag | undefined {
+  let p = from;
+  for (;;) {
+    p = text.indexOf('<', p);
+    if (p < 0) return undefined;
+    const c1 = text.charCodeAt(p + 1);
+    if (c1 === 0x21 /* ! */ || c1 === 0x3f /* ? */) {
+      const close = text.startsWith('<!--', p)
+        ? '-->'
+        : text.startsWith('<![CDATA[', p)
+          ? ']]>'
+          : c1 === 0x3f
+            ? '?>'
+            : '>';
+      const e = text.indexOf(close, p + 2);
+      if (e < 0) malformed(text, p, 'unterminated markup');
+      p = e + close.length;
+      continue;
     }
-    p = e;
+    break;
+  }
+  const start = p;
+  p++;
+  const closing = text.charCodeAt(p) === 0x2f;
+  if (closing) p++;
+  const ns = p;
+  while (p < text.length && !isNameEnd(text.charCodeAt(p))) {
+    if (text.charCodeAt(p) === 0x3c || text.charCodeAt(p) === 0x3d)
+      malformed(text, start, 'bad element name');
+    p++;
+  }
+  if (p === ns) malformed(text, start, 'missing element name');
+  const name = text.slice(ns, p);
+  const attrs: Record<string, string> = { __proto__: null } as never;
+  for (;;) {
+    const sp = p;
+    while (p < text.length && isS(text.charCodeAt(p))) p++;
+    const c = text.charCodeAt(p);
+    if (Number.isNaN(c)) malformed(text, start, 'unterminated tag');
+    if (c === 0x3e)
+      return { name, closing, selfClose: false, attrs, end: p + 1 };
+    if (c === 0x2f) {
+      if (closing || text.charCodeAt(p + 1) !== 0x3e)
+        malformed(text, start, 'stray "/"');
+      return { name, closing, selfClose: true, attrs, end: p + 2 };
+    }
+    if (closing || p === sp) malformed(text, start, 'bad attribute');
+    const as = p;
+    while (
+      p < text.length &&
+      !isS(text.charCodeAt(p)) &&
+      text.charCodeAt(p) !== 0x3d &&
+      text.charCodeAt(p) !== 0x3e &&
+      text.charCodeAt(p) !== 0x2f &&
+      text.charCodeAt(p) !== 0x3c
+    )
+      p++;
+    const an = text.slice(as, p);
+    while (isS(text.charCodeAt(p))) p++;
+    if (!an || text.charCodeAt(p) !== 0x3d)
+      malformed(text, start, 'attribute without "="');
+    p++;
+    while (isS(text.charCodeAt(p))) p++;
+    const q = text.charCodeAt(p);
+    if (q !== 0x22 && q !== 0x27)
+      malformed(text, start, 'attribute value is not quoted');
+    const ve = text.indexOf(q === 0x22 ? '"' : "'", p + 1);
+    if (ve < 0) malformed(text, start, 'unterminated attribute value');
+    const raw = text.slice(p + 1, ve);
+    attrs[an] = raw.includes('&') ? decodeEntities(raw) : raw;
+    p = ve + 1;
+  }
+}
+
+function num(tag: Tag, key: string, text: string, at: number): number {
+  const v = tag.attrs[key];
+  const x = v === undefined ? NaN : Number(v);
+  if (!Number.isFinite(x))
+    malformed(text, at, `<${tag.name}> needs a numeric ${key}`);
+  return x;
+}
+
+interface MeshBuilder {
+  vert: number[];
+  tri: number[];
+  paint: (string | undefined)[];
+  dialect: PaintDialect;
+}
+
+function finishMesh(id: string, b: MeshBuilder): Mesh {
+  const nv = b.vert.length / 3;
+  const nt = b.tri.length / 3;
+  if (nt === 0)
+    throw new Error(
+      nv > 0
+        ? `3mf object ${id} has ${nv} vertices but no triangles`
+        : `3mf object ${id} has an empty mesh (no vertices, no triangles)`,
+    );
+  for (let i = 0; i < b.tri.length; i++) {
+    const v = b.tri[i];
+    if (!Number.isInteger(v) || v < 0 || v >= nv)
+      throw new Error(
+        `3mf object ${id}: triangle ${Math.floor(i / 3)} uses vertex index ${v}, outside 0..${nv - 1}`,
+      );
   }
   return {
-    verts: Float64Array.from(vert),
-    tris: Int32Array.from(tri),
-    paint,
-    dialect,
+    verts: Float64Array.from(b.vert),
+    tris: Int32Array.from(b.tri),
+    paint: b.paint,
+    dialect: b.dialect,
   };
 }
 
+/** Single-pass tokenising parse of one 3dmodel.model: objects (mesh or components) and build items. */
 export function parseModelXml(text: string): ParsedModel {
   const objects = new Map<string, ObjDef>();
+  const items: BuildItem[] = [];
+  let cur: ObjDef | undefined;
+  let mesh: MeshBuilder | undefined;
+  let inBuild = false;
   let p = 0;
   for (;;) {
-    p = text.indexOf('<object ', p);
-    if (p < 0) break;
-    const tagEnd = text.indexOf('>', p);
-    const end = text.indexOf('</object>', tagEnd);
-    const id = attr(text, p, tagEnd, 'id')!;
-    const def: ObjDef = { id };
-    const meshAt = text.indexOf('<mesh', tagEnd);
-    if (meshAt >= 0 && meshAt < end) {
-      def.mesh = parseMesh(text, meshAt, end);
-    } else {
-      def.comps = [];
-      let c = tagEnd;
-      for (;;) {
-        c = text.indexOf('<component ', c);
-        if (c < 0 || c >= end) break;
-        const ce = text.indexOf('>', c);
-        def.comps.push({
-          path: attr(text, c, ce, 'p:path'),
-          objectId: attr(text, c, ce, 'objectid')!,
-          m: parseTransform(attr(text, c, ce, 'transform')),
-        });
-        c = ce;
+    const at = p;
+    const t = nextTag(text, p);
+    if (!t) break;
+    p = t.end;
+    const a = t.attrs;
+    if (t.closing) {
+      if (t.name === 'object' && cur) {
+        if (mesh) cur.mesh = finishMesh(cur.id, mesh);
+        objects.set(cur.id, cur);
+        cur = undefined;
+        mesh = undefined;
+      } else if (t.name === 'build') inBuild = false;
+      continue;
+    }
+    switch (t.name) {
+      case 'object': {
+        if (cur) malformed(text, at, 'nested <object>');
+        if (a.id === undefined) malformed(text, at, '<object> without id');
+        cur = { id: a.id, comps: [] };
+        if (t.selfClose) {
+          objects.set(cur.id, cur);
+          cur = undefined;
+        }
+        break;
       }
+      case 'mesh':
+        if (!cur) malformed(text, at, '<mesh> outside an object');
+        if (!t.selfClose) {
+          mesh = { vert: [], tri: [], paint: [], dialect: 'bambu' };
+          cur.comps = undefined;
+        } else
+          cur.mesh = finishMesh(cur.id, {
+            vert: [],
+            tri: [],
+            paint: [],
+            dialect: 'bambu',
+          });
+        break;
+      case 'vertex':
+        if (mesh)
+          mesh.vert.push(
+            num(t, 'x', text, at),
+            num(t, 'y', text, at),
+            num(t, 'z', text, at),
+          );
+        break;
+      case 'triangle':
+        if (mesh) {
+          mesh.tri.push(
+            num(t, 'v1', text, at),
+            num(t, 'v2', text, at),
+            num(t, 'v3', text, at),
+          );
+          const bambu = a.paint_color;
+          if (bambu !== undefined) mesh.paint.push(bambu);
+          else {
+            const prusa = a['slic3rpe:mmu_segmentation'];
+            if (prusa !== undefined) mesh.dialect = 'prusa';
+            mesh.paint.push(prusa);
+          }
+        }
+        break;
+      case 'component':
+        if (cur?.comps) {
+          if (a.objectid === undefined)
+            malformed(text, at, '<component> without objectid');
+          cur.comps.push({
+            path: a['p:path'],
+            objectId: a.objectid,
+            m: parseTransform(a.transform),
+          });
+        }
+        break;
+      case 'build':
+        inBuild = !t.selfClose;
+        break;
+      case 'item':
+        if (inBuild) {
+          if (a.objectid === undefined)
+            malformed(text, at, '<item> without objectid');
+          items.push({ objectId: a.objectid, m: parseTransform(a.transform) });
+        }
+        break;
     }
-    objects.set(id, def);
-    p = end;
   }
-  const items: BuildItem[] = [];
-  const b = text.indexOf('<build');
-  if (b >= 0) {
-    let q = b;
-    for (;;) {
-      q = text.indexOf('<item ', q);
-      if (q < 0) break;
-      const e = text.indexOf('>', q);
-      items.push({
-        objectId: attr(text, q, e, 'objectid')!,
-        m: parseTransform(attr(text, q, e, 'transform')),
-      });
-      q = e;
-    }
-  }
+  if (cur) malformed(text, text.length, `<object ${cur.id}> is never closed`);
   return { objects, items };
 }
 
@@ -486,6 +626,9 @@ export const load: LoadFn = async (bytes) => {
   };
 
   const root = files.get(rootPath)!;
+  const allObjs = [...files.values()].flatMap((f) => [...f.objects.values()]);
+  if (allObjs.length > 0 && !allObjs.some((o) => o.mesh))
+    throw new Error('3mf has objects but none contains a mesh');
   for (const item of root.items) {
     const s = settings.get(item.objectId);
     await emitObject(

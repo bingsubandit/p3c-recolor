@@ -76,3 +76,23 @@ The new test only keeps these wrong outlines from producing wrong colours. This 
 1. Make the detector fit APC_0057 and 0059 (and say why APC_0058, at about 60 degrees, is not a calibration photo). Diagnosis and an unfinished fix: `project/research/card-detector-ends-2026-12-15/`.
 2. Save the clean estimate arm (stage 0B fix B) in `../predictions/`, before any colour is opened.
 3. Then open the sealed colours and score them by the pre-registered rule.
+
+## Back-lit detector (DLL), Dec 15
+
+The detector was redesigned for photos taken from slightly above with the lamp behind the card (design: `project/research/card-detector-ends-2026-12-15/` and the researcher's prototype). Same script (`app/sims/card_intake.sim.ts`), same photos (`data/photos/`, identical output to the originals), nothing else changed. Output: `intake-dll.json` (geometry and guards), `measured-dll.json` (the colour readings of the four accepted photos; `measured.json`, the earlier scored set, is kept unchanged).
+
+What changed (`cardDetect.ts`): at the finest level the card's height comes only from its own face (the row boundaries and the foot's white-strip edge); the far end is no longer fitted there (only `stripsUniform` checks it); the robust scale is per probe group and about zero; the end whose band is darker is taken as the foot before the share of edges found counts; edges are localised in linear light. 1-row cards keep the far-end probes at every stage.
+
+| Photo    | Result                                                                   | Readable cells                                                                                 |
+| -------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| APC_0056 | accepted, confidence 0.59, G3 all pass (largest corner sd 2.04 px)       | 14 of 16 (layout cells 6 and 7, indices 5 and 6, unreadable by G4, as in the first scored set) |
+| APC_0057 | accepted, confidence 0.69, G3 all pass (largest corner sd 1.61 px)       | 16 of 16                                                                                       |
+| APC_0058 | refused: only 80 % of the strip edges were found (oblique, about 60 deg) | -                                                                                              |
+| APC_0059 | accepted, confidence 0.67, G3 all pass (largest corner sd 1.68 px)       | 16 of 16                                                                                       |
+| APC_0060 | accepted, confidence 0.65, G3 all pass (largest corner sd 1.65 px)       | 16 of 16                                                                                       |
+
+Check of the fit against the real edges: the black and white strip profiles along the fitted card (colour planes and luma, from 8 mm above to 28 mm below the top edge, `detector-research/prof.py`) show the foot edge of every white strip at v = 20.0 to 20.1 mm (a step from 125-175 to 40 levels), the row boundaries at 9.85 to 10.15 mm of 10, and the black strips' step at the top edge at v = 0 (the lit top faces beyond it, from v = -2 mm up). The fitted outline sits on the face's own edges in all four accepted photos.
+
+Detector tests: 91 in the slow suite (`cardDetect.slow.test.ts`, 58 before; the 33 new are 16 back-lit scenes twice, accuracy and G3, plus a 3-row back-lit swatch card), all within 1 px (1.5, 2 px where the front-lit cases allow it); the fast tier is unchanged except that the worker-protocol test expects the new `rows` key of the layout.
+
+Open: a 1-row back-lit swatch card is still refused (no row boundary to give the height; it keeps the far-end probes, which the back-lit light misleads). The row boundaries need a colour change in at least half of the columns. Phone JPEG tone curves are not exactly sRGB, so the linear-light step is exact for the DNGs only.

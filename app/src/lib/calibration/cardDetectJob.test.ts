@@ -70,6 +70,7 @@ describe('card detector worker protocol', () => {
     expect(() => structuredClone(req)).not.toThrow();
     expect(Object.keys(req.layout).sort()).toEqual([
       'height',
+      'rows',
       'strips',
       'width',
     ]);

@@ -58,7 +58,7 @@ export interface CalibrationMeta {
   identity?: string;
   /** printer the calibration was fitted on (printers.ts printerKey); absent = P3C */
   printer?: string;
-  /** where the numbers come from, in words (e.g. an imported historical fit); shown nowhere as a claim of accuracy */
+  /** where the numbers come from, in words (e.g. an imported historical fit) */
   provenance?: string;
   /** estimates only: key of the inputs (filament colours, TD, optics, process, generic spec) the estimate was computed from (sets.ts estimateKey) */
   estimateKey?: string;
