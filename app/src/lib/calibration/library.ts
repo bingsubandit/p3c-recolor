@@ -2,7 +2,7 @@
 // filament appears (another set, a swapped-out neighbour). The light model's optics are per filament
 // (mut, albedo per channel) plus shared terms (surface reflection, depth, layer); both live here.
 import { KEYS, ls } from '../state/storage';
-import { builtinModel, BUILTIN_SET, type SetFilament } from '../filaments';
+import { BUILTIN_SET, type SetFilament } from '../filaments';
 import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
 import { P3C_ID } from '../printers';
@@ -176,29 +176,6 @@ export const clearLibrary = (): void => {
   }
 };
 
-/** The shipped CMYKW optics, as library entries (the built-in set is always calibrated). */
-function builtinEntries(): Record<string, LibraryEntry> {
-  const m = builtinModel();
-  const out: Record<string, LibraryEntry> = {};
-  BUILTIN_SET.filaments.forEach((f, i) => {
-    const id = filamentId(f);
-    out[id] = {
-      id,
-      brand: f.brand,
-      name: f.name,
-      hex: f.hex,
-      optics: {
-        mut: [...m.filaments[i].mut],
-        alb: [...m.filaments[i].alb],
-      },
-      base: m.measuredBase?.[i] ? ([...m.measuredBase[i]] as RGB) : undefined,
-      fittedAt: 'built-in',
-      source: 'builtin',
-    };
-  });
-  return out;
-}
-let builtinCache: Record<string, LibraryEntry> | null = null;
 let legacyCache: Map<string, string> | null = null;
 
 /** The entry as the given family's record (a copy with that family's fields), or undefined. */
@@ -215,7 +192,7 @@ export function inFamily(
 
 /**
  * Stored optics of a filament in one family (default 'v1', so existing callers never see v2 optics):
- * library first, then the shipped CMYKW ones (v1), or undefined.
+ * the user's library only, or undefined (no fit: nothing owner-fitted is ever returned).
  */
 export function lookupOptics(
   f: SetFilament,
@@ -237,13 +214,8 @@ export function lookupOptics(
     const lv = l && inFamily(l, 'v1');
     if (lv) return lv;
   }
-  // an id-less filament may match a shipped one by name + colour
-  builtinCache ??= builtinEntries();
-  const b =
-    builtinCache[
-      `${norm(f.brand)}|${norm(f.name)}|${norm(f.hex)}|${f.td ?? ''}`
-    ];
-  return b && !f.id ? b : undefined;
+  // no stored fit: the caller estimates from the published hex and TD (genericOptics.ts)
+  return undefined;
 }
 
 export interface Putting {

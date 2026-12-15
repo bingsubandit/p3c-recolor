@@ -75,10 +75,37 @@ describe('filament library', () => {
     cur.optics = { mut: [9, 9, 9], alb: [0.4, 0.4, 0.4] };
     lib.entries[cur.id] = cur as (typeof lib.entries)[string];
     expect(lookupOptics(K, lib)?.optics.mut).toEqual([9, 9, 9]);
-    // with an empty library the shipped optics apply
-    expect(lookupOptics(K, { version: 1, entries: {} })?.source).toBe(
-      'builtin',
-    );
+    // with an empty library there is no fit (0B-B: no owner-fitted fallback)
+    expect(lookupOptics(K, { version: 1, entries: {} })).toBeUndefined();
+  });
+
+  it('with an empty library no built-in entry has a fit, in either family', () => {
+    const empty = { version: 1 as const, entries: {} };
+    for (const f of BUILTIN_SET.filaments) {
+      expect(lookupOptics(f, empty)).toBeUndefined();
+      expect(lookupOptics(f, empty, 'v2')).toBeUndefined();
+    }
+  });
+
+  it('an estimate is unchanged by calibrations of unrelated sets', async () => {
+    const y = cmy();
+    const estimate = () => {
+      const m = Sets.composeModel(y);
+      return JSON.stringify(m);
+    };
+    await Sets.saveSet(y);
+    const clean = estimate();
+    mem.clear();
+    await Sets.resetSetupForTests();
+    const x: FilamentSet = {
+      ...JSON.parse(JSON.stringify(BUILTIN_SET)),
+      id: 'other-x',
+      builtin: false,
+    };
+    await Sets.saveSet(x);
+    await fitted(x);
+    await Sets.saveSet(y);
+    expect(estimate()).toBe(clean);
   });
 
   it('swapping one filament keeps the others optics and the shared terms', async () => {
