@@ -1,4 +1,4 @@
-// Up to three photos of the same card combined per cell (Maia, Dec 12): the same unit's K/W-normalised colour
+// Any number of photos (1 or more) of the same card combined per cell (Maia, Dec 12; the cap of three removed Dec 15): the same unit's K/W-normalised colour
 // varied by a median of 3.0 dE00 between six photos (project/test-prints/lighting/lighting_T1.md), as large as the
 // model error. Each photo is measured on its own (measureCard); the combination is per channel in natural-log linear
 // colour AFTER normalisation (lighting errors are multiplicative), with the error model of guards.ts: each reading
@@ -27,13 +27,6 @@ import {
   type LogReading,
 } from './guards';
 import type { MeasuredNub } from './measure';
-
-/**
- * Photos the dialog takes (Maia, Dec 12). An interface limit, not a derived one: a third photo is what the six-photo
- * lighting study showed to be enough for a per-channel median; sigma_b is estimated from 3 and more photos, and more
- * photos would only add precision. combineMeasurements takes more when asked (`maxPhotos`).
- */
-export const MAX_PHOTOS = 3;
 
 /** A reading of one cell in one photo that was set aside, and why. */
 export interface DroppedReading {
@@ -71,7 +64,7 @@ const cellList = (cells: number[]) => {
 };
 
 /**
- * Combine the measured nubs of 1 to `maxPhotos` photos of the same card. `read` lists the plan cells the photos were
+ * Combine the measured nubs of any number (1 or more) of photos of the same card. `read` lists the plan cells the photos were
  * asked for (nub indices); a cell of it that no photo could read is returned in `unreadable`, and only those cells are
  * tested for back light and glare. Without `read`, a cell absent in every photo is simply absent and every cell is
  * tested.
@@ -79,12 +72,10 @@ const cellList = (cells: number[]) => {
 export function combineMeasurements(
   photos: MeasuredNub[][],
   read?: readonly number[],
-  maxPhotos = MAX_PHOTOS,
 ): Combined {
   const used = photos
     .map((nubs, k) => ({ nubs, photo: k + 1 }))
-    .filter((p) => p.nubs.length)
-    .slice(0, maxPhotos);
+    .filter((p) => p.nubs.length);
   const idx = [
     ...new Set(used.flatMap((p) => p.nubs.map((n) => n.index))),
   ].sort((a, b) => a - b);

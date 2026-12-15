@@ -1,12 +1,12 @@
-// One to three photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker. A list of the
+// One or more photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker. A list of the
 // photos (thumbnail, name, state) sits beside the one shown; the others stay mounted (hidden) so nothing is lost.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   combineMeasurements,
-  MAX_PHOTOS,
   UNREADABLE_NOTE,
 } from '../lib/calibration/combine';
 import type { MeasuredNub } from '../lib/calibration/measure';
+import { photoCountWarning } from '../lib/calibration/photoBudget';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import {
   CardMarker,
@@ -32,7 +32,7 @@ const STATE_TEXT: Record<MarkerInfo['state'], string> = {
 };
 
 /**
- * One to three photos of the same card, each marked and measured on its own (CardMarker); the cells are combined
+ * One or more photos of the same card, each marked and measured on its own (CardMarker); the cells are combined
  * after normalisation (robust centre per channel in log light; readings hit by back light or glare are set aside cell by cell).
  */
 export function CardPhotos({
@@ -135,18 +135,21 @@ export function CardPhotos({
             );
           })}
         </ul>
-        {count < MAX_PHOTOS && (
-          <button
-            type="button"
-            className="cal-add"
-            onClick={() => {
-              setCount((c) => c + 1);
-              setShown(count);
-            }}
-          >
-            <Icon name="camera" />
-            Add another photo
-          </button>
+        <button
+          type="button"
+          className="cal-add"
+          onClick={() => {
+            setCount((c) => c + 1);
+            setShown(count);
+          }}
+        >
+          <Icon name="camera" />
+          Add another photo
+        </button>
+        {photoCountWarning(count) && (
+          <p className="note" role="status" data-testid="photo-count-warning">
+            {photoCountWarning(count)}
+          </p>
         )}
         {combined.notes.map((t) => (
           <p key={t} className="note" role="status">

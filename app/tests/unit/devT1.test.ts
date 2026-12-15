@@ -48,7 +48,10 @@ const layout = JSON.parse(
   }[];
 };
 const manifest = JSON.parse(
-  readFileSync(join(here, '..', '..', 'public', 'dev', 'tasks.json'), 'utf8'),
+  readFileSync(
+    join(here, '..', '..', '..', 'data', 'dev-marking', 'tasks.json'),
+    'utf8',
+  ),
 ) as DevManifest;
 
 /** The label of layout.json as printed (Amendment 1: the designed Y is magenta, M30W70 is Y30W70). */

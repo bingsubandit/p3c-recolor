@@ -68,7 +68,9 @@ export function noDevPhotosInDist(): Plugin {
       const photos = join(DEV_MARKING_DIR, 'photos');
       const names = new Set(
         existsSync(photos)
-          ? readdirSync(photos).map((n) => n.replace(/\.[^.]+$/, '').toLowerCase())
+          ? readdirSync(photos).map((n) =>
+              n.replace(/\.[^.]+$/, '').toLowerCase(),
+            )
           : [],
       );
       const bad: string[] = [];
