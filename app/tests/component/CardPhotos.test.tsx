@@ -29,11 +29,12 @@ vi.mock('../../src/components/CardMarker', () => ({
 }));
 
 import { CardPhotos } from '../../src/components/CardPhotos';
+import { PHOTO_WARN_AFTER } from '../../src/lib/calibration/photoBudget';
 
 afterEach(cleanup);
 
 describe('CardPhotos', () => {
-  it('adds a second and a third photo (no more), and passes the combined cells and the spread on', async () => {
+  it('adds a second and a third photo (and more, no cap), and passes the combined cells and the spread on', async () => {
     const user = userEvent.setup();
     const got: MeasuredNub[][] = [];
     const spreads: Map<number, number>[] = [];
@@ -53,12 +54,18 @@ describe('CardPhotos', () => {
     expect(got.at(-1)![0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.3));
     expect(spreads.at(-1)!.get(0)).toBeGreaterThan(0);
     await user.click(add());
-    expect(
-      screen.queryByRole('button', { name: /Add another photo/ }),
-    ).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Extra photo 3/ }));
     // old: the median of 0.2, 0.3, 0.9 (0.3). One cell cannot tell the lighting scatter from its own outlier (sigma_b is
     // pooled over cells), so no value is clipped and the centre is the log mean, the geometric mean 0.378
     expect(got.at(-1)![0].lin[0]).toBeCloseTo(Math.cbrt(0.2 * 0.3 * 0.9));
+    // no cap: the button stays; a soft warning (never a refusal) comes only above PHOTO_WARN_AFTER photos
+    expect(add()).toBeTruthy();
+    for (let n = 4; n <= PHOTO_WARN_AFTER; n++) await user.click(add());
+    expect(screen.queryByTestId('photo-count-warning')).toBeNull();
+    await user.click(add());
+    expect(screen.getByTestId('photo-count-warning').textContent).toContain(
+      `${PHOTO_WARN_AFTER + 1} photos`,
+    );
+    expect(add()).toBeTruthy();
   });
 });

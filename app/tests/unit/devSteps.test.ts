@@ -13,7 +13,10 @@ import { drawSolids } from '../../src/lib/devScene';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(
-  readFileSync(join(here, '..', '..', 'public', 'dev', 'tasks.json'), 'utf8'),
+  readFileSync(
+    join(here, '..', '..', '..', 'data', 'dev-marking', 'tasks.json'),
+    'utf8',
+  ),
 ) as DevManifest;
 const tasks = manifest.tasks.filter((t) => !t.staged);
 

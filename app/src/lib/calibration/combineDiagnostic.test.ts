@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { RGB } from '../color';
-import { combineMeasurements, MAX_PHOTOS } from './combine';
+import { combineMeasurements } from './combine';
 import { GUARD_ALPHA, SIGMA_B_PRIOR } from './guards';
 import type { MeasuredNub } from './measure';
 
@@ -127,7 +127,7 @@ describe('back light and glare (synthetic)', () => {
     expect(c.dropped).toEqual([]);
     expect(c.disagree.has(7)).toBe(true);
   });
-  it('4 photos: two back-lit photos are both found, each in its own cells; MAX_PHOTOS stays 3 unless asked', () => {
+  it('4 photos: two back-lit photos are both found, each in its own cells; all four are used (no cap)', () => {
     const z = rng(5);
     const other = new Map<number, RGB>([[1, [0.144, 0.097, -0.027]]]);
     const ph = [
@@ -136,15 +136,15 @@ describe('back light and glare (synthetic)', () => {
       photo(z, 0.02, other),
       photo(z, 0.02),
     ];
-    expect(MAX_PHOTOS).toBe(3);
-    const c = combineMeasurements(ph, ALL, 4);
+    const c = combineMeasurements(ph, ALL);
     expect(c.dropped.filter((d) => d.photo === 3)).toEqual([
       { cell: 1, photo: 3, kind: 'back' },
     ]);
     expect(c.dropped.filter((d) => d.photo === 2).map((d) => d.cell)).toEqual([
       0, 1, 8,
     ]);
-    expect(combineMeasurements(ph, ALL).sigmaB).not.toBe(c.sigmaB);
+    // the fourth photo counts: sigma_b is estimated from four readings per cell, not from the first three
+    expect(combineMeasurements(ph.slice(0, 3), ALL).sigmaB).not.toBe(c.sigmaB);
   });
   it('a cell that only one photo read is kept as read (nothing to test it against)', () => {
     const z = rng(6);
@@ -181,7 +181,6 @@ describe('false alarms (plain lighting noise, no back light or glare)', () => {
         const c = combineMeasurements(
           Array.from({ length: K }, () => photo(z, sigma)),
           ALL,
-          K,
         );
         if (c.dropped.length) setAside++;
         if (c.disagree.size) g6++;
@@ -208,7 +207,6 @@ describe.skipIf(!existsSync(DEC13))(
     const c = combineMeasurements(
       files.map((f) => f.nubs),
       ALL,
-      4,
     );
     const at = (name: string, kind: string) =>
       c.dropped

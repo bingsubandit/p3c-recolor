@@ -793,8 +793,8 @@ function CalibrationDialogInner({
                     automatically; if the outline is off, drag a corner, or
                     click the four OUTER corners of the card yourself: top left,
                     top right, bottom right, bottom left (the card itself, not
-                    its foot). For a steadier result take 3 photos from slightly
-                    different positions and add each one (the cells are
+                    its foot). For a steadier result take several photos from
+                    slightly different positions and add each one (the cells are
                     combined).
                   </p>
                 </details>

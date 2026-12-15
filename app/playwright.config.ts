@@ -10,6 +10,8 @@ const executablePath =
 
 // Port of the preview server; set PW_PORT to run several checkouts at once.
 const port = Number(process.env.PW_PORT ?? 4173);
+// The ?dev page needs the marking photos, which only the dev server serves (never the production build).
+const devPort = port + 1000;
 
 export default defineConfig({
   testDir: './e2e',
@@ -28,6 +30,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /dev\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         // Software GL for headless runs; Chromium-only flags.
@@ -46,15 +49,32 @@ export default defineConfig({
       // Safari engine (Maia and iPhone users). The slow rebake flow stays on Chromium only.
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
-      testIgnore: /rebake\.spec\.ts/,
+      testIgnore: /rebake\.spec\.ts|dev\.spec\.ts/,
+    },
+    {
+      name: 'chromium-dev',
+      testMatch: /dev\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: `http://localhost:${devPort}`,
+        launchOptions: { executablePath },
+      },
     },
   ],
   // Serves the production build (run `npm run build` first). Never reuse a running server: a stale
   // preview of another checkout on the same port made 24 of 32 tests fail against an old UI.
-  webServer: {
-    command: `npm run preview -- --port ${port} --strictPort`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npm run preview -- --port ${port} --strictPort`,
+      url: `http://localhost:${port}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `npm run dev -- --port ${devPort} --strictPort`,
+      url: `http://localhost:${devPort}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });
