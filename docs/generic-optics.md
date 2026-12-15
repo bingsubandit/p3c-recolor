@@ -27,7 +27,12 @@ Every set, the built-in CMYKW included, starts from the generic estimate: hex an
 shared terms above, no calibration print. Custom sets compute it in the browser (`sets.ts`, `ensureEstimate`, started on
 creation, edit and reload, reused after a reload while its `meta.estimateKey` still matches). Until it has finished the
 quick linear mix is shown and the trust chip says "Provisional preview"; if it fails the chip says "Simplified estimate".
-An export waits for it (`finishEstimate`) and solves the unlocked colours again. Each table records its prediction
+An export does not wait for the whole table (`finishEstimate(needed)`): it bakes only the recipes the current assignment
+uses, with the same model, seed and photons (each recipe is seeded by the seed alone, so an entry equals the same recipe of the
+full table; `BuildTableOptions.only`, tested by `filaments.partialBake.test.ts`), puts them into the quick table, asks the
+assignment again, and bakes what the solver newly prefers until it asks for nothing new. The full table then continues in the
+background and replaces the partial one. First export of a custom 5-filament set in headless Chromium on 4 cores, started
+right after loading a model: 127.7 s before, 23.4 s after. Each table records its prediction
 source, solver, seed and photons (`Table.prediction`). The built-in set ships the same estimate pre-baked
 (`app/src/assets/generic_table.json`, 4000 photons, seed 7; generator `tests/unit/genericTableGen.slow.test.ts`,
 checked against the in-browser path by `tests/unit/genericTable.test.ts`). Its C, M, Y hexes are the FOGRA39 process

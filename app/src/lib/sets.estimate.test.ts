@@ -28,6 +28,7 @@ import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { SET_CAL_PREFIX } from './sets';
 import { trustState } from './trust';
+import { optimizeColor, recipeKey } from './optimizer';
 
 const mem = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -140,6 +141,41 @@ describe('automatic TD-aware estimate', () => {
     expect(await Sets.finishEstimate()).toBe('finished');
     expect(h.builds).toBe(1);
   }, 60_000);
+
+  it('an export with the recipes it needs bakes only those first, equal to the full table, and the full one continues', async () => {
+    Sets.configureEstimate({ delayMs: 600_000 });
+    await Sets.saveSet(unfamiliar('part', 6));
+    expect(Sets.getEstimateState()).toBe('provisional');
+    // the assignment: what the solver picks for a few targets, asked again after every table change
+    const targets = ['#d94f4f', '#2f6f8f', '#8a8a6a'];
+    const needed = () => targets.map((t) => optimizeColor(t).best.recipe);
+    expect(await Sets.finishEstimate(needed)).toBe('finished');
+    const partial = Cal.currentTable();
+    expect(partial.version).toContain('baked for the export');
+    // the assignment of the final table consists of baked recipes only, well short of the whole table
+    const used = needed();
+    const total = partial.recipes.length;
+    expect(Sets.getEstimateState()).toBe('provisional'); // the full estimate is still to come
+    const key = (r: { c: number[]; r: number[] }) =>
+      recipeKey({ slots: r.c, ratios: r.r });
+    const partialByKey = new Map(partial.recipes.map((r) => [key(r), r]));
+    await until(() => Sets.getEstimateState() === 'finished');
+    const full = Cal.currentTable();
+    expect(full.version).toContain('uncalibrated optics');
+    expect(full.recipes.length).toBe(total);
+    const fullByKey = new Map(full.recipes.map((r) => [key(r), r]));
+    const changed = [...partialByKey].filter(
+      ([k, r]) => fullByKey.get(k)!.lin !== r.lin,
+    );
+    expect(changed.length).toBeGreaterThan(0); // the quick entries were replaced by the full ones
+    for (const r of used) {
+      const k = recipeKey(r);
+      // the entry the export used is the entry of the full table (same model, seed and photons)
+      expect(partialByKey.get(k)!.lin).toEqual(fullByKey.get(k)!.lin);
+    }
+    // partial builds were small: the partial bake plus the one full build
+    expect(h.builds).toBeGreaterThanOrEqual(2);
+  }, 120_000);
 
   it('a reload restores a compatible estimate and restarts an incompatible one', async () => {
     await Sets.saveSet(unfamiliar('rel', 5));

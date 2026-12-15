@@ -10,6 +10,7 @@ import {
   type BakeRunOptions,
   type RecipeTable,
 } from './lightmodel/bake';
+import type { RecipeSpec } from './lightmodel/bakeCore';
 import {
   invertChannel,
   planRecipes,
@@ -594,6 +595,12 @@ export interface BuildTableOptions extends Pick<
    */
   onlySlots?: number[];
   base?: Table;
+  /**
+   * Bake only the recipes of the plan this accepts (a partial table). The photon budget, model and seed stay
+   * those of the full plan, so every entry equals the same recipe of a full bake (each recipe is seeded by
+   * `seed` alone, never by its place in the table).
+   */
+  only?: (spec: RecipeSpec) => boolean;
   /** v2 optics of a stored calibration; with `?debug` the table comes from the v2 bake (printable recipes only) */
   modelV2?: ModelV2;
 }
@@ -633,9 +640,11 @@ export async function buildSetTable(
         signal: opts.signal,
       })
     : await bakeTable(model, {
-        specs: only
-          ? plan.specs.filter((sp) => sp.comps.some((c) => only.includes(c)))
-          : plan.specs,
+        specs: plan.specs.filter(
+          (sp) =>
+            (!only || sp.comps.some((c) => only.includes(c))) &&
+            (!opts.only || opts.only(sp)),
+        ),
         ...(only
           ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
           : {}),

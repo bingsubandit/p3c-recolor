@@ -1103,7 +1103,13 @@ export default function App() {
   const requestExport = async () => {
     if (Sets.getEstimateState() === 'provisional') {
       setInfo('Finishing the colour estimate before the export…');
-      const st = await Sets.finishEstimate();
+      // only the recipes the assignment uses are baked first (the full table continues in the background)
+      const st = await Sets.finishEstimate(() =>
+        Object.values(
+          solve(pal, areas, params, { force: true, seeThroughSlot: seeFn })
+            .recipes,
+        ),
+      );
       lastRebake.current = Sets.getRebakeDone();
       reoptRef.current();
       setInfo(
