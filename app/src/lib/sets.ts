@@ -834,6 +834,9 @@ async function doRebake(setId: string, ticket: RequestTicket): Promise<void> {
   setRebake({ stage: 'Preparing optics', frac: 0 });
   try {
     const low = calPhotonsOverride(); // ?calphotons=N: a quick, noisy estimate for end-to-end runs
+    // end-to-end hook: hold the full estimate until the test releases it (the export from the partial bake comes first)
+    if (typeof window !== 'undefined' && window.__p3cHoldEstimate)
+      await window.__p3cHoldEstimate;
     await rebuildActiveTable({
       ...(low ? { photons: low } : {}),
       ...estimateOptions,
@@ -1514,3 +1517,10 @@ export async function resetSetupForTests(): Promise<void> {
   await applyActive();
 }
 export { tableMeta };
+
+declare global {
+  interface Window {
+    /** test hook: a promise the full estimate waits for before it starts baking */
+    __p3cHoldEstimate?: Promise<void>;
+  }
+}

@@ -83,6 +83,7 @@ import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
 import { cancelRefine, requestRefine } from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
+import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
 import {
   buildGroups,
@@ -631,6 +632,18 @@ export default function App() {
     return t;
   }, [model]);
 
+  /** The forced solve of the current palette against the table in effect (what a re-solve would apply). */
+  const solveAgain = (hook = true) => {
+    const rec = solve(pal, areas, params, {
+      force: true,
+      seeThroughSlot: seeFn,
+    }).recipes;
+    return hook && window.__p3cForceResolveChange
+      ? forceChange(pal, areas, rec)
+      : rec;
+  };
+  const solveAgainRef = useRef(solveAgain);
+  solveAgainRef.current = solveAgain;
   /** Apply a new palette state and (re)solve the groups that need a recipe. */
   const apply = (next: PaletteState, force = false) =>
     setPal({
@@ -710,7 +723,7 @@ export default function App() {
   }, [corrVersion]);
   useEffect(() => {
     if (reoptTick === 0 || !model) return;
-    const id = setTimeout(() => reoptRef.current(), REOPT_DEBOUNCE_MS);
+    const id = setTimeout(() => guardedRef.current(), REOPT_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [reoptTick, model]);
   // a background re-bake of the table after a filament change finished: solve the unlocked colours again
@@ -719,12 +732,44 @@ export default function App() {
     Sets.getRebakeDone,
   );
   const lastRebake = useRef(rebakeDone);
+  // What an export from the partial bake was made with (a hash of the assignment and the table epoch). A table
+  // that arrives afterwards (the full estimate) must not change those colours silently: a change waits for the
+  // user's choice.
+  const [exported, setExported] = useState<{
+    hash: string;
+    epoch: number;
+  } | null>(null);
+  const [lateEstimate, setLateEstimate] = useState<number | null>(null);
+  /** The usual re-solve of the unlocked colours, unless it would change what was exported: then ask first. */
+  const guardedReopt = () => {
+    if (
+      exported !== null &&
+      exported.hash === recipesHash(pal.recipes) &&
+      exported.epoch !== tableEpoch
+    ) {
+      const n = changedColours(pal, areas, solveAgain());
+      if (n > 0) {
+        setLateEstimate(n);
+        return;
+      }
+    }
+    reoptimizeAll();
+  };
+  const guardedRef = useRef(guardedReopt);
+  guardedRef.current = guardedReopt;
   useEffect(() => {
     if (rebakeDone === lastRebake.current) return;
     lastRebake.current = rebakeDone;
-    if (model) reoptimizeAll();
+    if (model) guardedReopt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rebakeDone]);
+  // an edit after the export makes the recorded export obsolete: re-solves go back to the usual behaviour
+  useEffect(() => {
+    if (exported !== null && exported.hash !== recipesHash(pal.recipes)) {
+      setExported(null);
+      setLateEstimate(null);
+    }
+  }, [pal.recipes, exported]);
 
   // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque). The
   // colour is a Monte Carlo estimate (up to a few hundred ms for a thick clear part): it is computed one at a
@@ -1112,7 +1157,11 @@ export default function App() {
         ),
       );
       lastRebake.current = Sets.getRebakeDone();
+      // the assignment this export is made with: what the next solve gives, recorded before it is applied
+      const assigned = solveAgainRef.current(false);
       reoptRef.current();
+      setExported({ hash: recipesHash(assigned), epoch: getTableEpoch() });
+      setLateEstimate(null);
       setInfo(
         st === 'simplified'
           ? 'The full colour estimate failed, so this export uses a simplified estimate (the published colours mixed linearly, no transparency).'
@@ -1661,6 +1710,42 @@ export default function App() {
               onCalibrate={() => setShowCal(true)}
               onFiles={(fs) => void openFiles(fs)}
             />
+          )}
+          {lateEstimate !== null && (
+            <div
+              className="stageinfo"
+              role="status"
+              data-testid="late-estimate"
+              style={{ top: 'calc(var(--s-2) + 3rem)' }}
+            >
+              <span>
+                A finished estimate found a closer match for {lateEstimate}{' '}
+                {lateEstimate === 1 ? 'colour' : 'colours'}.
+              </span>
+              <button
+                type="button"
+                className="ui-btn"
+                onClick={() => {
+                  // the colours the notice counted: the same solve, applied
+                  setPal({ ...pal, recipes: solveAgain() });
+                  setLateEstimate(null);
+                  setExported(null);
+                  setShowChecklist(false);
+                }}
+              >
+                Apply (you&apos;ll need to export again)
+              </button>
+              <button
+                type="button"
+                className="ui-btn ghost"
+                onClick={() => {
+                  setLateEstimate(null);
+                  setExported(null);
+                }}
+              >
+                Keep what you exported
+              </button>
+            </div>
           )}
           {corrHeld > 0 && (
             <div
