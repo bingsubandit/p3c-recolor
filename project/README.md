@@ -1,12 +1,12 @@
 # project/
 
-Files imported on Dec 3 2026 from the old shared project-files folder, so the repo is self-contained. Start with `handoff-2026-12-04.md`.
+Files imported on Dec 3 2026 from the old shared project-files folder, so the repo is self-contained. Start with `handoff.md` (current); dated handoffs are historical.
 
 ## Map
 
 - Research docs cite `app/sims/*`, `app/scripts/*` and fit-engine paths (`calibration/fitv2`, `lightmodel/v2/gpu`, ...) that were removed in the consolidation; they live at the git tag `archive/pre-consolidation-2026-12`.
 
-- `handoff-2026-12-04.md`: current state and open work (`handoff-2026-12-03.md` is the older one).
+- `handoff.md`: current state and open work. `decisions.md`: decision ledger. `release-plan-v2.md`: plan of record. Dated `handoff-*.md` and `release-plan-v1.md` are historical.
 - `community-research.md`, `spoolmix-deep-dive.md`: prior art.
 - `research/`: reports (`*.md`) and their script folders (`*-scripts/`, `joint-fit/`, `flat-surfaces/`).
 - `research/plate-ablation/`: plate v3 information-loss diagnostic logs and `*.diag.ts` scripts (large Jacobian JSONs skipped, regenerable).

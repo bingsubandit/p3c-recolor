@@ -1,0 +1,71 @@
+# Current handoff
+
+This is the single current handoff. Update it whenever durable state changes or a task is interrupted. Older dated handoffs (`handoff-2026-12-*.md`) are historical evidence.
+
+- Plan of record: `project/release-plan-v2.md` (consultant revision, adopted by Maia on Dec 15 2026; baseline 0a67bd0). It supersedes `project/release-plan-v1.md`.
+- Decisions and closed investigations: `project/decisions.md`.
+- Owner rules: `docs/standing-rules.md`.
+
+Last updated: Dec 15 2026, by the outgoing Claude lead.
+
+## Where things stand
+
+- **Branch:** `main` only. Everything else on origin is scratch or a sim branch (see "Loose ends").
+- **Live site:** GitHub Pages deploys every main push that passes CI (`.github/workflows/pages.yml`, run on `workflow_run`). The last deploy observed was for b80603e (Dec 14). The deployed build is **unverified**: there is no build ID or clean-profile smoke check yet (plan, stage 0, "Release status").
+- **CI on main:** green at b80603e. It was red from b5ab358 to 9717d9d (the card guards broke the calibrate e2e) and was fixed by 0a67bd0 (hand corners snap to the card edges).
+- **Repository visibility:** public (GitHub API, Dec 15).
+
+## Physical state
+
+- **Calibration card:** printed and photographed by Maia. The photos have not yet been transferred to the lead.
+  - The design sent to Maia on Dec 13 was 16 cells, 6 mm deep, hollow cells, foot 123 x 14 mm (main 7457c7f).
+  - The file and slice are saved in `project/test-prints/card-2026-12-13/`.
+  - It is **not yet confirmed** that this is the file that was printed: Maia may have downloaded the card from the site instead. Confirm from her Bambu Studio project before measuring (plan, "Calibration handoff status").
+- **Slot mapping:**
+  - Assumed default P3C set: 1 Cyan, 2 Magenta, 3 Yellow (Snapmaker CMY PLA), 4 Black (Overture opaque, presumed), 5 White (Bambu PLA Basic Jade White).
+  - What sits in slot 6 is unknown.
+  - Confirm the mapping and which black was used.
+- **Reserved:** Bambu PLA Palette CMYKW (five filaments, new to the project). These are sealed for the stage 5 evaluation and must not be used for development.
+- **Print budget:** 10 jobs remain under the plan's ceiling (plan, section 4).
+
+## Open work, in plan order
+
+1. **Stage 0P:** knowledge transfer and a clean-session rehearsal.
+   - This file, `decisions.md`, the README and AGENTS.md were done on Dec 15.
+   - Not done:
+     - workflow playbooks in `docs/workflows/`;
+     - CI link and handoff checks;
+     - the rehearsal itself.
+2. **Calibration handoff, step 1:** save uncalibrated predictions for the as-printed card before any photo is measured. See `project/test-prints/card-2026-12-13/`.
+3. **Stage 0B checks:**
+   - set isolation (async race in `sets.ts`/`store.ts`);
+   - remove the `lookupOptics` owner-optics fallback (`calibration/library.ts`);
+   - TD-aware estimate on creation;
+   - card permutation and eligibility count.
+4. **Stage 0C:**
+   - correction leak;
+   - 3MF whitespace parse bug (`threemf/load.ts`);
+   - clean-browser paths.
+5. **Release control:** require an explicitly approved commit for public deployment. Do not disable hosting.
+
+## Waiting on Maia
+
+- Transfer the card photos, plus the exact project or 3MF she printed.
+- The one-step palette default: hue-preserving (the current default) or no gamut mapping. The data are in `decisions.md`.
+
+## Interrupted work (closed under the plan; do not resume without a gate)
+
+All of these were stopped on Dec 15 by the plan ("Do not start another optical model generation"). Each one's state is recorded in `decisions.md`:
+
+- LM convergence fix;
+- plate v3 edge registration (Amendment 6 is committed; no code was pushed);
+- set N scoring (all 13 click files fail registration);
+- the built-in refit and re-bake.
+
+No Actions runs are in flight.
+
+## Loose ends
+
+- **Root debris from Dec 9:** `full.log`, `smoke.log`, `vt.log`, `xrep2.out` are tracked at the repo root. Remove them after checking that nothing reads them.
+- **Scratch and sim branches on origin:** there are about 60, for example `fitsearch-sim`, `rebake-sims`, `onestep-step2-sim`, `enginefit-sims`, `slimcard-wip`, `sim-*` and `claude/*`. Archive them by commit, then delete.
+- **Archive tag:** `archive/pre-consolidation-2026-12` was never pushed; the agent proxy refused it. The code the research docs cite is still in main's history at 91152c9, so the tag is a convenience only.

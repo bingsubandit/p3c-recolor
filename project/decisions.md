@@ -1,0 +1,101 @@
+# Decision ledger
+
+One entry per question, newest first. Each entry gives the adopted and rejected components, the evidence, the active code path, and what would reopen it. A fresh idea alone does not reopen a closed entry (plan v2, section 6).
+
+The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
+
+## Plan v2 adopted (Maia, Dec 15)
+
+- **Adopted:**
+  - `project/release-plan-v2.md`;
+  - calibration is optional;
+  - no pre-calibrated set ships;
+  - all optical-model and solver research stops;
+  - stage 0 comes first.
+- **Consequence:** every investigation below that was still in flight on Dec 15 is closed. It reopens only for a measured failure tied to an unmet gate.
+
+## Built-in optics refit through the engine (closed: switch rule failed)
+
+- **Question:** re-fit `app/src/assets/model_cone.json` through the engine, then re-bake the 90° column.
+- **Evidence** (`project/research/refit-2026-12/`, pre-registered at 3b20050; runs 49092703819, 49094597720, 49095483758):
+  - Neither search reached the shipped optics on the fit data's own objective: shipped 11.89, LM 2x4 13.00, coord 13.44.
+  - The check print got worse: median/p90 3.68/5.67 became 5.16/8.58 (LM) and 5.50/7.94 (coord).
+  - Both fits double black's mu_t, which is driven by the ≤10% K mixes (the dose-floor region).
+- **Active:** unchanged. Shipped `model_cone.json` and `recipes.json` remain; the old table is now a historical comparator (plan, stage 1).
+- **Spent:** check print, quick black and model test print, for this question.
+- **Reopen:** only with a converged search and the K dose floor handled.
+
+## Engine re-bake of the built-in 90° column (closed: not switched)
+
+- **Evidence:** `project/research/rebake-2026-12-13/`, run 49077678709. The check print went from 3.68/5.67 to 4.12/5.90, and quick black from 8.09 to 10.32. Cause: the optics were fitted through the v1 kernel.
+- **Adopted from the same work:** on-demand refine of the 90° column for a user's own fit (`app/src/lib/calibration/refine.ts`, b60e824). It runs only for a fitted user calibration.
+
+## Fit search: LM vs coordinate search (closed: default stays coord)
+
+- **Rule:** pre-registered in `project/research/fit-search-selection-2026-12.md` (5151109).
+- **Q4 synthetic:** LM 2x4 had fit-to-truth 1.88 against coord 4.47.
+- **Locked sets:**
+  - the check print improved, 9.69 → 5.69;
+  - the Prusa holdout got worse, 4.12/8.81 → 5.40/10.15.
+  - This was a stop condition.
+- **Diagnosis** (nested CV on training folds and synthetic data; scratch only, not pushed):
+  - The cause is not overfitting. LM stops at a fixed iteration cap (`calibrate.ts` LM_ITERS, `leastSquares.ts:87-89`) before it converges.
+  - With 12 iterations it ties coord.
+  - A MAP prior with sd ln 2 made validation worse.
+- **Proposed remedy, not implemented:** stop when the predicted decrease falls below the Monte Carlo noise floor (Pasupathy 2010), and fit black's mu_t without the ≤10% K mixes.
+- **Spent:** the Prusa holdout, for this question.
+- **Active:** `search: 'coord'`, with LM opt-in. The plan says no universal solver switch.
+
+## Measurement guards G1-G6 (adopted)
+
+- **Rule:** a box that is off its patch, straddles an edge, is clipped, or comes from a disagreeing photo is reported as unreadable and never substituted (standing rule of Dec 13).
+- **Commits:**
+  - 62c7df3: Amendment 5;
+  - 4a120d5: plate;
+  - b5ab358: card;
+  - 0a67bd0: the card's hand corners snap to the edges so that the detector's covariance applies.
+- **Code:** `app/src/lib/calibration/guards.ts`, `v3/registration.ts`, `v3/windowGuards.ts`, `cardMeasure.ts`, `combine.ts`.
+- **Known limit:** hand corners without detector refinement fail G3 at about 20 px/mm or less.
+
+## Set N, plate A' tops and roofs (parked)
+
+- **Question:** do tops and roofs need a different model? The predictions were pre-registered with Amendments 1-6 in `project/test-prints/plate-A-prime/setN-predictions/`.
+- **State:**
+  - All 13 owner click files fail registration under G1-G3: six hand clicks give about 5 px of uncertainty against 6-7 px windows.
+  - No window colour has been read, so the test set is still unspent.
+  - Edge registration was specified in Amendment 6 (8dddce3), but no code was pushed.
+- **Reopen:** under plan stage 3B (tops), if this evidence is the cheapest route to a top decision.
+
+## Calibration card geometry (Maia, Dec 13)
+
+- **Adopted:** 16 cells, hollow, 6 mm deep, normal process walls and infill, foot 123 x 14 mm (7457c7f). Every cell sits between its own K strip and W strip.
+- **Rejected:** a 4 mm solid cell. The model describes a 1.2 mm wall in front of a backing reflector (`model_cone.json` depth 1.2, rback 0.93), and a solid block is a different object.
+- **Depth evidence** (`project/test-prints/depth-ladder/RESULTS.md`):
+  - inconclusive;
+  - the apparent trend came from fallback references in a hot spot, a measurement that is now forbidden;
+  - 6 mm was the owner's choice, not a measured result.
+- **Not supported by data:** narrower W strips (6 mm stays).
+
+## One-step palette solver (adopted; default open)
+
+- **Adopted:**
+  - a p-median palette with a gamut map (hpminde-cam16-hull, Maia's choice for hue);
+  - an error curve against the original colours;
+  - a palette-size slider;
+  - code in `app/src/lib/onestep/` and `palette.ts`.
+- **Seed B** (`project/research/onestep/step2-seedB.md`): at N=16, mean ΔE00 to the original was 7.72 (map), 7.37 (no map) and 7.52 (old solver). Class 2 hue error was 2.5° against 11.6°. This is the trade that was declared in advance.
+- **Open:** Maia's choice of default (keep hue, or no map).
+
+## Fold bug in sloped wall slices (fixed in the engine, v1 unchanged)
+
+- The per-layer mirror backing was not reciprocal on slopes. The engine (`app/wasm/kernel.rs` `back_face`) now matches an independent tracer (`verify/oracle.ts`).
+- The shipped v1 slope columns (60/30/10°) still contain the bug, because the S0 gate failed at 30° and 10°. They stay frozen pending a stage 3B decision.
+
+## Single-model consolidation S1 (done)
+
+- About 21k lines of parked v2/v3/GPU/bench code were removed (06d76ca, e436f94).
+- The removed code is in main's history at 91152c9, the last commit before the removal. The archive tag naming it was never pushed.
+
+## Earlier decisions (before Dec 12)
+
+See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.

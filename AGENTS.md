@@ -1,8 +1,8 @@
 # P3C Recolor
 
-Read `docs/standing-rules.md`, `project/release-plan-v1.md` and `project/handoff-2026-12-12.md`. Trace the shipped frozen v1 preview from CalibrationDialog.tsx through calibration/fit.ts, lightmodel/bake.ts and bake.worker.ts to bakeCore.ts. V2 and T2 are parked. Reopening research after 1.0 needs owner approval and a new evaluation protocol.
+Start sequence: read `project/handoff.md` (current state), then `project/release-plan-v2.md` (plan of record, adopted Dec 15 2026), `project/decisions.md` (closed investigations and why) and `docs/standing-rules.md`. `project/release-plan-v1.md` and the dated handoffs are historical. Optical model and solver research is closed; reopening needs a measured failure tied to a release gate and owner approval.
 
-The next release gate is R2 calibration, recolouring and exporting the owner's model, then an approved physical comparison using the P3C preset in Bambu Studio 2.9.2. Require median preview-to-print ΔE00 ≤ 5 and visual acceptance. Historical results do not establish acceptance. Keep photographed Bambu PLA Palette samples sealed. Palette white differs from Jade White.
+Next deliverable (plan v2): show Maia a clean-browser estimate, a user-calibrated estimate and the matching exported assignments on one existing fixture, each with the code that ran, where its material parameters came from and which deployment was verified. Keep the Bambu PLA Palette set sealed (its white differs from Jade White). Historical results do not establish acceptance.
 
 Run `bash tools/check.sh` for the quick gate. See `docs/testing.md` for additional coverage. Never weaken tests or use off-protocol results for decisions. Long simulations use the documented Actions workflow. Check existing jobs before dispatch.
 

@@ -1,6 +1,6 @@
 # Standing rules and decisions (Maia)
 
-Folded in from the old project memory (Dec 3 2026). Current state of the work: `project/handoff-2026-12-03.md`. Facts that git history already records (commit hashes, per-day status) are left out. Each rule keeps its reason, so a future session can judge edge cases.
+Folded in from the old project memory (Dec 3 2026). Current state of the work: `project/handoff.md`. Facts that git history already records (commit hashes, per-day status) are left out. Each rule keeps its reason, so a future session can judge edge cases.
 
 ## Decisions only from correct data (Maia, Dec 13)
 

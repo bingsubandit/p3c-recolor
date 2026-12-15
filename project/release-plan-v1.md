@@ -1,5 +1,7 @@
 # Release plan, version 1.0 (agreed with Maia, Dec 12 2026)
 
+**Historical.** Superseded by `project/release-plan-v2.md` on Dec 15 2026.
+
 ## Goal
 
 Maia recolours one of her own models on the site, exports, prints, and the print matches the preview.
