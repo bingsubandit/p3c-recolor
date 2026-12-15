@@ -12,9 +12,9 @@ Maia sent five RAW photos of the printed card: APC_0056 to APC_0060 (iPhone 16, 
 - **Slot mapping**, confirmed by Maia on Dec 15:
   - default set;
   - slot 4 is Overture opaque black.
-- **Layout check**, by eye on the photos' embedded previews: the cell order and the K/W strip pattern match `../layout.json`. Whether this is the exact file that was printed is still to be confirmed from the Bambu project.
+- **Layout check**, by eye on the photos' embedded previews: the cell order and the K/W strip pattern match `../layout.json`. Maia confirmed on Dec 15 that this is the file she printed.
 
-## Result through the shipped pipeline: no photo is readable
+## First run (Dec 15, main f495c04): no photo is readable
 
 Script: `app/sims/card_intake.sim.ts`. It uses the app's decoder, the detection job, and `measureCard` with the detector's covariance. Output: `intake.json`.
 
@@ -35,9 +35,44 @@ Script: `app/sims/card_intake.sim.ts`. It uses the app's decoder, the detection 
 - **APC_0057** reports method `black` with no strip windows. This is unexplained and must be understood before that photo is used.
 - **Sealed:** no colour reading has been opened. The colours from the bypassed run were not kept; the colours of an accepted run stay sealed until the clean estimate arm is saved (`../predictions/README.md`).
 
+## The fix (Dec 15)
+
+Both fixed-percentage lighting tests were replaced.
+
+- **Detector** (`cardDetect.ts` `stripsUniform`): eight bands of 0.6 mm are read inward from each strip end, and a weighted quadratic in the distance from the end is fitted through them.
+  - Smooth shading, of any strength, is a quadratic over 4.8 mm and leaves no misfit. A step inside the bands (the true end, or a shadow edge) does.
+  - The misfit is a chi-square with 5 degrees of freedom. Its limit is at 5 % over the 2 N ends (Bonferroni).
+  - Band standard errors count area / PIX_CORR independent pixels, plus the 8-bit step.
+  - The rule "refuse when two strips change" is kept.
+- **Card measurement** (`cardMeasure.ts`): the banded plate's 4 % top-vs-bottom test of the white strip is no longer applied to the card. The strip window has already passed G4, whose ring-core and step tests refuse shadow edges and steps.
+  - The banded plate keeps its test unchanged.
+- **Tests** (`cardDetect.test.ts`):
+  - a step between any two bands is refused;
+  - 20 % smooth shading along the strips is detected within 1 px with no white strip refused, and the old code refused that scene;
+  - a shadow edge across every strip near an end is refused.
+
+## Second run, after the fix: two photos readable
+
+Same script and photos, unchanged. Output: `intake-after-fix.json`. Colours are still sealed.
+
+| Photo    | Result                                                             | Readable cells                                                                                                    |
+| -------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| APC_0056 | accepted, confidence 0.61, G3 all pass (largest corner sd 1.25 px) | 14 of 16 (layout cells 6 and 7, `measureCard` indices 5 and 6: G4 found a step in their own black or white strip) |
+| APC_0057 | refused: the strips change near an end                             | -                                                                                                                 |
+| APC_0058 | refused: only 81 % of strip edges found                            | -                                                                                                                 |
+| APC_0059 | refused: the strips change near an end                             | -                                                                                                                 |
+| APC_0060 | accepted, confidence 0.64, G3 all pass (largest corner sd 1.08 px) | 16 of 16                                                                                                          |
+
+The two refusals by the new test were checked by eye against the fitted outline. They are detector failures, not bad photos (Maia, Dec 15: these are good photos, with light from behind, and calibration must handle them):
+
+- In APC_0057 the bottom edge of the fit lies about 1.5 mm into the foot. The bands nearest the fitted bottom read 2x brighter on black and 25 % brighter on white than the strip.
+- In APC_0059 the photo is taken from slightly above. The fit takes in the bright top faces of the strips as the card's top edge and runs off the foot at the bottom.
+- APC_0058 is oblique and slightly soft, and only 81 % of its strip edges are found.
+
+The new test only keeps these wrong outlines from producing wrong colours. This is also why APC_0057 showed method `black` with no strip windows when the old check was bypassed.
+
 ## Next
 
-1. Replace the two fixed-percentage lighting tests with a test for what they are meant to catch: a misplaced end, or a shadow edge.
-   - A smooth illumination field common to all strips is a model to fit, not a refusal.
-   - Base the test on an established method, with every threshold derived, and add synthetic tests: a smooth gradient passes, a shadow edge or a misplaced end fails.
-2. Then re-run this intake, unchanged, on the same five photos.
+1. Make the detector fit APC_0057, 0058 and 0059: the card's top edge is the front-face / top-face boundary, not the brightest line; refine the ends from the found edges; find out why the oblique photo loses strip edges. Add synthetic scenes for a view from above with top faces visible, back light and an oblique view.
+2. Save the clean estimate arm (stage 0B fix B) in `../predictions/`, before any colour is opened.
+3. Then open the sealed colours and score them by the pre-registered rule.

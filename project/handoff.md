@@ -17,10 +17,10 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
 
 ## Physical state
 
-- **Calibration card:** printed and photographed by Maia. Five RAW photos arrived on Dec 15 and are in `data/photos/APC_0056-0060`. Intake is in `project/test-prints/card-2026-12-13/intake/`: the shipped detector refuses all five because of a false alarm on smooth shading.
+- **Calibration card:** printed and photographed by Maia. Five RAW photos arrived on Dec 15 and are in `data/photos/APC_0056-0060`. Intake is in `project/test-prints/card-2026-12-13/intake/`. The first run refused all five because of a false alarm on smooth shading. After the fix of Dec 15, APC_0056 and APC_0060 are readable (14 and 16 of 16 cells); On APC_0057 and 0059 the detector fits the wrong outline (top faces, foot), and on APC_0058 (oblique) it finds too few edges: detector failures on good photos, to fix next. Colours are still sealed.
   - The design sent to Maia on Dec 13 was 16 cells, 6 mm deep, hollow cells, foot 123 x 14 mm (main 7457c7f).
   - The file and slice are saved in `project/test-prints/card-2026-12-13/`.
-  - It is **not yet confirmed** that this is the file that was printed: Maia may have downloaded the card from the site instead. Confirm from her Bambu Studio project before measuring (plan, "Calibration handoff status").
+  - Maia confirmed on Dec 15 that this is the file she printed.
 - **Slot mapping:**
   - Assumed default P3C set: 1 Cyan, 2 Magenta, 3 Yellow (Snapmaker CMY PLA), 4 Black (Overture opaque, presumed), 5 White (Bambu PLA Basic Jade White).
   - Maia confirmed on Dec 15 that slot 4 held Overture opaque black.
@@ -36,7 +36,7 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
      - workflow playbooks in `docs/workflows/`;
      - CI link and handoff checks;
      - the rehearsal itself.
-2. **Calibration handoff, step 1:** done Dec 15 for the as-sent design (`project/test-prints/card-2026-12-13/predictions/`). Still needed: confirm it is the printed design, and add a clean estimate arm after the 0B fixes, before reading any photo.
+2. **Calibration handoff, step 1:** done Dec 15 for the as-sent design (`project/test-prints/card-2026-12-13/predictions/`). Still needed: add a clean estimate arm after the 0B fixes, before reading any photo.
 3. **Stage 0B checks:**
    - set isolation (async race in `sets.ts`/`store.ts`);
    - remove the `lookupOptics` owner-optics fallback (`calibration/library.ts`);
@@ -50,7 +50,7 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
 
 ## Waiting on Maia
 
-- The exact Bambu project or 3MF she printed, so the photos can be bound to the right design.
+- Nothing at the moment.
 
 ## Interrupted work (closed under the plan; do not resume without a gate)
 

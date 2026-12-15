@@ -20,7 +20,7 @@
 //     (an M-estimator is only meaningful below the 50 % breakdown point), the robust residual must stay inside
 //     the margin the strip sample windows have (card.ts CARD: kStripW / 2 - kWindowW / 2 = 0.9 mm), and the strips
 //     must read in the right order (every black strip darker than every white strip).
-import { invert } from './guards';
+import { chi2Upper, GUARD_ALPHA, invert, PIX_CORR } from './guards';
 import type { ImageLike } from './measure';
 
 export interface Pt {
@@ -914,38 +914,107 @@ function flatCellShare(
 }
 
 /**
- * Every strip must look the same near its two ends as in its middle: the strips are plain full-height bars, so a
- * change near an end means the fitted end lies off the card (in the foot or the background, or inside it). The
- * allowed change is the lighting drift over the strip's length: 26 % along a 130 mm row (docs/standing-rules,
- * photo protocol) is 4.0 % of the white level over the 20 mm height, plus three standard errors of the readings.
+ * Mean of the luma over a grid of points in a card rectangle, with a standard error for correlated pixels: the grid
+ * oversamples the photo (the levels are blurred with sigma = 1 px), so the samples count as area / PIX_CORR
+ * independent ones (guards.ts), never more than there are; and the 8-bit code steps add one code value / sqrt(12).
+ */
+function readBand(
+  g: Gray,
+  H: number[],
+  u0: number,
+  u1: number,
+  v0: number,
+  v1: number,
+  pxPerMm: number,
+): { mean: number; se: number } {
+  const nu = 8,
+    nv = 4;
+  const r = readRect(g, H, u0, u1, v0, v1, nu, nv);
+  const n = nu * nv;
+  const nEff = Math.max(
+    1,
+    Math.min(n, ((u1 - u0) * (v1 - v0) * pxPerMm ** 2) / PIX_CORR),
+  );
+  return {
+    mean: r.mean,
+    se: Math.hypot(r.se * Math.sqrt(n / nEff), 1 / Math.sqrt(12)),
+  };
+}
+
+/** Bands read inward from each strip end (stripsUniform): eight of 0.6 mm, 4.8 mm in all. */
+const END_BANDS = 8;
+const END_BAND_MM = 0.6;
+
+/**
+ * Chi-square of a weighted least-squares quadratic through points (x, y +- se): the misfit left when the smoothest
+ * shading a light source casts over a few millimetres (a constant, a gradient and a curvature) is taken out.
+ */
+export function quadraticMisfit(
+  x: readonly number[],
+  y: readonly number[],
+  se: readonly number[],
+): number {
+  const A = [0, 1, 2].map(() => [0, 0, 0]);
+  const b = [0, 0, 0];
+  x.forEach((xi, i) => {
+    const f = [1, xi, xi * xi];
+    const w = 1 / se[i] ** 2;
+    for (let r = 0; r < 3; r++) {
+      b[r] += w * f[r] * y[i];
+      for (let c = 0; c < 3; c++) A[r][c] += w * f[r] * f[c];
+    }
+  });
+  const Ai = invert(A);
+  if (!Ai) return Infinity;
+  const p = Ai.map((row) => row.reduce((s, v, c) => s + v * b[c], 0));
+  return x.reduce(
+    (s, xi, i) => s + ((y[i] - p[0] - p[1] * xi - p[2] * xi * xi) / se[i]) ** 2,
+    0,
+  );
+}
+
+/**
+ * Every strip must be plain near its two ends: the strips are plain full-height bars, so a step near an end means
+ * the fitted end lies off the card (in the foot or the background, or inside it) by more than the margin. The
+ * light is not even along a strip (a window or a lamp shades a 20 mm strip by several per cent), so the ends are not
+ * compared with the middle by a fixed percentage. Instead eight bands of 0.6 mm are read inward from each end and a
+ * quadratic in the distance from the end (smooth shading, whatever its strength) is fitted through them; the
+ * misfit is a chi-square with 8 - 3 = 5 degrees of freedom, refused above its limit at 5 % over the 2 N ends
+ * (Bonferroni). A step anywhere in the bands (the true end, or a shadow edge, which the cells' own G4 would refuse as
+ * well) is not quadratic. An end off by more than the 4.8 mm of the bands has no edge where the fit put the card's
+ * top or bottom and is caught by the share of end edges found.
  */
 function stripsUniform(
   luma: Gray,
   H: number[],
   layout: CardLayout,
   marginMm: number,
+  pxPerMm: number,
 ): boolean {
   const h = layout.height;
-  const band = 1.2;
-  const mids = layout.strips.map((s) => {
-    const m = (s.u1 - s.u0) / 4;
-    return readRect(luma, H, s.u0 + m, s.u1 - m, h / 2 - band, h / 2 + band);
-  });
-  const white = Math.max(...mids.map((r) => r.mean));
-  const drift = ((0.26 * h) / 130) * white;
+  const nEnds = 2 * layout.strips.length;
+  const limit = chi2Upper(END_BANDS - 3, GUARD_ALPHA / nEnds);
+  const xs = Array.from(
+    { length: END_BANDS },
+    (_, i) => (i + 0.5) * END_BAND_MM,
+  );
   // one glare spot spoils one strip (a strip is at most 6 mm wide, the spot is not wider than the card is tall); a
   // fitted end off the card spoils the strips along most of its length, so the fit is refused when two change
-  const changed = layout.strips.filter((s, i) => {
+  const changed = layout.strips.filter((s) => {
     const m = (s.u1 - s.u0) / 4;
-    return [
-      [marginMm, marginMm + band],
-      [h - marginMm - band, h - marginMm],
-    ].some(([v0, v1]) => {
-      const r = readRect(luma, H, s.u0 + m, s.u1 - m, v0, v1);
-      return (
-        Math.abs(r.mean - mids[i].mean) >
-        drift + 3 * Math.hypot(r.se, mids[i].se)
+    return [1, -1].some((dir) => {
+      const r = xs.map((x) => {
+        const a = marginMm + x - END_BAND_MM / 2;
+        const [v0, v1] =
+          dir > 0 ? [a, a + END_BAND_MM] : [h - a - END_BAND_MM, h - a];
+        return readBand(luma, H, s.u0 + m, s.u1 - m, v0, v1, pxPerMm);
+      });
+      const chi2 = quadraticMisfit(
+        xs,
+        r.map((q) => q.mean),
+        r.map((q) => q.se),
       );
+      return !(chi2 <= limit);
     });
   }).length;
   return changed < 2;
@@ -1203,7 +1272,7 @@ export function detectCard(
     proj(H, 1, 0).x - proj(H, 0, 0).x,
     proj(H, 1, 0).y - proj(H, 0, 0).y,
   );
-  if (!stripsUniform(luma, H, layout, DETECT_TOLERANCE_MM + 3 / px))
+  if (!stripsUniform(luma, H, layout, DETECT_TOLERANCE_MM + 3 / px, px))
     reasons.push(
       'the strips change along their length (the card ends are not where the fit put them)',
     );

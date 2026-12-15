@@ -7,11 +7,6 @@ This is the 16-cell card file that was sent to Maia on Dec 13, together with its
 - `legend.md`: the recipes in each cell, plus hexes predicted by the historical owner table. Those hexes were shown before any photo was taken.
 - `slice_result.json`: the headless Bambu Studio slice, 2 h 19 m 45 s and 26.1 g.
 
-**Status: not yet confirmed as printed.** Maia printed and photographed a card, but it may have been a later download from the site. Before any photo is measured:
-
-1. Compare the printed project's model with this file.
-2. Confirm the slot mapping and which black was in slot 4.
-
-If they differ, add the as-printed file here and bind the photos to it (plan v2, "Calibration handoff status").
+**Status: confirmed as printed** (Maia, Dec 15): this is the file she printed, with the default set and Overture opaque black in slot 4. Photos: APC_0056 to APC_0060 (`intake/`).
 
 Uncalibrated predictions for this design are saved in `predictions/` before any photo is read. The README there says how they were made.

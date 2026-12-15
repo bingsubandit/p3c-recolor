@@ -31,6 +31,13 @@ export interface SceneOpts {
   light?: number;
   /** additive glare spot: centre in card mm, radius mm, strength 0..1 */
   glare?: { u: number; v: number; r: number; k: number };
+  /**
+   * shading of the card face along its height (card coordinates): multiplied by 1 + k (v / h - 1/2) + q (v / h - 1/2)^2,
+   * the smooth light a window or a lamp casts across a 20 mm strip
+   */
+  cardShade?: { k: number; q?: number };
+  /** a shadow edge across the card face: everything from v = `v` mm down is darkened by the factor 1 - k */
+  shadow?: { v: number; k: number };
   /** Gaussian noise sigma (8-bit levels) */
   noise?: number;
   /** camera blur sigma, px */
@@ -259,6 +266,15 @@ export function renderScene(
               else {
                 const ci = cellIndex(u, v);
                 lin = ci >= 0 ? cellCol[ci] : [0.12, 0.12, 0.12];
+              }
+              if (o.cardShade) {
+                const t = v / plan.height - 0.5;
+                const f = 1 + o.cardShade.k * t + (o.cardShade.q ?? 0) * t * t;
+                lin = lin.map((c) => c * f);
+              }
+              if (o.shadow && v >= o.shadow.v) {
+                const f = 1 - o.shadow.k;
+                lin = lin.map((c) => c * f);
               }
               if (o.glare) {
                 const gd = Math.hypot(u - o.glare.u, v - o.glare.v) / o.glare.r;

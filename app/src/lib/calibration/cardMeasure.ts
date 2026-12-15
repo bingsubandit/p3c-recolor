@@ -594,7 +594,6 @@ export function measureCard(
     const kw = stripWin(k, band.v0, band.v1);
     const ww = stripWin(w, kw.v0, kw.v1);
     stripPx = Math.min(stripPx, winPx(H, kw), winPx(H, ww));
-    const mid = (kw.v0 + kw.v1) / 2;
     const gk = guarded(`k${n.index}`, kw);
     const gw = guarded(`w${n.index}`, ww);
     // the strips' own clipping is the existing 'clipped' flaw (diagnoseBands), so G5 is not asked of a strip here
@@ -608,9 +607,10 @@ export function measureCard(
     }
     const K = gk.read.med;
     const Wr = gw.read.med;
-    const top = sampleWin(img, H, { ...ww, v1: mid });
-    const bot = sampleWin(img, H, { ...ww, v0: mid });
-    const flaw = diagnoseBands(K, Wr, top, bot);
+    // no top-vs-bottom percentage test of the white strip (the banded plate's 4 %): its window passed G4 above,
+    // whose ring-core and step tests refuse a shadow edge or a step and pass smooth shading, which cancels at the
+    // cell's centre (the strip window and the cell share their middle height)
+    const flaw = diagnoseBands(K, Wr);
     if (flaw || shot.missing?.black || shot.missing?.white) {
       // Maia, Dec 13: no fallback to the card's other strips; the cell is unreadable
       unreadable.set(

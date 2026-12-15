@@ -462,18 +462,23 @@ export interface BandFlaw {
 /**
  * Check one nub's black band K, white band Wr (and its top / bottom halves) before it is used for the
  * per-nub two-point normalization. Shared by measureBanded and the photo quality checks (photoQuality.ts).
+ * Without `top` and `bot` the uniformity check is skipped: the card pipeline (cardMeasure.ts) tests its white strip
+ * for shadow edges with G4 instead, which passes smooth shading and refuses steps.
  */
 export function diagnoseBands(
   K: RGB,
   Wr: RGB,
-  top: RGB,
-  bot: RGB,
+  top?: RGB,
+  bot?: RGB,
 ): BandFlaw | undefined {
-  const skew = Math.max(
-    ...top.map(
-      (v, c) => Math.abs(v - bot[c]) / Math.max(1e-6, (v + bot[c]) / 2),
-    ),
-  );
+  const skew =
+    top && bot
+      ? Math.max(
+          ...top.map(
+            (v, c) => Math.abs(v - bot[c]) / Math.max(1e-6, (v + bot[c]) / 2),
+          ),
+        )
+      : 0;
   if (skew > W_UNIFORM_TOL)
     return {
       code: 'uneven',

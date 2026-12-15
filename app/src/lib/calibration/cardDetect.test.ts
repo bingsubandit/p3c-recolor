@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { planCard } from './card';
 import { cardHomography, measureCard } from './cardMeasure';
 import { fromDetector } from './cardDetectJob';
-import { detectCard } from './cardDetect';
+import { detectCard, quadraticMisfit } from './cardDetect';
+import { chi2Upper } from './guards';
 import { renderScene } from '../../../tests/helpers/cardScene';
 
 const plan = planCard();
@@ -49,5 +50,47 @@ describe('card detection (fast tier)', () => {
   it('refuses a card smaller than the minimum', () => {
     const sc = renderScene(plan, { size: 0.08, seed: 7 });
     expect(detectCard(sc.image, plan).corners).toBeUndefined();
+  });
+});
+
+describe('card detection: light along the strips', () => {
+  const xs = Array.from({ length: 8 }, (_, i) => (i + 0.5) * 0.6);
+  const se = xs.map(() => 0.5);
+  const limit = chi2Upper(5, 0.05 / 20);
+  it('a quadratic leaves no misfit; a step anywhere in the bands does', () => {
+    const smooth = xs.map((x) => 200 - 6 * x + 0.8 * x * x);
+    expect(quadraticMisfit(xs, smooth, se)).toBeLessThan(1e-6);
+    // a 10-level step (5 % of white) between any two bands: the true end or a shadow edge inside the bands
+    for (let k = 1; k < xs.length; k++) {
+      const step = xs.map((x, i) => 200 - 3 * x + (i < k ? 10 : 0));
+      expect(quadraticMisfit(xs, step, se)).toBeGreaterThan(limit);
+    }
+  });
+  it('passes smooth shading of 20 % along the strips; the old 4 % rule refused it', () => {
+    const sc = renderScene(plan, { seed: 3, cardShade: { k: -0.2, q: 0.3 } });
+    const d = detectCard(sc.image, plan);
+    expect(d.reasons).toEqual([]);
+    const err = Math.max(
+      ...d.corners!.map((p, i) =>
+        Math.hypot(p.x - sc.corners[i].x, p.y - sc.corners[i].y),
+      ),
+    );
+    expect(err).toBeLessThanOrEqual(1);
+    // and the cells are read: no white strip is refused as unevenly lit
+    const m = measureCard(
+      {
+        image: sc.image,
+        corners: d.corners!.map(fromDetector) as never,
+        cornerCov: d.cov,
+      },
+      plan,
+    );
+    expect([...m.unreadable.values()].join('; ')).not.toMatch(/unevenly lit/);
+  });
+  it('refuses a shadow edge across every strip near an end', () => {
+    const sc = renderScene(plan, { seed: 3, shadow: { v: 3, k: 0.25 } });
+    const d = detectCard(sc.image, plan);
+    expect(d.corners).toBeUndefined();
+    expect(d.reasons.join('; ')).toMatch(/strips change along their length/);
   });
 });
