@@ -57,6 +57,10 @@ export interface LibraryEntry {
   g?: number;
   /** the record of the other family, kept when a fit in one family replaced the primary of the other */
   other?: FamilyRecord;
+  /** the filament set this fit belongs to (set at write time; absent on a fit made before fits were per set) */
+  setId?: string;
+  /** material identity of that set when the fit was made (sets.ts setIdentity): the calibration that produced it */
+  identity?: string;
 }
 export interface SharedTerms {
   rback: number;
@@ -83,13 +87,43 @@ export interface SharedTermsV2 {
   /** mm per head visit; absent (older records) loads as DEFAULT_DEPOSIT */
   deposit?: number | number[];
 }
+/**
+ * Fits that no set owns: the old one-per-filament library entries that no set's stored calibration was made
+ * with (see perSet.ts). Kept until the user attaches them to a set or discards them.
+ */
+export interface FitQuarantine {
+  /** one record each (a single family), keyed `<library key>|<family>` */
+  entries: Record<string, LibraryEntry>;
+  /** the shared terms the old library held, handed over with an attached fit that brings none of its own */
+  shared?: SharedTerms;
+  sharedByFamily?: { v1?: SharedTerms; v2?: SharedTermsV2 };
+}
 export interface Library {
   /** 1 = written before families; loadLibrary upgrades to 2 in memory (nothing is deleted) */
   version: 1 | 2;
+  /**
+   * Per filament set, that set's own fits and shared terms (a Library of its own, keyed by set id). Fits are
+   * never shared between sets: a set's status, optics and export read only `sets[its id]`.
+   */
+  sets?: Record<string, Library>;
+  /** fits of the old shared library that no set owns, with the user to decide (perSet.ts) */
+  quarantine?: FitQuarantine;
+  /** the old shared entries (one per filament). Emptied by the per-set migration, which then sets `perSet`. */
   entries: Record<string, LibraryEntry>;
   /** v1 shared terms, as always (kept in step with sharedByFamily.v1) */
   shared?: SharedTerms;
   sharedByFamily?: { v1?: SharedTerms; v2?: SharedTermsV2 };
+  /** set once the old shared entries were assigned to sets (or quarantined): the migration never runs again */
+  perSet?: true;
+}
+
+/** A set's own fits, read-only: an empty library when it has none (nothing is created). */
+export const fitsOf = (lib: Library, setId: string): Library =>
+  lib.sets?.[setId] ?? { version: 2, entries: {} };
+/** A set's own fits for writing (created on first use); the returned object lives inside `lib`. */
+export function fitsForWrite(lib: Library, setId: string): Library {
+  lib.sets ??= {};
+  return (lib.sets[setId] ??= { version: 2, entries: {} });
 }
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
@@ -242,6 +276,9 @@ export interface Putting {
   family?: Family;
   /** v2: Henyey-Greenstein asymmetry */
   g?: number;
+  /** the set the fit was made in, and that set's material identity */
+  setId?: string;
+  identity?: string;
 }
 /**
  * Store optics for a filament. A fit replaces the entry's record of the same family; the record of the
@@ -267,6 +304,8 @@ export function putOptics(
         hex: _h,
         td: _t,
         other: _o,
+        setId: _s,
+        identity: _y,
         ...rec
       } = keep;
       other = { ...rec, family: keep.family ?? 'v1' };
@@ -286,6 +325,8 @@ export function putOptics(
     ...(fam === 'v2' ? { family: 'v2' as const } : {}),
     ...(fam === 'v2' && p.g !== undefined ? { g: p.g } : {}),
     ...(other ? { other } : {}),
+    ...(p.setId ? { setId: p.setId } : {}),
+    ...(p.identity ? { identity: p.identity } : {}),
   };
   lib.entries[id] = e;
   return e;

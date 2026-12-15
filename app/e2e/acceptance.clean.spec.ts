@@ -244,6 +244,51 @@ test('a set that shares filaments with the starter: Reset in it leaves the start
   expect(await fitA()).toBe(calA);
 });
 
+test('calibrating in a set that shares filaments with the starter leaves the starter\u2019s fits and status identical, also after a reload', async ({ page }) => {
+  test.setTimeout(600_000);
+  page.setDefaultTimeout(60_000);
+  await load(page);
+  await calibrate(page);
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  // the starter's own fits (the per-set library part) and its stored calibration
+  const fitsA = () =>
+    page.evaluate((k) => {
+      const lib = JSON.parse(localStorage.getItem(k) ?? 'null');
+      const own = lib?.sets?.['cmykw'] ?? null;
+      const cal = JSON.parse(
+        localStorage.getItem('p3c-recolor.calibration.v1') ?? 'null',
+      );
+      return JSON.stringify([own, cal?.meta?.fittedAt, cal?.model]);
+    }, 'p3c-recolor.filament-library.v1');
+  const before = await fitsA();
+  expect(JSON.parse(before)[0]).not.toBeNull();
+
+  // set B: the starter's cyan, magenta, yellow and black with a custom white, calibrated on its own
+  await openPrinter(page);
+  await page.getByRole('button', { name: /^Slot 5:/ }).click();
+  await page.getByRole('button', { name: 'Custom filament…' }).click();
+  await page.getByLabel('Filament name').fill('Other White');
+  await page.getByLabel('Filament brand').fill('Synthetic');
+  await page.getByLabel('Filament colour', { exact: true }).fill('#f0f0f0');
+  await page.getByLabel('Filament TD').fill('5');
+  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page
+    .getByRole('button', { name: 'Hide printer and filaments' })
+    .click();
+  // sharing four filaments with a calibrated set does not calibrate B
+  await expect(trust(page)).toContainText('Estimate only');
+  await calibrate(page);
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  expect(await fitsA()).toBe(before);
+
+  await page.reload();
+  await expect(trust(page)).toContainText('Calibrated for this printer'); // B
+  expect(await fitsA()).toBe(before);
+  await useStarter(page);
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  expect(await fitsA()).toBe(before);
+});
+
 test('storage failure: the app keeps working in the session and says plainly that nothing is saved', async ({ page }) => {
   test.setTimeout(480_000);
   page.setDefaultTimeout(60_000);
