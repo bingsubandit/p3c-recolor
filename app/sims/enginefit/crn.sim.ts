@@ -1,5 +1,5 @@
 import { it } from 'vitest';
-import modelJson from '../../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import {
   modelFromJson,
   cloneModel,

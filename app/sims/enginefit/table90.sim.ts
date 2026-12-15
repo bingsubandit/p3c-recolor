@@ -1,7 +1,7 @@
 import { it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import modelJson from '../../src/assets/model_cone.json' with { type: 'json' };
-import tableJson from '../../src/assets/recipes.json' with { type: 'json' };
+import modelJson from '../../tests/fixtures/historical/model_cone.json' with { type: 'json' };
+import tableJson from '../../tests/fixtures/historical/recipes.json' with { type: 'json' };
 import {
   modelFromJson,
   predict,

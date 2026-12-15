@@ -28,7 +28,9 @@ it('t1 predictions', () => {
   const body = {
     ...P,
     appCommit: process.env.APP_COMMIT ?? 'unknown',
-    modelConeSha256: sha(readFileSync('src/assets/model_cone.json')),
+    modelConeSha256: sha(
+      readFileSync('tests/fixtures/historical/model_cone.json'),
+    ),
   };
   // two-space indent with arrays of numbers on one line: the layout `sudsy format` gives, so formatting never changes
   // the bytes (and so the sha256) of the registered file

@@ -305,7 +305,7 @@ it('merge', () => {
     statement:
       'Written before any photo of this print exists. Fresh test set: nothing may be tuned or edited after the first photo is seen.',
     appCommit: process.env.APP_COMMIT ?? sh('git rev-parse HEAD'),
-    modelFile: 'app/src/assets/model_cone.json',
+    modelFile: 'app/tests/fixtures/historical/model_cone.json',
     modelSha256: createHash('sha256')
       .update(readFileSync(modelPath))
       .digest('hex'),

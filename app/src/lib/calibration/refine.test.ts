@@ -1,4 +1,4 @@
-import { defaultModel } from '../historical/ownerFit';
+import { defaultModel } from '../../../tests/fixtures/historical/ownerFit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RGB } from '../color';
 import { cloneModel } from '../lightmodel/model';

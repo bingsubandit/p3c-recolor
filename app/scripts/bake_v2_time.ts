@@ -3,7 +3,7 @@
 // prints one line per filament count.
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import modelJson from '../src/assets/model_cone.json';
+import modelJson from '../tests/fixtures/historical/model_cone.json';
 import {
   anchorRowsToSolve,
   bakeRecipesV2,

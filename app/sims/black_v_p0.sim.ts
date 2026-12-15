@@ -88,7 +88,7 @@ function write(
       'Written before any photo of print V exists. Fresh test set: nothing may be tuned or edited after the first photo is seen. The general-model predictions (G0, G1, G2, P0r) come after the V1 windows are measured and are not in this file.',
     variant: 'P0',
     appCommit: process.env.APP_COMMIT ?? sh('git rev-parse HEAD'),
-    modelFile: 'app/src/assets/model_cone.json',
+    modelFile: 'app/tests/fixtures/historical/model_cone.json',
     modelSha256: createHash('sha256')
       .update(readFileSync(modelPath))
       .digest('hex'),

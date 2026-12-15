@@ -6,7 +6,7 @@
 // resets (switchCalibration, resetCalibration) go back to the default table, and restores the generic default
 // after the file.
 import { afterAll, beforeEach } from 'vitest';
-import { ownerTable } from '../../src/lib/historical/ownerFit';
+import { ownerTable } from '../fixtures/historical/ownerFit';
 import { defaultTable, setDefaultTableForTests } from '../../src/lib/optimizer';
 
 export function pinOwnerTable(): void {

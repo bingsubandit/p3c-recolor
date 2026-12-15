@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import tableJson from '../../src/assets/recipes.json' with { type: 'json' };
+import tableJson from '../../tests/fixtures/historical/recipes.json' with { type: 'json' };
 import { modelFromJson, type ModelJson } from '../../src/lib/lightmodel/model';
 import { bake90 } from '../../src/lib/lightmodel/bakeCore';
 import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';

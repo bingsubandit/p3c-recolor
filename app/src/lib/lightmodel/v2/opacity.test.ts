@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RGB } from '../../color';
-import { builtinModel } from '../../historical/ownerFit';
+import { builtinModel } from '../../../../tests/fixtures/historical/ownerFit';
 import {
   filamentRoles,
   hasOpaqueDark,

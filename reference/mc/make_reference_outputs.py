@@ -18,7 +18,9 @@ sys.path.insert(0, HERE)
 from mc3c import reflect_slope_c as R  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
-model = json.load(open(os.path.join(ROOT, "app/src/assets/model_cone.json")))
+model = json.load(
+    open(os.path.join(ROOT, "app/tests/fixtures/historical/model_cone.json"))
+)
 ref_path = os.path.join(HERE, "reference_outputs.json")
 ref = json.load(open(ref_path))
 mu = np.array(model["mut"])

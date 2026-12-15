@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../../tests/fixtures/materials_v2_ref.json';
 import type { RGB } from '../../color';
-import { builtinModel } from '../../historical/ownerFit';
+import { builtinModel } from '../../../../tests/fixtures/historical/ownerFit';
 import { stack } from '../model';
 import {
   composeMaterials,

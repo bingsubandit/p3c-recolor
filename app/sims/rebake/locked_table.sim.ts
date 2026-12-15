@@ -6,7 +6,7 @@ import {
   type Model,
   type ModelJson,
 } from '../../src/lib/lightmodel/model';
-import modelJson from '../../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import {
   engineModel,
   engineObs,

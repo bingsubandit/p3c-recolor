@@ -16,7 +16,7 @@ import type { BakeJob, BakeJobResult } from './bake.worker';
 export { selectRecipes, bakeRecipes, DEFAULT_ANGLES };
 export type { BakeOptions, RecipeSpec };
 
-/** Table with the same schema as src/assets/recipes.json. */
+/** Table with the same schema as tests/fixtures/historical/recipes.json. */
 export interface RecipeTable {
   version: string;
   filaments?: unknown[];

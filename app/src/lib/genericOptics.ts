@@ -1,6 +1,6 @@
 /**
  * Generic, derived shared terms of the light model, used for every estimate that has no user calibration.
- * Nothing here is fitted to the owner's prints (that fit is the historical src/assets/model_cone.json, see
+ * Nothing here is fitted to the owner's prints (that fit is the historical tests/fixtures/historical/model_cone.json, see
  * docs/generic-optics.md). The same values are the "E2c" clean arm of
  * project/test-prints/card-2026-12-13/predictions/README.md.
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab } from '../color';
-import modelJson from '../../assets/model_cone.json';
-import recipesJson from '../../assets/recipes.json';
+import modelJson from '../../../tests/fixtures/historical/model_cone.json';
+import recipesJson from '../../../tests/fixtures/historical/recipes.json';
 import ref from '../../../../reference/mc/reference_outputs.json';
 import { enumerateRecipes, modelFromJson, predict } from './model';
 

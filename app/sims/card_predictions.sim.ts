@@ -5,7 +5,7 @@
  *   E2  current production estimate from hex + TD (modelFromSet on an id-less, optics-free copy of the set,
  *       v1 kernel at 90 degrees). Disclosed: the shared terms (rback, ri, depth, layer) come from the owner's
  *       fitted model_cone.json, and the C/M/Y hexes are the baked table's, not published values.
- *   H   historical owner table (app/src/assets/recipes.json, 90-degree column)
+ *   H   historical owner table (app/tests/fixtures/historical/recipes.json, 90-degree column)
  * Run: LAYOUT=<layout.json> OUT=<out.json> PHOTONS=20000 npx vitest run -c sims/vitest.sims.config.ts sims/card_predictions.sim.ts
  */
 import { it } from 'vitest';
