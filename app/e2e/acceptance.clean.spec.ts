@@ -188,6 +188,8 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
           },
       ),
   );
+  // `every` passes on an empty list: set B must have stored exactly one calibration slot
+  expect(bSlots).toHaveLength(1);
   expect(bSlots.every((m) => m.uncalibrated === true)).toBe(true);
   expect(await fitA(page)).toBe(calA);
   await exportOk(page);
