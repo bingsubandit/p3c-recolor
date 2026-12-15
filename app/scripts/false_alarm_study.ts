@@ -72,6 +72,10 @@ if (mode !== 'power') {
     [3, 0.08],
     [4, 0.03],
     [4, 0.08],
+    [6, 0.03],
+    [6, 0.08],
+    [10, 0.03],
+    [10, 0.08],
   ] as const) {
     const z = rng(100 + K + Math.round(sigma * 1000) * 7);
     let a = 0,
@@ -80,7 +84,6 @@ if (mode !== 'power') {
       const c = combineMeasurements(
         Array.from({ length: K }, () => photo(z, sigma)),
         ALL,
-        K,
       );
       if (c.dropped.length) a++;
       if (c.disagree.size) g++;
@@ -96,6 +99,10 @@ if (mode !== 'false') {
     for (const [K, sigma] of [
       [3, 0.03],
       [3, 0.08],
+      [6, 0.03],
+      [6, 0.08],
+      [10, 0.03],
+      [10, 0.08],
     ] as const) {
       const add = new Map<number, RGB>(
         DEC13_BACK.map(([i, v]) => [i, v.map((x) => scale * x) as RGB]),
@@ -107,7 +114,7 @@ if (mode !== 'false') {
         const ph = Array.from({ length: K }, (_, k) =>
           photo(z, sigma, k === 0 ? add : undefined),
         );
-        const c = combineMeasurements(ph, ALL, K);
+        const c = combineMeasurements(ph, ALL);
         [0, 1, 8].forEach((cell, j) => {
           if (
             c.dropped.some(

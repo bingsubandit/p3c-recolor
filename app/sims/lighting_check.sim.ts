@@ -31,7 +31,7 @@ import {
 import { loadT1Photo, measureT1 } from './t1Measure';
 
 const OUT = process.env.OUT ?? '../project/test-prints/lighting';
-const TASKS = process.env.TASKS ?? 'public/dev/tasks.json';
+const TASKS = process.env.TASKS ?? '../data/dev-marking/tasks.json';
 const T1_CLICKS = process.env.T1_CLICKS;
 const PHOTOS = process.env.PHOTOS ?? '../data/photos';
 const N_MEASURED = process.env.N_MEASURED;

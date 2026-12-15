@@ -161,25 +161,37 @@ describe('user calibration plate', () => {
 describe('synthetic photo fixture of the user plate (R3 e2e)', () => {
   const FIX = new URL('../../../tests/fixtures/files/', import.meta.url)
     .pathname;
-  it('the committed photos of pieces 1 and 2 match the plate layout and predictions', () => {
-    const pcs = splitPieces(planCalibration(undefined, USER_PLATE));
-    const clicks: unknown[] = [];
-    for (const k of [0, 1]) {
-      const r = renderPiecePhoto(pcs[k].plan);
-      clicks.push(r.clicks);
-      const f = `${FIX}synth_userplate_p${k + 1}.png`;
-      if (process.env.UPDATE_FIXTURES) {
-        mkdirSync(FIX, { recursive: true });
-        writeFileSync(f, r.png);
+  // the PNGs are Git LFS files: skip (do not fail) when only the pointer files are checked out
+  const isPointer = (f: string) =>
+    readFileSync(f)
+      .subarray(0, 40)
+      .toString()
+      .startsWith('version https://git-lfs');
+  const lfsMissing = [1, 2].some((k) =>
+    isPointer(`${FIX}synth_userplate_p${k}.png`),
+  );
+  it.skipIf(lfsMissing)(
+    'the committed photos of pieces 1 and 2 match the plate layout and predictions',
+    () => {
+      const pcs = splitPieces(planCalibration(undefined, USER_PLATE));
+      const clicks: unknown[] = [];
+      for (const k of [0, 1]) {
+        const r = renderPiecePhoto(pcs[k].plan);
+        clicks.push(r.clicks);
+        const f = `${FIX}synth_userplate_p${k + 1}.png`;
+        if (process.env.UPDATE_FIXTURES) {
+          mkdirSync(FIX, { recursive: true });
+          writeFileSync(f, r.png);
+        }
+        expect(readFileSync(f).equals(r.png)).toBe(true);
       }
-      expect(readFileSync(f).equals(r.png)).toBe(true);
-    }
-    const j = `${FIX}synth_userplate_clicks.json`;
-    if (process.env.UPDATE_FIXTURES)
-      writeFileSync(j, JSON.stringify(clicks, null, 2) + '\n');
-    // compared as data: sudsy reformats the JSON file
-    expect(JSON.parse(readFileSync(j, 'utf8'))).toEqual(clicks);
-  });
+      const j = `${FIX}synth_userplate_clicks.json`;
+      if (process.env.UPDATE_FIXTURES)
+        writeFileSync(j, JSON.stringify(clicks, null, 2) + '\n');
+      // compared as data: sudsy reformats the JSON file
+      expect(JSON.parse(readFileSync(j, 'utf8'))).toEqual(clicks);
+    },
+  );
 });
 
 describe('light trap in the black reference nubs', () => {

@@ -63,9 +63,9 @@ export const PHOTO_WIDE: readonly Tip[] = [
   {
     id: 'many',
     icon: 'camera',
-    title: 'Take 2 or 3 photos',
+    title: 'Take 2 or more photos',
     text: 'From slightly different positions. They are combined and the spread is shown.',
-    tip: 'One photo is enough, but 2 or 3 from slightly different positions give a steadier result: the cells are combined (mean of 2, median of 3) and the spread between the photos is shown.',
+    tip: 'One photo is enough, but more from slightly different positions give a steadier result: each cell is combined from all the photos (a robust average, a reading spoiled by glare or light from behind is set aside) and the spread between the photos is shown.',
   },
 ];
 
@@ -93,7 +93,7 @@ export function TipTile({
   );
 }
 
-/** Three camera positions in front of the card (decoration for "2 or 3 photos"). */
+/** Three camera positions in front of the card (decoration for "2 or more photos"). */
 export function CameraPositions() {
   const cam = (x: number, y: number, r: number) => (
     <g transform={`translate(${x} ${y}) rotate(${r})`}>

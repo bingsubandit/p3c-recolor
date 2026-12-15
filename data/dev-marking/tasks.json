@@ -9,7 +9,7 @@
       "colorSpace": "sRGB",
       "metadata": "none (no EXIF, no GPS)"
     },
-    "mapping": "A click (x, y) on the JPEG is the pixel (x, y) of the decoded DNG: the JPEG has the decoder output size, no resampling. See app/public/dev/README.md."
+    "mapping": "A click (x, y) on the JPEG is the pixel (x, y) of the decoded DNG: the JPEG has the decoder output size, no resampling. See app/data/dev-marking/README.md."
   },
   "photos": {
     "APC_0035": {

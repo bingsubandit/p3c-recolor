@@ -2,7 +2,7 @@
 
 T1 is now used only as a fresh check of the frozen shipped v1 model (`project/release-plan-v1.md`, R7). The primary
 photo is APC_0048 (taken straight from above, portrait; chosen by geometry before any colour was read). The dev page
-has one task for it, `t1-APC_0048-dng`, rendered from the DNG (`app/public/dev/photos/APC_0048.jpg`, 1512 x 2016, the
+has one task for it, `t1-APC_0048-dng`, rendered from the DNG (`data/dev-marking/photos/APC_0048.jpg`, 1512 x 2016, the
 decoder grid of `readDngFile`, no resampling). The six earlier JPEG tasks were replaced by six DNG tasks, `t1-APC_0048-dng` first (primary) and `t1-APC_0047-dng`, `-0049`, `-0050`, `-0051`, `-0052-dng` after it (rendered images committed like the other dev photos; all six stripped DNGs are committed in `data/photos/`). Scoring (`app/sims/t1_score.sim.ts`
 with CLICKS and IMAGE=`data/photos/APC_0048.dng`) needs Maia's clicks and no model change.
 

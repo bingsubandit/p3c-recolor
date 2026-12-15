@@ -312,6 +312,9 @@ async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
     } else if (hasIdb()) {
       store?.removeItem(key);
       await idbOp('kv', 'readwrite', (s) => s.put(text, key));
+    } else {
+      // too big for localStorage (or none) and no IndexedDB: kept in memory for the session
+      reportStorageFailure(key, text);
     }
   } catch {
     // storage unavailable or full: the calibration still applies for this session, kept in memory (storage.ts)

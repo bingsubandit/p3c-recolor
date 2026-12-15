@@ -38,6 +38,16 @@ export function ls(): Storage | null {
   }
 }
 
+/** True when reading `localStorage` itself throws (cookies blocked), as opposed to it being absent. */
+export function lsBlocked(): boolean {
+  try {
+    void localStorage;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 // When a write fails (blocked, full, private mode) the value is kept in memory for this session, so everything that
 // reads it back (the filament library, a calibration of another set, the setup) still works until the tab closes,
 // and the app can say plainly that nothing is saved. Writes that succeed again clear the memory copy.
@@ -73,13 +83,15 @@ export interface LocalStore {
 }
 export function lsMem(): LocalStore | null {
   const s = ls();
-  if (!s) return null;
+  // blocked storage (the access itself throws): nothing can be stored, so everything lives in memory and is reported
+  if (!s && !lsBlocked()) return null;
   return {
     getItem(key) {
-      return memory.get(key) ?? s.getItem(key);
+      return memory.get(key) ?? s?.getItem(key) ?? null;
     },
     setItem(key, value) {
       try {
+        if (!s) throw new Error('localStorage is blocked');
         s.setItem(key, value);
         memory.delete(key);
         return true;
@@ -90,12 +102,22 @@ export function lsMem(): LocalStore | null {
     },
     removeItem(key) {
       memory.delete(key);
-      s.removeItem(key);
+      try {
+        s?.removeItem(key);
+      } catch {
+        /* blocked */
+      }
     },
   };
 }
 
-export const hasIdb = (): boolean => typeof indexedDB !== 'undefined';
+export const hasIdb = (): boolean => {
+  try {
+    return typeof indexedDB !== 'undefined';
+  } catch {
+    return false; // blocked: reading the global throws
+  }
+};
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

@@ -122,8 +122,8 @@ registering commit with that psi; arm A does not depend on it. This is the regis
 ## Amendment 2 (2026-12-13, before any set N photo is read): which cells set N can score
 
 The first registration counted 48 cells and a readable-cell threshold of 38. Set N has no top-down photo of piece A: its
-only top-down photo of a row piece is APC_0023 (piece B, `app/public/dev/tasks.json`, `setn-B_T-0023`); APC_0018, 0019 and
-0022 are back views and carry no task (`app/public/dev/README.md`, "Set N"). So the cells set N can score are the 8 tops
+only top-down photo of a row piece is APC_0023 (piece B, `data/dev-marking/tasks.json`, `setn-B_T-0023`); APC_0018, 0019 and
+0022 are back views and carry no task (`data/dev-marking/README.md`, "Set N"). So the cells set N can score are the 8 tops
 `T:top:8..15` and the 8 roofs-from-above `T:roofT:8..15` of piece B and the 16 roofs-from-the-front `F:roofF:0..15` of both
 pieces (front photos: A 0025, 0026, 0032, 0033, 0034; B 0021, 0024, 0030, 0031): **32 cells**. The 16 other predictions
 (`T:top:0..7`, `T:roofT:0..7`) stay in the file and are not scored. The readable-cell threshold is the registered 100 of 128
@@ -207,7 +207,7 @@ had the fold was C' (10 degree wall geometry with the mirror interior), so Cp-ge
 3. _Reported, no decision:_ the A-versus-Cp-geo table noise, and the dE00 of Cp-geo against C' per cell.
 
 **Honest-evaluation status.** The model was changed because a numerical reference disagreed with it, not because of any print
-or photo. No click file or score for set N exists in the repository: `app/public/dev/clicks` holds only APC_0035 to 0046 (not
+or photo. No click file or score for set N exists in the repository: `data/dev-marking/clicks` holds only APC_0035 to 0046 (not
 set N), and no score output exists. One pre-existing item is disclosed: `app/src/lib/calibration/v3/clicks.setn.test.ts`
 (commit 50965ff, Dec 11, before the registration) holds six corner clicks of APC_0021 as a regression test of the corner
 geometry (unit edges, wall-top bend, ridge). They place camera corners only, read no cell window and fed nothing in the
