@@ -12,7 +12,7 @@ import {
 import { bakeModelV2 } from '../bakeCoreV2';
 import { CELL_COARSE } from './hybrid';
 import { v1ToV2 } from './model';
-import { builtinModel } from '../../filaments';
+import { builtinModel } from '../../historical/ownerFit';
 
 describe('anchor design', () => {
   it('has 115 anchors for 5 filaments and 201 for 6, all printable', () => {

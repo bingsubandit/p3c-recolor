@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, type RGB } from '../../color';
-import { builtinModel } from '../../filaments';
+import { builtinModel } from '../../historical/ownerFit';
 import { predict } from '../model';
 import { runKernel } from './kernel';
 import { cloneModelV2, v1ToV2 } from './model';

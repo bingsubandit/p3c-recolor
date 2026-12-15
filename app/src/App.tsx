@@ -291,9 +291,15 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, calibratedOn],
   );
+  // the automatic estimate of the set: finished, provisional (quick preview while it runs) or simplified (failed)
+  const estimateState = useSyncExternalStore(
+    Sets.subscribeEstimate,
+    Sets.getEstimateState,
+  );
   const trust = useMemo(
     () =>
       trustState(Sets.calibrationStatus(), {
+        estimate: estimateState,
         otherPrinter: !!calibratedOn,
         calibratedOn: calibratedOn && printerShortName(calibratedOn),
         // an edited set is never reported as calibrated unless it was fitted as a whole
@@ -305,7 +311,7 @@ export default function App() {
           })(),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fset, calActive, tableEpoch, printer, calibratedOn],
+    [fset, calActive, tableEpoch, printer, calibratedOn, estimateState],
   );
   // calibration state of every filament of the set (per filament, from the stored optics)
   const calStates = useMemo(
@@ -1092,6 +1098,22 @@ export default function App() {
     }
   };
   const canExport = !!model && setupProblems.length === 0 && !stale;
+  // Export needs the finished colour estimate: wait for it, solve the unlocked colours again with it, then open the
+  // checklist. When the estimate failed, the export goes on with the simplified preview and says so.
+  const requestExport = async () => {
+    if (Sets.getEstimateState() === 'provisional') {
+      setInfo('Finishing the colour estimate before the export…');
+      const st = await Sets.finishEstimate();
+      lastRebake.current = Sets.getRebakeDone();
+      reoptRef.current();
+      setInfo(
+        st === 'simplified'
+          ? 'The full colour estimate failed, so this export uses a simplified estimate (the published colours mixed linearly, no transparency).'
+          : null,
+      );
+    }
+    setShowChecklist(true);
+  };
   const menus: MenuDef[] = [
     {
       id: 'file',
@@ -1108,7 +1130,7 @@ export default function App() {
           label: 'Export 3MF…',
           icon: 'download',
           disabled: !canExport,
-          onSelect: () => setShowChecklist(true),
+          onSelect: () => void requestExport(),
         },
         { kind: 'sep', id: 'f1' },
         {
@@ -1311,7 +1333,7 @@ export default function App() {
         onOpen={() => fileInput.current?.click()}
         onPrinter={() => setShowPrinter(!showPrinter)}
         onCalibrate={() => setShowCal(true)}
-        onExport={() => setShowChecklist(true)}
+        onExport={() => void requestExport()}
         exportDisabled={!model || setupProblems.length > 0 || stale}
         exportTip={
           setupProblems[0] ??
@@ -1754,9 +1776,11 @@ export default function App() {
         }
         note={`${debug ? `Colour table ${TABLE_VERSION} · ` : ''}Assumes 3+ walls`}
         noteTip={`${debug ? `Colour table ${TABLE_VERSION}. ` : ''}Predictions assume 3+ walls and ${
-          fset.builtin
-            ? 'the calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
-            : Cal.currentCalibration() &&
+          fset.builtin && !Cal.currentCalibration()
+            ? 'the published colours and transparency (TD) of the Snapmaker C/M/Y, Overture Black and Bambu White filaments (estimated, not calibrated).'
+            : fset.builtin
+              ? 'your calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
+              : Cal.currentCalibration() &&
                 !Cal.currentCalibration()?.meta.uncalibrated
               ? `your calibrated ${fset.name} filaments.`
               : trust.kind === 'partial'

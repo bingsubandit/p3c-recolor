@@ -86,7 +86,7 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
       </div>
       <div className="setline">
         <span className="setname" data-testid="set-name">
-          {set.builtin ? 'Calibrated set: ' : 'Your set: '}
+          {set.builtin ? 'Starter set: ' : 'Your set: '}
           <b>{set.builtin ? 'Snapmaker CMYK + Overture + Bambu' : set.name}</b>
         </span>
         <button
@@ -109,7 +109,7 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
                   onClick={() => void useSet(() => Sets.selectSet(s.id))}
                 >
                   {s.builtin
-                    ? 'Calibrated CMYKW (Snapmaker, Overture, Bambu)'
+                    ? 'CMYKW starter set (Snapmaker, Overture, Bambu)'
                     : s.name}{' '}
                   ({s.filaments.length})
                 </button>

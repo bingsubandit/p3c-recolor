@@ -40,7 +40,7 @@ describe('PrinterSetup', () => {
   it('shows the built-in P3C + CMYKW by default', () => {
     render(<PrinterSetup />);
     expect(screen.getByLabelText('Printer model')).toHaveValue('bambu-p3c');
-    expect(screen.getByTestId('set-name')).toHaveTextContent(/Calibrated set/);
+    expect(screen.getByTestId('set-name')).toHaveTextContent(/Starter set/);
     expect(screen.getByTestId('filament-count')).toHaveTextContent('5');
     expect(screen.getAllByRole('button', { name: /^Slot \d:/ })).toHaveLength(
       5,
@@ -50,7 +50,7 @@ describe('PrinterSetup', () => {
       screen.queryByRole('button', { name: 'Rebuild colour table' }),
     ).toBeNull();
     expect(screen.getByTestId('table-status')).toHaveTextContent(
-      /fitted built-in table/,
+      /estimate from the published colours and TD/,
     );
   });
 
@@ -279,7 +279,7 @@ describe('PrinterSetup', () => {
     render(<PrinterSetup />);
     await chooseSet(user, /^CMY \(3\)/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(3));
-    await chooseSet(user, /^Calibrated CMYKW/);
+    await chooseSet(user, /^CMYKW starter set/);
     await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw'));
   });
 

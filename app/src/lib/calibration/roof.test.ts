@@ -1,3 +1,4 @@
+import { defaultModel } from '../historical/ownerFit';
 import { afterEach, describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, srgbToLinear, type RGB } from '../color';
 import {
@@ -30,13 +31,16 @@ import {
 import {
   applyCalibration,
   currentCalibration,
-  defaultModel,
   parseCalibration,
   resetCalibration,
   toFile,
   updateRoofWeight,
 } from './store';
 import { cloneModel } from '../lightmodel/model';
+import { pinOwnerTable } from '../../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 afterEach(() => setRoofWeight(0));
 

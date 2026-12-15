@@ -47,6 +47,10 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
   const photonCount = photonsFor(plan.count, workers);
   const calibrated = Cal.currentCalibration();
   const quick = Sets.isQuickTable();
+  const estimate = useSyncExternalStore(
+    Sets.subscribeEstimate,
+    Sets.getEstimateState,
+  );
 
   const rebuild = async () => {
     const ac = new AbortController();
@@ -97,9 +101,11 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
         {set.builtin
           ? calibrated
             ? 'Colour table: your calibration.'
-            : 'Colour table: fitted built-in table.'
+            : 'Colour table: estimate from the published colours and TD (no calibration).'
           : quick
-            ? `Colour table: instant estimate (linear mix of the hex colours, ${plan.count} recipes). Uncalibrated: rebuild it for light-transport predictions.`
+            ? estimate === 'simplified'
+              ? `Colour table: simplified estimate (linear mix of the hex colours, ${plan.count} recipes). The full estimate failed (${Sets.getEstimateFailure()}); rebuild the colour table to try again.`
+              : `Colour table: instant estimate (linear mix of the hex colours, ${plan.count} recipes), provisional while the full estimate from hex colours and TD is calculated.`
             : calibrated?.meta.partial
               ? `Colour table: ${plan.count} recipes from your calibrated filaments plus default optics for the rest. Open Calibrate and print the new filaments only.`
               : calibrated?.meta.uncalibrated

@@ -1,9 +1,7 @@
 // ModelV2 helpers: conversion from the v1 model, cloning and JSON I/O (WS4).
 import type { RGB } from '../../color';
 import type { Model } from '../model';
-import { modelFromJson } from '../model';
-import modelJson from '../../../assets/model_cone.json';
-import type { ModelJson } from '../model';
+import { genericShared } from '../../genericOptics';
 import type { BlackModel, BlackParams, InteriorModel, ModelV2 } from './types';
 
 /** Black model used when none is set: the patch (existing behaviour). */
@@ -161,12 +159,12 @@ export function modelV2FromJson(j: ModelV2Json): ModelV2 {
   };
 }
 
-/** rback of the shipped model, used only for the legacy view of a cavity-interior v2 model. */
-const LEGACY_RBACK = modelFromJson(modelJson as ModelJson).rback;
+/** rback of the generic defaults (genericOptics.ts), used only for the legacy view of a cavity-interior v2 model. */
+const LEGACY_RBACK = genericShared().rback;
 
 /**
  * A v1-shaped view of a v2 model, for code that has not moved to ModelV2 yet (WS10). It is NOT equivalent:
- * the optics were fitted under the v2 kernel, and a cavity interior has no v1 counterpart (the shipped
+ * the optics were fitted under the v2 kernel, and a cavity interior has no v1 counterpart (the generic
  * rback stands in). Never feed it back into a fit or a library entry.
  */
 export function v2ToV1View(m: ModelV2): Model {

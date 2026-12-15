@@ -1,3 +1,4 @@
+import { defaultModel } from '../historical/ownerFit';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, srgbToLinear, type RGB } from '../color';
@@ -42,7 +43,6 @@ import {
   planCalibration,
 } from './print';
 import {
-  defaultModel,
   parseCalibration,
   toFile,
   modelToJson,
@@ -51,6 +51,10 @@ import {
   currentTable,
 } from './store';
 import { modelFromJson } from '../lightmodel/model';
+import { pinOwnerTable } from '../../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 const dE = (a: RGB, b: RGB) => deltaE00(linToLab(a), linToLab(b));
 

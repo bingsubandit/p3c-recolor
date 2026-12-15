@@ -28,7 +28,7 @@ test('swapping a filament keeps unaffected predictions, shows progress, re-solve
     );
   const before = await sig();
   // row 3 (C + M) does not use slot 3; rows 1 and 2 do
-  expect(before[2]).toContain('Cyan 65 percent, Magenta 35 percent');
+  expect(before[2]).toContain('Cyan 70 percent, Magenta 30 percent');
 
   // swap the yellow for a pale green white
   await openPrinter(page);

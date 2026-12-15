@@ -11,6 +11,10 @@ import {
   setHash,
   shippedCandidateLabs,
 } from './testset';
+import { pinOwnerTable } from '../../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 // Hashes of the pre-registered sets (generator version 2). Changing the generator changes them on purpose:
 // bump GENERATOR_VERSION and update them in the same commit, before any scoring (honest-evaluation rule).

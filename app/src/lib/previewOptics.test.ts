@@ -6,7 +6,8 @@ import {
   setHasTranslucent,
   transmissiveParams,
 } from './previewOptics';
-import { BUILTIN_SET, builtinModel, type FilamentSet } from './filaments';
+import { BUILTIN_SET, type FilamentSet } from './filaments';
+import { builtinModel } from './historical/ownerFit';
 
 const set = (tds: Record<string, [string, number]>): FilamentSet => ({
   id: 't',

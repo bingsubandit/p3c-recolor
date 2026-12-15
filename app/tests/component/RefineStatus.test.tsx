@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { defaultModel } from '../../src/lib/historical/ownerFit';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RefineStatus } from '../../src/components/RefineStatus';
@@ -13,7 +14,6 @@ import {
 } from '../../src/lib/calibration/refine';
 import {
   applyCalibration,
-  defaultModel,
   resetCalibration,
 } from '../../src/lib/calibration/store';
 import type { RGB } from '../../src/lib/color';

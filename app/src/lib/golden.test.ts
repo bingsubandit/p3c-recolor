@@ -21,6 +21,10 @@ import {
 import { buildStripFromPlan, planStrip } from './strip';
 import { assignmentFor } from './optimizer';
 import type { Recipe } from './types';
+import { pinOwnerTable } from '../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 const FILE = fileURLToPath(new URL('./golden.default.json', import.meta.url));
 const r4 = (v: number) => Math.round(v * 1e6) / 1e6;
