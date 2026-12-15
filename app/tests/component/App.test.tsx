@@ -1092,12 +1092,21 @@ describe('see-through parts', () => {
   });
 
   it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {
-    // the export waits for the set's estimate (0B-C); a small bake keeps the test short
+    // The export bakes the recipes the assignment needs, then the full estimate goes on in the background (here on the
+    // test's own thread: no workers). The full table of the five-filament set is 1905 recipes, 12 s on one busy core and
+    // four times that on a CI runner, which starved the file build. A set of cyan, black and clear is 231 recipes (1.5 s)
+    // and has the same see-through part, so the test needs no long timeout.
     Sets.configureEstimate({
       auto: false,
       options: { photons: 100, workers: 0 },
     });
-    await Sets.saveSet(CLEAR_SET);
+    await Sets.saveSet({
+      id: 'cbc-clear-see',
+      name: 'Cyan, black, clear',
+      filaments: CLEAR_SET.filaments
+        .filter((f) => [1, 4, 5].includes(f.slot))
+        .map((f, i) => ({ ...f, slot: i + 1 })),
+    });
     const { user } = await openCube();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
@@ -1116,6 +1125,6 @@ describe('see-through parts', () => {
     );
     const ms = await z.file('Metadata/model_settings.config')!.async('string');
     expect(ms).toContain('key="sparse_infill_density" value="100%"');
-    expect(ms).toContain('key="extruder" value="5"');
+    expect(ms).toContain('key="extruder" value="3"');
   });
 });
