@@ -1,6 +1,6 @@
 // The production scorecard (stage 1 plan, steps 7 and 8; npm run benchmark:production).
-//   MODE=quick (default): targets are built from the committed readings of the Dec 13 card; no photo, no LFS.
-//                         They are PROVISIONAL (step 4's frozen targets-v1 do not exist yet) and labelled so.
+//   MODE=quick (default): the frozen targets-v1 and mask-v1 of the Dec 13 card (data/benchmark/production/targets,
+//                         pinned by HASHES.md); no photo, no LFS.
 //   MODE=full:            the four accepted DNGs of data/photos are decoded and measured (Git LFS; the run stops
 //                         with a clear message when they are pointer files).
 // Outputs (targets, mask, predictions, manifest.json, report.md) go to OUT, default app/benchmark/out (gitignored).
@@ -9,7 +9,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { readingsFromMeasured } from '../tests/helpers/cardScoring';
 import { realLfsFile } from '../tests/helpers/lfsFile';
 import { planCard } from '../src/lib/calibration/card';
 import { BUILTIN_SET } from '../src/lib/filaments';
@@ -28,6 +27,12 @@ import {
   renderReport,
   validateManifest,
 } from '../src/lib/benchmark/report';
+import {
+  FROZEN_FILES,
+  HASHES_FILE,
+  loadFrozen,
+} from '../src/lib/benchmark/frozen';
+import type { TargetTable } from '../src/lib/benchmark/targets';
 import { buildTargets } from '../src/lib/benchmark/targets';
 
 const ROOT = resolve(__dirname, '../..');
@@ -38,8 +43,6 @@ const MODE =
   ) ?? 'quick';
 const OUT = resolve(process.env.OUT ?? resolve(ROOT, 'app/benchmark/out'));
 const PIECE_ID = 'card-2026-12-13';
-const PROVISIONAL_SOURCE =
-  'project/test-prints/card-2026-12-13/intake/measured-dll.json';
 const read = guardedRead((p: string) => readFileSync(p, 'utf8'));
 
 const commit = (): string | null => {
@@ -74,7 +77,14 @@ it(`production scorecard, MODE=${MODE}`, async () => {
   const piece = reg.pieces.find((p) => p.pieceId === PIECE_ID)!;
   assertSetMatchesPiece(BUILTIN_SET, piece);
 
-  let readings: PhotoReading[];
+  mkdirSync(OUT, { recursive: true });
+  let targets: TargetTable;
+  let frozenFiles: {
+    targets: { path: string; sha256: string };
+    mask: { path: string; sha256: string };
+  };
+  let targetsSha256: string;
+  let maskSha256: string;
   let targetsInput: string;
   if (MODE === 'full') {
     const names = piece.photos
@@ -83,7 +93,7 @@ it(`production scorecard, MODE=${MODE}`, async () => {
     const paths = requireDngs(names);
     const cache = memoryCache();
     const plan = planCard();
-    readings = names.map((name, i) =>
+    const readings: PhotoReading[] = names.map((name, i) =>
       intakePhoto(
         piece,
         piece.photos.find((p) => p.name === name)!,
@@ -91,28 +101,38 @@ it(`production scorecard, MODE=${MODE}`, async () => {
         { plan, cache },
       ),
     );
-    targetsInput = `decoded and measured in this run from ${names.join(', ')} (end to end; step 4 freeze pending)`;
+    const built = buildTargets(piece, readings);
+    const targetsPath = `${OUT}/targets.json`;
+    const maskPath = `${OUT}/mask.json`;
+    writeFileSync(targetsPath, built.targetsJson);
+    writeFileSync(maskPath, built.maskJson);
+    targets = built.targets;
+    targetsSha256 = built.targetsSha256;
+    maskSha256 = built.maskSha256;
+    frozenFiles = {
+      targets: { path: targetsPath, sha256: targetsSha256 },
+      mask: { path: maskPath, sha256: maskSha256 },
+    };
+    targetsInput = `decoded and measured in this run from ${names.join(', ')} (end to end); not the frozen files (targets sha256 ${targetsSha256}, mask sha256 ${maskSha256})`;
   } else {
-    readings = readingsFromMeasured(
-      JSON.parse(read(resolve(ROOT, PROVISIONAL_SOURCE))),
-    );
-    targetsInput = `provisional (step 4 pending): built from the committed ${PROVISIONAL_SOURCE} (${readings.length} photos), no photo read`;
+    const f = loadFrozen(ROOT); // throws when a committed file differs from HASHES.md
+    targets = JSON.parse(f.targetsJson) as TargetTable;
+    targetsSha256 = f.targetsSha256;
+    maskSha256 = f.maskSha256;
+    frozenFiles = {
+      targets: {
+        path: resolve(ROOT, FROZEN_FILES.targets),
+        sha256: targetsSha256,
+      },
+      mask: { path: resolve(ROOT, FROZEN_FILES.mask), sha256: maskSha256 },
+    };
+    targetsInput = `frozen targets-v1 ${FROZEN_FILES.targets} sha256 ${targetsSha256} and mask-v1 ${FROZEN_FILES.mask} sha256 ${maskSha256} (pinned by ${HASHES_FILE}; ${targets.header.photos.length} accepted photos, detector ${targets.header.detectorVersion}), no photo read`;
   }
-
-  mkdirSync(OUT, { recursive: true });
-  const built = buildTargets(piece, readings);
-  const targetsPath = `${OUT}/targets.json`;
-  const maskPath = `${OUT}/mask.json`;
-  writeFileSync(targetsPath, built.targetsJson);
-  writeFileSync(maskPath, built.maskJson);
 
   const runs = await runArms({
     piece,
     arms: [estimateArm(BUILTIN_SET, piece), quickArm(BUILTIN_SET)],
-    frozen: {
-      targets: { path: targetsPath, sha256: built.targetsSha256 },
-      mask: { path: maskPath, sha256: built.maskSha256 },
-    },
+    frozen: frozenFiles,
     strata: strataContextFor(BUILTIN_SET, 0.2),
     outDir: OUT,
     io: { read: (p) => read(p), write: (p, t) => writeFileSync(p, t) },
@@ -125,9 +145,9 @@ it(`production scorecard, MODE=${MODE}`, async () => {
     pieces: [
       {
         piece,
-        targets: built.targets,
-        targetsSha256: built.targetsSha256,
-        maskSha256: built.maskSha256,
+        targets,
+        targetsSha256,
+        maskSha256,
       },
     ],
     arms: runs.map((r) => ({
