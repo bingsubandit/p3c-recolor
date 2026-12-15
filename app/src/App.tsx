@@ -21,6 +21,7 @@ import { PrinterPanel } from './components/PrinterPanel';
 import { Icon } from './components/Icon';
 import { Section } from './components/Section';
 import { ExportDialog } from './components/ExportDialog';
+import { ExportWait } from './components/ExportWait';
 import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import {
@@ -144,7 +145,7 @@ import {
   subscribeTable,
   type OptimizerParams,
 } from './lib/optimizer';
-import type { ColorAssignment, LoadedModel } from './lib/types';
+import type { ColorAssignment, LoadedModel, Recipe } from './lib/types';
 import { createAutosaver } from './lib/state/autosave';
 import {
   PANEL_DEFAULT,
@@ -732,8 +733,8 @@ export default function App() {
     Sets.getRebakeDone,
   );
   const lastRebake = useRef(rebakeDone);
-  // What an export from the partial bake was made with (a hash of the assignment and the table epoch). A table
-  // that arrives afterwards (the full estimate) must not change those colours silently: a change waits for the
+  // What an export was made with (a hash of the assignment and the table epoch). A table that arrives afterwards
+  // (a calibration, an edit of the filaments) must not change those colours silently: a change waits for the
   // user's choice.
   const [exported, setExported] = useState<{
     hash: string;
@@ -1146,28 +1147,40 @@ export default function App() {
   const canExport = !!model && setupProblems.length === 0 && !stale;
   // Export needs the finished colour estimate: wait for it, solve the unlocked colours again with it, then open the
   // checklist. When the estimate failed, the export goes on with the simplified preview and says so.
+  const [exportWaiting, setExportWaiting] = useState(false);
+  const exportAbort = useRef<AbortController | null>(null);
+  const cancelExportWait = () => exportAbort.current?.abort();
   const requestExport = async () => {
+    let assigned: Record<number, Recipe> | undefined;
     if (Sets.getEstimateState() === 'provisional') {
-      setInfo('Finishing the colour estimate before the export…');
-      // only the recipes the assignment uses are baked first (the full table continues in the background)
-      const st = await Sets.finishEstimate(() =>
-        Object.values(
-          solve(pal, areas, params, { force: true, seeThroughSlot: seeFn })
-            .recipes,
-        ),
-      );
+      const ac = new AbortController();
+      exportAbort.current = ac;
+      setExportWaiting(true);
+      let st: Awaited<ReturnType<typeof Sets.finishEstimate>>;
+      try {
+        st = await Sets.finishEstimate(ac.signal);
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') throw e;
+        return; // cancelled: the estimate carries on in the background
+      } finally {
+        if (exportAbort.current === ac) exportAbort.current = null;
+        setExportWaiting(false);
+      }
       lastRebake.current = Sets.getRebakeDone();
-      // the assignment this export is made with: what the next solve gives, recorded before it is applied
-      const assigned = solveAgainRef.current(false);
+      // what this export is made with: what the next solve gives, recorded before it is applied
+      assigned = solveAgainRef.current(false);
       reoptRef.current();
-      setExported({ hash: recipesHash(assigned), epoch: getTableEpoch() });
-      setLateEstimate(null);
       setInfo(
         st === 'simplified'
           ? 'The full colour estimate failed, so this export uses a simplified estimate (the published colours mixed linearly, no transparency).'
           : null,
       );
     }
+    setExported({
+      hash: recipesHash(assigned ?? pal.recipes),
+      epoch: getTableEpoch(),
+    });
+    setLateEstimate(null);
     setShowChecklist(true);
   };
   const menus: MenuDef[] = [
@@ -1711,6 +1724,7 @@ export default function App() {
               onFiles={(fs) => void openFiles(fs)}
             />
           )}
+          {exportWaiting && <ExportWait onCancel={cancelExportWait} />}
           {lateEstimate !== null && (
             <div
               className="stageinfo"
@@ -1739,8 +1753,12 @@ export default function App() {
                 type="button"
                 className="ui-btn ghost"
                 onClick={() => {
+                  // kept: the guard stays on for every later table, so no route changes these colours silently
                   setLateEstimate(null);
-                  setExported(null);
+                  setExported({
+                    hash: recipesHash(pal.recipes),
+                    epoch: tableEpoch,
+                  });
                 }}
               >
                 Keep what you exported

@@ -1,6 +1,6 @@
-// The finished colour estimate may find closer recipes than the partial bake an export was made from. The
-// export keeps what it was made with: App records a hash of the exported assignment and, when the full
-// estimate would change unlocked colours, asks before applying (App.tsx, "A finished estimate found ...").
+// A table that arrives after an export (a calibration, an edit of the filaments) may find closer recipes. The
+// export keeps what it was made with: App records a hash of the exported assignment and, when the new table
+// would change unlocked colours, asks before applying (App.tsx, "A finished estimate found ...").
 import { buildGroups, type PaletteState } from './palette';
 import { hasRecipe, recipeKey } from './optimizer';
 import type { Recipe } from './types';

@@ -5,9 +5,10 @@ import { openPrinter } from './helpers';
 
 test.setTimeout(180_000);
 
-// Export from the partial bake, then the full estimate: what was exported is never changed silently.
-// `?calphotons=100` keeps the bakes quick; `__p3cForceResolveChange` makes the finished estimate find a
-// different recipe for one colour (the real estimate rarely does at 100 photons).
+// The export waits for the full colour estimate (with progress and a cancel). A table that arrives after the
+// export (here: swapping a filament, whose re-bake finishes later) never changes what was exported silently.
+// `?calphotons=100` keeps the bakes quick; `__p3cForceResolveChange` makes the new table find a different recipe
+// for one colour (the real estimate rarely does at 100 photons).
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -16,19 +17,26 @@ const FIX = join(
   'files',
 );
 
-async function openCmyAndExport(page: Page, force: boolean) {
-  await page.addInitScript((forceChange) => {
-    const w = window as unknown as {
-      __p3cForceResolveChange?: boolean;
-      __p3cHoldEstimate?: Promise<void>;
-      __p3cReleaseEstimate?: () => void;
-    };
-    w.__p3cForceResolveChange = forceChange;
-    // the full estimate waits, so the export is made from the partial bake
-    w.__p3cHoldEstimate = new Promise<void>(
-      (r) => (w.__p3cReleaseEstimate = r),
-    );
-  }, force);
+const waitDialog = (page: Page) =>
+  page.getByRole('dialog', { name: 'Finishing the colour estimate' });
+
+async function openCmy(page: Page, force: boolean, hold: boolean) {
+  await page.addInitScript(
+    ({ forceChange, holdIt }) => {
+      const w = window as unknown as {
+        __p3cForceResolveChange?: boolean;
+        __p3cHoldEstimate?: Promise<void>;
+        __p3cReleaseEstimate?: () => void;
+      };
+      w.__p3cForceResolveChange = forceChange;
+      // the full estimate waits for the test, so the export can be seen waiting for it
+      if (holdIt)
+        w.__p3cHoldEstimate = new Promise<void>(
+          (r) => (w.__p3cReleaseEstimate = r),
+        );
+    },
+    { forceChange: force, holdIt: hold },
+  );
   await page.goto('/?calphotons=100');
   await openPrinter(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
@@ -40,11 +48,29 @@ async function openCmyAndExport(page: Page, force: boolean) {
     .locator('input[type="file"]:not([accept*="json"])')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
   await expect(page.locator('.palette .row')).toHaveCount(3);
+}
+async function openCmyAndExport(page: Page, force: boolean) {
+  await openCmy(page, force, false);
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible({
-    timeout: 60_000,
+    timeout: 120_000,
   });
 }
+// a table change after the export: swap the yellow, its re-bake finishes later and re-solves the colours
+const swapYellow = async (page: Page) => {
+  await openPrinter(page);
+  await page.getByRole('button', { name: /^Slot 3:/ }).click();
+  await page.getByLabel('Search filaments').fill('Jade White');
+  await page
+    .getByRole('button', { name: /Jade White/ })
+    .first()
+    .click();
+  // the panel would cover the notice
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('dialog', { name: 'Printer and filaments' }),
+  ).toBeHidden();
+};
 const releaseEstimate = (page: Page) =>
   page.evaluate(() =>
     (
@@ -67,16 +93,16 @@ const closeExport = async (page: Page) => {
   await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toHaveCount(0);
 };
 
-test('export finishes before the full table; a forced change is offered, Apply takes it and asks to export again', async ({ page }) => {
+test('a table change after the export is offered, Apply takes it and asks to export again', async ({ page }) => {
   await openCmyAndExport(page, true);
   const notice = page.getByTestId('late-estimate');
-  await releaseEstimate(page);
+  await closeExport(page);
+  await swapYellow(page);
   await expect(notice).toContainText(
     /A finished estimate found a closer match for \d+ colours?\./,
     { timeout: 90_000 },
   );
   // nothing changed on screen while the question is open
-  await closeExport(page);
   const before = await colours(page);
   expect(before.length).toBe(3);
   await page.waitForTimeout(500);
@@ -91,15 +117,38 @@ test('export finishes before the full table; a forced change is offered, Apply t
   await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible();
 });
 
-test('export finishes before the full table; Keep what you exported leaves the colours alone', async ({ page }) => {
+test('a table change after the export: Keep what you exported leaves the colours alone', async ({ page }) => {
   await openCmyAndExport(page, true);
   const notice = page.getByTestId('late-estimate');
-  await releaseEstimate(page);
-  await expect(notice).toBeVisible({ timeout: 90_000 });
   await closeExport(page);
+  await swapYellow(page);
+  await expect(notice).toBeVisible({ timeout: 90_000 });
   const before = await colours(page);
   await notice.getByRole('button', { name: 'Keep what you exported' }).click();
   await expect(notice).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(await colours(page)).toEqual(before);
+});
+
+test('the export waits for the full estimate, shows its progress, can be cancelled and then goes on', async ({ page }) => {
+  await openCmy(page, false, true);
+  const exportBtn = page.getByRole('button', { name: /^Export 3MF/ });
+  await exportBtn.click();
+  const wait = waitDialog(page);
+  await expect(wait).toBeVisible();
+  await expect(wait).toContainText(
+    /Finishing the colour estimate for your filaments: \d+ %/,
+  );
+  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toHaveCount(0);
+  await wait.getByRole('button', { name: 'Cancel export' }).click();
+  await expect(wait).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toHaveCount(0);
+  // again: it waits, and when the estimate is released the export dialog opens with the finished estimate
+  await exportBtn.click();
+  await expect(wait).toBeVisible();
+  await releaseEstimate(page);
+  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(wait).toHaveCount(0);
 });

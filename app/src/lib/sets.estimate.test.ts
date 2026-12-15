@@ -142,40 +142,82 @@ describe('automatic TD-aware estimate', () => {
     expect(h.builds).toBe(1);
   }, 60_000);
 
-  it('an export with the recipes it needs bakes only those first, equal to the full table, and the full one continues', async () => {
+  it('an export result equals the solve on the full estimate (never a partial table)', async () => {
     Sets.configureEstimate({ delayMs: 600_000 });
     await Sets.saveSet(unfamiliar('part', 6));
     expect(Sets.getEstimateState()).toBe('provisional');
-    // the assignment: what the solver picks for a few targets, asked again after every table change
-    const targets = ['#d94f4f', '#2f6f8f', '#8a8a6a'];
-    const needed = () => targets.map((t) => optimizeColor(t).best.recipe);
-    expect(await Sets.finishEstimate(needed)).toBe('finished');
-    const partial = Cal.currentTable();
-    expect(partial.version).toContain('baked for the export');
-    // the assignment of the final table consists of baked recipes only, well short of the whole table
-    const used = needed();
-    const total = partial.recipes.length;
-    expect(Sets.getEstimateState()).toBe('provisional'); // the full estimate is still to come
-    const key = (r: { c: number[]; r: number[] }) =>
-      recipeKey({ slots: r.c, ratios: r.r });
-    const partialByKey = new Map(partial.recipes.map((r) => [key(r), r]));
-    await until(() => Sets.getEstimateState() === 'finished');
+    expect(await Sets.finishEstimate()).toBe('finished');
     const full = Cal.currentTable();
     expect(full.version).toContain('uncalibrated optics');
-    expect(full.recipes.length).toBe(total);
-    const fullByKey = new Map(full.recipes.map((r) => [key(r), r]));
-    const changed = [...partialByKey].filter(
-      ([k, r]) => fullByKey.get(k)!.lin !== r.lin,
+    expect(full.version).not.toContain('baked for the export');
+    expect(h.builds).toBe(1);
+    // the table is the independent full build (same inputs, seed and photons), every recipe of it
+    const indep = await realBuild(Sets.activeSet(), {
+      ...OPTIONS,
+      maxComponents: Sets.activePrinter().maxMixComponents,
+    });
+    expect(full.recipes.length).toBe(indep.table.recipes.length);
+    expect(full.recipes.map((r) => r.lin)).toEqual(
+      indep.table.recipes.map((r) => r.lin),
     );
-    expect(changed.length).toBeGreaterThan(0); // the quick entries were replaced by the full ones
-    for (const r of used) {
-      const k = recipeKey(r);
-      // the entry the export used is the entry of the full table (same model, seed and photons)
-      expect(partialByKey.get(k)!.lin).toEqual(fullByKey.get(k)!.lin);
-    }
-    // partial builds were small: the partial bake plus the one full build
-    expect(h.builds).toBeGreaterThanOrEqual(2);
+    // so the assignment of the export is the solve on that table: the solver's picks for a few targets
+    const targets = ['#d94f4f', '#2f6f8f', '#8a8a6a'];
+    const exported = targets.map((c) =>
+      recipeKey(optimizeColor(c).best.recipe),
+    );
+    const byKey = new Map(
+      full.recipes.map((r) => [recipeKey({ slots: r.c, ratios: r.r }), r]),
+    );
+    for (const k of exported) expect(byKey.has(k)).toBe(true);
   }, 120_000);
+
+  it('an export joins the estimate that is already running and shows its progress', async () => {
+    Sets.configureEstimate({ delayMs: 0 });
+    await Sets.saveSet(unfamiliar('join', 6)); // the automatic estimate starts by itself
+    await until(() => Sets.getRebake() !== null);
+    const seen: number[] = [];
+    const off = Sets.subscribeRebake(() => {
+      const p = Sets.getRebake();
+      if (p) seen.push(p.frac);
+    });
+    expect(await Sets.finishEstimate()).toBe('finished');
+    off();
+    expect(h.builds).toBe(1); // no second estimate
+    expect(Sets.getEstimateState()).toBe('finished');
+    expect(Sets.getRebake()).toBeNull();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((f) => f >= 0 && f <= 1)).toBe(true);
+  }, 60_000);
+
+  it('cancelling the wait rejects with an AbortError and leaves the estimate running', async () => {
+    let release!: () => void;
+    h.gate = new Promise<void>((r) => (release = r));
+    Sets.configureEstimate({ delayMs: 600_000 });
+    await Sets.saveSet(unfamiliar('cancel', 6));
+    const ac = new AbortController();
+    const waiting = Sets.finishEstimate(ac.signal);
+    await until(() => h.builds === 1);
+    ac.abort();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    expect(Sets.getEstimateState()).toBe('provisional');
+    release();
+    await until(() => Sets.getEstimateState() === 'finished');
+    expect(h.builds).toBe(1);
+  }, 60_000);
+
+  it('an export after a failed estimate goes on with the simplified preview (disclosed as simplified)', async () => {
+    h.fail = true;
+    Sets.configureEstimate({ delayMs: 600_000 });
+    await Sets.saveSet(unfamiliar('failexp', 4));
+    expect(await Sets.finishEstimate(new AbortController().signal)).toBe(
+      'simplified',
+    );
+    expect(Sets.getEstimateState()).toBe('simplified');
+    expect(Cal.currentTable().version).toContain('quick estimate');
+    // the quick table still solves colours, so the export can go on
+    expect(optimizeColor('#d94f4f').best.recipe).toBeTruthy();
+    expect(trustLabel()).toMatch(/Simplified estimate/);
+  }, 60_000);
 
   it('a reload restores a compatible estimate and restarts an incompatible one', async () => {
     await Sets.saveSet(unfamiliar('rel', 5));

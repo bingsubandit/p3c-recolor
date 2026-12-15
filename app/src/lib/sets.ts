@@ -27,8 +27,7 @@ import type { RGB } from './color';
 import { calPhotonsOverride } from './debug';
 import { NOMINAL_PROCESS_HEX } from './publishedFilaments';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
-import { recipeKey as slotsKey, type Table } from './optimizer';
-import type { Recipe } from './types';
+import type { Table } from './optimizer';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
@@ -665,135 +664,39 @@ export function ensureEstimate(delayMs = estimateDelayMs): void {
   scheduleRebake(s.id, delayMs);
 }
 
-/** Recipes the current assignment uses, solved against the table in effect (the caller owns the palette). */
-export type NeededRecipes = () => readonly Recipe[];
-
-/** What a partial bake has done for one configuration: the true entries so far, on top of the quick table. */
-interface PartialEstimate {
-  setId: string;
-  digest: string;
-  base: Table;
-  model?: Model;
-  baked: Map<string, Table['recipes'][number]>;
-  /** keys already asked for (an asked recipe the plan does not hold is not asked again) */
-  tried: Set<string>;
-}
-let partialEstimate: PartialEstimate | null = null;
-const specKey = (sp: { comps: number[]; ratios: number[] }) =>
-  slotsKey({ slots: sp.comps.map((c) => c + 1), ratios: sp.ratios });
-
 /**
- * Bake only the recipes the assignment needs and put them into the quick table (same model, seed and photons as the full
- * bake, so each entry equals the full table's). Then ask the assignment again with that table: the solver may now prefer
- * recipes that are not baked yet; those are baked too, until it asks for nothing new. Returns false when the
- * configuration changed meanwhile or the bake failed (the caller then waits for the full estimate).
- */
-async function bakeNeeded(needed: NeededRecipes): Promise<boolean> {
-  await queue.catch(() => undefined);
-  const s = activeSet();
-  const p = activePrinter();
-  if (s.builtin) return false;
-  const ticket = captureTicket();
-  const [filled, modelOptions, flags] = composeInputs(s);
-  const any = flags.some(Boolean);
-  let pe = partialEstimate;
-  if (!pe || pe.setId !== s.id || pe.digest !== ticket.digest)
-    pe = partialEstimate = {
-      setId: s.id,
-      digest: ticket.digest,
-      base: seedTables.get(s.id) ?? quickTable(s, p.maxMixComponents),
-      baked: new Map(),
-      tried: new Set(),
-    };
-  const low = calPhotonsOverride();
-  try {
-    for (;;) {
-      const missing = new Map<string, Recipe>();
-      for (const r of needed()) {
-        const k = slotsKey(r);
-        if (!pe.tried.has(k)) missing.set(k, r);
-      }
-      if (!missing.size) return true;
-      const built = await buildSetTable(filled, {
-        maxComponents: p.maxMixComponents,
-        modelOptions,
-        uncalibrated: !any,
-        ...(low ? { photons: low } : {}),
-        ...estimateOptions,
-        ...(pe.model ? { model: pe.model } : {}),
-        only: (sp) => missing.has(specKey(sp)),
-      });
-      if (!ticketValid(ticket)) return false;
-      // the full estimate finished meanwhile: its table is in effect and holds everything
-      if (estimateFinished(activeSet(), p)) return true;
-      pe.model ??= built.model;
-      for (const k of missing.keys()) pe.tried.add(k);
-      for (const r of built.table.recipes)
-        pe.baked.set(slotsKey({ slots: r.c, ratios: r.r }), r);
-      const lib = loadLibrary();
-      const applied = await Cal.applyCalibration(
-        {
-          model: pe.model,
-          table: {
-            ...pe.base,
-            version: `${pe.base.version} + ${pe.baked.size} recipes of the generic estimate baked for the export`,
-            recipes: pe.base.recipes.map(
-              (r) => pe.baked.get(slotsKey({ slots: r.c, ratios: r.r })) ?? r,
-            ),
-          },
-          meta: {
-            fittedAt: new Date().toISOString(),
-            identity: setIdentity(s),
-            ...(any ? {} : { uncalibrated: true }),
-            ...(any && !flags.every(Boolean) ? { partial: true } : {}),
-          },
-          roofWeight: sharedV1(lib)?.roofWeight,
-        },
-        false,
-        ticket.cal,
-      );
-      if (!applied) return false;
-    }
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Finish the estimate the active configuration needs (export calls this): joins a running estimate, or runs
- * one now. Resolves with the state afterwards: `finished`, or `simplified` when the estimate failed (the
- * quick preview stays and the caller must say so).
- *
- * With `needed` (a custom set) only the recipes the assignment uses are baked first (bakeNeeded), which takes a
- * fraction of the full table; the full estimate then continues in the background and replaces that table when it
- * finishes. Without it, or if that bake fails, the whole estimate is awaited.
+ * Finish the estimate the active configuration needs (export calls this): joins the estimate that is running
+ * (from `ensureEstimate`), or starts one now, and waits for the whole table. Resolves with the state afterwards:
+ * `finished`, or `simplified` when the estimate failed (the quick preview stays and the caller must say so).
+ * Aborting `signal` stops the waiting (the estimate itself carries on) and rejects with an AbortError.
  */
 export async function finishEstimate(
-  needed?: NeededRecipes,
+  signal?: AbortSignal,
 ): Promise<EstimateState> {
+  const aborted = () => new DOMException('Export cancelled', 'AbortError');
+  const until = (p: Promise<void> | undefined) =>
+    !p || !signal
+      ? p
+      : new Promise<void>((res, rej) => {
+          signal.addEventListener('abort', () => rej(aborted()), {
+            once: true,
+          });
+          p.then(res, rej);
+        });
   for (let i = 0; i < 4; i++) {
+    if (signal?.aborted) throw aborted();
     await queue.catch(() => undefined);
     const s = activeSet();
     if (estimateFinished(s, activePrinter())) return 'finished';
     const digest = configDigest();
     if (estimateFailure?.digest === digest && estimateFailure.setId === s.id)
       return 'simplified';
-    const running =
-      estimateRun?.digest === digest && estimateRun.setId === s.id;
-    if (needed && (await bakeNeeded(needed))) {
-      if (estimateFinished(activeSet(), activePrinter())) return 'finished';
-      if (!running && configDigest() === digest) {
-        clearTimeout(rebakeTimer);
-        rebakeTimer = undefined;
-        void runRebake(s.id);
-      }
-      return 'finished';
-    }
-    clearTimeout(rebakeTimer);
-    rebakeTimer = undefined;
-    if (!(estimateRun?.digest === digest && estimateRun.setId === s.id))
+    if (!(estimateRun?.digest === digest && estimateRun.setId === s.id)) {
+      clearTimeout(rebakeTimer);
+      rebakeTimer = undefined;
       void runRebake(s.id);
-    await estimateRun?.done;
+    }
+    await until(estimateRun?.done);
   }
   return getEstimateState();
 }
@@ -834,7 +737,7 @@ async function doRebake(setId: string, ticket: RequestTicket): Promise<void> {
   setRebake({ stage: 'Preparing optics', frac: 0 });
   try {
     const low = calPhotonsOverride(); // ?calphotons=N: a quick, noisy estimate for end-to-end runs
-    // end-to-end hook: hold the full estimate until the test releases it (the export from the partial bake comes first)
+    // end-to-end hook: hold the full estimate until the test releases it (an export waits for it)
     if (typeof window !== 'undefined' && window.__p3cHoldEstimate)
       await window.__p3cHoldEstimate;
     await rebuildActiveTable({
@@ -850,7 +753,6 @@ async function doRebake(setId: string, ticket: RequestTicket): Promise<void> {
     if (ac.signal.aborted || state.setId !== setId) return;
     seedTables.delete(setId);
     dirtySlots.delete(setId);
-    partialEstimate = null;
     estimateFailure = null;
     setRebake(null, true);
   } catch (e) {
