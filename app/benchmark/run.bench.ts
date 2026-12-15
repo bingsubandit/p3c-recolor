@@ -1,5 +1,5 @@
 // The production scorecard (stage 1 plan, steps 7 and 8; npm run benchmark:production).
-//   MODE=quick (default): the frozen targets-v1 and mask-v1 of the Dec 13 card (data/benchmark/production/targets,
+//   MODE=quick (default): the frozen targets-v2 and mask-v2 of the Dec 13 card (targets-v1 stays loadable: loadFrozen(ROOT)) (data/benchmark/production/targets,
 //                         pinned by HASHES.md); no photo, no LFS.
 //   MODE=full:            the four accepted DNGs of data/photos are decoded and measured (Git LFS; the run stops
 //                         with a clear message when they are pointer files).
@@ -28,12 +28,12 @@ import {
   validateManifest,
 } from '../src/lib/benchmark/report';
 import {
-  FROZEN_FILES,
+  FROZEN_FILES_V2,
   HASHES_FILE,
   loadFrozen,
 } from '../src/lib/benchmark/frozen';
 import type { TargetTable } from '../src/lib/benchmark/targets';
-import { buildTargets } from '../src/lib/benchmark/targets';
+import { buildTargetsV2 } from '../src/lib/benchmark/targetsV2';
 
 const ROOT = resolve(__dirname, '../..');
 // vitest overwrites MODE with "test", so the package script copies MODE into BENCH_MODE; anything but full is quick.
@@ -101,7 +101,7 @@ it(`production scorecard, MODE=${MODE}`, async () => {
         { plan, cache },
       ),
     );
-    const built = buildTargets(piece, readings);
+    const built = buildTargetsV2(piece, readings);
     const targetsPath = `${OUT}/targets.json`;
     const maskPath = `${OUT}/mask.json`;
     writeFileSync(targetsPath, built.targetsJson);
@@ -115,18 +115,18 @@ it(`production scorecard, MODE=${MODE}`, async () => {
     };
     targetsInput = `decoded and measured in this run from ${names.join(', ')} (end to end); not the frozen files (targets sha256 ${targetsSha256}, mask sha256 ${maskSha256})`;
   } else {
-    const f = loadFrozen(ROOT); // throws when a committed file differs from HASHES.md
+    const f = loadFrozen(ROOT, FROZEN_FILES_V2); // throws when a committed file differs from HASHES.md
     targets = JSON.parse(f.targetsJson) as TargetTable;
     targetsSha256 = f.targetsSha256;
     maskSha256 = f.maskSha256;
     frozenFiles = {
       targets: {
-        path: resolve(ROOT, FROZEN_FILES.targets),
+        path: resolve(ROOT, FROZEN_FILES_V2.targets),
         sha256: targetsSha256,
       },
-      mask: { path: resolve(ROOT, FROZEN_FILES.mask), sha256: maskSha256 },
+      mask: { path: resolve(ROOT, FROZEN_FILES_V2.mask), sha256: maskSha256 },
     };
-    targetsInput = `frozen targets-v1 ${FROZEN_FILES.targets} sha256 ${targetsSha256} and mask-v1 ${FROZEN_FILES.mask} sha256 ${maskSha256} (pinned by ${HASHES_FILE}; ${targets.header.photos.length} accepted photos, detector ${targets.header.detectorVersion}), no photo read`;
+    targetsInput = `frozen targets-v2 ${FROZEN_FILES_V2.targets} sha256 ${targetsSha256} and mask-v2 ${FROZEN_FILES_V2.mask} sha256 ${maskSha256} (pinned by ${HASHES_FILE}; ${targets.header.photos.length} accepted photos, detector ${targets.header.detectorVersion}), no photo read`;
   }
 
   const runs = await runArms({

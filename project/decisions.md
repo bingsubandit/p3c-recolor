@@ -108,6 +108,14 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
 - About 21k lines of parked v2/v3/GPU/bench code were removed (06d76ca, e436f94).
 - The removed code is in main's history at 91152c9, the last commit before the removal. The archive tag naming it was never pushed.
 
+## targets-v2: between-photo variance in the card targets (Dec 15 2026)
+
+- Rule change decided on SYNTHETIC validity (false-alarm rate, power, coverage on synthetic photos with known se, tau and photo offsets), not on any score. The Dec 13 card is opened development data.
+- Why: targets-v1 tested the photos of a region with a Cochran Q on luma and weights 1/se^2, no between-photo term (the G6 fault `guards.ts` crossPhotoAgreement already fixed): every region was flagged "disagree".
+- v2 (`app/src/lib/benchmark/targetsV2.ts`): additive pooled tau per channel (copy of the `pooledSigmaB` estimator), per-channel leave-one-region-out Q with weights 1/(se^2 + tau^2) against (K-1) F(K-1, nu), Bonferroni over the three channels (Hotelling needs a 3x3 covariance from K-1 = 3 degrees of freedom); combined.se = sqrt(1 / sum 1/(se^2 + tau^2)); two-way photo effects recorded (a shared photo offset correlates the errors of different cells, not in combined.se).
+- Target values (rel, spread, perPhoto) are v1's bit for bit. Pins in `data/benchmark/production/targets/HASHES.md`; benchmark quick mode reads v2, v1 stays loadable. ΔE outputs unchanged, only `disagreeingTargets` moves.
+- Known limits, measured: power against one 5-sigma reading is 0.63 at the card size (16 regions, tau has about 24 degrees of freedom) and 0.76 with 64 regions; coverage of the combined se is 0.929 at 16 regions (the Huber centre of 4 photos has 1.12 times the variance of the inverse-variance mean that se describes).
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
