@@ -20,14 +20,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stubnote {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--warn);
-  background: var(--warn-soft);
-  padding: 2px 8px;
-  border-radius: 10px;
-}
 .stage {
   position: relative;
   min-height: 0;

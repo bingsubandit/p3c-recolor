@@ -14,11 +14,7 @@ import {
   parseModelXml,
 } from '../../src/lib/threemf/load';
 import { decodePaint } from '../../src/lib/threemf/paint';
-import {
-  exportP3C as ioExport,
-  load as ioLoad,
-  usingStub,
-} from '../../src/lib/io';
+import { exportP3C as ioExport, load as ioLoad } from '../../src/lib/io';
 import type { ColorAssignment } from '../../src/lib/types';
 import { CUBE_COLORS, negativePartsBambu3mf } from '../fixtures/build';
 import { check3mf, hasPython } from '../check3mf';
@@ -95,7 +91,6 @@ describe('painted cube fixture', () => {
   });
 
   it('io facade uses the real loader/exporter', async () => {
-    expect(usingStub).toBe(false);
     const m = await ioLoad(cube());
     const out = await ioExport(m, [
       assignmentFor(1, { slots: [1], ratios: [1] }),
