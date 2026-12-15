@@ -47,6 +47,14 @@ def lfs_oids():
 
 
 OIDS = lfs_oids()
+# filament identities confirmed by Maia, Dec 15 (the white's exact name is in predictions/README.md)
+MATERIAL_ID = {
+    "Cyan": "Snapmaker CMYK PLA Cyan",
+    "Magenta": "Snapmaker CMYK PLA Magenta",
+    "Yellow": "Snapmaker CMYK PLA Yellow",
+    "Black": "Overture opaque black PLA",
+    "White": "Bambu PLA Jade White",
+}
 SLOT = {"Cyan": 1, "Magenta": 2, "Yellow": 3, "Black": 4, "White": 5}
 
 
@@ -112,13 +120,18 @@ def card_piece():
     }
     photos = []
     for n in sorted(originals):
-        it = intake.get(f"{n}.dng", {})
+        if f"{n}.dng" not in intake:
+            raise SystemExit(
+                f"{n}.dng is missing from the intake file; cannot record its detection"
+            )
+        it = intake[f"{n}.dng"]
         refusal = it.get("refusal")
-        acc = (
-            it.get("confidence") is not None
-            and not refusal
-            and it.get("readable", 0) > 0
-        )
+        reasons = it.get("reasons") or []
+        acc = bool(it.get("confidence")) and not refusal and not reasons
+        # `readable` in the intake counts something else (it exceeds the cell count); a cell is readable
+        # unless the intake lists it under `unreadable`
+        n_cells = len(layout["cells"])
+        bad = {u[0] for u in it.get("unreadable", [])}
         photos.append(
             {
                 "name": f"{n}.dng",
@@ -131,11 +144,11 @@ def card_piece():
                 "detection": {
                     "status": "accepted" if acc else "refused",
                     "confidence": it.get("confidence"),
-                    "readableCells": it.get("readable") if acc else None,
+                    "readableCells": n_cells - len(bad) if acc else None,
                     "unreadable": [[u[0], u[1]] for u in it.get("unreadable", [])],
                     "reason": None
                     if acc
-                    else "only 80 % of the strip edges were found (oblique, about 60 deg)",
+                    else "; ".join(reasons) or refusal or "refused",
                     "source": f"{CARD}/intake/intake-dll.json",
                 },
             }
@@ -167,7 +180,7 @@ def card_piece():
         "materials": [
             {
                 "slot": i + 1,
-                "materialId": f"{f['brand']} {f['name']}",
+                "materialId": MATERIAL_ID[f["name"]],
                 "brand": f["brand"],
                 "sku": None,
                 "hex": f["hex"],
@@ -176,8 +189,16 @@ def card_piece():
                 if f["td"] is not None
                 else None,
                 "lot": None,
+                "identitySource": "Maia, Dec 15",
             }
             for i, f in enumerate(preds["filaments"])
+        ]
+        + [
+            {
+                "slot": 6,
+                "empty": True,
+                "identitySource": "Maia, Dec 15",
+            }
         ],
         "orientation": "upright, front face toward the camera",
         "backing": {
@@ -217,7 +238,7 @@ def card_piece():
                 "materials[*].sku",
                 "SKU and colour code per slot are with the owner (the sliced 3MF uses the generic id GFL99)",
             ),
-            m("materials[*].lot", "lot and spool ids not recorded"),
+            m("materials[*].lot", "not recorded by owner"),
             m("materials[*].td", "no TD published or recorded for Snapmaker CMYK PLA"),
             m("materials[*].tdSource", "no TD, so no source"),
             m(

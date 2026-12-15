@@ -225,8 +225,11 @@ export interface MeasuredNub {
   /**
    * card: the reading relative to the references that were used (unfloored, independent of the bases; 'black'
    * mode: the offset-removed raw value, see `isRelative`), its standard error, and the K and W readings it was
-   * made against (W after the bleed factor), plus their strip indices in `plan.strips` (null: card-wide
-   * references). `lin` = floor(toModelScale(rel)).
+   * made against (W after the bleed factor). `stripK` and `stripW` are the indices in `plan.strips` of the
+   * black and white strip beside the cell (null: card-wide references); they name that neighbour, not the
+   * only source: `rel` uses the row's fitted white line at the cell centre when two or more white strips are
+   * usable (cardMeasure.ts, `rowW`), so `refW` can differ from the reading of strip `stripW`.
+   * `lin` = floor(toModelScale(rel)).
    */
   rel?: RGB;
   relSe?: RGB;

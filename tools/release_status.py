@@ -48,25 +48,33 @@ def section(text, heading, rel):
 
 
 def bullets(body, after=None, rel="?"):
-    """Top-level '- ' bullets (joined continuation lines) of body, after the line starting `after` if given."""
+    """Top-level '- ' bullets (joined continuation lines) of body, after the line starting `after` if given.
+
+    A continuation is an indented line that is not itself a bullet; it is joined to its bullet with a space.
+    A nested (indented) bullet and its continuation lines are skipped. When `after` is a label ending in a
+    colon and text follows it on its own line ("In progress: none."), that text is the whole value and the
+    list is not read past it; a marker that is only the start of a heading line (no colon) skips that line."""
     if after is not None:
         i = body.find(after)
         if i < 0:
             fail(f"{rel}: no line starting {after!r}")
-        body = body[i + len(after) :]
-        body = body.split("\n", 1)[1] if "\n" in body else ""
-    out, cur = [], None
+        rest = body[i + len(after) :]
+        first, _, body = rest.partition("\n")
+        if after.endswith(":") and first.strip():
+            return [first.strip()]
+    out, cur, nested = [], None, False
     for line in body.splitlines():
+        if line.strip() == "":
+            continue
         if line.startswith("- "):
-            cur = [line[2:].strip()]
+            cur, nested = [line[2:].strip()], False
             out.append(cur)
-        elif line.strip() == "":
-            if cur is not None and out and not line.startswith(" "):
-                # a blank line ends the list only after at least one bullet and when next is not a bullet
-                pass
-        elif line.startswith("  ") and cur is not None:
-            continue  # nested bullet or continuation: not a top-level item
-        elif cur is not None and not line.startswith("-"):
+        elif line[0] in " \t":
+            if line.lstrip().startswith("- "):
+                nested = True
+            elif cur is not None and not nested:
+                cur.append(line.strip())
+        elif cur is not None:
             break  # paragraph after the list
     return [" ".join(c) for c in out]
 

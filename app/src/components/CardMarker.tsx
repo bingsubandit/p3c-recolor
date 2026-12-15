@@ -28,6 +28,7 @@ import type { QualityIssue } from '../lib/calibration/photoQuality';
 import type { RGB } from '../lib/color';
 import { loadDngShot, loadShot } from './PhotoMarker';
 import { isDngFile } from '../lib/calibration/raw/file';
+import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
@@ -487,8 +488,13 @@ export function CardMarker({
       setCorners([]);
       setPick(null);
       void find(shot);
-    } catch {
-      // the browser's own wording differs between engines and means nothing to the user
+    } catch (e) {
+      // a DNG failure carries its own plain message; the browser's wording for anything else differs between
+      // engines and means nothing to the user
+      if (e instanceof DngError) {
+        setErr(e.message);
+        return;
+      }
       setErr(
         "Couldn't read that file as a photo. Choose an image file (JPEG or PNG).",
       );

@@ -16,7 +16,7 @@ import {
   setLabDeltaHook,
   subscribeTable,
 } from './optimizer';
-import { KEYS, ls, reportStorageFailure } from './state/storage';
+import { KEYS, ls, lsBlocked, reportStorageFailure } from './state/storage';
 import type { FilamentSet, SetFilament } from './filaments';
 import {
   activeSet,
@@ -121,7 +121,10 @@ function slotKeyOf(parts: Part[]): string | undefined {
 function persist(): void {
   try {
     const s = ls();
-    if (!s) return;
+    if (!s) {
+      if (lsBlocked()) reportStorageFailure();
+      return;
+    }
     const sets: Record<string, Record<string, Entry>> = {};
     for (const [b, m] of store) if (m.size) sets[b] = Object.fromEntries(m);
     if (!Object.keys(sets).length) s.removeItem(STORAGE_KEY);
