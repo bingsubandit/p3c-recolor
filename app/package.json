@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && tsx scripts/write_manifest.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "sudsy lint ..",
@@ -21,7 +21,8 @@
     "test:mc": "vitest run src/lib/lightmodel src/lib/calibration",
     "bench": "python3 ../tools/bench.py",
     "bench:v2-holdout": "tsx scripts/bench_v2_holdout.ts",
-    "test:e2e": "playwright test --trace off"
+    "test:e2e": "playwright test --trace off",
+    "test:smoke": "playwright test -c playwright.smoke.config.ts"
   },
   "dependencies": {
     "jszip": "^3.10.2",

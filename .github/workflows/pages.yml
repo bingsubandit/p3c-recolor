@@ -11,6 +11,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -40,16 +41,69 @@ jobs:
         run: |
           npm run build
           grep -q "${BUILD_SHA:0:7}" dist/index.html || { echo "build id ${BUILD_SHA:0:7} missing from dist/index.html"; exit 1; }
+      - name: Smoke check of the built artifact (blocks the deploy)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:smoke
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-report
+          path: |
+            app/playwright-report-smoke
+            app/test-results-smoke
+          if-no-files-found: ignore
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
+      - name: Record the artifact digest (log and workflow artifact)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="github-pages") | .digest')
+          [ -n "$digest" ] || { echo "no digest reported for the github-pages artifact"; exit 1; }
+          mkdir ../candidate
+          cp dist/manifest.json ../candidate/manifest.json
+          printf '{"artifact_digest": "%s", "run_id": %s}\n' "$digest" "$GITHUB_RUN_ID" > ../candidate/artifact.json
+          echo "artifact digest: $digest"
+          echo "Artifact digest: \`$digest\`; assets digest: $(jq -r .assetsDigest dist/manifest.json); build id: $(jq -r .buildId dist/manifest.json)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-record
+          path: candidate
   deploy:
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # Compares the live site with the candidate (build id, source sha, hash of every asset); CDN lag gets 5 tries
+  # 30 s apart. Red means the live site does not serve what was built; the summary is the artifact live-verification.
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-record
+          path: candidate
+      - name: Compare the served site with the candidate
+        run: |
+          python3 tools/verify_live.py --url "${{ needs.deploy.outputs.page_url }}" --manifest candidate/manifest.json \
+            --artifact-json candidate/artifact.json --tries 5 --interval 30 --out live-verification.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-verification
+          path: live-verification.json
+          if-no-files-found: ignore

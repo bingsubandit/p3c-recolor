@@ -27,3 +27,5 @@ dist-ssr
 coverage
 test-results
 playwright-report
+test-results-smoke
+playwright-report-smoke
