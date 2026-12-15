@@ -7,7 +7,7 @@
 Scores CIEDE2000 (median, p90, mean) of seven methods on the measured swatches:
 
   ours_uncal   light model from published data only (hex + default TD; app/src/lib/filaments.ts)
-  ours_cal     the app's fitted optics (app/src/assets/model_cone.json and recipes.json) on the
+  ours_cal     the app's fitted optics (app/tests/fixtures/historical/model_cone.json and recipes.json) on the
                ledger; on Prusa's sets, per-filament extinction fitted on the training folds (4-fold CV)
   bambu        Bambu Studio FilamentMixer (polynomial on hex; tools/bench/bmm.py)
   prusa        Prusa ColorMix as published (Yule-Nielsen n=3 + corrections)

@@ -26,7 +26,7 @@ import {
   type Model,
   type ModelJson,
 } from '../src/lib/lightmodel/model';
-import modelJson from '../src/assets/model_cone.json';
+import modelJson from '../tests/fixtures/historical/model_cone.json';
 
 export const shipped = (): Model => modelFromJson(modelJson as ModelJson);
 

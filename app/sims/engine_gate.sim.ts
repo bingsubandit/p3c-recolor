@@ -3,7 +3,7 @@
 //
 //   engine  = predictRecipe on {...v1ToV2(m), blackModel:'physical', black: NO_BLACK, deposit: 0}, the v1-equivalent call
 //   v1      = the v1 forward kernel `predict` of lightmodel/model.ts (the kernel that baked recipes.json)
-//   shipped = src/assets/recipes.json (one fixed draw, seed 7; its own noise is not known per entry)
+//   shipped = tests/fixtures/historical/recipes.json (one fixed draw, seed 7; its own noise is not known per entry)
 //
 // Variant (env): ANGLE=90|60|30|10. Optional: PHOTONS (default 4000, the bake's count), V1_BOOST (default 3, as
 // verify/estimator.test.ts: v1 tallies only the cone), SEEDS (Welch seeds per recipe, default 6), LIMIT (recipes), STRIDE (every n-th recipe), both for smoke tests only.
@@ -18,8 +18,8 @@
 import { describe, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
-import tableJson from '../src/assets/recipes.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
+import tableJson from '../tests/fixtures/historical/recipes.json' with { type: 'json' };
 import { deltaE00, linToLab, type RGB } from '../src/lib/color';
 import {
   modelFromJson,

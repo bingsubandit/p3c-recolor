@@ -3,7 +3,7 @@
 // prints one line per filament count.
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import modelJson from '../src/assets/model_cone.json';
+import modelJson from '../tests/fixtures/historical/model_cone.json';
 import {
   anchorRowsToSolve,
   bakeRecipesV2,
@@ -11,14 +11,12 @@ import {
   runBakeJobV2,
 } from '../src/lib/lightmodel/bakeCoreV2';
 import type { AnchorRow } from '../src/lib/lightmodel/v2/anchorGp';
+import { defaultPhotons } from '../src/lib/lightmodel/bakeCore';
 import { printableSpecs } from '../src/lib/lightmodel/bakeSpecsV2';
 import { modelFromJson } from '../src/lib/lightmodel/model';
 import { v1ToV2 } from '../src/lib/lightmodel/v2/model';
 import type { ModelV2 } from '../src/lib/lightmodel/v2/types';
 
-// same as defaultPhotons() in lightmodel/bake.ts (not importable in node: it pulls in the ?worker import)
-const defaultPhotons = (w: number) =>
-  Math.round(Math.min(6000, Math.max(2000, (90 * w * 4000) / 386)) / 100) * 100;
 const ANGLES = [90, 60, 30, 10];
 function modelFor(n: number, cavity = false): ModelV2 {
   const m = v1ToV2(modelFromJson(modelJson));

@@ -129,7 +129,6 @@ import {
   isTexturedName,
   load,
   loadSource,
-  usingStub,
   type InputFile,
   type SourceMesh,
 } from './lib/io';
@@ -1369,7 +1368,6 @@ export default function App() {
         menus={menus}
         trailing={
           <>
-            {usingStub && <span className="stubnote">stub 3mf I/O</span>}
             {model && (
               <div className="ui-docname modelbar">
                 <span className="modelname" title={name}>

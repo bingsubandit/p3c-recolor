@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, type RGB } from '../color';
-import modelJson from '../../assets/model_cone.json';
+import modelJson from '../../../tests/fixtures/historical/model_cone.json';
 import {
   fitAll,
   fitFilament,

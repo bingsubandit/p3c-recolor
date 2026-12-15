@@ -9,7 +9,7 @@ import {
   currentTable,
   parseCalibration,
 } from '../../src/lib/calibration/store';
-import { builtinModel, ownerTable } from '../../src/lib/historical/ownerFit';
+import { builtinModel, ownerTable } from '../fixtures/historical/ownerFit';
 import * as Sets from '../../src/lib/sets';
 import { BUILTIN_SET } from '../../src/lib/filaments';
 

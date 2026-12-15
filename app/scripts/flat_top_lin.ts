@@ -7,7 +7,7 @@
 // highest slot on top, which is what Bambu slices (docs/bambu-studio-notes.md, "Top layer of a static mixed slot").
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model.ts';
 import { topLinV2 } from '../src/lib/lightmodel/bakeCoreV2.ts';
 import { v1ToV2 } from '../src/lib/lightmodel/v2/model.ts';
@@ -23,7 +23,10 @@ export const flatTopModel = (): ModelV2 => ({
 });
 
 if (process.argv[1]?.endsWith('flat_top_lin.ts')) {
-  const SRC = new URL('../src/assets/recipes.json', import.meta.url);
+  const SRC = new URL(
+    '../tests/fixtures/historical/recipes.json',
+    import.meta.url,
+  );
   const OUT =
     process.argv[2] ??
     '../project/research/flat-top-candidate-c/recipes_top_lin.json';

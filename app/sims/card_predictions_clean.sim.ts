@@ -19,7 +19,7 @@ import {
   internalDiffuseReflectance,
   plaIndex,
 } from '../src/lib/internalReflectance';
-import modelCone from '../src/assets/model_cone.json';
+import modelCone from '../tests/fixtures/historical/model_cone.json';
 
 type M3 = [RGB, RGB, RGB];
 const mul = (m: M3, v: RGB): RGB =>

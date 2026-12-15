@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && tsx scripts/write_manifest.ts",
+    "build": "tsc -b && vite build && node scripts/check_bundle.mjs && tsx scripts/write_manifest.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "sudsy lint ..",

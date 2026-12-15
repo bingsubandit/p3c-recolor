@@ -17,8 +17,6 @@ import {
   type RecipePlan,
 } from './lightmodel/model';
 import { filamentOpaque } from './lightmodel/v2/opacity';
-import { bakeTableV2, useV2Bake } from './lightmodel/bakeV2';
-import type { ModelV2 } from './lightmodel/v2/types';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
 import { type Roles, type Table, type TableRecipe } from './optimizer';
@@ -520,7 +518,7 @@ export const estimateBakeSeconds = (
   Math.max(1, workers);
 
 /** Photons that give about `targetSeconds` of wall time for `recipes` recipes, clamped to [2000, 6000]. */
-export function photonsFor(
+export function photonsForTime(
   recipes: number,
   workers: number,
   targetSeconds = 90,
@@ -594,8 +592,6 @@ export interface BuildTableOptions extends Pick<
    */
   onlySlots?: number[];
   base?: Table;
-  /** v2 optics of a stored calibration; with `?debug` the table comes from the v2 bake (printable recipes only) */
-  modelV2?: ModelV2;
 }
 export interface BuiltTable {
   table: Table;
@@ -612,7 +608,7 @@ export async function buildSetTable(
   const hw =
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
-  const photons = opts.photons ?? photonsFor(plan.count, workers);
+  const photons = opts.photons ?? photonsForTime(plan.count, workers);
   const seed = opts.seed ?? ESTIMATE_SEED;
   const model =
     opts.model ??
@@ -624,27 +620,19 @@ export async function buildSetTable(
       signal: opts.signal,
     }));
   const only = opts.onlySlots?.length && opts.base ? opts.onlySlots : null;
-  const v2 = useV2Bake(opts.modelV2) ? opts.modelV2 : null;
-  const rt: RecipeTable = v2
-    ? await bakeTableV2(v2, {
-        photons,
-        workers,
-        onProgress: opts.onProgress,
-        signal: opts.signal,
-      })
-    : await bakeTable(model, {
-        specs: plan.specs.filter(
-          (sp) => !only || sp.comps.some((c) => only.includes(c)),
-        ),
-        ...(only
-          ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
-          : {}),
-        photons,
-        seed,
-        workers,
-        onProgress: opts.onProgress,
-        signal: opts.signal,
-      });
+  const rt: RecipeTable = await bakeTable(model, {
+    specs: plan.specs.filter(
+      (sp) => !only || sp.comps.some((c) => only.includes(c)),
+    ),
+    ...(only
+      ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
+      : {}),
+    photons,
+    seed,
+    workers,
+    onProgress: opts.onProgress,
+    signal: opts.signal,
+  });
   const stamp = new Date().toISOString().slice(0, 10);
   const calibrated =
     !opts.uncalibrated && (!!opts.model || set.filaments.some((f) => f.optics));
@@ -656,9 +644,8 @@ export async function buildSetTable(
       source: calibrated
         ? 'calibration'
         : 'generic estimate (hex + TD, generic shared optics)',
-      solver: v2
-        ? 'v2 light model, recipe bake'
-        : 'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
+      solver:
+        'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
       seed,
       photons,
       recipes: plan.count,

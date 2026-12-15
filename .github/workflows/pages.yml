@@ -16,8 +16,34 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  build:
+  # A workflow_run for an older commit can finish after a newer one; publishing it would put an older build
+  # live (verify-live compares with its own candidate, so it cannot notice). Publish only the current head of
+  # main, and only when it is not behind the live build's source sha (read from the live manifest.json; older
+  # deploys have none, then only the head check applies).
+  guard:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.g.outputs.publish }}
+    steps:
+      - id: g
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          skip() { echo "publish=false" >> "$GITHUB_OUTPUT"; echo "SKIPPED publish of $SHA: $1"; echo "Publish of \`${SHA:0:7}\` skipped: $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [ "$SHA" = "$main" ] || skip "main is now at ${main:0:7}, which gets its own deploy"
+          live=$(curl -fsS "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/manifest.json?nocache=$(date +%s)" | jq -r .sourceSha 2>/dev/null || true)
+          if [ -n "$live" ] && [ "$live" != "null" ]; then
+            rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$live...$SHA" --jq .status)
+            case "$rel" in identical|ahead) ;; *) skip "it is $rel the live build ${live:0:7}" ;; esac
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "publishing $SHA (main head; live ${live:-unknown})"
+  build:
+    needs: guard
+    if: needs.guard.outputs.publish == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,7 +66,8 @@ jobs:
           BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           npm run build
-          grep -q "${BUILD_SHA:0:7}" dist/index.html || { echo "build id ${BUILD_SHA:0:7} missing from dist/index.html"; exit 1; }
+          # independent of BUILD_SHA: the manifest must name the commit that is checked out
+          [ "$(jq -r .sourceSha dist/manifest.json)" = "$(git rev-parse HEAD)" ] || { echo "manifest sourceSha is not the checked-out commit"; exit 1; }
       - name: Smoke check of the built artifact (blocks the deploy)
         run: |
           npx playwright install --with-deps chromium
@@ -84,7 +111,9 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
   # Compares the live site with the candidate (build id, source sha, hash of every asset); CDN lag gets 5 tries
-  # 30 s apart. Red means the live site does not serve what was built; the summary is the artifact live-verification.
+  # 30 s apart. Why 5 x 30 s: an assumption, not a measurement. Requests carry a cache-busting query, so lag is
+  # only the edge catching up after deploy-pages returns; the runs so far matched on try 1, so 2.5 min is
+  # generous headroom. Raise it if a run logs a late match. Red means the live site does not serve what was built; the summary is the artifact live-verification.
   verify-live:
     needs: deploy
     runs-on: ubuntu-latest

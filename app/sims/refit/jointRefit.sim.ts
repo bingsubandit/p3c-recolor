@@ -22,7 +22,7 @@ import {
   PLATE_LAYER,
 } from '../../src/lib/calibration/v3/observations';
 import { WEDGE_FAR, WEDGE_NEAR } from '../../src/lib/calibration/v3/wedge';
-import shipped from '../../src/assets/model_cone.json' with { type: 'json' };
+import shipped from '../../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import {
   BUILTIN_HEXES,
   BUILTIN_TDS,

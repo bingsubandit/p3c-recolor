@@ -1,7 +1,7 @@
 // WS9: model families in the library, sets and calibration store; migration of v1 data.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PRESETS, type FilamentSet } from './filaments';
-import { builtinModel } from './historical/ownerFit';
+import { builtinModel } from '../../tests/fixtures/historical/ownerFit';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import {

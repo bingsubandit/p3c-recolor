@@ -1,4 +1,4 @@
-import { defaultModel } from '../historical/ownerFit';
+import { defaultModel } from '../../../tests/fixtures/historical/ownerFit';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, srgbToLinear, type RGB } from '../color';

@@ -27,5 +27,6 @@ dist-ssr
 coverage
 test-results
 playwright-report
+vitest-report.json
 test-results-smoke
 playwright-report-smoke

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import modelJson from '../../../assets/model_cone.json' with { type: 'json' };
+import modelJson from '../../../../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import { modelFromJson, stack, type ModelJson } from '../model';
 import { type Case, slabCase, v2Run } from './harness';
 import { oracleStaircase } from './oracle';

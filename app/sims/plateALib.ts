@@ -3,7 +3,7 @@
 // Shared by plate_a_predict.sim.ts (writes the predictions before any photo exists) and plate_a_score.sim.ts (scores
 // the photos later with the same model, seeds and photons). Nothing here fits anything.
 import { deltaE00, linToLab, type RGB } from '../src/lib/color';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model';
 import { v1ToV2 } from '../src/lib/lightmodel/v2/model';
 import { predictObs } from '../src/lib/lightmodel/v2/predict';

@@ -42,7 +42,7 @@ import type {
   ObsGeometry,
   RecipeRef,
 } from '../src/lib/lightmodel/v2/types.ts';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const PRUSA_DIR = join(HERE, '../../data/benchmark/prusa');

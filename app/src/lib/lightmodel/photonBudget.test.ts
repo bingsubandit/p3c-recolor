@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REPEAT_NOISE_DE00 } from '../onestep/testset';
-import modelJson from '../../assets/model_cone.json';
+import modelJson from '../../../tests/fixtures/historical/model_cone.json';
 import { modelFromJson } from './model';
 import { engineModel, engineObs, engineRgb } from './engine';
 import {

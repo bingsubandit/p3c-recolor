@@ -42,7 +42,9 @@ const fix = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : 'n/a');
 const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
 
 const tableHash = createHash('sha256')
-  .update(readFileSync(join(process.cwd(), 'src/assets/recipes.json')))
+  .update(
+    readFileSync(join(process.cwd(), 'tests/fixtures/historical/recipes.json')),
+  )
   .digest('hex');
 
 if (SET === 'B' && MODE !== 'manifest' && process.env.LOCKED_RUN !== '1')
