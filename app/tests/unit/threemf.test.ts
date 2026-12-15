@@ -339,3 +339,133 @@ describe('negative parts and modifiers (Bambu subtypes)', () => {
     expect(part('3')).not.toMatch(/sparse_infill_density/);
   });
 });
+
+describe('3dmodel.model tokenising (XML whitespace, malformed and empty meshes)', () => {
+  const rewrite = async (fn: (xml: string) => string) => {
+    const z = await JSZip.loadAsync(cube());
+    const xml = await z.file('3D/3dmodel.model')!.async('string');
+    z.file('3D/3dmodel.model', fn(xml));
+    return z.generateAsync({ type: 'uint8array' });
+  };
+  const withModel = async (xml: string) => {
+    const z = new JSZip();
+    z.file('3D/3dmodel.model', xml);
+    return z.generateAsync({ type: 'uint8array' });
+  };
+  const wrap = (obj: string) =>
+    `<model><resources>${obj}</resources><build><item objectid="1"/></build></model>`;
+
+  const variants: Record<string, string> = {
+    space: ' ',
+    tab: '\t',
+    crlf: '\r\n',
+    newline: '\n',
+    mixed: ' \t\r\n  \n',
+  };
+  for (const [name, ws] of Object.entries(variants)) {
+    it(`whitespace variant "${name}" after element names and before > or /> loads identically`, async () => {
+      const ref = await load(cube());
+      // `<tag attr=..` -> `<tag<ws>attr=..`, `/>` -> `<ws>/>`, `</tag>` -> `</tag<ws>>`, and `<mesh>`-like
+      // attribute-less tags -> `<mesh<ws>>`
+      const bytes = await rewrite((xml) =>
+        xml
+          .replace(
+            /<(object|vertex|triangle|item|mesh|vertices|triangles|build|resources)\b([^>]*?)(\/?)>/g,
+            (_, tag, rest, slash) =>
+              `<${tag}${ws}${rest.replace(/^\s+/, '').replace(/ (?=\S)/g, ws)}${rest.trim() ? ws : ''}${slash}>`,
+          )
+          .replace(
+            /<\/(object|mesh|vertices|triangles|build|resources)>/g,
+            `</$1${ws}>`,
+          ),
+      );
+      const z = await JSZip.loadAsync(bytes);
+      const xml = await z.file('3D/3dmodel.model')!.async('string');
+      expect(xml).toContain(`<vertex${ws}x=`); // the rewrite really happened
+      const m = await load(bytes);
+      expect(m.states.length).toBe(ref.states.length);
+      expect([...m.states]).toEqual([...ref.states]);
+      expect([...m.positions]).toEqual([...ref.positions]);
+      expect(m.usedExtruders).toEqual(ref.usedExtruders);
+    });
+  }
+
+  it('reads single-quoted attributes, comments and self-closing and explicit close forms alike', async () => {
+    const m = parseModelXml(
+      wrap(
+        `<!-- <vertex x="9"/> --><object id='1'><mesh><vertices><vertex x="0" y="0" z="0"></vertex><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2" paint_color="4"></triangle></triangles></mesh></object>`,
+      ),
+    );
+    const mesh = m.objects.get('1')!.mesh!;
+    expect(mesh.verts.length).toBe(9);
+    expect(mesh.paint).toEqual(['4']);
+    expect(m.items).toHaveLength(1);
+  });
+
+  it('rejects a mesh with vertices but no triangles', async () => {
+    const b = await withModel(
+      wrap(
+        `<object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/></vertices><triangles/></mesh></object>`,
+      ),
+    );
+    await expect(load(b)).rejects.toThrow(
+      '3mf object 1 has 1 vertices but no triangles',
+    );
+  });
+
+  it('rejects an empty mesh', async () => {
+    const b = await withModel(
+      wrap(`<object id="1"><mesh><vertices/><triangles/></mesh></object>`),
+    );
+    await expect(load(b)).rejects.toThrow(/empty mesh/);
+  });
+
+  it('rejects triangles with out-of-range indices', async () => {
+    const b = await rewrite((x) => x.replace('v3="6" paint', 'v3="99" paint'));
+    await expect(load(b)).rejects.toThrow(
+      /triangle \d+ uses vertex index 99, outside 0\.\.7/,
+    );
+  });
+
+  it('rejects a model with objects but no mesh', async () => {
+    const b = await withModel(wrap(`<object id="1"></object>`));
+    await expect(load(b)).rejects.toThrow(
+      '3mf has objects but none contains a mesh',
+    );
+  });
+
+  it('rejects malformed tags with a clear error', async () => {
+    const bad: Record<string, string> = {
+      'unquoted attribute': '<vertex x=0 y="0" z="0"/>',
+      'unterminated tag': '<vertex x="0" y="0" z="0"',
+      'attribute without =': '<vertex x y="0" z="0"/>',
+      'missing coordinate': '<vertex x="0" y="0"/>',
+      'no name': '< vertex x="0"/>',
+    };
+    for (const [why, tag] of Object.entries(bad)) {
+      const b = await withModel(
+        wrap(
+          `<object id="1"><mesh><vertices>${tag}</vertices><triangles/></mesh></object>`,
+        ),
+      );
+      await expect(load(b), why).rejects.toThrow(/malformed|needs a numeric/);
+    }
+  });
+
+  it('round trip: load, export, reload keeps triangle count, paint and geometry', async () => {
+    const m = await load(cube());
+    const asg: ColorAssignment[] = [
+      assignmentFor(1, { slots: [1], ratios: [1] }),
+      assignmentFor(2, { slots: [2], ratios: [1] }),
+      assignmentFor(3, { slots: [3], ratios: [1] }),
+    ];
+    const out = await exportP3C(m, asg);
+    if (hasPython()) expect(check3mf(out)).toMatch(/^OK/);
+    const back = await load(out);
+    expect(back.states.length).toBe(m.states.length);
+    expect([...back.positions]).toEqual([...m.positions]);
+    // identity assignment: paint states survive unchanged
+    expect([...back.states]).toEqual([...m.states]);
+    expect(back.usedExtruders).toEqual(m.usedExtruders);
+  });
+});
