@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       chained:
-        description: 'Set by the catch-up job (never by hand): a catch-up run does not dispatch again'
+        description: "Set by the catch-up job (never by hand): a catch-up run does not dispatch again"
         type: boolean
         default: false
 permissions:

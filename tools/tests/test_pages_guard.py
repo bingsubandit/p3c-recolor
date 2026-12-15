@@ -5,7 +5,9 @@ import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("pg", os.path.join(HERE, "..", "pages_guard.py"))
+spec = importlib.util.spec_from_file_location(
+    "pg", os.path.join(HERE, "..", "pages_guard.py")
+)
 pg = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pg)
 
@@ -17,7 +19,12 @@ class Api:
     """Fake gh api: `rel` maps 'A...B' to a compare status; `ci` is the set of shas with a successful CI run."""
 
     def __init__(self, rel=None, ci=(), head="H", pending=()):
-        self.rel, self.ci, self.head, self.pending = rel or {}, set(ci), head, set(pending)
+        self.rel, self.ci, self.head, self.pending = (
+            rel or {},
+            set(ci),
+            head,
+            set(pending),
+        )
         self.calls = []
 
     def __call__(self, path, *a, **k):
@@ -46,10 +53,15 @@ class LiveSha(unittest.TestCase):
         self.assertTrue(any("404" in l for l in logs))
 
     def test_manifest_without_sha_is_allowed(self):
-        self.assertIsNone(pg.live_sha(self.fetch((200, '{"buildId": "x"}')), "u", quiet, quiet))
+        self.assertIsNone(
+            pg.live_sha(self.fetch((200, '{"buildId": "x"}')), "u", quiet, quiet)
+        )
 
     def test_reads_the_sha(self):
-        self.assertEqual(pg.live_sha(self.fetch((200, '{"sourceSha": "abc"}')), "u", quiet, quiet), "abc")
+        self.assertEqual(
+            pg.live_sha(self.fetch((200, '{"sourceSha": "abc"}')), "u", quiet, quiet),
+            "abc",
+        )
 
     def test_other_errors_fail_closed(self):
         for bad in [(403, ""), (429, ""), (500, ""), (0, ""), (200, "<html>")]:
@@ -58,7 +70,12 @@ class LiveSha(unittest.TestCase):
 
     def test_transient_5xx_is_retried(self):
         n = []
-        sha = pg.live_sha(self.fetch((503, ""), (0, ""), (200, '{"sourceSha": "abc"}')), "u", n.append, quiet)
+        sha = pg.live_sha(
+            self.fetch((503, ""), (0, ""), (200, '{"sourceSha": "abc"}')),
+            "u",
+            n.append,
+            quiet,
+        )
         self.assertEqual(sha, "abc")
         self.assertEqual(len(n), 2)
 
@@ -87,10 +104,14 @@ class Decide(unittest.TestCase):
         rel = {"S...main": "identical", "L...S": "identical"}
         self.assertFalse(self.go(Api(rel), "L")[0])
         self.assertTrue(self.go(Api(rel, ci={"S"}), "L", "workflow_dispatch")[0])
-        self.assertFalse(self.go(Api(rel, ci={"S"}), "L", "workflow_dispatch", chained=True)[0])
+        self.assertFalse(
+            self.go(Api(rel, ci={"S"}), "L", "workflow_dispatch", chained=True)[0]
+        )
 
     def test_dispatch_needs_ci(self):
-        self.assertFalse(self.go(Api({"S...main": "ahead"}), None, "workflow_dispatch")[0])
+        self.assertFalse(
+            self.go(Api({"S...main": "ahead"}), None, "workflow_dispatch")[0]
+        )
 
 
 class Catchup(unittest.TestCase):
@@ -110,7 +131,9 @@ class Catchup(unittest.TestCase):
         self.assertIsNone(self.run_it(Api(ci={"H"}), "H")[0])
         self.assertIsNone(self.run_it(Api({"L...H": "behind"}, ci={"H"}), "L")[0])
         self.assertIsNone(self.run_it(Api({"L...H": "ahead"}), "L")[0])
-        self.assertIsNone(self.run_it(Api({"L...H": "ahead"}, ci={"H"}, pending={"pending"}), "L")[0])
+        self.assertIsNone(
+            self.run_it(Api({"L...H": "ahead"}, ci={"H"}, pending={"pending"}), "L")[0]
+        )
 
     def test_a_catchup_run_never_dispatches(self):
         got, sent = self.run_it(Api({"L...H": "ahead"}, ci={"H"}), "L", chained=True)

@@ -68,10 +68,14 @@ def live_sha(fetch, url, sleep=time.sleep, log=print):
         if i + 1 < FETCH_TRIES:
             sleep(FETCH_PAUSE)
     if status == 404:
-        log(f"live manifest: 404 ({url}); first deploy or no manifest, nothing to be older than")
+        log(
+            f"live manifest: 404 ({url}); first deploy or no manifest, nothing to be older than"
+        )
         return None
     if status != 200:
-        raise GuardError(f"cannot fetch the live manifest ({url}): HTTP {status or 'no response'}; not publishing")
+        raise GuardError(
+            f"cannot fetch the live manifest ({url}): HTTP {status or 'no response'}; not publishing"
+        )
     try:
         m = json.loads(body)
     except ValueError:
@@ -83,9 +87,14 @@ def live_sha(fetch, url, sleep=time.sleep, log=print):
 def decide(sha, event, chained, api, live_fn, repo, log=print):
     """(publish, reason)."""
     if event == "workflow_dispatch":
-        ok = api(f"repos/{repo}/actions/workflows/{CI_WORKFLOW}/runs?head_sha={sha}&status=success&per_page=1")
+        ok = api(
+            f"repos/{repo}/actions/workflows/{CI_WORKFLOW}/runs?head_sha={sha}&status=success&per_page=1"
+        )
         if not ok.get("total_count"):
-            return False, "manual deploy needs a successful CI run for this exact commit, and there is none"
+            return (
+                False,
+                "manual deploy needs a successful CI run for this exact commit, and there is none",
+            )
     rel = api(f"repos/{repo}/compare/{sha}...main")["status"]
     if rel not in ("identical", "ahead"):
         return False, f"it is not reachable from main (main is {rel} it)"
@@ -94,7 +103,9 @@ def decide(sha, event, chained, api, live_fn, repo, log=print):
         rel = api(f"repos/{repo}/compare/{live}...{sha}")["status"]
         if rel == "identical":
             if event != "workflow_dispatch" or chained:
-                return False, f"it is already the live build {live[:7]}" + ("" if chained else " (a redeploy needs a manual dispatch)")
+                return False, f"it is already the live build {live[:7]}" + (
+                    "" if chained else " (a redeploy needs a manual dispatch)"
+                )
         elif rel != "ahead":
             return False, f"it is {rel} the live build {live[:7]}"
     log(f"publishing {sha} (reachable from main; live {live or 'unknown'})")
@@ -113,19 +124,29 @@ def catchup(chained, api, live_fn, dispatch, repo, log=print):
         log(f"catch-up: main's head {head[:7]} is live")
         return None
     if live and api(f"repos/{repo}/compare/{live}...{head}")["status"] != "ahead":
-        log(f"catch-up: main's head {head[:7]} is not ahead of the live build {live[:7]}")
+        log(
+            f"catch-up: main's head {head[:7]} is not ahead of the live build {live[:7]}"
+        )
         return None
-    ci = api(f"repos/{repo}/actions/workflows/{CI_WORKFLOW}/runs?head_sha={head}&status=success&per_page=1")
+    ci = api(
+        f"repos/{repo}/actions/workflows/{CI_WORKFLOW}/runs?head_sha={head}&status=success&per_page=1"
+    )
     if not ci.get("total_count"):
-        log(f"catch-up: CI has not succeeded for main's head {head[:7]} (its own CI run will deploy it)")
+        log(
+            f"catch-up: CI has not succeeded for main's head {head[:7]} (its own CI run will deploy it)"
+        )
         return None
     for st in PENDING_STATUSES:
-        q = api(f"repos/{repo}/actions/workflows/{PAGES_WORKFLOW}/runs?status={st}&per_page=1")
+        q = api(
+            f"repos/{repo}/actions/workflows/{PAGES_WORKFLOW}/runs?status={st}&per_page=1"
+        )
         if q.get("total_count"):
             log(f"catch-up: a Pages run is already {st}; it will deploy main's head")
             return None
     dispatch(head)
-    log(f"catch-up: dispatched {PAGES_WORKFLOW} for main's head {head[:7]} (live {live[:7] if live else 'none'})")
+    log(
+        f"catch-up: dispatched {PAGES_WORKFLOW} for main's head {head[:7]} (live {live[:7] if live else 'none'})"
+    )
     return head
 
 
