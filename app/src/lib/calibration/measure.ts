@@ -3,12 +3,12 @@
 import { srgbToLinear, type RGB } from '../color';
 import { median } from './stats';
 import { encodedToLinearSrgb, type PhotoColorSpace } from './photoDecode';
-import { STRIP } from '../strip';
+import { STRIP } from '../stripGeometry';
 import {
   MIN_REFERENCE_CONTRAST,
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
   minReferenceContrast,
-} from './referenceContrast';
+} from './referenceContrastCore';
 
 export interface ImageLike {
   width: number;

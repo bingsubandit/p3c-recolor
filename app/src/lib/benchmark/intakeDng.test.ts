@@ -8,7 +8,18 @@ import { resolve } from 'node:path';
 import { planCard } from '../calibration/card';
 import type { RGB } from '../color';
 import { MAX_PX as APP_MAX_PX } from '../../components/PhotoMarker';
-import { MAX_PX, intakePhoto, type PhotoReading } from './intake';
+import {
+  DETECTOR_VERSION_PRE_C8D0BF1,
+  MAX_PX,
+  intakePhoto,
+  type PhotoReading,
+} from './intake';
+import { detectCard as detectCardPre } from '../../../tests/fixtures/frozenDetector/cardDetectPreC8d0bf1';
+import {
+  fromDetector,
+  type PhotoDetection,
+} from '../calibration/cardDetectJob';
+import type { Corners } from '../calibration/cardMeasure';
 import { loadRegistry } from './registry';
 import { memoryCache } from './registrationCache';
 import { buildTargets } from './targets';
@@ -65,6 +76,32 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
       });
     });
   const runs = BASES.map((b) => ({ b, readings: run(b) }));
+  // the detector as it was at c8d0bf1^ (frozen test-only copy), through the same intake
+  const detectPre = (
+    image: Parameters<typeof detectCardPre>[0],
+    layout: Parameters<typeof detectCardPre>[1],
+  ): PhotoDetection => {
+    const d = detectCardPre(image, layout);
+    return {
+      ...d,
+      corners: d.corners && (d.corners.map(fromDetector) as Corners),
+      candidate: undefined,
+    };
+  };
+  const runPre = (): PhotoReading[] =>
+    PHOTOS.map((name) =>
+      intakePhoto(
+        card,
+        card.photos.find((p) => p.name === name)!,
+        new Uint8Array(readFileSync(resolve(ROOT, 'data/photos', name))),
+        {
+          plan,
+          detect: detectPre,
+          detectorVersion: DETECTOR_VERSION_PRE_C8D0BF1,
+          bases: BASES[0],
+        },
+      ),
+    );
 
   it("both photos are accepted and read with the cell's own strips (the registry's assigned references)", () => {
     for (const r of runs[0].readings) {
@@ -101,33 +138,33 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
     );
   });
 
-  it('ledger continuity (plan 3.6a): rel from the ledger rows (lin, whiteBase, blackBase) equals the new rel to 1e-9, floor channels excepted', () => {
-    const rows = JSON.parse(
-      readFileSync(
-        resolve(ROOT, 'data/measurements/measurements.json'),
-        'utf8',
-      ),
-    ) as {
-      print: string;
-      photo: string;
-      swatch: string;
-      detector?: string;
-      measured: { lin: RGB };
-      normalisation?: { method: string; whiteBase: RGB; blackBase: RGB };
-    }[];
+  type Row = {
+    print: string;
+    photo: string;
+    swatch: string;
+    detectorVersion?: string;
+    measured: { lin: RGB };
+    normalisation?: { method: string; whiteBase: RGB; blackBase: RGB };
+  };
+  const ledger = JSON.parse(
+    readFileSync(resolve(ROOT, 'data/measurements/measurements.json'), 'utf8'),
+  ) as Row[];
+
+  /** rel recomputed from the ledger rows (lin, whiteBase, blackBase) against the intake's rel, floor channels excepted */
+  function continuity(readings: PhotoReading[], detectorVersion: string) {
     let compared = 0;
     let floored = 0;
     let missing = 0;
     let worst = 0;
     const bad: string[] = [];
-    for (const r of runs[0].readings) {
+    for (const r of readings)
       for (const c of r.cells) {
-        const row = rows.find(
+        const row = ledger.find(
           (x) =>
             x.print === 'P3C calibration card (Dec 13)' &&
             x.photo === r.photo &&
             x.swatch === `cell ${c.planIndex + 1}` &&
-            x.detector === 'back-lit (DLL), Dec 15',
+            x.detectorVersion === detectorVersion,
         );
         if (!row?.normalisation || row.normalisation.method !== 'kw') {
           missing++;
@@ -140,20 +177,45 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
             floored++;
             continue;
           }
-          const rel = (lin - bK[k]) / (bW[k] - bK[k]);
-          const d = Math.abs(rel - c.rel[k]);
+          const d = Math.abs((lin - bK[k]) / (bW[k] - bK[k]) - c.rel[k]);
           worst = Math.max(worst, d);
           compared++;
           if (!(d <= 1e-9))
             bad.push(`${r.photo} cell${c.planIndex + 1} ch${k}`);
         }
       }
-    }
-    console.log(
-      `ledger continuity: ${compared} channels compared, ${floored} at the floor skipped, ${missing} cells without a ledger row, max |rel difference| ${worst.toExponential(2)}, ${bad.length} above 1e-9`,
+    return { compared, floored, missing, worst, bad };
+  }
+  const line = (label: string, c: ReturnType<typeof continuity>) =>
+    `ledger continuity (${label}): ${c.compared} channels compared, ${c.floored} at the floor skipped, ${c.missing} cells without a ledger row, max |rel difference| ${c.worst.toExponential(2)}, ${c.bad.length} above 1e-9`;
+
+  it('ledger continuity (plan 3.6a): with the frozen c8d0bf1^ detector the intake reproduces the old ledger rows to 1e-9', () => {
+    const c = continuity(runPre(), 'back-lit-dll-2026-12-15-pre-c8d0bf1');
+    console.log(line('frozen c8d0bf1^ detector vs the old rows', c));
+    expect(c.missing).toBe(0);
+    expect(c.bad).toEqual([]);
+    expect(c.compared).toBeGreaterThan(80);
+  });
+
+  it('ledger continuity: the current detector reproduces the current-detector rows to 1e-9', () => {
+    const c = continuity(
+      runs[0].readings,
+      'back-lit-dll-2026-12-15-gn-converged',
     );
-    expect(missing).toBe(0);
-    expect(bad).toEqual([]);
-    expect(compared).toBeGreaterThan(80);
+    console.log(line('current detector vs the current rows', c));
+    expect(c.missing).toBe(0);
+    expect(c.bad).toEqual([]);
+  });
+
+  it('drift check, reported only: the current detector against the old rows (commit c8d0bf1 moved the readings)', () => {
+    const c = continuity(
+      runs[0].readings,
+      'back-lit-dll-2026-12-15-pre-c8d0bf1',
+    );
+    console.log(
+      line('current detector vs the old rows, reported not asserted', c),
+    );
+    expect(c.missing).toBe(0);
+    expect(Number.isFinite(c.worst)).toBe(true);
   });
 });

@@ -30,8 +30,6 @@ export const MIN_REFERENCE_CONTRAST = 1 / MAX_NOISE_AMPLIFICATION;
  */
 export const REQUIRE_PAPER_WHEN_LOW_CONTRAST = true;
 
-export { LOW_CONTRAST_MESSAGE } from './lowContrastMessage';
-
 /** Per-channel contrast (W - K) / W from linear-light reflectance; negative when K is brighter than W. */
 export function referenceContrast(w: RGB, k: RGB): RGB {
   return w.map((v, c) => (v - k[c]) / Math.max(1e-9, v)) as RGB;

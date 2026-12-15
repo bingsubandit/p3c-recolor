@@ -8,7 +8,12 @@ import type { RGB } from '../color';
 import type { CardPlan } from '../calibration/card';
 import { decodeDng } from '../calibration/raw/dng';
 import { applyOrientation } from '../calibration/raw/orient';
-import { detectInPhoto, layoutOf } from '../calibration/cardDetectJob';
+import {
+  detectInPhoto,
+  layoutOf,
+  type PhotoDetection,
+} from '../calibration/cardDetectJob';
+import type { CardLayout } from '../calibration/cardDetect';
 import { measureCard, type Corners } from '../calibration/cardMeasure';
 import type { Photo, Piece } from './registry';
 import {
@@ -23,7 +28,11 @@ import {
 export const MAX_PX = 2400;
 /** Bump when the decoder, detector or measurement changes in a way that can move a reading (invalidates cache and targets). */
 export const DECODER_VERSION = 'dng-orient-maxpx2400';
-export const DETECTOR_VERSION = 'back-lit-dll-2026-12-15';
+/** The back-lit detector with the converged Gauss-Newton fit (c8d0bf1 and later). */
+export const DETECTOR_VERSION = 'back-lit-dll-2026-12-15-gn-converged';
+/** Version id of the frozen test-only copy of the detector at c8d0bf1^ (tests/fixtures/frozenDetector). */
+export const DETECTOR_VERSION_PRE_C8D0BF1 =
+  'back-lit-dll-2026-12-15-pre-c8d0bf1';
 export const MEASURE_VERSION = 'card-rel-v1';
 
 export interface Decoded {
@@ -68,6 +77,7 @@ export interface PhotoReading {
   reasons: string[];
   cacheHit: boolean;
   registrationKey: string;
+  detectorVersion: string;
   registration: Registration;
   decodeWarnings: string[];
   method: string | null;
@@ -88,6 +98,9 @@ export interface IntakeOptions {
   /** the customer's bases for `fitInput` only */
   bases?: { whiteBase?: RGB; blackBase?: RGB };
   decode?: Decoder;
+  /** a detector other than the production one (a frozen copy, for continuity tests), with its own version id */
+  detect?: (image: ImageLike, layout: CardLayout) => PhotoDetection;
+  detectorVersion?: string;
 }
 
 export type IntakePiece = Pick<Piece, 'pieceId' | 'design' | 'regions'>;
@@ -125,13 +138,16 @@ export function intakePhoto(
     if (!cellRegions.some((r) => r.regionId === cellRegionId(i)))
       throw new Error(`${piece.pieceId}: no region ${cellRegionId(i)}`);
 
+  const detectorVersion = opts.detectorVersion ?? DETECTOR_VERSION;
+  if (opts.detect && !opts.detectorVersion)
+    throw new Error('a custom detector needs its own detectorVersion');
   const { image, warnings } = (opts.decode ?? decodeDngPhoto)(bytes);
-  const key = registrationKey(stored, piece.design.sha256, DETECTOR_VERSION);
+  const key = registrationKey(stored, piece.design.sha256, detectorVersion);
   const hit = opts.cache?.get(key);
   let registration: Registration;
   if (hit) registration = hit.registration;
   else {
-    const det = detectInPhoto(image, layoutOf(plan));
+    const det = (opts.detect ?? detectInPhoto)(image, layoutOf(plan));
     registration = {
       size: [image.width, image.height],
       confidence: det.confidence,
@@ -147,7 +163,7 @@ export function intakePhoto(
       key,
       photoSha256: stored,
       designSha256: piece.design.sha256,
-      detectorVersion: DETECTOR_VERSION,
+      detectorVersion,
       registration,
     });
   }
@@ -155,6 +171,7 @@ export function intakePhoto(
     photo: photo.name ?? stored.slice(0, 12),
     storedSha256: stored,
     cacheHit: !!hit,
+    detectorVersion,
     registrationKey: key,
     registration,
     decodeWarnings: warnings,

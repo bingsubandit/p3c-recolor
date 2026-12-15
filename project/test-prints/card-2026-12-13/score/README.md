@@ -2,6 +2,8 @@
 
 Scored on Dec 15 2026 against the opened measurements of APC_0056 and APC_0060, by the rule in `../predictions/README.md` (section "Scoring"). Nothing was tuned after the scores were seen; no prediction, model, constant or detector code was changed.
 
+The scores below were made with the card detector as it was before commit c8d0bf1 (the Gauss-Newton convergence fix); they are not re-scored with the current detector (ledger section 3c in `data/measurements/README.md` records the drift).
+
 ## Inputs (sha256)
 
 - `../predictions/predictions.json` (arms E0, E2, H, committed e0c8b6b): `423a2086b40bd19d1d5bc1b3d400029e4d2c319d362a24fa7b57c33f8428ef61`

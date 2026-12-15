@@ -7,7 +7,6 @@
 import type { RGB } from '../color';
 import {
   DECODER_VERSION,
-  DETECTOR_VERSION,
   MEASURE_VERSION,
   type CellReading,
   type PhotoReading,
@@ -259,7 +258,9 @@ export function buildTargetTable(
         status: r.status,
       })),
       decoderVersion: DECODER_VERSION,
-      detectorVersion: DETECTOR_VERSION,
+      detectorVersion: [
+        ...new Set(readings.map((r) => r.detectorVersion)),
+      ].join('+'),
       measureVersion: MEASURE_VERSION,
       combineRuleId: COMBINE_RULE_ID,
       relDefinition: REL_DEFINITION,

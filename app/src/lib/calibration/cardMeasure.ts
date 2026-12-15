@@ -45,9 +45,10 @@ import {
 } from './guards';
 import { median } from './stats';
 import { encodedToLinearSrgb } from './photoDecode';
-import { CARD, type CardPlan } from './card';
+import { CARD } from './cardGeometry';
+import type { CardPlan } from './card';
 import type { QualityIssue } from './photoQuality';
-import { LOW_CONTRAST_MESSAGE } from './referenceContrast';
+import { LOW_CONTRAST_MESSAGE } from './lowContrastMessage';
 
 /** Corners in click order: top left, top right, bottom right, bottom left (as seen in the photo). */
 export type Corners = [Pt, Pt, Pt, Pt];
