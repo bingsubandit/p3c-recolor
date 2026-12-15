@@ -13,6 +13,8 @@ step "typecheck (tsc -b --noEmit)"
 npm run --silent typecheck
 step "no project/ imports under app/src"
 bash ../tools/check_no_project_imports.sh
+step "no sealed or Palette raw data tracked"
+bash ../tools/check_no_sealed.sh
 step "documentation links, handoff fields, machine paths (tools/check_docs.py)"
 python3 ../tools/check_docs.py
 step "tools python tests (json_equal)"

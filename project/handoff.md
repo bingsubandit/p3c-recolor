@@ -65,6 +65,8 @@ Interrupted work, closed by the plan (do not resume without a gate; state in `de
 
 Run the 0P rehearsal: in a disposable clone with no agent history and no global project settings, give a fresh session only the task "Read the repository entry point, report release readiness and reproduce the smallest prediction fixture." The smallest prediction fixture is `app/sims/card_predictions_clean.sim.ts` (command in [`predictions-and-scoring.md`](../docs/workflows/predictions-and-scoring.md), about 2 min). Run it once without provider integrations before cutover and once more in the incoming provider's environment; record each separately. No push, deployment, paid run, print or Bambu access.
 
+Stage 1 (one production scorecard) is planned in [`research/stage1-plan-2026-12-15.md`](research/stage1-plan-2026-12-15.md); its steps 1 and 2 (the piece registry `data/benchmark/production/pieces.json` and the `measure.ts` split into `relativeToRefs` and `toModelScale`) are the first executable work after the 0P rehearsal.
+
 Before it: check that `main` is green (the 0C e2e is on it).
 
 ## Expected output

@@ -19,6 +19,7 @@ import {
   chooseNorm,
   diagnoseBands,
   normalizeLin,
+  relativeToRefs,
   paperHalf,
   samplePatch,
   type Anchors,
@@ -562,6 +563,11 @@ export function measureCard(
       index: n.index,
       raw,
       lin: normalizeLin(raw, choice.method!, anchors),
+      rel: relativeToRefs(raw, choice.method!, anchors),
+      refK: anchors.black,
+      refW: anchors.white,
+      stripK: null,
+      stripW: null,
       norm: choice.method!,
       whiteBase,
       blackBase,
@@ -635,6 +641,7 @@ export function measureCard(
     const W = Wc.map((v) => v * W_BLEED) as RGB;
     const bases2 = { white: W, black: K, whiteBase, blackBase };
     const lin = normalizeLin(raw, 'kw', bases2);
+    const rel = relativeToRefs(raw, 'kw', bases2);
     // standard error of the cell's value from the patch alone: the median of n_eff = area / PIX_CORR independent
     // samples (guards.ts straddleTest), per channel, carried through the same normalisation
     nubs.push({
@@ -642,6 +649,12 @@ export function measureCard(
       raw,
       lin,
       se: patchSe(img, H, cellWin(n), raw, bases2, lin),
+      rel,
+      relSe: patchRelSe(img, H, cellWin(n), raw, bases2, rel),
+      refK: K,
+      refW: W,
+      stripK: k === plan.strips[n.col] ? n.col : n.col + 1,
+      stripW: w === plan.strips[n.col] ? n.col : n.col + 1,
       norm: 'kw',
       whiteBase,
       blackBase,
@@ -673,6 +686,21 @@ export function measureCard(
   };
 }
 
+/** Relative sampling error of a patch's median (sigma / median, then the median's standard error). */
+function patchRelErr(img: ImageLike, H: Homography, w: Win): number {
+  const r = readWin(img, H, w);
+  const med = r.luma.map((p) => p.l);
+  const m = median(med);
+  const mad = median(med.map((x) => Math.abs(x - m)));
+  // relative spread of the patch's luma, applied to each channel: sigma / median, then the median's standard
+  // error sqrt(pi / 2) sigma / sqrt(n_eff), n_eff = area / PIX_CORR
+  return m > 0
+    ? (MEDIAN_SE_FACTOR * MAD_TO_SIGMA * mad) /
+        m /
+        Math.sqrt(Math.max(1, r.areaPx / PIX_CORR))
+    : 0;
+}
+
 /** Per-channel standard error of a cell's normalised colour from the sampling error of its patch's median. */
 function patchSe(
   img: ImageLike,
@@ -682,21 +710,24 @@ function patchSe(
   bases: { white: RGB; black: RGB; whiteBase: RGB; blackBase: RGB },
   lin: RGB,
 ): RGB {
-  const r = readWin(img, H, w);
-  const med = r.luma.map((p) => p.l);
-  const m = median(med);
-  const mad = median(med.map((x) => Math.abs(x - m)));
-  // relative spread of the patch's luma, applied to each channel: sigma / median, then the median's standard
-  // error sqrt(pi / 2) sigma / sqrt(n_eff), n_eff = area / PIX_CORR
-  const rel =
-    m > 0
-      ? (MEDIAN_SE_FACTOR * MAD_TO_SIGMA * mad) /
-        m /
-        Math.sqrt(Math.max(1, r.areaPx / PIX_CORR))
-      : 0;
-  const raw2 = raw.map((v) => v * (1 + rel)) as RGB;
+  const f = patchRelErr(img, H, w);
+  const raw2 = raw.map((v) => v * (1 + f)) as RGB;
   const lin2 = normalizeLin(raw2, 'kw', bases);
   return lin2.map((v, c) => Math.abs(v - lin[c])) as RGB;
+}
+
+/** The same sampling error as `patchSe`, in the reference-relative scale (no bases). */
+function patchRelSe(
+  img: ImageLike,
+  H: Homography,
+  w: Win,
+  raw: RGB,
+  bases: { white: RGB; black: RGB },
+  rel: RGB,
+): RGB {
+  const f = patchRelErr(img, H, w);
+  const rel2 = relativeToRefs(raw.map((v) => v * (1 + f)) as RGB, 'kw', bases);
+  return rel2.map((v, c) => Math.abs(v - rel[c])) as RGB;
 }
 
 // ---- photo quality --------------------------------------------------------------------------------
