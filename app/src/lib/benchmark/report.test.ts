@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CARD_STRATA,
+  card,
+  cardJson,
+  readingsFromMeasured,
+  registeredE2c,
+} from '../../../tests/helpers/cardScoring';
+import {
+  METRIC_SLOT_IDS,
+  buildManifest,
+  honestyLabel,
+  renderReport,
+  validateManifest,
+} from './report';
+import { sha256Hex } from './registrationCache';
+import { scoreArm, type PredictionSet } from './score';
+import { buildTargets } from './targets';
+
+const built = buildTargets(
+  card,
+  readingsFromMeasured(cardJson('intake/measured-dll.json')),
+);
+const scaled = (f: number): PredictionSet => {
+  const p = registeredE2c();
+  p.header = { ...p.header, arm: `E2c-x${f}`, family: 'comparator' };
+  p.regions = p.regions.map((r) => ({
+    ...r,
+    cell: r.cell!.map((v) => v * f) as typeof r.cell,
+  }));
+  return p;
+};
+const arm = (p: PredictionSet) => {
+  const text = JSON.stringify(p);
+  return {
+    score: scoreArm(
+      [
+        {
+          piece: card,
+          targets: built.targets,
+          mask: built.mask,
+          predictions: p,
+          strata: CARD_STRATA,
+          hashes: {
+            predictions: sha256Hex(text),
+            targets: built.targetsSha256,
+            mask: built.maskSha256,
+          },
+        },
+      ],
+      'estimate',
+    ),
+    predictionsPath: 'p.json',
+    predictionsSha256: sha256Hex(text),
+  };
+};
+const manifest = () =>
+  buildManifest({
+    mode: 'test',
+    commit: 'abc',
+    pieces: [
+      {
+        piece: card,
+        targets: built.targets,
+        targetsSha256: built.targetsSha256,
+        maskSha256: built.maskSha256,
+      },
+    ],
+    arms: [arm(registeredE2c()), arm(scaled(1.2))],
+  });
+
+describe('manifest', () => {
+  const m = manifest();
+  it('validates against the committed schema', () => {
+    expect(validateManifest(m)).toEqual([]);
+  });
+  it('has every metric slot of the reporting contract, each with a value or unknown plus a reason', () => {
+    expect(m.slots.map((s) => s.id)).toEqual([...METRIC_SLOT_IDS]);
+    for (const s of m.slots) {
+      if (s.status === 'unknown') expect(s.reason!.length).toBeGreaterThan(10);
+      else expect(s.value).toBeDefined();
+    }
+    const by = (id: string) => m.slots.find((s) => s.id === id)!;
+    expect(by('prediction-error').status).toBe('value');
+    for (const id of [
+      'gamut-assignment-error',
+      'target-to-print-error',
+      'repeatability-calibration',
+      'repeatability-print-to-print',
+      'cost-fit-time',
+      'reliability-failed-exports',
+      'calibrated-prediction-error',
+    ])
+      expect(by(id).status).toBe('unknown');
+    expect(by('cost-grams').value).toMatchObject({
+      total: 26.087,
+      main: 15.214,
+    });
+    expect(by('cost-purge').value).toMatchObject({
+      purge: expect.closeTo(10.873, 3),
+    });
+    expect(by('repeatability-capture').status).toBe('value');
+    expect(by('cost-manual-minutes').status).toBe('unknown');
+  });
+  it('strata with no regions are unknown with a reason (low dose, slope, top, transparent)', () => {
+    const strata = m.arms[0].conventions.primary.strata;
+    for (const n of ['low-dose', 'slope', 'top', 'transparent']) {
+      const s = strata.find((x) => x.stratum === n)!;
+      expect(s.status).toBe('unknown');
+      expect(s.reason).toMatch(/no region/);
+    }
+    expect(strata.find((x) => x.stratum === 'family:PLA')!.status).toBe(
+      'scored',
+    );
+  });
+  it('the opened card is reported as development, never validation', () => {
+    expect(m.arms[0].honesty).toBe(
+      'development (opened data, never validation)',
+    );
+    expect(honestyLabel([])).toMatch(/unknown/);
+    expect(honestyLabel(['validation'])).toBe('validation');
+    expect(honestyLabel(['development', 'validation'])).toMatch(/mixed/);
+  });
+  it('holds no cell colour: no Lab or relative colour of a cell, only errors and signed residuals', () => {
+    const text = JSON.stringify(m);
+    expect(text).not.toMatch(/measuredLab|predictedLab|"rel"|"cell":\[/);
+  });
+  it('is rejected when a slot is missing, an unknown has no reason, or a hash is malformed', () => {
+    const bad1 = structuredClone(m);
+    bad1.slots = bad1.slots.slice(1);
+    expect(validateManifest(bad1)).toContain(
+      'slot prediction-error is missing',
+    );
+    const bad2 = structuredClone(m);
+    const u = bad2.slots.find((s) => s.status === 'unknown')!;
+    delete u.reason;
+    expect(validateManifest(bad2).length).toBeGreaterThan(0);
+    const bad3 = structuredClone(m);
+    bad3.arms[0].predictionsSha256 = 'xyz';
+    expect(validateManifest(bad3).length).toBeGreaterThan(0);
+    const bad4 = structuredClone(m);
+    bad4.arms[0].conventions.primary.strata[3].reason = '';
+    expect(validateManifest(bad4).length).toBeGreaterThan(0);
+  });
+  it('the convention ranking is part of the manifest', () => {
+    expect(m.conventionSensitivity.primary).toHaveLength(2);
+    expect(typeof m.conventionSensitivity.sensitive).toBe('boolean');
+  });
+});
+
+describe('report.md', () => {
+  const md = renderReport(manifest());
+  it('names every slot, the hash, the photons and the unknown strata with reasons', () => {
+    for (const id of METRIC_SLOT_IDS) expect(md).toContain(`| ${id} |`);
+    expect(md).toContain(
+      'Photons: reference 2800 (3 workers, defaultPhotons), lower bound 2000',
+    );
+    expect(md).toMatch(/Predictions sha256 [0-9a-f]{64}/);
+    expect(md).toContain('- low-dose: unknown.');
+    expect(md).toContain('development (opened data, never validation)');
+  });
+  it('is concise', () => {
+    expect(md.split('\n').length).toBeLessThan(120);
+  });
+});

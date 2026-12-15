@@ -44,6 +44,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@webgpu/types": "^0.1.74",
+    "ajv": "^8.20.0",
     "jpeg-js": "^0.4.4",
     "jsdom": "^31.0.1",
     "lucide-static": "^1.91.0",

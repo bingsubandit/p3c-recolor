@@ -50,11 +50,12 @@ const chain = (seen: Map<string, string | null>, f: string): string => {
   return c.join(' -> ');
 };
 
-describe('the target build imports no predictor code', () => {
+describe('the target build and the scorer import no predictor code', () => {
   for (const entry of [
     'lib/benchmark/targets.ts',
     'lib/benchmark/intake.ts',
     'lib/benchmark/registrationCache.ts',
+    'lib/benchmark/score.ts',
   ])
     it(`${entry}: no light model, filament, set, optimizer, printer, store, historical or combine module, directly or transitively`, () => {
       const seen = walk(resolve(SRC, entry));
