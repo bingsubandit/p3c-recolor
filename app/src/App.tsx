@@ -31,6 +31,7 @@ import {
 } from './components/SwatchPrint';
 import { Popover } from './components/Popover';
 import { Splitter } from './components/Splitter';
+import { StorageNotice } from './components/StorageNotice';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
 import { TrustChip } from './components/TrustChip';
@@ -1660,6 +1661,7 @@ export default function App() {
               {error}
             </div>
           )}
+          <StorageNotice />
           <RebakeBanner />
           {model ? (
             <>

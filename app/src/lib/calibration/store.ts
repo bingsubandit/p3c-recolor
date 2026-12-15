@@ -1,6 +1,12 @@
 // Active calibration: the fitted light model plus the baked recipe table built from it. Applied to the
 // optimizer at runtime, persisted (localStorage, IndexedDB when large) and exportable as JSON.
-import { KEYS, hasIdb, idbOp, ls } from '../state/storage';
+import {
+  KEYS,
+  hasIdb,
+  idbOp,
+  lsMem,
+  reportStorageFailure,
+} from '../state/storage';
 import { BUILTIN_SET, modelFromSet } from '../filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
 import {
@@ -297,21 +303,24 @@ export async function updateRoofWeight(
 async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
   const text = JSON.stringify(toFile(c));
   try {
-    const store = ls();
+    const store = lsMem();
     if (store && text.length <= LOCALSTORAGE_LIMIT) {
-      store.setItem(key, text);
-      if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));
+      store.setItem(key, text); // a failed write is kept in memory and reported by the store itself
+      // an older big copy in IndexedDB must not outlive it; when IndexedDB is blocked there is none to remove
+      if (hasIdb())
+        await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
     } else if (hasIdb()) {
       store?.removeItem(key);
       await idbOp('kv', 'readwrite', (s) => s.put(text, key));
     }
   } catch {
-    /* storage unavailable or full: the calibration still applies for this session */
+    // storage unavailable or full: the calibration still applies for this session, kept in memory (storage.ts)
+    reportStorageFailure(key, text);
   }
 }
 async function clearPersisted(key = activeKey): Promise<void> {
   try {
-    ls()?.removeItem(key);
+    lsMem()?.removeItem(key);
     if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));
   } catch {
     /* ignore */
@@ -321,7 +330,7 @@ async function clearPersisted(key = activeKey): Promise<void> {
 /** Read a stored calibration slot without activating it (null when empty or unreadable). */
 export async function loadStored(key = activeKey): Promise<Calibration | null> {
   try {
-    let text = ls()?.getItem(key) ?? null;
+    let text = lsMem()?.getItem(key) ?? null;
     if (!text && hasIdb())
       text = ((await idbOp('kv', 'readonly', (s) => s.get(key))) ?? null) as
         string | null;

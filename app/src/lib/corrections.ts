@@ -16,7 +16,7 @@ import {
   setLabDeltaHook,
   subscribeTable,
 } from './optimizer';
-import { KEYS, ls } from './state/storage';
+import { KEYS, ls, reportStorageFailure } from './state/storage';
 import type { FilamentSet, SetFilament } from './filaments';
 import {
   activeSet,
@@ -127,7 +127,8 @@ function persist(): void {
     if (!Object.keys(sets).length) s.removeItem(STORAGE_KEY);
     else s.setItem(STORAGE_KEY, JSON.stringify({ version: 2, sets }));
   } catch {
-    /* storage unavailable or full: corrections still work for this session */
+    // storage unavailable or full: corrections still work for this session; say so (the notice)
+    reportStorageFailure();
   }
 }
 

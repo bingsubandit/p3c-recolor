@@ -27,12 +27,70 @@ export type Store = 'kv' | 'blobs';
 const STORES: Store[] = ['kv', 'blobs'];
 const IDB_VERSION = 2;
 
+/** Real localStorage (writes may throw), or null when it is missing or blocked. */
 export function ls(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
   } catch {
     return null;
   }
+}
+
+// When a write fails (blocked, full, private mode) the value is kept in memory for this session, so everything that
+// reads it back (the filament library, a calibration of another set, the setup) still works until the tab closes,
+// and the app can say plainly that nothing is saved. Writes that succeed again clear the memory copy.
+const memory = new Map<string, string>();
+let failed = false;
+let failVersion = 0;
+const failListeners = new Set<() => void>();
+
+/** True once any write could not be stored (the session carries on from memory). */
+export const storageFailed = (): boolean => failed;
+export const subscribeStorageFailure = (fn: () => void): (() => void) => {
+  failListeners.add(fn);
+  return () => failListeners.delete(fn);
+};
+/** Record that a write could not be stored, optionally keeping the text in memory under `key`. */
+export function reportStorageFailure(key?: string, text?: string): void {
+  if (key !== undefined && text !== undefined) memory.set(key, text);
+  if (failed) return;
+  failed = true;
+  failVersion++;
+  for (const l of failListeners) l();
+}
+
+/**
+ * localStorage with an in-memory fallback for failed writes (same getItem/setItem/removeItem; setItem never throws).
+ * Null only when localStorage itself is missing.
+ */
+export interface LocalStore {
+  getItem(key: string): string | null;
+  /** false when the value could only be kept in memory */
+  setItem(key: string, value: string): boolean;
+  removeItem(key: string): void;
+}
+export function lsMem(): LocalStore | null {
+  const s = ls();
+  if (!s) return null;
+  return {
+    getItem(key) {
+      return memory.get(key) ?? s.getItem(key);
+    },
+    setItem(key, value) {
+      try {
+        s.setItem(key, value);
+        memory.delete(key);
+        return true;
+      } catch {
+        reportStorageFailure(key, value);
+        return false;
+      }
+    },
+    removeItem(key) {
+      memory.delete(key);
+      s.removeItem(key);
+    },
+  };
 }
 
 export const hasIdb = (): boolean => typeof indexedDB !== 'undefined';
@@ -87,6 +145,7 @@ export async function idbPut(
     await idbOp(store, 'readwrite', (s) => s.put(value, key));
     return true;
   } catch {
+    reportStorageFailure();
     return false;
   }
 }
@@ -102,7 +161,7 @@ export async function idbDelete(store: Store, key: string): Promise<void> {
 /** Parsed JSON from localStorage, or null when absent / unreadable / not JSON. */
 export function lsReadJSON(key: string): unknown {
   try {
-    const t = ls()?.getItem(key);
+    const t = lsMem()?.getItem(key);
     return t ? (JSON.parse(t) as unknown) : null;
   } catch {
     return null;
@@ -111,17 +170,16 @@ export function lsReadJSON(key: string): unknown {
 /** Write JSON to localStorage; false when it could not be stored. */
 export function lsWriteJSON(key: string, value: unknown): boolean {
   try {
-    const s = ls();
+    const s = lsMem();
     if (!s) return false;
-    s.setItem(key, JSON.stringify(value));
-    return true;
+    return s.setItem(key, JSON.stringify(value));
   } catch {
     return false;
   }
 }
 export function lsRemove(key: string): void {
   try {
-    ls()?.removeItem(key);
+    lsMem()?.removeItem(key);
   } catch {
     /* ignore */
   }
