@@ -231,6 +231,29 @@ test('storage failure: the app keeps working in the session and says plainly tha
   expect(errors).toEqual([]);
 });
 
+test('blocked storage (cookies off): reading window.localStorage throws, the app keeps working and says nothing is saved', async ({ page }) => {
+  test.setTimeout(480_000);
+  page.setDefaultTimeout(60_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await load(page);
+  await calibrate(page);
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(page.getByTestId('storage-notice')).toContainText(
+    /not letting this page save anything/,
+  );
+  await exportOk(page);
+  expect(errors).toEqual([]);
+});
+
 test('invalid photos: a non-image, an image without a card and a refused card photo each give a message and apply nothing', async ({ page }) => {
   page.setDefaultTimeout(60_000);
   await load(page);
