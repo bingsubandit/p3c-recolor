@@ -69,6 +69,8 @@ const isNameEnd = (c: number): boolean => isS(c) || c === 0x2f || c === 0x3e; //
 
 interface Tag {
   name: string;
+  /** index of the opening `<` */
+  start: number;
   /** true for `</name>` */
   closing: boolean;
   selfClose: boolean;
@@ -141,11 +143,11 @@ function nextTag(text: string, from: number): Tag | undefined {
     const c = text.charCodeAt(p);
     if (Number.isNaN(c)) malformed(text, start, 'unterminated tag');
     if (c === 0x3e)
-      return { name, closing, selfClose: false, attrs, end: p + 1 };
+      return { name, start, closing, selfClose: false, attrs, end: p + 1 };
     if (c === 0x2f) {
       if (closing || text.charCodeAt(p + 1) !== 0x3e)
         malformed(text, start, 'stray "/"');
-      return { name, closing, selfClose: true, attrs, end: p + 2 };
+      return { name, start, closing, selfClose: true, attrs, end: p + 2 };
     }
     if (closing || p === sp) malformed(text, start, 'bad attribute');
     const as = p;
@@ -312,6 +314,107 @@ export function parseModelXml(text: string): ParsedModel {
   return { objects, items };
 }
 
+/** A `<part>` of a Metadata/model_settings.config object; offsets index the config text. */
+export interface CfgPart {
+  attrs: Record<string, string>;
+  start: number;
+  /** just after the opening tag's `>` */
+  openEnd: number;
+  /** index of `</part>` (= openEnd for a self-closing part) */
+  closeStart: number;
+  end: number;
+  selfClose: boolean;
+}
+/** An `<object>` of a Metadata/model_settings.config with its parts, found with the tolerant tokenizer. */
+export interface CfgObject {
+  id: string;
+  start: number;
+  openEnd: number;
+  closeStart: number;
+  end: number;
+  parts: CfgPart[];
+}
+
+/**
+ * Objects and parts of a model_settings.config, read with the same XML tokenizer as the model files (any S
+ * whitespace, single or double quotes, other attributes, comments). Unclosed objects and parts are dropped.
+ */
+export function scanConfigObjects(text: string): CfgObject[] {
+  const out: CfgObject[] = [];
+  let obj: CfgObject | undefined;
+  let part: CfgPart | undefined;
+  let p = 0;
+  for (;;) {
+    const t = nextTag(text, p);
+    if (!t) break;
+    p = t.end;
+    if (t.closing) {
+      if (t.name === 'part' && obj && part) {
+        part.closeStart = t.start;
+        part.end = t.end;
+        obj.parts.push(part);
+        part = undefined;
+      } else if (t.name === 'object' && obj) {
+        obj.closeStart = t.start;
+        obj.end = t.end;
+        if (!part) out.push(obj);
+        obj = undefined;
+        part = undefined;
+      }
+    } else if (t.name === 'object' && !obj && t.attrs.id !== undefined) {
+      obj = {
+        id: t.attrs.id,
+        start: t.start,
+        openEnd: t.end,
+        closeStart: t.end,
+        end: t.end,
+        parts: [],
+      };
+      if (t.selfClose) {
+        out.push(obj);
+        obj = undefined;
+      }
+    } else if (t.name === 'part' && obj && !part) {
+      part = {
+        attrs: t.attrs,
+        start: t.start,
+        openEnd: t.end,
+        closeStart: t.end,
+        end: t.end,
+        selfClose: t.selfClose,
+      };
+      if (t.selfClose) {
+        obj.parts.push(part);
+        part = undefined;
+      }
+    }
+  }
+  return out;
+}
+
+/** The `<metadata .../>` tags of a config fragment, with their attributes and offsets. */
+export function configMetadata(
+  text: string,
+): { start: number; end: number; attrs: Record<string, string> }[] {
+  const out = [];
+  let p = 0;
+  for (;;) {
+    const t = nextTag(text, p);
+    if (!t) break;
+    p = t.end;
+    if (!t.closing && t.name === 'metadata')
+      out.push({ start: t.start, end: t.end, attrs: t.attrs });
+  }
+  return out;
+}
+
+/** The integer `value` of the first `<metadata key="extruder" .../>` in a config fragment. */
+export function extruderOf(fragment: string): number | undefined {
+  const m = configMetadata(fragment).find((t) => t.attrs.key === 'extruder');
+  const v = m && /^\s*(\d+)/.exec(m.attrs.value ?? '');
+  return v ? parseInt(v[1], 10) : undefined;
+}
+
 interface ObjSettings {
   objExtruder: number;
   partExtruders: (number | undefined)[]; // by part order
@@ -323,23 +426,16 @@ export function parseModelSettings(
 ): Map<string, ObjSettings> {
   const out = new Map<string, ObjSettings>();
   if (!text) return out;
-  const re = /<object id="([^"]*)">([\s\S]*?)<\/object>/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) {
-    const body = m[2];
-    const firstPart = body.indexOf('<part ');
-    const head = firstPart < 0 ? body : body.slice(0, firstPart);
-    const em = /<metadata key="extruder" value="(\d+)"/.exec(head);
-    const parts: (number | undefined)[] = [];
-    const pre = /<part\b[^>]*\/>|<part\b[^>]*[^/]>[\s\S]*?<\/part>/g;
-    let pm: RegExpExecArray | null;
-    while ((pm = pre.exec(body))) {
-      const pe = /<metadata key="extruder" value="(\d+)"/.exec(pm[0]);
-      parts.push(pe ? parseInt(pe[1], 10) : undefined);
-    }
-    out.set(m[1], {
-      objExtruder: em ? parseInt(em[1], 10) : 1,
-      partExtruders: parts,
+  for (const o of scanConfigObjects(text)) {
+    const firstPart = o.parts.length ? o.parts[0].start : o.closeStart;
+    const em = extruderOf(text.slice(o.openEnd, firstPart));
+    out.set(o.id, {
+      objExtruder: em ?? 1,
+      partExtruders: o.parts.map((pt) =>
+        pt.selfClose
+          ? undefined
+          : extruderOf(text.slice(pt.openEnd, pt.closeStart)),
+      ),
     });
   }
   return out;
@@ -418,16 +514,14 @@ export function parsePartSubtypes(
 ): Map<string, Map<string, string>> {
   const out = new Map<string, Map<string, string>>();
   if (!text) return out;
-  const re = /<object id="([^"]*)">([\s\S]*?)<\/object>/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) {
+  for (const o of scanConfigObjects(text)) {
     const inner = new Map<string, string>();
-    for (const pm of m[2].matchAll(/<part\b([^>]*)>/g)) {
-      const id = /\bid="([^"]*)"/.exec(pm[1])?.[1];
-      const sub = /\bsubtype="([^"]*)"/.exec(pm[1])?.[1];
+    for (const pt of o.parts) {
+      const id = pt.attrs.id;
+      const sub = pt.attrs.subtype;
       if (id !== undefined && sub !== undefined) inner.set(id, sub);
     }
-    out.set(m[1], inner);
+    out.set(o.id, inner);
   }
   return out;
 }

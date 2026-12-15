@@ -1,6 +1,12 @@
 import JSZip from 'jszip';
 import type { ColorAssignment, ExportFn } from '../types';
-import { isNonPrintedSubtype, type RawModel } from './load';
+import {
+  configMetadata,
+  extruderOf,
+  isNonPrintedSubtype,
+  scanConfigObjects,
+  type RawModel,
+} from './load';
 import { remapPaintString, type PaintDialect } from './paint';
 import { recipeKey } from '../optimizer';
 import { buildTexturedPackage } from '../textured/export3mf';
@@ -343,6 +349,33 @@ export const SEE_THROUGH_PART_SETTINGS: Record<string, string> = {
   bottom_shell_layers: String(SEE_THROUGH_SHELL_LAYERS),
 };
 
+/** Rewrite the value of every `<metadata key="extruder" .../>` of a model_settings.config through `map`. */
+function remapExtruderMetadata(
+  ms: string,
+  map: (source: number) => number,
+): string {
+  let out = ms;
+  const hits = configMetadata(ms)
+    .filter(
+      (t) => t.attrs.key === 'extruder' && /^\s*\d+/.test(t.attrs.value ?? ''),
+    )
+    .reverse();
+  for (const t of hits) {
+    const attrs = {
+      ...t.attrs,
+      value: String(map(parseInt(t.attrs.value, 10))),
+    };
+    const text = Object.entries(attrs)
+      .map(
+        ([k, v]) =>
+          `${k}="${v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')}"`,
+      )
+      .join(' ');
+    out = out.slice(0, t.start) + `<metadata ${text}/>` + out.slice(t.end);
+  }
+  return out;
+}
+
 /** `<metadata key=.. value=../>` lines for `settings`, replacing any line of the same key already in `body`. */
 function withMetadata(
   body: string,
@@ -352,10 +385,10 @@ function withMetadata(
   let out = body;
   const add: string[] = [];
   for (const [k, v] of Object.entries(settings)) {
-    const re = new RegExp(`<metadata key="${k}" value="[^"]*"\\s*/>`);
-    if (re.test(out))
-      out = out.replace(re, `<metadata key="${k}" value="${v}"/>`);
-    else add.push(`${indent}<metadata key="${k}" value="${v}"/>`);
+    const line = `<metadata key="${k}" value="${v}"/>`;
+    const hit = configMetadata(out).find((t) => t.attrs.key === k);
+    if (hit) out = out.slice(0, hit.start) + line + out.slice(hit.end);
+    else add.push(indent + line);
   }
   return add.length
     ? out.replace(/\s*$/, '') + '\n' + add.join('\n') + '\n'
@@ -373,42 +406,51 @@ export function markSeeThroughParts(
   extruders: ReadonlySet<number>,
 ): { text: string; marked: number } {
   let marked = 0;
-  const text = ms.replace(
-    /<object id="([^"]*)">([\s\S]*?)<\/object>/g,
-    (whole, id: string, body: string) => {
-      const firstPart = body.indexOf('<part ');
-      const head = firstPart < 0 ? body : body.slice(0, firstPart);
-      const em = /<metadata key="extruder" value="(\d+)"/.exec(head);
-      const objExt = em ? parseInt(em[1], 10) : 1;
-      if (firstPart < 0) {
-        if (!extruders.has(objExt)) return whole;
+  let text = '';
+  let cursor = 0;
+  for (const o of scanConfigObjects(ms)) {
+    const firstPart = o.parts.length ? o.parts[0].start : o.closeStart;
+    const objExt = extruderOf(ms.slice(o.openEnd, firstPart)) ?? 1;
+    text += ms.slice(cursor, o.openEnd);
+    cursor = o.end;
+    if (!o.parts.length) {
+      const body = ms.slice(o.openEnd, o.closeStart);
+      if (!extruders.has(objExt)) text += body;
+      else {
         marked++;
-        return `<object id="${id}">${withMetadata(body, SEE_THROUGH_PART_SETTINGS, '    ')}</object>`;
+        text += withMetadata(body, SEE_THROUGH_PART_SETTINGS, '    ');
       }
-      const rest = body
-        .slice(firstPart)
-        .replace(
-          /<part\b([^>]*?)(\/>|>([\s\S]*?)<\/part>)/g,
-          (pw, attrs: string, _tail: string, inner: string | undefined) => {
-            // negative parts, modifiers and support volumes print nothing: leave them as they are
-            if (isNonPrintedSubtype(/\bsubtype="([^"]*)"/.exec(attrs)?.[1]))
-              return pw;
-            const pe = /<metadata key="extruder" value="(\d+)"/.exec(
-              inner ?? '',
-            );
-            if (!extruders.has(pe ? parseInt(pe[1], 10) : objExt)) return pw;
-            marked++;
-            const content = withMetadata(
-              inner ?? '\n',
-              SEE_THROUGH_PART_SETTINGS,
-              '      ',
-            );
-            return `<part${attrs}>${content}    </part>`;
-          },
-        );
-      return `<object id="${id}">${head}${rest}</object>`;
-    },
-  );
+      text += ms.slice(o.closeStart, o.end);
+      continue;
+    }
+    let at = o.openEnd;
+    for (const pt of o.parts) {
+      text += ms.slice(at, pt.start);
+      at = pt.end;
+      const whole = ms.slice(pt.start, pt.end);
+      // negative parts, modifiers and support volumes print nothing: leave them as they are
+      const ext = pt.selfClose
+        ? undefined
+        : extruderOf(ms.slice(pt.openEnd, pt.closeStart));
+      if (
+        isNonPrintedSubtype(pt.attrs.subtype) ||
+        !extruders.has(ext ?? objExt)
+      ) {
+        text += whole;
+        continue;
+      }
+      marked++;
+      const open = ms.slice(pt.start, pt.openEnd).replace(/\s*\/>$/, '>');
+      const content = withMetadata(
+        pt.selfClose ? '\n' : ms.slice(pt.openEnd, pt.closeStart),
+        SEE_THROUGH_PART_SETTINGS,
+        '      ',
+      );
+      text += `${open}${content}    </part>`;
+    }
+    text += ms.slice(at, o.end);
+  }
+  text += ms.slice(cursor);
   return { text, marked };
 }
 
@@ -564,15 +606,16 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   for (const name of modelNames) {
     const text = await zip.file(name)!.async('string');
     if (
-      !text.includes(' paint_color="') &&
-      !text.includes(' slic3rpe:mmu_segmentation="')
+      !text.includes('paint_color') &&
+      !text.includes('slic3rpe:mmu_segmentation')
     )
       continue;
     zip.file(
       name,
       text.replace(
-        / (paint_color|slic3rpe:mmu_segmentation)="([^"]*)"/g,
-        (_m, k: string, s: string) => {
+        /\s(paint_color|slic3rpe:mmu_segmentation)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+        (_m, k: string, d: string | undefined, sq: string | undefined) => {
+          const s = d ?? sq ?? '';
           const r = fix(s, k === 'paint_color' ? 'bambu' : 'prusa');
           return r ? ` paint_color="${r}"` : '';
         },
@@ -587,25 +630,23 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     // see-through parts: their own 100% infill (source extruder numbers, so before the remap)
     if (ctx?.seeThroughExtruders?.length)
       ms = markSeeThroughParts(ms, new Set(ctx.seeThroughExtruders)).text;
-    ms = ms.replace(
-      /<metadata key="extruder" value="(\d+)"/g,
-      (_m, v: string) =>
-        `<metadata key="extruder" value="${slotOf(parseInt(v, 10)) || WHITE_SLOT}"`,
-    );
+    ms = remapExtruderMetadata(ms, (v) => slotOf(v) || WHITE_SLOT);
     // objects without an object-level extruder default to extruder 1 in the source
-    ms = ms.replace(
-      /<object id="([^"]*)">([\s\S]*?)<\/object>/g,
-      (whole, _id: string, body: string) => {
-        const firstPart = body.indexOf('<part ');
-        const head = firstPart < 0 ? body : body.slice(0, firstPart);
-        if (head.includes('key="extruder"')) return whole;
-        return whole.replace(
-          /<object id="[^"]*">/,
-          (t) =>
-            `${t}\n    <metadata key="extruder" value="${slotOf(1) || WHITE_SLOT}"/>`,
-        );
-      },
-    );
+    const missing = scanConfigObjects(ms)
+      .filter(
+        (o) =>
+          extruderOf(
+            ms.slice(
+              o.openEnd,
+              o.parts.length ? o.parts[0].start : o.closeStart,
+            ),
+          ) === undefined,
+      )
+      .reverse();
+    for (const o of missing) {
+      const ins = `\n    <metadata key="extruder" value="${slotOf(1) || WHITE_SLOT}"/>`;
+      ms = ms.slice(0, o.openEnd) + ins + ms.slice(o.openEnd);
+    }
     zip.file('Metadata/model_settings.config', ms);
   } else if (slotOf(1) !== 1 || ctx?.seeThroughExtruders?.includes(1)) {
     // No model_settings: objects default to extruder 1, so record the remapped slot explicitly.
@@ -624,10 +665,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       .join('')}</config>\n`;
     if (ctx?.seeThroughExtruders?.includes(1))
       text = markSeeThroughParts(text, new Set([1])).text;
-    text = text.replace(
-      /<metadata key="extruder" value="1"/g,
-      `<metadata key="extruder" value="${slot}"`,
-    );
+    text = remapExtruderMetadata(text, () => slot);
     zip.file('Metadata/model_settings.config', text);
   }
 
