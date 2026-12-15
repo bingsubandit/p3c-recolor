@@ -25,3 +25,5 @@ Definitions: per colour, exported = the recipe the solve gives with the table of
 - Timing: partial export 3 to 26 s per palette (includes the optics preparation), full 47 to 254 s; measured with three runs sharing the 4-core box, so absolute times are inflated, the ratio is what counts (roughly 10 to 25x).
 - Targets of the high-TD case (no black) and synthetic random colours are often far out of gamut (dE00 to target 10 to 35 either way); the improvement there is about choosing among poor matches. CMYKW forks are the closest to real use; their changes are smaller (median 0.5 to 1.3).
 - Caveat: one run per cell, 2000 photons; Monte Carlo noise of the table is not separated from the quick-vs-true effect.
+
+Decision (lead, Dec 15): partial export removed; see commit 2879dfd.
