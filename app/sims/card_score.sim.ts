@@ -1,0 +1,238 @@
+/**
+ * Scores the pre-registered Dec 13 card predictions (arms E0, E2, H, E2c, E2c-rb1) against the opened card
+ * measurements. Deterministic; no model, constant or detector is touched. Rule and arms:
+ * project/test-prints/card-2026-12-13/predictions/README.md.
+ * Run: CARD=../project/test-prints/card-2026-12-13 OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/card_score.sim.ts
+ * Writes OUT/scores.json and OUT/tables.md.
+ */
+import { it } from 'vitest';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { deltaE00, linToLab, type Lab, type RGB } from '../src/lib/color';
+import { combineMeasurements } from '../src/lib/calibration/combine';
+import type { MeasuredNub } from '../src/lib/calibration/measure';
+
+const ARMS = ['E0', 'E2', 'H', 'E2c', 'E2c-rb1'] as const;
+type Arm = (typeof ARMS)[number];
+const GROUPS: Record<string, number[]> = {
+  solos: [1, 2, 9],
+  'black mixes': [3, 4, 6, 7, 8, 11],
+  others: [5, 10, 12, 13, 14, 15, 16],
+  all: Array.from({ length: 16 }, (_, i) => i + 1),
+};
+const PHOTOS = ['APC_0056.dng', 'APC_0060.dng', 'combined'] as const;
+
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+const q = (xs: number[], p: number) => {
+  // linear interpolation between order statistics (numpy default)
+  const s = [...xs].sort((a, b) => a - b);
+  const h = (s.length - 1) * p;
+  const lo = Math.floor(h);
+  return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (h - lo);
+};
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const renorm = (lin: RGB, oldK: RGB, oldW: RGB, newK: RGB, newW: RGB): RGB =>
+  // normalizeLin's floor (1e-5) is applied as measureCard does, so this equals a measureCard re-run on the new bases
+  [0, 1, 2].map((c) =>
+    Math.max(
+      1e-5,
+      ((lin[c] - oldK[c]) / (oldW[c] - oldK[c])) * (newW[c] - newK[c]) +
+        newK[c],
+    ),
+  ) as RGB;
+
+it('card score', () => {
+  const dir = process.env.CARD!;
+  const out = process.env.OUT!;
+  mkdirSync(out, { recursive: true });
+  const rd = (f: string) => readFileSync(`${dir}/${f}`);
+  const pBuf = rd('predictions/predictions.json');
+  const cBuf = rd('predictions/predictions-clean.json');
+  const mBuf = rd('intake/measured.json');
+  const hashes = {
+    'intake/measured-e2c-bases.json': sha(rd('intake/measured-e2c-bases.json')),
+    'predictions.json': sha(pBuf),
+    'predictions-clean.json': sha(cBuf),
+    'intake/measured.json': sha(mBuf),
+  };
+  if (
+    hashes['predictions.json'] !==
+      '423a2086b40bd19d1d5bc1b3d400029e4d2c319d362a24fa7b57c33f8428ef61' ||
+    hashes['predictions-clean.json'] !==
+      'c31ea2cf609077da12114a614cba92ac8d14ef783d27ddacaf7eb22d0b444077'
+  )
+    throw new Error('prediction hash mismatch');
+  const P = JSON.parse(pBuf.toString());
+  const C = JSON.parse(cBuf.toString());
+  const M: { photo: string; nubs: MeasuredNub[] }[] = JSON.parse(
+    mBuf.toString(),
+  );
+  const bases = C.scoringBases as Record<string, { bK: RGB; bW: RGB }>;
+  const predLab = (arm: Arm, cell: number): Lab => {
+    const src = arm === 'E2c' || arm === 'E2c-rb1' ? C : P;
+    const row = src.cells.find((c: { index: number }) => c.index === cell);
+    return row[arm].lab as Lab;
+  };
+
+  // measure index i (0-based, colour cells first) = layout cell i + 1 (card.ts: nubs = cells then K, W refs)
+  const lin = (arm: Arm, n: MeasuredNub): RGB => {
+    const b = bases[arm];
+    return renorm(
+      n.lin as RGB,
+      n.blackBase as RGB,
+      n.whiteBase as RGB,
+      b.bK,
+      b.bW,
+    );
+  };
+  let agreement: unknown = null;
+  const cells: Record<string, unknown>[] = [];
+  const per: Record<string, Record<string, Record<number, Lab>>> = {};
+  for (const arm of ARMS) {
+    per[arm] = {};
+    const asNub = (n: MeasuredNub): MeasuredNub => ({ ...n, lin: lin(arm, n) });
+    const sets = M.map((p) => p.nubs.filter((n) => n.index < 16).map(asNub));
+    sets.forEach((s, k) => {
+      per[arm][PHOTOS[k]] = {};
+      for (const n of s) per[arm][PHOTOS[k]][n.index + 1] = linToLab(n.lin);
+    });
+    // the pipeline's rule (combine.ts): the mean of two photos, one photo where only one read the cell
+    const comb = combineMeasurements(sets, [...Array(16).keys()]);
+    if (arm === 'E0')
+      agreement = {
+        disagreeCells: [...comb.disagree]
+          .map((i) => i + 1)
+          .sort((a, b) => a - b),
+        spreadDE00: Object.fromEntries(
+          [...comb.spread].map(([i, d]) => [i + 1, d]),
+        ),
+      };
+    per[arm].combined = {};
+    for (const n of comb.nubs) per[arm].combined[n.index + 1] = linToLab(n.lin);
+  }
+  const stats: Record<string, Record<string, Record<string, unknown>>> = {};
+  for (const arm of ARMS) {
+    stats[arm] = {};
+    for (const ph of PHOTOS) {
+      stats[arm][ph] = {};
+      for (const [g, ids] of Object.entries(GROUPS)) {
+        const rows = ids
+          .filter((c) => per[arm][ph][c])
+          .map((c) => {
+            const m = per[arm][ph][c];
+            const p = predLab(arm, c);
+            return {
+              c,
+              de: deltaE00(p, m),
+              d: [p[0] - m[0], p[1] - m[1], p[2] - m[2]],
+            };
+          });
+        const de = rows.map((r) => r.de);
+        stats[arm][ph][g] = {
+          n: rows.length,
+          of: ids.length,
+          median: rows.length ? q(de, 0.5) : null,
+          p90: rows.length ? q(de, 0.9) : null,
+          worst: rows.length ? Math.max(...de) : null,
+          meanDL: rows.length ? mean(rows.map((r) => r.d[0])) : null,
+          meanDa: rows.length ? mean(rows.map((r) => r.d[1])) : null,
+          meanDb: rows.length ? mean(rows.map((r) => r.d[2])) : null,
+        };
+      }
+    }
+  }
+  for (let c = 1; c <= 16; c++) {
+    const row: Record<string, unknown> = {
+      cell: c,
+      recipe: P.cells.find((x: { index: number }) => x.index === c).recipe,
+    };
+    for (const ph of PHOTOS)
+      row[ph] = { measuredLabByArm: {} as Record<string, unknown> };
+    for (const arm of ARMS)
+      for (const ph of PHOTOS) {
+        const m = per[arm][ph][c];
+        const p = predLab(arm, c);
+        (
+          row[ph] as { measuredLabByArm: Record<string, unknown> }
+        ).measuredLabByArm[arm] = m
+          ? {
+              measuredLab: m,
+              predictedLab: p,
+              dE00: deltaE00(p, m),
+              dLab: [p[0] - m[0], p[1] - m[1], p[2] - m[2]],
+            }
+          : 'unreadable';
+      }
+    cells.push(row);
+  }
+  // cross-check: the affine route (floored) against a measureCard re-run on the E2c bases (sims/card_score_renorm.sim.ts)
+  const rerun: { photo: string; nubs: MeasuredNub[] }[] = JSON.parse(
+    rd('intake/measured-e2c-bases.json').toString(),
+  );
+  let maxDiff = 0;
+  for (const p of M)
+    for (const n of p.nubs) {
+      const r = rerun
+        .find((x) => x.photo === p.photo)!
+        .nubs.find((x) => x.index === n.index)!;
+      const a2 = lin('E2c', n);
+      for (let c = 0; c < 3; c++)
+        maxDiff = Math.max(maxDiff, Math.abs(a2[c] - r.lin[c]));
+    }
+  const check = {
+    maxAbsDiffAffineVsMeasureCardRerun: maxDiff,
+    nub0APC_0060: {
+      sealedLin: M[1].nubs[0].lin,
+      affine: lin('E2c', M[1].nubs[0]),
+      rerun: rerun[1].nubs[0].lin,
+    },
+  };
+  const scores = {
+    hashes,
+    predictionsCommits: {
+      'predictions.json': 'e0c8b6b',
+      'predictions-clean.json': '299d8f8',
+    },
+    convention:
+      'dLab = predicted - measured; dE00 = deltaE00(predicted Lab, measured Lab); p90 and median by linear interpolation',
+    combine:
+      'combine.ts rule via combineMeasurements: mean of two photos, one photo where only one read the cell',
+    mapping: 'measure index i (0-based) = layout cell i + 1',
+    groups: GROUPS,
+    renormCheck: check,
+    photoAgreementG6: agreement,
+    stats,
+    cells,
+  };
+  writeFileSync(`${out}/scores.json`, `${JSON.stringify(scores, null, 1)}\n`);
+
+  const f = (x: unknown, d = 2) => (typeof x === 'number' ? x.toFixed(d) : '-');
+  let md = '';
+  for (const ph of ['combined', 'APC_0056.dng', 'APC_0060.dng']) {
+    md += `\n### ${ph}\n\n| arm | group | n | median | p90 | worst | mean dL | mean da | mean db |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
+    for (const arm of ARMS)
+      for (const g of Object.keys(GROUPS)) {
+        const s = stats[arm][ph][g] as Record<string, number>;
+        md += `| ${arm} | ${g} | ${s.n}/${s.of} | ${f(s.median)} | ${f(s.p90)} | ${f(s.worst)} | ${f(s.meanDL)} | ${f(s.meanDa)} | ${f(s.meanDb)} |\n`;
+      }
+  }
+  md += '\n### Per cell, combined: dE00 per arm\n\n';
+  md +=
+    '| cell | recipe | ' +
+    ARMS.map((a) => `${a} dE`).join(' | ') +
+    ' |\n| --- | --- | ' +
+    ARMS.map(() => '---').join(' | ') +
+    ' |\n';
+  for (const r of cells) {
+    md +=
+      `| ${r.cell} | ${r.recipe} | ` +
+      ARMS.map((a) => {
+        const v = (
+          r.combined as { measuredLabByArm: Record<string, { dE00?: number }> }
+        ).measuredLabByArm[a];
+        return typeof v === 'object' ? f(v.dE00) : 'unreadable';
+      }).join(' | ') +
+      ' |\n';
+  }
+  writeFileSync(`${out}/tables.md`, md);
+});

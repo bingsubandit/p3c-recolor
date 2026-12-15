@@ -1216,3 +1216,50 @@ The P3-corrected values of the JPEG sets (IMG_2751 stored medians, wedge photos 
 Correction (Dec 13): the shallow-cell brightening in the table above is not reliable. In APC_0053 and APC_0054 the depth-3 and depth-6 cells (Y3, W3, W6, Y6, the `fb` rows) sat in a specular hot spot, 2 of the 4 W strips clipped, and those cells were normalised with the card-wide fallback reference (a systematic error). In APC_0055 (no clipping) Y is 80.7 / 79.6 / 81.2 / 76.5 L* for depth 3 / 6 / 10 / 20. Cross-check (not stored, owner's phone JPEG, hand-held; linear sRGB, per-channel linear fit across the four W strips x 0.9, central 60% of each cell), L*/a*/b*: Y3 87.4/-12.4/85.1, Y6 88.1/-15.1/80.8, Y10 87.9/-14.6/75.8, Y20 86.1/-12.5/85.2; W L* 96.9 / 96.0 / 96.1 / 95.9. Whites within 1 L*, no monotonic yellow order; highlight compression by the phone means this cannot exclude small differences. Conclusion: no detectable depth effect, inconclusive between 6 and 10 mm; needs a frontal, evenly lit, upright RAW reshoot. See `project/test-prints/depth-ladder/RESULTS.md`.
 
 Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measurements.json` (print "P3C depth ladder (v2, K separators)", swatch "K strip N" / "W strip N").
+
+## 3. P3C calibration card, Dec 13 print (photos APC_0056, APC_0060). Measured 2026-12-15
+
+- Files: `project/test-prints/card-2026-12-13/` (`layout.json`, `intake/measured.json`, `intake/measured-e2c-bases.json`, `score/`)
+- Photos: APC_0056 (14 of 16 cells readable; cells 6 and 7 unreadable: the measuring spot straddles an edge of its own strip) and APC_0060 (16 of 16). APC_0057 and 0059 were refused by the detector and 0058 is off-angle: not measured.
+- Normalization: shipped card pipeline (`measureCard`, method `kw`, per cell with its own black and white strips): lin = (raw - K)/(W - K) x (bW - bK) + bK. Intake bases: bW 0.85 0.85 0.85, bK 0.02213 0.02226 0.02546 (owner fit; used for arms E0, E2, H). Arms E2c and E2c-rb1 are scored on bW 0.85, bK 0.02 (own clean model). Both readings are stored per swatch in `measurements.json` (`lin`, `lin_E2c_bases`, each with Lab). A channel at the pipeline floor (1e-5) is stored as the floor (yellow cell, blue).
+- Lab is derived from lin with the D65 project formula. se is the pipeline's standard error of lin per channel. The K and W reference nubs (plan indices 16 and 17) carry no se or bands, and their lin equals the black and white base by construction. The strip bands (K and W) of the cells are in `measurements.json`.
+- Predictions, per-arm dE00 and signed deltas: `project/test-prints/card-2026-12-13/score/README.md` and `scores.json`.
+
+| Photo    | Cell        | Recipe                               | lin (intake bases)   | se                   | Lab (intake bases)  | Lab (E2c bases)     |
+| -------- | ----------- | ------------------------------------ | -------------------- | -------------------- | ------------------- | ------------------- |
+| APC_0056 | cell 1      | Magenta 100%                         | 0.4912 0.0697 0.2275 | 0.0015 0.0002 0.0007 | 48.35 50.73 -8.85   | 48.09 51.06 -8.57   |
+| APC_0056 | cell 2      | Yellow 100%                          | 0.7448 0.5226 0.0000 | 0.0020 0.0014 0.0000 | 78.00 -3.15 79.47   | 77.96 -3.09 79.44   |
+| APC_0056 | cell 3      | Black 15% · White 85%                | 0.1821 0.2195 0.2927 | 0.0010 0.0012 0.0016 | 53.69 0.15 -11.11   | 53.49 0.05 -10.92   |
+| APC_0056 | cell 4      | Magenta 35% · Yellow 50% · Black 15% | 0.0398 0.0473 0.0423 | 0.0002 0.0003 0.0002 | 25.36 -3.00 1.36    | 24.62 -3.61 2.88    |
+| APC_0056 | cell 5      | Magenta 15% · Yellow 15% · White 70% | 0.7605 0.4572 0.3145 | 0.0017 0.0010 0.0007 | 76.77 12.70 20.62   | 76.70 12.69 20.95   |
+| APC_0056 | cell 8      | Black 45% · White 55%                | 0.0511 0.0640 0.0837 | 0.0010 0.0011 0.0014 | 30.08 -0.57 -7.07   | 29.50 -0.94 -6.36   |
+| APC_0056 | cell 9      | Cyan 100%                            | 0.0357 0.3361 0.5864 | 0.0002 0.0013 0.0022 | 60.81 -14.73 -31.36 | 60.67 -14.86 -31.43 |
+| APC_0056 | cell 10     | Cyan 35% · Magenta 35% · Yellow 30%  | 0.1743 0.1517 0.0884 | 0.0008 0.0007 0.0004 | 45.90 -1.44 14.87   | 45.61 -1.65 15.87   |
+| APC_0056 | cell 11     | Cyan 85% · Black 15%                 | 0.0255 0.0404 0.0627 | 0.0003 0.0003 0.0005 | 23.28 -0.98 -10.40  | 22.45 -1.53 -9.67   |
+| APC_0056 | cell 12     | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2553 0.0991 0.1178 | 0.0011 0.0004 0.0005 | 43.31 21.57 4.10    | 42.99 21.65 4.81    |
+| APC_0056 | cell 13     | Cyan 50% · Magenta 35% · Yellow 15%  | 0.1263 0.1381 0.1240 | 0.0007 0.0007 0.0006 | 43.44 -2.74 2.33    | 43.12 -2.98 2.98    |
+| APC_0056 | cell 14     | Cyan 15% · Magenta 20% · Yellow 65%  | 0.3089 0.2000 0.0435 | 0.0013 0.0009 0.0003 | 53.15 2.64 38.69    | 52.94 2.50 40.38    |
+| APC_0056 | cell 15     | Cyan 25% · Magenta 35% · White 40%   | 0.2911 0.2465 0.4580 | 0.0016 0.0013 0.0024 | 59.09 13.27 -21.71  | 58.94 13.30 -21.69  |
+| APC_0056 | cell 16     | Cyan 60% · Magenta 25% · Yellow 15%  | 0.0905 0.1692 0.1101 | 0.0009 0.0013 0.0011 | 45.39 -15.37 8.25   | 45.09 -15.79 9.03   |
+| APC_0056 | K reference | Black 100%                           | 0.0221 0.0223 0.0255 |                      | 16.73 0.73 -2.09    | 15.49 -0.00 0.00    |
+| APC_0056 | W reference | White 100%                           | 0.8500 0.8500 0.8500 |                      | 93.88 -0.00 0.00    | 93.88 -0.00 0.00    |
+| APC_0056 | cell 6      | Yellow 85% · Black 15%               | unreadable           |                      |                     |                     |
+| APC_0056 | cell 7      | Magenta 85% · Black 15%              | unreadable           |                      |                     |                     |
+| APC_0060 | cell 1      | Magenta 100%                         | 0.5276 0.0673 0.2320 | 0.0027 0.0004 0.0012 | 49.14 53.30 -8.27   | 48.90 53.64 -7.99   |
+| APC_0060 | cell 2      | Yellow 100%                          | 0.8436 0.5835 0.0000 | 0.0028 0.0020 0.0000 | 81.66 -2.63 82.61   | 81.63 -2.57 82.59   |
+| APC_0060 | cell 3      | Black 15% · White 85%                | 0.1825 0.2184 0.2987 | 0.0012 0.0014 0.0019 | 53.66 0.69 -11.95   | 53.46 0.59 -11.77   |
+| APC_0060 | cell 4      | Magenta 35% · Yellow 50% · Black 15% | 0.0405 0.0435 0.0446 | 0.0004 0.0004 0.0005 | 24.62 -0.72 -0.77   | 23.85 -1.24 0.62    |
+| APC_0060 | cell 5      | Magenta 15% · Yellow 15% · White 70% | 0.7720 0.4428 0.3040 | 0.0019 0.0011 0.0008 | 76.24 14.37 21.17   | 76.17 14.37 21.52   |
+| APC_0060 | cell 6      | Yellow 85% · Black 15%               | 0.0371 0.0574 0.0407 | 0.0004 0.0005 0.0004 | 27.26 -8.07 4.80    | 26.59 -8.83 6.47    |
+| APC_0060 | cell 7      | Magenta 85% · Black 15%              | 0.0501 0.0429 0.0667 | 0.0005 0.0004 0.0006 | 25.60 5.53 -8.18    | 24.87 5.31 -7.39    |
+| APC_0060 | cell 8      | Black 45% · White 55%                | 0.0640 0.0745 0.0983 | 0.0009 0.0010 0.0012 | 32.70 0.45 -7.34    | 32.19 0.16 -6.72    |
+| APC_0060 | cell 9      | Cyan 100%                            | 0.0284 0.3511 0.6313 | 0.0003 0.0017 0.0030 | 61.88 -14.86 -33.45 | 61.75 -14.99 -33.54 |
+| APC_0060 | cell 10     | Cyan 35% · Magenta 35% · Yellow 30%  | 0.1815 0.1556 0.0901 | 0.0013 0.0011 0.0007 | 46.50 -1.14 15.27   | 46.22 -1.35 16.26   |
+| APC_0060 | cell 11     | Cyan 85% · Black 15%                 | 0.0271 0.0394 0.0582 | 0.0005 0.0006 0.0008 | 23.04 -0.71 -9.03   | 22.20 -1.27 -8.19   |
+| APC_0060 | cell 12     | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2657 0.1021 0.1165 | 0.0016 0.0006 0.0008 | 43.94 21.77 5.36    | 43.63 21.86 6.09    |
+| APC_0060 | cell 13     | Cyan 50% · Magenta 35% · Yellow 15%  | 0.1257 0.1365 0.1215 | 0.0009 0.0009 0.0008 | 43.23 -2.68 2.61    | 42.91 -2.92 3.28    |
+| APC_0060 | cell 14     | Cyan 15% · Magenta 20% · Yellow 65%  | 0.3159 0.2108 0.0515 | 0.0014 0.0010 0.0003 | 54.20 2.05 37.20    | 54.00 1.91 38.72    |
+| APC_0060 | cell 15     | Cyan 25% · Magenta 35% · White 40%   | 0.2903 0.2466 0.4539 | 0.0015 0.0013 0.0023 | 59.06 13.02 -21.36  | 58.90 13.05 -21.33  |
+| APC_0060 | cell 16     | Cyan 60% · Magenta 25% · Yellow 15%  | 0.1133 0.1835 0.1354 | 0.0008 0.0012 0.0009 | 47.64 -12.27 5.79   | 47.37 -12.61 6.43   |
+| APC_0060 | K reference | Black 100%                           | 0.0221 0.0223 0.0255 |                      | 16.73 0.73 -2.09    | 15.49 -0.00 0.00    |
+| APC_0060 | W reference | White 100%                           | 0.8500 0.8500 0.8500 |                      | 93.88 -0.00 0.00    | 93.88 -0.00 0.00    |
