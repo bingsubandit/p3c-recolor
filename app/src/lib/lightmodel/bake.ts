@@ -1,4 +1,5 @@
 import {
+  defaultPhotons,
   selectRecipes,
   bakeRecipes,
   DEFAULT_ANGLES,
@@ -26,18 +27,7 @@ export interface RecipeTable {
   [k: string]: unknown;
 }
 
-/**
- * Measured cost: a full table (1905 recipes x 4 angles x 3 channels) takes ~0.097 cpu-seconds per
- * 1000 photons in node/V8 (4000 photons = 386 cpu-s). Default photons target a ~90 s wall time for
- * the given worker count, clamped to [2000, 6000].
- */
-export function defaultPhotons(workers: number): number {
-  const w = Math.max(1, workers);
-  return (
-    Math.round(Math.min(6000, Math.max(2000, (90 * w * 4000) / 386)) / 100) *
-    100
-  );
-}
+export { defaultPhotons };
 
 export interface BakeRunOptions {
   photons?: number;

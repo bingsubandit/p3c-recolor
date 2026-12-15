@@ -518,7 +518,7 @@ export const estimateBakeSeconds = (
   Math.max(1, workers);
 
 /** Photons that give about `targetSeconds` of wall time for `recipes` recipes, clamped to [2000, 6000]. */
-export function photonsFor(
+export function photonsForTime(
   recipes: number,
   workers: number,
   targetSeconds = 90,
@@ -608,7 +608,7 @@ export async function buildSetTable(
   const hw =
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
-  const photons = opts.photons ?? photonsFor(plan.count, workers);
+  const photons = opts.photons ?? photonsForTime(plan.count, workers);
   const seed = opts.seed ?? ESTIMATE_SEED;
   const model =
     opts.model ??

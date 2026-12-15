@@ -9,7 +9,7 @@ import {
   opaqueDarkSlot,
   modelFromSet,
   muPrior,
-  photonsFor,
+  photonsForTime,
   quickTable,
   setRoles,
   validateSet,
@@ -177,9 +177,9 @@ describe('default optics and tables', () => {
   });
   it('estimates bake effort', () => {
     expect(estimateBakeSeconds(1905, 4000, 4)).toBeGreaterThan(80);
-    expect(photonsFor(1905, 4)).toBeGreaterThanOrEqual(3500);
-    expect(photonsFor(231, 4)).toBe(6000);
-    expect(photonsFor(100000, 1)).toBe(2000);
+    expect(photonsForTime(1905, 4)).toBeGreaterThanOrEqual(3500);
+    expect(photonsForTime(231, 4)).toBe(6000);
+    expect(photonsForTime(100000, 1)).toBe(2000);
   });
   it('the quick table covers the plan and carries labels and roles', () => {
     const set = preset('rgbw');
