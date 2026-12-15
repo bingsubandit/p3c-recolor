@@ -350,3 +350,223 @@ export function frameCentre(values: readonly number[]): number {
   }
   return mu;
 }
+
+// ---- cross-photo error model, back light and glare (Dec 15) --------------------------------------------------
+//
+// Photos of one card differ by more than their pixel sampling errors (1 to 6 % per cell even between two front-lit
+// photos, lighting_T1.md, the Dec 13 card), so G6 as written above flagged every cell. The model, per cell and channel c
+// (everything in natural-log linear colour, where a lighting change is a multiplicative error and the error of the
+// photos is close to normal):
+//   y_pc = log t_c + e_pc,   e_pc ~ N(0, se_pc^2 + sigma_b^2)
+// se_pc is the pixel standard error of the reading (relative: se / t), sigma_b the between-photo scatter that the
+// photos share (lighting, white balance, the card's position in the frame). Weights are 1 / (se^2 + sigma_b^2).
+
+/**
+ * Smallest linear value taken before a logarithm, and the smallest sigma_b: 2^-16, the least significant bit of the
+ * 16-bit linear data the photos decode to (a value cannot be told from zero below one bit).
+ */
+export const LIN_FLOOR = 2 ** -16;
+
+/**
+ * Prior for sigma_b with 2 photos (3 or more estimate it from the cells themselves, `pooledSigmaB`): 0.13, from the
+ * six-photo lighting study of the T1 print (`project/test-prints/lighting/lighting_T1.json`, 12 units x 6 photos, the
+ * dE00 of each photo's K/W-normalised colour to the across-photo median: pooled median 2.88). Derivation, reproduced by
+ * `app/scripts/sigma_b_prior.ts`: each photo's value is the unit's median colour times exp(e), e ~ N(0, sigma^2)
+ * independent per channel and photo; six photos per unit are simulated, the per-channel median taken and the pooled
+ * median dE00 of the photos to it compared with 2.88; bisection on sigma gives 0.1299. Caveats: T1 is a different print
+ * (caps and tiles, not the card) photographed with six lightings and angles up to 50 degrees from the normal, so this
+ * is an upper-side value (the four front-lit Dec 13 card photos give 0.065 by the pooled estimate); it makes the
+ * two-photo tests conservative (few false alarms, less power), never the reverse. Not fitted to any card photo.
+ */
+export const SIGMA_B_PRIOR = 0.13;
+
+/** One photo's reading of one cell, in natural-log linear colour: values and their variances (relative standard error squared). */
+export interface LogReading {
+  y: number[];
+  s2: number[];
+}
+
+/** A linear reading (and its standard error, when known) as a log reading; values below one standard error or one bit are floored there. */
+export function logReading(
+  lin: readonly number[],
+  se?: readonly number[],
+): LogReading {
+  const x = lin.map((v, c) => Math.max(v, se?.[c] ?? 0, LIN_FLOOR));
+  return {
+    y: x.map((v) => Math.log(v)),
+    s2: x.map((v, c) => ((se?.[c] ?? 0) / v) ** 2),
+  };
+}
+
+/** Median of chi-square(k) over k, the factor that makes a median of sample variances consistent for sigma^2 (exact for k = 1, 2). */
+const chi2MedianOverK = (k: number) => chi2Upper(k, 0.5) / k;
+
+/**
+ * Between-photo sigma_b from the cells' own scatter, for 3 or more photos. Per cell and channel the unbiased sample
+ * variance s^2 of its K log readings has the expectation sigma_b^2 + mean(se^2) and the distribution
+ * (sigma^2 / (K - 1)) chi-square(K - 1); dividing by the median of chi-square(K - 1) / (K - 1) makes it median-consistent
+ * for normal data. The median over cells and channels is robust to the cells that carry a back-light or glare error
+ * (they are a minority; the breakdown point is 50 %), and the mean se^2 is subtracted. Undefined without a cell of 2 or
+ * more readings.
+ */
+export function pooledSigmaB(
+  cells: readonly LogReading[][],
+): number | undefined {
+  const vals: number[] = [];
+  for (const rs of cells) {
+    const K = rs.length;
+    if (K < 2) continue;
+    for (let c = 0; c < 3; c++) {
+      const m = rs.reduce((s, r) => s + r.y[c], 0) / K;
+      const s2 = rs.reduce((s, r) => s + (r.y[c] - m) ** 2, 0) / (K - 1);
+      const se2 = rs.reduce((s, r) => s + r.s2[c], 0) / K;
+      vals.push(s2 / chi2MedianOverK(K - 1) - se2);
+    }
+  }
+  return vals.length
+    ? Math.max(LIN_FLOOR, Math.sqrt(Math.max(0, median(vals))))
+    : undefined;
+}
+
+/**
+ * Huber's M-estimator of location with known per-value variances (the scales are known here, so no MAD): minimises
+ * sum rho_k(r_i / s_i) with the Huber function and k = 1.345 (HUBER_K, 95 % efficiency at the normal, Huber 1981),
+ * by iteratively reweighted least squares from the inverse-variance mean; the criterion is convex, so the start does
+ * not matter (but with 2 values that differ by more than 2 k standard deviations the criterion is flat between them and
+ * has no single minimum: below 3 values the inverse-variance mean is returned, the median of two). `variance` is that
+ * of the weighted mean, 1 / sum(1 / v): a lower bound for the estimator's.
+ */
+export function huberCentre(
+  y: readonly number[],
+  v: readonly number[],
+): { mu: number; variance: number } {
+  const w0 = v.map((x) => 1 / Math.max(x, 1e-300));
+  const sw = w0.reduce((a, b) => a + b, 0);
+  let mu = y.reduce((s, a, i) => s + w0[i] * a, 0) / sw;
+  for (let it = 0; y.length >= 3 && it < 100; it++) {
+    const w = y.map((a, i) => {
+      const u = Math.abs(a - mu) / Math.sqrt(v[i]);
+      return w0[i] * (u > HUBER_K ? HUBER_K / u : 1);
+    });
+    const next =
+      y.reduce((s, a, i) => s + w[i] * a, 0) / w.reduce((a, b) => a + b, 0);
+    if (Math.abs(next - mu) < 1e-12) {
+      mu = next;
+      break;
+    }
+    mu = next;
+  }
+  return { mu, variance: 1 / sw };
+}
+
+/** Per channel Huber centre and variance of a cell's readings, each with its own variance s2 + sigma_b^2. */
+export function cellCentre(
+  rs: readonly LogReading[],
+  sigmaB: number,
+): { y: number[]; variance: number[] } {
+  const hs = [0, 1, 2].map((c) =>
+    huberCentre(
+      rs.map((r) => r.y[c]),
+      rs.map((r) => r.s2[c] + sigmaB ** 2),
+    ),
+  );
+  return { y: hs.map((h) => h.mu), variance: hs.map((h) => h.variance) };
+}
+
+/**
+ * G6 for one cell's readings: chi-square of the log readings about their inverse-variance mean with variances
+ * se^2 + sigma_b^2, 3 (K - 1) degrees of freedom, against the upper quantile at GUARD_ALPHA / nCells (Bonferroni over the
+ * cells tested: the family-wise error of the guard family is GUARD_ALPHA). The flag is reported, nothing is dropped.
+ */
+export function crossPhotoAgreement(
+  rs: readonly LogReading[],
+  sigmaB: number,
+  nCells: number,
+): FrameAgreement {
+  const K = rs.length;
+  if (K < 2) return { chi2: 0, dof: 0, flag: false };
+  let chi2 = 0;
+  for (let c = 0; c < 3; c++) {
+    const w = rs.map((r) => 1 / (r.s2[c] + sigmaB ** 2));
+    const sw = w.reduce((a, b) => a + b, 0);
+    const mu = rs.reduce((s, r, i) => s + w[i] * r.y[c], 0) / sw;
+    chi2 += rs.reduce((s, r, i) => s + w[i] * (r.y[c] - mu) ** 2, 0);
+  }
+  const dof = 3 * (K - 1);
+  return {
+    chi2,
+    dof,
+    flag: chi2 > chi2Upper(dof, GUARD_ALPHA / Math.max(1, nCells)),
+  };
+}
+
+export interface ReadingZ {
+  /** coloured part of the reading's departure, along the cell's own colour (positive: lighter where the cell is coloured), in standard errors */
+  back: number;
+  /** colourless part (equal in R, G and B), in standard errors; the sign says lighter or darker */
+  grey: number;
+}
+
+/**
+ * Back light and glare, from one photo's reading against the others'. Back light shines through a translucent cell
+ * and adds light of the cell's own colour (in t = (raw - K) / (W - K): t = t0 (1 + beta tau_c / rho'_c) / (1 + beta
+ * tau_W / rho'_W), which is largest in the channels the cell passes; opaque cells and cells with black or white agree
+ * within 3 %). Glare or sheen on a reference strip or the cell adds the same light to R, G and B. So the departure
+ * d = y - mu of the reading from the leave-one-out centre mu of the others is turned to linear light, D_c = t_c d_c
+ * (t = exp(mu), variance t_c^2 (s_c^2 + sigma_b^2 + var mu_c)), and regressed by generalised least squares on two
+ * directions: the grey axis (1, 1, 1) and the cell's own colour u = t - mean(t) (its t vector minus the grey axis,
+ * orthogonal to it). The estimates a (colourless) and b (coloured) are returned as z-scores, a/sd(a) and b/sd(b); the
+ * caller tests b one-sided (only added light is back light) and a two-sided. A grey cell has no colour direction: b is 0.
+ * From photos alone back light cannot be told from the cell's reflectance if every photo has it: only a disagreement
+ * between photos is seen.
+ */
+export function readingZ(
+  r: LogReading,
+  others: readonly LogReading[],
+  sigmaB: number,
+): ReadingZ {
+  const mu: number[] = [];
+  const varMu: number[] = [];
+  for (let c = 0; c < 3; c++) {
+    const w = others.map((o) => 1 / (o.s2[c] + sigmaB ** 2));
+    const sw = w.reduce((a, b) => a + b, 0);
+    mu.push(others.reduce((s, o, i) => s + w[i] * o.y[c], 0) / sw);
+    varMu.push(1 / sw);
+  }
+  const t = mu.map((m) => Math.exp(m));
+  const tbar = (t[0] + t[1] + t[2]) / 3;
+  const D = t.map((tc, c) => tc * (r.y[c] - mu[c]));
+  const W = t.map(
+    (tc, c) => 1 / (tc * tc * (r.s2[c] + sigmaB ** 2 + varMu[c])),
+  );
+  const A = t.map((tc) => [1, tc - tbar]);
+  const N = [0, 1].map((i) =>
+    [0, 1].map((j) => A.reduce((s, a, c) => s + W[c] * a[i] * a[j], 0)),
+  );
+  const cov = invert(N);
+  if (!cov || !(cov[1][1] > 0)) {
+    const sw = W.reduce((a, b) => a + b, 0);
+    const a = D.reduce((s, d, c) => s + W[c] * d, 0) / sw;
+    return { back: 0, grey: a * Math.sqrt(sw) };
+  }
+  const rhs = [0, 1].map((i) =>
+    A.reduce((s, a, c) => s + W[c] * a[i] * D[c], 0),
+  );
+  const est = [0, 1].map((i) => cov[i][0] * rhs[0] + cov[i][1] * rhs[1]);
+  return {
+    grey: est[0] / Math.sqrt(cov[0][0]),
+    back: est[1] / Math.sqrt(cov[1][1]),
+  };
+}
+
+/** One-sided z limit of the back-light test and two-sided z limit of the glare test, each a Bonferroni family over `nReadings` readings sharing GUARD_ALPHA between them. */
+export function backGlareLimits(nReadings: number): {
+  back: number;
+  grey: number;
+} {
+  const m = Math.max(1, nReadings);
+  return {
+    back: normalUpper(GUARD_ALPHA / (2 * m)),
+    grey: normalUpper(GUARD_ALPHA / (4 * m)),
+  };
+}

@@ -469,3 +469,101 @@ describe('3dmodel.model tokenising (XML whitespace, malformed and empty meshes)'
     expect(back.usedExtruders).toEqual(m.usedExtruders);
   });
 });
+
+describe('model_settings.config tokenising (XML whitespace and quotes)', () => {
+  // `<tag a="x" b="y"/>` -> `<tag<ws>a<ws>=<ws>'x'<ws>b=...<ws>/>`; `</tag>` -> `</tag<ws>>`
+  const variants: Record<string, (s: string) => string> = {
+    tab: (s) => respace(s, '\t', '"'),
+    crlf: (s) => respace(s, '\r\n', '"'),
+    newline: (s) => respace(s, '\n', '"'),
+    'single quotes': (s) => respace(s, ' ', "'"),
+    mixed: (s) => respace(s, ' \t\r\n  \n', "'"),
+  };
+  function respace(s: string, ws: string, q: string): string {
+    return s
+      .replace(
+        /<(object|part|metadata)\b([^>]*?)(\/?)>/g,
+        (_m, tag: string, rest: string, slash: string) => {
+          const attrs = rest.replace(
+            / ?([\w:]+)="([^"]*)"/g,
+            (_a, k: string, v: string) => `${ws}${k}=${q}${v}${q}`,
+          );
+          return `<${tag}${attrs}${slash ? ws : ''}${slash}>`;
+        },
+      )
+      .replace(/<\/(object|part)>/g, `</$1${ws}>`);
+  }
+  const msOf = async (bytes: Uint8Array) =>
+    (await JSZip.loadAsync(bytes))
+      .file('Metadata/model_settings.config')!
+      .async('string');
+  const withMs = async (bytes: Uint8Array, ms: string) => {
+    const z = await JSZip.loadAsync(bytes);
+    z.file('Metadata/model_settings.config', ms);
+    return z.generateAsync({ type: 'uint8array' });
+  };
+
+  for (const [name, fn] of Object.entries(variants)) {
+    it(`parses parts, subtypes and extruders alike with ${name}`, async () => {
+      const base = await negativePartsBambu3mf();
+      const ms = await msOf(base);
+      const alt = fn(ms);
+      expect(alt).not.toBe(ms); // the rewrite really happened
+      expect(parseModelSettings(alt)).toEqual(parseModelSettings(ms));
+      expect(parsePartSubtypes(alt)).toEqual(parsePartSubtypes(ms));
+      expect(parsePartSubtypes(ms).get('4')!.size).toBe(3);
+      const ref = await load(base);
+      const m = await load(await withMs(base, alt));
+      expect(m.positions.length).toBe(ref.positions.length);
+      expect(m.usedExtruders).toEqual(ref.usedExtruders);
+    });
+
+    it(`exports the same settings with ${name}`, async () => {
+      const base = await negativePartsBambu3mf();
+      const alt = await withMs(base, fn(await msOf(base)));
+      const a = [assignmentFor(2, { slots: [4], ratios: [1] })];
+      const ctx = { seeThroughExtruders: [2, 3] };
+      const ref = await exportP3C(await load(base), a, ctx);
+      const out = await exportP3C(await load(alt), a, ctx);
+      const rms = await msOf(ref);
+      const oms = await msOf(out);
+      expect(parseModelSettings(oms)).toEqual(parseModelSettings(rms));
+      expect(parsePartSubtypes(oms)).toEqual(parsePartSubtypes(rms));
+      expect(oms.match(/sparse_infill_density/g)?.length).toBe(
+        rms.match(/sparse_infill_density/g)?.length,
+      );
+      expect(oms).toMatch(/sparse_infill_density/);
+      expect((await load(out)).usedExtruders).toEqual([4]);
+      if (hasPython()) expect(check3mf(out)).toMatch(/^OK/);
+    });
+  }
+
+  it('gives an object without an extruder the remapped default, in any whitespace', async () => {
+    const ms = respace(
+      '<config><object id="1"><metadata key="name" value="a"/></object></config>',
+      '\n',
+      "'",
+    );
+    const z = new JSZip();
+    const base = await JSZip.loadAsync(cube());
+    for (const f of Object.keys(base.files))
+      if (!base.files[f].dir)
+        z.file(f, await base.file(f)!.async('uint8array'));
+    z.file('Metadata/model_settings.config', ms);
+    const m = await load(await z.generateAsync({ type: 'uint8array' }));
+    const out = await exportP3C(m, [
+      assignmentFor(1, { slots: [4], ratios: [1] }),
+    ]);
+    expect(parseModelSettings(await msOf(out)).get('1')!.objExtruder).toBe(4);
+  });
+
+  it('pins the format of the bundled template config', async () => {
+    const t = await JSZip.loadAsync(
+      await exportP3C(await load(cube()), [
+        assignmentFor(1, { slots: [4], ratios: [1] }),
+      ]),
+    );
+    const ms = await t.file('Metadata/model_settings.config')!.async('string');
+    expect(parseModelSettings(ms).size).toBeGreaterThan(0);
+  });
+});

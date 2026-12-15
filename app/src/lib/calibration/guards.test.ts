@@ -7,6 +7,10 @@ import {
   containmentZ,
   frameAgreement,
   frameCentre,
+  huberCentre,
+  logReading,
+  pooledSigmaB,
+  readingZ,
   homogeneity,
   insetPx,
   invert,
@@ -205,5 +209,66 @@ describe('G6: cross-photo agreement', () => {
     expect(h).toBeLessThan(0.23);
     // Huber is not the plain mean
     expect(h).toBeLessThan(v.reduce((s, x) => s + x, 0) / v.length);
+  });
+});
+
+describe('cross-photo error model (Dec 15)', () => {
+  it('pooledSigmaB recovers sigma_b from normal data, with and without se, and shrugs off a minority of bad cells', () => {
+    const z = rng(11);
+    const cells = (K: number, sigma: number, bad = 0) =>
+      Array.from({ length: 40 }, (_, i) => {
+        const t = [0.2 + 0.01 * i, 0.3, 0.1 + 0.005 * i];
+        return Array.from({ length: K }, (_, k) =>
+          logReading(
+            t.map(
+              (v) => v * Math.exp(sigma * z() + (i < bad && k === 0 ? 0.4 : 0)),
+            ),
+          ),
+        );
+      });
+    for (const K of [2, 3, 5])
+      expect(pooledSigmaB(cells(K, 0.04))).toBeGreaterThan(0.034);
+    for (const K of [2, 3, 5])
+      expect(pooledSigmaB(cells(K, 0.04))).toBeLessThan(0.047);
+    // 6 of 40 cells with a 40 % error in one photo (the median is robust up to a breakdown point of 50 %)
+    expect(pooledSigmaB(cells(3, 0.04, 6))!).toBeLessThan(0.06);
+    expect(pooledSigmaB([[logReading([0.2, 0.2, 0.2])]])).toBeUndefined();
+  });
+  it('huberCentre: the weighted mean for 2 values, bounded influence of an outlier from 3', () => {
+    expect(huberCentre([0, 1], [1, 1]).mu).toBeCloseTo(0.5);
+    const h = huberCentre([0, 0.1, -0.1, 10], [1, 1, 1, 1]).mu;
+    expect(h).toBeGreaterThan(0);
+    expect(h).toBeLessThan(1.5); // the mean is 2.5
+    // unequal variances: the precise value counts more
+    expect(huberCentre([0, 1], [0.01, 1]).mu).toBeLessThan(0.1);
+  });
+  it("readingZ: added light of the cell's own colour is positive on the colour axis; a colourless offset is not", () => {
+    const t = [0.1, 0.45, 0.8];
+    const se = [0.003, 0.003, 0.003];
+    const others = [logReading(t, se), logReading(t, se)];
+    const back = readingZ(
+      logReading(
+        t.map((v, c) => v + [0.002, 0.059, 0.157][c]),
+        se,
+      ),
+      others,
+      0.03,
+    );
+    expect(back.back).toBeGreaterThan(3);
+    const sheen = readingZ(
+      logReading(
+        t.map((v) => v + 0.05),
+        se,
+      ),
+      others,
+      0.03,
+    );
+    expect(Math.abs(sheen.grey)).toBeGreaterThan(3);
+    expect(Math.abs(sheen.back)).toBeLessThan(2);
+    // a grey cell has no colour axis
+    const g = [0.3, 0.3, 0.3];
+    expect(
+      readingZ(logReading([0.4, 0.4, 0.4]), [logReading(g)], 0.03).back,
+    ).toBe(0);
   });
 });
