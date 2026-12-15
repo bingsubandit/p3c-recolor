@@ -3,8 +3,9 @@
 //   git lfs pull --include="data/photos/APC_0056.dng,data/photos/APC_0060.dng"
 // Prints the target and mask hashes and the ledger continuity result, never a colour value.
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { realLfsFile } from '../../../tests/helpers/lfsFile';
 import { planCard } from '../calibration/card';
 import type { RGB } from '../color';
 import { MAX_PX as APP_MAX_PX } from '../../components/PhotoMarker';
@@ -26,11 +27,9 @@ import { buildTargets } from './targets';
 
 const ROOT = resolve(__dirname, '../../../..');
 const PHOTOS = ['APC_0056.dng', 'APC_0060.dng'];
-const present = PHOTOS.every((n) => {
-  const p = resolve(ROOT, 'data/photos', n);
-  // an LFS pointer file is about 130 bytes
-  return existsSync(p) && statSync(p).size > 1_000_000;
-});
+const present = PHOTOS.every((n) =>
+  realLfsFile(resolve(ROOT, 'data/photos', n)),
+);
 
 const card = loadRegistry(
   readFileSync(resolve(ROOT, 'data/benchmark/production/pieces.json'), 'utf8'),
@@ -75,7 +74,10 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
         bases: { whiteBase: b.whiteBase, blackBase: b.blackBase },
       });
     });
-  const runs = BASES.map((b) => ({ b, readings: run(b) }));
+  // lazy: a skipped describe still runs its body, which must not read the photos
+  let memo:
+    { b: (typeof BASES)[number]; readings: PhotoReading[] }[] | undefined;
+  const runsOf = () => (memo ??= BASES.map((b) => ({ b, readings: run(b) })));
   // the detector as it was at c8d0bf1^ (frozen test-only copy), through the same intake
   const detectPre = (
     image: Parameters<typeof detectCardPre>[0],
@@ -104,7 +106,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
     );
 
   it("both photos are accepted and read with the cell's own strips (the registry's assigned references)", () => {
-    for (const r of runs[0].readings) {
+    for (const r of runsOf()[0].readings) {
       expect(r.status).toBe('accepted');
       expect(r.method).toBe('kw');
       expect(r.cells.length).toBeGreaterThanOrEqual(14);
@@ -115,23 +117,23 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
       }
     }
     // the cache served the second and third base set
-    expect(runs[1].readings.every((r) => r.cacheHit)).toBe(true);
-    expect(runs[2].readings.every((r) => r.cacheHit)).toBe(true);
+    expect(runsOf()[1].readings.every((r) => r.cacheHit)).toBe(true);
+    expect(runsOf()[2].readings.every((r) => r.cacheHit)).toBe(true);
   });
 
   it('targets and mask are byte-identical for the owner, generic and sentinel bases while lin differs', () => {
-    const built = runs.map((r) => buildTargets(card, r.readings));
+    const built = runsOf().map((r) => buildTargets(card, r.readings));
     for (const b of built.slice(1)) {
       expect(b.targetsJson).toBe(built[0].targetsJson);
       expect(b.maskJson).toBe(built[0].maskJson);
       expect(b.targetsSha256).toBe(built[0].targetsSha256);
       expect(b.maskSha256).toBe(built[0].maskSha256);
     }
-    expect(runs[1].readings[0].fitInput.lin).not.toEqual(
-      runs[0].readings[0].fitInput.lin,
+    expect(runsOf()[1].readings[0].fitInput.lin).not.toEqual(
+      runsOf()[0].readings[0].fitInput.lin,
     );
-    expect(runs[2].readings[0].fitInput.lin).not.toEqual(
-      runs[0].readings[0].fitInput.lin,
+    expect(runsOf()[2].readings[0].fitInput.lin).not.toEqual(
+      runsOf()[0].readings[0].fitInput.lin,
     );
     console.log(
       `DNG pair targets sha256 ${built[0].targetsSha256} mask sha256 ${built[0].maskSha256}`,
@@ -199,7 +201,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
 
   it('ledger continuity: the current detector reproduces the current-detector rows to 1e-9', () => {
     const c = continuity(
-      runs[0].readings,
+      runsOf()[0].readings,
       'back-lit-dll-2026-12-15-gn-converged',
     );
     console.log(line('current detector vs the current rows', c));
@@ -209,7 +211,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
 
   it('drift check, reported only: the current detector against the old rows (commit c8d0bf1 moved the readings)', () => {
     const c = continuity(
-      runs[0].readings,
+      runsOf()[0].readings,
       'back-lit-dll-2026-12-15-pre-c8d0bf1',
     );
     console.log(
