@@ -56,10 +56,59 @@ export interface SceneOpts {
   background?: 'paper' | 'table' | 'busy' | 'dark';
   /** push the cell colours away from the prediction */
   shift?: boolean;
+  /** the cells' colours in plan order (default SCENE_CELLS.fogra; fewer than the plan has: used round again) */
+  cells?: readonly string[];
   seed?: number;
   /** hide the card (the same scene without it: for refusal tests) */
   noCard?: boolean;
 }
+
+/**
+ * The colours of the 16 cells of the default card (`planCard()`: the built-in CMYKW set, in plan order), written out so
+ * that a change of the shipped generic table or of the built-in hexes cannot change a detector test unseen. `fogra` is
+ * the table with the FOGRA39 process solids (cyan #0097DA, magenta #D80B7B, yellow #F7E000), `nominal` the one before.
+ * The reference strips are the black and the white of the same card.
+ */
+export const SCENE_CELLS = {
+  fogra: [
+    '#C92772',
+    '#E5D027',
+    '#78737B',
+    '#634C2F',
+    '#DA9688',
+    '#706C28',
+    '#5A2653',
+    '#584F50',
+    '#278CCA',
+    '#6E5C53',
+    '#255163',
+    '#8B425E',
+    '#5D6168',
+    '#908131',
+    '#866AA2',
+    '#546A6C',
+  ],
+  nominal: [
+    '#DC2782',
+    '#E1DB27',
+    '#78737B',
+    '#6C4735',
+    '#E1938D',
+    '#726627',
+    '#66265C',
+    '#584F50',
+    '#277CC7',
+    '#6E5656',
+    '#244F61',
+    '#904268',
+    '#595A6D',
+    '#927A32',
+    '#8C65AB',
+    '#526072',
+  ],
+} as const;
+export const SCENE_BLACK = '#272727';
+export const SCENE_WHITE = '#E1E2E0';
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -169,12 +218,13 @@ export function renderScene(
   const Mi = inv3(M);
   const rand = rng(o.seed ?? 1);
   // colours
-  const kHex = plan.nubs.find((n) => n.kind === 'black')?.hex ?? '#151515';
-  const wHex = plan.nubs.find((n) => n.kind === 'white')?.hex ?? '#e8e8e8';
+  const kHex = SCENE_BLACK;
+  const wHex = SCENE_WHITE;
   const kLin = hexToLin(kHex),
     wLin = hexToLin(wHex);
-  const cellCol = plan.nubs.slice(0, plan.cells).map((n) => {
-    const l = hexToLin(n.hex);
+  const palette = o.cells ?? SCENE_CELLS.fogra;
+  const cellCol = plan.nubs.slice(0, plan.cells).map((n, i) => {
+    const l = hexToLin(palette[i % palette.length]);
     return o.shift && n.recipe.slots.length === 1 && n.recipe.slots[0] <= 3
       ? l.map((v, c) => Math.min(1, v * [0.8, 1.15, 0.9][c]))
       : l;

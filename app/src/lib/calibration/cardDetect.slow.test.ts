@@ -9,6 +9,7 @@ import { detectCard, type CardDetection } from './cardDetect';
 import {
   renderNonCard,
   renderScene,
+  SCENE_CELLS,
   upscale,
   type NonCard,
   type SceneOpts,
@@ -191,61 +192,71 @@ const CASES: Case[] = [
   ...BACKLIT_CASES,
 ];
 
-describe('card detection: synthetic photos', () => {
-  const rows: string[] = [];
-  for (const c of CASES)
-    it(c.name, () => {
-      const sc = renderScene(plan, { seed: 3, ...c.opts });
-      const t = performance.now();
-      const d = detectCard(sc.image, plan);
-      const ms = performance.now() - t;
-      const err = cornerError(d, sc.corners);
-      rows.push(
-        `${c.name.padEnd(40)} ${err === undefined ? 'REFUSED ' + d.reasons.join('; ') : err.toFixed(2) + ' px'}  conf ${d.confidence.toFixed(2)}  ${ms.toFixed(0)} ms`,
+// The cells' colours are the scene's own (tests/helpers/cardScene.ts), not the shipped table's. Both palettes of the
+// built-in set run the whole matrix: the detector must not depend on what the cells look like.
+const PALETTES = Object.entries(SCENE_CELLS) as [string, readonly string[]][];
+
+describe.each(PALETTES)(
+  'card detection: synthetic photos (%s cells)',
+  (_p, cells) => {
+    const rows: string[] = [];
+    for (const c of CASES)
+      it(c.name, () => {
+        const sc = renderScene(plan, { seed: 3, cells, ...c.opts });
+        const t = performance.now();
+        const d = detectCard(sc.image, plan);
+        const ms = performance.now() - t;
+        const err = cornerError(d, sc.corners);
+        rows.push(
+          `${c.name.padEnd(40)} ${err === undefined ? 'REFUSED ' + d.reasons.join('; ') : err.toFixed(2) + ' px'}  conf ${d.confidence.toFixed(2)}  ${ms.toFixed(0)} ms`,
+        );
+        expect(
+          d.reasons.filter((r) => !r.startsWith('card orientation')),
+        ).toEqual([]);
+        expect(err).toBeDefined();
+        expect(err!).toBeLessThanOrEqual(c.tol);
+        // the homography is the card homography of the corners
+        const H = cardHomography(plan.width, plan.height, d.corners!)!;
+        d.homography!.forEach((v, i) => expect(v).toBeCloseTo(H[i], 6));
+        expect(d.confidence).toBeGreaterThan(0.5);
+      });
+    it('prints the table', () => {
+      console.log(
+        'card detection, worst corner error vs truth:\n' + rows.join('\n'),
       );
-      expect(
-        d.reasons.filter((r) => !r.startsWith('card orientation')),
-      ).toEqual([]);
-      expect(err).toBeDefined();
-      expect(err!).toBeLessThanOrEqual(c.tol);
-      // the homography is the card homography of the corners
-      const H = cardHomography(plan.width, plan.height, d.corners!)!;
-      d.homography!.forEach((v, i) => expect(v).toBeCloseTo(H[i], 6));
-      expect(d.confidence).toBeGreaterThan(0.5);
     });
-  it('prints the table', () => {
-    console.log(
-      'card detection, worst corner error vs truth:\n' + rows.join('\n'),
-    );
-  });
-});
+  },
+);
 
 // Guard G3 with the detector's own covariance (cardDetect.ts `cov`): every sample window of every case must lie inside
 // its patch by more than z u + 2 px, u the 1-sigma position error propagated from the corners' covariance.
-describe('card detection: G3 with the detector covariance', () => {
-  const rows: string[] = [];
-  for (const c of CASES)
-    it(c.name, () => {
-      const sc = renderScene(plan, { seed: 3, ...c.opts });
-      const d = detectCard(sc.image, plan);
-      expect(d.cov).toBeDefined();
-      const m = measureCard(
-        {
-          image: sc.image,
-          corners: d.corners!.map(fromDetector) as never,
-          cornerCov: d.cov,
-        },
-        plan,
-      );
-      rows.push(
-        `${c.name.padEnd(40)} G3 failed ${m.guards.failedG3}/${m.guards.windows}  max u ${m.guards.maxU.toFixed(2)} px  unreadable ${m.unreadable.size}`,
-      );
-      expect(m.guards.failedG3).toBe(0);
+describe.each(PALETTES)(
+  'card detection: G3 with the detector covariance (%s cells)',
+  (_p, cells) => {
+    const rows: string[] = [];
+    for (const c of CASES)
+      it(c.name, () => {
+        const sc = renderScene(plan, { seed: 3, cells, ...c.opts });
+        const d = detectCard(sc.image, plan);
+        expect(d.cov).toBeDefined();
+        const m = measureCard(
+          {
+            image: sc.image,
+            corners: d.corners!.map(fromDetector) as never,
+            cornerCov: d.cov,
+          },
+          plan,
+        );
+        rows.push(
+          `${c.name.padEnd(40)} G3 failed ${m.guards.failedG3}/${m.guards.windows}  max u ${m.guards.maxU.toFixed(2)} px  unreadable ${m.unreadable.size}`,
+        );
+        expect(m.guards.failedG3).toBe(0);
+      });
+    it('prints the table', () => {
+      console.log('card G3 with the detector covariance:\n' + rows.join('\n'));
     });
-  it('prints the table', () => {
-    console.log('card G3 with the detector covariance:\n' + rows.join('\n'));
-  });
-});
+  },
+);
 
 describe('card detection: orientation', () => {
   it('returns the corners in card orientation whatever the roll', () => {
