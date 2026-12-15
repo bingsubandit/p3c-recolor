@@ -75,7 +75,10 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
         bases: { whiteBase: b.whiteBase, blackBase: b.blackBase },
       });
     });
-  const runs = BASES.map((b) => ({ b, readings: run(b) }));
+  // lazy: describe.skipIf still runs this body, and without the DNGs (LFS pointers) the intake would throw at collection
+  let memo:
+    { b: (typeof BASES)[number]; readings: PhotoReading[] }[] | undefined;
+  const getRuns = () => (memo ??= BASES.map((b) => ({ b, readings: run(b) })));
   // the detector as it was at c8d0bf1^ (frozen test-only copy), through the same intake
   const detectPre = (
     image: Parameters<typeof detectCardPre>[0],
@@ -104,7 +107,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
     );
 
   it("both photos are accepted and read with the cell's own strips (the registry's assigned references)", () => {
-    for (const r of runs[0].readings) {
+    for (const r of getRuns()[0].readings) {
       expect(r.status).toBe('accepted');
       expect(r.method).toBe('kw');
       expect(r.cells.length).toBeGreaterThanOrEqual(14);
@@ -115,23 +118,23 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
       }
     }
     // the cache served the second and third base set
-    expect(runs[1].readings.every((r) => r.cacheHit)).toBe(true);
-    expect(runs[2].readings.every((r) => r.cacheHit)).toBe(true);
+    expect(getRuns()[1].readings.every((r) => r.cacheHit)).toBe(true);
+    expect(getRuns()[2].readings.every((r) => r.cacheHit)).toBe(true);
   });
 
   it('targets and mask are byte-identical for the owner, generic and sentinel bases while lin differs', () => {
-    const built = runs.map((r) => buildTargets(card, r.readings));
+    const built = getRuns().map((r) => buildTargets(card, r.readings));
     for (const b of built.slice(1)) {
       expect(b.targetsJson).toBe(built[0].targetsJson);
       expect(b.maskJson).toBe(built[0].maskJson);
       expect(b.targetsSha256).toBe(built[0].targetsSha256);
       expect(b.maskSha256).toBe(built[0].maskSha256);
     }
-    expect(runs[1].readings[0].fitInput.lin).not.toEqual(
-      runs[0].readings[0].fitInput.lin,
+    expect(getRuns()[1].readings[0].fitInput.lin).not.toEqual(
+      getRuns()[0].readings[0].fitInput.lin,
     );
-    expect(runs[2].readings[0].fitInput.lin).not.toEqual(
-      runs[0].readings[0].fitInput.lin,
+    expect(getRuns()[2].readings[0].fitInput.lin).not.toEqual(
+      getRuns()[0].readings[0].fitInput.lin,
     );
     console.log(
       `DNG pair targets sha256 ${built[0].targetsSha256} mask sha256 ${built[0].maskSha256}`,
@@ -199,7 +202,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
 
   it('ledger continuity: the current detector reproduces the current-detector rows to 1e-9', () => {
     const c = continuity(
-      runs[0].readings,
+      getRuns()[0].readings,
       'back-lit-dll-2026-12-15-gn-converged',
     );
     console.log(line('current detector vs the current rows', c));
@@ -209,7 +212,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
 
   it('drift check, reported only: the current detector against the old rows (commit c8d0bf1 moved the readings)', () => {
     const c = continuity(
-      runs[0].readings,
+      getRuns()[0].readings,
       'back-lit-dll-2026-12-15-pre-c8d0bf1',
     );
     console.log(
