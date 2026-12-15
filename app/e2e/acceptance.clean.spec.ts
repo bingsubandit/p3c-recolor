@@ -275,8 +275,10 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page
     .getByRole('button', { name: 'Hide printer and filaments' })
     .click();
-  // sharing four filaments with a calibrated set does not calibrate B
-  await expect(trust(page)).toContainText('Estimate only');
+  // the edit forked the starter: B starts with copies of the four kept filaments' fits, the white is an estimate
+  await expect(trust(page)).toContainText(
+    'Partly calibrated: 1 filament estimated',
+  );
   await calibrate(page);
   await expect(trust(page)).toContainText('Calibrated for this printer');
   expect(await fitsA()).toBe(before);
