@@ -4,11 +4,12 @@
 import * as Cal from './calibration/store';
 import {
   calibrationOf,
-  forgetOptics,
   entryPrinter,
   filamentId,
-  inFamily,
+  fitsForWrite,
+  fitsOf,
   loadLibrary,
+  lookupOptics,
   putOptics,
   saveLibrary,
   setSharedV1,
@@ -21,6 +22,7 @@ import {
   type Library,
   type LibraryEntry,
 } from './calibration/library';
+import * as PerSet from './calibration/perSet';
 import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
@@ -74,12 +76,6 @@ interface State {
   sets: FilamentSet[];
   printerId: string;
   setId: string;
-  /**
-   * Reset masks: per set id, the library ids of the filaments whose library fit that set ignores (set by "reset to
-   * the estimate", cleared per filament by a new calibration run in that set). The library itself is never
-   * touched, so other sets that share the filament are unaffected.
-   */
-  resetMasks?: Record<string, string[]>;
 }
 let state: State = {
   printers: [],
@@ -89,31 +85,18 @@ let state: State = {
 };
 
 /**
- * The one reader of the library fits for a set: per filament its stored optics, or undefined (uncalibrated: the
- * estimate from hex and TD) when the set was reset and has not been calibrated since. Every status, optics,
- * family and export path goes through here.
+ * The one reader of the fits for a set: per filament the stored optics of THAT set's own fits, or undefined
+ * (uncalibrated: the estimate from hex and TD). A fit made in another set is never read here. Every status,
+ * optics, family and export path goes through here.
  */
 function setCalibrationOf(
   set: FilamentSet,
   lib: Library,
   family: Family,
 ): (LibraryEntry | undefined)[] {
-  const masked = new Set(state.resetMasks?.[set.id] ?? []);
-  return calibrationOf(set.filaments, lib, family).map((e, i) =>
-    masked.has(filamentId(set.filaments[i])) ? undefined : e,
-  );
+  return calibrationOf(set.filaments, fitsOf(lib, set.id), family);
 }
 
-/** Clear the reset mask of the given filaments of a set (a calibration was run for them in this set). */
-function unmask(setId: string, ids: string[]): void {
-  const cur = state.resetMasks?.[setId];
-  if (!cur) return;
-  const left = cur.filter((x) => !ids.includes(x));
-  const masks = { ...state.resetMasks };
-  if (left.length) masks[setId] = left;
-  else delete masks[setId];
-  state = { ...state, resetMasks: masks };
-}
 let version = 0;
 const listeners = new Set<() => void>();
 export const getSetupVersion = (): number => version;
@@ -179,9 +162,6 @@ function persist(): void {
     sets: state.sets,
     printerId: state.printerId,
     setId: state.setId,
-    ...(state.resetMasks && Object.keys(state.resetMasks).length
-      ? { resetMasks: state.resetMasks }
-      : {}),
   });
 }
 
@@ -361,17 +341,20 @@ function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
 
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
+  let oldMasks: Record<string, string[]> | undefined;
   try {
-    const j = lsReadJSON(SETUP_KEY) as Partial<State> | null;
+    const j = lsReadJSON(SETUP_KEY) as
+      | (Partial<State> & { /** the old per-set reset masks (before fits were per set) */
+          resetMasks?: unknown;
+        })
+      | null;
     if (j) {
+      oldMasks = cleanResetMasks(j.resetMasks);
       state = {
         printers: (j.printers ?? []).map(cleanPrinter),
         sets: (j.sets ?? []).map(cleanSet),
         printerId: j.printerId ?? P3C_PROFILE.id,
         setId: j.setId ?? DEFAULT_SET_ID,
-        ...(cleanResetMasks(j.resetMasks)
-          ? { resetMasks: cleanResetMasks(j.resetMasks) }
-          : {}),
       };
     }
     const lp = legacyHeadsProfile(state.printerId);
@@ -385,6 +368,7 @@ export async function restoreSetup(): Promise<void> {
     /* ignore a malformed setup: fall back to the defaults */
   }
   await migrateLegacyCalibrations();
+  if (oldMasks) persist(); // the per-set fits replaced the reset masks: they are no longer stored
   await applyActive();
 }
 
@@ -564,6 +548,11 @@ export async function saveSet(
     setId: select ? next.id : state.setId,
   };
   persist();
+  if (!prev && from) {
+    // a fork or copy starts with its origin's fits of the filaments it kept; the origin stays as it is
+    const lib = loadLibrary();
+    if (PerSet.forkFits(lib, from, next, setIdentity(next))) saveLibrary(lib);
+  }
   const opticsChanged =
     !prev || opticsSignature(prev) !== opticsSignature(next);
   if (opticsChanged) {
@@ -839,7 +828,7 @@ export async function copySet(
     name: name ?? (src.builtin ? `${src.name} (copy)` : src.name),
     filaments: src.filaments.map((f) => ({ ...f })),
   });
-  await saveSet(copy, true);
+  await saveSet(copy, true, src);
   return copy;
 }
 
@@ -850,8 +839,8 @@ export async function deleteSet(id: string): Promise<void> {
     sets: state.sets.filter((s) => s.id !== id),
     setId: state.setId === id ? DEFAULT_SET_ID : state.setId,
   };
-  unmask(id, state.resetMasks?.[id] ?? []);
   persist();
+  dropFits(id);
   await Cal.dropCalibration(SET_CAL_PREFIX + id);
   await applyActive();
 }
@@ -925,7 +914,7 @@ export async function rebuildActiveTable(
           ...(any ? {} : { uncalibrated: true }),
           ...(any && !flags.every(Boolean) ? { partial: true } : {}),
         },
-        roofWeight: sharedV1(lib)?.roofWeight,
+        roofWeight: sharedV1(fitsOf(lib, s.id))?.roofWeight,
       },
       true,
       ticket.cal,
@@ -1221,15 +1210,16 @@ function composeInputs(
     { rback?: number; ri: number; layer: number; depth: number } | undefined;
   // the user's shared terms belong to the filaments they were fitted with: a set with no stored fit of its
   // own gets the generic defaults, whatever other sets were calibrated (0B-B)
+  const own = fitsOf(lib, set.id);
   if (!entries.some(Boolean)) {
     /* generic defaults (genericOptics.ts) */
   } else if (family === 'v1') {
-    const sh = sharedV1(lib);
+    const sh = sharedV1(own);
     if (sh)
       shared = { rback: sh.rback, ri: sh.ri, layer: sh.layer, depth: sh.depth };
   } else {
     // only used to invert the prior of uncalibrated filaments; a cavity interior has no rback
-    const sh = sharedV2(lib);
+    const sh = sharedV2(own);
     if (sh)
       shared = {
         ...(sh.interior.kind === 'mirror' ? { rback: sh.interior.rback } : {}),
@@ -1259,7 +1249,7 @@ export function composeModel(set: FilamentSet): Model {
 export function composeModelV2(set: FilamentSet): ModelV2 {
   const [filled, opts, , entries] = composeInputs(set, 'v2');
   const m1 = modelFromSet(filled, opts);
-  const sh = sharedV2(loadLibrary());
+  const sh = sharedV2(fitsOf(loadLibrary(), set.id));
   const hasG = entries.some((e) => e?.g !== undefined);
   const physical = sh?.blackModel === 'physical' && !!sh.black;
   return {
@@ -1306,10 +1296,11 @@ export async function recordFit(
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
   const lib = loadLibrary();
+  const own = fitsForWrite(lib, s.id);
+  const identity = setIdentity(s);
   const now = origin?.fittedAt ?? new Date().toISOString();
   const idx = free ?? s.filaments.map((_, i) => i);
   let stamped = false;
-  const calibratedIds: string[] = [];
   const filaments = s.filaments.map((f, i) => {
     if (!idx.includes(i) || !model.filaments[i]) return f;
     let g = f;
@@ -1317,30 +1308,29 @@ export async function recordFit(
       g = { ...f, id: filamentId(f).replace(/^id:/, '') };
       stamped = true;
     }
-    calibratedIds.push(filamentId(f), filamentId(g));
-    putOptics(lib, g, {
+    putOptics(own, g, {
       optics: model.filaments[i],
       base: model.measuredBase?.[i] as RGB | undefined,
       fittedAt: now,
       source: origin?.source ?? 'calibration',
       printer: origin?.printer ?? printerKey(activePrinter()),
+      setId: s.id,
+      identity,
     });
     return g;
   });
   setSharedV1(
-    lib,
-    sharedOf(model, now, roofWeight ?? sharedV1(lib)?.roofWeight),
+    own,
+    sharedOf(model, now, roofWeight ?? sharedV1(own)?.roofWeight),
   );
   saveLibrary(lib);
-  const hadMask = !!state.resetMasks?.[s.id];
-  unmask(s.id, calibratedIds); // a new calibration in this set ends its reset
   if (stamped) {
     state = {
       ...state,
       sets: state.sets.map((x) => (x.id === s.id ? { ...x, filaments } : x)),
     };
   }
-  if (stamped || hadMask) persist();
+  if (stamped) persist();
   notify();
 }
 
@@ -1363,10 +1353,11 @@ export async function recordFitV2(
   const model = result.model;
   const s = activeSet();
   const lib = loadLibrary();
+  const own = fitsForWrite(lib, s.id);
+  const identity = setIdentity(s);
   const now = new Date().toISOString();
   const idx = free ?? s.filaments.map((_, i) => i);
   let stamped = false;
-  const calibratedIds: string[] = [];
   const filaments = s.filaments.map((f, i) => {
     if (!idx.includes(i) || !model.filaments[i]) return f;
     let g = f;
@@ -1375,8 +1366,7 @@ export async function recordFitV2(
       stamped = true;
     }
     const fo = model.filaments[i];
-    calibratedIds.push(filamentId(f), filamentId(g));
-    putOptics(lib, g, {
+    putOptics(own, g, {
       optics: fo,
       base: model.measuredBase?.[i],
       fittedAt: now,
@@ -1384,70 +1374,54 @@ export async function recordFitV2(
       printer: printerKey(activePrinter()),
       family: 'v2',
       ...(fo.g !== undefined ? { g: fo.g } : {}),
+      setId: s.id,
+      identity,
     });
     return g;
   });
   setSharedV2(
-    lib,
+    own,
     sharedV2Of(
       model,
       now,
       extra.photos,
-      extra.roofWeight ?? sharedV2(lib)?.roofWeight,
+      extra.roofWeight ?? sharedV2(own)?.roofWeight,
       extra.plate,
     ),
   );
   saveLibrary(lib);
-  const hadMask = !!state.resetMasks?.[s.id];
-  unmask(s.id, calibratedIds); // a new calibration in this set ends its reset
   if (stamped) {
     state = {
       ...state,
       sets: state.sets.map((x) => (x.id === s.id ? { ...x, filaments } : x)),
     };
   }
-  if (stamped || hadMask) persist();
+  if (stamped) persist();
   notify();
 }
 
+/** Remove one set's own fits (and their shared terms) from the library; true when there were any. */
+function dropFits(setId: string): boolean {
+  const lib = loadLibrary();
+  if (!lib.sets?.[setId]) return false;
+  delete lib.sets[setId];
+  if (!Object.keys(lib.sets).length) delete lib.sets;
+  saveLibrary(lib);
+  return true;
+}
+
 /**
- * Reset the active set to its automatic estimate: its stored table and model go, and the set ignores the library
- * fits of its filaments (a mask kept with the setup, see `State.resetMasks`) until a new calibration is run in
- * this set. Library fits that another set also uses are not touched (fits only this set uses are dropped), so
- * other sets keep their calibration, status and optics, and a later fit made in another set does not apply here.
+ * Reset the active set to its automatic estimate: its stored table and model go, and so do its own fits. Fits
+ * belong to one set each, so no other set's calibration, status or optics is touched, and a later fit made in
+ * another set never reaches this one.
  */
 export async function resetActiveCalibration(): Promise<void> {
-  const s = activeSet();
-  state = {
-    ...state,
-    resetMasks: {
-      ...state.resetMasks,
-      [s.id]: s.filaments.map((f) => filamentId(f)),
-    },
-  };
-  persist();
-  // a fit that no other set uses can go from the library; a shared one stays for the sets that use it
-  const others = new Set(
-    allSets()
-      .filter((o) => o.id !== s.id)
-      .flatMap((o) => o.filaments.map((f) => filamentId(f))),
-  );
-  const lib = loadLibrary();
-  let any = false;
-  for (const f of s.filaments)
-    if (!others.has(filamentId(f))) any = forgetOptics(f, lib) || any;
-  if (any) {
-    if (!Object.keys(lib.entries).length) {
-      delete lib.shared;
-      delete lib.sharedByFamily;
-    }
-    saveLibrary(lib);
-  }
+  dropFits(activeSet().id);
   await Cal.resetCalibration();
   await applyActive();
 }
 
-/** Record a set's stored (fitted, complete) calibration into the library; never overwrites an entry. */
+/** Record a set's stored (fitted, complete) calibration as that set's own fits; never overwrites an entry. */
 async function adoptStoredCalibration(
   set: FilamentSet,
   key = set.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + set.id,
@@ -1458,33 +1432,80 @@ async function adoptStoredCalibration(
   if (!c || c.modelV2 || c.meta.uncalibrated || c.meta.partial) return;
   if (c.model.filaments.length !== set.filaments.length) return;
   const lib: Library = loadLibrary();
+  const own = fitsForWrite(lib, set.id);
   let changed = false;
   set.filaments.forEach((f, i) => {
-    const old = lib.entries[filamentId(f)];
-    if (old && inFamily(old, 'v1')) return;
-    putOptics(lib, f, {
+    if (lookupOptics(f, own, 'v1')) return;
+    putOptics(own, f, {
       optics: c.model.filaments[i],
       base: c.model.measuredBase?.[i] as RGB | undefined,
       fittedAt: c.meta.fittedAt,
       source,
+      setId: set.id,
+      ...(c.meta.identity ? { identity: c.meta.identity } : {}),
     });
     changed = true;
   });
-  if (!sharedV1(lib)) {
-    setSharedV1(lib, sharedOf(c.model, c.meta.fittedAt, c.roofWeight));
+  if (!sharedV1(own)) {
+    setSharedV1(own, sharedOf(c.model, c.meta.fittedAt, c.roofWeight));
     changed = true;
   }
   if (changed) saveLibrary(lib);
 }
 
 /**
- * Carry calibrations stored in the old per-set slots (the built-in CMYKW key and each custom set's key)
- * into the filament library. The old slots stay where they are, so nothing is lost.
+ * Fits are per set. First the old shared library entries go to the sets whose stored calibration was made with
+ * them (calibration/perSet.ts; what no set owns is quarantined), then each set's stored calibration fills
+ * the fits it lacks. The stored slots stay where they are, so nothing is lost. Safe to run again.
  */
 export async function migrateLegacyCalibrations(): Promise<void> {
+  const lib = loadLibrary();
+  if (Object.keys(lib.entries).length || lib.shared || lib.sharedByFamily) {
+    const all = [BUILTIN_SET, ...state.sets];
+    const inputs: PerSet.MigrationSet[] = [];
+    for (const set of all)
+      inputs.push({
+        set,
+        stored: await Cal.loadStored(calKey(set)),
+      });
+    if (PerSet.migrateToPerSet(lib, inputs)) saveLibrary(lib);
+  }
   for (const set of [BUILTIN_SET, ...state.sets])
     await adoptStoredCalibration(set);
 }
+
+/** Old-library fits that no set owns and that wait for the user (see `attachQuarantinedFits`). */
+export const quarantinedFitCount = (): number =>
+  PerSet.quarantineCount(loadLibrary());
+/** Give the quarantined fits that match a filament of the active set to it; returns how many. */
+export function attachQuarantinedFits(): number {
+  const lib = loadLibrary();
+  const n = PerSet.attachQuarantine(lib, activeSet(), setIdentity(activeSet()));
+  if (n) {
+    saveLibrary(lib);
+    notify();
+  }
+  return n;
+}
+export function discardQuarantinedFits(): void {
+  const lib = loadLibrary();
+  PerSet.discardQuarantine(lib);
+  saveLibrary(lib);
+  notify();
+}
+/**
+ * Another set's fit of a filament of a set (default the active one), offered as a starting point for a new calibration only: it
+ * does not make this set calibrated and feeds none of its predictions.
+ */
+export const priorFromOtherSet = (
+  f: SetFilament,
+  forSet: FilamentSet = activeSet(),
+  family: Family = 'v1',
+): { setName: string; entry: LibraryEntry } | undefined => {
+  const r = PerSet.otherSetFit(loadLibrary(), forSet.id, f, family);
+  const name = r && allSets().find((x) => x.id === r.setId)?.name;
+  return r && name ? { setName: name, entry: r.entry } : undefined;
+};
 
 /** Whether the active set is using only the instant linear-mix estimate (no baked table yet). */
 export const isQuickTable = (): boolean =>

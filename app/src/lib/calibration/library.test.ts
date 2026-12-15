@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_SET, PRESETS, type FilamentSet } from '../filaments';
 import * as Sets from '../sets';
 import * as Cal from './store';
-import { LIBRARY_KEY, filamentId, loadLibrary, lookupOptics } from './library';
+import {
+  LIBRARY_KEY,
+  filamentId,
+  fitsOf,
+  loadLibrary,
+  lookupOptics,
+} from './library';
 import { cloneModel } from '../lightmodel/model';
 import { NOMINAL_PROCESS_HEX } from '../publishedFilaments';
 
@@ -166,7 +172,7 @@ describe('filament library', () => {
     );
   }, 60_000);
 
-  it('a rename keeps a calibrated filament; another set reusing a filament picks up its optics', async () => {
+  it('a rename keeps a calibrated filament; another set reusing a filament is not calibrated by it but can be offered it as a prior', async () => {
     const set = cmy();
     await Sets.saveSet(set);
     const m = await fitted(set);
@@ -183,10 +189,15 @@ describe('filament library', () => {
       name: 'Other',
       filaments: [{ ...Sets.activeSet().filaments[1], slot: 1 }],
     };
-    expect(Sets.calibrationStatus(other)[0].calibrated).toBe(true);
-    expect(lookupOptics(other.filaments[0])?.optics.mut).toEqual(
-      m.filaments[1].mut,
-    );
+    // release-plan-v2 check 1 (set isolation): an independent set is not calibrated by another set's fit; the fit is
+    // only offered as a prior. (A fork or copy does start with its origin's fits, see sets.perset.test.ts.)
+    expect(Sets.calibrationStatus(other)[0].calibrated).toBe(false);
+    expect(
+      lookupOptics(other.filaments[0], fitsOf(loadLibrary(), other.id)),
+    ).toBeUndefined();
+    const prior = Sets.priorFromOtherSet(other.filaments[0], other);
+    expect(prior?.entry.optics.mut).toEqual(m.filaments[1].mut);
+    expect(prior?.setName).toBe(Sets.activeSet().name);
     // an unrelated filament is not calibrated
     expect(
       Sets.calibrationStatus({
@@ -217,7 +228,7 @@ describe('filament library', () => {
     expect(cal.model.rback).toBe(0.123);
   }, 120_000);
 
-  it('migrates the old per-set calibration into the library without losing it', async () => {
+  it("migrates the old per-set calibration into that set's own fits without losing it", async () => {
     const m = cloneModel(defaultModel);
     m.filaments[3].mut = [9, 9, 9];
     m.rback = 0.321;
@@ -230,7 +241,7 @@ describe('filament library', () => {
     localStorage.setItem(Cal.STORAGE_KEY, JSON.stringify(legacy));
     expect(loadLibrary().entries).toEqual({});
     await Sets.restoreSetup();
-    const lib = loadLibrary();
+    const lib = fitsOf(loadLibrary(), BUILTIN_SET.id);
     const k = lookupOptics(BUILTIN_SET.filaments[3], lib)!;
     expect(k.source).toBe('migrated');
     expect(k.optics.mut).toEqual([9, 9, 9]);

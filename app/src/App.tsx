@@ -1132,6 +1132,7 @@ export default function App() {
   );
   const corrCount = Corr.count();
   const corrHeld = Corr.quarantineCount();
+  const fitsHeld = Sets.quarantinedFitCount();
   const exportCorrections = async () => {
     try {
       const r = await saveFile(
@@ -1793,6 +1794,46 @@ export default function App() {
                 type="button"
                 className="ui-btn ghost"
                 onClick={() => Corr.discardQuarantine()}
+              >
+                Discard
+              </button>
+            </div>
+          )}
+          {fitsHeld > 0 && (
+            <div
+              className="stageinfo"
+              role="status"
+              data-testid="fits-held"
+              style={{
+                top: `calc(var(--s-2) + ${corrHeld > 0 ? 6 : 3}rem)`,
+              }}
+            >
+              <span>
+                {fitsHeld} calibration fit{fitsHeld === 1 ? '' : 's'} from an
+                earlier version {fitsHeld === 1 ? 'is' : 'are'} on hold because
+                it is not known which filament set{' '}
+                {fitsHeld === 1 ? 'it' : 'they'}{' '}
+                {fitsHeld === 1 ? 'was' : 'were'} made for. Each filament set
+                now keeps its own calibration.
+              </span>
+              <button
+                type="button"
+                className="ui-btn"
+                onClick={() => {
+                  const n = Sets.attachQuarantinedFits();
+                  setInfo(
+                    n
+                      ? `Attached ${n} calibration fit${n === 1 ? '' : 's'} to ${fset.name}.`
+                      : `None of the held fits is for a filament in ${fset.name}.`,
+                  );
+                }}
+              >
+                Use for {fset.name}
+              </button>
+              <button
+                type="button"
+                className="ui-btn ghost"
+                onClick={() => Sets.discardQuarantinedFits()}
               >
                 Discard
               </button>

@@ -7,6 +7,7 @@ import * as Cal from './calibration/store';
 import {
   LIBRARY_KEY,
   filamentId,
+  fitsOf,
   loadLibrary,
   lookupOptics,
   saveLibrary,
@@ -55,6 +56,20 @@ function v2Model(): ModelV2 {
   m.depth = 1.2;
   return m;
 }
+
+const SET_ID = 'ws9-cmy';
+/** a library of the old shape (one shared record per filament) as the fits of one set */
+const ownedBy = (old: Library, setId: string): Library => ({
+  version: 2,
+  entries: {},
+  sets: {
+    [setId]: {
+      version: 2,
+      entries: old.entries,
+      ...(old.shared ? { shared: old.shared } : {}),
+    },
+  },
+});
 
 describe('library migration (v1 data keeps loading)', () => {
   const v1Lib = (): Library => {
@@ -109,7 +124,7 @@ describe('library migration (v1 data keeps loading)', () => {
     expect(upgradeLibrary(once)).toEqual(once);
   });
   it('a v1 library is composed as v1 and the set reports family v1', async () => {
-    mem.set(LIBRARY_KEY, JSON.stringify(v1Lib()));
+    mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
     const set = cmy();
     await Sets.saveSet(set);
     expect(Sets.setFamily(set).family).toBe('v1');
@@ -121,12 +136,12 @@ describe('library migration (v1 data keeps loading)', () => {
     );
   }, 60_000);
   it('a v1 fit recorded after the upgrade writes shared and sharedByFamily.v1', async () => {
-    mem.set(LIBRARY_KEY, JSON.stringify(v1Lib()));
+    mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
     await Sets.saveSet(cmy());
     const m = cloneModel(Cal.currentModel());
     m.rback = 0.77;
     await Sets.recordFit(m);
-    const lib = loadLibrary();
+    const lib = fitsOf(loadLibrary(), SET_ID);
     expect(lib.shared?.rback).toBe(0.77);
     expect(lib.sharedByFamily?.v1?.rback).toBe(0.77);
     expect(lib.shared?.roofWeight).toBe(0.3);
@@ -140,7 +155,7 @@ describe('families in sets', () => {
     await Sets.recordFitV2({ model: m }, undefined, {
       photos: [{ raw: false }, { raw: true }],
     });
-    const lib = loadLibrary();
+    const lib = fitsOf(loadLibrary(), SET_ID);
     const set = Sets.activeSet();
     const e = lookupOptics(set.filaments[1], lib, 'v2')!;
     expect(e.family).toBe('v2');
@@ -170,7 +185,8 @@ describe('families in sets', () => {
     const m = v2Model();
     m.deposit = 0.0123;
     await Sets.recordFitV2({ model: m });
-    const lib = loadLibrary();
+    const all = loadLibrary();
+    const lib = fitsOf(all, SET_ID);
     expect(sharedV2(lib)?.deposit).toBe(0.0123);
     expect((Sets.composeModelFor(Sets.activeSet()) as ModelV2).deposit).toBe(
       0.0123,
@@ -178,8 +194,8 @@ describe('families in sets', () => {
     expect(modelV2FromJson(modelV2ToJson(m)).deposit).toBe(0.0123);
     // a record written before the field existed
     delete lib.sharedByFamily!.v2!.deposit;
-    saveLibrary(lib);
-    expect(sharedV2(loadLibrary())?.deposit).toBeUndefined();
+    saveLibrary(all);
+    expect(sharedV2(fitsOf(loadLibrary(), SET_ID))?.deposit).toBeUndefined();
     const c = Sets.composeModelFor(Sets.activeSet()) as ModelV2;
     expect(c.deposit).toBe(DEFAULT_DEPOSIT);
     expect(DEFAULT_DEPOSIT).toBe(0.0041);
@@ -219,14 +235,14 @@ describe('families in sets', () => {
     m1.filaments[0].mut = [9, 9, 9];
     await Sets.recordFit(m1);
     await Sets.recordFitV2({ model: v2Model() });
-    const lib = loadLibrary();
+    const lib = fitsOf(loadLibrary(), SET_ID);
     const f = Sets.activeSet().filaments[0];
     expect(lookupOptics(f, lib, 'v1')?.optics.mut).toEqual([9, 9, 9]);
     expect(lookupOptics(f, lib, 'v2')?.optics.mut).toEqual([2, 3, 4]);
     // and the other order: a later v1 fit does not delete the v2 record
     m1.filaments[0].mut = [8, 8, 8];
     await Sets.recordFit(m1);
-    const lib2 = loadLibrary();
+    const lib2 = fitsOf(loadLibrary(), SET_ID);
     expect(lookupOptics(f, lib2, 'v1')?.optics.mut).toEqual([8, 8, 8]);
     expect(lookupOptics(f, lib2, 'v2')?.optics.mut).toEqual([2, 3, 4]);
     expect(sharedV1(lib2)).toBeDefined();
@@ -333,6 +349,8 @@ describe('calibration file', () => {
       ),
     );
     await Sets.migrateLegacyCalibrations();
-    expect(lookupOptics(set.filaments[0], loadLibrary(), 'v1')).toBeUndefined();
+    expect(
+      lookupOptics(set.filaments[0], fitsOf(loadLibrary(), set.id), 'v1'),
+    ).toBeUndefined();
   }, 60_000);
 });

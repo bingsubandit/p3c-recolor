@@ -3,8 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
 import * as Cal from './calibration/store';
-import { filamentId } from './calibration/library';
-import { loadLibrary, putOptics, saveLibrary } from './calibration/library';
+import {
+  filamentId,
+  fitsForWrite,
+  fitsOf,
+  loadLibrary,
+  putOptics,
+  saveLibrary,
+} from './calibration/library';
 
 const mem = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -17,34 +23,35 @@ afterEach(async () => {
   await Sets.resetSetupForTests();
 });
 
+/** a fit of every filament of `set`, stored as that set's own */
+const calibrate = (set: {
+  id: string;
+  filaments: typeof BUILTIN_SET.filaments;
+}) => {
+  const lib = loadLibrary();
+  for (const f of set.filaments)
+    putOptics(fitsForWrite(lib, set.id), f, {
+      optics: { mut: [1, 1, 1], alb: [0.5, 0.5, 0.5] },
+      fittedAt: '2026-12-01T00:00:00Z',
+      source: 'calibration',
+      setId: set.id,
+    });
+  saveLibrary(lib);
+};
+
 describe('resetActiveCalibration', () => {
   it('turns a calibrated set back into an estimate', async () => {
-    const lib = loadLibrary();
-    for (const f of BUILTIN_SET.filaments)
-      putOptics(lib, f, {
-        optics: { mut: [1, 1, 1], alb: [0.5, 0.5, 0.5] },
-        fittedAt: '2026-12-01T00:00:00Z',
-        source: 'calibration',
-      });
-    saveLibrary(lib);
+    calibrate(BUILTIN_SET);
     expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
     await Sets.resetActiveCalibration();
     expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
     expect(Object.keys(loadLibrary().entries)).toEqual([]);
+    expect(loadLibrary().sets).toBeUndefined();
   });
 });
 
 describe('reset in one set never touches another set that shares filaments', () => {
-  const calibrateBuiltin = () => {
-    const lib = loadLibrary();
-    for (const f of BUILTIN_SET.filaments)
-      putOptics(lib, f, {
-        optics: { mut: [1, 1, 1], alb: [0.5, 0.5, 0.5] },
-        fittedAt: '2026-12-01T00:00:00Z',
-        source: 'calibration',
-      });
-    saveLibrary(lib);
-  };
+  const calibrateBuiltin = () => calibrate(BUILTIN_SET);
   const setB = () => ({
     id: 'b',
     name: 'B',
@@ -57,7 +64,9 @@ describe('reset in one set never touches another set that shares filaments', () 
   const snapshotA = () => ({
     status: JSON.stringify(Sets.calibrationStatus(BUILTIN_SET)),
     entries: JSON.stringify(
-      BUILTIN_SET.filaments.map((f) => loadLibrary().entries[filamentId(f)]),
+      BUILTIN_SET.filaments.map(
+        (f) => fitsOf(loadLibrary(), BUILTIN_SET.id).entries[filamentId(f)],
+      ),
     ),
     table: mem.get(Cal.STORAGE_KEY) ?? null,
   });
@@ -65,6 +74,9 @@ describe('reset in one set never touches another set that shares filaments', () 
   it('A stays byte-identical after Reset in B, B is un-calibrated, a new fit in B clears its mask, a new fit in A leaves B alone', async () => {
     calibrateBuiltin();
     await Sets.saveSet(setB());
+    // B shares filaments with A but has no fit of its own: it is not calibrated by A's
+    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
+    calibrate(setB());
     const A = snapshotA();
     expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
 
@@ -75,7 +87,7 @@ describe('reset in one set never touches another set that shares filaments', () 
       true,
     );
 
-    // the mask is stored with the setup and survives a reload
+    // B's own fits are gone for good: that survives a reload
     await Sets.restoreSetup();
     expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
 

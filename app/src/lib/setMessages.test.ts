@@ -67,12 +67,15 @@ describe('printer key on calibrations', () => {
     );
     // an entry stored before the field existed has no printer and reads as P3C
     const lib = JSON.parse(mem.get(LIBRARY_KEY)!);
-    for (const e of Object.values(lib.entries) as { printer?: string }[])
-      delete e.printer;
+    const fits = Object.values(lib.sets).flatMap((l) =>
+      Object.values((l as { entries: object }).entries),
+    ) as { printer?: string }[];
+    expect(fits.length).toBe(3);
+    for (const e of fits) delete e.printer;
     mem.set(LIBRARY_KEY, JSON.stringify(lib));
     expect(
-      Object.values(loadLibrary().entries).every(
-        (e) => e.printer === undefined,
+      Object.values(loadLibrary().sets!).every((l) =>
+        Object.values(l.entries).every((e) => e.printer === undefined),
       ),
     ).toBe(true);
     expect(Sets.calibrationStatus().every((f) => f.printer === P3C_ID)).toBe(
