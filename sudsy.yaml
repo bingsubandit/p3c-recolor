@@ -11,6 +11,10 @@ exclude:
   # gitignored local experiments and third-party samples (never in git)
   - "app/scratch/**"
   - "reference/samples/**"
+  # sealed data and the Palette raw set (gitignored; never read)
+  - "**/sealed-*"
+  - "**/sealed/**"
+  - "data/palette*/**"
   # Bambu Studio .config files (JSON/XML under a .config name): sudsy parses them as JS and
   # reports syntax errors; they are also byte-exact templates copied into every 3MF export
   - "**/*.config"

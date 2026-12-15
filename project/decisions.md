@@ -4,6 +4,18 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## Stage 1 production scorecard: decisions D1, D2, D3, D5, D6 (lead, Dec 15)
+
+- **Adopted** (plan: `project/research/stage1-plan-2026-12-15.md`, section 7):
+  - D1: the score Lab convention is primarily bW 0.85 / bK 0.02 (continuity with the registered scores; stated as not derived). Sensitivity: the published reference colours (W #FFFFFF, K #0d110e). Both fixed before any scoring.
+  - D2: reference photons 2800 (3 workers, via `defaultPhotons`); the 2000 lower bound is also reported.
+  - D3: DNG decode and measurement run locally; Actions only consumes committed rel JSON with its hash. Label: "local decode + Actions fit (end-to-end with recorded chain of custody)".
+  - D5: strata as written in plan section 7 (dark, low dose, tops by metadata).
+  - D6: provenance goes in the record, not in cache keys; keys carry material, process, recipe order, geometry, solver and correction versions (release plan 1A).
+- **Open:** D4 (owner): SKUs, lot ids and slot 6.
+- **Honesty:** the Dec 13 card is opened development data. No prediction, constant or detector changes after a score has been seen; `W_BLEED` stays.
+- **Reopen:** only with a measured failure tied to an unmet gate.
+
 ## Plan v2 adopted (Maia, Dec 15)
 
 - **Adopted:**
