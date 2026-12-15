@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Generate RELEASE_STATUS.md from what the repository records (stage 0 of project/release-plan-v2.md).
+
+    python3 tools/release_status.py            # write RELEASE_STATUS.md
+    python3 tools/release_status.py --check    # exit 1 when the committed file is out of date
+
+Every figure is read from a file; a missing file or field stops the script with an error (no silent
+defaults). The output depends only on committed file contents, never on the clock or on git HEAD, so a
+regenerate-and-diff check is stable. Live CI state is not queried (no network): the CI result shown is
+the one the handoff records, labelled as such.
+"""
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "RELEASE_STATUS.md")
+
+
+def fail(msg):
+    sys.exit(f"release_status: {msg}")
+
+
+def read(rel):
+    p = os.path.join(ROOT, rel)
+    if not os.path.isfile(p):
+        fail(f"missing file {rel}")
+    return open(p, encoding="utf-8").read()
+
+
+def load_json(rel):
+    try:
+        return json.loads(read(rel))
+    except json.JSONDecodeError as e:
+        fail(f"{rel} is not valid JSON: {e}")
+
+
+def section(text, heading, rel):
+    """Body of the '## heading' section (to the next '## ')."""
+    m = re.search(rf"^## {re.escape(heading)}\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if not m:
+        fail(f"{rel} has no section '## {heading}'")
+    return m.group(1)
+
+
+def bullets(body, after=None, rel="?"):
+    """Top-level '- ' bullets (joined continuation lines) of body, after the line starting `after` if given."""
+    if after is not None:
+        i = body.find(after)
+        if i < 0:
+            fail(f"{rel}: no line starting {after!r}")
+        body = body[i + len(after) :]
+        body = body.split("\n", 1)[1] if "\n" in body else ""
+    out, cur = [], None
+    for line in body.splitlines():
+        if line.startswith("- "):
+            cur = [line[2:].strip()]
+            out.append(cur)
+        elif line.strip() == "":
+            if cur is not None and out and not line.startswith(" "):
+                # a blank line ends the list only after at least one bullet and when next is not a bullet
+                pass
+        elif line.startswith("  ") and cur is not None:
+            continue  # nested bullet or continuation: not a top-level item
+        elif cur is not None and not line.startswith("-"):
+            break  # paragraph after the list
+    return [" ".join(c) for c in out]
+
+
+def md(s):
+    """Plain text of a bullet: drop link targets and backticks."""
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
+    # a bare "*" is rewritten by the formatter (sudsy 0.0.4 turns "sim-*" into "sim-_"), so use an ellipsis
+    return s.replace("`", "").replace("**", "").replace("*", "\u2026")
+
+
+def table(rows):
+    """Markdown table with padded columns (the same layout the formatter writes); rows[0] is the header."""
+    w = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    line = lambda r: "| " + " | ".join(c.ljust(w[i]) for i, c in enumerate(r)) + " |"
+    return [line(rows[0]), "| " + " | ".join("-" * x for x in w) + " |"] + [
+        line(r) for r in rows[1:]
+    ]
+
+
+def stages(plan):
+    rows = []
+    for line in plan.splitlines():
+        m = re.match(r"\|\s*(\d) · ([^|]+?)\s*\|\s*([^|]+?)\s*\|", line)
+        if m:
+            rows.append((int(m.group(1)), m.group(2), m.group(3)))
+    if len(rows) != 7:
+        fail(
+            f"project/release-plan-v2.md: expected 7 stage rows (0 to 6), found {len(rows)}"
+        )
+    return rows
+
+
+def f2(x):
+    return f"{x:.2f}"
+
+
+def build():
+    plan = read("project/release-plan-v2.md")
+    hand = read("project/handoff.md")
+    H = "project/handoff.md"
+
+    commit_m = re.search(r"`main` at ([0-9a-f]{7,40}) when this file was written", hand)
+    if not commit_m:
+        fail(f"{H}: no line '`main` at <sha> when this file was written'")
+    updated_m = re.search(r"^- Last updated: (.+?)\.\s*$", hand, re.M)
+    if not updated_m:
+        fail(f"{H}: no 'Last updated' line")
+
+    # Deployed state
+    dep_m = re.search(
+        r"deployed from ([0-9a-f]{7,40}) \(deployment (\d+), ([^)]+)\) and is \*\*([^*]+)\*\*",
+        hand,
+    )
+    if not dep_m:
+        fail(
+            f"{H}: no 'deployed from <sha> (deployment <id>, <time>) and is **<state>**' sentence"
+        )
+    ci_m = re.search(
+        r"CI on `main` for ([0-9a-f]{7,40}): (\w+) \(run (\d+)\); Pages deploy: (\w+) \(run (\d+)\)",
+        hand,
+    )
+    if not ci_m:
+        fail(
+            f"{H}: no 'CI on `main` for <sha>: <result> (run <id>); Pages deploy: <result> (run <id>)' sentence"
+        )
+
+    # Stage checklist
+    srows = stages(plan)
+    inprog = bullets(section(hand, "Open work and artifacts", H), "In progress:", H)
+    remain = bullets(
+        section(hand, "Open work and artifacts", H), "Remaining in stage 0:", H
+    )
+    if not remain:
+        fail(f"{H}: 'Remaining in stage 0' has no bullets")
+
+    # bench --check
+    res = load_json("data/benchmark/results.json")
+    thr = load_json("data/benchmark/thresholds.json")
+    cur = [
+        s
+        for s in res["summary"]
+        if s["dataset"] == "ledger-check-print"
+        and s["method"] == "ours_cal"
+        and s.get("subset", "all") == "all"
+    ]
+    if len(cur) != 1:
+        fail(
+            "data/benchmark/results.json: need exactly one ours_cal row for ledger-check-print"
+        )
+    cur = cur[0]
+    limit = thr["check_print_ours_cal_median_max"]
+
+    # scored arms
+    score_files = sorted(
+        glob.glob(os.path.join(ROOT, "project/**/score/scores*.json"), recursive=True)
+    )
+    if not score_files:
+        fail("no project/**/score/scores*.json found")
+    score_blocks = []
+    for p in score_files:
+        rel = os.path.relpath(p, ROOT)
+        d = load_json(rel)
+        if "stats" not in d:
+            fail(f"{rel}: no 'stats'")
+        rows = [["Arm", "n", "median dE00", "p90", "worst"]]
+        for arm, by in d["stats"].items():
+            if "combined" not in by or "all" not in by["combined"]:
+                fail(f"{rel}: arm {arm} has no combined/all stats")
+            a = by["combined"]["all"]
+            rows.append(
+                [
+                    arm,
+                    f"{a['n']} of {a['of']}",
+                    f2(a["median"]),
+                    f2(a["p90"]),
+                    f2(a["worst"]),
+                ]
+            )
+        score_blocks.append("\n".join([f"### `{rel}`", ""] + table(rows)))
+
+    # open items
+    items = []
+    for sec, after in [
+        ("Open work and artifacts", "Open technical items"),
+        ("Blocker", "- Waiting on Maia"),
+    ]:
+        body = section(hand, sec, H)
+        if sec == "Blocker":
+            got = bullets(
+                body.split("- Waiting on Maia", 1)[1]
+                .split("\n", 1)[1]
+                .replace("  - ", "- "),
+                None,
+                H,
+            )
+        else:
+            got = bullets(body, after, H)
+        if not got:
+            fail(f"{H}: no bullets under {after!r}")
+        items.append((after.strip("- "), got))
+    loose = bullets(section(hand, "Loose ends", H), None, H)
+
+    o = []
+    o.append("# Release status")
+    o.append("")
+    o.append(
+        "Generated by `python3 tools/release_status.py` from the files named below. Do not edit by hand; "
+        "`tools/check.sh` fails when this file is out of date. Every figure is read from its source file."
+    )
+    o.append("")
+    o.append(
+        f"Handoff last updated: {updated_m.group(1)} (`project/handoff.md`, main at `{commit_m.group(1)}`)."
+    )
+    o.append("")
+    o.append("## Live now")
+    o.append("")
+    o.append(
+        f"- Deployed commit `{dep_m.group(1)}` (deployment {dep_m.group(2)}, {dep_m.group(3)}): **{dep_m.group(4)}**. "
+        "No observed build id, artifact digest or clean-profile smoke check is recorded (source: `project/handoff.md`, \"Commit\"). "
+        "The build id is now shown in the app's status bar; recording it for a deployment is still open."
+    )
+    o.append(
+        f"- Last CI result recorded in the handoff (not queried live; this script is offline): commit `{ci_m.group(1)}` "
+        f"CI {ci_m.group(2)} (run {ci_m.group(3)}), Pages deploy {ci_m.group(4)} (run {ci_m.group(5)})."
+    )
+    o.append("")
+    o.append("## Stage checklist")
+    o.append("")
+    o.append(
+        "Stages from `project/release-plan-v2.md`; state from `project/handoff.md`. Only stage 0 has recorded work."
+    )
+    o.append("")
+    trows = [["Stage", "Finish with", "State"]]
+    for n, name, fin in srows:
+        if n == 0:
+            st = f"open: {len(remain)} remaining item(s), {len(inprog)} in progress"
+        else:
+            st = "no status recorded"
+        trows.append([f"{n} · {name}", fin, st])
+    o += table(trows)
+    o.append("")
+    o.append("Stage 0 remaining (handoff, \"Remaining in stage 0\"):")
+    o.append("")
+    o += [f"- {md(b)}" for b in remain]
+    o.append("")
+    o.append("Stage 0 in progress (handoff, \"In progress\"):")
+    o.append("")
+    o += [f"- {md(b)}" for b in inprog]
+    o.append("")
+    o.append("## Accuracy benchmark (`tools/bench.py --check`)")
+    o.append("")
+    o.append(
+        f"- ours_cal median dE00 on the held-out check print: {f2(cur['median'])} "
+        f"(p90 {f2(cur['p90'])}, n {cur['n']}), limit {limit} "
+        f"(`data/benchmark/thresholds.json`), from `data/benchmark/results.json` ({res['meta']['mode']} mode). "
+        f"Status: {'OK' if cur['median'] <= limit else 'FAIL'}."
+    )
+    o.append("")
+    o.append("## Scored prediction arms")
+    o.append("")
+    o.append(
+        "All cells, photos combined, dE00 (predicted against measured). Read from the committed score files; read the README next to each for the method and which sets are held out."
+    )
+    o.append("")
+    o.append("\n\n".join(score_blocks))
+    o.append("")
+    o.append("## Open items")
+    o.append("")
+    for title, got in items:
+        o.append(f"{title}:")
+        o.append("")
+        o += [f"- {md(b)}" for b in got]
+        o.append("")
+    o.append("Loose ends (handoff):")
+    o.append("")
+    o += [f"- {md(b)}" for b in loose]
+    o.append("")
+    return "\n".join(o)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="exit 1 when RELEASE_STATUS.md is out of date",
+    )
+    a = ap.parse_args()
+    text = build()
+    if a.check:
+        old = open(OUT, encoding="utf-8").read() if os.path.isfile(OUT) else None
+        if old != text:
+            sys.exit(
+                "RELEASE_STATUS.md is out of date: run `python3 tools/release_status.py` and commit it"
+            )
+        print("RELEASE_STATUS.md is up to date")
+        return
+    open(OUT, "w", encoding="utf-8").write(text)
+    print(f"wrote {os.path.relpath(OUT, ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

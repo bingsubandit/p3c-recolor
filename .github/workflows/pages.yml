@@ -34,7 +34,12 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - name: Build (the build id is the CI commit, not whatever git reports)
+        env:
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          npm run build
+          grep -q "${BUILD_SHA:0:7}" dist/index.html || { echo "build id ${BUILD_SHA:0:7} missing from dist/index.html"; exit 1; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
