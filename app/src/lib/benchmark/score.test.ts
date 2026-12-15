@@ -20,6 +20,7 @@ import {
   captureRepeatability,
   conventionSensitivity,
   quantile,
+  P90_MIN_N,
   readFrozen,
   scoreArm,
   scoreFromFiles,
@@ -583,5 +584,24 @@ describe('frozen files and helpers', () => {
     const r = captureRepeatability(t);
     expect(r.map((x) => x.regionId)).toEqual(['B']);
     expect(r[0].maxDE00).toBeGreaterThan(0);
+  });
+});
+
+describe('the p90 cut-off is a descriptive cut-off for a linearly interpolated quantile', () => {
+  const ramp = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  // weight of the largest value in the p90 = 1.1 - 0.1 n for n <= 11, none after
+  const weightOfMax = (n: number) => {
+    const a = quantile(ramp(n), 0.9);
+    const b = quantile([...ramp(n - 1), n + 1], 0.9);
+    return b - a > 0 ? (b - a) / 1 : 0;
+  };
+  it('the largest value carries 1.1 - 0.1 n of the p90 below n = 11 and nothing from 11 on', () => {
+    for (const n of [3, 5, 9, 10])
+      expect(weightOfMax(n)).toBeCloseTo(1.1 - 0.1 * n, 9);
+    for (const n of [11, 12, 20]) expect(weightOfMax(n)).toBeCloseTo(0, 9);
+  });
+  it('the cut-off stays at ten (no reported flag changes)', () => {
+    expect(P90_MIN_N).toBe(10);
+    expect(quantile(ramp(10), 0.9)).toBeCloseTo(9.1, 12);
   });
 });

@@ -28,6 +28,7 @@ import { runCoverage } from '../lib/calibration/cardCoverageRun';
 import type { CardCoverage } from '../lib/calibration/cardCoverage';
 import {
   recordPrintedCard,
+  importCardPlan,
   resolveCardPlan,
 } from '../lib/calibration/cardPlanStore';
 import {
@@ -124,11 +125,35 @@ function CalibrationDialogInner({
   );
   const [earlierDesign, setEarlierDesign] = useState(false);
   const [printedVersion, setPrintedVersion] = useState(0);
+  // a plan picked by importing a legend or 3MF from another device, and the user's answer to "which design?"
+  const [chosenPlanId, setChosenPlanId] = useState<string>();
+  const [designAnswered, setDesignAnswered] = useState(false);
   const resolved = useMemo(
-    () => resolveCardPlan(undefined, earlierDesign),
+    () => resolveCardPlan(undefined, earlierDesign, undefined, chosenPlanId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [epoch, earlierDesign, printedVersion],
+    [epoch, earlierDesign, printedVersion, chosenPlanId],
   );
+  // never read a photo against a design picked silently when the two designs differ
+  const mustChoose =
+    !swatch &&
+    resolved.source === 'current' &&
+    !!resolved.alternative &&
+    !designAnswered;
+  const importPlan = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const data = /\.3mf$/i.test(file.name)
+        ? new Uint8Array(await file.arrayBuffer())
+        : await file.text();
+      const p = await importCardPlan(file.name, data);
+      setChosenPlanId(p.planId);
+      setEarlierDesign(false);
+      setPrintedVersion((v) => v + 1);
+      setMsg(`Loaded the card plan ${p.planId} (${p.design}).`);
+    } catch (e) {
+      fail(e);
+    }
+  };
   const cardPlan = resolved.plan;
   const plan = cardPlan;
   const [coverage, setCoverage] = useState<CardCoverage | null>(null);
@@ -241,10 +266,7 @@ function CalibrationDialogInner({
   };
   const getMd = async () => {
     try {
-      if (!swatch) {
-        recordPrintedCard(printPlan);
-        setPrintedVersion((v) => v + 1);
-      }
+      // a legend is not a print: only the exported 3MF records the plan as printed
       const r = await saveFile(
         swatch ? 'p3c_swatch_legend.md' : 'p3c_calibration_card_legend.md',
         swatch ? swatchLegendMarkdown(swatch) : cardLegendMarkdown(printPlan),
@@ -866,12 +888,65 @@ function CalibrationDialogInner({
               <div className="note" data-testid="card-plan-source">
                 <p>
                   {resolved.source === 'printed'
-                    ? `The photo is read against the card you exported on ${new Date(resolved.printedAt ?? 0).toLocaleDateString()} (plan ${cardPlan.planId}, ${cardPlan.design}).`
+                    ? resolved.imported
+                      ? `The photo is read against the card plan you imported (plan ${cardPlan.planId}, ${cardPlan.design}).`
+                      : `The photo is read against the card you exported on ${new Date(resolved.printedAt ?? 0).toLocaleDateString()} (plan ${cardPlan.planId}, ${cardPlan.design}).`
                     : resolved.source === 'earlier-design'
                       ? `The photo is read against the earlier card design (${cardPlan.design}, plan ${cardPlan.planId}).`
                       : `The photo is read against the current card design (${cardPlan.design}, plan ${cardPlan.planId}).`}
                 </p>
-                {resolved.alternative && (
+                {resolved.unrecorded && (
+                  <p data-testid="card-plan-unrecorded">
+                    This browser has no record of a card exported for these
+                    filaments (a card exported on another device or browser is
+                    not known here).{' '}
+                    {resolved.alternative
+                      ? 'The card design changed over time, so the photo could be of either design: choose the one you printed, or import the plan.'
+                      : 'If your card was exported elsewhere, import its plan to be sure the photo is read against the cells that were printed.'}
+                  </p>
+                )}
+                {resolved.unrecorded && (
+                  <div className="actions wrap">
+                    {resolved.alternative && (
+                      <>
+                        <button
+                          className="ui-btn"
+                          data-testid="card-plan-use-current"
+                          onClick={() => {
+                            setEarlierDesign(false);
+                            setDesignAnswered(true);
+                          }}
+                        >
+                          Use the current design
+                        </button>
+                        <button
+                          className="ui-btn"
+                          data-testid="card-plan-use-earlier"
+                          onClick={() => {
+                            setEarlierDesign(true);
+                            setDesignAnswered(true);
+                          }}
+                        >
+                          Use the earlier design (Dec 15 and earlier)
+                        </button>
+                      </>
+                    )}
+                    <label className="ui-btn ghost">
+                      Import card plan
+                      <input
+                        type="file"
+                        accept=".md,.3mf,.json,text/markdown"
+                        data-testid="card-plan-import"
+                        hidden
+                        onChange={(e) => {
+                          void importPlan(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+                {resolved.alternative && !resolved.unrecorded && (
                   <label>
                     <input
                       type="checkbox"
@@ -884,39 +959,45 @@ function CalibrationDialogInner({
                 )}
               </div>
             )}
-            <CardPhotos
-              key={`card-${cardPlan.planId}`}
-              plan={cardPlan}
-              bases={bases}
-              onMeasured={setCardNubs}
-              onSpread={setCardSpread}
-              onQuality={setCardIssues}
-              canvasLabel="Photo of the card"
-              aside={
-                <>
-                  <h4>What the app read</h4>
-                  {readCells.length ? (
-                    <ul className="cal-read" aria-label="What the app read">
-                      {readCells.map((m) => (
-                        <li
-                          key={m.index}
-                          style={{ background: linToHex(m.lin) }}
-                          data-tip={`Cell ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
-                          aria-label={`Cell ${m.index + 1}, ${linToHex(m.lin)}`}
-                        />
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="note">Nothing read yet.</p>
-                  )}
-                  <p className="note">
-                    {readCells.length
-                      ? `${readCells.length} cells read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour cells are needed`}.`
-                      : `Choose a photo; at least ${minCells} cells must be read.`}
-                  </p>
-                </>
-              }
-            />
+            {mustChoose ? (
+              <p className="note" data-testid="card-plan-choose">
+                Choose the design of your card above before the photo is read.
+              </p>
+            ) : (
+              <CardPhotos
+                key={`card-${cardPlan.planId}`}
+                plan={cardPlan}
+                bases={bases}
+                onMeasured={setCardNubs}
+                onSpread={setCardSpread}
+                onQuality={setCardIssues}
+                canvasLabel="Photo of the card"
+                aside={
+                  <>
+                    <h4>What the app read</h4>
+                    {readCells.length ? (
+                      <ul className="cal-read" aria-label="What the app read">
+                        {readCells.map((m) => (
+                          <li
+                            key={m.index}
+                            style={{ background: linToHex(m.lin) }}
+                            data-tip={`Cell ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
+                            aria-label={`Cell ${m.index + 1}, ${linToHex(m.lin)}`}
+                          />
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="note">Nothing read yet.</p>
+                    )}
+                    <p className="note">
+                      {readCells.length
+                        ? `${readCells.length} cells read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour cells are needed`}.`
+                        : `Choose a photo; at least ${minCells} cells must be read.`}
+                    </p>
+                  </>
+                }
+              />
+            )}
           </div>
 
           {step === 3 && (

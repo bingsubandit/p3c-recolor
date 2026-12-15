@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_SET, type FilamentSet } from '../lib/filaments';
 import { planSwatch } from '../lib/calibration/swatch';
+import { saveFile } from '../lib/download';
+import { printedCards } from '../lib/calibration/cardPlanStore';
 
 let current: FilamentSet = BUILTIN_SET;
 vi.mock('../lib/sets', async (orig) => ({
@@ -109,5 +117,35 @@ describe('CalibrationDialog photo and slot text', () => {
     expect(screen.queryByText(/Roofs/)).toBeNull();
     expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
+  });
+});
+
+describe('which card plan a photo is read against', () => {
+  it('a legend download alone does not record the card as printed; the 3MF does', async () => {
+    localStorage.clear();
+    render(<CalibrationDialog onClose={() => {}} />);
+    await userEvent.click(
+      screen.getAllByRole('button', { name: /Download legend/ })[0],
+    );
+    await waitFor(() =>
+      expect(saveFile).toHaveBeenCalledWith(
+        'p3c_calibration_card_legend.md',
+        expect.any(String),
+        'text/markdown',
+      ),
+    );
+    expect(printedCards()).toHaveLength(0);
+    await userEvent.click(
+      screen.getByRole('button', { name: /Download card \.3mf/ }),
+    );
+    await waitFor(() => expect(printedCards()).toHaveLength(1));
+  });
+  it('with no record the dialog says so and offers the import', () => {
+    localStorage.clear();
+    render(<CalibrationDialog onClose={() => {}} />);
+    expect(screen.getByTestId('card-plan-unrecorded').textContent).toMatch(
+      /no record of a card exported/,
+    );
+    expect(screen.getByTestId('card-plan-import')).toBeTruthy();
   });
 });

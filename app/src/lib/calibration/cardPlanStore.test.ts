@@ -9,7 +9,10 @@ import {
   planCardSlotV1,
 } from './card';
 import { CARD_DESIGN_MATERIAL_V2, CARD_DESIGN_SLOT_V1 } from './cardCanon';
+import JSZip from 'jszip';
+import { buildCardPrint } from './card';
 import {
+  importCardPlan,
   printedCards,
   recordPrintedCard,
   resolveCardPlan,
@@ -151,5 +154,53 @@ describe('the plan a photo is read against', () => {
     const r = resolveCardPlan(undefined);
     expect(r.source).toBe('current');
     expect(r.alternative).toBeUndefined();
+  });
+});
+
+describe('a card exported on another device (Dec 15 review: plan records live in one browser only)', () => {
+  it('this browser has no record: the plan is the current design and says it is unrecorded; importing the legend fixes it', async () => {
+    await Sets.saveSet({
+      id: 'swapped',
+      name: 'swapped',
+      filaments: swapped(),
+    });
+    // the other device exported the OLD design for this set; only its legend travels
+    const old = planCardSlotV1();
+    const legend = cardLegendMarkdown(old);
+    mem.clear();
+    const before = resolveCardPlan(undefined);
+    expect(before.source).toBe('current');
+    expect(before.unrecorded).toBe(true);
+    expect(before.alternative?.design).toBe(CARD_DESIGN_SLOT_V1);
+    const imported = await importCardPlan('legend.md', legend);
+    expect(imported.planId).toBe(old.planId);
+    expect(printedCards()[0].imported).toBe(true);
+    const after = resolveCardPlan(undefined, false, undefined, old.planId);
+    expect(after.source).toBe('printed');
+    expect(after.plan.planId).toBe(old.planId);
+    expect(after.plan.nubs.map((n) => [n.key, n.slot, n.row, n.col])).toEqual(
+      old.nubs.map((n) => [n.key, n.slot, n.row, n.col]),
+    );
+  });
+  it('the exported 3MF carries the plan too, and the printed card itself is unchanged', async () => {
+    const plan = planCard();
+    const { bytes } = await buildCardPrint(plan);
+    const zip = await JSZip.loadAsync(bytes);
+    expect(Object.keys(zip.files)).toContain('Metadata/p3c_card_plan.json');
+    mem.clear();
+    const got = await importCardPlan('p3c_calibration_card.3mf', bytes);
+    expect(got.planId).toBe(plan.planId);
+    expect(got.cells).toBe(plan.cells);
+  });
+  it('a file without a plan, or a plan this set cannot rebuild, is refused in plain words', async () => {
+    await expect(importCardPlan('x.md', '# nothing')).rejects.toThrow(
+      /carries no card plan/,
+    );
+    const old = planCardSlotV1();
+    const text = cardLegendMarkdown(old).replaceAll(old.planId, 'deadbeef');
+    await expect(importCardPlan('x.md', text)).rejects.toThrow(
+      /cannot be rebuilt/,
+    );
+    expect(printedCards()).toHaveLength(0);
   });
 });
