@@ -2,6 +2,7 @@
 // tsx: it re-implements the few lines of src/lib/filaments.ts (modelSteps, filamentRoles) that cannot be
 // imported without the bake worker; src/lib/benchParity.test.ts keeps the two in step.
 import tableJson from '../src/assets/recipes.json' with { type: 'json' };
+import { genericShared } from '../src/lib/genericOptics.ts';
 import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
 import { BUILTIN_PUBLISHED } from '../src/lib/publishedFilaments.ts';
 import {
@@ -132,6 +133,8 @@ export interface UncalOptions {
   seed?: number;
   /** TD per filament in mm (undefined = the rule's default) */
   td?: (number | undefined)[];
+  /** shared terms: 'generic' (default, as filaments.ts) or the historical owner fit (model_cone.json) */
+  shared?: 'generic' | 'owner';
 }
 
 /** Albedo of one filament channel, inverted from its hex target at the default grey extinction. */
@@ -158,7 +161,7 @@ export function invertHexChannel(
 
 /** Skeleton model (grey mu_t from muPrior, roles from colors) whose albedos are filled by invertHexChannel. */
 export function skeletonModel(hexes: string[], o: UncalOptions = {}): Model {
-  const base = shippedModel();
+  const base = o.shared === 'owner' ? shippedModel() : genericShared();
   const r = roles(hexes);
   return {
     filaments: hexes.map((_, i) => {

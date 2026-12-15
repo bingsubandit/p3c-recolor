@@ -96,6 +96,18 @@ async function toDownloadStep(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(btn).toBeEnabled(), { timeout: 20000 });
 }
 
+/** Some status line says `text` (the uncalibrated-colours note is a status too, so there can be several). */
+async function expectStatus(text: string) {
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByRole('status')
+        .map((e) => e.textContent)
+        .join('\n'),
+    ).toContain(text),
+  );
+}
+
 describe('App shell', () => {
   it('renders the empty state with a drop zone and example button', () => {
     render(<App />);
@@ -281,7 +293,9 @@ describe('painted 3mf', () => {
       'data-tip',
       expect.stringMatching(/^Predictions assume 3\+ walls and /),
     );
-    await user.click(within(bar).getByRole('button', { name: /calibrated/i }));
+    await user.click(
+      within(bar).getByRole('button', { name: /estimate only/i }),
+    );
     expect(
       within(bar).getByRole('dialog', { name: 'About the preview' }),
     ).toContainElement(within(bar).getByTestId('cal-count'));
@@ -319,9 +333,7 @@ describe('painted 3mf', () => {
         )!,
         new File([text], 'c.json', { type: 'application/json' }),
       );
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Imported 1 corrections.',
-      );
+      await expectStatus('Imported 1 corrections.');
       expect(Corr.count()).toBe(1);
       // export
       await user.click(await pick('File', /Export print corrections/));
@@ -330,9 +342,7 @@ describe('painted 3mf', () => {
       // reset
       await user.click(await pick('Edit', /Reset 1 print correction/));
       expect(Corr.count()).toBe(0);
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'All print corrections reset.',
-      );
+      await expectStatus('All print corrections reset.');
     } finally {
       Corr.clearAll();
     }
@@ -571,9 +581,7 @@ describe('painted 3mf', () => {
       'painted_cube_swatch.3mf',
       'painted_cube_swatch_legend.md',
     ]);
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Saved painted_cube_swatch.3mf',
-    );
+    await expectStatus('Saved painted_cube_swatch.3mf');
   });
 
   it('exports a valid P3C 3mf download', async () => {
@@ -797,18 +805,17 @@ describe('calibration state per filament in the app', () => {
     await Sets.resetSetupForTests();
   });
 
-  it('the shipped set is calibrated: the one status chip says so and no row is marked', async () => {
+  it('the shipped set has no fit of its own (0B-B): the one status chip says estimate only and the rows are marked', async () => {
     const { container, user } = await loadPainted();
     await user.click(
       within(screen.getByTestId('trust-chip')).getByRole('button'),
     );
     expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '5 of 5 filaments calibrated',
+      '0 of 5 filaments calibrated',
     );
-    expect(container.querySelectorAll('.palette .calmark')).toHaveLength(0);
     expect(
-      screen.queryByRole('button', { name: 'Calibrate the rest' }),
-    ).toBeNull();
+      container.querySelectorAll('.palette .calmark').length,
+    ).toBeGreaterThan(0);
   });
 
   it('a custom set has no calibrated filament: the count, the rows and the Printer panel say it', async () => {

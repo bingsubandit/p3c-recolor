@@ -90,8 +90,16 @@ describe('printer key on calibrations', () => {
     expect(here).toBe('bambu-x1-carbon');
     expect(calibratedElsewhere(st, here)).toBeUndefined();
     expect(calibratedElsewhere(st, P3C_ID)).toBe('bambu-x1-carbon');
-    // shipped CMYKW (no printer stored) read on the X1: made on the P3C
-    const built = Sets.calibrationStatus(BUILTIN_SET);
+    // the shipped CMYKW has no stored fit (0B-B), so it says nothing about a printer
+    const shipped = Sets.calibrationStatus(BUILTIN_SET);
+    expect(shipped.some((f) => f.calibrated)).toBe(false);
+    expect(calibratedElsewhere(shipped, here)).toBeUndefined();
+    // a P3C fit of those filaments read on the X1: made on the P3C
+    const built = shipped.map((f) => ({
+      ...f,
+      calibrated: true,
+      printer: P3C_ID,
+    }));
     expect(calibratedElsewhere(built, here)).toBe(P3C_ID);
     expect(calibratedElsewhere(built, printerKey(P3C_PROFILE))).toBeUndefined();
   }, 60_000);
@@ -137,7 +145,12 @@ describe('uploaded template printers', () => {
       },
       5,
     );
-  const statusesOnP3C = () => Sets.calibrationStatus(BUILTIN_SET);
+  const statusesOnP3C = () =>
+    Sets.calibrationStatus(BUILTIN_SET).map((f) => ({
+      ...f,
+      calibrated: true,
+      printer: P3C_ID,
+    }));
   it('a template of a P3C project is the P3C: no mismatch note', () => {
     const p = tpl({ printer_model: 'Bambu Lab P3C' });
     expect(printerKey(p)).toBe(P3C_ID);
