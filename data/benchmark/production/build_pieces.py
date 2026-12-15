@@ -196,7 +196,6 @@ def card_piece():
         + [
             {
                 "slot": 6,
-                "materialId": None,
                 "empty": True,
                 "identitySource": "Maia, Dec 15",
             }

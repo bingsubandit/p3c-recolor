@@ -59,6 +59,9 @@ class PiecesDetection(unittest.TestCase):
         self.assertEqual(mats[3]["materialId"], "Overture opaque black PLA")
         self.assertEqual(mats[4]["materialId"], "Bambu PLA Jade White")
         self.assertTrue(mats[5]["empty"])
+        self.assertNotIn(
+            "materialId", mats[5]
+        )  # a null would have to be listed in `missing`
         self.assertTrue(all(x.get("lot") is None for x in mats))
         self.assertIn(
             "not recorded by owner",
