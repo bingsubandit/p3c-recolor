@@ -18,6 +18,7 @@ import type { Recipe } from '../types';
 import { calPhotonsOverride } from '../debug';
 import {
   applyCalibration,
+  captureContext,
   currentCalibration,
   getActiveKey,
   modelToJson,
@@ -244,6 +245,7 @@ export async function tick(): Promise<void> {
   if (!c || !items.length) return;
   const key = calibrationKey(c);
   const slot = getActiveKey();
+  const ctx = captureContext();
   const ac = new AbortController();
   running = { ac, key };
   let failed = false;
@@ -270,7 +272,7 @@ export async function tick(): Promise<void> {
       refinable(cur) &&
       calibrationKey(cur) === key
     )
-      await applyCalibration(mergeRefined(cur, values));
+      await applyCalibration(mergeRefined(cur, values), true, ctx);
   } catch (e) {
     failed = true;
     if ((e as Error).name !== 'AbortError') console.warn('refine failed', e);
