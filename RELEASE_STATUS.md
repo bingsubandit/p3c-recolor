@@ -6,7 +6,9 @@ Handoff last updated: Dec 15 2026 (`project/handoff.md`, main at `74d4dd4`).
 
 ## Live now
 
-- **unverified**: release/registry.json is missing. Nothing records an observed build id, artifact digest or clean-profile smoke check for the live site. Run `python3 tools/update_release_registry.py` after a green Pages run (`release/README.md`).
+- **verified**: https://bingsubandit.github.io/p3c-recolor/
+- Build id `7b71931 · 2026-12-15`, source `7b7193159782b6128925d70c6185bd913928518c`, artifact digest `sha256:e099fd902006ec580708264e7e1be1b45e32f5047525dcdb971d3b849be84ac3`.
+- Smoke check and live comparison passed on 2026-12-15 (Pages run 49609556022). Source: `release/registry.json`.
 
 ## Stage checklist
 

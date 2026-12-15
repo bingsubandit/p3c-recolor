@@ -71,7 +71,7 @@ def main():
         sys.exit(f"update_release_registry: run {run}: {e}")
     os.makedirs(os.path.dirname(REGISTRY), exist_ok=True)
     with open(REGISTRY, "w", encoding="utf-8") as f:
-        json.dump(rec, f, indent=2)
+        json.dump(rec, f, indent=2, ensure_ascii=False)
         f.write("\n")
     print(f"wrote release/registry.json from run {run}: {rec['build_id']}")
 
