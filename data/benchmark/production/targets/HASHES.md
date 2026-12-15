@@ -1,0 +1,27 @@
+# Frozen benchmark targets and masks
+
+Pinned by `app/src/lib/benchmark/frozen.test.ts` (the committed bytes must hash to these lines) and recorded in every
+run manifest. A frozen file is never edited: a changed detector, decoder, measure version or combination rule is a new
+version (`targets-v2`, `mask-v2`) with its own line here. Hash format: `sha256sum` (hash, two spaces, path).
+
+## card-2026-12-13, version 1 (Dec 15 2026, stage 1 step 4)
+
+| Hash line below | What                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| targets-v1      | per-photo and combined reference-relative readings of every card cell, all four accepted photos              |
+| mask-v1         | every card cell: `calibrated: fit`, `estimate: development` (from pieces.json), valid where a reading exists |
+
+```
+751f34cbf75a97c10a73a4487e34f2b94b2fb1120475d96fef739122bdd909be  data/benchmark/production/targets/dec13/targets-v1.json
+ce6a99e618118e1baa53701f3d3605f667828c82971f926a486ded5c406f395a  data/benchmark/production/targets/dec13/mask-v1.json
+```
+
+Inputs (all in the header of targets-v1.json too):
+
+- photos (stored sha256): APC_0056.dng 4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33; APC_0057.dng d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a; APC_0059.dng 5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417; APC_0060.dng 98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9
+- photos in the targets: APC_0056.dng, APC_0057.dng, APC_0059.dng, APC_0060.dng (APC_0058, oblique, is refused at intake and not used)
+- design sha256 b24ae41f5e3e3e8c1190e2c14b9e5cfb2bb4ee9ad7ac2c19769ebfed4bcbcdac; layout sha256 4c998aa216ca37a3282a9c6d612f7534576b5c5c1efa3d814c7c2bff52622754
+- detector back-lit-dll-2026-12-15-gn-converged; decoder dng-orient-maxpx2400; measure card-rel-v1; combine rule registered-2026-12-13-on-rel
+- generated at commit 63ed8f9 by `app/benchmark/freeze.bench.ts`; piece card-2026-12-13
+- note: four-photo combination is a new version, not a reproduction of the registered Dec 13 three-photo combined
+  figure (stage 1 plan, section 3 item 8)

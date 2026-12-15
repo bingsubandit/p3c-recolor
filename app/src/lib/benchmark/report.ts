@@ -76,7 +76,7 @@ export interface ManifestInput {
   /** quick (committed targets) or full (decoded photos) */
   mode: string;
   commit: string | null;
-  /** where the targets came from, for example "provisional (step 4 pending): ..."; shown in manifest and report */
+  /** where the targets came from, for example "frozen targets-v1 ... sha256 ..."; shown in manifest and report */
   targetsInput?: string;
   pieces: PieceReportInput[];
   arms: ArmInput[];
