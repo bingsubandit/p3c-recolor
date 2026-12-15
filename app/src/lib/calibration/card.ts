@@ -31,6 +31,13 @@ import { getActiveFilamentSet, getActivePrinter } from '../printers';
 import { recipeSameMaterial } from '../materials';
 import { PHOTO_PROTOCOL, GLARE_NOTE } from './photoText';
 import {
+  CARD_DESIGN_MATERIAL_V2,
+  CARD_DESIGN_SLOT_V1,
+  canonicalDesign,
+} from './cardCanon';
+import { BUILTIN_SET } from '../filaments';
+import { filamentId } from './library';
+import {
   activeSlots,
   darkest,
   GENERIC_BLACK_FRACTIONS,
@@ -284,10 +291,102 @@ export interface CardPlan {
   assignments: ColorAssignment[];
   /** unused here; present so the dialog treats every plan alike */
   mixedBudget?: { wanted: number; kept: number; limit: number };
+  /**
+   * Design version (`CARD_DESIGN_SLOT_V1`: the Dec 13 card, cells chosen by slot; `CARD_DESIGN_MATERIAL_V2`: cells
+   * chosen in material space, cardCanon.ts) and the id of this exact plan (`cardPlanId`: a hash of the design
+   * version, the layout and every cell and reference recipe). A photo is read against the plan with the id of the
+   * card that was printed (cardPlanStore.ts).
+   */
+  design: string;
+  planId: string;
+  /** the filaments the plan was made for: slot and identity (library.ts `filamentId`) */
+  materials: { slot: number; id: string; name: string }[];
+  /** candidates after the material compatibility filter and before the cell limit (the coverage report's first stage) */
+  candidates?: Recipe[];
 }
 
-/** Plan the card for the given filaments (default: all of the active set). */
-export function planCard(available: number[] = activeSlots()): CardPlan {
+/** cyrb53: a small stable 53-bit string hash (not cryptographic; it names a plan, it does not secure it). */
+export function hash53(str: string, seed = 0): string {
+  let h1 = 0xdeadbeef ^ seed,
+    h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0))
+    .toString(16)
+    .padStart(14, '0');
+}
+
+/** Id of a plan: the design version, the layout and every nub (recipe, row, column, filament slot) and strip. */
+export function cardPlanId(
+  p: Pick<
+    CardPlan,
+    'design' | 'cols' | 'rows' | 'cells' | 'nubs' | 'strips' | 'baseSlot'
+  >,
+): string {
+  return hash53(
+    JSON.stringify([
+      p.design,
+      p.cols,
+      p.rows,
+      p.cells,
+      p.baseSlot,
+      p.nubs.map((n) => [n.key, n.row, n.col, n.slot, n.kind]),
+      p.strips.map((t) => [t.kind, t.nub]),
+    ]),
+  );
+}
+
+/**
+ * Plan the card for the given filaments (default: all of the active set). The design is made in material space
+ * (`CARD_DESIGN_MATERIAL_V2`, cardCanon.ts): it depends on the set of materials, not on their slots. Pass
+ * `design: CARD_DESIGN_SLOT_V1` for the plan of a card printed on Dec 13 (see `planCardSlotV1`).
+ */
+export function planCard(
+  available: number[] = activeSlots(),
+  design: string = CARD_DESIGN_MATERIAL_V2,
+): CardPlan {
+  if (design === CARD_DESIGN_SLOT_V1) return planCardSlotV1(available);
+  const all = activeSlots();
+  const av = [...new Set(available)]
+    .filter((s) => all.includes(s))
+    .sort((a, b) => a - b);
+  const roles = getRoles();
+  const kSlot = roles.dark.find((s) => av.includes(s));
+  const wSlot =
+    roles.white !== undefined && av.includes(roles.white)
+      ? roles.white
+      : undefined;
+  const fs = (getActiveFilamentSet() ?? BUILTIN_SET).filaments.filter((f) =>
+    av.includes(f.slot),
+  );
+  const canon = canonicalDesign(
+    { filaments: fs, dark: kSlot, white: wSlot },
+    CARD_MIXES,
+  );
+  if (!av.length || !canon.cells.length)
+    throw new Error('Calibration needs at least one usable filament');
+  const { rows, cols } = arrangeRows(canon.cells);
+  return planCardGrid(av, rows, cols, {
+    design: CARD_DESIGN_MATERIAL_V2,
+    candidates: canon.candidates.map((c) => c.recipe),
+  });
+}
+
+/**
+ * The Dec 13 design (`CARD_DESIGN_SLOT_V1`): the cells were chosen by slot number (the CMYKW list only for dark in
+ * slot 4 and white in slot 5, `isCmykwShape`), the generic list cut at 16 before the material filter. Kept
+ * unchanged so that a photo of a card printed with it is read against the cells that were printed.
+ */
+export function planCardSlotV1(available: number[] = activeSlots()): CardPlan {
   const all = activeSlots();
   const av = [...new Set(available)]
     .filter((s) => all.includes(s))
@@ -309,7 +408,7 @@ export function planCard(available: number[] = activeSlots()): CardPlan {
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const { rows, cols } = arrangeRows(inner);
-  return planCardGrid(av, rows, cols);
+  return planCardGrid(av, rows, cols, { design: CARD_DESIGN_SLOT_V1 });
 }
 
 /**
@@ -320,6 +419,7 @@ export function planCardGrid(
   av: number[],
   rows: Item[][],
   cols: number,
+  meta: { design?: string; candidates?: Recipe[] } = {},
 ): CardPlan {
   const roles = getRoles();
   const kSlot = roles.dark.find((s) => av.includes(s));
@@ -410,7 +510,10 @@ export function planCardGrid(
         v1: (r + 1) * CARD.cellH,
       });
   });
-  return {
+  // a swatch card (swatch.ts) is made by the caller from the palette: its own design id
+  const design = meta.design ?? 'swatch-grid-v1';
+  const setFs = (getActiveFilamentSet() ?? BUILTIN_SET).filaments;
+  const plan: CardPlan = {
     nubs,
     cells: cellItems.length,
     cols,
@@ -425,7 +528,20 @@ export function planCardGrid(
     available: av,
     baseSlot,
     assignments: asg,
+    design,
+    planId: '',
+    materials: av.map((s) => {
+      const f = setFs.find((x) => x.slot === s);
+      return {
+        slot: s,
+        id: f ? filamentId(f) : `slot:${s}`,
+        name: f?.name ?? `Filament ${s}`,
+      };
+    }),
+    ...(meta.candidates ? { candidates: meta.candidates } : {}),
   };
+  plan.planId = cardPlanId(plan);
+  return plan;
 }
 
 /** Centre of a cell on the card face, mm. */
@@ -485,7 +601,7 @@ export function addCardParts(
       state,
     );
   };
-  s.begin('foot', base);
+  s.begin(`foot ${plan.design} ${plan.planId}`, base);
   prismXY(
     s,
     [
@@ -614,6 +730,8 @@ export function cardLegendMarkdown(plan: CardPlan): string {
     : 'white';
   const lines = [
     `# ${getActivePrinter().builtin ? 'P3C' : getActivePrinter().name} calibration card`,
+    '',
+    `Plan: design ${plan.design}, id ${plan.planId}. Keep it: the app reads the photo against exactly this plan.`,
     '',
     `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. One upright card, ${plan.width.toFixed(0)} mm wide and ${plan.height.toFixed(0)} mm tall (${plan.footWidth.toFixed(0)} x ${plan.footDepth.toFixed(0)} mm on the bed with its black foot), ${plan.cells} colour cells in ${plan.rows} rows of ${plan.cols} (each ${CARD.cellW} x ${CARD.cellH} mm), separated by vertical strips: ${kName} (${CARD.kStripW} mm) and ${wName} (${CARD.wStripW} mm) alternate, so every cell has a black strip on one side and a white strip on the other at its own height.`,
     '',
