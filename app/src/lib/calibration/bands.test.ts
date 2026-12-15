@@ -16,6 +16,10 @@ import {
   type RowMeasurement,
 } from './measure';
 import { planCalibration } from './print';
+import { pinOwnerTable } from '../../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 const dE = (a: RGB, b: RGB) => deltaE00(linToLab(a), linToLab(b));
 const toSrgb = (l: number) =>

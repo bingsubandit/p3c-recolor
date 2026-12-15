@@ -37,6 +37,10 @@ import {
   updateRoofWeight,
 } from './store';
 import { cloneModel } from '../lightmodel/model';
+import { pinOwnerTable } from '../../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 afterEach(() => setRoofWeight(0));
 

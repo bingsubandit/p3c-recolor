@@ -58,7 +58,7 @@ test('changing the filament count: bounded by the model, with a note above the s
 });
 
 test('picking a filament from the database fills the slot and the trust chip turns honest', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?calphotons=100'); // a quick estimate: the test is about the labels, not the colours
   await importOwnerCalibration(page);
   await openPrinter(page);
   await expect(trust(page)).toContainText('Calibrated for this printer');
@@ -101,7 +101,7 @@ test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
 });
 
 test('trust chip: editing the calibrated set never claims calibration for the edited slot', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?calphotons=100'); // a quick estimate: the test is about the labels, not the colours
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await importOwnerCalibration(page);
@@ -125,7 +125,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   ).toBeVisible();
   // back to the calibrated set: green again
   await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^Calibrated CMYKW/ }).click();
+  await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
   await expect(trust(page)).toContainText(
     'Calibrated for this printer and these filaments',
   );

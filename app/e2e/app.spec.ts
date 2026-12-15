@@ -328,7 +328,7 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
 
 test('switching to a CMY set: bake-free quick table, export uses mixed slots after the 5 physical ones', async ({ page }) => {
   const errs = watchErrors(page);
-  await page.goto('/');
+  await page.goto('/?calphotons=100'); // the export waits for the set's estimate: keep it quick
   const printer = await openPrinter(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();

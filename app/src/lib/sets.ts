@@ -24,6 +24,7 @@ import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
+import { calPhotonsOverride } from './debug';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
 import type { Table } from './optimizer';
 import {
@@ -642,7 +643,9 @@ export function getEstimateState(): EstimateState {
 }
 /** The message of the failed estimate of the active configuration, if any. */
 export const getEstimateFailure = (): string | null =>
-  getEstimateState() === 'simplified' ? (estimateFailure?.message ?? null) : null;
+  getEstimateState() === 'simplified'
+    ? (estimateFailure?.message ?? null)
+    : null;
 /** Subscribe to everything that changes the estimate state (setup, calibration slot, progress). */
 export function subscribeEstimate(fn: () => void): () => void {
   const offs = [subscribeSetup(fn), Cal.subscribe(fn), subscribeRebake(fn)];
@@ -717,7 +720,9 @@ async function doRebake(setId: string, ticket: RequestTicket): Promise<void> {
   const OPTICS = 0.15;
   setRebake({ stage: 'Preparing optics', frac: 0 });
   try {
+    const low = calPhotonsOverride(); // ?calphotons=N: a quick, noisy estimate for end-to-end runs
     await rebuildActiveTable({
+      ...(low ? { photons: low } : {}),
       ...estimateOptions,
       signal: ac.signal,
       ...(dirty?.size && seed ? { onlySlots: [...dirty], base: seed } : {}),
@@ -816,7 +821,10 @@ export async function rebuildActiveTable(
   // let pending activations settle, so the context captured below is the one the user sees
   await queue.catch(() => undefined);
   const s = activeSet();
-  if (s.builtin) throw new Error('The built-in set ships a pre-baked generic table; edit a copy to bake another');
+  if (s.builtin)
+    throw new Error(
+      'The built-in set ships a pre-baked generic table; edit a copy to bake another',
+    );
   const p = activePrinter();
   const ac = new AbortController();
   const ticket = openTicket(ac);

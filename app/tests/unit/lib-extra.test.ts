@@ -50,6 +50,10 @@ import {
 } from '../../src/lib/strip';
 import { load } from '../../src/lib/threemf/load';
 import type { Recipe } from '../../src/lib/types';
+import { pinOwnerTable } from '../helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 afterEach(() => {
   C.clearAll();

@@ -1014,6 +1014,7 @@ describe('see-through parts', () => {
     })),
   };
   afterEach(async () => {
+    Sets.configureEstimate({ auto: false, options: {} });
     await Sets.resetSetupForTests();
   });
   async function openCube() {
@@ -1091,13 +1092,18 @@ describe('see-through parts', () => {
   });
 
   it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {
+    // the export waits for the set's estimate (0B-C); a small bake keeps the test short
+    Sets.configureEstimate({
+      auto: false,
+      options: { photons: 100, workers: 0 },
+    });
     await Sets.saveSet(CLEAR_SET);
     const { user } = await openCube();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    expect(await screen.findByTestId('cl-see-through')).toHaveTextContent(
-      '100% infill',
-    );
+    expect(
+      await screen.findByTestId('cl-see-through', {}, { timeout: 60_000 }),
+    ).toHaveTextContent('100% infill');
     await toDownloadStep(user);
     await user.click(
       await screen.findByRole('button', {

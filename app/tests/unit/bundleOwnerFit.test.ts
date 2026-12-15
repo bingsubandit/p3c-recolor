@@ -17,12 +17,16 @@ describe('app code does not import the owner fit', () => {
   it('no app module imports recipes.json, model_cone.json or historical/', () => {
     const bad = walk(SRC)
       .filter((p) => /\.tsx?$/.test(p))
-      .filter((p) => !isTest(p) && !p.includes(join('src', 'lib', 'historical')))
+      .filter(
+        (p) => !isTest(p) && !p.includes(join('src', 'lib', 'historical')),
+      )
       .filter((p) =>
         /(recipes\.json|model_cone\.json|historical\/ownerFit)/.test(
           readFileSync(p, 'utf8')
             .split('\n')
-            .filter((l) => /^\s*(import|export)\b.*from|^\s*import\s+['"]/.test(l))
+            .filter((l) =>
+              /^\s*(import|export)\b.*from|^\s*import\s+['"]/.test(l),
+            )
             .join('\n'),
         ),
       )

@@ -21,6 +21,10 @@ import {
   planCalibration,
   splitPieces,
 } from './print';
+import { pinOwnerTable } from '../../../tests/helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 afterEach(async () => {
   await Sets.resetSetupForTests();

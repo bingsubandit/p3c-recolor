@@ -11,6 +11,10 @@ import { assignmentFor } from '../../src/lib/optimizer';
 import { exportP3C } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { fixtureBytes } from '../helpers';
+import { pinOwnerTable } from '../helpers/ownerTable';
+
+// historical expectations of the owner's 2026-12-10 table (tests/helpers/ownerTable.ts)
+pinOwnerTable();
 
 const golden = JSON.parse(
   readFileSync(

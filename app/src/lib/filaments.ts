@@ -21,11 +21,7 @@ import { bakeTableV2, useV2Bake } from './lightmodel/bakeV2';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
-import {
-  type Roles,
-  type Table,
-  type TableRecipe,
-} from './optimizer';
+import { type Roles, type Table, type TableRecipe } from './optimizer';
 
 export interface FilamentTransparency {
   kind: 'clear' | 'tinted';

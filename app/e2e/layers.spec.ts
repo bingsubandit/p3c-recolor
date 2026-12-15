@@ -121,7 +121,7 @@ test('layers: a see-through part is exported with its own 100% infill in the cle
     }
   }, CLEAR_SETUP);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await page.goto('/?calphotons=100'); // the export waits for the set's estimate: keep it quick
   await upload(page, 'unpainted_cube.3mf');
   const rows = page.locator('.palette .row');
   await expect(rows).toHaveCount(1);

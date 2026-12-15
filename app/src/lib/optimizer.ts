@@ -61,7 +61,15 @@ export interface Table {
   angles_deg: number[];
   recipes: TableRecipe[];
 }
-export const defaultTable = tableJson as unknown as Table;
+export let defaultTable = tableJson as unknown as Table;
+/**
+ * Test hook: replace the default table (and make it the active one). Historical tests pin the owner's table
+ * this way (tests/helpers/ownerTable.ts); the app never calls it.
+ */
+export function setDefaultTableForTests(t: Table): void {
+  defaultTable = t;
+  setTable(t);
+}
 /** Live bindings: they change when setTable() swaps in a calibrated table. */
 export let table: Table = defaultTable;
 export let TABLE_VERSION = table.version.trim();
