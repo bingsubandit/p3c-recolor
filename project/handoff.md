@@ -36,7 +36,7 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
      - workflow playbooks in `docs/workflows/`;
      - CI link and handoff checks;
      - the rehearsal itself.
-2. **Calibration handoff, step 1:** save uncalibrated predictions for the as-printed card before any photo is measured. See `project/test-prints/card-2026-12-13/`.
+2. **Calibration handoff, step 1:** done Dec 15 for the as-sent design (`project/test-prints/card-2026-12-13/predictions/`). Still needed: confirm it is the printed design, and add a clean estimate arm after the 0B fixes, before reading any photo.
 3. **Stage 0B checks:**
    - set isolation (async race in `sets.ts`/`store.ts`);
    - remove the `lookupOptics` owner-optics fallback (`calibration/library.ts`);
