@@ -23,6 +23,7 @@
     "vite.config.ts",
     "buildInfo.ts",
     "vitest.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.smoke.config.ts"
   ]
 }
