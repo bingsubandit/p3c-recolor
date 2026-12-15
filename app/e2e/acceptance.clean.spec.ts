@@ -207,6 +207,43 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   await expect(page.getByTestId('filament-count')).toHaveText('5');
 });
 
+test('a set that shares filaments with the starter: Reset in it leaves the starter set calibrated and unchanged', async ({ page }) => {
+  test.setTimeout(480_000);
+  page.setDefaultTimeout(60_000);
+  await load(page);
+  await calibrate(page);
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  const fitA = () =>
+    page.evaluate((k) => {
+      const j = JSON.parse(localStorage.getItem(k) ?? 'null');
+      return JSON.stringify([j.meta.fittedAt, j.model]);
+    }, CAL_KEY);
+  const calA = await fitA();
+
+  // set B: the starter's cyan, magenta, yellow and black with a custom white in slot 5 (a card of the same shape)
+  await openPrinter(page);
+  await page.getByRole('button', { name: /^Slot 5:/ }).click();
+  await page.getByRole('button', { name: 'Custom filament…' }).click();
+  await page.getByLabel('Filament name').fill('Other White');
+  await page.getByLabel('Filament brand').fill('Synthetic');
+  await page.getByLabel('Filament colour', { exact: true }).fill('#f0f0f0');
+  await page.getByLabel('Filament TD').fill('5');
+  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page
+    .getByRole('button', { name: 'Hide printer and filaments' })
+    .click();
+  await resetCal(page);
+  await expect(trust(page)).toContainText('Estimate only');
+
+  // back on the starter set: still calibrated, same fit
+  await useStarter(page);
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  expect(await fitA()).toBe(calA);
+  await page.reload();
+  await expect(trust(page)).toContainText('Calibrated for this printer');
+  expect(await fitA()).toBe(calA);
+});
+
 test('storage failure: the app keeps working in the session and says plainly that nothing is saved', async ({ page }) => {
   test.setTimeout(480_000);
   page.setDefaultTimeout(60_000);
