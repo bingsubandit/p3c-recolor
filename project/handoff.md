@@ -17,7 +17,7 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
 
 ## Physical state
 
-- **Calibration card:** printed and photographed by Maia. Five RAW photos arrived on Dec 15 and are in `data/photos/APC_0056-0060`. Intake is in `project/test-prints/card-2026-12-13/intake/`. The first run refused all five because of a false alarm on smooth shading. After the fix of Dec 15, APC_0056 and APC_0060 are readable (14 and 16 of 16 cells); On APC_0057 and 0059 the detector fits the wrong outline (top faces, foot), and on APC_0058 (oblique) it finds too few edges: detector failures on good photos, to fix next. Colours are still sealed.
+- **Calibration card:** printed and photographed by Maia. Five RAW photos arrived on Dec 15 and are in `data/photos/APC_0056-0060`. Intake is in `project/test-prints/card-2026-12-13/intake/`. The first run refused all five because of a false alarm on smooth shading. After the fix of Dec 15, APC_0056 and APC_0060 are readable (14 and 16 of 16 cells); On APC_0057 and 0059 the detector fits the wrong outline (top faces, foot): detector failures on good back-lit photos. APC_0058 is at about 60 degrees, not a calibration angle. Diagnosis and an unfinished fix (not on main): `project/research/card-detector-ends-2026-12-15/`; it needs a planned design (formulation, robust scale) before more code. Colours are still sealed.
   - The design sent to Maia on Dec 13 was 16 cells, 6 mm deep, hollow cells, foot 123 x 14 mm (main 7457c7f).
   - The file and slice are saved in `project/test-prints/card-2026-12-13/`.
   - Maia confirmed on Dec 15 that this is the file she printed.

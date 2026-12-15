@@ -73,6 +73,6 @@ The new test only keeps these wrong outlines from producing wrong colours. This 
 
 ## Next
 
-1. Make the detector fit APC_0057, 0058 and 0059: the card's top edge is the front-face / top-face boundary, not the brightest line; refine the ends from the found edges; find out why the oblique photo loses strip edges. Add synthetic scenes for a view from above with top faces visible, back light and an oblique view.
+1. Make the detector fit APC_0057 and 0059 (and say why APC_0058, at about 60 degrees, is not a calibration photo). Diagnosis and an unfinished fix: `project/research/card-detector-ends-2026-12-15/`.
 2. Save the clean estimate arm (stage 0B fix B) in `../predictions/`, before any colour is opened.
 3. Then open the sealed colours and score them by the pre-registered rule.
