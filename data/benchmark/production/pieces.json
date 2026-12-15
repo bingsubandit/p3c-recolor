@@ -571,7 +571,7 @@
           "detection": {
             "status": "accepted",
             "confidence": 0.5891424918878277,
-            "readableCells": 16,
+            "readableCells": 14,
             "unreadable": [
               [
                 5,
@@ -597,7 +597,7 @@
           "detection": {
             "status": "accepted",
             "confidence": 0.6851096098825518,
-            "readableCells": 18,
+            "readableCells": 16,
             "unreadable": [],
             "reason": null,
             "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
@@ -616,7 +616,7 @@
             "confidence": 0,
             "readableCells": null,
             "unreadable": [],
-            "reason": "only 80 % of the strip edges were found (oblique, about 60 deg)",
+            "reason": "only 80 % of the strip edges were found",
             "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
           }
         },
@@ -631,7 +631,7 @@
           "detection": {
             "status": "accepted",
             "confidence": 0.6699033376653712,
-            "readableCells": 18,
+            "readableCells": 16,
             "unreadable": [],
             "reason": null,
             "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
@@ -648,7 +648,7 @@
           "detection": {
             "status": "accepted",
             "confidence": 0.6514744791005217,
-            "readableCells": 18,
+            "readableCells": 16,
             "unreadable": [],
             "reason": null,
             "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"

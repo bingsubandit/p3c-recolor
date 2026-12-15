@@ -112,13 +112,18 @@ def card_piece():
     }
     photos = []
     for n in sorted(originals):
-        it = intake.get(f"{n}.dng", {})
+        if f"{n}.dng" not in intake:
+            raise SystemExit(
+                f"{n}.dng is missing from the intake file; cannot record its detection"
+            )
+        it = intake[f"{n}.dng"]
         refusal = it.get("refusal")
-        acc = (
-            it.get("confidence") is not None
-            and not refusal
-            and it.get("readable", 0) > 0
-        )
+        reasons = it.get("reasons") or []
+        acc = bool(it.get("confidence")) and not refusal and not reasons
+        # `readable` in the intake counts something else (it exceeds the cell count); a cell is readable
+        # unless the intake lists it under `unreadable`
+        n_cells = len(layout["cells"])
+        bad = {u[0] for u in it.get("unreadable", [])}
         photos.append(
             {
                 "name": f"{n}.dng",
@@ -131,11 +136,11 @@ def card_piece():
                 "detection": {
                     "status": "accepted" if acc else "refused",
                     "confidence": it.get("confidence"),
-                    "readableCells": it.get("readable") if acc else None,
+                    "readableCells": n_cells - len(bad) if acc else None,
                     "unreadable": [[u[0], u[1]] for u in it.get("unreadable", [])],
                     "reason": None
                     if acc
-                    else "only 80 % of the strip edges were found (oblique, about 60 deg)",
+                    else "; ".join(reasons) or refusal or "refused",
                     "source": f"{CARD}/intake/intake-dll.json",
                 },
             }
