@@ -223,3 +223,42 @@ export function otherSetFit(
   }
   return undefined;
 }
+
+/**
+ * A set forked or copied from another starts with that set's fits of the filaments it still has (same
+ * identity): they are copied into the new set's own fits, stamped with its id, source and dates kept. The origin is
+ * not touched, and from here on the two never read each other. Returns how many records were copied.
+ */
+export function forkFits(
+  lib: Library,
+  from: FilamentSet,
+  to: FilamentSet,
+  identity?: string,
+): number {
+  const src = fitsOf(lib, from.id);
+  let n = 0;
+  for (const fam of FAMILIES)
+    for (const f of to.filaments) {
+      const r = lookupOptics(f, src, fam);
+      if (!r) continue;
+      putOptics(fitsForWrite(lib, to.id), f, {
+        optics: r.optics,
+        ...(r.base ? { base: r.base } : {}),
+        fittedAt: r.fittedAt,
+        source: r.source,
+        ...(r.printer ? { printer: r.printer } : {}),
+        family: fam,
+        ...(r.g !== undefined ? { g: r.g } : {}),
+        setId: to.id,
+        ...(identity ? { identity } : {}),
+      });
+      n++;
+    }
+  if (n) {
+    const dst = fitsForWrite(lib, to.id);
+    if (src.shared && !dst.shared) setSharedV1(dst, src.shared);
+    const v2 = sharedV2(src);
+    if (v2 && !sharedV2(dst)) setSharedV2(dst, v2);
+  }
+  return n;
+}

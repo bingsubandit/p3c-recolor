@@ -189,7 +189,8 @@ describe('filament library', () => {
       name: 'Other',
       filaments: [{ ...Sets.activeSet().filaments[1], slot: 1 }],
     };
-    // fits are per set: the other set stays uncalibrated; the fit is only offered as a prior
+    // release-plan-v2 check 1 (set isolation): an independent set is not calibrated by another set's fit; the fit is
+    // only offered as a prior. (A fork or copy does start with its origin's fits, see sets.perset.test.ts.)
     expect(Sets.calibrationStatus(other)[0].calibrated).toBe(false);
     expect(
       lookupOptics(other.filaments[0], fitsOf(loadLibrary(), other.id)),
@@ -251,8 +252,7 @@ describe('filament library', () => {
     // the legacy slot is still there and still active
     expect(localStorage.getItem(Cal.STORAGE_KEY)).toBe(JSON.stringify(legacy));
     expect(Cal.currentModel().filaments[3].mut).toEqual([9, 9, 9]);
-    // a copy of CMYKW with a swapped black starts uncalibrated (fits are per set); the migrated C, M, Y, W
-    // are only offered as a prior for its own calibration
+    // a copy of CMYKW with a swapped black keeps the migrated C, M, Y, W
     const copy = await Sets.copySet(BUILTIN_SET, 'copy');
     await Sets.saveSet({
       ...copy,
@@ -261,18 +261,12 @@ describe('filament library', () => {
       ),
     });
     expect(Sets.calibrationStatus().map((f) => f.calibrated)).toEqual([
+      true,
+      true,
+      true,
       false,
-      false,
-      false,
-      false,
-      false,
+      true,
     ]);
-    expect(
-      Sets.priorFromOtherSet(Sets.activeSet().filaments[0])?.entry.source,
-    ).toBe('migrated');
-    expect(
-      Sets.priorFromOtherSet(Sets.activeSet().filaments[3]),
-    ).toBeUndefined();
     expect(filamentId(BUILTIN_SET.filaments[0])).toBeTruthy();
     expect(mem.has(LIBRARY_KEY)).toBe(true);
   }, 120_000);

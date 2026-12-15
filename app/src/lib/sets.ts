@@ -548,6 +548,11 @@ export async function saveSet(
     setId: select ? next.id : state.setId,
   };
   persist();
+  if (!prev && from) {
+    // a fork or copy starts with its origin's fits of the filaments it kept; the origin stays as it is
+    const lib = loadLibrary();
+    if (PerSet.forkFits(lib, from, next, setIdentity(next))) saveLibrary(lib);
+  }
   const opticsChanged =
     !prev || opticsSignature(prev) !== opticsSignature(next);
   if (opticsChanged) {
@@ -823,7 +828,7 @@ export async function copySet(
     name: name ?? (src.builtin ? `${src.name} (copy)` : src.name),
     filaments: src.filaments.map((f) => ({ ...f })),
   });
-  await saveSet(copy, true);
+  await saveSet(copy, true, src);
   return copy;
 }
 

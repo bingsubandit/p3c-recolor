@@ -93,6 +93,22 @@ describe('fits are per set', () => {
     expect(view(get('iso-b'))).toEqual(B);
   }, 60_000);
 
+  it('a fork or copy starts with the origin\u2019s fits; recalibrating either leaves the other byte-identical', async () => {
+    await Sets.saveSet(setA());
+    await fit(3);
+    const origin = Sets.activeSet();
+    const copy = await Sets.copySet(origin, 'copy');
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
+    const A = view(get('iso-a'));
+    await fit(40); // recalibrate the copy
+    expect(view(get('iso-a'))).toEqual(A);
+    const C = view(get(copy.id));
+    expect(JSON.parse(C.model).filaments[0].mut[0]).toBe(40);
+    await Sets.selectSet('iso-a');
+    await fit(70);
+    expect(view(get(copy.id))).toEqual(C);
+  }, 60_000);
+
   it('a fit records its set and the identity of the calibration that produced it', async () => {
     await Sets.saveSet(setA());
     await fit(3);
