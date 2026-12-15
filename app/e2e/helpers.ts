@@ -21,7 +21,7 @@ export async function importOwnerCalibration(page: Page) {
     .click();
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg
-    .locator('input[type=file][accept*="json"]')
+    .locator('input[type=file][accept=".json,application/json"]')
     .setInputFiles(OWNER_CALIBRATION);
   await expect(dlg.getByRole('status')).toContainText(
     'Calibration imported and applied.',
