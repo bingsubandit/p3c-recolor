@@ -27,6 +27,9 @@ async function openCal(page: Page) {
 /** The public calibration path with the in-repo synthetic card photo as the test-only observation fixture. */
 async function calibrate(page: Page) {
   const dlg = await openCal(page);
+  // a set whose card design differs between versions asks which design the photo shows (nothing is picked silently)
+  const useCurrent = dlg.getByTestId('card-plan-use-current');
+  if (await useCurrent.isVisible()) await useCurrent.click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   await dlg

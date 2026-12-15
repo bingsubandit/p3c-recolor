@@ -37,6 +37,37 @@ export interface DngSpec {
 
 const SOF3 = 0xc3;
 
+/** Bytes written so far, growing as needed (a JS array of numbers stops near 128 M elements). */
+class ByteSink {
+  private buf: Uint8Array;
+  length: number;
+  constructor(zeros: number) {
+    this.buf = new Uint8Array(Math.max(1024, zeros));
+    this.length = zeros;
+  }
+  private room(n: number) {
+    if (this.length + n <= this.buf.length) return;
+    const g = new Uint8Array(Math.max(this.buf.length * 2, this.length + n));
+    g.set(this.buf.subarray(0, this.length));
+    this.buf = g;
+  }
+  push(...v: number[]) {
+    this.room(v.length);
+    for (const b of v) this.buf[this.length++] = b;
+  }
+  append(v: ArrayLike<number>) {
+    this.room(v.length);
+    this.buf.set(v as ArrayLike<number>, this.length);
+    this.length += v.length;
+  }
+  set(at: number, v: number[]) {
+    this.buf.set(v, at);
+  }
+  bytes(): Uint8Array {
+    return this.buf.slice(0, this.length);
+  }
+}
+
 class Bits {
   out: number[] = [];
   acc = 0;
@@ -192,7 +223,8 @@ export function writeDng(spec: DngSpec): ArrayBuffer {
       }
     }
 
-  const out: number[] = new Array(8).fill(0);
+  // a growable byte buffer: a 48 MP file is over the length limit of a JS array
+  const out = new ByteSink(8);
   const w16 = (v: number) => (le ? [v & 255, v >> 8] : [v >> 8, v & 255]);
   const w32 = (v: number) =>
     le
@@ -209,7 +241,7 @@ export function writeDng(spec: DngSpec): ArrayBuffer {
   for (const c of chunks) {
     offsets.push(out.length);
     counts.push(c.length);
-    for (const b of c) out.push(b);
+    out.append(c);
     if (out.length & 1) out.push(0);
   }
 
@@ -299,12 +331,6 @@ export function writeDng(spec: DngSpec): ArrayBuffer {
       ...(spec.extra ?? []),
     ] as Ent[]);
   } else ifd0 = writeIfd(rawEnts.concat(meta));
-  out.splice(
-    0,
-    8,
-    ...(le ? [0x49, 0x49] : [0x4d, 0x4d]),
-    ...w16(42),
-    ...w32(ifd0),
-  );
-  return Uint8Array.from(out).buffer;
+  out.set(0, [...(le ? [0x49, 0x49] : [0x4d, 0x4d]), ...w16(42), ...w32(ifd0)]);
+  return out.bytes().buffer as ArrayBuffer;
 }

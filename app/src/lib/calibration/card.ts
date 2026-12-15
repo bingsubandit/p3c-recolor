@@ -49,6 +49,7 @@ import {
   type Item,
 } from './print';
 
+import JSZip from 'jszip';
 import { CARD } from './cardGeometry';
 
 export { CARD };
@@ -714,9 +715,96 @@ export async function buildCardsPrint(plans: CardPlan[]) {
   return { bytes, model, assignments: asg };
 }
 
+/** Name of the plan file inside the card 3MF (an extra Metadata file: the printed card is unchanged). */
+export const CARD_PLAN_FILE = 'Metadata/p3c_card_plan.json';
+
 export async function buildCardPrint(plan: CardPlan = planCard()) {
-  const { bytes, model } = await buildCardsPrint([plan]);
-  return { bytes, plan, model };
+  const built = await buildCardsPrint([plan]);
+  // the plan travels with the file: a card exported here can be photographed on another device
+  const zip = await JSZip.loadAsync(built.bytes);
+  zip.file(CARD_PLAN_FILE, serializeCardPlan(plan));
+  const bytes = await zip.generateAsync({
+    type: 'uint8array',
+    compression: 'DEFLATE',
+  });
+  return { bytes, plan, model: built.model };
+}
+
+/** Name of the fenced block in the legend (and of the file in the 3MF) that carries the whole plan. */
+export const CARD_PLAN_FENCE = 'p3c-card-plan';
+
+/**
+ * The plan as text another device can rebuild it from: the design, the id, the filaments, the layout and every cell
+ * (recipe, role, label). The legend and the exported 3MF carry it (cardPlanStore.ts reads it back).
+ */
+export function serializeCardPlan(plan: CardPlan): string {
+  const rows: unknown[][] = Array.from({ length: plan.rows }, () => []);
+  for (const n of plan.nubs.slice(0, plan.cells))
+    rows[n.row].push({
+      slots: n.recipe.slots,
+      ratios: n.recipe.ratios,
+      role: n.role,
+      label: n.label,
+    });
+  return JSON.stringify({
+    format: CARD_PLAN_FENCE,
+    version: 1,
+    design: plan.design,
+    planId: plan.planId,
+    available: plan.available,
+    materials: plan.materials,
+    cols: plan.cols,
+    rows,
+  });
+}
+
+/**
+ * Rebuild a plan from `serializeCardPlan` text. Throws, in plain words, when the text is not a plan or when the
+ * rebuilt plan does not have the stored id (the active set's black and white differ from the card's).
+ */
+export function rebuildCardPlan(text: string): CardPlan {
+  let o: {
+    format?: string;
+    design?: string;
+    planId?: string;
+    available?: number[];
+    materials?: CardPlan['materials'];
+    cols?: number;
+    rows?: {
+      slots: number[];
+      ratios: number[];
+      role: Item['role'];
+      label?: string;
+    }[][];
+  };
+  try {
+    o = JSON.parse(text);
+  } catch {
+    throw new Error('This file does not hold a card plan.');
+  }
+  if (
+    o?.format !== CARD_PLAN_FENCE ||
+    typeof o.design !== 'string' ||
+    typeof o.planId !== 'string' ||
+    !Array.isArray(o.available) ||
+    !Array.isArray(o.rows) ||
+    typeof o.cols !== 'number'
+  )
+    throw new Error('This file does not hold a card plan.');
+  const rows: Item[][] = o.rows.map((r) =>
+    r.map((c) => ({
+      recipe: { slots: c.slots, ratios: c.ratios },
+      role: c.role,
+      ...(c.label ? { label: c.label } : {}),
+    })),
+  );
+  const plan = planCardGrid(o.available, rows, o.cols, { design: o.design });
+  if (plan.planId !== o.planId)
+    throw new Error(
+      'The plan in this file cannot be rebuilt with your filament set (its black and white filaments or slots differ from the card). Set up the same filaments in the same slots, then import it again.',
+    );
+  if (o.materials) plan.materials = o.materials;
+  return plan;
 }
 
 export function cardLegendMarkdown(plan: CardPlan): string {
@@ -756,6 +844,12 @@ export function cardLegendMarkdown(plan: CardPlan): string {
   lines.push(
     '',
     `Card: ${plan.width.toFixed(0)} x ${plan.height.toFixed(0)} mm, ${plan.cells} cells.`,
+    '',
+    `The plan in full, for "Import card plan" in the app on another device (do not edit):`,
+    '',
+    '```' + CARD_PLAN_FENCE,
+    serializeCardPlan(plan),
+    '```',
     '',
   );
   return lines.join('\n');

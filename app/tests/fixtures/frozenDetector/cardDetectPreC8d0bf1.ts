@@ -1,5 +1,9 @@
 // FROZEN copy of src/lib/calibration/cardDetect.ts at c8d0bf1^ (before "Gauss-Newton runs to convergence"): the detector that
 // made the Dec 15 ledger rows marked c8d0bf1^. Test-only; used by src/lib/benchmark/intakeDng.test.ts. Do not edit, do not import from src.
+// Its dependencies guards.ts and measure.ts are frozen at c8d0bf1^ too (guardsPreC8d0bf1.ts, measurePreC8d0bf1.ts, with
+// the STRIP constant and referenceContrast they use), so a later change of src cannot move the old detector's output.
+// The continuity test that uses it (intakeDng.test.ts) needs the Dec 13 DNG photos (Git LFS) and is SKIPPED in CI,
+// which pulls no photos: it is checked locally with `git lfs pull --include="data/photos/APC_0056.dng,data/photos/APC_0060.dng"`.
 // Automatic detection of the calibration card (card.ts) in a photo. Pure TypeScript, no DOM, so it runs in a Web
 // Worker. Returns the four outer face corners (top left, top right, bottom right, bottom left, in card
 // orientation, photo pixels with the origin at the photo's top-left corner and pixel centres at +0.5) and the
@@ -22,13 +26,8 @@
 //     (an M-estimator is only meaningful below the 50 % breakdown point), the robust residual must stay inside
 //     the margin the strip sample windows have (card.ts CARD: kStripW / 2 - kWindowW / 2 = 0.9 mm), and the strips
 //     must read in the right order (every black strip darker than every white strip).
-import {
-  chi2Upper,
-  GUARD_ALPHA,
-  invert,
-  PIX_CORR,
-} from '../../../src/lib/calibration/guards';
-import type { ImageLike } from '../../../src/lib/calibration/measure';
+import { chi2Upper, GUARD_ALPHA, invert, PIX_CORR } from './guardsPreC8d0bf1';
+import type { ImageLike } from './measurePreC8d0bf1';
 
 export interface Pt {
   x: number;

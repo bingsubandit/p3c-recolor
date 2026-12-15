@@ -8,6 +8,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      chained:
+        description: "Set by the catch-up job (never by hand): a catch-up run does not dispatch again"
+        type: boolean
+        default: false
 permissions:
   contents: read
   pages: write
@@ -17,45 +22,34 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  # Publish rules (replacing "must be the head of main", which starved every deploy: CI takes ~25 min, agents
-  # push more often, so the sha was never the head any more). The sha must be
+  # Publish rules (tools/pages_guard.py, tests in tools/tests/test_pages_guard.py; replaced "must be the head of
+  # main", which starved every deploy: CI takes ~25 min, agents push more often). The sha must be
   #   1. reachable from main (no deploy of a scratch or sim branch), and
   #   2. a strict descendant of the live manifest's sourceSha (older builds never overwrite newer ones, even
-  #      when CI runs finish out of order); equal to it is a redeploy, allowed for workflow_dispatch only.
-  # Older deploys with no sourceSha in the manifest: only rule 1 applies.
+  #      when CI runs finish out of order); equal to it is a redeploy, allowed for a manual dispatch only.
   # A manual dispatch also needs a successful CI run for that exact sha. Skip reasons go to the step summary.
-  # Concurrency queues deploys (never cancels a running one); GitHub keeps one pending run per group, and a
-  # replaced pending run is harmless because the newer sha is a descendant and deploys the same changes.
+  # Failing closed: when the live manifest cannot be fetched for any reason but 404 (403, 5xx after 3 tries, bad
+  # JSON), nothing is published and the job fails. A 404 (first deploy, or no manifest) is allowed and logged;
+  # a manifest without sourceSha (an older deploy) is allowed, rule 1 only.
+  # Concurrency queues deploys (never cancels a running one), but GitHub keeps ONE pending run per group: a
+  # newer sha's pending run can be replaced by an OLDER sha's run (its CI finished later). So (a) the deploy job
+  # checks the rules again right before publishing (the guard ran when the run started, the live site may have
+  # moved since), and (b) the catch-up job below dispatches main's head when it is green and not live.
   guard:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     outputs:
       publish: ${{ steps.g.outputs.publish }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: tools
       - id: g
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          skip() { echo "publish=false" >> "$GITHUB_OUTPUT"; echo "SKIPPED publish of $SHA: $1"; echo "Publish of \`${SHA:0:7}\` skipped: $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
-          if [ "$EVENT" = workflow_dispatch ]; then
-            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
-            [ "${ok:-0}" -gt 0 ] || skip "manual deploy needs a successful CI run for this exact commit, and there is none"
-          fi
-          rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...main" --jq .status)
-          case "$rel" in identical|ahead) ;; *) skip "it is not reachable from main (main is $rel it)" ;; esac
-          live=$(curl -fsS "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/manifest.json?nocache=$(date +%s)" | jq -r .sourceSha 2>/dev/null || true)
-          if [ -n "$live" ] && [ "$live" != "null" ]; then
-            rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$live...$SHA" --jq .status)
-            case "$rel" in
-              ahead) ;;
-              identical) [ "$EVENT" = workflow_dispatch ] || skip "it is already the live build ${live:0:7} (a redeploy needs a manual dispatch)" ;;
-              *) skip "it is $rel the live build ${live:0:7}" ;;
-            esac
-          fi
-          echo "publish=true" >> "$GITHUB_OUTPUT"
-          echo "publishing $SHA (reachable from main; live ${live:-unknown})"
+          CHAINED: ${{ inputs.chained }}
+        run: python3 tools/pages_guard.py guard "${{ github.event.workflow_run.head_sha || github.sha }}" "${{ github.event_name }}"
   build:
     needs: guard
     if: needs.guard.outputs.publish == 'true'
@@ -114,8 +108,28 @@ jobs:
         with:
           name: candidate-record
           path: candidate
-  deploy:
+  # The guard ran when this run started; this run may have waited behind others for the group, so the rules are
+  # checked again right before publishing: is the sha still a descendant of what is live? A failed fetch of the
+  # live manifest fails this job. When it skips, deploy is skipped (not "success"), so the release registry
+  # updater, which looks for a successful deploy job, never mistakes a skipped publish for a deploy.
+  recheck:
     needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.r.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: tools
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAINED: ${{ inputs.chained }}
+        run: python3 tools/pages_guard.py guard "${{ github.event.workflow_run.head_sha || github.sha }}" "${{ github.event_name }}"
+  deploy:
+    needs: [build, recheck]
+    if: needs.recheck.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -151,3 +165,26 @@ jobs:
           name: live-verification
           path: live-verification.json
           if-no-files-found: ignore
+  # A pending run replaced in the concurrency group never deploys; its sha may have been the newest. After every
+  # run that got past the guard (published or skipped): if main's head passed CI and is not live and no Pages run
+  # is queued, dispatch this workflow for it (workflow_dispatch with GITHUB_TOKEN is allowed; actions: write is
+  # the permission it needs). No loop: the dispatch sets chained=true and a chained run never dispatches again;
+  # the head must also be ahead of the live build, so nothing is dispatched once it is live.
+  catch-up:
+    needs: [guard, recheck, deploy, verify-live]
+    if: always() && needs.guard.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: tools
+      - name: Dispatch main's head when it is green and not live
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAINED: ${{ inputs.chained }}
+        run: python3 tools/pages_guard.py catchup

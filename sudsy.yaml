@@ -22,6 +22,8 @@ exclude:
   - "project/sudsy-bugs/repro*.js"
   # bundled asset with a raw-size budget (openprinttag.test: under 150 KB); the formatted layout exceeds it
   - "app/src/assets/openprinttag.json"
+  # frozen benchmark targets and masks: the committed bytes are hashed (HASHES.md); reformatting would change them
+  - "data/benchmark/production/targets/**/*.json"
 overrides:
   - files: ["**/tsconfig*.json"]
     json:

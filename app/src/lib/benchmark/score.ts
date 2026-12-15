@@ -181,7 +181,12 @@ export function quantile(xs: readonly number[], p: number): number {
   return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (h - lo);
 }
 /**
- * Below ten values the 90th percentile is not separated from the largest (ceil(0.9 n) = n): descriptive only.
+ * Below ten regions a stratum's p90 is shown as descriptive. This is a descriptive cut-off, not a derived one.
+ * `quantile` interpolates linearly (numpy default), and for that method no n makes the p90 "separate from the
+ * largest value" at a sharp threshold: with n <= 11 it lies between the two largest values, and the largest carries
+ * the weight 1.1 - 0.1 n (n = 5: 0.6, n = 9: 0.2, n = 10: 0.1) and none from n = 11 on. Ten is where that weight
+ * first drops to a tenth, and where the nearest-rank p90 (ceil(0.9 n)) first differs from the maximum; it is kept
+ * so that no reported flag changes. The registered reports print the word "descriptive", never a confidence claim.
  */
 export const P90_MIN_N = 10;
 
