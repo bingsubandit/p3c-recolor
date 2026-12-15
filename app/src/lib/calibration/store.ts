@@ -47,6 +47,10 @@ export interface CalibrationMeta {
   refined?: { key: string; recipes: string[] };
   /** identity of the filament set the calibration was made for (sets.ts setIdentity); absent on older files */
   identity?: string;
+  /** printer the calibration was fitted on (printers.ts printerKey); absent = P3C */
+  printer?: string;
+  /** where the numbers come from, in words (e.g. an imported historical fit) */
+  provenance?: string;
 }
 export interface Calibration {
   /**

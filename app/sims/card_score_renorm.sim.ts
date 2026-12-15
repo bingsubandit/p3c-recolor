@@ -5,6 +5,9 @@
  * normalizeLin's floor (1e-5) clipped a channel of the sealed reading (the information is lost there).
  * Run: PHOTOS=../data/photos/APC_0056.dng,../data/photos/APC_0060.dng CARD=../project/test-prints/card-2026-12-13
  *   npx vitest run -c sims/vitest.sims.config.ts sims/card_score_renorm.sim.ts
+ * Optional, for another set of readings: MEASURED (file under CARD holding the sealed readings, default
+ * intake/measured.json), OUTFILE (the re-run readings, default intake/measured-e2c-bases.json) and CHECKFILE (default
+ * score/renorm-check.json).
  */
 import { it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +26,10 @@ it('renorm', () => {
     readFileSync(`${dir}/predictions/predictions-clean.json`, 'utf8'),
   ).scoringBases.E2c as { bK: RGB; bW: RGB };
   const sealed = JSON.parse(
-    readFileSync(`${dir}/intake/measured.json`, 'utf8'),
+    readFileSync(
+      `${dir}/${process.env.MEASURED ?? 'intake/measured.json'}`,
+      'utf8',
+    ),
   );
   const plan = planCard();
   const out: unknown[] = [];
@@ -85,11 +91,11 @@ it('renorm', () => {
     });
   }
   writeFileSync(
-    `${dir}/intake/measured-e2c-bases.json`,
+    `${dir}/${process.env.OUTFILE ?? 'intake/measured-e2c-bases.json'}`,
     `${JSON.stringify(out)}\n`,
   );
   writeFileSync(
-    `${dir}/score/renorm-check.json`,
+    `${dir}/${process.env.CHECKFILE ?? 'score/renorm-check.json'}`,
     `${JSON.stringify(check, null, 1)}\n`,
   );
 });
