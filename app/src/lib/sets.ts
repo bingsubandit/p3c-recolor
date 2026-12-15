@@ -989,7 +989,11 @@ function composeInputs(
   const bases = entries.map((e) => e?.base);
   let shared:
     { rback?: number; ri: number; layer: number; depth: number } | undefined;
-  if (family === 'v1') {
+  // the user's shared terms belong to the filaments they were fitted with: a set with no stored fit of its
+  // own gets the generic defaults, whatever other sets were calibrated (0B-B)
+  if (!entries.some(Boolean)) {
+    /* generic defaults (genericOptics.ts) */
+  } else if (family === 'v1') {
     const sh = sharedV1(lib);
     if (sh)
       shared = { rback: sh.rback, ri: sh.ri, layer: sh.layer, depth: sh.depth };

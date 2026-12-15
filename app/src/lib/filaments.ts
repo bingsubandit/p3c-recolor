@@ -2,6 +2,7 @@
 // (white = lightest high-albedo, black = darkest opaque), default optics from hex + TD for sets without a
 // calibration, and the recipe tables built from them. The built-in CMYKW set uses the fitted model and
 // the baked assets/recipes.json.
+import { genericShared } from './genericOptics';
 import modelJson from '../assets/model_cone.json';
 import { hexToLab, hexToLin, type RGB } from './color';
 import {
@@ -77,7 +78,7 @@ export const MU_TMAX_OFF = 1.02;
 export const MU_MAX = 250;
 /** TD assumed for the dark-filament floor when the TD is missing. */
 const DARK_FLOOR_TD = 2.15;
-/** Hex colors are white-normalised to this linear level, like model_cone.json's measuredBase for white. */
+/** Hex colors are white-normalised to this linear level. Historical convention (it equals model_cone.json's measuredBase for white), kept; see docs/generic-optics.md. */
 export const WHITE_LEVEL = 0.85;
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
 export const MAX_COMPONENTS = 3;
@@ -379,9 +380,9 @@ export function validateSet(
 
 // ---- optics ---------------------------------------------------------------------------------------
 
-const BASE = modelFromJson(modelJson as ModelJson);
+const GENERIC = genericShared();
 
-/** The fitted CMYKW model shipped with the app. */
+/** The historical owner-fitted CMYKW model (model_cone.json). Tests and benchmarks only: no app path may use it for estimates. */
 export const builtinModel = (): Model => modelFromJson(modelJson as ModelJson);
 
 /**
@@ -438,10 +439,10 @@ function* modelSteps(
         : (Array(3).fill(muPrior(f.hex, f.td)) as RGB),
       alb: f.optics ? [...f.optics.alb] : ([0.9, 0.9, 0.9] as RGB),
     })),
-    rback: opts.shared?.rback ?? BASE.rback,
-    ri: opts.shared?.ri ?? BASE.ri,
-    layer: opts.shared?.layer ?? BASE.layer,
-    depth: opts.shared?.depth ?? BASE.depth,
+    rback: opts.shared?.rback ?? GENERIC.rback,
+    ri: opts.shared?.ri ?? GENERIC.ri,
+    layer: opts.shared?.layer ?? GENERIC.layer,
+    depth: opts.shared?.depth ?? GENERIC.depth,
     dark: roles.flatMap((r, i) => (r.dark ? [i] : [])),
     white: roles.flatMap((r, i) => (r.white ? [i] : [])),
   };
