@@ -17,14 +17,14 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
 
 ## Physical state
 
-- **Calibration card:** printed and photographed by Maia. The photos have not yet been transferred to the lead.
+- **Calibration card:** printed and photographed by Maia. Five RAW photos arrived on Dec 15 and are in `data/photos/APC_0056-0060`. Intake is in `project/test-prints/card-2026-12-13/intake/`: the shipped detector refuses all five because of a false alarm on smooth shading.
   - The design sent to Maia on Dec 13 was 16 cells, 6 mm deep, hollow cells, foot 123 x 14 mm (main 7457c7f).
   - The file and slice are saved in `project/test-prints/card-2026-12-13/`.
   - It is **not yet confirmed** that this is the file that was printed: Maia may have downloaded the card from the site instead. Confirm from her Bambu Studio project before measuring (plan, "Calibration handoff status").
 - **Slot mapping:**
   - Assumed default P3C set: 1 Cyan, 2 Magenta, 3 Yellow (Snapmaker CMY PLA), 4 Black (Overture opaque, presumed), 5 White (Bambu PLA Basic Jade White).
+  - Maia confirmed on Dec 15 that slot 4 held Overture opaque black.
   - What sits in slot 6 is unknown.
-  - Confirm the mapping and which black was used.
 - **Reserved:** Bambu PLA Palette CMYKW (five filaments, new to the project). These are sealed for the stage 5 evaluation and must not be used for development.
 - **Print budget:** 10 jobs remain under the plan's ceiling (plan, section 4).
 
@@ -50,8 +50,7 @@ Last updated: Dec 15 2026, by the outgoing Claude lead.
 
 ## Waiting on Maia
 
-- Transfer the card photos, plus the exact project or 3MF she printed.
-- The one-step palette default: hue-preserving (the current default) or no gamut mapping. The data are in `decisions.md`.
+- The exact Bambu project or 3MF she printed, so the photos can be bound to the right design.
 
 ## Interrupted work (closed under the plan; do not resume without a gate)
 

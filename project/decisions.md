@@ -76,7 +76,7 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
   - 6 mm was the owner's choice, not a measured result.
 - **Not supported by data:** narrower W strips (6 mm stays).
 
-## One-step palette solver (adopted; default open)
+## One-step palette solver (adopted; hue-preserving default)
 
 - **Adopted:**
   - a p-median palette with a gamut map (hpminde-cam16-hull, Maia's choice for hue);
@@ -84,7 +84,7 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
   - a palette-size slider;
   - code in `app/src/lib/onestep/` and `palette.ts`.
 - **Seed B** (`project/research/onestep/step2-seedB.md`): at N=16, mean ΔE00 to the original was 7.72 (map), 7.37 (no map) and 7.52 (old solver). Class 2 hue error was 2.5° against 11.6°. This is the trade that was declared in advance.
-- **Open:** Maia's choice of default (keep hue, or no map).
+- **Decided (Maia, Dec 15):** the default stays hue-preserving.
 
 ## Fold bug in sloped wall slices (fixed in the engine, v1 unchanged)
 
