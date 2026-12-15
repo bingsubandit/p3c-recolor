@@ -15,6 +15,8 @@ step "no project/ imports under app/src"
 bash ../tools/check_no_project_imports.sh
 step "documentation links, handoff fields, machine paths (tools/check_docs.py)"
 python3 ../tools/check_docs.py
+step "RELEASE_STATUS.md is up to date (tools/release_status.py --check)"
+python3 ../tools/release_status.py --check
 step "sudsy check (repo root)"
 npx --yes @sudsylint/sudsy@0.0.4 check ..
 step "fast vitest tier (no lightmodel, calibration, slow)"

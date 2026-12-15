@@ -1,5 +1,6 @@
 import { Icon } from './Icon';
 import { RefineStatus } from './RefineStatus';
+import { BUILD_ID } from '../lib/buildId';
 import type { ReactNode } from 'react';
 
 /** Status bar: the trust chip, a short assumption note (full text in its tooltip), layer height and walls, credits. */
@@ -41,6 +42,13 @@ export function StatusBar({
           {layerHeight.toFixed(2)} mm · {walls} walls
         </span>
       )}
+      <span
+        className="facts"
+        data-testid="build-id"
+        title="Build id: short commit and date of this build"
+      >
+        Build {BUILD_ID}
+      </span>
       {credits}
     </footer>
   );

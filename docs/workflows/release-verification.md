@@ -21,7 +21,7 @@ gh run view <run_id> --log-failed                     # why CI is red
 bash tools/watch_runs.sh <run_id>                     # wait for a run to finish
 ```
 
-What is deployed (the site has no build id yet, so compare content):
+What is deployed (the status bar shows "Build <sha> · <date>" once a deploy of this change is live; compare content for older deploys; `BUILD_SHA` comes from the CI commit in `pages.yml`):
 
 ```bash
 # 1. The commit of the last Pages deployment:
