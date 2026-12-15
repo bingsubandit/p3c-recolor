@@ -1,7 +1,8 @@
 // Scheme v2 check corners on real photos: APC_0010 to 0012, pieces A and B (T). The camera comes from the frozen
 // set D clicks (scheme v1); both v2 checks (the back base corners) must snap, from several starting points, to one
 // point. Skipped when the LFS photos or the click file are absent.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { realLfsFile } from '../../../../tests/helpers/lfsFile';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readDngFile } from '../raw/file';
 import { fitCamera, project } from './camera';
@@ -13,8 +14,7 @@ import { cmykwPlan } from './synth';
 const root = new URL('../../../../../', import.meta.url);
 const clicksPath = new URL('data/measurements/plate_v3_A/clicks_D.json', root);
 const photo = (n: string) => new URL(`data/photos/${n}.dng`, root);
-const have = (n: string) =>
-  existsSync(photo(n)) && statSync(photo(n)).size > 1_000_000;
+const have = (n: string) => realLfsFile(photo(n));
 const plan = cmykwPlan();
 
 describe('scheme v2 checks snap on APC_0010 to 0012', () => {

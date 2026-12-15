@@ -3,7 +3,8 @@
 // (LinearizationTable, ColorMatrix1/2, AsShotNeutral). Golden values: LibRaw's linearised samples through an
 // independent numpy + colour-science DNG colour step (app/tools/dng-validate/make_fixture.py).
 // Found by the real-file check: without the LinearizationTable the image was about 40 times too dark.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { realLfsFile } from '../../../../tests/helpers/lfsFile';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeDng } from './dng';
@@ -73,7 +74,7 @@ describe('real iPhone DNG: vignette correction (APC_0011)', () => {
   const path = fileURLToPath(
     new URL('../../../../../data/photos/APC_0011.dng', import.meta.url),
   );
-  const have = existsSync(path) && statSync(path).size > 1e6;
+  const have = realLfsFile(path);
   it.skipIf(!have)(
     'flattens the light falloff of a paper strip to at most 1.2x (about 1.35x before)',
     async () => {
