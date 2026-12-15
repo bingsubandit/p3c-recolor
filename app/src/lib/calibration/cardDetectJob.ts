@@ -62,6 +62,7 @@ export function layoutOf(plan: CardLayout): CardLayout {
     width: plan.width,
     height: plan.height,
     strips: plan.strips.map((s) => ({ kind: s.kind, u0: s.u0, u1: s.u1 })),
+    rows: plan.rows,
   };
 }
 
