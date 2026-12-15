@@ -171,6 +171,7 @@ describe('false alarms (plain lighting noise, no back light or glare)', () => {
     [3, 0.03],
     [4, 0.03],
     [3, 0.08],
+    [4, 0.08],
   ] as const)
     it(`${K} photos, lighting scatter ${sigma}: cards with any set-aside reading, and with a G6 flag, are within the binomial interval of ${GUARD_ALPHA}`, () => {
       const z = rng(100 + K);
