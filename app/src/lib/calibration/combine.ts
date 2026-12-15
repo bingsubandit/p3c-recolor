@@ -1,18 +1,47 @@
 // Up to three photos of the same card combined per cell (Maia, Dec 12): the same unit's K/W-normalised colour
 // varied by a median of 3.0 dE00 between six photos (project/test-prints/lighting/lighting_T1.md), as large as the
-// model error. Each photo is measured on its own (measureCard); the combination is in linear light AFTER
-// normalisation: the mean for 2 photos, the per-channel median for 3 (robust to one bad photo). A cell that fell
-// back to the card-wide strips (it has a warning) in some photos is read from the others; when it fell back in all,
-// from all. The spread is the largest dE00 between two photos of the cell, shown for information only.
-// Since Dec 13 (Maia, "decisions only from correct data") and set N Amendment 5: a nub with a warning is never used,
-// and a cell that has no clean reading in any photo is unreadable (`unreadable`), not read "from all". The cell's
-// value is the median of its accepted photos (the mean of two, Huber's estimator from four, guards.ts frameCentre);
-// guard G6 flags a cell whose photos disagree beyond their own errors (`disagree`), and never drops a photo.
+// model error. Each photo is measured on its own (measureCard); the combination is per channel in natural-log linear
+// colour AFTER normalisation (lighting errors are multiplicative), with the error model of guards.ts: each reading
+// has the variance se^2 + sigma_b^2 (sigma_b the between-photo scatter: estimated from the cells themselves with 3 or
+// more photos, SIGMA_B_PRIOR with 2) and the cell's value is Huber's M-estimator of its readings (95 % efficient at
+// the normal, bounded influence of a bad photo). A nub with a warning is never used (Dec 13, "decisions only from
+// correct data", set N Amendment 5); a cell with no clean reading in any photo is unreadable (`unreadable`), nothing
+// stands in for it. The spread is the largest dE00 between two photos of the cell, shown for information only.
+//
+// Dec 15: back light and glare. Light from behind a translucent card shines through the cells and makes them read
+// lighter by a term of their own colour; glare on a strip or a cell adds the same light to R, G and B. With 2 or more
+// photos each reading is tested against the others (guards.ts readingZ); a reading that fires is dropped, that cell of
+// that photo only: its other cells and the other photos stay. Guard G6 (do the photos agree beyond se^2 + sigma_b^2)
+// is a chi-square at GUARD_ALPHA over the cells, and never drops a reading.
 import { deltaE00, linToLab, type RGB } from '../color';
-import { frameAgreement, frameCentre } from './guards';
+import {
+  backGlareLimits,
+  cellCentre,
+  crossPhotoAgreement,
+  logReading,
+  pooledSigmaB,
+  readingZ,
+  SIGMA_B_PRIOR,
+  type LogReading,
+} from './guards';
 import type { MeasuredNub } from './measure';
 
+/**
+ * Photos the dialog takes (Maia, Dec 12). An interface limit, not a derived one: a third photo is what the six-photo
+ * lighting study showed to be enough for a per-channel median; sigma_b is estimated from 3 and more photos, and more
+ * photos would only add precision. combineMeasurements takes more when asked (`maxPhotos`).
+ */
 export const MAX_PHOTOS = 3;
+
+/** A reading of one cell in one photo that was set aside, and why. */
+export interface DroppedReading {
+  /** nub index of the cell */
+  cell: number;
+  /** 1-based position of the photo among those given */
+  photo: number;
+  /** `back`: light from behind made the cell read lighter; `glare`: a colourless offset (sheen) */
+  kind: 'back' | 'glare';
+}
 
 export interface Combined {
   nubs: MeasuredNub[];
@@ -20,66 +49,195 @@ export interface Combined {
   spread: Map<number, number>;
   /** cells with a reading in no photo that had no flaw: unreadable, the photos have to be retaken (plain words in `UNREADABLE_NOTE`) */
   unreadable: number[];
-  /** G6: cells whose photos disagree beyond their own standard errors (chi-square above chi2_0.99(n - 1)); only cells whose nubs carry `se` */
+  /** G6: cells whose photos disagree beyond se^2 + sigma_b^2 (chi-square above its Bonferroni limit); the readings stay */
   disagree: Set<number>;
+  /** readings set aside by the back-light and glare tests (those cells were read from the other photos) */
+  dropped: DroppedReading[];
+  /** the between-photo scatter used (natural-log linear colour) */
+  sigmaB: number;
+  /** plain-language, non-blocking notes about `dropped` and `disagree` */
+  notes: string[];
 }
 
 /** What to tell the user about cells no photo could read. */
 export const UNREADABLE_NOTE =
   'Some cells could not be read from any photo. Their black or white strip was glared, clipped or unevenly lit, or the measuring spot could not be placed with certainty. They are left out and nothing else stands in for them: retake the photo (whole card in frame, square on, even diffuse light, no glare) and mark the corners precisely.';
 
+const cellList = (cells: number[]) => {
+  const l = cells.map((c) => String(c + 1));
+  return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
+};
+
 /**
- * Combine the measured nubs of 1 to 3 photos of the same card. `read` lists the plan cells the photos were asked for
- * (nub indices); a cell of it that no photo could read is returned in `unreadable`. Without `read`, a cell absent in
- * every photo is simply absent.
+ * Combine the measured nubs of 1 to `maxPhotos` photos of the same card. `read` lists the plan cells the photos were
+ * asked for (nub indices); a cell of it that no photo could read is returned in `unreadable`, and only those cells are
+ * tested for back light and glare. Without `read`, a cell absent in every photo is simply absent and every cell is
+ * tested.
  */
 export function combineMeasurements(
   photos: MeasuredNub[][],
   read?: readonly number[],
+  maxPhotos = MAX_PHOTOS,
 ): Combined {
-  const used = photos.filter((p) => p.length).slice(0, MAX_PHOTOS);
-  const idx = [...new Set(used.flatMap((p) => p.map((n) => n.index)))].sort(
-    (a, b) => a - b,
-  );
+  const used = photos
+    .map((nubs, k) => ({ nubs, photo: k + 1 }))
+    .filter((p) => p.nubs.length)
+    .slice(0, maxPhotos);
+  const idx = [
+    ...new Set(used.flatMap((p) => p.nubs.map((n) => n.index))),
+  ].sort((a, b) => a - b);
+  interface Reading {
+    photo: number;
+    nub: MeasuredNub;
+    log: LogReading;
+  }
+  const byCell = new Map<number, Reading[]>();
+  const unreadable: number[] = [];
+  for (const i of idx) {
+    // a nub with a warning had to fall back to other references: not correct data, never used
+    const rs: Reading[] = [];
+    for (const p of used) {
+      const n = p.nubs.find((x) => x.index === i);
+      if (n && !n.warning)
+        rs.push({ photo: p.photo, nub: n, log: logReading(n.lin, n.se) });
+    }
+    if (rs.length) byCell.set(i, rs);
+    else unreadable.push(i);
+  }
+  // sigma_b: from the cells themselves with 3 or more photos (robust, pooled), else the lighting-study prior
+  const scope = new Set(read ?? idx);
+  const multi = [...byCell].filter(([i, rs]) => scope.has(i) && rs.length >= 2);
+  const nReadings = multi.reduce((s, [, rs]) => s + rs.length, 0);
+  const lim = backGlareLimits(nReadings);
+  const kept = new Map<number, Reading[]>();
+  let dropped: DroppedReading[] = [];
+  const estimate = (cells: Reading[][]) =>
+    used.length >= 3
+      ? pooledSigmaB(cells.map((rs) => rs.map((r) => r.log)))
+      : undefined;
+  let sigmaB = estimate(multi.map(([, rs]) => rs)) ?? SIGMA_B_PRIOR;
+  // The median estimate of sigma_b is inflated by the cells that carry back light or glare (a minority, but they move
+  // the median up), which would hide them: so the tests are repeated with sigma_b re-estimated from the readings that
+  // were kept, until the set-aside readings no longer change (a fixed point; at most one pass per reading).
+  for (let pass = 0; pass <= nReadings; pass++) {
+    dropped = [];
+    kept.clear();
+    for (const [i, all] of byCell) {
+      const rs = [...all];
+      if (multi.some(([j]) => j === i)) {
+        // drop the most significant back-light or glare reading, retest the rest, until none fires
+        while (rs.length >= 2) {
+          let worst:
+            { j: number; kind: 'back' | 'glare'; ratio: number } | undefined;
+          rs.forEach((r, j) => {
+            const z = readingZ(
+              r.log,
+              rs.filter((_, q) => q !== j).map((o) => o.log),
+              sigmaB,
+            );
+            // only added light is back light (one-sided); with 2 readings a colourless difference cannot be
+            // attributed to either photo, so glare is judged from 3 readings
+            const cand =
+              z.back > lim.back
+                ? { kind: 'back' as const, ratio: z.back / lim.back }
+                : rs.length >= 3 && Math.abs(z.grey) > lim.grey
+                  ? {
+                      kind: 'glare' as const,
+                      ratio: Math.abs(z.grey) / lim.grey,
+                    }
+                  : undefined;
+            if (cand && (!worst || cand.ratio > worst.ratio))
+              worst = { j, ...cand };
+          });
+          if (!worst) break;
+          dropped.push({ cell: i, photo: rs[worst.j].photo, kind: worst.kind });
+          rs.splice(worst.j, 1);
+        }
+      }
+      kept.set(i, rs);
+    }
+    const next = estimate(
+      multi.map(([i]) => kept.get(i)!).filter((rs) => rs.length >= 2),
+    );
+    if (next === undefined || Math.abs(next - sigmaB) <= 1e-9 * sigmaB) break;
+    sigmaB = next;
+  }
   const nubs: MeasuredNub[] = [];
   const spread = new Map<number, number>();
   const disagree = new Set<number>();
-  const unreadable: number[] = [];
-  for (const i of idx) {
-    const all = used
-      .map((p) => p.find((n) => n.index === i))
-      .filter((n) => !!n);
-    // a nub with a warning had to fall back to other references: not correct data, never used
-    const take = all.filter((n) => !n!.warning) as MeasuredNub[];
-    if (!take.length) {
-      unreadable.push(i);
+  for (const [i, all] of byCell) {
+    const rs = kept.get(i)!;
+    if (rs.length === 1) {
+      nubs.push(rs[0].nub);
       continue;
     }
-    const lins = take.map((n) => n.lin);
-    const lin = [0, 1, 2].map((c) => frameCentre(lins.map((l) => l[c]))) as RGB;
-    nubs.push({ ...take[0], lin });
-    if (lins.length > 1) {
-      let d = 0;
-      for (let a = 0; a < lins.length; a++)
-        for (let b = a + 1; b < lins.length; b++)
-          d = Math.max(d, deltaE00(linToLab(lins[a]), linToLab(lins[b])));
-      spread.set(i, d);
-      if (take.every((n) => n.se)) {
-        const lum = (v: RGB) => (v[0] + v[1] + v[2]) / 3;
-        const se = (v: RGB) => Math.hypot(...v) / 3;
-        if (
-          frameAgreement(
-            lins.map(lum),
-            take.map((n) => se(n.se!)),
-          ).flag
-        )
-          disagree.add(i);
-      }
-    }
+    const c = cellCentre(
+      rs.map((r) => r.log),
+      sigmaB,
+    );
+    const lin = c.y.map((y) => Math.exp(y)) as RGB;
+    nubs.push({ ...rs[0].nub, lin });
+    // the spread (information only) is over every clean photo, also a reading that was set aside
+    let d = 0;
+    for (let a = 0; a < all.length; a++)
+      for (let b = a + 1; b < all.length; b++)
+        d = Math.max(
+          d,
+          deltaE00(linToLab(all[a].nub.lin), linToLab(all[b].nub.lin)),
+        );
+    spread.set(i, d);
+    if (
+      multi.some(([j]) => j === i) &&
+      crossPhotoAgreement(
+        rs.map((r) => r.log),
+        sigmaB,
+        multi.length,
+      ).flag
+    )
+      disagree.add(i);
   }
   // (nothing is asked of the photos before one is loaded)
   for (const i of used.length ? (read ?? []) : [])
     if (!idx.includes(i) && !unreadable.includes(i)) unreadable.push(i);
   unreadable.sort((a, b) => a - b);
-  return { nubs, spread, unreadable, disagree };
+  return {
+    nubs,
+    spread,
+    unreadable,
+    disagree,
+    dropped,
+    sigmaB,
+    notes: [...photoNotes(dropped), ...disagreeNote(disagree)],
+  };
+}
+
+function photoNotes(dropped: DroppedReading[]): string[] {
+  const notes: string[] = [];
+  const photos = [...new Set(dropped.map((d) => d.photo))].sort(
+    (a, b) => a - b,
+  );
+  for (const photo of photos)
+    for (const kind of ['back', 'glare'] as const) {
+      const cells = dropped
+        .filter((d) => d.photo === photo && d.kind === kind)
+        .map((d) => d.cell)
+        .sort((a, b) => a - b);
+      if (!cells.length) continue;
+      const many = cells.length > 1;
+      const tail = `${many ? 'those cells were' : 'that cell was'} read from your other photos.`;
+      notes.push(
+        kind === 'back'
+          ? `Light from behind shone through cell${many ? 's' : ''} ${cellList(cells)} in photo ${photo} and made ${many ? 'them' : 'it'} read lighter; ${tail}`
+          : `Glare near cell${many ? 's' : ''} ${cellList(cells)} in photo ${photo} changed how ${many ? 'they' : 'it'} read; ${tail}`,
+      );
+    }
+  return notes;
+}
+
+function disagreeNote(disagree: Set<number>): string[] {
+  if (!disagree.size) return [];
+  const cells = [...disagree].sort((a, b) => a - b);
+  return [
+    `Your photos disagree on cell${cells.length > 1 ? 's' : ''} ${cellList(cells)} by more than lighting usually explains; ${cells.length > 1 ? 'each is' : 'it is'} read as a robust average of the photos, so take another photo if ${cells.length > 1 ? 'those cells matter' : 'that cell matters'}.`,
+  ];
 }

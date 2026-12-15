@@ -3,6 +3,14 @@ import { combineMeasurements } from './combine';
 import type { MeasuredNub } from './measure';
 import type { RGB } from '../color';
 
+/** cells 1..n that all photos agree on within a little lighting scatter (context for the pooled sigma_b of 3 or more photos) */
+const context = (photo: number, n = 15): MeasuredNub[] =>
+  Array.from({ length: n }, (_, k) => {
+    const v = 0.2 + 0.02 * k;
+    const f = 1 + 0.01 * Math.sin(7 * k + 3 * photo);
+    return nub(k + 1, [v * f, v * (2 - f), v]);
+  });
+
 const nub = (index: number, lin: RGB, warning?: string): MeasuredNub => ({
   index,
   raw: lin,
@@ -22,18 +30,24 @@ describe('combineMeasurements', () => {
       [nub(0, [0.2, 0.2, 0.2])],
       [nub(0, [0.3, 0.4, 0.2])],
     ]);
-    expect(c.nubs[0].lin[0]).toBeCloseTo(0.25);
-    expect(c.nubs[0].lin[1]).toBeCloseTo(0.3);
+    // geometric mean per channel (the mean in natural-log linear light; Dec 15, was the arithmetic mean 0.25, 0.3, 0.2)
+    expect(c.nubs[0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.3));
+    expect(c.nubs[0].lin[1]).toBeCloseTo(Math.sqrt(0.2 * 0.4));
     expect(c.nubs[0].lin[2]).toBeCloseTo(0.2);
     expect(c.spread.get(0)).toBeGreaterThan(0);
   });
-  it('three photos: the per-channel median, so one bad photo does not move the cell; the spread is the largest pair', () => {
+  it('three photos: one bad photo does not move the cell (its reading is set aside as glare); the spread is the largest pair', () => {
+    // Dec 15: the pooled sigma_b needs other cells to look at, so 15 agreeing cells were added (old: the cell alone,
+    // exact per-channel median [0.21, 0.2, 0.2]; new: the outlier is dropped and the other two are averaged)
     const c = combineMeasurements([
-      [nub(0, [0.2, 0.2, 0.2])],
-      [nub(0, [0.21, 0.19, 0.2])],
-      [nub(0, [0.9, 0.9, 0.9])],
+      [nub(0, [0.2, 0.2, 0.2]), ...context(1)],
+      [nub(0, [0.21, 0.19, 0.2]), ...context(2)],
+      [nub(0, [0.9, 0.9, 0.9]), ...context(3)],
     ]);
-    expect(c.nubs[0].lin).toEqual([0.21, 0.2, 0.2]);
+    expect(c.nubs[0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.21), 3);
+    expect(c.nubs[0].lin[1]).toBeCloseTo(Math.sqrt(0.2 * 0.19), 3);
+    expect(c.nubs[0].lin[2]).toBeCloseTo(0.2, 3);
+    expect(c.dropped).toEqual([{ cell: 0, photo: 3, kind: 'glare' }]);
     expect(c.spread.get(0)!).toBeGreaterThan(30);
   });
   it('a cell missing in one photo uses the others; a nub that had to fall back is never used', () => {
@@ -49,7 +63,7 @@ describe('combineMeasurements', () => {
       ],
     ]);
     expect(c.nubs.map((n) => n.index)).toEqual([0, 1]);
-    expect(c.nubs[0].lin[0]).toBeCloseTo(0.3); // mean of the two photos that have it
+    expect(c.nubs[0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.4)); // (geometric) mean of the two photos that have it; old: 0.3
     expect(c.nubs[1].lin).toEqual([0.3, 0.3, 0.3]); // only the clean one
     expect(c.spread.has(1)).toBe(false);
   });
@@ -65,24 +79,37 @@ describe('combineMeasurements', () => {
     expect(e.unreadable).toEqual([1]);
     expect(combineMeasurements([[]], [0, 1]).unreadable).toEqual([]);
   });
-  it('G6: three photos with one outlier raise the disagreement flag but keep every photo; the value is the median', () => {
+  it('G6: two photos that disagree beyond lighting scatter raise the flag and keep both readings; a third photo makes the outlier a set-aside reading instead', () => {
     const withSe = (index: number, v: number): MeasuredNub => ({
       ...nub(index, [v, v, v]),
       se: [0.005, 0.005, 0.005],
     });
+    // Dec 15: sigma_b is pooled over cells, so 15 agreeing cells are added to each photo (old: the cell alone)
+    const ctx = (k: number) =>
+      context(k).map((n) => ({ ...n, se: [0.005, 0.005, 0.005] as RGB }));
+    const two = combineMeasurements([
+      [withSe(0, 0.2), ...ctx(1)],
+      [withSe(0, 0.4), ...ctx(2)],
+    ]);
+    expect(two.disagree.has(0)).toBe(true);
+    expect(two.dropped).toEqual([]); // a colourless difference of two photos is not attributable to either
+    expect(two.nubs[0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.4));
+    // old: three photos [0.2, 0.205, 0.4] gave disagree true and the median 0.205; now the 0.4 is glare (set aside,
+    // the cell is read from the other two) and the photos left agree
     const c = combineMeasurements([
-      [withSe(0, 0.2)],
-      [withSe(0, 0.205)],
-      [withSe(0, 0.4)],
+      [withSe(0, 0.2), ...ctx(1)],
+      [withSe(0, 0.205), ...ctx(2)],
+      [withSe(0, 0.4), ...ctx(3)],
       [],
     ]);
-    expect(c.nubs[0].lin[0]).toBeCloseTo(0.205);
-    expect(c.disagree.has(0)).toBe(true);
+    expect(c.dropped).toEqual([{ cell: 0, photo: 3, kind: 'glare' }]);
+    expect(c.nubs[0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.205), 3);
+    expect(c.disagree.has(0)).toBe(false);
     // agreeing photos: no flag
     const ok = combineMeasurements([
-      [withSe(0, 0.2)],
-      [withSe(0, 0.203)],
-      [withSe(0, 0.198)],
+      [withSe(0, 0.2), ...ctx(1)],
+      [withSe(0, 0.203), ...ctx(2)],
+      [withSe(0, 0.198), ...ctx(3)],
     ]);
     expect(ok.disagree.size).toBe(0);
   });

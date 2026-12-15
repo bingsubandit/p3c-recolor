@@ -49,14 +49,16 @@ describe('CardPhotos', () => {
     const add = () => screen.getByRole('button', { name: /Add another photo/ });
     await user.click(add());
     await user.click(screen.getByRole('button', { name: /^Extra photo 2/ }));
-    expect(got.at(-1)![0].lin[0]).toBeCloseTo(0.25);
+    // geometric mean in log light (Dec 15; old: arithmetic mean 0.25)
+    expect(got.at(-1)![0].lin[0]).toBeCloseTo(Math.sqrt(0.2 * 0.3));
     expect(spreads.at(-1)!.get(0)).toBeGreaterThan(0);
     await user.click(add());
     expect(
       screen.queryByRole('button', { name: /Add another photo/ }),
     ).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Extra photo 3/ }));
-    // median of 0.2, 0.3, 0.9
-    expect(got.at(-1)![0].lin[0]).toBeCloseTo(0.3);
+    // old: the median of 0.2, 0.3, 0.9 (0.3). One cell cannot tell the lighting scatter from its own outlier (sigma_b is
+    // pooled over cells), so no value is clipped and the centre is the log mean, the geometric mean 0.378
+    expect(got.at(-1)![0].lin[0]).toBeCloseTo(Math.cbrt(0.2 * 0.3 * 0.9));
   });
 });

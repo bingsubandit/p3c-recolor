@@ -33,7 +33,7 @@ const STATE_TEXT: Record<MarkerInfo['state'], string> = {
 
 /**
  * One to three photos of the same card, each marked and measured on its own (CardMarker); the cells are combined
- * after normalisation (mean of 2, per-channel median of 3).
+ * after normalisation (robust centre per channel in log light; readings hit by back light or glare are set aside cell by cell).
  */
 export function CardPhotos({
   plan,
@@ -148,6 +148,11 @@ export function CardPhotos({
             Add another photo
           </button>
         )}
+        {combined.notes.map((t) => (
+          <p key={t} className="note" role="status">
+            {t}
+          </p>
+        ))}
         {combined.unreadable.length > 0 && (
           <p className="note bad" role="status">
             {combined.unreadable.length} cell
