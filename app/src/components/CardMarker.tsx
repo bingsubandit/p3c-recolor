@@ -487,8 +487,11 @@ export function CardMarker({
       setCorners([]);
       setPick(null);
       void find(shot);
-    } catch (e) {
-      setErr(`Failed: ${(e as Error).message ?? String(e)}`);
+    } catch {
+      // the browser's own wording differs between engines and means nothing to the user
+      setErr(
+        "Couldn't read that file as a photo. Choose an image file (JPEG or PNG).",
+      );
     }
   };
 

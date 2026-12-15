@@ -274,7 +274,9 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
     mimeType: 'text/plain',
     buffer: Buffer.from('not a photo'),
   });
-  await expect(dlg.getByText(/could not be decoded/)).toBeVisible();
+  await expect(
+    dlg.getByText(/Couldn't read that file as a photo/),
+  ).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
 
   const noise = new PNG({ width: 600, height: 400 });

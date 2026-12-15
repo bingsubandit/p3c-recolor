@@ -295,4 +295,19 @@ describe('CardMarker automatic detection', () => {
     expect(detect).toHaveBeenCalledTimes(2);
     expect(detect.mock.calls[1][2].from).toBeUndefined();
   });
+
+  it('a file that is not a photo gets a plain message, not the browser\u2019s own error text', async () => {
+    vi.stubGlobal('createImageBitmap', async () => {
+      throw new Error('The source image could not be decoded.');
+    });
+    const user = userEvent.setup({ applyAccept: false });
+    render(<CardMarker plan={planCard()} onMeasured={vi.fn()} />);
+    await user.upload(
+      screen.getByLabelText('Choose photo'),
+      new File(['x'], 'notes.txt', { type: 'text/plain' }),
+    );
+    const msg = await screen.findByText(/Couldn't read that file as a photo/);
+    expect(msg).not.toHaveTextContent(/decoded/);
+    expect(detect).not.toHaveBeenCalled();
+  });
 });
