@@ -17,7 +17,7 @@ import {
 import { renderDevJpeg } from '../../scripts/render_dev_photos';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DEV = join(here, '..', '..', 'public', 'dev');
+const DEV = join(here, '..', '..', '..', 'data', 'dev-marking');
 const manifest = JSON.parse(
   readFileSync(join(DEV, 'tasks.json'), 'utf8'),
 ) as DevManifest;
@@ -75,7 +75,7 @@ describe('dev tasks manifest', () => {
       join(here, '..', '..', '..', '.gitattributes'),
       'utf8',
     );
-    expect(ga).toContain('app/public/dev/** -filter -diff -merge -text');
+    expect(ga).toContain('data/dev-marking/** -filter -diff -merge -text');
   });
   it('every task names a real slot, photo and clicks file', () => {
     for (const t of manifest.tasks) {

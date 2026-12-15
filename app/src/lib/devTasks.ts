@@ -1,5 +1,5 @@
 // Dev marking tasks (`?dev`): a prepared list of photos for Maia to place or review windows on, no files to find.
-// The manifest (public/dev/tasks.json) is written by scripts/render_dev_photos.ts. Each photo is an sRGB JPEG on the
+// The manifest (data/dev-marking/tasks.json) is written by scripts/render_dev_photos.ts. Each photo is an sRGB JPEG on the
 // exact pixel grid the measurement pipeline decodes its DNG to, so a click on the JPEG is a click on the DNG grid.
 import {
   blackVDescriptor,

@@ -1,8 +1,10 @@
 # Dev marking tasks (`?dev`)
 
-`tasks.json` is the manifest of the `?dev` page (`src/components/DevPage.tsx`, `src/lib/devTasks.ts`). Nothing here
-is LFS (`.gitattributes` override): the Pages deploy pulls LFS for `app/public` on every run, so keep every file
-small (each photo under about 1 MB) and never add LFS files to this folder.
+`tasks.json` is the manifest of the `?dev` page (`src/components/DevPage.tsx`, `src/lib/devTasks.ts`). This folder
+is outside the site: the dev server serves it at `/dev/` (`app/devMarking.ts`, `devMarkingServe`) and the production
+build never copies it (`noDevPhotosInDist` fails the build if `dist/dev` or any of these photos is in `dist`). The `?dev`
+page therefore works only on `npm run dev`; the e2e spec `e2e/dev.spec.ts` runs in the `chromium-dev` project. Files
+here are plain, not LFS (`.gitattributes` override, as before the move); keep each photo under about 1 MB.
 
 ## Photos and the pixel grid
 

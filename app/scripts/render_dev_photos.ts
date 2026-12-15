@@ -2,7 +2,7 @@
 // grid (readDngFile, maxPx 2400, upright by the Orientation tag, as data/measurements/scripts/bleed_decode.ts does)
 // and write an sRGB JPEG of exactly that grid, quality 90, with no metadata (jpeg-js writes none: no EXIF, no GPS).
 // Usage (from app/): npx tsx scripts/render_dev_photos.ts OUT_DIR NAME=PATH.dng [NAME=PATH.dng ...]
-// Prints one JSON line per photo (the `photos` entry of public/dev/tasks.json).
+// Prints one JSON line per photo (the `photos` entry of data/dev-marking/tasks.json).
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -10,7 +10,7 @@ import { encode } from 'jpeg-js';
 import { readDngFile } from '../src/lib/calibration/raw/file';
 
 export const JPEG_QUALITY = 90;
-// the grid of public/dev/tasks.json `decode.maxPx` (devTasks.ts DEV_DECODE_MAX_PX; not imported, that module pulls in
+// the grid of data/dev-marking/tasks.json `decode.maxPx` (devTasks.ts DEV_DECODE_MAX_PX; not imported, that module pulls in
 // build-time asset imports that tsx cannot load)
 export const DEV_DECODE_MAX_PX = 2400;
 
