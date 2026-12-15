@@ -6,14 +6,15 @@ blocked or full storage means "nothing stored").
 
 ## What is stored where
 
-| Key / store                                                                       | Owner                    | Scope   | Contents                                    |
-| --------------------------------------------------------------------------------- | ------------------------ | ------- | ------------------------------------------- |
-| `p3c-recolor.session` (localStorage)                                              | `state/session.ts`       | session | `{ v, prefs, project }` small JSON          |
-| IndexedDB `blobs` / `project-files`                                               | `state/session.ts`       | project | bytes of the loaded model files             |
-| `p3c-recolor.setup.v1`                                                            | `sets.ts`                | global  | printer profiles, filament sets, active ids |
-| `p3c-recolor.calibration.v1[.set.<id>]` (localStorage, IndexedDB `kv` when large) | `calibration/store.ts`   | global  | calibrations                                |
-| `p3c-recolor.filament-library.v1`                                                 | `calibration/library.ts` | global  | per-filament optics                         |
-| `p3c-recolor.corrections.v1`                                                      | `corrections.ts`         | global  | by-eye colour corrections                   |
+| Key / store                                                                       | Owner                          | Scope   | Contents                                    |
+| --------------------------------------------------------------------------------- | ------------------------------ | ------- | ------------------------------------------- |
+| `p3c-recolor.session` (localStorage)                                              | `state/session.ts`             | session | `{ v, prefs, project }` small JSON          |
+| IndexedDB `blobs` / `project-files`                                               | `state/session.ts`             | project | bytes of the loaded model files             |
+| `p3c-recolor.setup.v1`                                                            | `sets.ts`                      | global  | printer profiles, filament sets, active ids |
+| `p3c-recolor.calibration.v1[.set.<id>]` (localStorage, IndexedDB `kv` when large) | `calibration/store.ts`         | global  | calibrations                                |
+| `p3c-recolor.filament-library.v1`                                                 | `calibration/library.ts`       | global  | per-filament optics                         |
+| `p3c-recolor.printed-cards.v1`                                                    | `calibration/cardPlanStore.ts` | global  | exact plans of exported calibration cards   |
+| `p3c-recolor.corrections.v1`                                                      | `corrections.ts`               | global  | by-eye colour corrections                   |
 
 All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. The pre-existing keys and formats were
 kept as they were, so saved calibrations, setups and corrections load unchanged (they have their own

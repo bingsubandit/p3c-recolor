@@ -25,6 +25,17 @@ import {
   planCard,
   CARD,
 } from '../lib/calibration/card';
+import { runCoverage } from '../lib/calibration/cardCoverageRun';
+import type { CardCoverage } from '../lib/calibration/cardCoverage';
+import {
+  recordPrintedCard,
+  resolveCardPlan,
+} from '../lib/calibration/cardPlanStore';
+import {
+  acceptedRecipeCells,
+  acceptedSet,
+  minRecipeCells,
+} from '../lib/calibration/cardCells';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import {
   buildSwatchPrint,
@@ -105,12 +116,23 @@ function CalibrationDialogInner({
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   const statuses = Sets.calibrationStatus();
   // the user calibration is the card (Dec 12); a project swatch is one or more cards of the same kind
-  const cardPlan = useMemo(
+  // the card to PRINT is always the current design; a PHOTO is read against the plan of the card that was printed
+  // (the newest exported card for these filaments, or the Dec 13 design when the user says the card is older)
+  const printPlan = useMemo(
     () => planCard(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [epoch],
   );
+  const [earlierDesign, setEarlierDesign] = useState(false);
+  const [printedVersion, setPrintedVersion] = useState(0);
+  const resolved = useMemo(
+    () => resolveCardPlan(undefined, earlierDesign),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [epoch, earlierDesign, printedVersion],
+  );
+  const cardPlan = resolved.plan;
   const plan = cardPlan;
+  const [coverage, setCoverage] = useState<CardCoverage | null>(null);
   // plain notes about the set; the low-contrast text has its own paragraph below
   const notes = setNotes(Sets.activeSet(), {
     calibratedOn: printerComparable(Sets.activePrinter())
@@ -186,7 +208,7 @@ function CalibrationDialogInner({
   }, [ver]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [stage, setStage] = useState<'fit' | 'bake' | null>(null);
+  const [stage, setStage] = useState<'coverage' | 'fit' | 'bake' | null>(null);
   const [frac, setFrac] = useState(0);
   const [summary, setSummary] = useState<FitSummary | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -208,7 +230,11 @@ function CalibrationDialogInner({
     try {
       const { bytes } = swatch
         ? await buildSwatchPrint(swatch)
-        : await buildCardPrint(cardPlan);
+        : await buildCardPrint(printPlan);
+      if (!swatch) {
+        recordPrintedCard(printPlan);
+        setPrintedVersion((v) => v + 1);
+      }
       const r = await saveFile(
         swatch ? 'p3c_swatch.3mf' : 'p3c_calibration_card.3mf',
         bytes,
@@ -223,9 +249,13 @@ function CalibrationDialogInner({
   };
   const getMd = async () => {
     try {
+      if (!swatch) {
+        recordPrintedCard(printPlan);
+        setPrintedVersion((v) => v + 1);
+      }
       const r = await saveFile(
         swatch ? 'p3c_swatch_legend.md' : 'p3c_calibration_card_legend.md',
-        swatch ? swatchLegendMarkdown(swatch) : cardLegendMarkdown(cardPlan),
+        swatch ? swatchLegendMarkdown(swatch) : cardLegendMarkdown(printPlan),
         'text/markdown',
       );
       setMsg(r.note ?? `Saved ${r.filename}.`);
@@ -240,7 +270,10 @@ function CalibrationDialogInner({
     Math.min(8, (navigator.hardwareConcurrency || 4) - 1),
   );
   const run = useCallback(async () => {
-    const obs = buildObservations(plan, measured);
+    const obs = buildObservations(
+      plan,
+      measured.filter((m) => accepted.has(m.index)),
+    );
     const lowPhotons = calPhotonsOverride();
     const ac = new AbortController();
     abort.current = ac;
@@ -250,6 +283,26 @@ function CalibrationDialogInner({
     setSummary(null);
     setFrac(0);
     try {
+      // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
+      // and marked calibrated; the others keep their estimate
+      setStage('coverage');
+      const cov = (
+        await runCoverage(
+          currentModel(),
+          plan,
+          accepted,
+          ['limited', 'accepted'],
+          ac.signal,
+        )
+      ).accepted!;
+      setCoverage(cov);
+      const free = cov.calibrated;
+      if (!free.length) {
+        setMsg(
+          'The accepted cells do not determine any filament on their own, so nothing was changed. Photograph the card again.',
+        );
+        return;
+      }
       const res = await fitAndBake(
         currentModel(),
         obs,
@@ -257,8 +310,13 @@ function CalibrationDialogInner({
         {
           // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
           fit: lowPhotons
-            ? { photons: lowPhotons, rounds: 2, finalPhotons: lowPhotons * 2 }
-            : { rounds: 2 },
+            ? {
+                photons: lowPhotons,
+                rounds: 2,
+                finalPhotons: lowPhotons * 2,
+                free,
+              }
+            : { rounds: 2, free },
           photons: lowPhotons ?? defaultPhotons(workers),
           engine90: lowPhotons ? { photons: lowPhotons } : {},
           workers,
@@ -273,7 +331,9 @@ function CalibrationDialogInner({
       );
       setSummary(res.summary);
       // the filaments this fit moved become calibrated in the filament library
-      const moved = [...new Set(obs.flatMap((o) => o.slots))];
+      const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
+        free.includes(f),
+      );
       // the fit belongs to the set and printer it started in: a late result is dropped, not applied elsewhere
       await Sets.recordFit(res.fit.model, moved, undefined, ticket);
       const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
@@ -371,9 +431,16 @@ function CalibrationDialogInner({
     );
     onApplied?.();
   };
+  // accepted readings; only the accepted COLOUR cells count toward the minimum (the K and W strips are measured too
+  // and are used in the fit, but they are not colour cells)
+  const accepted = useMemo(
+    () => acceptedSet(measured, wallIssues, overrideKey === blockKey),
+    [measured, wallIssues, overrideKey, blockKey],
+  );
   const nMeasured = measured.length;
-  const minCells = Math.min(10, cardPlan.cells);
-  const enough = nMeasured >= minCells;
+  const nRecipe = acceptedRecipeCells(cardPlan, accepted);
+  const minCells = minRecipeCells(cardPlan);
+  const enough = nRecipe >= minCells;
   const canFit = enough && !busy && photoOk;
   // the colour cells (the reference strips are measured too, but are not shown as colours read)
   const readCells = measured.filter((m) => m.index < cardPlan.cells);
@@ -388,7 +455,7 @@ function CalibrationDialogInner({
   );
   // the card print is built once per filament set (the download saves these bytes); its estimate fills the tiles
   const printP = useRef<ReturnType<typeof buildCardPrint> | null>(null);
-  const getPrint = () => (printP.current ??= buildCardPrint(cardPlan));
+  const getPrint = () => (printP.current ??= buildCardPrint(printPlan));
   const [estimate, setEstimate] = useState<PrintEstimate | null>(null);
   useEffect(() => {
     printP.current = null;
@@ -397,19 +464,21 @@ function CalibrationDialogInner({
     setEstimate(null);
     getPrint()
       .then(
-        (p) => live && setEstimate(estimateCard(p.model, cardPlan, printer)),
+        (p) => live && setEstimate(estimateCard(p.model, printPlan, printer)),
       )
       .catch(() => live && setEstimate(null));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardPlan, swatch]);
+  }, [printPlan, swatch]);
   const downloadCard = async () => {
     setBusy(true);
     setMsg(null);
     try {
       const { bytes } = await getPrint();
+      recordPrintedCard(printPlan);
+      setPrintedVersion((v) => v + 1);
       const r = await saveFile('p3c_calibration_card.3mf', bytes, 'model/3mf');
       setMsg(r.note ?? `Saved ${r.filename}.`);
     } catch (e) {
@@ -732,11 +801,11 @@ function CalibrationDialogInner({
                   </div>
                 </div>
                 <p className="note" data-testid="card-description">
-                  One upright card, {cardPlan.width.toFixed(0)} x{' '}
-                  {cardPlan.height.toFixed(0)} mm (
-                  {cardPlan.footWidth.toFixed(0)} x{' '}
-                  {cardPlan.footDepth.toFixed(0)} mm on the bed with its black
-                  foot): {cardPlan.cells} colour cells in {cardPlan.rows} rows
+                  One upright card, {printPlan.width.toFixed(0)} x{' '}
+                  {printPlan.height.toFixed(0)} mm (
+                  {printPlan.footWidth.toFixed(0)} x{' '}
+                  {printPlan.footDepth.toFixed(0)} mm on the bed with its black
+                  foot): {printPlan.cells} colour cells in {printPlan.rows} rows
                   (each {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how
                   each filament colours and how see-through it is. Between the
                   cells stand black ({CARD.kStripW} mm) and white (
@@ -750,7 +819,7 @@ function CalibrationDialogInner({
                 </p>
               </div>
               <div className="cal-preview">
-                <CardExample plan={cardPlan} cur={-1} />
+                <CardExample plan={printPlan} cur={-1} />
                 <button className="ui-btn ghost" onClick={() => void getMd()}>
                   <Icon name="file-text" />
                   Download legend .md
@@ -805,8 +874,30 @@ function CalibrationDialogInner({
 
           {/* mounted on every step once reached, so the photos survive going back */}
           <div hidden={step !== 2} data-testid="step-photos">
+            {!swatch && (
+              <div className="note" data-testid="card-plan-source">
+                <p>
+                  {resolved.source === 'printed'
+                    ? `The photo is read against the card you exported on ${new Date(resolved.printedAt ?? 0).toLocaleDateString()} (plan ${cardPlan.planId}, ${cardPlan.design}).`
+                    : resolved.source === 'earlier-design'
+                      ? `The photo is read against the earlier card design (${cardPlan.design}, plan ${cardPlan.planId}).`
+                      : `The photo is read against the current card design (${cardPlan.design}, plan ${cardPlan.planId}).`}
+                </p>
+                {resolved.alternative && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={earlierDesign}
+                      onChange={(e) => setEarlierDesign(e.target.checked)}
+                    />{' '}
+                    My card was printed before the cells were chosen by material
+                    (Dec 15 and earlier)
+                  </label>
+                )}
+              </div>
+            )}
             <CardPhotos
-              key={`card-${cardPlan.nubs.length}`}
+              key={`card-${cardPlan.planId}`}
               plan={cardPlan}
               bases={bases}
               onMeasured={setCardNubs}
@@ -832,7 +923,7 @@ function CalibrationDialogInner({
                   )}
                   <p className="note">
                     {readCells.length
-                      ? `${readCells.length} cells read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} are needed`}.`
+                      ? `${readCells.length} cells read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour cells are needed`}.`
                       : `Choose a photo; at least ${minCells} cells must be read.`}
                   </p>
                 </>
@@ -857,6 +948,7 @@ function CalibrationDialogInner({
                 <ul className="cal-checks" aria-label="Checks">
                   <CheckRow state={enough ? 'ok' : 'bad'}>
                     {readCells.length} of {cardPlan.cells} cells read
+                    {nRecipe < readCells.length ? `, ${nRecipe} accepted` : ''}
                     {enough ? '' : `; at least ${minCells} are needed to fit`}
                   </CheckRow>
                   {wallIssues.length === 0 && (
@@ -925,10 +1017,12 @@ function CalibrationDialogInner({
                 {stage && (
                   <>
                     <p className="note">
-                      {stage === 'fit'
-                        ? 'Fitting filament optics…'
-                        : 'Rebuilding colour table…'}{' '}
-                      {Math.round(frac * 100)}%
+                      {stage === 'coverage'
+                        ? 'Checking which filaments the cells determine…'
+                        : stage === 'fit'
+                          ? 'Fitting filament optics…'
+                          : 'Rebuilding colour table…'}{' '}
+                      {stage === 'coverage' ? '' : `${Math.round(frac * 100)}%`}
                     </p>
                     <div className="bar">
                       <i style={{ width: `${frac * 100}%` }} />
@@ -939,6 +1033,27 @@ function CalibrationDialogInner({
               <div>
                 <h4>Filaments</h4>
                 <CalibrationStatus filaments={statuses} />
+                {coverage && (
+                  <ul
+                    className="cal-checks"
+                    aria-label="Coverage"
+                    data-testid="coverage-report"
+                  >
+                    {coverage.materials.map((m) => (
+                      <CheckRow
+                        key={m.slot}
+                        state={m.state === 'calibrated' ? 'ok' : 'warn'}
+                        detail={m.reshoot}
+                      >
+                        {m.name}:{' '}
+                        {m.state === 'calibrated'
+                          ? 'determined by the card'
+                          : 'estimated (the card does not determine it)'}
+                        {` (${m.pure} solo, ${m.mixtures} mixture cell${m.mixtures === 1 ? '' : 's'})`}
+                      </CheckRow>
+                    ))}
+                  </ul>
+                )}
                 {summary && (
                   <table className="legend">
                     <thead>
