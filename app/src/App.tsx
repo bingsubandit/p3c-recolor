@@ -1085,6 +1085,7 @@ export default function App() {
     [estimate, fset, heads],
   );
   const corrCount = Corr.count();
+  const corrHeld = Corr.quarantineCount();
   const exportCorrections = async () => {
     try {
       const r = await saveFile(
@@ -1358,7 +1359,14 @@ export default function App() {
           e.target.value = '';
           if (!f) return;
           try {
-            setInfo(`Imported ${Corr.importJSON(await f.text())} corrections.`);
+            const n = Corr.importJSON(await f.text());
+            const skip = Corr.lastImportSkipped();
+            setInfo(
+              `Imported ${n} corrections.` +
+                (skip
+                  ? ` ${skip} used filaments this set does not have and were skipped.`
+                  : ''),
+            );
           } catch (er) {
             setError(`Could not import corrections: ${(er as Error).message}`);
           }
@@ -1653,6 +1661,39 @@ export default function App() {
               onCalibrate={() => setShowCal(true)}
               onFiles={(fs) => void openFiles(fs)}
             />
+          )}
+          {corrHeld > 0 && (
+            <div
+              className="stageinfo"
+              role="status"
+              data-testid="corr-held"
+              style={{ top: 'calc(var(--s-2) + 3rem)' }}
+            >
+              <span>
+                {corrHeld} print correction{corrHeld === 1 ? '' : 's'} from an
+                earlier version {corrHeld === 1 ? 'is' : 'are'} on hold because
+                it is not known which filaments {corrHeld === 1 ? 'it' : 'they'}{' '}
+                {corrHeld === 1 ? 'was' : 'were'} recorded for.
+              </span>
+              <button
+                type="button"
+                className="ui-btn"
+                onClick={() =>
+                  setInfo(
+                    `Attached ${Corr.attachQuarantine()} corrections to ${fset.name}.`,
+                  )
+                }
+              >
+                Use for {fset.name}
+              </button>
+              <button
+                type="button"
+                className="ui-btn ghost"
+                onClick={() => Corr.discardQuarantine()}
+              >
+                Discard
+              </button>
+            </div>
           )}
           {info && (
             <div className="stageinfo" role="status">

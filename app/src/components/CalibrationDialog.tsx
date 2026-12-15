@@ -99,6 +99,8 @@ function CalibrationDialogInner({
 }) {
   // the printed swatch is fixed for this dialog: solving again after applying must not renumber its nubs
   const [swatch] = useState(swatchProp);
+  // the set the swatch was printed for: measured colours are recorded only while it is still the active one
+  const [swatchTarget] = useState(() => Corr.captureTarget());
   // the plate depends on the active filament set (table swaps change it)
   const epoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
@@ -356,7 +358,15 @@ function CalibrationDialogInner({
 
   const swatchRows = swatch ? swatchMeasurements(swatch, measured) : [];
   const applySwatch = () => {
-    for (const r of swatchRows) Corr.setFromMeasurement(r.key, r.lin);
+    const ok = swatchRows.map((r) =>
+      Corr.setFromMeasurement(r.key, r.lin, swatchTarget),
+    );
+    if (ok.includes(false)) {
+      setMsg(
+        'The filament set changed after this swatch was made, so the measured colours were not recorded. Open the swatch again for the current set.',
+      );
+      return;
+    }
     setMsg(
       `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; the palette is solved again.`,
     );

@@ -83,16 +83,12 @@ describe('corrections', () => {
       removeItem: (k: string) => void store.delete(k),
     });
     C.setObservedHex(key, '#336699');
-    expect(store.get(C.STORAGE_KEY)).toContain(key);
+    // stored by material identity, not by slot numbers
+    const saved = store.get(C.STORAGE_KEY)!;
+    expect(saved).toContain('Cyan');
     C.clearAll();
-    store.set(
-      C.STORAGE_KEY,
-      JSON.stringify(
-        JSON.parse(
-          JSON.stringify({ observed: { [key]: { lin: hexToLin('#336699') } } }),
-        ),
-      ),
-    );
+    expect(store.has(C.STORAGE_KEY)).toBe(false);
+    store.set(C.STORAGE_KEY, saved);
     expect(C.loadPersisted()).toBe(1);
     expect(C.isCorrected(key)).toBe(true);
   });

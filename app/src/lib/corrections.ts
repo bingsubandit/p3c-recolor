@@ -17,24 +17,115 @@ import {
   subscribeTable,
 } from './optimizer';
 import { KEYS, ls } from './state/storage';
+import type { FilamentSet, SetFilament } from './filaments';
+import {
+  activeSet,
+  captureTicket,
+  subscribeSetup,
+  ticketValid,
+  type RequestTicket,
+} from './sets';
 import type { Recipe } from './types';
 
-export const STORAGE_KEY = KEYS.corrections;
+export const STORAGE_KEY = KEYS.correctionsBySet;
+export const LEGACY_KEY = KEYS.corrections;
+export const QUARANTINE_KEY = KEYS.correctionsQuarantine;
 export { recipeKey };
 
 export type Observations = Record<string, RGB>;
 
-const obs = new Map<string, RGB>();
+// A correction belongs to materials, not to slot numbers: it is stored under the set's material bucket
+// (the sorted material identities of the filaments) and a canonical recipe (material identity + ratio,
+// sorted). The same materials in other slots keep their correction; other materials never see it.
+type Part = [string, string]; // [material identity, ratio to 4 decimals]
+interface Entry {
+  lin: RGB;
+  parts: Part[];
+}
+const store = new Map<string, Map<string, Entry>>(); // bucket -> canonical recipe -> entry
 const deltaCache = new Map<string, Lab | undefined>();
 const listeners = new Set<() => void>();
 let version = 0;
+let freshFor: FilamentSet | undefined;
+let bucketCache = '';
+
+const materialId = (f: SetFilament): string =>
+  JSON.stringify([
+    f.brand ?? null,
+    f.name,
+    f.hex.toLowerCase(),
+    f.td ?? null,
+    f.material ?? null,
+  ]);
+const bucketOf = (set: FilamentSet): string =>
+  JSON.stringify(set.filaments.map(materialId).sort());
+const slotOf = (f: SetFilament, set: FilamentSet): number =>
+  f.slot ?? set.filaments.indexOf(f) + 1;
+const filamentAt = (set: FilamentSet, slot: number) =>
+  set.filaments.find((f, i) => (f.slot ?? i + 1) === slot);
+const canonOf = (parts: Part[]): string =>
+  JSON.stringify(
+    [...parts].sort((x, y) => (x[0] + x[1] < y[0] + y[1] ? -1 : 1)),
+  );
+
+function fresh(): void {
+  const s = activeSet();
+  if (s === freshFor) return;
+  freshFor = s;
+  bucketCache = bucketOf(s);
+  deltaCache.clear();
+}
+/** Recipe key (slots) of the active set -> canonical material recipe; undefined when a slot has no filament. */
+function canonFor(key: string): { canon: string; parts: Part[] } | undefined {
+  fresh();
+  const r = recipeFromKey(key);
+  if (!r) return undefined;
+  return canonForRecipe(r, activeSet());
+}
+function canonForRecipe(
+  r: Recipe,
+  set: FilamentSet,
+): { canon: string; parts: Part[] } | undefined {
+  const parts: Part[] = [];
+  for (let i = 0; i < r.slots.length; i++) {
+    const f = filamentAt(set, r.slots[i]);
+    if (!f) return undefined;
+    parts.push([materialId(f), r.ratios[i].toFixed(4)]);
+  }
+  return { canon: canonOf(parts), parts };
+}
+const activeMap = (): Map<string, Entry> | undefined => {
+  fresh();
+  return store.get(bucketCache);
+};
+/** Slot key of a canonical recipe in the active set (first free slot holding each material), if every material is present. */
+function slotKeyOf(parts: Part[]): string | undefined {
+  const set = activeSet();
+  const used = new Set<number>();
+  const pairs: [number, number][] = [];
+  for (const [m, ratio] of parts) {
+    const f = set.filaments.find(
+      (x) => materialId(x) === m && !used.has(slotOf(x, set)),
+    );
+    if (!f) return undefined;
+    used.add(slotOf(f, set));
+    pairs.push([slotOf(f, set), Number(ratio)]);
+  }
+  pairs.sort((x, y) => x[0] - y[0]);
+  return recipeKey({
+    slots: pairs.map((x) => x[0]),
+    ratios: pairs.map((x) => x[1]),
+  });
+}
 
 function persist(): void {
   try {
     const s = ls();
     if (!s) return;
-    if (obs.size === 0) s.removeItem(STORAGE_KEY);
-    else s.setItem(STORAGE_KEY, JSON.stringify(toJSON()));
+    const sets: Record<string, Record<string, Entry>> = {};
+    for (const [b, m] of store) if (m.size) sets[b] = Object.fromEntries(m);
+    if (!Object.keys(sets).length) s.removeItem(STORAGE_KEY);
+    else s.setItem(STORAGE_KEY, JSON.stringify({ version: 2, sets }));
   } catch {
     /* storage unavailable or full: corrections still work for this session */
   }
@@ -60,24 +151,47 @@ export function subscribe(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export const getObserved = (key: string): RGB | undefined => obs.get(key);
-export const isCorrected = (key: string): boolean => obs.has(key);
-export const count = (): number => obs.size;
+const entryOf = (key: string): Entry | undefined => {
+  const c = canonFor(key);
+  return c ? activeMap()?.get(c.canon) : undefined;
+};
+export const getObserved = (key: string): RGB | undefined => entryOf(key)?.lin;
+export const isCorrected = (key: string): boolean => !!entryOf(key);
+export const count = (): number => activeMap()?.size ?? 0;
+
+function put(bucket: string, canon: string, e: Entry): void {
+  let m = store.get(bucket);
+  if (!m) store.set(bucket, (m = new Map()));
+  m.set(canon, e);
+}
+
+/**
+ * Origin of a measurement: the active set's materials and a request ticket. Pass it to
+ * setFromMeasurement so a result that arrives after the set changed is refused instead of landing on
+ * another set.
+ */
+export const captureTarget = (): { bucket: string; ticket: RequestTicket } => {
+  fresh();
+  return { bucket: bucketCache, ticket: captureTicket() };
+};
 
 export function setObserved(key: string, lin: RGB): void {
-  if (!valid(lin) || !recipeFromKey(key)) return;
-  obs.set(key, clamp01(lin));
+  const c = valid(lin) ? canonFor(key) : undefined;
+  if (!c) return;
+  put(bucketCache, c.canon, { lin: clamp01(lin), parts: c.parts });
   changed();
 }
 export function setObservedHex(key: string, hex: string): void {
   setObserved(key, hexToLin(hex));
 }
 export function reset(key: string): void {
-  if (obs.delete(key)) changed();
+  const c = canonFor(key);
+  if (c && activeMap()?.delete(c.canon)) changed();
 }
 export function clearAll(): void {
-  if (obs.size) {
-    obs.clear();
+  const m = activeMap();
+  if (m?.size) {
+    m.clear();
     changed();
   }
 }
@@ -86,16 +200,24 @@ export function clearAll(): void {
  * Hook point for a later photo-measurement feature: feed the measured linear-light sRGB color of a
  * printed recipe (key from recipeKey()).
  */
-export function setFromMeasurement(recipeKey: string, lin: RGB): void {
+export function setFromMeasurement(
+  recipeKey: string,
+  lin: RGB,
+  target?: { bucket: string; ticket: RequestTicket },
+): boolean {
+  fresh();
+  if (target && (target.bucket !== bucketCache || !ticketValid(target.ticket)))
+    return false;
   setObserved(recipeKey, lin);
+  return true;
 }
 
 /** Lab delta (observed - predicted at 90 deg) for a recipe key; undefined if not corrected. */
 export function labDelta(key: string): Lab | undefined {
-  if (!obs.size) return undefined;
+  if (!count()) return undefined;
   if (deltaCache.has(key)) return deltaCache.get(key);
   let d: Lab | undefined;
-  const o = obs.get(key);
+  const o = entryOf(key)?.lin;
   const r = o && recipeFromKey(key);
   if (o && r) {
     const p = linToLab(basePredictedLin(r, 90));
@@ -147,63 +269,207 @@ export function nudgeLin(lin: RGB, kind: Nudge): RGB {
 export function toJSON(): {
   app: string;
   version: number;
+  /** material identities in slot order of the set the file was made on */
+  materials: unknown[];
   observed: Record<string, { hex: string; lin: RGB }>;
 } {
+  fresh();
+  const set = activeSet();
   const observed: Record<string, { hex: string; lin: RGB }> = {};
-  for (const [k, lin] of obs) observed[k] = { hex: linToHex(lin), lin };
-  return { app: 'p3c-recolor', version: 1, observed };
+  for (const e of activeMap()?.values() ?? []) {
+    const k = slotKeyOf(e.parts);
+    if (k) observed[k] = { hex: linToHex(e.lin), lin: e.lin };
+  }
+  const materials = [...set.filaments]
+    .sort((x, y) => slotOf(x, set) - slotOf(y, set))
+    .map((f) => JSON.parse(materialId(f)) as unknown);
+  return { app: 'p3c-recolor', version: 2, materials, observed };
 }
 export const exportJSON = (): string => JSON.stringify(toJSON(), null, 2);
 
-/** Replace/merge observations from JSON text. Returns number imported; throws on malformed input. */
+const parseKey = (key: string): Recipe | undefined => {
+  const [sl, ra] = key.split('@');
+  if (!sl || !ra) return undefined;
+  const slots = sl.split('+').map(Number);
+  const ratios = ra.split('/').map(Number);
+  return slots.length === ratios.length &&
+    [...slots, ...ratios].every(Number.isFinite)
+    ? { slots, ratios }
+    : undefined;
+};
+let skipped = 0;
+/** Corrections of the last importJSON that were for materials the active set does not have. */
+export const lastImportSkipped = (): number => skipped;
+
+/**
+ * Replace/merge observations from JSON text into the ACTIVE set. A file that names its materials is mapped
+ * by material (slot order may differ); entries using a material this set lacks are skipped (see
+ * lastImportSkipped). A file without materials (older export) is read against the active set's slots: the
+ * user chose to import it here. Returns number imported; throws on malformed input.
+ */
 export function importJSON(text: string, merge = true): number {
   const j = JSON.parse(text) as {
+    materials?: unknown;
     observed?: Record<string, { lin?: unknown; hex?: string }>;
   };
   if (!j || typeof j.observed !== 'object' || !j.observed)
     throw new Error('Not a corrections file');
+  fresh();
+  const set = activeSet();
+  const fileMats = Array.isArray(j.materials)
+    ? (j.materials as unknown[][]).map((m) =>
+        JSON.stringify(
+          Array.isArray(m)
+            ? m.map((x, i) =>
+                i === 2 && typeof x === 'string' ? x.toLowerCase() : x,
+              )
+            : m,
+        ),
+      )
+    : undefined;
+  const have = set.filaments.map(materialId);
   let n = 0;
-  const next = new Map(merge ? obs : []);
+  skipped = 0;
+  const next = new Map<string, Entry>(merge ? (activeMap() ?? []) : []);
   for (const [k, v] of Object.entries(j.observed)) {
-    if (!recipeFromKey(k)) continue;
     const lin = valid(v?.lin)
       ? v.lin
       : typeof v?.hex === 'string'
         ? hexToLin(v.hex)
         : null;
-    if (!lin) continue;
-    next.set(k, clamp01(lin));
+    const r = parseKey(k);
+    if (!lin || !r) continue;
+    let c: { canon: string; parts: Part[] } | undefined;
+    if (fileMats) {
+      const mids = r.slots.map((sl) => fileMats[sl - 1]);
+      if (mids.some((m) => m === undefined)) continue;
+      if (mids.some((m) => !have.includes(m))) {
+        skipped++;
+        continue;
+      }
+      const parts = mids.map((m, i) => [m, r.ratios[i].toFixed(4)] as Part);
+      c = { canon: canonOf(parts), parts };
+    } else c = canonForRecipe(r, set);
+    const sk = c && slotKeyOf(c.parts);
+    if (!c || !sk || !recipeFromKey(sk)) continue;
+    next.set(c.canon, { lin: clamp01(lin), parts: c.parts });
     n++;
   }
-  obs.clear();
-  for (const [k, v] of next) obs.set(k, v);
+  store.set(bucketCache, next);
   changed();
   return n;
 }
 
-/** Load persisted observations (safe without localStorage or with corrupt data). */
+// ---- legacy data and quarantine ----------------------------------------------------------------------
+// Corrections stored before they were tied to filaments (KEYS.corrections, slot numbers only) say nothing
+// about which set they were recorded for, so they are never applied by guesswork. They are moved, not
+// deleted, to KEYS.correctionsQuarantine; the user attaches them to the current set or discards them.
+let quarantine: Record<string, RGB> = {};
+const readQuarantine = (): Record<string, RGB> => {
+  try {
+    const t = ls()?.getItem(QUARANTINE_KEY);
+    const j = t ? (JSON.parse(t) as { observed?: Record<string, RGB> }) : null;
+    const out: Record<string, RGB> = {};
+    for (const [k, v] of Object.entries(j?.observed ?? {}))
+      if (valid(v) && parseKey(k)) out[k] = v;
+    return out;
+  } catch {
+    return {};
+  }
+};
+const writeQuarantine = (): void => {
+  try {
+    const s = ls();
+    if (!s) return;
+    if (Object.keys(quarantine).length)
+      s.setItem(
+        QUARANTINE_KEY,
+        JSON.stringify({ version: 1, observed: quarantine }),
+      );
+    else s.removeItem(QUARANTINE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+};
+/** Number of corrections on hold because their filament set is unknown. */
+export const quarantineCount = (): number => Object.keys(quarantine).length;
+/** Attach the held corrections to the ACTIVE set (reading their slot numbers against it). Returns how many. */
+export function attachQuarantine(): number {
+  fresh();
+  let n = 0;
+  for (const [k, lin] of Object.entries(quarantine)) {
+    const r = parseKey(k);
+    const c = r && canonForRecipe(r, activeSet());
+    if (!c) continue;
+    put(bucketCache, c.canon, { lin: clamp01(lin), parts: c.parts });
+    n++;
+  }
+  quarantine = {};
+  writeQuarantine();
+  changed();
+  return n;
+}
+export function discardQuarantine(): void {
+  quarantine = {};
+  writeQuarantine();
+  version++;
+  for (const l of listeners) l();
+}
+
+/** Load persisted observations (safe without localStorage or with corrupt data); legacy ones go on hold. */
 export function loadPersisted(): number {
+  store.clear();
+  deltaCache.clear();
+  freshFor = undefined;
+  let n = 0;
   try {
     const s = ls();
     const t = s?.getItem(STORAGE_KEY);
-    if (!t) return 0;
-    const j = JSON.parse(t) as { observed?: Record<string, { lin?: unknown }> };
-    let n = 0;
-    for (const [k, v] of Object.entries(j.observed ?? {})) {
-      if (valid(v?.lin) && recipeFromKey(k)) {
-        obs.set(k, clamp01(v.lin));
-        n++;
+    const j = t
+      ? (JSON.parse(t) as { sets?: Record<string, Record<string, Entry>> })
+      : null;
+    for (const [b, m] of Object.entries(j?.sets ?? {})) {
+      for (const [c, e] of Object.entries(m ?? {})) {
+        if (valid(e?.lin) && Array.isArray(e.parts)) {
+          put(b, c, { lin: clamp01(e.lin), parts: e.parts });
+          n++;
+        }
       }
     }
-    if (n) changed();
-    return n;
   } catch {
-    return 0;
+    /* corrupt: start empty */
   }
+  quarantine = readQuarantine();
+  try {
+    const s = ls();
+    const t = s?.getItem(LEGACY_KEY);
+    if (s && t) {
+      const j = JSON.parse(t) as {
+        observed?: Record<string, { lin?: unknown }>;
+      };
+      for (const [k, v] of Object.entries(j.observed ?? {}))
+        if (valid(v?.lin) && parseKey(k)) quarantine[k] = clamp01(v.lin);
+      writeQuarantine();
+      if (s.getItem(QUARANTINE_KEY) || !Object.keys(quarantine).length)
+        s.removeItem(LEGACY_KEY);
+    }
+  } catch {
+    /* corrupt legacy data: leave it where it is */
+  }
+  if (n) changed();
+  return n;
 }
 
 setLabDeltaHook(labDelta);
 // deltas are relative to the table prediction, so a recalibrated table invalidates the cache
+subscribeSetup(() => {
+  // another set (or edited materials) is active: its corrections, not the previous set's
+  if (bucketOf(activeSet()) === bucketCache && freshFor) return;
+  freshFor = undefined;
+  fresh();
+  version++;
+  for (const l of listeners) l();
+});
 subscribeTable(() => {
   deltaCache.clear();
   version++;
