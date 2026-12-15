@@ -1,5 +1,6 @@
 name: Deploy site to GitHub Pages
-# Deploys only after CI succeeded for the same commit on main (the tests are not re-run here, so a flaky
+# Deploys only after CI succeeded for the same commit on main, or a manual dispatch for a commit whose CI
+# passed (see the guard job; the tests are not re-run here, so a flaky
 # test cannot block a deploy that CI already passed, and nothing untested deploys).
 on:
   workflow_run:
@@ -14,12 +15,17 @@ permissions:
   actions: read
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
-  # A workflow_run for an older commit can finish after a newer one; publishing it would put an older build
-  # live (verify-live compares with its own candidate, so it cannot notice). Publish only the current head of
-  # main, and only when it is not behind the live build's source sha (read from the live manifest.json; older
-  # deploys have none, then only the head check applies).
+  # Publish rules (replacing "must be the head of main", which starved every deploy: CI takes ~25 min, agents
+  # push more often, so the sha was never the head any more). The sha must be
+  #   1. reachable from main (no deploy of a scratch or sim branch), and
+  #   2. a strict descendant of the live manifest's sourceSha (older builds never overwrite newer ones, even
+  #      when CI runs finish out of order); equal to it is a redeploy, allowed for workflow_dispatch only.
+  # Older deploys with no sourceSha in the manifest: only rule 1 applies.
+  # A manual dispatch also needs a successful CI run for that exact sha. Skip reasons go to the step summary.
+  # Concurrency queues deploys (never cancels a running one); GitHub keeps one pending run per group, and a
+  # replaced pending run is harmless because the newer sha is a descendant and deploys the same changes.
   guard:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
@@ -30,17 +36,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           skip() { echo "publish=false" >> "$GITHUB_OUTPUT"; echo "SKIPPED publish of $SHA: $1"; echo "Publish of \`${SHA:0:7}\` skipped: $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
-          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          [ "$SHA" = "$main" ] || skip "main is now at ${main:0:7}, which gets its own deploy"
+          if [ "$EVENT" = workflow_dispatch ]; then
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+            [ "${ok:-0}" -gt 0 ] || skip "manual deploy needs a successful CI run for this exact commit, and there is none"
+          fi
+          rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...main" --jq .status)
+          case "$rel" in identical|ahead) ;; *) skip "it is not reachable from main (main is $rel it)" ;; esac
           live=$(curl -fsS "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/manifest.json?nocache=$(date +%s)" | jq -r .sourceSha 2>/dev/null || true)
           if [ -n "$live" ] && [ "$live" != "null" ]; then
             rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$live...$SHA" --jq .status)
-            case "$rel" in identical|ahead) ;; *) skip "it is $rel the live build ${live:0:7}" ;; esac
+            case "$rel" in
+              ahead) ;;
+              identical) [ "$EVENT" = workflow_dispatch ] || skip "it is already the live build ${live:0:7} (a redeploy needs a manual dispatch)" ;;
+              *) skip "it is $rel the live build ${live:0:7}" ;;
+            esac
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
-          echo "publishing $SHA (main head; live ${live:-unknown})"
+          echo "publishing $SHA (reachable from main; live ${live:-unknown})"
   build:
     needs: guard
     if: needs.guard.outputs.publish == 'true'
