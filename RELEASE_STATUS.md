@@ -7,8 +7,8 @@ Handoff last updated: Dec 15 2026 (`project/handoff.md`, main at `74d4dd4`).
 ## Live now
 
 - **verified**: https://bingsubandit.github.io/p3c-recolor/
-- Build id `7b71931 · 2026-12-15`, source `7b7193159782b6128925d70c6185bd913928518c`, artifact digest `sha256:e099fd902006ec580708264e7e1be1b45e32f5047525dcdb971d3b849be84ac3`.
-- Smoke check and live comparison passed on 2026-12-15 (Pages run 49609556022). Source: `release/registry.json`.
+- Build id `43afdbb · 2026-12-15`, source `43afdbbe6a00852b1eb8c7a76a6af4f7da3ed632`, artifact digest `sha256:a2796026ec108e3b2022fbc7a3eee45165bb6c88c5fa0bcb5aa3e00a6dc0887e`.
+- Smoke check and live comparison passed on 2026-12-15 (Pages run 49613539322); this was the latest deploy when the registry was updated. Source: `release/registry.json`.
 
 ## Stage checklist
 
