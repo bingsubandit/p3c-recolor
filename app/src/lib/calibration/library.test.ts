@@ -1,4 +1,4 @@
-import { defaultModel } from '../historical/ownerFit';
+import { defaultModel } from '../../../tests/fixtures/historical/ownerFit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_SET, PRESETS, type FilamentSet } from '../filaments';
 import * as Sets from '../sets';

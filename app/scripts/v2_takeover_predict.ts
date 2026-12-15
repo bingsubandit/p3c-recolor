@@ -15,7 +15,7 @@ import { linToLab, type RGB } from '../src/lib/color.ts';
 import { calibratedLin, shippedModel } from './benchLib.ts';
 import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model.ts';
 import { v1ToV2 } from '../src/lib/lightmodel/v2/model.ts';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import type {
   ModelV2,
   ObsGeometry,
@@ -238,7 +238,8 @@ for (const [name, rows] of Object.entries(sets)) {
         'wall face 90 deg, depth 1.2, cavity (gap 5.6), layer 0.2, absolute (no anchor)',
     },
     v1: {
-      model: 'app/src/assets/model_cone.json + recipes.json (patch-free)',
+      model:
+        'app/tests/fixtures/historical/model_cone.json + recipes.json (patch-free)',
       method: `benchLib.calibratedLin, ${PHOTONS} photons off-grid, seed 7, angle 90`,
     },
     // solo W and K walls under both models: only for a secondary, anchored report (never a verdict input)

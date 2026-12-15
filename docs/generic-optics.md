@@ -60,8 +60,8 @@ gamut and clamps to 0), sRGB encoded; the values are those of `fogra39ProcessSol
 ordinary calibration file for the built-in CMYKW (identity, printer P3C, provenance "historical owner fit, 2026-12-10").
 Import it in the calibration dialog to use it. It is outside the app bundle.
 
-## Historical owner fit, `app/src/assets/model_cone.json`
+## Historical owner fit, `app/tests/fixtures/historical/model_cone.json`
 
 Fitted on the owner's P3C prints (rback 0.9349, ri 0.6, depth 1.2, layer 0.2, per-filament optics for the
 shipped CMYKW, measured bases). Kept as historical data for tests and benchmarks that ask for it explicitly
-(`src/lib/historical/ownerFit.ts`, never imported by app code). `lookupOptics` no longer returns it: with an empty library there is no fit.
+(`app/tests/fixtures/historical/ownerFit.ts`, never imported by app code). `lookupOptics` no longer returns it: with an empty library there is no fit.

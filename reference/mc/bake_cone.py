@@ -6,8 +6,8 @@ import photofit_cone as P
 from mc3c import reflect_slope_c as reflect_slope
 from black_patch import effective_ratios
 
-# optics come from the shipped model file, so the table always matches app/src/assets/model_cone.json
-M = json.load(open("/home/claude/fs-app/app/src/assets/model_cone.json"))
+# optics come from the shipped model file, so the table always matches app/tests/fixtures/historical/model_cone.json
+M = json.load(open("/home/claude/fs-app/app/tests/fixtures/historical/model_cone.json"))
 mu = np.array(M["mut"])
 Rb = M["rback"]
 alb = np.array(M["albedo"])

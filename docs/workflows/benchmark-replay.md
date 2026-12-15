@@ -5,7 +5,7 @@ Scores our colour model against Bambu FilamentMixer, Prusa ColorMix and clean-ro
 ## Inputs
 
 - Our measurement ledger `data/measurements/measurements.json` and Prusa's open data `data/benchmark/prusa/*.jsonl` (plain files in the repository; no LFS needed).
-- The app's shipped optics (`app/src/assets/model_cone.json`, `recipes.json`; LFS: see [`setup.md`](setup.md)).
+- The app's shipped optics (`app/tests/fixtures/historical/model_cone.json`, `recipes.json`; LFS: see [`setup.md`](setup.md)).
 - Python 3 with the packages `tools/bench.py` imports (the CI `bench` job installs none beyond the runner's defaults).
 
 ## Commands

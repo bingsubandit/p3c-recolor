@@ -16,7 +16,6 @@ import json
 import os
 import re
 import sys
-from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "RELEASE_STATUS.md")
@@ -105,10 +104,10 @@ def f2(x):
     return f"{x:.2f}"
 
 
-STALE_DAYS = 14
 REGISTRY_FIELDS = (
     "url",
     "last_verified_sha",
+    "latest_deploy_sha",
     "build_id",
     "artifact_digest",
     "smoke_date",
@@ -116,8 +115,13 @@ REGISTRY_FIELDS = (
 )
 
 
-def live_now(handoff_updated):
-    """Lines of the 'Live now' section, from release/registry.json (see release/README.md)."""
+def live_now():
+    """Lines of the 'Live now' section, from release/registry.json (see release/README.md).
+
+    Verified holds only while the verified sha is the sha of the latest successful Pages deploy as the
+    registry update command recorded it; a newer deploy makes the older verification say nothing about the
+    live site, so it is shown as unverified.
+    """
     p = os.path.join(ROOT, "release", "registry.json")
     why = None
     reg = {}
@@ -128,26 +132,17 @@ def live_now(handoff_updated):
         gone = [k for k in REGISTRY_FIELDS if not reg.get(k)]
         if gone:
             why = f"release/registry.json lacks {', '.join(gone)}"
-    if why is None:
-        age = (handoff_updated - date.fromisoformat(reg["smoke_date"])).days
-        if age > STALE_DAYS:
-            why = f"the last smoke check ({reg['smoke_date']}) is {age} days older than the handoff"
-            state = "stale"
-        else:
-            state = "verified"
-    else:
-        state = "unverified"
-    if state == "unverified":
+        elif reg["latest_deploy_sha"] != reg["last_verified_sha"]:
+            why = f"newer deploy {reg['latest_deploy_sha'][:7]}; last verified {reg['last_verified_sha'][:7]}"
+    if why is not None:
         return [
-            f"- **unverified**: {why}. Nothing records an observed build id, artifact digest or clean-profile smoke check for the live site. "
+            f"- **unverified** ({why}). Nothing records an observed build id, artifact digest and smoke check for the live site. "
             "Run `python3 tools/update_release_registry.py` after a green Pages run (`release/README.md`)."
         ]
     return [
-        f"- **{state}**"
-        + (f" ({why})" if state == "stale" else "")
-        + f": {reg['url']}",
+        f"- **verified**: {reg['url']}",
         f"- Build id `{reg['build_id']}`, source `{reg['last_verified_sha']}`, artifact digest `{reg['artifact_digest']}`.",
-        f"- Smoke check and live comparison passed on {reg['smoke_date']} (Pages run {reg['run_id']}). Source: `release/registry.json`.",
+        f"- Smoke check and live comparison passed on {reg['smoke_date']} (Pages run {reg['run_id']}); this was the latest deploy when the registry was updated. Source: `release/registry.json`.",
     ]
 
 
@@ -162,12 +157,8 @@ def build():
     updated_m = re.search(r"^- Last updated: (.+?)\.\s*$", hand, re.M)
     if not updated_m:
         fail(f"{H}: no 'Last updated' line")
-    try:
-        handoff_updated = datetime.strptime(updated_m.group(1), "%b %d %Y").date()
-    except ValueError:
-        fail(f"{H}: 'Last updated' is not like 'Dec 15 2026': {updated_m.group(1)!r}")
 
-    live = live_now(handoff_updated)
+    live = live_now()
 
     # Stage checklist
     srows = stages(plan)

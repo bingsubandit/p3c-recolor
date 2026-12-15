@@ -32,7 +32,7 @@ import { it } from 'vitest';
 import { deltaE00, linToHex, linToLab, type RGB } from '../src/lib/color';
 import { predictedLin } from '../src/lib/optimizer';
 import { modelFromJson, type ModelJson } from '../src/lib/lightmodel/model';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import { bakeGeometry } from '../src/lib/lightmodel/v2/backing';
 import { adPredict } from '../src/lib/lightmodel/v2/hybrid';
 import { predictObs } from '../src/lib/lightmodel/v2/predict';
@@ -393,8 +393,12 @@ it('all or merge', () => {
     note: 'Frozen before any set N photo is read. Nominal camera (psiF = psiT = 0); arm A does not depend on the camera.',
     appCommit: execSync('git rev-parse HEAD').toString().trim(),
     inputs: {
-      'app/src/assets/model_cone.json': sha('src/assets/model_cone.json'),
-      'app/src/assets/recipes.json': sha('src/assets/recipes.json'),
+      'app/tests/fixtures/historical/model_cone.json': sha(
+        'tests/fixtures/historical/model_cone.json',
+      ),
+      'app/tests/fixtures/historical/recipes.json': sha(
+        'tests/fixtures/historical/recipes.json',
+      ),
       'project/research/v2-takeover-fit/parameters.json': sha(PARAMS),
     },
     arms: {

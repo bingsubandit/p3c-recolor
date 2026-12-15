@@ -112,7 +112,9 @@ export const CANDIDATES: Record<
 };
 
 const tableHash = createHash('sha256')
-  .update(readFileSync(join(process.cwd(), 'src/assets/recipes.json')))
+  .update(
+    readFileSync(join(process.cwd(), 'tests/fixtures/historical/recipes.json')),
+  )
   .digest('hex');
 
 if (SET === 'B' && process.env.LOCKED_RUN !== '1')

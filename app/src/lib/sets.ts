@@ -1373,16 +1373,6 @@ export async function resetActiveCalibration(): Promise<void> {
   await applyActive();
 }
 
-/** Update the roof weight kept with the shared terms. */
-export function recordRoofWeight(w: number): void {
-  const lib = loadLibrary();
-  const sh = sharedV1(lib);
-  if (sh) {
-    setSharedV1(lib, { ...sh, roofWeight: w || undefined });
-    saveLibrary(lib);
-  }
-}
-
 /** Record a set's stored (fitted, complete) calibration into the library; never overwrites an entry. */
 async function adoptStoredCalibration(
   set: FilamentSet,

@@ -1,9 +1,9 @@
 // Light-model side of the accuracy benchmark (see tools/bench.py). Vite-free on purpose so it runs under
 // tsx: it re-implements the few lines of src/lib/filaments.ts (modelSteps, filamentRoles) that cannot be
 // imported without the bake worker; src/lib/benchParity.test.ts keeps the two in step.
-import tableJson from '../src/assets/recipes.json' with { type: 'json' };
+import tableJson from '../tests/fixtures/historical/recipes.json' with { type: 'json' };
 import { genericShared } from '../src/lib/genericOptics.ts';
-import modelJson from '../src/assets/model_cone.json' with { type: 'json' };
+import modelJson from '../tests/fixtures/historical/model_cone.json' with { type: 'json' };
 import { BUILTIN_PUBLISHED } from '../src/lib/publishedFilaments.ts';
 import {
   deltaE00,
@@ -65,7 +65,7 @@ export interface RecipeQuery {
 
 /**
  * Ours, calibrated: the shipped fitted optics. A recipe on the shipped 5% grid is read from the baked
- * table (src/assets/recipes.json, exactly what the app shows); anything else (1/3 splits) is simulated
+ * table (tests/fixtures/historical/recipes.json, exactly what the app shows); anything else (1/3 splits) is simulated
  * from model_cone.json with the same bake settings (seed 7).
  */
 export function calibratedLin(

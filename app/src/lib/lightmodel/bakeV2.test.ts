@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import modelJson from '../../assets/model_cone.json';
+import modelJson from '../../../tests/fixtures/historical/model_cone.json';
 import { MIN_SUBLAYER_MM, recipeFeasible } from '../optimizer';
 import {
   anchorRowsToSolve,

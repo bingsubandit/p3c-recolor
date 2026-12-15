@@ -3,7 +3,7 @@ import * as Cal from '../lib/calibration/store';
 import {
   DEFAULT_TD,
   estimateBakeSeconds,
-  photonsFor,
+  photonsForTime,
   recipePlanFor,
 } from '../lib/filaments';
 import * as Sets from '../lib/sets';
@@ -44,7 +44,7 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
   const problems = Sets.setupProblems();
   const plan = recipePlanFor(set, printer.maxMixComponents);
   const workers = workersNow();
-  const photonCount = photonsFor(plan.count, workers);
+  const photonCount = photonsForTime(plan.count, workers);
   const calibrated = Cal.currentCalibration();
   const quick = Sets.isQuickTable();
   const estimate = useSyncExternalStore(

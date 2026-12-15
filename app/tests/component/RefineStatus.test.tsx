@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defaultModel } from '../../src/lib/historical/ownerFit';
+import { defaultModel } from '../fixtures/historical/ownerFit';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RefineStatus } from '../../src/components/RefineStatus';

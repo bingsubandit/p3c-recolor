@@ -8,7 +8,7 @@ import {
 } from '../../src/lib/filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../../src/lib/genericOptics';
 import { bakeTable } from '../../src/lib/lightmodel/bake';
-import { ownerTable } from '../../src/lib/historical/ownerFit';
+import { ownerTable } from '../fixtures/historical/ownerFit';
 import { defaultTable } from '../../src/lib/optimizer';
 import { FOGRA39_PROCESS_HEX } from '../../src/lib/publishedFilaments';
 import * as Cal from '../../src/lib/calibration/store';

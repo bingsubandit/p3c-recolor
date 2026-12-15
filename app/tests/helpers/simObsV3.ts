@@ -12,7 +12,7 @@ import type {
   PlateV3Plan,
   RawReading,
 } from '../../src/lib/calibration/v3/types';
-import { builtinModel } from '../../src/lib/historical/ownerFit';
+import { builtinModel } from '../fixtures/historical/ownerFit';
 import { cloneModelV2, v1ToV2 } from '../../src/lib/lightmodel/v2/model';
 import { predictObs } from '../../src/lib/lightmodel/v2/predict';
 import type {
