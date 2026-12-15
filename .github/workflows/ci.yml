@@ -53,7 +53,16 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - name: Unit and component tests with coverage
-        run: npm run test:coverage
+        run: npm run test:coverage -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+      - name: Skipped vitest tests (visible count)
+        if: always()
+        run: |
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("vitest-report.json", "utf8"));
+            const s = r.numPendingTests + r.numTodoTests;
+            console.log(`vitest skipped: ${r.numPendingTests} skipped, ${r.numTodoTests} todo, of ${r.numTotalTests} tests (skips come from missing LFS data, VERIFY_SLOW, Studio; see app/README.md)`);
+            if (s > 0) { const names = []; for (const f of r.testResults) for (const t of f.assertionResults) if (t.status === "pending" || t.status === "skipped" || t.status === "todo") names.push(f.name.split("/app/")[1] + ": " + t.fullName); console.log(names.join("\n")); }
+          '
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - name: End-to-end tests (Chromium)

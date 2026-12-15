@@ -15,8 +15,8 @@ step "no project/ imports under app/src"
 bash ../tools/check_no_project_imports.sh
 step "documentation links, handoff fields, machine paths (tools/check_docs.py)"
 python3 ../tools/check_docs.py
-step "tools python tests (json_equal)"
-python3 -m unittest discover -s ../tools/tests -p test_json_equal.py
+step "tools python tests (every test in tools/tests)"
+python3 -m unittest discover -s ../tools/tests
 step "RELEASE_STATUS.md is up to date (tools/release_status.py --check)"
 python3 ../tools/release_status.py --check
 step "sudsy check (repo root)"
