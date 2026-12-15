@@ -23,5 +23,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "tests", "e2e", "smoke", "scripts"]
+  "include": ["src", "tests", "e2e", "smoke", "scripts", "benchmark"]
 }

@@ -7,6 +7,7 @@ import {
   readingsFromMeasured,
 } from '../../../tests/helpers/cardScoring';
 import { BUILTIN_SET } from '../filaments';
+import { calibrationInputs } from '../calibration/inputs';
 import { PREBAKED_PHOTONS } from '../genericOptics';
 import {
   defaultTable,
@@ -26,6 +27,7 @@ import {
   REFERENCE_PHOTONS,
   REFERENCE_WORKERS,
   assertSetMatchesPiece,
+  calibratedStart,
   estimateArm,
   predictPiece,
   quickArm,
@@ -339,5 +341,15 @@ describe('predictPiece', () => {
     expect(p.regions[0].cell).toBeUndefined();
     expect(p.regions[1].cell).toBeDefined();
     expect(canonicalJson(p).endsWith('\n')).toBe(true);
+  });
+});
+
+describe('the calibrated arm starts from the dialog inputs on the clean estimate', () => {
+  it('calibratedStart returns calibrationInputs of the clean model, not of the current calibration', () => {
+    const s = calibratedStart(BUILTIN_SET, { photons: 2800 });
+    expect(s.bases).toEqual(calibrationInputs(s.model, BUILTIN_SET).bases);
+    expect(s.bases.whiteBase).toEqual([0.85, 0.85, 0.85]);
+    expect(s.bases.blackBase).toEqual([0.02, 0.02, 0.02]);
+    expect(s.fitOptions([1], null)).toEqual({ rounds: 2, free: [1] });
   });
 });

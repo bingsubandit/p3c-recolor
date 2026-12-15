@@ -76,6 +76,8 @@ export interface ManifestInput {
   /** quick (committed targets) or full (decoded photos) */
   mode: string;
   commit: string | null;
+  /** where the targets came from, for example "provisional (step 4 pending): ..."; shown in manifest and report */
+  targetsInput?: string;
   pieces: PieceReportInput[];
   arms: ArmInput[];
   /** calibrated arm results, absent until stage 1 step 9 */
@@ -376,6 +378,7 @@ export function buildManifest(input: ManifestInput) {
     schema: MANIFEST_SCHEMA,
     mode: input.mode,
     commit: input.commit,
+    targetsInput: input.targetsInput ?? null,
     photons: {
       workers: REFERENCE_WORKERS,
       reference: REFERENCE_PHOTONS,
@@ -429,6 +432,7 @@ export function renderReport(m: Manifest): string {
   lines.push('# Production scorecard', '');
   lines.push(
     `Mode ${m.mode}, commit ${m.commit ?? 'unknown'}. Photons: reference ${m.photons.reference} (${m.photons.workers} workers, defaultPhotons), lower bound ${m.photons.lowerBound}.`,
+    `Targets input: ${m.targetsInput ?? 'not stated'}.`,
     `Primary convention ${m.conventions.primary.note}; sensitivity ${m.conventions.sensitivity.note}.`,
     '',
   );

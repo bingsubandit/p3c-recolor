@@ -63,6 +63,8 @@ jobs:
             console.log(`vitest skipped: ${r.numPendingTests} skipped, ${r.numTodoTests} todo, of ${r.numTotalTests} tests (skips come from missing LFS data, VERIFY_SLOW, Studio; see app/README.md)`);
             if (s > 0) { const names = []; for (const f of r.testResults) for (const t of f.assertionResults) if (t.status === "pending" || t.status === "skipped" || t.status === "todo") names.push(f.name.split("/app/")[1] + ": " + t.fullName); console.log(names.join("\n")); }
           '
+      - name: Production scorecard, quick mode (committed readings, no photos; about 10 s)
+        run: npm run benchmark:production
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - name: End-to-end tests (Chromium)

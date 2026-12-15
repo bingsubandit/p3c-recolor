@@ -18,6 +18,7 @@
     "schema": { "const": "manifest-v1" },
     "mode": { "type": "string" },
     "commit": { "type": ["string", "null"] },
+    "targetsInput": { "type": ["string", "null"] },
     "photons": {
       "type": "object",
       "required": ["workers", "reference", "lowerBound"],

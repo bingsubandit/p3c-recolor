@@ -14,3 +14,6 @@ app/result.json
 **/sealed/
 data/palette*/
 **/sealed.json
+
+# production scorecard run outputs (stage 1 step 13 commits the reviewed ones)
+app/benchmark/out/

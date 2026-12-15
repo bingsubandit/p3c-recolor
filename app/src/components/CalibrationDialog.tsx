@@ -12,7 +12,6 @@ import { deltaE00, linToHex, linToLab } from '../lib/color';
 import { saveFile } from '../lib/download';
 import { defaultPhotons, type RecipeTable } from '../lib/lightmodel/bake';
 import {
-  getRoles,
   getTableEpoch,
   predictedLin,
   subscribeTable,
@@ -45,7 +44,6 @@ import {
 } from '../lib/calibration/swatch';
 import * as Corr from '../lib/corrections';
 import * as Sets from '../lib/sets';
-import { opaqueDarkSlot } from '../lib/filaments';
 import {
   LOW_CONTRAST_MESSAGE,
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
@@ -85,6 +83,7 @@ import {
 } from '../lib/calibration/photoQuality';
 import { buildObservations } from '../lib/calibration/observations';
 import { fitAndBake, type FitSummary } from '../lib/calibration/fit';
+import { calibrationInputs } from '../lib/calibration/inputs';
 import {
   applyCalibration,
   currentCalibration,
@@ -197,14 +196,7 @@ function CalibrationDialogInner({
   const ver = useSyncExternalStore(subscribe, getVersion);
   // stable reference: a new object each render would re-run the measurements
   const bases = useMemo(() => {
-    const m = currentModel();
-    const r = getRoles();
-    const dark = opaqueDarkSlot(Sets.activeSet());
-    return {
-      whiteBase:
-        r.white !== undefined ? m.measuredBase?.[r.white - 1] : undefined,
-      blackBase: dark !== undefined ? m.measuredBase?.[dark - 1] : undefined,
-    };
+    return calibrationInputs(currentModel(), Sets.activeSet()).bases;
   }, [ver]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -309,14 +301,10 @@ function CalibrationDialogInner({
         currentTable() as unknown as RecipeTable,
         {
           // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
-          fit: lowPhotons
-            ? {
-                photons: lowPhotons,
-                rounds: 2,
-                finalPhotons: lowPhotons * 2,
-                free,
-              }
-            : { rounds: 2, free },
+          fit: calibrationInputs(currentModel(), Sets.activeSet()).fitOptions(
+            free,
+            lowPhotons,
+          ),
           photons: lowPhotons ?? defaultPhotons(workers),
           engine90: lowPhotons ? { photons: lowPhotons } : {},
           workers,

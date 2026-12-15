@@ -15,6 +15,7 @@ import {
   tableMeta,
   type FilamentSet,
 } from '../filaments';
+import { calibrationInputs } from '../calibration/inputs';
 import { ESTIMATE_SEED } from '../genericOptics';
 import { bakeTable, type RecipeSpec } from '../lightmodel/bake';
 import { materialOf } from '../materials';
@@ -154,6 +155,19 @@ export async function estimateTable(
     angles_deg: rt.angles_deg,
     recipes: rt.recipes as unknown as TableRecipe[],
   };
+}
+
+/**
+ * What the calibrated arm (step 9) starts a fit from: the bases and fit options of the dialog (`calibrationInputs`,
+ * the same function the calibration dialog calls) on the CLEAN estimate model of the set, not on `currentModel()`
+ * (risk R1: the dialog starts from the last fit, so production is path-dependent).
+ */
+export function calibratedStart(set: FilamentSet, opts: { photons: number }) {
+  const model = modelFromSet(set, {
+    photons: opts.photons,
+    seed: ESTIMATE_SEED,
+  });
+  return { model, ...calibrationInputs(model, set) };
 }
 
 // ---- prediction sets ----------------------------------------------------------------------------------------
