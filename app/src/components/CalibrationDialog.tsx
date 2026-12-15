@@ -243,6 +243,7 @@ function CalibrationDialogInner({
     const lowPhotons = calPhotonsOverride();
     const ac = new AbortController();
     abort.current = ac;
+    const ticket = Sets.captureTicket();
     setBusy(true);
     setMsg(null);
     setSummary(null);
@@ -272,31 +273,42 @@ function CalibrationDialogInner({
       setSummary(res.summary);
       // the filaments this fit moved become calibrated in the filament library
       const moved = [...new Set(obs.flatMap((o) => o.slots))];
-      await Sets.recordFit(res.fit.model, moved);
+      // the fit belongs to the set and printer it started in: a late result is dropped, not applied elsewhere
+      await Sets.recordFit(res.fit.model, moved, undefined, ticket);
       const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
-      await applyCalibration({
-        model: res.fit.model,
-        table: res.table as unknown as Table,
-        meta: {
-          ...(allDone ? {} : { partial: true }),
-          fittedAt: new Date().toISOString(),
-          before: res.summary.before,
-          after: res.summary.after,
-          nObservations: obs.length,
+      const applied = await applyCalibration(
+        {
+          model: res.fit.model,
+          table: res.table as unknown as Table,
+          meta: {
+            identity: Sets.setIdentity(),
+            ...(allDone ? {} : { partial: true }),
+            fittedAt: new Date().toISOString(),
+            before: res.summary.before,
+            after: res.summary.after,
+            nObservations: obs.length,
+          },
+          roofWeight: currentCalibration()?.roofWeight,
         },
-        roofWeight: currentCalibration()?.roofWeight,
-      });
+        true,
+        ticket.cal,
+      );
+      if (!applied) throw new Sets.StaleResultError();
       setMsg(
         'Calibration applied. Predictions and previews now use the new table.',
       );
     } catch (e) {
       if ((e as Error).name === 'AbortError')
         setMsg('Cancelled. Nothing was changed.');
+      else if (e instanceof Sets.StaleResultError)
+        setMsg(
+          'The filament set or printer changed during the fit, so its result was discarded. Nothing was changed.',
+        );
       else fail(e);
     } finally {
       setBusy(false);
       setStage(null);
-      abort.current = null;
+      if (abort.current === ac) abort.current = null;
     }
   }, [plan, measured, workers]);
 
@@ -319,9 +331,15 @@ function CalibrationDialogInner({
   const importCal = async (f: File | undefined) => {
     if (!f) return;
     try {
-      await applyCalibration(
-        parseCalibration(await f.text(), currentModel().filaments.length),
+      const ticket = Sets.captureTicket();
+      const c = parseCalibration(
+        await f.text(),
+        currentModel().filaments.length,
       );
+      const ok = Sets.calibrationCompatibility(c);
+      if (!ok.ok) throw new Error(ok.reason);
+      if (!(await applyCalibration(c, true, ticket.cal)))
+        throw new Sets.StaleResultError();
       setMsg('Calibration imported and applied.');
     } catch (e) {
       setMsg(`Could not import: ${(e as Error).message}`);

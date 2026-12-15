@@ -304,6 +304,7 @@ async function doApply(): Promise<void> {
       model: () => (cached ??= composeModel(s)),
     });
   }
+  cancelObsolete();
   notify();
 }
 
@@ -674,30 +675,198 @@ export async function deletePrinter(id: string): Promise<void> {
 export async function rebuildActiveTable(
   opts: BuildTableOptions = {},
 ): Promise<BuiltTable> {
+  // let pending activations settle, so the context captured below is the one the user sees
+  await queue.catch(() => undefined);
   const s = activeSet();
   if (s.builtin) throw new Error('The built-in set already has a fitted table');
   const p = activePrinter();
-  const [filled, modelOptions, flags] = composeInputs(s);
-  const any = flags.some(Boolean);
-  const built = await buildSetTable(filled, {
-    maxComponents: p.maxMixComponents,
-    modelOptions,
-    uncalibrated: !any,
-    ...opts,
-  });
-  const lib = loadLibrary();
-  await Cal.applyCalibration({
-    model: built.model,
-    table: built.table,
-    meta: {
-      fittedAt: new Date().toISOString(),
-      ...(any ? {} : { uncalibrated: true }),
-      ...(any && !flags.every(Boolean) ? { partial: true } : {}),
-    },
-    roofWeight: sharedV1(lib)?.roofWeight,
-  });
-  return built;
+  const ac = new AbortController();
+  const ticket = openTicket(ac);
+  const outer = opts.signal;
+  const onOuter = () => ac.abort();
+  if (outer?.aborted) ac.abort();
+  else outer?.addEventListener('abort', onOuter, { once: true });
+  try {
+    const [filled, modelOptions, flags] = composeInputs(s);
+    const any = flags.some(Boolean);
+    const built = await buildSetTable(filled, {
+      maxComponents: p.maxMixComponents,
+      modelOptions,
+      uncalibrated: !any,
+      ...opts,
+      signal: ac.signal,
+    });
+    // validate everything immediately before the write; a late result is dropped even if the abort failed
+    if (!ticketValid(ticket)) throw new StaleResultError();
+    const lib = loadLibrary();
+    const applied = await Cal.applyCalibration(
+      {
+        model: built.model,
+        table: built.table,
+        meta: {
+          fittedAt: new Date().toISOString(),
+          identity: setIdentity(s),
+          ...(any ? {} : { uncalibrated: true }),
+          ...(any && !flags.every(Boolean) ? { partial: true } : {}),
+        },
+        roofWeight: sharedV1(lib)?.roofWeight,
+      },
+      true,
+      ticket.cal,
+    );
+    if (!applied) throw new StaleResultError();
+    return built;
+  } catch (e) {
+    // a request that is no longer current reports as stale whatever way it failed: its own error
+    // (or abort) must not be shown against the configuration that replaced it
+    if (!ticketValid(ticket)) throw new StaleResultError();
+    throw e;
+  } finally {
+    outer?.removeEventListener('abort', onOuter);
+    inflight.delete(ticket);
+  }
 }
+
+/** Thrown by a rebuild whose configuration changed meanwhile; its result (or error) was discarded. */
+export class StaleResultError extends Error {
+  constructor() {
+    super('The filament set or printer changed meanwhile; result discarded');
+    this.name = 'StaleResultError';
+  }
+}
+
+/**
+ * Material identities of a set in slot order (brand, name, hex, TD, material; not the library id, which is stamped on first fit). Two sets with
+ * the same number of filaments are different configurations unless these match.
+ */
+export function setIdentity(s: FilamentSet = activeSet()): string {
+  return JSON.stringify(
+    s.filaments.map((f) => [
+      f.brand ?? null,
+      f.name,
+      f.hex.toLowerCase(),
+      f.td ?? null,
+      f.material ?? null,
+    ]),
+  );
+}
+
+/**
+ * Whether a calibration may be applied to the active set. A file made for another set (or without a
+ * recorded identity) is refused even when the filament count matches: a slot-by-slot mapping of
+ * identities is not implemented, so a mismatch is never guessed from position.
+ */
+export function calibrationCompatibility(
+  c: Cal.Calibration,
+): { ok: true } | { ok: false; reason: string } {
+  const n = activeSet().filaments.length;
+  if (c.model.filaments.length !== n)
+    return {
+      ok: false,
+      reason: `Calibration is for ${c.model.filaments.length} filaments, the active filament set has ${n}`,
+    };
+  if (!c.meta.identity)
+    return {
+      ok: false,
+      reason:
+        'The file does not say which filaments it was made for, so it cannot be matched to this set',
+    };
+  if (c.meta.identity !== setIdentity())
+    return {
+      ok: false,
+      reason:
+        'The calibration was made for different filaments than the active set (matching them one by one is not supported yet)',
+    };
+  return { ok: true };
+}
+
+/** A request's origin: set id, configuration digest, storage key and a unique generation. */
+export interface RequestTicket {
+  setId: string;
+  digest: string;
+  key: string;
+  gen: number;
+  cal: Cal.CalContext;
+  ac?: AbortController;
+}
+let requestGen = 0;
+let latestRebuildGen = 0;
+const inflight = new Set<RequestTicket>();
+
+/**
+ * Digest of everything that decides what a baked table or fit means: material identities and recipe
+ * inputs of the set (hex, TD, transparency, stored optics) and the printer/process settings.
+ */
+export function configDigest(
+  s: FilamentSet = activeSet(),
+  p: PrinterProfile = activePrinter(),
+): string {
+  const text = JSON.stringify({
+    set: {
+      id: s.id,
+      builtin: !!s.builtin,
+      f: s.filaments.map((f) => [
+        f.slot,
+        f.id ?? null,
+        f.brand ?? null,
+        f.name,
+        f.hex,
+        f.td ?? null,
+        f.material ?? null,
+        f.transparency ?? null,
+        f.optics ?? null,
+      ]),
+    },
+    printer: {
+      id: p.id,
+      slots: p.physicalSlots,
+      mix: p.maxMixComponents,
+      roles: p.slotRoles ?? null,
+      fixed: !!p.fixedSlots,
+      model: p.modelId ?? null,
+      info: p.info ?? null,
+    },
+  });
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < text.length; i++)
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return `${text.length.toString(36)}-${h.toString(36)}`;
+}
+
+/** Capture the origin of an asynchronous request (set id, digest, storage key, calibration context, generation). */
+export function captureTicket(): RequestTicket {
+  return {
+    setId: activeSet().id,
+    digest: configDigest(),
+    key: Cal.getActiveKey(),
+    gen: ++requestGen,
+    cal: Cal.captureContext(),
+  };
+}
+/** True while the configuration a ticket was taken in is still the active one (and no newer rebuild started). */
+export function ticketValid(t: RequestTicket): boolean {
+  return (
+    state.setId === t.setId &&
+    activeSet().id === t.setId &&
+    configDigest() === t.digest &&
+    Cal.getActiveKey() === t.key &&
+    Cal.contextIsCurrent(t.cal) &&
+    (t.ac === undefined || t.gen === latestRebuildGen)
+  );
+}
+function openTicket(ac: AbortController): RequestTicket {
+  const t = { ...captureTicket(), ac };
+  latestRebuildGen = t.gen;
+  // a newer rebuild supersedes the older ones
+  for (const o of inflight) o.ac?.abort();
+  inflight.add(t);
+  return t;
+}
+/** Cancel in-flight rebuilds whose configuration is gone (their late results are discarded regardless). */
+const cancelObsolete = () => {
+  for (const t of inflight) if (!ticketValid(t)) t.ac?.abort();
+};
+Cal.subscribeContext(cancelObsolete);
 
 // ---- per-filament calibration ---------------------------------------------------------------------
 
@@ -895,7 +1064,10 @@ export async function recordFit(
   model: Model,
   free?: number[],
   roofWeight?: number,
+  /** origin of the fit (captureTicket before it started): a fit for another configuration is refused */
+  ticket?: RequestTicket,
 ): Promise<void> {
+  if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
   const lib = loadLibrary();
   const now = new Date().toISOString();
@@ -945,7 +1117,9 @@ export async function recordFitV2(
     roofWeight?: number;
     plate?: 'v3' | 'banded';
   } = {},
+  ticket?: RequestTicket,
 ): Promise<void> {
+  if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const model = result.model;
   const s = activeSet();
   const lib = loadLibrary();

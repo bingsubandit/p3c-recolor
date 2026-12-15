@@ -45,6 +45,8 @@ export interface CalibrationMeta {
   roof?: { n: number; wall: number; raw: number; fitted: number };
   /** recipes whose 90-degree value was re-baked at the refined target (refine.ts); `key` identifies the optics */
   refined?: { key: string; recipes: string[] };
+  /** identity of the filament set the calibration was made for (sets.ts setIdentity); absent on older files */
+  identity?: string;
 }
 export interface Calibration {
   /**
@@ -169,6 +171,30 @@ export const currentModelV2 = (): ModelV2 | null => current?.modelV2 ?? null;
 export const currentTable = (): Table => current?.table ?? activeTable;
 export const hasCalibrationFile = (): boolean => current !== null;
 
+/**
+ * Calibration context: which storage slot is active and a counter that changes whenever the context is
+ * replaced (switching slot, resetting). Asynchronous work captures it before starting and passes it back
+ * to `applyCalibration`, so a late result can never land in a configuration that did not start it.
+ */
+export interface CalContext {
+  key: string;
+  epoch: number;
+}
+let epoch = 0;
+const contextListeners = new Set<() => void>();
+const bumpContext = () => {
+  epoch++;
+  for (const l of contextListeners) l();
+};
+export const captureContext = (): CalContext => ({ key: activeKey, epoch });
+export const contextIsCurrent = (c: CalContext): boolean =>
+  c.key === activeKey && c.epoch === epoch;
+/** Called whenever the context is replaced (in-flight work can be cancelled). */
+export const subscribeContext = (fn: () => void): (() => void) => {
+  contextListeners.add(fn);
+  return () => contextListeners.delete(fn);
+};
+
 /** Storage slot of the active filament set's calibration (the built-in CMYKW set keeps the original key). */
 let activeKey = STORAGE_KEY;
 export const getActiveKey = (): string => activeKey;
@@ -184,7 +210,10 @@ export async function switchCalibration(
   activeKey = key;
   fallbackModel = fallback?.model ?? null;
   fallbackTable = fallback?.table ?? null;
-  if (await restoreCalibration(key)) return;
+  bumpContext();
+  const mine = epoch;
+  const restored = await restoreCalibration(key);
+  if (restored || mine !== epoch) return; // a newer switch owns the state now
   current = null;
   if (fallbackTable) setTable(fallbackTable);
   else resetTable();
@@ -197,25 +226,35 @@ export async function dropCalibration(key: string): Promise<void> {
   await clearPersisted(key);
 }
 
-/** Make a calibration active (optimizer table swapped) and optionally persist it. */
+/**
+ * Make a calibration active (optimizer table swapped) and optionally persist it. With `guard` (from
+ * `captureContext` before the work started) the write happens only while that context is still the
+ * active one; returns false (nothing written, nothing persisted) otherwise.
+ */
 export async function applyCalibration(
   c: Calibration,
   persist = true,
-): Promise<void> {
+  guard?: CalContext,
+): Promise<boolean> {
+  if (guard && !contextIsCurrent(guard)) return false;
+  const key = activeKey;
   current = c;
   setTable(c.table);
   setRoofWeight(c.roofWeight ?? 0);
   notify();
-  if (persist) await savePersisted(c);
+  if (persist) await savePersisted(c, key);
+  return true;
 }
 
 export async function resetCalibration(): Promise<void> {
+  bumpContext();
+  const key = activeKey;
   current = null;
   if (fallbackTable) setTable(fallbackTable);
   else resetTable();
   setRoofWeight(0);
   notify();
-  await clearPersisted();
+  await clearPersisted(key);
 }
 
 /**
@@ -279,8 +318,11 @@ export async function loadStored(key = activeKey): Promise<Calibration | null> {
 
 /** Restore a persisted calibration (call once at startup). Returns whether one was applied. */
 export async function restoreCalibration(key = activeKey): Promise<boolean> {
+  const ctx = captureContext();
   const c = await loadStored(key);
   if (!c) return false;
+  // the slot was switched or reset while reading: this stored value is for a context that is gone
+  if (key !== activeKey || ctx.epoch !== epoch) return false;
   await applyCalibration(c, false);
   return true;
 }

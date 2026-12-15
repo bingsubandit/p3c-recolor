@@ -65,10 +65,14 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
       setMsg(`Built ${b.plan.count} recipes (uncalibrated optics).`);
     } catch (e) {
       const er = e as Error;
+      // superseded by another set, printer or rebuild: that configuration owns the panel now
+      if (er instanceof Sets.StaleResultError) return;
       setMsg(er.name === 'AbortError' ? 'Cancelled.' : `Failed: ${er.message}`);
     } finally {
-      setProgress(null);
-      abort.current = null;
+      if (abort.current === ac) {
+        setProgress(null);
+        abort.current = null;
+      }
     }
   };
 
