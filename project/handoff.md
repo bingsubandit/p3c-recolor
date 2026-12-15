@@ -8,7 +8,7 @@ This is the single current handoff. Update it whenever durable state changes or 
 
 ## Commit
 
-- `main` at 74d4dd4 when this file was updated (everything below is in it; the 0C e2e is in 4e821a4, 38fd305, 0524a26 and 74d4dd4). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
+- `main` at 74d4dd4 when this file was written (everything below is in it; the 0C e2e is in 4e821a4, 38fd305, 0524a26 and 74d4dd4). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
 - The site on GitHub Pages was deployed from c962426 (deployment 8569867251, 14:15Z) and is **not verified**: no build id and no clean-profile smoke check exist yet. A local `npm run build` of c962426 gives an `index.html` byte-identical to the served page (method: [`release-verification.md`](../docs/workflows/release-verification.md)); that shows the same source and build, not that the app behaves.
 
 ## Last verified result
