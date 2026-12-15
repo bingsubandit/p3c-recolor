@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtinModel } from '../../filaments';
+import { builtinModel } from '../../historical/ownerFit';
 import {
   backingFor,
   bakeGeometry,

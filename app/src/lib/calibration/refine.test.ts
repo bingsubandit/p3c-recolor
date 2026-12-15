@@ -1,3 +1,4 @@
+import { defaultModel } from '../historical/ownerFit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RGB } from '../color';
 import { cloneModel } from '../lightmodel/model';
@@ -22,7 +23,6 @@ import {
 import {
   applyCalibration,
   currentCalibration,
-  defaultModel,
   resetCalibration,
   type Calibration,
 } from './store';

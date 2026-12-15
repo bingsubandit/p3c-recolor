@@ -1,9 +1,8 @@
 // Filament sets: the list of filaments the user prints with (any count), their roles derived from color
 // (white = lightest high-albedo, black = darkest opaque), default optics from hex + TD for sets without a
-// calibration, and the recipe tables built from them. The built-in CMYKW set uses the fitted model and
-// the baked assets/recipes.json.
-import { genericShared } from './genericOptics';
-import modelJson from '../assets/model_cone.json';
+// calibration, and the recipe tables built from them. The built-in CMYKW set is estimated like any other
+// set (generic optics from hex + TD); its first table is the pre-baked generic one (assets/generic_table.json).
+import { ESTIMATE_SEED, genericShared } from './genericOptics';
 import { hexToLab, hexToLin, type RGB } from './color';
 import {
   bakeTable,
@@ -13,10 +12,8 @@ import {
 } from './lightmodel/bake';
 import {
   invertChannel,
-  modelFromJson,
   planRecipes,
   type Model,
-  type ModelJson,
   type RecipePlan,
 } from './lightmodel/model';
 import { filamentOpaque } from './lightmodel/v2/opacity';
@@ -25,7 +22,6 @@ import type { ModelV2 } from './lightmodel/v2/types';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
 import {
-  defaultTable,
   type Roles,
   type Table,
   type TableRecipe,
@@ -78,7 +74,7 @@ export const MU_TMAX_OFF = 1.02;
 export const MU_MAX = 250;
 /** TD assumed for the dark-filament floor when the TD is missing. */
 const DARK_FLOOR_TD = 2.15;
-/** Hex colors are white-normalised to this linear level. Historical convention (it equals model_cone.json's measuredBase for white), kept; see docs/generic-optics.md. */
+/** Hex colors are white-normalised to this linear level. Historical convention (it equals the historical model_cone.json's measuredBase for white), kept; see docs/generic-optics.md. */
 export const WHITE_LEVEL = 0.85;
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
 export const MAX_COMPONENTS = 3;
@@ -289,7 +285,6 @@ export function normalizeSet(set: FilamentSet): FilamentSet {
   };
 }
 
-const tableHexes = defaultTable.filaments.map((f) => f.hex);
 export const BUILTIN_SET: FilamentSet = {
   id: DEFAULT_SET_ID,
   name: 'CMYKW (Cyan, Magenta, Yellow, Black, White)',
@@ -305,7 +300,7 @@ export const BUILTIN_SET: FilamentSet = {
     brand,
     name,
     abbr,
-    hex: BUILTIN_PUBLISHED[i].hex ?? tableHexes[i],
+    hex: BUILTIN_PUBLISHED[i].hex!,
     ...(BUILTIN_PUBLISHED[i].td !== undefined
       ? { td: BUILTIN_PUBLISHED[i].td }
       : {}),
@@ -382,9 +377,6 @@ export function validateSet(
 
 const GENERIC = genericShared();
 
-/** The historical owner-fitted CMYKW model (model_cone.json). Tests and benchmarks only: no app path may use it for estimates. */
-export const builtinModel = (): Model => modelFromJson(modelJson as ModelJson);
-
 /**
  * Grey extinction (1/mm) prior from published data: hex and TD (mm). t_max is the brightest linear sRGB
  * channel of the hex (a near-full-scale channel means a strong scatterer even when the TD is high).
@@ -429,7 +421,7 @@ function* modelSteps(
 ): Generator<[number, number], Model> {
   const photons = opts.photons ?? 3000;
   const iters = opts.iters ?? 14;
-  const seed = opts.seed ?? 7;
+  const seed = opts.seed ?? ESTIMATE_SEED;
   const n = set.filaments.length;
   const roles = filamentRoles(set.filaments);
   const model: Model = {
@@ -592,6 +584,8 @@ export interface BuildTableOptions extends Pick<
   maxComponents?: number;
   /** progress of the optics preparation (done, total channels) */
   onOptics?: (done: number, total: number) => void;
+  /** Monte Carlo seed of the optics inversion and the bake (default ESTIMATE_SEED) */
+  seed?: number;
   /** model override (e.g. a fitted calibration model); default: modelFromSet */
   model?: Model;
   /** shared terms / measured bases for the default model (see ModelFromSetOptions) */
@@ -623,11 +617,13 @@ export async function buildSetTable(
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
   const photons = opts.photons ?? photonsFor(plan.count, workers);
+  const seed = opts.seed ?? ESTIMATE_SEED;
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {
       ...opts.modelOptions,
       photons,
+      seed,
       onProgress: opts.onOptics,
       signal: opts.signal,
     }));
@@ -648,6 +644,7 @@ export async function buildSetTable(
           ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
           : {}),
         photons,
+        seed,
         workers,
         onProgress: opts.onProgress,
         signal: opts.signal,
@@ -659,6 +656,17 @@ export async function buildSetTable(
     version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
     ...tableMeta(set),
     ...(calibrated ? {} : { uncalibrated: true }),
+    prediction: {
+      source: calibrated
+        ? 'calibration'
+        : 'generic estimate (hex + TD, generic shared optics)',
+      solver: v2
+        ? 'v2 light model, recipe bake'
+        : 'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
+      seed,
+      photons,
+      recipes: plan.count,
+    },
     angles_deg: rt.angles_deg,
     recipes: rt.recipes as unknown as TableRecipe[],
   };

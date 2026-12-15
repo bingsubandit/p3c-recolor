@@ -1,4 +1,4 @@
-import type { FilamentStatus } from './sets';
+import type { EstimateState, FilamentStatus } from './sets';
 
 export type TrustKind = 'estimate' | 'calibrated' | 'partial' | 'stale';
 
@@ -29,6 +29,11 @@ export function trustState(
     otherPrinter?: boolean;
     /** short name of the printer the calibrations were made on (default 'P3C'); only read with otherPrinter */
     calibratedOn?: string;
+    /**
+     * State of the automatic estimate (sets.ts getEstimateState). `provisional`: the quick preview is shown
+     * while the estimate runs; `simplified`: it failed and the quick preview stays. Default `finished`.
+     */
+    estimate?: EstimateState;
   } = {},
 ): Trust {
   const est = filaments.filter((f) => !f.calibrated).map((f) => f.slot);
@@ -42,6 +47,22 @@ export function trustState(
       label: 'Stale: filaments changed since calibration',
       detail:
         'A filament in this set is not the one the calibration was made for. The preview falls back to estimates for it until you calibrate again.',
+      estimatedSlots: est,
+    };
+  if (opts.estimate === 'simplified')
+    return {
+      kind: 'estimate',
+      label: 'Simplified estimate (the full estimate failed)',
+      detail:
+        'The full estimate from each filament’s published colour and transparency (TD) could not be calculated, so the preview only mixes the published colours simply and ignores transparency. Real prints can differ more than usual. Try again after changing a filament, or calibrate for this printer and these filaments.',
+      estimatedSlots: est,
+    };
+  if (opts.estimate === 'provisional')
+    return {
+      kind: 'estimate',
+      label: 'Provisional preview (colour estimate still running)',
+      detail:
+        'The preview mixes the published colours simply while the full estimate, which also uses each filament’s transparency (TD), is calculated. Colours may shift a little when it finishes, and the unlocked colours are chosen again then. You do not need a calibration print for it.',
       estimatedSlots: est,
     };
   const editedNote = opts.edited

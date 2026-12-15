@@ -39,3 +39,14 @@ export function genericShared(): GenericShared {
     depth: GENERIC_WALL_LOOPS * GENERIC_LINE_WIDTH_MM,
   };
 }
+
+/**
+ * Work budget of the pre-baked generic table of the built-in CMYKW set (assets/generic_table.json) and of the
+ * generic model used as the last resort of calibration/store.ts. Photons per simulation and the Monte Carlo seed;
+ * the in-browser estimate of any set defaults to the same seed (ModelFromSetOptions.seed). The test
+ * tests/unit/genericTable.test.ts rebuilds the model and sampled recipes at exactly this budget.
+ */
+export const PREBAKED_PHOTONS = 4000;
+export const ESTIMATE_SEED = 7;
+/** Bump when the generic defaults or the estimate pipeline change: a stored estimate of another spec is recomputed. */
+export const ESTIMATE_SPEC = 1;

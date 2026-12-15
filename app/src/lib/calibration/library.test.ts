@@ -1,3 +1,4 @@
+import { defaultModel } from '../historical/ownerFit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_SET, PRESETS, type FilamentSet } from '../filaments';
 import * as Sets from '../sets';
@@ -191,7 +192,7 @@ describe('filament library', () => {
   }, 120_000);
 
   it('migrates the old per-set calibration into the library without losing it', async () => {
-    const m = cloneModel(Cal.defaultModel);
+    const m = cloneModel(defaultModel);
     m.filaments[3].mut = [9, 9, 9];
     m.rback = 0.321;
     const legacy = Cal.toFile({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtinModel } from '../../filaments';
+import { builtinModel } from '../../historical/ownerFit';
 import { cloneModelV2, modelV2FromJson, modelV2ToJson, v1ToV2 } from './model';
 import type { ModelV2 } from './types';
 

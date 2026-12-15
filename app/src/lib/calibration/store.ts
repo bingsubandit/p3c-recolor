@@ -1,7 +1,8 @@
 // Active calibration: the fitted light model plus the baked recipe table built from it. Applied to the
 // optimizer at runtime, persisted (localStorage, IndexedDB when large) and exportable as JSON.
 import { KEYS, hasIdb, idbOp, ls } from '../state/storage';
-import modelJson from '../../assets/model_cone.json';
+import { BUILTIN_SET, modelFromSet } from '../filaments';
+import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
 import {
   cloneModel,
   modelFromJson,
@@ -16,7 +17,6 @@ import {
   type ModelV2Json,
 } from '../lightmodel/v2/model';
 import {
-  defaultTable,
   table as activeTable,
   resetTable,
   setRoofWeight,
@@ -29,7 +29,16 @@ export const STORAGE_KEY: string = KEYS.calibration;
 /** Above this many characters the payload goes to IndexedDB instead of localStorage. */
 export const LOCALSTORAGE_LIMIT = 4_000_000;
 
-export const defaultModel: Model = modelFromJson(modelJson as ModelJson);
+let genericDefault: Model | null = null;
+/**
+ * The last resort of `currentModel`: the generic, TD-aware estimate of the built-in CMYKW set (genericOptics.ts,
+ * the budget and seed of the pre-baked table). Computed on first use. Never the owner's fit (0B-B/0B-C).
+ */
+export const genericDefaultModel = (): Model =>
+  (genericDefault ??= modelFromSet(BUILTIN_SET, {
+    photons: PREBAKED_PHOTONS,
+    seed: ESTIMATE_SEED,
+  }));
 
 export interface CalibrationMeta {
   fittedAt: string;
@@ -47,6 +56,12 @@ export interface CalibrationMeta {
   refined?: { key: string; recipes: string[] };
   /** identity of the filament set the calibration was made for (sets.ts setIdentity); absent on older files */
   identity?: string;
+  /** printer the calibration was fitted on (printers.ts printerKey); absent = P3C */
+  printer?: string;
+  /** where the numbers come from, in words (e.g. an imported historical fit); shown nowhere as a claim of accuracy */
+  provenance?: string;
+  /** estimates only: key of the inputs (filament colours, TD, optics, process, generic spec) the estimate was computed from (sets.ts estimateKey) */
+  estimateKey?: string;
 }
 export interface Calibration {
   /**
@@ -161,9 +176,9 @@ const notify = () => {
 /** Optics for the active set while it has no stored calibration (custom sets: default optics from hex/TD). */
 let fallbackModel: (() => Model) | null = null;
 let fallbackTable: Table | null = null;
-/** The model fits start from: the calibrated one if present, else the set's default, else the shipped one. */
+/** The model fits start from: the calibrated one if present, else the set's default, else the generic estimate. */
 export const currentModel = (): Model =>
-  cloneModel(current?.model ?? fallbackModel?.() ?? defaultModel);
+  cloneModel(current?.model ?? fallbackModel?.() ?? genericDefaultModel());
 export const currentCalibration = (): Calibration | null => current;
 /** The active calibration's v2 model, when it was fitted with plate v3. */
 export const currentModelV2 = (): ModelV2 | null => current?.modelV2 ?? null;
@@ -266,8 +281,8 @@ export async function updateRoofWeight(
   roof?: CalibrationMeta['roof'],
 ): Promise<void> {
   const base: Calibration = current ?? {
-    model: cloneModel(defaultModel),
-    table: defaultTable,
+    model: currentModel(),
+    table: currentTable(),
     meta: { fittedAt: new Date().toISOString() },
   };
   await applyCalibration({

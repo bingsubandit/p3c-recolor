@@ -340,6 +340,19 @@ function CalibrationDialogInner({
       if (!ok.ok) throw new Error(ok.reason);
       if (!(await applyCalibration(c, true, ticket.cal)))
         throw new Sets.StaleResultError();
+      // record the imported optics per filament, so the set counts as calibrated (with the file's own date and printer)
+      if (!c.modelV2 && !c.meta.uncalibrated && !c.meta.partial)
+        await Sets.recordFit(
+          c.model,
+          undefined,
+          c.roofWeight,
+          ticket,
+          {
+            fittedAt: c.meta.fittedAt,
+            printer: c.meta.printer,
+            source: 'import',
+          },
+        );
       setMsg('Calibration imported and applied.');
     } catch (e) {
       setMsg(`Could not import: ${(e as Error).message}`);

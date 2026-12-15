@@ -13,7 +13,7 @@ import { detectInPhoto, layoutOf } from '../src/lib/calibration/cardDetectJob';
 import { measureCard, type Corners } from '../src/lib/calibration/cardMeasure';
 import { planCard } from '../src/lib/calibration/card';
 import { MAX_PX } from '../src/components/PhotoMarker';
-import { builtinModel } from '../src/lib/filaments';
+import { builtinModel } from '../src/lib/historical/ownerFit';
 
 it('card intake', () => {
   const out = process.env.OUT!;

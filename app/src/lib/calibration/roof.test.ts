@@ -1,3 +1,4 @@
+import { defaultModel } from '../historical/ownerFit';
 import { afterEach, describe, expect, it } from 'vitest';
 import { deltaE00, linToLab, srgbToLinear, type RGB } from '../color';
 import {
@@ -30,7 +31,6 @@ import {
 import {
   applyCalibration,
   currentCalibration,
-  defaultModel,
   parseCalibration,
   resetCalibration,
   toFile,

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { flatTopModel } from '../../scripts/flat_top_lin';
 import { deltaE00, linToLab, type RGB } from '../../src/lib/color';
-import { builtinModel } from '../../src/lib/filaments';
+import { builtinModel } from '../../src/lib/historical/ownerFit';
 import { predict } from '../../src/lib/lightmodel/model';
 import { bakeGeometry } from '../../src/lib/lightmodel/v2/backing';
 import { adPredict } from '../../src/lib/lightmodel/v2/hybrid';
