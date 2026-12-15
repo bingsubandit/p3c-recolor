@@ -8,7 +8,7 @@ This is the single current handoff. Update it whenever durable state changes or 
 
 ## Commit
 
-- `main` at 74d4dd4 when this file was written (everything below is in it; the 0C e2e is in 4e821a4, 38fd305, 0524a26 and 74d4dd4). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
+- `main` at afcdf8c when this file was written (everything below is in it; the 0C e2e is in 4e821a4, 38fd305, 0524a26 and 74d4dd4). Only `main` matters; every other branch on origin is scratch or a sim branch (see "Loose ends").
 - What is live and verified is recorded in `release/registry.json` and shown in `RELEASE_STATUS.md` ("Live now"); refresh it with `tools/update_release_registry.py` after each green Pages run ([`release/README.md`](../release/README.md)). A verified build id and artifact digest show that the served bytes equal the tested build; a local rebuild comparison is in [`release-verification.md`](../docs/workflows/release-verification.md).
 
 ## Last verified result
@@ -64,7 +64,7 @@ Interrupted work, closed by the plan (do not resume without a gate; state in `de
 
 Run the 0P rehearsal: in a disposable clone with no agent history and no global project settings, give a fresh session only the task "Read the repository entry point, report release readiness and reproduce the smallest prediction fixture." The smallest prediction fixture is `app/sims/card_predictions_clean.sim.ts` (command in [`predictions-and-scoring.md`](../docs/workflows/predictions-and-scoring.md), about 2 min). Run it once without provider integrations before cutover and once more in the incoming provider's environment; record each separately. No push, deployment, paid run, print or Bambu access.
 
-Stage 1 (one production scorecard) is planned in [`research/stage1-plan-2026-12-15.md`](research/stage1-plan-2026-12-15.md); its steps 1 and 2 (the piece registry `data/benchmark/production/pieces.json` and the `measure.ts` split into `relativeToRefs` and `toModelScale`) are the first executable work after the 0P rehearsal.
+Stage 1 (one production scorecard) is planned in [`research/stage1-plan-2026-12-15.md`](research/stage1-plan-2026-12-15.md). Its steps 0 to 2 landed in e401f8e (plan with decisions, the piece registry `data/benchmark/production/pieces.json`, and the `measure.ts` split into `rel` and `toModelScale`); the registry's detection fields were corrected afterwards (readable cells, refusal reason, owner-confirmed materials). The later steps are the next stage 1 work after the 0P rehearsal.
 
 Before it: check that `main` is green (the 0C e2e is on it).
 
