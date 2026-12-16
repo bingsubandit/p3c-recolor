@@ -27,6 +27,11 @@ import {
   ROW_PHOTONS,
   SIGMA_MODEL_PRIOR,
 } from './calibration/cardCoverage';
+import {
+  DECISION_EPS,
+  MAX_GROWTH,
+  RIDGE,
+} from './calibration/coverageDecision';
 import { FIT_ROUNDS } from './calibration/inputs';
 import {
   CONTAIN_MARGIN_PX,
@@ -192,7 +197,10 @@ export const ITEM_META: Record<string, ItemMeta> = {
   'calibrated.search': open('lmeb selection (L1), S8'),
   'calibrated.start': open('R1 check of the dialog fit start (stage 1), S8'),
   'calibrated.priors': open('S3', 'sigma_p per channel; alpha_c (lmeb)'),
-  'coverage.settings': open('S3, S5, S6, L3', 'steps 5-7'),
+  'coverage.settings': open(
+    'S6, L3',
+    'S5 (Dec 16) implemented step 6; sigma_p stays the ln 2 placeholder (S3 closed without adoption); step 7 open',
+  ),
   'photons.calibrated': FROZEN,
   'photons.refine': FROZEN,
   'calibrationInputs.cardDesign': open('S7, S8'),
@@ -302,7 +310,11 @@ export function gatherValues(): Record<string, unknown> {
       ROW_BATCHES,
       ROW_PHOTONS,
       PURE_PHOTONS,
-      steps: 'steps 1-4 implemented; 5-7 open; black mu_t is never freed',
+      DECISION_EPS,
+      MAX_GROWTH,
+      RIDGE,
+      steps:
+        'steps 1-4 and 6 implemented; 5 (sigma_p) is the ln 2 placeholder; 7 open; a reference filament is decided like any other (L3)',
     },
     'photons.calibrated': {
       PHOTO_NOISE_DE00,

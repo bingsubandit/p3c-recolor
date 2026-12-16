@@ -18,9 +18,24 @@
         "cmaEvals": 400,
         "cmaSigma0": 0.5,
         "coordSteps": [
-          [0.3, 0.6, 1.6, 3],
-          [0.75, 0.9, 1.12, 1.35],
-          [0.92, 0.97, 1.03, 1.08]
+          [
+            0.3,
+            0.6,
+            1.6,
+            3
+          ],
+          [
+            0.75,
+            0.9,
+            1.12,
+            1.35
+          ],
+          [
+            0.92,
+            0.97,
+            1.03,
+            1.08
+          ]
         ],
         "default": "coord",
         "defaultSearch": "coord",
@@ -32,7 +47,11 @@
         "lmebBeta0": 1.77514792899,
         "lmebOuter": 5,
         "muBox": 32,
-        "multistartScales": [1, 2, 0.5],
+        "multistartScales": [
+          1,
+          2,
+          0.5
+        ],
         "pilotPhotons": 2000,
         "priorSigma": 0.69314718056,
         "rounds": 2
@@ -97,13 +116,30 @@
       "state": "frozen",
       "value": {
         "BAND_PATCH_MM": {
-          "colour": [13, 17],
-          "k": [0.4, 1.6],
-          "w": [5.5, 7.5]
+          "colour": [
+            13,
+            17
+          ],
+          "k": [
+            0.4,
+            1.6
+          ],
+          "w": [
+            5.5,
+            7.5
+          ]
         },
         "CLIP_LIN": 0.955104599234,
-        "DEFAULT_BLACK_BASE": [0.0221, 0.0223, 0.0255],
-        "DEFAULT_WHITE_BASE": [0.85, 0.85, 0.85],
+        "DEFAULT_BLACK_BASE": [
+          0.0221,
+          0.0223,
+          0.0255
+        ],
+        "DEFAULT_WHITE_BASE": [
+          0.85,
+          0.85,
+          0.85
+        ],
         "MIN_WK_MARGIN": 0.05,
         "PAPER_TO_WHITE": 0.9,
         "REFUSE_WHEN_WHITE_NOT_BRIGHTER": false,
@@ -123,20 +159,23 @@
       }
     },
     "coverage.settings": {
-      "note": "steps 5-7",
-      "settledBy": "S3, S5, S6, L3",
+      "note": "S5 (Dec 16) implemented step 6; sigma_p stays the ln 2 placeholder (S3 closed without adoption); step 7 open",
+      "settledBy": "S6, L3",
       "state": "open",
       "value": {
+        "DECISION_EPS": 0.01,
+        "MAX_GROWTH": 1,
         "MU_PRIOR_SD": 0.69314718056,
         "PHOTO_SD_DE00": 1.03510405171,
         "PURE_PHOTONS": 32000,
+        "RIDGE": 0.000001,
         "ROW_BATCHES": 8,
         "ROW_PHOTONS": 96000,
         "SIGMA_MODEL_PRIOR": {
           "nu0": 3,
           "sigma": 1
         },
-        "steps": "steps 1-4 implemented; 5-7 open; black mu_t is never freed"
+        "steps": "steps 1-4 and 6 implemented; 5 (sigma_p) is the ln 2 placeholder; 7 open; a reference filament is decided like any other (L3)"
       }
     },
     "estimate.albedoInversion": {
@@ -472,14 +511,30 @@
         "mask": "mask-v2",
         "predictions": "predictions-v1",
         "primary": {
-          "bK": [0.02, 0.02, 0.02],
-          "bW": [0.85, 0.85, 0.85],
+          "bK": [
+            0.02,
+            0.02,
+            0.02
+          ],
+          "bW": [
+            0.85,
+            0.85,
+            0.85
+          ],
           "id": "d1-primary-0.85-0.02",
           "note": "bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived)"
         },
         "sensitivity": {
-          "bK": [0.0040247170185, 0.0056053916242, 0.00439144203741],
-          "bW": [1, 1, 1],
+          "bK": [
+            0.0040247170185,
+            0.0056053916242,
+            0.00439144203741
+          ],
+          "bW": [
+            1,
+            1,
+            1
+          ],
           "id": "d1-published-refs",
           "note": "published colours of the assigned references: W #FFFFFF, K #0d110e"
         },
@@ -498,5 +553,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "54243395f3df43a803ddde7268364f5259ce8cc5f426617c4c939d2b17ee7543"
+  "sha256": "35691431798143557e7a50c622cb665f2aba5508d18bb8a0d94cf9c9964c74fb"
 }

@@ -13,6 +13,8 @@ Dec 16, lead: S3 closed without adoption. S3 v2 converged but failed its pre-dec
 3. Dark materials (black, near-black greys) are mostly unidentified in μt. That supports L3 and the dose-floor model, as a note; it goes to S6's synthetic check.
 4. Stage 3 items: a true CRN-anchored objective (fixed random stream per entry across θ), then repeat S3 with tolerance and profile cut on the CRN difference noise.
 
+Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s4b-dark-sweep-results-2026-12-16.md and app/sims/s4b_dark_sweep.sim.ts are the dark-L muPrior continuity step (a follow-up to S4a), not plan step S4b. S4b (E3 intercept) is dropped. That step also changed muPriorTd.test.ts's frozen reference copy to the new L* rule; all its assertions are kept.
+
 ## S9 part 1: 2B evaluation recipe list frozen (Dec 16)
 
 - Frozen in a13e2b1 before any prediction, cost or card layout: `data/benchmark/production/eval-2b/recipes-v1.json` (sha256 in the README beside it). Fresh test set; the list reads no measurement.
