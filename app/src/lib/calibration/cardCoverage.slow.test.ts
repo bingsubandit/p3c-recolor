@@ -206,6 +206,10 @@ describe('coverage decision over seed sets', () => {
       process.stderr.write(
         `${which}: median sd ln ratio ${median.toFixed(3)}, worst max/min ${worst.toFixed(2)}, decision sets ${sets.size}, patterns ${decisions.size}\n`,
       );
+      // the decision itself: calibrated slots (0-based) and the 3-channel constrained pattern per material
+      process.stderr.write(
+        `${which}: decision set [${[...sets].join(' / ')}], patterns [${[...decisions].join(' / ')}]\n`,
+      );
       expect(sets.size).toBe(1);
       expect(decisions.size).toBe(1);
     }, 1_800_000);

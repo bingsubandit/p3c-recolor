@@ -25,10 +25,12 @@ No real-card data was used. Dec 13 card not opened.
   repeatability of V1, 1.3 dE00 median in the pair footing" in `project/research/v2-fair-test-plan.md` (loss factor),
   and "repeat photos agree to 1.3 to 1.9 dE00" in `docs/standing-rules.md` (commit c416bfa).
 - So 1.3 is a MEDIAN OF TWO-PHOTO DIFFERENCES (one frame against the primary frame of the same view, per window), not a
-  per-photo sd. The per-photo sd is the pair figure divided by sqrt 2: 1.3 / sqrt 2 = 0.92 dE00. The coverage uses 0.92
-  (`PHOTO_SD_DE00` in cardCoverage.ts). Not applied (stated, small): a median of a dE00 magnitude is below the rms
-  of the same magnitude (for a 3-vector with independent equal coordinates rms / median = 1.126), which would make the
-  per-photo figure about 1.04; and the pair median comes from one frame pair of one print. `PHOTO_NOISE_DE00` itself and the
+  per-photo sd. The per-photo figure is the pair figure divided by sqrt 2 AND by the median-to-rms ratio of the pair
+  difference: with isotropic Gaussian Lab differences the difference norm is Maxwell (chi, 3 degrees of freedom)
+  distributed, whose median is 0.888 of its rms (`chi3MedianOverRms`, from the CDF of chi^2_3; rms / median = 1.126), so
+  the per-photo rms is 1.3 / 0.888 / sqrt 2 = 1.035 dE00 (`PHOTO_SD_DE00` in cardCoverage.ts; corrected Dec 16, the first
+  version used the median over sqrt 2 = 0.92 as if it were an rms). ASSUMPTION: isotropic, equal-variance Lab
+  differences; the pair median comes from one frame pair of one print. `PHOTO_NOISE_DE00` itself and the
   photon budgets that use it (fitTarget, MC_TARGET_DE00, REPEAT_NOISE_DE00 as a reach radius) are unchanged: only the
   coverage noise model moves.
 
@@ -326,3 +328,15 @@ Orange B 0.18, Green R 0.01 and Blue R 0.0 are saturated channels. The "LR 128k 
 (`cardCoverage.slow.test.ts`): LR rows against a 512k-photon anchored central FD with the exact du, worst |LR - FD| / se
 2.60 (CMYKW) and 2.42 (EIGHT) over 3 recipes per set; ten seed sets give one decision set on both. Fast tier
 (`cardCoverage.test.ts`): order independence, determinism, noise scaling, the closed form of the albedo term.
+
+### Dec 16 corrections (review of main 686feda to df1677c)
+
+- Photo noise: `PHOTO_SD_DE00` 0.92 -> 1.035 (median-to-rms of the chi distribution with 3 degrees of freedom, section 0, "Finding for
+  D-e"). `sigmaModelPosterior` now works on the norm scale of `coverageOf` and removes the photo and Monte Carlo noise from
+  the residual (`3 RSS / nu - noise`), see its header; still not wired to a fit result.
+- Seed stability (slow test, 10 seed sets, synthetic, no photo; the Dec 13 card not used), before -> after the photo noise change:
+
+| set   | median sd ln ratio | worst max/min | decision sets | calibrated slots (0-based)                               |
+| ----- | ------------------ | ------------- | ------------- | -------------------------------------------------------- |
+| CMYKW | 0.177 -> 0.171     | 2.54 -> 2.47  | 1 -> 1        | 0 1 2 3 4 -> 0 1 2 3 4 (unchanged)                       |
+| EIGHT | 0.066 -> 0.065     | 2.33 -> 2.50  | 1 -> 1        | 2 5 6 7 -> 2 5 6 7 (unchanged), same constrained pattern |

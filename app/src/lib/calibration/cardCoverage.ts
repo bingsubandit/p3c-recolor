@@ -61,10 +61,43 @@ import type { Recipe } from '../types';
 import type { CardPlan } from './card';
 
 /**
- * Per-photo sd of a reading, dE00. `PHOTO_NOISE_DE00` (1.3) is the median of two-photo differences (ledger "Print V
- * piece V1": a frame against the primary frame of its view), so one photo's sd is that over sqrt 2.
+ * Median over rms of the norm of an isotropic Gaussian 3-vector (the chi distribution with 3 degrees of freedom): the
+ * median of chi^2_3 solves its CDF F(x) = erf(sqrt(x / 2)) - sqrt(2 x / pi) exp(-x / 2) = 1/2 (bisection), the median
+ * of the norm is its square root and the rms is sqrt 3, so the ratio is sqrt(x_median / 3), about 0.888.
  */
-export const PHOTO_SD_DE00 = PHOTO_NOISE_DE00 / Math.SQRT2;
+export function chi3MedianOverRms(): number {
+  const erf = (z: number) => {
+    // Abramowitz and Stegun 7.1.26 is too coarse here; use the series erf z = 2/sqrt(pi) sum (-1)^n z^(2n+1) / (n! (2n+1))
+    let term = z;
+    let sum = z;
+    for (let n = 1; n < 60; n++) {
+      term *= (-z * z) / n;
+      sum += term / (2 * n + 1);
+    }
+    return (2 / Math.sqrt(Math.PI)) * sum;
+  };
+  const cdf = (x: number) =>
+    erf(Math.sqrt(x / 2)) - Math.sqrt((2 * x) / Math.PI) * Math.exp(-x / 2);
+  let lo = 0;
+  let hi = 10;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (cdf(mid) < 0.5) lo = mid;
+    else hi = mid;
+  }
+  return Math.sqrt((lo + hi) / 2 / 3);
+}
+
+/**
+ * Per-photo rms of a reading, dE00 (the norm scale of `coverageOf`). `PHOTO_NOISE_DE00` (1.3) is the MEDIAN of two-photo
+ * differences (ledger "Print V piece V1": a frame against the primary frame of its view). Take the Lab difference of two
+ * photos as an isotropic Gaussian 3-vector: its norm is Maxwell (chi, 3 dof) distributed, whose median is
+ * `chi3MedianOverRms()` (0.888) of its rms; the difference of two independent photos has twice the variance of one, so
+ * the per-photo rms is 1.3 / 0.888 / sqrt 2 (1.035). ASSUMPTION: isotropic, equal-variance Lab differences (the
+ * dE00 weighting of a Lab difference is not exactly Euclidean).
+ */
+export const PHOTO_SD_DE00 =
+  PHOTO_NOISE_DE00 / chi3MedianOverRms() / Math.SQRT2;
 /** prior sd of ln mu_t, the error of the estimate: a factor 2. ASSUMPTION, pending the empirical-Bayes step 5 */
 export const MU_PRIOR_SD = Math.LN2;
 /**

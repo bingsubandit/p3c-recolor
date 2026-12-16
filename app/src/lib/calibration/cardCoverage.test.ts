@@ -15,6 +15,7 @@ import {
   coverageOf,
   MU_PRIOR_SD,
   PHOTO_SD_DE00,
+  chi3MedianOverRms,
   planCoverage,
   sensitivityRows,
   sigmaModelPosterior,
@@ -176,6 +177,27 @@ describe('coverage threshold (data information at least the prior information)',
 });
 
 // ---- the noise model and the albedo (rows that are given, no Monte Carlo) -------------------------------------
+describe('photo noise: median to rms', () => {
+  it('the median of a chi distribution with 3 degrees of freedom is 0.888 of its rms, and the per-photo rms follows from the pair median', () => {
+    // tabulated median of chi^2_3 (2.3660) -> sqrt(2.3660 / 3) = 0.8881; and the CDF at it is 1/2 by direct integration
+    expect(chi3MedianOverRms()).toBeCloseTo(Math.sqrt(2.36597 / 3), 4);
+    const x = 3 * chi3MedianOverRms() ** 2;
+    // density of chi^2_3: sqrt(x / (2 pi)) exp(-x / 2); integrate by Simpson with the substitution x = t^2
+    const n = 4000;
+    const f = (t: number) =>
+      2 * t * Math.sqrt((t * t) / (2 * Math.PI)) * Math.exp((-t * t) / 2);
+    const h = Math.sqrt(x) / n;
+    let acc = f(0) + f(Math.sqrt(x));
+    for (let i = 1; i < n; i++) acc += f(i * h) * (i % 2 ? 4 : 2);
+    expect((acc * h) / 3).toBeCloseTo(0.5, 6);
+    expect(PHOTO_SD_DE00).toBeCloseTo(
+      1.3 / chi3MedianOverRms() / Math.SQRT2,
+      12,
+    );
+    expect(PHOTO_SD_DE00).toBeGreaterThan(1.3 / Math.SQRT2);
+  });
+});
+
 describe('coverage noise model', () => {
   const solos = [rec([1], [1]), rec([2], [1])];
   const mixA = rec([1, 2], [0.5, 0.5]);
@@ -551,10 +573,25 @@ describe('coverage rows are deterministic and independent of the plan order', ()
     const hi = sensitivityRows(model, [r], 64000, 3).get(recipeKey(r))!;
     const se = (x: typeof lo) => x.gSe!.flat().reduce((s, v) => s + v * v, 0);
     expect(se(hi)).toBeLessThan(se(lo));
-    // the cross-batch product estimates g g' without the squared noise: its diagonal is below the plain square on average
-    const plain = hi.g[0].reduce((s, v) => s + v * v, 0);
-    const cross = hi.gg![0].reduce((s, row, i) => s + row[i], 0);
-    expect(cross).toBeLessThanOrEqual(plain + 1e-12);
+    // the cross-batch product is an unbiased estimate of g^2 at any photon count: its diagonal at 64k photons agrees with
+    // the one at 512k (a high-photon reference, other seed) within its standard error, to first order 2 |g| se(g) for
+    // each of the two estimates. A biased or mis-scaled product (a square of one noisy gradient, a wrong normalisation)
+    // leaves this band.
+    const ref = sensitivityRows(model, [r], 512000, 4).get(recipeKey(r))!;
+    let worst = 0;
+    for (let c = 0; c < 3; c++)
+      ref.slots.forEach((_, a) => {
+        const se =
+          2 *
+            Math.abs(ref.g[c][a]) *
+            Math.hypot(hi.gSe![c][a], ref.gSe![c][a]) +
+          1e-9;
+        worst = Math.max(
+          worst,
+          Math.abs(hi.gg![c][a][a] - ref.gg![c][a][a]) / se,
+        );
+      });
+    expect(worst).toBeLessThan(4);
   });
 });
 void BUILTIN_SET;
