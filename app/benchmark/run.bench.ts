@@ -25,6 +25,7 @@ import {
   loadAssignTargets,
   ASSIGN_TARGETS_FILE,
 } from '../src/lib/benchmark/assign';
+import { comparatorArms } from '../src/lib/benchmark/comparators';
 import { exportCubes, CUBE_FILE } from '../src/lib/benchmark/exportRun';
 import { canonicalJson } from '../src/lib/benchmark/targets';
 import { intakePhoto, type PhotoReading } from '../src/lib/benchmark/intake';
@@ -52,6 +53,10 @@ const MODE =
 const OUT = resolve(process.env.OUT ?? resolve(ROOT, 'app/benchmark/out'));
 const PIECE_ID = 'card-2026-12-13';
 const read = guardedRead((p: string) => readFileSync(p, 'utf8'));
+
+/** A path inside the repository as written in the manifest (relative), so a committed manifest names no machine. */
+const repoPath = (p: string): string =>
+  p.startsWith(`${ROOT}/`) ? p.slice(ROOT.length + 1) : p;
 
 const commit = (): string | null => {
   if (process.env.COMMIT) return process.env.COMMIT;
@@ -137,9 +142,14 @@ it(`production scorecard, MODE=${MODE}`, async () => {
     targetsInput = `frozen targets-v2 ${FROZEN_FILES_V2.targets} sha256 ${targetsSha256} and mask-v2 ${FROZEN_FILES_V2.mask} sha256 ${maskSha256} (pinned by ${HASHES_FILE}; ${targets.header.photos.length} accepted photos, detector ${targets.header.detectorVersion}), no photo read`;
   }
 
+  const comparators = comparatorArms(BUILTIN_SET);
   const runs = await runArms({
     piece,
-    arms: [estimateArm(BUILTIN_SET, piece), quickArm(BUILTIN_SET)],
+    arms: [
+      estimateArm(BUILTIN_SET, piece),
+      quickArm(BUILTIN_SET),
+      ...comparators,
+    ],
     frozen: frozenFiles,
     strata: strataContextFor(BUILTIN_SET, 0.2),
     outDir: OUT,
@@ -148,7 +158,7 @@ it(`production scorecard, MODE=${MODE}`, async () => {
 
   // stage 1 step 10: gamut and assignment error on the fixed list, and the export of the bundled painted cube, per arm
   // (the calibrated arm of step 9 is added to `assignmentArms(set, [calibrated])` by its builder)
-  const aArms = assignmentArms(BUILTIN_SET);
+  const aArms = assignmentArms(BUILTIN_SET, comparators);
   const list = loadAssignTargets(ROOT);
   const assigned = await assignArms(aArms, list.targets);
   for (const a of assigned)
@@ -184,10 +194,16 @@ it(`production scorecard, MODE=${MODE}`, async () => {
         a.ok ? [] : [{ arm: a.arm, error: a.error }],
       ),
     },
-    exports: { file: CUBE_FILE, attempts: exports },
+    exports: {
+      file: CUBE_FILE,
+      attempts: exports.map((e) => ({
+        ...e,
+        file: e.file === null ? null : repoPath(e.file),
+      })),
+    },
     arms: runs.map((r) => ({
       score: r.score,
-      predictionsPath: r.predictionsPath,
+      predictionsPath: repoPath(r.predictionsPath),
       predictionsSha256: r.predictionsSha256,
       buildMs: r.buildMs,
       predict: r.predict,

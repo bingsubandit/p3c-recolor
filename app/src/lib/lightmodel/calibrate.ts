@@ -62,6 +62,9 @@ export interface FitOptions {
 
 export type FitSearch = 'coord' | 'lm' | 'lmmap' | 'multistart' | 'cmaes';
 
+/** The search a fit uses when `search` is not set (read by the production scorecard for its manifest). */
+export const defaultFitSearch = (): FitSearch => DEFAULT_SEARCH;
+
 export interface FitResult {
   /** new optics of the fitted filament (fitFilament only) */
   optics?: FilamentOptics;

@@ -1,0 +1,38 @@
+{
+  "schema": "prusa-refit-v1",
+  "method": "tools/bench/prusa.py refit (coordinate descent on the mean dE00), all mixes of the fitting set",
+  "fittingSet": "data/benchmark/prusa/fitting-set.jsonl",
+  "fittingSetSha256": "5cc4f1cefe61e5f6ab62026b6e8494ac5327b0cc39e07c4373f28e7ae7d9d7ca",
+  "mixes": 121,
+  "constants": {
+    "YN": 3.4921875,
+    "LS": -0.018185625000000004,
+    "LI": -1.716,
+    "LK": 9.375,
+    "LKS": -0.0740625,
+    "CS": 0.21154062500000004,
+    "CI": -14.995750000000001,
+    "HC": 210,
+    "HF": 39.0,
+    "HP": 11.158499999999998,
+    "PK": 1.3363281249999999
+  },
+  "published": {
+    "YN": 3.0,
+    "LS": -0.0477,
+    "LI": -2.112,
+    "LK": 15,
+    "LKS": -0.06,
+    "CS": 0.278,
+    "CI": -15.58,
+    "HC": 210,
+    "HF": 30,
+    "HP": 10.38,
+    "PK": 1.375
+  },
+  "meanDE00OnFittingSet": {
+    "published": 7.575440462909253,
+    "refit": 7.455781612137617
+  },
+  "note": "in-sample on the fitting set by construction; never fitted on the Dec 13 card or any print of ours"
+}

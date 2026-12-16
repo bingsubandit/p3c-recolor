@@ -38,6 +38,7 @@ import { BUILTIN_SET } from '../src/lib/filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../src/lib/genericOptics';
 import { DEFAULT_ANGLES, type RecipeTable } from '../src/lib/lightmodel/bake';
 import { bakeRecord, bakeSnapshot } from '../src/lib/lightmodel/bakeCore';
+import { defaultFitSearch } from '../src/lib/lightmodel/calibrate';
 import { calibratedStart } from '../src/lib/benchmark/arms';
 import {
   defaultTable,
@@ -125,6 +126,8 @@ it(`calibrated arm: ${SET_ID} at ${PHOTONS} photons`, async () => {
     startPhotons: PREBAKED_PHOTONS,
     startSnapshotId: bakeSnapshot(start.model).id,
     smoke: SMOKE,
+    // the search of the fit: the library default (the dialog's options set none), recorded because the default may change
+    fitSearch: defaultFitSearch(),
     free,
     route:
       'benchmark/calibratedArm (frozen per-photo rel -> toModelScale with calibrationInputs bases) -> runCoverage -> calibration/fit.fitAndBake from the clean generic estimate -> optimizer.predictedLin at 90 deg; local decode + Actions fit',

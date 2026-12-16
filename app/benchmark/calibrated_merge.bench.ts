@@ -30,6 +30,7 @@ interface Run {
   predictionsSha256?: string;
   msFitAndBake?: number;
   msTotal?: number;
+  fitSearch?: string;
   [k: string]: unknown;
 }
 interface Preds {
@@ -203,6 +204,7 @@ it('calibrated arm: repeatability report and manifest', () => {
     maskSha256: first?.maskSha256,
     commit: first?.commit,
     node: first?.node,
+    fitSearch: first?.fitSearch ?? null,
     runs: runs.map((r) => ({
       set: r.set,
       photons: r.photons,
@@ -211,6 +213,7 @@ it('calibrated arm: repeatability report and manifest', () => {
       cells: r.cellsRead.length,
       predictionsSha256: r.predictionsSha256 ?? null,
       startSnapshotId: r.startSnapshotId ?? null,
+      fitSearch: r.fitSearch ?? null,
       predict: r.predict ?? null,
       fitPredict: r.fitPredict ?? null,
       msFitAndBake: r.msFitAndBake ?? null,
