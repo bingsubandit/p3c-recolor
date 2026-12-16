@@ -2,8 +2,7 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import * as Cal from '../lib/calibration/store';
 import {
   DEFAULT_TD,
-  estimateBakeSeconds,
-  photonsForTime,
+  estimateTableSeconds,
   recipePlanFor,
 } from '../lib/filaments';
 import * as Sets from '../lib/sets';
@@ -44,7 +43,6 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
   const problems = Sets.setupProblems();
   const plan = recipePlanFor(set, printer.maxMixComponents);
   const workers = workersNow();
-  const photonCount = photonsForTime(plan.count, workers);
   const calibrated = Cal.currentCalibration();
   const quick = Sets.isQuickTable();
   const estimate = useSyncExternalStore(
@@ -139,9 +137,8 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
               <p className="note">
                 {plan.count} recipes (pairs and triples
                 {plan.coarsened ? ', coarser grid to stay under the cap' : ''}
-                ); about{' '}
-                {fmtSeconds(
-                  estimateBakeSeconds(plan.count, photonCount, workers),
+                ); about {fmtSeconds(
+                  estimateTableSeconds(plan.count, workers),
                 )}{' '}
                 on this device. Optics are guessed from hex colour and TD
                 (default {DEFAULT_TD} mm): treat predictions as uncalibrated.

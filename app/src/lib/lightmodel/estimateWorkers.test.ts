@@ -17,6 +17,12 @@ const SET: FilamentSet = {
   ],
 };
 
+const part2Specs = [
+  { comps: [0], ratios: [1] },
+  { comps: [1], ratios: [1] },
+  { comps: [0, 1], ratios: [0.5, 0.5] },
+];
+
 describe('estimate table without a dependence on the device', () => {
   it('the table, its photons and its record are identical for workers 1, 3 and 7', async () => {
     const built = await Promise.all(
@@ -63,5 +69,38 @@ describe('estimate table without a dependence on the device', () => {
         });
       expect(out).toEqual(whole);
     }
+  }, 300_000);
+
+  // S1 review, finding 1: a partly calibrated set (one filament with optics) has its estimated filament inverted and
+  // baked on the engine at the planned budget, as composeModel (the current model) does, whatever the worker count
+  it('a partly calibrated set: the estimated filament and its recipes do not depend on workers, and the model equals composeModel', async () => {
+    const part: FilamentSet = {
+      ...SET,
+      filaments: [
+        {
+          ...SET.filaments[0],
+          optics: { mut: [3, 3, 3], alb: [0.2, 0.2, 0.2] },
+        },
+        SET.filaments[1],
+      ],
+    };
+    const built = await Promise.all(
+      [1, 3].map((workers) =>
+        buildSetTable(part, { workers, seed: 7, specs: part2Specs }),
+      ),
+    );
+    expect(built[1].model).toEqual(built[0].model);
+    const est = (b: (typeof built)[number]) =>
+      b.table.recipes.filter((r) => r.c.includes(2));
+    expect(est(built[0])).toHaveLength(2);
+    expect(est(built[1])).toEqual(est(built[0]));
+    // the table's model is the one `composeModel` gives the same set: it calls modelFromSet with the default kernel,
+    // target and seed (sets.ts)
+    expect(built[0].model.filaments[1].alb).toEqual(
+      modelFromSet(part, { seed: 7 }).filaments[1].alb,
+    );
+    expect(built[0].table.version).toContain('engine 90 deg');
+    // the calibrated filament's own recipe keeps the v1 route and the time rule of workers
+    expect(built[0].table.version).toContain('calibrated-only recipes');
   }, 300_000);
 });

@@ -6,7 +6,12 @@ import {
   cardJson,
   readingsFromMeasured,
 } from '../../../tests/helpers/cardScoring';
-import { BUILTIN_SET, modelFromSet } from '../filaments';
+import {
+  BUILTIN_SET,
+  ESTIMATE_SLOPE_PHOTONS,
+  buildSetTable,
+  modelFromSet,
+} from '../filaments';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import { CONVENTIONS } from '../lightmodel/material';
 import { isUnsupported, predict as predictApi } from '../lightmodel/predictApi';
@@ -25,6 +30,7 @@ import {
   setTable,
   type Table,
 } from '../optimizer';
+import { CALIBRATED_REFERENCE_PHOTONS } from './photons';
 import {
   LOWER_BOUND_PHOTONS,
   REFERENCE_PHOTONS,
@@ -96,9 +102,12 @@ const lookup = (c: number[], r: number[]) => {
 };
 
 describe('the D2 photon reference', () => {
-  it('3 workers give 2800 photons through defaultPhotons; the lower bound is 2000', () => {
+  // S1 (L8): the estimate arm's reference is the shipped slope photons; the calibrated route keeps defaultPhotons(3)
+  it('the estimate reference is the shipped slope photons (4000); the calibrated reference stays 2800; the lower bound is 2000', () => {
     expect(REFERENCE_WORKERS).toBe(3);
-    expect(REFERENCE_PHOTONS).toBe(2800);
+    expect(REFERENCE_PHOTONS).toBe(ESTIMATE_SLOPE_PHOTONS);
+    expect(REFERENCE_PHOTONS).toBe(4000);
+    expect(CALIBRATED_REFERENCE_PHOTONS).toBe(2800);
     expect(LOWER_BOUND_PHOTONS).toBe(2000);
   });
 });
@@ -285,7 +294,7 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
     expect(validateManifest(m)).toEqual([]);
     const a = (id: string) => m.arms.find((x) => x.arm === id)!;
     expect(a('estimate')).toMatchObject({
-      photons: 2800,
+      photons: 4000,
       workers: 3,
       seed: 7,
       referencePhotons: true,
@@ -293,7 +302,7 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
         .predictionsSha256,
       honesty: 'development (opened data, never validation)',
     });
-    expect(a('estimate').route).toMatch(/modelFromSet/);
+    expect(a('estimate').route).toMatch(/buildSetTable/);
     // 1A M5: the manifest records the predict route, the snapshot hash and the photon knob each arm used
     const snapId = bakeSnapshot(modelFromSet(BUILTIN_SET, { seed: 7 })).id;
     expect(a('estimate').predict).toMatchObject({
@@ -301,7 +310,7 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
       snapshotId: snapId,
       correctionVersion: 'none',
       routes: [
-        { angles: [60, 30, 10], route: 'v1-mc', photons: 2800 },
+        { angles: [60, 30, 10], route: 'v1-mc', photons: 4000 },
         {
           angles: [90],
           route: 'engine-kernel',
@@ -325,7 +334,7 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
     });
     expect(m.photons).toEqual({
       workers: 3,
-      reference: 2800,
+      reference: 4000,
       lowerBound: 2000,
     });
     // development figures of the estimate arm, for the step report (not validation)
@@ -380,6 +389,22 @@ describe('the estimate table is the predict route its record names', () => {
       if (isUnsupported(out)) throw new Error(out.reason);
       expect(t.recipes[0].lin[i]).toEqual(Array.from(out.value).map(r5));
     });
+  }, 120_000);
+});
+
+describe('the estimate arm is the shipped buildSetTable path', () => {
+  it('an entry of the arm equals the same entry of buildSetTable (same constants: slopes at ESTIMATE_SLOPE_PHOTONS, engine 90 to the target)', async () => {
+    const spec = { comps: [0, 3], ratios: [0.6, 0.4] };
+    const arm = await estimateTable(BUILTIN_SET, {
+      photons: ESTIMATE_SLOPE_PHOTONS,
+      specs: [spec],
+    });
+    const shipped = await buildSetTable(BUILTIN_SET, {
+      specs: [spec],
+      workers: 0,
+    });
+    expect(arm.recipes).toEqual(shipped.table.recipes);
+    expect(arm.prediction).toMatchObject({ photons: 4000, mcTargetDE00: 1.1 });
   }, 120_000);
 });
 

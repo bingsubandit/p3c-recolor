@@ -12,6 +12,7 @@ import {
   bakeTable,
   defaultPhotons,
   type BakeRunOptions,
+  type RecipeSpec,
   type RecipeTable,
 } from './lightmodel/bake';
 import {
@@ -629,12 +630,59 @@ export function quickTable(
 /** Fixed photons of the v1 slope columns (60, 30, 10 degrees) of an estimate table: the budget of the shipped table. */
 export const ESTIMATE_SLOPE_PHOTONS = PREBAKED_PHOTONS;
 
+/**
+ * Cost of the estimate table (stage 2 S1), for the "about X on this device" hint. One recipe costs its three v1 slope
+ * columns (a recipe of four angles costs CPU_S_PER_RECIPE_KPHOTON per 1000 photons, so three of them 3/4 of it, at
+ * ESTIMATE_SLOPE_PHOTONS) plus its planned engine 90-degree column, whose cost per recipe is one number that depends on
+ * the noise target and the entries, not on the device. That number is calibrated on the measured cold CMYKW bakes
+ * (project/research/s1-estimate-mc-results-2026-12-16.md): wall seconds on 2 cores with 1 and 2 workers, on 4 cores
+ * with 3 and 4. Wall time is work / workers, so each measurement gives a work estimate seconds x workers; the four
+ * differ (the devices differ), and their geometric mean (the centre of the ratio scale) is the calibrated work of the
+ * reference table. The engine cost per recipe is that work minus the slope work, divided by the recipes. Against
+ * the four measurements the model is within 30 % (tests), which is what an "about" hint needs.
+ */
+export const ESTIMATE_COLD_BAKES: readonly {
+  cores: number;
+  workers: number;
+  seconds: number;
+}[] = [
+  { cores: 2, workers: 1, seconds: 335 },
+  { cores: 2, workers: 2, seconds: 180 },
+  { cores: 4, workers: 3, seconds: 175 },
+  { cores: 4, workers: 4, seconds: 123 },
+];
+/** Recipes of the measured table: 5 filaments, up to 3 components (planRecipes(5)). */
+export const ESTIMATE_COLD_BAKE_RECIPES = 1905;
+/** cpu-seconds of the three v1 slope columns of one recipe at ESTIMATE_SLOPE_PHOTONS */
+export const ESTIMATE_SLOPE_CPU_S =
+  0.75 * (ESTIMATE_SLOPE_PHOTONS / 1000) * CPU_S_PER_RECIPE_KPHOTON;
+const coldWork = Math.exp(
+  ESTIMATE_COLD_BAKES.reduce((a, m) => a + Math.log(m.seconds * m.workers), 0) /
+    ESTIMATE_COLD_BAKES.length,
+);
+/** cpu-seconds of the planned engine 90-degree column of one recipe (calibrated on the cold bakes, see above) */
+export const ESTIMATE_ENGINE_CPU_S = Math.max(
+  0,
+  coldWork / ESTIMATE_COLD_BAKE_RECIPES - ESTIMATE_SLOPE_CPU_S,
+);
+/** Wall seconds of the estimate table of `recipes` recipes on `workers` workers. */
+export const estimateTableSeconds = (
+  recipes: number,
+  workers: number,
+): number =>
+  (recipes * (ESTIMATE_SLOPE_CPU_S + ESTIMATE_ENGINE_CPU_S)) /
+  Math.max(1, workers);
+
 export interface BuildTableOptions extends Pick<
   BakeRunOptions,
   'workers' | 'onProgress' | 'signal'
 > {
-  /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (a calibrated set: photonsForTime) */
+  /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (recipes of calibrated filaments only: photonsForTime) */
   photons?: number;
+  /** photons of the v1 slope columns of the estimated recipes (default ESTIMATE_SLOPE_PHOTONS; ablations of the benchmark) */
+  slopePhotons?: number;
+  /** bake only these recipes (default: the set's whole plan); the benchmark bakes the recipes of a piece */
+  specs?: RecipeSpec[];
   maxComponents?: number;
   /** progress of the optics preparation (done, total channels) */
   onOptics?: (done: number, total: number) => void;
@@ -670,53 +718,79 @@ export async function buildSetTable(
   const hw =
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
-  // The pure estimate (no model given, no filament with its own optics): inversion and 90-degree column on the engine,
-  // planned to BAKE_TARGET_DE00 per entry, the v1 slope columns at fixed photons: nothing depends on the number of
-  // workers (stage 2 S1, L8). A calibrated or partly calibrated set keeps the former v1 route and rule.
-  const pure = !opts.model && !set.filaments.some((f) => f.optics);
+  // An estimated filament is one without its own optics (hex + TD). Stage 2 S1 (L8): wherever the optics are not given
+  // as a model, every estimated filament is inverted on the engine and every recipe that contains one has its 90-degree
+  // column baked on the engine, both planned to BAKE_TARGET_DE00 per entry, and its v1 slope columns at fixed photons:
+  // nothing of an estimated entry depends on the number of workers, and `composeModel` (the current model of a set
+  // before any fit) inverts with the same kernel, target and seed, so the model and the table agree. Recipes of
+  // calibrated filaments only keep the former v1 route and rule (photonsForTime): a fully calibrated set is unchanged.
+  const estimated = set.filaments.map((f) => !f.optics);
+  const hasEstimated = !opts.model && estimated.some(Boolean);
   // an explicit `photons` is a fixed work budget (the `?calphotons` end-to-end hook, tests): inversion, 90-degree
-  // column and slopes all use it. Without it the engine work is planned to the noise target.
-  const fixed = pure ? opts.photons : undefined;
-  const photons =
-    opts.photons ??
-    (pure ? ESTIMATE_SLOPE_PHOTONS : photonsForTime(plan.count, workers));
+  // column and estimated slopes all use it. Without it the engine work is planned to the noise target.
+  const fixed = hasEstimated ? opts.photons : undefined;
+  const slopePhotons = opts.slopePhotons ?? fixed ?? ESTIMATE_SLOPE_PHOTONS;
+  const calPhotons = opts.photons ?? photonsForTime(plan.count, workers);
+  const photons = hasEstimated ? slopePhotons : calPhotons;
   const mcTarget = opts.mcTarget ?? BAKE_TARGET_DE00;
   const seed = opts.seed ?? ESTIMATE_SEED;
+  const engine90 = fixed !== undefined ? { photons: fixed } : { mcTarget };
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {
       ...opts.modelOptions,
-      ...(pure
-        ? fixed !== undefined
-          ? { photons: fixed }
-          : { mcTarget }
-        : { kernel: 'v1' as const, photons }),
+      ...engine90,
       seed,
       onProgress: opts.onOptics,
       signal: opts.signal,
     }));
   const only = opts.onlySlots?.length && opts.base ? opts.onlySlots : null;
-  const rt: RecipeTable = await bakeTable(model, {
-    specs: plan.specs.filter(
-      (sp) => !only || sp.comps.some((c) => only.includes(c)),
-    ),
-    ...(only
-      ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
-      : {}),
-    photons,
-    ...(pure
-      ? { engine90: fixed !== undefined ? { photons: fixed } : { mcTarget } }
-      : {}),
-    seed,
-    workers,
-    onProgress: opts.onProgress,
-    signal: opts.signal,
-  });
+  const wanted = (opts.specs ?? plan.specs).filter(
+    (sp) => !only || sp.comps.some((c) => only.includes(c)),
+  );
+  const onEngine = (sp: RecipeSpec) =>
+    hasEstimated && sp.comps.some((c) => estimated[c]);
+  const groups = [
+    { idx: [] as number[], engine: true },
+    { idx: [] as number[], engine: false },
+  ];
+  wanted.forEach((sp, i) => groups[onEngine(sp) ? 0 : 1].idx.push(i));
+  const out: TableRecipe[] = new Array(wanted.length);
+  let rt: RecipeTable | null = only
+    ? (opts.base as unknown as RecipeTable)
+    : null;
+  let before = 0;
+  let merged = opts.base as unknown as RecipeTable | undefined;
+  for (const g of groups) {
+    if (!g.idx.length) continue;
+    const offset = before;
+    rt = await bakeTable(model, {
+      specs: g.idx.map((i) => wanted[i]),
+      ...(only ? { onlySlot: only[0], base: merged } : {}),
+      photons: g.engine ? slopePhotons : calPhotons,
+      ...(g.engine ? { engine90 } : {}),
+      seed,
+      workers,
+      onProgress: (d) => opts.onProgress?.(offset + d, wanted.length),
+      signal: opts.signal,
+    });
+    before += g.idx.length;
+    if (only) merged = rt;
+    else
+      (rt.recipes as unknown as TableRecipe[]).forEach((r, k) => {
+        out[g.idx[k]] = r;
+      });
+  }
+  if (!rt) throw new Error('buildSetTable: no recipe to bake');
   const stamp = new Date().toISOString().slice(0, 10);
   const calibrated =
     !opts.uncalibrated && (!!opts.model || set.filaments.some((f) => f.optics));
+  const engineCount = groups[0].idx.length;
+  const route = hasEstimated
+    ? `engine 90 deg to ${mcTarget} dE00, slopes ${slopePhotons} photons${engineCount < wanted.length ? `, calibrated-only recipes ${calPhotons} photons` : ''}`
+    : `${calPhotons} photons`;
   const table: Table = {
-    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${pure ? `engine 90 deg to ${mcTarget} dE00, slopes ${photons} photons` : `${photons} photons`}, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
+    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${route}, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
     ...tableMeta(set),
     ...(calibrated ? {} : { uncalibrated: true }),
     prediction: {
@@ -727,11 +801,13 @@ export async function buildSetTable(
         'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
       seed,
       photons,
-      ...(pure && fixed === undefined ? { mcTargetDE00: mcTarget } : {}),
+      ...(hasEstimated && fixed === undefined
+        ? { mcTargetDE00: mcTarget }
+        : {}),
       recipes: plan.count,
     },
     angles_deg: rt.angles_deg,
-    recipes: rt.recipes as unknown as TableRecipe[],
+    recipes: only ? (rt.recipes as unknown as TableRecipe[]) : out,
   };
   return { table, model, plan };
 }

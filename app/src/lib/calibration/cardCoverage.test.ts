@@ -8,6 +8,7 @@ import { cloneModel, type Model } from '../lightmodel/model';
 import { fitTarget } from '../lightmodel/photonBudget';
 import {
   coverageOf,
+  fiellerContains,
   fiellerRatio,
   mmseDu,
   MU_PRIOR_SD,
@@ -497,7 +498,7 @@ function pureWallOutside(model: Model, fils?: number[]) {
         c,
         raw: row.duRaw![c],
         exact,
-        ok: fi === null || (exact >= fi.lo && exact <= fi.hi),
+        ok: fiellerContains(fi, exact),
       });
     }
   });
@@ -521,16 +522,62 @@ describe('the pure wall', () => {
     for (const r of pureWallOutside(model, [0]))
       expect(r.ok, `channel ${r.c}: LR ${r.raw} AD ${r.exact}`).toBe(true);
   }, 240000);
-  it('Fieller: the delta-method interval in the limit, wider when the denominator is noisy, unbounded when it is not significant', () => {
-    const f = fiellerRatio(2, 5, 1e-6, 1e-8, 0, 7)!;
+  it('Fieller: the delta-method interval in the limit, wider when the denominator is noisy', () => {
+    const f = fiellerRatio(2, 5, 1e-6, 1e-8, 0, 7);
+    if (f.kind !== 'interval') throw new Error(f.kind);
     expect((f.lo + f.hi) / 2).toBeCloseTo(-0.4, 3);
-    const noisy = fiellerRatio(2, 1, 0.01, 0.04, 0, 7)!;
+    const noisy = fiellerRatio(2, 1, 0.01, 0.04, 0, 7);
+    if (noisy.kind !== 'interval') throw new Error(noisy.kind);
     const delta =
       Math.sqrt(0.01 / 1 + (4 * 0.04) / 1) * studentUpper(7, 0.00135);
     expect(noisy.hi - noisy.lo).toBeGreaterThan(2 * delta);
-    expect(fiellerRatio(2, 0.1, 0.01, 0.04, 0, 7)).toBeNull();
-    const corr = fiellerRatio(2, 1, 0.01, 0.04, 0.015, 7)!;
+    const corr = fiellerRatio(2, 1, 0.01, 0.04, 0.015, 7);
+    if (corr.kind !== 'interval') throw new Error(corr.kind);
     expect(corr.hi - corr.lo).not.toBeCloseTo(noisy.hi - noisy.lo, 3);
+  });
+  it('Fieller, A < 0 and D > 0: two rays with a finite excluded gap; a value in the gap fails, outside passes', () => {
+    // mU 0.1 is far below its noise: A < 0; the numerator is significantly nonzero: D > 0
+    const f = fiellerRatio(2, 0.1, 0.01, 0.04, 0, 7);
+    if (f.kind !== 'rays') throw new Error(f.kind);
+    expect(f.lo).toBeLessThan(f.hi);
+    expect(Number.isFinite(f.lo) && Number.isFinite(f.hi)).toBe(true);
+    // the rays are what the data cannot exclude, the gap (lo, hi) is excluded
+    const mid = (f.lo + f.hi) / 2;
+    expect(fiellerContains(f, mid)).toBe(false);
+    expect(fiellerContains(f, f.lo - 1)).toBe(true);
+    expect(fiellerContains(f, f.hi + 1)).toBe(true);
+    expect(fiellerContains(f, f.lo)).toBe(true);
+    expect(fiellerContains(f, f.hi)).toBe(true);
+    // every member satisfies the defining inequality, every non-member violates it
+    const t2 = studentUpper(7, 0.00135) ** 2;
+    const holds = (r: number) =>
+      (2 + r * 0.1) ** 2 <= t2 * (0.01 + r * r * 0.04);
+    // (not at the roots themselves: the inequality is an equality there, rounding decides)
+    for (const r of [
+      f.lo - 5,
+      f.lo - 1e-6,
+      f.lo + 1e-6,
+      f.hi - 1e-6,
+      f.hi + 1e-6,
+      f.hi + 5,
+      mid,
+      mid + 0.3 * (f.hi - f.lo),
+    ])
+      expect(fiellerContains(f, r), `${r}`).toBe(holds(r));
+  });
+  it('Fieller, A < 0 and D <= 0: the whole line', () => {
+    // a noisy denominator and a numerator that is not significantly away from 0
+    const f = fiellerRatio(0.01, 0.1, 0.01, 0.04, 0, 7);
+    expect(f.kind).toBe('all');
+    for (const x of [-1e9, -1, 0, 3, 1e9])
+      expect(fiellerContains(f, x)).toBe(true);
+  });
+  it('Fieller, A > 0: the bounded interval; membership at and beyond its ends', () => {
+    const f = fiellerRatio(2, 5, 1e-6, 1e-8, 0, 7);
+    if (f.kind !== 'interval') throw new Error(f.kind);
+    expect(fiellerContains(f, -0.4)).toBe(true);
+    expect(fiellerContains(f, f.lo - 0.01)).toBe(false);
+    expect(fiellerContains(f, f.hi + 0.01)).toBe(false);
   });
   it('duDtheta is the Wiener shrinkage -(mT mU)/(mU^2 + se^2) of the raw ratio', () => {
     expect(Math.abs(mmseDu(1, 1e-6, 1))).toBeLessThan(1e-5);
