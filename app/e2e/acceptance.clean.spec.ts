@@ -28,6 +28,9 @@ async function openCal(page: Page) {
 async function calibrate(page: Page) {
   const dlg = await openCal(page);
   // a set whose card design differs between versions asks which design the photo shows (nothing is picked silently)
+  // the card-plan note is rendered in the same pass as the button (both follow `resolved`), so once the note is
+  // visible the button's presence is decided and the check below needs no further wait
+  await expect(dlg.getByTestId('card-plan-source')).toBeVisible();
   const useCurrent = dlg.getByTestId('card-plan-use-current');
   if (await useCurrent.isVisible()) await useCurrent.click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));

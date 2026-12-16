@@ -119,6 +119,21 @@ describe('library migration (v1 data keeps loading)', () => {
     expect(raw.shared).toEqual(stored.shared);
     expect(raw.entries).toEqual(stored.entries);
   });
+  it('a raw old top-level library goes through the per-set migration: no table owns it, so it is held, the flag is set and nothing is lost', async () => {
+    const old = v1Lib();
+    mem.set(LIBRARY_KEY, JSON.stringify(old));
+    await Sets.saveSet(cmy());
+    await Sets.migrateLegacyCalibrations();
+    const lib = loadLibrary();
+    expect(lib.entries).toEqual({});
+    expect(lib.shared).toBeUndefined();
+    expect(lib.perSet).toBe(true);
+    expect(Sets.quarantinedFitCount()).toBe(3);
+    const held = Object.values(lib.quarantine!.entries);
+    expect(held.map((e) => e.optics.mut[0]).sort()).toEqual([7, 8, 9]);
+    expect(lib.quarantine!.shared).toEqual(old.shared);
+    expect(Sets.calibrationStatus(cmy()).some((f) => f.calibrated)).toBe(false);
+  }, 60_000);
   it('upgradeLibrary is idempotent and rejects nothing it should keep', () => {
     const once = upgradeLibrary(v1Lib());
     expect(upgradeLibrary(once)).toEqual(once);
