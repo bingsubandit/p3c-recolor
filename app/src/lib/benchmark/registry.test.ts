@@ -41,6 +41,21 @@ describe('pieces.json', () => {
       reg.pieces.filter((p) => p.route === 'component').length,
     ).toBeGreaterThanOrEqual(15);
   });
+  it('has the sliced recipe of every card region (stage 2 S2): same components, ratios equal to the intended ones', () => {
+    const card = reg.pieces.find((p) => p.pieceId === 'card-2026-12-13')!;
+    for (const r of card.regions!) {
+      const sl = r.recipeSliced as { comps: number[]; ratios: number[] };
+      expect(sl, r.regionId).toBeTruthy();
+      expect(r.slicedSource).toMatch(/bambu-studio-cli 02\.09\.02\.62/);
+      expect(sl.comps).toEqual(r.recipeIntended.comps);
+      expect(sl.ratios.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
+      sl.ratios.forEach((x, i) =>
+        expect(Math.abs(x - r.recipeIntended.ratios[i])).toBeLessThanOrEqual(
+          0.001,
+        ),
+      );
+    }
+  });
   it('lists no sealed path', () => {
     for (const p of registryPaths(reg))
       expect(p).not.toMatch(/sealed|palette/i);
