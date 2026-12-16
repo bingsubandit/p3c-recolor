@@ -4,6 +4,10 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S6 result: S5 v2 fails the synthetic validation (Dec 16)
+
+`project/research/s6-results-2026-12-16.md` (runs 49813701008, 49813705826; pre-declared in 6f0ee7f). Rule 1 fails in 5 of 36 entries (dev8, eight/dlinf), rule 2 in 11 of 12 cells, rule 3 on flips in all fixtures (pooled label-flip upper bound 0.07 to 0.14 against 0.01; nothing-calibrated 0 of 120 on CMYKW), rule 4 (L3) passes. Production stays legacy; the switch is the lead's decision and the evidence is against it.
+
 ## S5 v2: Bayes action and three-state band, after the independent review (Dec 16, lead accepts the review)
 
 Still gated: `rule: 's5'` in `coverageOf`/`planCoverage`, default legacy; production is unchanged. Prereg and derivation: `project/research/s5v2-prereg-2026-12-16.md`. The lead accepts these findings of the independent review of S5:

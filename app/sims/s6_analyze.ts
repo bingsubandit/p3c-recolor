@@ -11,7 +11,7 @@ import {
   cpUpper,
   mean,
   quantile,
-} from './s6Lib';
+} from './s6Stats';
 
 type Pair = {
   label: string;

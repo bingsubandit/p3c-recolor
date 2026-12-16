@@ -47,6 +47,7 @@ describe('the data S6 reads', () => {
       /holdout|locked\.json|ledger|check[-_ ]?print|model[-_ ]?test|\btk\b|tk[-_]|card-2026|sealed|data\/palette|reference\/samples|recipes\.json/i;
     for (const f of [
       's6Lib.ts',
+      's6Stats.ts',
       's6_validate.sim.ts',
       's6_cov.sim.ts',
       's6_analyze.ts',
@@ -58,7 +59,12 @@ describe('the data S6 reads', () => {
       ).toBeNull();
     }
     // only the analysis reads files (its own shards, from the directory it is given); the libraries and sims read none
-    for (const f of ['s6Lib.ts', 's6_validate.sim.ts', 's6_cov.sim.ts']) {
+    for (const f of [
+      's6Lib.ts',
+      's6Stats.ts',
+      's6_validate.sim.ts',
+      's6_cov.sim.ts',
+    ]) {
       const code = strip(readFileSync(join(dir, f), 'utf8'));
       expect(code).not.toMatch(/readFileSync|readFile\(|createReadStream/);
     }
