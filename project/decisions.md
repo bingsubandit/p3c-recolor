@@ -4,6 +4,14 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## lmeb verdict and the calibrated arms (Dec 16, lead)
+
+- lmeb failed D1 and D2 of its pre-declaration, so `coord` stays the default.
+- lmeb was far more repeatable: fit-to-fit 0.93 against 3.33, with equal accuracy.
+- The verdict stands. Both `coord` and `lmeb` (alpha_c from run A) will be pre-registered as calibrated arms on stage 2 print job 1 (2B).
+- The default will be chosen there by a non-inferiority rule with a derived margin, declared before printing.
+- This does not spend the last Prusa fitting-set selection slot.
+
 ## Stage 2 plan adopted (Dec 16)
 
 - Stage 2 plan adopted Dec 16; lead decisions L1-L10 in section 10. Plan: `project/research/stage2-plan-2026-12-16.md`. First step S0: the prediction-config manifest.
