@@ -19,6 +19,14 @@ import {
   runArms,
   strataContextFor,
 } from '../src/lib/benchmark/arms';
+import {
+  assignArms,
+  assignmentArms,
+  loadAssignTargets,
+  ASSIGN_TARGETS_FILE,
+} from '../src/lib/benchmark/assign';
+import { exportCubes, CUBE_FILE } from '../src/lib/benchmark/exportRun';
+import { canonicalJson } from '../src/lib/benchmark/targets';
 import { intakePhoto, type PhotoReading } from '../src/lib/benchmark/intake';
 import { memoryCache } from '../src/lib/benchmark/registrationCache';
 import { guardedRead, loadRegistry } from '../src/lib/benchmark/registry';
@@ -138,6 +146,24 @@ it(`production scorecard, MODE=${MODE}`, async () => {
     io: { read: (p) => read(p), write: (p, t) => writeFileSync(p, t) },
   });
 
+  // stage 1 step 10: gamut and assignment error on the fixed list, and the export of the bundled painted cube, per arm
+  // (the calibrated arm of step 9 is added to `assignmentArms(set, [calibrated])` by its builder)
+  const aArms = assignmentArms(BUILTIN_SET);
+  const list = loadAssignTargets(ROOT);
+  const assigned = await assignArms(aArms, list.targets);
+  for (const a of assigned)
+    if (a.ok)
+      writeFileSync(
+        `${OUT}/assign-${a.arm}.json`,
+        canonicalJson({
+          schema: 'assign-rows-v1',
+          targetsSha256: list.sha256,
+          summary: a.result.summary,
+          rows: a.result.rows,
+        }),
+      );
+  const exports = await exportCubes(ROOT, aArms, OUT, BUILTIN_SET);
+
   const manifest = buildManifest({
     mode: MODE,
     commit: commit(),
@@ -150,6 +176,15 @@ it(`production scorecard, MODE=${MODE}`, async () => {
         maskSha256,
       },
     ],
+    assignment: {
+      targetsFile: ASSIGN_TARGETS_FILE,
+      targetsSha256: list.sha256,
+      arms: assigned.flatMap((a) => (a.ok ? [a.result.summary] : [])),
+      failed: assigned.flatMap((a) =>
+        a.ok ? [] : [{ arm: a.arm, error: a.error }],
+      ),
+    },
+    exports: { file: CUBE_FILE, attempts: exports },
     arms: runs.map((r) => ({
       score: r.score,
       predictionsPath: r.predictionsPath,
