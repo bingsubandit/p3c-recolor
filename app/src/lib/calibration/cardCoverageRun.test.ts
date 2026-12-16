@@ -22,7 +22,7 @@ describe('the coverage is evaluated at the clean estimate, not at the current ca
     const set = Sets.activeSet();
     const clean = await cleanEstimate(set);
     expect(clean).toEqual(
-      modelFromSet(set, { photons: PREBAKED_PHOTONS, seed: ESTIMATE_SEED }),
+      modelFromSet(set, { seed: ESTIMATE_SEED }),
     );
     const plan = planCard();
     const all = new Set(plan.nubs.map((n) => n.index));

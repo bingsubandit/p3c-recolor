@@ -43,7 +43,7 @@ import {
 import { BUILTIN_SET, modelFromSet } from '../filaments';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
-import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
+import { ESTIMATE_SEED } from '../genericOptics';
 import { REFERENCE_WORKERS } from './photons';
 import { HASHES_FILE, parseHashes } from './frozen';
 import { sha256Hex } from './registrationCache';
@@ -235,9 +235,7 @@ export function assignModel(
 export function shippedEstimateArm(set: FilamentSet = BUILTIN_SET): ArmDef {
   // the snapshot of the optics the shipped table was baked from (the estimate model at the prebaked photons and the
   // estimate seed; tests/unit/genericTable.test.ts pins the table to that bake); the table is looked up, not re-predicted
-  const snap = bakeSnapshot(
-    modelFromSet(set, { photons: PREBAKED_PHOTONS, seed: ESTIMATE_SEED }),
-  );
+  const snap = bakeSnapshot(modelFromSet(set, { seed: ESTIMATE_SEED }));
   return {
     predict: noPredict(
       'the shipped prebaked table is looked up, not re-predicted in this run; snapshotId is that of its source optics',

@@ -16,6 +16,7 @@ import {
   estimateBakeSeconds,
   type FilamentSet,
 } from './filaments';
+import { bakeRecipes } from './lightmodel/bakeCore';
 import { enumerateRecipes, planRecipes, predict } from './lightmodel/model';
 import { buildCalibrationPrint, planCalibration } from './calibration/print';
 import {
@@ -150,10 +151,10 @@ describe('default optics and tables', () => {
     expect(muPrior('#ffffff', 100)).toBeCloseTo(0.14, 9); // clear guard 14/TD
     expect(muPrior('#ffffff', 1e-9)).toBeLessThanOrEqual(250);
   });
-  it('inverts the albedo so a solo wall matches the hex', () => {
+  it('inverts the albedo so a solo wall matches the hex (v1 option)', () => {
     const set = preset('cmy');
     set.filaments[0].td = 4;
-    const m = modelFromSet(set, { photons: 1500 });
+    const m = modelFromSet(set, { kernel: 'v1', photons: 1500 });
     expect(m.filaments[0].mut[1]).toBeCloseTo(muPrior('#0086D6', 4), 9);
     expect(m.dark).toEqual([]);
     for (let i = 0; i < 3; i++) {
@@ -167,6 +168,26 @@ describe('default optics and tables', () => {
         else expect(miss).toBeLessThan(0.01);
       }
     }
+  });
+  it('inverts on the engine by default: the 90 degree entry of a solo wall matches the hex (S1)', () => {
+    const set = preset('cmy');
+    set.filaments[0].td = 4;
+    const m = modelFromSet(set);
+    expect(m.filaments[0].mut[1]).toBeCloseTo(muPrior('#0086D6', 4), 9);
+    const solos = bakeRecipes(
+      m,
+      [0, 1, 2].map((i) => ({ comps: [i], ratios: [1] })),
+      { photons: 1000, angles: [90], seed: 7, engine90: { mcTarget: 1.1 } },
+    );
+    solos.forEach((r, i) => {
+      for (let c = 0; c < 3; c++) {
+        const miss = r.lin![0][c] - m.measuredBase![i][c];
+        // the inversion and the entry plan their photons separately (pilot at different albedos): inside the noise
+        if (m.filaments[i].alb[c] < 0.999)
+          expect(Math.abs(miss)).toBeLessThan(0.01);
+        else expect(miss).toBeLessThan(0.01);
+      }
+    });
   });
   it('keeps given optics', () => {
     const set = preset('cmy');

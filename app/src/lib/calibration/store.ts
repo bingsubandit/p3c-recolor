@@ -8,7 +8,7 @@ import {
   reportStorageFailure,
 } from '../state/storage';
 import { BUILTIN_SET, modelFromSet } from '../filaments';
-import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
+import { ESTIMATE_SEED } from '../genericOptics';
 import {
   cloneModel,
   modelFromJson,
@@ -41,10 +41,7 @@ let genericDefault: Model | null = null;
  * the budget and seed of the pre-baked table). Computed on first use. Never the owner's fit (0B-B/0B-C).
  */
 export const genericDefaultModel = (): Model =>
-  (genericDefault ??= modelFromSet(BUILTIN_SET, {
-    photons: PREBAKED_PHOTONS,
-    seed: ESTIMATE_SEED,
-  }));
+  (genericDefault ??= modelFromSet(BUILTIN_SET, { seed: ESTIMATE_SEED }));
 
 export interface CalibrationMeta {
   fittedAt: string;

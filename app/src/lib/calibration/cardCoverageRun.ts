@@ -1,7 +1,7 @@
 // Runs the coverage computation (cardCoverage.ts, seconds of Monte Carlo) in a worker, on the main thread where
 // Worker is missing (node, jsdom).
 import type { RGB } from '../color';
-import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
+import { ESTIMATE_SEED } from '../genericOptics';
 import { modelFromSetAsync, type FilamentSet } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { CardPlan } from './card';
@@ -46,7 +46,6 @@ export const cleanEstimate = (
   signal?: AbortSignal,
 ): Promise<Model> =>
   modelFromSetAsync(set, {
-    photons: PREBAKED_PHOTONS,
     seed: ESTIMATE_SEED,
     ...(signal ? { signal } : {}),
   });

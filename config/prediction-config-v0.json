@@ -18,9 +18,24 @@
         "cmaEvals": 400,
         "cmaSigma0": 0.5,
         "coordSteps": [
-          [0.3, 0.6, 1.6, 3],
-          [0.75, 0.9, 1.12, 1.35],
-          [0.92, 0.97, 1.03, 1.08]
+          [
+            0.3,
+            0.6,
+            1.6,
+            3
+          ],
+          [
+            0.75,
+            0.9,
+            1.12,
+            1.35
+          ],
+          [
+            0.92,
+            0.97,
+            1.03,
+            1.08
+          ]
         ],
         "default": "coord",
         "defaultSearch": "coord",
@@ -32,7 +47,11 @@
         "lmebBeta0": 1.77514792899,
         "lmebOuter": 5,
         "muBox": 32,
-        "multistartScales": [1, 2, 0.5],
+        "multistartScales": [
+          1,
+          2,
+          0.5
+        ],
         "pilotPhotons": 2000,
         "priorSigma": 0.69314718056,
         "rounds": 2
@@ -97,13 +116,30 @@
       "state": "frozen",
       "value": {
         "BAND_PATCH_MM": {
-          "colour": [13, 17],
-          "k": [0.4, 1.6],
-          "w": [5.5, 7.5]
+          "colour": [
+            13,
+            17
+          ],
+          "k": [
+            0.4,
+            1.6
+          ],
+          "w": [
+            5.5,
+            7.5
+          ]
         },
         "CLIP_LIN": 0.955104599234,
-        "DEFAULT_BLACK_BASE": [0.0221, 0.0223, 0.0255],
-        "DEFAULT_WHITE_BASE": [0.85, 0.85, 0.85],
+        "DEFAULT_BLACK_BASE": [
+          0.0221,
+          0.0223,
+          0.0255
+        ],
+        "DEFAULT_WHITE_BASE": [
+          0.85,
+          0.85,
+          0.85
+        ],
         "MIN_WK_MARGIN": 0.05,
         "PAPER_TO_WHITE": 0.9,
         "REFUSE_WHEN_WHITE_NOT_BRIGHTER": false,
@@ -140,27 +176,32 @@
       }
     },
     "estimate.albedoInversion": {
-      "note": "iterations, photons and kernel",
-      "settledBy": "S1",
+      "note": "S1 (Dec 16): engine kernel, photons planned per filament to BAKE_TARGET_DE00",
+      "settledBy": "S8",
       "state": "open",
       "value": {
         "albedoInit": 0.9,
         "bracketHi": 0.99999,
-        "defaultPhotons": 3000,
         "iterations": 14,
-        "kernel": "v1-mc reflectSlope, 90 degrees, per-channel bisection",
+        "kernel": "engine (engineChannel on the solo wall), per-channel bisection",
+        "maxPhotons": 200000,
+        "mcTargetDE00": 1.1,
+        "photons": "planned per filament: a 1000-photon pass, then photonsFor() to mcTargetDE00, a second pass bracketed around the first",
+        "pilotPhotons": 1000,
         "seed": 7,
-        "seedPerChannel": "seed + channel"
+        "seedPerChannel": "seed + channel",
+        "v1Inversion": "kept as an option (modelFromSet kernel v1), not used by the estimate",
+        "v1InversionPhotons": 3000
       }
     },
     "estimate.bakeKernel": {
-      "note": "kernel per angle",
-      "settledBy": "S1",
+      "note": "S1 (Dec 16): 90 degrees on the engine; the slope columns stay on v1 (fold bug, stage 3B)",
+      "settledBy": "S8",
       "state": "open",
       "value": [
         {
           "angle": 90,
-          "kernel": "v1-mc"
+          "kernel": "engine"
         },
         {
           "angle": 60,
@@ -374,38 +415,23 @@
       }
     },
     "estimate.photons": {
-      "note": "device-dependent photons per angle",
-      "settledBy": "S1",
+      "note": "S1 (Dec 16): 90 degrees planned per entry, slopes fixed; no dependence on the device",
+      "settledBy": "S8",
       "state": "open",
       "value": {
+        "90": {
+          "maxPhotons": 200000,
+          "mcTargetDE00": 1.1,
+          "pilotPhotons": 1000,
+          "rule": "planned per entry: 1000-photon pilot, photonsFor() to mcTargetDE00"
+        },
+        "dependsOnWorkers": false,
         "lowerBoundPhotons": 2000,
-        "perAngle": [
-          {
-            "angle": 90,
-            "photons": "defaultPhotons(workers)"
-          },
-          {
-            "angle": 60,
-            "photons": "defaultPhotons(workers)"
-          },
-          {
-            "angle": 30,
-            "photons": "defaultPhotons(workers)"
-          },
-          {
-            "angle": 10,
-            "photons": "defaultPhotons(workers)"
-          }
-        ],
         "referencePhotons": 2800,
         "referenceWorkers": 3,
-        "rule": {
-          "max": 6000,
-          "min": 2000,
-          "referenceCpuSeconds": 386,
-          "referencePhotons": 4000,
-          "roundTo": 100,
-          "targetWallSeconds": 90
+        "slopes": {
+          "kernel": "v1-mc",
+          "photons": 4000
         }
       }
     },
@@ -481,14 +507,30 @@
         "mask": "mask-v2",
         "predictions": "predictions-v1",
         "primary": {
-          "bK": [0.02, 0.02, 0.02],
-          "bW": [0.85, 0.85, 0.85],
+          "bK": [
+            0.02,
+            0.02,
+            0.02
+          ],
+          "bW": [
+            0.85,
+            0.85,
+            0.85
+          ],
           "id": "d1-primary-0.85-0.02",
           "note": "bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived)"
         },
         "sensitivity": {
-          "bK": [0.0040247170185, 0.0056053916242, 0.00439144203741],
-          "bW": [1, 1, 1],
+          "bK": [
+            0.0040247170185,
+            0.0056053916242,
+            0.00439144203741
+          ],
+          "bW": [
+            1,
+            1,
+            1
+          ],
           "id": "d1-published-refs",
           "note": "published colours of the assigned references: W #FFFFFF, K #0d110e"
         },
@@ -507,5 +549,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "3c1dd358e243d7e704429c06063b4c4aa143e8e59b661951593c81ab02b55720"
+  "sha256": "e8f238a2701d401fa0971983bed8a039243c430ca0b87764b397c9946d9c83a8"
 }

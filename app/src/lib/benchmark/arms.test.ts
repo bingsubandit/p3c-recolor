@@ -228,10 +228,10 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
     expect(n).toBe(16);
     expect(runs.find((r) => r.def.id === 'estimate-4000')!.def.seed).toBe(7);
   });
-  it('the reference budget and the lower bound give different (noisier) numbers from the shipped one', () => {
+  it('the reference budget and the lower bound give the same 90 degree numbers as the shipped one (S1, L8: the budget moves only the v1 slope columns)', () => {
     const a = pred('estimate-4000').regions[3].cell;
-    expect(pred('estimate').regions[3].cell).not.toEqual(a);
-    expect(pred('estimate-2000').regions[3].cell).not.toEqual(a);
+    expect(pred('estimate').regions[3].cell).toEqual(a);
+    expect(pred('estimate-2000').regions[3].cell).toEqual(a);
   });
   it('each prediction set was written and hashed before the scorer read it', () => {
     for (const r of runs) {
@@ -295,20 +295,23 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
     });
     expect(a('estimate').route).toMatch(/modelFromSet/);
     // 1A M5: the manifest records the predict route, the snapshot hash and the photon knob each arm used
-    const snapId = bakeSnapshot(
-      modelFromSet(BUILTIN_SET, { photons: 2800, seed: 7 }),
-    ).id;
+    const snapId = bakeSnapshot(modelFromSet(BUILTIN_SET, { seed: 7 })).id;
     expect(a('estimate').predict).toMatchObject({
       api: 'predict-v1',
       snapshotId: snapId,
       correctionVersion: 'none',
-      routes: [{ angles: [90, 60, 30, 10], route: 'v1-mc', photons: 2800 }],
+      routes: [
+        { angles: [60, 30, 10], route: 'v1-mc', photons: 2800 },
+        {
+          angles: [90],
+          route: 'engine-kernel',
+          photons: null,
+          targetSdDE00: 1.1,
+        },
+      ],
     });
-    // the model itself depends on the photons (albedo inversion), so the snapshot does too
-    expect(a('estimate-2000').predict.snapshotId).toBe(
-      bakeSnapshot(modelFromSet(BUILTIN_SET, { photons: 2000, seed: 7 })).id,
-    );
-    expect(a('estimate-2000').predict.snapshotId).not.toBe(snapId);
+    // the inversion is planned to the noise target, not to the budget: the snapshot does not depend on it (S1, L8)
+    expect(a('estimate-2000').predict.snapshotId).toBe(snapId);
     expect(a('estimate-2000').predict.routes[0].photons).toBe(2000);
     expect(a('E0').predict).toMatchObject({ api: null, snapshotId: null });
     expect(a('estimate-2000')).toMatchObject({
@@ -345,9 +348,7 @@ describe('the estimate table is the predict route its record names', () => {
     const spec = { comps: [0, 3], ratios: [0.6, 0.4] };
     const t = await estimateTable(BUILTIN_SET, { photons: 600, specs: [spec] });
     const rec = t.prediction!.predict!;
-    const snap = bakeSnapshot(
-      modelFromSet(BUILTIN_SET, { photons: 600, seed: 7 }),
-    );
+    const snap = bakeSnapshot(modelFromSet(BUILTIN_SET, { seed: 7 }));
     expect(rec.snapshotId).toBe(snap.id);
     const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
     t.angles_deg.forEach((angle, i) => {
@@ -366,7 +367,13 @@ describe('the estimate table is the predict route its record names', () => {
         },
         boundary: { backing: 'hollow', interfaces: CONVENTIONS.interface },
         observable: { kind: 'linear-rgb-reflectance' },
-        budget: { photons: route.photons! },
+        budget:
+          route.photons !== null
+            ? { photons: route.photons }
+            : {
+                targetSdDE00: route.targetSdDE00,
+                maxPhotons: route.maxPhotons,
+              },
         seed: 7,
         route: route.route,
       });
@@ -404,7 +411,7 @@ describe('predictPiece', () => {
 
 describe('the calibrated arm starts from the dialog inputs on the clean estimate', () => {
   it('calibratedStart returns calibrationInputs of the clean model, not of the current calibration', () => {
-    const s = calibratedStart(BUILTIN_SET, { photons: 2800 });
+    const s = calibratedStart(BUILTIN_SET);
     expect(s.bases).toEqual(calibrationInputs(s.model, BUILTIN_SET).bases);
     expect(s.bases.whiteBase).toEqual([0.85, 0.85, 0.85]);
     expect(s.bases.blackBase).toEqual([0.02, 0.02, 0.02]);
