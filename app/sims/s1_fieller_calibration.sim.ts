@@ -33,6 +33,7 @@ it('fieller calibration', () => {
     const ad = fils.map((f) => [0, 1, 2].map((c) => pureWallAd(model, f, c)));
     const rows: { n: number; oldRej: number; newRej: number; unb: number }[] =
       [];
+    const kinds: Record<string, number> = {};
     const per: Record<string, { n: number; oldRej: number; newRej: number }> =
       {};
     for (let k = 0; k < SEEDS; k++) {
@@ -60,9 +61,50 @@ it('fieller calibration', () => {
         }
       });
     }
-    res[name] = { per, unbounded: rows.length };
-    console.log(`CAL ${name} ${JSON.stringify(per)} unbounded=${rows.length}`);
+    // pooled as in the results doc: the two pairs with an adding-doubling versus Monte Carlo geometry bias at x16
+    // (filament 1 channel 0, filament 3 channel 1) apart from the rest
+    const bias = new Set(['f1c0', 'f3c1']);
+    const pool = (keep: (k: string) => boolean) =>
+      Object.entries(per)
+        .filter(([k]) => keep(k))
+        .reduce(
+          (a, [, p]) => ({
+            n: a.n + p.n,
+            oldRej: a.oldRej + p.oldRej,
+            newRej: a.newRej + p.newRej,
+          }),
+          { n: 0, oldRej: 0, newRej: 0 },
+        );
+    res[name] = {
+      per,
+      pooledExcludingBiasPairs: pool((k) => !bias.has(k)),
+      pooledBiasPairs: pool((k) => bias.has(k)),
+      // sets that are not a bounded interval (rays, the whole line, a half line, empty), by kind
+      unbounded: rows.length,
+      unboundedByKind: kinds,
+    };
+    console.log(
+      `CAL ${name} ${JSON.stringify(per)} unbounded=${rows.length} ${JSON.stringify(kinds)}`,
+    );
   }
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, 's1_fieller.json'), JSON.stringify(res));
+  // provenance: what ran, where and from which commit (the Actions run id is added by the committer from the run)
+  const provenance = {
+    script: 'app/sims/s1_fieller_calibration.sim.ts',
+    commit: process.env.GITHUB_SHA ?? null,
+    runId: process.env.GITHUB_RUN_ID ?? null,
+    seeds: SEEDS,
+    seedRule: '11 + 1000 (k + 1) for k < seeds, none of the test seed',
+    photons: 'x1 (the test photons)',
+    nominalTwoSidedLevel: 0.0027,
+    rules: {
+      old: 'abs(duRaw - exact) / duSe > 3 (normal 3 se, delta-method se)',
+      new: 'exact not in the Fieller set (fiellerContains), t with batches - 1 df',
+    },
+    generatedAt: new Date().toISOString(),
+  };
+  writeFileSync(
+    join(OUT, 's1_fieller.json'),
+    JSON.stringify({ provenance, cases: res }, null, 2),
+  );
 }, 21_600_000);
