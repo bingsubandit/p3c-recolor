@@ -126,12 +126,41 @@ export function mmseDu(mT: number, mU: number, se2: number): number {
 export const FIELLER_ALPHA = 0.0027;
 
 /**
- * Fieller's interval (1954) for the ratio rho = -mT/mU of two batch means with the covariance of the means: the rho
- * with (mT + rho mU)^2 <= t^2 (seT2 + 2 rho seTU + rho^2 seU2), t the Student quantile with the batches' degrees of
- * freedom. A quadratic A rho^2 + B rho + C <= 0 with A = mU^2 - t^2 seU2, B = 2 (mT mU - t^2 seTU), C = mT^2 - t^2 seT2.
- * Where A <= 0 (the denominator is not significantly away from 0) or the discriminant is negative the set is not a
- * bounded interval: null. The delta method is its first-order limit, which understates the error when the
- * denominator's coefficient of variation is not small.
+ * The Fieller set of a ratio: bounded interval [lo, hi]; two rays (-inf, lo] and [hi, inf) with a finite excluded gap
+ * (lo, hi), when the denominator is not significantly away from 0 but the numerator and denominator together are; the
+ * whole line; a half line (the quadratic degenerates); or empty (a covariance that is not positive semidefinite).
+ */
+export type FiellerSet =
+  | { kind: 'interval'; lo: number; hi: number }
+  | { kind: 'rays'; lo: number; hi: number }
+  | { kind: 'ray'; lo: number; hi: number }
+  | { kind: 'all' }
+  | { kind: 'empty' };
+
+/** Is `x` in the set? (a ray has one infinite end) */
+export function fiellerContains(set: FiellerSet, x: number): boolean {
+  switch (set.kind) {
+    case 'interval':
+    case 'ray':
+      return x >= set.lo && x <= set.hi;
+    case 'rays':
+      return x <= set.lo || x >= set.hi;
+    case 'all':
+      return true;
+    case 'empty':
+      return false;
+  }
+}
+
+/**
+ * Fieller's interval (1954) for the ratio rho = -mT/mU of two batch means with the covariance of the means: the set of
+ * rho with (mT + rho mU)^2 <= t^2 (seT2 + 2 rho seTU + rho^2 seU2), t the Student quantile with the batches' degrees of
+ * freedom. That is the quadratic A rho^2 + B rho + C <= 0 with A = mU^2 - t^2 seU2, B = 2 (mT mU - t^2 seTU),
+ * C = mT^2 - t^2 seT2, whose solution set depends on the signs (D = B^2 - 4 A C):
+ * A > 0: the interval between the roots (D >= 0), else empty; A < 0 (the denominator is not significantly away from 0):
+ * the two rays outside the roots (D > 0), else the whole line; A = 0: a half line, the whole line or empty. The delta
+ * method is the first-order limit of the bounded case, which understates the error when the denominator's coefficient of
+ * variation is not small.
  */
 export function fiellerRatio(
   mT: number,
@@ -141,15 +170,28 @@ export function fiellerRatio(
   seTU: number,
   df: number,
   alpha = FIELLER_ALPHA,
-): { lo: number; hi: number } | null {
+): FiellerSet {
   const t2 = studentUpper(df, alpha / 2) ** 2;
   const A = mU * mU - t2 * seU2;
   const B = 2 * (mT * mU - t2 * seTU);
   const C = mT * mT - t2 * seT2;
+  if (A === 0) {
+    if (B === 0) return C <= 0 ? { kind: 'all' } : { kind: 'empty' };
+    const x = -C / B;
+    return B > 0
+      ? { kind: 'ray', lo: -Infinity, hi: x }
+      : { kind: 'ray', lo: x, hi: Infinity };
+  }
   const D = B * B - 4 * A * C;
-  if (!(A > 0) || D < 0) return null;
+  if (A > 0) {
+    if (D < 0) return { kind: 'empty' };
+    const r = Math.sqrt(D);
+    return { kind: 'interval', lo: (-B - r) / (2 * A), hi: (-B + r) / (2 * A) };
+  }
+  if (D <= 0) return { kind: 'all' };
   const r = Math.sqrt(D);
-  return { lo: (-B - r) / (2 * A), hi: (-B + r) / (2 * A) };
+  // A < 0: the roots in increasing order are (-B + r) / (2 A) and (-B - r) / (2 A)
+  return { kind: 'rays', lo: (-B + r) / (2 * A), hi: (-B - r) / (2 * A) };
 }
 
 export interface RecipeRow {
@@ -178,8 +220,8 @@ export interface RecipeRow {
   duDtheta?: number[];
   /** the unshrunk ratio -mT/mU per channel (pure walls): the quantity `duSe` and `duFieller` describe */
   duRaw?: number[];
-  /** Fieller confidence interval of that ratio (level FIELLER_ALPHA, t with batches - 1 df); null = unbounded */
-  duFieller?: ({ lo: number; hi: number } | null)[];
+  /** Fieller confidence interval of that ratio (level FIELLER_ALPHA, t with batches - 1 df); a FiellerSet (interval, rays, whole line) */
+  duFieller?: FiellerSet[];
   /** pure walls only: per channel dR_pure/du at fixed ln mu_t */
   dRdu?: number[];
   /** pure walls only: per channel standard error of the plain ratio -dT/dU (delta method over the batches) */

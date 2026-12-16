@@ -1,11 +1,11 @@
 {
   "schema": "manifest-v1",
   "mode": "quick",
-  "commit": "aaabce8",
+  "commit": "f3b7340",
   "targetsInput": "frozen targets-v2 data/benchmark/production/targets/dec13/targets-v2.json sha256 c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272 and mask-v2 data/benchmark/production/targets/dec13/mask-v2.json sha256 5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86 (pinned by data/benchmark/production/targets/HASHES.md; 4 accepted photos, detector back-lit-dll-2026-12-15-gn-converged), no photo read",
   "photons": {
     "workers": 3,
-    "reference": 2800,
+    "reference": 4000,
     "lowerBound": 2000
   },
   "conventions": {
@@ -64,7 +64,7 @@
   "predictionConfig": {
     "schema": "prediction-config-v0",
     "file": "config/prediction-config-v0.json",
-    "sha256": "e8f238a2701d401fa0971983bed8a039243c430ca0b87764b397c9946d9c83a8",
+    "sha256": "a961e0c00ba53de317e0a585675bcea5b6d98d6c1d936ac3d9f7299dc78dde20",
     "items": 24,
     "open": [
       "estimate.tdOverride",
@@ -249,27 +249,27 @@
     {
       "arm": "estimate",
       "family": "estimate",
-      "label": "production estimate from hex + TD, 2800 photons",
-      "route": "lib/filaments.modelFromSet + lib/lightmodel/bake.bakeTable (the calls of buildSetTable), piece recipes only, then optimizer.predictedLin",
-      "photons": 2800,
+      "label": "production estimate from hex + TD, 4000 photons",
+      "route": "lib/filaments.buildSetTable (the shipped estimate path and constants), piece recipes only, then optimizer.predictedLin",
+      "photons": 4000,
       "workers": 3,
       "seed": 7,
       "executedOn": "main-thread",
-      "tableVersion": "benchmark estimate (uncalibrated optics from hex/TD, engine 90 deg to 1.1 dE00, slopes 2800 photons, 18 recipes)",
+      "tableVersion": "benchmark estimate (uncalibrated optics from hex/TD, engine 90 deg to 1.1 dE00, slopes 4000 photons, 18 recipes)",
       "referencePhotons": true,
       "notes": [
-        "reference budget: defaultPhotons(3) = 2800"
+        "reference budget: the shipped slope photons ESTIMATE_SLOPE_PHOTONS = 4000"
       ],
       "purpose": "estimate",
       "predictionsPath": "data/benchmark/production/latest/predictions-estimate.json",
-      "predictionsSha256": "5d23fdba2ebb4095ca2b7cfccb52e408dcf612c789f074a41611ae7dc437fc0c",
+      "predictionsSha256": "b9efcd52725a368943d8a1cbb6dd4c14f0f08c12a4f81971e8e63b22458f6cee",
       "targetsSha256": "c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272",
       "maskSha256": "5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86",
       "roles": [
         "development"
       ],
       "honesty": "development (opened data, never validation)",
-      "buildMs": 5271,
+      "buildMs": 6179,
       "predict": {
         "api": "predict-v1",
         "snapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
@@ -283,7 +283,7 @@
             ],
             "route": "v1-mc",
             "photonKnob": "budget.photons (fixed count of the v1 kernel)",
-            "photons": 2800
+            "photons": 4000
           },
           {
             "angles": [
@@ -1734,7 +1734,7 @@
         "development"
       ],
       "honesty": "development (opened data, never validation)",
-      "buildMs": 7,
+      "buildMs": 18,
       "predict": {
         "api": null,
         "snapshotId": null,
@@ -3181,7 +3181,7 @@
         "development"
       ],
       "honesty": "development (opened data, never validation)",
-      "buildMs": 368,
+      "buildMs": 487,
       "predict": {
         "api": null,
         "snapshotId": null,
@@ -4628,7 +4628,7 @@
         "development"
       ],
       "honesty": "development (opened data, never validation)",
-      "buildMs": 7,
+      "buildMs": 12,
       "predict": {
         "api": null,
         "snapshotId": null,
@@ -9204,7 +9204,7 @@
             "ok": true,
             "file": "data/benchmark/production/latest/painted_cube-estimate.3mf",
             "bytes": 19131,
-            "sha256": "3c85c83eb45fd34f756d66b40f776fad18a830b08f6f834bc49c2d7a4da16ca1",
+            "sha256": "288e7cb15dc930150f7675a482f2a76e1e4a32b23c73237ff64cb9c0541e601e",
             "check": "OK",
             "checkWarnings": [
               "WARNING non-mixed filament slot 4 (of 8) is not used by any part or painted face (project_settings.config lists it)"
@@ -9229,7 +9229,7 @@
             "ok": true,
             "file": "data/benchmark/production/latest/painted_cube-E0.3mf",
             "bytes": 19134,
-            "sha256": "4f2f7b9cdcc07b311591048df478094f1c0a05827aa7370221f1933d26613978",
+            "sha256": "7df77e22216c1429b652aada0b7ed37b832bc2f663bd1a33ab38927d9c8ab83e",
             "check": "OK",
             "checkWarnings": [
               "WARNING non-mixed filament slot 5 (of 8) is not used by any part or painted face (project_settings.config lists it)"
@@ -9254,7 +9254,7 @@
             "ok": true,
             "file": "data/benchmark/production/latest/painted_cube-bambu.3mf",
             "bytes": 19149,
-            "sha256": "3f330199fddd648c954a1d8350d1f3cf1e03a6ce2427974fe4a30d2233e9d471",
+            "sha256": "6753dceb41dd3b13dd917442f4ded60480b1b632d0fdf1b114103cce4fc8191b",
             "check": "OK",
             "checkWarnings": [
               "WARNING non-mixed filament slot 5 (of 8) is not used by any part or painted face (project_settings.config lists it)"
@@ -9279,7 +9279,7 @@
             "ok": true,
             "file": "data/benchmark/production/latest/painted_cube-prusa.3mf",
             "bytes": 19124,
-            "sha256": "b06614c598a789667e054450f8807882e4e8b3470e6f3c268b57a95fb1ec872f",
+            "sha256": "8b48852c1d176ad918bc3e328dc9e7c59b4a2268cf1f57e7ff18a0e249976234",
             "check": "OK",
             "checkWarnings": [
               "WARNING non-mixed filament slot 4 (of 8) is not used by any part or painted face (project_settings.config lists it)",
@@ -9305,7 +9305,7 @@
             "ok": true,
             "file": "data/benchmark/production/latest/painted_cube-prusa-refit.3mf",
             "bytes": 19124,
-            "sha256": "51fbf764e5c2ad97694dd82acc9f8f2ac1d33e5f27ec83de578b7a9019ef83db",
+            "sha256": "4140286d3846842ab476dc1963fd3584087ba6883e101afa65119d808492674a",
             "check": "OK",
             "checkWarnings": [
               "WARNING non-mixed filament slot 4 (of 8) is not used by any part or painted face (project_settings.config lists it)",

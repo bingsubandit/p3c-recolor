@@ -207,7 +207,8 @@ export const DEFAULT_ANGLES = ANGLES_DEG;
  * whatever the device, so a slower device takes longer; `targetWallSeconds` is not a gate for it. Measured cold
  * CMYKW bake (project/research/s1-estimate-mc-results-2026-12-16.md): 335 s on 2 cores with 1 worker, 180 s with 2,
  * 175 s on 4 cores with 3 workers, 123 s with 4. The rule still serves the calibrated route's v1 columns
- * (CalibrationDialog) and `photonsForTime`.
+ * (CalibrationDialog) and the recipes of calibrated filaments only in `buildSetTable` (`photonsForTime`); an estimated
+ * recipe uses it nowhere.
  */
 export const DEFAULT_PHOTONS_RULE = {
   targetWallSeconds: 90,

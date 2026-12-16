@@ -9,7 +9,10 @@ import { it } from 'vitest';
 import { BUILTIN_SET, modelFromSet } from '../src/lib/filaments';
 import { cloneModel } from '../src/lib/lightmodel/model';
 import { recipeKey } from '../src/lib/optimizer';
-import { sensitivityRows } from '../src/lib/calibration/cardCoverage';
+import {
+  fiellerContains,
+  sensitivityRows,
+} from '../src/lib/calibration/cardCoverage';
 import { pureWallAd } from '../tests/helpers/pureWallAd';
 
 const SEEDS = Number(process.env.SEEDS ?? 50);
@@ -46,13 +49,14 @@ it('fieller calibration', () => {
           const exact = ad[i][c];
           const oldRej = Math.abs(row.duRaw![c] - exact) / row.duSe![c] > 3;
           const fi = row.duFieller![c];
-          const newRej = fi !== null && (exact < fi.lo || exact > fi.hi);
+          const newRej = !fiellerContains(fi, exact);
           const key = `f${f}c${c}`;
           const p = (per[key] ??= { n: 0, oldRej: 0, newRej: 0 });
           p.n++;
           p.oldRej += oldRej ? 1 : 0;
           p.newRej += newRej ? 1 : 0;
-          if (fi === null) rows.push({ n: 0, oldRej: 0, newRej: 0, unb: 1 });
+          if (fi.kind !== 'interval')
+            rows.push({ n: 0, oldRej: 0, newRej: 0, unb: 1 });
         }
       });
     }

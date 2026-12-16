@@ -8,6 +8,7 @@ import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
 import schema from './manifest.schema.json';
 import {
   LOWER_BOUND_PHOTONS,
+  CALIBRATED_REFERENCE_PHOTONS,
   REFERENCE_PHOTONS,
   REFERENCE_WORKERS,
 } from './photons';
@@ -430,8 +431,10 @@ function armEntry(a: ArmInput) {
     referencePhotons:
       s.header.photons === null
         ? null
-        : s.header.photons === REFERENCE_PHOTONS &&
-          s.header.workers === REFERENCE_WORKERS,
+        : s.header.photons ===
+            (s.header.family === 'calibrated'
+              ? CALIBRATED_REFERENCE_PHOTONS
+              : REFERENCE_PHOTONS) && s.header.workers === REFERENCE_WORKERS,
     notes: s.header.notes,
     purpose: s.purpose,
     predictionsPath: a.predictionsPath,
@@ -590,7 +593,7 @@ export function renderReport(m: Manifest): string {
   const lines: string[] = [];
   lines.push('# Production scorecard', '');
   lines.push(
-    `Mode ${m.mode}, commit ${m.commit ?? 'unknown'}. Photons: reference ${m.photons.reference} (${m.photons.workers} workers, defaultPhotons), lower bound ${m.photons.lowerBound}.`,
+    `Mode ${m.mode}, commit ${m.commit ?? 'unknown'}. Photons: reference ${m.photons.reference} (the shipped slope photons of the estimate; calibrated arms: defaultPhotons of ${m.photons.workers} workers), lower bound ${m.photons.lowerBound}.`,
     `Targets input: ${m.targetsInput ?? 'not stated'}.`,
     `Primary convention ${m.conventions.primary.note}; sensitivity ${m.conventions.sensitivity.note}.`,
     `Fit search of the app's calibration (library default in this build): ${m.fitSearch ?? 'not recorded'}.`,

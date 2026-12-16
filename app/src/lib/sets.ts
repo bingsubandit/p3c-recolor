@@ -1269,8 +1269,10 @@ function composeInputs(
 }
 
 /**
- * The v1 light model of a set from the library (v1 optics where known, hex/TD defaults elsewhere). Always
- * v1: use composeModelFor to get the family the set calls for.
+ * The v1 light model of a set from the library (v1 optics where known, hex/TD defaults elsewhere). "v1" is the model
+ * family (use composeModelFor to get the family the set calls for), not the kernel: the estimated filaments are inverted
+ * on the engine at BAKE_TARGET_DE00 and ESTIMATE_SEED, exactly as `buildSetTable` inverts them, so the current model
+ * and the table of a partly calibrated set agree (stage 2 S1).
  */
 export function composeModel(set: FilamentSet): Model {
   const [filled, opts] = composeInputs(set, 'v1');
