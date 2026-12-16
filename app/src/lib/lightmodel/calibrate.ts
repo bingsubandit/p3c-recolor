@@ -82,6 +82,21 @@ export interface FitOptions {
    * Costs one extra Jacobian; the fit itself is unchanged.
    */
   laplace?: boolean;
+  /**
+   * S3 v2 (`lm` only). Iterations of the last LM round (default `lmIters`); with `lmTolSeeds` it is the safety cap.
+   */
+  lmLastIters?: number;
+  /**
+   * S3 v2 (`lm` only): stop the last LM round when the linear model's predicted decrease of the objective (1/2 |r|^2,
+   * dE00 units) is below the Monte Carlo sd of that objective. The sd is measured before the last round at the accepted
+   * point as the spread over this many evaluations with other photon seeds (observations and albedo inversions), and
+   * again at the end (reported in `LaplaceInfo.noise`).
+   */
+  lmTolSeeds?: number;
+  /** S3 v2: centre (ln mu_t per filament, all channels) of the box [centre / B, centre x B]; default the starting optics */
+  boxCentre?: number[];
+  /** S3 v2: parameters held at a given ln mu_t (their albedo follows the pure cell) and left out of the search */
+  pin?: { f: number; c: number; theta: number }[];
   onProgress?: (fraction: number, objective: number) => void;
 }
 
@@ -154,7 +169,14 @@ export interface LaplaceInfo {
   nEff: number;
   p: number;
   /** per Levenberg-Marquardt round: iterations used and the cap; used < cap means a tolerance stop */
-  rounds: { iterations: number; maxIter: number }[];
+  rounds: {
+    iterations: number;
+    maxIter: number;
+    /** tolerance (step, gain or predicted decrease), stall (no descent step found) or cap */
+    stop: 'tolerance' | 'stall' | 'cap';
+  }[];
+  /** `lmTolSeeds`: objective noise sd before the last round and at the end, the predicted-decrease tolerance used, seeds */
+  noise?: { pre: number; post: number; tol: number; seeds: number };
 }
 
 /**
@@ -359,6 +381,8 @@ function fitCore(
   let essMinAll = 1;
   // added to every observation seed; multistart's confirmation scores the finalists on fresh photons
   let seedOff = 0;
+  // S3 v2 noise probe: extra offset of the albedo inversion seeds
+  let invSeedOff = 0;
 
   // pure-filament observation (prefer 90 deg) or measuredBase as albedo inversion target
   const pureTarget = (f: number): readonly number[] | undefined => {
@@ -404,7 +428,11 @@ function fitCore(
     let se = 0;
     const g = (x: number) => {
       live.setEngine(f, c, ch[c].mut[f], 1 - Math.exp(-x));
-      const r = pureObs[f].channel(c as 0 | 1 | 2, n, seed + 1000 + c);
+      const r = pureObs[f].channel(
+        c as 0 | 1 | 2,
+        n,
+        seed + 1000 + c + invSeedOff,
+      );
       steps += r.steps;
       se = Math.sqrt(r.variance);
       return r.value - tgt;
@@ -459,13 +487,30 @@ function fitCore(
       ? (opts.lmRounds ?? LM_ROUNDS)
       : stepSets.length;
   const tauOf = (r: number) => mcTarget * 2 ** (nRounds - 1 - r);
+  const pinned = new Map<string, number>(
+    (opts.pin ?? []).map((q) => [`${q.f}:${q.c}`, q.theta]),
+  );
+  for (const q of opts.pin ?? []) {
+    ch[q.c].mut[q.f] = Math.exp(q.theta);
+    const tgt = pureTarget(q.f);
+    if (!opts.fixedAlbedo && tgt)
+      ch[q.c].alb[q.f] = invertCh(
+        q.f,
+        q.c,
+        tgt[q.c],
+        nPure[q.f],
+        ch[q.c].alb[q.f],
+      );
+  }
   evalAll();
   replan(tauOf(0));
   evalAll();
   const before = deltas();
   let best = objective();
 
-  const keys = targets.flatMap((f) => [0, 1, 2].map((c) => [f, c] as const));
+  const keys = targets
+    .flatMap((f) => [0, 1, 2].map((c) => [f, c] as const))
+    .filter(([f, c]) => !pinned.has(`${f}:${c}`));
   const totalSteps = keys.length * stepSets.reduce((n, s) => n + s.length, 0);
 
   // coordinate search: multiplicative steps per (filament, channel), keep what lowers the summed dE00
@@ -546,9 +591,11 @@ function fitCore(
   const x0 = curX.slice();
   let evidenceInfo: Evidence | undefined;
   let laplaceInfo: LaplaceInfo | undefined;
-  const lmRounds: { iterations: number; maxIter: number }[] = [];
-  const lo = x0.map((v) => v - Math.log(MU_BOX));
-  const hi = x0.map((v) => v + Math.log(MU_BOX));
+  const lmRounds: LaplaceInfo['rounds'] = [];
+  const boxC = (k: number) =>
+    opts.boxCentre ? opts.boxCentre[keys[k][0]] : x0[k];
+  const lo = x0.map((_, k) => boxC(k) - Math.log(MU_BOX));
+  const hi = x0.map((_, k) => boxC(k) + Math.log(MU_BOX));
 
   if (search === 'lm' || search === 'lmmap' || search === 'lmeb') {
     // MAP: prior rows w_k (x_k - x0_k) on every log mu_t (x0 = the starting estimate), appended to the data residuals.
@@ -655,6 +702,31 @@ function fitCore(
         rounds: lmRounds,
       };
     };
+    // objective noise (S3 v2): sd of 1/2 |r|^2 at the current point over `K` other photon seeds (observations and albedo
+    // inversions); the state is restored afterwards
+    const probeNoise = (K: number): number => {
+      const keep = ch.map((c) => Array.from(c.alb));
+      const costs: number[] = [];
+      for (let k = 1; k <= K; k++) {
+        seedOff = 104729 * k;
+        invSeedOff = 104729 * k;
+        for (const [f, c] of keys) {
+          const tgt = pureTarget(f);
+          if (!opts.fixedAlbedo && tgt)
+            ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
+        }
+        evalAll();
+        costs.push(0.5 * residualNow().reduce((q, v) => q + v * v, 0));
+      }
+      seedOff = 0;
+      invSeedOff = 0;
+      ch.forEach((c, ci) => keep[ci].forEach((a, f) => (c.alb[f] = a)));
+      evalAll();
+      const m = costs.reduce((a, b) => a + b, 0) / K;
+      return Math.sqrt(costs.reduce((a, b) => a + (b - m) ** 2, 0) / (K - 1));
+    };
+    let noisePre = NaN;
+    let predTol: number | undefined;
     const iters = opts.lmIters ?? LM_ITERS;
     const total = nRounds * iters;
     let done = 0;
@@ -679,10 +751,17 @@ function fitCore(
         evalAll();
       }
       wv = weights();
+      const last = r === nRounds - 1;
+      const itersR = last ? (opts.lmLastIters ?? iters) : iters;
+      if (last && opts.lmTolSeeds && search === 'lm') {
+        noisePre = probeNoise(opts.lmTolSeeds);
+        predTol = noisePre;
+      }
       const res = levenbergMarquardt(curX.slice(), {
         lo,
         hi,
-        maxIter: iters,
+        maxIter: itersR,
+        ...(last && predTol !== undefined ? { predTol } : {}),
         residual: (x) => {
           moveTo(x);
           return residualNow().concat(priorRows(x));
@@ -704,10 +783,22 @@ function fitCore(
       });
       // LM may leave the state at a rejected trial: bring it back to the accepted point
       moveTo(res.x);
-      lmRounds.push({ iterations: res.iterations, maxIter: iters });
+      lmRounds.push({
+        iterations: res.iterations,
+        maxIter: itersR,
+        stop: res.stop,
+      });
       if (eb) evidenceInfo = evidenceNow();
-      else if (opts.laplace && search === 'lm' && r === nRounds - 1)
+      else if (opts.laplace && search === 'lm' && last) {
         laplaceInfo = laplaceNow();
+        if (predTol !== undefined)
+          laplaceInfo.noise = {
+            pre: noisePre,
+            post: probeNoise(opts.lmTolSeeds!),
+            tol: predTol,
+            seeds: opts.lmTolSeeds!,
+          };
+      }
       for (const e of essRound) essMinAll = Math.min(essMinAll, e);
     }
   } else if (search === 'cmaes') {
