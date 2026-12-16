@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S4a done: continuous TD transition of the extinction prior (Dec 16)
+
+- **Decided (stated assumption, L10):** `muPrior` blends the hex/TD rule and the old 14/TD cap geometrically with a weight linear in ln TD over TD 8 to 12.5 (`CLEAR_TD_OVERRIDE` 10 times and divided by `CLEAR_TD_BAND` 1.25). The lower edge sits just above the largest TD of the Prusa fitting set (7.6 mm), so every fitting-set filament is bit-identical; no data selects the width, validate in 3C.
+- **Evidence (synthetic, development data):** unit tests (`muPriorTd.test.ts`): bit-identical outside the interval, continuous and monotone across it. Paired-seed sweep: largest jump in 9.9-10.1 is 0.094 dE00 against an unpaired null p95 of 0.187; L* monotone; details `project/research/s4a-td-sweep-results-2026-12-16.md`.
+- **Active:** `filaments.ts muPrior`; manifest regenerated (new constant `CLEAR_TD_BAND`).
+- **Open:** below TD about 7.9 the dark floor binds and the hard L* < 25 rule still steps mu at the boundary (unchanged, outside S4a's TD switch); it would need its own smooth form.
+
 ## S3 run, stop condition fired: the declared lm fit is not converged (Dec 16)
 
 - Material-disjoint empirical-Bayes prior on ln μt (stage 2 plan S3), run as declared (`project/research/s3-prior-prereg-2026-12-16.md`), Prusa fitting set only, Actions run 49745137386 at fde8919. Results, hashes and open questions: `project/research/s3-prior-results-2026-12-16.md`, `project/research/s3-prior/`.

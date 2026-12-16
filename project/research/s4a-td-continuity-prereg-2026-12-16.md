@@ -48,3 +48,13 @@ Paired-seed sweep (`app/sims/s4a_td_sweep.sim.ts`, local, <10 min, engine kernel
 - Sanity (not an acceptance check): the same fine sweep with today's hard rule (frozen copy) shows the jump this step removes.
 
 Other: `npm run config:write` if the manifest changes (new constants `CLEAR_TD_BAND` and the form string are listed in `predictionConfig.ts`); `benchmark:latest` only if card predictions change, reported as development data, never used to choose.
+
+## 5. Amendment before the first completed run (Dec 16)
+
+The first run (the full grid in one process) exceeded the 50 minute limit (3 s per model inversion plus the bake) and produced no number. The cost was cut before any number was seen; no check was changed, only the grid and how the work is split:
+
+- one process per variant (`VARIANT` = `mid_fine`, `mid_coarse`, `dark_fine`, `dark_coarse`, `L_8`, `L_10`, `L_12.5`), four in parallel;
+- coarse TD sweep: 13 points equally spaced in ln TD over 7.5 to 13 (was 25);
+- the unpaired null (seeds 9 to 16) at every 4th point of the fine sweep (6 points) and every 3rd of the coarse (5 points), not at every point; the pass rule uses the p95 of the nulls available, with the maximum reported beside it;
+- L* sweep: L* 24, 24.5, 25.5, 26 (was 22 to 28), null at every point;
+- the Monte Carlo sanity run of the old hard rule is dropped; the old rule's jump is shown at the level of mu in the unit test (item 2), which exercises the same function.
