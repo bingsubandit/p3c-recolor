@@ -1284,7 +1284,7 @@ export function diagnostics(
   - write `data/measurements/calv3_scored.md`.
 - **Development data:**
   - the v3 plate photos (after G1) are fitting data;
-  - selection uses leave-units-out CV on them, plus Prusa's fitting set (CV by filament) where the question applies (e.g. the default `blackModel` for non-P3C sets);
+  - selection uses leave-units-out CV on them, plus Prusa's fitting set (CV on row-disjoint folds, not by filament; corrected Dec 16) where the question applies (e.g. the default `blackModel` for non-P3C sets);
   - every rule is written down before it is run.
 - **Locked sets, scored once at the end with `npm run bench`:**
 

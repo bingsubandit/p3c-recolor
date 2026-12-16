@@ -25,14 +25,14 @@ The Dec 13 card is opened development data and is never used for selection.
 - Synthetic (Q4): `SEARCH=lmmap START=prior PHOTO=1.3 PHOTO_REAL=1 SEEDS=5`, `REAL0` = 0, 1, 2 (3 noise realisations,
   fit seeds 11 + 101 s for s = 0..4; n = 15 fits), planned photons (no fixed photon count), `ENGINE=1`, evaluation at
   30000 photons on every 48th recipe of the historical table: exactly the setting that gave the Dec 13 table.
-- Prusa fitting set: `ARM=new SET=prusa-fitting FOLD` = 0..3 (the benchmark's 4-fold CV by filament), `SEARCH=lmmap`, and
+- Prusa fitting set: `ARM=new SET=prusa-fitting FOLD` = 0..3 (the benchmark's 4-fold CV by filament [erratum Dec 16: row-disjoint folds, not by filament]), `SEARCH=lmmap`, and
   for the paired reference the same with `SEARCH=coord`. Predictions at 20000 photons, seed 7.
 
 ## Acceptance criteria (all must pass)
 
 1. Synthetic fit-to-truth median dE00 (prior start, 1.3 dE00 photo noise) at most 1.88 (the `lmfast` value, Dec 13).
 2. Seed-to-seed spread, the fit-to-fit median dE00 of the same table, at most 1.0.
-3. Prusa fitting set, 4-fold CV by filament, pooled median dE00 not worse than coord's 4.12 (the number given in the
+3. Prusa fitting set, 4-fold CV by filament [erratum Dec 16: row-disjoint folds, not by filament], pooled median dE00 not worse than coord's 4.12 (the number given in the
    brief). `coord` is run on the same set as a paired reference and reported; if it differs from 4.12 the number is
    reported next to it (4.12 was measured on the holdout, not on the fitting set, and is kept as declared).
 

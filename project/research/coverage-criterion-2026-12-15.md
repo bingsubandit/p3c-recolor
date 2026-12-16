@@ -134,7 +134,7 @@ over the three coordinates, with sigma_o^2 = sigma_photo,o^2 + sigma_mc,fit^2 + 
 - sigma_mc,fit: the fit's own Monte Carlo noise per observation, fitTarget(n) (photonBudget.ts) - known.
 - sigma_model: model discrepancy. Treat as iid across distinct recipes (Kennedy and O'Hagan 2001; Brynjarsdottir and
   O'Hagan 2014 for why ignoring it gives over-confident parameters). Prior value sigma_0 with nu_0 degrees of freedom
-  from development residuals (Prusa fitting set, CV by filament). After the fit, the card's own residuals update it:
+  from development residuals (Prusa fitting set, 4-fold CV on row-disjoint folds, not by filament: every filament of a test row also occurs in training; material-disjoint folds of that set do not exist, corrected Dec 16). After the fit, the card's own residuals update it:
   sigma_post^2 = (nu_0 sigma_0^2 + RSS) / (nu_0 + nu), nu = 3 n_mix - p_free (pure cells are reproduced exactly by
   the albedo inversion: they carry 0 residual and 0 dof, exclude them from both). This is the scaled-inverse-chi^2
   posterior (Gelman et al., BDA3 ch. 3); with nu_0 = 0 it is Seber and Wild's RSS/(n - p). It is the misfit-as-noise

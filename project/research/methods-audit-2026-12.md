@@ -2,7 +2,7 @@
 
 Research and plan only; no code changed. Brief from the lead, after Maia's instruction of Dec 7: "What we are doing still generalizes to known mathematical problems and techniques in inverse rendering, calibration, etc. Make sure we are using the correct foundational methods rather than bandaid-fixing custom logic across the board." Added scope: should calibration use video instead of photos (section 2b).
 
-Honest evaluation: this audit is about methods. It uses no plate v3 A' score, no `predictions*.json` value and no locked or held-out result. The only numbers quoted are synthetic method studies (`fit-methods-literature.md`, `fit-early-stop.md`). Every experiment proposed below is scored on synthetic truths with fresh seeds, on cross-validation by filament inside Prusa's fitting set, or on a new print with pre-registered predictions. Locked sets are scored once at the end of each change.
+Honest evaluation: this audit is about methods. It uses no plate v3 A' score, no `predictions*.json` value and no locked or held-out result. The only numbers quoted are synthetic method studies (`fit-methods-literature.md`, `fit-early-stop.md`). Every experiment proposed below is scored on synthetic truths with fresh seeds, on cross-validation inside Prusa's fitting set (row-disjoint folds, not by filament; corrected Dec 16), or on a new print with pre-registered predictions. Locked sets are scored once at the end of each change.
 
 ## 1. Conclusion
 
@@ -190,7 +190,7 @@ Gaps:
 
    Value and gradient are then smooth at fixed seeds and the derivative exists at R = 0. `lambertWeight` (`types.ts` `KernelInput.lambertWeight`) is this same idea, already in the code. Variance must be bounded. Weights grow with the distance from the proposal, so re-centre the majorant and q at accepted LM points, and use a defensive mixture for R near 0.
 
-3. **Constant Ri instead of Fresnel (P2).** A fitted constant Ri is Saunderson's r_i, the diffuse-average internal reflectance. In a Monte Carlo that tracks directions, the Fresnel law from one index n (fitted in [1.4, 1.65] or fixed at 1.5) is the standard, has fewer degrees of freedom and gives the angle dependence (total internal reflection beyond 42 degrees) that the roof and top views depend on. Validate by pre-registered model selection: cross-validation by filament on Prusa's fitting set plus synthetic recovery.
+3. **Constant Ri instead of Fresnel (P2).** A fitted constant Ri is Saunderson's r_i, the diffuse-average internal reflectance. In a Monte Carlo that tracks directions, the Fresnel law from one index n (fitted in [1.4, 1.65] or fixed at 1.5) is the standard, has fewer degrees of freedom and gives the angle dependence (total internal reflection beyond 42 degrees) that the roof and top views depend on. Validate by pre-registered model selection: cross-validation on Prusa's fitting set (row-disjoint folds, not by filament; corrected Dec 16) plus synthetic recovery.
 4. **Parametrisation (P3).** (mut, alb, g = 0) is equivalent to (mu_a, mu_s') in the diffusive regime. Fitting in log mu_a and log mu_s' usually decorrelates the posterior (Stolz et al. 2024 report mu_s and g inseparable but mu_s' stable). Check the Laplace correlations before changing anything.
 5. **RGB channels instead of spectra (P1 for generality, research first).**
    - Our sub-layers are stacked in series: a C sub-layer next to a Y sub-layer. Within one camera band, a path's attenuation is a product of per-layer factors, and the band average of that product is not the product of the band-average factors (Jensen gap). For dyes with sharp absorption edges inside a band (yellow near 500 nm, cyan near 600 nm) this can bias mixes.
@@ -234,7 +234,7 @@ Gap: minor in the solver and band-aid level in the priors. The solver family, CR
 
    - mean conditioned on hex and TD;
    - covariance across channels and between mut and alb;
-   - hyperparameters estimated by empirical Bayes (type-II ML) or cross-validation by filament on Prusa's fitting set.
+   - hyperparameters estimated by empirical Bayes (type-II ML) or cross-validation on Prusa's fitting set (row-disjoint folds, not by filament; corrected Dec 16).
 
    The `PRIOR_SD` hand constants and the power-law prior of `precalibration-prior.md` become special cases.
 
@@ -248,7 +248,7 @@ Gap: minor in the solver and band-aid level in the priors. The solver family, CR
 What we do:
 
 - Pre-registration of predictions and accept rules (`fit-early-stop.md`, `fit-methods-literature.md` E1 and E1b, `black-physics-plan.md`).
-- Locked sets scored once, cross-validation by filament on Prusa's fitting set, synthetic truths with fresh seeds per decision.
+- Locked sets scored once, cross-validation on Prusa's fitting set (row-disjoint folds, not by filament; corrected Dec 16), synthetic truths with fresh seeds per decision.
 - Plate design by Fisher/Jacobian predicted sd on hand-built candidate layouts, at 64 000 photons (handoff Dec 3, "PLATE CHECK RESOLVED"; `plate-v3-unit-design.md`).
 - A hand rule to suggest the add-on plate: mu_t < 1/mm in at least 2 channels and contrast above 12 dE00 (handoff Dec 3).
 
@@ -348,7 +348,7 @@ Each step: what to do, how to check it honestly, and the stop condition. Long ru
 5. **Hierarchical prior (P1 for pre-calibration).**
    - Population model of (log mu_a, log mu_s') per channel, conditioned on hex and TD, with cross-channel covariance.
    - The TD as a simulated transmission observation.
-   - Hyperparameters by empirical Bayes with cross-validation by filament on Prusa's fitting set only.
+   - Hyperparameters by empirical Bayes with cross-validation on Prusa's fitting set (row-disjoint folds, not by filament; corrected Dec 16) only.
    - Score the locked sets once at the end.
 6. **Spectral diagnostic (P1 research, local, minutes).** Synthetic spectral truth against the RGB-channel model as in section 2.3, item 5. Proceed to a multi-band kernel only if the median held-out cost of the RGB collapse is above 1 dE00.
 7. **Capture protocol and geometry (P2).**

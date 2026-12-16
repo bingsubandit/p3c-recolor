@@ -104,7 +104,7 @@ export const PHOTO_SD_DE00 =
 export const MU_PRIOR_SD = Math.LN2;
 /**
  * Model discrepancy sd in dE00 and its degrees of freedom before the card's own residuals are seen. ASSUMPTION,
- * pending step 5 (the development residual on Prusa's fitting set, cross-validated by filament): a placeholder of
+ * pending step 5 (the development residual on Prusa's fitting set, cross-validated on row-disjoint folds, not by filament): a placeholder of
  * the size of the photo noise, worth three observations.
  */
 export const SIGMA_MODEL_PRIOR = { sigma: 1, nu0: 3 };
