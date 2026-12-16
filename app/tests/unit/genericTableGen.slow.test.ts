@@ -14,7 +14,6 @@ describe('generic table generator', () => {
     'writes src/assets/generic_table.json',
     async () => {
       const built = await buildSetTable(BUILTIN_SET, {
-        photons: PREBAKED_PHOTONS,
         seed: ESTIMATE_SEED,
         workers: 0,
       });

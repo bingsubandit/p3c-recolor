@@ -616,7 +616,7 @@ export interface BuildTableOptions extends Pick<
   BakeRunOptions,
   'workers' | 'onProgress' | 'signal'
 > {
-  /** photons of the v1 slope columns (default ESTIMATE_SLOPE_PHOTONS; a calibrated set: photonsForTime) */
+  /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (a calibrated set: photonsForTime) */
   photons?: number;
   maxComponents?: number;
   /** progress of the optics preparation (done, total channels) */
@@ -657,6 +657,9 @@ export async function buildSetTable(
   // planned to BAKE_TARGET_DE00 per entry, the v1 slope columns at fixed photons: nothing depends on the number of
   // workers (stage 2 S1, L8). A calibrated or partly calibrated set keeps the former v1 route and rule.
   const pure = !opts.model && !set.filaments.some((f) => f.optics);
+  // an explicit `photons` is a fixed work budget (the `?calphotons` end-to-end hook, tests): inversion, 90-degree
+  // column and slopes all use it. Without it the engine work is planned to the noise target.
+  const fixed = pure ? opts.photons : undefined;
   const photons =
     opts.photons ??
     (pure ? ESTIMATE_SLOPE_PHOTONS : photonsForTime(plan.count, workers));
@@ -666,7 +669,11 @@ export async function buildSetTable(
     opts.model ??
     (await modelFromSetAsync(set, {
       ...opts.modelOptions,
-      ...(pure ? { mcTarget } : { kernel: 'v1' as const, photons }),
+      ...(pure
+        ? fixed !== undefined
+          ? { photons: fixed }
+          : { mcTarget }
+        : { kernel: 'v1' as const, photons }),
       seed,
       onProgress: opts.onOptics,
       signal: opts.signal,
@@ -680,7 +687,9 @@ export async function buildSetTable(
       ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
       : {}),
     photons,
-    ...(pure ? { engine90: { mcTarget } } : {}),
+    ...(pure
+      ? { engine90: fixed !== undefined ? { photons: fixed } : { mcTarget } }
+      : {}),
     seed,
     workers,
     onProgress: opts.onProgress,
@@ -701,7 +710,7 @@ export async function buildSetTable(
         'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
       seed,
       photons,
-      ...(pure ? { mcTargetDE00: mcTarget } : {}),
+      ...(pure && fixed === undefined ? { mcTargetDE00: mcTarget } : {}),
       recipes: plan.count,
     },
     angles_deg: rt.angles_deg,
