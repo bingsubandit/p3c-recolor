@@ -259,6 +259,7 @@ offline: average the information over prior draws (pseudo-Bayesian design) and s
 
 - No fit was run; the synthetic validation (step 7), profile likelihoods and prior-averaged designs were not run.
 - sigma_p and sigma_model were not estimated (need the Actions run of step 5).
+- Open (S5, Dec 16): 4.3 describes the unweighted moment estimate of sigma_p; S3 v2 declares DerSimonian-Laird (precision-weighted) primary and reports the unweighted one beside it. Reconcile the two texts when S5 adopts a sigma_p. S3 v2 does not inflate sigma_p for the over-confidence of its leave-one-out check; any calibration factor is S5's.
 - Whether 1.3 dE00 is a per-photo sd or a pair difference.
 - Rows only for 90-degree walls on the mirror interior (the card); other geometries not tried.
 - The clean model was currentModel() in a fresh store (the set default), assumed equal to modelFromSet; not compared
