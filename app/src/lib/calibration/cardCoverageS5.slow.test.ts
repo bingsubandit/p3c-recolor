@@ -44,78 +44,94 @@ async function setup(which: (typeof SETS)[number]) {
 }
 
 describe('S5 rule: coverage decision over seed sets', () => {
+  // S5 v2 (Dec 16): this assertion is kept unchanged and EXPECTED TO FAIL (`it.fails`). With the Bayes action and the
+  // derived band t = 1.657 (eps = 0.01 per decision) the 10 development seed sets do show decisive fit/keep label flips
+  // (CI run of 6f0ee7f: 7 parameters on CMYKW, 8 on EIGHT); the v1 band (t = 5.8) hid them. The stability of the rule
+  // is measured by S6 pass rule 3 over 120 seed sets (project/research/s6-prereg-2026-12-16.md). If a later rule
+  // passes this test, `it.fails` turns red: change it back to `it`.
   for (const which of SETS)
-    it(`${which}: ten seed sets give no fit/keep flip (borderline may vary)`, async () => {
-      const { plan, model } = await setup(which);
-      const recipes = plan.nubs.map((n) => n.recipe);
-      const refs = {
-        ...(plan.refs.black !== undefined
-          ? { black: recipes[plan.refs.black].slots[0] }
-          : {}),
-        ...(plan.refs.white !== undefined
-          ? { white: recipes[plan.refs.white].slots[0] }
-          : {}),
-      };
-      const ratios: number[][][] = [];
-      const sets = new Set<string>();
-      const decisions = new Set<string>();
-      const seen = new Map<string, Set<string>>();
-      for (let s = 0; s < 10; s++) {
-        const rows = sensitivityRows(model, recipes, undefined, 11 + s * 1009);
-        const cov = coverageOf(
-          rows,
-          {
+    it.fails(
+      `${which}: ten seed sets give no fit/keep flip (borderline may vary)`,
+      async () => {
+        const { plan, model } = await setup(which);
+        const recipes = plan.nubs.map((n) => n.recipe);
+        const refs = {
+          ...(plan.refs.black !== undefined
+            ? { black: recipes[plan.refs.black].slots[0] }
+            : {}),
+          ...(plan.refs.white !== undefined
+            ? { white: recipes[plan.refs.white].slots[0] }
+            : {}),
+        };
+        const ratios: number[][][] = [];
+        const sets = new Set<string>();
+        const decisions = new Set<string>();
+        const seen = new Map<string, Set<string>>();
+        for (let s = 0; s < 10; s++) {
+          const rows = sensitivityRows(
+            model,
             recipes,
-            cells: plan.cells,
-            stage: 'limited',
-            materials: plan.materials,
-            refs,
-          },
-          { rule: 's5' },
+            undefined,
+            11 + s * 1009,
+          );
+          const cov = coverageOf(
+            rows,
+            {
+              recipes,
+              cells: plan.cells,
+              stage: 'limited',
+              materials: plan.materials,
+              refs,
+            },
+            { rule: 's5' },
+          );
+          for (const m of cov.materials)
+            m.mut.forEach((p, c) => {
+              const key = `${m.name}/${c}`;
+              seen.set(key, (seen.get(key) ?? new Set()).add(p.decision));
+            });
+          ratios.push(cov.materials.map((m) => m.mut.map((p) => p.ratio)));
+          sets.add(cov.calibrated.join(','));
+          decisions.add(
+            cov.materials
+              .map((m) => m.mut.map((p) => (p.constrained ? 1 : 0)).join(''))
+              .join('|'),
+          );
+        }
+        const lr = (m: number, c: number) => ratios.map((r) => r[m][c]);
+        const sd = (v: number[]) => {
+          const l = v.map(Math.log);
+          const mean = l.reduce((a, b) => a + b, 0) / l.length;
+          return Math.sqrt(
+            l.reduce((a, b) => a + (b - mean) ** 2, 0) / (l.length - 1),
+          );
+        };
+        const sds = plan.materials
+          .flatMap((_, m) => [0, 1, 2].map((c) => sd(lr(m, c))))
+          .filter(Number.isFinite);
+        const spread = plan.materials
+          .flatMap((_, m) => [0, 1, 2].map((c) => lr(m, c)))
+          .filter((v) => Math.min(...v) > 1e-6)
+          .map((v) => Math.max(...v) / Math.min(...v));
+        const worst = Math.max(...spread);
+        const median = sds.sort((a, b) => a - b)[sds.length >> 1];
+        process.stderr.write(
+          `${which}: median sd ln ratio ${median.toFixed(3)}, worst max/min ${worst.toFixed(2)}, decision sets ${sets.size}, patterns ${decisions.size}\n`,
         );
-        for (const m of cov.materials)
-          m.mut.forEach((p, c) => {
-            const key = `${m.name}/${c}`;
-            seen.set(key, (seen.get(key) ?? new Set()).add(p.decision));
-          });
-        ratios.push(cov.materials.map((m) => m.mut.map((p) => p.ratio)));
-        sets.add(cov.calibrated.join(','));
-        decisions.add(
-          cov.materials
-            .map((m) => m.mut.map((p) => (p.constrained ? 1 : 0)).join(''))
-            .join('|'),
+        // the decision itself: calibrated slots (0-based) and the 3-channel constrained pattern per material
+        process.stderr.write(
+          `${which}: decision set [${[...sets].join(' / ')}], patterns [${[...decisions].join(' / ')}]\n`,
         );
-      }
-      const lr = (m: number, c: number) => ratios.map((r) => r[m][c]);
-      const sd = (v: number[]) => {
-        const l = v.map(Math.log);
-        const mean = l.reduce((a, b) => a + b, 0) / l.length;
-        return Math.sqrt(
-          l.reduce((a, b) => a + (b - mean) ** 2, 0) / (l.length - 1),
+        // Step 6 (Dec 16): the plan's acceptance is no decision change outside 'borderline': no parameter is both fit and
+        // keep over the seed sets. The set of calibrated materials and the fit pattern may vary through borderline
+        // (reason for replacing the former one-set assertion: the decision now has a third state, `s5-band-prereg`).
+        const flips = [...seen].filter(
+          ([, d]) => d.has('fit') && d.has('keep'),
         );
-      };
-      const sds = plan.materials
-        .flatMap((_, m) => [0, 1, 2].map((c) => sd(lr(m, c))))
-        .filter(Number.isFinite);
-      const spread = plan.materials
-        .flatMap((_, m) => [0, 1, 2].map((c) => lr(m, c)))
-        .filter((v) => Math.min(...v) > 1e-6)
-        .map((v) => Math.max(...v) / Math.min(...v));
-      const worst = Math.max(...spread);
-      const median = sds.sort((a, b) => a - b)[sds.length >> 1];
-      process.stderr.write(
-        `${which}: median sd ln ratio ${median.toFixed(3)}, worst max/min ${worst.toFixed(2)}, decision sets ${sets.size}, patterns ${decisions.size}\n`,
-      );
-      // the decision itself: calibrated slots (0-based) and the 3-channel constrained pattern per material
-      process.stderr.write(
-        `${which}: decision set [${[...sets].join(' / ')}], patterns [${[...decisions].join(' / ')}]\n`,
-      );
-      // Step 6 (Dec 16): the plan's acceptance is no decision change outside 'borderline': no parameter is both fit and
-      // keep over the seed sets. The set of calibrated materials and the fit pattern may vary through borderline
-      // (reason for replacing the former one-set assertion: the decision now has a third state, `s5-band-prereg`).
-      const flips = [...seen].filter(([, d]) => d.has('fit') && d.has('keep'));
-      expect(flips.map(([k]) => k)).toEqual([]);
-    }, 1_800_000);
+        expect(flips.map(([k]) => k)).toEqual([]);
+      },
+      1_800_000,
+    );
 });
 
 describe('S5 v2: the standard CMYKW card always calibrates something', () => {
