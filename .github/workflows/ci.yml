@@ -53,6 +53,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - name: Unit and component tests with coverage
+        timeout-minutes: 20
         run: npm run test:coverage -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
       - name: Skipped vitest tests (visible count)
         if: always()
@@ -66,16 +67,45 @@ jobs:
       - name: Production scorecard, quick mode (committed readings, no photos; about 10 s)
         run: npm run benchmark:production
       - run: npm run build
-      - run: npx playwright install --with-deps chromium webkit
-      - name: End-to-end tests (Chromium)
-        run: npx playwright test --trace off --project=chromium --project=chromium-dev
-      - name: End-to-end tests (WebKit)
-        if: always()
-        run: npx playwright test --trace off --project=webkit
+
+  # End-to-end tests, one job per browser so the unit run, the Chromium run and the WebKit run no longer
+  # share one 25 min budget (they did, and a slow runner cancelled the job in the WebKit step: no hang, no log).
+  e2e:
+    name: e2e (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=chromium --project=chromium-dev
+          - browser: webkit
+            projects: --project=webkit
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: End-to-end tests (${{ matrix.browser }})
+        timeout-minutes: 20
+        run: npx playwright test --trace off ${{ matrix.projects }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: |
             app/playwright-report
             app/test-results
