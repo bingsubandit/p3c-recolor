@@ -298,7 +298,8 @@ interface (`predictApi.ts`) has no gradients, so the rows use the engine directl
   (128k each took the CMYKW coverage from 19.5 s to 30 s; 32k costs about 3 s).
 - Noise (section 4.1): `sigma_o^2 = PHOTO_SD_DE00^2 + relSe through the Lab Jacobian + fitTarget(median n)^2 + sigma_model^2`,
   `sigma_model` = 1 dE00 with nu0 = 3 (ASSUMPTION, placeholder pending step 5), `sigmaModelPosterior` implements
-  `(nu0 s0^2 + RSS) / (nu0 + 3 n_mix - p)`; it is not wired to a fit result (the fit returns no RSS today). The residual of
+  `(nu0 s0^2 + nu max(0, 3 RSS / nu - noise)) / (nu0 + nu)`, nu = 3 n_mix - p, on the norm scale of `coverageOf` (corrected Dec 16: the
+  first version returned the per-coordinate sd and left the photo and Monte Carlo noise in the residual); it is not wired to a fit result (the fit returns no RSS today). The residual of
   an observation is split over the three metric coordinates (variance `sigma^2 / 3` each) and the three channels are coupled
   through `M = 3 J'J / sigma^2` (full 3 x 3 Jacobian); the old code gave the whole sigma to each channel.
 - Albedo (4.2): delta method with `B S B'`, S from the pure cells' reading error and the fit's inversion noise (no model

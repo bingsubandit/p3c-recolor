@@ -489,19 +489,34 @@ export interface CoverageNoise {
 }
 
 /**
- * Posterior model discrepancy sd after the fit (scaled inverse chi-square, Gelman et al. BDA3 ch. 3): the prior
- * value with nu0 degrees of freedom plus the card's own residuals. `rss` is the sum of squared dE00 residuals of the
- * mixture cells (pure cells are reproduced exactly and count in neither), `nMix` their number, `pFree` the fitted
- * parameters; the degrees of freedom are 3 nMix - pFree.
+ * Posterior model discrepancy sd after the fit (scaled inverse chi-square, Gelman et al. BDA3 ch. 3), on the same
+ * scale as `coverageOf`'s sigma: the norm of an observation's dE00 residual (rms over observations), whose three
+ * metric coordinates each have variance sigma^2 / 3.
+ *
+ * `rss` is the sum of squared dE00 residuals of the mixture cells (pure cells are reproduced exactly and count in
+ * neither), `nMix` their number, `pFree` the fitted parameters; the degrees of freedom are nu = 3 nMix - pFree, so
+ * E[rss] = nu sigma_o^2 / 3 and the norm-scale estimate of the residual variance is sigma_o^2 = 3 rss / nu. The residual
+ * also holds the photo reading error and the fit's own Monte Carlo noise (the model of `coverageOf`, sigma_o^2 =
+ * photo + Monte Carlo + model), which are not model discrepancy: `noiseVar` is their mean variance per observation on
+ * the same scale (dE00^2, default 0 = none to remove), and
+ *   sigma_model^2 = max(0, sigma_o^2 - noiseVar)
+ * is the data's estimate, worth nu degrees of freedom, combined with the prior (sigma0, nu0):
+ *   sigma^2 = (nu0 sigma0^2 + nu sigma_model^2) / (nu0 + nu).
+ * With no degrees of freedom the residual says nothing and the prior stays.
  */
 export function sigmaModelPosterior(
   rss: number,
   nMix: number,
   pFree: number,
   prior = SIGMA_MODEL_PRIOR,
+  noiseVar = 0,
 ): number {
   const nu = Math.max(0, 3 * nMix - pFree);
-  return Math.sqrt((prior.nu0 * prior.sigma ** 2 + rss) / (prior.nu0 + nu));
+  if (nu === 0) return prior.sigma;
+  const data = Math.max(0, (3 * rss) / nu - noiseVar);
+  return Math.sqrt(
+    (prior.nu0 * prior.sigma ** 2 + nu * data) / (prior.nu0 + nu),
+  );
 }
 
 /** The coverage of a set of observations from precomputed rows. */

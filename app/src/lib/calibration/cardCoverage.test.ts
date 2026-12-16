@@ -230,19 +230,72 @@ describe('coverage noise model', () => {
     const nMix = 6;
     const pFree = 6;
     const nu = 3 * nMix - pFree;
-    expect(sigmaModelPosterior(nu * p.sigma ** 2, nMix, pFree)).toBeCloseTo(
-      p.sigma,
+    // Corrected expectation (the earlier one used rss = nu sigma^2, the per-coordinate scale). sigma is the norm of the
+    // residual (coverageOf), each of its three coordinates has variance sigma^2 / 3, so E[rss] = nu sigma^2 / 3, and a
+    // residual equal to its expectation gives sigma_o^2 = 3 rss / nu = sigma^2: the prior value stays.
+    expect(
+      sigmaModelPosterior((nu * p.sigma ** 2) / 3, nMix, pFree),
+    ).toBeCloseTo(p.sigma, 12);
+    // photo and Monte Carlo noise in the residual are not discrepancy: rss at its expectation for
+    // sigma_o^2 = sigma^2 + noise gives back sigma
+    const noise = 1.7;
+    expect(
+      sigmaModelPosterior(
+        (nu * (4 + noise)) / 3,
+        nMix,
+        pFree,
+        { sigma: 4, nu0: 0 },
+        noise,
+      ),
+    ).toBeCloseTo(2, 12);
+    // a residual below the noise floor: no discrepancy, only the prior's weight remains
+    expect(sigmaModelPosterior(0.1, nMix, pFree, p, 5)).toBeCloseTo(
+      Math.sqrt((p.nu0 * p.sigma ** 2) / (p.nu0 + nu)),
       12,
     );
-    // nu0 = 0: Seber and Wild, RSS / (n - p)
+    // nu0 = 0: Seber and Wild on the norm scale, sigma^2 = 3 rss / (n - p) (earlier expectation rss / nu: per coordinate)
     expect(
       sigmaModelPosterior(24, nMix, pFree, { sigma: 1, nu0: 0 }),
-    ).toBeCloseTo(Math.sqrt(24 / nu), 12);
-    // more dof than the cells give cannot go negative
-    expect(sigmaModelPosterior(1, 1, 10)).toBeCloseTo(
-      Math.sqrt((p.nu0 * p.sigma ** 2 + 1) / p.nu0),
-      12,
-    );
+    ).toBeCloseTo(Math.sqrt((3 * 24) / nu), 12);
+    // more fitted parameters than the cells give leave no degrees of freedom: the residual says nothing, the prior stays
+    // (the earlier expectation added the rss to the prior with zero dof)
+    expect(sigmaModelPosterior(1, 1, 10)).toBeCloseTo(p.sigma, 12);
+  });
+
+  it('simulation: with a known sigma_model and known photo and Monte Carlo noise the estimate recovers sigma_model within its sampling error', () => {
+    // residual coordinates ~ N(0, (sigma_model^2 + photo^2 + mc^2) / 3); after fitting p parameters rss has nu = 3n - p
+    // independent squared coordinates (a chi-square with nu degrees of freedom times s^2 / 3)
+    let st = 20261216;
+    const u = () => {
+      st = (st + 0x6d2b79f5) | 0;
+      let t = Math.imul(st ^ (st >>> 15), 1 | st);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const normal = () =>
+      Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+    const sigmaModel = 2;
+    const photo = PHOTO_SD_DE00;
+    const mc = 0.6;
+    const noiseVar = photo ** 2 + mc ** 2;
+    const s2 = sigmaModel ** 2 + noiseVar;
+    const nMix = 40;
+    const pFree = 10;
+    const nu = 3 * nMix - pFree;
+    const reps = 400;
+    const est: number[] = [];
+    for (let r = 0; r < reps; r++) {
+      let rss = 0;
+      for (let k = 0; k < nu; k++) rss += (s2 / 3) * normal() ** 2;
+      est.push(
+        sigmaModelPosterior(rss, nMix, pFree, { sigma: 1, nu0: 0 }, noiseVar) **
+          2,
+      );
+    }
+    const mean = est.reduce((a, b) => a + b, 0) / reps;
+    // sigma_o^2 = s2 chi2_nu / nu has sd s2 sqrt(2 / nu); the mean of reps of them has that over sqrt(reps)
+    const se = (s2 * Math.sqrt(2 / nu)) / Math.sqrt(reps);
+    expect(Math.abs(mean - sigmaModel ** 2)).toBeLessThan(4 * se);
   });
 
   it('a card whose residuals are far above expectation turns a borderline parameter to estimated', () => {
