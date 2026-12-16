@@ -16,6 +16,7 @@ import {
   type Model,
   type RecipePlan,
 } from './lightmodel/model';
+import { invertFilamentEngine } from './lightmodel/engineInvert';
 import { filamentOpaque } from './lightmodel/v2/opacity';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
@@ -402,7 +403,14 @@ export function muPrior(hex: string, td: number | undefined): number {
 }
 
 export interface ModelFromSetOptions {
-  /** photons per simulation; use the bake's photons so a solo wall reproduces its hex (default 3000) */
+  /**
+   * kernel of the albedo inversion: 'v1' (default for now; the v1 kernel, `photons` per simulation) or 'engine' (the
+   * kernel that bakes the 90-degree column, photons planned per filament to `mcTarget`, or `photons` fixed)
+   */
+  kernel?: 'engine' | 'v1';
+  /** noise target of the engine inversion, dE00 (default BAKE_TARGET_DE00) */
+  mcTarget?: number;
+  /** photons per simulation of the v1 inversion (default 3000), or a fixed photon count of the engine inversion */
   photons?: number;
   /** bisection iterations of the albedo inversion */
   iters?: number;
@@ -424,6 +432,7 @@ function* modelSteps(
   set: FilamentSet,
   opts: ModelFromSetOptions,
 ): Generator<[number, number], Model> {
+  const kernel = opts.kernel ?? 'v1';
   const photons = opts.photons ?? ESTIMATE_INVERT_PHOTONS;
   const iters = opts.iters ?? ESTIMATE_INVERT_ITERS;
   const seed = opts.seed ?? ESTIMATE_SEED;
@@ -455,6 +464,17 @@ function* modelSteps(
     ) as RGB;
     base.push(f.optics && opts.bases?.[i] ? opts.bases[i]! : target);
     if (f.optics) continue;
+    if (kernel === 'engine') {
+      const r = invertFilamentEngine(model, i, target, {
+        seed,
+        iters,
+        mcTarget: opts.mcTarget,
+        photons: opts.photons,
+      });
+      model.filaments[i].alb = r.alb;
+      for (let c = 0; c < 3; c++) yield [++done, todo];
+      continue;
+    }
     for (let c = 0; c < 3; c++) {
       model.filaments[i].alb[c] = invertChannel(
         model,
