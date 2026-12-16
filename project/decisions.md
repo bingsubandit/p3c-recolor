@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S3 run, stop condition fired: the declared lm fit is not converged (Dec 16)
+
+- Material-disjoint empirical-Bayes prior on ln μt (stage 2 plan S3), run as declared (`project/research/s3-prior-prereg-2026-12-16.md`), Prusa fitting set only, Actions run 49745137386 at fde8919. Results, hashes and open questions: `project/research/s3-prior-results-2026-12-16.md`, `project/research/s3-prior/`.
+- Every full and training fit used all 4 iterations of its last LM round (27 of 27); the fit started from the TD-masked estimate differs from the one started from the TD estimate by rms 0.653 in ln μt (max 2.094) against a seed sd of 0.147, almost all in the dark materials (flat objective). So the moment estimates and the E1-against-E2 comparison are start-dependent and favour the start (E2); they are not adopted and `MU_PRIOR_SD` (ln 2) is unchanged. Nothing is wired into the app or the config.
+- Reported figures (declared DerSimonian-Laird, 24 materials): E2 b -0.027 to 0.064, σ_p 0.152 to 0.435 (lower CI ends 0); E1 b 0.093 to 0.211, σ_p 0.487 to 0.625; σ_0 3.188 dE00, ν_0 291 nominal.
+- What would reopen it: a fit that converges (E1-start and E2-start agree within seed noise) or a stated rule for the dark materials; lead decision pending.
+
 ## S1 done: estimate inversion and 90 degree bake on the engine (Dec 16)
 
 - **Decided (lead):** wall time is not a gate (L8: BAKE_TARGET 1.1 whatever the device; the 90 s `targetWallSeconds` is no longer a limit for the estimate; measured cold CMYKW bake 335 / 180 / 175 / 123 s for 2 cores 1 worker, 2 cores 2 workers, 4 cores 3 workers, 4 cores 4 workers). Slope columns stay v1 at a fixed 4000 photons (the shipped budget); changing them is a later precision step.
