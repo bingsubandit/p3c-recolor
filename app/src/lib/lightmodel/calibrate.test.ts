@@ -195,6 +195,67 @@ describe('lmeb prior', () => {
   });
 });
 
+describe('laplace diagnostic (S3)', () => {
+  it('leaves the fit untouched and reports the Gauss-Newton information of the accepted point', () => {
+    const truth = cloneModel(model);
+    const m = model.filaments[2].mut;
+    truth.filaments[2].mut = [m[0] * 2.5, m[1] * 0.4, m[2] * 0.4];
+    const train = [
+      [[2], [1]],
+      [
+        [2, 4],
+        [0.5, 0.5],
+      ],
+      [
+        [0, 2],
+        [0.5, 0.5],
+      ],
+      [
+        [2, 4],
+        [0.3, 0.7],
+      ],
+    ].map(([slots, ratios], i) => ({
+      slots,
+      ratios,
+      angle: 90,
+      seed: i + 1,
+      measuredLin: predict(truth, slots, ratios, 90, 20000, i + 1) as RGB,
+    }));
+    const opts = {
+      search: 'lm' as const,
+      photons: 12000,
+      invertIters: 14,
+      lmRounds: 2,
+      lmIters: 4,
+    };
+    const plain = fitFilament(model, 2, train, opts);
+    const lap = fitFilament(model, 2, train, { ...opts, laplace: true });
+    expect(Array.from(lap.optics!.mut)).toEqual(Array.from(plain.optics!.mut));
+    expect(plain.laplace).toBeUndefined();
+    const l = lap.laplace!;
+    expect(l.keys).toEqual([
+      [2, 0],
+      [2, 1],
+      [2, 2],
+    ]);
+    expect(l.p).toBe(3);
+    // three non-pure observations: nEff = 9, nu = 9 - 3
+    expect(l.nEff).toBe(9);
+    expect(l.nu).toBe(6);
+    expect(l.rounds).toHaveLength(2);
+    for (const v of l.invDiag) expect(v).toBeGreaterThan(0);
+    for (const v of l.invDiag) expect(Number.isFinite(v)).toBe(true);
+    expect(l.atBound.some(Boolean)).toBe(false);
+    expect(l.rss).toBeCloseTo(
+      l.rows.reduce((q, r) => q + r.sq, 0),
+      9,
+    );
+    l.theta.forEach((t, k) =>
+      expect(t).toBeCloseTo(Math.log(plain.optics!.mut[k]), 12),
+    );
+  }, 180000);
+});
+
 describe('solveMonotone', () => {
   it('finds the root of a steep monotone function in few evaluations', () => {
     let n = 0;
