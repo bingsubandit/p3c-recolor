@@ -1,5 +1,9 @@
 import { engineModel, engineObs, engineRgb } from './engine';
-import { CONVENTIONS, snapshotFromModel } from './material';
+import {
+  CONVENTIONS,
+  snapshotFromModel,
+  type MaterialSnapshot,
+} from './material';
 import { isUnsupported, predict as predictApi } from './predictApi';
 import { BAKE_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
 import { ANGLES_DEG, enumerateRecipes, type Model, type Recipe } from './model';
@@ -59,20 +63,55 @@ export function bake90(
   return engineRgb(m2, o, n, seed).value;
 }
 
-/** Synchronous bake of a list of recipes (used by the worker, node and the main-thread fallback). */
+/** The snapshot a bare Model is baked as (used where no snapshot is passed yet; the id ignores provenance). */
+export function bakeSnapshot(model: Model): MaterialSnapshot {
+  return snapshotFromModel(model, {
+    kind: 'historical',
+    inputs: { hex: '', td: null, tdAssumed: false },
+  });
+}
+
+/** Synchronous bake of a list of recipes from a Model (the main-thread fallback and tests): see `bakeSnapshotRecipes`. */
 export function bakeRecipes(
   model: Model,
   specs: RecipeSpec[],
   opts: BakeOptions,
   onEach?: (done: number) => void,
 ): Recipe[] {
+  return bakeSnapshotRecipes(bakeSnapshot(model), specs, opts, onEach);
+}
+
+/** What a bake worker receives (1A M4: the immutable snapshot, structured-cloned, not a Model). */
+export interface BakeJob {
+  id: number;
+  snapshot: MaterialSnapshot;
+  specs: RecipeSpec[];
+  opts: BakeOptions;
+}
+export interface BakeJobResult {
+  id: number;
+  recipes: Recipe[];
+}
+/** The worker's whole job, as a function so it can be tested without a Worker. */
+export function runBakeJob(job: BakeJob): BakeJobResult {
+  return {
+    id: job.id,
+    recipes: bakeSnapshotRecipes(job.snapshot, job.specs, job.opts),
+  };
+}
+
+/**
+ * Synchronous bake of a list of recipes (used by the worker, node and the main-thread fallback). Every prediction goes
+ * through the shared `predict` interface (1A M2); the numbers are those of the former direct calls (v1 `predict`,
+ * `bake90`), see predictApi.test.ts.
+ */
+export function bakeSnapshotRecipes(
+  snap: MaterialSnapshot,
+  specs: RecipeSpec[],
+  opts: BakeOptions,
+  onEach?: (done: number) => void,
+): Recipe[] {
   const out: Recipe[] = [];
-  // 1A M2: every prediction goes through the shared `predict` interface; the numbers are those of the former direct
-  // calls (v1 `predict`, `bake90`), see predictApi.test.ts. A bare Model is wrapped here until the workers pass snapshots.
-  const snap = snapshotFromModel(model, {
-    kind: 'historical',
-    inputs: { hex: '', td: null, tdAssumed: false },
-  });
   const process = {
     version: snap.process.version,
     layerMm: snap.process.layerMm,

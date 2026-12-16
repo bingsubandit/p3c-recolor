@@ -2,7 +2,11 @@ import {
   defaultPhotons,
   selectRecipes,
   bakeRecipes,
+  bakeSnapshot,
+  bakeSnapshotRecipes,
   DEFAULT_ANGLES,
+  type BakeJob,
+  type BakeJobResult,
   type BakeOptions,
   type RecipeSpec,
 } from './bakeCore';
@@ -12,7 +16,6 @@ import { planRecipes, type Model, type Recipe } from './model';
 // vite-plugin-singlefile needs: a plain `new Worker(new URL(...))` is emitted as a separate
 // .js file that the single HTML file cannot load.
 import BakeWorker from './bake.worker?worker&inline';
-import type { BakeJob, BakeJobResult } from './bake.worker';
 
 export { selectRecipes, bakeRecipes, DEFAULT_ANGLES };
 export type { BakeOptions, RecipeSpec };
@@ -83,6 +86,8 @@ export async function bakeTable(
   const hw =
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const nw = run.workers ?? Math.max(1, Math.min(8, hw - 1));
+  // the immutable optics every worker and the fallback bake from (1A M4)
+  const snapshot = bakeSnapshot(model);
   const canWorker = typeof Worker !== 'undefined' && nw > 0;
   const opts: BakeOptions = {
     photons: run.photons ?? defaultPhotons(canWorker ? nw : 1),
@@ -108,7 +113,12 @@ export async function bakeTable(
           return;
         }
         const id = next++;
-        w.postMessage({ id, model, specs: chunks[id], opts } satisfies BakeJob);
+        w.postMessage({
+          id,
+          snapshot,
+          specs: chunks[id],
+          opts,
+        } satisfies BakeJob);
       };
       const n = Math.min(nw, chunks.length);
       for (let i = 0; i < n; i++) {
@@ -130,7 +140,7 @@ export async function bakeTable(
     // main-thread fallback: one chunk per macrotask so the UI can breathe
     for (let i = 0; i < chunks.length; i++) {
       if (run.signal?.aborted) throw new DOMException('aborted', 'AbortError');
-      results[i] = bakeRecipes(model, chunks[i], opts);
+      results[i] = bakeSnapshotRecipes(snapshot, chunks[i], opts);
       done += chunks[i].length;
       run.onProgress?.(done, total);
       await new Promise((r) => setTimeout(r, 0));

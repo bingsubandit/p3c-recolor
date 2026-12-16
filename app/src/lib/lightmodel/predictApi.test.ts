@@ -16,7 +16,11 @@ import {
 import { BAKE_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
 import {
   isUnsupported,
+  CORRECTION_VERSION,
+  PHOTON_KNOB,
+  liveOptics,
   predict,
+  predictCacheKey,
   prepare,
   type PredictRequest,
 } from './predictApi';
@@ -191,6 +195,69 @@ describe('predict parity with the direct calls (1A M1)', () => {
     expect(keys.size).toBe(7);
     const s2 = snapshotFromModel(base, { ...prov, kind: 'user-fit' });
     expect(ok(predict(request(s2, r, 60))).cacheKey).toBe(a.cacheKey); // provenance stays out of the key
+  });
+});
+
+describe('cache key (1A M5)', () => {
+  const s = snapshotFromModel(base, prov);
+  const r = recipes[7];
+  const key = (req: PredictRequest, route = 'v1-mc') =>
+    predictCacheKey(req, route);
+  it('changes with the snapshot, process version, recipe order, geometry, route and correction version', () => {
+    const q = request(s, r, 60);
+    const other = snapshotFromModel(
+      scaled((m) => (m.filaments[0].mut = [9, 9, 9])),
+      prov,
+    );
+    expect(other.id).not.toBe(s.id);
+    const variants: PredictRequest[] = [
+      q,
+      request(other, r, 60),
+      { ...q, geometry: { ...q.geometry, process: { ...q.geometry.process, version: 'process-v2' } } },
+      { ...q, recipe: { ...q.recipe, order: 'slot-descending-bottom' as never } },
+      { ...q, geometry: { ...q.geometry, angleDeg: 61 } },
+      { ...q, geometry: { ...q.geometry, surface: 'top' } },
+      { ...q, boundary: { ...q.boundary, backing: 'black' } },
+      { ...q, correctionVersion: 'corr-2' },
+      { ...q, seed: 8 },
+    ];
+    const keys = variants.map((v) => key(v));
+    expect(new Set(keys).size).toBe(variants.length);
+    expect(key(q, 'engine-kernel')).not.toBe(key(q, 'v1-mc'));
+    expect(key({ ...q, correctionVersion: CORRECTION_VERSION })).toBe(key(q));
+  });
+  it('two runs with the same key return identical values', () => {
+    for (const route of ['v1-mc', 'engine-kernel'] as const) {
+      const q = request(s, r, 90, { route });
+      const a = ok(predict(q));
+      const b = ok(predict({ ...q }));
+      expect(b.cacheKey).toBe(a.cacheKey);
+      expect(Array.from(b.value)).toEqual(Array.from(a.value));
+    }
+  });
+  it('records the photon knob each route uses', () => {
+    const v1 = ok(predict(request(s, r, 90, { route: 'v1-mc' })));
+    const en = ok(predict(request(s, r, 90, { route: 'engine-kernel' })));
+    expect(v1.method.settings.photonKnob).toBe(PHOTON_KNOB['v1-mc']);
+    expect(en.method.settings.photonKnob).toBe(PHOTON_KNOB['engine-kernel']);
+  });
+});
+
+describe('live optics (1A M3)', () => {
+  it('prepare with live optics follows in-place edits and never touches the snapshot', () => {
+    const s = snapshotFromModel(base, prov);
+    const live = liveOptics(s);
+    const q = request(s, recipes[3], 90, { route: 'engine-kernel' });
+    const p = prepare(q, live);
+    if (isUnsupported(p)) throw new Error('x');
+    const before = p.channel(0, 600, 3).value;
+    live.setEngine(3, 0, base.filaments[3].mut[0] * 2, base.filaments[3].alb[0]);
+    expect(p.channel(0, 600, 3).value).not.toBe(before);
+    expect(s.materials[3].muT[0]).toBe(base.filaments[3].mut[0]);
+    // the shared (no live) preparation still sees the snapshot's optics
+    const fresh = prepare(q);
+    if (isUnsupported(fresh)) throw new Error('x');
+    expect(fresh.channel(0, 600, 3).value).toBe(before);
   });
 });
 

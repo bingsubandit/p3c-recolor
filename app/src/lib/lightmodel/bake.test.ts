@@ -2,9 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab } from '../color';
 import modelJson from '../../../tests/fixtures/historical/model_cone.json';
 import recipesJson from '../../../tests/fixtures/historical/recipes.json';
-import { bakeRecipes, selectRecipes } from './bakeCore';
+import {
+  bakeRecipes,
+  bakeSnapshot,
+  runBakeJob,
+  selectRecipes,
+} from './bakeCore';
 import { mergeTables, type RecipeTable } from './bake';
-import { cloneModel, invertAlbedo, modelFromJson, predict } from './model';
+import {
+  cloneModel,
+  invertAlbedo,
+  modelFromJson,
+  predict,
+  type Recipe,
+} from './model';
 
 const model = modelFromJson(modelJson);
 const dE = (a: ArrayLike<number>, b: ArrayLike<number>) =>
@@ -127,4 +138,21 @@ describe('engine 90-degree column', () => {
       expect(gap).toBeLessThan(Math.max(1.5, step));
     }
   }, 120000);
+});
+
+describe('bake workers receive a snapshot (1A M4)', () => {
+  it('chunked jobs on structured-cloned snapshots equal the one-piece bake, bitwise', () => {
+    const m = modelFromJson(modelJson);
+    const specs = selectRecipes(2).slice(0, 30);
+    const opts = { photons: 700, angles: [90, 60], seed: 4, engine90: { photons: 500 } };
+    const whole = bakeRecipes(m, specs, opts);
+    const snap = bakeSnapshot(m);
+    const chunks: Recipe[][] = [];
+    for (let i = 0, id = 0; i < specs.length; i += 7, id++) {
+      // what postMessage does to the job
+      const job = structuredClone({ id, snapshot: snap, specs: specs.slice(i, i + 7), opts });
+      chunks[id] = runBakeJob(job).recipes;
+    }
+    expect(chunks.flat()).toEqual(whole);
+  });
 });

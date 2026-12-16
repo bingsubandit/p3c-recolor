@@ -173,7 +173,8 @@ function plan(
   return { ok: true, route: g.angleDeg === 90 ? 'engine-kernel' : 'v1-mc' };
 }
 
-function cacheKey(req: PredictRequest, route: string): string {
+/** The key of a request on a route: everything that can change the value, and nothing else (provenance stays out). */
+export function predictCacheKey(req: PredictRequest, route: string): string {
   return sha256Hex(
     canonicalJson({
       api: PREDICT_API_VERSION,
@@ -205,7 +206,7 @@ export function predict(req: PredictRequest): PredictOutcome {
   if (!('ok' in pl) || !pl.ok) return pl as Unsupported;
   const { route } = pl;
   const { comps, ratios } = req.recipe;
-  const key = cacheKey(req, route);
+  const key = predictCacheKey(req, route);
   const fixed = 'photons' in req.budget ? req.budget.photons : undefined;
   if (route === 'v1-mc') {
     if (fixed === undefined)

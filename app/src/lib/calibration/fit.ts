@@ -11,6 +11,7 @@ import {
   type BakeOptions,
   type RecipeTable,
 } from '../lightmodel/bake';
+import { bakeSnapshot } from '../lightmodel/bakeCore';
 import type { Model } from '../lightmodel/model';
 import { median } from './stats';
 import FitWorker from './fit.worker?worker&inline';
@@ -80,7 +81,11 @@ export function runFit(
       }
     };
     w.onerror = (e) => stop(e.error ?? new Error(e.message));
-    w.postMessage({ model, obs, opts: fo } satisfies FitJob);
+    w.postMessage({
+      snapshot: bakeSnapshot(model),
+      obs,
+      opts: fo,
+    } satisfies FitJob);
   });
 }
 

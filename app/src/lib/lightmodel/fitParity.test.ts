@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { RGB } from '../color';
 import modelJson from '../../../tests/fixtures/historical/model_cone.json';
 import { fitAll, fitFilament, type Observation } from './calibrate';
+import { bakeSnapshot } from './bakeCore';
+import { modelFromSnapshot } from './material';
 import { cloneModel, modelFromJson, predict } from './model';
 
 const FIXTURE = resolve(__dirname, '../../../tests/fixtures/parity/fit.json');
@@ -63,5 +65,15 @@ describe('fit parity (prepare().channel is the former direct calls)', () => {
     }
     const want = JSON.parse(readFileSync(FIXTURE, 'utf8'))[name];
     expect(got).toEqual(want);
+  }, 300000);
+});
+
+describe('fit worker job (1A M4)', () => {
+  it('a fit on the Model rebuilt from a structured-cloned snapshot equals the fit on the Model, bitwise', () => {
+    const o = { search: 'coord', photons: 800, rounds: 1, seed: 2 } as const;
+    const snap = structuredClone(bakeSnapshot(model));
+    expect(fitAll(modelFromSnapshot(snap), wall, o)).toEqual(
+      fitAll(model, wall, o),
+    );
   }, 300000);
 });

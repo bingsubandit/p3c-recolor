@@ -5,10 +5,11 @@ import {
   type FitResult,
   type Observation,
 } from '../lightmodel/calibrate';
-import type { Model } from '../lightmodel/model';
+import { modelFromSnapshot, type MaterialSnapshot } from '../lightmodel/material';
 
 export interface FitJob {
-  model: Model;
+  /** 1A M4: the immutable snapshot, structured-cloned; the worker rebuilds the Model from it */
+  snapshot: MaterialSnapshot;
   obs: Observation[];
   opts: Omit<FitOptions, 'onProgress'>;
 }
@@ -17,8 +18,8 @@ export type FitMessage =
   | { type: 'done'; result: FitResult };
 
 self.onmessage = (e: MessageEvent<FitJob>) => {
-  const { model, obs, opts } = e.data;
-  const result = fitAll(model, obs, {
+  const { snapshot, obs, opts } = e.data;
+  const result = fitAll(modelFromSnapshot(snapshot), obs, {
     ...opts,
     onProgress: (fraction, objective) =>
       self.postMessage({ type: 'progress', fraction, objective } as FitMessage),
