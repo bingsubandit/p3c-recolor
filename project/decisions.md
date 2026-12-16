@@ -4,6 +4,10 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## Stage 2 plan adopted (Dec 16)
+
+- Stage 2 plan adopted Dec 16; lead decisions L1-L10 in section 10. Plan: `project/research/stage2-plan-2026-12-16.md`. First step S0: the prediction-config manifest.
+
 ## Stage 1 production scorecard: decisions D1, D2, D3, D5, D6 (lead, Dec 15)
 
 - **Adopted** (plan: `project/research/stage1-plan-2026-12-15.md`, section 7):
