@@ -107,6 +107,11 @@ describe('the Prusa fitting set as S3 reads it', () => {
       's3Stats.ts',
       's3_prior.sim.ts',
       's3_analyze.ts',
+      's3v2Config.ts',
+      's3v2Lib.ts',
+      's3v2_prior.sim.ts',
+      's3v2_profile.sim.ts',
+      's3v2_analyze.ts',
     ];
     const strip = (s: string) =>
       s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
@@ -120,10 +125,21 @@ describe('the Prusa fitting set as S3 reads it', () => {
       ).toBeNull();
     }
     // the only file reads of the S3 code: s3Data.ts (the reader), s3_analyze.ts (its own shards and the config hash)
-    for (const f of ['s3Stats.ts', 's3_prior.sim.ts']) {
+    for (const f of [
+      's3Stats.ts',
+      's3_prior.sim.ts',
+      's3v2Config.ts',
+      's3v2Lib.ts',
+      's3v2_prior.sim.ts',
+    ]) {
       const code = strip(readFileSync(join(dir, f), 'utf8'));
       expect(code).not.toMatch(/readFileSync|readFile\(|createReadStream/);
     }
+    // v2 profile: its one file read is the shard of the first primary fit, from SIM_IN
+    const prof = strip(readFileSync(join(dir, 's3v2_profile.sim.ts'), 'utf8'));
+    const reads = prof.match(/readFileSync\([^)]*\)?[^)]*\)/g) ?? [];
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toMatch(/join\(\s*IN/);
   });
 });
 

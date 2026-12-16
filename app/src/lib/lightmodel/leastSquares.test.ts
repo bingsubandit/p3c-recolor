@@ -48,6 +48,27 @@ describe('levenbergMarquardt', () => {
     expect(r.cost).toBeLessThan(1e-6);
     truth.forEach((v, k) => expect(Math.exp(r.x[k])).toBeCloseTo(v, 2));
   });
+  it('stops on a predicted decrease below the tolerance, and reports why it stopped', () => {
+    const tight = levenbergMarquardt(lx0, {
+      lo,
+      hi,
+      residual,
+      maxIter: 40,
+      predTol: 1e-9,
+    });
+    const loose = levenbergMarquardt(lx0, {
+      lo,
+      hi,
+      residual,
+      maxIter: 40,
+      predTol: 1e-2,
+    });
+    expect(loose.stop).toBe('tolerance');
+    expect(loose.iterations).toBeLessThan(tight.iterations);
+    expect(loose.cost).toBeGreaterThanOrEqual(tight.cost);
+    const capped = levenbergMarquardt(lx0, { lo, hi, residual, maxIter: 1 });
+    expect(capped.stop).toBe('cap');
+  });
   it('stays inside the box and stops at the bound when the optimum is outside', () => {
     const tightHi = [Math.log(1.5), hi[1], hi[2]];
     const r = levenbergMarquardt(lx0, {

@@ -39,6 +39,11 @@ export interface LmOptions {
   ftol?: number;
   /** initial damping, as a share of the largest diagonal element of J'J */
   tau0?: number;
+  /**
+   * stop (converged) when the linear model's predicted decrease of the cost for the step is below this (the cost is
+   * 1/2 |r|^2; the tolerance is the Monte Carlo sd of the cost, S3 v2)
+   */
+  predTol?: number;
   onIter?: (iter: number, cost: number) => void;
 }
 
@@ -46,6 +51,7 @@ export interface LmResult {
   x: number[];
   cost: number;
   iterations: number;
+  stop: 'tolerance' | 'stall' | 'cap';
   /** residual evaluations (Jacobian columns included when the default Jacobian is used) */
   evals: number;
 }
@@ -144,6 +150,7 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
   let lambda = -1;
   let nu = 2;
   let it = 0;
+  let stop: 'tolerance' | 'stall' | 'cap' = 'cap';
   for (; it < maxIter; it++) {
     const J = jac(x, r);
     const m = r.length;
@@ -163,8 +170,10 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
       const atHi = x[a] >= o.hi[a] && g[a] < 0;
       if (!atLo && !atHi) free.push(a);
     }
-    if (!free.length || Math.sqrt(g.reduce((s, v) => s + v * v, 0)) < 1e-12)
+    if (!free.length || Math.sqrt(g.reduce((s, v) => s + v * v, 0)) < 1e-12) {
+      stop = 'tolerance';
       break;
+    }
     if (lambda < 0)
       lambda = (o.tau0 ?? 1e-3) * Math.max(...free.map((a) => A[a][a]), 1e-12);
     let accepted = false;
@@ -193,8 +202,6 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
         converged = true;
         break;
       }
-      const rn = res(xn);
-      const cn = half(rn);
       // predicted reduction of the linear model for the step actually taken
       let pred = 0;
       for (let i = 0; i < m; i++) {
@@ -202,6 +209,12 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
         for (let a = 0; a < n; a++) jr += J[i][a] * s[a];
         pred += r[i] * jr + 0.5 * jr * jr;
       }
+      if (o.predTol !== undefined && -pred < o.predTol) {
+        converged = true;
+        break;
+      }
+      const rn = res(xn);
+      const cn = half(rn);
       const rho = (cost - cn) / Math.max(-pred, 1e-300);
       if (cn < cost && rho > 0) {
         const gain = cost - cn;
@@ -219,11 +232,12 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
     }
     o.onIter?.(it + 1, cost);
     if (!accepted || converged) {
+      stop = converged ? 'tolerance' : 'stall';
       it++;
       break;
     }
   }
-  return { x, cost, iterations: it, evals };
+  return { x, cost, iterations: it, stop, evals };
 }
 
 export interface CmaOptions {

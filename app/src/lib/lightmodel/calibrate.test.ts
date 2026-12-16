@@ -256,6 +256,68 @@ describe('laplace diagnostic (S3)', () => {
   }, 180000);
 });
 
+describe('S3 v2 fit options', () => {
+  it('pin holds a parameter, lmTolSeeds measures the objective noise and the tolerance stop is reported', () => {
+    const truth = cloneModel(model);
+    const m = model.filaments[2].mut;
+    truth.filaments[2].mut = [m[0] * 2.5, m[1] * 0.4, m[2] * 0.4];
+    const train = [
+      [[2], [1]],
+      [
+        [2, 4],
+        [0.5, 0.5],
+      ],
+      [
+        [0, 2],
+        [0.5, 0.5],
+      ],
+      [
+        [2, 4],
+        [0.3, 0.7],
+      ],
+    ].map(([slots, ratios], i) => ({
+      slots,
+      ratios,
+      angle: 90,
+      measuredLin: predict(truth, slots, ratios, 90, 20000, i + 1) as RGB,
+    }));
+    const base = {
+      search: 'lm' as const,
+      photons: 8000,
+      lmRounds: 2,
+      lmIters: 3,
+      lmLastIters: 20,
+      laplace: true,
+    };
+    const pinTheta = Math.log(m[0]) + 0.7;
+    const r = fitFilament(model, 2, train, {
+      ...base,
+      lmTolSeeds: 4,
+      pin: [{ f: 2, c: 0, theta: pinTheta }],
+    });
+    expect(r.optics!.mut[0]).toBeCloseTo(Math.exp(pinTheta), 9);
+    const l = r.laplace!;
+    expect(l.p).toBe(2);
+    expect(l.keys).toEqual([
+      [2, 1],
+      [2, 2],
+    ]);
+    expect(l.noise!.seeds).toBe(4);
+    expect(l.noise!.pre).toBeGreaterThan(0);
+    expect(l.noise!.tol).toBe(l.noise!.pre);
+    expect(l.rounds[1].stop).not.toBe('cap');
+    // box centre: a parameter cannot leave [centre / 32, centre x 32]
+    const centre = Math.log(m[1]) - 5;
+    const b = fitFilament(model, 2, train, {
+      ...base,
+      boxCentre: [0, 0, centre],
+    });
+    expect(b.optics!.mut[1]).toBeLessThanOrEqual(
+      Math.exp(centre) * 32 * 1.0001,
+    );
+  }, 300000);
+});
+
 describe('solveMonotone', () => {
   it('finds the root of a steep monotone function in few evaluations', () => {
     let n = 0;
