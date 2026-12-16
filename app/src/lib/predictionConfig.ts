@@ -64,6 +64,7 @@ import {
 import { REFINE_TARGET_DE00 } from './calibration/refine';
 import {
   ALBEDO_INIT,
+  CLEAR_TD_BAND,
   CLEAR_TD_OVERRIDE,
   DARK_FLOOR_TD,
   DARK_L_MAX,
@@ -228,8 +229,9 @@ export function gatherValues(): Record<string, unknown> {
     },
     'estimate.tdOverride': {
       CLEAR_TD_OVERRIDE,
+      CLEAR_TD_BAND,
       MU_OLD_RULE_NUM,
-      form: 'TD above CLEAR_TD_OVERRIDE: mu = min(mu, MU_OLD_RULE_NUM / TD)',
+      form: 'w = clamp(ln(TD * BAND / OVERRIDE) / (2 ln BAND), 0, 1); ln mu = (1 - w) ln mu_A + w ln min(mu_A, MU_OLD_RULE_NUM / TD); identical to the hard rule outside TD in [OVERRIDE / BAND, OVERRIDE * BAND]',
     },
     'estimate.whiteLevel': { WHITE_LEVEL, TARGET_FLOOR },
     'estimate.genericShared': {

@@ -404,9 +404,10 @@
       "settledBy": "S4a",
       "state": "open",
       "value": {
+        "CLEAR_TD_BAND": 1.25,
         "CLEAR_TD_OVERRIDE": 10,
         "MU_OLD_RULE_NUM": 14,
-        "form": "TD above CLEAR_TD_OVERRIDE: mu = min(mu, MU_OLD_RULE_NUM / TD)"
+        "form": "w = clamp(ln(TD * BAND / OVERRIDE) / (2 ln BAND), 0, 1); ln mu = (1 - w) ln mu_A + w ln min(mu_A, MU_OLD_RULE_NUM / TD); identical to the hard rule outside TD in [OVERRIDE / BAND, OVERRIDE * BAND]"
       }
     },
     "estimate.whiteLevel": {
@@ -497,5 +498,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "e8f238a2701d401fa0971983bed8a039243c430ca0b87764b397c9946d9c83a8"
+  "sha256": "93dfe09a1a1c6363f456701a5a494ece5101e9f67f4806f5d07306a6c350d901"
 }

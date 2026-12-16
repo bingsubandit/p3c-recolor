@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S4a done: continuous TD transition of the extinction prior (Dec 16)
+
+- **Decided (stated assumption, L10):** `muPrior` blends the hex/TD rule and the old 14/TD cap geometrically with a weight linear in ln TD over TD 8 to 12.5 (`CLEAR_TD_OVERRIDE` 10 times and divided by `CLEAR_TD_BAND` 1.25). The lower edge sits just above the largest TD of the Prusa fitting set (7.6 mm), so every fitting-set filament is bit-identical; no data selects the width, validate in 3C.
+- **Evidence (synthetic, development data):** unit tests (`muPriorTd.test.ts`): bit-identical outside the interval, continuous and monotone across it. Paired-seed sweep: largest jump in 9.9-10.1 is 0.094 dE00 against an unpaired null p95 of 0.187; L* monotone; details `project/research/s4a-td-sweep-results-2026-12-16.md`.
+- **Active:** `filaments.ts muPrior`; manifest regenerated (new constant `CLEAR_TD_BAND`).
+- **Open:** below TD about 7.9 the dark floor binds and the hard L* < 25 rule still steps mu at the boundary (unchanged, outside S4a's TD switch); it would need its own smooth form.
+
 ## S1 done: estimate inversion and 90 degree bake on the engine (Dec 16)
 
 - **Decided (lead):** wall time is not a gate (L8: BAKE_TARGET 1.1 whatever the device; the 90 s `targetWallSeconds` is no longer a limit for the estimate; measured cold CMYKW bake 335 / 180 / 175 / 123 s for 2 cores 1 worker, 2 cores 2 workers, 4 cores 3 workers, 4 cores 4 workers). Slope columns stay v1 at a fixed 4000 photons (the shipped budget); changing them is a later precision step.

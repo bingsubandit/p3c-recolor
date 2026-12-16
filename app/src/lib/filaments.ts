@@ -76,8 +76,15 @@ export const MU_MAX = 250;
 export const DARK_FLOOR_TD = 2.15;
 /** Numerator of the old grey extinction rule 14/TD: the dark floor and the clear-filament cap of `muPrior`. */
 export const MU_OLD_RULE_NUM = 14;
-/** `muPrior` caps a filament with a TD above this (mm) at the old rule (clear / very translucent, unvalidated). */
+/** Centre (mm) of the transition of `muPrior` from the hex/TD prior to the old rule 14/TD (clear / very translucent, unvalidated). */
 export const CLEAR_TD_OVERRIDE = 10;
+/**
+ * Half-width of that transition as a factor on TD: the weight of the old rule rises linearly in ln TD from 0 at
+ * CLEAR_TD_OVERRIDE / CLEAR_TD_BAND (8 mm, just above the largest TD of the Prusa fitting set, 7.6 mm) to 1 at
+ * CLEAR_TD_OVERRIDE * CLEAR_TD_BAND (12.5 mm). An assumption, no data selects it (to validate in 3C):
+ * project/research/s4a-td-continuity-prereg-2026-12-16.md.
+ */
+export const CLEAR_TD_BAND = 1.25;
 /** Floor of the albedo-inversion target (white-normalised linear), so a near-black hex stays invertible. */
 export const TARGET_FLOOR = 0.02;
 /** Albedo a filament without optics starts from before its inversion. */
@@ -402,8 +409,18 @@ export function muPrior(hex: string, td: number | undefined): number {
   // TD meters saturate for near-black filaments: keep the old 14/TD as a floor
   if (hexToLab(hex)[0] < DARK_L_MAX)
     mu = Math.max(mu, MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD));
-  // clear / very translucent filaments (unvalidated): stay at the old, more transparent rule
-  if (tdOk && td > CLEAR_TD_OVERRIDE) mu = Math.min(mu, MU_OLD_RULE_NUM / td);
+  // clear / very translucent filaments (unvalidated): go over to the old, more transparent rule, geometrically in
+  // ln TD over [OVERRIDE / BAND, OVERRIDE * BAND] (continuous and monotone in TD; bit-identical outside)
+  if (tdOk && td > CLEAR_TD_OVERRIDE / CLEAR_TD_BAND) {
+    const old = Math.min(mu, MU_OLD_RULE_NUM / td);
+    if (td >= CLEAR_TD_OVERRIDE * CLEAR_TD_BAND) mu = old;
+    else {
+      const w =
+        Math.log(td / (CLEAR_TD_OVERRIDE / CLEAR_TD_BAND)) /
+        (2 * Math.log(CLEAR_TD_BAND));
+      mu = Math.exp((1 - w) * Math.log(mu) + w * Math.log(old));
+    }
+  }
   return Math.min(MU_MAX, mu);
 }
 
