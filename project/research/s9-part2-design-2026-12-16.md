@@ -226,6 +226,26 @@ Cross-check: the swatch cards grew from 15 to 40 cells at 3 h 12 m to 7 h 10 m o
 6. Commit a cost table: time, grams per filament, purge, changes, and the estimate against the slice. If the slice differs from §4.2 by more than 15 %, say why.
 7. **After S10**, rebuild with the 4 real optimizer recipes and repeat steps 2-5. If the time exceeds what the owner approved by more than 10 %, re-ask before printing.
 
+### 4.4 Provisional plate, sliced (Dec 16, SLICED)
+
+Generator `app/sims/eval2b_card_export.sim.ts` (reuses `planCardGrid`, `buildCardsPrint`, design `card-slot-v1`; geometry not forked). Output `project/test-prints/eval-2b-job1/`: `p3c_eval2b_provisional.3mf` (LFS, like the Dec 13 card), `assignment.json` (recipe list sha256, slots, ratios, strata per card row; no colours), `layout_A/B.json` and `cells_A/B.json` for the checkers. The 4 optimizer cells are PLACEHOLDERS (3-component recipes of slots 1, 2, 5, ratios 0.4/0.3/0.3, labelled `PLACEHOLDER optimizer slot n` in the part names); the band split slot is 3 (upper row has no slot 3), so the placeholders sit in the upper band and add no slot to it. Every number below that depends on grams per filament is provisional until S10.
+
+`check_3mf.py`: `OK`, one object of 52 parts, bbox 123 x 36 x 21.5 mm, no piece warning. Slice: `bambu-studio-cli` 02.09.02.62, default process, exit 0, slice about 2 s of wall time here.
+
+| quantity                         | sliced (provisional recipes)                                                                       | estimate of §4.2     | Dec 13 card (slice) |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------- | ------------------- |
+| total time                       | 13608 s = 3 h 46 m 48 s                                                                            | 3 h 41 m to 3 h 52 m | 8386 s              |
+| model time                       | 10085.5 s (2 h 48 m 6 s)                                                                           | 9725 s               | 4863 s              |
+| overhead (flush + tower + macro) | 3522.5 s (1987 + 1101 + 420 = 3508)                                                                | 3523 to 4192 s       | 3523 s              |
+| grams total / in model           | 41.37 g / 30.50 g                                                                                  | 41 to 44 g / 30.4 g  | 26.1 g / 15.2 g     |
+| purge plus tower                 | 10.87 g                                                                                            | 10.9 to 13.0 g       | 10.9 g              |
+| tool changes, layers             | 453 T commands, 108 layers                                                                         | 453 to 540           | 453, 108            |
+| g per slot (total / model)       | S1 4.81 / 2.76; S2 5.48 / 3.43; S3 3.72 / 2.69; S4 (black) 14.76 / 11.09; S5 (white) 12.61 / 10.52 |                      |                     |
+
+Slice against estimate: total time +0.4 % of the middle of the range, grams in range, tool changes equal to the Dec 13 card (factor 1.0, the lower end of §4.1's bound). The estimate holds (inside 15 %). Still over the "about 2 h" rule: owner question Q-O1 stands.
+
+Checks on the slice: `card_slice_check.py` run once per card (`layout_A.json`, `layout_B.json`): ALL CELLS OK for both cards (outer-wall tools equal each cell's recipe tools; K strips T4 only, W strips T5 only). `gcode_check.py --cells`: all 32 cells equal intended, largest deviation in any ratio 0.0000. Limit found: `gcode_check.py --cells` takes "front" as the lowest y and "back" as the highest y of the whole plate, so with two cards only card A's front face and card B's back face are read correctly (the checks above use exactly those two). The other two faces are not measured, and the pass criteria were not changed. `card_slice_check.py` works per card through the layout's `yFace`.
+
 ## 5. Blocked on S7/S8, and the order to S10
 
 **Not blocked (now):** the generator and provisional 3MF, check_3mf, slice and cost table (§4.3). This design's declared rules (§1.2, §2.4, §3.3) are committed with this file.
@@ -279,8 +299,16 @@ Cross-check: the swatch cards grew from 15 to 40 cells at 3 h 12 m to 7 h 10 m o
 
 ## Not checked
 
-- Nothing was sliced; §4.2 is an estimate. The tool-change bound assumes the per-layer tool order of the Dec 13 slice holds on a two-card plate.
+- Superseded by §4.4 for the provisional plate (sliced Dec 16); the real optimizer recipes (S10) will change grams per filament, and must be re-sliced (§4.3 step 7).
 - Whether the shipped optimizer's pick is stable enough across the 20 calibrations for a clear mode (a flat distribution makes the mode tie-broken).
 - How much shared photo offsets cancel in the paired lmeb - coord difference (sigma_dc on real capture sets).
-- Whether `card_slice_check.py` and `gcode_check.py` handle two cards per plate without changes.
+- `gcode_check.py --cells` reads only the plate's front face (card A) and back face (card B); see §4.4.
 - The back skin's backing physics (S7).
+
+## Lead decisions (Dec 16)
+
+- **Q-L1: no.** The estimate arm's picks do not compete for the optimizer slots. The slots test the calibrated arms' optimizer; the 2/2 split stays.
+- **Q-L2:** the declared fallback in §2 is the pre-declared trade-off: lmeb becomes the default only if non-inferiority holds AND its spread is at most 1.5; otherwise coord stays the default, with Dbar and a 90 % CI reported descriptively. No other credit is given for repeatability.
+- **Margin m = 0.27** is accepted with the derivation as written. The underpowered status (planned power 0.17 to 0.23) is accepted and is reported as it is; the margin is not raised to buy power.
+- The kit brief's "No prints" is superseded by plan v2 and the stage 2 plan (the owner said the repo plan wins).
+- **Owner questions Q-O1 to Q-O3** go into the batched owner message with the job 1 approval. They are not asked separately.
