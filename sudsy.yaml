@@ -24,6 +24,8 @@ exclude:
   - "app/src/assets/openprinttag.json"
   # frozen benchmark targets and masks: the committed bytes are hashed (HASHES.md); reformatting would change them
   - "data/benchmark/production/targets/**/*.json"
+  # calibrated-arm run outputs: the prediction files are hashed (manifest.json, run-*.json); reformatting would change them
+  - "data/benchmark/production/calibrated/run-*/**"
 overrides:
   - files: ["**/tsconfig*.json"]
     json:
