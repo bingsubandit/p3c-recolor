@@ -48,3 +48,14 @@ c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272  data/benchmark
 - regions flagged disagree under v2: 6 of 16 (v1: 16)
 - combine rule registered-2026-12-13-on-rel+between-photo-v2; generated at commit 27460ab by `app/benchmark/freeze.bench.ts` (FREEZE=v2)
 - mask-v2 differs from mask-v1 only in the reasons of regions whose status changed
+
+## Assignment targets, version 1 (stage 1 step 10, Dec 16 2026)
+
+The fixed target list of the gamut and assignment score (`app/src/lib/benchmark/assign.ts`). Committed before any
+assignment run. Rule: every sRGB colour with each channel in {0, 64, 128, 192, 255} (125 colours); no data, no seed,
+no choice made after a score. It is a coverage list, not a sample of real models; the bundled painted cube is run
+separately by `exportRun.ts`.
+
+```
+dc5f8ea27927cdbc6c699c961364cdbffd6bdd0f12a62e41acafe2888b7bfe9e  data/benchmark/production/assign/targets-v1.json
+```

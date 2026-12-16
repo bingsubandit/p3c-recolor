@@ -10,6 +10,8 @@ import {
   REFERENCE_PHOTONS,
   REFERENCE_WORKERS,
 } from './photons';
+import type { AssignSummary } from './assign';
+import type { ExportAttempt } from './exportRun';
 import type { Piece } from './registry';
 import {
   CONVENTION_PRIMARY,
@@ -58,6 +60,7 @@ export const METRIC_SLOT_IDS = [
   'reliability-rejected-captures',
   'reliability-unreadable-regions',
   'reliability-failed-exports',
+  'sliced-recipe-agreement',
 ] as const;
 
 export interface ArmInput {
@@ -82,6 +85,21 @@ export interface ManifestInput {
   arms: ArmInput[];
   /** calibrated arm results, absent until stage 1 step 9 */
   calibratedArms?: ArmInput[];
+  /** gamut and assignment error per arm on the fixed target list (stage 1 step 10); absent = not run */
+  assignment?: AssignmentInput;
+  /** export attempts of the bundled painted cube, one per arm (stage 1 step 10); absent = no export ran */
+  exports?: ExportsInput;
+}
+export interface AssignmentInput {
+  targetsFile: string;
+  targetsSha256: string;
+  arms: AssignSummary[];
+  /** arms whose table could not be built, with the reason (never dropped) */
+  failed: { arm: string; error: string }[];
+}
+export interface ExportsInput {
+  file: string;
+  attempts: ExportAttempt[];
 }
 
 const value = (id: string, title: string, v: unknown): Slot => ({
@@ -232,11 +250,19 @@ function slots(input: ManifestInput): Slot[] {
           'Calibrated route, prediction error on unseen recipes',
           'the calibrated arm is stage 1 step 9; the card cells are fit data for it, so no card figure can be a prediction error',
         ),
-    unknown(
-      'gamut-assignment-error',
-      'Gamut and assignment error',
-      'assign.ts (stage 1 step 10) is not built; no optimizer run is scored',
-    ),
+    input.assignment
+      ? value('gamut-assignment-error', 'Gamut and assignment error (dE00)', {
+          note: 'errors of the arm tables own predictions for a fixed target list; nothing was printed',
+          targetsFile: input.assignment.targetsFile,
+          targetsSha256: input.assignment.targetsSha256,
+          arms: input.assignment.arms,
+          failed: input.assignment.failed,
+        })
+      : unknown(
+          'gamut-assignment-error',
+          'Gamut and assignment error',
+          'the assignment run (assign.ts) was not part of this run',
+        ),
     unknown(
       'target-to-print-error',
       'Target-to-print error of optimizer-chosen recipes',
@@ -321,10 +347,25 @@ function slots(input: ManifestInput): Slot[] {
       })),
       regionsWithNoValidReading: noTarget,
     }),
+    input.exports
+      ? value('reliability-failed-exports', 'Failed exports', {
+          exported: input.exports.file,
+          attempts: input.exports.attempts.length,
+          failed: input.exports.attempts.filter((a) => !a.ok).length,
+          failures: input.exports.attempts
+            .filter((a) => !a.ok)
+            .map((a) => ({ arm: a.arm, reason: a.failure })),
+          attemptsDetail: input.exports.attempts,
+        })
+      : unknown(
+          'reliability-failed-exports',
+          'Failed exports',
+          'no export ran in this run (exportRun.ts was not part of it)',
+        ),
     unknown(
-      'reliability-failed-exports',
-      'Failed exports',
-      'no export ran (stage 1 step 10)',
+      'sliced-recipe-agreement',
+      'Sliced recipe agreement',
+      'no headless Bambu slice of an exported file was parsed; check_3mf.py checks the structure only, not what the slicer prints',
     ),
   ];
 }
@@ -476,5 +517,53 @@ export function renderReport(m: Manifest): string {
       `| ${s.id} | ${s.status} | ${s.status === 'unknown' ? s.reason : 'in manifest.json'} |`,
     );
   lines.push('');
+  const ga = m.slots.find((s) => s.id === 'gamut-assignment-error');
+  if (ga?.status === 'value') {
+    const v = ga.value as {
+      targetsFile: string;
+      targetsSha256: string;
+      arms: AssignSummary[];
+      failed: { arm: string; error: string }[];
+    };
+    lines.push(
+      '## Gamut and assignment error (dE00)',
+      '',
+      `Fixed target list ${v.targetsFile} (sha256 ${v.targetsSha256}); the production one-step solve per arm table. Errors of the tables' own predictions: nothing was printed, so this is not a target-to-print error.`,
+      '',
+      '| arm | targets | outside gamut | recipes | gamut median / p90 / worst | assignment median / p90 / worst | total median / p90 / worst |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+    );
+    const t = (e: AssignSummary['gamut']) =>
+      `${f2(e.median)} / ${f2(e.p90)} / ${f2(e.worst)}`;
+    for (const a of v.arms)
+      lines.push(
+        `| ${a.arm} | ${a.targets} | ${a.outsideGamut} (> ${a.outsideGamutThresholdDE00}) | ${a.distinctRecipes} | ${t(a.gamut)} | ${t(a.assignment)} | ${t(a.total)} |`,
+      );
+    for (const f of v.failed)
+      lines.push('', `- ${f.arm}: not assigned. ${f.error}`);
+    lines.push('');
+  }
+  const fe = m.slots.find((s) => s.id === 'reliability-failed-exports');
+  if (fe?.status === 'value') {
+    const v = fe.value as {
+      exported: string;
+      attempts: number;
+      failed: number;
+      attemptsDetail: ExportAttempt[];
+    };
+    lines.push(
+      '## Exports',
+      '',
+      `Bundled painted cube ${v.exported}: ${v.attempts} exports (one per arm table), ${v.failed} failed. A failure is a thrown export, a check_3mf.py that does not print OK, or an export guard that sees a changed colour.`,
+      '',
+      '| arm | result | check_3mf | warnings | guard: colours changed | recipes hash | sha256 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+    );
+    for (const a of v.attemptsDetail)
+      lines.push(
+        `| ${a.arm} | ${a.ok ? 'ok' : `FAILED: ${a.failure}`} | ${a.check ?? '-'} | ${a.checkWarnings.length} | ${a.guardChanged ?? '-'} | ${a.recipesHash ?? '-'} | ${a.sha256 ?? '-'} |`,
+      );
+    lines.push('');
+  }
   return lines.join('\n');
 }

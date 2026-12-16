@@ -163,3 +163,93 @@ describe('report.md', () => {
     expect(md.split('\n').length).toBeLessThan(120);
   });
 });
+
+describe('assignment and export slots (stage 1 step 10)', () => {
+  const summary = (arm: string) => {
+    const e = { n: 125, mean: 1, median: 1, p90: 2, worst: 3 };
+    return {
+      arm,
+      family: 'estimate',
+      tableVersion: 'v',
+      targets: 125,
+      candidates: 10,
+      distinctRecipes: 9,
+      outsideGamut: 4,
+      outsideGamutThresholdDE00: 1.3,
+      gamut: e,
+      assignment: e,
+      total: e,
+    };
+  };
+  const attempt = (arm: string, ok: boolean) => ({
+    arm,
+    ok,
+    failure: ok ? undefined : 'check_3mf.py failed: open edges',
+    file: ok ? 'f.3mf' : null,
+    bytes: ok ? 10 : null,
+    sha256: ok ? 'a'.repeat(64) : null,
+    check: ok ? 'OK' : null,
+    checkWarnings: [],
+    assignments: {},
+    recipesHash: ok ? '1:1@1.0000' : null,
+    guardChanged: ok ? 0 : null,
+  });
+  const withStep10 = () =>
+    buildManifest({
+      mode: 'test',
+      commit: 'abc',
+      pieces: [],
+      arms: [arm(registeredE2c())],
+      assignment: {
+        targetsFile: 'list.json',
+        targetsSha256: 'b'.repeat(64),
+        arms: [summary('estimate'), summary('E0')],
+        failed: [{ arm: 'calibrated', error: 'no table' }],
+      },
+      exports: {
+        file: 'cube.3mf',
+        attempts: [attempt('estimate', true), attempt('E0', false)],
+      },
+    });
+  it('records the assignment errors and the failed-export count, valid against the schema', () => {
+    const m = withStep10();
+    expect(validateManifest(m)).toEqual([]);
+    const by = (id: string) => m.slots.find((s) => s.id === id)!;
+    expect(by('gamut-assignment-error').status).toBe('value');
+    expect(by('reliability-failed-exports').value).toMatchObject({
+      attempts: 2,
+      failed: 1,
+      failures: [{ arm: 'E0', reason: 'check_3mf.py failed: open edges' }],
+    });
+  });
+  it('the report names both, with the failure and the arm that could not be assigned', () => {
+    const md = renderReport(withStep10());
+    expect(md).toContain('## Gamut and assignment error (dE00)');
+    expect(md).toContain('| estimate | 125 | 4 (> 1.3) | 9 |');
+    expect(md).toContain('calibrated: not assigned. no table');
+    expect(md).toContain('2 exports (one per arm table), 1 failed');
+    expect(md).toContain('FAILED: check_3mf.py failed: open edges');
+  });
+  it('the scores the plan lists as unknown stay unknown with a reason', () => {
+    const m = withStep10();
+    for (const id of [
+      'target-to-print-error',
+      'sliced-recipe-agreement',
+      'calibrated-prediction-error',
+    ]) {
+      const s = m.slots.find((x) => x.id === id)!;
+      expect(s.status).toBe('unknown');
+      expect(s.reason!.length).toBeGreaterThan(20);
+    }
+  });
+  it('without a run the two slots read unknown with a reason', () => {
+    const m = buildManifest({
+      mode: 'test',
+      commit: 'abc',
+      pieces: [],
+      arms: [arm(registeredE2c())],
+    });
+    for (const id of ['gamut-assignment-error', 'reliability-failed-exports'])
+      expect(m.slots.find((s) => s.id === id)!.status).toBe('unknown');
+  });
+});
