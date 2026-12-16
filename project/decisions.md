@@ -4,6 +4,12 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S9 part 1: 2B evaluation recipe list frozen (Dec 16)
+
+- Frozen in a13e2b1 before any prediction, cost or card layout: `data/benchmark/production/eval-2b/recipes-v1.json` (sha256 in the README beside it). Fresh test set; the list reads no measurement.
+- Lead design decisions (verbatim, with reasons, in `project/research/s9-design-2026-12-16.md`): 32 cells = 4 repeats + 24 seeded unseen recipes + 4 reserved optimizer slots; the 4 targets are frozen now from the 125-colour grid minus pure black and white, their recipes come from the shipped optimizer after S8 and are frozen in S10 (which recipes fill the slots if the arms' union exceeds 4 is OPEN, S9 part 2). Strata: a disjoint partition by metadata, first match wins: dark, low dose (floor <= min fraction < 2 x floor, one doubling, a stated assumption, not fitted), pastel (white >= 1/2), neutral (C, M and Y all present), ordinary triple, ordinary pair; equal allocation 4 per stratum (minimax with no usable variance estimate); single filaments and recipes below the sub-layer floor excluded.
+- MDE (alpha 0.05 one-sided, power 0.8, factor 2.486): n = 28, k = 4, sigma_d 5, sigma_c 1.1 gives 2.72 dE00 (24 recipes: 2.88). lmeb vs coord non-inferiority: formula derived, margin and the paired-difference sds are not set.
+
 ## S4a done: continuous TD transition of the extinction prior (Dec 16)
 
 - **Decided (stated assumption, L10):** `muPrior` blends the hex/TD rule and the old 14/TD cap geometrically with a weight linear in ln TD over TD 8 to 12.5 (`CLEAR_TD_OVERRIDE` 10 times and divided by `CLEAR_TD_BAND` 1.25). The lower edge sits just above the largest TD of the Prusa fitting set (7.6 mm), so every fitting-set filament is bit-identical; no data selects the width, validate in 3C.
