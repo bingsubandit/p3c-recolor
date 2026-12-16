@@ -41,6 +41,8 @@ export interface ChannelValue {
   variance: number;
   /** kernel steps: a machine independent measure of the cost */
   steps: number;
+  /** effective sample size share of the anchoring likelihood ratios (anchored runs only) */
+  ess?: number;
 }
 
 /** One channel of one wall observation. The kernel seeds channel c with seed + c, as `predictRecipe` does. */
@@ -50,11 +52,18 @@ export function engineChannel(
   ch: number,
   photons: number,
   seed: number,
+  anchor?: ModelV2,
 ): ChannelValue {
   const out = runKernel(
-    buildKernelInput(m, o.recipe, o.geom, ch, photons, seed).input,
+    buildKernelInput(m, o.recipe, o.geom, ch, photons, seed, undefined, anchor)
+      .input,
   );
-  return { value: out.value, variance: out.variance ?? 0, steps: out.steps };
+  return {
+    value: out.value,
+    variance: out.variance ?? 0,
+    steps: out.steps,
+    ...(anchor && out.ess !== undefined ? { ess: out.ess } : {}),
+  };
 }
 
 /** Three channels with their variances. */

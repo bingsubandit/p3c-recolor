@@ -26,6 +26,10 @@ import { deltaE00, linToLab, labToLin, type RGB } from '../../src/lib/color';
 // START=x125: truth mu_t x 1.25; START=prior: the hex + TD pre-calibration of the built-in set.
 // SEEDS fit seeds on the same observations (fit-to-fit = MC only); PHOTO_REAL realisations of the photo noise
 // (fit-to-truth then includes the photo noise).
+// lmeb pre-declaration (project/research/lmeb-predeclaration-2026-12.md), run C: SEED0 (default 11) is the first fit seed
+// (fit seeds SEED0 + 101 s); ALPHA="a0,a1,a2" the alpha_c of the lmeb prior; ANCHORED=1 the descriptive anchored arm
+// (ESS logged). Every fit is also evaluated at evaluation seed 10 (the evaluation-noise floor, `floor` in the JSON),
+// and the JSON holds per-realisation fit-to-truth arrays (`perReal`) and fit times (`times`).
 const OUT =
   process.env.SIM_OUT ?? '/tmp/claude-0/s/258095967343/scratchpad/ef_out';
 mkdirSync(OUT, { recursive: true });
@@ -86,7 +90,7 @@ it('e5', () => {
   const recs = (tableJson as any).recipes.filter(
     (_: any, i: number) => i % Number(process.env.EVERY ?? 48) === 0,
   );
-  const ev = (m: Model) => {
+  const ev = (m: Model, evSeed = 9) => {
     const em = engineModel(m);
     return recs.map((e: any) => {
       const c = e.c.map((x: number) => x - 1);
@@ -94,7 +98,7 @@ it('e5', () => {
         em,
         engineObs(em, c, e.r),
         Number(process.env.EVPH ?? 30000),
-        9,
+        evSeed,
       ).value;
     });
   };
@@ -109,6 +113,10 @@ it('e5', () => {
   const allVt: number[] = [],
     allPair: number[] = [];
   const cvs: string[] = [];
+  const perReal: { real: number; vt: number[]; pair: number[] }[] = [];
+  const floor: number[] = [];
+  const times: number[] = [];
+  const essLog: unknown[] = [];
   const real0 = Number(process.env.REAL0 ?? 0);
   for (let real = real0; real < real0 + R; real++) {
     const obs = mkObs(real);
@@ -118,7 +126,11 @@ it('e5', () => {
       const t0 = Date.now();
       const o = {
         ...appOpts,
-        seed: 11 + 101 * s,
+        seed: Number(process.env.SEED0 ?? 11) + 101 * s,
+        ...(process.env.ALPHA
+          ? { alpha: process.env.ALPHA.split(',').map(Number) }
+          : {}),
+        ...(process.env.ANCHORED === '1' ? { anchored: true } : {}),
         ...(useEngine
           ? {
               rounds: Number(process.env.ROUNDS ?? 2),
@@ -135,7 +147,13 @@ it('e5', () => {
       };
       const r = (useEngine ? fitAll : fitAllV1)(start, obs, o as any);
       fits.push(r.model);
+      times.push((Date.now() - t0) / 1000);
       preds.push(ev(r.model));
+      floor.push(...de(preds[preds.length - 1], ev(r.model, 10)));
+      if ((r as any).ess) {
+        essLog.push({ real, seed: s, ...(r as any).ess });
+        log(' ESS', JSON.stringify((r as any).ess));
+      }
       log(
         `real ${real} seed ${s} ${((Date.now() - t0) / 1000).toFixed(0)} s steps ${(r as any).steps ?? '-'} train dE00 median before/after`,
         [...r.before].sort((a, b) => a - b)[r.before.length >> 1].toFixed(2),
@@ -148,6 +166,7 @@ it('e5', () => {
       vt.push(...de(preds[i], trp));
       for (let j = i + 1; j < K; j++) pair.push(...de(preds[i], preds[j]));
     }
+    perReal.push({ real, vt, pair });
     allVt.push(...vt);
     allPair.push(...pair);
     const cv = (k: 'mut' | 'alb') =>
@@ -184,7 +203,10 @@ it('e5', () => {
         .join(' | '),
     );
   }
-  writeFileSync(`${OUT}/e5_${tag}.json`, JSON.stringify({ allVt, allPair }));
+  writeFileSync(
+    `${OUT}/e5_${tag}.json`,
+    JSON.stringify({ allVt, allPair, perReal, floor, times, essLog }),
+  );
   log(
     `ALL ${tag}: fit-to-fit median ${q(allPair, 0.5).toFixed(2)} p90 ${q(allPair, 0.9).toFixed(2)}; fit-to-truth median ${q(allVt, 0.5).toFixed(2)} p90 ${q(allVt, 0.9).toFixed(2)}`,
   );

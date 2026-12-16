@@ -22,6 +22,7 @@ describe('fitFilament', () => {
     ['coord', 4000],
     ['lm', 12000],
     ['lmmap', 12000],
+    ['lmeb', 12000],
   ] as const)(
     'recovers a perturbed yellow from synthetic observations (%s search, %i photons)',
     (search, photons) => {
@@ -55,6 +56,7 @@ describe('fitFilament', () => {
       ];
       const res = fitFilament(model, 2, train, {
         search,
+        ...(search === 'lmeb' ? { alpha: [2.08, 2.08, 2.08] } : {}),
         photons,
         invertIters: 14,
         rounds: 2,
@@ -130,6 +132,67 @@ describe('lmmap prior', () => {
     expect(lnShift(fit(1e-3))).toBeLessThan(0.02);
     expect(lnShift(fit())).toBeGreaterThan(0.3);
   }, 120000);
+});
+
+describe('lmeb prior', () => {
+  it('a very strong prior keeps mu_t at the starting estimate; a weak one does not; the evidence is reported', () => {
+    const truth = cloneModel(model);
+    const m = model.filaments[2].mut;
+    truth.filaments[2].mut = [m[0] * 2.5, m[1] * 0.4, m[2] * 0.4];
+    const train = [
+      [[2], [1]],
+      [
+        [2, 4],
+        [0.5, 0.5],
+      ],
+      [
+        [0, 2],
+        [0.5, 0.5],
+      ],
+    ].map(([slots, ratios], i) => ({
+      slots,
+      ratios,
+      angle: 90,
+      seed: i + 1,
+      measuredLin: predict(truth, slots, ratios, 90, 20000, i + 1) as RGB,
+    }));
+    const fit = (a: number) =>
+      fitFilament(model, 2, train, {
+        search: 'lmeb',
+        alpha: [a, a, a],
+        photons: 12000,
+        invertIters: 14,
+        rounds: 2,
+      });
+    const lnShift = (mut: ArrayLike<number>) =>
+      Math.max(...Array.from(mut, (v, c) => Math.abs(Math.log(v / m[c]))));
+    expect(lnShift(fit(1e8).optics!.mut)).toBeLessThan(0.02);
+    const weak = fit(1e-3);
+    expect(lnShift(weak.optics!.mut)).toBeGreaterThan(0.3);
+    const ev = weak.evidence!;
+    expect(ev.params).toEqual([1, 1, 1]);
+    expect(ev.nEff).toBe(6);
+    expect(ev.beta).toBeGreaterThan(0);
+    // a nearly flat prior leaves every parameter to the data
+    for (const g of ev.gamma) expect(g).toBeGreaterThan(0.9);
+  }, 180000);
+  it('throws without alpha', () => {
+    expect(() =>
+      fitFilament(
+        model,
+        2,
+        [
+          {
+            slots: [2],
+            ratios: [1],
+            angle: 90,
+            measuredLin: [0.5, 0.5, 0.1] as RGB,
+          },
+        ],
+        { search: 'lmeb', photons: 2000, rounds: 1 },
+      ),
+    ).toThrow(/alpha/);
+  });
 });
 
 describe('solveMonotone', () => {

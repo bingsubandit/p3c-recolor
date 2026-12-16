@@ -1,6 +1,10 @@
 import { it } from 'vitest';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { fitAll, type Observation } from '../../src/lib/lightmodel/calibrate';
+import {
+  estimateEvidenceAlpha,
+  fitAll,
+  type Observation,
+} from '../../src/lib/lightmodel/calibrate';
 import { fitAll as fitAllV1 } from './legacyCalibrate';
 import { predict, type Model } from '../../src/lib/lightmodel/model';
 import {
@@ -53,9 +57,19 @@ const searchOpts = {
   ...(process.env.LMROUNDS ? { lmRounds: Number(process.env.LMROUNDS) } : {}),
   ...(process.env.LMITERS ? { lmIters: Number(process.env.LMITERS) } : {}),
 };
-const fit = (m: Model, obs: Observation[]) =>
+// lmeb pre-declaration (project/research/lmeb-predeclaration-2026-12.md): SEEDS="20011,20112,20213" fits every seed on
+// the same data (one JSON, `folds` per seed); SEARCH=lmeb takes ALPHA="a0,a1,a2" or, absent, estimates alpha_c inside
+// the fold from its training rows (estimateEvidenceAlpha at the first seed, five outer iterations) and uses it for every
+// seed; RUN_A=1 SET=prusa-fitting: only the estimate on ALL rows of the set (run A), no prediction.
+const seeds = (process.env.SEEDS ?? '').split(',').filter(Boolean).map(Number);
+const fit = (m: Model, obs: Observation[], seed?: number, alpha?: number[]) =>
   arm === 'new'
-    ? fitAll(m, obs, { rounds: 2, ...(searchOpts as object) })
+    ? fitAll(m, obs, {
+        rounds: 2,
+        ...(searchOpts as object),
+        ...(seed !== undefined ? { seed } : {}),
+        ...(alpha ? { alpha } : {}),
+      })
     : fitAllV1(m, obs, APP_V1);
 const pred = (m: Model, slots: number[], ratios: number[]): RGB => {
   if (arm === 'old') return predict(m, slots, ratios, 90, PH, 7) as RGB;
@@ -124,9 +138,10 @@ it('locked', () => {
       seed: 7,
     });
     const test = new Set<number>(s.folds[k]);
+    const runA = process.env.RUN_A === '1';
     const trainIdx = s.rows
       .map((_: unknown, i: number) => i)
-      .filter((i: number) => !test.has(i));
+      .filter((i: number) => runA || !test.has(i));
     const slotsOf = (r: any) => r.hex.map((h: string) => hexes.indexOf(h));
     const obs: Observation[] = trainIdx.map((i: number) => ({
       slots: slotsOf(s.rows[i]),
@@ -134,16 +149,44 @@ it('locked', () => {
       angle: 90,
       measuredLin: labToLin(s.rows[i].lab as Lab) as RGB,
     }));
-    const t0 = Date.now();
-    const r = fit(start, obs);
-    res.fitSeconds = (Date.now() - t0) / 1000;
-    const des = [...test].map((i) =>
-      deltaE00(
-        s.rows[i].lab,
-        linToLab(pred(r.model, slotsOf(s.rows[i]), s.rows[i].ratios)),
-      ),
-    );
-    res.fold = { k, n: des.length, des, ids: [...test] };
+    let alpha: number[] | undefined = process.env.ALPHA
+      ? process.env.ALPHA.split(',').map(Number)
+      : undefined;
+    if (process.env.SEARCH === 'lmeb' && !alpha) {
+      const t0 = Date.now();
+      const est = estimateEvidenceAlpha(start, obs, {
+        rounds: 2,
+        seed: seeds[0] ?? 11,
+      });
+      res.estimate = { ...est, seconds: (Date.now() - t0) / 1000 };
+      alpha = est.alpha;
+    }
+    if (!runA) {
+      const out: unknown[] = [];
+      for (const seed of seeds.length ? seeds : [undefined]) {
+        const t0 = Date.now();
+        const r = fit(start, obs, seed, alpha);
+        const fitSeconds = (Date.now() - t0) / 1000;
+        const des = [...test].map((i) =>
+          deltaE00(
+            s.rows[i].lab,
+            linToLab(pred(r.model, slotsOf(s.rows[i]), s.rows[i].ratios)),
+          ),
+        );
+        out.push({
+          k,
+          seed,
+          fitSeconds,
+          n: des.length,
+          des,
+          ids: [...test],
+          evidence: (r as any).evidence,
+        });
+        res.fitSeconds = fitSeconds;
+        res.fold = out[0];
+      }
+      res.folds = out;
+    }
   }
   writeFileSync(
     `${OUT}/locked_${arm}_${process.env.SEARCH ?? 'coord'}${process.env.LMROUNDS ?? ''}_${set}_${process.env.FOLD ?? 'x'}.json`,

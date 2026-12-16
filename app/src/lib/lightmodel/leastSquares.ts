@@ -82,6 +82,38 @@ export function solveSpd(A: number[][], b: number[]): number[] | undefined {
   return x;
 }
 
+/**
+ * Effective number of parameters of a Gaussian-prior least-squares fit per parameter group (MacKay 1992, Neural
+ * Comput. 4:415): gamma_g = P_g - alpha_g sum_{k in g} [A^-1]_kk with A = beta J'J + diag(alpha_group(k)). `group[k]`
+ * is the group (0..alpha.length-1) of parameter k; J has one row per residual. Throws when A is not positive definite.
+ */
+export function evidenceGamma(
+  J: number[][],
+  group: number[],
+  alpha: readonly number[],
+  beta: number,
+): { gamma: number[]; params: number[] } {
+  const P = group.length;
+  const A = Array.from({ length: P }, (_, a) =>
+    Array.from({ length: P }, (_, b) => {
+      let t = 0;
+      for (const row of J) t += row[a] * row[b];
+      return beta * t + (a === b ? alpha[group[a]] : 0);
+    }),
+  );
+  const gamma = alpha.map(() => 0);
+  const params = alpha.map(() => 0);
+  for (let k = 0; k < P; k++) {
+    const e = new Array<number>(P).fill(0);
+    e[k] = 1;
+    const col = solveSpd(A, e);
+    if (!col) throw new Error('evidence: A is not positive definite');
+    gamma[group[k]] += 1 - alpha[group[k]] * col[k];
+    params[group[k]]++;
+  }
+  return { gamma, params };
+}
+
 export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
   const n = x0.length;
   const maxIter = o.maxIter ?? 20;

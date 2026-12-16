@@ -369,6 +369,11 @@ export interface LiveOptics {
   /** the engine's private copy of the optics (written through `setEngine`) */
   readonly engine: ModelV2;
   setEngine(f: number, c: number, mut: number, alb: number): void;
+  /**
+   * Anchored importance sampling (descriptive lmeb diagnostic): when set, engine-route channels are drawn at this
+   * model's optics and reweighted to the live optics. Absent: the plain kernel.
+   */
+  anchor?: ModelV2;
 }
 export function liveOptics(s: MaterialSnapshot): LiveOptics {
   const model = modelFromSnapshot(s);
@@ -428,6 +433,7 @@ export function prepare(
   const obs = engineObs(m2, comps, ratios);
   return {
     route: 'engine-kernel',
-    channel: (c, photons, seed) => engineChannel(m2, obs, c, photons, seed),
+    channel: (c, photons, seed) =>
+      engineChannel(m2, obs, c, photons, seed, live?.anchor),
   };
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cmaes, levenbergMarquardt, solveSpd } from './leastSquares';
+import {
+  cmaes,
+  evidenceGamma,
+  levenbergMarquardt,
+  solveSpd,
+} from './leastSquares';
 
 // Known problem: y = a exp(-b t) + c with true (a, b, c) = (2, 0.7, 0.3) on 12 points, fitted in log parameters
 // (the positive-parameter form the calibration uses). Residuals are smooth and deterministic (common random
@@ -110,4 +115,70 @@ describe('cmaes', () => {
     expect(r.x[1]).toBeGreaterThanOrEqual(-2);
     expect(r.x[0]).toBeLessThan(-0.99);
   });
+});
+
+describe('evidence fixed point (MacKay 1992), linear Gaussian case', () => {
+  // y = X theta + e with theta_k ~ N(0, 1/alpha_g(k)) in three groups and e ~ N(0, 1/beta): iterating
+  // alpha_g <- gamma_g / |theta_g|^2 and beta <- (N - gamma) / |r|^2 at the MAP must recover the known alpha_g and beta
+  it('recovers known alpha per group and beta', () => {
+    let st = 12345;
+    const u = () =>
+      (st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    const gauss = () =>
+      Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+    const aTrue = [1, 0.4, 0.16];
+    const betaTrue = 2;
+    const per = 40;
+    const P = 3 * per;
+    const N = 1500;
+    const group = Array.from({ length: P }, (_, k) => Math.floor(k / per));
+    const theta = group.map((g) => gauss() / Math.sqrt(aTrue[g]));
+    const X = Array.from({ length: N }, () =>
+      Array.from({ length: P }, () => 0.05 * gauss()),
+    );
+    const y = X.map(
+      (row) =>
+        row.reduce((s, v, k) => s + v * theta[k], 0) +
+        gauss() / Math.sqrt(betaTrue),
+    );
+    let alpha = [1, 1, 1];
+    let beta = 1;
+    let g = [0, 0, 0];
+    for (let it = 0; it < 25; it++) {
+      // MAP: (beta X'X + diag(alpha)) th = beta X'y
+      const A = Array.from({ length: P }, (_, a) =>
+        Array.from({ length: P }, (_, b) => {
+          let t = 0;
+          for (const row of X) t += row[a] * row[b];
+          return beta * t + (a === b ? alpha[group[a]] : 0);
+        }),
+      );
+      const rhs = Array.from({ length: P }, (_, a) => {
+        let t = 0;
+        for (let i = 0; i < N; i++) t += X[i][a] * y[i];
+        return beta * t;
+      });
+      const th = solveSpd(A, rhs)!;
+      const rss = X.reduce(
+        (s, row, i) =>
+          s + (y[i] - row.reduce((q, v, k) => q + v * th[k], 0)) ** 2,
+        0,
+      );
+      g = evidenceGamma(X, group, alpha, beta).gamma;
+      const sh = [0, 0, 0];
+      th.forEach((v, k) => (sh[group[k]] += v * v));
+      alpha = g.map((gg, c) => gg / sh[c]);
+      beta = (N - (g[0] + g[1] + g[2])) / rss;
+    }
+    alpha.forEach((a, c) =>
+      expect(Math.abs(a / aTrue[c] - 1)).toBeLessThan(0.5),
+    );
+    expect(Math.abs(beta / betaTrue - 1)).toBeLessThan(0.1);
+    // gamma_g lies between 0 and the group size and falls with alpha_g
+    g.forEach((v) => {
+      expect(v).toBeGreaterThan(0);
+      expect(v).toBeLessThan(per);
+    });
+    expect(g[0]).toBeLessThan(g[2]);
+  }, 120000);
 });
