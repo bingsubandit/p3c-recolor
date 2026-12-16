@@ -54,8 +54,7 @@ spread), which is why the shares are given as ranges.
 
 Additional regularisation and uncertainty tools used in the plan: a Gaussian (Tikhonov) prior on log mu_t and the
 maximum a posteriori fit it gives (Gelman & Hill 2007; Nocedal & Wright 2006 ch. 10 for the augmented residual form);
-empirical-Bayes choice of its width (Efron 2010); elementary-effects screening of which parameters matter (Morris 1983),
-for checking that the prior rows act on weakly determined parameters only.
+empirical-Bayes choice of its width (Morris 1983; Efron 2010).
 
 ## The 6-step plan
 
