@@ -6,7 +6,8 @@
 // made without a fit, an uncalibrated estimate or a table from another family never matches. A reset deletes the set's
 // stored table, so a set that was reset (the old reset mask) matches nothing and never gets back the fit it ignored. What no set owns goes to `lib.quarantine`:
 // kept, announced, and attached to a set or discarded only by the user. Running it again does nothing (the old
-// entries are gone after the first run).
+// entries are gone after the first run, and `lib.perSet` says so); if old top-level entries reappear (an old tab
+// wrote them) it runs again and never overwrites a held entry.
 import type { FilamentSet } from '../filaments';
 import type { Calibration } from './store';
 import {
@@ -16,6 +17,7 @@ import {
   type LibraryEntry,
   type SharedTerms,
   type SharedTermsV2,
+  filamentId,
   fitsForWrite,
   fitsOf,
   inFamily,
@@ -138,7 +140,20 @@ export function migrateToPerSet(
       const r = inFamily(e, fam);
       if (!r || consumed.has(`${k}|${fam}`)) continue;
       const { other: _o, ...rec } = r;
-      q.entries[`${k}|${fam}`] = { ...rec, family: fam };
+      const held = { ...rec, family: fam };
+      // a re-run (an old tab wrote top-level entries again) never overwrites a held entry: an identical one is
+      // already there, a different one is kept beside it under a numbered key
+      let key = `${k}|${fam}`;
+      let dup = false;
+      for (let n = 2; q.entries[key]; n++) {
+        if (JSON.stringify(q.entries[key]) === JSON.stringify(held)) {
+          dup = true;
+          break;
+        }
+        key = `${k}|${fam}#${n}`;
+      }
+      if (dup) continue;
+      q.entries[key] = held;
       moved++;
     }
   if (moved) {
@@ -150,6 +165,7 @@ export function migrateToPerSet(
   lib.entries = {};
   delete lib.shared;
   delete lib.sharedByFamily;
+  lib.perSet = true;
   return { assigned, quarantined: moved };
 }
 
@@ -159,12 +175,15 @@ export const quarantineCount = (lib: Library): number =>
 
 /**
  * Attach the quarantined fits that belong to a filament of `set` (same filament identity) to that set; the
- * others stay in quarantine. Returns how many were attached.
+ * others stay in quarantine. Never overwrites: a filament that already has a record of its own in that set and
+ * family keeps it, its quarantined entry stays held (nothing is lost) and its name goes to `report.kept`.
+ * Returns how many were attached.
  */
 export function attachQuarantine(
   lib: Library,
   set: FilamentSet,
   identity?: string,
+  report?: { kept: string[] },
 ): number {
   const q = lib.quarantine;
   if (!q) return 0;
@@ -174,6 +193,10 @@ export function attachQuarantine(
     const one = { version: 2 as const, entries: { [e.id]: e } };
     const f = set.filaments.find((x) => lookupOptics(x, one, fam));
     if (!f) continue;
+    if (lookupOptics(f, fitsOf(lib, set.id), fam)) {
+      if (report && !report.kept.includes(f.name)) report.kept.push(f.name);
+      continue;
+    }
     const r = lookupOptics(f, one, fam) as LibraryEntry;
     const sub = fitsForWrite(lib, set.id);
     putOptics(sub, f, {
@@ -207,8 +230,10 @@ export function discardQuarantine(lib: Library): void {
 }
 
 /**
- * Another set's fit of the same filament identity, to start a new calibration from as a prior. It is offered, never
- * applied: it does not make the set calibrated and feeds none of its predictions.
+ * Another set's fit of the same filament identity: the prior mean and starting point of a set that has no fit of its
+ * own for that filament (sets.ts composeInputs). It does not make that set calibrated and is never written to its fits.
+ * When several other sets have one, the most recently fitted wins (a record with no parsable date is oldest; ties go to
+ * the first set in the library).
  */
 export function otherSetFit(
   lib: Library,
@@ -216,12 +241,23 @@ export function otherSetFit(
   f: FilamentSet['filaments'][number],
   family: Family = 'v1',
 ): { setId: string; entry: LibraryEntry } | undefined {
+  let best: { setId: string; entry: LibraryEntry; at: number } | undefined;
   for (const id of Object.keys(lib.sets ?? {})) {
     if (id === setId) continue;
-    const e = lookupOptics(f, fitsOf(lib, id), family);
-    if (e) return { setId: id, entry: e };
+    const fits = fitsOf(lib, id);
+    // a filament that was never fitted here has no id yet; a fit elsewhere stamped it (recordFit: the id is the
+    // identity key the filament had), so look for that too
+    const e =
+      lookupOptics(f, fits, family) ??
+      (f.id
+        ? undefined
+        : lookupOptics({ ...f, id: filamentId(f) }, fits, family));
+    if (!e) continue;
+    const at = Date.parse(e.fittedAt);
+    const t = Number.isFinite(at) ? at : -Infinity;
+    if (!best || t > best.at) best = { setId: id, entry: e, at: t };
   }
-  return undefined;
+  return best && { setId: best.setId, entry: best.entry };
 }
 
 /**

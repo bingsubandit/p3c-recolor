@@ -30,7 +30,9 @@
 //   A = sum_o G_o' M_o G_o,  M_o = (3 / sigma_o^2) J_o' J_o,  G_o = diag over channels of g_oc.
 // The information is accumulated from the cross-batch (U-statistic) products of the LR gradients of independent
 // batches, which is unbiased where a plain square of one noisy gradient is biased upward (E g^2 = g^2 + Var g),
-// and projected to the positive semidefinite cone.
+// and projected to the positive semidefinite cone. The batches must be independent in everything that enters g: the
+// albedo's follow-up du/dtheta of batch b comes from its OWN pure-wall run (not from one estimate shared by all
+// batches, whose error would be common to them and leave a bias sU^2 Var(du/dtheta) in the cross-batch product).
 //
 // Albedo uncertainty (delta method). The pure reading y_p of filament f sets u_f = u(theta_f, y_p), so its error
 // reaches every mixture that contains f: du/dy_p = 1 / (dR_pure/du). The covariance of the estimate is
@@ -61,10 +63,43 @@ import type { Recipe } from '../types';
 import type { CardPlan } from './card';
 
 /**
- * Per-photo sd of a reading, dE00. `PHOTO_NOISE_DE00` (1.3) is the median of two-photo differences (ledger "Print V
- * piece V1": a frame against the primary frame of its view), so one photo's sd is that over sqrt 2.
+ * Median over rms of the norm of an isotropic Gaussian 3-vector (the chi distribution with 3 degrees of freedom): the
+ * median of chi^2_3 solves its CDF F(x) = erf(sqrt(x / 2)) - sqrt(2 x / pi) exp(-x / 2) = 1/2 (bisection), the median
+ * of the norm is its square root and the rms is sqrt 3, so the ratio is sqrt(x_median / 3), about 0.888.
  */
-export const PHOTO_SD_DE00 = PHOTO_NOISE_DE00 / Math.SQRT2;
+export function chi3MedianOverRms(): number {
+  const erf = (z: number) => {
+    // Abramowitz and Stegun 7.1.26 is too coarse here; use the series erf z = 2/sqrt(pi) sum (-1)^n z^(2n+1) / (n! (2n+1))
+    let term = z;
+    let sum = z;
+    for (let n = 1; n < 60; n++) {
+      term *= (-z * z) / n;
+      sum += term / (2 * n + 1);
+    }
+    return (2 / Math.sqrt(Math.PI)) * sum;
+  };
+  const cdf = (x: number) =>
+    erf(Math.sqrt(x / 2)) - Math.sqrt((2 * x) / Math.PI) * Math.exp(-x / 2);
+  let lo = 0;
+  let hi = 10;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (cdf(mid) < 0.5) lo = mid;
+    else hi = mid;
+  }
+  return Math.sqrt((lo + hi) / 2 / 3);
+}
+
+/**
+ * Per-photo rms of a reading, dE00 (the norm scale of `coverageOf`). `PHOTO_NOISE_DE00` (1.3) is the MEDIAN of two-photo
+ * differences (ledger "Print V piece V1": a frame against the primary frame of its view). Take the Lab difference of two
+ * photos as an isotropic Gaussian 3-vector: its norm is Maxwell (chi, 3 dof) distributed, whose median is
+ * `chi3MedianOverRms()` (0.888) of its rms; the difference of two independent photos has twice the variance of one, so
+ * the per-photo rms is 1.3 / 0.888 / sqrt 2 (1.035). ASSUMPTION: isotropic, equal-variance Lab differences (the
+ * dE00 weighting of a Lab difference is not exactly Euclidean).
+ */
+export const PHOTO_SD_DE00 =
+  PHOTO_NOISE_DE00 / chi3MedianOverRms() / Math.SQRT2;
 /** prior sd of ln mu_t, the error of the estimate: a factor 2. ASSUMPTION, pending the empirical-Bayes step 5 */
 export const MU_PRIOR_SD = Math.LN2;
 /**
@@ -295,6 +330,8 @@ export function sensitivityRows(
   const perBatch = Math.max(1, Math.round(photons / batches));
   const perBatchPure = Math.max(1, Math.round(purePhotons / batches));
   const duDtheta = new Map<number, number[]>();
+  // per filament, channel and batch: du/dtheta from that batch's own pure-wall run alone (see step 2)
+  const duBatch = new Map<number, number[][]>();
   for (const f of used) {
     const rr: RecipeRef = { comps: [f], ratios: [1] };
     const geom = bakeGeometry(eng, rr, 90);
@@ -303,6 +340,7 @@ export function sensitivityRows(
     const dRdu: number[] = [];
     const duSe: number[] = [];
     const value: RGB = [0, 0, 0];
+    const own: number[][] = [];
     for (let c = 0; c < 3; c++) {
       const dT: number[] = [];
       const dU: number[] = [];
@@ -351,8 +389,17 @@ export function sensitivityRows(
       // -dT/dU where the wall responds to the albedo by more than its standard error and goes to 0 where it does not
       // (a saturated wall: the albedo does not follow the extinction, and then the mixtures respond just as little)
       du.push(mU * mU + se2 > 0 ? -(mT * mU) / (mU * mU + se2) : 0);
+      // the same estimator from one batch alone (its own run, independent of every other batch and of the mixtures'
+      // runs); the shrinkage constant is the single-batch variance of dU
+      const v1 = se2 * batches;
+      own.push(
+        dT.map((t, b) =>
+          dU[b] ** 2 + v1 > 0 ? -(t * dU[b]) / (dU[b] ** 2 + v1) : 0,
+        ),
+      );
     }
     duDtheta.set(f, du);
+    duBatch.set(f, own);
     const { kappa, jac } = metricAt(value);
     rows.set(key, {
       slots: [f],
@@ -394,7 +441,7 @@ export function sensitivityRows(
         val += lb.value;
         const gb = slots.map((f) => {
           const s = (1 - lb.alb[f]) * lb.dAlb[f];
-          return [lb.mut[f] * lb.dMut[f] + s * duDtheta.get(f)![c], s];
+          return [lb.mut[f] * lb.dMut[f] + s * duBatch.get(f)![c][b], s];
         });
         for (let a = 0; a < k; a++) {
           sum[a] += gb[a][0];
@@ -489,19 +536,34 @@ export interface CoverageNoise {
 }
 
 /**
- * Posterior model discrepancy sd after the fit (scaled inverse chi-square, Gelman et al. BDA3 ch. 3): the prior
- * value with nu0 degrees of freedom plus the card's own residuals. `rss` is the sum of squared dE00 residuals of the
- * mixture cells (pure cells are reproduced exactly and count in neither), `nMix` their number, `pFree` the fitted
- * parameters; the degrees of freedom are 3 nMix - pFree.
+ * Posterior model discrepancy sd after the fit (scaled inverse chi-square, Gelman et al. BDA3 ch. 3), on the same
+ * scale as `coverageOf`'s sigma: the norm of an observation's dE00 residual (rms over observations), whose three
+ * metric coordinates each have variance sigma^2 / 3.
+ *
+ * `rss` is the sum of squared dE00 residuals of the mixture cells (pure cells are reproduced exactly and count in
+ * neither), `nMix` their number, `pFree` the fitted parameters; the degrees of freedom are nu = 3 nMix - pFree, so
+ * E[rss] = nu sigma_o^2 / 3 and the norm-scale estimate of the residual variance is sigma_o^2 = 3 rss / nu. The residual
+ * also holds the photo reading error and the fit's own Monte Carlo noise (the model of `coverageOf`, sigma_o^2 =
+ * photo + Monte Carlo + model), which are not model discrepancy: `noiseVar` is their mean variance per observation on
+ * the same scale (dE00^2, default 0 = none to remove), and
+ *   sigma_model^2 = max(0, sigma_o^2 - noiseVar)
+ * is the data's estimate, worth nu degrees of freedom, combined with the prior (sigma0, nu0):
+ *   sigma^2 = (nu0 sigma0^2 + nu sigma_model^2) / (nu0 + nu).
+ * With no degrees of freedom the residual says nothing and the prior stays.
  */
 export function sigmaModelPosterior(
   rss: number,
   nMix: number,
   pFree: number,
   prior = SIGMA_MODEL_PRIOR,
+  noiseVar = 0,
 ): number {
   const nu = Math.max(0, 3 * nMix - pFree);
-  return Math.sqrt((prior.nu0 * prior.sigma ** 2 + rss) / (prior.nu0 + nu));
+  if (nu === 0) return prior.sigma;
+  const data = Math.max(0, (3 * rss) / nu - noiseVar);
+  return Math.sqrt(
+    (prior.nu0 * prior.sigma ** 2 + nu * data) / (prior.nu0 + nu),
+  );
 }
 
 /** The coverage of a set of observations from precomputed rows. */

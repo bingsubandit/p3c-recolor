@@ -1102,6 +1102,8 @@ export interface FilamentStatus {
   printer?: string;
   /** why the filament's stored optics are not used, e.g. a v1 filament in a set that has v2 ones */
   note?: string;
+  /** not calibrated here, but another set has a calibration of this filament, which the estimate starts from: that set's name */
+  priorFrom?: string;
 }
 
 /** Shown for a v1 filament in a set that has v2 ones: the set falls back to v1 until it is recalibrated. */
@@ -1148,10 +1150,13 @@ export function calibrationStatus(
   return set.filaments.map((f, i) => {
     const e = entries[i];
     const held = fam.anyV2 && fam.blockedBy.includes(i);
+    const o = e ? undefined : PerSet.otherSetFit(lib, set.id, f, fam.family);
+    const from = o && allSets().find((x) => x.id === o.setId)?.name;
     return {
       slot: i + 1,
       name: f.name,
       calibrated: !!e,
+      ...(from ? { priorFrom: from } : {}),
       ...(e
         ? { fittedAt: e.fittedAt, source: e.source, printer: entryPrinter(e) }
         : {}),
@@ -1206,13 +1211,40 @@ function composeInputs(
     }),
   };
   const bases = entries.map((e) => e?.base);
+  // a filament with no fit of its own but a fit of the same filament in another set starts from that fit (the prior
+  // mean and the fit's starting point in place of the hex/TD estimate). It is NOT a calibration of this set: `entries`
+  // and the flags stay empty for it. ASSUMPTION: the fit takes no prior width of its own (it is unpenalised, see
+  // cardCoverage.ts "Rule"), so there is no new width; the coverage rule keeps its sigma_p (ln 2) around this mean,
+  // the same width as around the hex/TD estimate.
+  let priorFrom: string | undefined;
+  set.filaments.forEach((f, i) => {
+    if (entries[i]) return;
+    const o = PerSet.otherSetFit(lib, set.id, f, family);
+    if (!o) return;
+    filled.filaments[i] = { ...filled.filaments[i], optics: o.entry.optics };
+    bases[i] = o.entry.base;
+    priorFrom ??= o.setId;
+  });
   let shared:
     { rback?: number; ri: number; layer: number; depth: number } | undefined;
   // the user's shared terms belong to the filaments they were fitted with: a set with no stored fit of its
-  // own gets the generic defaults, whatever other sets were calibrated (0B-B)
+  // own gets the generic defaults, whatever other sets were calibrated (0B-B); only the optics of a prior from
+  // another set bring the shared terms they were fitted with
   const own = fitsOf(lib, set.id);
   if (!entries.some(Boolean)) {
-    /* generic defaults (genericOptics.ts) */
+    const src = priorFrom ? fitsOf(lib, priorFrom) : undefined;
+    const sh = src && (family === 'v1' ? sharedV1(src) : sharedV2(src));
+    if (sh)
+      shared = {
+        ...('rback' in sh
+          ? { rback: sh.rback }
+          : sh.interior.kind === 'mirror'
+            ? { rback: sh.interior.rback }
+            : {}),
+        ri: sh.ri,
+        layer: sh.layer,
+        depth: sh.depth,
+      };
   } else if (family === 'v1') {
     const sh = sharedV1(own);
     if (sh)
@@ -1477,15 +1509,32 @@ export async function migrateLegacyCalibrations(): Promise<void> {
 /** Old-library fits that no set owns and that wait for the user (see `attachQuarantinedFits`). */
 export const quarantinedFitCount = (): number =>
   PerSet.quarantineCount(loadLibrary());
-/** Give the quarantined fits that match a filament of the active set to it; returns how many. */
-export function attachQuarantinedFits(): number {
+/**
+ * Give the quarantined fits that match a filament of the active set to it. A filament that already has its own fit
+ * in the set keeps it (`kept` names them; their held fits stay in quarantine). When something was attached the
+ * set's stored table is recorded and dropped and the table is composed and re-baked from the fits, so status,
+ * table, composeModel and export agree.
+ */
+export async function attachQuarantinedFits(): Promise<{
+  attached: number;
+  kept: string[];
+}> {
   const lib = loadLibrary();
-  const n = PerSet.attachQuarantine(lib, activeSet(), setIdentity(activeSet()));
-  if (n) {
-    saveLibrary(lib);
-    notify();
+  const set = activeSet();
+  const report = { kept: [] as string[] };
+  const attached = PerSet.attachQuarantine(lib, set, setIdentity(set), report);
+  if (!attached) return { attached, kept: report.kept };
+  saveLibrary(lib);
+  if (!set.builtin) {
+    // the stored table was made with the old fits: keep what it measured for filaments without a record
+    // (never overwriting), drop it, and let the table be composed from the fits again
+    await adoptStoredCalibration(set);
+    await Cal.dropCalibration(calKey(set));
+    seedTables.delete(set.id);
+    dirtySlots.delete(set.id);
   }
-  return n;
+  await applyActive();
+  return { attached, kept: report.kept };
 }
 export function discardQuarantinedFits(): void {
   const lib = loadLibrary();
@@ -1494,8 +1543,8 @@ export function discardQuarantinedFits(): void {
   notify();
 }
 /**
- * Another set's fit of a filament of a set (default the active one), offered as a starting point for a new calibration only: it
- * does not make this set calibrated and feeds none of its predictions.
+ * Another set's fit of a filament of a set (default the active one): the set's estimate starts from it (composeInputs); it
+ * does not make this set calibrated.
  */
 export const priorFromOtherSet = (
   f: SetFilament,

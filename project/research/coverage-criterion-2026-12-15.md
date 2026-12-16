@@ -25,10 +25,12 @@ No real-card data was used. Dec 13 card not opened.
   repeatability of V1, 1.3 dE00 median in the pair footing" in `project/research/v2-fair-test-plan.md` (loss factor),
   and "repeat photos agree to 1.3 to 1.9 dE00" in `docs/standing-rules.md` (commit c416bfa).
 - So 1.3 is a MEDIAN OF TWO-PHOTO DIFFERENCES (one frame against the primary frame of the same view, per window), not a
-  per-photo sd. The per-photo sd is the pair figure divided by sqrt 2: 1.3 / sqrt 2 = 0.92 dE00. The coverage uses 0.92
-  (`PHOTO_SD_DE00` in cardCoverage.ts). Not applied (stated, small): a median of a dE00 magnitude is below the rms
-  of the same magnitude (for a 3-vector with independent equal coordinates rms / median = 1.126), which would make the
-  per-photo figure about 1.04; and the pair median comes from one frame pair of one print. `PHOTO_NOISE_DE00` itself and the
+  per-photo sd. The per-photo figure is the pair figure divided by sqrt 2 AND by the median-to-rms ratio of the pair
+  difference: with isotropic Gaussian Lab differences the difference norm is Maxwell (chi, 3 degrees of freedom)
+  distributed, whose median is 0.888 of its rms (`chi3MedianOverRms`, from the CDF of chi^2_3; rms / median = 1.126), so
+  the per-photo rms is 1.3 / 0.888 / sqrt 2 = 1.035 dE00 (`PHOTO_SD_DE00` in cardCoverage.ts; corrected Dec 16, the first
+  version used the median over sqrt 2 = 0.92 as if it were an rms). ASSUMPTION: isotropic, equal-variance Lab
+  differences; the pair median comes from one frame pair of one print. `PHOTO_NOISE_DE00` itself and the
   photon budgets that use it (fitTarget, MC_TARGET_DE00, REPEAT_NOISE_DE00 as a reach radius) are unchanged: only the
   coverage noise model moves.
 
@@ -298,7 +300,8 @@ interface (`predictApi.ts`) has no gradients, so the rows use the engine directl
   (128k each took the CMYKW coverage from 19.5 s to 30 s; 32k costs about 3 s).
 - Noise (section 4.1): `sigma_o^2 = PHOTO_SD_DE00^2 + relSe through the Lab Jacobian + fitTarget(median n)^2 + sigma_model^2`,
   `sigma_model` = 1 dE00 with nu0 = 3 (ASSUMPTION, placeholder pending step 5), `sigmaModelPosterior` implements
-  `(nu0 s0^2 + RSS) / (nu0 + 3 n_mix - p)`; it is not wired to a fit result (the fit returns no RSS today). The residual of
+  `(nu0 s0^2 + nu max(0, 3 RSS / nu - noise)) / (nu0 + nu)`, nu = 3 n_mix - p, on the norm scale of `coverageOf` (corrected Dec 16: the
+  first version returned the per-coordinate sd and left the photo and Monte Carlo noise in the residual); it is not wired to a fit result (the fit returns no RSS today). The residual of
   an observation is split over the three metric coordinates (variance `sigma^2 / 3` each) and the three channels are coupled
   through `M = 3 J'J / sigma^2` (full 3 x 3 Jacobian); the old code gave the whole sigma to each channel.
 - Albedo (4.2): delta method with `B S B'`, S from the pure cells' reading error and the fit's inversion noise (no model
@@ -325,3 +328,25 @@ Orange B 0.18, Green R 0.01 and Blue R 0.0 are saturated channels. The "LR 128k 
 (`cardCoverage.slow.test.ts`): LR rows against a 512k-photon anchored central FD with the exact du, worst |LR - FD| / se
 2.60 (CMYKW) and 2.42 (EIGHT) over 3 recipes per set; ten seed sets give one decision set on both. Fast tier
 (`cardCoverage.test.ts`): order independence, determinism, noise scaling, the closed form of the albedo term.
+
+### Dec 16 corrections (review of main 686feda to df1677c)
+
+- Photo noise: `PHOTO_SD_DE00` 0.92 -> 1.035 (median-to-rms of the chi distribution with 3 degrees of freedom, section 0, "Finding for
+  D-e"). `sigmaModelPosterior` now works on the norm scale of `coverageOf` and removes the photo and Monte Carlo noise from
+  the residual (`3 RSS / nu - noise`), see its header; still not wired to a fit result.
+- Seed stability (slow test, 10 seed sets, synthetic, no photo; the Dec 13 card not used), before -> after the photo noise change:
+
+| set   | median sd ln ratio | worst max/min | decision sets | calibrated slots (0-based)                               |
+| ----- | ------------------ | ------------- | ------------- | -------------------------------------------------------- |
+| CMYKW | 0.177 -> 0.171     | 2.54 -> 2.47  | 1 -> 1        | 0 1 2 3 4 -> 0 1 2 3 4 (unchanged)                       |
+| EIGHT | 0.066 -> 0.065     | 2.33 -> 2.50  | 1 -> 1        | 2 5 6 7 -> 2 5 6 7 (unchanged), same constrained pattern |
+
+- Cross-batch bias (review): every mixture batch used the same pooled pure-wall estimate of du/dtheta, so its error was common
+  to all batches and the cross-batch product `gg` kept a bias sU^2 Var(du/dtheta), which the header said was removed. Now batch
+  b uses du/dtheta from its own pure-wall run alone (Wiener shrinkage with the single-batch variance of dU), independent of
+  the other batches and of the mixtures' runs, at the same total pure-wall photons. Cost, CMYKW plan, all cells, 96k/32k
+  photons: 14.9 s before, 15.1 s after (1.0x). The alternative of a full-photon pure estimate per batch (8 x 32k) took 31.5 s
+  (2.1x, over the 1.3x limit) and was not taken. Per-batch estimates of a noisy dU are shrunk harder, so the mean over the
+  batches of du/dtheta is slightly nearer 0 than the pooled one; the effect on the slow tests: anchored FD worst |LR - FD| / se
+  2.60 -> 1.97 (CMYKW), 2.42 -> 1.24 (EIGHT); seed stability sd 0.171 -> 0.161 (CMYKW), 0.065 -> 0.067 (EIGHT); decision sets
+  unchanged (1 each, same calibrated slots).

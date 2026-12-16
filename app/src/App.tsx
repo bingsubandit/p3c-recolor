@@ -1820,11 +1820,20 @@ export default function App() {
                 type="button"
                 className="ui-btn"
                 onClick={() => {
-                  const n = Sets.attachQuarantinedFits();
-                  setInfo(
-                    n
-                      ? `Attached ${n} calibration fit${n === 1 ? '' : 's'} to ${fset.name}.`
-                      : `None of the held fits is for a filament in ${fset.name}.`,
+                  void Sets.attachQuarantinedFits().then(
+                    ({ attached: n, kept }) => {
+                      const keptNote = kept.length
+                        ? ` ${kept.join(', ')} ${kept.length === 1 ? 'was' : 'were'} not changed, because ${kept.length === 1 ? 'it is' : 'they are'} already calibrated in ${fset.name}; the older fit stays on hold.`
+                        : '';
+                      setInfo(
+                        (n
+                          ? `Attached ${n} calibration fit${n === 1 ? '' : 's'} to ${fset.name}.`
+                          : kept.length
+                            ? ''
+                            : `None of the held fits is for a filament in ${fset.name}.`) +
+                          keptNote,
+                      );
+                    },
                   );
                 }}
               >

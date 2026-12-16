@@ -5,6 +5,7 @@ import { PRESETS, type FilamentSet } from '../filaments';
 import * as Sets from '../sets';
 import * as Cal from './store';
 import {
+  fitsForWrite,
   fitsOf,
   loadLibrary,
   lookupOptics,
@@ -176,8 +177,14 @@ describe('per-set migration', () => {
     expect(Sets.quarantinedFitCount()).toBe(3);
     expect(countIn('mx')).toBe(0);
     expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
-    expect(Sets.attachQuarantinedFits()).toBe(3);
+    const before = Cal.currentModel().filaments.map((f) => f.mut[0]);
+    expect(before).not.toEqual([10, 11, 12]);
+    expect((await Sets.attachQuarantinedFits()).attached).toBe(3);
     expect(Sets.quarantinedFitCount()).toBe(0);
+    // the active table is composed from the attached fits again (table, status and export agree)
+    expect(Cal.currentModel().filaments.map((f) => f.mut[0])).toEqual([
+      10, 11, 12,
+    ]);
     expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
     expect(fitsOf(lib(), 'mx').shared?.rback).toBe(0.2);
     // discard
@@ -189,6 +196,75 @@ describe('per-set migration', () => {
     Sets.discardQuarantinedFits();
     expect(Sets.quarantinedFitCount()).toBe(0);
     expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
+  });
+
+  it('attaching never overwrites a filament that has its own fit: it is kept, named, and the held fit stays', async () => {
+    const x = cmy('mx');
+    await Sets.saveSet(x);
+    storeTable(x, [50, 51, 52]); // the set's own fits (adopted from its table)
+    oldLibrary(x.filaments.map((f, i) => [f, 10 + i])); // older fits, quarantined
+    await reload();
+    expect(Sets.quarantinedFitCount()).toBe(3);
+    const r = await Sets.attachQuarantinedFits();
+    expect(r.attached).toBe(0);
+    expect(r.kept).toEqual(x.filaments.map((f) => f.name));
+    expect(lookupOptics(x.filaments[0], fitsOf(lib(), 'mx'))?.optics).toEqual(
+      optics(50),
+    );
+    expect(Sets.quarantinedFitCount()).toBe(3); // nothing lost
+    expect(Cal.currentModel().filaments.map((f) => f.mut[0])).toEqual([
+      50, 51, 52,
+    ]);
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
+  });
+
+  it('a mixed attach keeps the filament with its own fit, attaches the rest and rebakes the table from both', async () => {
+    const x = cmy('mx');
+    await Sets.saveSet(x);
+    oldLibrary(x.filaments.map((f, i) => [f, 10 + i]));
+    await reload(); // no stored table: all three quarantined
+    const l = lib();
+    putOptics(fitsForWrite(l, 'mx'), x.filaments[0], {
+      optics: optics(99),
+      fittedAt: '2026-11-05T00:00:00.000Z',
+      source: 'calibration',
+    });
+    saveLibrary(l);
+    const r = await Sets.attachQuarantinedFits();
+    expect(r.attached).toBe(2);
+    expect(r.kept).toEqual([x.filaments[0].name]);
+    expect(Sets.quarantinedFitCount()).toBe(1);
+    expect(Cal.currentModel().filaments.map((f) => f.mut[0])).toEqual([
+      99, 11, 12,
+    ]);
+    expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).toBe(99);
+  });
+
+  it('sets the perSet flag, and a re-run after old top-level entries reappear never overwrites a held entry', async () => {
+    const x = cmy('mx');
+    await Sets.saveSet(x);
+    oldLibrary(x.filaments.map((f, i) => [f, 10 + i]));
+    await reload();
+    expect(lib().perSet).toBe(true);
+    const held = JSON.stringify(lib().quarantine!.entries);
+    // an old tab writes different top-level entries for the same filaments
+    oldLibrary(x.filaments.map((f, i) => [f, 20 + i]));
+    expect(Object.keys(lib().entries).length).toBe(3);
+    await reload();
+    const q = lib().quarantine!.entries;
+    expect(Object.keys(lib().entries).length).toBe(0);
+    expect(Object.keys(q).length).toBe(6);
+    const first = JSON.parse(held) as typeof q;
+    for (const [k, e] of Object.entries(first)) expect(q[k]).toEqual(e);
+    expect(
+      Object.values(q)
+        .map((e) => e.optics.mut[0])
+        .sort(),
+    ).toEqual([10, 11, 12, 20, 21, 22]);
+    // the same entries again add nothing
+    oldLibrary(x.filaments.map((f, i) => [f, 20 + i]));
+    await reload();
+    expect(Object.keys(lib().quarantine!.entries).length).toBe(6);
   });
 
   it('old persisted reset masks are dropped from the setup once migrated', async () => {
