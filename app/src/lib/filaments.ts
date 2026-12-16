@@ -98,6 +98,13 @@ export const WHITE_LEVEL = 0.85;
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
 export const MAX_COMPONENTS = 3;
 export const DARK_L_MAX = 25;
+/**
+ * Half-width (L*) of the transition of the dark floor around DARK_L_MAX: the weight of the floor falls linearly in L*
+ * from 1 at DARK_L_MAX - DARK_L_BAND to 0 at DARK_L_MAX + DARK_L_BAND. An assumption (about two just-noticeable
+ * differences; the boundary is a rounded value and a published hex is a screen rendering), no data selects it:
+ * project/research/s4b-dark-l-continuity-prereg-2026-12-16.md.
+ */
+export const DARK_L_BAND = 5;
 const WHITE_L_MIN = 70;
 const WHITE_C_MAX = 25;
 
@@ -401,15 +408,34 @@ const GENERIC = genericShared();
  * channel of the hex (a near-full-scale channel means a strong scatterer even when the TD is high).
  */
 export function muPrior(hex: string, td: number | undefined): number {
+  return muPriorAt(Math.max(...hexToLin(hex)), hexToLab(hex)[0], td);
+}
+
+/** `muPrior` from the brightest linear channel `tmax` and the lightness `lstar` of the hex (exposed for the tests). */
+export function muPriorAt(
+  tmax: number,
+  lstar: number,
+  td: number | undefined,
+): number {
   const tdOk = td !== undefined && td > 0;
-  const tmax = Math.max(...hexToLin(hex));
-  let mu =
+  const mu0 =
     MU_A *
     Math.pow((tdOk ? td : DEFAULT_TD) / DEFAULT_TD, -MU_TD_POW) *
     Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
-  // TD meters saturate for near-black filaments: keep the old 14/TD as a floor
-  if (hexToLab(hex)[0] < DARK_L_MAX)
-    mu = Math.max(mu, MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD));
+  let mu = mu0;
+  // TD meters saturate for near-black filaments: keep the old 14/TD as a floor, fading out geometrically in L*
+  // over [DARK_L_MAX - BAND, DARK_L_MAX + BAND] (continuous and monotone in L*; bit-identical outside)
+  if (lstar < DARK_L_MAX + DARK_L_BAND) {
+    const floored = Math.max(
+      mu0,
+      MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD),
+    );
+    if (lstar <= DARK_L_MAX - DARK_L_BAND) mu = floored;
+    else {
+      const w = (lstar - (DARK_L_MAX - DARK_L_BAND)) / (2 * DARK_L_BAND);
+      mu = Math.exp((1 - w) * Math.log(floored) + w * Math.log(mu0));
+    }
+  }
   // clear / very translucent filaments (unvalidated): go over to the old, more transparent rule, geometrically in
   // ln TD over [OVERRIDE / BAND, OVERRIDE * BAND] (continuous and monotone in TD; bit-identical outside)
   if (tdOk && td > CLEAR_TD_OVERRIDE / CLEAR_TD_BAND) {
