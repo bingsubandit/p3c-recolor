@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S5 done: coverage step 6, per-(filament, channel) decision with a band (Dec 16)
+
+- Implemented (`coverageDecision.ts`, `cardCoverage.ts`): per-parameter D = ln(V / sigma_p^2) with backward elimination and omitted-variable and albedo terms; jackknife band over the 8 batches plus the shrinkage bias of du (root-MSE), Fieller boundedness of du instead of the delta se, t at eps / (2 m) with eps 0.01; borderline keeps the estimate; sequential growth, cap 1 doubling (stated assumption); K and W reference albedo fixed by convention (S = 0). sigma_p stays ln 2; for a future estimate coverage uses the DerSimonian-Laird tau^2 (reason in the prereg, item c).
+- Pre-declared in `project/research/s5-band-prereg-2026-12-16.md`; result `s5-band-results-2026-12-16.md`: 20 fresh seed sets, 0 flips on CMYKW and EIGHT (run 49784045992).
+- Consequence for the lead: the new criterion is stricter than the regularised ratio (old: all five CMYKW filaments calibrated). On the standard CMYKW card most channels are borderline in 30 to 70% of seed sets and Black is never fitted; EIGHT is stable. Existing test expectations were updated for this. The dialog still frees whole filaments (`calibrated`); per-pair free is carried in `CardCoverage.free` but not wired.
+- Open: the growth cap and eps (cost against decisiveness), closure under the band, per-pair wiring and "partly calibrated" wording, x16 geometry pairs, S6.
+
 ## S3 closed without adoption (Dec 16, lead)
 
 Dec 16, lead: S3 closed without adoption. S3 v2 converged but failed its pre-declared start-check stop condition (6 identified values > 3). The root cause is that the objective's Monte Carlo noise (seed sd 70-120) exceeds the profile cut (17.6); with no true common-random-number anchor in the fit (see repeatability diagnosis), neither the stop rule nor the profile test can resolve differences at that scale. This is not fixed by another S3 iteration. Decisions:
