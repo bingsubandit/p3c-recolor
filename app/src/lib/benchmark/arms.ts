@@ -2,22 +2,21 @@
 // An arm turns a filament set into a table and the table into a prediction set for a registered piece: for every
 // cell its own prediction of the cell and of the cell's assigned K and W strips (the scorer maps them to
 // reference-relative colour). The prediction set is written as canonical JSON and hashed FIRST; only then does the
-// scorer read that file, by its hash, in the same run. Arms in this file: the estimate (production route: modelFromSet
-// + bakeTable at the reference photons), comparators (E0 linear hex mix, a given historical table). The calibrated
+// scorer read that file, by its hash, in the same run. Arms in this file: the estimate (production route: buildSetTable
+// at the reference slope photons), comparators (E0 linear hex mix, a given historical table). The calibrated
 // arm is step 9 and is not here. The optimizer module keeps global state (table, roles, process, roof weight,
 // correction hook); it is reset before and after every arm so one arm cannot leak into the next.
 import { type RGB } from '../color';
 import {
+  buildSetTable,
   modelFromSet,
   quickTable,
-  recipePlanFor,
   setRoles,
-  tableMeta,
   type FilamentSet,
 } from '../filaments';
 import { calibrationInputs } from '../calibration/inputs';
 import { ESTIMATE_SEED } from '../genericOptics';
-import { bakeTable, DEFAULT_ANGLES, type RecipeSpec } from '../lightmodel/bake';
+import { DEFAULT_ANGLES, type RecipeSpec } from '../lightmodel/bake';
 import { bakeRecord, bakeSnapshot } from '../lightmodel/bakeCore';
 import { BAKE_TARGET_DE00 } from '../lightmodel/photonBudget';
 import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
@@ -32,7 +31,6 @@ import {
   setRoofWeight,
   setTable,
   type Table,
-  type TableRecipe,
 } from '../optimizer';
 import {
   LOWER_BOUND_PHOTONS,
@@ -124,50 +122,34 @@ export interface EstimateOptions {
 }
 
 /**
- * The production estimate: the set's default optics (`modelFromSet`, hex + TD, generic shared terms) and a bake
- * (`bakeTable`) at the given photons and seed, as `buildSetTable` does. Only the recipes of `specs` are baked: each
- * recipe is a separate deterministic call, so an entry equals the one of the full table (tests/unit/genericTable
- * test). Runs on the main thread (no Worker in Node), which does not change the numbers.
+ * The production estimate: exactly the `buildSetTable` path of the app (generic model by `modelFromSet` on the engine,
+ * the 90-degree column planned to BAKE_TARGET_DE00, v1 slopes at ESTIMATE_SLOPE_PHOTONS unless an ablation gives
+ * other `photons`, ESTIMATE_SEED), restricted to the recipes of `specs`: each recipe is a separate deterministic call,
+ * so an entry equals the one of the full table (tests/unit/genericTable test). Runs on the main thread (no Worker in
+ * Node), which does not change the numbers.
  */
 export async function estimateTable(
   set: FilamentSet,
   opts: EstimateOptions,
 ): Promise<Table> {
   const seed = opts.seed ?? ESTIMATE_SEED;
-  const plan = recipePlanFor(set);
-  const model = modelFromSet(set, { seed });
-  const specs = opts.specs ?? plan.specs;
-  // the record and the bake take the same explicit options, so the manifest says what ran (1A M5)
-  const engine90 = { mcTarget: BAKE_TARGET_DE00 };
-  const predict = bakeRecord(bakeSnapshot(model), {
-    photons: opts.photons,
-    angles: DEFAULT_ANGLES,
-    engine90,
-  });
-  const rt = await bakeTable(model, {
-    specs,
-    photons: opts.photons,
-    angles: DEFAULT_ANGLES,
-    engine90,
+  const built = await buildSetTable(set, {
+    specs: opts.specs,
+    slopePhotons: opts.photons,
     seed,
     workers: 0,
   });
+  // the record takes the options the bake took (1A M5), so the manifest says what ran
+  const predict = bakeRecord(bakeSnapshot(built.model), {
+    photons: built.table.prediction!.photons,
+    angles: DEFAULT_ANGLES,
+    engine90: { mcTarget: BAKE_TARGET_DE00 },
+  });
+  const n = built.table.recipes.length;
   return {
-    version: `benchmark estimate (uncalibrated optics from hex/TD, engine 90 deg to ${BAKE_TARGET_DE00} dE00, slopes ${opts.photons} photons, ${specs.length} recipes)`,
-    ...tableMeta(set),
-    uncalibrated: true,
-    prediction: {
-      source: 'generic estimate (hex + TD, generic shared optics)',
-      solver:
-        'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
-      seed,
-      photons: opts.photons,
-      mcTargetDE00: BAKE_TARGET_DE00,
-      recipes: specs.length,
-      predict,
-    },
-    angles_deg: rt.angles_deg,
-    recipes: rt.recipes as unknown as TableRecipe[],
+    ...built.table,
+    version: `benchmark estimate (uncalibrated optics from hex/TD, engine 90 deg to ${BAKE_TARGET_DE00} dE00, slopes ${built.table.prediction!.photons} photons, ${n} recipes)`,
+    prediction: { ...built.table.prediction!, recipes: n, predict },
   };
 }
 
@@ -265,15 +247,15 @@ export function estimateArm(
     label: `production estimate from hex + TD, ${photons} photons`,
     family: 'estimate',
     route:
-      'lib/filaments.modelFromSet + lib/lightmodel/bake.bakeTable (the calls of buildSetTable), piece recipes only, then optimizer.predictedLin',
+      'lib/filaments.buildSetTable (the shipped estimate path and constants), piece recipes only, then optimizer.predictedLin',
     photons,
     workers: REFERENCE_WORKERS,
     seed,
     notes: [
       photons === REFERENCE_PHOTONS
-        ? `reference budget: defaultPhotons(${REFERENCE_WORKERS}) = ${REFERENCE_PHOTONS}`
+        ? `reference budget: the shipped slope photons ESTIMATE_SLOPE_PHOTONS = ${REFERENCE_PHOTONS}`
         : photons === LOWER_BOUND_PHOTONS
-          ? 'lower bound of defaultPhotons (clamp at 2000)'
+          ? 'ablation: slope photons at the former lower bound of defaultPhotons (2000)'
           : `non-reference budget (reference ${REFERENCE_PHOTONS})`,
     ],
     build: () => estimateTable(set, { photons, seed, specs: specsOf(piece) }),

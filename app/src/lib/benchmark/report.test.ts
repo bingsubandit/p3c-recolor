@@ -154,7 +154,7 @@ describe('report.md', () => {
   it('names every slot, the hash, the photons and the unknown strata with reasons', () => {
     for (const id of METRIC_SLOT_IDS) expect(md).toContain(`| ${id} |`);
     expect(md).toContain(
-      'Photons: reference 2800 (3 workers, defaultPhotons), lower bound 2000',
+      'Photons: reference 4000 (the shipped slope photons of the estimate; calibrated arms: defaultPhotons of 3 workers), lower bound 2000',
     );
     expect(md).toMatch(/Predictions sha256 [0-9a-f]{64}/);
     expect(md).toContain('- low-dose: unknown.');

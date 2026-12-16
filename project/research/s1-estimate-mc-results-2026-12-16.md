@@ -97,3 +97,17 @@ VERDICT: within the declared tolerance -> precision change (N).
 | alb0.998 (excluding f1c0, f3c1) | 150           | 1 (0.67%)                                | 0 (0.00%)                      |
 
 High albedo pooled: 450 pair-seeds, new rule 0 rejections (limit set at 5x nominal = 1.35%); the old rule rejected 4 (0.89%). Default case: new rule 0.15% against nominal 0.27%, old rule 2.15% (8 times nominal). The engine fixture's filament 0 channel 2 at the test's seed passes the new rule.
+
+### Re-run of the calibration with the full Fieller set (review fix, Actions run 49746094670, commit 7225d28)
+
+The first calibration (above) treated an unbounded Fieller set as a pass (`null`). The review found that when A < 0 and D > 0 the set is two rays with a finite excluded gap, so a value in the gap must fail. `fiellerRatio` now returns the whole set (interval, two rays, half line, whole line, empty) and `fiellerContains` tests membership. Same sim, same 50 seeds (11 + 1000 (k + 1), none the test's), x1 photons, nominal 0.0027, run on GitHub Actions from main. Artifact with provenance: `project/research/s1-fieller-calibration-data/s1_fieller_run49746094670.json`. Development data, it chooses nothing.
+
+| case                            | pairs x seeds | old rule rejects | new rule (Fieller set, t7) rejects |
+| ------------------------------- | ------------- | ---------------- | ---------------------------------- |
+| default (excluding f1c0, f3c1)  | 650           | 14 (2.15%)       | 1 (0.15%)                          |
+| default, f1c0 and f3c1 only     | 100           | 2                | 0                                  |
+| alb0.99 (excluding f1c0, f3c1)  | 150           | 2 (1.33%)        | 0 (0.00%)                          |
+| alb0.995 (excluding f1c0, f3c1) | 150           | 1 (0.67%)        | 0 (0.00%)                          |
+| alb0.998 (excluding f1c0, f3c1) | 150           | 1 (0.67%)        | 0 (0.00%)                          |
+
+Sets that were not a bounded interval: 0 of 1200 pair-seeds (rays 0, whole line 0), so the rejection counts equal those of the first calibration and the rule change does not move them. The rule is unchanged in the cases the data produce; the fix matters where the denominator is not significant (unit tests cover the three set shapes).

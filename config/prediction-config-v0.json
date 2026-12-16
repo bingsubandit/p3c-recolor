@@ -391,7 +391,7 @@
         },
         "dependsOnWorkers": false,
         "lowerBoundPhotons": 2000,
-        "referencePhotons": 2800,
+        "referencePhotons": 4000,
         "referenceWorkers": 3,
         "slopes": {
           "kernel": "v1-mc",
@@ -497,5 +497,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "e8f238a2701d401fa0971983bed8a039243c430ca0b87764b397c9946d9c83a8"
+  "sha256": "a961e0c00ba53de317e0a585675bcea5b6d98d6c1d936ac3d9f7299dc78dde20"
 }
