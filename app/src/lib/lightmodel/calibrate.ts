@@ -14,7 +14,12 @@ import {
   PHOTO_NOISE_DE00,
   photonsFor,
 } from './photonBudget';
-import { cmaes, evidenceGamma, levenbergMarquardt } from './leastSquares';
+import {
+  cmaes,
+  evidenceGamma,
+  levenbergMarquardt,
+  solveSpd,
+} from './leastSquares';
 
 /** slots are 0-based filament indices (0=C .. 4=W); measuredLin is white-normalised linear RGB. */
 export interface Observation {
@@ -72,6 +77,11 @@ export interface FitOptions {
   anchored?: boolean;
   /** keep albedo fixed instead of re-inverting from the pure observation */
   fixedAlbedo?: boolean;
+  /**
+   * Diagnostic only (`lm` search, no prior): report the Laplace quantities of the accepted point (`FitResult.laplace`).
+   * Costs one extra Jacobian; the fit itself is unchanged.
+   */
+  laplace?: boolean;
   onProgress?: (fraction: number, objective: number) => void;
 }
 
@@ -116,8 +126,35 @@ export interface FitResult {
   mcTarget?: number;
   /** `lmeb`: the evidence quantities at the final MAP (see `Evidence`) */
   evidence?: Evidence;
+  /** `lm` with `laplace`: the Gauss-Newton information at the accepted point (see `LaplaceInfo`) */
+  laplace?: LaplaceInfo;
   /** anchored runs: effective sample size share of the likelihood ratios over the last round's evaluations */
   ess?: { min: number; median: number; minAll: number };
+}
+
+/**
+ * Gauss-Newton information of an unpenalised `lm` fit at its accepted point (S3 of the stage 2 plan). The Jacobian J is
+ * that of the dE00-scaled Lab residuals in ln mu_t (forward differences of `FD_STEP` under common random numbers).
+ * With the misfit-as-noise scale s^2 = rss / nu, Var(theta_k) = s^2 invDiag[k] (Seber and Wild 1989, ch. 2).
+ */
+export interface LaplaceInfo {
+  /** parameter k is the pair [filament, channel] */
+  keys: [number, number][];
+  /** ln mu_t of every parameter at the accepted point */
+  theta: number[];
+  /** [(J'J)^-1]_kk; NaN when J'J is not positive definite */
+  invDiag: number[];
+  /** a parameter that sits on a bound of the box mu_t0 x [1/B, B] (its estimate is not interior) */
+  atBound: boolean[];
+  /** residual sum of squares (dE00^2), and its share per observation index */
+  rss: number;
+  rows: { obs: number; sq: number }[];
+  /** residual degrees of freedom: 3 per non-pure observation in scope minus the parameters (pure cells are exact) */
+  nu: number;
+  nEff: number;
+  p: number;
+  /** per Levenberg-Marquardt round: iterations used and the cap; used < cap means a tolerance stop */
+  rounds: { iterations: number; maxIter: number }[];
 }
 
 /**
@@ -508,6 +545,8 @@ function fitCore(
   };
   const x0 = curX.slice();
   let evidenceInfo: Evidence | undefined;
+  let laplaceInfo: LaplaceInfo | undefined;
+  const lmRounds: { iterations: number; maxIter: number }[] = [];
   const lo = x0.map((v) => v - Math.log(MU_BOX));
   const hi = x0.map((v) => v + Math.log(MU_BOX));
 
@@ -579,6 +618,43 @@ function fitCore(
         rss,
       };
     };
+    // Gauss-Newton information at the accepted point (S3): A = J'J, no prior, residual scale rss / nu
+    const laplaceNow = (): LaplaceInfo => {
+      const x = curX.slice();
+      const r0 = residualNow();
+      const J = dataJac(x, r0);
+      const P = x.length;
+      const A = Array.from({ length: P }, (_, a) =>
+        Array.from({ length: P }, (_, b) => {
+          let t = 0;
+          for (const row of J) t += row[a] * row[b];
+          return t;
+        }),
+      );
+      const invDiag = x.map((_, k) => {
+        const e = new Array<number>(P).fill(0);
+        e[k] = 1;
+        const col = solveSpd(A, e);
+        return col ? col[k] : NaN;
+      });
+      const rows = scope.map((obs, j) => ({
+        obs,
+        sq: r0[3 * j] ** 2 + r0[3 * j + 1] ** 2 + r0[3 * j + 2] ** 2,
+      }));
+      const nEff = 3 * scope.filter((i) => obs[i].slots.length > 1).length;
+      return {
+        keys: keys.map(([f, c]) => [f, c] as [number, number]),
+        theta: x,
+        invDiag,
+        atBound: x.map((v, k) => v <= lo[k] + 1e-9 || v >= hi[k] - 1e-9),
+        rss: r0.reduce((q, v) => q + v * v, 0),
+        rows,
+        nu: nEff - P,
+        nEff,
+        p: P,
+        rounds: lmRounds,
+      };
+    };
     const iters = opts.lmIters ?? LM_ITERS;
     const total = nRounds * iters;
     let done = 0;
@@ -628,7 +704,10 @@ function fitCore(
       });
       // LM may leave the state at a rejected trial: bring it back to the accepted point
       moveTo(res.x);
+      lmRounds.push({ iterations: res.iterations, maxIter: iters });
       if (eb) evidenceInfo = evidenceNow();
+      else if (opts.laplace && search === 'lm' && r === nRounds - 1)
+        laplaceInfo = laplaceNow();
       for (const e of essRound) essMinAll = Math.min(essMinAll, e);
     }
   } else if (search === 'cmaes') {
@@ -733,6 +812,7 @@ function fitCore(
     steps,
     ...(fixedN === undefined ? { mcTarget } : {}),
     ...(evidenceInfo ? { evidence: evidenceInfo } : {}),
+    ...(laplaceInfo ? { laplace: laplaceInfo } : {}),
     ...(opts.anchored && essRound.length
       ? {
           ess: {
