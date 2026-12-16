@@ -61,7 +61,6 @@ import type { ModelV2, RecipeRef } from '../lightmodel/v2/types';
 import { recipeKey } from '../optimizer';
 import { studentUpper } from './guards';
 import {
-  bandT,
   decideParams,
   inverse,
   MAX_GROWTH,
