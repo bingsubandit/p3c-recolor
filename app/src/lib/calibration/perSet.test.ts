@@ -240,6 +240,33 @@ describe('per-set migration', () => {
     expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).toBe(99);
   });
 
+  it('sets the perSet flag, and a re-run after old top-level entries reappear never overwrites a held entry', async () => {
+    const x = cmy('mx');
+    await Sets.saveSet(x);
+    oldLibrary(x.filaments.map((f, i) => [f, 10 + i]));
+    await reload();
+    expect(lib().perSet).toBe(true);
+    const held = JSON.stringify(lib().quarantine!.entries);
+    // an old tab writes different top-level entries for the same filaments
+    oldLibrary(x.filaments.map((f, i) => [f, 20 + i]));
+    expect(Object.keys(lib().entries).length).toBe(3);
+    await reload();
+    const q = lib().quarantine!.entries;
+    expect(Object.keys(lib().entries).length).toBe(0);
+    expect(Object.keys(q).length).toBe(6);
+    const first = JSON.parse(held) as typeof q;
+    for (const [k, e] of Object.entries(first)) expect(q[k]).toEqual(e);
+    expect(
+      Object.values(q)
+        .map((e) => e.optics.mut[0])
+        .sort(),
+    ).toEqual([10, 11, 12, 20, 21, 22]);
+    // the same entries again add nothing
+    oldLibrary(x.filaments.map((f, i) => [f, 20 + i]));
+    await reload();
+    expect(Object.keys(lib().quarantine!.entries).length).toBe(6);
+  });
+
   it('old persisted reset masks are dropped from the setup once migrated', async () => {
     const x = cmy('mx');
     await Sets.saveSet(x);

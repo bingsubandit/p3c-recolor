@@ -6,7 +6,8 @@
 // made without a fit, an uncalibrated estimate or a table from another family never matches. A reset deletes the set's
 // stored table, so a set that was reset (the old reset mask) matches nothing and never gets back the fit it ignored. What no set owns goes to `lib.quarantine`:
 // kept, announced, and attached to a set or discarded only by the user. Running it again does nothing (the old
-// entries are gone after the first run).
+// entries are gone after the first run, and `lib.perSet` says so); if old top-level entries reappear (an old tab
+// wrote them) it runs again and never overwrites a held entry.
 import type { FilamentSet } from '../filaments';
 import type { Calibration } from './store';
 import {
@@ -138,7 +139,20 @@ export function migrateToPerSet(
       const r = inFamily(e, fam);
       if (!r || consumed.has(`${k}|${fam}`)) continue;
       const { other: _o, ...rec } = r;
-      q.entries[`${k}|${fam}`] = { ...rec, family: fam };
+      const held = { ...rec, family: fam };
+      // a re-run (an old tab wrote top-level entries again) never overwrites a held entry: an identical one is
+      // already there, a different one is kept beside it under a numbered key
+      let key = `${k}|${fam}`;
+      let dup = false;
+      for (let n = 2; q.entries[key]; n++) {
+        if (JSON.stringify(q.entries[key]) === JSON.stringify(held)) {
+          dup = true;
+          break;
+        }
+        key = `${k}|${fam}#${n}`;
+      }
+      if (dup) continue;
+      q.entries[key] = held;
       moved++;
     }
   if (moved) {
@@ -150,6 +164,7 @@ export function migrateToPerSet(
   lib.entries = {};
   delete lib.shared;
   delete lib.sharedByFamily;
+  lib.perSet = true;
   return { assigned, quarantined: moved };
 }
 
