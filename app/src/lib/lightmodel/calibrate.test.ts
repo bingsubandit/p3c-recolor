@@ -318,6 +318,71 @@ describe('S3 v2 fit options', () => {
   }, 300000);
 });
 
+describe('freePairs (S5 v2, D-c): the fit frees (filament, channel) pairs', () => {
+  it('only the listed pairs move; the other channels of the same filament and every other filament keep their mu_t', () => {
+    const truth = cloneModel(model);
+    const m = model.filaments[2].mut;
+    truth.filaments[2].mut = [m[0] * 2.5, m[1] * 0.4, m[2] * 0.4];
+    const mk = (
+      slots: number[],
+      ratios: number[],
+      seed: number,
+    ): Observation => ({
+      slots,
+      ratios,
+      angle: 90,
+      measuredLin: predict(truth, slots, ratios, 90, 20000, seed) as RGB,
+    });
+    const train = [
+      mk([2], [1], 1),
+      mk([2, 4], [0.5, 0.5], 2),
+      mk([0, 2], [0.5, 0.5], 3),
+      mk([2, 3], [0.4, 0.6], 4),
+    ];
+    const res = fitAll(model, train, {
+      search: 'coord',
+      photons: 4000,
+      rounds: 2,
+      freePairs: [
+        [2, 0],
+        [2, 2],
+      ],
+    });
+    const f = res.model.filaments;
+    expect(f[2].mut[0]).not.toBe(model.filaments[2].mut[0]);
+    expect(f[2].mut[2]).not.toBe(model.filaments[2].mut[2]);
+    expect(f[2].mut[1]).toBe(model.filaments[2].mut[1]);
+    for (const i of [0, 1, 3, 4])
+      expect(f[i].mut).toEqual(model.filaments[i].mut);
+    // the pinned channel still gets its albedo inverted from the pure observation at the unchanged mu_t
+    expect(f[2].alb[1]).toBeGreaterThan(0);
+  }, 120000);
+  it('without freePairs the whole filament is free (unchanged behaviour)', () => {
+    const obs: Observation[] = [
+      {
+        slots: [2],
+        ratios: [1],
+        angle: 90,
+        measuredLin: predict(model, [2], [1], 90, 20000, 1) as RGB,
+      },
+      {
+        slots: [2, 4],
+        ratios: [0.5, 0.5],
+        angle: 90,
+        measuredLin: predict(model, [2, 4], [0.5, 0.5], 90, 20000, 2) as RGB,
+      },
+    ];
+    const res = fitAll(model, obs, {
+      search: 'coord',
+      photons: 3000,
+      rounds: 1,
+      free: [2],
+    });
+    for (const i of [0, 1, 3, 4])
+      expect(res.model.filaments[i].mut).toEqual(model.filaments[i].mut);
+  }, 120000);
+});
+
 describe('solveMonotone', () => {
   it('finds the root of a steep monotone function in few evaluations', () => {
     let n = 0;

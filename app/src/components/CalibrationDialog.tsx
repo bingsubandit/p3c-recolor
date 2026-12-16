@@ -315,7 +315,9 @@ function CalibrationDialogInner({
         )
       ).accepted!;
       setCoverage(cov);
-      const free = cov.calibrated;
+      // rule 's5' (research, off by default) frees pair by pair; the legacy rule whole filaments
+      const pairs = cov.rule === 's5' ? cov.free : undefined;
+      const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
       if (!free.length) {
         setMsg(
           'The accepted cells do not determine any filament on their own, so nothing was changed. Photograph the card again.',
@@ -331,6 +333,7 @@ function CalibrationDialogInner({
           fit: calibrationInputs(currentModel(), Sets.activeSet()).fitOptions(
             free,
             lowPhotons,
+            pairs,
           ),
           photons: lowPhotons ?? defaultPhotons(workers),
           engine90: lowPhotons ? { photons: lowPhotons } : {},

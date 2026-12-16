@@ -61,7 +61,7 @@ export function chi2Upper(k: number, p: number): number {
 }
 
 /** ln Gamma(x), x > 0: Lanczos approximation (g = 7, n = 9; relative error about 1e-15). */
-function lnGamma(x: number): number {
+export function lnGamma(x: number): number {
   const c = [
     0.99999999999980993, 676.5203681218851, -1259.1392167224028,
     771.32342877765313, -176.61502916214059, 12.507343278686905,
@@ -120,7 +120,7 @@ function betaInc(x: number, a: number, b: number): number {
 }
 
 /** Upper tail P(T > t) of Student's t with nu degrees of freedom, t >= 0. */
-function studentTail(nu: number, t: number): number {
+export function studentTail(nu: number, t: number): number {
   return 0.5 * betaInc(nu / (nu + t * t), nu / 2, 0.5);
 }
 

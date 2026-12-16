@@ -51,6 +51,13 @@ export interface FitOptions {
    */
   free?: number[];
   /**
+   * (0-based filament, channel) pairs allowed to change (fitAll; the coverage rule 's5' frees pair by pair, D-c of the
+   * coverage criterion). Overrides `free`: the fitted filaments are those with a pair listed, and every other channel of
+   * them is pinned at its current mu_t (its albedo is still inverted from the pure observation, as for any pinned pair).
+   * Absent: whole filaments (`free`).
+   */
+  freePairs?: [number, number][];
+  /**
    * Search method (leastSquares.ts; selection rule in project/research/fit-search-selection-2026-12.md).
    * Default `coord`: per-coordinate multiplicative steps. `lm`: Levenberg-Marquardt in log mu_t with sample size growth.
    * `multistart`: `coord` from three starts, confirmed at 4x photons. `cmaes`: CMA-ES on log mu_t.
@@ -933,6 +940,21 @@ export function fitAll(
   opts: FitOptions = {},
 ): FitResult {
   const used = new Set(observations.flatMap((o) => o.slots));
+  if (opts.freePairs) {
+    const pairs = new Set(opts.freePairs.map(([f, c]) => `${f}:${c}`));
+    const targets = [
+      ...new Set(opts.freePairs.map(([f]) => f).filter((f) => used.has(f))),
+    ].sort((a, b) => a - b);
+    const pin = targets.flatMap((f) =>
+      [0, 1, 2]
+        .filter((c) => !pairs.has(`${f}:${c}`))
+        .map((c) => ({ f, c, theta: Math.log(model.filaments[f].mut[c]) })),
+    );
+    return fitCore(model, targets, observations, {
+      ...opts,
+      pin: [...(opts.pin ?? []), ...pin],
+    });
+  }
   const free = opts.free ? new Set(opts.free) : null;
   return fitCore(
     model,

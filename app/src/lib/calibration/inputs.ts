@@ -16,13 +16,15 @@ export interface Bases {
 
 /**
  * The fit options for the filaments that the accepted cells determine (`free`). With `lowPhotons` (the `?calphotons`
- * code-path test override) every fit round runs at that fixed photon count and the final one at twice that.
+ * code-path test override) every fit round runs at that fixed photon count and the final one at twice that. `pairs`
+ * (coverage rule 's5') frees (filament, channel) pairs instead of whole filaments.
  */
 export function fitOptions(
   free: number[],
   lowPhotons?: number | null,
+  pairs?: [number, number][],
 ): RunFitOptions {
-  return lowPhotons
+  const base = lowPhotons
     ? {
         photons: lowPhotons,
         rounds: FIT_ROUNDS,
@@ -30,6 +32,7 @@ export function fitOptions(
         free,
       }
     : { rounds: FIT_ROUNDS, free };
+  return pairs ? { ...base, freePairs: pairs } : base;
 }
 
 /**

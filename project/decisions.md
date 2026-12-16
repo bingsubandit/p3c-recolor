@@ -4,6 +4,18 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S5 v2: Bayes action and three-state band, after the independent review (Dec 16, lead accepts the review)
+
+Still gated: `rule: 's5'` in `coverageOf`/`planCoverage`, default legacy; production is unchanged. Prereg and derivation: `project/research/s5v2-prereg-2026-12-16.md`. The lead accepts these findings of the independent review of S5:
+
+1. t = 5.80 has two derivation errors. (a) Bonferroni over all decisions contradicts D-d, which makes eps = 0.01 apply per decision. (b) The 2 alpha bound is for a two-state rule; in the three-state rule a fit/keep flip needs two runs on opposite sides of the band, P(flip) <= max_d 2 F7(-t-d) F7(-t+d), about 2 alpha^2 at d = 0. With eps = 0.01 per decision this gives t = 1.657 (derived numerically, `bandT`).
+2. The shrinkage-bias term Delta is not in the band: a bias shared by two runs cannot cause a flip, a known bias is corrected, not widened, and it is negligible (<= 0.002 against s about 0.22). Deleted from the band.
+3. With eps as defined, the per-decision bound is the right error criterion, and a pre-test estimator is inadmissible next to shrinkage. The Bayes action under the squared-error loss that D already assumes is: fit iff E[V] < sigma_p^2, i.e. D_J + s^2 / 2 < 0 (D_J the jackknife bias-corrected D = B D - (B - 1) mean D_(b); s^2 / 2 the log-normal mean correction).
+4. Requiring all three channels of a filament before it counts as calibrated wastes channels that are determined: use the per-pair `free`.
+5. sigma_p = ln 2 is the LENIENT choice for this rule, not the conservative one: a larger sigma_p lowers D. The S3 close-out wording ("errs in the conservative direction") is corrected above.
+
+S5 v2 rule: the action is the Bayes action (backward elimination on g = D_J + s^2 / 2); "borderline" is a label only (|g| < t s, t = 1.657, or an unbounded Fieller set) and changes no action; Delta removed. Under rule s5 the fit frees each (filament, channel) pair whose action is fit (`FitOptions.freePairs`, `fitOptions(free, lowPhotons, pairs)`, the dialog passes `cov.free` when `cov.rule === 's5'`); legacy unchanged. OPEN, owner's call (no UI change made): any "partly calibrated" wording for a filament with only some channels fitted; the dialog still records a filament with a fitted channel as calibrated. Validation: S6 (`s6-prereg-2026-12-16.md`).
+
 ## S5 gated off by default (Dec 16, main was red)
 
 S5 is on main as research code, off by default (`rule: 's5'` in `coverageOf`/`planCoverage`; `coverageDecision.test.ts`, `cardCoverageS5*.test.ts`, the sim, the prereg and the results are kept). Production keeps the old rule until an independent review and S6 pass: with s5 as default the calibration dialog calibrated fewer filaments (e2e acceptance specs failed) and black was never fitted on the standard CMYKW card; that change was unreviewed. The original tests were restored on the production path. Open questions 1-6 of the S5 report are carried: growth cap and eps against decisiveness, closure under the band, per-pair free wiring and wording, x16 geometry pairs, S6, and that 20 seeds without a flip is a smoke test only.
@@ -19,7 +31,7 @@ S5 is on main as research code, off by default (`rule: 's5'` in `coverageOf`/`pl
 
 Dec 16, lead: S3 closed without adoption. S3 v2 converged but failed its pre-declared start-check stop condition (6 identified values > 3). The root cause is that the objective's Monte Carlo noise (seed sd 70-120) exceeds the profile cut (17.6); with no true common-random-number anchor in the fit (see repeatability diagnosis), neither the stop rule nor the profile test can resolve differences at that scale. This is not fixed by another S3 iteration. Decisions:
 
-1. σ_p stays at the ln 2 placeholder, now as the carried-forward incumbent per the plan's timebox rule. S3 v2 is descriptive support only: its DL σ_p point estimates (0.15-0.69) are at or below ln 2, and its LOO mean z² > 1 shows those estimates are over-confident, so the larger ln 2 errs in the conservative direction for coverage.
+1. σ_p stays at the ln 2 placeholder, now as the carried-forward incumbent per the plan's timebox rule. S3 v2 is descriptive support only: its DL σ_p point estimates (0.15-0.69) are at or below ln 2, and its LOO mean z² > 1 shows those estimates are over-confident, so the larger ln 2 errs in the conservative direction for coverage. [CORRECTED Dec 16, see "S5 v2" below: for the coverage gate a larger sigma_p LOWERS D = ln(V / sigma_p^2), so it makes fitting easier. ln 2 is the lenient choice for this rule, not the conservative one; the over-confidence of the DL estimates (LOO mean z^2 > 1) argues for a LARGER sigma_p than DL, which would lenify the gate further.]
 2. S4b (E3 intercept) is dropped. Its input b_c is not adoptable. E2 stays. The last fitting-set selection is not spent.
 3. Dark materials (black, near-black greys) are mostly unidentified in μt. That supports L3 and the dose-floor model, as a note; it goes to S6's synthetic check.
 4. Stage 3 items: a true CRN-anchored objective (fixed random stream per entry across θ), then repeat S3 with tolerance and profile cut on the CRN difference noise.

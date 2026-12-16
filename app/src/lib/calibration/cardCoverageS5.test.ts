@@ -61,13 +61,13 @@ describe('S5 rule (research code, rule: s5) on the planned card', () => {
       rule: 's5',
     });
     {
-      // Step 6 (Dec 16): the per-parameter variance with the others free replaces the regularised marginal, so on the
-      // standard card Black and part of Yellow are borderline, where the old rule called all five calibrated.
-      // The test used Cyan for the rejection; it uses Magenta, which the new decision fits in all three channels.
+      // Step 6 (Dec 16): the per-parameter variance with the others free replaces the regularised marginal. S5 v2 (Dec
+      // 16, review): the action is the Bayes action g = D_J + s^2 / 2 < 0 and borderline is a label only, so Black,
+      // which v1 kept at the estimate as borderline, is fitted in all three channels on this seed (expectation changed
+      // because the rule changed). The test used Cyan for the rejection; it uses Magenta, which the decision fits.
       const lim = cov.limited!;
       expect(lim.calibrated).toEqual(expect.arrayContaining([0, 1, 4]));
-      expect(lim.materials[3].state).toBe('estimated');
-      expect(lim.materials[3].borderline).toBeGreaterThan(0);
+      expect(lim.materials[3].state).toBe('calibrated');
       expect(lim.free).toEqual(
         expect.arrayContaining([
           [1, 0],

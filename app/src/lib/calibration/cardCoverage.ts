@@ -619,7 +619,7 @@ export interface ParamCoverage {
   dataInfo: number;
   sd: number;
   ratio: number;
-  /** the decision is 'fit' (shorthand for `decision === 'fit'`) */
+  /** the pair is fitted (action 'fit'; under legacy the decision is the action) */
   constrained: boolean;
   /** the albedo of the filament is fixed by an accepted pure observation: only then can the parameter be fitted */
   candidate: boolean;
@@ -631,10 +631,14 @@ export interface ParamCoverage {
   /** D = ln(V / sigma_p^2), V the variance of the fit's estimate with the final free set (NaN for a non-candidate) */
   D: number;
   V: number;
-  /** jackknife sd of D over the rows' batches, the effect of the du shrinkage bias on D, and their root mean square (Infinity: du unbounded) */
+  /** jackknife bias-corrected D_J, g = D_J + s^2 / 2 (the action is fit iff g < 0; V is sigma_p^2 exp(g)), and the jackknife sd s of D */
+  Dj: number;
+  g: number;
   sMc: number;
-  bias: number;
+  /** the sd the label's band is made of (Infinity: du unbounded); borderline is |g| < t band */
   band: number;
+  /** the action of rule s5: the pair is fitted iff 'fit', whatever its label (legacy: = the decision) */
+  action: 'fit' | 'keep';
   /** the Monte Carlo alone leaves it undecided (more photons can decide it) */
   growth: boolean;
 }
@@ -676,6 +680,8 @@ export interface CardCoverage {
   calibrated: number[];
   /** the (0-based filament, channel) pairs the fit frees (decision 'fit'); `calibrated` filaments have all three */
   free: [number, number][];
+  /** the rule that decided: under 's5' the fit frees `free` pair by pair (`FitOptions.freePairs`), under legacy whole `calibrated` filaments */
+  rule: 'legacy' | 's5';
   /** 0-based filaments with a parameter that the Monte Carlo alone leaves undecided (their rows can grow) */
   growth: number[];
 }
@@ -696,8 +702,6 @@ export interface CoverageInput {
 export interface CoverageNoise {
   /** model discrepancy sd, dE00 (default: the prior value, `SIGMA_MODEL_PRIOR`) */
   sigmaModel?: number;
-  /** close the free set under the band (`DecisionInput.closure`; default off, descriptive) */
-  closure?: boolean;
   /**
    * Which decision rule: 'legacy' (default, the production rule of steps 1 to 4: ratio >= 1 per parameter, whole
    * filament calibrated when its three channels pass) or 's5' (step 6, `coverageDecision.ts`: research code, off by
@@ -930,9 +934,9 @@ export function assemble(
  *
  * Two layers. The first pass is the one of steps 1 to 4 (all parameters free, each regularised by the prior; its
  * `dataInfo`, `sd`, `ratio` are display figures). The decision is step 6 (`coverageDecision.ts`): per (filament,
- * channel) D with backward elimination, the omitted-variable term and the albedo term, a sequential band from the
- * jackknife over the rows' batches and the shrinkage bias of the albedo's follow-up, and a borderline state. Rows
- * without batch data (given rows in tests) have no Monte Carlo band: the decision is the sign of D.
+ * channel) the Bayes action g = D_J + s^2 / 2 < 0 with backward elimination, the omitted-variable term and the albedo
+ * term, jackknife over the rows' batches, and a borderline label (|g| < t s, t from `bandT`) that changes no action.
+ * Rows without batch data (given rows in tests) have no Monte Carlo band: the action is the sign of D.
  */
 export function coverageOf(
   rows: Map<string, RecipeRow>,
@@ -965,15 +969,12 @@ export function coverageOf(
   // candidates: a parameter of a filament whose albedo an accepted pure observation fixes
   const cand = new Array<boolean>(dim).fill(false);
   const bounded = new Array<boolean>(dim).fill(true);
-  const shiftOf = new Map<string, number>();
   for (const f of fil)
     for (let c = 0; c < 3; c++) {
       const p = c * n + idx.get(f)!;
       cand[p] = (pure.get(f) ?? 0) > 0;
       const pr = rows.get(recipeKey({ slots: [f], ratios: [1] }));
       if (pr?.duBounded && pr.duBounded[c] === false) bounded[p] = false;
-      else if (pr?.duBias && pr.duBias[c] !== 0)
-        shiftOf.set(`${c}|${f - 1}`, -pr.duBias[c]);
     }
   const sp2 = new Array<number>(dim).fill(MU_PRIOR_SD ** 2);
   // jackknife replicates (leave one batch out of every row) and the de-biased variant
@@ -986,27 +987,14 @@ export function coverageOf(
           assemble(rows, inp, sigmaModel, refSlots, b),
         )
       : [];
-  const debiased =
-    s5 && shiftOf.size
-      ? assemble(
-          rows,
-          inp,
-          sigmaModel,
-          refSlots,
-          undefined,
-          (c, f0) => shiftOf.get(`${c}|${f0}`) ?? 0,
-        )
-      : undefined;
   const dec =
     dim && s5
       ? decideParams({
           blocks: { A, B, S },
           replicates,
-          ...(debiased ? { debiased } : {}),
           cand,
           sp2,
           bounded,
-          ...(noise.closure ? { closure: true } : {}),
         })
       : [];
   const hasRef = (slot?: number) =>
@@ -1025,21 +1013,28 @@ export function coverageOf(
         : j >= 0 && ratio >= 1
           ? 'fit'
           : 'keep';
+      const action: 'fit' | 'keep' = s5
+        ? (d?.action ?? 'keep')
+        : decision === 'fit'
+          ? 'fit'
+          : 'keep';
       return {
         channel: c,
         dataInfo,
         sd: Math.sqrt(cov),
         ratio,
-        constrained: decision === 'fit',
+        constrained: action === 'fit',
         candidate: s5
           ? (d?.candidate ?? false)
           : j >= 0 && (pure.get(mat.slot) ?? 0) > 0,
         decision,
         D: d?.D ?? NaN,
         V: d?.V ?? NaN,
+        Dj: d?.Dj ?? NaN,
+        g: d?.g ?? NaN,
         sMc: d?.sMc ?? 0,
-        bias: d?.bias ?? 0,
         band: d?.band ?? 0,
+        action,
         growth: d?.growth ?? false,
       };
     });
@@ -1047,7 +1042,7 @@ export function coverageOf(
     const pureN = pure.get(mat.slot) ?? 0;
     const albedo: 'measured' | 'prior' = pureN > 0 ? 'measured' : 'prior';
     const state =
-      albedo === 'measured' && mut.every((p) => p.decision === 'fit')
+      albedo === 'measured' && mut.every((p) => p.action === 'fit')
         ? 'calibrated'
         : 'estimated';
     return {
@@ -1077,11 +1072,10 @@ export function coverageOf(
       .map((m) => m.slot - 1),
     free: materials.flatMap((m) =>
       m.mut.flatMap((p) =>
-        p.decision === 'fit'
-          ? [[m.slot - 1, p.channel] as [number, number]]
-          : [],
+        p.action === 'fit' ? [[m.slot - 1, p.channel] as [number, number]] : [],
       ),
     ),
+    rule: s5 ? 's5' : 'legacy',
     growth: materials
       .filter((m) => m.mut.some((p) => p.growth))
       .map((m) => m.slot - 1),

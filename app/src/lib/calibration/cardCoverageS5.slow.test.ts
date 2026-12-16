@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as Sets from '../sets';
 import type { SetFilament } from '../filaments';
 import { planCard } from './card';
-import { coverageOf, sensitivityRows } from './cardCoverage';
+import { coverageOf, planCoverage, sensitivityRows } from './cardCoverage';
 import { currentModel } from './store';
 
 const mem = new Map<string, string>();
@@ -116,4 +116,25 @@ describe('S5 rule: coverage decision over seed sets', () => {
       const flips = [...seen].filter(([, d]) => d.has('fit') && d.has('keep'));
       expect(flips.map(([k]) => k)).toEqual([]);
     }, 1_800_000);
+});
+
+describe('S5 v2: the standard CMYKW card always calibrates something', () => {
+  it('the fraction of seed sets that free no pair at all is reported and is 0 on the test seeds (the stop condition of S6)', async () => {
+    const { plan, model } = await setup('cmykw');
+    const all = new Set(plan.nubs.map((n) => n.index));
+    const seeds = [0, 1, 2, 3, 4].map((s) => 21 + s * 1009);
+    let nothing = 0;
+    for (const seed of seeds) {
+      const cov = planCoverage(model, plan, all, {
+        seed,
+        stages: ['accepted'],
+        rule: 's5',
+      }).accepted!;
+      if (cov.free.length === 0) nothing++;
+    }
+    process.stderr.write(
+      `CMYKW s5 v2: seed sets that calibrate nothing ${nothing} of ${seeds.length} (${nothing / seeds.length})\n`,
+    );
+    expect(nothing / seeds.length).toBe(0);
+  }, 1_800_000);
 });

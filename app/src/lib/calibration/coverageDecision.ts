@@ -11,28 +11,29 @@
 // Schur complement, so collinear parameters are charged for each other), the second the error of the parameters that
 // are kept at the estimate, carried into the free ones (omitted-variable bias treated as variance, Lehmann and Casella
 // 1998 ch. 4/5; Seber and Wild 1989), the third the pure readings' error through the albedo (delta method).
-// Fit t iff the fit's variance is below the estimate's: V_t(F) < sigma_p^2, i.e. D_t = ln(V_t / sigma_p^2) < 0 (the
-// squared-error comparison of two estimators; no constant of its own).
+// Action (v2, review of Dec 16): the squared-error Bayes action. The fit is chosen iff its expected squared error is
+// below the estimate's, E[V_t] < sigma_p^2. V_t is estimated through D_t = ln(V_t / sigma_p^2); with B independent
+// batches the jackknife gives a bias-corrected D_J = B D - (B - 1) mean_b D_(b) (Quenouille 1949) and its sd s (Tukey
+// 1958), and the mean of the log-normal V = sigma_p^2 exp(D) is exp(D_J + s^2 / 2) sigma_p^2: fit iff
+// g_t := D_J + s^2 / 2 < 0. No threshold and no constant of its own; a pre-test (fit only when D is decisively below 0)
+// is inadmissible next to this action under the same loss.
 //
-// Backward elimination (coverage criterion 4.4): start with every candidate free, drop the parameter with the largest
-// D > 0, recompute with it fixed, until every free parameter has D < 0. The decisions are then made decisive or
-// "borderline" by a band (below). (The free set is not closed under the band by default: see `DecisionInput.closure`.)
+// Backward elimination (coverage criterion 4.4), on g: start with every candidate free, drop the parameter with the
+// largest g > 0, recompute with it fixed, until every free parameter has g < 0. The free set is the action: a pair is
+// fitted iff it is in it.
 //
-// The band (coverage criterion 4.5, simplest form of Gandy 2009 with a jackknife over the B independent batches of the
-// rows instead of a resampling distribution): D_p carries a Monte Carlo sd s_p (delete-one jackknife over batches,
-// Tukey 1958 / Quenouille 1949: s^2 = (B - 1)/B sum_b (D_(b) - mean D)^2) and a systematic part: the shrinkage bias of
-// the albedo's follow-up du/dtheta (the rows use the Wiener shrunk, hence biased, estimate), whose effect on D_p is
-// Delta_p = D_p(du de-biased) - D_p, so the root mean square error of D_p is sqrt(s_p^2 + Delta_p^2). A parameter is
-//   fit         if D_p < -t sqrt(s_p^2 + Delta_p^2) and it is in the free set,
-//   keep        if D_p > +t sqrt(s_p^2 + Delta_p^2),
-//   borderline  otherwise (also when the Fieller set of its own du is unbounded: the albedo's follow-up is then not
-//               determined and neither is the information),
-// t the Student quantile with B - 1 degrees of freedom at one-sided level alpha = eps / (2 m): eps the allowed
-// probability that a fresh Monte Carlo redraw on the same cells changes any decision (a product requirement, D-d of
-// the coverage criterion), m the number of decisions, the factor 2 for the two runs, Bonferroni over the m decisions.
-// A borderline parameter keeps the estimate; a borderline whose band is wide because of the Monte Carlo (|D| <= t s)
-// asks for more photons (`growth`, cardCoverage.ts `refineCoverage`).
-import { studentUpper } from './guards';
+// The label. "borderline" is a label only, it changes no action: |g_t| < t s_t, or the Fieller set of the filament's own
+// du is unbounded (its follow-up is then undetermined). t is derived (`bandT`): the smallest multiplier for which two
+// independent runs on the same cells put one parameter on opposite sides of the band (one run "fit", the other "keep")
+// with probability at most eps = 0.01 per decision (coverage criterion D-d). With z = (g_hat - g) / s Student with
+// B - 1 degrees of freedom and the true distance d = g / s, a flip needs one run below -t s and the other above +t s,
+//   P(flip) <= max_d 2 F(-t - d) F(-t + d),     F the Student cdf, d >= 0,
+// the factor 2 for which run lies on which side. (The two-state bound 2 alpha does not apply: with three states two
+// runs flip only by landing on opposite sides of the whole band.) The maximum is at d = 0, 2 alpha^2, so t solves
+// 2 F(-t)^2 = eps. Not Bonferroni over decisions: eps is per decision. The shrinkage bias of du is not in the band: a
+// bias shared by two runs cannot flip them, a known bias is corrected, not widened, and it is small. A borderline whose
+// Monte Carlo alone leaves it undecided (|g| <= t s) asks for more photons (`growth`, cardCoverage.ts `refineCoverage`).
+import { studentTail } from './guards';
 
 export type Mat = number[][];
 export const zeros = (n: number, m = n): Mat =>
@@ -180,109 +181,174 @@ export function jackknifeSd(values: readonly number[]): number {
   );
 }
 
-/**
- * The band's multiplier t: the one-sided Student quantile at alpha = eps / (2 m) with `df` = B - 1 degrees of freedom
- * (Bonferroni over m decisions, two runs). Without batches (df < 1) there is no Monte Carlo band: 0.
- */
-export function bandT(m: number, df: number, eps = DECISION_EPS): number {
-  if (df < 1 || m < 1) return 0;
-  return studentUpper(df, eps / (2 * m));
+/** Student cdf F(x) with `df` degrees of freedom. */
+export function studentCdf(df: number, x: number): number {
+  return x >= 0 ? 1 - studentTail(df, x) : studentTail(df, -x);
 }
 
+/**
+ * Bound of the probability that two independent runs put a parameter on opposite sides of the band +-t s (one "fit",
+ * one "keep"), at the true distance d (in units of s) from 0: 2 F(-t - d) F(-t + d), F the Student cdf with `df`
+ * degrees of freedom. The maximum over d >= 0 is this function's value: a grid over d with a golden-section refinement.
+ */
+export function flipBound(t: number, df: number): number {
+  const f = (d: number) => 2 * studentCdf(df, -t - d) * studentCdf(df, -t + d);
+  let best = 0;
+  let at = 0;
+  for (let d = 0; d <= 40; d += 0.05) {
+    const v = f(d);
+    if (v > best) {
+      best = v;
+      at = d;
+    }
+  }
+  let lo = Math.max(0, at - 0.05);
+  let hi = at + 0.05;
+  const phi = (Math.sqrt(5) - 1) / 2;
+  for (let i = 0; i < 60; i++) {
+    const m1 = hi - phi * (hi - lo);
+    const m2 = lo + phi * (hi - lo);
+    if (f(m1) < f(m2)) lo = m1;
+    else hi = m2;
+  }
+  return Math.max(best, f((lo + hi) / 2));
+}
+
+/**
+ * The band's multiplier t: the smallest t with `flipBound(t, df) <= eps` (bisection; the bound falls with t). Per
+ * decision (eps is the requirement per decision, D-d), not Bonferroni over decisions. With df = 7 and eps = 0.01,
+ * t = 1.657. Without batches (df < 1) there is no Monte Carlo band: 0.
+ */
+export function bandT(df: number, eps = DECISION_EPS): number {
+  if (df < 1) return 0;
+  let lo = 0;
+  let hi = 20;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (flipBound(mid, df) > eps) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/** The jackknife bias-corrected statistic B D - (B - 1) mean_b D_(b) (Quenouille 1949); D itself without batches. */
+export function jackknifeBiasCorrected(
+  D: number,
+  loo: readonly number[],
+): number {
+  const B = loo.length;
+  if (B < 2 || loo.some((v) => !Number.isFinite(v))) return D;
+  return B * D - (B - 1) * (loo.reduce((s, v) => s + v, 0) / B);
+}
+
+/** The label of a parameter: its action ('fit' or 'keep') or 'borderline' (the label changes no action). */
 export type Decision = 'fit' | 'keep' | 'borderline';
+export type Action = 'fit' | 'keep';
 
 export interface DecisionInput {
   blocks: Blocks;
   /** blocks of the B leave-one-batch-out replicates (empty without batch data) */
   replicates: Blocks[];
-  /** blocks with the albedo follow-up de-biased (absent: no bias term) */
-  debiased?: Blocks;
   cand: readonly boolean[];
   sp2: readonly number[];
   /** per parameter: the Fieller set of its own du is bounded (default true) */
   bounded?: readonly boolean[];
   eps?: number;
-  /**
-   * Close the free set under the band: a free parameter that is not decisively 'fit' is fixed and the others are
-   * recomputed, until stable. Default false (plan 4.4/4.5 literally: the elimination's set, undecided ones are kept at
-   * the estimate and labelled). With it, CMYKW collapses at a band of about 0.3 (the 13 free parameters sit within
-   * 0.25 to 0.6 of D = 0 and fall together): reported as an open design question, not adopted.
-   */
-  closure?: boolean;
 }
 
 export interface ParamDecision {
+  /** the label: 'fit' or 'keep' (the action) when decisive, 'borderline' when |g| < t s or du is unbounded */
   decision: Decision;
+  /** the action: the pair is fitted iff 'fit' (Bayes action g < 0, at the elimination's free set) */
+  action: Action;
   /** candidate (has an accepted pure observation) */
   candidate: boolean;
-  /** D = ln(V / sigma_p^2) at the final free set and the sd of the Variance V (sqrt V) */
+  /** D = ln(V / sigma_p^2) of the full rows at the final free set */
   D: number;
+  /** jackknife bias-corrected D_J */
+  Dj: number;
+  /** g = D_J + s^2 / 2, the log of E[V] / sigma_p^2: the action is fit iff g < 0 */
+  g: number;
+  /** the predicted variance E[V] = sigma_p^2 exp(g) */
   V: number;
-  /** jackknife sd of D */
+  /** jackknife sd s of D */
   sMc: number;
-  /** effect of the shrinkage bias of du on D (absolute) */
-  bias: number;
-  /** root mean square error of D: sqrt(sMc^2 + bias^2), Infinity for an unbounded du */
+  /** the sd of the label's band: s, Infinity for an unbounded du (the band is t band) */
   band: number;
   /** the Monte Carlo alone leaves it undecided: more photons can decide it */
   growth: boolean;
 }
 
+/** Per candidate: g = D_J + s^2 / 2 at the free set (D_J = D without batches), with D and s. */
+function actionStats(
+  inp: DecisionInput,
+  free: readonly boolean[],
+): { D: number[]; Dj: number[]; s: number[]; g: number[] } {
+  const { blocks, cand, sp2 } = inp;
+  const D = logRatios(blocks, free, cand, sp2);
+  const reps = inp.replicates.map((b) => logRatios(b, free, cand, sp2));
+  const Dj = D.map((d, p) =>
+    cand[p]
+      ? jackknifeBiasCorrected(
+          d,
+          reps.map((r) => r[p]),
+        )
+      : NaN,
+  );
+  const s = D.map((_, p) => (cand[p] ? jackknifeSd(reps.map((r) => r[p])) : 0));
+  const g = Dj.map((d, p) => d + (s[p] * s[p]) / 2);
+  return { D, Dj, s, g };
+}
+
 /**
- * The decision per parameter: elimination, then the band, then the closure of the free set under the band (a free
- * parameter that is not decisively "fit" is removed and the rest recomputed, until stable; the set only shrinks).
+ * The decision per parameter: backward elimination on g (the Bayes action), then the labels. A free parameter in the
+ * final set is fitted, whatever its label.
  */
 export function decideParams(inp: DecisionInput): ParamDecision[] {
-  const { blocks, cand, sp2 } = inp;
+  const { cand, sp2 } = inp;
   const dim = cand.length;
-  const m = cand.filter(Boolean).length;
   const B = inp.replicates.length;
-  const t = bandT(m, B - 1, inp.eps);
+  const t = bandT(B - 1, inp.eps);
   const bounded = inp.bounded ?? new Array<boolean>(dim).fill(true);
-  let free = eliminate(blocks, cand, sp2);
-  let result: ParamDecision[] = [];
-  for (let guard = 0; guard <= dim + 1; guard++) {
-    const D = logRatios(blocks, free, cand, sp2);
-    const reps = inp.replicates.map((b) => logRatios(b, free, cand, sp2));
-    const deb = inp.debiased
-      ? logRatios(inp.debiased, free, cand, sp2)
-      : undefined;
-    result = [];
-    const demote: number[] = [];
-    for (let p = 0; p < dim; p++) {
-      if (!cand[p]) {
-        result.push({
-          decision: 'keep',
-          candidate: false,
-          D: NaN,
-          V: NaN,
-          sMc: 0,
-          bias: 0,
-          band: 0,
-          growth: false,
-        });
-        continue;
-      }
-      const sMc = jackknifeSd(reps.map((r) => r[p]));
-      const bias = deb && Number.isFinite(deb[p]) ? Math.abs(deb[p] - D[p]) : 0;
-      const band = bounded[p] ? Math.hypot(sMc, bias) : Infinity;
-      let decision: Decision = 'borderline';
-      if (free[p] && D[p] < -t * band) decision = 'fit';
-      else if (D[p] > t * band) decision = 'keep';
-      if (free[p] && decision !== 'fit') demote.push(p);
-      result.push({
-        decision,
-        candidate: true,
-        D: D[p],
-        V: sp2[p] * Math.exp(D[p]),
-        sMc,
-        bias,
-        band,
-        growth: Math.abs(D[p]) <= t * sMc && t * sMc > 0,
-      });
-    }
-    if (!demote.length || !inp.closure) break;
-    free = free.map((f, p) => f && !demote.includes(p));
+  const free = cand.slice();
+  let st = actionStats(inp, free);
+  for (let guard = 0; guard <= dim; guard++) {
+    let worst = -1;
+    for (let p = 0; p < dim; p++)
+      if (free[p] && st.g[p] > 0 && (worst < 0 || st.g[p] > st.g[worst]))
+        worst = p;
+    if (worst < 0) break;
+    free[worst] = false;
+    st = actionStats(inp, free);
   }
-  return result;
+  return Array.from({ length: dim }, (_, p): ParamDecision => {
+    if (!cand[p])
+      return {
+        decision: 'keep',
+        action: 'keep',
+        candidate: false,
+        D: NaN,
+        Dj: NaN,
+        g: NaN,
+        V: NaN,
+        sMc: 0,
+        band: 0,
+        growth: false,
+      };
+    const action: Action = free[p] ? 'fit' : 'keep';
+    const band = bounded[p] ? st.s[p] : Infinity;
+    const undecided = !bounded[p] || Math.abs(st.g[p]) < t * band;
+    return {
+      decision: undecided ? 'borderline' : action,
+      action,
+      candidate: true,
+      D: st.D[p],
+      Dj: st.Dj[p],
+      g: st.g[p],
+      V: sp2[p] * Math.exp(st.g[p]),
+      sMc: st.s[p],
+      band,
+      growth: Math.abs(st.g[p]) <= t * st.s[p] && t * st.s[p] > 0,
+    };
+  });
 }

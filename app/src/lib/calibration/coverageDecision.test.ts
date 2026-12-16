@@ -18,7 +18,10 @@ import {
   decideParams,
   DECISION_EPS,
   eliminate,
+  flipBound,
+  jackknifeBiasCorrected,
   jackknifeSd,
+  studentCdf,
   logRatios,
   RIDGE,
   type Blocks,
@@ -211,7 +214,7 @@ describe('step 6 decision on given rows (no Monte Carlo): identifiable, unidenti
   });
 });
 
-describe('the band: jackknife over batches, Student quantile, bias of the albedo follow-up', () => {
+describe('the band: jackknife over batches, the three-state Student multiplier t', () => {
   it('jackknife sd of a mean equals its standard error; a constant has none; non-finite replicates give none', () => {
     const x = [1, 2, 4, 8, 3, 5, 7, 6];
     const mean = x.reduce((a, b) => a + b, 0) / x.length;
@@ -226,11 +229,51 @@ describe('the band: jackknife over batches, Student quantile, bias of the albedo
     expect(jackknifeSd([1, NaN])).toBe(0);
   });
 
-  it('t is the one-sided Student quantile at eps / (2 m) with B - 1 degrees of freedom, and 0 without batches', () => {
-    expect(bandT(24, 7)).toBeCloseTo(studentUpper(7, DECISION_EPS / 48), 12);
-    expect(bandT(24, 7)).toBeGreaterThan(bandT(3, 7));
-    expect(bandT(24, 7)).toBeGreaterThan(bandT(24, 30));
-    expect(bandT(24, 0)).toBe(0);
+  // S5 v2 (Dec 16, independent review): t is no longer the Bonferroni quantile at eps / (2 m) (that bound was for two
+  // states and over all decisions; D-d puts eps per decision). It is the smallest t whose three-state flip bound is eps.
+  it('t solves the three-state flip bound per decision: the maximum over the true distance is at 0, 2 F(-t)^2 = eps, t = 1.657 at 7 df', () => {
+    const t = bandT(7);
+    expect(t).toBeCloseTo(1.6573, 3);
+    expect(flipBound(t, 7)).toBeCloseTo(DECISION_EPS, 6);
+    // the maximum over d is at d = 0: 2 alpha^2 with alpha = F(-t)
+    const a = studentCdf(7, -t);
+    expect(2 * a * a).toBeCloseTo(DECISION_EPS, 6);
+    for (const d of [0.25, 0.5, 1, 2, 4, 8])
+      expect(2 * studentCdf(7, -t - d) * studentCdf(7, -t + d)).toBeLessThan(
+        DECISION_EPS,
+      );
+    // the two-state quantile at eps / 2 would be too wide for it: 2 alpha^2 is far below 2 alpha
+    expect(t).toBeLessThan(studentUpper(7, DECISION_EPS / 2));
+    // more batches, a smaller t; a stricter requirement, a larger t; no batches, no band
+    expect(bandT(30)).toBeLessThan(bandT(7));
+    expect(bandT(7, 0.001)).toBeGreaterThan(t);
+    expect(bandT(0)).toBe(0);
+    expect(bandT(7)).toBe(bandT(7));
+  });
+
+  it('student cdf: symmetric, 1/2 at 0, the table value at 7 df', () => {
+    expect(studentCdf(7, 0)).toBeCloseTo(0.5, 12);
+    expect(studentCdf(7, 1.5) + studentCdf(7, -1.5)).toBeCloseTo(1, 12);
+    expect(studentCdf(7, studentUpper(7, 0.025))).toBeCloseTo(0.975, 6);
+  });
+
+  it('jackknife bias-corrected statistic: B D - (B - 1) mean of the leave-one-out values, exact for a statistic with O(1/B) bias', () => {
+    // plug-in variance (1/B) sum (x - mean)^2 has bias -sigma^2 / B; its jackknife correction is the unbiased variance
+    const x = [1, 2, 4, 8, 3, 5, 7, 6];
+    const B = x.length;
+    const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+    const plug = (v: number[]) => {
+      const m = mean(v);
+      return mean(v.map((y) => (y - m) ** 2));
+    };
+    const loo = x.map((_, i) => plug(x.filter((__, j) => j !== i)));
+    const unbiased = (plug(x) * B) / (B - 1);
+    expect(jackknifeBiasCorrected(plug(x), loo)).toBeCloseTo(unbiased, 12);
+    // without batches, or with a non-finite replicate, D itself
+    expect(jackknifeBiasCorrected(2.5, [])).toBe(2.5);
+    expect(jackknifeBiasCorrected(2.5, [1, NaN, 3])).toBe(2.5);
+    // equal replicates leave D unchanged
+    expect(jackknifeBiasCorrected(2.5, [2.5, 2.5, 2.5])).toBeCloseTo(2.5, 12);
   });
 
   /** rows with per-batch gradients: the mean, the cross-batch product and the batches themselves */
@@ -332,8 +375,10 @@ describe('the band: jackknife over batches, Student quantile, bias of the albedo
     );
     expect(noisy.materials[0].mut[0].decision).toBe('borderline');
     expect(noisy.materials[0].mut[0].growth).toBe(true);
-    // borderline keeps the estimate: it is not freed
-    expect(noisy.free.some(([f, c]) => f === 0 && c === 0)).toBe(false);
+    // S5 v2: borderline is a label only. The action is the sign of g = D_J + s^2 / 2: this pair has g < 0 and is
+    // fitted although it is labelled borderline (before v2 a borderline pair kept the estimate)
+    expect(noisy.materials[0].mut[0].g).toBeLessThan(0);
+    expect(noisy.free.some(([f, c]) => f === 0 && c === 0)).toBe(true);
   });
 
   it('the band can only turn a decision into borderline, never flip fit to keep: every decision is on the side of the sign of D', () => {
@@ -405,13 +450,16 @@ describe('root mean square error of the albedo follow-up du/dtheta (shrinkage bi
       input([...solos, mA, mB]),
     );
   // given rows have no batches (no Monte Carlo band): only the bias widens it. A bias of du shifts g by sU * bias.
-  it('the band carries the effect of the bias on D (root mean square of the Monte Carlo and the bias parts)', () => {
+  // S5 v2: the shrinkage bias of du is not in the band (a bias shared by two runs cannot flip them, a known bias is
+  // corrected and it is small). The band is the jackknife sd alone; the bias of du changes neither the band nor the action.
+  it('the band no longer carries the shrinkage bias of du: it is the jackknife sd, with or without a bias', () => {
     const none = withBias(0, true).materials[0].mut[0];
-    expect(none.bias).toBe(0);
     const some = withBias(-0.4, true).materials[0].mut[0];
-    expect(some.bias).toBeGreaterThan(0);
-    expect(some.band).toBeCloseTo(Math.hypot(some.sMc, some.bias), 12);
-    // the de-biased g is g - sU * bias (shift +0.4 * 0.8): the band's bias part is the change of D it causes
+    expect(some.band).toBe(some.sMc);
+    expect(none.band).toBe(none.sMc);
+    expect(some.D).toBe(none.D);
+    expect(some.decision).toBe(none.decision);
+    // the assembly can still shift the albedo's follow-up (the effect exists, it is just not widened into the band)
     const inp = input([...solos, mA, mB]);
     const rows = rowsOf([
       [solos[0], pure(1, { dRdu: [0.5, 0.5, 0.5] })],
@@ -433,7 +481,6 @@ describe('root mean square error of the albedo follow-up du/dtheta (shrinkage bi
     const d0 = logRatios(base, all, all, sps)[0];
     const d1 = logRatios(shifted, all, all, sps)[0];
     expect(d1).not.toBeCloseTo(d0, 3);
-    expect(some.bias).toBeCloseTo(Math.abs(d1 - d0), 9);
   });
 
   it("an unbounded Fieller set of the filament's own du leaves its parameter borderline however strong the data", () => {
