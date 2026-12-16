@@ -80,3 +80,20 @@ VERDICT: within the declared tolerance -> precision change (N).
 | engine/N4000    | 6.8   | 3.2  | 8.1   | 11.6   | 5.7    | 8.0    | 4.3    | 4.1    |
 | engine/N6000    | 10.2  | 4.7  | 12.1  | 17.4   | 8.4    | 12.0   | 6.4    | 6.2    |
 | engine/Nplanned | 5.5   | 4.9  | 5.1   | 14.9   | 4.1    | 8.1    | 3.0    | 2.6    |
+
+## Open items
+
+- Stage 3: planned slope photons. Cost split (cpu-s, full CMYKW table): engine 90 degrees planned about 77, v1 slopes about 222 at 4000 photons and 114 at 2000.
+- S5 (coverage step 6): root-MSE of `duDtheta`, Fieller downstream, and the x16 bias pairs (filament 1 channel 0, filament 3 channel 1).
+
+## Calibration of the pure-wall rule (50 seeds, none the test's, x1 photons; nominal two-sided 0.0027)
+
+| case                            | pairs x seeds | old rule (normal 3 se, delta se) rejects | new rule (Fieller, t7) rejects |
+| ------------------------------- | ------------- | ---------------------------------------- | ------------------------------ |
+| default (excluding f1c0, f3c1)  | 650           | 14 (2.15%)                               | 1 (0.15%)                      |
+| default, f1c0 and f3c1 only     | 100           | 2                                        | 0                              |
+| alb0.99 (excluding f1c0, f3c1)  | 150           | 2 (1.33%)                                | 0 (0.00%)                      |
+| alb0.995 (excluding f1c0, f3c1) | 150           | 1 (0.67%)                                | 0 (0.00%)                      |
+| alb0.998 (excluding f1c0, f3c1) | 150           | 1 (0.67%)                                | 0 (0.00%)                      |
+
+High albedo pooled: 450 pair-seeds, new rule 0 rejections (limit set at 5x nominal = 1.35%); the old rule rejected 4 (0.89%). Default case: new rule 0.15% against nominal 0.27%, old rule 2.15% (8 times nominal). The engine fixture's filament 0 channel 2 at the test's seed passes the new rule.

@@ -1,29 +1,29 @@
 # Production scorecard
 
-Mode quick, commit ea0f0b3. Photons: reference 2800 (3 workers, defaultPhotons), lower bound 2000.
+Mode quick, commit aaabce8. Photons: reference 2800 (3 workers, defaultPhotons), lower bound 2000.
 Targets input: frozen targets-v2 data/benchmark/production/targets/dec13/targets-v2.json sha256 c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272 and mask-v2 data/benchmark/production/targets/dec13/mask-v2.json sha256 5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86 (pinned by data/benchmark/production/targets/HASHES.md; 4 accepted photos, detector back-lit-dll-2026-12-15-gn-converged), no photo read.
 Primary convention bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived); sensitivity published colours of the assigned references: W #FFFFFF, K #0d110e.
 Fit search of the app's calibration (library default in this build): coord.
-Prediction configuration: prediction-config-v0, sha256 3c1dd358e243d7e704429c06063b4c4aa143e8e59b661951593c81ab02b55720 (24 items, 11 open).
+Prediction configuration: prediction-config-v0, sha256 e8f238a2701d401fa0971983bed8a039243c430ca0b87764b397c9946d9c83a8 (24 items, 11 open).
 
 **The Dec 13 card is opened development data, not a held-out score.** card-2026-12-13: development. Every score below is development data: the card influenced the design of the estimate route and is fit data for the calibrated one, so none of it is a validation or held-out result.
 Comparators (Bambu FilamentMixer, Prusa ColorMix as published and refit) are hex-only formulas scored on the same frozen targets and mask; the Prusa refit constants come from Prusa's own fitting set only.
 
 ## estimate: production estimate from hex + TD, 2800 photons
 
-Route lib/filaments.modelFromSet + lib/lightmodel/bake.bakeTable (the calls of buildSetTable), piece recipes only, then optimizer.predictedLin. Photons 2800, workers 3, seed 7, run on main-thread. Predictions sha256 7bbf27e69cd8336ccec80161e94200726945d770c822462f3a81054bdfc70cd9.
+Route lib/filaments.modelFromSet + lib/lightmodel/bake.bakeTable (the calls of buildSetTable), piece recipes only, then optimizer.predictedLin. Photons 2800, workers 3, seed 7, run on main-thread. Predictions sha256 5d23fdba2ebb4095ca2b7cfccb52e408dcf612c789f074a41611ae7dc437fc0c.
 Status of the scored regions: development (opened data, never validation).
 
 | stratum | n | median | p90 | worst | recipes | prints | photos | excluded | sensitivity median |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| all | 16 | 10.47 | 18.18 | 25.04 | 16 | 1 | 4 | 0 | 11.69 |
-| ordinary-wall | 10 | 8.63 | 11.21 | 12.79 | 10 | 1 | 4 | 0 | 9.26 |
-| dark | 6 | 15.65 | 22.65 (descriptive) | 25.04 | 6 | 1 | 4 | 0 | 17.05 |
+| all | 16 | 9.23 | 18.59 | 25.09 | 16 | 1 | 4 | 0 | 10.16 |
+| ordinary-wall | 10 | 7.27 | 9.47 | 9.88 | 10 | 1 | 4 | 0 | 7.61 |
+| dark | 6 | 16.50 | 22.62 (descriptive) | 25.09 | 6 | 1 | 4 | 0 | 18.20 |
 | low-dose | unknown | - | - | - | - | - | - | 0 | - |
 | slope | unknown | - | - | - | - | - | - | 0 | - |
 | top | unknown | - | - | - | - | - | - | 0 | - |
 | transparent | unknown | - | - | - | - | - | - | 0 | - |
-| family:PLA | 16 | 10.47 | 18.18 | 25.04 | 16 | 1 | 4 | 0 | 11.69 |
+| family:PLA | 16 | 9.23 | 18.59 | 25.09 | 16 | 1 | 4 | 0 | 10.16 |
 
 - low-dose: unknown. no region of this stratum exists in the scored pieces (any component below minFractionAt(layer) = 0.024 mm / layer height (D5))
 - slope: unknown. no region of this stratum exists in the scored pieces (surface slope in the registry)
@@ -120,7 +120,7 @@ Ranking by median of all scored regions: primary estimate < prusa < prusa-refit 
 
 | slot | status | detail |
 | --- | --- | --- |
-| prediction-error | value | estimate: n 16, median 10.47, p90 18.18, worst 25.04; E0: n 16, median 25.39, p90 46.31, worst 58.02; bambu: n 16, median 14.94, p90 29.89, worst 48.01; prusa: n 16, median 11.00, p90 26.96, worst 44.03; prusa-refit: n 16, median 11.40, p90 26.81, worst 44.16 |
+| prediction-error | value | estimate: n 16, median 9.23, p90 18.59, worst 25.09; E0: n 16, median 25.39, p90 46.31, worst 58.02; bambu: n 16, median 14.94, p90 29.89, worst 48.01; prusa: n 16, median 11.00, p90 26.96, worst 44.03; prusa-refit: n 16, median 11.40, p90 26.81, worst 44.16 |
 | individual-errors | value | 5 entries, in manifest.json |
 | signed-residuals | value | 5 entries, in manifest.json |
 | median | value | 5 entries, in manifest.json |
@@ -169,7 +169,7 @@ Fixed target list data/benchmark/production/assign/targets-v1.json (sha256 dc5f8
 
 | arm | targets | outside gamut | recipes | gamut median / p90 / worst | assignment median / p90 / worst | total median / p90 / worst |
 | --- | --- | --- | --- | --- | --- | --- |
-| estimate | 125 | 109 (> 1.3) | 90 | 8.68 / 17.14 / 20.42 | 2.54 / 7.25 / 11.88 | 10.56 / 17.50 / 21.48 |
+| estimate | 125 | 110 (> 1.3) | 95 | 9.03 / 16.95 / 20.14 | 2.37 / 7.70 / 12.11 | 10.29 / 17.55 / 21.49 |
 | E0 | 125 | 113 (> 1.3) | 85 | 11.99 / 21.57 / 25.80 | 2.36 / 6.97 / 15.81 | 13.75 / 23.06 / 27.33 |
 | bambu | 125 | 90 (> 1.3) | 112 | 3.56 / 10.96 / 14.80 | 1.66 / 6.15 / 9.99 | 5.44 / 11.60 / 15.04 |
 | prusa | 125 | 97 (> 1.3) | 108 | 6.18 / 15.05 / 17.00 | 1.87 / 4.95 / 9.65 | 7.00 / 15.83 / 17.44 |
@@ -181,8 +181,8 @@ Bundled painted cube app/tests/fixtures/files/painted_cube.3mf: 5 exports (one p
 
 | arm | result | check_3mf | warnings | guard: colours changed | recipes hash | sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
-| estimate | ok | OK | 1 | 0 | 1:2+3@0.6000/0.4000|2:1+3+5@0.5000/0.3500/0.1500|3:1+2@0.6000/0.4000 | 9078c2c874bc60265e006de3d6648942f8dbe5afd5aaec773c004c5790260901 |
-| E0 | ok | OK | 1 | 0 | 1:2+3+4@0.4500/0.1500/0.4000|2:1+3+4@0.4000/0.3500/0.2500|3:1+2+4@0.3500/0.1500/0.5000 | c6bc84866007520526acb7e80175757bca0c11fed3bd8000a17c14d54b840a5e |
-| bambu | ok | OK | 1 | 0 | 1:1+2+3@0.1500/0.5000/0.3500|2:1+3+4@0.4500/0.4000/0.1500|3:1+2@0.7000/0.3000 | 6873a202b1820fad42ddd9556592afcf53e55f91d672157be8320db4049f9ee5 |
-| prusa | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | ff63728b5ecc2b41b0fb5739a81f2de3ae1c02a54b7dbaafab01876d845fd801 |
-| prusa-refit | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | a9eb38746bc165a54e9e9d305886d7f4eeabc65cc7f19dcec91a8b02a148fa15 |
+| estimate | ok | OK | 1 | 0 | 1:2+3@0.5500/0.4500|2:1+3+5@0.5000/0.3500/0.1500|3:1+2@0.5500/0.4500 | 3c85c83eb45fd34f756d66b40f776fad18a830b08f6f834bc49c2d7a4da16ca1 |
+| E0 | ok | OK | 1 | 0 | 1:2+3+4@0.4500/0.1500/0.4000|2:1+3+4@0.4000/0.3500/0.2500|3:1+2+4@0.3500/0.1500/0.5000 | 4f2f7b9cdcc07b311591048df478094f1c0a05827aa7370221f1933d26613978 |
+| bambu | ok | OK | 1 | 0 | 1:1+2+3@0.1500/0.5000/0.3500|2:1+3+4@0.4500/0.4000/0.1500|3:1+2@0.7000/0.3000 | 3f330199fddd648c954a1d8350d1f3cf1e03a6ce2427974fe4a30d2233e9d471 |
+| prusa | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | b06614c598a789667e054450f8807882e4e8b3470e6f3c268b57a95fb1ec872f |
+| prusa-refit | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | 51fbf764e5c2ad97694dd82acc9f8f2ac1d33e5f27ec83de578b7a9019ef83db |

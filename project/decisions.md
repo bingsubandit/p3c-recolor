@@ -4,6 +4,14 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S1 done: estimate inversion and 90 degree bake on the engine (Dec 16)
+
+- **Decided (lead):** wall time is not a gate (L8: BAKE_TARGET 1.1 whatever the device; the 90 s `targetWallSeconds` is no longer a limit for the estimate; measured cold CMYKW bake 335 / 180 / 175 / 123 s for 2 cores 1 worker, 2 cores 2 workers, 4 cores 3 workers, 4 cores 4 workers). Slope columns stay v1 at a fixed 4000 photons (the shipped budget); changing them is a later precision step.
+- **Active:** `modelFromSet` inverts on the engine (planned photons per filament), the 90 degree column is baked on the engine to 1.1 per entry, the slopes on v1 at 4000. Manifest regenerated; generic table regenerated through `genericTableGen.slow.test.ts`.
+- **Coverage test corrected (lead, Dec 16):** the pure-wall test compared the shrunk `duDtheta` with the delta-method se of the unshrunk ratio against a normal 3 se cut: miscalibrated (a normal reference for an se with 7 df; first-order se for a ratio with a noisy denominator near albedo 1). It now tests whether adding-doubling lies inside the Fieller interval of the raw ratio with the t(B-1) quantile at the SAME nominal two-sided level, 0.0027. Photons, seeds and pairs unchanged; the old rule was miscalibrated, the nominal level is not loosened. Calibration over 50 other seeds (`sims/s1_fieller_calibration.sim.ts`): see `project/research/s1-estimate-mc-results-2026-12-16.md`. `duDtheta` and the downstream use of `duSe` are unchanged.
+- **Open for S5 (coverage step 6):** report root-MSE (shrinkage bias plus se) wherever the uncertainty of `duDtheta` is used; use the Fieller interval downstream; the small x16 biases (filament 1 channel 0, filament 3 channel 1, about 3.3 se) are a likely AD-slab vs MC-wall geometry difference, to confirm or refute.
+- **Open for stage 3:** planned slope photons. Cost split (cpu-s, full CMYKW table): engine 90 degrees planned about 77, v1 slopes about 222 at 4000 photons and 114 at 2000; the slopes dominate the bake time.
+
 ## S1: estimate Monte Carlo precision and the kernel (Dec 16, measured; switch pending)
 
 - **Question:** put the estimate's albedo inversion and 90 degree bake on the engine, with a fixed noise target (BAKE_TARGET 1.1) independent of the workers (stage 2 plan S1, L2, L8).

@@ -59,6 +59,7 @@ import { chainToBase } from '../lightmodel/v2/materials';
 import { buildKernelInput } from '../lightmodel/v2/predict';
 import type { ModelV2, RecipeRef } from '../lightmodel/v2/types';
 import { recipeKey } from '../optimizer';
+import { studentUpper } from './guards';
 import type { Recipe } from '../types';
 import type { CardPlan } from './card';
 
@@ -116,6 +117,41 @@ export const ROW_PHOTONS = 96000;
 export const PURE_PHOTONS = 32000;
 
 /** Linearised response of one recipe's wall reflectance to the optics of the filaments it contains. */
+/** Wiener (minimum mean square error) shrinkage of the ratio -mT/mU: -mT mU / (mU^2 + se2); 0 where mU is 0, the raw ratio where mU^2 >> se2. */
+export function mmseDu(mT: number, mU: number, se2: number): number {
+  return mU * mU + se2 > 0 ? -(mT * mU) / (mU * mU + se2) : 0;
+}
+
+/** Two-sided level of the Fieller interval: that of the 3 standard error rule (2 (1 - Phi(3)) = 0.0027). */
+export const FIELLER_ALPHA = 0.0027;
+
+/**
+ * Fieller's interval (1954) for the ratio rho = -mT/mU of two batch means with the covariance of the means: the rho
+ * with (mT + rho mU)^2 <= t^2 (seT2 + 2 rho seTU + rho^2 seU2), t the Student quantile with the batches' degrees of
+ * freedom. A quadratic A rho^2 + B rho + C <= 0 with A = mU^2 - t^2 seU2, B = 2 (mT mU - t^2 seTU), C = mT^2 - t^2 seT2.
+ * Where A <= 0 (the denominator is not significantly away from 0) or the discriminant is negative the set is not a
+ * bounded interval: null. The delta method is its first-order limit, which understates the error when the
+ * denominator's coefficient of variation is not small.
+ */
+export function fiellerRatio(
+  mT: number,
+  mU: number,
+  seT2: number,
+  seU2: number,
+  seTU: number,
+  df: number,
+  alpha = FIELLER_ALPHA,
+): { lo: number; hi: number } | null {
+  const t2 = studentUpper(df, alpha / 2) ** 2;
+  const A = mU * mU - t2 * seU2;
+  const B = 2 * (mT * mU - t2 * seTU);
+  const C = mT * mT - t2 * seT2;
+  const D = B * B - 4 * A * C;
+  if (!(A > 0) || D < 0) return null;
+  const r = Math.sqrt(D);
+  return { lo: (-B - r) / (2 * A), hi: (-B + r) / (2 * A) };
+}
+
 export interface RecipeRow {
   /** 0-based filaments of the recipe */
   slots: number[];
@@ -140,6 +176,10 @@ export interface RecipeRow {
   sU?: number[][];
   /** pure walls only: per channel du/d ln mu_t that keeps the pure wall constant (u = -ln(1 - albedo)) */
   duDtheta?: number[];
+  /** the unshrunk ratio -mT/mU per channel (pure walls): the quantity `duSe` and `duFieller` describe */
+  duRaw?: number[];
+  /** Fieller confidence interval of that ratio (level FIELLER_ALPHA, t with batches - 1 df); null = unbounded */
+  duFieller?: ({ lo: number; hi: number } | null)[];
   /** pure walls only: per channel dR_pure/du at fixed ln mu_t */
   dRdu?: number[];
   /** pure walls only: per channel standard error of the plain ratio -dT/dU (delta method over the batches) */
@@ -339,6 +379,8 @@ export function sensitivityRows(
     const du: number[] = [];
     const dRdu: number[] = [];
     const duSe: number[] = [];
+    const duRaw: number[] = [];
+    const duF: ReturnType<typeof fiellerRatio>[] = [];
     const value: RGB = [0, 0, 0];
     const own: number[][] = [];
     for (let c = 0; c < 3; c++) {
@@ -388,7 +430,9 @@ export function sensitivityRows(
       // Wiener shrinkage: -mT mU / (mU^2 + se^2) is the minimum mean square error estimate of -dT/dU; it equals
       // -dT/dU where the wall responds to the albedo by more than its standard error and goes to 0 where it does not
       // (a saturated wall: the albedo does not follow the extinction, and then the mixtures respond just as little)
-      du.push(mU * mU + se2 > 0 ? -(mT * mU) / (mU * mU + se2) : 0);
+      du.push(mmseDu(mT, mU, se2));
+      duRaw.push(mU !== 0 ? -mT / mU : 0);
+      duF.push(fiellerRatio(mT, mU, seT2, se2, seTU, batches - 1));
       // the same estimator from one batch alone (its own run, independent of every other batch and of the mixtures'
       // runs); the shrinkage constant is the single-batch variance of dU
       const v1 = se2 * batches;
@@ -407,6 +451,8 @@ export function sensitivityRows(
       kappa,
       jac,
       duDtheta: du,
+      duRaw,
+      duFieller: duF,
       dRdu,
       duSe,
     });

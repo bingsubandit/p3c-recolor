@@ -4,15 +4,12 @@ import { BUILTIN_SET, type SetFilament } from '../filaments';
 import { recipeKey } from '../optimizer';
 import type { Recipe } from '../types';
 import { planCard } from './card';
-import { cloneModel } from '../lightmodel/model';
-import { engineModel } from '../lightmodel/engine';
+import { cloneModel, type Model } from '../lightmodel/model';
 import { fitTarget } from '../lightmodel/photonBudget';
-import { adValue } from '../lightmodel/v2/ad';
-import { bakeGeometry } from '../lightmodel/v2/backing';
-import { buildKernelInput } from '../lightmodel/v2/predict';
-import type { ModelV2 } from '../lightmodel/v2/types';
 import {
   coverageOf,
+  fiellerRatio,
+  mmseDu,
   MU_PRIOR_SD,
   PHOTO_SD_DE00,
   chi3MedianOverRms,
@@ -23,6 +20,8 @@ import {
   type RecipeRow,
 } from './cardCoverage';
 import { currentModel } from './store';
+import { studentUpper } from './guards';
+import { pureWallAd } from '../../../tests/helpers/pureWallAd';
 
 const mem = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -468,61 +467,86 @@ describe('coverage of the planned card', () => {
     );
   }, 240000);
 });
+/**
+ * Pure walls: adding-doubling must lie inside the Fieller interval of the raw ratio -mT/mU. Level: the nominal two-sided
+ * level of the 3 standard error rule this test always used (0.0027), now with the t quantile of the batches' B - 1 = 7
+ * degrees of freedom and Fieller's interval for a ratio of means. The former implementation compared the shrunk
+ * value `duDtheta` with the delta-method se of the unshrunk ratio against a normal 3 se cut: miscalibrated twice (a
+ * normal reference for an se with 7 df, and a first-order se for a ratio whose denominator has a non-negligible
+ * coefficient of variation near albedo 1). The nominal level, photons and seeds are unchanged; the check of the rule's
+ * rate is sims/s1_fieller_calibration.sim.ts.
+ */
+function pureWallOutside(model: Model, fils?: number[]) {
+  const solos = model.filaments.map((_, f) => rec([f + 1], [1]));
+  const rows = sensitivityRows(model, solos);
+  const out: {
+    f: number;
+    c: number;
+    raw: number;
+    exact: number;
+    ok: boolean;
+  }[] = [];
+  solos.forEach((r, f) => {
+    if (fils && !fils.includes(f)) return;
+    const row = rows.get(recipeKey(r))!;
+    for (let c = 0; c < 3; c++) {
+      const exact = pureWallAd(model, f, c);
+      const fi = row.duFieller![c];
+      out.push({
+        f,
+        c,
+        raw: row.duRaw![c],
+        exact,
+        ok: fi === null || (exact >= fi.lo && exact <= fi.hi),
+      });
+    }
+  });
+  return out;
+}
+
 describe('the pure wall', () => {
-  it('du / d ln mu_t from the score-function runs agrees with adding-doubling (exact for one filament) within 3 standard errors', () => {
+  it('du / d ln mu_t from the score-function runs agrees with adding-doubling (exact for one filament): inside the Fieller interval at the 3 se level', () => {
     const model = currentModel();
-    const eng: ModelV2 = engineModel(cloneModel(model));
-    const solos = model.filaments.map((_, f) => rec([f + 1], [1]));
-    const rows = sensitivityRows(model, solos);
-    let n = 0;
-    solos.forEach((r, f) => {
-      const row = rows.get(recipeKey(r))!;
-      const rr = { comps: [f], ratios: [1] };
-      const geom = bakeGeometry(eng, rr, 90);
-      for (let c = 0; c < 3; c++) {
-        const mut = eng.filaments[f].mut[c];
-        const a = eng.filaments[f].alb[c];
-        const u = -Math.log(1 - a);
-        const at = (m: number, al: number) => {
-          const m2: ModelV2 = {
-            ...eng,
-            filaments: eng.filaments.map((x, i) =>
-              i === f
-                ? {
-                    ...x,
-                    mut: x.mut.map((v, k) => (k === c ? m : v)) as [
-                      number,
-                      number,
-                      number,
-                    ],
-                    alb: x.alb.map((v, k) => (k === c ? al : v)) as [
-                      number,
-                      number,
-                      number,
-                    ],
-                  }
-                : x,
-            ),
-          };
-          return adValue(buildKernelInput(m2, rr, geom, c, 1, 0).input).value;
-        };
-        const e = 1e-3;
-        const dT =
-          (at(mut * Math.exp(e), a) - at(mut * Math.exp(-e), a)) / (2 * e);
-        const dU =
-          (at(mut, 1 - Math.exp(-(u + e))) - at(mut, 1 - Math.exp(-(u - e)))) /
-          (2 * e);
-        const exact = -dT / dU;
-        const z = Math.abs(row.duDtheta![c] - exact) / row.duSe![c];
-        expect(
-          z,
-          `filament ${f} channel ${c}: LR ${row.duDtheta![c]} AD ${exact} se ${row.duSe![c]}`,
-        ).toBeLessThan(3);
-        n++;
-      }
-    });
-    expect(n).toBe(model.filaments.length * 3);
+    const rs = pureWallOutside(model);
+    expect(rs).toHaveLength(model.filaments.length * 3);
+    for (const r of rs)
+      expect(
+        r.ok,
+        `filament ${r.f} channel ${r.c}: LR ${r.raw} AD ${r.exact}`,
+      ).toBe(true);
   }, 240000);
+  it('regression at high albedo (>= 0.99): adding-doubling inside the Fieller interval', () => {
+    const model = cloneModel(currentModel());
+    model.filaments[0].alb = [0.99, 0.995, 0.998];
+    for (const r of pureWallOutside(model, [0]))
+      expect(r.ok, `channel ${r.c}: LR ${r.raw} AD ${r.exact}`).toBe(true);
+  }, 240000);
+  it('Fieller: the delta-method interval in the limit, wider when the denominator is noisy, unbounded when it is not significant', () => {
+    const f = fiellerRatio(2, 5, 1e-6, 1e-8, 0, 7)!;
+    expect((f.lo + f.hi) / 2).toBeCloseTo(-0.4, 3);
+    const noisy = fiellerRatio(2, 1, 0.01, 0.04, 0, 7)!;
+    const delta =
+      Math.sqrt(0.01 / 1 + (4 * 0.04) / 1) * studentUpper(7, 0.00135);
+    expect(noisy.hi - noisy.lo).toBeGreaterThan(2 * delta);
+    expect(fiellerRatio(2, 0.1, 0.01, 0.04, 0, 7)).toBeNull();
+    const corr = fiellerRatio(2, 1, 0.01, 0.04, 0.015, 7)!;
+    expect(corr.hi - corr.lo).not.toBeCloseTo(noisy.hi - noisy.lo, 3);
+  });
+  it('duDtheta is the Wiener shrinkage -(mT mU)/(mU^2 + se^2) of the raw ratio', () => {
+    expect(Math.abs(mmseDu(1, 1e-6, 1))).toBeLessThan(1e-5);
+    expect(mmseDu(2, 5, 1e-8)).toBeCloseTo(-2 / 5, 6);
+    expect(mmseDu(3, 2, 1)).toBeCloseTo(-(3 * 2) / (4 + 1), 12);
+    expect(mmseDu(1, 0, 0)).toBe(0);
+    const r = sensitivityRows(currentModel(), [rec([1], [1])]).get(
+      recipeKey(rec([1], [1])),
+    )!;
+    r.duRaw!.forEach((raw, c) => {
+      expect(Math.abs(r.duDtheta![c])).toBeLessThanOrEqual(
+        Math.abs(raw) + 1e-12,
+      );
+      expect(r.duDtheta![c] * raw).toBeGreaterThanOrEqual(0);
+    });
+  });
 });
 
 describe('coverage rows are deterministic and independent of the plan order', () => {

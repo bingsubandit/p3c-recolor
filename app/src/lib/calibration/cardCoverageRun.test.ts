@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Sets from '../sets';
 import { modelFromSet } from '../filaments';
-import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
+import { ESTIMATE_SEED } from '../genericOptics';
 import { planCard } from './card';
 import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
 import { applyCalibration, currentModel, currentTable } from './store';
@@ -21,9 +21,7 @@ describe('the coverage is evaluated at the clean estimate, not at the current ca
   it('cleanEstimate is the set estimate, and a different current model leaves the coverage unchanged', async () => {
     const set = Sets.activeSet();
     const clean = await cleanEstimate(set);
-    expect(clean).toEqual(
-      modelFromSet(set, { seed: ESTIMATE_SEED }),
-    );
+    expect(clean).toEqual(modelFromSet(set, { seed: ESTIMATE_SEED }));
     const plan = planCard();
     const all = new Set(plan.nubs.map((n) => n.index));
     const before = await runCoverage(clean, plan, all, ['limited'], undefined);

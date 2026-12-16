@@ -202,6 +202,12 @@ export const DEFAULT_ANGLES = ANGLES_DEG;
  * Measured cost: a full table (1905 recipes x 4 angles x 3 channels) takes ~0.097 cpu-seconds per
  * 1000 photons in node/V8 (4000 photons = 386 cpu-s). Default photons target a ~90 s wall time for
  * the given worker count, clamped to [2000, 6000].
+ *
+ * Stage 2 (S1, lead decision L8): the estimate table no longer uses this rule. Its noise target is BAKE_TARGET_DE00
+ * whatever the device, so a slower device takes longer; `targetWallSeconds` is not a gate for it. Measured cold
+ * CMYKW bake (project/research/s1-estimate-mc-results-2026-12-16.md): 335 s on 2 cores with 1 worker, 180 s with 2,
+ * 175 s on 4 cores with 3 workers, 123 s with 4. The rule still serves the calibrated route's v1 columns
+ * (CalibrationDialog) and `photonsForTime`.
  */
 export const DEFAULT_PHOTONS_RULE = {
   targetWallSeconds: 90,

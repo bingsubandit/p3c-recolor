@@ -36,11 +36,11 @@ Stage 0 in progress (handoff, "In progress"): none.
 
 ## Production scorecard (stage 1)
 
-Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `ea0f0b3`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
+Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `aaabce8`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
 
 | Arm         | Family     | n   | median dE00 | p90   | dark median | assigned median | total median | outside gamut |
 | ----------- | ---------- | --- | ----------- | ----- | ----------- | --------------- | ------------ | ------------- |
-| estimate    | estimate   | 16  | 10.47       | 18.18 | 15.65       | 2.54            | 10.56        | 109 of 125    |
+| estimate    | estimate   | 16  | 9.23        | 18.59 | 16.50       | 2.37            | 10.29        | 110 of 125    |
 | E0          | comparator | 16  | 25.39       | 46.31 | 37.28       | 2.36            | 13.75        | 113 of 125    |
 | bambu       | comparator | 16  | 14.94       | 29.89 | 25.30       | 1.66            | 5.44         | 90 of 125     |
 | prusa       | comparator | 16  | 11.00       | 26.96 | 22.44       | 1.87            | 7.00         | 97 of 125     |
