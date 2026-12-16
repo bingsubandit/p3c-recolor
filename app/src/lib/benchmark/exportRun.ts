@@ -15,7 +15,8 @@ import { solve as paletteSolve } from '../palette';
 import { load } from '../threemf/load';
 import { exportP3C } from '../threemf/export';
 import type { ColorAssignment } from '../types';
-import { resetOptimizerState, type ArmDef } from './arms';
+import { predictRecordOf, resetOptimizerState, type ArmDef } from './arms';
+import type { PredictRecord } from '../lightmodel/predictApi';
 import { assignModel } from './assign';
 import { sha256Hex } from './registrationCache';
 
@@ -38,6 +39,8 @@ export interface ExportAttempt {
   recipesHash: string | null;
   /** colours a second solve on the same table would change (the export guard); 0 = the export stays valid */
   guardChanged: number | null;
+  /** the predict route and snapshot id behind the table the export used (1A M5) */
+  predict?: PredictRecord;
 }
 
 /** What check_3mf.py printed: its verdict (the line that starts with OK) and its WARNING lines. */
@@ -92,7 +95,9 @@ export async function exportCube(
   };
   resetOptimizerState();
   try {
-    setTable(await def.build());
+    const table = await def.build();
+    attempt.predict = predictRecordOf(def, table);
+    setTable(table);
     const model = await load(readFileSync(resolve(root, CUBE_FILE)));
     const a = assignModel(model);
     const assignments: ColorAssignment[] = model.usedExtruders.map((e) =>

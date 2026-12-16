@@ -36,7 +36,8 @@ import {
 import { fitAndBake } from '../src/lib/calibration/fit';
 import { BUILTIN_SET } from '../src/lib/filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../src/lib/genericOptics';
-import type { RecipeTable } from '../src/lib/lightmodel/bake';
+import { DEFAULT_ANGLES, type RecipeTable } from '../src/lib/lightmodel/bake';
+import { bakeRecord, bakeSnapshot } from '../src/lib/lightmodel/bakeCore';
 import { calibratedStart } from '../src/lib/benchmark/arms';
 import {
   defaultTable,
@@ -122,6 +123,7 @@ it(`calibrated arm: ${SET_ID} at ${PHOTONS} photons`, async () => {
     executedOn: 'main-thread',
     seed: ESTIMATE_SEED,
     startPhotons: PREBAKED_PHOTONS,
+    startSnapshotId: bakeSnapshot(start.model).id,
     smoke: SMOKE,
     free,
     route:
@@ -191,6 +193,21 @@ it(`calibrated arm: ${SET_ID} at ${PHOTONS} photons`, async () => {
       status: 'ok',
       predictionsFile: file,
       predictionsSha256: sha,
+      // 1A M5: the predict route, snapshot id (of the FITTED optics) and photon knob of the bake behind the table;
+      // the 90-degree column is the engine's planned photons, `photons` is the knob of the slope columns only
+      predict: bakeRecord(bakeSnapshot(res.fit.model), {
+        photons: PHOTONS,
+        angles: DEFAULT_ANGLES,
+        engine90: SMOKE ? { photons: SMOKE } : {},
+      }),
+      fitPredict: {
+        route: 'engine-kernel',
+        angles: [90],
+        photonKnob:
+          'FitOptions.photons when set (smoke), else planned per observation to mcTarget',
+        photons: SMOKE,
+        mcTarget: res.fit.mcTarget ?? null,
+      },
       tableVersion: res.table.version,
       fitSummary: res.summary,
       msFitAndBake: fitBakeMs,

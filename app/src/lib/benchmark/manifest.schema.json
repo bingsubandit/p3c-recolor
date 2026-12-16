@@ -75,10 +75,12 @@
           "roles",
           "honesty",
           "conventions",
-          "exclusions"
+          "exclusions",
+          "predict"
         ],
         "properties": {
           "arm": { "type": "string", "minLength": 1 },
+          "predict": { "$ref": "#/definitions/predictRecord" },
           "family": { "enum": ["estimate", "comparator", "calibrated"] },
           "route": { "type": "string", "minLength": 1 },
           "photons": { "type": ["integer", "null"] },
@@ -136,6 +138,33 @@
     }
   },
   "definitions": {
+    "predictRecord": {
+      "type": "object",
+      "required": ["api", "snapshotId", "correctionVersion", "routes"],
+      "properties": {
+        "api": { "type": ["string", "null"] },
+        "snapshotId": {
+          "oneOf": [{ "$ref": "#/definitions/sha256" }, { "type": "null" }]
+        },
+        "correctionVersion": { "type": ["string", "null"] },
+        "note": { "type": "string" },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["angles", "route", "photonKnob", "photons"],
+            "properties": {
+              "angles": { "type": "array", "items": { "type": "number" } },
+              "route": { "enum": ["v1-mc", "engine-kernel"] },
+              "photonKnob": { "type": "string", "minLength": 1 },
+              "photons": { "type": ["integer", "null"] },
+              "targetSdDE00": { "type": "number" },
+              "maxPhotons": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "conventionScore": {
       "type": "object",

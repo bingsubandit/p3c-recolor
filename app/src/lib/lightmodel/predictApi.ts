@@ -23,6 +23,18 @@ import { BAKE_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
 
 export type V3 = readonly [number, number, number];
 export const PREDICT_API_VERSION = 'predict-v1';
+/** Version of the correction applied after the kernels (1A M5: part of the cache key). None exists yet. */
+export const CORRECTION_VERSION = 'none';
+/**
+ * Which photon knob of the request each route really uses (recorded in `method.settings.photonKnob` and in the
+ * benchmark manifests). v1-mc runs exactly `budget.photons`; engine-kernel runs `budget.photons`, or without it the
+ * count planned from a pilot of PILOT_PHOTONS (`targetSdDE00`, `maxPhotons`).
+ */
+export const PHOTON_KNOB = {
+  'v1-mc': 'budget.photons (fixed count of the v1 kernel)',
+  'engine-kernel':
+    'budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)',
+} as const;
 /** photons of the pilot run that measures a recipe's noise (adaptive budget); same value as bakeCore ENGINE_PILOT */
 export const PILOT_PHOTONS = 1000;
 
@@ -57,7 +69,42 @@ export interface PredictRequest {
   budget: { photons: number } | { targetSdDE00?: number; maxPhotons?: number };
   seed: number;
   route?: Route;
+  /** version of the post-kernel correction (default CORRECTION_VERSION); part of the cache key */
+  correctionVersion?: string;
 }
+/**
+ * What a benchmark manifest records of how numbers were predicted: the api version, the snapshot id of the optics
+ * and, per group of angles, the route and the photon knob that route really uses. `api: null` = nothing was
+ * predicted by the light model (the arm is a table lookup or a hex mix).
+ */
+export interface PredictRecord {
+  api: string | null;
+  snapshotId: string | null;
+  correctionVersion: string | null;
+  routes: {
+    angles: number[];
+    route: 'v1-mc' | 'engine-kernel';
+    photonKnob: string;
+    /** fixed photons of the route, null when planned */
+    photons: number | null;
+    /** planned routes only */
+    targetSdDE00?: number;
+    maxPhotons?: number;
+  }[];
+  note?: string;
+}
+/** A record for an arm that did not run the light model, with the reason. */
+export const noPredict = (
+  note: string,
+  snapshotId: string | null = null,
+): PredictRecord => ({
+  api: null,
+  snapshotId,
+  correctionVersion: null,
+  routes: [],
+  note,
+});
+
 export interface PredictResult {
   value: V3;
   numericalSd?: V3;
@@ -159,7 +206,8 @@ function plan(
   return { ok: true, route: g.angleDeg === 90 ? 'engine-kernel' : 'v1-mc' };
 }
 
-function cacheKey(req: PredictRequest, route: string): string {
+/** The key of a request on a route: everything that can change the value, and nothing else (provenance stays out). */
+export function predictCacheKey(req: PredictRequest, route: string): string {
   return sha256Hex(
     canonicalJson({
       api: PREDICT_API_VERSION,
@@ -173,6 +221,7 @@ function cacheKey(req: PredictRequest, route: string): string {
       budget: req.budget,
       seed: req.seed,
       route,
+      correction: req.correctionVersion ?? CORRECTION_VERSION,
     }),
   );
 }
@@ -190,7 +239,7 @@ export function predict(req: PredictRequest): PredictOutcome {
   if (!('ok' in pl) || !pl.ok) return pl as Unsupported;
   const { route } = pl;
   const { comps, ratios } = req.recipe;
-  const key = cacheKey(req, route);
+  const key = predictCacheKey(req, route);
   const fixed = 'photons' in req.budget ? req.budget.photons : undefined;
   if (route === 'v1-mc') {
     if (fixed === undefined)
@@ -209,7 +258,12 @@ export function predict(req: PredictRequest): PredictOutcome {
         route,
         implementation: 'lightmodel/model.ts predict (mc.ts reflectSlope)',
         version: 'v1',
-        settings: { photons: fixed, seed: req.seed, seedPerChannel: 'seed+c' },
+        settings: {
+          photons: fixed,
+          photonKnob: PHOTON_KNOB['v1-mc'],
+          seed: req.seed,
+          seedPerChannel: 'seed+c',
+        },
       },
       approximations: [
         'v1 staircase wall cross-section',
@@ -236,6 +290,7 @@ export function predict(req: PredictRequest): PredictOutcome {
   let n = fixed;
   let pilotSteps = 0;
   const settings: Record<string, number | string> = {
+    photonKnob: PHOTON_KNOB['engine-kernel'],
     seed: req.seed,
     seedPerChannel: 'seed+c',
   };
@@ -302,6 +357,34 @@ function predictV1(
   return out;
 }
 
+/**
+ * Optics a fit changes between evaluations. A snapshot is immutable, so the fit works on a private copy of its
+ * optics: `channels` are the v1 kernel's per-channel arrays (the caller edits them in place) and `setEngine` writes
+ * the engine's copy (lazily, as the fit always did). `prepare(req, live)` reads them at every `channel` call.
+ */
+export interface LiveOptics {
+  /** v1 geometry and shared terms (layer, depth, ri, rback) of the snapshot; the optics in it are not read */
+  readonly model: Model;
+  readonly channels: readonly { mut: Float64Array; alb: Float64Array }[];
+  /** the engine's private copy of the optics (written through `setEngine`) */
+  readonly engine: ModelV2;
+  setEngine(f: number, c: number, mut: number, alb: number): void;
+}
+export function liveOptics(s: MaterialSnapshot): LiveOptics {
+  const model = modelFromSnapshot(s);
+  const channels = [0, 1, 2].map((c) => channelArrays(model, c));
+  const engine = engineModel(model);
+  return {
+    model,
+    channels,
+    engine,
+    setEngine(f, c, mut, alb) {
+      engine.filaments[f].mut[c] = mut;
+      engine.filaments[f].alb[c] = alb;
+    },
+  };
+}
+
 export interface Prepared {
   route: 'v1-mc' | 'engine-kernel';
   /** One channel at a photon count and a seed (channel c is seeded seed + c, as in `predict`). v1 has no variance (NaN). */
@@ -310,14 +393,17 @@ export interface Prepared {
 /** Per-observation setup done once for a fit's hot loop; the same numbers as `predict` channel by channel. */
 export function prepare(
   req: Omit<PredictRequest, 'seed' | 'budget'>,
+  live?: LiveOptics,
 ): Prepared | Unsupported {
   const pl = plan(req);
   if (!('ok' in pl) || !pl.ok) return pl as Unsupported;
   const { comps, ratios } = req.recipe;
   if (pl.route === 'v1-mc') {
-    const model = modelsFor(req.materials).v1;
+    const model = live ? live.model : modelsFor(req.materials).v1;
     const { fil, zend } = stack(comps, ratios, model.layer);
-    const arrays = [0, 1, 2].map((c) => channelArrays(model, c));
+    const arrays = live
+      ? live.channels
+      : [0, 1, 2].map((c) => channelArrays(model, c));
     const angle = req.geometry.angleDeg;
     return {
       route: 'v1-mc',
@@ -338,7 +424,7 @@ export function prepare(
       }),
     };
   }
-  const m2 = engineFor(req.materials);
+  const m2 = live ? live.engine : engineFor(req.materials);
   const obs = engineObs(m2, comps, ratios);
   return {
     route: 'engine-kernel',

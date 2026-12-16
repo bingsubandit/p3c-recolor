@@ -6,7 +6,10 @@ import {
   cardJson,
   readingsFromMeasured,
 } from '../../../tests/helpers/cardScoring';
-import { BUILTIN_SET } from '../filaments';
+import { BUILTIN_SET, modelFromSet } from '../filaments';
+import { bakeSnapshot } from '../lightmodel/bakeCore';
+import { CONVENTIONS } from '../lightmodel/material';
+import { isUnsupported, predict as predictApi } from '../lightmodel/predictApi';
 import { calibrationInputs } from '../calibration/inputs';
 import { PREBAKED_PHOTONS } from '../genericOptics';
 import {
@@ -29,6 +32,7 @@ import {
   assertSetMatchesPiece,
   calibratedStart,
   estimateArm,
+  estimateTable,
   predictPiece,
   quickArm,
   resetOptimizerState,
@@ -275,6 +279,7 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
         predictionsPath: r.predictionsPath,
         predictionsSha256: r.predictionsSha256,
         buildMs: r.buildMs,
+        predict: r.predict,
       })),
     });
     expect(validateManifest(m)).toEqual([]);
@@ -289,6 +294,23 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
       honesty: 'development (opened data, never validation)',
     });
     expect(a('estimate').route).toMatch(/modelFromSet/);
+    // 1A M5: the manifest records the predict route, the snapshot hash and the photon knob each arm used
+    const snapId = bakeSnapshot(
+      modelFromSet(BUILTIN_SET, { photons: 2800, seed: 7 }),
+    ).id;
+    expect(a('estimate').predict).toMatchObject({
+      api: 'predict-v1',
+      snapshotId: snapId,
+      correctionVersion: 'none',
+      routes: [{ angles: [90, 60, 30, 10], route: 'v1-mc', photons: 2800 }],
+    });
+    // the model itself depends on the photons (albedo inversion), so the snapshot does too
+    expect(a('estimate-2000').predict.snapshotId).toBe(
+      bakeSnapshot(modelFromSet(BUILTIN_SET, { photons: 2000, seed: 7 })).id,
+    );
+    expect(a('estimate-2000').predict.snapshotId).not.toBe(snapId);
+    expect(a('estimate-2000').predict.routes[0].photons).toBe(2000);
+    expect(a('E0').predict).toMatchObject({ api: null, snapshotId: null });
     expect(a('estimate-2000')).toMatchObject({
       photons: 2000,
       referencePhotons: false,
@@ -316,6 +338,42 @@ describe('estimate arm and comparators on the Dec 13 card (development data)', (
       );
     }
   });
+});
+
+describe('the estimate table is the predict route its record names', () => {
+  it('a baked entry equals predict() with the recorded route, snapshot and photons', async () => {
+    const spec = { comps: [0, 3], ratios: [0.6, 0.4] };
+    const t = await estimateTable(BUILTIN_SET, { photons: 600, specs: [spec] });
+    const rec = t.prediction!.predict!;
+    const snap = bakeSnapshot(
+      modelFromSet(BUILTIN_SET, { photons: 600, seed: 7 }),
+    );
+    expect(rec.snapshotId).toBe(snap.id);
+    const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+    t.angles_deg.forEach((angle, i) => {
+      const route = rec.routes.find((x) => x.angles.includes(angle))!;
+      const out = predictApi({
+        materials: snap,
+        recipe: { ...spec, order: 'slot-ascending-bottom' },
+        geometry: {
+          surface: 'wall',
+          angleDeg: angle,
+          process: {
+            version: snap.process.version,
+            layerMm: snap.process.layerMm,
+            depthMm: snap.process.depthMm,
+          },
+        },
+        boundary: { backing: 'hollow', interfaces: CONVENTIONS.interface },
+        observable: { kind: 'linear-rgb-reflectance' },
+        budget: { photons: route.photons! },
+        seed: 7,
+        route: route.route,
+      });
+      if (isUnsupported(out)) throw new Error(out.reason);
+      expect(t.recipes[0].lin[i]).toEqual(Array.from(out.value).map(r5));
+    });
+  }, 120_000);
 });
 
 describe('predictPiece', () => {

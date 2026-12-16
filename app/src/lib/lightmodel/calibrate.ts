@@ -1,18 +1,13 @@
 import { deltaE00, linToLab, type RGB } from '../color';
+import { cloneModel, type FilamentOptics, type Model } from './model';
+import { CONVENTIONS, snapshotFromModel } from './material';
 import {
-  channelArrays,
-  cloneModel,
-  predictChannel,
-  stack,
-  type FilamentOptics,
-  type Model,
-} from './model';
-import {
-  engineChannel,
-  engineModel,
-  engineObs,
-  type EngineObs,
-} from './engine';
+  isUnsupported,
+  liveOptics,
+  prepare,
+  type Prepared,
+  type PredictRequest,
+} from './predictApi';
 import { fitTarget, mcSdDE00, photonsFor } from './photonBudget';
 import { cmaes, levenbergMarquardt } from './leastSquares';
 
@@ -194,8 +189,41 @@ function fitCore(
   const iters = opts.invertIters ?? 14;
   const model = cloneModel(model0);
   const nF = model.filaments.length;
-  const ch = [0, 1, 2].map((c) => channelArrays(model, c));
-  const stacks = obs.map((o) => stack(o.slots, o.ratios, model.layer));
+  // 1A M3: every forward call goes through predictApi.prepare. The fit edits its optics in place, so it works on the
+  // private copy `live` of the snapshot's optics (the snapshot itself stays immutable).
+  const snap = snapshotFromModel(model, {
+    kind: 'historical',
+    inputs: { hex: '', td: null, tdAssumed: false },
+  });
+  const live = liveOptics(snap);
+  const ch = live.channels;
+  const prepared = (
+    slots: readonly number[],
+    ratios: readonly number[],
+    angle: number,
+    engine: boolean,
+  ): Prepared => {
+    const req: Omit<PredictRequest, 'seed' | 'budget'> = {
+      materials: snap,
+      recipe: { comps: slots, ratios, order: 'slot-ascending-bottom' },
+      geometry: {
+        surface: 'wall',
+        angleDeg: engine ? 90 : angle,
+        process: {
+          version: snap.process.version,
+          layerMm: snap.process.layerMm,
+          depthMm: snap.process.depthMm,
+        },
+      },
+      boundary: { backing: 'hollow', interfaces: CONVENTIONS.interface },
+      observable: { kind: 'linear-rgb-reflectance' },
+      // slope observations stay on the v1 kernel until the slope kernel is re-based
+      route: engine ? 'engine-kernel' : 'v1-mc',
+    };
+    const p = prepare(req, live);
+    if (isUnsupported(p)) throw new Error(`fit: unsupported (${p.reason})`);
+    return p;
+  };
   const labs = obs.map((o) => linToLab(o.measuredLin));
   const pred = obs.map(() => [0, 0, 0]);
   const vari = obs.map(() => [0, 0, 0]);
@@ -203,17 +231,18 @@ function fitCore(
     obs.map((o, i) => (o.slots.includes(f) ? i : -1)).filter((i) => i >= 0),
   );
 
-  // the engine view of the model; its optics follow the channel arrays (setEng)
-  const m2 = engineModel(model);
-  const eo: (EngineObs | undefined)[] = obs.map((o) =>
-    o.angle >= 89.9 ? engineObs(m2, o.slots, o.ratios) : undefined,
+  // the engine view of the optics follows the channel arrays (setEng)
+  const eo: (Prepared | undefined)[] = obs.map((o) =>
+    o.angle >= 89.9 ? prepared(o.slots, o.ratios, 90, true) : undefined,
   );
-  const pureObs = Array.from({ length: nF }, (_, f) => engineObs(m2, [f], [1]));
+  const sloped: (Prepared | undefined)[] = obs.map((o) =>
+    o.angle >= 89.9 ? undefined : prepared(o.slots, o.ratios, o.angle, false),
+  );
+  const pureObs = Array.from({ length: nF }, (_, f) =>
+    prepared([f], [1], 90, true),
+  );
   const setEng = (slots: readonly number[], c: number) => {
-    for (const f of slots) {
-      m2.filaments[f].mut[c] = ch[c].mut[f];
-      m2.filaments[f].alb[c] = ch[c].alb[f];
-    }
+    for (const f of slots) live.setEngine(f, c, ch[c].mut[f], ch[c].alb[f]);
   };
   let steps = 0;
   // added to every observation seed; multistart's confirmation scores the finalists on fresh photons
@@ -232,23 +261,17 @@ function fitCore(
   const evalObsP = (i: number, c: number, n: number) => {
     if (eo[i]) {
       setEng(obs[i].slots, c);
-      const r = engineChannel(m2, eo[i]!, c, n, seed + seedOff + i * 7);
+      const r = eo[i]!.channel(c as 0 | 1 | 2, n, seed + seedOff + i * 7);
       pred[i][c] = r.value;
       vari[i][c] = r.variance;
       steps += r.steps;
     } else {
       // slope observations stay on the v1 kernel until the slope kernel is re-based
-      pred[i][c] = predictChannel(
-        model,
-        stacks[i].fil,
-        stacks[i].zend,
-        c,
-        ch[c].mut,
-        ch[c].alb,
-        obs[i].angle,
+      pred[i][c] = sloped[i]!.channel(
+        c as 0 | 1 | 2,
         n,
-        seed + seedOff + i * 7 + c,
-      );
+        seed + seedOff + i * 7,
+      ).value;
     }
   };
   const evalObs = (i: number, c: number) => evalObsP(i, c, nObs[i]);
@@ -267,9 +290,8 @@ function fitCore(
   ): number => {
     let se = 0;
     const g = (x: number) => {
-      m2.filaments[f].alb[c] = 1 - Math.exp(-x);
-      m2.filaments[f].mut[c] = ch[c].mut[f];
-      const r = engineChannel(m2, pureObs[f], c, n, seed + 1000 + c);
+      live.setEngine(f, c, ch[c].mut[f], 1 - Math.exp(-x));
+      const r = pureObs[f].channel(c as 0 | 1 | 2, n, seed + 1000 + c);
       steps += r.steps;
       se = Math.sqrt(r.variance);
       return r.value - tgt;
@@ -296,7 +318,7 @@ function fitCore(
       const vv = [0, 0, 0];
       for (let c = 0; c < 3; c++) {
         setEng([f], c);
-        const r = engineChannel(m2, pureObs[f], c, nPure[f], seed + 1000 + c);
+        const r = pureObs[f].channel(c as 0 | 1 | 2, nPure[f], seed + 1000 + c);
         steps += r.steps;
         v[c] = r.value;
         vv[c] = r.variance;

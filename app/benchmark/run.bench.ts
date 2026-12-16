@@ -190,6 +190,7 @@ it(`production scorecard, MODE=${MODE}`, async () => {
       predictionsPath: r.predictionsPath,
       predictionsSha256: r.predictionsSha256,
       buildMs: r.buildMs,
+      predict: r.predict,
     })),
   });
   const problems = validateManifest(manifest);
