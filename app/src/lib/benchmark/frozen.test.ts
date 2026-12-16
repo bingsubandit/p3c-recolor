@@ -2,6 +2,7 @@
 //  1. Pin: the committed bytes hash to HASHES.md (always runs; no photo needed). Any later change is a new version.
 //  2. Regeneration: the four accepted DNGs, decoded and measured with the current detector, give the committed
 //     numbers within 1e-9 (skipped when the DNGs are Git LFS pointer files). Prints hashes, never a colour value.
+import { ASSIGN_TARGETS_FILE } from './assign';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -30,6 +31,7 @@ describe('frozen files are pinned by HASHES.md', () => {
     );
     expect([...hashes.keys()].sort()).toEqual(
       [
+        ASSIGN_TARGETS_FILE,
         FROZEN_FILES.mask,
         FROZEN_FILES.targets,
         FROZEN_FILES_V2.mask,
@@ -44,6 +46,9 @@ describe('frozen files are pinned by HASHES.md', () => {
     );
     expect(hashes.get(FROZEN_FILES_V2.targets)).toBe(
       'c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272',
+    );
+    expect(hashes.get(ASSIGN_TARGETS_FILE)).toBe(
+      'dc5f8ea27927cdbc6c699c961364cdbffd6bdd0f12a62e41acafe2888b7bfe9e',
     );
     expect(hashes.get(FROZEN_FILES_V2.mask)).toBe(
       '5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86',
