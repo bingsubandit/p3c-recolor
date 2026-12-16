@@ -44,3 +44,21 @@ fails, nothing is tuned and rerun: the failure is reported and the default stays
 ## Also declared
 
 Unit tests for `lmmap` (parameter recovery as for `lm`; a very tight prior keeps the start, the default prior does not).
+
+## Results of the selection runs (Dec 16; Actions runs 49704798114 Q4, 49704800885 Prusa fitting set)
+
+Run exactly as declared, once, no tuning. Q4: 15 fits (prior start, 1.3 dE00 photo noise); Prusa: 121 rows, 4-fold CV.
+
+| criterion                                 | declared     | measured                   | result |
+| ----------------------------------------- | ------------ | -------------------------- | ------ |
+| 1 synthetic fit-to-truth median           | at most 1.88 | 2.13 (p90 4.74)            | fail   |
+| 2 seed-to-seed spread (fit-to-fit median) | at most 1.0  | 1.24 (p90 3.38)            | fail   |
+| 3 Prusa fitting set CV median             | at most 4.12 | 4.26 (p90 8.76, mean 4.90) | fail   |
+
+Paired reference on the Prusa fitting set, `coord` in the same run: median 4.30 (p90 9.74, mean 5.43), so `lmmap` is
+better than `coord` on this set but above the declared number of 4.12 (which was a holdout value). Reference values of
+Dec 13 on Q4: `lmfast` 1.88 / 1.24, `coord` 4.47 / 3.31. `lmmap` is nearly the same as `lmfast` on Q4 (the prior with
+sigma_p = ln 2 changes little there, the fit-to-truth got a little worse) and is a gain over `coord` on Prusa fitting.
+
+Not all criteria pass: `lmmap` does not become the default, `coord` stays, the locked sets were not scored, and nothing
+was tuned. The failure is reported, not retried. Fit time per Q4 fit 48-72 s on the runner, Prusa fold 108-186 s.
