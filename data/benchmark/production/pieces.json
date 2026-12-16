@@ -104,8 +104,11 @@
             "comps": [2],
             "ratios": [1.0]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [2],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip0",
             "w": "strip1"
@@ -124,8 +127,11 @@
             "comps": [3],
             "ratios": [1.0]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [3],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip2",
             "w": "strip1"
@@ -144,8 +150,11 @@
             "comps": [4, 5],
             "ratios": [0.15, 0.85]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4, 5],
+            "ratios": [0.15, 0.85]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip2",
             "w": "strip3"
@@ -164,8 +173,11 @@
             "comps": [2, 3, 4],
             "ratios": [0.35, 0.5, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [2, 3, 4],
+            "ratios": [0.35, 0.5, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip4",
             "w": "strip3"
@@ -184,8 +196,11 @@
             "comps": [2, 3, 5],
             "ratios": [0.15, 0.15, 0.7]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [2, 3, 5],
+            "ratios": [0.15, 0.15, 0.7]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip4",
             "w": "strip5"
@@ -204,8 +219,11 @@
             "comps": [3, 4],
             "ratios": [0.85, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [3, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip6",
             "w": "strip5"
@@ -224,8 +242,11 @@
             "comps": [2, 4],
             "ratios": [0.85, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [2, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip6",
             "w": "strip7"
@@ -244,8 +265,11 @@
             "comps": [4, 5],
             "ratios": [0.45, 0.55]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4, 5],
+            "ratios": [0.45, 0.55]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip8",
             "w": "strip7"
@@ -264,8 +288,11 @@
             "comps": [1],
             "ratios": [1.0]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip0",
             "w": "strip1"
@@ -284,8 +311,11 @@
             "comps": [1, 2, 3],
             "ratios": [0.35, 0.35, 0.3]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.35, 0.35, 0.3]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip2",
             "w": "strip1"
@@ -304,8 +334,11 @@
             "comps": [1, 4],
             "ratios": [0.85, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip2",
             "w": "strip3"
@@ -324,8 +357,11 @@
             "comps": [1, 2, 3],
             "ratios": [0.15, 0.7, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.15, 0.7, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip4",
             "w": "strip3"
@@ -344,8 +380,11 @@
             "comps": [1, 2, 3],
             "ratios": [0.5, 0.35, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.5, 0.35, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip4",
             "w": "strip5"
@@ -364,8 +403,11 @@
             "comps": [1, 2, 3],
             "ratios": [0.15, 0.2, 0.65]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.15, 0.2, 0.65]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip6",
             "w": "strip5"
@@ -384,8 +426,11 @@
             "comps": [1, 2, 5],
             "ratios": [0.25, 0.35, 0.4]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 2, 5],
+            "ratios": [0.25, 0.35, 0.4]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip6",
             "w": "strip7"
@@ -404,8 +449,11 @@
             "comps": [1, 2, 3],
             "ratios": [0.6, 0.25, 0.15]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.6, 0.25, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": {
             "k": "strip8",
             "w": "strip7"
@@ -424,8 +472,11 @@
             "comps": [4],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -441,8 +492,11 @@
             "comps": [5],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -458,8 +512,11 @@
             "comps": [4],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -475,8 +532,11 @@
             "comps": [5],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -492,8 +552,11 @@
             "comps": [4],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -509,8 +572,11 @@
             "comps": [5],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -526,8 +592,11 @@
             "comps": [4],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -543,8 +612,11 @@
             "comps": [5],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -560,8 +632,11 @@
             "comps": [4],
             "ratios": [1]
           },
-          "recipeSliced": null,
-          "slicedSource": null,
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
           "assignedRefs": null,
           "eligibility": {
             "estimate": "reference",
@@ -714,14 +789,6 @@
         {
           "path": "materials[*].tdSource",
           "reason": "no TD, so no source"
-        },
-        {
-          "path": "regions[*].recipeSliced",
-          "reason": "sliced composition per cell not parsed from G-code yet; sliced = intended, unverified"
-        },
-        {
-          "path": "regions[*].slicedSource",
-          "reason": "same"
         },
         {
           "path": "regions[*].assignedRefs",

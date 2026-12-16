@@ -57,6 +57,7 @@ describe('the target build and the scorer import no predictor code', () => {
     'lib/benchmark/intake.ts',
     'lib/benchmark/registrationCache.ts',
     'lib/benchmark/score.ts',
+    'lib/benchmark/photoSession.ts',
   ])
     it(`${entry}: no light model, filament, set, optimizer, printer, store, historical or combine module, directly or transitively`, () => {
       const seen = walk(resolve(SRC, entry));

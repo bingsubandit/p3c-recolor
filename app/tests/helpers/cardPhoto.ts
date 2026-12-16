@@ -18,6 +18,16 @@ export interface CardPhotoOpts {
   gradientY?: number;
   /** push the coloured solos away from the prediction */
   shift?: boolean;
+  /** factor on the linear reading of a cell, from its recipe slots (a leak removed by an occluder: < 1) */
+  cellScale?: (slots: number[]) => number;
+  /**
+   * a black occluder in the photo (card mm; the card fills the photo's width, 1 mm is about 8 px):
+   * 'behind' = a card behind it, 15 mm wider on both sides, its top edge flush with the card's top edge
+   * (a dark band above the card flips the detector's foot test, see the photo-session protocol),
+   * 'above' = the failure case: a 6 mm dark band above the card (the detector then reads the card upside down),
+   * 'top' = the edge of a thin sheet lying on the top face, seen as a 1 mm dark line above the card
+   */
+  occluder?: 'behind' | 'top' | 'above';
 }
 
 function inv3(m: number[]): number[] {
@@ -86,7 +96,7 @@ export function renderCardPhoto(
             ? colorOf(
                 n.hex,
                 n.recipe.slots.length === 1 && n.recipe.slots[0] <= 3,
-              )
+              ).map((c) => c * (opts.cellScale?.(n.recipe.slots) ?? 1))
             : hexToLin('#202020');
         }
       } else if (
@@ -96,6 +106,24 @@ export function renderCardPhoto(
         v < plan.height + 6
       )
         lin = foot;
+      else if (
+        (opts.occluder === 'behind' &&
+          u >= -15 &&
+          u <= plan.width + 15 &&
+          v >= 0 &&
+          v <= plan.height) ||
+        (opts.occluder === 'above' &&
+          u >= -15 &&
+          u <= plan.width + 15 &&
+          v >= -6 &&
+          v < 0) ||
+        (opts.occluder === 'top' &&
+          u >= 0 &&
+          u <= plan.width &&
+          v >= -1 &&
+          v < 0)
+      )
+        lin = hexToLin('#0c0c0c');
       else lin = paper;
       const g = 0.82 * (1 + gx * (x / W - 0.5) - gy * (y / H - 0.5)); // exposure kept below the clip level
       const hex = linToHex(

@@ -48,6 +48,8 @@ export interface ProcessGeometry {
   sublayerMixing?: boolean;
 }
 export type Route = 'auto' | 'v1-mc' | 'engine-kernel';
+/** Which composition a prediction is made for: the recipe as designed, or the one Bambu Studio sliced (stage 2 S2). */
+export type RecipeBasis = 'intended' | 'sliced';
 export interface PredictRequest {
   materials: MaterialSnapshot;
   recipe: {
@@ -55,7 +57,14 @@ export interface PredictRequest {
     comps: readonly number[];
     ratios: readonly number[];
     order: 'slot-ascending-bottom';
+    /**
+     * The composition measured in a headless slice of the file (same indices as `comps`; `tools/gcode_check.py
+     * --cells`, `recipeSliced` in pieces.json). Read only when `recipeBasis` is 'sliced'.
+     */
+    sliced?: { comps: readonly number[]; ratios: readonly number[] };
   };
+  /** default 'intended': `recipe.comps` and `recipe.ratios`. 'sliced' predicts `recipe.sliced` (unsupported if absent). */
+  recipeBasis?: RecipeBasis;
   geometry: {
     surface: 'wall' | 'top' | 'slope' | 'transparent-slab';
     angleDeg: number;
@@ -133,6 +142,23 @@ const unsupported = (reason: string): Unsupported => ({
   reason,
 });
 
+/**
+ * The composition a request is predicted for: `recipe` itself (intended) or `recipe.sliced`. Everything downstream
+ * (plan, cache key, kernels) reads this, so a sliced recipe equal to the intended one gives the same value and key.
+ */
+function effectiveRecipe(req: {
+  recipe: PredictRequest['recipe'];
+  recipeBasis?: RecipeBasis;
+}): PredictRequest['recipe'] | Unsupported {
+  const basis = req.recipeBasis ?? 'intended';
+  const { comps, ratios, order, sliced } = req.recipe;
+  if (basis === 'intended') return { comps, ratios, order };
+  if (basis !== 'sliced') return unsupported(`recipe basis ${basis}`);
+  if (!sliced)
+    return unsupported('recipe basis sliced but recipe.sliced is absent');
+  return { comps: sliced.comps, ratios: sliced.ratios, order };
+}
+
 interface Models {
   v1: Model;
   v2?: ModelV2;
@@ -161,6 +187,8 @@ function plan(
   req: Omit<PredictRequest, 'seed' | 'budget'> & Partial<PredictRequest>,
 ): Plan {
   const { geometry: g, boundary: b, materials: s } = req;
+  const rec = effectiveRecipe(req);
+  if ('unsupported' in rec) return rec;
   if (s.schema !== 'material-v1')
     return unsupported(`snapshot schema ${s.schema}`);
   if (g.surface !== 'wall')
@@ -181,9 +209,9 @@ function plan(
     );
   if (req.observable.kind !== 'linear-rgb-reflectance')
     return unsupported(`observable ${req.observable.kind}`);
-  if (req.recipe.order !== 'slot-ascending-bottom')
-    return unsupported(`recipe order ${req.recipe.order}`);
-  const { comps, ratios } = req.recipe;
+  if (rec.order !== 'slot-ascending-bottom')
+    return unsupported(`recipe order ${rec.order}`);
+  const { comps, ratios } = rec;
   if (
     comps.length === 0 ||
     comps.length !== ratios.length ||
@@ -206,6 +234,12 @@ function plan(
   return { ok: true, route: g.angleDeg === 90 ? 'engine-kernel' : 'v1-mc' };
 }
 
+/** `recipeBasis: 'sliced'` is recorded in the result settings; the default leaves them as they were. */
+const basisSetting = (req: {
+  recipeBasis?: RecipeBasis;
+}): Record<string, string> =>
+  req.recipeBasis === 'sliced' ? { recipeBasis: 'sliced' } : {};
+
 /** The key of a request on a route: everything that can change the value, and nothing else (provenance stays out). */
 export function predictCacheKey(req: PredictRequest, route: string): string {
   return sha256Hex(
@@ -213,7 +247,7 @@ export function predictCacheKey(req: PredictRequest, route: string): string {
       api: PREDICT_API_VERSION,
       snapshot: req.materials.id,
       process: req.geometry.process,
-      recipe: req.recipe,
+      recipe: effectiveRecipe(req),
       surface: req.geometry.surface,
       angle: req.geometry.angleDeg,
       boundary: req.boundary,
@@ -238,7 +272,7 @@ export function predict(req: PredictRequest): PredictOutcome {
   const pl = plan(req);
   if (!('ok' in pl) || !pl.ok) return pl as Unsupported;
   const { route } = pl;
-  const { comps, ratios } = req.recipe;
+  const { comps, ratios } = effectiveRecipe(req) as PredictRequest['recipe'];
   const key = predictCacheKey(req, route);
   const fixed = 'photons' in req.budget ? req.budget.photons : undefined;
   if (route === 'v1-mc') {
@@ -263,6 +297,7 @@ export function predict(req: PredictRequest): PredictOutcome {
           photonKnob: PHOTON_KNOB['v1-mc'],
           seed: req.seed,
           seedPerChannel: 'seed+c',
+          ...basisSetting(req),
         },
       },
       approximations: [
@@ -293,6 +328,7 @@ export function predict(req: PredictRequest): PredictOutcome {
     photonKnob: PHOTON_KNOB['engine-kernel'],
     seed: req.seed,
     seedPerChannel: 'seed+c',
+    ...basisSetting(req),
   };
   if (n === undefined) {
     const b = req.budget as { targetSdDE00?: number; maxPhotons?: number };
@@ -402,7 +438,7 @@ export function prepare(
 ): Prepared | Unsupported {
   const pl = plan(req);
   if (!('ok' in pl) || !pl.ok) return pl as Unsupported;
-  const { comps, ratios } = req.recipe;
+  const { comps, ratios } = effectiveRecipe(req) as PredictRequest['recipe'];
   if (pl.route === 'v1-mc') {
     const model = live ? live.model : modelsFor(req.materials).v1;
     const { fil, zend } = stack(comps, ratios, model.layer);

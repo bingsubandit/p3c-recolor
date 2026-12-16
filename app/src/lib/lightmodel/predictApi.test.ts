@@ -393,3 +393,61 @@ describe('bakeRecipes through predict is unchanged (1A M2)', () => {
     }
   }, 300000);
 });
+
+describe('recipeBasis sliced (stage 2 S2)', () => {
+  const s = snapshotFromModel(base, prov);
+  const rs = recipes.slice(0, 4);
+  it('with sliced equal to intended, predictions and keys are identical on both routes', () => {
+    for (const r of rs)
+      for (const [route, a] of [
+        ['v1-mc', 60],
+        ['engine-kernel', 90],
+      ] as const) {
+        const plain = request(s, r, a, { route });
+        const sliced = request(s, r, a, { route, recipeBasis: 'sliced' });
+        sliced.recipe = { ...sliced.recipe, sliced: { ...r } };
+        const x = ok(predict(plain));
+        const y = ok(predict(sliced));
+        expect(Array.from(y.value), `${r.comps} ${route}`).toEqual(
+          Array.from(x.value),
+        );
+        expect(y.cacheKey).toBe(x.cacheKey);
+        expect(y.method.settings.recipeBasis).toBe('sliced');
+        expect(x.method.settings.recipeBasis).toBeUndefined();
+      }
+  }, 300000);
+  it('predicts the sliced composition when it differs, and ignores it for the intended basis', () => {
+    const r = { comps: [0, 3], ratios: [0.85, 0.15] };
+    const sl = { comps: [0, 3], ratios: [0.75, 0.25] };
+    const withSl = request(s, r, 90, { recipeBasis: 'sliced' });
+    withSl.recipe = { ...withSl.recipe, sliced: sl };
+    const intended = request(s, r, 90);
+    const ignored = request(s, r, 90);
+    ignored.recipe = { ...ignored.recipe, sliced: sl };
+    const direct = ok(predict(request(s, sl, 90)));
+    expect(Array.from(ok(predict(withSl)).value)).toEqual(
+      Array.from(direct.value),
+    );
+    expect(Array.from(ok(predict(withSl)).value)).not.toEqual(
+      Array.from(ok(predict(intended)).value),
+    );
+    expect(Array.from(ok(predict(ignored)).value)).toEqual(
+      Array.from(ok(predict(intended)).value),
+    );
+    expect(predictCacheKey(ignored, 'engine-kernel')).toBe(
+      predictCacheKey(intended, 'engine-kernel'),
+    );
+  });
+  it('is unsupported when the sliced recipe is absent or does not index the materials', () => {
+    const r = { comps: [0, 3], ratios: [0.85, 0.15] };
+    const none = ok0(predict(request(s, r, 90, { recipeBasis: 'sliced' })));
+    expect(none).toMatch(/recipe\.sliced is absent/);
+    const bad = request(s, r, 90, { recipeBasis: 'sliced' });
+    bad.recipe = { ...bad.recipe, sliced: { comps: [99], ratios: [1] } };
+    expect(ok0(predict(bad))).toMatch(/do not index/);
+  });
+});
+const ok0 = (o: ReturnType<typeof predict>) => {
+  if (!isUnsupported(o)) throw new Error('expected unsupported');
+  return o.reason;
+};
