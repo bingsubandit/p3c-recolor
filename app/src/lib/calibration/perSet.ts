@@ -17,6 +17,7 @@ import {
   type LibraryEntry,
   type SharedTerms,
   type SharedTermsV2,
+  filamentId,
   fitsForWrite,
   fitsOf,
   inFamily,
@@ -229,8 +230,10 @@ export function discardQuarantine(lib: Library): void {
 }
 
 /**
- * Another set's fit of the same filament identity, to start a new calibration from as a prior. It is offered, never
- * applied: it does not make the set calibrated and feeds none of its predictions.
+ * Another set's fit of the same filament identity: the prior mean and starting point of a set that has no fit of its
+ * own for that filament (sets.ts composeInputs). It does not make that set calibrated and is never written to its fits.
+ * When several other sets have one, the most recently fitted wins (a record with no parsable date is oldest; ties go to
+ * the first set in the library).
  */
 export function otherSetFit(
   lib: Library,
@@ -238,12 +241,23 @@ export function otherSetFit(
   f: FilamentSet['filaments'][number],
   family: Family = 'v1',
 ): { setId: string; entry: LibraryEntry } | undefined {
+  let best: { setId: string; entry: LibraryEntry; at: number } | undefined;
   for (const id of Object.keys(lib.sets ?? {})) {
     if (id === setId) continue;
-    const e = lookupOptics(f, fitsOf(lib, id), family);
-    if (e) return { setId: id, entry: e };
+    const fits = fitsOf(lib, id);
+    // a filament that was never fitted here has no id yet; a fit elsewhere stamped it (recordFit: the id is the
+    // identity key the filament had), so look for that too
+    const e =
+      lookupOptics(f, fits, family) ??
+      (f.id
+        ? undefined
+        : lookupOptics({ ...f, id: filamentId(f) }, fits, family));
+    if (!e) continue;
+    const at = Date.parse(e.fittedAt);
+    const t = Number.isFinite(at) ? at : -Infinity;
+    if (!best || t > best.at) best = { setId: id, entry: e, at: t };
   }
-  return undefined;
+  return best && { setId: best.setId, entry: best.entry };
 }
 
 /**

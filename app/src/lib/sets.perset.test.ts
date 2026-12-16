@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { PRESETS, type FilamentSet } from './filaments';
+import { trustState } from './trust';
 import { cloneModel } from './lightmodel/model';
 
 const mem = new Map<string, string>();
@@ -43,6 +44,49 @@ const view = (s: FilamentSet) => ({
   status: JSON.stringify(Sets.calibrationStatus(s)),
   model: JSON.stringify(Sets.composeModel(s)),
   family: Sets.setFamily(s).family,
+});
+
+describe('a prior from another set', () => {
+  it('a filament without a fit of its own starts from another set’s fit, is still an estimate, and says where it comes from', async () => {
+    await Sets.saveSet(setA());
+    await fit(3); // cyan mut 3, magenta 4, yellow 5
+    const aName = Sets.activeSet().name;
+    await Sets.saveSet(setB());
+    const B = Sets.activeSet();
+    // the estimate's starting point and the fit's start (the active model) are the other set's optics
+    expect(Sets.composeModel(B).filaments.map((f) => f.mut[0])).toEqual([3, 4]);
+    expect(Cal.currentModel().filaments.map((f) => f.mut[0])).toEqual([3, 4]);
+    // not calibrated: no record of its own, state stays estimated, the source is named
+    const st = Sets.calibrationStatus(B);
+    expect(st.map((f) => f.calibrated)).toEqual([false, false]);
+    expect(st.map((f) => f.priorFrom)).toEqual([aName, aName]);
+    expect(Sets.setFamily(B).family).toBe('v1');
+    expect(Sets.getEstimateState()).toBe('provisional');
+    const t = trustState(st);
+    expect(t.kind).toBe('estimate');
+    expect(t.detail).toContain('calibration made in another filament set');
+    expect(t.detail).toContain(aName);
+    // the other set is untouched by it
+    expect(
+      Object.keys(JSON.parse(mem.get('p3c-recolor.filament-library.v1')!).sets),
+    ).toEqual(['iso-a']);
+    // its own calibration replaces the prior
+    await fit(40);
+    // (the fit stamped ids on its filaments: read the set again)
+    const B2 = Sets.activeSet();
+    expect(
+      Sets.calibrationStatus(B2).every((f) => f.calibrated && !f.priorFrom),
+    ).toBe(true);
+    expect(Sets.composeModel(B2).filaments[0].mut[0]).toBe(40);
+  }, 60_000);
+
+  it('without any other set’s fit the estimate is the hex and TD one', async () => {
+    await Sets.saveSet(setB());
+    expect(
+      Sets.calibrationStatus(Sets.activeSet()).some((f) => f.priorFrom),
+    ).toBe(false);
+    expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).not.toBe(3);
+  }, 60_000);
 });
 
 describe('fits are per set', () => {
