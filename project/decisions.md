@@ -4,6 +4,15 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S3 closed without adoption (Dec 16, lead)
+
+Dec 16, lead: S3 closed without adoption. S3 v2 converged but failed its pre-declared start-check stop condition (6 identified values > 3). The root cause is that the objective's Monte Carlo noise (seed sd 70-120) exceeds the profile cut (17.6); with no true common-random-number anchor in the fit (see repeatability diagnosis), neither the stop rule nor the profile test can resolve differences at that scale. This is not fixed by another S3 iteration. Decisions:
+
+1. σ_p stays at the ln 2 placeholder, now as the carried-forward incumbent per the plan's timebox rule. S3 v2 is descriptive support only: its DL σ_p point estimates (0.15-0.69) are at or below ln 2, and its LOO mean z² > 1 shows those estimates are over-confident, so the larger ln 2 errs in the conservative direction for coverage.
+2. S4b (E3 intercept) is dropped. Its input b_c is not adoptable. E2 stays. The last fitting-set selection is not spent.
+3. Dark materials (black, near-black greys) are mostly unidentified in μt. That supports L3 and the dose-floor model, as a note; it goes to S6's synthetic check.
+4. Stage 3 items: a true CRN-anchored objective (fixed random stream per entry across θ), then repeat S3 with tolerance and profile cut on the CRN difference noise.
+
 ## S9 part 1: 2B evaluation recipe list frozen (Dec 16)
 
 - Frozen in a13e2b1 before any prediction, cost or card layout: `data/benchmark/production/eval-2b/recipes-v1.json` (sha256 in the README beside it). Fresh test set; the list reads no measurement.
