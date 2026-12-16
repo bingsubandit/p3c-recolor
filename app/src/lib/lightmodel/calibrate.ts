@@ -49,17 +49,23 @@ export interface FitOptions {
    * Search method (leastSquares.ts; selection rule in project/research/fit-search-selection-2026-12.md).
    * Default `coord`: per-coordinate multiplicative steps. `lm`: Levenberg-Marquardt in log mu_t with sample size growth.
    * `multistart`: `coord` from three starts, confirmed at 4x photons. `cmaes`: CMA-ES on log mu_t.
+   * `lmmap`: `lm` with a Gaussian prior on log mu_t centred on the starting estimate (MAP, Tikhonov rows); see `priorSigma`.
    */
   search?: FitSearch;
   /** LM rounds (sample size growth: the photon target halves each round, default 2) and iterations per round (default 4) */
   lmRounds?: number;
   lmIters?: number;
+  /**
+   * `lmmap`: sd of the prior on ln mu_t around the starting estimate theta0 (prior rows (theta - theta0) / sigma_p
+   * appended to the dE00 residuals). Default ln 2 (`PRIOR_SIGMA`).
+   */
+  priorSigma?: number;
   /** keep albedo fixed instead of re-inverting from the pure observation */
   fixedAlbedo?: boolean;
   onProgress?: (fraction: number, objective: number) => void;
 }
 
-export type FitSearch = 'coord' | 'lm' | 'multistart' | 'cmaes';
+export type FitSearch = 'coord' | 'lm' | 'lmmap' | 'multistart' | 'cmaes';
 
 export interface FitResult {
   /** new optics of the fitted filament (fitFilament only) */
@@ -81,6 +87,13 @@ export interface FitResult {
 const DEFAULT_SEARCH: FitSearch = 'coord';
 const LM_ROUNDS = 2;
 const LM_ITERS = 4;
+/**
+ * sigma_p of the `lmmap` prior on ln mu_t: ln 2, a factor 2 being the spread of TD-based extinction estimates
+ * (coverage write-up D-a, a stated assumption). To be replaced by an empirical-Bayes estimate (Morris 1983; Efron 2010)
+ * when one exists; it is not tuned. The residuals are in dE00, so the data rows have unit weight per dE00 and the prior
+ * rows are in units of this sd, as pre-declared in project/research/lmmap-predeclaration-2026-12.md.
+ */
+const PRIOR_SIGMA = Math.LN2;
 /** box of the bounded searches: mu_t0 x [1/B, B] (five octaves around the prior; TD-based estimates are within about 10x) */
 const MU_BOX = 32;
 /** forward-difference step of the LM Jacobian in log mu_t (reflectance is smooth in log mu_t over about this scale) */
@@ -307,7 +320,9 @@ function fitCore(
   // progressive precision: round r aims at mcTarget x 2^(rounds - 1 - r) (coarse steps change the objective far more
   // than the noise); the last round is at the target
   const nRounds =
-    search === 'lm' ? (opts.lmRounds ?? LM_ROUNDS) : stepSets.length;
+    search === 'lm' || search === 'lmmap'
+      ? (opts.lmRounds ?? LM_ROUNDS)
+      : stepSets.length;
   const tauOf = (r: number) => mcTarget * 2 ** (nRounds - 1 - r);
   evalAll();
   replan(tauOf(0));
@@ -397,7 +412,12 @@ function fitCore(
   const lo = x0.map((v) => v - Math.log(MU_BOX));
   const hi = x0.map((v) => v + Math.log(MU_BOX));
 
-  if (search === 'lm') {
+  if (search === 'lm' || search === 'lmmap') {
+    // MAP: prior rows (x - x0) / sigma_p on every log mu_t (x0 = the starting estimate), appended to the data residuals
+    const wPrior =
+      search === 'lmmap' ? 1 / (opts.priorSigma ?? PRIOR_SIGMA) : 0;
+    const priorRows = (x: number[]) =>
+      wPrior ? x.map((v, k) => (v - x0[k]) * wPrior) : [];
     const iters = opts.lmIters ?? LM_ITERS;
     const total = nRounds * iters;
     let done = 0;
@@ -412,10 +432,11 @@ function fitCore(
         maxIter: iters,
         residual: (x) => {
           moveTo(x);
-          return residualNow();
+          return residualNow().concat(priorRows(x));
         },
-        jacobian: (x, r0) => {
+        jacobian: (x, rAug) => {
           moveTo(x);
+          const r0 = wPrior ? rAug.slice(0, rAug.length - x.length) : rAug;
           const cols = x.map((_, k) => {
             const [f, c] = keys[k];
             const step = x[k] + FD_STEP <= hi[k] ? FD_STEP : -FD_STEP;
@@ -432,7 +453,11 @@ function fitCore(
             ch[c].alb[f] = a0;
             return rp.map((v, q) => (v - r0[q]) / step);
           });
-          return r0.map((_, q) => cols.map((cl) => cl[q]));
+          const J = r0.map((_, q) => cols.map((cl) => cl[q]));
+          if (wPrior)
+            for (let k = 0; k < x.length; k++)
+              J.push(x.map((_, j) => (j === k ? wPrior : 0)));
+          return J;
         },
         onIter: () => {
           done++;
