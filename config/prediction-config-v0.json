@@ -225,9 +225,10 @@
       "state": "frozen",
       "value": {
         "DARK_FLOOR_TD": 2.15,
+        "DARK_L_BAND": 5,
         "DARK_L_MAX": 25,
         "MU_OLD_RULE_NUM": 14,
-        "form": "below DARK_L_MAX (L*): mu = max(mu, MU_OLD_RULE_NUM / (TD or DARK_FLOOR_TD))"
+        "form": "w = clamp((L* - (DARK_L_MAX - BAND)) / (2 BAND), 0, 1); ln mu = (1 - w) ln max(mu0, MU_OLD_RULE_NUM / (TD or DARK_FLOOR_TD)) + w ln mu0; identical to the hard rule (floor below DARK_L_MAX) outside L* in [DARK_L_MAX - BAND, DARK_L_MAX + BAND]"
       }
     },
     "estimate.defaultTd": {
@@ -553,5 +554,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "35691431798143557e7a50c622cb665f2aba5508d18bb8a0d94cf9c9964c74fb"
+  "sha256": "c023f8454ab7fa2e086b347bdfa4edf3983910751bb468d3d739ac4a3ebcf1d7"
 }

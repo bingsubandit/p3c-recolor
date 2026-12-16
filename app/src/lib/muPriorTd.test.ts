@@ -7,6 +7,7 @@ import {
   CLEAR_TD_BAND,
   CLEAR_TD_OVERRIDE,
   DARK_FLOOR_TD,
+  DARK_L_BAND,
   DARK_L_MAX,
   DEFAULT_TD,
   MU_A,
@@ -18,7 +19,7 @@ import {
   muPrior,
 } from './filaments';
 
-/** frozen copy of the rule before S4a: hard switch at TD > CLEAR_TD_OVERRIDE */
+/** frozen copy of the rule before S4a (hard TD switch at TD > CLEAR_TD_OVERRIDE), with the dark-floor stage of S4b */
 function muHard(hex: string, td: number | undefined, hardSwitch = true) {
   const tdOk = td !== undefined && td > 0;
   const tmax = Math.max(...hexToLin(hex));
@@ -26,8 +27,16 @@ function muHard(hex: string, td: number | undefined, hardSwitch = true) {
     MU_A *
     Math.pow((tdOk ? td : DEFAULT_TD) / DEFAULT_TD, -MU_TD_POW) *
     Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
-  if (hexToLab(hex)[0] < DARK_L_MAX)
-    mu = Math.max(mu, MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD));
+  // dark floor stage: S4b's transition in L* (written out here independently of the code under test)
+  const L = hexToLab(hex)[0];
+  if (L < DARK_L_MAX + DARK_L_BAND) {
+    const floored = Math.max(mu, MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD));
+    if (L <= DARK_L_MAX - DARK_L_BAND) mu = floored;
+    else {
+      const w = (L - (DARK_L_MAX - DARK_L_BAND)) / (2 * DARK_L_BAND);
+      mu = Math.exp((1 - w) * Math.log(floored) + w * Math.log(mu));
+    }
+  }
   if (hardSwitch && tdOk && td > CLEAR_TD_OVERRIDE)
     mu = Math.min(mu, MU_OLD_RULE_NUM / td);
   return Math.min(MU_MAX, mu);

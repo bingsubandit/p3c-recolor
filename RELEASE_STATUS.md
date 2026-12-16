@@ -36,7 +36,7 @@ Stage 0 in progress (handoff, "In progress"): none.
 
 ## Production scorecard (stage 1)
 
-Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `f3b7340`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
+Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `2badb2a`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
 
 | Arm         | Family     | n   | median dE00 | p90   | dark median | assigned median | total median | outside gamut |
 | ----------- | ---------- | --- | ----------- | ----- | ----------- | --------------- | ------------ | ------------- |

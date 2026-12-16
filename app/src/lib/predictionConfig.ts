@@ -72,6 +72,7 @@ import {
   CLEAR_TD_BAND,
   CLEAR_TD_OVERRIDE,
   DARK_FLOOR_TD,
+  DARK_L_BAND,
   DARK_L_MAX,
   DEFAULT_TD,
   ESTIMATE_INVERT_ITERS,
@@ -231,9 +232,10 @@ export function gatherValues(): Record<string, unknown> {
     'estimate.defaultTd': { DEFAULT_TD },
     'estimate.darkFloor': {
       DARK_L_MAX,
+      DARK_L_BAND,
       DARK_FLOOR_TD,
       MU_OLD_RULE_NUM,
-      form: 'below DARK_L_MAX (L*): mu = max(mu, MU_OLD_RULE_NUM / (TD or DARK_FLOOR_TD))',
+      form: 'w = clamp((L* - (DARK_L_MAX - BAND)) / (2 BAND), 0, 1); ln mu = (1 - w) ln max(mu0, MU_OLD_RULE_NUM / (TD or DARK_FLOOR_TD)) + w ln mu0; identical to the hard rule (floor below DARK_L_MAX) outside L* in [DARK_L_MAX - BAND, DARK_L_MAX + BAND]',
     },
     'estimate.tdOverride': {
       CLEAR_TD_OVERRIDE,
