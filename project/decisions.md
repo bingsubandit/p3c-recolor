@@ -116,6 +116,12 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
 - Target values (rel, spread, perPhoto) are v1's bit for bit. Pins in `data/benchmark/production/targets/HASHES.md`; benchmark quick mode reads v2, v1 stays loadable. ΔE outputs unchanged, only `disagreeingTargets` moves.
 - Known limits, measured: power against one 5-sigma reading is 0.63 at the card size (16 regions, tau has about 24 degrees of freedom) and 0.76 with 64 regions; coverage of the combined se is 0.929 at 16 regions (the Huber centre of 4 photos has 1.12 times the variance of the inverse-variance mean that se describes).
 
+### Known issue for targets-v3 (review, Dec 16; targets-v2 stays frozen and hashed)
+
+- `combined.se` is the standard error of the weighted mean, not of the reported value (the median or Huber centre `rel`), which has a larger variance (see the 1.12 factor above); it understates the error of what is reported.
+- The Q test is centred on the weighted mean, whereas the reported value is the median or Huber centre, so the test and the target describe different estimators.
+- 6 of 16 regions flagged on the Dec 13 card suggest misspecification rather than chance: level-dependent scatter (the error depends on the colour level) and correlated per-photo offsets (a shared photo offset, which the additive tau does not model). v3 should model both, and report the se of the estimator it reports. No change to v2 values or pins.
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
