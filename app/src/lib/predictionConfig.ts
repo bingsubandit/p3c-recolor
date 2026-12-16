@@ -200,7 +200,7 @@ export const ITEM_META: Record<string, ItemMeta> = {
   'calibrated.priors': open('S3', 'sigma_p per channel; alpha_c (lmeb)'),
   'coverage.settings': open(
     'S6, L3',
-    'S5 (Dec 16) implemented step 6; sigma_p stays the ln 2 placeholder (S3 closed without adoption); step 7 open',
+    'S5 step 6 is on main as research code, OFF by default (rule s5; production keeps the legacy rule until independent review and S6); sigma_p stays the ln 2 placeholder',
   ),
   'photons.calibrated': FROZEN,
   'photons.refine': FROZEN,
@@ -316,7 +316,7 @@ export function gatherValues(): Record<string, unknown> {
       MAX_GROWTH,
       RIDGE,
       steps:
-        'steps 1-4 and 6 implemented; 5 (sigma_p) is the ln 2 placeholder; 7 open; a reference filament is decided like any other (L3)',
+        'production: legacy ratio rule (steps 1-4); step 6 (rule s5) implemented but off; 5 (sigma_p) is the ln 2 placeholder; 7 open',
     },
     'photons.calibrated': {
       PHOTO_NOISE_DE00,

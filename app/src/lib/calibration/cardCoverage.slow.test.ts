@@ -169,7 +169,6 @@ describe('coverage decision over seed sets', () => {
       const ratios: number[][][] = [];
       const sets = new Set<string>();
       const decisions = new Set<string>();
-      const seen = new Map<string, Set<string>>();
       for (let s = 0; s < 10; s++) {
         const rows = sensitivityRows(model, recipes, undefined, 11 + s * 1009);
         const cov = coverageOf(rows, {
@@ -179,11 +178,6 @@ describe('coverage decision over seed sets', () => {
           materials: plan.materials,
           refs,
         });
-        for (const m of cov.materials)
-          m.mut.forEach((p, c) => {
-            const key = `${m.name}/${c}`;
-            seen.set(key, (seen.get(key) ?? new Set()).add(p.decision));
-          });
         ratios.push(cov.materials.map((m) => m.mut.map((p) => p.ratio)));
         sets.add(cov.calibrated.join(','));
         decisions.add(
@@ -216,10 +210,7 @@ describe('coverage decision over seed sets', () => {
       process.stderr.write(
         `${which}: decision set [${[...sets].join(' / ')}], patterns [${[...decisions].join(' / ')}]\n`,
       );
-      // Step 6 (Dec 16): the plan's acceptance is no decision change outside 'borderline': no parameter is both fit and
-      // keep over the seed sets. The set of calibrated materials and the fit pattern may vary through borderline
-      // (reason for replacing the former one-set assertion: the decision now has a third state, `s5-band-prereg`).
-      const flips = [...seen].filter(([, d]) => d.has('fit') && d.has('keep'));
-      expect(flips.map(([k]) => k)).toEqual([]);
+      expect(sets.size).toBe(1);
+      expect(decisions.size).toBe(1);
     }, 1_800_000);
 });

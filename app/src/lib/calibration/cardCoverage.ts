@@ -698,6 +698,12 @@ export interface CoverageNoise {
   sigmaModel?: number;
   /** close the free set under the band (`DecisionInput.closure`; default off, descriptive) */
   closure?: boolean;
+  /**
+   * Which decision rule: 'legacy' (default, the production rule of steps 1 to 4: ratio >= 1 per parameter, whole
+   * filament calibrated when its three channels pass) or 's5' (step 6, `coverageDecision.ts`: research code, off by
+   * default pending independent review and S6; main went red when it was the default, Dec 16).
+   */
+  rule?: 'legacy' | 's5';
 }
 
 /**
@@ -940,7 +946,9 @@ export function coverageOf(
       (s): s is number => s !== undefined,
     ),
   );
-  const base = assemble(rows, inp, sigmaModel, refSlots);
+  const s5 = noise.rule === 's5';
+  // the reference-role convention (S = 0) belongs to the s5 rule only
+  const base = assemble(rows, inp, sigmaModel, s5 ? refSlots : new Set());
   const { fil, idx, n, dim, A, B, S } = base;
   const Q = dim
     ? inverse(A.map((r, i) => r.map((v, j) => v + (i === j ? prior : 0))))
@@ -973,32 +981,34 @@ export function coverageOf(
     ...[...rows.values()].flatMap((r) => (r.gB ? [r.gB[0].length] : [])),
   );
   const replicates: Blocks[] =
-    Number.isFinite(nb) && nb >= 2
+    s5 && Number.isFinite(nb) && nb >= 2
       ? Array.from({ length: nb }, (_, b) =>
           assemble(rows, inp, sigmaModel, refSlots, b),
         )
       : [];
-  const debiased = shiftOf.size
-    ? assemble(
-        rows,
-        inp,
-        sigmaModel,
-        refSlots,
-        undefined,
-        (c, f0) => shiftOf.get(`${c}|${f0}`) ?? 0,
-      )
-    : undefined;
-  const dec = dim
-    ? decideParams({
-        blocks: { A, B, S },
-        replicates,
-        ...(debiased ? { debiased } : {}),
-        cand,
-        sp2,
-        bounded,
-        ...(noise.closure ? { closure: true } : {}),
-      })
-    : [];
+  const debiased =
+    s5 && shiftOf.size
+      ? assemble(
+          rows,
+          inp,
+          sigmaModel,
+          refSlots,
+          undefined,
+          (c, f0) => shiftOf.get(`${c}|${f0}`) ?? 0,
+        )
+      : undefined;
+  const dec =
+    dim && s5
+      ? decideParams({
+          blocks: { A, B, S },
+          replicates,
+          ...(debiased ? { debiased } : {}),
+          cand,
+          sp2,
+          bounded,
+          ...(noise.closure ? { closure: true } : {}),
+        })
+      : [];
   const hasRef = (slot?: number) =>
     slot !== undefined &&
     inp.recipes.some((r) => r.slots.length === 1 && r.slots[0] === slot);
@@ -1010,14 +1020,20 @@ export function coverageOf(
       const dataInfo = Math.max(0, 1 / cov - prior);
       const ratio = dataInfo / prior;
       const d = j < 0 ? undefined : dec[j];
-      const decision: Decision = d?.decision ?? 'keep';
+      const decision: Decision = s5
+        ? (d?.decision ?? 'keep')
+        : j >= 0 && ratio >= 1
+          ? 'fit'
+          : 'keep';
       return {
         channel: c,
         dataInfo,
         sd: Math.sqrt(cov),
         ratio,
         constrained: decision === 'fit',
-        candidate: d?.candidate ?? false,
+        candidate: s5
+          ? (d?.candidate ?? false)
+          : j >= 0 && (pure.get(mat.slot) ?? 0) > 0,
         decision,
         D: d?.D ?? NaN,
         V: d?.V ?? NaN,
@@ -1133,8 +1149,10 @@ export interface CoverageOptions {
   relSe?: ReadonlyMap<number, RGB>;
   /** model discrepancy sd (default `SIGMA_MODEL_PRIOR`; after a fit, `sigmaModelPosterior`) */
   sigmaModel?: number;
-  /** doublings of the photons of undecided parameters' rows (default `MAX_GROWTH`; 0 = none) */
+  /** doublings of the photons of undecided parameters' rows (default `MAX_GROWTH`; 0 = none), s5 rule only */
   maxGrowth?: number;
+  /** decision rule (default 'legacy', the production rule; 's5' is research code) */
+  rule?: 'legacy' | 's5';
 }
 
 /**
@@ -1166,8 +1184,10 @@ export function planCoverage(
       ? { white: plan.nubs[plan.refs.white].recipe.slots[0] }
       : {}),
   };
-  const noise: CoverageNoise =
-    opts.sigmaModel !== undefined ? { sigmaModel: opts.sigmaModel } : {};
+  const noise: CoverageNoise = {
+    ...(opts.sigmaModel !== undefined ? { sigmaModel: opts.sigmaModel } : {}),
+    ...(opts.rule ? { rule: opts.rule } : {}),
+  };
   const make = (
     stage: CoverageStage,
     recipes: Recipe[],
@@ -1183,7 +1203,7 @@ export function planCoverage(
       ...(relSe && opts.relSe ? { relSe } : {}),
     };
     // the card's stages grow undecided rows; the 'filtered' stage (the planner's candidates) stays at the base photons
-    return stage === 'filtered'
+    return stage === 'filtered' || opts.rule !== 's5'
       ? coverageOf(rows, input, noise)
       : refineCoverage(model, rows, input, noise, {
           ...(opts.photons !== undefined ? { photons: opts.photons } : {}),

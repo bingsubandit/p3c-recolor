@@ -4,6 +4,10 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S5 gated off by default (Dec 16, main was red)
+
+S5 is on main as research code, off by default (`rule: 's5'` in `coverageOf`/`planCoverage`; `coverageDecision.test.ts`, `cardCoverageS5*.test.ts`, the sim, the prereg and the results are kept). Production keeps the old rule until an independent review and S6 pass: with s5 as default the calibration dialog calibrated fewer filaments (e2e acceptance specs failed) and black was never fitted on the standard CMYKW card; that change was unreviewed. The original tests were restored on the production path. Open questions 1-6 of the S5 report are carried: growth cap and eps against decisiveness, closure under the band, per-pair free wiring and wording, x16 geometry pairs, S6, and that 20 seeds without a flip is a smoke test only.
+
 ## S5 done: coverage step 6, per-(filament, channel) decision with a band (Dec 16)
 
 - Implemented (`coverageDecision.ts`, `cardCoverage.ts`): per-parameter D = ln(V / sigma_p^2) with backward elimination and omitted-variable and albedo terms; jackknife band over the 8 batches plus the shrinkage bias of du (root-MSE), Fieller boundedness of du instead of the delta se, t at eps / (2 m) with eps 0.01; borderline keeps the estimate; sequential growth, cap 1 doubling (stated assumption); K and W reference albedo fixed by convention (S = 0). sigma_p stays ln 2; for a future estimate coverage uses the DerSimonian-Laird tau^2 (reason in the prereg, item c).

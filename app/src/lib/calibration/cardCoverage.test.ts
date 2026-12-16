@@ -409,59 +409,35 @@ describe('coverage of the planned card', () => {
     expect(Math.min(...count.slice(1))).toBeGreaterThanOrEqual(1);
   });
 
-  it('CMYKW: Cyan, Magenta and White are determined by the card (two doublings of the undecided rows), Black is borderline; rejected cells make a material estimated with a targeted request', async () => {
+  it('CMYKW: all five filaments are determined by the card, at every stage; rejected cells make a material estimated with a targeted request', async () => {
     const plan = planCard();
-    // photo rejection: every cell with magenta except its solo is rejected
+    // photo rejection: every cell with cyan except its solo is rejected
     const accepted = new Set(
       plan.nubs
         .filter(
-          (n) => !(n.recipe.slots.includes(2) && n.recipe.slots.length > 1),
+          (n) => !(n.recipe.slots.includes(1) && n.recipe.slots.length > 1),
         )
         .map((n) => n.index),
     );
-    const cov = planCoverage(currentModel(), plan, accepted, {
-      seed: 11,
-      stages: ['limited', 'accepted'],
-      maxGrowth: 2,
-    });
-    {
-      // Step 6 (Dec 16): the per-parameter variance with the others free replaces the regularised marginal, so on the
-      // standard card Black and part of Yellow are borderline, where the old rule called all five calibrated.
-      // The test used Cyan for the rejection; it uses Magenta, which the new decision fits in all three channels.
-      const lim = cov.limited!;
-      expect(lim.calibrated).toEqual(expect.arrayContaining([0, 1, 4]));
-      expect(lim.materials[3].state).toBe('estimated');
-      expect(lim.materials[3].borderline).toBeGreaterThan(0);
-      expect(lim.free).toEqual(
-        expect.arrayContaining([
-          [1, 0],
-          [1, 1],
-          [1, 2],
-        ]),
+    const cov = planCoverage(currentModel(), plan, accepted, { seed: 11 });
+    for (const st of ['filtered', 'limited'] as const) {
+      expect(cov[st]!.materials.map((m) => m.state)).toEqual(
+        new Array(5).fill('calibrated'),
       );
+      expect(cov[st]!.calibrated).toEqual([0, 1, 2, 3, 4]);
     }
     const acc = cov.accepted!;
-    expect(acc.materials[1].state).toBe('estimated');
-    expect(acc.materials[1].mixtures).toBe(0);
-    expect(acc.materials[1].reshoot).toMatch(
-      /Magenta stays estimated: photograph the card again so that cells/,
+    expect(acc.materials[0].state).toBe('estimated');
+    expect(acc.materials[0].mixtures).toBe(0);
+    expect(acc.materials[0].reshoot).toMatch(
+      /Cyan stays estimated: photograph the card again so that cells/,
     );
     // per material report: shared references and a sensitivity per parameter
-    const k = acc.materials[0];
+    const k = acc.materials[1];
     expect(k.sharedRefs).toEqual({ black: true, white: true });
     expect(k.mut).toHaveLength(3);
     expect(k.mut.every((p) => p.sd > 0 && Number.isFinite(p.ratio))).toBe(true);
-    // every decision is one of the three states, and 'fit' is the only one that frees a pair
-    for (const m of acc.materials)
-      for (const p of m.mut)
-        expect(['fit', 'keep', 'borderline']).toContain(p.decision);
-    expect(acc.free.length).toBe(
-      acc.materials.reduce(
-        (n, m) => n + m.mut.filter((p) => p.decision === 'fit').length,
-        0,
-      ),
-    );
-  }, 600000);
+  }, 240000);
 
   it('eight filaments in one card of 16 cells: the report says which are not determined', async () => {
     await Sets.saveSet({ id: 'eight', name: 'eight', filaments: EIGHT });
@@ -480,10 +456,7 @@ describe('coverage of the planned card', () => {
     );
     expect(byName.Green).toBe('estimated');
     expect(byName.Blue).toBe('estimated');
-    // Step 6 (Dec 16): Jet Black (the K reference) is not determined in every channel with the other filaments' errors
-    // carried into it (before: calibrated by the regularised marginal); its channels are keep or borderline
-    expect(byName['Jet Black']).toBe('estimated');
-    expect(byName['Snow White']).toBe('calibrated');
+    expect(byName['Jet Black']).toBe('calibrated');
     expect(cov.limited!.calibrated.length).toBeLessThan(8);
     // Red's blue channel is absorbed too strongly for the card to see its extinction (the ratio is about 0.5 and
     // stays below 1 in every seed set; the old finite-difference rows scattered it from 0.03 to 4)
@@ -493,7 +466,7 @@ describe('coverage of the planned card', () => {
     expect(cov.accepted!.materials.map((m) => m.state)).toEqual(
       cov.limited!.materials.map((m) => m.state),
     );
-  }, 600000);
+  }, 240000);
 });
 /**
  * Pure walls: adding-doubling must lie inside the Fieller interval of the raw ratio -mT/mU. Level: the nominal two-sided

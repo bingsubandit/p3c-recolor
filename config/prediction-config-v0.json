@@ -123,7 +123,7 @@
       }
     },
     "coverage.settings": {
-      "note": "S5 (Dec 16) implemented step 6; sigma_p stays the ln 2 placeholder (S3 closed without adoption); step 7 open",
+      "note": "S5 step 6 is on main as research code, OFF by default (rule s5; production keeps the legacy rule until independent review and S6); sigma_p stays the ln 2 placeholder",
       "settledBy": "S6, L3",
       "state": "open",
       "value": {
@@ -139,7 +139,7 @@
           "nu0": 3,
           "sigma": 1
         },
-        "steps": "steps 1-4 and 6 implemented; 5 (sigma_p) is the ln 2 placeholder; 7 open; a reference filament is decided like any other (L3)"
+        "steps": "production: legacy ratio rule (steps 1-4); step 6 (rule s5) implemented but off; 5 (sigma_p) is the ln 2 placeholder; 7 open"
       }
     },
     "estimate.albedoInversion": {
@@ -502,5 +502,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "c023f8454ab7fa2e086b347bdfa4edf3983910751bb468d3d739ac4a3ebcf1d7"
+  "sha256": "88a32c814c8ae73b6b0a709f07929af35c74bd9e7401694fdff05d811979c641"
 }

@@ -58,6 +58,7 @@ it(`s5 band ${SET} seeds ${LO}-${HI}`, async () => {
     const cov: CardCoverage = planCoverage(currentModel(), plan, all, {
       seed: seedOf(k),
       stages: ['accepted'],
+      rule: 's5',
     }).accepted!;
     runs.push({
       k,

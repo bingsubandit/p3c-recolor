@@ -4,7 +4,7 @@ import type { Recipe } from '../types';
 import { fitTarget } from '../lightmodel/photonBudget';
 import {
   assemble,
-  coverageOf,
+  coverageOf as coverageOfRule,
   duBiasOf,
   mmseDu,
   MU_PRIOR_SD,
@@ -25,6 +25,12 @@ import {
 } from './coverageDecision';
 import { studentUpper } from './guards';
 
+/** every test here runs the S5 rule, which is off by default in production */
+const coverageOf = (
+  rows: Parameters<typeof coverageOfRule>[0],
+  inp: Parameters<typeof coverageOfRule>[1],
+  noise: Parameters<typeof coverageOfRule>[2] = {},
+) => coverageOfRule(rows, inp, { ...noise, rule: 's5' });
 const sp = MU_PRIOR_SD ** 2;
 const rec = (slots: number[], ratios: number[]): Recipe => ({ slots, ratios });
 const rowsOf = (list: [Recipe, RecipeRow][]) =>
