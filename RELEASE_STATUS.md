@@ -14,15 +14,15 @@ Handoff last updated: Dec 15 2026 (`project/handoff.md`, main at `afcdf8c`).
 
 Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff.md`, stage 1 state from the production scorecard manifest.
 
-| Stage                        | Finish with                                                                                                                     | State                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 1 remaining item(s), 0 in progress                                                                                |
-| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b |
-| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | no status recorded                                                                                                      |
-| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | no status recorded                                                                                                      |
-| 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | no status recorded                                                                                                      |
-| 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                                                                                                      |
-| 6 · Release                  | One signed-off candidate and a verified live build                                                                              | no status recorded                                                                                                      |
+| Stage                        | Finish with                                                                                                                     | State                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 1 remaining item(s), 0 in progress                                                                                           |
+| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b            |
+| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S5/S6 closed, not adopted (production keeps rule legacy); other stage 2 items: no status recorded (`project/decisions.md`, Dec 16) |
+| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | no status recorded                                                                                                                 |
+| 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | no status recorded                                                                                                                 |
+| 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                                                                                                                 |
+| 6 · Release                  | One signed-off candidate and a verified live build                                                                              | no status recorded                                                                                                                 |
 
 Stage 0 remaining (handoff, "Remaining in stage 0"):
 
@@ -36,7 +36,7 @@ Stage 0 in progress (handoff, "In progress"): none.
 
 ## Production scorecard (stage 1)
 
-Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `2badb2a`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
+Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `58c11bd`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
 
 | Arm         | Family     | n   | median dE00 | p90   | dark median | assigned median | total median | outside gamut |
 | ----------- | ---------- | --- | ----------- | ----- | ----------- | --------------- | ------------ | ------------- |
