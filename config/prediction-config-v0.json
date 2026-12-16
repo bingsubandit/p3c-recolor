@@ -18,24 +18,9 @@
         "cmaEvals": 400,
         "cmaSigma0": 0.5,
         "coordSteps": [
-          [
-            0.3,
-            0.6,
-            1.6,
-            3
-          ],
-          [
-            0.75,
-            0.9,
-            1.12,
-            1.35
-          ],
-          [
-            0.92,
-            0.97,
-            1.03,
-            1.08
-          ]
+          [0.3, 0.6, 1.6, 3],
+          [0.75, 0.9, 1.12, 1.35],
+          [0.92, 0.97, 1.03, 1.08]
         ],
         "default": "coord",
         "defaultSearch": "coord",
@@ -47,11 +32,7 @@
         "lmebBeta0": 1.77514792899,
         "lmebOuter": 5,
         "muBox": 32,
-        "multistartScales": [
-          1,
-          2,
-          0.5
-        ],
+        "multistartScales": [1, 2, 0.5],
         "pilotPhotons": 2000,
         "priorSigma": 0.69314718056,
         "rounds": 2
@@ -116,30 +97,13 @@
       "state": "frozen",
       "value": {
         "BAND_PATCH_MM": {
-          "colour": [
-            13,
-            17
-          ],
-          "k": [
-            0.4,
-            1.6
-          ],
-          "w": [
-            5.5,
-            7.5
-          ]
+          "colour": [13, 17],
+          "k": [0.4, 1.6],
+          "w": [5.5, 7.5]
         },
         "CLIP_LIN": 0.955104599234,
-        "DEFAULT_BLACK_BASE": [
-          0.0221,
-          0.0223,
-          0.0255
-        ],
-        "DEFAULT_WHITE_BASE": [
-          0.85,
-          0.85,
-          0.85
-        ],
+        "DEFAULT_BLACK_BASE": [0.0221, 0.0223, 0.0255],
+        "DEFAULT_WHITE_BASE": [0.85, 0.85, 0.85],
         "MIN_WK_MARGIN": 0.05,
         "PAPER_TO_WHITE": 0.9,
         "REFUSE_WHEN_WHITE_NOT_BRIGHTER": false,
@@ -512,30 +476,14 @@
         "mask": "mask-v2",
         "predictions": "predictions-v1",
         "primary": {
-          "bK": [
-            0.02,
-            0.02,
-            0.02
-          ],
-          "bW": [
-            0.85,
-            0.85,
-            0.85
-          ],
+          "bK": [0.02, 0.02, 0.02],
+          "bW": [0.85, 0.85, 0.85],
           "id": "d1-primary-0.85-0.02",
           "note": "bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived)"
         },
         "sensitivity": {
-          "bK": [
-            0.0040247170185,
-            0.0056053916242,
-            0.00439144203741
-          ],
-          "bW": [
-            1,
-            1,
-            1
-          ],
+          "bK": [0.0040247170185, 0.0056053916242, 0.00439144203741],
+          "bW": [1, 1, 1],
           "id": "d1-published-refs",
           "note": "published colours of the assigned references: W #FFFFFF, K #0d110e"
         },
