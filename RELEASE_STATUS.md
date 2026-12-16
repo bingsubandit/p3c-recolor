@@ -12,17 +12,17 @@ Handoff last updated: Dec 15 2026 (`project/handoff.md`, main at `afcdf8c`).
 
 ## Stage checklist
 
-Stages from `project/release-plan-v2.md`; state from `project/handoff.md`. Only stage 0 has recorded work.
+Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff.md`, stage 1 state from the production scorecard manifest.
 
-| Stage                        | Finish with                                                                                                                     | State                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 1 remaining item(s), 0 in progress |
-| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | no status recorded                       |
-| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | no status recorded                       |
-| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | no status recorded                       |
-| 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | no status recorded                       |
-| 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                       |
-| 6 · Release                  | One signed-off candidate and a verified live build                                                                              | no status recorded                       |
+| Stage                        | Finish with                                                                                                                     | State                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 1 remaining item(s), 0 in progress                                                                                |
+| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b |
+| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | no status recorded                                                                                                      |
+| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | no status recorded                                                                                                      |
+| 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | no status recorded                                                                                                      |
+| 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                                                                                                      |
+| 6 · Release                  | One signed-off candidate and a verified live build                                                                              | no status recorded                                                                                                      |
 
 Stage 0 remaining (handoff, "Remaining in stage 0"):
 
@@ -33,6 +33,32 @@ Stage 0 in progress (handoff, "In progress"): none.
 ## Accuracy benchmark (`tools/bench.py --check`)
 
 - ours_cal median dE00 on the held-out check print: 3.68 (p90 5.67, n 11), limit 4.1 (`data/benchmark/thresholds.json`), from `data/benchmark/results.json` (fast mode). Status: OK.
+
+## Production scorecard (stage 1)
+
+Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `415e137`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
+
+| Arm         | Family     | n   | median dE00 | p90   | dark median | assigned median | total median | outside gamut |
+| ----------- | ---------- | --- | ----------- | ----- | ----------- | --------------- | ------------ | ------------- |
+| estimate    | estimate   | 16  | 10.47       | 18.18 | 15.65       | 2.54            | 10.56        | 109 of 125    |
+| E0          | comparator | 16  | 25.39       | 46.31 | 37.28       | 2.36            | 13.75        | 113 of 125    |
+| bambu       | comparator | 16  | 14.94       | 29.89 | 25.30       | 1.66            | 5.44         | 90 of 125     |
+| prusa       | comparator | 16  | 11.00       | 26.96 | 22.44       | 1.87            | 7.00         | 97 of 125     |
+| prusa-refit | comparator | 16  | 11.40       | 26.81 | 22.18       | 1.82            | 7.20         | 97 of 125     |
+
+Scores are on the frozen Dec 13 targets-v2 and mask (all 16 card cells, primary convention); assignment columns are the fixed 125-target list solved on each arm's table (errors of the table's own predictions, nothing printed).
+
+Unknown metrics and why:
+
+- `calibrated-prediction-error`: the calibrated run data/benchmark/production/calibrated/run-2026-12-16b is merged (repeatability and fit time only): the card cells are fit data for it, so no card figure can be a prediction error, and no piece with unseen recipes exists yet
+- `target-to-print-error`: no optimizer-chosen recipe was printed
+- `repeatability-print-to-print`: one print of each design
+- `cost-manual-minutes`: never recorded
+- `sliced-recipe-agreement`: no headless Bambu slice of an exported file was parsed; check_3mf.py checks the structure only, not what the slicer prints
+- `stratum:low-dose`: no region of this stratum exists in the scored pieces (any component below minFractionAt(layer) = 0.024 mm / layer height (D5))
+- `stratum:slope`: no region of this stratum exists in the scored pieces (surface slope in the registry)
+- `stratum:top`: no region of this stratum exists in the scored pieces (surface top: faces flatter than 30 degrees (D5))
+- `stratum:transparent`: no region of this stratum exists in the scored pieces (surface transparent in the registry)
 
 ## Scored prediction arms
 

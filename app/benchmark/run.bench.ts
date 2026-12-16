@@ -5,7 +5,13 @@
 //                         with a clear message when they are pointer files).
 // Outputs (targets, mask, predictions, manifest.json, report.md) go to OUT, default app/benchmark/out (gitignored).
 // The card is opened development data: nothing here scores it as validation, and no cell colour is written.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
@@ -27,6 +33,8 @@ import {
 } from '../src/lib/benchmark/assign';
 import { comparatorArms } from '../src/lib/benchmark/comparators';
 import { exportCubes, CUBE_FILE } from '../src/lib/benchmark/exportRun';
+import { calibratedRunInput } from '../src/lib/benchmark/calibratedRun';
+import { defaultFitSearch } from '../src/lib/lightmodel/calibrate';
 import { canonicalJson } from '../src/lib/benchmark/targets';
 import { intakePhoto, type PhotoReading } from '../src/lib/benchmark/intake';
 import { memoryCache } from '../src/lib/benchmark/registrationCache';
@@ -57,6 +65,23 @@ const read = guardedRead((p: string) => readFileSync(p, 'utf8'));
 /** A path inside the repository as written in the manifest (relative), so a committed manifest names no machine. */
 const repoPath = (p: string): string =>
   p.startsWith(`${ROOT}/`) ? p.slice(ROOT.length + 1) : p;
+
+const CALIBRATED_ROOT = 'data/benchmark/production/calibrated';
+
+/**
+ * The calibrated run merged into the scorecard (step 9, Actions): CALIBRATED_RUN (a directory name under
+ * data/benchmark/production/calibrated), else the last run-* directory by name. None: the calibrated slots read unknown.
+ */
+export function calibratedRunDir(root: string): string | null {
+  const base = resolve(root, CALIBRATED_ROOT);
+  if (!existsSync(base)) return null;
+  const want = process.env.CALIBRATED_RUN;
+  const dirs = readdirSync(base)
+    .filter((d) => /^run-/.test(d))
+    .sort();
+  const pick = want ?? dirs[dirs.length - 1];
+  return pick ? `${CALIBRATED_ROOT}/${pick}` : null;
+}
 
 const commit = (): string | null => {
   if (process.env.COMMIT) return process.env.COMMIT;
@@ -174,8 +199,19 @@ it(`production scorecard, MODE=${MODE}`, async () => {
       );
   const exports = await exportCubes(ROOT, aArms, OUT, BUILTIN_SET);
 
+  const calDir = calibratedRunDir(ROOT);
+  const calibratedRun = calDir
+    ? calibratedRunInput(
+        calDir,
+        read(resolve(ROOT, calDir, 'manifest.json')),
+        read(resolve(ROOT, calDir, 'repeatability.json')),
+      )
+    : undefined;
+
   const manifest = buildManifest({
     mode: MODE,
+    fitSearch: defaultFitSearch(),
+    calibratedRun,
     commit: commit(),
     targetsInput,
     pieces: [

@@ -13,6 +13,7 @@ import {
   renderReport,
   validateManifest,
 } from './report';
+import { calibratedRunInput } from './calibratedRun';
 import { sha256Hex } from './registrationCache';
 import { scoreArm, type PredictionSet } from './score';
 import { buildTargets } from './targets';
@@ -251,5 +252,94 @@ describe('assignment and export slots (stage 1 step 10)', () => {
     });
     for (const id of ['gamut-assignment-error', 'reliability-failed-exports'])
       expect(m.slots.find((s) => s.id === id)!.status).toBe('unknown');
+  });
+});
+
+describe('status, labels and the merged calibrated run (step 13)', () => {
+  const base = {
+    mode: 'test',
+    commit: 'abc',
+    pieces: [
+      {
+        piece: card,
+        targets: built.targets,
+        targetsSha256: built.targetsSha256,
+        maskSha256: built.maskSha256,
+      },
+    ],
+    arms: [arm(registeredE2c()), arm(scaled(1.2))],
+  };
+  const calManifest = JSON.stringify({
+    commit: 'c0ffee1',
+    status: 'descriptive repeatability',
+    photonLevels: [2800],
+    fitSearch: 'coord',
+    runs: [
+      {
+        set: 'pairA',
+        photons: 2800,
+        status: 'ok',
+        predictionsSha256: 'aa',
+        msFitAndBake: 1000,
+        predict: { api: 'predict-v1' },
+      },
+      {
+        set: 'pairB',
+        photons: 2800,
+        status: 'ok',
+        predictionsSha256: 'bb',
+        msFitAndBake: 3000,
+        predict: { api: 'predict-v1' },
+      },
+    ],
+  });
+  const calRep = JSON.stringify({
+    'independent pairs, 2800 photons | pairA vs pairB': [1, 2, 3, 4],
+    'Monte Carlo reference: x | pairA': [0, 0, 0, 0],
+  });
+  const withRun = () =>
+    buildManifest({
+      ...base,
+      fitSearch: 'coord',
+      calibratedRun: calibratedRunInput('d/run-x', calManifest, calRep),
+    });
+
+  it('derives the status block from the arms and the slots, and validates', () => {
+    const m = withRun();
+    expect(validateManifest(m)).toEqual([]);
+    expect(m.status.arms.map((a) => a.arm)).toEqual(m.arms.map((a) => a.arm));
+    expect(m.status.counts.slots).toBe(m.slots.length);
+    expect(m.status.counts.unknown).toBe(
+      m.slots.filter((x) => x.status === 'unknown').length,
+    );
+    expect(m.status.unknowns.map((u) => u.slot)).toContain(
+      'target-to-print-error',
+    );
+    expect(m.status.calibratedRunMerged).toBe('d/run-x');
+    expect(m.fitSearch).toBe('coord');
+  });
+  it('merging a calibrated run fills the repeatability and fit-time slots but never the prediction error', () => {
+    const m = withRun();
+    const by = (id: string) => m.slots.find((x) => x.id === id)!;
+    expect(by('repeatability-calibration').status).toBe('value');
+    expect(by('cost-fit-time').status).toBe('value');
+    expect(by('calibrated-prediction-error').status).toBe('unknown');
+    expect(m.calibratedRun!.fitSearch).toBe('coord');
+    expect(m.calibratedRun!.repeatability).toHaveLength(1);
+    expect(m.calibratedRun!.repeatability[0].median).toBeCloseTo(2.5);
+    const none = buildManifest(base);
+    expect(
+      none.slots.find((x) => x.id === 'repeatability-calibration')!.status,
+    ).toBe('unknown');
+    expect(none.status.calibratedRunMerged).toBeNull();
+  });
+  it('the report labels the card as opened development data and lists every slot with a value or a reason', () => {
+    const md = renderReport(withRun());
+    expect(md).toContain('opened development data, not a held-out score');
+    expect(md).toContain('none of it is a validation or held-out result');
+    for (const id of METRIC_SLOT_IDS) expect(md).toContain(`| ${id} | `);
+    expect(md).toMatch(/\| target-to-print-error \| unknown \| .{20,}/);
+    expect(md).toMatch(/\| prediction-error \| value \| .*median/);
+    expect(md).toContain('## Calibrated run (merged, descriptive)');
   });
 });
