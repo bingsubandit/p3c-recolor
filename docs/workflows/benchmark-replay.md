@@ -23,6 +23,25 @@ On CI both steps run in the `bench` job of `.github/workflows/ci.yml` and the re
 
 - `results.json` and `results.md` in the `--out` directory: median, p90 and mean CIEDE2000 per method and dataset.
 
+## Production scorecard
+
+One command scores every arm on the frozen Dec 13 card targets and writes the committed scorecard. It is separate from `tools/bench.py` (the historical regression guard above).
+
+```bash
+cd app && npm ci
+npm run benchmark:production          # quick mode, outputs to app/benchmark/out (gitignored)
+npm run benchmark:latest              # quick mode, refreshes data/benchmark/production/latest/ (the committed copy)
+MODE=full npm run benchmark:production  # decodes the four DNGs of the card, needs the photos (Git LFS, ask before pulling)
+python3 tools/release_status.py       # RELEASE_STATUS.md reads latest/manifest.json
+```
+
+- **Quick or full.** Quick (default) reads the committed `targets-v2` and `mask-v2` of `data/benchmark/production/targets/` (pinned by `HASHES.md`; no photo, no LFS) and takes about 15 s. Full decodes and measures the card photos in this run and refuses to start when they are LFS pointer files. The committed `latest/` is quick mode.
+- **Arms.** `estimate` (production route from hex and TD), `E0` (linear hex mix), and the comparators `bambu` (Bambu FilamentMixer), `prusa` (Prusa ColorMix as published) and `prusa-refit` (its eleven constants refit on Prusa's fitting set only, `data/benchmark/production/comparators/prusa-refit-fitting-set.json`; refit with `python3 tools/bench/comparators.py fit`). The comparators call the formulas of `tools/bench.py` through `tools/bench/comparators.py`; they need `python3`. Each arm writes its prediction file, hashes it, and only then is it scored by hash.
+- **Outputs.** `data/benchmark/production/latest/`: `manifest.json` (schema `app/src/lib/benchmark/manifest.schema.json`; every metric slot with a value or `unknown` and a reason; the fit search of the build; `status` block that `tools/release_status.py` reads), `report.md`, `predictions-<arm>.json` (hashed bytes), `assign-<arm>.json`. The exported 3MFs are not kept.
+- **Honesty.** The Dec 13 card is opened development data, not a held-out score. Do not change a prediction, constant or detector after seeing a score; rerun and report as it comes out.
+- **Merging the calibrated arm (step 9).** The calibrated fits run on GitHub Actions, not here: dispatch `.github/workflows/sim.yml` from main with command `npx vitest run -c benchmark/vitest.benchmark.config.ts benchmark/calibrated.bench.ts`, one variant per capture set and photon level (`SET=<pairA|pairB|s0056|s0057|s0059|s0060> PHOTONS=<2800|2000>`) and merge command `npx vitest run -c benchmark/vitest.benchmark.config.ts benchmark/calibrated_merge.bench.ts` (details in `data/benchmark/production/calibrated/README.md`). Download the `calibrated-arm-merge` and per-variant artifacts into a new `data/benchmark/production/calibrated/run-<date><suffix>/` (`manifest.json`, `repeatability.*`, `runs/`), keep the older runs, commit, then run `npm run benchmark:latest`: the scorecard merges the last `run-*` directory by name (or the one named in `CALIBRATED_RUN`) into the slots `repeatability-calibration` and `cost-fit-time`. `calibrated-prediction-error` stays `unknown` until a piece with unseen recipes exists: the card cells are fit data for that arm.
+- **Refreshing after a change.** After a change of the default fit search or any other route, rerun the Actions calibrated run (the run records the fit search), commit it, run `npm run benchmark:latest`, run `python3 tools/release_status.py` and commit `latest/` and `RELEASE_STATUS.md` together. `python3 tools/release_status.py --check` fails when `RELEASE_STATUS.md` no longer matches the manifest.
+
 ## Failure handling and honesty rules
 
 - `--check` fails: do not change `data/benchmark/thresholds.json` to pass. Find what made the model worse, or report it.

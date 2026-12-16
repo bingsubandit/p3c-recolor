@@ -88,7 +88,7 @@ def md(s):
 
 def table(rows):
     """Markdown table with padded columns (the same layout the formatter writes); rows[0] is the header."""
-    w = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    w = [max(3, max(len(r[i]) for r in rows)) for i in range(len(rows[0]))]
     line = lambda r: "| " + " | ".join(c.ljust(w[i]) for i, c in enumerate(r)) + " |"
     return [line(rows[0]), "| " + " | ".join("-" * x for x in w) + " |"] + [
         line(r) for r in rows[1:]
@@ -152,6 +152,79 @@ def live_now():
         f"- Build id `{reg['build_id']}`, source `{reg['last_verified_sha']}`, artifact digest `{reg['artifact_digest']}`.",
         f"- Smoke check and live comparison passed on {reg['smoke_date']} (Pages run {reg['run_id']}); this was the latest deploy when the registry was updated. Source: `release/registry.json`.",
     ]
+
+
+SCORECARD = "data/benchmark/production/latest/manifest.json"
+
+
+def need(d, key, rel):
+    if key not in d:
+        fail(f"{rel}: no field '{key}'")
+    return d[key]
+
+
+def scorecard(m, rel=SCORECARD):
+    """(stage 1 state, section lines) from the production scorecard manifest (npm run benchmark:latest).
+
+    The status block of the manifest is written by the benchmark from its own arms and slots; nothing here is typed by
+    hand. Every unknown slot is listed with the reason the manifest gives."""
+    st = need(m, "status", rel)
+    counts = need(st, "counts", rel)
+    run = st.get("calibratedRunMerged")
+    state = (
+        f"scorecard committed ({need(m, 'mode', rel)} mode, {counts['arms']} arms): "
+        f"{counts['values']} of {counts['slots']} metric slots have a value, {counts['unknown']} unknown; "
+        f"calibrated run {run.rsplit('/', 1)[-1] if run else 'not merged'}"
+    )
+    o = []
+    o.append(
+        f"Source: `{SCORECARD}` (mode {m['mode']}, run at `{m['commit']}`), regenerated with `cd app && npm run benchmark:latest` "
+        "(`docs/workflows/benchmark-replay.md`, \"production scorecard\"). "
+        f"{need(st, 'cardRole', rel)}: every figure is development data, never a validation result. "
+        f"Fit search recorded for the calibration: {m.get('fitSearch') or 'not recorded'}."
+    )
+    o.append("")
+    rows = [
+        [
+            "Arm",
+            "Family",
+            "n",
+            "median dE00",
+            "p90",
+            "dark median",
+            "assigned median",
+            "total median",
+            "outside gamut",
+        ]
+    ]
+    for a in need(st, "arms", rel):
+        al, dk, asg = a["all"], a["dark"], a["assignment"]
+        rows.append(
+            [
+                a["arm"],
+                a["family"],
+                str(al["n"]) if al else "unknown",
+                f2(al["median"]) if al else "unknown",
+                f2(al["p90"]) if al else "unknown",
+                f2(dk["median"]) if dk else "unknown",
+                f2(asg["assignmentMedian"]) if asg else "unknown",
+                f2(asg["totalMedian"]) if asg else "unknown",
+                f"{asg['outsideGamut']} of {asg['targets']}" if asg else "unknown",
+            ]
+        )
+    o += table(rows)
+    o.append("")
+    o.append(
+        "Scores are on the frozen Dec 13 targets-v2 and mask (all 16 card cells, primary convention); assignment columns are the "
+        "fixed 125-target list solved on each arm's table (errors of the table's own predictions, nothing printed)."
+    )
+    o.append("")
+    o.append("Unknown metrics and why:")
+    o.append("")
+    for u in need(st, "unknowns", rel):
+        o.append(f"- `{u['slot']}`: {md(u['reason'])}")
+    o.append("")
+    return state, o
 
 
 def build():
@@ -226,6 +299,9 @@ def build():
             )
         score_blocks.append("\n".join([f"### `{rel}`", ""] + table(rows)))
 
+    # production scorecard (stage 1)
+    sc_state, sc_lines = scorecard(load_json(SCORECARD))
+
     # open items
     items = []
     for sec, after in [
@@ -267,13 +343,15 @@ def build():
     o.append("## Stage checklist")
     o.append("")
     o.append(
-        "Stages from `project/release-plan-v2.md`; state from `project/handoff.md`. Only stage 0 has recorded work."
+        "Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff.md`, stage 1 state from the production scorecard manifest."
     )
     o.append("")
     trows = [["Stage", "Finish with", "State"]]
     for n, name, fin in srows:
         if n == 0:
             st = f"open: {len(remain)} remaining item(s), {len(inprog)} in progress"
+        elif n == 1:
+            st = sc_state
         else:
             st = "no status recorded"
         trows.append([f"{n} · {name}", fin, st])
@@ -299,6 +377,9 @@ def build():
         f"Status: {'OK' if cur['median'] <= limit else 'FAIL'}."
     )
     o.append("")
+    o.append("## Production scorecard (stage 1)")
+    o.append("")
+    o += sc_lines
     o.append("## Scored prediction arms")
     o.append("")
     o.append(

@@ -20,6 +20,7 @@
     "test:slow": "vitest run -c vitest.slow.config.ts",
     "test:mc": "vitest run src/lib/lightmodel src/lib/calibration",
     "benchmark:production": "BENCH_MODE=${MODE:-quick} vitest run -c benchmark/vitest.benchmark.config.ts benchmark/run.bench.ts",
+    "benchmark:latest": "rm -rf ../data/benchmark/production/latest && BENCH_MODE=quick OUT=../data/benchmark/production/latest vitest run -c benchmark/vitest.benchmark.config.ts benchmark/run.bench.ts",
     "bench": "python3 ../tools/bench.py",
     "bench:v2-holdout": "tsx scripts/bench_v2_holdout.ts",
     "test:e2e": "playwright test --trace off",

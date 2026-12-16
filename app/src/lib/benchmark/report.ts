@@ -12,6 +12,7 @@ import {
   REFERENCE_WORKERS,
 } from './photons';
 import type { AssignSummary } from './assign';
+import type { CalibratedRunInput } from './calibratedRun';
 import type { ExportAttempt } from './exportRun';
 import type { Piece } from './registry';
 import {
@@ -92,6 +93,10 @@ export interface ManifestInput {
   assignment?: AssignmentInput;
   /** export attempts of the bundled painted cube, one per arm (stage 1 step 10); absent = no export ran */
   exports?: ExportsInput;
+  /** the committed calibrated run (stage 1 step 9, Actions) merged into this scorecard; absent = none merged */
+  calibratedRun?: CalibratedRunInput;
+  /** the fit search the app's calibration uses by default in this build, recorded so a later default is visible */
+  fitSearch?: string;
 }
 export interface AssignmentInput {
   targetsFile: string;
@@ -251,7 +256,9 @@ function slots(input: ManifestInput): Slot[] {
       : unknown(
           'calibrated-prediction-error',
           'Calibrated route, prediction error on unseen recipes',
-          'the calibrated arm is stage 1 step 9; the card cells are fit data for it, so no card figure can be a prediction error',
+          input.calibratedRun
+            ? `the calibrated run ${input.calibratedRun.dir} is merged (repeatability and fit time only): the card cells are fit data for it, so no card figure can be a prediction error, and no piece with unseen recipes exists yet`
+            : 'no calibrated run is merged; the card cells are fit data for it, so no card figure can be a prediction error',
         ),
     input.assignment
       ? value('gamut-assignment-error', 'Gamut and assignment error (dE00)', {
@@ -288,11 +295,21 @@ function slots(input: ManifestInput): Slot[] {
           'Capture repeatability',
           'no region was read in two or more photos',
         ),
-    unknown(
-      'repeatability-calibration',
-      'Repeatability of independent calibrations',
-      'the calibrated arm is stage 1 step 9',
-    ),
+    input.calibratedRun
+      ? value(
+          'repeatability-calibration',
+          'Repeatability of independent calibrations (dE00 between predictions per recipe, descriptive)',
+          {
+            run: input.calibratedRun.dir,
+            note: 'n = 2 independent capture sets; the card is fit data, so this is repeatability, not accuracy',
+            groups: input.calibratedRun.repeatability,
+          },
+        )
+      : unknown(
+          'repeatability-calibration',
+          'Repeatability of independent calibrations',
+          'no calibrated run is merged into this scorecard (see docs/workflows/benchmark-replay.md, production scorecard)',
+        ),
     maxPrints >= 2
       ? value('repeatability-print-to-print', 'Print-to-print repeatability', {
           printsOfOneDesign: maxPrints,
@@ -324,11 +341,19 @@ function slots(input: ManifestInput): Slot[] {
           'Machine time (s)',
           'no slice record for a piece',
         ),
-    unknown(
-      'cost-fit-time',
-      'Calibration fit time',
-      'no calibration fit ran (stage 1 step 9)',
-    ),
+    input.calibratedRun
+      ? value('cost-fit-time', 'Calibration fit and bake time (ms per run)', {
+          run: input.calibratedRun.dir,
+          runs: input.calibratedRun.fitMs.n,
+          median: input.calibratedRun.fitMs.median,
+          max: input.calibratedRun.fitMs.max,
+          note: 'wall time on a GitHub Actions runner, fit plus bake',
+        })
+      : unknown(
+          'cost-fit-time',
+          'Calibration fit time',
+          'no calibrated run is merged into this scorecard',
+        ),
     manual != null
       ? value('cost-manual-minutes', 'Manual minutes', { minutes: manual })
       : unknown('cost-manual-minutes', 'Manual minutes', 'never recorded'),
@@ -417,7 +442,58 @@ function armEntry(a: ArmInput) {
   };
 }
 
+/** Status of the scorecard for tools/release_status.py: derived from the arms and slots, never typed by hand. */
+function statusOf(input: ManifestInput, allSlots: Slot[]) {
+  const arms = input.arms.map((a) => {
+    const c = a.score.conventions.primary.strata;
+    const get = (id: string) => c.find((x) => x.stratum === id);
+    const stat = (x: StratumStats | undefined) =>
+      x && x.status !== 'unknown'
+        ? { n: x.n, median: x.median, p90: x.p90, worst: x.worst?.dE00 ?? null }
+        : null;
+    const asg = input.assignment?.arms.find((x) => x.arm === a.score.arm);
+    return {
+      arm: a.score.arm,
+      family: a.score.header.family,
+      honesty: honestyLabel(a.score.roles),
+      all: stat(get('all')),
+      dark: stat(get('dark')),
+      assignment: asg
+        ? {
+            targets: asg.targets,
+            outsideGamut: asg.outsideGamut,
+            gamutMedian: asg.gamut.median,
+            assignmentMedian: asg.assignment.median,
+            totalMedian: asg.total.median,
+          }
+        : null,
+    };
+  });
+  const unknowns = allSlots
+    .filter((x) => x.status === 'unknown')
+    .map((x) => ({ slot: x.id, reason: x.reason ?? '' }));
+  const strataUnknown = input.arms[0]
+    ? input.arms[0].score.conventions.primary.strata
+        .filter((x) => x.status === 'unknown')
+        .map((x) => ({ slot: `stratum:${x.stratum}`, reason: x.reason ?? '' }))
+    : [];
+  return {
+    cardRole:
+      'The Dec 13 card is opened development data, not a held-out score',
+    arms,
+    unknowns: [...unknowns, ...strataUnknown],
+    counts: {
+      arms: arms.length,
+      slots: allSlots.length,
+      values: allSlots.length - unknowns.length,
+      unknown: unknowns.length,
+    },
+    calibratedRunMerged: input.calibratedRun?.dir ?? null,
+  };
+}
+
 export function buildManifest(input: ManifestInput) {
+  const allSlots = slots(input);
   const sens = conventionSensitivity(input.arms.map((a) => a.score));
   return {
     schema: MANIFEST_SCHEMA,
@@ -445,8 +521,11 @@ export function buildManifest(input: ManifestInput) {
       maskSha256: p.maskSha256,
       missing: p.piece.missing.map((m) => m.path),
     })),
+    fitSearch: input.fitSearch ?? null,
+    calibratedRun: input.calibratedRun ?? null,
     arms: input.arms.map(armEntry),
-    slots: slots(input),
+    slots: allSlots,
+    status: statusOf(input, allSlots),
   };
 }
 export type Manifest = ReturnType<typeof buildManifest>;
@@ -471,6 +550,32 @@ export function validateManifest(m: unknown): string[] {
 const f2 = (x: number | null | undefined) =>
   typeof x === 'number' ? x.toFixed(2) : '-';
 
+/** One line for the metric slot table: the value itself when it is short, else what it holds. */
+function slotDetail(s: Slot): string {
+  if (s.id === 'prediction-error') {
+    const v = s.value as {
+      arm: string;
+      n: number;
+      median: number;
+      p90: number;
+      worst: number;
+    }[];
+    return v
+      .map(
+        (a) =>
+          `${a.arm}: n ${a.n}, median ${f2(a.median)}, p90 ${f2(a.p90)}, worst ${f2(a.worst)}`,
+      )
+      .join('; ');
+  }
+  const text = JSON.stringify(s.value);
+  if (text.length <= 160) return text;
+  const v = s.value as unknown;
+  const n = Array.isArray(v)
+    ? `${v.length} entries`
+    : `${Object.keys(v as object).length} fields`;
+  return `${n}, in manifest.json`;
+}
+
 /** The concise report.md of a manifest. */
 export function renderReport(m: Manifest): string {
   const lines: string[] = [];
@@ -479,6 +584,10 @@ export function renderReport(m: Manifest): string {
     `Mode ${m.mode}, commit ${m.commit ?? 'unknown'}. Photons: reference ${m.photons.reference} (${m.photons.workers} workers, defaultPhotons), lower bound ${m.photons.lowerBound}.`,
     `Targets input: ${m.targetsInput ?? 'not stated'}.`,
     `Primary convention ${m.conventions.primary.note}; sensitivity ${m.conventions.sensitivity.note}.`,
+    `Fit search of the app's calibration (library default in this build): ${m.fitSearch ?? 'not recorded'}.`,
+    '',
+    `**${m.status.cardRole}.** ${m.pieces.map((p) => `${p.pieceId}: ${p.honesty}`).join('; ')}. ${m.arms.every((a) => a.honesty.startsWith('development')) ? 'Every score below is development data: the card influenced the design of the estimate route and is fit data for the calibrated one, so none of it is a validation or held-out result.' : ''}`,
+    "Comparators (Bambu FilamentMixer, Prusa ColorMix as published and refit) are hex-only formulas scored on the same frozen targets and mask; the Prusa refit constants come from Prusa's own fitting set only.",
     '',
   );
   for (const a of m.arms) {
@@ -518,9 +627,24 @@ export function renderReport(m: Manifest): string {
   );
   for (const s of m.slots)
     lines.push(
-      `| ${s.id} | ${s.status} | ${s.status === 'unknown' ? s.reason : 'in manifest.json'} |`,
+      `| ${s.id} | ${s.status} | ${(s.status === 'unknown' ? s.reason! : slotDetail(s)).replace(/\|/g, '/')} |`,
     );
   lines.push('');
+  const cr = m.calibratedRun;
+  if (cr)
+    lines.push(
+      '## Calibrated run (merged, descriptive)',
+      '',
+      `Run ${cr.dir} (commit ${cr.commit ?? 'unknown'}, manifest sha256 ${cr.manifestSha256}): ${cr.runs.ok} of ${cr.runs.total} fits ok, photon levels ${cr.photonLevels.join(', ')}, fit search ${cr.fitSearch ?? 'not recorded in that run'}, predict route ${cr.predictApi ?? 'not recorded in that run'}. ${cr.status}.`,
+      '',
+      '| comparison group | pair | n | median | p90 | max |',
+      '| --- | --- | --- | --- | --- | --- |',
+      ...cr.repeatability.map(
+        (r) =>
+          `| ${r.group} | ${r.comparison} | ${r.n} | ${f2(r.median)} | ${f2(r.p90)} | ${f2(r.max)} |`,
+      ),
+      '',
+    );
   const ga = m.slots.find((s) => s.id === 'gamut-assignment-error');
   if (ga?.status === 'value') {
     const v = ga.value as {

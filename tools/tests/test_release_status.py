@@ -39,5 +39,57 @@ class Bullets(unittest.TestCase):
         self.assertEqual(rs.bullets("- a\n\nNext paragraph\n- b\n"), ["a"])
 
 
+MANIFEST = {
+    "mode": "quick",
+    "commit": "abc1234",
+    "fitSearch": "coord",
+    "status": {
+        "cardRole": "The Dec 13 card is opened development data, not a held-out score",
+        "arms": [
+            {
+                "arm": "estimate",
+                "family": "estimate",
+                "all": {"n": 16, "median": 10.0, "p90": 18.0, "worst": 25.0},
+                "dark": {"n": 6, "median": 15.0, "p90": 22.0, "worst": 25.0},
+                "assignment": {
+                    "targets": 125,
+                    "outsideGamut": 100,
+                    "assignmentMedian": 2.5,
+                    "totalMedian": 10.5,
+                },
+            },
+            {
+                "arm": "x",
+                "family": "comparator",
+                "all": None,
+                "dark": None,
+                "assignment": None,
+            },
+        ],
+        "unknowns": [
+            {"slot": "target-to-print-error", "reason": "nothing was printed"}
+        ],
+        "counts": {"arms": 2, "slots": 25, "values": 24, "unknown": 1},
+        "calibratedRunMerged": "data/benchmark/production/calibrated/run-b",
+    },
+}
+
+
+class Scorecard(unittest.TestCase):
+    def test_state_and_table_come_from_the_manifest(self):
+        state, lines = rs.scorecard(MANIFEST)
+        self.assertIn("24 of 25 metric slots have a value, 1 unknown", state)
+        self.assertIn("calibrated run run-b", state)
+        text = "\n".join(lines)
+        self.assertRegex(text, r"\| estimate +\| estimate +\| 16 +\| 10\.00")
+        self.assertIn("unknown", text)  # an arm without a score reads unknown
+        self.assertIn("`target-to-print-error`: nothing was printed", text)
+        self.assertIn("development data, never a validation result", text)
+
+    def test_a_manifest_without_status_stops(self):
+        with self.assertRaises(SystemExit):
+            rs.scorecard({"mode": "quick"})
+
+
 if __name__ == "__main__":
     unittest.main()

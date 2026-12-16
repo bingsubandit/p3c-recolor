@@ -10,6 +10,10 @@ fit data here: **no prediction-error claim** is made and no measurement is compa
   route, photons, workers, seed, list and target hashes), `repeatability.md` and `.json`, `runs/` (one
   `run-<set>-<photons>.json` and `predictions-<set>-<photons>.json` each; the prediction files are hashed bytes and
   excluded from sudsy formatting).
+- `run-2026-12-16b/`: Actions run 49709509055 (sim.yml, main, commit 415e137), the same jobs rerun after the benchmark routes
+  through `predict` (step 12) and after the runs began to record the fit search (`fitSearch`, here `coord`, the library default).
+  The manifest rows now carry `predict`, `startSnapshotId` and `fitPredict`. Its 24 prediction files and `repeatability.json` are
+  byte-identical to `run-2026-12-16/`; the older run is kept. The production scorecard merges the last `run-*` directory by name.
 - Input: the frozen `targets-v2` (per-photo reference-relative readings of APC_0056, 0057, 0059, 0060, decoded
   locally, D3); no photo and no LFS file on the runners. A pair uses the frozen combine centre over its photos.
   APC_0056 alone has no reading of cells 6 and 7 (rejected at the edge), so that single set fits 14 cells.
