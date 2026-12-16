@@ -1,9 +1,10 @@
 # Production scorecard
 
-Mode quick, commit 415e137. Photons: reference 2800 (3 workers, defaultPhotons), lower bound 2000.
+Mode quick, commit ea0f0b3. Photons: reference 2800 (3 workers, defaultPhotons), lower bound 2000.
 Targets input: frozen targets-v2 data/benchmark/production/targets/dec13/targets-v2.json sha256 c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272 and mask-v2 data/benchmark/production/targets/dec13/mask-v2.json sha256 5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86 (pinned by data/benchmark/production/targets/HASHES.md; 4 accepted photos, detector back-lit-dll-2026-12-15-gn-converged), no photo read.
 Primary convention bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived); sensitivity published colours of the assigned references: W #FFFFFF, K #0d110e.
 Fit search of the app's calibration (library default in this build): coord.
+Prediction configuration: prediction-config-v0, sha256 3c1dd358e243d7e704429c06063b4c4aa143e8e59b661951593c81ab02b55720 (24 items, 11 open).
 
 **The Dec 13 card is opened development data, not a held-out score.** card-2026-12-13: development. Every score below is development data: the card influenced the design of the estimate route and is fit data for the calibrated one, so none of it is a validation or held-out result.
 Comparators (Bambu FilamentMixer, Prusa ColorMix as published and refit) are hex-only formulas scored on the same frozen targets and mask; the Prusa refit constants come from Prusa's own fitting set only.
@@ -180,8 +181,8 @@ Bundled painted cube app/tests/fixtures/files/painted_cube.3mf: 5 exports (one p
 
 | arm | result | check_3mf | warnings | guard: colours changed | recipes hash | sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
-| estimate | ok | OK | 1 | 0 | 1:2+3@0.6000/0.4000|2:1+3+5@0.5000/0.3500/0.1500|3:1+2@0.6000/0.4000 | a503e5f66a29784794c53852cce5ac15929b015a7f7a444308f165124b81b34d |
-| E0 | ok | OK | 1 | 0 | 1:2+3+4@0.4500/0.1500/0.4000|2:1+3+4@0.4000/0.3500/0.2500|3:1+2+4@0.3500/0.1500/0.5000 | a1384d37b0aa4525d9bfd566a5ad24f56bbf430cc0ffaf16c5cb92f435e83575 |
-| bambu | ok | OK | 1 | 0 | 1:1+2+3@0.1500/0.5000/0.3500|2:1+3+4@0.4500/0.4000/0.1500|3:1+2@0.7000/0.3000 | fd2f6a55f2cd89909e8f3da81da442c65a7f29f5f1895336667f0f7014191326 |
-| prusa | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | 0f8afd27178bf020fcce1fa181927da17222e606d9d0e59187e339e286a5a53c |
-| prusa-refit | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | 3737bb2e9d729ffb1ce39f0cb6584ff852d8eaece00f973903d1807913195ddf |
+| estimate | ok | OK | 1 | 0 | 1:2+3@0.6000/0.4000|2:1+3+5@0.5000/0.3500/0.1500|3:1+2@0.6000/0.4000 | 9078c2c874bc60265e006de3d6648942f8dbe5afd5aaec773c004c5790260901 |
+| E0 | ok | OK | 1 | 0 | 1:2+3+4@0.4500/0.1500/0.4000|2:1+3+4@0.4000/0.3500/0.2500|3:1+2+4@0.3500/0.1500/0.5000 | c6bc84866007520526acb7e80175757bca0c11fed3bd8000a17c14d54b840a5e |
+| bambu | ok | OK | 1 | 0 | 1:1+2+3@0.1500/0.5000/0.3500|2:1+3+4@0.4500/0.4000/0.1500|3:1+2@0.7000/0.3000 | 6873a202b1820fad42ddd9556592afcf53e55f91d672157be8320db4049f9ee5 |
+| prusa | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | ff63728b5ecc2b41b0fb5739a81f2de3ae1c02a54b7dbaafab01876d845fd801 |
+| prusa-refit | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | a9eb38746bc165a54e9e9d305886d7f4eeabc65cc7f19dcec91a8b02a148fa15 |

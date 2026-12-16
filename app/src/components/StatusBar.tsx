@@ -1,6 +1,7 @@
 import { Icon } from './Icon';
 import { RefineStatus } from './RefineStatus';
 import { BUILD_ID } from '../lib/buildId';
+import { PREDICTION_CONFIG_SHA } from '../lib/predictionConfigId';
 import type { ReactNode } from 'react';
 
 /** Status bar: the trust chip, a short assumption note (full text in its tooltip), layer height and walls, credits. */
@@ -45,6 +46,7 @@ export function StatusBar({
       <span
         className="facts"
         data-testid="build-id"
+        data-prediction-config={PREDICTION_CONFIG_SHA}
         title="Build id: short commit and date of this build"
       >
         Build {BUILD_ID}

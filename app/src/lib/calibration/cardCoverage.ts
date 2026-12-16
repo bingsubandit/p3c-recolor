@@ -111,9 +111,9 @@ export const SIGMA_MODEL_PRIOR = { sigma: 1, nu0: 3 };
 /** independent batches of the likelihood-ratio rows (the cross-batch product needs at least 2) */
 export const ROW_BATCHES = 8;
 /** photons of one mixture and channel in total, over all batches */
-const ROW_PHOTONS = 96000;
+export const ROW_PHOTONS = 96000;
 /** photons of one pure wall and channel over all batches: its albedo response is shared by every mixture of the filament */
-const PURE_PHOTONS = 32000;
+export const PURE_PHOTONS = 32000;
 
 /** Linearised response of one recipe's wall reflectance to the optics of the filaments it contains. */
 export interface RecipeRow {

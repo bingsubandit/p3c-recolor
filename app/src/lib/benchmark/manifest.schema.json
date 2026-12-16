@@ -14,7 +14,8 @@
     "arms",
     "slots",
     "status",
-    "fitSearch"
+    "fitSearch",
+    "predictionConfig"
   ],
   "properties": {
     "schema": {
@@ -238,6 +239,15 @@
     },
     "fitSearch": {
       "type": ["string", "null"]
+    },
+    "predictionConfig": {
+      "description": "the prediction configuration the run was made under (config/prediction-config-v0.json, stage 2 S0); null only in a test fixture",
+      "type": ["object", "null"],
+      "required": ["schema", "file", "sha256", "items"],
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "items": { "type": "integer", "minimum": 1 }
+      }
     },
     "calibratedRun": {
       "type": ["object", "null"]

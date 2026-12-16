@@ -203,10 +203,27 @@ export const DEFAULT_ANGLES = ANGLES_DEG;
  * 1000 photons in node/V8 (4000 photons = 386 cpu-s). Default photons target a ~90 s wall time for
  * the given worker count, clamped to [2000, 6000].
  */
+export const DEFAULT_PHOTONS_RULE = {
+  targetWallSeconds: 90,
+  referencePhotons: 4000,
+  referenceCpuSeconds: 386,
+  min: 2000,
+  max: 6000,
+  roundTo: 100,
+} as const;
 export function defaultPhotons(workers: number): number {
   const w = Math.max(1, workers);
+  const r = DEFAULT_PHOTONS_RULE;
   return (
-    Math.round(Math.min(6000, Math.max(2000, (90 * w * 4000) / 386)) / 100) *
-    100
+    Math.round(
+      Math.min(
+        r.max,
+        Math.max(
+          r.min,
+          (r.targetWallSeconds * w * r.referencePhotons) /
+            r.referenceCpuSeconds,
+        ),
+      ) / r.roundTo,
+    ) * r.roundTo
   );
 }

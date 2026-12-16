@@ -307,7 +307,7 @@ export const MIN_WK_MARGIN = 0.05;
 /** See chooseNorm: false keeps the legacy fallback for a white reference that is not brighter than black. */
 export const REFUSE_WHEN_WHITE_NOT_BRIGHTER = false;
 /** A black reference reading brighter than this (mean, linear) is not black. */
-const MAX_BLACK_MEAN = 0.25;
+export const MAX_BLACK_MEAN = 0.25;
 
 export type NormMethod = 'kw' | 'paper' | 'white' | 'black';
 export const NORM_LABEL: Record<NormMethod, string> = {

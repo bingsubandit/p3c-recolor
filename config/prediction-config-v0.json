@@ -1,0 +1,511 @@
+{
+  "items": {
+    "calibrated.priors": {
+      "note": "sigma_p per channel; alpha_c (lmeb)",
+      "settledBy": "S3",
+      "state": "open",
+      "value": {
+        "lmebAlpha": null,
+        "lmebAlphaInit": 2.08136898101,
+        "priorSigma": 0.69314718056
+      }
+    },
+    "calibrated.search": {
+      "settledBy": "lmeb selection (L1), S8",
+      "state": "open",
+      "value": {
+        "albedoUMax": 11.5,
+        "cmaEvals": 400,
+        "cmaSigma0": 0.5,
+        "coordSteps": [
+          [0.3, 0.6, 1.6, 3],
+          [0.75, 0.9, 1.12, 1.35],
+          [0.92, 0.97, 1.03, 1.08]
+        ],
+        "default": "coord",
+        "defaultSearch": "coord",
+        "lmFdStep": 0.1,
+        "lmIters": 4,
+        "lmRounds": 2,
+        "lmebAlpha": null,
+        "lmebAlphaInit": 2.08136898101,
+        "lmebBeta0": 1.77514792899,
+        "lmebOuter": 5,
+        "muBox": 32,
+        "multistartScales": [1, 2, 0.5],
+        "pilotPhotons": 2000,
+        "priorSigma": 0.69314718056,
+        "rounds": 2
+      }
+    },
+    "calibrated.start": {
+      "settledBy": "R1 check of the dialog fit start (stage 1), S8",
+      "state": "open",
+      "value": {
+        "benchmark": "clean estimate (benchmark/arms.ts calibratedStart)",
+        "dialog": "unchecked (R1): the dialog starts from the last fit"
+      }
+    },
+    "calibrationInputs.cardDesign": {
+      "settledBy": "S7, S8",
+      "state": "open",
+      "value": {
+        "CARD_GAP": 8,
+        "CARD_MIN_FRACTION": 0.15,
+        "MIN_RECIPE_CELLS": 10,
+        "current": "card-material-v2",
+        "dec13": "card-slot-v1"
+      }
+    },
+    "calibrationInputs.combineRule": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "GUARD_ALPHA": 0.05,
+        "GUARD_CHI2_P": 0.01,
+        "HUBER_K": 1.345,
+        "MAD_TO_SIGMA": 1.48257968866,
+        "MEDIAN_SE_FACTOR": 1.25331413732,
+        "SIGMA_B_PRIOR": 0.13
+      }
+    },
+    "calibrationInputs.guards": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "CONTAIN_MARGIN_PX": 2,
+        "GUARD_LIN_FLOOR": 0.0000152587890625,
+        "HAND_CLICK_SIGMA_PX": 1.5,
+        "MAX_BLACK_MEAN": 0.25,
+        "MAX_NUB_BLACK": 0.1,
+        "PIX_CORR": 6,
+        "SNAPPED_CLICK_SIGMA_PX": 0.3
+      }
+    },
+    "calibrationInputs.maxPhotos": {
+      "settledBy": "owner, S7, S8",
+      "state": "open",
+      "value": {
+        "DEVICE_BUDGET_MB": 1500,
+        "PHOTO_WARN_AFTER": 3,
+        "hardCap": null,
+        "note": "the cap of three was removed Dec 15; only a soft memory warning remains"
+      }
+    },
+    "calibrationInputs.normalisation": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "BAND_PATCH_MM": {
+          "colour": [13, 17],
+          "k": [0.4, 1.6],
+          "w": [5.5, 7.5]
+        },
+        "CLIP_LIN": 0.955104599234,
+        "DEFAULT_BLACK_BASE": [0.0221, 0.0223, 0.0255],
+        "DEFAULT_WHITE_BASE": [0.85, 0.85, 0.85],
+        "MIN_WK_MARGIN": 0.05,
+        "PAPER_TO_WHITE": 0.9,
+        "REFUSE_WHEN_WHITE_NOT_BRIGHTER": false,
+        "VERTICAL_TOL": 0.015,
+        "W_BLEED": 1.01,
+        "W_UNIFORM_TOL": 0.04
+      }
+    },
+    "calibrationInputs.referencePolicy": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "MAX_NOISE_AMPLIFICATION": 3,
+        "MIN_ABSOLUTE_CONTRAST": 0.333333333333,
+        "MIN_REFERENCE_CONTRAST": 0.333333333333,
+        "REQUIRE_PAPER_WHEN_LOW_CONTRAST": true
+      }
+    },
+    "coverage.settings": {
+      "note": "steps 5-7",
+      "settledBy": "S3, S5, S6, L3",
+      "state": "open",
+      "value": {
+        "MU_PRIOR_SD": 0.69314718056,
+        "PHOTO_SD_DE00": 1.03510405171,
+        "PURE_PHOTONS": 32000,
+        "ROW_BATCHES": 8,
+        "ROW_PHOTONS": 96000,
+        "SIGMA_MODEL_PRIOR": {
+          "nu0": 3,
+          "sigma": 1
+        },
+        "steps": "steps 1-4 implemented; 5-7 open; black mu_t is never freed"
+      }
+    },
+    "estimate.albedoInversion": {
+      "note": "iterations, photons and kernel",
+      "settledBy": "S1",
+      "state": "open",
+      "value": {
+        "albedoInit": 0.9,
+        "bracketHi": 0.99999,
+        "defaultPhotons": 3000,
+        "iterations": 14,
+        "kernel": "v1-mc reflectSlope, 90 degrees, per-channel bisection",
+        "seed": 7,
+        "seedPerChannel": "seed + channel"
+      }
+    },
+    "estimate.bakeKernel": {
+      "note": "kernel per angle",
+      "settledBy": "S1",
+      "state": "open",
+      "value": [
+        {
+          "angle": 90,
+          "kernel": "v1-mc"
+        },
+        {
+          "angle": 60,
+          "kernel": "v1-mc"
+        },
+        {
+          "angle": 30,
+          "kernel": "v1-mc"
+        },
+        {
+          "angle": 10,
+          "kernel": "v1-mc"
+        }
+      ]
+    },
+    "estimate.darkFloor": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "DARK_FLOOR_TD": 2.15,
+        "DARK_L_MAX": 25,
+        "MU_OLD_RULE_NUM": 14,
+        "form": "below DARK_L_MAX (L*): mu = max(mu, MU_OLD_RULE_NUM / (TD or DARK_FLOOR_TD))"
+      }
+    },
+    "estimate.defaultTd": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "DEFAULT_TD": 2.5
+      }
+    },
+    "estimate.genericShared": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "ESTIMATE_SPEC": 1,
+        "GENERIC_LAYER_MM": 0.2,
+        "GENERIC_LINE_WIDTH_MM": 0.4,
+        "GENERIC_WALL_LOOPS": 3,
+        "PLA_INDEX": 1.45910119307,
+        "PREBAKED_PHOTONS": 4000,
+        "depth": 1.2,
+        "layer": 0.2,
+        "rback": 0.570556966191,
+        "ri": 0.570556966191
+      }
+    },
+    "estimate.inputs": {
+      "note": "the inputs of the owner set and where each value comes from; no step changes them",
+      "settledBy": "lead: factual correction of input sources",
+      "state": "open",
+      "value": [
+        {
+          "hex": {
+            "checked": "confirmed: the in-use hex is the FOGRA39 solid. The maker value differs.",
+            "evidence": [
+              "docs/generic-optics.md (\"C, M, Y stand-ins (FOGRA39)\")",
+              "app/src/lib/publishedFilaments.ts (FOGRA39_PROCESS_HEX)",
+              "project/test-prints/card-2026-12-13/predictions/predictions-clean.json (fogra39ProcessSolids)",
+              "git e01b2c4 (Dec 15, built-in set switched to the process solids; before it: NOMINAL_PROCESS_HEX, no cited source)"
+            ],
+            "source": "fogra39-process-solid",
+            "what": "ISO 12647-2 (FOGRA39) process solid, D50 Lab to sRGB; a printing-ink stand-in, not a Snapmaker value"
+          },
+          "makerPublished": {
+            "hex": "#0086D6",
+            "note": "SnapSpeed PLA CMYK Lithophane Filament Bundle (4kg, RFID), \"Hex Code & TD Value Table\" (linked from shop.snapmaker.com/products/snapspeed-pla-cmyk-lithophane-filament-bundle-4kg). Whether the owner's spools are this bundle is not confirmed. The hex equals NOMINAL_PROCESS_HEX (the pre-Dec 15 value, which docs had called unsourced).",
+            "page": "https://s3.us-west-2.amazonaws.com/snapmaker.com/download/manual/SnapSpeed+PLA+CMYK+Lithophane+Filament+Bundle+Hex+Code+Table.pdf",
+            "td": 1.6
+          },
+          "name": "Snapmaker Cyan",
+          "slot": 1,
+          "td": {
+            "checked": "the maker's table (see makerPublished) does list a TD for this filament; the in-code claim that none is published holds only if the owner's spool is not that bundle",
+            "evidence": [
+              "docs/generic-optics.md (\"Snapmaker publishes no hex or TD\")",
+              "project/research/precalibration-prior.md (CMY \"with no TD\")"
+            ],
+            "source": "none-published-in-use",
+            "what": "no TD is in use for C, M, Y: the model uses DEFAULT_TD"
+          }
+        },
+        {
+          "hex": {
+            "checked": "confirmed: the in-use hex is the FOGRA39 solid. The maker value differs.",
+            "evidence": [
+              "docs/generic-optics.md (\"C, M, Y stand-ins (FOGRA39)\")",
+              "app/src/lib/publishedFilaments.ts (FOGRA39_PROCESS_HEX)",
+              "project/test-prints/card-2026-12-13/predictions/predictions-clean.json (fogra39ProcessSolids)",
+              "git e01b2c4 (Dec 15, built-in set switched to the process solids; before it: NOMINAL_PROCESS_HEX, no cited source)"
+            ],
+            "source": "fogra39-process-solid",
+            "what": "ISO 12647-2 (FOGRA39) process solid; a printing-ink stand-in, not a Snapmaker value"
+          },
+          "makerPublished": {
+            "hex": "#EC008C",
+            "note": "Same table (\"Vivid Magenta\"). The hex equals NOMINAL_PROCESS_HEX.",
+            "page": "https://s3.us-west-2.amazonaws.com/snapmaker.com/download/manual/SnapSpeed+PLA+CMYK+Lithophane+Filament+Bundle+Hex+Code+Table.pdf",
+            "td": 2.4
+          },
+          "name": "Snapmaker Magenta",
+          "slot": 2,
+          "td": {
+            "checked": "the maker's table (see makerPublished) does list a TD for this filament; the in-code claim that none is published holds only if the owner's spool is not that bundle",
+            "evidence": [
+              "docs/generic-optics.md (\"Snapmaker publishes no hex or TD\")",
+              "project/research/precalibration-prior.md (CMY \"with no TD\")"
+            ],
+            "source": "none-published-in-use",
+            "what": "no TD is in use for C, M, Y: the model uses DEFAULT_TD"
+          }
+        },
+        {
+          "hex": {
+            "checked": "confirmed: the in-use hex is the FOGRA39 solid. The maker value differs, and also differs from NOMINAL_PROCESS_HEX.",
+            "evidence": [
+              "docs/generic-optics.md (\"C, M, Y stand-ins (FOGRA39)\")",
+              "app/src/lib/publishedFilaments.ts (FOGRA39_PROCESS_HEX)",
+              "project/test-prints/card-2026-12-13/predictions/predictions-clean.json (fogra39ProcessSolids)",
+              "git e01b2c4 (Dec 15, built-in set switched to the process solids; before it: NOMINAL_PROCESS_HEX, no cited source)"
+            ],
+            "source": "fogra39-process-solid",
+            "what": "ISO 12647-2 (FOGRA39) process solid; a printing-ink stand-in, not a Snapmaker value"
+          },
+          "makerPublished": {
+            "hex": "#FCE300",
+            "note": "Same table (\"Lemon Yellow\").",
+            "page": "https://s3.us-west-2.amazonaws.com/snapmaker.com/download/manual/SnapSpeed+PLA+CMYK+Lithophane+Filament+Bundle+Hex+Code+Table.pdf",
+            "td": 4.9
+          },
+          "name": "Snapmaker Yellow",
+          "slot": 3,
+          "td": {
+            "checked": "the maker's table (see makerPublished) does list a TD for this filament; the in-code claim that none is published holds only if the owner's spool is not that bundle",
+            "evidence": [
+              "docs/generic-optics.md (\"Snapmaker publishes no hex or TD\")",
+              "project/research/precalibration-prior.md (CMY \"with no TD\")"
+            ],
+            "source": "none-published-in-use",
+            "what": "no TD is in use for C, M, Y: the model uses DEFAULT_TD"
+          }
+        },
+        {
+          "hex": {
+            "checked": "not reproduced: the bundled OpenPrintTag snapshot (commit 040fd69b) lists Overture PLA Black with another hex, and the maker page lists black with that other hex too",
+            "evidence": [
+              "app/src/lib/publishedFilaments.ts (header, \"Sources\")",
+              "project/research/precalibration-prior.md:23",
+              "project/research/precalibration-prior-scripts/data.py (CK_FIL)",
+              "git c8b1f0d (Dec 3, first appearance in app/src)"
+            ],
+            "source": "hueforge-library-per-code-header",
+            "what": "the hex written in the code header of publishedFilaments.ts, attributed there to the HueForge filament library; the library itself was not reachable on Dec 16, so the attribution is unverified"
+          },
+          "makerPublished": {
+            "hex": "#000000",
+            "note": "The maker page lists \"Black (HEX Code ...)\" for the PLA line; no TD. Which Overture line the owner uses (slot 4 is \"Overture opaque black\") is not recorded.",
+            "page": "https://overture3d.com/products/overture-pla-filament-1-75mm"
+          },
+          "name": "Overture PLA Black",
+          "slot": 4,
+          "td": {
+            "checked": "the header says \"the same TDs as the OpenPrintTag database\", which holds for the Prusament rows only; docs/openprinttag.md says the Overture TD is not in that data. Overture publishes no TD.",
+            "evidence": [
+              "app/src/lib/publishedFilaments.ts (header)",
+              "git c8b1f0d",
+              "docs/openprinttag.md (\"Known gaps\": the Overture and Bambu TDs are not in the OpenPrintTag data)"
+            ],
+            "source": "hueforge-library-per-code-header",
+            "what": "TD from the HueForge filament library per the code header (unverified here)"
+          }
+        },
+        {
+          "hex": {
+            "checked": "agrees with the bundled OpenPrintTag snapshot entry for BambuLab PLA Basic Jade White (same hex, no TD there). The Bambu store page links a \"Hex Code\" page that was not read.",
+            "evidence": [
+              "app/src/lib/publishedFilaments.ts (header)",
+              "git c8b1f0d",
+              "app/src/assets/openprinttag.json (BambuLab PLA Basic Jade White)"
+            ],
+            "source": "hueforge-library-per-code-header",
+            "what": "the hex written in the code header, attributed to the HueForge library (unverified)"
+          },
+          "name": "Bambu PLA Basic Jade White",
+          "slot": 5,
+          "td": {
+            "checked": "not in the OpenPrintTag data (docs/openprinttag.md); Bambu publishes no TD that was found",
+            "evidence": [
+              "app/src/lib/publishedFilaments.ts (header)",
+              "git c8b1f0d",
+              "docs/openprinttag.md (\"Known gaps\")"
+            ],
+            "source": "hueforge-library-per-code-header",
+            "what": "TD from the HueForge filament library per the code header (unverified here)"
+          }
+        }
+      ]
+    },
+    "estimate.muPrior": {
+      "note": "constants in production since Dec 3",
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "MU_A": 3.06,
+        "MU_MAX": 250,
+        "MU_TD_POW": 0.4,
+        "MU_TMAX_OFF": 1.02,
+        "MU_TMAX_POW": 0.375,
+        "form": "MU_A (TD/DEFAULT_TD)^-MU_TD_POW (MU_TMAX_OFF - tmax)^-MU_TMAX_POW, capped at MU_MAX"
+      }
+    },
+    "estimate.photons": {
+      "note": "device-dependent photons per angle",
+      "settledBy": "S1",
+      "state": "open",
+      "value": {
+        "lowerBoundPhotons": 2000,
+        "perAngle": [
+          {
+            "angle": 90,
+            "photons": "defaultPhotons(workers)"
+          },
+          {
+            "angle": 60,
+            "photons": "defaultPhotons(workers)"
+          },
+          {
+            "angle": 30,
+            "photons": "defaultPhotons(workers)"
+          },
+          {
+            "angle": 10,
+            "photons": "defaultPhotons(workers)"
+          }
+        ],
+        "referencePhotons": 2800,
+        "referenceWorkers": 3,
+        "rule": {
+          "max": 6000,
+          "min": 2000,
+          "referenceCpuSeconds": 386,
+          "referencePhotons": 4000,
+          "roundTo": 100,
+          "targetWallSeconds": 90
+        }
+      }
+    },
+    "estimate.tdOverride": {
+      "note": "TD continuity at the cap",
+      "settledBy": "S4a",
+      "state": "open",
+      "value": {
+        "CLEAR_TD_OVERRIDE": 10,
+        "MU_OLD_RULE_NUM": 14,
+        "form": "TD above CLEAR_TD_OVERRIDE: mu = min(mu, MU_OLD_RULE_NUM / TD)"
+      }
+    },
+    "estimate.whiteLevel": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "TARGET_FLOOR": 0.02,
+        "WHITE_LEVEL": 0.85
+      }
+    },
+    "photons.calibrated": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "BAKE_TARGET_DE00": 1.1,
+        "ENGINE_PILOT": 1000,
+        "FIT_PARAMETERS": 2,
+        "MC_SHARE": 0.333333333333,
+        "MC_TARGET_DE00": 0.433333333333,
+        "PHOTON_KNOB": {
+          "engine-kernel": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+          "v1-mc": "budget.photons (fixed count of the v1 kernel)"
+        },
+        "PHOTO_NOISE_DE00": 1.3,
+        "PILOT_PHOTONS": 1000,
+        "fitPilotPhotons": 2000
+      }
+    },
+    "photons.refine": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "BAKE_TARGET_DE00": 1.1,
+        "REFINE_TARGET_DE00": 0.433333333333
+      }
+    },
+    "predictInterface.version": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "api": "predict-v1",
+        "conventions": {
+          "angular": "deg-from-horizontal-v1",
+          "backing": "hollow-rback-v1",
+          "interface": "fresnel-ri-rback-v1",
+          "observable": "linear-rgb-reflectance-v1",
+          "units": {
+            "muT": "1/mm"
+          }
+        },
+        "correction": "none"
+      }
+    },
+    "scoring.version": {
+      "settledBy": null,
+      "state": "frozen",
+      "value": {
+        "DISAGREE_ALPHA": 0.01,
+        "LIN_FLOOR": 0.00001,
+        "P90_MIN_N": 10,
+        "combineRule": "registered-2026-12-13-on-rel+between-photo-v2",
+        "mask": "mask-v2",
+        "predictions": "predictions-v1",
+        "primary": {
+          "bK": [0.02, 0.02, 0.02],
+          "bW": [0.85, 0.85, 0.85],
+          "id": "d1-primary-0.85-0.02",
+          "note": "bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived)"
+        },
+        "sensitivity": {
+          "bK": [0.0040247170185, 0.0056053916242, 0.00439144203741],
+          "bW": [1, 1, 1],
+          "id": "d1-published-refs",
+          "note": "published colours of the assigned references: W #FFFFFF, K #0d110e"
+        },
+        "strata": [
+          "all",
+          "ordinary-wall",
+          "dark",
+          "low-dose",
+          "slope",
+          "top",
+          "transparent"
+        ],
+        "targets": "targets-v2"
+      }
+    }
+  },
+  "plan": "project/research/stage2-plan-2026-12-16.md",
+  "schema": "prediction-config-v0",
+  "sha256": "3c1dd358e243d7e704429c06063b4c4aa143e8e59b661951593c81ab02b55720"
+}

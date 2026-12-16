@@ -8,6 +8,12 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
 
 - Stage 2 plan adopted Dec 16; lead decisions L1-L10 in section 10. Plan: `project/research/stage2-plan-2026-12-16.md`. First step S0: the prediction-config manifest.
 
+### S0 done: prediction config manifest v0 (Dec 16)
+
+- `config/prediction-config-v0.json` is generated from code (`cd app && npm run config:write`; `src/lib/predictionConfig.ts` reads the constants, nothing is typed twice) with 24 items, each frozen or open with the step that settles it, and a sha256 of its canonical form. `npm run config:check` (in `tools/check.sh`) fails when a constant changed without a regenerated file; the build embeds the committed hash (`scripts/check_bundle.mjs` checks the page) and the benchmark manifest records it (`predictionConfig`).
+- Pure refactor: no constant changed; inline literals of `muPrior`, the inversion and `defaultPhotons` became named exports with the same values (predictions of `npm run benchmark:latest` are byte-identical).
+- Input provenance (`BUILTIN_PROVENANCE`, item `estimate.inputs`): the Cyan, Magenta and Yellow hexes in use are FOGRA39 process solids, as reported. Contrary to `docs/generic-optics.md`, Snapmaker does publish a hex and TD for its CMY (SnapSpeed PLA CMYK Lithophane bundle table, URL in the manifest); whether the owner's spools are that bundle is unconfirmed. The Black and White hex and TD are attributed in the code header to the HueForge library; not reproduced (the OpenPrintTag snapshot and Overture's page list black with another hex; White's hex agrees with OpenPrintTag). Inputs are unchanged; correcting a source is a factual-correction decision of the lead, not picked by any score.
+
 ## Stage 1 production scorecard: decisions D1, D2, D3, D5, D6 (lead, Dec 15)
 
 - **Adopted** (plan: `project/research/stage1-plan-2026-12-15.md`, section 7):

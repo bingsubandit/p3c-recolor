@@ -67,7 +67,18 @@ export const MU_TMAX_POW = 0.375;
 export const MU_TMAX_OFF = 1.02;
 export const MU_MAX = 250;
 /** TD assumed for the dark-filament floor when the TD is missing. */
-const DARK_FLOOR_TD = 2.15;
+export const DARK_FLOOR_TD = 2.15;
+/** Numerator of the old grey extinction rule 14/TD: the dark floor and the clear-filament cap of `muPrior`. */
+export const MU_OLD_RULE_NUM = 14;
+/** `muPrior` caps a filament with a TD above this (mm) at the old rule (clear / very translucent, unvalidated). */
+export const CLEAR_TD_OVERRIDE = 10;
+/** Floor of the albedo-inversion target (white-normalised linear), so a near-black hex stays invertible. */
+export const TARGET_FLOOR = 0.02;
+/** Albedo a filament without optics starts from before its inversion. */
+export const ALBEDO_INIT = 0.9;
+/** Defaults of `modelFromSet` when the caller gives none: photons and bisection iterations of the albedo inversion. */
+export const ESTIMATE_INVERT_PHOTONS = 3000;
+export const ESTIMATE_INVERT_ITERS = 14;
 /** Hex colors are white-normalised to this linear level. Historical convention (it equals the historical model_cone.json's measuredBase for white), kept; see docs/generic-optics.md. */
 export const WHITE_LEVEL = 0.85;
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
@@ -384,9 +395,9 @@ export function muPrior(hex: string, td: number | undefined): number {
     Math.pow(MU_TMAX_OFF - tmax, -MU_TMAX_POW);
   // TD meters saturate for near-black filaments: keep the old 14/TD as a floor
   if (hexToLab(hex)[0] < DARK_L_MAX)
-    mu = Math.max(mu, 14 / (tdOk ? td : DARK_FLOOR_TD));
+    mu = Math.max(mu, MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD));
   // clear / very translucent filaments (unvalidated): stay at the old, more transparent rule
-  if (tdOk && td > 10) mu = Math.min(mu, 14 / td);
+  if (tdOk && td > CLEAR_TD_OVERRIDE) mu = Math.min(mu, MU_OLD_RULE_NUM / td);
   return Math.min(MU_MAX, mu);
 }
 
@@ -413,8 +424,8 @@ function* modelSteps(
   set: FilamentSet,
   opts: ModelFromSetOptions,
 ): Generator<[number, number], Model> {
-  const photons = opts.photons ?? 3000;
-  const iters = opts.iters ?? 14;
+  const photons = opts.photons ?? ESTIMATE_INVERT_PHOTONS;
+  const iters = opts.iters ?? ESTIMATE_INVERT_ITERS;
   const seed = opts.seed ?? ESTIMATE_SEED;
   const n = set.filaments.length;
   const roles = filamentRoles(set.filaments);
@@ -423,7 +434,9 @@ function* modelSteps(
       mut: f.optics
         ? [...f.optics.mut]
         : (Array(3).fill(muPrior(f.hex, f.td)) as RGB),
-      alb: f.optics ? [...f.optics.alb] : ([0.9, 0.9, 0.9] as RGB),
+      alb: f.optics
+        ? [...f.optics.alb]
+        : ([ALBEDO_INIT, ALBEDO_INIT, ALBEDO_INIT] as RGB),
     })),
     rback: opts.shared?.rback ?? GENERIC.rback,
     ri: opts.shared?.ri ?? GENERIC.ri,
@@ -438,7 +451,7 @@ function* modelSteps(
   for (let i = 0; i < n; i++) {
     const f = set.filaments[i];
     const target = hexToLin(f.hex).map((v) =>
-      Math.max(0.02, v * WHITE_LEVEL),
+      Math.max(TARGET_FLOOR, v * WHITE_LEVEL),
     ) as RGB;
     base.push(f.optics && opts.bases?.[i] ? opts.bases[i]! : target);
     if (f.optics) continue;

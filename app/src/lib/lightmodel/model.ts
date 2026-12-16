@@ -174,6 +174,9 @@ export function invertAlbedo(
   return out;
 }
 
+/** Upper end of the albedo bisection bracket of `invertChannel`. */
+export const ALBEDO_BRACKET_HI = 0.99999;
+
 export function invertChannel(
   model: Model,
   fi: number,
@@ -210,7 +213,7 @@ export function invertChannel(
     );
   };
   let lo = 0;
-  let hi = 0.99999;
+  let hi = ALBEDO_BRACKET_HI;
   let n = iters;
   if (guess !== undefined && guess > 0 && guess < 0.99999) {
     const u = 1 - guess;

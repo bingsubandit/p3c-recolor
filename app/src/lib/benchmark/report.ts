@@ -97,6 +97,14 @@ export interface ManifestInput {
   calibratedRun?: CalibratedRunInput;
   /** the fit search the app's calibration uses by default in this build, recorded so a later default is visible */
   fitSearch?: string;
+  /** the prediction configuration (stage 2 S0): `predictionConfigRecord()` of predictionConfig.ts */
+  predictionConfig?: {
+    schema: string;
+    file: string;
+    sha256: string;
+    items: number;
+    open: string[];
+  };
 }
 export interface AssignmentInput {
   targetsFile: string;
@@ -522,6 +530,7 @@ export function buildManifest(input: ManifestInput) {
       missing: p.piece.missing.map((m) => m.path),
     })),
     fitSearch: input.fitSearch ?? null,
+    predictionConfig: input.predictionConfig ?? null,
     calibratedRun: input.calibratedRun ?? null,
     arms: input.arms.map(armEntry),
     slots: allSlots,
@@ -585,6 +594,7 @@ export function renderReport(m: Manifest): string {
     `Targets input: ${m.targetsInput ?? 'not stated'}.`,
     `Primary convention ${m.conventions.primary.note}; sensitivity ${m.conventions.sensitivity.note}.`,
     `Fit search of the app's calibration (library default in this build): ${m.fitSearch ?? 'not recorded'}.`,
+    `Prediction configuration: ${m.predictionConfig ? `${m.predictionConfig.schema}, sha256 ${m.predictionConfig.sha256} (${m.predictionConfig.items} items, ${m.predictionConfig.open.length} open)` : 'not recorded'}.`,
     '',
     `**${m.status.cardRole}.** ${m.pieces.map((p) => `${p.pieceId}: ${p.honesty}`).join('; ')}. ${m.arms.every((a) => a.honesty.startsWith('development')) ? 'Every score below is development data: the card influenced the design of the estimate route and is fit data for the calibrated one, so none of it is a validation or held-out result.' : ''}`,
     "Comparators (Bambu FilamentMixer, Prusa ColorMix as published and refit) are hex-only formulas scored on the same frozen targets and mask; the Prusa refit constants come from Prusa's own fitting set only.",

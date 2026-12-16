@@ -318,6 +318,25 @@ describe('status, labels and the merged calibrated run (step 13)', () => {
     expect(m.status.calibratedRunMerged).toBe('d/run-x');
     expect(m.fitSearch).toBe('coord');
   });
+  it('records the prediction configuration (stage 2 S0) in the manifest and the report', () => {
+    const rec = {
+      schema: 'prediction-config-v0',
+      file: 'config/prediction-config-v0.json',
+      sha256: 'a'.repeat(64),
+      items: 24,
+      open: ['estimate.photons'],
+    };
+    const m = buildManifest({ ...base, predictionConfig: rec });
+    expect(m.predictionConfig).toEqual(rec);
+    expect(validateManifest(m)).toEqual([]);
+    expect(renderReport(m)).toContain(`sha256 ${rec.sha256}`);
+    expect(
+      validateManifest({
+        ...m,
+        predictionConfig: { ...rec, sha256: 'xyz' },
+      }),
+    ).not.toEqual([]);
+  });
   it('merging a calibrated run fills the repeatability and fit-time slots but never the prediction error', () => {
     const m = withRun();
     const by = (id: string) => m.slots.find((x) => x.id === id)!;

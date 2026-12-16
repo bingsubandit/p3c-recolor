@@ -1,0 +1,432 @@
+// The prediction configuration, generated from code (stage 2 plan, section 1 and step S0).
+//
+// One manifest lists every item that decides what the app predicts: the estimate route from hex and TD, the
+// calibrated route's search, start and priors, the coverage settings, the photon budget, the calibration inputs, the
+// predict interface and the scoring version. Each item carries its current value, read from the constant that the
+// code uses (never typed again here), and its state: `frozen`, or `open` with the step that will settle it. The
+// manifest has a canonical serialisation and a sha256.
+//
+// Readers: `config/prediction-config-v0.json` (committed, written by `npm run config:write`, checked by
+// `npm run config:check` and tools/check.sh), the app build (vite.config.ts embeds the committed hash,
+// scripts/check_bundle.mjs checks the dist), and the benchmark manifest (`predictionConfig`).
+//
+// Test seam: `buildPredictionConfig(values)` takes the values, so a test can mutate any of them and see the hash move.
+// This module is for Node and tests; the app bundle only carries the hash (predictionConfigId.ts).
+import { PHOTO_WARN_AFTER, DEVICE_BUDGET_MB } from './calibration/photoBudget';
+import {
+  CARD_DESIGN_MATERIAL_V2,
+  CARD_DESIGN_SLOT_V1,
+} from './calibration/cardCanon';
+import { CARD_GAP, CARD_MIN_FRACTION } from './calibration/card';
+import { MIN_RECIPE_CELLS } from './calibration/cardCells';
+import {
+  MU_PRIOR_SD,
+  PHOTO_SD_DE00,
+  PURE_PHOTONS,
+  ROW_BATCHES,
+  ROW_PHOTONS,
+  SIGMA_MODEL_PRIOR,
+} from './calibration/cardCoverage';
+import { FIT_ROUNDS } from './calibration/inputs';
+import {
+  CONTAIN_MARGIN_PX,
+  GUARD_ALPHA,
+  GUARD_CHI2_P,
+  HAND_CLICK_SIGMA_PX,
+  HUBER_K,
+  LIN_FLOOR as GUARD_LIN_FLOOR,
+  MAD_TO_SIGMA,
+  MEDIAN_SE_FACTOR,
+  PIX_CORR,
+  SIGMA_B_PRIOR,
+  SNAPPED_CLICK_SIGMA_PX,
+} from './calibration/guards';
+import {
+  BAND_PATCH_MM,
+  CLIP_LIN,
+  DEFAULT_BLACK_BASE,
+  DEFAULT_WHITE_BASE,
+  MAX_BLACK_MEAN,
+  MAX_NUB_BLACK,
+  MIN_WK_MARGIN,
+  PAPER_TO_WHITE,
+  REFUSE_WHEN_WHITE_NOT_BRIGHTER,
+  VERTICAL_TOL,
+  W_BLEED,
+  W_UNIFORM_TOL,
+} from './calibration/measure';
+import {
+  MAX_NOISE_AMPLIFICATION,
+  MIN_ABSOLUTE_CONTRAST,
+  MIN_REFERENCE_CONTRAST,
+  REQUIRE_PAPER_WHEN_LOW_CONTRAST,
+} from './calibration/referenceContrastCore';
+import { REFINE_TARGET_DE00 } from './calibration/refine';
+import {
+  ALBEDO_INIT,
+  CLEAR_TD_OVERRIDE,
+  DARK_FLOOR_TD,
+  DARK_L_MAX,
+  DEFAULT_TD,
+  ESTIMATE_INVERT_ITERS,
+  ESTIMATE_INVERT_PHOTONS,
+  MU_A,
+  MU_MAX,
+  MU_OLD_RULE_NUM,
+  MU_TD_POW,
+  MU_TMAX_OFF,
+  MU_TMAX_POW,
+  TARGET_FLOOR,
+  WHITE_LEVEL,
+} from './filaments';
+import {
+  ESTIMATE_SEED,
+  ESTIMATE_SPEC,
+  GENERIC_LAYER_MM,
+  GENERIC_LINE_WIDTH_MM,
+  GENERIC_WALL_LOOPS,
+  PLA_INDEX,
+  PREBAKED_PHOTONS,
+  genericShared,
+} from './genericOptics';
+import { DEFAULT_PHOTONS_RULE, ENGINE_PILOT } from './lightmodel/bakeCore';
+import { defaultFitSearch, fitSearchSettings } from './lightmodel/calibrate';
+import { CONVENTIONS, canonicalJson, sha256Hex } from './lightmodel/material';
+import { ALBEDO_BRACKET_HI, ANGLES_DEG } from './lightmodel/model';
+import {
+  BAKE_TARGET_DE00,
+  FIT_PARAMETERS,
+  MC_SHARE,
+  MC_TARGET_DE00,
+  PHOTO_NOISE_DE00,
+} from './lightmodel/photonBudget';
+import {
+  CORRECTION_VERSION,
+  PHOTON_KNOB,
+  PILOT_PHOTONS,
+  PREDICT_API_VERSION,
+} from './lightmodel/predictApi';
+import {
+  CONVENTION_PRIMARY,
+  CONVENTION_SENSITIVITY,
+  LIN_FLOOR as SCORE_LIN_FLOOR,
+  P90_MIN_N,
+  PREDICTIONS_SCHEMA,
+  STRATA_FIXED,
+} from './benchmark/score';
+import {
+  COMBINE_RULE_ID_V2,
+  DISAGREE_ALPHA,
+  MASK_SCHEMA_V2,
+  TARGETS_SCHEMA_V2,
+} from './benchmark/targetsV2';
+import {
+  LOWER_BOUND_PHOTONS,
+  REFERENCE_PHOTONS,
+  REFERENCE_WORKERS,
+} from './benchmark/photons';
+import { BUILTIN_PROVENANCE } from './publishedFilaments';
+
+export const PREDICTION_CONFIG_SCHEMA = 'prediction-config-v0';
+export const PREDICTION_CONFIG_FILE = 'config/prediction-config-v0.json';
+export const PREDICTION_CONFIG_PLAN =
+  'project/research/stage2-plan-2026-12-16.md';
+
+export type ItemState = 'frozen' | 'open';
+export interface ItemMeta {
+  state: ItemState;
+  /** the step (or decision) that settles an open item; null when frozen */
+  settledBy: string | null;
+  note?: string;
+}
+export interface ConfigItem extends ItemMeta {
+  value: unknown;
+}
+export interface PredictionConfig {
+  schema: typeof PREDICTION_CONFIG_SCHEMA;
+  plan: string;
+  items: Record<string, ConfigItem>;
+}
+export interface PredictionConfigFile extends PredictionConfig {
+  /** sha256 of the canonical serialisation of the config above (without this field) */
+  sha256: string;
+}
+
+const FROZEN: ItemMeta = { state: 'frozen', settledBy: null };
+const open = (settledBy: string, note?: string): ItemMeta => ({
+  state: 'open',
+  settledBy,
+  ...(note ? { note } : {}),
+});
+
+/** State of every item (plan section 1). The keys are the keys of `gatherValues()`; a test keeps the two equal. */
+export const ITEM_META: Record<string, ItemMeta> = {
+  'estimate.muPrior': {
+    ...FROZEN,
+    note: 'constants in production since Dec 3',
+  },
+  'estimate.defaultTd': FROZEN,
+  'estimate.darkFloor': FROZEN,
+  'estimate.tdOverride': open('S4a', 'TD continuity at the cap'),
+  'estimate.whiteLevel': FROZEN,
+  'estimate.genericShared': FROZEN,
+  'estimate.albedoInversion': open('S1', 'iterations, photons and kernel'),
+  'estimate.bakeKernel': open('S1', 'kernel per angle'),
+  'estimate.photons': open('S1', 'device-dependent photons per angle'),
+  'estimate.inputs': open(
+    'lead: factual correction of input sources',
+    'the inputs of the owner set and where each value comes from; no step changes them',
+  ),
+  'calibrated.search': open('lmeb selection (L1), S8'),
+  'calibrated.start': open('R1 check of the dialog fit start (stage 1), S8'),
+  'calibrated.priors': open('S3', 'sigma_p per channel; alpha_c (lmeb)'),
+  'coverage.settings': open('S3, S5, S6, L3', 'steps 5-7'),
+  'photons.calibrated': FROZEN,
+  'photons.refine': FROZEN,
+  'calibrationInputs.cardDesign': open('S7, S8'),
+  'calibrationInputs.maxPhotos': open('owner, S7, S8'),
+  'calibrationInputs.combineRule': FROZEN,
+  'calibrationInputs.guards': FROZEN,
+  'calibrationInputs.normalisation': FROZEN,
+  'calibrationInputs.referencePolicy': FROZEN,
+  'predictInterface.version': FROZEN,
+  'scoring.version': FROZEN,
+};
+
+/**
+ * The values of every item, read from the constants of the code. Nothing is typed twice: a number here is an import.
+ */
+export function gatherValues(): Record<string, unknown> {
+  const shared = genericShared();
+  const fit = fitSearchSettings();
+  return {
+    'estimate.muPrior': {
+      MU_A,
+      MU_TD_POW,
+      MU_TMAX_POW,
+      MU_TMAX_OFF,
+      MU_MAX,
+      form: 'MU_A (TD/DEFAULT_TD)^-MU_TD_POW (MU_TMAX_OFF - tmax)^-MU_TMAX_POW, capped at MU_MAX',
+    },
+    'estimate.defaultTd': { DEFAULT_TD },
+    'estimate.darkFloor': {
+      DARK_L_MAX,
+      DARK_FLOOR_TD,
+      MU_OLD_RULE_NUM,
+      form: 'below DARK_L_MAX (L*): mu = max(mu, MU_OLD_RULE_NUM / (TD or DARK_FLOOR_TD))',
+    },
+    'estimate.tdOverride': {
+      CLEAR_TD_OVERRIDE,
+      MU_OLD_RULE_NUM,
+      form: 'TD above CLEAR_TD_OVERRIDE: mu = min(mu, MU_OLD_RULE_NUM / TD)',
+    },
+    'estimate.whiteLevel': { WHITE_LEVEL, TARGET_FLOOR },
+    'estimate.genericShared': {
+      rback: shared.rback,
+      ri: shared.ri,
+      layer: shared.layer,
+      depth: shared.depth,
+      PLA_INDEX,
+      GENERIC_LAYER_MM,
+      GENERIC_LINE_WIDTH_MM,
+      GENERIC_WALL_LOOPS,
+      ESTIMATE_SPEC,
+      PREBAKED_PHOTONS,
+    },
+    'estimate.albedoInversion': {
+      kernel: 'v1-mc reflectSlope, 90 degrees, per-channel bisection',
+      iterations: ESTIMATE_INVERT_ITERS,
+      defaultPhotons: ESTIMATE_INVERT_PHOTONS,
+      seed: ESTIMATE_SEED,
+      seedPerChannel: 'seed + channel',
+      bracketHi: ALBEDO_BRACKET_HI,
+      albedoInit: ALBEDO_INIT,
+    },
+    'estimate.bakeKernel': ANGLES_DEG.map((angle) => ({
+      angle,
+      kernel: 'v1-mc',
+    })),
+    'estimate.photons': {
+      rule: DEFAULT_PHOTONS_RULE,
+      referenceWorkers: REFERENCE_WORKERS,
+      referencePhotons: REFERENCE_PHOTONS,
+      lowerBoundPhotons: LOWER_BOUND_PHOTONS,
+      perAngle: ANGLES_DEG.map((angle) => ({
+        angle,
+        photons: 'defaultPhotons(workers)',
+      })),
+    },
+    'estimate.inputs': BUILTIN_PROVENANCE,
+    'calibrated.search': {
+      default: defaultFitSearch(),
+      rounds: FIT_ROUNDS,
+      ...fit,
+      lmebAlpha: fit.lmebAlpha,
+    },
+    'calibrated.start': {
+      benchmark: 'clean estimate (benchmark/arms.ts calibratedStart)',
+      dialog: 'unchecked (R1): the dialog starts from the last fit',
+    },
+    'calibrated.priors': {
+      priorSigma: fit.priorSigma,
+      lmebAlpha: fit.lmebAlpha,
+      lmebAlphaInit: fit.lmebAlphaInit,
+    },
+    'coverage.settings': {
+      PHOTO_SD_DE00,
+      MU_PRIOR_SD,
+      SIGMA_MODEL_PRIOR,
+      ROW_BATCHES,
+      ROW_PHOTONS,
+      PURE_PHOTONS,
+      steps: 'steps 1-4 implemented; 5-7 open; black mu_t is never freed',
+    },
+    'photons.calibrated': {
+      PHOTO_NOISE_DE00,
+      MC_SHARE,
+      MC_TARGET_DE00,
+      FIT_PARAMETERS,
+      BAKE_TARGET_DE00,
+      ENGINE_PILOT,
+      PILOT_PHOTONS,
+      fitPilotPhotons: fit.pilotPhotons,
+      PHOTON_KNOB,
+    },
+    'photons.refine': { REFINE_TARGET_DE00, BAKE_TARGET_DE00 },
+    'calibrationInputs.cardDesign': {
+      current: CARD_DESIGN_MATERIAL_V2,
+      dec13: CARD_DESIGN_SLOT_V1,
+      CARD_GAP,
+      CARD_MIN_FRACTION,
+      MIN_RECIPE_CELLS,
+    },
+    'calibrationInputs.maxPhotos': {
+      hardCap: null,
+      note: 'the cap of three was removed Dec 15; only a soft memory warning remains',
+      PHOTO_WARN_AFTER,
+      DEVICE_BUDGET_MB,
+    },
+    'calibrationInputs.combineRule': {
+      HUBER_K,
+      SIGMA_B_PRIOR,
+      MAD_TO_SIGMA,
+      MEDIAN_SE_FACTOR,
+      GUARD_ALPHA,
+      GUARD_CHI2_P,
+    },
+    'calibrationInputs.guards': {
+      PIX_CORR,
+      HAND_CLICK_SIGMA_PX,
+      SNAPPED_CLICK_SIGMA_PX,
+      CONTAIN_MARGIN_PX,
+      GUARD_LIN_FLOOR,
+      MAX_NUB_BLACK,
+      MAX_BLACK_MEAN,
+    },
+    'calibrationInputs.normalisation': {
+      W_BLEED,
+      PAPER_TO_WHITE,
+      DEFAULT_WHITE_BASE,
+      DEFAULT_BLACK_BASE,
+      CLIP_LIN,
+      MIN_WK_MARGIN,
+      REFUSE_WHEN_WHITE_NOT_BRIGHTER,
+      VERTICAL_TOL,
+      W_UNIFORM_TOL,
+      BAND_PATCH_MM,
+    },
+    'calibrationInputs.referencePolicy': {
+      MAX_NOISE_AMPLIFICATION,
+      MIN_ABSOLUTE_CONTRAST,
+      MIN_REFERENCE_CONTRAST,
+      REQUIRE_PAPER_WHEN_LOW_CONTRAST,
+    },
+    'predictInterface.version': {
+      api: PREDICT_API_VERSION,
+      correction: CORRECTION_VERSION,
+      conventions: CONVENTIONS,
+    },
+    'scoring.version': {
+      targets: TARGETS_SCHEMA_V2,
+      mask: MASK_SCHEMA_V2,
+      combineRule: COMBINE_RULE_ID_V2,
+      DISAGREE_ALPHA,
+      predictions: PREDICTIONS_SCHEMA,
+      primary: CONVENTION_PRIMARY,
+      sensitivity: CONVENTION_SENSITIVITY,
+      LIN_FLOOR: SCORE_LIN_FLOOR,
+      P90_MIN_N,
+      strata: STRATA_FIXED,
+    },
+  };
+}
+
+/**
+ * Non-integer numbers are written to 12 significant digits: values derived by `Math.pow`/`Math.log` (the Fresnel
+ * reflectance, the chi median, sRGB linearisation) then hash alike on every Node build, and a real change (far above
+ * 1e-12 relative) still moves the hash.
+ */
+const SIGNIFICANT_DIGITS = 12;
+function normalise(v: unknown): unknown {
+  if (typeof v === 'number')
+    return Number.isInteger(v) || !Number.isFinite(v)
+      ? v
+      : Number(v.toPrecision(SIGNIFICANT_DIGITS));
+  if (Array.isArray(v)) return v.map(normalise);
+  if (v && typeof v === 'object')
+    return Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [k, normalise(x)]),
+    );
+  return v;
+}
+
+/** The config from values (default: the code's). Items come out in the order of `ITEM_META`. */
+export function buildPredictionConfig(
+  values: Record<string, unknown> = gatherValues(),
+): PredictionConfig {
+  const items: Record<string, ConfigItem> = {};
+  for (const key of Object.keys(ITEM_META)) {
+    if (!(key in values))
+      throw new Error(`prediction config: no value for ${key}`);
+    items[key] = { ...ITEM_META[key], value: normalise(values[key]) };
+  }
+  const extra = Object.keys(values).filter((k) => !(k in ITEM_META));
+  if (extra.length)
+    throw new Error(
+      `prediction config: value without a state: ${extra.join(', ')}`,
+    );
+  return {
+    schema: PREDICTION_CONFIG_SCHEMA,
+    plan: PREDICTION_CONFIG_PLAN,
+    items,
+  };
+}
+
+/** sha256 of the canonical serialisation (sorted keys, no spacing). */
+export const predictionConfigHash = (c: PredictionConfig): string =>
+  sha256Hex(canonicalJson(c));
+
+/** The committed file: the config and its hash. */
+export function predictionConfigFile(
+  c: PredictionConfig = buildPredictionConfig(),
+): PredictionConfigFile {
+  return { ...c, sha256: predictionConfigHash(c) };
+}
+
+/** Text of the committed file (pretty JSON, sorted keys, final newline). */
+export const serializePredictionConfig = (f: PredictionConfigFile): string =>
+  `${JSON.stringify(JSON.parse(canonicalJson(f)), null, 2)}\n`;
+
+/** What a benchmark manifest records of the configuration it ran under. */
+export function predictionConfigRecord() {
+  const c = buildPredictionConfig();
+  return {
+    schema: PREDICTION_CONFIG_SCHEMA,
+    file: PREDICTION_CONFIG_FILE,
+    sha256: predictionConfigHash(c),
+    items: Object.keys(c.items).length,
+    open: Object.entries(c.items)
+      .filter(([, i]) => i.state === 'open')
+      .map(([k]) => k),
+  };
+}

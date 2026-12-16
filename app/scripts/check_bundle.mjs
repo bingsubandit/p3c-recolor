@@ -21,3 +21,22 @@ if (bad.length) {
   process.exit(1);
 }
 console.log(`check_bundle: OK (${Object.keys(NEEDLES).length} modules absent)`);
+
+// The page carries the hash of the committed prediction-config manifest (config/prediction-config-v0.json), and the
+// manifest's own sha256 is the one of its canonical form (checked against the code by `npm run config:check`).
+import { readFileSync as read } from 'node:fs';
+const cfg = JSON.parse(
+  read(
+    fileURLToPath(
+      new URL('../../config/prediction-config-v0.json', import.meta.url),
+    ),
+    'utf8',
+  ),
+);
+if (!/^[0-9a-f]{64}$/.test(cfg.sha256) || !html.includes(cfg.sha256)) {
+  console.error(
+    `check_bundle: dist/index.html does not embed the prediction-config hash ${cfg.sha256}`,
+  );
+  process.exit(1);
+}
+console.log(`check_bundle: prediction config ${cfg.sha256} embedded`);

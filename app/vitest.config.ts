@@ -1,9 +1,12 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { predictionConfigSha } from './buildInfo.ts';
 
 // Lib tests run in node; component tests opt in with `// @vitest-environment jsdom`.
 export default defineConfig({
   plugins: [react()],
+  // the same embedded hash as the build (vite.config.ts), so a test can compare it with the code's
+  define: { __PREDICTION_CONFIG_SHA__: JSON.stringify(predictionConfigSha()) },
   test: {
     testTimeout: 120_000,
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],

@@ -81,6 +81,29 @@ export type FitSearch =
 /** The search a fit uses when `search` is not set (read by the production scorecard for its manifest). */
 export const defaultFitSearch = (): FitSearch => DEFAULT_SEARCH;
 
+/**
+ * Read-only view of the fit's search settings and priors for the prediction-config manifest
+ * (predictionConfig.ts). Reads the constants below; changes nothing.
+ */
+export const fitSearchSettings = () => ({
+  defaultSearch: DEFAULT_SEARCH,
+  coordSteps: DEFAULT_STEPS,
+  lmRounds: LM_ROUNDS,
+  lmIters: LM_ITERS,
+  lmFdStep: FD_STEP,
+  muBox: MU_BOX,
+  multistartScales: START_SCALES,
+  cmaSigma0: CMA_SIGMA0,
+  cmaEvals: CMA_EVALS,
+  pilotPhotons: PILOT_PHOTONS,
+  albedoUMax: U_MAX,
+  priorSigma: PRIOR_SIGMA,
+  lmebAlpha: LMEB_ALPHA ?? null,
+  lmebAlphaInit: LMEB_ALPHA_INIT,
+  lmebBeta0: LMEB_BETA0,
+  lmebOuter: LMEB_OUTER,
+});
+
 export interface FitResult {
   /** new optics of the fitted filament (fitFilament only) */
   optics?: FilamentOptics;

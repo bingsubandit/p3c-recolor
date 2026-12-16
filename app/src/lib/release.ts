@@ -1,4 +1,5 @@
 import { TABLE_VERSION } from './optimizer';
+import { PREDICTION_CONFIG_SHA } from './predictionConfigId';
 import { SESSION_VERSION } from './state/session';
 
 /**
@@ -24,5 +25,6 @@ export function configVersions(): Record<string, string | number> {
   return {
     colourTable: TABLE_VERSION,
     sessionFormat: SESSION_VERSION,
+    predictionConfig: PREDICTION_CONFIG_SHA,
   };
 }
