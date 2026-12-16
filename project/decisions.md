@@ -17,6 +17,13 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
 - **Active:** `filaments.ts muPrior`; manifest regenerated (new constant `CLEAR_TD_BAND`).
 - **Open:** below TD about 7.9 the dark floor binds and the hard L* < 25 rule still steps mu at the boundary (unchanged, outside S4a's TD switch); it would need its own smooth form.
 
+## S3 v2 run: fit converges, start check still fails on 6 identified values (Dec 16)
+
+- v2 (`project/research/s3-prior-prereg-v2-2026-12-16.md`) was run because the v1 stop condition (non-convergence) fired, not because of v1's numbers; v1's results doc is kept and marked superseded. Midpoint start, LM stopped on the predicted decrease below the objective's seed sd (8 seeds, cap 50), identifiability by profile at the box bounds. Actions runs 49757567174 and 49760518837; results `project/research/s3-prior-results-v2-2026-12-16.md`, `project/research/s3-prior-v2/`.
+- All 53 fits stopped on the tolerance (none on the cap). Unidentified values: R 6, G 8, B 11 of 24. Start check: 6 of 47 identified values fail (limit 3), four of them dark (differences 1.7 to 2.1 in ln μt, tolerance 0.47). Stop condition fired; the estimates are reported, not adopted, `MU_PRIOR_SD` unchanged, nothing wired.
+- DL, identified values (R/G/B): E2 b 0.089/0.151/-0.030, σ_p 0.424/0.151/0.689; E1 b 0.170/0.111/0.054, σ_p 0.226/0.322/0.663. σ_0 3.056 dE00, ν_0 291 nominal. Leave-one-out mean z² 2.1 to 4.3 (over-confident; not inflated here, S5 decides). E1 against E2: no significant difference, v1's E2 advantage was a start artefact.
+- What would reopen it: a rule for the dark materials (L3, dose floor) or a profile test with common random numbers; lead decision pending.
+
 ## S3 run, stop condition fired: the declared lm fit is not converged (Dec 16)
 
 - Material-disjoint empirical-Bayes prior on ln μt (stage 2 plan S3), run as declared (`project/research/s3-prior-prereg-2026-12-16.md`), Prusa fitting set only, Actions run 49745137386 at fde8919. Results, hashes and open questions: `project/research/s3-prior-results-2026-12-16.md`, `project/research/s3-prior/`.
