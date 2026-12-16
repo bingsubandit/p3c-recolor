@@ -123,8 +123,8 @@ export function fixture(id: FixtureId): {
       return { set: BUILTIN_SET, specs: sampled(BUILTIN_SET, 40, 1) };
     case 'eight': {
       const set = mk('eight', [
-        ...BUILTIN_SET.filaments.map(
-          (f) => [f.name, f.hex, f.td] as [string, string, number | undefined],
+        ...BUILTIN_SET.filaments.map((f) =>
+          [f.name, f.hex, f.td] as [string, string, number | undefined],
         ),
         ['Orange', '#F2811D', undefined],
         ['Green', '#2E9E4F', undefined],

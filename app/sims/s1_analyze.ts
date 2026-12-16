@@ -113,14 +113,22 @@ out();
 out(`| config | ${fixtures.join(' | ')} |`);
 out(`|---|${fixtures.map(() => '---').join('|')}|`);
 for (const [cfg, row] of Object.entries(perFixSd))
-  out(`| ${cfg} | ${fixtures.map((f) => (f in row ? f2(row[f]) : '-')).join(' | ')} |`);
+  out(
+    `| ${cfg} | ${fixtures.map((f) => (f in row ? f2(row[f]) : '-')).join(' | ')} |`,
+  );
 
 out();
-out('## Kernel discrepancy at converged photons (whole pipeline, each kernel its own inversion)');
+out(
+  '## Kernel discrepancy at converged photons (whole pipeline, each kernel its own inversion)',
+);
 out();
-out('Tolerance (declared): pooled median and every fixture median at most 1.1.');
+out(
+  'Tolerance (declared): pooled median and every fixture median at most 1.1.',
+);
 out();
-out('| fixture | entries | median D | p90 D | max D | median D corrected | median solo D | median albedo diff (abs) |');
+out(
+  '| fixture | entries | median D | p90 D | max D | median D corrected | median solo D | median albedo diff (abs) |',
+);
 out('|---|---|---|---|---|---|---|---|');
 const all: number[] = [];
 const allC: number[] = [];
@@ -137,7 +145,9 @@ for (const fx of fixtures) {
     const sb = entryStats(b.configs.ref, r);
     const d = de(sa.mean, sb.mean);
     ds.push(d);
-    dc.push(Math.sqrt(Math.max(0, d ** 2 - sa.sd ** 2 / sa.k - sb.sd ** 2 / sb.k)));
+    dc.push(
+      Math.sqrt(Math.max(0, d ** 2 - sa.sd ** 2 / sa.k - sb.sd ** 2 / sb.k)),
+    );
     if (sp.comps.length === 1) solo.push(d);
   });
   const alb: number[] = [];
@@ -147,11 +157,15 @@ for (const fx of fixtures) {
   all.push(...ds);
   allC.push(...dc);
   if (med(ds) > 1.1) fail = true;
-  out(`| ${fx} | ${ds.length} | ${f2(med(ds))} | ${f2(q(ds, 0.9))} | ${f2(Math.max(...ds))} | ${f2(med(dc))} | ${f2(med(solo))} | ${med(alb).toFixed(4)} |`);
+  out(
+    `| ${fx} | ${ds.length} | ${f2(med(ds))} | ${f2(q(ds, 0.9))} | ${f2(Math.max(...ds))} | ${f2(med(dc))} | ${f2(med(solo))} | ${med(alb).toFixed(4)} |`,
+  );
 }
 if (all.length) {
   if (med(all) > 1.1) fail = true;
-  out(`| pooled | ${all.length} | ${f2(med(all))} | ${f2(q(all, 0.9))} | ${f2(Math.max(...all))} | ${f2(med(allC))} | | |`);
+  out(
+    `| pooled | ${all.length} | ${f2(med(all))} | ${f2(q(all, 0.9))} | ${f2(Math.max(...all))} | ${f2(med(allC))} | | |`,
+  );
   out();
   out(
     fail
@@ -160,7 +174,9 @@ if (all.length) {
   );
 }
 out();
-out('## Time (single thread, s per pipeline run: inversion + entries of the sample)');
+out(
+  '## Time (single thread, s per pipeline run: inversion + entries of the sample)',
+);
 out();
 out('| config | ' + fixtures.join(' | ') + ' |');
 out('|---|' + fixtures.map(() => '---').join('|') + '|');
@@ -170,7 +186,8 @@ for (const k of kernels)
       const r = get(fx, k)?.configs[c];
       return r ? (med(r.map((x) => x.ms)) / 1000).toFixed(1) : '-';
     });
-    if (cells.some((x) => x !== '-')) out(`| ${k}/${c} | ${cells.join(' | ')} |`);
+    if (cells.some((x) => x !== '-'))
+      out(`| ${k}/${c} | ${cells.join(' | ')} |`);
   }
 const text = lines.join('\n') + '\n';
 if (process.argv[3]) writeFileSync(process.argv[3], text);

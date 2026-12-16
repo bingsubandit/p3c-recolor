@@ -67,10 +67,12 @@ export function invertFilamentEngine(
   const m2 = engineModel(model);
   const obs = engineObs(m2, [fi], [1]);
   const iters = opt.iters ?? 14;
-  const probe = (ch: number, photons: number) => (a: number) => {
-    m2.filaments[fi].alb[ch] = a;
-    return engineChannel(m2, obs, ch, photons, opt.seed).value;
-  };
+  const probe =
+    (ch: number, photons: number) =>
+    (a: number) => {
+      m2.filaments[fi].alb[ch] = a;
+      return engineChannel(m2, obs, ch, photons, opt.seed).value;
+    };
   const pass = (photons: number, guess?: RGB): RGB => {
     const out: RGB = [0, 0, 0];
     for (let c = 0; c < 3; c++) {

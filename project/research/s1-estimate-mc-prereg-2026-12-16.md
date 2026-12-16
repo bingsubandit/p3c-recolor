@@ -38,6 +38,7 @@ Tolerance: **1.1 dE00**, for the pooled median and for every fixture's median.
 Derivation. After the switch every table entry carries a Monte Carlo noise of sd 1.1 (`BAKE_TARGET_DE00`, itself the cost-matched form of `MC_TARGET_DE00` = 1.3/3 = 0.43; `photonBudget.ts`). A change of the predicted entry that is no larger than the noise the entry is allowed anyway is a precision change in the sense of L2. It is also inside T/3 = 1.67, the MC_SHARE bound at the release target T = 5 (a nuisance of at most T/3 inflates an error of T by at most 5.4%), so 1.1 is the stricter of the two. A per-fixture condition stops a dark or translucent fixture from hiding behind the pooled median.
 
 Decision rule:
+
 - Both conditions met: the change is a precision change (N, L2). Proceed to the switch.
 - Either exceeded: it is a model change (L2). STOP after measuring, report the table and D_r, do not switch.
 
