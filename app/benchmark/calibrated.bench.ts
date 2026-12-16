@@ -84,7 +84,7 @@ it(`calibrated arm: ${SET_ID} at ${PHOTONS} photons`, async () => {
 
   // the start: the clean generic estimate of the built-in set, and the dialog's bases and fit options
   resetOptimizerState();
-  const start = calibratedStart(BUILTIN_SET, { photons: PREBAKED_PHOTONS });
+  const start = calibratedStart(BUILTIN_SET);
   const plan = planCard();
   const readings = readingsOf(targets, cs.photos);
   const obs = fitObservations(readings, plan, start.bases);

@@ -70,6 +70,7 @@ import {
   DEFAULT_TD,
   ESTIMATE_INVERT_ITERS,
   ESTIMATE_INVERT_PHOTONS,
+  ESTIMATE_SLOPE_PHOTONS,
   MU_A,
   MU_MAX,
   MU_OLD_RULE_NUM,
@@ -89,7 +90,7 @@ import {
   PREBAKED_PHOTONS,
   genericShared,
 } from './genericOptics';
-import { DEFAULT_PHOTONS_RULE, ENGINE_PILOT } from './lightmodel/bakeCore';
+import { ENGINE_PILOT } from './lightmodel/bakeCore';
 import { defaultFitSearch, fitSearchSettings } from './lightmodel/calibrate';
 import { CONVENTIONS, canonicalJson, sha256Hex } from './lightmodel/material';
 import { ALBEDO_BRACKET_HI, ANGLES_DEG } from './lightmodel/model';
@@ -97,6 +98,7 @@ import {
   BAKE_TARGET_DE00,
   FIT_PARAMETERS,
   MC_SHARE,
+  PHOTON_LIMITS,
   MC_TARGET_DE00,
   PHOTO_NOISE_DE00,
 } from './lightmodel/photonBudget';
@@ -170,9 +172,18 @@ export const ITEM_META: Record<string, ItemMeta> = {
   'estimate.tdOverride': open('S4a', 'TD continuity at the cap'),
   'estimate.whiteLevel': FROZEN,
   'estimate.genericShared': FROZEN,
-  'estimate.albedoInversion': open('S1', 'iterations, photons and kernel'),
-  'estimate.bakeKernel': open('S1', 'kernel per angle'),
-  'estimate.photons': open('S1', 'device-dependent photons per angle'),
+  'estimate.albedoInversion': open(
+    'S8',
+    'S1 (Dec 16): engine kernel, photons planned per filament to BAKE_TARGET_DE00',
+  ),
+  'estimate.bakeKernel': open(
+    'S8',
+    'S1 (Dec 16): 90 degrees on the engine; the slope columns stay on v1 (fold bug, stage 3B)',
+  ),
+  'estimate.photons': open(
+    'S8',
+    'S1 (Dec 16): 90 degrees planned per entry, slopes fixed; no dependence on the device',
+  ),
   'estimate.inputs': open(
     'lead: factual correction of input sources',
     'the inputs of the owner set and where each value comes from; no step changes them',
@@ -234,27 +245,37 @@ export function gatherValues(): Record<string, unknown> {
       PREBAKED_PHOTONS,
     },
     'estimate.albedoInversion': {
-      kernel: 'v1-mc reflectSlope, 90 degrees, per-channel bisection',
+      kernel: 'engine (engineChannel on the solo wall), per-channel bisection',
       iterations: ESTIMATE_INVERT_ITERS,
-      defaultPhotons: ESTIMATE_INVERT_PHOTONS,
+      photons:
+        'planned per filament: a 1000-photon pass, then photonsFor() to mcTargetDE00, a second pass bracketed around the first',
+      mcTargetDE00: BAKE_TARGET_DE00,
+      pilotPhotons: ENGINE_PILOT,
+      maxPhotons: PHOTON_LIMITS.max,
       seed: ESTIMATE_SEED,
       seedPerChannel: 'seed + channel',
       bracketHi: ALBEDO_BRACKET_HI,
       albedoInit: ALBEDO_INIT,
+      v1InversionPhotons: ESTIMATE_INVERT_PHOTONS,
+      v1Inversion:
+        'kept as an option (modelFromSet kernel v1), not used by the estimate',
     },
     'estimate.bakeKernel': ANGLES_DEG.map((angle) => ({
       angle,
-      kernel: 'v1-mc',
+      kernel: angle === 90 ? 'engine' : 'v1-mc',
     })),
     'estimate.photons': {
-      rule: DEFAULT_PHOTONS_RULE,
+      '90': {
+        rule: 'planned per entry: 1000-photon pilot, photonsFor() to mcTargetDE00',
+        mcTargetDE00: BAKE_TARGET_DE00,
+        pilotPhotons: ENGINE_PILOT,
+        maxPhotons: PHOTON_LIMITS.max,
+      },
+      slopes: { photons: ESTIMATE_SLOPE_PHOTONS, kernel: 'v1-mc' },
+      dependsOnWorkers: false,
       referenceWorkers: REFERENCE_WORKERS,
       referencePhotons: REFERENCE_PHOTONS,
       lowerBoundPhotons: LOWER_BOUND_PHOTONS,
-      perAngle: ANGLES_DEG.map((angle) => ({
-        angle,
-        photons: 'defaultPhotons(workers)',
-      })),
     },
     'estimate.inputs': BUILTIN_PROVENANCE,
     'calibrated.search': {

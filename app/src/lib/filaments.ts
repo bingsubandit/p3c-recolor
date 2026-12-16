@@ -2,7 +2,11 @@
 // (white = lightest high-albedo, black = darkest opaque), default optics from hex + TD for sets without a
 // calibration, and the recipe tables built from them. The built-in CMYKW set is estimated like any other
 // set (generic optics from hex + TD); its first table is the pre-baked generic one (assets/generic_table.json).
-import { ESTIMATE_SEED, genericShared } from './genericOptics';
+import {
+  ESTIMATE_SEED,
+  genericShared,
+  PREBAKED_PHOTONS,
+} from './genericOptics';
 import { hexToLab, hexToLin, type RGB } from './color';
 import {
   bakeTable,
@@ -17,6 +21,7 @@ import {
   type RecipePlan,
 } from './lightmodel/model';
 import { invertFilamentEngine } from './lightmodel/engineInvert';
+import { BAKE_TARGET_DE00 } from './lightmodel/photonBudget';
 import { filamentOpaque } from './lightmodel/v2/opacity';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
@@ -404,8 +409,8 @@ export function muPrior(hex: string, td: number | undefined): number {
 
 export interface ModelFromSetOptions {
   /**
-   * kernel of the albedo inversion: 'v1' (default for now; the v1 kernel, `photons` per simulation) or 'engine' (the
-   * kernel that bakes the 90-degree column, photons planned per filament to `mcTarget`, or `photons` fixed)
+   * kernel of the albedo inversion (default 'engine': the kernel that bakes the 90-degree column, planned photons per
+   * filament to `mcTarget`). 'v1' is the former inversion (v1 kernel, `photons` per simulation), kept for measurement.
    */
   kernel?: 'engine' | 'v1';
   /** noise target of the engine inversion, dE00 (default BAKE_TARGET_DE00) */
@@ -432,7 +437,7 @@ function* modelSteps(
   set: FilamentSet,
   opts: ModelFromSetOptions,
 ): Generator<[number, number], Model> {
-  const kernel = opts.kernel ?? 'v1';
+  const kernel = opts.kernel ?? 'engine';
   const photons = opts.photons ?? ESTIMATE_INVERT_PHOTONS;
   const iters = opts.iters ?? ESTIMATE_INVERT_ITERS;
   const seed = opts.seed ?? ESTIMATE_SEED;
@@ -604,15 +609,22 @@ export function quickTable(
   };
 }
 
+/** Fixed photons of the v1 slope columns (60, 30, 10 degrees) of an estimate table: the budget of the shipped table. */
+export const ESTIMATE_SLOPE_PHOTONS = PREBAKED_PHOTONS;
+
 export interface BuildTableOptions extends Pick<
   BakeRunOptions,
-  'workers' | 'onProgress' | 'signal' | 'photons'
+  'workers' | 'onProgress' | 'signal'
 > {
+  /** photons of the v1 slope columns (default ESTIMATE_SLOPE_PHOTONS; a calibrated set: photonsForTime) */
+  photons?: number;
   maxComponents?: number;
   /** progress of the optics preparation (done, total channels) */
   onOptics?: (done: number, total: number) => void;
   /** Monte Carlo seed of the optics inversion and the bake (default ESTIMATE_SEED) */
   seed?: number;
+  /** noise target (dE00 sd per entry) of the engine inversion and of the 90-degree column (default BAKE_TARGET_DE00) */
+  mcTarget?: number;
   /** model override (e.g. a fitted calibration model); default: modelFromSet */
   model?: Model;
   /** shared terms / measured bases for the default model (see ModelFromSetOptions) */
@@ -641,13 +653,20 @@ export async function buildSetTable(
   const hw =
     typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
-  const photons = opts.photons ?? photonsForTime(plan.count, workers);
+  // The pure estimate (no model given, no filament with its own optics): inversion and 90-degree column on the engine,
+  // planned to BAKE_TARGET_DE00 per entry, the v1 slope columns at fixed photons: nothing depends on the number of
+  // workers (stage 2 S1, L8). A calibrated or partly calibrated set keeps the former v1 route and rule.
+  const pure = !opts.model && !set.filaments.some((f) => f.optics);
+  const photons =
+    opts.photons ??
+    (pure ? ESTIMATE_SLOPE_PHOTONS : photonsForTime(plan.count, workers));
+  const mcTarget = opts.mcTarget ?? BAKE_TARGET_DE00;
   const seed = opts.seed ?? ESTIMATE_SEED;
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {
       ...opts.modelOptions,
-      photons,
+      ...(pure ? { mcTarget } : { kernel: 'v1' as const, photons }),
       seed,
       onProgress: opts.onOptics,
       signal: opts.signal,
@@ -661,6 +680,7 @@ export async function buildSetTable(
       ? { onlySlot: only[0], base: opts.base as unknown as RecipeTable }
       : {}),
     photons,
+    ...(pure ? { engine90: { mcTarget } } : {}),
     seed,
     workers,
     onProgress: opts.onProgress,
@@ -670,7 +690,7 @@ export async function buildSetTable(
   const calibrated =
     !opts.uncalibrated && (!!opts.model || set.filaments.some((f) => f.optics));
   const table: Table = {
-    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${photons} photons, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
+    version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${pure ? `engine 90 deg to ${mcTarget} dE00, slopes ${photons} photons` : `${photons} photons`}, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
     ...tableMeta(set),
     ...(calibrated ? {} : { uncalibrated: true }),
     prediction: {
@@ -681,6 +701,7 @@ export async function buildSetTable(
         'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
       seed,
       photons,
+      ...(pure ? { mcTargetDE00: mcTarget } : {}),
       recipes: plan.count,
     },
     angles_deg: rt.angles_deg,

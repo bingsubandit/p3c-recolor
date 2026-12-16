@@ -8,6 +8,7 @@ import {
 } from '../../src/lib/filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../../src/lib/genericOptics';
 import { bakeTable } from '../../src/lib/lightmodel/bake';
+import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import { ownerTable } from '../fixtures/historical/ownerFit';
 import { defaultTable } from '../../src/lib/optimizer';
 import { FOGRA39_PROCESS_HEX } from '../../src/lib/publishedFilaments';
@@ -20,6 +21,7 @@ describe('the built-in set starts from the generic estimate', () => {
       source: expect.stringContaining('generic estimate'),
       seed: ESTIMATE_SEED,
       photons: PREBAKED_PHOTONS,
+      mcTargetDE00: BAKE_TARGET_DE00,
       prebaked: true,
     });
     expect(defaultTable.version).not.toContain('joint wall+wedge fit');
@@ -43,13 +45,10 @@ describe('the built-in set starts from the generic estimate', () => {
       .forEach((f, i) => expect(f.hex).toBe(FOGRA39_PROCESS_HEX[i]));
   });
 
-  it('equals the in-browser path (modelFromSet + bakeTable) at the same seed and photons', async () => {
+  it('equals the in-browser path (modelFromSet + bakeTable) at the same seed and noise target', async () => {
     // the whole model, then a spread of recipes (single, pairs, triples, black mixes): the bake is
     // deterministic for a seed, so the sampled entries must be identical, not merely close
-    const model = modelFromSet(BUILTIN_SET, {
-      photons: PREBAKED_PHOTONS,
-      seed: ESTIMATE_SEED,
-    });
+    const model = modelFromSet(BUILTIN_SET, { seed: ESTIMATE_SEED });
     const plan = recipePlanFor(BUILTIN_SET);
     const pick = [0, 4, 7, 40, 200, 600, 1200, plan.count - 1].filter(
       (i) => i < plan.count,
@@ -57,6 +56,7 @@ describe('the built-in set starts from the generic estimate', () => {
     const fresh = await bakeTable(model, {
       specs: pick.map((i) => plan.specs[i]),
       photons: PREBAKED_PHOTONS,
+      engine90: { mcTarget: BAKE_TARGET_DE00 },
       seed: ESTIMATE_SEED,
       workers: 0,
     });

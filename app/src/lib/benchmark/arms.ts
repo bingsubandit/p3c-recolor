@@ -19,6 +19,7 @@ import { calibrationInputs } from '../calibration/inputs';
 import { ESTIMATE_SEED } from '../genericOptics';
 import { bakeTable, DEFAULT_ANGLES, type RecipeSpec } from '../lightmodel/bake';
 import { bakeRecord, bakeSnapshot } from '../lightmodel/bakeCore';
+import { BAKE_TARGET_DE00 } from '../lightmodel/photonBudget';
 import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
 import { materialOf } from '../materials';
 import {
@@ -134,22 +135,25 @@ export async function estimateTable(
 ): Promise<Table> {
   const seed = opts.seed ?? ESTIMATE_SEED;
   const plan = recipePlanFor(set);
-  const model = modelFromSet(set, { photons: opts.photons, seed });
+  const model = modelFromSet(set, { seed });
   const specs = opts.specs ?? plan.specs;
   // the record and the bake take the same explicit options, so the manifest says what ran (1A M5)
+  const engine90 = { mcTarget: BAKE_TARGET_DE00 };
   const predict = bakeRecord(bakeSnapshot(model), {
     photons: opts.photons,
     angles: DEFAULT_ANGLES,
+    engine90,
   });
   const rt = await bakeTable(model, {
     specs,
     photons: opts.photons,
     angles: DEFAULT_ANGLES,
+    engine90,
     seed,
     workers: 0,
   });
   return {
-    version: `benchmark estimate (uncalibrated optics from hex/TD, ${opts.photons} photons, ${specs.length} recipes)`,
+    version: `benchmark estimate (uncalibrated optics from hex/TD, engine 90 deg to ${BAKE_TARGET_DE00} dE00, slopes ${opts.photons} photons, ${specs.length} recipes)`,
     ...tableMeta(set),
     uncalibrated: true,
     prediction: {
@@ -158,6 +162,7 @@ export async function estimateTable(
         'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
       seed,
       photons: opts.photons,
+      mcTargetDE00: BAKE_TARGET_DE00,
       recipes: specs.length,
       predict,
     },
@@ -171,11 +176,8 @@ export async function estimateTable(
  * the same function the calibration dialog calls) on the CLEAN estimate model of the set, not on `currentModel()`
  * (risk R1: the dialog starts from the last fit, so production is path-dependent).
  */
-export function calibratedStart(set: FilamentSet, opts: { photons: number }) {
-  const model = modelFromSet(set, {
-    photons: opts.photons,
-    seed: ESTIMATE_SEED,
-  });
+export function calibratedStart(set: FilamentSet) {
+  const model = modelFromSet(set, { seed: ESTIMATE_SEED });
   return { model, ...calibrationInputs(model, set) };
 }
 
