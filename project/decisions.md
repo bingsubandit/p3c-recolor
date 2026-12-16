@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S1: estimate Monte Carlo precision and the kernel (Dec 16, measured; switch pending)
+
+- **Question:** put the estimate's albedo inversion and 90 degree bake on the engine, with a fixed noise target (BAKE_TARGET 1.1) independent of the workers (stage 2 plan S1, L2, L8).
+- **Declared before the run:** tolerance 1.1 on the pooled and per-fixture median kernel discrepancy (`project/research/s1-estimate-mc-prereg-2026-12-16.md`). Results: `project/research/s1-estimate-mc-results-2026-12-16.md` (run 49726275117).
+- **Measured:** discrepancy pooled median 0.15 (max 0.73), so a precision change (N). Planned engine: median entry sd 0.94 (v1 at 4000 photons: 2.83), solo inversion bias 0.17.
+- **Not switched:** the change needs a design decision. Fixing the v1 slope columns' photons (needed for predictions that do not depend on the device) at 4000 makes a cold CMYKW bake 335 s (1 worker), 180 s (2 workers) and 175 s (3 workers), above the 90 s wall target in `bakeCore.ts`; 2000 photons halves that. The candidate is branch `s1-switch` (not on main). One coverage test (`cardCoverage.test.ts`, pure wall, filament 0 channel 2: 4.4 standard errors against adding-doubling at the engine-inverted albedo 0.992) fails on it.
+
 ## lmeb verdict and the calibrated arms (Dec 16, lead)
 
 - lmeb failed D1 and D2 of its pre-declaration, so `coord` stays the default.
