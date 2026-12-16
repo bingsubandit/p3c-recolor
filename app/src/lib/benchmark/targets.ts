@@ -54,7 +54,7 @@ function chi2Upper(k: number, p: number): number {
 }
 
 /** Centre of the photos' values: the median, a Huber M-estimate from four values on. */
-function centre(values: readonly number[]): number {
+export function centre(values: readonly number[]): number {
   const n = values.length;
   if (n < 4) return median(values);
   const m = median(values);
@@ -118,7 +118,8 @@ export interface Rejected {
   reason: string;
 }
 export interface TargetTable {
-  schema: typeof TARGETS_SCHEMA;
+  /** targets-v1 here; targets-v2 (targetsV2.ts) is structurally a TargetTable with more fields */
+  schema: string;
   header: {
     pieceId: string;
     designSha256: string;
@@ -144,7 +145,7 @@ export interface PurposeMask {
   reason: string;
 }
 export interface MaskTable {
-  schema: typeof MASK_SCHEMA;
+  schema: string;
   pieceId: string;
   regions: {
     regionId: string;
