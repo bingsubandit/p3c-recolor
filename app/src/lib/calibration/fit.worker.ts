@@ -5,7 +5,10 @@ import {
   type FitResult,
   type Observation,
 } from '../lightmodel/calibrate';
-import { modelFromSnapshot, type MaterialSnapshot } from '../lightmodel/material';
+import {
+  modelFromSnapshot,
+  type MaterialSnapshot,
+} from '../lightmodel/material';
 
 export interface FitJob {
   /** 1A M4: the immutable snapshot, structured-cloned; the worker rebuilds the Model from it */

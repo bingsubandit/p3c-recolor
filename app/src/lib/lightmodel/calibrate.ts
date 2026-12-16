@@ -254,8 +254,11 @@ function fitCore(
       steps += r.steps;
     } else {
       // slope observations stay on the v1 kernel until the slope kernel is re-based
-      pred[i][c] = sloped[i]!.channel(c as 0 | 1 | 2, n, seed + seedOff + i * 7)
-        .value;
+      pred[i][c] = sloped[i]!.channel(
+        c as 0 | 1 | 2,
+        n,
+        seed + seedOff + i * 7,
+      ).value;
     }
   };
   const evalObs = (i: number, c: number) => evalObsP(i, c, nObs[i]);

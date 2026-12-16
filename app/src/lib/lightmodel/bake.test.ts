@@ -4,6 +4,7 @@ import modelJson from '../../../tests/fixtures/historical/model_cone.json';
 import recipesJson from '../../../tests/fixtures/historical/recipes.json';
 import {
   bakeRecipes,
+  bakeRecord,
   bakeSnapshot,
   runBakeJob,
   selectRecipes,
@@ -144,15 +145,55 @@ describe('bake workers receive a snapshot (1A M4)', () => {
   it('chunked jobs on structured-cloned snapshots equal the one-piece bake, bitwise', () => {
     const m = modelFromJson(modelJson);
     const specs = selectRecipes(2).slice(0, 30);
-    const opts = { photons: 700, angles: [90, 60], seed: 4, engine90: { photons: 500 } };
+    const opts = {
+      photons: 700,
+      angles: [90, 60],
+      seed: 4,
+      engine90: { photons: 500 },
+    };
     const whole = bakeRecipes(m, specs, opts);
     const snap = bakeSnapshot(m);
     const chunks: Recipe[][] = [];
     for (let i = 0, id = 0; i < specs.length; i += 7, id++) {
       // what postMessage does to the job
-      const job = structuredClone({ id, snapshot: snap, specs: specs.slice(i, i + 7), opts });
+      const job = structuredClone({
+        id,
+        snapshot: snap,
+        specs: specs.slice(i, i + 7),
+        opts,
+      });
       chunks[id] = runBakeJob(job).recipes;
     }
     expect(chunks.flat()).toEqual(whole);
   });
+});
+
+describe('the predict record of a bake (1A M5)', () => {
+  const snap = bakeSnapshot(modelFromJson(modelJson));
+  it('names the route and photon knob of every column', () => {
+    const v1 = bakeRecord(snap, { photons: 2800, angles: [90, 60, 30, 10] });
+    expect(v1.snapshotId).toBe(snap.id);
+    expect(v1.routes).toHaveLength(1);
+    expect(v1.routes[0]).toMatchObject({ route: 'v1-mc', photons: 2800 });
+    const mixed = bakeRecord(snap, {
+      photons: 2000,
+      angles: [90, 60, 30, 10],
+      engine90: {},
+    });
+    expect(mixed.routes.map((r) => [r.route, r.angles, r.photons])).toEqual([
+      ['v1-mc', [60, 30, 10], 2000],
+      ['engine-kernel', [90], null],
+    ]);
+    expect(mixed.routes[1].targetSdDE00).toBeGreaterThan(0);
+  });
+  it('the 90-degree column does not follow the v1 photons when it is planned (the step 9 finding)', () => {
+    const specs = selectRecipes(2).slice(0, 4);
+    const at = (photons: number) =>
+      bakeRecipes(modelFromJson(modelJson), specs, {
+        photons,
+        angles: [90],
+        engine90: {},
+      }).map((r) => r.lin?.[0]);
+    expect(at(2000)).toEqual(at(2800));
+  }, 120000);
 });

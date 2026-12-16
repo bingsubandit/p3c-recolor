@@ -4,7 +4,14 @@ import {
   snapshotFromModel,
   type MaterialSnapshot,
 } from './material';
-import { isUnsupported, predict as predictApi } from './predictApi';
+import {
+  CORRECTION_VERSION,
+  PHOTON_KNOB,
+  PREDICT_API_VERSION,
+  isUnsupported,
+  predict as predictApi,
+  type PredictRecord,
+} from './predictApi';
 import { BAKE_TARGET_DE00, mcSdDE00, photonsFor } from './photonBudget';
 import { ANGLES_DEG, enumerateRecipes, type Model, type Recipe } from './model';
 
@@ -147,6 +154,46 @@ export function bakeSnapshotRecipes(
     onEach?.(i + 1);
   }
   return out;
+}
+
+/**
+ * The predict record of a bake with these options: which route serves which angles and which photon knob counts.
+ * Mirrors the request `bakeSnapshotRecipes` builds (route per angle, budget per route); a test checks both agree.
+ */
+export function bakeRecord(
+  snap: MaterialSnapshot,
+  opts: Pick<BakeOptions, 'photons' | 'angles' | 'engine90'>,
+): PredictRecord {
+  const e90 = opts.engine90;
+  const engine: number[] = e90 ? opts.angles.filter((a) => a === 90) : [];
+  const v1 = opts.angles.filter((a) => !engine.includes(a));
+  const routes: PredictRecord['routes'] = [];
+  if (v1.length)
+    routes.push({
+      angles: v1,
+      route: 'v1-mc',
+      photonKnob: PHOTON_KNOB['v1-mc'],
+      photons: opts.photons,
+    });
+  if (engine.length)
+    routes.push({
+      angles: engine,
+      route: 'engine-kernel',
+      photonKnob: PHOTON_KNOB['engine-kernel'],
+      photons: e90!.photons ?? null,
+      ...(e90!.photons === undefined
+        ? {
+            targetSdDE00: e90!.mcTarget ?? BAKE_TARGET_DE00,
+            maxPhotons: e90!.maxPhotons ?? 200000,
+          }
+        : {}),
+    });
+  return {
+    api: PREDICT_API_VERSION,
+    snapshotId: snap.id,
+    correctionVersion: CORRECTION_VERSION,
+    routes,
+  };
 }
 
 export const DEFAULT_ANGLES = ANGLES_DEG;

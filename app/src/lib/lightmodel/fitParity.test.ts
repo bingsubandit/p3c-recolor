@@ -34,7 +34,11 @@ const wall = [
   mk([2, 4], [0.5, 0.5], 90, 4),
   mk([2, 3], [0.9, 0.1], 90, 5),
 ];
-const mixed = [...wall, mk([1, 2], [0.4, 0.6], 60, 6), mk([2, 4], [0.7, 0.3], 30, 7)];
+const mixed = [
+  ...wall,
+  mk([1, 2], [0.4, 0.6], 60, 6),
+  mk([2, 4], [0.7, 0.3], 30, 7),
+];
 
 const cases: Record<string, () => unknown> = {
   'coord fixed 1500 (wall and slope)': () =>
@@ -46,26 +50,35 @@ const cases: Record<string, () => unknown> = {
   'lm planned 3 dE00 (wall)': () =>
     fitAll(model, wall, { search: 'lm', rounds: 2, mcTarget: 3, seed: 7 }),
   'multistart fixed 800': () =>
-    fitAll(model, wall, { search: 'multistart', photons: 800, rounds: 1, seed: 3 }),
+    fitAll(model, wall, {
+      search: 'multistart',
+      photons: 800,
+      rounds: 1,
+      seed: 3,
+    }),
 };
 
 describe('fit parity (prepare().channel is the former direct calls)', () => {
-  it.each(Object.keys(cases))('%s', (name) => {
-    const got = JSON.parse(JSON.stringify(cases[name]()));
-    if (process.env.UPDATE_PARITY) {
-      let all: Record<string, unknown> = {};
-      try {
-        all = JSON.parse(readFileSync(FIXTURE, 'utf8'));
-      } catch {
-        // first case
+  it.each(Object.keys(cases))(
+    '%s',
+    (name) => {
+      const got = JSON.parse(JSON.stringify(cases[name]()));
+      if (process.env.UPDATE_PARITY) {
+        let all: Record<string, unknown> = {};
+        try {
+          all = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+        } catch {
+          // first case
+        }
+        all[name] = got;
+        writeFileSync(FIXTURE, `${JSON.stringify(all)}\n`);
+        return;
       }
-      all[name] = got;
-      writeFileSync(FIXTURE, `${JSON.stringify(all)}\n`);
-      return;
-    }
-    const want = JSON.parse(readFileSync(FIXTURE, 'utf8'))[name];
-    expect(got).toEqual(want);
-  }, 300000);
+      const want = JSON.parse(readFileSync(FIXTURE, 'utf8'))[name];
+      expect(got).toEqual(want);
+    },
+    300000,
+  );
 });
 
 describe('fit worker job (1A M4)', () => {

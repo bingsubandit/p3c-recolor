@@ -72,6 +72,39 @@ export interface PredictRequest {
   /** version of the post-kernel correction (default CORRECTION_VERSION); part of the cache key */
   correctionVersion?: string;
 }
+/**
+ * What a benchmark manifest records of how numbers were predicted: the api version, the snapshot id of the optics
+ * and, per group of angles, the route and the photon knob that route really uses. `api: null` = nothing was
+ * predicted by the light model (the arm is a table lookup or a hex mix).
+ */
+export interface PredictRecord {
+  api: string | null;
+  snapshotId: string | null;
+  correctionVersion: string | null;
+  routes: {
+    angles: number[];
+    route: 'v1-mc' | 'engine-kernel';
+    photonKnob: string;
+    /** fixed photons of the route, null when planned */
+    photons: number | null;
+    /** planned routes only */
+    targetSdDE00?: number;
+    maxPhotons?: number;
+  }[];
+  note?: string;
+}
+/** A record for an arm that did not run the light model, with the reason. */
+export const noPredict = (
+  note: string,
+  snapshotId: string | null = null,
+): PredictRecord => ({
+  api: null,
+  snapshotId,
+  correctionVersion: null,
+  routes: [],
+  note,
+});
+
 export interface PredictResult {
   value: V3;
   numericalSd?: V3;

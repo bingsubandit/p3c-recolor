@@ -4,6 +4,7 @@
 // report.md; `validateManifest` checks a manifest against the committed schema (manifest.schema.json).
 // No cell colour (predicted, measured or relative) is written: only errors and signed residuals.
 import Ajv from 'ajv';
+import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
 import schema from './manifest.schema.json';
 import {
   LOWER_BOUND_PHOTONS,
@@ -68,6 +69,8 @@ export interface ArmInput {
   predictionsPath: string;
   predictionsSha256: string;
   buildMs?: number;
+  /** predict route and snapshot id the arm's numbers came from (1A M5) */
+  predict?: PredictRecord;
 }
 export interface PieceReportInput {
   piece: Piece;
@@ -405,6 +408,7 @@ function armEntry(a: ArmInput) {
     roles: s.roles,
     honesty: honestyLabel(s.roles),
     buildMs: a.buildMs ?? null,
+    predict: a.predict ?? noPredict('arm gave no predict record'),
     conventions: {
       primary: strip(s.conventions.primary),
       sensitivity: strip(s.conventions.sensitivity),

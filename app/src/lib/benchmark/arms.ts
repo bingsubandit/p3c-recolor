@@ -17,7 +17,9 @@ import {
 } from '../filaments';
 import { calibrationInputs } from '../calibration/inputs';
 import { ESTIMATE_SEED } from '../genericOptics';
-import { bakeTable, type RecipeSpec } from '../lightmodel/bake';
+import { bakeTable, DEFAULT_ANGLES, type RecipeSpec } from '../lightmodel/bake';
+import { bakeRecord, bakeSnapshot } from '../lightmodel/bakeCore';
+import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
 import { materialOf } from '../materials';
 import {
   DEFAULT_LAYER_HEIGHT_MM,
@@ -134,9 +136,15 @@ export async function estimateTable(
   const plan = recipePlanFor(set);
   const model = modelFromSet(set, { photons: opts.photons, seed });
   const specs = opts.specs ?? plan.specs;
+  // the record and the bake take the same explicit options, so the manifest says what ran (1A M5)
+  const predict = bakeRecord(bakeSnapshot(model), {
+    photons: opts.photons,
+    angles: DEFAULT_ANGLES,
+  });
   const rt = await bakeTable(model, {
     specs,
     photons: opts.photons,
+    angles: DEFAULT_ANGLES,
     seed,
     workers: 0,
   });
@@ -151,6 +159,7 @@ export async function estimateTable(
       seed,
       photons: opts.photons,
       recipes: specs.length,
+      predict,
     },
     angles_deg: rt.angles_deg,
     recipes: rt.recipes as unknown as TableRecipe[],
@@ -227,7 +236,18 @@ export interface ArmDef {
   workers: number | null;
   seed: number | null;
   notes?: string[];
+  /** the predict route of an arm whose table is not baked by `build` (a table lookup, a hex mix); else the table's */
+  predict?: PredictRecord;
   build: () => Promise<Table>;
+}
+
+/** The predict record of a built arm: its table's (set by `estimateTable`), else the arm's, else an explicit none. */
+export function predictRecordOf(def: ArmDef, table: Table): PredictRecord {
+  return (
+    table.prediction?.predict ??
+    def.predict ??
+    noPredict(`arm ${def.id} gave no predict record`)
+  );
 }
 
 /** The estimate arm at `photons` (default: the D2 reference). */
@@ -268,6 +288,7 @@ export function quickArm(set: FilamentSet): ArmDef {
     photons: null,
     workers: null,
     seed: null,
+    predict: noPredict('linear mix of the hexes: the light model is not run'),
     build: async () => quickTable(set),
   };
 }
@@ -287,6 +308,7 @@ export function tableArm(
     photons: null,
     workers: null,
     seed: null,
+    predict: noPredict('a given table: not predicted in this run'),
     build: async () => table,
   };
 }
@@ -302,6 +324,8 @@ export interface ArmRun {
   score: ArmScore;
   /** wall time of building the table and the predictions, milliseconds */
   buildMs: number;
+  /** the predict route and snapshot id the arm's numbers came from */
+  predict: PredictRecord;
 }
 export interface RunArmsOptions {
   piece: Piece;
@@ -331,8 +355,10 @@ export async function runArms(opts: RunArmsOptions): Promise<ArmRun[]> {
     resetOptimizerState();
     const t0 = Date.now();
     let text: string;
+    let predict: PredictRecord;
     try {
       const table = await def.build();
+      predict = predictRecordOf(def, table);
       setTable(table);
       const header: PredictionHeader = {
         arm: def.id,
@@ -394,6 +420,7 @@ export async function runArms(opts: RunArmsOptions): Promise<ArmRun[]> {
       predictionsSha256: sha256,
       score,
       buildMs,
+      predict,
     });
   }
   return out;

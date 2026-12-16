@@ -34,8 +34,16 @@ import {
 } from '../palette';
 import type { LoadedModel, Recipe } from '../types';
 import type { FilamentSet } from '../filaments';
-import { quickArm, resetOptimizerState, type ArmDef } from './arms';
-import { ESTIMATE_SEED } from '../genericOptics';
+import {
+  predictRecordOf,
+  quickArm,
+  resetOptimizerState,
+  type ArmDef,
+} from './arms';
+import { BUILTIN_SET, modelFromSet } from '../filaments';
+import { bakeSnapshot } from '../lightmodel/bakeCore';
+import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
+import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../genericOptics';
 import { REFERENCE_WORKERS } from './photons';
 import { HASHES_FILE, parseHashes } from './frozen';
 import { sha256Hex } from './registrationCache';
@@ -85,6 +93,8 @@ export interface AssignSummary {
   arm: string;
   family: string;
   tableVersion: string;
+  /** the predict route and snapshot id behind the table (1A M5) */
+  predict?: PredictRecord;
   targets: number;
   candidates: number;
   distinctRecipes: number;
@@ -113,6 +123,7 @@ export function assignWithTableInEffect(
   def: Pick<ArmDef, 'id' | 'family'>,
   tableVersion: string,
   targets: readonly string[],
+  predict: PredictRecord = noPredict('not recorded'),
 ): AssignResult {
   const clients: Client[] = targets.map((t) => ({ lab: hexToLab(t), w: 1 }));
   const r: OneStepResult = oneStepSolve(clients, { N: null, lambda: 0 });
@@ -133,6 +144,7 @@ export function assignWithTableInEffect(
       arm: def.id,
       family: def.family,
       tableVersion,
+      predict,
       targets: targets.length,
       candidates: r.facilities.length,
       distinctRecipes: new Set(rows.map((x) => x.recipeKey)).size,
@@ -167,7 +179,12 @@ export async function assignArms(
       out.push({
         arm: def.id,
         ok: true,
-        result: assignWithTableInEffect(def, table.version, targets),
+        result: assignWithTableInEffect(
+          def,
+          table.version,
+          targets,
+          predictRecordOf(def, table),
+        ),
       });
     } catch (e) {
       out.push({ arm: def.id, ok: false, error: String((e as Error).message) });
@@ -215,8 +232,17 @@ export function assignModel(
  * (assets/generic_table.json, the output of the estimate route at the shipped photons and seed). The card run bakes
  * only the 16 card recipes (`estimateArm`); the assignment needs every candidate recipe.
  */
-export function shippedEstimateArm(): ArmDef {
+export function shippedEstimateArm(set: FilamentSet = BUILTIN_SET): ArmDef {
+  // the snapshot of the optics the shipped table was baked from (the estimate model at the prebaked photons and the
+  // estimate seed; tests/unit/genericTable.test.ts pins the table to that bake); the table is looked up, not re-predicted
+  const snap = bakeSnapshot(
+    modelFromSet(set, { photons: PREBAKED_PHOTONS, seed: ESTIMATE_SEED }),
+  );
   return {
+    predict: noPredict(
+      'the shipped prebaked table is looked up, not re-predicted in this run; snapshotId is that of its source optics',
+      snap.id,
+    ),
     id: 'estimate',
     label:
       'production estimate from hex + TD: the shipped generic table (every recipe)',

@@ -213,8 +213,17 @@ describe('cache key (1A M5)', () => {
     const variants: PredictRequest[] = [
       q,
       request(other, r, 60),
-      { ...q, geometry: { ...q.geometry, process: { ...q.geometry.process, version: 'process-v2' } } },
-      { ...q, recipe: { ...q.recipe, order: 'slot-descending-bottom' as never } },
+      {
+        ...q,
+        geometry: {
+          ...q.geometry,
+          process: { ...q.geometry.process, version: 'process-v2' },
+        },
+      },
+      {
+        ...q,
+        recipe: { ...q.recipe, order: 'slot-descending-bottom' as never },
+      },
       { ...q, geometry: { ...q.geometry, angleDeg: 61 } },
       { ...q, geometry: { ...q.geometry, surface: 'top' } },
       { ...q, boundary: { ...q.boundary, backing: 'black' } },
@@ -251,7 +260,12 @@ describe('live optics (1A M3)', () => {
     const p = prepare(q, live);
     if (isUnsupported(p)) throw new Error('x');
     const before = p.channel(0, 600, 3).value;
-    live.setEngine(3, 0, base.filaments[3].mut[0] * 2, base.filaments[3].alb[0]);
+    live.setEngine(
+      3,
+      0,
+      base.filaments[3].mut[0] * 2,
+      base.filaments[3].alb[0],
+    );
     expect(p.channel(0, 600, 3).value).not.toBe(before);
     expect(s.materials[3].muT[0]).toBe(base.filaments[3].mut[0]);
     // the shared (no live) preparation still sees the snapshot's optics
