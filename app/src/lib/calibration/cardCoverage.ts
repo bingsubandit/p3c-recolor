@@ -30,7 +30,9 @@
 //   A = sum_o G_o' M_o G_o,  M_o = (3 / sigma_o^2) J_o' J_o,  G_o = diag over channels of g_oc.
 // The information is accumulated from the cross-batch (U-statistic) products of the LR gradients of independent
 // batches, which is unbiased where a plain square of one noisy gradient is biased upward (E g^2 = g^2 + Var g),
-// and projected to the positive semidefinite cone.
+// and projected to the positive semidefinite cone. The batches must be independent in everything that enters g: the
+// albedo's follow-up du/dtheta of batch b comes from its OWN pure-wall run (not from one estimate shared by all
+// batches, whose error would be common to them and leave a bias sU^2 Var(du/dtheta) in the cross-batch product).
 //
 // Albedo uncertainty (delta method). The pure reading y_p of filament f sets u_f = u(theta_f, y_p), so its error
 // reaches every mixture that contains f: du/dy_p = 1 / (dR_pure/du). The covariance of the estimate is
@@ -328,6 +330,8 @@ export function sensitivityRows(
   const perBatch = Math.max(1, Math.round(photons / batches));
   const perBatchPure = Math.max(1, Math.round(purePhotons / batches));
   const duDtheta = new Map<number, number[]>();
+  // per filament, channel and batch: du/dtheta from that batch's own pure-wall run alone (see step 2)
+  const duBatch = new Map<number, number[][]>();
   for (const f of used) {
     const rr: RecipeRef = { comps: [f], ratios: [1] };
     const geom = bakeGeometry(eng, rr, 90);
@@ -336,6 +340,7 @@ export function sensitivityRows(
     const dRdu: number[] = [];
     const duSe: number[] = [];
     const value: RGB = [0, 0, 0];
+    const own: number[][] = [];
     for (let c = 0; c < 3; c++) {
       const dT: number[] = [];
       const dU: number[] = [];
@@ -384,8 +389,17 @@ export function sensitivityRows(
       // -dT/dU where the wall responds to the albedo by more than its standard error and goes to 0 where it does not
       // (a saturated wall: the albedo does not follow the extinction, and then the mixtures respond just as little)
       du.push(mU * mU + se2 > 0 ? -(mT * mU) / (mU * mU + se2) : 0);
+      // the same estimator from one batch alone (its own run, independent of every other batch and of the mixtures'
+      // runs); the shrinkage constant is the single-batch variance of dU
+      const v1 = se2 * batches;
+      own.push(
+        dT.map((t, b) =>
+          dU[b] ** 2 + v1 > 0 ? -(t * dU[b]) / (dU[b] ** 2 + v1) : 0,
+        ),
+      );
     }
     duDtheta.set(f, du);
+    duBatch.set(f, own);
     const { kappa, jac } = metricAt(value);
     rows.set(key, {
       slots: [f],
@@ -427,7 +441,7 @@ export function sensitivityRows(
         val += lb.value;
         const gb = slots.map((f) => {
           const s = (1 - lb.alb[f]) * lb.dAlb[f];
-          return [lb.mut[f] * lb.dMut[f] + s * duDtheta.get(f)![c], s];
+          return [lb.mut[f] * lb.dMut[f] + s * duBatch.get(f)![c][b], s];
         });
         for (let a = 0; a < k; a++) {
           sum[a] += gb[a][0];

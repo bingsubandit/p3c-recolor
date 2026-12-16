@@ -340,3 +340,13 @@ Orange B 0.18, Green R 0.01 and Blue R 0.0 are saturated channels. The "LR 128k 
 | ----- | ------------------ | ------------- | ------------- | -------------------------------------------------------- |
 | CMYKW | 0.177 -> 0.171     | 2.54 -> 2.47  | 1 -> 1        | 0 1 2 3 4 -> 0 1 2 3 4 (unchanged)                       |
 | EIGHT | 0.066 -> 0.065     | 2.33 -> 2.50  | 1 -> 1        | 2 5 6 7 -> 2 5 6 7 (unchanged), same constrained pattern |
+
+- Cross-batch bias (review): every mixture batch used the same pooled pure-wall estimate of du/dtheta, so its error was common
+  to all batches and the cross-batch product `gg` kept a bias sU^2 Var(du/dtheta), which the header said was removed. Now batch
+  b uses du/dtheta from its own pure-wall run alone (Wiener shrinkage with the single-batch variance of dU), independent of
+  the other batches and of the mixtures' runs, at the same total pure-wall photons. Cost, CMYKW plan, all cells, 96k/32k
+  photons: 14.9 s before, 15.1 s after (1.0x). The alternative of a full-photon pure estimate per batch (8 x 32k) took 31.5 s
+  (2.1x, over the 1.3x limit) and was not taken. Per-batch estimates of a noisy dU are shrunk harder, so the mean over the
+  batches of du/dtheta is slightly nearer 0 than the pooled one; the effect on the slow tests: anchored FD worst |LR - FD| / se
+  2.60 -> 1.97 (CMYKW), 2.42 -> 1.24 (EIGHT); seed stability sd 0.171 -> 0.161 (CMYKW), 0.065 -> 0.067 (EIGHT); decision sets
+  unchanged (1 each, same calibrated slots).
