@@ -73,3 +73,36 @@ implemented as prior rows √(α_c/β)·(θ_fc − θ0_fc).
 **Unit tests:** a linear Gaussian case where the evidence fixed point recovers known α and β; parameter recovery as for `lm`.
 
 **References:** MacKay (1992) Neural Comput. 4:415; Morris (1983) JASA 78:47; Efron (2010); Owen & Eckles (2012) Ann. Appl. Stat. 6:895; Berger (1982) Technometrics 24:295; Kleywegt et al. (2002); Sjöberg & Ljung (1995) Int. J. Control 62:1391.
+
+## Results (Dec 16; appended after the runs, the declared text above is unchanged)
+
+Run exactly as declared, once, nothing tuned or rerun. Code commit of runs B and C (both dispatched from main at one SHA): `f9e2796a571321db436f475feaeef51d4a5882bc`. Implementation commit: `7eb17f3` (merged as `30d4e17`).
+
+**Run A** (Actions 49711986069, SHA `30d4e17`; `lmeb-runA/runA.json`, sha256 of the committed file `ebdc23822e517181348be34eebec23edf1c133df9ddbd53e14d4841d3888bf13`, of the artifact as downloaded `2e613aa26fad4e3d88c25e43b8b3be11618a8fa20424130743a7e92c315a33b5`; committed before B and C were dispatched). Prusa fitting set, all 121 rows, legacy start, seed 20011, five outer iterations:
+
+| iteration | alpha_R | alpha_G | alpha_B | beta   |
+| --------- | ------- | ------- | ------- | ------ |
+| 1 (init)  | 2.081   | 2.081   | 2.081   | 0.0888 |
+| 2         | 1.237   | 5.378   | 5.563   | 0.0856 |
+| 3         | 1.156   | 6.647   | 6.458   | 0.0781 |
+| 4         | 1.261   | 6.956   | 7.066   | 0.0800 |
+| 5         | 1.320   | 6.689   | 7.089   | 0.0834 |
+| output    | 1.1307  | 6.6376  | 6.9305  | 0.0834 |
+
+Last relative change 0.144 (red channel; green 0.008, blue 0.022). The declaration states no convergence threshold; the iteration is a fixed five and reports the change, so the trajectory is reported and nothing was added. alpha_R wanders between 1.16 and 1.32 over iterations 3 to 5 (Monte Carlo noise of a fixed-seed fit at changing alpha, not a monotone drift). The estimate took 655 s on the runner.
+
+**D1 (run B), FAIL.** Prusa fitting set, row-disjoint folds 0-3 (not filament-disjoint; every test filament also occurs in training), per-fold alpha_c estimated from the fold's training rows (seed 20011; per fold alpha_R 0.85-1.09, alpha_G 2.2-4.3, alpha_B 3.5-5.2, beta 0.085-0.112), seeds 20011/20112/20213, predictions at 20000 photons, seed 7. Per-row seed-mean dE00, 121 rows, 24 filaments: lmeb median 4.70 (mean 5.52, p90 9.43), coord median 4.78 (mean 5.48, p90 10.89). Mean of d_i = e_i(lmeb) - e_i(coord) is +0.045; product-weight bootstrap (Exp(1) per filament, row weight = product over its filaments, weighted mean, B = 10000, RNG mulberry32 seed 2026121701) 95th percentile +0.570. Needs below 0.
+
+**D2 (run C), FAIL.** `START=prior PHOTO=1.3`, REAL = 3..8, seeds 20011 + 101 s, evaluation 30000 photons seed 9, every 48th recipe. m_r = -0.02, 0.43, 0.27, -0.11, 0.04, 0.46; mean +0.177; one-sided t upper bound (5 df, t = 2.015) +0.374. Needs below 0. Fit-to-truth median: lmeb 4.08 (p90 9.27), coord 4.15 (p90 9.02).
+
+**D3 (requirement), pass.** Pooled fit-to-fit median of lmeb 0.93 raw (p90 1.94), limit 2.36; evaluation floor (same fit at evaluation seeds 9 and 10) median 0.56, corrected sqrt(raw^2 - floor^2) = 0.74 (the correction is this results note's formula, not declared; the raw value decides). coord: 3.33 (p90 7.81).
+
+**D4 (requirement), pass on the pooled reading only.** coord fold 0 seed 20011: runner 88 s, dev box 127.7 s single thread, factor 1.458. lmeb fit time median 54 s on the runner over the 30 fits of B and C pooled (B 183 s, C 46 s), 78 s on the dev box. The declaration does not say over which fits the median is taken. On Prusa-sized fits alone (run B, 12 fits) the median is 183 s runner, 267 s dev-box-scaled, above 90 s; on Q4-sized fits alone 46 s, 67 s scaled. coord medians: B 100 s, C 34 s. Because D1 and D2 fail the verdict does not depend on this reading.
+
+**Verdict: not all criteria pass, `lmeb` is not made the default, `coord` stays.** The locked sets (Prusa holdout, check print, model test print) were not scored, the step 9 repeatability was not rerun, no predictions were pre-registered, alpha_c is not set as a code constant (`LMEB_ALPHA` stays undefined; `search: 'lmeb'` needs `alpha`). Seed spread fell sharply (fit-to-fit median 0.93 against 3.33) but accuracy against truth and on held-out Prusa rows did not improve over `coord`. The fit-search cap stands: at most one further selection on the Prusa fitting set before 1.0.
+
+**Descriptive only (anchored kernel input; no selection).** `lmeb` with the anchor at the accepted point of each round, on run C's seeds (18 fits): fit-to-fit median 1.35 (p90 2.92) against 0.93 unanchored (p90 1.94); fit-to-truth median 3.62 (p90 8.79). ESS share over the last round's evaluations: median 0.87 across fits, minimum 0.000 (a few evaluations collapse), minimum over all rounds 0.000. Fit time median 61 s on the runner. Anchoring did not reduce the seed spread here; low-ESS evaluations are one candidate reason, not tested. Anchor refreshed at the start of each LM round and fixed within it (the declaration says only "the accepted point").
+
+Raw outputs: `project/research/lmeb-results/` (run B and C JSONs, `analysis-output.txt`), analysis script `app/sims/lmeb_analyze.mjs`. Actions runs: A 49711986069, B 49715066792, C 49715069159. Dev-box reference fit: one coord fit of fold 0 seed 20011, `SET=prusa-fitting FOLD=0 SEARCH=coord SEEDS=20011`.
+
+**Doc correction (Dec 16).** The `prusa-fitting` folds (`bench.CV_FOLDS` strided over rows, `dump_locked.py`) are row-disjoint, not filament-disjoint: every filament of a test row also appears in training in all four folds. Material-disjoint folds of that set do not exist (`select_imagemap.py` and `benchV2Cv.ts` build their own filament-grouped folds). The wording "CV by filament" was corrected in `docs/standing-rules.md`, `docs/goals.md`, `coverage-criterion-2026-12-15.md` (step 5), `cardCoverage.ts` and the research notes that repeated it. This does not change the lmmap verdict.
