@@ -4,6 +4,15 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S5 v2 / S6 close-out (Dec 16, lead)
+
+- S5 v2 failed the pre-registered S6 rules 1, 2 and 3 and passed rule 4 (`project/research/s6-results-2026-12-16.md`). Per the pre-registration it is not adopted. Production keeps `rule: 'legacy'`, the incumbent is carried forward, and S5 is recorded as dropped under the stage 2 timebox (`project/research/stage2-plan-2026-12-16.md`, timebox).
+- S6 found that lmmap is the most accurate arm on synthetic data. This does not reopen lmmap or lmeb: their pre-registered verdicts stand, and reopening on this outcome would be selection on the result. It is a stage 3 input only.
+- Rule 4 passing (freeing black helps under s5) is not adopted into legacy: that would be an unregistered selection. Stage 3 input.
+- The design issue (the decision statistic varies between seed sets by more than its jackknife s) and the pooled versus per-decision reading of rule 3 go to stage 3. No constant is tuned.
+- The slow test kept as `it.fails` documents a known failure of the non-adopted s5 rule. Its assertion is unchanged. It must be flipped back when a future rule passes.
+- The UI per-pair free wiring stays behind `rule === 's5'` and is unreachable in production. The "partly calibrated" wording stays open for the owner.
+
 ## S6 result: S5 v2 fails the synthetic validation (Dec 16)
 
 `project/research/s6-results-2026-12-16.md` (runs 49813701008, 49813705826; pre-declared in 6f0ee7f). Rule 1 fails in 5 of 36 entries (dev8, eight/dlinf), rule 2 in 11 of 12 cells, rule 3 on flips in all fixtures (pooled label-flip upper bound 0.07 to 0.14 against 0.01; nothing-calibrated 0 of 120 on CMYKW), rule 4 (L3) passes. Production stays legacy; the switch is the lead's decision and the evidence is against it.

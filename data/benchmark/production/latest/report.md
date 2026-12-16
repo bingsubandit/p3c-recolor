@@ -1,10 +1,10 @@
 # Production scorecard
 
-Mode quick, commit 2badb2a. Photons: reference 4000 (the shipped slope photons of the estimate; calibrated arms: defaultPhotons of 3 workers), lower bound 2000.
+Mode quick, commit 58c11bd. Photons: reference 4000 (the shipped slope photons of the estimate; calibrated arms: defaultPhotons of 3 workers), lower bound 2000.
 Targets input: frozen targets-v2 data/benchmark/production/targets/dec13/targets-v2.json sha256 c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272 and mask-v2 data/benchmark/production/targets/dec13/mask-v2.json sha256 5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86 (pinned by data/benchmark/production/targets/HASHES.md; 4 accepted photos, detector back-lit-dll-2026-12-15-gn-converged), no photo read.
 Primary convention bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived); sensitivity published colours of the assigned references: W #FFFFFF, K #0d110e.
 Fit search of the app's calibration (library default in this build): coord.
-Prediction configuration: prediction-config-v0, sha256 df3ca58ddf626532cd199828128b575543ce22d8a5d93488dabd38f169788656 (24 items, 11 open).
+Prediction configuration: prediction-config-v0, sha256 9926cc6448479b4c2ececbfff3240f1e68b0721b788f762fea7b78800aa12f90 (24 items, 11 open).
 
 **The Dec 13 card is opened development data, not a held-out score.** card-2026-12-13: development. Every score below is development data: the card influenced the design of the estimate route and is fit data for the calibrated one, so none of it is a validation or held-out result.
 Comparators (Bambu FilamentMixer, Prusa ColorMix as published and refit) are hex-only formulas scored on the same frozen targets and mask; the Prusa refit constants come from Prusa's own fitting set only.
@@ -177,12 +177,12 @@ Fixed target list data/benchmark/production/assign/targets-v1.json (sha256 dc5f8
 
 ## Exports
 
-Bundled painted cube app/tests/fixtures/files/painted_cube.3mf: 5 exports (one per arm table), 5 failed. A failure is a thrown export, a check_3mf.py that does not print OK, or an export guard that sees a changed colour.
+Bundled painted cube app/tests/fixtures/files/painted_cube.3mf: 5 exports (one per arm table), 0 failed. A failure is a thrown export, a check_3mf.py that does not print OK, or an export guard that sees a changed colour.
 
 | arm | result | check_3mf | warnings | guard: colours changed | recipes hash | sha256 |
 | --- | --- | --- | --- | --- | --- | --- |
-| estimate | FAILED: Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html | - | 0 | - | - | - |
-| E0 | FAILED: Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html | - | 0 | - | - | - |
-| bambu | FAILED: Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html | - | 0 | - | - | - |
-| prusa | FAILED: Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html | - | 0 | - | - | - |
-| prusa-refit | FAILED: Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html | - | 0 | - | - | - |
+| estimate | ok | OK | 1 | 0 | 1:2+3@0.5500/0.4500|2:1+3+5@0.5000/0.3500/0.1500|3:1+2@0.5500/0.4500 | e63ec20e26f610c4279ccca6052d10315c5cc36724acb33ef0ef3e4593c94bba |
+| E0 | ok | OK | 1 | 0 | 1:2+3+4@0.4500/0.1500/0.4000|2:1+3+4@0.4000/0.3500/0.2500|3:1+2+4@0.3500/0.1500/0.5000 | e3e310921fc08b259727bd1b93de14d015332fad2b3e19910f37e9f9aa4b2a18 |
+| bambu | ok | OK | 1 | 0 | 1:1+2+3@0.1500/0.5000/0.3500|2:1+3+4@0.4500/0.4000/0.1500|3:1+2@0.7000/0.3000 | 68a04deb49d7caf58523d4bda3da07dc20a7d6c1c0daae114eb7e2455750ab05 |
+| prusa | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | 263cc9cb4feba39b659e1842460d91df1cf0fbc9137101fbeefedb40c70af76d |
+| prusa-refit | ok | OK | 2 | 0 | 1:2+3@0.6500/0.3500|2:1+3@0.5500/0.4500|3:1+2@0.5500/0.4500 | f3a5b4466b481ccd03951c541e16bd9021ee4f76125eeff4b4aac0b4af97d0ad |

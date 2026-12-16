@@ -352,6 +352,8 @@ def build():
             st = f"open: {len(remain)} remaining item(s), {len(inprog)} in progress"
         elif n == 1:
             st = sc_state
+        elif n == 2:
+            st = "S5/S6 closed, not adopted (production keeps rule legacy); other stage 2 items: no status recorded (`project/decisions.md`, Dec 16)"
         else:
             st = "no status recorded"
         trows.append([f"{n} · {name}", fin, st])
