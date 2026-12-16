@@ -1,0 +1,202 @@
+{
+  "provenance": {
+    "script": "app/sims/s1_fieller_calibration.sim.ts",
+    "commit": "7225d288e4c2a2055bc94ec3b1b44ef2d123e52e",
+    "runId": "49746094670",
+    "seeds": 50,
+    "seedRule": "11 + 1000 (k + 1) for k < seeds, none of the test seed",
+    "photons": "x1 (the test photons)",
+    "nominalTwoSidedLevel": 0.0027,
+    "rules": {
+      "old": "abs(duRaw - exact) / duSe > 3 (normal 3 se, delta-method se)",
+      "new": "exact not in the Fieller set (fiellerContains), t with batches - 1 df"
+    },
+    "generatedAt": "2026-12-16T07:45:22.155Z"
+  },
+  "cases": {
+    "default": {
+      "per": {
+        "f0c0": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f0c1": {
+          "n": 50,
+          "oldRej": 2,
+          "newRej": 0
+        },
+        "f0c2": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f1c0": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f1c1": {
+          "n": 50,
+          "oldRej": 2,
+          "newRej": 0
+        },
+        "f1c2": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f2c0": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f2c1": {
+          "n": 50,
+          "oldRej": 2,
+          "newRej": 0
+        },
+        "f2c2": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f3c0": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f3c1": {
+          "n": 50,
+          "oldRej": 2,
+          "newRej": 0
+        },
+        "f3c2": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f4c0": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f4c1": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f4c2": {
+          "n": 50,
+          "oldRej": 2,
+          "newRej": 1
+        }
+      },
+      "pooledExcludingBiasPairs": {
+        "n": 650,
+        "oldRej": 14,
+        "newRej": 1
+      },
+      "pooledBiasPairs": {
+        "n": 100,
+        "oldRej": 2,
+        "newRej": 0
+      },
+      "unbounded": 0,
+      "unboundedByKind": {}
+    },
+    "alb0.99": {
+      "per": {
+        "f0c0": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f0c1": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        },
+        "f0c2": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        }
+      },
+      "pooledExcludingBiasPairs": {
+        "n": 150,
+        "oldRej": 2,
+        "newRej": 0
+      },
+      "pooledBiasPairs": {
+        "n": 0,
+        "oldRej": 0,
+        "newRej": 0
+      },
+      "unbounded": 0,
+      "unboundedByKind": {}
+    },
+    "alb0.995": {
+      "per": {
+        "f0c0": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f0c1": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f0c2": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        }
+      },
+      "pooledExcludingBiasPairs": {
+        "n": 150,
+        "oldRej": 1,
+        "newRej": 0
+      },
+      "pooledBiasPairs": {
+        "n": 0,
+        "oldRej": 0,
+        "newRej": 0
+      },
+      "unbounded": 0,
+      "unboundedByKind": {}
+    },
+    "alb0.998": {
+      "per": {
+        "f0c0": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f0c1": {
+          "n": 50,
+          "oldRej": 0,
+          "newRej": 0
+        },
+        "f0c2": {
+          "n": 50,
+          "oldRej": 1,
+          "newRej": 0
+        }
+      },
+      "pooledExcludingBiasPairs": {
+        "n": 150,
+        "oldRej": 1,
+        "newRej": 0
+      },
+      "pooledBiasPairs": {
+        "n": 0,
+        "oldRej": 0,
+        "newRej": 0
+      },
+      "unbounded": 0,
+      "unboundedByKind": {}
+    }
+  }
+}
