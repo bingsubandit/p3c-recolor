@@ -4,49 +4,81 @@
 //   'filtered'  the candidates after the material compatibility filter (before the cell limit);
 //   'limited'   the cells the card has after the cell limit (and its K and W references);
 //   'accepted'  the cells whose photo reading was accepted (after photo rejection).
+// Derivation and decisions: project/research/coverage-criterion-2026-12-15.md.
 //
 // Formulation (identifiability and experimental design). The fit (lightmodel/calibrate.ts `fitCore`) has, per
 // filament and channel, two parameters: the extinction mu_t, searched, and the albedo, which is not free: it is
 // re-inverted at every step so that the pure wall reproduces the pure patch (the solo cell, else `measuredBase`,
 // the published colour). So a solo cell fixes the albedo and the mixtures decide mu_t. Linearise the model about
-// its current optics; with theta = ln mu_t per filament, u = -ln(1 - albedo), and the pure-wall constraint
-// R_pure(theta, u) = const, the albedo follows the extinction (du/dtheta = -(dR_pure/dtheta) / (dR_pure/du)), and
-// an observation o of reflectance R_o constrains theta_f through the effective derivative
+// the set's clean estimate (never the previous fit: the gate must not depend on history) with theta = ln mu_t per
+// filament, u = -ln(1 - albedo), and the pure-wall constraint R_pure(theta, u) = const. The albedo follows the
+// extinction (du/dtheta = -(dR_pure/dtheta) / (dR_pure/du), from the same score-function runs on the pure wall),
+// and an observation o of reflectance R_o constrains theta_f through the effective derivative
 //   g_of = dR_o/dtheta_f + dR_o/du_f du_f/dtheta_f.
-// A pure observation has g = 0 (it is reproduced exactly: it carries the albedo, not the extinction). Channels
-// are independent in the model, so each channel c has its own information matrix over the filaments,
-//   I_c = sum_o kappa_oc^2 g_oc g_oc^T / sigma^2,
-// where kappa_oc converts a reflectance change in channel c to dE00 at the observation (so the noise of the
-// photo, sigma = PHOTO_NOISE_DE00 = 1.3 dE00, the repeat-photo agreement of the protocol, applies; one channel's
-// share of an observation is approximated by the whole observation's noise, which is conservative in the sense
-// that it gives each channel the full noise of its reading).
+// dR_o/dtheta_f is the kernel's own likelihood-ratio (score function) gradient: unbiased, one run per recipe and
+// channel for all filaments of the recipe. A pure observation has g = 0 (it is reproduced exactly: it carries the
+// albedo, not the extinction).
 //
-// Threshold. The extinction has a prior from the published colour and TD, a factor 2 wide (the spread of
-// TD-based extinction estimates, lightmodel/calibrate.ts START_SCALES): prior sd of theta = ln 2. The Gaussian
-// posterior covariance is (I_c + P)^-1 with P = 1 / ln(2)^2 on the diagonal. A parameter is "constrained" by the
-// card when the information the data carry about it, 1 / cov_ff - 1 / ln(2)^2, is at least the prior's own
-// information 1 / ln(2)^2: the data are worth at least as much as the prior, equivalently the posterior sd is at
-// most ln(2) / sqrt(2) = 0.49 (a factor 1.63). That is the usual break-even point of a Bayesian update, with no
-// constant of its own. A parameter that is not constrained keeps its prior and is marked estimated. Albedo is
-// "measured" when an accepted pure observation (solo cell or reference strip) fixes it, else it is the published
-// colour. A material is calibrated only when its albedo is measured and its mu_t is constrained in all three
-// channels.
+// Noise. The residual of an observation, in the fit's metric (Lab difference scaled so that its norm is dE00,
+// calibrate.ts `residualNow`), is N(0, (sigma_o^2 / 3) I_3) with
+//   sigma_o^2 = sigma_photo,o^2 + sigma_mc,fit^2 + sigma_model^2:
+// sigma_photo,o the cell's own reading error (its relSe through the Lab Jacobian, plus the per-photo capture sd
+// PHOTO_SD_DE00), sigma_mc,fit the fit's own Monte Carlo noise per observation (`fitTarget`), sigma_model the model
+// discrepancy (a declared prior value, updated by the card's residuals after the fit: `sigmaModelPosterior`). With
+// J_o the 3 x 3 Jacobian of the metric vector with respect to the reflectance channels, the information over all
+// (channel, filament) parameters is
+//   A = sum_o G_o' M_o G_o,  M_o = (3 / sigma_o^2) J_o' J_o,  G_o = diag over channels of g_oc.
+// The information is accumulated from the cross-batch (U-statistic) products of the LR gradients of independent
+// batches, which is unbiased where a plain square of one noisy gradient is biased upward (E g^2 = g^2 + Var g),
+// and projected to the positive semidefinite cone.
+//
+// Albedo uncertainty (delta method). The pure reading y_p of filament f sets u_f = u(theta_f, y_p), so its error
+// reaches every mixture that contains f: du/dy_p = 1 / (dR_pure/du). The covariance of the estimate is
+//   Cov = (A + P)^-1 + (A + P)^-1 B S B' (A + P)^-1,  B = sum_o G_o' M_o P_o,
+// P_o[c, (c, f)] = (1 - alb_fc) dR_oc/dalb_fc / (dR_pure,fc/du), S the pure readings' noise (a measurement and the
+// fit's inversion noise, no model discrepancy: the pure cell is reproduced exactly). With S = 0 it is (A + P)^-1.
+//
+// Rule. Parameter (f, c) is "constrained" when the information the data carry about it, 1 / Cov_ff - 1 / sigma_p^2,
+// is at least the prior's own, 1 / sigma_p^2. The fit has no prior: the app CHOOSES between the unpenalised fit
+// (error variance 1 / dataInfo) and the estimate (error variance sigma_p^2), and under squared loss the fit is the
+// better of the two exactly when 1 / dataInfo <= sigma_p^2, i.e. ratio >= 1. sigma_p = ln 2, a factor 2, is an
+// ASSUMPTION, pending step 5 (the empirical-Bayes estimate of the estimate's error on Prusa's fitting set); it is
+// not the START_SCALES of calibrate.ts (those are multistart points). A parameter that is not constrained keeps the
+// estimate. Albedo is "measured" when an accepted pure observation (solo cell or reference strip) fixes it, else it
+// is the published colour. A material is calibrated only when its albedo is measured and its mu_t is constrained
+// in all three channels (per-(filament, channel) fitting is step 6).
 import { deltaE00, linToLab, type RGB } from '../color';
 import { cloneModel, type Model } from '../lightmodel/model';
-import { engineChannel, engineModel, engineObs } from '../lightmodel/engine';
-import { PHOTO_NOISE_DE00 } from '../lightmodel/photonBudget';
+import { engineModel } from '../lightmodel/engine';
+import { fitTarget, PHOTO_NOISE_DE00 } from '../lightmodel/photonBudget';
+import { bakeGeometry } from '../lightmodel/v2/backing';
+import { runKernel } from '../lightmodel/v2/kernel';
+import { chainToBase } from '../lightmodel/v2/materials';
+import { buildKernelInput } from '../lightmodel/v2/predict';
+import type { ModelV2, RecipeRef } from '../lightmodel/v2/types';
 import { recipeKey } from '../optimizer';
 import type { Recipe } from '../types';
 import type { CardPlan } from './card';
 
-/** forward-difference step in ln mu_t and in u (the scale over which the reflectance is smooth, calibrate.ts FD_STEP) */
-const FD_STEP = 0.3;
-/** prior sd of ln mu_t: a factor 2 */
+/**
+ * Per-photo sd of a reading, dE00. `PHOTO_NOISE_DE00` (1.3) is the median of two-photo differences (ledger "Print V
+ * piece V1": a frame against the primary frame of its view), so one photo's sd is that over sqrt 2.
+ */
+export const PHOTO_SD_DE00 = PHOTO_NOISE_DE00 / Math.SQRT2;
+/** prior sd of ln mu_t, the error of the estimate: a factor 2. ASSUMPTION, pending the empirical-Bayes step 5 */
 export const MU_PRIOR_SD = Math.LN2;
-/** photons of one Jacobian evaluation (fixed seeds: the derivative is a difference on the same random numbers) */
-const ROW_PHOTONS = 8000;
-
-export type CoverageStage = 'filtered' | 'limited' | 'accepted';
+/**
+ * Model discrepancy sd in dE00 and its degrees of freedom before the card's own residuals are seen. ASSUMPTION,
+ * pending step 5 (the development residual on Prusa's fitting set, cross-validated by filament): a placeholder of
+ * the size of the photo noise, worth three observations.
+ */
+export const SIGMA_MODEL_PRIOR = { sigma: 1, nu0: 3 };
+/** independent batches of the likelihood-ratio rows (the cross-batch product needs at least 2) */
+export const ROW_BATCHES = 8;
+/** photons of one mixture and channel in total, over all batches */
+const ROW_PHOTONS = 96000;
+/** photons of one pure wall and channel over all batches: its albedo response is shared by every mixture of the filament */
+const PURE_PHOTONS = 32000;
 
 /** Linearised response of one recipe's wall reflectance to the optics of the filaments it contains. */
 export interface RecipeRow {
@@ -54,129 +86,347 @@ export interface RecipeRow {
   slots: number[];
   /**
    * per channel and filament: dR/d ln mu_t of the recipe along the pure-wall constraint (the albedo moves with the
-   * extinction so that the filament's pure wall stays as measured), i.e. the effective derivative g_of
+   * extinction so that the filament's pure wall stays as measured), i.e. the effective derivative g_of, reflectance
+   * units (mean over the batches)
    */
   g: number[][];
-  /** per channel: dE00 per unit reflectance at this colour */
+  /** per channel: dE00 per unit reflectance at this colour (the Jacobian's scale) */
   kappa: number[];
+  /**
+   * 3 x 3 Jacobian of the fit's metric vector (Lab scaled so that its norm is dE00) with respect to the reflectance
+   * channels, rows are the metric coordinates. Absent: diag(kappa)
+   */
+  jac?: number[][];
+  /** per channel, k x k: unbiased estimate of g g' from independent batches (U-statistic). Absent: g g' */
+  gg?: number[][][];
+  /** per channel and filament: standard error of g (the batch mean) */
+  gSe?: number[][];
+  /** per channel and filament: (1 - alb) dR/dalb, the reflectance response to u at fixed ln mu_t */
+  sU?: number[][];
   /** pure walls only: per channel du/d ln mu_t that keeps the pure wall constant (u = -ln(1 - albedo)) */
   duDtheta?: number[];
+  /** pure walls only: per channel dR_pure/du at fixed ln mu_t */
+  dRdu?: number[];
+  /** pure walls only: per channel standard error of the plain ratio -dT/dU (delta method over the batches) */
+  duSe?: number[];
 }
 
-const solve = (a: number[][], b: number[]): number[] => {
-  // Gauss-Jordan with partial pivoting on a small symmetric positive definite system
-  const n = b.length;
-  const m = a.map((r, i) => [...r, b[i]]);
+export type CoverageStage = 'filtered' | 'limited' | 'accepted';
+
+type Mat = number[][];
+const zeros = (n: number, m = n): Mat =>
+  Array.from({ length: n }, () => new Array<number>(m).fill(0));
+
+/** Inverse of a small symmetric positive definite matrix (Gauss-Jordan with partial pivoting). */
+function inverse(a: Mat): Mat {
+  const n = a.length;
+  const m = a.map((r, i) => [
+    ...r,
+    ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+  ]);
   for (let i = 0; i < n; i++) {
     let p = i;
     for (let r = i + 1; r < n; r++)
       if (Math.abs(m[r][i]) > Math.abs(m[p][i])) p = r;
     [m[i], m[p]] = [m[p], m[i]];
     const d = m[i][i];
-    for (let c = i; c <= n; c++) m[i][c] /= d;
+    for (let c = i; c < 2 * n; c++) m[i][c] /= d;
     for (let r = 0; r < n; r++)
       if (r !== i) {
         const f = m[r][i];
-        for (let c = i; c <= n; c++) m[r][c] -= f * m[i][c];
+        if (f !== 0) for (let c = i; c < 2 * n; c++) m[r][c] -= f * m[i][c];
       }
   }
-  return m.map((r) => r[n]);
-};
-
-/** Diagonal of the inverse of a small SPD matrix. */
-function inverseDiag(a: number[][]): number[] {
-  const n = a.length;
-  return Array.from({ length: n }, (_, j) => {
-    const e = new Array(n).fill(0);
-    e[j] = 1;
-    return solve(a, e)[j];
-  });
+  return m.map((r) => r.slice(n));
 }
 
-/** The rows of the given recipes (1-based slots) at the model's current optics. */
+const mul = (a: Mat, b: Mat): Mat =>
+  a.map((row) =>
+    b[0].map((_, j) => row.reduce((s, v, k) => s + v * b[k][j], 0)),
+  );
+const tr = (a: Mat): Mat => a[0].map((_, j) => a.map((r) => r[j]));
+
+/** Projection of a symmetric matrix onto the positive semidefinite cone (cyclic Jacobi eigendecomposition). */
+function projectPsd(a: Mat): Mat {
+  const n = a.length;
+  if (!n) return a;
+  const s = a.map((r, i) => r.map((v, j) => (v + a[j][i]) / 2));
+  const v = zeros(n);
+  for (let i = 0; i < n; i++) v[i][i] = 1;
+  const scale = Math.max(1e-300, ...s.map((r, i) => Math.abs(r[i])));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0;
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++) off += s[i][j] ** 2;
+    if (off < (1e-26 * scale) ** 2) break;
+    for (let p = 0; p < n; p++)
+      for (let q = p + 1; q < n; q++) {
+        if (Math.abs(s[p][q]) < 1e-300) continue;
+        const th = (s[q][q] - s[p][p]) / (2 * s[p][q]);
+        const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+        const c = 1 / Math.sqrt(t * t + 1);
+        const sn = t * c;
+        for (let k = 0; k < n; k++) {
+          const kp = s[k][p],
+            kq = s[k][q];
+          s[k][p] = c * kp - sn * kq;
+          s[k][q] = sn * kp + c * kq;
+        }
+        for (let k = 0; k < n; k++) {
+          const pk = s[p][k],
+            qk = s[q][k];
+          s[p][k] = c * pk - sn * qk;
+          s[q][k] = sn * pk + c * qk;
+        }
+        for (let k = 0; k < n; k++) {
+          const kp = v[k][p],
+            kq = v[k][q];
+          v[k][p] = c * kp - sn * kq;
+          v[k][q] = sn * kp + c * kq;
+        }
+      }
+  }
+  const lam = s.map((r, i) => r[i]);
+  if (lam.every((l) => l >= 0)) return a;
+  const out = zeros(n);
+  for (let k = 0; k < n; k++) {
+    const l = Math.max(0, lam[k]);
+    if (l === 0) continue;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) out[i][j] += l * v[i][k] * v[j][k];
+  }
+  return out;
+}
+
+/** 32-bit FNV-1a of a string, as a non-negative 31-bit integer (a Monte Carlo seed). */
+function seedOf(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 1;
+}
+
+/** dE00 per unit reflectance of each channel and the 3 x 3 Jacobian of the metric vector, at a colour. */
+function metricAt(value: RGB): { kappa: number[]; jac: number[][] } {
+  const lab0 = linToLab(value);
+  const kappa: number[] = [];
+  const j76 = zeros(3);
+  for (let c = 0; c < 3; c++) {
+    const d = Math.max(1e-3, 0.01 * Math.abs(value[c]));
+    const w: RGB = [value[0], value[1], value[2]];
+    w[c] += d;
+    const lab = linToLab(w);
+    kappa.push(deltaE00(lab, lab0) / d);
+    for (let r = 0; r < 3; r++) j76[r][c] = (lab[r] - lab0[r]) / d;
+  }
+  // Lab difference scaled by dE00 / dE76: one scale per colour that keeps the channels' total dE00 sensitivity
+  const k2 = kappa.reduce((s, k) => s + k * k, 0);
+  const l2 = j76.reduce((s, r) => s + r.reduce((q, v) => q + v * v, 0), 0);
+  const scale = l2 > 0 ? Math.sqrt(k2 / l2) : 1;
+  return { kappa, jac: j76.map((r) => r.map((v) => v * scale)) };
+}
+
+/** One batch of one channel: the value and the base filaments' score-function gradients of dR/dmut and dR/dalb. */
+function lrBatch(
+  eng: ModelV2,
+  rr: RecipeRef,
+  geom: ReturnType<typeof bakeGeometry>,
+  c: number,
+  photons: number,
+  seed: number,
+) {
+  const built = buildKernelInput(eng, rr, geom, c, photons, seed, {
+    mut: true,
+    alb: true,
+    g: false,
+    ri: false,
+    rback: false,
+  });
+  const out = runKernel(built.input);
+  const base = {
+    mut: Float64Array.from(eng.filaments, (x) => x.mut[c]),
+    alb: Float64Array.from(eng.filaments, (x) => x.alb[c]),
+    g: Float64Array.from(eng.filaments, (x) => x.g ?? 0),
+  };
+  const gr = chainToBase(
+    {
+      dMut: out.dMut!,
+      dAlb: out.dAlb!,
+      dG: new Float64Array(out.dMut!.length),
+    },
+    built.derived,
+    base,
+    built.nBase,
+    built.input.materials,
+  );
+  return {
+    value: out.value,
+    dMut: gr.dMut,
+    dAlb: gr.dAlb,
+    mut: base.mut,
+    alb: base.alb,
+  };
+}
+
+/**
+ * The rows of the given recipes (1-based slots) at the model's optics, which should be the set's clean estimate.
+ * One kernel run per recipe, channel and batch gives the score-function gradients of all its filaments. Seeds come
+ * from the recipe key, the batch and `seed0`, so a row does not depend on the position of its recipe in the list
+ * or on the other recipes.
+ */
 export function sensitivityRows(
   model: Model,
   recipes: readonly Recipe[],
   photons = ROW_PHOTONS,
   seed0 = 11,
+  batches = ROW_BATCHES,
+  purePhotons = PURE_PHOTONS,
 ): Map<string, RecipeRow> {
   const rows = new Map<string, RecipeRow>();
-  const eng = engineModel(cloneModel(model));
-  const used = [...new Set(recipes.flatMap((r) => r.slots.map((s) => s - 1)))];
-  const kappaOf = (value: RGB): number[] => {
-    const lab0 = linToLab(value);
-    return [0, 1, 2].map((c) => {
-      const d = Math.max(1e-3, 0.01 * Math.abs(value[c]));
-      const w: RGB = [value[0], value[1], value[2]];
-      w[c] += d;
-      return deltaE00(linToLab(w), lab0) / d;
-    });
-  };
-  // 1. the pure walls: how the albedo has to follow the extinction (du/dtheta = -(dR/dtheta) / (dR/du))
+  const eng: ModelV2 = engineModel(cloneModel(model));
+  const used = [
+    ...new Set(recipes.flatMap((r) => r.slots.map((s) => s - 1))),
+  ].sort((a, b) => a - b);
+  // 1. the pure walls: how the albedo has to follow the extinction (du/dtheta = -(dR/dtheta) / (dR/du)). The same
+  // score-function runs as the mixtures. (Adding-doubling would give it exactly, but it must not ship in the bundle:
+  // scripts/check_bundle.mjs; cardCoverage.test.ts checks this estimate against it.)
+  const perBatch = Math.max(1, Math.round(photons / batches));
+  const perBatchPure = Math.max(1, Math.round(purePhotons / batches));
   const duDtheta = new Map<number, number[]>();
-  used.forEach((f, i) => {
-    const eo = engineObs(eng, [f], [1]);
-    const seed = seed0 + 1000 + i * 7;
-    const n = photons * 4;
-    const value: RGB = [0, 0, 0];
+  for (const f of used) {
+    const rr: RecipeRef = { comps: [f], ratios: [1] };
+    const geom = bakeGeometry(eng, rr, 90);
+    const key = recipeKey({ slots: [f + 1], ratios: [1] });
     const du: number[] = [];
+    const dRdu: number[] = [];
+    const duSe: number[] = [];
+    const value: RGB = [0, 0, 0];
     for (let c = 0; c < 3; c++) {
-      const r0 = engineChannel(eng, eo, c, n, seed);
-      const v0 = r0.value;
-      value[c] = v0;
-      const mut = eng.filaments[f].mut[c];
-      const alb = eng.filaments[f].alb[c];
-      eng.filaments[f].mut[c] = mut * Math.exp(FD_STEP);
-      const vt = engineChannel(eng, eo, c, n, seed).value;
-      eng.filaments[f].mut[c] = mut;
-      eng.filaments[f].alb[c] = 1 - (1 - alb) * Math.exp(-FD_STEP);
-      const ru = engineChannel(eng, eo, c, n, seed);
-      const vu = ru.value;
-      eng.filaments[f].alb[c] = alb;
-      const dt = vt - v0,
-        dv = vu - v0;
-      // du = -dt / dv, from two noisy differences. Wiener shrinkage: the estimate dt dv / (dv^2 + se^2) is the
-      // minimum mean square error choice, equal to -dt/dv where the pure wall responds to the albedo by more than
-      // the standard error of that response (se of the difference of two readings) and going to 0 where it does
-      // not (a saturated wall: the albedo does not follow the extinction, and then it does not matter to the
-      // mixtures either, they respond to it just as little).
-      const se2 = r0.variance + ru.variance;
-      du.push(-((dt * dv) / (dv * dv + se2)) * FD_STEP);
+      const dT: number[] = [];
+      const dU: number[] = [];
+      let val = 0;
+      for (let b = 0; b < batches; b++) {
+        const r = lrBatch(
+          eng,
+          rr,
+          geom,
+          c,
+          perBatchPure,
+          seedOf(`${seed0}|${key}|${b}`),
+        );
+        val += r.value;
+        dT.push(r.mut[f] * r.dMut[f]);
+        dU.push((1 - r.alb[f]) * r.dAlb[f]);
+      }
+      value[c] = val / batches;
+      const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+      const mT = mean(dT);
+      const mU = mean(dU);
+      // standard error of the albedo response (the mean over the batches)
+      const se2 =
+        dU.reduce((s, x) => s + (x - mU) ** 2, 0) / (batches - 1) / batches;
+      dRdu.push(mU);
+      // delta method for the ratio r = -mT / mU of two means over the batches, covariance included
+      const seT2 =
+        dT.reduce((s, x) => s + (x - mT) ** 2, 0) / (batches - 1) / batches;
+      const seTU =
+        dT.reduce((s, x, i) => s + (x - mT) * (dU[i] - mU), 0) /
+        (batches - 1) /
+        batches;
+      duSe.push(
+        mU !== 0
+          ? Math.sqrt(
+              Math.max(
+                0,
+                seT2 / mU ** 2 +
+                  (mT ** 2 * se2) / mU ** 4 -
+                  (2 * mT * seTU) / mU ** 3,
+              ),
+            )
+          : Infinity,
+      );
+      // Wiener shrinkage: -mT mU / (mU^2 + se^2) is the minimum mean square error estimate of -dT/dU; it equals
+      // -dT/dU where the wall responds to the albedo by more than its standard error and goes to 0 where it does not
+      // (a saturated wall: the albedo does not follow the extinction, and then the mixtures respond just as little)
+      du.push(mU * mU + se2 > 0 ? -(mT * mU) / (mU * mU + se2) : 0);
     }
     duDtheta.set(f, du);
-    rows.set(recipeKey({ slots: [f + 1], ratios: [1] }), {
+    const { kappa, jac } = metricAt(value);
+    rows.set(key, {
       slots: [f],
       g: [[0], [0], [0]],
-      kappa: kappaOf(value),
+      kappa,
+      jac,
       duDtheta: du,
+      dRdu,
+      duSe,
     });
-  });
-  // 2. the mixtures: one forward difference along the constraint per filament and channel
-  recipes.forEach((r, i) => {
+  }
+  // 2. the mixtures: likelihood-ratio gradients in independent batches
+  for (const r of recipes) {
     const key = recipeKey(r);
-    if (rows.has(key)) return;
+    if (rows.has(key)) continue;
     const slots = r.slots.map((s) => s - 1);
-    const seed = seed0 + i * 7;
-    const eo = engineObs(eng, slots, r.ratios);
-    const g: number[][] = [[], [], []];
+    const rr: RecipeRef = { comps: slots, ratios: [...r.ratios] };
+    const geom = bakeGeometry(eng, rr, 90);
+    const k = slots.length;
     const value: RGB = [0, 0, 0];
+    const g: number[][] = [];
+    const gg: number[][][] = [];
+    const gSe: number[][] = [];
+    const sU: number[][] = [];
     for (let c = 0; c < 3; c++) {
-      const v0 = engineChannel(eng, eo, c, photons, seed).value;
-      value[c] = v0;
-      for (const f of slots) {
-        const mut = eng.filaments[f].mut[c];
-        const alb = eng.filaments[f].alb[c];
-        const du = duDtheta.get(f)![c];
-        eng.filaments[f].mut[c] = mut * Math.exp(FD_STEP);
-        eng.filaments[f].alb[c] = 1 - (1 - alb) * Math.exp(-du);
-        const v1 = engineChannel(eng, eo, c, photons, seed).value;
-        eng.filaments[f].mut[c] = mut;
-        eng.filaments[f].alb[c] = alb;
-        g[c].push((v1 - v0) / FD_STEP);
+      const sum = new Array<number>(k).fill(0);
+      const sq = zeros(k);
+      const su = new Array<number>(k).fill(0);
+      let val = 0;
+      for (let b = 0; b < batches; b++) {
+        const lb = lrBatch(
+          eng,
+          rr,
+          geom,
+          c,
+          perBatch,
+          seedOf(`${seed0}|${key}|${b}`),
+        );
+        val += lb.value;
+        const gb = slots.map((f) => {
+          const s = (1 - lb.alb[f]) * lb.dAlb[f];
+          return [lb.mut[f] * lb.dMut[f] + s * duDtheta.get(f)![c], s];
+        });
+        for (let a = 0; a < k; a++) {
+          sum[a] += gb[a][0];
+          su[a] += gb[a][1];
+          for (let d = 0; d < k; d++) sq[a][d] += gb[a][0] * gb[d][0];
+        }
       }
+      value[c] = val / batches;
+      g.push(sum.map((v) => v / batches));
+      sU.push(su.map((v) => v / batches));
+      // cross-batch products: (sum g)(sum g)' - sum g g', over B (B - 1)
+      gg.push(
+        sum.map((_, a) =>
+          sum.map(
+            (__, d) => (sum[a] * sum[d] - sq[a][d]) / (batches * (batches - 1)),
+          ),
+        ),
+      );
+      gSe.push(
+        sum.map((_, a) =>
+          Math.sqrt(
+            Math.max(
+              0,
+              (sq[a][a] / batches - (sum[a] / batches) ** 2) / (batches - 1),
+            ),
+          ),
+        ),
+      );
     }
-    rows.set(key, { slots, g, kappa: kappaOf(value) });
-  });
+    const { kappa, jac } = metricAt(value);
+    rows.set(key, { slots, g, kappa, jac, gg, gSe, sU });
+  }
   return rows;
 }
 
@@ -229,57 +479,158 @@ export interface CoverageInput {
   materials: { slot: number; id?: string; name: string }[];
   /** 1-based slots of the K and W reference filaments, when the card has them */
   refs: { black?: number; white?: number };
+  /** per observation of `recipes` (same order): the standard error of its reading, per channel, in model reflectance */
+  relSe?: (RGB | undefined)[];
+}
+
+export interface CoverageNoise {
+  /** model discrepancy sd, dE00 (default: the prior value, `SIGMA_MODEL_PRIOR`) */
+  sigmaModel?: number;
+}
+
+/**
+ * Posterior model discrepancy sd after the fit (scaled inverse chi-square, Gelman et al. BDA3 ch. 3): the prior
+ * value with nu0 degrees of freedom plus the card's own residuals. `rss` is the sum of squared dE00 residuals of the
+ * mixture cells (pure cells are reproduced exactly and count in neither), `nMix` their number, `pFree` the fitted
+ * parameters; the degrees of freedom are 3 nMix - pFree.
+ */
+export function sigmaModelPosterior(
+  rss: number,
+  nMix: number,
+  pFree: number,
+  prior = SIGMA_MODEL_PRIOR,
+): number {
+  const nu = Math.max(0, 3 * nMix - pFree);
+  return Math.sqrt((prior.nu0 * prior.sigma ** 2 + rss) / (prior.nu0 + nu));
 }
 
 /** The coverage of a set of observations from precomputed rows. */
 export function coverageOf(
   rows: Map<string, RecipeRow>,
   inp: CoverageInput,
-  model?: Pick<Model, 'filaments'>,
+  noise: CoverageNoise = {},
 ): CardCoverage {
   const fil = [...new Set(inp.recipes.flatMap((r) => r.slots))].sort(
     (a, b) => a - b,
   );
   const idx = new Map(fil.map((s, i) => [s, i]));
   const n = fil.length;
-  const sigma = PHOTO_NOISE_DE00;
+  const dim = 3 * n;
+  const at = (c: number, slot: number) => c * n + idx.get(slot)!;
+  const sigmaModel = noise.sigmaModel ?? SIGMA_MODEL_PRIOR.sigma;
   const prior = 1 / MU_PRIOR_SD ** 2;
-  // information matrix per channel over the filaments of the observations
-  const info = [0, 1, 2].map(() =>
-    Array.from({ length: n }, () => new Array(n).fill(0) as number[]),
-  );
-  for (const r of inp.recipes) {
-    if (r.slots.length < 2) continue;
+  // the fit's own Monte Carlo noise per observation: its target follows from the median observations per filament
+  const perFil = fil
+    .map((s) => inp.recipes.filter((r) => r.slots.includes(s)).length)
+    .sort((a, b) => a - b);
+  const sigmaMc = fitTarget(perFil[perFil.length >> 1] ?? 1);
+  // metric Jacobian, photo noise and the observation's total variance (dE00^2)
+  const noiseOf = (row: RecipeRow, se: RGB | undefined, model: number) => {
+    const jac =
+      row.jac ??
+      row.kappa.map((k, c) => [0, 1, 2].map((d) => (c === d ? k : 0)));
+    // reading error through the Jacobian: the metric vector's variance is |J diag(se)|_F^2
+    const read = se
+      ? [0, 1, 2].reduce(
+          (s, c) =>
+            s + se[c] ** 2 * [0, 1, 2].reduce((q, r) => q + jac[r][c] ** 2, 0),
+          0,
+        )
+      : 0;
+    const s2 = PHOTO_SD_DE00 ** 2 + read + sigmaMc ** 2 + model ** 2;
+    return { jac, s2 };
+  };
+  const metric = (jac: Mat, s2: number): Mat =>
+    mul(tr(jac), jac).map((r) => r.map((v) => (3 * v) / s2));
+  const A = zeros(dim);
+  const B = zeros(dim);
+  // pure readings per filament: their covariance in reflectance (3 x 3) and the number averaged
+  const pureCov = new Map<number, { cov: Mat; n: number }>();
+  const mixes = inp.recipes
+    .map((r, o) => ({ r, o, row: rows.get(recipeKey(r)) }))
+    .filter((x) => x.r.slots.length > 1 && x.row);
+  for (const [o, r] of inp.recipes.entries()) {
+    if (r.slots.length !== 1) continue;
     const row = rows.get(recipeKey(r));
     if (!row) continue;
-    for (let c = 0; c < 3; c++) {
-      const g = row.g[c].map((v) => row.kappa[c] * v);
-      row.slots.forEach((f, a) =>
-        row.slots.forEach((f2, b) => {
-          info[c][idx.get(f + 1)!][idx.get(f2 + 1)!] +=
-            (g[a] * g[b]) / sigma ** 2;
-        }),
+    // a pure cell is reproduced exactly: its reading error (not the model's discrepancy) reaches the albedo
+    const { jac, s2 } = noiseOf(row, inp.relSe?.[o], 0);
+    const m = mul(tr(jac), jac);
+    let cov: Mat;
+    try {
+      cov = inverse(m).map((q) => q.map((v) => (s2 / 3) * v));
+      if (!cov.every((q) => q.every(Number.isFinite))) throw new Error();
+    } catch {
+      cov = row.kappa.map((k, c) =>
+        [0, 1, 2].map((d) => (c === d ? s2 / 3 / Math.max(k * k, 1e-12) : 0)),
       );
     }
+    const prev = pureCov.get(r.slots[0]);
+    pureCov.set(r.slots[0], {
+      cov: prev ? prev.cov.map((q, i) => q.map((v, j) => v + cov[i][j])) : cov,
+      n: (prev?.n ?? 0) + 1,
+    });
   }
+  for (const { o, row } of mixes) {
+    if (!row) continue;
+    const { jac, s2 } = noiseOf(row, inp.relSe?.[o], sigmaModel);
+    const M = metric(jac, s2);
+    const k = row.slots.length;
+    for (let c1 = 0; c1 < 3; c1++)
+      for (let c2 = 0; c2 < 3; c2++)
+        for (let a = 0; a < k; a++)
+          for (let b = 0; b < k; b++) {
+            // one channel's gradients are independent batches, so the same channel uses the unbiased cross-batch
+            // product; two channels use different random numbers, so the product of the means is unbiased
+            const pair =
+              c1 === c2 && row.gg
+                ? row.gg[c1][a][b]
+                : row.g[c1][a] * row.g[c2][b];
+            A[at(c1, row.slots[a] + 1)][at(c2, row.slots[b] + 1)] +=
+              M[c1][c2] * pair;
+          }
+    // the pure readings' error reaches this cell through the albedo (delta method)
+    if (row.sU)
+      for (let b = 0; b < k; b++) {
+        const f = row.slots[b] + 1;
+        const pr = rows.get(recipeKey({ slots: [f], ratios: [1] }));
+        if (!pureCov.has(f) || !pr?.dRdu) continue;
+        for (let c = 0; c < 3; c++) {
+          if (Math.abs(pr.dRdu[c]) < 1e-12) continue;
+          const w = row.sU[c][b] / pr.dRdu[c];
+          for (let c1 = 0; c1 < 3; c1++)
+            for (let a = 0; a < k; a++)
+              B[at(c1, row.slots[a] + 1)][at(c, f)] +=
+                row.g[c1][a] * M[c1][c] * w;
+        }
+      }
+  }
+  const S = zeros(dim);
+  for (const [f, { cov, n: m }] of pureCov)
+    for (let c = 0; c < 3; c++)
+      for (let d = 0; d < 3; d++) S[at(c, f)][at(d, f)] = cov[c][d] / m ** 2;
+  const Q = dim
+    ? inverse(
+        projectPsd(A).map((r, i) => r.map((v, j) => v + (i === j ? prior : 0))),
+      )
+    : [];
+  const T = dim ? mul(Q, B) : [];
+  const extra = dim ? mul(mul(T, S), tr(T)) : [];
   const pure = new Map<number, number>();
-  const mixes = new Map<number, number>();
+  const mix = new Map<number, number>();
   for (const r of inp.recipes)
     for (const s of r.slots) {
-      const m = r.slots.length === 1 ? pure : mixes;
+      const m = r.slots.length === 1 ? pure : mix;
       m.set(s, (m.get(s) ?? 0) + 1);
     }
-  const post = info.map((m) => {
-    const a = m.map((row, i) => row.map((v, j) => v + (i === j ? prior : 0)));
-    return n ? inverseDiag(a) : [];
-  });
   const hasRef = (slot?: number) =>
     slot !== undefined &&
     inp.recipes.some((r) => r.slots.length === 1 && r.slots[0] === slot);
   const materials: MaterialCoverage[] = inp.materials.map((mat) => {
     const i = idx.get(mat.slot);
     const mut: ParamCoverage[] = [0, 1, 2].map((c) => {
-      const cov = i === undefined ? 1 / prior : post[c][i];
+      const j = i === undefined ? -1 : c * n + i;
+      const cov = j < 0 ? 1 / prior : Q[j][j] + extra[j][j];
       const dataInfo = Math.max(0, 1 / cov - prior);
       const ratio = dataInfo / prior;
       return {
@@ -302,7 +653,7 @@ export function coverageOf(
       ...(mat.id ? { id: mat.id } : {}),
       name: mat.name,
       pure: pureN,
-      mixtures: mixes.get(mat.slot) ?? 0,
+      mixtures: mix.get(mat.slot) ?? 0,
       sharedRefs: {
         black: !isRef && hasRef(inp.refs.black),
         white: !isRef && hasRef(inp.refs.white),
@@ -312,7 +663,6 @@ export function coverageOf(
       state,
     };
   });
-  void model;
   return {
     stage: inp.stage,
     recipeCells: inp.cells,
@@ -324,20 +674,31 @@ export function coverageOf(
   };
 }
 
+/** The observations of a plan (cells first, then the K and W references): recipes (1-based slots) and nub indices. */
+const planObservations = (plan: CardPlan, accepted?: ReadonlySet<number>) =>
+  plan.nubs.filter((n) => !accepted || accepted.has(n.index));
+
 /** The recipes that make up a plan's observations (cells first, then the K and W references), 1-based slots. */
 export const planRecipes = (plan: CardPlan, accepted?: ReadonlySet<number>) =>
-  plan.nubs
-    .filter((n) => !accepted || accepted.has(n.index))
-    .map((n) => n.recipe);
+  planObservations(plan, accepted).map((n) => n.recipe);
 
 export interface CoverageOptions {
+  /** photons per recipe and channel over all batches */
   photons?: number;
+  /** seed set mixed into the per-recipe seeds (a different one redraws the Monte Carlo, nothing else) */
   seed?: number;
   /** stages to compute (default all three; the 'filtered' stage needs a row per candidate: the slowest) */
   stages?: CoverageStage[];
+  /** standard error of each nub's reading (model reflectance, per channel), by nub index */
+  relSe?: ReadonlyMap<number, RGB>;
+  /** model discrepancy sd (default `SIGMA_MODEL_PRIOR`; after a fit, `sigmaModelPosterior`) */
+  sigmaModel?: number;
 }
 
-/** The coverage of a plan at its three stages (filtered candidates, the card's cells, the accepted cells). */
+/**
+ * The coverage of a plan at its three stages (filtered candidates, the card's cells, the accepted cells). `model`
+ * is the set's clean estimate (`modelFromSet`), not the current calibration: the gate must not depend on history.
+ */
 export function planCoverage(
   model: Model,
   plan: CardPlan,
@@ -363,14 +724,28 @@ export function planCoverage(
       ? { white: plan.nubs[plan.refs.white].recipe.slots[0] }
       : {}),
   };
-  const make = (stage: CoverageStage, recipes: Recipe[], cells: number) =>
-    coverageOf(rows, {
-      recipes,
-      cells,
-      stage,
-      materials: plan.materials,
-      refs,
-    });
+  const noise: CoverageNoise =
+    opts.sigmaModel !== undefined ? { sigmaModel: opts.sigmaModel } : {};
+  const make = (
+    stage: CoverageStage,
+    recipes: Recipe[],
+    cells: number,
+    relSe?: (RGB | undefined)[],
+  ) =>
+    coverageOf(
+      rows,
+      {
+        recipes,
+        cells,
+        stage,
+        materials: plan.materials,
+        refs,
+        ...(relSe && opts.relSe ? { relSe } : {}),
+      },
+      noise,
+    );
+  const seOf = (nubs: { index: number }[]) =>
+    nubs.map((n) => opts.relSe?.get(n.index));
   const out: Partial<Record<CoverageStage, CardCoverage>> = {};
   if (want.has('filtered'))
     out.filtered = make(
@@ -378,17 +753,26 @@ export function planCoverage(
       filtered,
       filtered.length - refRecipes.length,
     );
-  if (want.has('limited')) out.limited = make('limited', limited, plan.cells);
-  if (want.has('accepted'))
+  if (want.has('limited'))
+    out.limited = make(
+      'limited',
+      limited,
+      plan.cells,
+      seOf(planObservations(plan)),
+    );
+  if (want.has('accepted')) {
+    const acc = planObservations(plan, accepted);
     out.accepted = make(
       'accepted',
-      planRecipes(plan, accepted),
-      plan.nubs.filter(
-        (n) => accepted.has(n.index) && n.index < plan.cells,
-      ).length,
+      acc.map((n) => n.recipe),
+      acc.filter((n) => n.index < plan.cells).length,
+      seOf(acc),
     );
+  }
   // a targeted reshoot request: the rejected cells that carry a material that the full card would determine
-  const planned = out.limited ?? make('limited', limited, plan.cells);
+  const planned =
+    out.limited ??
+    make('limited', limited, plan.cells, seOf(planObservations(plan)));
   out.accepted?.materials.forEach((m, i) => {
     if (m.state === 'calibrated' || planned.materials[i].state !== 'calibrated')
       return;

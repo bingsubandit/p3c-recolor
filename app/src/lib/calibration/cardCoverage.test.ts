@@ -4,10 +4,21 @@ import { BUILTIN_SET, type SetFilament } from '../filaments';
 import { recipeKey } from '../optimizer';
 import type { Recipe } from '../types';
 import { planCard } from './card';
+import { cloneModel } from '../lightmodel/model';
+import { engineModel } from '../lightmodel/engine';
+import { fitTarget } from '../lightmodel/photonBudget';
+import { adValue } from '../lightmodel/v2/ad';
+import { bakeGeometry } from '../lightmodel/v2/backing';
+import { buildKernelInput } from '../lightmodel/v2/predict';
+import type { ModelV2 } from '../lightmodel/v2/types';
 import {
   coverageOf,
   MU_PRIOR_SD,
+  PHOTO_SD_DE00,
   planCoverage,
+  sensitivityRows,
+  sigmaModelPosterior,
+  SIGMA_MODEL_PRIOR,
   type RecipeRow,
 } from './cardCoverage';
 import { currentModel } from './store';
@@ -66,10 +77,15 @@ const rowsOf = (list: [Recipe, RecipeRow][]) =>
   new Map(list.map(([r, w]) => [recipeKey(r), w]));
 const mats = [1, 2].map((s) => ({ slot: s, name: `M${s}` }));
 
+/** the observation noise of the given-row tests: total variance of a cell with 3 observations per filament */
+const s2Of = (sigmaModel = SIGMA_MODEL_PRIOR.sigma, perFilament = 3) =>
+  PHOTO_SD_DE00 ** 2 + fitTarget(perFilament) ** 2 + sigmaModel ** 2;
+
 describe('coverage threshold (data information at least the prior information)', () => {
-  it('the break-even sensitivity: a filament is constrained exactly when its information reaches 1 / ln(2)^2, i.e. g >= sigma / ln 2', () => {
+  it('the break-even sensitivity: a filament is constrained exactly when its information reaches 1 / ln(2)^2, i.e. g >= sqrt(sigma^2 / 3) / ln 2', () => {
     // two mixtures, each sensitive to one filament only (effective derivative g dE00 per ln mu_t): the information
-    // of filament f is g^2 / sigma^2, sigma = 1.3 dE00, against the prior's 1 / ln(2)^2
+    // of filament f is 3 g^2 / sigma_o^2 (the residual's variance sigma_o^2 is split over the three metric
+    // coordinates), against the prior's 1 / ln(2)^2
     const solos = [rec([1], [1]), rec([2], [1])];
     const mixA = rec([1, 2], [0.5, 0.5]);
     const mixB = rec([1, 2], [0.3, 0.7]);
@@ -89,7 +105,7 @@ describe('coverage threshold (data information at least the prior information)',
           refs: {},
         },
       );
-    const gStar = 1.3 / Math.LN2;
+    const gStar = Math.sqrt(s2Of() / 3) / Math.LN2;
     expect(at(gStar * 0.97).materials[0].mut[0].constrained).toBe(false);
     expect(at(gStar * 1.03).materials[0].mut[0].constrained).toBe(true);
     for (const g of [0.5, 2, 5, 20]) {
@@ -159,6 +175,152 @@ describe('coverage threshold (data information at least the prior information)',
   });
 });
 
+// ---- the noise model and the albedo (rows that are given, no Monte Carlo) -------------------------------------
+describe('coverage noise model', () => {
+  const solos = [rec([1], [1]), rec([2], [1])];
+  const mixA = rec([1, 2], [0.5, 0.5]);
+  const mixB = rec([1, 2], [0.3, 0.7]);
+  const input = (
+    relSe?: (readonly [number, number, number] | undefined)[],
+  ) => ({
+    recipes: [...solos, mixA, mixB],
+    cells: 4,
+    stage: 'limited' as const,
+    materials: mats,
+    refs: {},
+    ...(relSe ? { relSe: relSe as never } : {}),
+  });
+  const rowsG = (g: number, extra: Partial<RecipeRow> = {}) =>
+    rowsOf([
+      [solos[0], pureRow(1)],
+      [solos[1], pureRow(2)],
+      [mixA, { ...row([1, 2], [g, 0]), ...extra }],
+      [mixB, row([1, 2], [0, g])],
+    ]);
+  const info = (sigmaModel?: number) =>
+    coverageOf(
+      rowsG(3),
+      input(),
+      sigmaModel === undefined ? {} : { sigmaModel },
+    ).materials[0].mut[0].dataInfo;
+
+  it('the information is 3 g^2 / sigma_o^2 and scales as 1 / sigma_o^2 with sigma_o^2 = photo + fit Monte Carlo + model', () => {
+    expect(info()).toBeCloseTo((3 * 9) / s2Of(), 9);
+    for (const sm of [0, 0.5, 2, 4])
+      expect(info(sm)).toBeCloseTo((3 * 9) / s2Of(sm), 9);
+    expect(info(0) / info(2)).toBeCloseTo(s2Of(2) / s2Of(0), 9);
+  });
+
+  it('a cell with a larger reading error carries less information, through the Lab Jacobian', () => {
+    const clean = coverageOf(rowsG(3), input()).materials[0].mut[0].dataInfo;
+    const se = 0.02;
+    const noisy = coverageOf(
+      rowsG(3),
+      input([undefined, undefined, [se, se, se], undefined]),
+    ).materials[0].mut[0].dataInfo;
+    // identity Jacobian (kappa 1): the reading error adds 3 se^2 to the cell's variance (kappa^2 per channel)
+    expect(noisy).toBeCloseTo((3 * 9) / (s2Of() + 3 * se * se), 9);
+    expect(noisy).toBeLessThan(clean);
+  });
+
+  it('pure cells carry no residual: the discrepancy posterior counts only mixtures, 3 per cell minus the fitted parameters', () => {
+    const p = SIGMA_MODEL_PRIOR;
+    // no residual: the prior value; a residual equal to its expectation keeps it; none of the degrees of freedom -> prior
+    expect(sigmaModelPosterior(0, 0, 0)).toBeCloseTo(p.sigma, 12);
+    const nMix = 6;
+    const pFree = 6;
+    const nu = 3 * nMix - pFree;
+    expect(sigmaModelPosterior(nu * p.sigma ** 2, nMix, pFree)).toBeCloseTo(
+      p.sigma,
+      12,
+    );
+    // nu0 = 0: Seber and Wild, RSS / (n - p)
+    expect(
+      sigmaModelPosterior(24, nMix, pFree, { sigma: 1, nu0: 0 }),
+    ).toBeCloseTo(Math.sqrt(24 / nu), 12);
+    // more dof than the cells give cannot go negative
+    expect(sigmaModelPosterior(1, 1, 10)).toBeCloseTo(
+      Math.sqrt((p.nu0 * p.sigma ** 2 + 1) / p.nu0),
+      12,
+    );
+  });
+
+  it('a card whose residuals are far above expectation turns a borderline parameter to estimated', () => {
+    const g = (Math.sqrt(s2Of() / 3) / Math.LN2) * 1.2; // just inside at the prior discrepancy
+    const rows = rowsG(g);
+    expect(coverageOf(rows, input()).materials[0].mut[0].constrained).toBe(
+      true,
+    );
+    const sigma = sigmaModelPosterior(60, 2, 2);
+    expect(sigma).toBeGreaterThan(SIGMA_MODEL_PRIOR.sigma);
+    expect(
+      coverageOf(rows, input(), { sigmaModel: sigma }).materials[0].mut[0]
+        .constrained,
+    ).toBe(false);
+  });
+});
+
+describe('coverage albedo uncertainty (delta method)', () => {
+  const solos = [rec([1], [1]), rec([2], [1])];
+  const mixA = rec([1, 2], [0.5, 0.5]);
+  const mixB = rec([1, 2], [0.3, 0.7]);
+  const inputOf = (recipes: Recipe[]) => ({
+    recipes,
+    cells: 4,
+    stage: 'limited' as const,
+    materials: mats,
+    refs: {},
+  });
+  const build = (sU: number | undefined, d: number) =>
+    rowsOf([
+      [solos[0], { ...pureRow(1), dRdu: [d, d, d] }],
+      [solos[1], { ...pureRow(2), dRdu: [d, d, d] }],
+      [
+        mixA,
+        {
+          ...row([1, 2], [3, 0]),
+          ...(sU === undefined ? {} : { sU: [0, 1, 2].map(() => [sU, 0]) }),
+        },
+      ],
+      [mixB, row([1, 2], [0, 3])],
+    ]);
+  it('without a response to the albedo (or a perfect pure reading) it is the plain posterior; with one the variance grows by the closed form', () => {
+    const plain = coverageOf(
+      build(undefined, 0.5),
+      inputOf([...solos, mixA, mixB]),
+    );
+    const zero = coverageOf(build(0, 0.5), inputOf([...solos, mixA, mixB]));
+    expect(zero.materials[0].mut[0].sd).toBe(plain.materials[0].mut[0].sd);
+    const sU = 0.8;
+    const d = 0.5;
+    const withU = coverageOf(build(sU, d), inputOf([...solos, mixA, mixB]));
+    // closed form for filament 1, channel 0: A = m g^2, B = g m sU / d, S = s2_pure / 3 (kappa 1), m = 3 / s2
+    const s2 = s2Of();
+    const m = 3 / s2;
+    const g = 3;
+    const A = m * g * g;
+    const P = 1 / MU_PRIOR_SD ** 2;
+    const s2pure = PHOTO_SD_DE00 ** 2 + fitTarget(3) ** 2;
+    const S = s2pure / 3;
+    const B = (g * m * sU) / d;
+    const V = 1 / (A + P) + (B * B * S) / (A + P) ** 2;
+    expect(withU.materials[0].mut[0].sd).toBeCloseTo(Math.sqrt(V), 9);
+    expect(withU.materials[0].mut[0].sd).toBeGreaterThan(
+      plain.materials[0].mut[0].sd,
+    );
+    // a filament without a pure observation takes the published colour as exact: no albedo noise
+    const noPure = coverageOf(build(sU, d), inputOf([solos[1], mixA, mixB]));
+    const same = coverageOf(
+      build(undefined, d),
+      inputOf([solos[1], mixA, mixB]),
+    );
+    expect(noPure.materials[0].mut[0].sd).toBeCloseTo(
+      same.materials[0].mut[0].sd,
+      12,
+    );
+  });
+});
+
 // ---- the planner and the Monte Carlo sensitivity -------------------------------------------------------------
 describe('coverage of the planned card', () => {
   it('eight materials with 16 cells: every material keeps a mixture (plain truncation left 7, 2, 2, 1, 1, 1, 1, 1)', async () => {
@@ -221,10 +383,125 @@ describe('coverage of the planned card', () => {
     expect(byName.Blue).toBe('estimated');
     expect(byName['Jet Black']).toBe('calibrated');
     expect(cov.limited!.calibrated.length).toBeLessThan(8);
+    // Red's blue channel is absorbed too strongly for the card to see its extinction (the ratio is about 0.5 and
+    // stays below 1 in every seed set; the old finite-difference rows scattered it from 0.03 to 4)
+    const red = cov.limited!.materials.find((m) => m.name === 'Red')!;
+    expect(red.mut[2].constrained).toBe(false);
     // nothing was lost to rejection: the accepted stage equals the limited one
     expect(cov.accepted!.materials.map((m) => m.state)).toEqual(
       cov.limited!.materials.map((m) => m.state),
     );
   }, 240000);
+});
+describe('the pure wall', () => {
+  it('du / d ln mu_t from the score-function runs agrees with adding-doubling (exact for one filament) within 3 standard errors', () => {
+    const model = currentModel();
+    const eng: ModelV2 = engineModel(cloneModel(model));
+    const solos = model.filaments.map((_, f) => rec([f + 1], [1]));
+    const rows = sensitivityRows(model, solos);
+    let n = 0;
+    solos.forEach((r, f) => {
+      const row = rows.get(recipeKey(r))!;
+      const rr = { comps: [f], ratios: [1] };
+      const geom = bakeGeometry(eng, rr, 90);
+      for (let c = 0; c < 3; c++) {
+        const mut = eng.filaments[f].mut[c];
+        const a = eng.filaments[f].alb[c];
+        const u = -Math.log(1 - a);
+        const at = (m: number, al: number) => {
+          const m2: ModelV2 = {
+            ...eng,
+            filaments: eng.filaments.map((x, i) =>
+              i === f
+                ? {
+                    ...x,
+                    mut: x.mut.map((v, k) => (k === c ? m : v)) as [
+                      number,
+                      number,
+                      number,
+                    ],
+                    alb: x.alb.map((v, k) => (k === c ? al : v)) as [
+                      number,
+                      number,
+                      number,
+                    ],
+                  }
+                : x,
+            ),
+          };
+          return adValue(buildKernelInput(m2, rr, geom, c, 1, 0).input).value;
+        };
+        const e = 1e-3;
+        const dT =
+          (at(mut * Math.exp(e), a) - at(mut * Math.exp(-e), a)) / (2 * e);
+        const dU =
+          (at(mut, 1 - Math.exp(-(u + e))) - at(mut, 1 - Math.exp(-(u - e)))) /
+          (2 * e);
+        const exact = -dT / dU;
+        const z = Math.abs(row.duDtheta![c] - exact) / row.duSe![c];
+        expect(
+          z,
+          `filament ${f} channel ${c}: LR ${row.duDtheta![c]} AD ${exact} se ${row.duSe![c]}`,
+        ).toBeLessThan(3);
+        n++;
+      }
+    });
+    expect(n).toBe(model.filaments.length * 3);
+  }, 240000);
+});
+
+describe('coverage rows are deterministic and independent of the plan order', () => {
+  it('the same recipes give identical rows twice, in any order and next to other recipes; another seed set redraws them', () => {
+    const plan = planCard();
+    const model = currentModel();
+    const rs = plan.nubs
+      .map((n) => n.recipe)
+      .filter((r) => r.slots.length > 1)
+      .slice(0, 5);
+    const a = sensitivityRows(model, rs, 8000, 11);
+    const again = sensitivityRows(model, rs, 8000, 11);
+    const rev = sensitivityRows(model, [...rs].reverse(), 8000, 11);
+    const alone = sensitivityRows(model, [rs[2]], 8000, 11);
+    for (const r of rs) {
+      const k = recipeKey(r);
+      expect(again.get(k)).toEqual(a.get(k));
+      expect(rev.get(k)).toEqual(a.get(k));
+    }
+    expect(alone.get(recipeKey(rs[2]))).toEqual(a.get(recipeKey(rs[2])));
+    const other = sensitivityRows(model, rs, 8000, 12);
+    expect(other.get(recipeKey(rs[0]))!.g).not.toEqual(
+      a.get(recipeKey(rs[0]))!.g,
+    );
+    // the coverage of a reversed plan is the coverage of the plan (sums in another order: equal to rounding)
+    const inp = (recipes: Recipe[]) => ({
+      recipes,
+      cells: recipes.length,
+      stage: 'limited' as const,
+      materials: plan.materials,
+      refs: {},
+    });
+    const c1 = coverageOf(a, inp(rs));
+    const c2 = coverageOf(a, inp([...rs].reverse()));
+    expect(c2.calibrated).toEqual(c1.calibrated);
+    c1.materials.forEach((m, i) =>
+      m.mut.forEach((p, c) =>
+        expect(c2.materials[i].mut[c].ratio).toBeCloseTo(p.ratio, 6),
+      ),
+    );
+  });
+
+  it('every batch row is a mean of independent runs: the standard error shrinks with the photons', () => {
+    const plan = planCard();
+    const model = currentModel();
+    const r = plan.nubs.map((n) => n.recipe).find((q) => q.slots.length > 1)!;
+    const lo = sensitivityRows(model, [r], 8000, 3).get(recipeKey(r))!;
+    const hi = sensitivityRows(model, [r], 64000, 3).get(recipeKey(r))!;
+    const se = (x: typeof lo) => x.gSe!.flat().reduce((s, v) => s + v * v, 0);
+    expect(se(hi)).toBeLessThan(se(lo));
+    // the cross-batch product estimates g g' without the squared noise: its diagonal is below the plain square on average
+    const plain = hi.g[0].reduce((s, v) => s + v * v, 0);
+    const cross = hi.gg![0].reduce((s, row, i) => s + row[i], 0);
+    expect(cross).toBeLessThanOrEqual(plain + 1e-12);
+  });
 });
 void BUILTIN_SET;

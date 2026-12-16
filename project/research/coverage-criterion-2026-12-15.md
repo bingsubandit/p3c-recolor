@@ -84,23 +84,23 @@ estimator changes. "Truth" = ratio from the mean derivative of the 128k-photon L
 checked against an independent estimator: LR and anchored central FD agree within their standard errors on every
 recipe of the CMYKW card. Cost = wall seconds per full coverage on the 4-core box at load 13-18 (relative only).
 
-| Set, estimator                         | cost s | median sd ln ratio | worst max/min ratio | median ratio / truth | decision sets seen |
-| -------------------------------------- | ------ | ------------------ | ------------------- | -------------------- | ------------------ |
-| CMYKW current (FD 0.3, 8k, 10 seeds)   | 16.5   | 0.39               | 8.1                 | 1.9-4.7 (biased up)  | 1                  |
-| CMYKW current, plan reordered          | 19.1   | 0.43               | 6.9                 | 1.6-5.3              | 1                  |
-| CMYKW anchored central FD 8k           | 22.7   | 0.28               | -                   | 1.1-2.2              | 1                  |
-| CMYKW LR 8k                            | 1.9    | 0.25               | -                   | 1.0-1.6              | 1                  |
-| CMYKW LR 32k                           | 6.8    | 0.20               | 3.3                 | 1.0-1.2              | 1                  |
-| CMYKW LR 2x32k, cross-product          | 13.6   | 0.14               | -                   | 0.9-1.0              | 1                  |
-| CMYKW LR 128k                          | 25.4   | 0.14               | 1.8                 | ~1                   | 1                  |
-| CMYKW LR 2x128k, cross-product         | 51     | 0.06               | -                   | ~1                   | 1                  |
-| EIGHT current (8k, 10 seeds)           | 25.0   | 0.48               | 143.8               | up to 2.2            | 2 (Red flips 1/10) |
-| EIGHT current, plan reordered (6)      | 22.5   | 0.43               | 34.0                | up to 2.7            | 2 (Red 3/6)        |
-| EIGHT LR 8k                            | 1.1    | 0.22               | -                   | ~1.0-1.2             | 2                  |
-| EIGHT LR 32k                           | 5.2    | 0.12               | 2.3                 | ~1                   | 2 (Red 1/10)       |
-| EIGHT LR 2x32k, cross-product          | 10.4   | 0.07               | -                   | ~1                   | 1                  |
-| EIGHT LR 128k (6 seeds)                | 23.2   | 0.06               | 1.4                 | ~1                   | 1                  |
-| EIGHT LR 2x128k, cross-product (3)     | 46     | 0.03               | -                   | ~1                   | 1                  |
+| Set, estimator                       | cost s | median sd ln ratio | worst max/min ratio | median ratio / truth | decision sets seen |
+| ------------------------------------ | ------ | ------------------ | ------------------- | -------------------- | ------------------ |
+| CMYKW current (FD 0.3, 8k, 10 seeds) | 16.5   | 0.39               | 8.1                 | 1.9-4.7 (biased up)  | 1                  |
+| CMYKW current, plan reordered        | 19.1   | 0.43               | 6.9                 | 1.6-5.3              | 1                  |
+| CMYKW anchored central FD 8k         | 22.7   | 0.28               | -                   | 1.1-2.2              | 1                  |
+| CMYKW LR 8k                          | 1.9    | 0.25               | -                   | 1.0-1.6              | 1                  |
+| CMYKW LR 32k                         | 6.8    | 0.20               | 3.3                 | 1.0-1.2              | 1                  |
+| CMYKW LR 2x32k, cross-product        | 13.6   | 0.14               | -                   | 0.9-1.0              | 1                  |
+| CMYKW LR 128k                        | 25.4   | 0.14               | 1.8                 | ~1                   | 1                  |
+| CMYKW LR 2x128k, cross-product       | 51     | 0.06               | -                   | ~1                   | 1                  |
+| EIGHT current (8k, 10 seeds)         | 25.0   | 0.48               | 143.8               | up to 2.2            | 2 (Red flips 1/10) |
+| EIGHT current, plan reordered (6)    | 22.5   | 0.43               | 34.0                | up to 2.7            | 2 (Red 3/6)        |
+| EIGHT LR 8k                          | 1.1    | 0.22               | -                   | ~1.0-1.2             | 2                  |
+| EIGHT LR 32k                         | 5.2    | 0.12               | 2.3                 | ~1                   | 2 (Red 1/10)       |
+| EIGHT LR 2x32k, cross-product        | 10.4   | 0.07               | -                   | ~1                   | 1                  |
+| EIGHT LR 128k (6 seeds)              | 23.2   | 0.06               | 1.4                 | ~1                   | 1                  |
+| EIGHT LR 2x128k, cross-product (3)   | 46     | 0.03               | -                   | ~1                   | 1                  |
 
 - The flipping parameter is Red's blue channel: true ratio 0.68 (just below 1). Current estimator: 0.03 to 4.19
   across 10 seeds (sd ln 1.25). LR 128k: 0.59 to 0.75 (sd ln 0.08), every seed says "not constrained".
@@ -125,6 +125,7 @@ Parameters per filament f and channel c: theta_fc = ln mu_t, u_fc = -ln(1 - albe
 4.1 Observation model. Each accepted mixture cell o gives a 3-vector residual in the fit's own metric (Lab difference
 scaled so that its norm is dE00, calibrate.ts:384-395). Noise: r_o ~ N(0, (sigma_o^2 / 3) I_3), split isotropically
 over the three coordinates, with sigma_o^2 = sigma_photo,o^2 + sigma_mc,fit^2 + sigma_model^2:
+
 - sigma_photo,o: the cell's own measurement error (measureCard emits relSe, cardMeasure.ts:654) in quadrature with the
   capture-to-capture term; until wired, PHOTO_NOISE_DE00 = 1.3. Open item: 1.3 is "repeat-photo agreement"; if that
   is the rms difference of two photos, the per-photo sd is 1.3/sqrt 2. Settle from the ledger before use.
@@ -138,14 +139,14 @@ over the three coordinates, with sigma_o^2 = sigma_photo,o^2 + sigma_mc,fit^2 + 
   (Birge) approximation; the sandwich covariance (White 1982) is the robust alternative if the residuals are very
   unequal. Misfit that is common to both arms (the estimate also has it) cancels in the comparison below; only its
   effect on the variance of theta_hat counts, which is what sigma_o carries.
-Current code: whole sigma to each channel separately (conservative by up to 3x in variance) and no misfit or MC term.
+  Current code: whole sigma to each channel separately (conservative by up to 3x in variance) and no misfit or MC term.
 
 4.2 Albedo jointly (yes). The fit re-inverts u so that the pure wall equals the measured pure cell (calibrate.ts
 247-268), so u_hat = u(theta_hat, y_pure). By the implicit function theorem du/dy_pure = 1 / (dR_pure/du) and
 du/dtheta = -(dR_pure/dtheta)/(dR_pure/du) (both exact from adding-doubling). The delta method then gives the
 covariance of the estimator the fit actually uses: with G the effective Jacobian (along the constraint, as now) and
 H = dh_mix/du (dR_pure/du)^-1 the sensitivity of the mixtures to the pure-cell reading,
-  Cov(theta_hat) = A^-1 [G^T W G + G^T W H S_pure H^T W G] A^-1,  A = G^T W G,  W = diag(3 / sigma_o^2),
+Cov(theta_hat) = A^-1 [G^T W G + G^T W H S_pure H^T W G] A^-1, A = G^T W G, W = diag(3 / sigma_o^2),
 with S_pure the pure cells' noise covariance. When S_pure -> 0 it reduces to today's A^-1. Treating the pure cell as
 exact understates the variance most for mixtures dominated by one filament. Shared K and W reference strips enter
 the same way.
@@ -159,6 +160,7 @@ needs anyway. Until it exists, ln 2 stays as a declared, unvalidated assumption 
 removed).
 
 4.4 Decision (per parameter, then per material).
+
 - Statistic for parameter (f, c): D_fc = ln( V_fc / sigma_p,c^2 ), V_fc = the marginal variance of theta_hat_fc from
   4.1-4.2 with every other candidate parameter free (Schur complement; zero-information directions give V = inf).
   Fit theta_fc iff D_fc < 0. This is the squared-error comparison of two estimators (Lehmann and Casella, ch. 4/5);
@@ -178,6 +180,7 @@ removed).
   Lead decision whether that middle state is wanted.
 
 4.5 Stability without magic constants: sequential decision with bounded resampling risk.
+
 - Determinism first: seeds from hash(recipeKey) and batch index, never plan position or a global seed0, so the same
   accepted cells give a bit-identical result, and a reordered plan gives the same result.
 - Requirement (to be fixed by the lead/Maia, it is a product spec, not a fitted constant): probability eps that a
@@ -271,3 +274,54 @@ O'Hagan 2014, Inverse Problems 30:114007. Gelman et al. 2013, BDA3. Morris 1983,
 1986, Control Clin. Trials 7:177. Lehmann and Casella 1998, Theory of Point Estimation. Chaloner and Verdinelli 1995,
 Stat. Sci. 10:273. Gandy 2009, JASA 104:1504. Besag and Clifford 1991, Biometrika 78:301. Pasupathy 2010, Oper. Res.
 58:889.
+
+## 8. Implementation status, steps 1 to 4 (Sonnet implementer, Dec 15)
+
+Done in `app/src/lib/calibration/cardCoverage.ts` (rows and noise model), `cardCoverageRun.ts` and `coverage.worker.ts`
+(clean estimate, reading errors), `CalibrationDialog.tsx` (passes `cleanEstimate(Sets.activeSet())`, not `currentModel()`).
+Judged on synthetic identifiability and seed stability only; no photo, the Dec 13 card was not opened. The 1A predict
+interface (`predictApi.ts`) has no gradients, so the rows use the engine directly (`buildKernelInput`, `runKernel`,
+`chainToBase`), as `hybrid.ts` does.
+
+- Rows: one kernel run per recipe, channel and batch with score-function gradients (`mut`, `alb`) and `chainToBase`.
+  8 batches; mixtures 96k photons per channel in total (12k per batch), pure walls 32k. Seeds
+  `fnv1a("seed0|recipeKey|batch")`, so a row does not depend on its position in the plan or on the other recipes. The
+  information comes from the cross-batch (U-statistic) products, projected to the PSD cone. `FD_STEP` and its false comment
+  are gone.
+- Deviation from the plan, forced: `du/dtheta` of the pure wall is NOT from adding-doubling. `ad.ts` must not ship
+  (`scripts/check_bundle.mjs` fails the build: it was removed from the bundle for size, commit 9e38cf2), so it comes from
+  the same score-function runs on the pure wall (the plan's fallback), `du = -mT mU / (mU^2 + se^2)` (Wiener shrinkage:
+  -dT/dU where the wall responds to the albedo by more than its standard error, 0 where not). Against adding-doubling at
+  the clean estimate the unsaturated channels agree to a few percent (du about -0.7 to -1.5, error up to 0.08 at 128k, more at
+  32k); the saturated channels (dU of order 1e-4) give du of order -1000 in both. Adding-doubling is used in the slow tests
+  as the exact reference. Cost: the pure walls of a translucent filament with the mirror interior are the expensive runs
+  (128k each took the CMYKW coverage from 19.5 s to 30 s; 32k costs about 3 s).
+- Noise (section 4.1): `sigma_o^2 = PHOTO_SD_DE00^2 + relSe through the Lab Jacobian + fitTarget(median n)^2 + sigma_model^2`,
+  `sigma_model` = 1 dE00 with nu0 = 3 (ASSUMPTION, placeholder pending step 5), `sigmaModelPosterior` implements
+  `(nu0 s0^2 + RSS) / (nu0 + 3 n_mix - p)`; it is not wired to a fit result (the fit returns no RSS today). The residual of
+  an observation is split over the three metric coordinates (variance `sigma^2 / 3` each) and the three channels are coupled
+  through `M = 3 J'J / sigma^2` (full 3 x 3 Jacobian); the old code gave the whole sigma to each channel.
+- Albedo (4.2): delta method with `B S B'`, S from the pure cells' reading error and the fit's inversion noise (no model
+  discrepancy). Shared K and W strips are not propagated (open).
+- Rule: unchanged, per (filament, channel) ratio >= 1, `sigma_p` = ln 2 (assumption, pending step 5), a material is
+  "calibrated" when all three channels pass and the albedo is measured. Per-pair `free` and the sequential band are step 6.
+- Known property of the rule, not changed here: two collinear filaments (`A` of rank 1) have a ratio that tends to 1 from
+  below (the marginal of the regularised inverse), never above it. Step 6's Schur complement removes it.
+
+Measured (4-core box at load about 1, 10 seed sets `11 + 1009 s`, plan order as planned; "sd" is the median over parameters of
+the sd of ln ratio, "max/min" the largest max/min of one parameter's ratio over the seed sets):
+
+| set   | version              | s per coverage | median sd ln ratio | worst max/min | decision sets                          |
+| ----- | -------------------- | -------------- | ------------------ | ------------- | -------------------------------------- |
+| CMYKW | before (FD 0.3, 8k)  | 13.5           | 0.407              | 8.08          | 1                                      |
+| CMYKW | after (LR 8 batches) | 16.9           | 0.177              | 2.54          | 1                                      |
+| EIGHT | before               | 13.8           | 0.506              | 143.85        | 2 (Red B flips 1 of 10)                |
+| EIGHT | after                | 12.6           | 0.066              | 2.33          | 1 (Red, Orange, Green, Blue estimated) |
+
+The "after" ratios are on the new noise scale (sigma_photo 0.92, plus the fit's Monte Carlo and discrepancy terms, with the
+Jacobian coupling), so before and after ratios are not comparable in size, only in spread. Red B stays below 1 (about 0.5);
+Orange B 0.18, Green R 0.01 and Blue R 0.0 are saturated channels. The "LR 128k both" variant had sd 0.147 / 0.056 but
+30 s / 27 s (2.2x, over the stop limit), the (64k, 32k) variant sd 0.278 / 0.094 at 12.5 s / 9.9 s. Slow-tier checks
+(`cardCoverage.slow.test.ts`): LR rows against a 512k-photon anchored central FD with the exact du, worst |LR - FD| / se
+2.60 (CMYKW) and 2.42 (EIGHT) over 3 recipes per set; ten seed sets give one decision set on both. Fast tier
+(`cardCoverage.test.ts`): order independence, determinism, noise scaling, the closed form of the albedo term.

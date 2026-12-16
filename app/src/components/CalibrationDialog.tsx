@@ -24,7 +24,11 @@ import {
   planCard,
   CARD,
 } from '../lib/calibration/card';
-import { runCoverage } from '../lib/calibration/cardCoverageRun';
+import {
+  cleanEstimate,
+  readingSes,
+  runCoverage,
+} from '../lib/calibration/cardCoverageRun';
 import type { CardCoverage } from '../lib/calibration/cardCoverage';
 import {
   recordPrintedCard,
@@ -302,11 +306,12 @@ function CalibrationDialogInner({
       setStage('coverage');
       const cov = (
         await runCoverage(
-          currentModel(),
+          await cleanEstimate(Sets.activeSet(), ac.signal),
           plan,
           accepted,
           ['limited', 'accepted'],
           ac.signal,
+          { relSe: readingSes(measured.filter((m) => accepted.has(m.index))) },
         )
       ).accepted!;
       setCoverage(cov);
