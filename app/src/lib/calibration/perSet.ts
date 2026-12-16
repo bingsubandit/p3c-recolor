@@ -159,12 +159,15 @@ export const quarantineCount = (lib: Library): number =>
 
 /**
  * Attach the quarantined fits that belong to a filament of `set` (same filament identity) to that set; the
- * others stay in quarantine. Returns how many were attached.
+ * others stay in quarantine. Never overwrites: a filament that already has a record of its own in that set and
+ * family keeps it, its quarantined entry stays held (nothing is lost) and its name goes to `report.kept`.
+ * Returns how many were attached.
  */
 export function attachQuarantine(
   lib: Library,
   set: FilamentSet,
   identity?: string,
+  report?: { kept: string[] },
 ): number {
   const q = lib.quarantine;
   if (!q) return 0;
@@ -174,6 +177,10 @@ export function attachQuarantine(
     const one = { version: 2 as const, entries: { [e.id]: e } };
     const f = set.filaments.find((x) => lookupOptics(x, one, fam));
     if (!f) continue;
+    if (lookupOptics(f, fitsOf(lib, set.id), fam)) {
+      if (report && !report.kept.includes(f.name)) report.kept.push(f.name);
+      continue;
+    }
     const r = lookupOptics(f, one, fam) as LibraryEntry;
     const sub = fitsForWrite(lib, set.id);
     putOptics(sub, f, {

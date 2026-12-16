@@ -1477,15 +1477,37 @@ export async function migrateLegacyCalibrations(): Promise<void> {
 /** Old-library fits that no set owns and that wait for the user (see `attachQuarantinedFits`). */
 export const quarantinedFitCount = (): number =>
   PerSet.quarantineCount(loadLibrary());
-/** Give the quarantined fits that match a filament of the active set to it; returns how many. */
-export function attachQuarantinedFits(): number {
+/**
+ * Give the quarantined fits that match a filament of the active set to it. A filament that already has its own fit
+ * in the set keeps it (`kept` names them; their held fits stay in quarantine). When something was attached the
+ * set's stored table is recorded and dropped and the table is composed and re-baked from the fits, so status,
+ * table, composeModel and export agree.
+ */
+export async function attachQuarantinedFits(): Promise<{
+  attached: number;
+  kept: string[];
+}> {
   const lib = loadLibrary();
-  const n = PerSet.attachQuarantine(lib, activeSet(), setIdentity(activeSet()));
-  if (n) {
-    saveLibrary(lib);
-    notify();
+  const set = activeSet();
+  const report = { kept: [] as string[] };
+  const attached = PerSet.attachQuarantine(
+    lib,
+    set,
+    setIdentity(set),
+    report,
+  );
+  if (!attached) return { attached, kept: report.kept };
+  saveLibrary(lib);
+  if (!set.builtin) {
+    // the stored table was made with the old fits: keep what it measured for filaments without a record
+    // (never overwriting), drop it, and let the table be composed from the fits again
+    await adoptStoredCalibration(set);
+    await Cal.dropCalibration(calKey(set));
+    seedTables.delete(set.id);
+    dirtySlots.delete(set.id);
   }
-  return n;
+  await applyActive();
+  return { attached, kept: report.kept };
 }
 export function discardQuarantinedFits(): void {
   const lib = loadLibrary();
