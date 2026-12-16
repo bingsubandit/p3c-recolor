@@ -100,7 +100,7 @@ const CMY_TD: FieldProvenance = {
     'project/research/precalibration-prior.md (CMY "with no TD")',
   ],
   checked:
-    "the maker's table (see makerPublished) does list a TD for this filament; the in-code claim that none is published holds only if the owner's spool is not that bundle",
+    'the only maker table found (see makerPublished) is for the Lithophane bundle, which the owner confirmed (Dec 16 2026) is not her product; no table for her Snapmaker CMYK PLA bundle was found, so the claim that none is published stands',
 };
 
 export const BUILTIN_PROVENANCE: readonly FilamentProvenance[] = [
@@ -119,7 +119,7 @@ export const BUILTIN_PROVENANCE: readonly FilamentProvenance[] = [
       page: SNAPMAKER_TABLE,
       hex: '#0086D6',
       td: 1.6,
-      note: 'SnapSpeed PLA CMYK Lithophane Filament Bundle (4kg, RFID), "Hex Code & TD Value Table" (linked from shop.snapmaker.com/products/snapspeed-pla-cmyk-lithophane-filament-bundle-4kg). Whether the owner\'s spools are this bundle is not confirmed. The hex equals NOMINAL_PROCESS_HEX (the pre-Dec 15 value, which docs had called unsourced).',
+      note: 'SnapSpeed PLA CMYK Lithophane Filament Bundle (4kg, RFID), "Hex Code & TD Value Table" (linked from shop.snapmaker.com/products/snapspeed-pla-cmyk-lithophane-filament-bundle-4kg). The owner confirmed on Dec 16 2026 that her spools are the Snapmaker CMYK PLA bundle, NOT this one: this is a different product and not a source for her filaments. No published hex/TD table for the regular CMYK PLA bundle was found (shop.snapmaker.com products.json and search list only this lithophane bundle). The hex equals NOMINAL_PROCESS_HEX (the pre-Dec 15 value, which docs had called unsourced).',
     },
   },
   {
