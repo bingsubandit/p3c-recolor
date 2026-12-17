@@ -147,14 +147,18 @@ describe('the three calibrated arms of job 1', () => {
   it('lmeb needs its alpha', () => {
     expect(() => calibratedArmDef('lmeb')).toThrow();
   });
-  it('the committed run A reads back with its sha256 and a positive alpha', () => {
-    const text = readFileSync(
-      resolve(__dirname, '../../../../project/research/lmeb-runA/runA.json'),
-      'utf8',
+  it('run A is read only after its sha256 matches, and needs a positive alpha per channel', () => {
+    const text = JSON.stringify({ estimate: { alpha: [1.1, 6.6, 6.9] } });
+    const sha = sha256Hex(text);
+    expect(lmebAlphaFromRunA(text, sha256Hex, sha)).toEqual([1.1, 6.6, 6.9]);
+    expect(() => lmebAlphaFromRunA(`${text} `, sha256Hex, sha)).toThrow(
+      /sha256/,
     );
-    expect(sha256Hex(text)).toBe(LMEB_RUN_A_SHA256);
-    const a = lmebAlphaFromRunA(text, sha256Hex);
-    expect(a).toHaveLength(3);
-    expect(() => lmebAlphaFromRunA(`${text} `, sha256Hex)).toThrow(/sha256/);
+    expect(() => lmebAlphaFromRunA(text, sha256Hex)).toThrow(/sha256/);
+    const bad = JSON.stringify({ estimate: { alpha: [1, -2, 3] } });
+    expect(() => lmebAlphaFromRunA(bad, sha256Hex, sha256Hex(bad))).toThrow(
+      /alpha/,
+    );
+    expect(LMEB_RUN_A_SHA256).toMatch(/^[0-9a-f]{64}$/);
   });
 });

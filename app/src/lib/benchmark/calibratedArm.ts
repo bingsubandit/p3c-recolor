@@ -239,11 +239,12 @@ export interface CalibratedArmDef {
 export function lmebAlphaFromRunA(
   text: string,
   sha256: (t: string) => string,
+  expectedSha256: string = LMEB_RUN_A_SHA256,
 ): number[] {
   const got = sha256(text);
-  if (got !== LMEB_RUN_A_SHA256)
+  if (got !== expectedSha256)
     throw new Error(
-      `lmeb run A: sha256 ${got} differs from the committed ${LMEB_RUN_A_SHA256}`,
+      `lmeb run A: sha256 ${got} differs from the committed ${expectedSha256}`,
     );
   const a = (JSON.parse(text) as { estimate?: { alpha?: number[] } }).estimate
     ?.alpha;
