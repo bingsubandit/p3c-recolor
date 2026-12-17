@@ -108,12 +108,16 @@ The job 1 score of the chosen arm is labelled "used for selection". The release-
 
 ### P2. 2B benefit rule (amends `stage2-plan:82`)
 
+Written Dec 17 (pre-data): `s9-amend-2b-benefit-2026-12-17.md`.
+
 - **Main test:** calibration earns its cost if the one-sided 95 % lower bound of B exceeds R, the chosen arm's spread S_a from P1, fixed before the photos. This is "beyond repeatability" as plan v2 states it (`release-plan-v2.md:409`).
 - **The p90 route:** drop it, or split α as 0.025 and 0.025.
 - **Dark stratum:** descriptive. It counts as "regression" only if the one-sided 95 % upper bound of its benefit is below 0 (shown harm). Report that it is underpowered at n = 4.
 - **B for the other arms:** compute it for every calibrated arm. A benefit claim for an arm chosen on job 1 is confirmed at R2.
 
 ### P3. S7 leak threshold (before any photo)
+
+Written Dec 17 (pre-data): `s9-amend-2b-benefit-2026-12-17.md` and the amendment in `calibration/photo-session-2026-12/preregistration.md`.
 
 The lead reconciles the derivation:
 
@@ -123,6 +127,8 @@ The lead reconciles the derivation:
 Either choice is declared before the sessions.
 
 ### P4. muPrior alternatives (descriptive on job 1)
+
+Written Dec 17 (pre-data): `s9-amend-2b-benefit-2026-12-17.md`.
 
 - **Comparator arms**, frozen in S10 and reported only: the estimate without the dark floor, and with the rejected hex-to-TD regression.
 - **The adopted estimate** is tested by the estimate arm itself. The dark stratum tests the floor on Overture black.
