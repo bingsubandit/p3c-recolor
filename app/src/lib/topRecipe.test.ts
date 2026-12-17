@@ -1,9 +1,6 @@
 // Stage 3B top recipe, flag on and off. The flag-on numbers are the adding-doubling predictions of the design note
 // (project/research/s3b-tops-design-2026-12-17.md, job targets): top of R and of the restricted S against R's wall.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { BUILTIN_SET, modelFromSet } from './filaments';
-import { ESTIMATE_SEED } from './genericOptics';
-import { BAKE_TARGET_DE00 } from './lightmodel/photonBudget';
 import {
   basePredictedLin,
   predictedLin,
@@ -11,11 +8,10 @@ import {
   resetTable,
   setTopColumn,
   setTopRecipe,
-  table,
   topColumnReady,
   topRecipeFor,
 } from './optimizer';
-import { bakeTopColumn, flatTopModel } from './topRecipe';
+import { installTopRecipe, shippedTopColumn } from './topRecipe';
 import type { Recipe } from './types';
 
 const R = (parts: [number, number][]): Recipe => ({
@@ -105,15 +101,10 @@ describe('top recipe, flag off (default)', () => {
 });
 
 describe('top recipe, flag on', () => {
-  let col: Map<string, [number, number, number]>;
+  let col: ReadonlyMap<string, [number, number, number]>;
   beforeAll(() => {
-    const v1 = modelFromSet(BUILTIN_SET, {
-      kernel: 'engine',
-      mcTarget: BAKE_TARGET_DE00,
-      seed: ESTIMATE_SEED,
-    });
-    col = bakeTopColumn(flatTopModel(v1), table.recipes) as typeof col;
-  }, 600_000);
+    col = shippedTopColumn() as typeof col;
+  });
 
   it('reproduces the predicted AD tops of the design note and picks its S', () => {
     setTopColumn(col);
@@ -151,5 +142,14 @@ describe('top recipe, flag on', () => {
     expect(on).toEqual(col.get(recipeKey(s)));
     expect(predictedLin(r, 29.9)).toEqual(on);
     expect(basePredictedLin(r, 10)).toEqual(on);
+  });
+
+  it('installTopRecipe fills the column of the shipped table and only while the flag is on', () => {
+    const off = installTopRecipe();
+    expect(topColumnReady()).toBe(false);
+    setTopRecipe(true);
+    expect(topColumnReady()).toBe(true);
+    expect(topRecipeFor(TARGETS[0][1])).toBeDefined();
+    off();
   });
 });

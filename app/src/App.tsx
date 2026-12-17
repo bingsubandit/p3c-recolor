@@ -73,7 +73,7 @@ import {
   setNotes,
 } from './lib/setNotes';
 import { isDebug, topRecipeFlag } from './lib/debug';
-import { flatTopModel, installTopRecipe } from './lib/topRecipe';
+import { installTopRecipe } from './lib/topRecipe';
 import * as Sets from './lib/sets';
 import {
   P3C_ID,
@@ -244,9 +244,7 @@ export default function App() {
   useEffect(() => {
     if (!topRecipeFlag()) return;
     setTopRecipe(true);
-    const off = installTopRecipe(
-      () => Cal.currentModelV2() ?? flatTopModel(Cal.currentModel()),
-    );
+    const off = installTopRecipe();
     return () => {
       off();
       setTopRecipe(false);

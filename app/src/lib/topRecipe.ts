@@ -1,79 +1,54 @@
-// Stage 3B (flag `?toprecipe`, off by default): the flat-top column and its installation into the optimizer.
-// The column is `top_lin` of every table recipe by adding-doubling with the printed sub-layer order and the actual
-// layer thickness (`topLinV2`, `adPredict`/`topPieces`). The shipped table carries none, so it is computed here, once
-// per table, and kept next to the table (`setTopColumn`); a table that carries its own `top_lin` (v2 bake) needs nothing.
-import type { Model } from './lightmodel/model';
-import { topLinV2 } from './lightmodel/bakeCoreV2';
-import { v1ToV2 } from './lightmodel/v2/model';
-import { NO_BLACK } from './lightmodel/v2/materials';
-import type { ModelV2 } from './lightmodel/v2/types';
+// Stage 3B (flag `?toprecipe`, off by default): installs the flat-top column into the optimizer.
+// The shipped table carries no `top_lin`. The column of the built-in set's generic table is pre-baked
+// (`assets/generic_top_lin.json`, generator and drift test in `tests/unit/topColumn.test.ts`, bake in
+// `topColumnBake.ts`) so that adding-doubling stays out of the bundle. A table that carries its own `top_lin` (v2 bake)
+// needs nothing. Any other table without `top_lin` gets no top recipe: the flag then changes nothing for it.
+import column from '../assets/generic_top_lin.json';
 import type { RGB } from './color';
 import {
+  isDefaultTable,
   recipeKey,
+  defaultTable,
   setTopColumn,
   subscribeTable,
-  table,
   topColumnReady,
   topRecipeEnabled,
-  type TableRecipe,
 } from './optimizer';
 
-/**
- * A v1 model in the v2 engine with every v2-only term at its null value (no black patch, no deposit, no interface
- * reflectances), as `scripts/flat_top_lin.ts` and the stage 3B sims map the production estimate.
- */
-export const flatTopModel = (m: Model): ModelV2 => ({
-  ...v1ToV2(m),
-  blackModel: 'physical',
-  black: { ...NO_BLACK },
-  deposit: 0,
-});
+export interface TopColumnAsset {
+  /** version string of the table the column belongs to */
+  table: string;
+  /** how the column was made */
+  model: string;
+  /** `top_lin` per recipe of that table, in table order */
+  top_lin: number[][];
+}
 
-/** `top_lin` of every recipe, keyed like the optimizer (`recipeKey`). Adding-doubling is deterministic; photons and seed only matter for an inexact stack. */
-export function bakeTopColumn(
-  model: ModelV2,
-  recipes: readonly Pick<TableRecipe, 'c' | 'r'>[],
-  photons = 20000,
-  seed = 7,
-): Map<string, RGB> {
-  const out = new Map<string, RGB>();
-  for (const r of recipes)
-    out.set(
+/** The pre-baked column of the shipped generic table, keyed like the optimizer (`recipeKey`). */
+export function shippedTopColumn(): Map<string, RGB> | null {
+  const a = column as TopColumnAsset;
+  const rs = defaultTable.recipes;
+  if (a.table !== defaultTable.version || a.top_lin.length !== rs.length)
+    return null;
+  return new Map(
+    rs.map((r, i) => [
       recipeKey({ slots: r.c, ratios: r.r }),
-      topLinV2(
-        model,
-        r.c.map((c) => c - 1),
-        r.r,
-        photons,
-        seed,
-      ) as RGB,
-    );
-  return out;
+      a.top_lin[i] as RGB,
+    ]),
+  );
 }
 
 /**
  * Keep the optimizer's flat-top column current while the flag is on: whenever the table changes and has no flat-top
- * values, compute them from `model()` (the calibrated v2 model, else the set's estimate mapped by `flatTopModel`).
- * Returns the unsubscribe function. With the flag off nothing is computed.
+ * values, the shipped column is installed if the table is the shipped one. Returns the unsubscribe function.
  */
-export function installTopRecipe(model: () => ModelV2): () => void {
-  let pending: ReturnType<typeof setTimeout> | undefined;
+export function installTopRecipe(): () => void {
   const fill = () => {
-    pending = undefined;
-    if (!topRecipeEnabled() || topColumnReady()) return;
-    const t = table;
-    const col = bakeTopColumn(model(), t.recipes);
-    if (t === table) setTopColumn(col);
+    if (!topRecipeEnabled() || topColumnReady() || !isDefaultTable()) return;
+    const col = shippedTopColumn();
+    if (col) setTopColumn(col);
   };
-  const check = () => {
-    if (pending !== undefined || !topRecipeEnabled() || topColumnReady())
-      return;
-    pending = setTimeout(fill, 0);
-  };
-  const off = subscribeTable(check);
-  check();
-  return () => {
-    off();
-    if (pending !== undefined) clearTimeout(pending);
-  };
+  const off = subscribeTable(fill);
+  fill();
+  return off;
 }

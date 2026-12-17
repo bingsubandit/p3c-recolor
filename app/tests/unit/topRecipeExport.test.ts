@@ -6,19 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import JSZip from 'jszip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BUILTIN_SET, modelFromSet } from '../../src/lib/filaments';
-import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
-import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import {
   assignmentFor,
   recipeKey,
   resetTable,
   setTopColumn,
   setTopRecipe,
-  table,
   topRecipeFor,
 } from '../../src/lib/optimizer';
-import { bakeTopColumn, flatTopModel } from '../../src/lib/topRecipe';
+import { shippedTopColumn } from '../../src/lib/topRecipe';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { decodePaint } from '../../src/lib/threemf/paint';
@@ -72,13 +68,8 @@ const run = async (
 };
 
 beforeAll(() => {
-  const v1 = modelFromSet(BUILTIN_SET, {
-    kernel: 'engine',
-    mcTarget: BAKE_TARGET_DE00,
-    seed: ESTIMATE_SEED,
-  });
-  setTopColumn(bakeTopColumn(flatTopModel(v1), table.recipes));
-}, 600_000);
+  setTopColumn(shippedTopColumn());
+});
 afterAll(() => {
   setTopRecipe(false);
   setTopColumn(null);
