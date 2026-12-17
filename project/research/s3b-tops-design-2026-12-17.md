@@ -268,3 +268,12 @@ job makes it development data for that refit.
 - `app/sims/s3b_top_methods.sim.ts`: `SIM_OUT=DIR npx vitest run -c sims/vitest.sims.config.ts sims/s3b_top_methods.sim.ts`
   (about 3 min on 4 cores). `SLAB=0.6` gives the sensitivity arm; `JOB=…/job_targets_draft.json` gives
   `job_predictions_draft.json`. Outputs: `top_methods_predictions.json`, `top_methods_predictions_slab06.json`.
+
+## Implementation notes (Dec 17)
+
+Flag-gated wiring on `?toprecipe` (off by default; flag off is byte-identical in predictions and export). Lead decisions:
+
+1. The flat-top column of the shipped table is pre-baked (`app/src/assets/generic_top_lin.json`, drift test `app/tests/unit/topColumn.test.ts`), because adding-doubling must stay out of the bundle. Custom sets and v1-calibrated tables get no column, so the flag changes nothing for them. Adding adding-doubling to the bundle or a worker is a stage 3B adoption question after the tops print.
+2. The paint route has no inset (the 1.26 mm inset applies only to the modifier-slab route). Known effect: a one-layer rim of the top recipe on the outer loop of the wall's top layer (slice U8).
+3. Thin roofs (less than the 5-layer top shell under the face, by a downward ray) keep R. The depth-aware choice of S is deferred; the thin-roof unit is descriptive only.
+4. The export checklist line for the top recipe is deferred (`onTopReport` is logged only).
