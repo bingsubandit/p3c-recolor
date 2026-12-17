@@ -407,8 +407,18 @@ const GENERIC = genericShared();
  * Grey extinction (1/mm) prior from published data: hex and TD (mm). t_max is the brightest linear sRGB
  * channel of the hex (a near-full-scale channel means a strong scatterer even when the TD is high).
  */
-export function muPrior(hex: string, td: number | undefined): number {
-  return muPriorAt(Math.max(...hexToLin(hex)), hexToLab(hex)[0], td);
+export function muPrior(
+  hex: string,
+  td: number | undefined,
+  opts: MuPriorOptions = {},
+): number {
+  return muPriorAt(Math.max(...hexToLin(hex)), hexToLab(hex)[0], td, opts);
+}
+
+/** Opt-in switches of the prior for benchmark comparators; the default is the production prior. */
+export interface MuPriorOptions {
+  /** false skips the dark floor (the estimate without it); default true */
+  darkFloor?: boolean;
 }
 
 /** `muPrior` from the brightest linear channel `tmax` and the lightness `lstar` of the hex (exposed for the tests). */
@@ -416,6 +426,7 @@ export function muPriorAt(
   tmax: number,
   lstar: number,
   td: number | undefined,
+  opts: MuPriorOptions = {},
 ): number {
   const tdOk = td !== undefined && td > 0;
   const mu0 =
@@ -425,7 +436,7 @@ export function muPriorAt(
   let mu = mu0;
   // TD meters saturate for near-black filaments: keep the old 14/TD as a floor, fading out geometrically in L*
   // over [DARK_L_MAX - BAND, DARK_L_MAX + BAND] (continuous and monotone in L*; bit-identical outside)
-  if (lstar < DARK_L_MAX + DARK_L_BAND) {
+  if (opts.darkFloor !== false && lstar < DARK_L_MAX + DARK_L_BAND) {
     const floored = Math.max(
       mu0,
       MU_OLD_RULE_NUM / (tdOk ? td : DARK_FLOOR_TD),
@@ -469,6 +480,8 @@ export interface ModelFromSetOptions {
   shared?: Pick<Model, 'rback' | 'ri' | 'layer' | 'depth'>;
   /** measured base colors (white-normalised linear) of filaments that carry `optics`; default from hex */
   bases?: (RGB | undefined)[];
+  /** prior options (benchmark comparators only; default: the production prior) */
+  prior?: MuPriorOptions;
 }
 
 /**
@@ -491,7 +504,7 @@ function* modelSteps(
     filaments: set.filaments.map((f) => ({
       mut: f.optics
         ? [...f.optics.mut]
-        : (Array(3).fill(muPrior(f.hex, f.td)) as RGB),
+        : (Array(3).fill(muPrior(f.hex, f.td, opts.prior)) as RGB),
       alb: f.optics
         ? [...f.optics.alb]
         : ([ALBEDO_INIT, ALBEDO_INIT, ALBEDO_INIT] as RGB),
@@ -719,7 +732,7 @@ export interface BuildTableOptions extends Pick<
   /** model override (e.g. a fitted calibration model); default: modelFromSet */
   model?: Model;
   /** shared terms / measured bases for the default model (see ModelFromSetOptions) */
-  modelOptions?: Pick<ModelFromSetOptions, 'shared' | 'bases'>;
+  modelOptions?: Pick<ModelFromSetOptions, 'shared' | 'bases' | 'prior'>;
   /** label the table as baked from default optics even with a model (no calibrated filament in it) */
   uncalibrated?: boolean;
   /**

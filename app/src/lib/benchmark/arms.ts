@@ -13,6 +13,7 @@ import {
   quickTable,
   setRoles,
   type FilamentSet,
+  type ModelFromSetOptions,
 } from '../filaments';
 import { calibrationInputs } from '../calibration/inputs';
 import { ESTIMATE_SEED } from '../genericOptics';
@@ -38,6 +39,7 @@ import {
   REFERENCE_WORKERS,
 } from './photons';
 import type { Piece, Region } from './registry';
+import { withRegressedTd } from './tdRegression';
 import { sha256Hex } from './registrationCache';
 import {
   PREDICTIONS_SCHEMA,
@@ -119,6 +121,8 @@ export interface EstimateOptions {
   seed?: number;
   /** the recipes to bake; default the whole recipe plan of the set (the browser's table) */
   specs?: RecipeSpec[];
+  /** prior comparators only (default: production); see `priorComparatorArms` */
+  modelOptions?: Pick<ModelFromSetOptions, 'prior'>;
 }
 
 /**
@@ -138,6 +142,7 @@ export async function estimateTable(
     slopePhotons: opts.photons,
     seed,
     workers: 0,
+    ...(opts.modelOptions ? { modelOptions: opts.modelOptions } : {}),
   });
   // the record takes the options the bake took (1A M5), so the manifest says what ran
   const predict = bakeRecord(bakeSnapshot(built.model), {
@@ -238,14 +243,24 @@ export function predictRecordOf(def: ArmDef, table: Table): PredictRecord {
 export function estimateArm(
   set: FilamentSet,
   piece: Pick<Piece, 'regions'>,
-  opts: { id?: string; photons?: number; seed?: number } = {},
+  opts: {
+    id?: string;
+    photons?: number;
+    seed?: number;
+    /** comparators only: prior options and a label/notes/family override (default: the production estimate) */
+    modelOptions?: Pick<ModelFromSetOptions, 'prior'>;
+    label?: string;
+    family?: PredictionHeader['family'];
+    notes?: string[];
+  } = {},
 ): ArmDef {
   const photons = opts.photons ?? REFERENCE_PHOTONS;
   const seed = opts.seed ?? ESTIMATE_SEED;
   return {
     id: opts.id ?? 'estimate',
-    label: `production estimate from hex + TD, ${photons} photons`,
-    family: 'estimate',
+    label:
+      opts.label ?? `production estimate from hex + TD, ${photons} photons`,
+    family: opts.family ?? 'estimate',
     route:
       'lib/filaments.buildSetTable (the shipped estimate path and constants), piece recipes only, then optimizer.predictedLin',
     photons,
@@ -257,9 +272,47 @@ export function estimateArm(
         : photons === LOWER_BOUND_PHOTONS
           ? 'ablation: slope photons at the former lower bound of defaultPhotons (2000)'
           : `non-reference budget (reference ${REFERENCE_PHOTONS})`,
+      ...(opts.notes ?? []),
     ],
-    build: () => estimateTable(set, { photons, seed, specs: specsOf(piece) }),
+    build: () =>
+      estimateTable(set, {
+        photons,
+        seed,
+        specs: specsOf(piece),
+        modelOptions: opts.modelOptions,
+      }),
   };
+}
+
+/**
+ * The two reported-only prior comparators (P4, amendment Dec 17 2026; no decision attaches): the production estimate
+ * (same photons and seed, so the paired difference isolates the prior) with one input changed. `estimate-nofloor`
+ * skips the dark floor of the mu prior; `estimate-tdreg` fills the TD of filaments without a published one by the
+ * Dec 3 hex regression (`tdRegression.ts`), then runs the unchanged production path including the dark floor.
+ */
+export function priorComparatorArms(
+  set: FilamentSet,
+  piece: Pick<Piece, 'regions'>,
+  opts: { photons?: number; seed?: number } = {},
+): ArmDef[] {
+  const common = { ...opts, family: 'comparator' as const };
+  return [
+    estimateArm(set, piece, {
+      ...common,
+      id: 'estimate-nofloor',
+      label:
+        'production estimate without the dark floor of the mu prior (reported only)',
+      modelOptions: { prior: { darkFloor: false } },
+      notes: ['reported only, no decision (P4)'],
+    }),
+    estimateArm(withRegressedTd(set), piece, {
+      ...common,
+      id: 'estimate-tdreg',
+      label:
+        'production estimate with the hex-to-TD regression for filaments without a TD (reported only)',
+      notes: ['reported only, no decision (P4)'],
+    }),
+  ];
 }
 
 /** E0: the linear mix of the hex colours by deposited fraction (the quick preview). */
