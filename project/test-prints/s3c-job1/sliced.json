@@ -1,0 +1,77 @@
+{
+  "tool": "bambu-studio-cli 02.09.02.62, --slice 0, project settings embedded in the 3MF (default 0.20mm CMYK process); PETG plate with the hand-written Generic PETG profile (approximate); placeholder slots",
+  "plates": {
+    "plateA_petg": {
+      "model_time": "48m 14s",
+      "total_time": "55m 31s",
+      "layers": 70,
+      "tool_changes": 34,
+      "filaments": [
+        {
+          "slot": 1,
+          "model_g": 16.44,
+          "total_g": 16.87
+        },
+        {
+          "slot": 2,
+          "model_g": 3.35,
+          "total_g": 3.55
+        },
+        {
+          "slot": 3,
+          "model_g": 0.95,
+          "total_g": 1.16
+        }
+      ],
+      "feature_minutes": {
+        "Bottom surface": 2.1,
+        "Custom": 7.0,
+        "Flush": 3.8,
+        "Inner wall": 5.9,
+        "Internal solid infill": 25.2,
+        "Outer wall": 5.7,
+        "Prime tower": 1.8,
+        "Top surface": 1.5,
+        "Travel": 2.5,
+        "Undefined": 2.5
+      }
+    },
+    "plateB_pla": {
+      "model_time": "52m 29s",
+      "total_time": "59m 44s",
+      "layers": 70,
+      "tool_changes": 16,
+      "filaments": [
+        {
+          "slot": 1,
+          "model_g": 5.32,
+          "total_g": 5.49
+        },
+        {
+          "slot": 4,
+          "model_g": 15.64,
+          "total_g": 15.7
+        },
+        {
+          "slot": 5,
+          "model_g": 8.89,
+          "total_g": 9.02
+        }
+      ],
+      "feature_minutes": {
+        "Bottom surface": 8.1,
+        "Brim": 0.7,
+        "Custom": 7.0,
+        "Flush": 2.5,
+        "Gap infill": 0.0,
+        "Inner wall": 3.5,
+        "Internal solid infill": 23.1,
+        "Outer wall": 5.8,
+        "Prime tower": 0.7,
+        "Top surface": 6.0,
+        "Travel": 2.3,
+        "Undefined": 2.3
+      }
+    }
+  }
+}
