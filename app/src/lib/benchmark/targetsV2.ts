@@ -106,7 +106,7 @@ function betaInc(x: number, a: number, b: number): number {
     ? (bt * cf(x, a, b)) / a
     : 1 - (bt * cf(1 - x, b, a)) / b;
 }
-function fTail(d1: number, d2: number, f: number): number {
+export function fTail(d1: number, d2: number, f: number): number {
   return betaInc(d2 / (d2 + d1 * f), d2 / 2, d1 / 2);
 }
 function invertTail(tail: (x: number) => number, p: number): number {
