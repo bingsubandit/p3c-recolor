@@ -200,12 +200,12 @@
           "kind": "mask",
           "role": "reference",
           "thickness_mm": 1.2,
-          "size_mm": [100, 60, 1.2],
-          "centre_from_bed_centre_mm": [-55, 35],
+          "size_mm": [100, 84, 1.2],
+          "centre_from_bed_centre_mm": [-55, 47],
           "placeholderSlot": 4,
           "windows_mm": 12,
-          "windowCentresX": [20, 50, 80],
-          "windowCentresY": [10, 30, 50]
+          "windowCentresX": [22, 50, 78],
+          "windowCentresY": [14, 42, 70]
         }
       ]
     }

@@ -1,8 +1,9 @@
 // Job-1 calibrations (stage 2, 2B; project/research/s9-amend-lmmap-arm-2026-12-17.md, section 6 item 1): one Actions job
 // per (ARM x SET), five fit seeds each, 60 calibrations in all. Not run before the S7 capture sets exist.
-// Env: ARM = coord | lmeb | lmmap; SET = capture set id in CAPTURES; CAPTURES = path to the capture-set file
-// ({ schema: 'job1-capture-sets-v1', sets: [{ id, photos, readings: CardReading[] }] }, the reference-relative card
-// readings of one S7 session, built with benchmark/calibratedArm.readingsOf); PHOTONS = bake photons (default 2800, the
+// Env: ARM = coord | lmeb | lmmap; SET = capture set id (session1 ... session4); CAPTURES = path to the intake's own
+// `rel.json` (sims/photo_session_intake.sim.ts, schema photo-session-rel-v1); benchmark/captureSetsFromRel turns its
+// `captureSets` and normal captures into the sets' reference-relative card readings, with the photo sha256 values,
+// which go into every output below. No hand step. PHOTONS = bake photons (default 2800, the
 // config-v1 value); SIM_OUT = output directory; SMOKE_FIT_PHOTONS = code-path test only (marks the run `smoke`).
 // Route: the same as benchmark/calibrated.bench.ts (clean estimate, calibrationInputs, runCoverage, fitAndBake, then
 // optimizer.predictedLin at 90 degrees). The three arms differ only in search, alpha and priorSigma
@@ -24,7 +25,6 @@ import {
   fitObservations,
   lmebAlphaFromRunA,
   recipeKey,
-  type CardReading,
   type Job1Search,
   type ListedRecipe,
   type PredictionRecipe,
@@ -33,6 +33,7 @@ import {
   calibratedStart,
   resetOptimizerState,
 } from '../src/lib/benchmark/arms';
+import { captureSetsFromRel } from '../src/lib/benchmark/captureSetsFromRel';
 import { sha256Hex } from '../src/lib/benchmark/registrationCache';
 import { canonicalJson } from '../src/lib/benchmark/targets';
 import { planCard } from '../src/lib/calibration/card';
@@ -67,10 +68,6 @@ const OUT = resolve(
   process.env.SIM_OUT ?? resolve(ROOT, 'app/sims/out-eval2b'),
 );
 
-interface CaptureSetFile {
-  schema: 'job1-capture-sets-v1';
-  sets: { id: string; photos: string[]; readings: CardReading[] }[];
-}
 interface EvalListFile {
   unseen: ListedRecipe[];
   repeats: ListedRecipe[];
@@ -88,13 +85,12 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
   expect(JOB1_SEARCHES).toContain(ARM);
   expect(
     CAPTURES,
-    'CAPTURES (path to the capture-set file) is required',
+    'CAPTURES (path to the intake rel.json) is required',
   ).not.toBe('');
   mkdirSync(OUT, { recursive: true });
 
   const capText = readFileSync(resolve(CAPTURES), 'utf8');
-  const caps = JSON.parse(capText) as CaptureSetFile;
-  const cs = caps.sets.find((s) => s.id === SET_ID);
+  const cs = captureSetsFromRel(capText).find((s) => s.id === SET_ID);
   if (!cs) throw new Error(`unknown capture set ${SET_ID}`);
   const listText = readFileSync(
     resolve(ROOT, 'data/benchmark/production/eval-2b/recipes-v1.json'),
@@ -158,6 +154,7 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
     priorSigma: def.priorSigma ?? null,
     set: cs.id,
     captureSetsSha256: sha256Hex(capText),
+    capturePhotos: cs.photos,
     recipeListSha256: sha256Hex(listText),
     photons: PHOTONS,
     smoke: SMOKE,

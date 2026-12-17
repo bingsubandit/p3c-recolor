@@ -7,6 +7,7 @@ which region, and merged infill across parts. See docs/bambu-studio-notes.md.
 
 Usage: gcode_check.py FILE [--layers 0,5,12] [--settings key1,key2]
        gcode_check.py FILE --cells layout.json [--json OUT] [--x-offset 68.5] [--z-offset 1.5]
+                       [--y-front YFACE]   (one card of a multi-card plate; see below)
 
 --cells: the sliced composition of every cell and strip of a calibration card. It reads the outer-wall
 loops of the front face (the lower-y face; the back face is measured too and reported when it differs)
@@ -30,7 +31,7 @@ def read_gcode(path):
     return open(path, encoding="utf-8", errors="replace").read().splitlines()
 
 
-def card_cells(lines, layout, x_off, z_off):
+def card_cells(lines, layout, x_off, z_off, y_front=None):
     """Per cell and strip and face: per-tool E, outer-wall length and sub-layer heights."""
     segs = []  # (face_y, x_mid, layer mid z, layer, tool, E, length, comment_height)
     tool, feat, x, y, z, lay, hc, ztop = None, "", 0.0, 0.0, 0.0, -1, None, 0.0
@@ -77,7 +78,18 @@ def card_cells(lines, layout, x_off, z_off):
             )
         x, y = nx, ny
     ys = sorted({s[0] for s in segs if s[2] > z_off + 0.3})  # above the foot
-    faces = {"front": ys[0], "back": ys[-1]}
+    if y_front is None:
+        faces = {"front": ys[0], "back": ys[-1]}
+    else:
+        # one card of a multi-card plate: its faces are the wall rows nearest the front y and
+        # front y + the card depth (both in bed mm); a row farther than 0.5 mm is no face
+        depth = layout["depth"]
+        faces = {}
+        for fname, want in (("front", y_front), ("back", y_front + depth)):
+            fy = min(ys, key=lambda v: abs(v - want))
+            if abs(fy - want) > 0.5:
+                raise SystemExit(f"no outer-wall row within 0.5 mm of {fname} y={want}")
+            faces[fname] = fy
     out = {}
     regions = [(f"cell{c['index']}", c) for c in layout["cells"]] + [
         (f"strip{i}", dict(s, z0=0, z1=layout.get("height", 20)))
@@ -115,6 +127,13 @@ def main():
         help="layout.json of a calibration card: print the sliced composition",
     )
     ap.add_argument("--json", help="with --cells: write the result here")
+    ap.add_argument(
+        "--y-front",
+        type=float,
+        help="with --cells: bed y of this card's front face (layout_X.json yFace) when "
+        "the plate has several cards; the back face is y + the layout's depth. "
+        "Default: the plate's lowest and highest y (single card)",
+    )
     ap.add_argument("--x-offset", type=float, default=68.5)
     ap.add_argument("--z-offset", type=float, default=1.5)
     ap.add_argument("file")
@@ -129,7 +148,9 @@ def main():
     if a.cells:
         import json
 
-        res = card_cells(lines, json.load(open(a.cells)), a.x_offset, a.z_offset)
+        res = card_cells(
+            lines, json.load(open(a.cells)), a.x_offset, a.z_offset, a.y_front
+        )
         table = {}
         for name, faces in res.items():
             row = {}

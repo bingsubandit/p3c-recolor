@@ -244,7 +244,7 @@ Generator `app/sims/eval2b_card_export.sim.ts` (reuses `planCardGrid`, `buildCar
 
 Slice against estimate: total time +0.4 % of the middle of the range, grams in range, tool changes equal to the Dec 13 card (factor 1.0, the lower end of §4.1's bound). The estimate holds (inside 15 %). Still over the "about 2 h" rule: owner question Q-O1 stands.
 
-Checks on the slice: `card_slice_check.py` run once per card (`layout_A.json`, `layout_B.json`): ALL CELLS OK for both cards (outer-wall tools equal each cell's recipe tools; K strips T4 only, W strips T5 only). `gcode_check.py --cells`: all 32 cells equal intended, largest deviation in any ratio 0.0000. Limit found: `gcode_check.py --cells` takes "front" as the lowest y and "back" as the highest y of the whole plate, so with two cards only card A's front face and card B's back face are read correctly (the checks above use exactly those two). The other two faces are not measured, and the pass criteria were not changed. `card_slice_check.py` works per card through the layout's `yFace`.
+Checks on the slice: `card_slice_check.py` run once per card (`layout_A.json`, `layout_B.json`): ALL CELLS OK for both cards (outer-wall tools equal each cell's recipe tools; K strips T4 only, W strips T5 only). `gcode_check.py --cells` (made per card on Dec 17): the plate has two cards, so each is read with `--y-front` set to its layout's `yFace` (card A 114, card B 136); the front face is the wall row nearest that y and the back face the row nearest y + the card depth (6 mm), an error when no row lies within 0.5 mm. Without the option the tool behaves as before (lowest and highest y of the whole plate, single card). The pass criteria are unchanged (sliced tools and ratios equal the recipe; K strips T4 only, W strips T5 only). Result on the re-sliced provisional plate (same slice as above, 02.09.02.62, exit 0): card A front and back, card B front and back each give all 16 cells equal to intended (largest deviation in any ratio 0.0000) and all 9 strips correct, so all 32 cells are measured on both faces, and front equals back in all 25 regions of both cards. The earlier whole-plate reading (card A front, card B back only) found the same, so no earlier conclusion changes. Regression test: `tools/tests/test_gcode_check.py` (single-card default unchanged, whole-plate default, per-card faces, missing face). `card_slice_check.py` works per card through the layout's `yFace`.
 
 ## 5. Blocked on S7/S8, and the order to S10
 
@@ -302,7 +302,7 @@ Checks on the slice: `card_slice_check.py` run once per card (`layout_A.json`, `
 - Superseded by §4.4 for the provisional plate (sliced Dec 16); the real optimizer recipes (S10) will change grams per filament, and must be re-sliced (§4.3 step 7).
 - Whether the shipped optimizer's pick is stable enough across the 20 calibrations for a clear mode (a flat distribution makes the mode tie-broken).
 - How much shared photo offsets cancel in the paired lmeb - coord difference (sigma_dc on real capture sets).
-- `gcode_check.py --cells` reads only the plate's front face (card A) and back face (card B); see §4.4.
+- `gcode_check.py --cells` reads per card with `--y-front` (Dec 17, §4.4).
 - The back skin's backing physics (S7).
 
 ## Lead decisions (Dec 16)
