@@ -446,9 +446,13 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
   }
 
   // 4. S_a per arm from the predictions alone, R = S_coord, G, C and the branch that will apply
-  const dark = fixed
-    .map((x, i) => (x.c.includes(4) ? i : -1))
-    .filter((i) => i >= 0);
+  // dark = recipes with black (slot 4); the P2 rule's list is over the primary 24 (lead, Dec 17), the 28 a sensitivity
+  const darkOf = (n: number) =>
+    fixed
+      .slice(0, n)
+      .map((x, i) => (x.c.includes(4) ? i : -1))
+      .filter((i) => i >= 0);
+  const dark = darkOf(24);
   const analysis = freeze({
     predictions: lins,
     seeded24: Array.from({ length: 24 }, (_, i) => i),
@@ -476,7 +480,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     gate: analysis.gate,
     R: analysis.R,
     S_coord: analysis.R.coord,
-    darkRecipesOf28: analysis.darkRecipes,
+    darkRecipesPrimary24: analysis.darkRecipes,
+    darkRecipesOf28Sensitivity: darkOf(28),
     darkSlotRecipes: slotRecipes
       .map((x, i) => (x.c.includes(4) ? 28 + i : -1))
       .filter((i) => i >= 0),

@@ -340,7 +340,10 @@ describe('S10 freeze, end to end on synthetic inputs', () => {
     expect(manifest.R.coord).toBe(manifest.S.coord);
     expect(manifest.S_coord).toBe(manifest.S.coord);
     expect([1, 2, 4, 5]).toContain(manifest.gate.branch);
-    expect(manifest.darkRecipesOf28.length).toBeGreaterThan(0);
+    expect(manifest.darkRecipesPrimary24).toEqual([0, 1, 2, 3]);
+    expect(manifest.darkRecipesOf28Sensitivity.length).toBeGreaterThanOrEqual(
+      4,
+    );
   });
 
   it('refuses to overwrite: a second run into the same folder throws and changes nothing', async () => {
