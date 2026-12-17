@@ -222,3 +222,33 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
 - Whether three.js transmission could replace the flat colour.
 - The size of the diffuser-recycling effect.
 - The translucent black (TK) prints: this note reads only their legends. They remain a locked set for this question and could serve once as a bonded reflected test of a fitted Mist Black model, after pre-registration.
+
+## 7. Sliced job-1 plates (Dec 17 2026, provisional, not to be printed now)
+
+Generator: `app/sims/s3c_coupons_export.sim.ts` (same exporter as the app, `exportP3C` with `seeThroughExtruders`, so every tile has `SEE_THROUGH_PART_SETTINGS`: 100 % zig-zag infill, shells 999). Output and records: `project/test-prints/s3c-job1/` (two 3MFs through LFS, `assignment.json`, `sliced.json`, `solid_check.py` and `solid_check.txt`). `tools/check_3mf.py` prints OK for both. Reserved tiles carry `RESERVED` in the object and part name and `role: reserved` in `assignment.json` (clear 6 mm, cloudy white 1, 2, 4 mm, Mist Black 3 mm). The files hold no colour values. Sliced with `bambu-studio-cli` 02.09.02.62, `--slice 0`, the 0.20mm CMYK settings embedded in the 3MF, prime tower on, flush into infill, objects and support off.
+
+**Placeholder slots (the owner's slot 6 and PETG heads are unknown).** Plate A: slot 1 clear PETG, slot 2 cloudy white PETG, slot 3 black PETG (the three heads switched to PETG). Plate B: slot 1 Mist Black PLA, slot 4 Overture black PLA (K board and mask), slot 5 Bambu Jade White PLA (W board). Slot 6 is unused. The PETG profile is hand-written (`PETG_PROFILE` in the generator: type PETG, 255 °C, density 1.27, max volumetric speed 10 mm³/s, bed 70, cooling slow-down 12 s) because the Flathub Studio build ships no system presets. The P3C flow ratios of the template are kept. Time and mass of plate A are therefore approximate until the owner's real PETG profiles are used (check `; filament_type = PETG` in the header).
+
+| Plate   | Layers | Tool changes | Model time | Total time | Grams per slot (model, with purge and tower)               | Purge and tower | Total  | Estimate of section 2 |
+| ------- | ------ | ------------ | ---------- | ---------- | ---------------------------------------------------------- | --------------- | ------ | --------------------- |
+| A, PETG | 70     | 34           | 48 min     | 55 min     | clear 16.44 (16.87), cloudy 3.35 (3.55), black 0.95 (1.16) | 0.84 g          | 21.6 g | 25 g, 55 min          |
+| B, PLA  | 70     | 16           | 52 min     | 60 min     | Mist 5.32 (5.49), Overture K 15.64 (15.70), W 8.89 (9.02)  | 0.36 g          | 30.2 g | 32 g, 45 min          |
+
+Mass is within the estimate on both plates (0.86 and 0.94 of it). Time of plate A equals the estimate. Time of plate B is 1.33 times the estimate (59:44 against 45 min), above the 1.3 stop rule of section 5, which is written for cost in general. Cause: the two 100 x 60 boards and the mask are solid, with 8 min of bottom surface and 6 min of top surface (large flat areas at slow surface speed) and 23 min of solid infill; the hand estimate used one solid-fill rate. The lead decides whether the stop rule applies to time (open item).
+
+**Solid-volume check (`solid_check.py`, on the G-code).** Every extruding move is assigned to the tile whose footprint contains it (prime tower and flush excluded). Results (`solid_check.txt`):
+
+- No `Sparse infill` feature anywhere in either G-code (zero lines); the interior of every tile is `Internal solid infill` plus the three walls and the top and bottom surfaces.
+- Each tile is printed by exactly one tool (clear 0, cloudy 1, black 2 on plate A; Mist 0 on plate B), so no neighbour's infill or flush reaches a tile (`flush_into_*` are 0).
+- Layer counts equal thickness over 0.2 mm (1 mm: 5, 10 mm: 50, 0.4 mm: 2).
+- Deposited filament volume over geometric volume is 0.94 to 0.96 for every tile from 0.4 to 10 mm, independent of thickness. A sparse interior would fall with thickness (5 % infill in the 10 mm tile would give about 0.3). The solid share stays below 1 because of the walls' overlap model.
+- The thin fins are wall-dominated: the 3 mm fin is 46 % inner wall, 32 % outer wall and 21 % solid infill; the 1 mm Mist Black fin is 92 % outer wall (two lines wide, no infill) and gets an automatic brim (about 0.7 min).
+
+**Construction findings.**
+
+- Every tile as a separate object gives a separate single-filament solid, and PETG construction slices without error (stop condition not met).
+- Part and object `extruder` values are source extruders that the exporter remaps. Plate A and plate B reuse source extruders 1 to 3 for different materials, so each plate builds its own slot map (a first build mixed them up and put the cloudy tiles in slot 4).
+- Both plates stay inside the 130 mm piece limit: the largest pieces are the 100 x 60 boards and the mask, the largest tile is 28 mm (clear 10 mm), and the two plates spread over about 104 x 76 mm and 210 x 135 mm of bed. The sliced prime tower and flush stay outside every footprint (tool changes happen on the tower).
+- The 1 mm Mist Black fin printed upright is 14 mm tall and 1 mm thick: two wall lines only, and the slicer adds a brim; it is a diagnostic piece and may be fragile.
+- The mask has nine 12 x 12 mm windows at pitch 30 mm (x) and 20 mm (y): a 20 mm tile exactly fills its row, so vertically neighbouring tiles touch edge to edge. The tiles of one group should be placed on windows of different rows or columns when they must not touch. The 28 mm tile (clear 10 mm) overlaps a neighbouring window and is photographed alone.
+- `check_3mf.py` warns that slots 2 and 3 (plate B) and 4 and 5 (plate A) are listed in the project settings but unused: expected, harmless.
