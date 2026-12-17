@@ -11,6 +11,8 @@ import { loadRegistry } from './registry';
 import type { Decoder } from './intake';
 import {
   LEAK_THRESHOLD,
+  RELEASE_TARGET,
+  VARIATION_SHARE,
   PHOTOS_PER_CONDITION,
   cellTypeOf,
   checkCoverage,
@@ -153,7 +155,7 @@ function build(
 const decide = (caps: CaptureCells[], c: 'back' | 'top') =>
   decideCondition(conditionChanges(caps, c, regions));
 
-describe('the T/3 rule', () => {
+describe('the leak threshold rule (linear budget, amendment Dec 17)', () => {
   it('a strong leak in the translucent cells (the predicted pattern) matters, signs fall, order as predicted', () => {
     const caps = build(
       (t) => ({ pure: 0.7, mix: 0.85, white: 0.97, black: 1 })[t]!,
@@ -208,6 +210,62 @@ describe('the T/3 rule', () => {
     const d = decide(caps, 'back');
     expect(d.medianDE00).toBeGreaterThan(LEAK_THRESHOLD);
     expect(d.verdict).not.toBe('leak matters');
+  });
+
+  it('the threshold is T (sqrt(10)/3 - 1), the declared 0.27', () => {
+    expect(
+      Math.abs(LEAK_THRESHOLD - RELEASE_TARGET * (Math.sqrt(10) / 3 - 1)),
+    ).toBeLessThan(1e-12);
+    expect(LEAK_THRESHOLD.toFixed(2)).toBe('0.27');
+  });
+
+  it('a constant leak between 0.27 and 1.67 dE00 matters (below threshold before the amendment)', () => {
+    const caps = build(
+      (t) => ({ pure: 0.985, mix: 0.985, white: 1, black: 1 })[t]!,
+      { noise: 0.0003 },
+    );
+    const d = decide(caps, 'back');
+    expect(d.medianDE00).toBeGreaterThan(LEAK_THRESHOLD);
+    expect(d.medianDE00).toBeLessThan(5 / 3);
+    expect(d.verdict).toBe('leak matters');
+  });
+
+  it('session-varying leak gives a positive variationMedian that the verdict does not read', () => {
+    const caps = build(
+      (t) => ({ pure: 0.7, mix: 0.85, white: 0.97, black: 1 })[t]!,
+    );
+    const varied = caps.map((c) => {
+      if (c.condition !== 'back') return c;
+      const cells = new Map(
+        [...c.cells].map(([id, v]) => [
+          id,
+          {
+            ...v,
+            rel: v.rel.map((x) => x * (1 - 0.04 * (c.session - 2.5))) as RGB,
+          },
+        ]),
+      );
+      return { ...c, cells };
+    });
+    const d = decide(varied, 'back');
+    expect(d.variationMedian).toBeGreaterThan(0);
+    expect(d.variationShare).toBe(VARIATION_SHARE);
+    // the verdict is a function of size, sign and significance only: blank the reported fields and recompute
+    const res = conditionChanges(varied, 'back', regions);
+    const blanked = {
+      ...res,
+      cells: res.cells.map((c) => ({ ...c, pairwiseDE00: NaN })),
+    };
+    const d2 = decideCondition(blanked);
+    expect(d2.verdict).toBe(d.verdict);
+    expect(d2.medianDE00).toBe(d.medianDE00);
+  });
+
+  it('pairwiseDE00 is NaN with one session', () => {
+    const caps = build(() => 0.7).filter((c) => c.session === 1);
+    const res = conditionChanges(caps, 'back', regions);
+    expect(res.cells.length).toBeGreaterThan(0);
+    expect(res.cells.every((c) => Number.isNaN(c.pairwiseDE00))).toBe(true);
   });
 
   it('a cell missing in the occluded capture is left out, not zero-filled', () => {

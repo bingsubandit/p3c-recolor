@@ -27,9 +27,16 @@ export const PHOTOS_PER_CONDITION: Record<Condition, number> = {
   back: 2,
   top: 2,
 };
-/** The release target T (plan v2) and the nuisance bound T / 3 (MC_SHARE derivation: inflates the error by <= 5.4 %). */
+/** The release target T (plan v2). */
 export const RELEASE_TARGET = 5;
-export const LEAK_THRESHOLD = RELEASE_TARGET / 3;
+/**
+ * m_L = T (sqrt(10) / 3 - 1) = 0.2705 dE00: the S9 margin m. The leak is a one-signed mean shift, so it gets a
+ * linear budget (5.4 % of T), not the quadrature budget T / 3 (preregistration amendment Dec 17 2026).
+ */
+export const LEAK_THRESHOLD = RELEASE_TARGET * (Math.sqrt(10) / 3 - 1);
+/** The spread gate (S_a at most 1.5) and its share for between-session variation; reported only, never read by the verdict. */
+export const SPREAD_GATE = 1.5;
+export const VARIATION_SHARE = SPREAD_GATE / 3;
 
 // ---- file classification ------------------------------------------------------------------------------------------
 
@@ -204,6 +211,18 @@ const median = (a: readonly number[]): number => {
   return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2;
 };
 
+/** Median over session pairs of the dE00 between the base reading shifted by each session's raw paired change. */
+function pairwise(base: RGB, diffs: readonly Observation[]): number {
+  const shifted = diffs.map(
+    (o) => base.map((v, c) => v + o.rel[c]) as unknown as RGB,
+  );
+  const d: number[] = [];
+  for (let i = 0; i < shifted.length; i++)
+    for (let j = i + 1; j < shifted.length; j++)
+      d.push(dE00Rel(shifted[i], shifted[j]));
+  return median(d);
+}
+
 export interface CellChange {
   regionId: string;
   type: CellType;
@@ -219,6 +238,8 @@ export interface CellChange {
   significant: boolean;
   /** mean of the three channel differences (the sign statistic) */
   meanDelta: number;
+  /** reported only: median over session pairs s < s' of dE00 between base + delta_s and base + delta_s' (NaN with < 2 sessions) */
+  pairwiseDE00: number;
 }
 
 export interface ConditionResult {
@@ -305,6 +326,7 @@ export function conditionChanges(
       dE00: dE00Rel(base, moved),
       significant: z.some((v, c) => v * v > limit[c]),
       meanDelta: (delta[0] + delta[1] + delta[2]) / 3,
+      pairwiseDE00: pairwise(base, diffs),
     });
   }
   return { condition, cells, tau: pooled.tau, nu: pooled.nu, sessions };
@@ -316,6 +338,8 @@ export interface TypeSummary {
   type: CellType;
   nCells: number;
   medianDE00: number;
+  /** reported only: median over the type's cells of pairwiseDE00 */
+  medianPairwiseDE00: number;
   /** median over the type's cells of the mean channel difference (negative: rel fell) */
   medianDelta: number;
   nSignificantNegative: number;
@@ -338,6 +362,9 @@ export interface ConditionDecision {
   /** share of the translucent cells with a significant change */
   significantShare: number;
   threshold: number;
+  /** reported only, not read by the verdict: median pairwiseDE00 over the translucent cells, and its share of the spread gate */
+  variationMedian: number;
+  variationShare: number;
   verdict: Verdict;
   orderAsPredicted: boolean;
 }
@@ -349,6 +376,7 @@ export function decideCondition(res: ConditionResult): ConditionDecision {
       type,
       nCells: cs.length,
       medianDE00: median(cs.map((c) => c.dE00)),
+      medianPairwiseDE00: median(cs.map((c) => c.pairwiseDE00)),
       medianDelta: median(cs.map((c) => c.meanDelta)),
       nSignificantNegative: cs.filter(
         (c) => c.significant && c.meanDelta < 0,
@@ -385,6 +413,8 @@ export function decideCondition(res: ConditionResult): ConditionDecision {
     medianDE00,
     significantShare,
     threshold: LEAK_THRESHOLD,
+    variationMedian: median(tr.map((c) => c.pairwiseDE00)),
+    variationShare: VARIATION_SHARE,
     verdict,
     orderAsPredicted: sizes.every((v, i) => i === 0 || sizes[i - 1] >= v),
   };
@@ -420,7 +450,7 @@ export function renderDecision(
   const lines = [
     '# Photo session: leak decision',
     '',
-    `Sessions used: ${info.sessions.join(', ') || 'none'}. Threshold T/3 = ${LEAK_THRESHOLD.toFixed(2)} dE00 (T = ${RELEASE_TARGET}).`,
+    `Sessions used: ${info.sessions.join(', ') || 'none'}. Threshold m_L = T (sqrt(10)/3 - 1) = ${LEAK_THRESHOLD.toFixed(2)} dE00 (linear budget, amendment Dec 17; T = ${RELEASE_TARGET}).`,
     `**Outcome: ${outcome}.**`,
     '',
   ];
@@ -432,11 +462,13 @@ export function renderDecision(
       '',
       `Translucent (pure and mix) cells: median dE00 ${f(d.medianDE00)}, significant share ${f(d.significantShare)}, verdict: ${d.verdict}. Size order as predicted: ${d.orderAsPredicted ? 'yes' : 'no'}.`,
       '',
-      '| cell type | cells | median dE00 | median change of rel | significant, fell | significant, rose | predicted sign |',
-      '| --- | --- | --- | --- | --- | --- | --- |',
+      `Between-session variation (median pairwise dE00 over the translucent cells): ${f(d.variationMedian)} against ${f(d.variationShare)} (share of the spread gate); reported, not part of the rule.`,
+      '',
+      '| cell type | cells | median dE00 | median pairwise dE00 | median change of rel | significant, fell | significant, rose | predicted sign |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- |',
       ...d.types.map(
         (t) =>
-          `| ${t.type} | ${t.nCells} | ${f(t.medianDE00)} | ${f(t.medianDelta)} | ${t.nSignificantNegative} | ${t.nSignificantPositive} | ${t.predictedSign < 0 ? 'falls' : 'none predicted'} |`,
+          `| ${t.type} | ${t.nCells} | ${f(t.medianDE00)} | ${f(t.medianPairwiseDE00)} | ${f(t.medianDelta)} | ${t.nSignificantNegative} | ${t.nSignificantPositive} | ${t.predictedSign < 0 ? 'falls' : 'none predicted'} |`,
       ),
       '',
     );
