@@ -4,18 +4,20 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
-## Job 1 (2B): lmmap as a third calibrated arm; rules for all arms (Dec 17, lead, owner approved)
+## Job 1 (2B): lmmap as a third calibrated arm; one rule for all arms (Dec 17, lead, owner approved)
 
-- Amendment, pre-registered before any job-1 photo or prediction: `project/research/s9-amend-lmmap-arm-2026-12-17.md`. It supersedes S9 part 2 §1.2-1.4, §2.4 and the Q-L2 decision where they differ.
-- Arms: `coord` (default), `lmeb` (alpha_c from run A), `lmmap` (sigma_p = ln 2, theta0 = the clean start). All are frozen as pre-declared, with the same start, free set, capture sets and fit seeds. Nothing is fitted on job-1 data. The lmmap and lmeb verdicts stand. S6's lmmap advantage is not evidence, because its truths were drawn from lmmap's own prior.
-- A challenger replaces coord only if (NI) Dbar < m = 0.27 (unchanged) AND (R) it is more repeatable than coord on the gate's quantity (median over recipes of the mean cross-capture-set pairwise dE00), margin 0. The two are combined as an intersection-union test. The two challengers are combined by Holm at one-sided 0.05.
-- Decision: none passes, coord stays; one passes, it becomes the default; both pass, the one meeting 1.5 if exactly one does, else the lower Dbar, else lmeb.
-- "Spread <= 1.5" is no longer a switching condition, only a reported release figure. Its lack of a derivation (the MC_SHARE counterpart is 2.36) is an owner question.
-- The arm comparisons use the 24 seeded recipes (the 28 is a sensitivity). B stays on 28, for coord.
-- 60 calibrations, about 4 runner-hours.
-- Slots: per target, the arm-weighted pooled mode of the optimizer picks. Label-invariant, reads no error.
-- NI power at Delta = 0 is 0.10-0.21 (underpowered, declared). The descriptive fallback stays.
-- Reopens: nothing. What would change it: a job-1 photo or prediction existing before this commit, which voids the amendment.
+- Amendment, pre-registered before any job-1 photo or prediction: `project/research/s9-amend-lmmap-arm-2026-12-17.md`. It supersedes S9 part 2 §1.2-1.4, §2.4 and the Q-L2 decision. It adopts the rule audit's P1 (`rule-audit-2026-12-17.md`) with the changes in its §3.7.
+- Arms: `coord`, `lmeb` (alpha_c from run A), `lmmap` (sigma_p = ln 2, theta0 = the clean start). All are frozen, with the same start, free set, capture sets and fit seeds. Nothing is fitted on job-1 data. The lmmap and lmeb verdicts stand. lmmap's inclusion was prompted by seen results (S6, whose truths come from lmmap's own prior): that is no evidence for it.
+- Every arm faces the spread gate S_a <= 1.5, fixed from predictions at S10.
+- If `coord` passes the gate, a challenger needs NI at m = 0.27 (m unchanged; Holm over the two challengers).
+- If `coord` fails the gate, a passing challenger switches unless harm is shown (lower bound of D above m, uncorrected). If no arm passes, the challengers shown more repeatable than `coord` (jackknife over capture sets) get the same harm guard; otherwise `coord` stays.
+- Ties: the smallest point D, then lmeb.
+- D intervals: Satterthwaite t on recipe x set components; the bootstrap is a sensitivity.
+- Recipe set: the arm comparisons use the 24 seeded recipes (the 28 is a sensitivity); B stays on 28, for `coord`.
+- Calibrations: 60, about 4 runner-hours.
+- Slots: per target, the arm-weighted pooled mode of the optimizer picks.
+- Power, stated: NI 0.10-0.21 for an equal challenger. The harm guard catches a true loss only from about 1.1 dE00 at power 0.8, so a challenger truly worse by 0.5 switches about 84 % of the time. The backstop is the owner's R2 confirmation.
+- Void if any job-1 photo or prediction predates the commit.
 
 ## S5 v2 / S6 close-out (Dec 16, lead)
 
