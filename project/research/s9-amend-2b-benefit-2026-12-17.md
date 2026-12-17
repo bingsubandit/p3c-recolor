@@ -109,3 +109,5 @@ One step each; none changes a production constant or the default output. Commit 
 - That the regression's coefficients in `precalibration-prior.md:44` are rounded from `tdreg.py`'s output; the published rounded values are frozen.
 - ISO 5725-6 was cited from its known definition of the repeatability limit, not re-read.
 - `project/decisions.md` was not edited (the three-arm branch edits it); the lead adds the ledger row.
+
+- Clarification (pre-data, Dec 17, lead): the dark list of the P2 rule is the recipes with black among the primary 24 seeded recipes (three-arm amendment, change 2); the 28-recipe list is a sensitivity. Slot cells are not in it; `darkSlotRecipes` is reported separately. The S10 freeze manifest carries `darkRecipesPrimary24` and `darkRecipesOf28Sensitivity`.
