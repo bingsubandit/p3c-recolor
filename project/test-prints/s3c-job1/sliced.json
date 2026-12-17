@@ -37,8 +37,8 @@
       }
     },
     "plateB_pla": {
-      "model_time": "52m 29s",
-      "total_time": "59m 44s",
+      "model_time": "57m 7s",
+      "total_time": "1h 4m 22s",
       "layers": 70,
       "tool_changes": 16,
       "filaments": [
@@ -49,8 +49,8 @@
         },
         {
           "slot": 4,
-          "model_g": 15.64,
-          "total_g": 15.7
+          "model_g": 19.14,
+          "total_g": 19.2
         },
         {
           "slot": 5,
@@ -59,19 +59,20 @@
         }
       ],
       "feature_minutes": {
-        "Bottom surface": 8.1,
+        "Bottom surface": 9.2,
         "Brim": 0.7,
         "Custom": 7.0,
         "Flush": 2.5,
         "Gap infill": 0.0,
-        "Inner wall": 3.5,
-        "Internal solid infill": 23.1,
-        "Outer wall": 5.8,
+        "Inner wall": 3.6,
+        "Internal solid infill": 25.8,
+        "Outer wall": 5.9,
         "Prime tower": 0.7,
-        "Top surface": 6.0,
+        "Top surface": 6.7,
         "Travel": 2.3,
         "Undefined": 2.3
       }
     }
-  }
+  },
+  "note_plateB": "Dec 17: re-sliced after the mask re-layout (100 x 84 mm, 28 mm pitch)."
 }

@@ -43,10 +43,29 @@ export const side = (t: number) => Math.max(20, 8 + 2 * t);
 const FIN_W = 20;
 const FIN_H = 14;
 const BOARD: [number, number, number] = [100, 60, 1.2];
+/**
+ * Mask: 3 x 3 square through-windows. Every tile sits centred on its own window, so the layout is derived from the
+ * tile sizes: S_TILE = 20 mm (side of every tile up to 6 mm thick), S_MAX = 28 mm (clear 10 mm, the widest tile) and
+ * the 8 mm gap of plate A between neighbouring 20 mm tiles. Pitch P = S_TILE + GAP = 28 mm in x and y. Then
+ * (a) neighbouring 20 mm tiles are GAP = 8 mm apart; (b) a 28 mm tile centred on a window leaves
+ * MARGIN = P - S_MAX/2 - WINDOW/2 = 8 mm to the edge of every neighbouring window (no tile overlaps another window);
+ * (c) the rim around the outer windows is MARGIN, so a 28 mm tile stays on the mask. Only one 28 mm tile is used
+ * (two would touch: P - S_MAX = 0).
+ */
 export const WINDOW = 12;
-/** Mask window centres: 3 columns at pitch 30, 3 rows at pitch 20 (a 20 mm tile fills its row exactly). */
-export const WIN_X = [20, 50, 80];
-export const WIN_Y = [10, 30, 50];
+export const S_TILE = 20;
+export const S_MAX = 28;
+export const GAP = 8;
+export const PITCH = S_TILE + GAP;
+export const MARGIN = PITCH - S_MAX / 2 - WINDOW / 2;
+export const MASK_RIM_X = 16;
+export const MASK: [number, number, number] = [
+  2 * MASK_RIM_X + 2 * PITCH + WINDOW,
+  2 * MARGIN + 2 * PITCH + WINDOW,
+  1.2,
+];
+export const WIN_X = [-PITCH, 0, PITCH].map((d) => MASK[0] / 2 + d);
+export const WIN_Y = [-PITCH, 0, PITCH].map((d) => MASK[1] / 2 + d);
 
 const tile = (
   mat: Mat,
@@ -121,9 +140,9 @@ export const PLATE_B: Item[] = [
     name: 'transmission mask (Overture black PLA, 9 windows)',
     mat: 'Overture black PLA',
     kind: 'mask',
-    t: BOARD[2],
-    size: BOARD,
-    at: [-55, 35],
+    t: MASK[2],
+    size: MASK,
+    at: [-55, 47],
     role: 'reference',
   },
 ];
