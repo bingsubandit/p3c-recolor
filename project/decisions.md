@@ -4,6 +4,14 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## Owner approvals and the 3C filament revision (Dec 17, Maia)
+
+- **Approved (Maia, Dec 17):** the job-1 (2B) evaluation plate at its sliced 3 h 47 m (`project/test-prints/eval-2b-job1/`, one plate, over the "about 2 h" rule by her explicit approval, answering S9 part 2 Q-O1) and the stage 3B tops print at 1 h 50 m (`project/research/s3b-tops-design-2026-12-17.md`). Approval to print is not a print: the release gate and the pre-registration rules of each job still apply.
+- **3C job count (Maia, Dec 17):** the PETG and PLA thickness plates may run as one job or two; either is fine. How they count against the remaining ceiling stays the lead's call.
+- **3C filaments (Maia, Dec 17):** head 6 holds nothing relevant; see-through stock is SUNLU Mist Black PLA, Bambu PETG Translucent Clear and a Bambu PETG Translucent "cyan" (colour name to confirm). She first named the colourless one PLA and corrected it to PETG the same day; no clear PLA exists, so CMY plus clear stays untestable (3C open question 1). A PETG session is possible with the two transparent PETGs, plus opaque colours if available; the older cloudy white and black PETG are unconfirmed.
+- **Design revised:** `project/research/s3c-transparency-design-2026-12-17.md` ("Rev. Dec 17" blocks): plate A around colourless and cyan PETG (cloudy white and black as an optional add-on), plate B unchanged, Job 2 primary mixture colourless plus cyan PETG. Neither Bambu PETG is in the sealed Bambu PLA Palette set (different line and material); the sealed set was not opened. Nothing scored, nothing printed.
+- **Open, for a later implementer step:** update `app/sims/s3c_coupons_export.sim.ts` (materials, plate A items and layout, slots, the see-through list, the PETG profile from the owner's Bambu PETG Translucent preset) and re-slice plate A; update `assignment.json`, `sliced.json` and `solid_check.txt`; run `tools/check_3mf.py`.
+
 ## Job 1 (2B): lmmap as a third calibrated arm; one rule for all arms (Dec 17, lead, owner approved)
 
 - Amendment, pre-registered before any job-1 photo or prediction: `project/research/s9-amend-lmmap-arm-2026-12-17.md`. It supersedes S9 part 2 §1.2-1.4, §2.4 and the Q-L2 decision. It adopts the rule audit's P1 (`rule-audit-2026-12-17.md`) with the changes in its §3.7.
