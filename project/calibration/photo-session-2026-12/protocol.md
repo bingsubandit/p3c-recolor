@@ -56,6 +56,8 @@ It reads the names or `sheet.csv`, checks the counts against this protocol, runs
 
 The intake lists problems instead of repairing them: a photo that the detector refuses, fewer than 16 readable cells in a capture, a capture with the wrong number of photos, an occluded photo in which the card was found upside down or elsewhere than in the normal photos. A refused or flipped photo is reshot, never replaced by another pipeline (standing rule on off-protocol data). Then commit `rel.json`, `decision.json`, `decision.md` and the ledger entry (`data/measurements/README.md`), never the photos.
 
+From `rel.json` to the 2B calibrations and the freeze, with no hand step: `app/sims/eval2b_calibrations.sim.ts` takes `CAPTURES=<rel.json>` and `SET=session<N>` and reads that session's normal capture through `app/src/lib/benchmark/captureSetsFromRel.ts` (the photo sha256 values go into every run record). After all 60 calibrations, `app/sims/job1_freeze.sim.ts` (`CAL_DIR`, `REL`, a new `SIM_OUT`) fills the optimizer slots, predicts them from the saved tables and writes recipes-v2, the predictions and the hashed manifest. Neither opens a photo.
+
 ## Why the occluder must not rise above the card
 
 The detector tells the top of the card from the bottom by the dark foot below it: the band beyond the foot's end must be darker than the band beyond the other end. A black card or sheet standing above the card makes the top darker and the card is read upside down (shown by the synthetic test in `app/src/lib/benchmark/photoSession.test.ts`; the intake refuses such a photo with that reason). Hence: the back occluder is flush with the top of the card, and the top occluder lies flat.
