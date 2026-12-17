@@ -8,7 +8,15 @@ import {
   type RawModel,
 } from './load';
 import { remapPaintString, type PaintDialect } from './paint';
-import { recipeKey } from '../optimizer';
+import {
+  getLayerHeightMm,
+  previewHex,
+  recipeKey,
+  topRecipeEnabled,
+  topRecipeFor,
+} from '../optimizer';
+import { DEFAULT_TOP_SHELL_LAYERS } from '../lightmodel/v2/backing';
+import { paintTopFaces, type TopFaceReport } from './topFaces';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import { getRoles } from '../optimizer';
@@ -336,6 +344,81 @@ export interface ExportContext {
    * that single slot). Every part of these extruders gets its own 100% infill setting (see markSeeThroughParts).
    */
   seeThroughExtruders?: readonly number[];
+  /**
+   * Stage 3B: paint the faces flatter than 30 degrees in a dedicated top recipe (`optimizer.topRecipeFor`). Default:
+   * the optimizer's flag (`?toprecipe`, off). Not for textured models.
+   */
+  topRecipe?: boolean;
+  /** Called with what the top-recipe export did (faces painted, thin roofs kept, recipes that did not fit the slot budget). */
+  onTopReport?: (r: TopExportReport) => void;
+}
+
+export interface TopExportReport extends TopFaceReport {
+  /** wall recipes that got a top recipe */
+  recipes: number;
+  /** top recipes not added because Bambu Studio's mixed or total filament limit was reached */
+  overBudget: number;
+}
+
+/**
+ * Stage 3B: give each used wall recipe its top recipe (`topRecipeFor`, chosen in table slots; `phys` maps them to
+ * printer slots) a slot: a single filament keeps its slot, a recipe already in the plan shares its slot, any other
+ * is appended as a mixed slot while Bambu Studio's limits allow, largest predicted gain first.
+ * Returns the extended plan and the map wall slot -> top slot.
+ */
+export function planTopSlots(
+  plan: SlotPlan,
+  assignments: readonly ColorAssignment[],
+  phys: (s: number) => number,
+): { plan: SlotPlan; topOf: Map<number, number>; overBudget: number } {
+  const mixed = [...plan.mixed];
+  const slotOfKey = new Map<string, number>();
+  mixed.forEach((a, i) =>
+    slotOfKey.set(recipeKey(a.recipe), plan.physical + i + 1),
+  );
+  const wall = new Map<number, ColorAssignment>();
+  for (const a of assignments) {
+    const slot = plan.map.get(a.sourceExtruder);
+    if (slot !== undefined && !wall.has(slot)) wall.set(slot, a);
+  }
+  const wanted = [...wall]
+    .map(([slot, a]) => ({ slot, a, c: topRecipeFor(a.recipe) }))
+    .filter((x) => x.c && recipeKey(x.c.recipe) !== recipeKey(x.a.recipe))
+    .sort((x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de));
+  const topOf = new Map<number, number>();
+  let overBudget = 0;
+  for (const { slot, a, c } of wanted) {
+    const s = c!.recipe;
+    const mappedS = { ...s, slots: s.slots.map(phys) };
+    if (s.slots.length === 1) {
+      topOf.set(slot, mappedS.slots[0]);
+      continue;
+    }
+    const k = recipeKey(mappedS);
+    let sl = slotOfKey.get(k);
+    if (sl === undefined) {
+      if (
+        mixed.length + 1 > MAX_STUDIO_MIXED ||
+        plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
+      ) {
+        overBudget++;
+        continue;
+      }
+      mixed.push({
+        sourceExtruder: a.sourceExtruder,
+        recipe: mappedS,
+        previewHex: previewHex(s),
+      });
+      sl = plan.physical + mixed.length;
+      slotOfKey.set(k, sl);
+    }
+    topOf.set(slot, sl);
+  }
+  return {
+    plan: { ...plan, mixed, total: plan.physical + mixed.length },
+    topOf,
+    overBudget,
+  };
 }
 
 /**
@@ -533,7 +616,15 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
         ...a,
         recipe: { ...a.recipe, slots: a.recipe.slots.map(phys) },
       }));
-  const plan = planSlots(mapped, printer.physicalSlots, model.usedExtruders);
+  const basePlan = planSlots(
+    mapped,
+    printer.physicalSlots,
+    model.usedExtruders,
+  );
+  const textured = (model.raw as { kind?: string }).kind === 'textured';
+  const topOn = !textured && (ctx?.topRecipe ?? topRecipeEnabled());
+  const tops = topOn ? planTopSlots(basePlan, assignments, phys) : undefined;
+  const plan = tops?.plan ?? basePlan;
   if (plan.mixed.length > MAX_STUDIO_MIXED)
     throw new Error(
       `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}. Reduce the number of mixed filaments (Max mixed filaments).`,
@@ -554,7 +645,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       compressionOptions: { level: 3 },
     });
 
-  if ((model.raw as { kind?: string }).kind === 'textured') {
+  if (textured) {
     const zip = buildTexturedPackage(
       model.raw as TexturedRaw,
       (s) => slotOf(s) || WHITE_SLOT,
@@ -680,6 +771,21 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
         `$1${application}$2`,
       ),
     );
+  }
+
+  if (tops) {
+    const rep = tops.topOf.size
+      ? await paintTopFaces(
+          zip,
+          tops.topOf,
+          DEFAULT_TOP_SHELL_LAYERS * getLayerHeightMm(),
+        )
+      : { repainted: 0, candidates: 0, thin: 0, shared: 0 };
+    ctx?.onTopReport?.({
+      ...rep,
+      recipes: tops.topOf.size,
+      overBudget: tops.overBudget,
+    });
   }
 
   return gen(zip);

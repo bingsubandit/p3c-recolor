@@ -72,7 +72,8 @@ import {
   printerShortName,
   setNotes,
 } from './lib/setNotes';
-import { isDebug } from './lib/debug';
+import { isDebug, topRecipeFlag } from './lib/debug';
+import { flatTopModel, installTopRecipe } from './lib/topRecipe';
 import * as Sets from './lib/sets';
 import {
   P3C_ID,
@@ -142,6 +143,7 @@ import {
   hasRecipe,
   mixesBlackWithColour,
   setPrintProcess,
+  setTopRecipe,
   subscribeTable,
   type OptimizerParams,
 } from './lib/optimizer';
@@ -238,6 +240,18 @@ export default function App() {
   useEffect(() => {
     if (active !== null) setSummaryOpen(false);
   }, [active]);
+  // stage 3B (`?toprecipe`, off by default): the flat-top column and the top recipe of every colour
+  useEffect(() => {
+    if (!topRecipeFlag()) return;
+    setTopRecipe(true);
+    const off = installTopRecipe(
+      () => Cal.currentModelV2() ?? flatTopModel(Cal.currentModel()),
+    );
+    return () => {
+      off();
+      setTopRecipe(false);
+    };
+  }, []);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
   // viewer lighting preset and key direction, kept in localStorage
@@ -1039,7 +1053,10 @@ export default function App() {
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
   const buildExport = () =>
-    exportP3C(model!, assignments, { seeThroughExtruders: seeExtruders });
+    exportP3C(model!, assignments, {
+      seeThroughExtruders: seeExtruders,
+      onTopReport: (r) => console.info('top recipe export', r),
+    });
   const saveExport = async (bytes: Uint8Array) => {
     const r = await saveFile(`${name}${exportSuffix}.3mf`, bytes, 'model/3mf');
     return { note: r.note };

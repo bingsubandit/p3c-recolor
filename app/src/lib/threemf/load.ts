@@ -50,7 +50,7 @@ function parseTransform(s: string | undefined): number[] {
 }
 
 /** Transform that applies a first, then b (3MF row-vector convention, 12 numbers). */
-function mulT(a: number[], b: number[]): number[] {
+export function mulT(a: number[], b: number[]): number[] {
   const r = new Array<number>(12);
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 3; j++) {
@@ -528,7 +528,7 @@ export function parsePartSubtypes(
 
 const DEFAULT_PALETTE = ['#0086D6', '#EC008C', '#F4EE2A', '#000000', '#FFFFFF'];
 
-function normPath(p: string): string {
+export function normPath(p: string): string {
   return p.replace(/^\/+/, '');
 }
 

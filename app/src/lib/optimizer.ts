@@ -275,6 +275,7 @@ export function setTable(t: Table): void {
   TABLE_VERSION = t.version.trim();
   FILAMENTS = t.filaments ?? defaultTable.filaments;
   buildEntries(t);
+  topChoices.clear();
   tableEpoch++;
   for (const l of tableListeners) l();
 }
@@ -318,6 +319,8 @@ function find(recipe: Recipe): Entry | undefined {
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const t = topRecipeFace(e, angleDeg);
+  if (t) return t.lin;
   return angleLin(e.linTop ?? e.lin, angleDeg, roofWeight);
 }
 
@@ -343,6 +346,8 @@ export function candidateRecipes(
 export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const t = topRecipeFace(e, angleDeg);
+  if (t) return withDelta(t.entry, t.lin);
   return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, roofWeight));
 }
 
@@ -362,6 +367,8 @@ export function predictedLinWith(
 ): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const t = topRecipeFace(e, angleDeg);
+  if (t) return withDelta(t.entry, t.lin);
   return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, weight));
 }
 
@@ -408,6 +415,110 @@ export function setRoofWeight(w: number): void {
   roofWeight = v;
   tableEpoch++;
   for (const l of tableListeners) l();
+}
+
+// ---- top recipe (stage 3B, behind a flag, off by default) -------------------------------------------------
+// project/research/s3b-tops-design-2026-12-17.md: a flat top printed in the wall recipe R is a different colour from R's
+// wall (adding-doubling: median 10 dE00). With the flag on, faces flatter than 30 deg are printed in a dedicated top
+// recipe S (painted on those faces by the exporter) and predicted with the flat-top column `top_lin` of S.
+//   S = argmin dE00(top_lin(S), wall of R) over the feasible table recipes whose filaments are R's plus white.
+// The restriction is fixed before any data (spec section 4). With the flag off nothing here is reached.
+let topRecipeOn = false;
+export const topRecipeEnabled = (): boolean => topRecipeOn;
+/** Turn the top-recipe method on or off (default off); notifies the same subscribers as setTable. */
+export function setTopRecipe(on: boolean): void {
+  if (on === topRecipeOn) return;
+  topRecipeOn = on;
+  topChoices.clear();
+  tableEpoch++;
+  for (const l of tableListeners) l();
+}
+
+/** Flat-top linear RGB by recipe key for the ACTIVE table, for tables that carry no `top_lin` (see topRecipe.ts). */
+let topColumn: { table: Table; col: ReadonlyMap<string, RGB> } | null = null;
+/** Supply the flat-top column of the active table (null removes it); a column made for another table is ignored. */
+export function setTopColumn(col: ReadonlyMap<string, RGB> | null): void {
+  topColumn = col ? { table, col } : null;
+  topChoices.clear();
+  if (!topRecipeOn) return;
+  tableEpoch++;
+  for (const l of tableListeners) l();
+}
+/** True when every recipe of the active table has a flat-top value (own `top_lin` or the column). */
+export const topColumnReady = (): boolean =>
+  entries.length > 0 && entries.every((e) => flatTopOf(e) !== undefined);
+
+function flatTopOf(e: Entry): RGB | undefined {
+  if (e.linTop) return e.linTop[0];
+  return topColumn && topColumn.table === table
+    ? topColumn.col.get(e.key)
+    : undefined;
+}
+
+/** Faces flatter than this (deg from horizontal) are tops; the wall rule of effectiveAngle. */
+export const TOP_FACE_DEG = 30;
+
+export interface TopChoice {
+  /** the top recipe S (equal to R when no restricted recipe does better) */
+  recipe: Recipe;
+  /** dE00 between the predicted flat top of S and the wall of R */
+  de: number;
+  /** the same for R itself (today's behaviour) */
+  deR: number;
+}
+const topChoices = new Map<string, TopChoice | null>();
+
+/**
+ * The top recipe of R, or undefined when the flag is off, R is not in the table or the table has no flat-top value for R.
+ * Candidates: feasible recipes using only R's filaments and the white role filament. Ties go to R, then to fewer
+ * components, then to the table order.
+ */
+export function topRecipeFor(recipe: Recipe): TopChoice | undefined {
+  if (!topRecipeOn) return undefined;
+  const e = find(recipe);
+  if (!e) return undefined;
+  const hit = topChoices.get(e.key);
+  if (hit !== undefined) return hit ?? undefined;
+  const choice = chooseTop(e);
+  topChoices.set(e.key, choice ?? null);
+  return choice;
+}
+
+function chooseTop(e: Entry): TopChoice | undefined {
+  const own = flatTopOf(e);
+  if (!own) return undefined;
+  const wall = effLab90(e);
+  const allowed = new Set(e.recipe.slots);
+  if (roles.white !== undefined) allowed.add(roles.white);
+  const deR = deltaE00(wall, linToLab(own));
+  let best: { e: Entry; de: number } = { e, de: deR };
+  for (const c of entries) {
+    if (c === e || !feasible(c) || !c.recipe.slots.every((s) => allowed.has(s)))
+      continue;
+    const t = flatTopOf(c);
+    if (!t) continue;
+    const de = deltaE00(wall, linToLab(t));
+    if (
+      de < best.de - 1e-9 ||
+      (Math.abs(de - best.de) <= 1e-9 &&
+        best.e !== e &&
+        c.recipe.slots.length < best.e.recipe.slots.length)
+    )
+      best = { e: c, de };
+  }
+  return { recipe: best.e.recipe, de: best.de, deR };
+}
+
+/** Prediction of a face flatter than 30 deg when the flag is on: the flat top of the top recipe. */
+function topRecipeFace(
+  e: Entry,
+  angleDeg: number,
+): { entry: Entry; lin: RGB } | undefined {
+  if (!topRecipeOn || !(angleDeg < TOP_FACE_DEG)) return undefined;
+  const c = topRecipeFor(e.recipe);
+  const s = c && find(c.recipe);
+  const lin = s && flatTopOf(s);
+  return s && lin ? { entry: s, lin } : undefined;
 }
 
 // Calibration check (Dec 2026): 45° roofs looked the same color as vertical walls, although the
