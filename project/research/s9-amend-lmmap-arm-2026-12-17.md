@@ -4,6 +4,8 @@ Researcher, Dec 17 2026, read at origin/main bccd175, revised against the rule a
 
 Lead decision (owner approved, Dec 17): `lmmap` joins `coord` and `lmeb` as a pre-registered calibrated arm on job 1 (2B). The rules for lmeb and lmmap are non-inferiority in accuracy against coord at the margin m, plus a repeatability criterion tied to the unmet repeatability gate.
 
+**Superseded in part (Dec 17, pre-data):** the selection rule (§0 items 2 to 5 and 9, the decision use of the spread comparison in §3.2, §3.3, §3.7, the branch parts of §6 items 4 and 5, and §9's first bullet) is replaced by Amendment 2 at the end of this file. Everything else stands.
+
 ## 0. Conclusions
 
 This file adopts the rule audit's P1 structure, with three changes argued in §3.7: a defined path when no arm meets the 1.5 gate, the 24 seeded recipes as the primary set, and Holm only in the branch where `coord` is a valid status quo.
@@ -249,3 +251,199 @@ Planning sds are from part 2 §2.2 (lmeb runs B and C, development data); lmeb's
 
 Cameron & Miller (2015) J. Human Resources 50:317; Satterthwaite (1946) Biometrics Bull. 2:110; Efron & Stein (1981) Ann. Statist. 9:586.
 Berger (1982) Technometrics 24:295 (intersection-union tests); Holm (1979) Scand. J. Statist. 6:65; Wellek (2010) Testing Statistical Hypotheses of Equivalence and Noninferiority, 2nd ed.; Smith & Winkler (2006) Management Sci. 52:311 (optimizer's curse); Davison & Hinkley (1997) Bootstrap Methods, ch. 3.8 (clustered data); Westfall & Young (1993) Resampling-Based Multiple Testing.
+
+## Amendment 2 (pre-data, Dec 17): choose the arm with the lowest expected error; the spread gate is reported, not a selection filter
+
+### A2.0 Provenance
+
+- **Why.** The owner asked (Maia, Dec 17): "I don't see why we need a bar, like what do we do if it fails? We have no other option but to proceed with the best result." The lead agreed. One of the three arms must ship whatever job 1 shows, so a pass/fail bar on the selection has no action behind it; it can only make the project ship an arm it measured as worse. This amendment replaces the gate branches of §3.3 with a rule that picks the best arm and says how a statistical tie is broken.
+- **When.** Written and committed before any job-1 photo, capture set, calibration, prediction or S10 freeze, and before any photo of the Dec 2026 photo session (S7). At this commit `project/calibration/photo-session-2026-12/` holds only the preregistration, protocol and an empty sheet template, and no job-1 freeze manifest exists. Nothing is scored. No `sealed-*.json`, no photographed Bambu PLA Palette and no locked test set was opened. No colour values appear here.
+- **What the authors had seen.** The lead had seen the Dec 13 development spread figures quoted in §3.7 (lmmap's cross-set medians below `coord`'s in all 5 set comparisons). The first draft's spread tie-break would have favoured lmmap (and probably lmeb); the final rule (A2.11) does not use spread in the choice, so those figures cannot steer it. Disclosed anyway. No job-1 information is involved.
+- **Departure from the plan text.** `release-plan-v2.md` 2B item 4 says "Prefer the simpler incumbent on a tie." Here the lowest point estimate E ships, and simplicity (the order `coord`, `lmeb`, `lmmap`) decides only an exact tie (A2.4, A2.11). Reason: the owner asked for the best result rather than the incumbent. The lead should confirm this departure with the owner (A2.10).
+
+### A2.1 What is replaced and what stays
+
+- **Replaced:** §0 items 2 to 5 and 9; in §3.2 the use of the spread comparison as a decision input (it becomes a pairwise report, A2.6); §3.3 completely (G, C, the five branches, NI with Holm, the harm guard, and the tie order lmeb then lmmap); §3.7; in §6 item 4 the branch logic and its tests and in item 5 "G, C and the branch"; §9's first bullet; and the matching bullets of the Dec 17 decisions entry.
+- **Stays:** the arms and how they are frozen (§2); seeds; 60 calibrations; the failed-fit substitution and stop condition (§6 item 1); R24 as primary set and the 28 as a sensitivity (§5); the slot rule (§5.2); the S_a definition (§3.1); the two-way Satterthwaite interval with its fallback, and the bootstrap as a sensitivity (§3.2); the "used for selection" labels (§3.6); m = 0.27, which no longer enters the selection but remains in the P2 dark-stratum check; the P2 rule (with A2.7).
+
+### A2.2 Primary statistic
+
+For arm a, calibration c (20 per arm: 4 capture sets x 5 seeds), recipe r in R24, e(a, r, c) is the dE00 of calibration c's frozen prediction against the job-1 measurement (§3.1, unchanged).
+
+**E_a = (1/20) sum over c of (1/24) sum over r of e(a, r, c) = mean over r of E(a, r).**
+
+This is the expected dE00 a user gets from one calibration of their own on a recipe drawn from R24. A failed fit enters as the start model's predictions, so failures are charged to the user's expected error.
+
+**Mean, not the median per calibration.** The lead asked for one or the other with a reason. The mean is chosen:
+
+1. It is linear, so E_a - E_b is exactly the D(a, b) already declared in §3.1. The declared two-way Satterthwaite interval (§3.2) is then valid for it, with no new machinery. The mean over calibrations of a per-calibration median is not linear in the recipe x set cells. It has no valid variance-component interval, and with 4 clusters the bootstrap undercovers (§8).
+2. Under absolute-error loss, the expected loss of a user is a mean. A median over recipes describes a typical recipe, not the expected cost.
+3. The decomposition in A2.3 is stated for the mean.
+
+The price is sensitivity to a few large errors (the dark stratum). Those are real user errors, and the pairing by recipe removes recipe main effects from D. The median version, E^med_a = mean over c of the median over r of e(a, r, c), is reported as a sensitivity and decides nothing.
+
+### A2.3 Why a separate spread gate double-counts
+
+For one recipe, let p_c be calibration c's prediction and y the measurement, in a locally Euclidean approximation of CIEDE2000 (an assumption; dE00 is close to a metric at these sizes). Let p-bar be the mean prediction over calibrations.
+
+- **Squared error, an exact identity:** (1/C) sum_c |p_c - y|^2 = |p-bar - y|^2 + (1/C) sum_c |p_c - p-bar|^2. The pairwise mean square is (1/C^2) sum_{c,c'} |p_c - p_c'|^2 = 2 (1/C) sum_c |p_c - p-bar|^2. So **mean squared error = bias^2 + (pairwise spread)^2 / 2**. The spread is an additive term of the expected error.
+- **Unsquared error, the statistic used:** by the triangle inequality, |p_c - p_c'| <= |p_c - y| + |p_c' - y|. Averaging over pairs gives **E(a, r) >= (mean pairwise distance) / 2**, and by convexity E(a, r) >= |p-bar - y|. So E(a, r) rises with spread and with bias, and it is always at least half the pairwise spread. Because S_a is a median over the cross-set pairs rather than the mean, this bound holds for the mean pairwise distance, which is at least as large as S_a when the distances are right-skewed. That is not checked.
+
+Every calibration is scored against the measurement, so E_a already charges each arm for its own spread. A gate S_a <= 1.5 on top of "lowest E" charges spread a second time, as a hard constraint. It can reject an arm whose expected error, including its spread, is lower. Since one arm must ship, the gate's only possible effect is to ship a worse arm in expectation. That is the owner's objection, and it is why the gate leaves the selection.
+
+Repeatability still has value beyond E: a user who recalibrates sees differences of size S_a, and the release gate asks for at most 1.5. It is reported (A2.6) and checked by the release gate; it does not enter the choice (A2.11).
+
+### A2.4 Decision rule
+
+1. **Pairwise differences.** For each of the 3 pairs (a, b), form d_rs over R24 x 4 sets from the seed means and compute D(a, b) = E_a - E_b with its se_ab and Satterthwaite df_ab, exactly as in §3.2 (`compareArms`). The lmeb-lmmap pair gets its own matrix; it is not derived from the two differences against `coord`.
+2. **Confidence set for the best arm** (Gupta's subset selection in the form of Hsu's multiple comparisons with the best). Arm a is in A if no other arm is shown better than it: for every b != a, E_a - E_b - d_ab se_ab <= 0, with d_ab = t(df_ab) at one-sided 0.025. Coverage: A contains the arm with the lowest true E with probability at least 0.95. The event needed is the two one-sided comparisons of the true best with the other arms, held jointly by Bonferroni (0.05 / 2). A is never empty, because the arm with the lowest point E is always in it.
+3. **Choice (final, A2.11).** The arm with the lowest point estimate E_a ships. An exact tie in E goes to the order `coord`, `lmeb`, `lmmap`. The set A, the bound U, the optimism and S_a are reported and decide nothing.
+4. **Frozen before photos.** S_a comes from predictions only and is committed at S10 as a reported quantity (`spreadGate`). Nothing in the choice depends on it.
+5. **The accuracy price, reported with the choice.** For the chosen arm a*, U = max(0, max over b != a* of (E_a* - E_b + d_ab se_ab)). This is the 95 % upper bound of how much worse a* can be than the true best (Hsu's MCB upper bound, from the same Bonferroni event as the set).
+
+**No margin, and why.** "Indistinguishable" means "not shown different at the project's one-sided 0.05" (the convention of every bound in §3.2 and P2). No equivalence margin is used, for two reasons:
+
+- A margin would set an exchange rate between accuracy and repeatability, and no derived rate exists (§8, which already rejects a trade-off rate).
+- An equivalence test at m cannot succeed at this design: the 95 % half-width is at least 2.06 x 0.32 = 0.66 > m (A2.8).
+
+α = 0.05 and Bonferroni over k - 1 = 2 comparisons are conventions with a stated coverage. Neither is tuned.
+
+### A2.5 The incumbent
+
+`coord` has no special status. The answer is no longer "keep `coord` unless ...". This is acceptable here for four reasons:
+
+- All three arms were declared and frozen before job 1, and none is fitted on job-1 data. Switching costs one configuration value (`DEFAULT_SEARCH`) plus the follow-ups of stage 2 plan §6.
+- The old protection was weak evidence: at NI power 0.10 to 0.21, "`coord` stays" meant mostly "could not show", not "`coord` is better".
+- The owner directed "proceed with the best result".
+- The chosen arm is confirmed on data not used to choose it. It becomes the frozen primary predictor of the stage 5 Bambu CMYKW evaluation (`release-plan-v2.md` §5: the primary predictor and optional comparators are frozen before any Bambu measurement; the other two arms may be frozen as optional comparators). It is also checked in the owner's R2 session (§3.6).
+
+On job 1 the chosen arm's scores are labelled "used for selection". Its selection-induced optimism is reported (A2.6). Stage 5 publishes its result as it comes out.
+
+### A2.6 Report (whatever the outcome; none of it changes the choice)
+
+- E_a and E^med_a per arm. The 3 pairwise D with Satterthwaite intervals and the bootstrap sensitivity (seed 2026121602), on R24 and on the 28.
+- The set A, the arm chosen, the rule step that decided (E, or order on an exact tie), and U.
+- **Selection optimism** (winner's curse; Smith and Winkler 2006). Run the declared two-stage bootstrap (recipes, then capture sets, B = 10000, mulberry32 seed 2026121704, declared here; the value carries no information). In each replicate, resample all three arms with the same indices, rerun the choice (lowest E), and record E_full(a_b) - E_boot(a_b) for the replicate's choice a_b. Report the mean as the estimated optimism of the chosen arm's job-1 E (Efron and Tibshirani 1993, ch. 17). With 4 clusters this is an approximation, and the report says so.
+- **Repeatability, reported only:** S_a with its jackknife interval for every arm; the pairwise dS for all 3 pairs with jackknife bounds (t at 3 df); each against 1.5 and against 2.36 (lmeb D3).
+- **Release gate per arm, reported only** (`release-plan-v2.md:416`): median and p90 over R24 of E(a, r) against 5 and 8, and S_a against 1.5. The shipped arm failing any of them keeps the "User calibration" release gate open (`release-plan-v2.md` 2B Exit: "Missing it keeps the release gate open"). It does not change or block the selection.
+- Failed calibrations; the 28-recipe sensitivity of the choice.
+
+### A2.7 The P2 benefit rule (`s9-amend-2b-benefit-2026-12-17.md`), made consistent
+
+- **Kept as declared:**
+  - The clean main verdict is still B_coord against R_coord = S_coord. It was declared before any data for a fixed arm. Which arm the new rule chooses does not affect its error rate, so it stays a valid pre-registered test. If the chosen arm is `coord`, it is also the verdict for the shipped arm.
+  - Every arm's B_a is reported against its own R_a = S_a, as declared.
+- **Added for the shipped arm:**
+  - If a* != `coord`, B_a* against R_a* is reported as "the shipped arm, used for selection". Selecting on E, which is close to the estimate's error minus B, makes B_a* optimistic too. The claim for the shipped arm is confirmed in the owner's R2 session (already declared in P2 §2.2) and at stage 5.
+  - Also added, reported only for every arm: whether the lower bound of B_a is above 0 ("calibration lowers the expected error at all"). This is the input to the plan's documented-decision branch when the "beyond repeatability" claim is not shown.
+- **Is a bar legitimate here?** Yes, and it uses the arm's own S.
+  - B is a claim test, not a selection. Failing it has a defined action that does not force a worse choice. The app does not claim a benefit beyond repeatability, and the plan's documented-decision branch applies (`release-plan-v2.md:409`: "or an explicit documented decision that the estimate is already close enough"). So the owner's question "what do we do if it fails?" has an answer here, which it did not for the selection.
+  - The bar is the plan's own wording, not a constant added by the project.
+  - It does not double-count in the sense of A2.3. B already includes the spread (through E_cal) and answers "is calibration better on average". The bar asks a different question: whether the gain is larger than the change a user would see by simply recalibrating (the ISO 5725-6 repeatability-limit reading, P2 §2.3). For a claim about the shipped calibration, that bar is the shipped arm's repeatability, S_a*. Using S_coord for a different shipped arm would hold the claim to another arm's noise.
+- **No other change to P2:** m, the dark regression check, the p90 lines, the seeds, and 28 recipes as primary for B with the 24 as a sensitivity all stay.
+
+### A2.8 Power and precision (honest; planning sds from §7, development data)
+
+The se of a pairwise D is about 0.32 to 0.40 (Satterthwaite df about 26, so d = 2.06), or 0.64 (df about 5, so d = 2.51) if the capture-set component is large. Normal approximation:
+
+| se    | P(arm truly worse by 0 / 0.27 / 0.5 / 1.0 is excluded from A) | true gap excluded with power 0.8 | for comparison, point-E only: P(choosing the arm truly worse by 0.27 / 0.5 / 1.0), two arms |
+| ----- | ------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
+| 0.323 | 0.02 / 0.11 / 0.31 / 0.85                                     | 0.94                             | 0.20 / 0.06 / 0.001                                                                         |
+| 0.348 | 0.02 / 0.10 / 0.27 / 0.79                                     | 1.01                             | 0.22 / 0.08 / 0.002                                                                         |
+| 0.402 | 0.02 / 0.08 / 0.21 / 0.67                                     | 1.17                             | 0.25 / 0.11 / 0.006                                                                         |
+| 0.640 | 0.01 / 0.02 / 0.04 / 0.17                                     | 2.15                             | 0.34 / 0.22 / 0.06                                                                          |
+
+- **The design can separate arms only about 1 dE00 apart** (2 if the capture-set component dominates). Below that, A usually holds two or three arms, and repeatability decides.
+- **The cost of the lowest-E rule, stated.** An arm truly worse by 0.5 dE00 is chosen with probability about 0.06 to 0.11 (0.22 at se 0.64), and one worse by 1.0 almost never (0.001 to 0.06); the table's last column. A spread tie-break would have chosen a truly worse (by 0.5) but more repeatable arm 0.69 to 0.79 of the time (A2.11). U reports the bound per outcome.
+- **Optimism.** With three near-equal arms, the chosen arm's job-1 E is optimistic by up to about one se of D (0.3 to 0.6 dE00), because the choice is made on job-1 E alone. It is estimated as in A2.6, and stage 5 removes it.
+- The P2 power (P2 §5) is unchanged for `coord`. A more repeatable shipped arm lowers its own bar.
+
+### A2.9 What the implementer changes
+
+`app/src/lib/benchmark/job1Analysis.ts`:
+
+1. Remove `TIE_ORDER`, `Branch`, `Gate`, `gateAndBranch` and `decide`. Remove `niPValue` and `ArmComparison.pNI` if nothing else reads them. Keep `SPREAD_GATE_S`, with its comment changed to "release gate, reported only; not read by the selection".
+2. Add the constants `ARMS = ['coord', 'lmeb', 'lmmap'] as const` (also the exact-tie order), `MCB_ALPHA = 0.05` and `OPTIMISM_BOOTSTRAP_SEED = 2026121704`.
+3. Add `meanError(e: Errors, recipes): number` (E_a) and `medianErrorSensitivity(e, recipes)` (E^med_a).
+4. Add `type Pair = 'lmeb-coord' | 'lmmap-coord' | 'lmmap-lmeb'`. Add `pairwise(errors, recipes): Record<Pair, ArmComparison>`, using `compareArms` for each pair. A helper `diff(a, b)` returns D(a, b) with the sign flipped for the reversed order (same se and df).
+5. Add `selectArm(E: Record<Arm, number>, pairs, alpha = MCB_ALPHA)`. It returns `{ A, chosen, decidedBy: 'error' | 'order', U, crit: Record<Pair, number> }`:
+   - membership: E_a - E_b - tUpper(df_ab, alpha / 2) se_ab <= 0 for every b;
+   - `chosen` = the minimum point E, an exact tie by `ARMS` order (A is reported, not used);
+   - U as in A2.4.
+   - The signature takes no S, `SPREAD_GATE_S`, gate status or m.
+6. Add `selectionOptimism(errors, recipes, seed, B)`. It is a paired two-stage bootstrap: the same recipe and set indices for all three arms, `selectArm` per replicate, and the mean of E_full(a_b) - E_boot(a_b).
+7. Change `spreadReport.dS` to the 3 pairs (jackknife of S_a - S_b), reported only.
+8. Add `releaseGateReport(errors, recipes, S)`. Per arm it gives the median and p90 over r of E(a, r), and S_a, each with a `meets` flag against 5, 8 and `SPREAD_GATE_S`.
+9. `FreezeOutput`: replace `gate` with `spreadGate: Record<Arm, { S: number; meets: boolean }>` (reported only; no `tieBreakOrder`). Keep `R`, `darkRecipes`, `mde` and `neededTrueB`.
+10. `AnalyseInput.frozen`: `Pick<FreezeOutput, 'R'>`; S (= R) is passed for the report only.
+11. `AnalyseOutput`: replace `comparison`, `comparison28` and `decision` with `E`, `Emedian`, `pairwise`, `pairwise28`, `bootstrapD` (3 pairs), `selection` (with `selection28` as a sensitivity), `optimism` and `releaseGate`. Keep `benefit` and `benefitCoord24`. Add `benefitShipped: { arm, label: 'clean' | 'used for selection' }`.
+12. `BenefitResult`: add `lowerAboveZero: boolean` (reported, never read by `earnsItsCost`).
+
+`app/src/lib/benchmark/job1Analysis.test.ts`: the old "G, C and the branch" and "five branches" tests test a rule that no longer exists. Replace them with tests of the new rule; this is a rule change, not a weakening. The new tests:
+
+- A always contains the point-best arm.
+- An arm is excluded exactly when its Bonferroni lower bound passes 0. Check both sides of the boundary with a hand t.
+- The lowest point E is chosen even when its spread S_a is larger and A has several members.
+- An exact E tie goes to `coord`, then `lmeb`, then `lmmap`.
+- A contains the true best at about the nominal level in a seeded simulation (reported, not asserted tightly).
+- U on a hand case.
+- E_a - E_b equals `compareArms(...).D.est` to 1e-12.
+- Changing `SPREAD_GATE_S` or S_a values above or below 1.5, with the order unchanged, does not change `selectArm`. The gate report never feeds the selection.
+- `selectionOptimism` is deterministic for its seed, and near 0 when one arm dominates by a wide margin.
+- `lowerAboveZero` never changes `earnsItsCost`.
+
+Keep every other test.
+
+`app/scripts/job1_analysis.ts`:
+
+- Change the header comment to cite Amendment 2.
+- The `analyse` input's `frozen` is the new freeze output (`R`, and S for the report).
+- No other logic change; it only calls `freeze` and `analyse`.
+
+`app/src/lib/benchmark/job1Freeze.ts` (S10 manifest):
+
+- `FREEZE_MANIFEST_SCHEMA` becomes `'job1-freeze-manifest-v2'`.
+- In the manifest, replace `gate: analysis.gate` with `spreadGateReportedOnly: analysis.spreadGate`.
+- `dS` becomes the 3 pairs.
+- Add `selectionRule: 's9-amend-lmmap-arm-2026-12-17.md Amendment 2 (lowest point E; exact tie by arm order; MCB set, S_a and release gate reported only)'` and `optimismSeed: 2026121704`.
+- Update the comment at step 4 (no G, C or branch).
+- `job1Freeze.test.ts` (the "S_a per arm ... gate and branch" case): assert that `spreadGateReportedOnly` has an S for every arm, and that no `gate` or `tieBreakOrder` key is present.
+- `app/sims/job1_freeze.sim.ts`: update the header comment only.
+
+**Must not change:** everything in §6 "Must not change"; the S_a definition; the seeds already declared.
+
+**Order:** commit this code with or before the S10 freeze. Nothing in it reads a measurement before the freeze.
+
+### A2.10 Alternatives rejected, open items, not checked
+
+- **Rejected: keep the gate branches** (§3.3 as written). This is the owner's objection: a bar with no action behind it, which double-counts spread (A2.3).
+- **Rejected: a spread tie-break inside the confidence set (the first draft of this amendment; lowest S_a among A).** See A2.11.
+- **Rejected: a margin (m) for "indistinguishable"** (equivalence or TOST). It implies an accuracy-for-repeatability exchange rate with no derivation, and equivalence at 0.27 is unreachable at this se.
+- **Rejected: an exact one-sided Dunnett critical value.** It needs one common df and a known correlation. The pairs have their own Satterthwaite df, so Bonferroni is used, conservative by about 0.1 in d.
+- **Rejected: a per-calibration median as primary** (A2.2), and RMS error as primary (exact decomposition, but off the release gate's dE00 scale and more driven by outliers).
+- **Open, for the owner (via the lead):** the departure from the plan's "prefer the simpler incumbent on a tie" (A2.0): the lowest point E ships, even when A holds several arms.
+- **Not checked:**
+  - whether dE00 is close enough to a metric at 3 to 6 dE00 for A2.3's bound;
+  - the Satterthwaite df of the lmeb-lmmap pair (assumed similar to the pairs with `coord`);
+  - the coverage of the bootstrap optimism estimate at k = 4;
+  - the S_a versus mean-pairwise inequality (A2.3);
+  - the code, which is not written. A2.8 uses planning sds from development data (§7); no job-1 number exists.
+
+References added: Gupta (1965) Technometrics 7:225; Hsu (1984) Ann. Statist. 12:1136; Hsu (1996) Multiple Comparisons, ch. 4; Efron & Tibshirani (1993) An Introduction to the Bootstrap, ch. 17.
+
+### A2.11 Lead change (Dec 17, pre-data): the tie-break is the lowest point E, not the lowest S_a
+
+The first draft of this amendment chose, among the arms of A, the one with the lowest S_a. The lead replaced it before commit. Final rule:
+
+- the arm with the lowest point estimate E_a ships;
+- an exact tie goes to the order `coord`, `lmeb`, `lmmap`;
+- the confidence set A for the best, the bound U, the winner's-optimism bootstrap (seed 2026121704), S_a per arm and the release gate are reported, not decisive.
+
+Reasons:
+
+1. **Double counting.** E_a already contains the between-calibration spread (A2.3). A repeatability tie-break counts spread twice, the same flaw this amendment uses to reject the gate.
+2. **Power figures (A2.8).** A spread tie-break would pick an arm truly worse by 0.5 dE00 69 to 79 % of the time (0.96 with a large set component), against 6 to 11 % for the lowest point E.
+3. **What the lead had seen.** The spread tie-break was the option informed by the Dec 13 spread figures the lead had seen (A2.0). The final rule uses no spread.
+4. **Owner direction.** The owner asked to "proceed with the best result".
+
+`tieBreakOrder` is removed from the freeze. S_a stays committed at S10 as a reported quantity. Where A2.4 to A2.10 still mention an S-based choice, this section governs.
