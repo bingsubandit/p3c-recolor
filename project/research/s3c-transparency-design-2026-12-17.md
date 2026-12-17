@@ -1,0 +1,224 @@
+# Stage 3C design: transparent parts and mixtures (Dec 17 2026)
+
+Plan of record: `project/release-plan-v2.md` §3C (lines 332-341) and §4 (lines 343-371). This note starts 3C. It contains no measurement, opens no sealed or locked set, prints nothing and changes no production code or constant (the stage 2 freeze is pending). Colour values are deliberately left out: competing predictions are given only as differences between hypotheses; the pre-registration file of each job will hold the predicted values, computed from the owner's actual filament inputs, before any photo.
+
+**Conclusion.** The app has a wired but unvalidated see-through-part path. It cannot represent a scattering (cloudy) material, cannot predict or export a clear-plus-colour mixture through a volume, and gives a part a different optical model from the one the same filament gets in mixes. Computed with the code as it stands, the two paths disagree by up to about 50 ΔE00 for the same filament. Job 1 (thickness and backing) can decide between them: every competing prediction below differs by more than the minimum detectable difference, except clear PETG when its TD is 100 mm. Job 2 (mixtures) needs code first (a layered part predictor and a mixed see-through export) and must wait for Job 1's analysis. With the owner's stock the only clear filament is PETG, whose only same-material colours are black and cloudy white. The goal's headline case, CMY plus clear, cannot be tested without a clear PLA (open question 1).
+
+## 1. Code-gap inventory (main at bccd175)
+
+What exists:
+
+| Area                                 | Now                                                                                                                                                                                                                                                                                                             | Evidence                                                                                                                                                             |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Part assignment                      | Per-group `Transparency` (clear or tinted, tint, attenuation, thickness, background, slot), allowed only on `part` groups. Paint groups get a typed rejection. The slot is the user's pick or the first filament of the same kind.                                                                              | `app/src/lib/palette.ts:51-61`, `:483-514` (rejection `:500-502`); `app/src/lib/seeThrough.ts:48-55`                                                                 |
+| Optics of a part                     | Prior only: absorption from the tint at the attenuation length (default 5 mm), scattering fixed at 0.14 /mm, g 0, index ratio fixed at 0.6. The filament's TD is never read, and neither are the set's estimate or calibrated optics. App calls `seeThroughColor(t, mm, fil)` without `optics`.                 | `app/src/lib/lightmodel/v2/transparent.ts:16-18`, `:35-53`; `app/src/lib/seeThrough.ts:22`, `:97-115`; `app/src/App.tsx:798-801`                                     |
+| Optics of the same filament in mixes | `muPrior(hex, TD)` grey extinction (including the S4a high-TD blend, "validate in 3C"), albedo inverted so that a solid wall matches the hex. The `transparency` field is "stored input only".                                                                                                                  | `app/src/lib/filaments.ts:51-56`, `:439-452`, `:489-497`; `project/decisions.md` (S4a entry)                                                                         |
+| Thickness                            | One number per group: the area-weighted median distance along inward normals, falling back to the smallest bounding-box side. It is not the path along the view direction.                                                                                                                                      | `app/src/lib/partThickness.ts:1-7`, `:68`, `:158`                                                                                                                    |
+| Prediction geometry                  | 1D slab, one material (`stack.mat` = one entry). Kernel `top` mode over a Lambert backing that sits directly at the far face (no air gap). Kernel `transmit` mode with an escaping back for backlit. No specular or Fresnel surface term (doc), although the kernel already has a `cavity` (air-gap) backing.   | `app/src/lib/lightmodel/v2/transparent.ts:113-131`; `app/src/lib/lightmodel/v2/kernel.ts:6-8`, `:117-131`; `docs/transparency-model.md:26-31`                        |
+| Preview                              | A flat predicted colour on the part, over one chosen background per group (white, black, backlit or scene). The transmissive material is skipped for see-through parts. Other translucent recipes use `previewOptics` with a hand constant `SCATTER_LOSS` 0.5.                                                  | `app/src/components/Viewer.tsx:372-373`; `app/src/lib/previewOptics.ts:24`; `app/src/components/SeeThrough.tsx`                                                      |
+| Optimizer                            | A see-through group is fixed to `{slots:[slot], ratios:[1]}` and left out of cost and cap. Opaque groups may use a clear or tinted filament as an ordinary mix ingredient (no filter), predicted by the wall table.                                                                                             | `app/src/lib/palette.ts:309-314`, `:365`, `:406`                                                                                                                     |
+| Export                               | Every part of a see-through extruder gets 100 % zig-zag infill and 999 top and bottom shells, in a single slot that is never a mixed slot. The checklist tells the user to check it in Studio. A headless slice showed that a neighbour's sparse infill still merges into the clear region on alternate layers. | `app/src/lib/threemf/export.ts:404-450`, `:631-632`; `app/src/lib/seeThrough.ts:11-20`; `app/src/lib/exportChecklist.ts:153-165`; `docs/transparency-model.md:54-55` |
+| Surface-only paint                   | The lib rejects it (typed). The UI hides the control on paint rows without saying why.                                                                                                                                                                                                                          | `app/src/components/Inspector.tsx:186`; `app/src/lib/palette.ts:500-502`                                                                                             |
+| Calibration                          | Clear and tinted filaments are "calibrated as a colour" (wall cells) and never used as a reference. There is no thickness, backing or transmission observable.                                                                                                                                                  | `app/src/lib/setNotes.ts:75-80`; `app/src/lib/filaments.ts:155-158`                                                                                                  |
+| Scorecard                            | Transparent regions are `unsupported` in the benchmark arms.                                                                                                                                                                                                                                                    | `app/src/lib/benchmark/arms.ts:170`; `app/src/lib/benchmark/registry.ts:34`                                                                                          |
+| Material rule and index              | A recipe mixes one material only. The generic index ratio uses the PLA refractive index for every material.                                                                                                                                                                                                     | `app/src/lib/materials.ts:14-21`; `app/src/lib/genericOptics.ts:10`, `:34`                                                                                           |
+
+Gaps, most important first:
+
+- **G1. Two material representations for one filament (plan §1A).** The part path ignores TD; the mix path ignores `transparency`. Section 4 shows they disagree by 6 to 54 ΔE00 over black for tinted and cloudy inputs. Fix: one representation, initialised from colour, TD and kind, then optionally refined by measurement. The part predictor must then take the same snapshot.
+- **G2. No user-calibrated state for parts.** `predictPart` accepts `opts.optics`, but nothing supplies it, and no observable can fit it (calibration has no transmission or backing cells). §3 requires both workflows for every supported configuration.
+- **G3. No surface term.** The kernel slab transmits more than a smooth dielectric slab can (section 4, H_F). It has no specular or ridge term, and it treats the backing as optically bonded, whereas "seen over" means an air gap.
+- **G4. Scattering (cloudy) materials cannot be represented.** Kinds are clear and tinted only, and the scattering is a constant. Cloudy white PETG is neither.
+- **G5. No transparent mixtures.** The part predictor has one material; the see-through slot is single; the export forbids a mixed slot. The kernel already supports a layered `stack` in top mode, so the gap is in `predictPart` and in the export. Studio splits a mixed slot's infill into sub-layers (`docs/bambu-studio-notes.md:145`, `:151`), which is not yet checked for PETG.
+- **G6. Clear or tinted filaments in ordinary wall mixes** are predicted by an extrapolated prior: no fitting filament has TD above 7.6, and the S4a band is unvalidated. Nothing tells the user.
+- **G7. The preview** is one flat colour and one background per group. Thickness is not along the view direction. The backlit case does not model a reflective diffuser (section 3).
+- **G8. Print construction** is verified by one headless slice (two cubes), never printed. The merged-infill leak from neighbours is open.
+- **G9. No measurement path.** There is no transmission intake, no transparent fixture in the scorecard, and no smoke-matrix entry.
+- **G10. Surface paint** hides the control without an explanation. Making parts from surfaces is "in scope, later" (`docs/goals.md:45`).
+
+Plan exit items (§3C, line 341) still missing: measured held-out results (none), transparent mixtures (not implemented), frozen tolerances for transmission and background contrast (none), verified print construction (slice only), and a usable preview (partial: flat colour, uncalibrated). The fourth bullet of §3C (assignment, thickness, preview, optimizer, sliced interior, surface paint, opaque fixtures unchanged) is partly met by the wiring above, but none of it has been measured.
+
+## 2. Job 1: thickness and backing
+
+**Decisions served.**
+
+- D1: which representation predicts pure parts. The candidates are H_A (the part prior), H_B (the TD route) and either of them plus a surface term (H_F). A fitted representation is a fourth option. This decision is the input to G1.
+- D2: whether the 1D slab form holds across thickness. Tested on a reserved thickness.
+- D3: whether colour and TD alone give a usable estimate for a material the fit never saw (the S4a high-TD band is part of this).
+- D4: the repeatability floor for transmission and background contrast, which is needed to freeze the gate's tolerances.
+
+**Materials.** PLA and PETG are kept separate: two single-material plates in one session. The lead decides whether this counts as one job or two against the ceiling.
+
+| Material                                          | Role                                                                        | Kind         |
+| ------------------------------------------------- | --------------------------------------------------------------------------- | ------------ |
+| Clear PETG (brand unknown)                        | Clear part                                                                  | clear        |
+| SUNLU Transparent Mist Black PLA                  | Tinted part, the only absorbing tint the owner has                          | tinted       |
+| Cloudy white PETG                                 | Material holdout (scattering translucent), and the pure component for Job 2 | neither (G4) |
+| Black PETG                                        | Opacity check, and the pure component for Job 2                             | opaque       |
+| Overture black PLA and Bambu PLA Basic Jade White | Backing boards and the transmission mask (not test materials)               | references   |
+
+Bambu PLA Palette is not used. Plan §5: "Do not spend Bambu to validate transparency".
+
+**Coupons.** Flat square tiles printed flat and viewed through their layers, top side up and bed side down. Every coupon is a separate object, so no infill merges between them. Each uses the export's own construction (`SEE_THROUGH_PART_SETTINGS`: 100 % zig-zag, top and bottom shells 999, 3 walls), so the test checks what ships. Side length is max(20, 8 + 2t) mm. The measured window is the central 8 x 8 mm, which leaves a lateral margin of at least t for the 1D-slab assumption. Layers are 0.2 mm (the P3C "0.20mm CMYK" process), with flush into infill off, ironing off and the prime tower on.
+
+| Plate    | Coupons (thickness, mm)                                                                                                                                                                 | Reserved                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A (PETG) | Clear 1, 2, 4, 10 (fit); cloudy white 1, 2, 4; black PETG 2; clear 3 mm fin printed upright (orientation diagnostic, laid flat for photos)                                              | Clear 6 (form test, D2); cloudy white, all three (material holdout, D3) |
+| B (PLA)  | Mist Black 0.4, 1, 2, 4 (fit); Mist Black 1 mm fin upright; K board and W board (100 x 60 x 1.2 mm each); transmission mask (100 x 60 x 1.2 mm Overture black, nine 12 x 12 mm windows) | Mist Black 3 (form test)                                                |
+
+Thicknesses are spaced roughly geometrically: ln T is about linear in t, and the hypotheses diverge most at the ends. The range covers the auto thickness of typical parts (1 to 10 mm). Mist Black stops at 4 mm because thicker tiles would fall below the transmission floor.
+
+Reserved coupons are photographed with the others. The intake extracts only the fit regions. The reserved regions are extracted only after their predictions are committed and hashed. Cloudy white is scored once with the estimate-only route (D3), then becomes development data for Job 2.
+
+**Cost.** Hand estimate using the method of `docs/print-estimates.md` (prepare 435 s, 8 s per change, 20.2 mm³ waste per change, an assumed PETG solid-fill rate of about 10 mm³/s). The band is ±30 %. Replace it with a Studio slice before the job.
+
+| Plate   | Model                                              | Purge and tower | Total  | Machine time |
+| ------- | -------------------------------------------------- | --------------- | ------ | ------------ |
+| A, PETG | Clear 16.6 g, cloudy 3.6 g, black 1.0 g, fin 1.1 g | about 3 g       | ≈ 25 g | ≈ 55 min     |
+| B, PLA  | Mist 5.6 g, boards 17.8 g, mask 7.0 g              | about 1 g       | ≈ 32 g | ≈ 45 min     |
+
+Manual time: about 15 min to load the PETG spools, plus about 60 min of photography (section 3).
+
+The boards and the mask can be reused for Job 2 and later checks. Both plates are under 2 h and every piece is under 130 mm. Run `tools/check_3mf.py` on each 3MF and check the layer preview against the checklist in `docs/bambu-studio-notes.md`: solid single-filament coupon interiors and no merged infill.
+
+## 3. Measurement protocol
+
+### Reflected appearance (background contrast)
+
+Follow plan §4: RAW or DNG, filters off, the grey card in the plane. Add two conditions:
+
+- Illuminate diffusely from the sides and keep the mirror direction dark (a black card around the phone, nothing bright overhead). This excludes the specular reflection, which the kernel does not model.
+- Put the K board and the W board side by side in every frame. Coupons sit on one board while the bare other board is visible as that frame's reference. Then swap the boards. The boards lie on the same white paper every time.
+
+Capture each coupon group over K and over W, then lift and replace every coupon and repeat. These placement repeats give σ_rep.
+
+Normalise per frame with the bare boards (per-row K and W references, standing rules).
+
+**Background contrast:**
+
+- Primary metric: the contrast ratio CR = Y_overK / Y_overW of the same coupon, the established hiding-power measure (ISO 2814 / ASTM D2805).
+- Also: ΔE00 between over-K and over-W, the opacity key of `app/src/lib/lightmodel/v2/opacity.ts`.
+- Colour differences against the prediction are reported separately, as plan §3C requires.
+
+### Transmission (phone)
+
+**What the owner needs.**
+
+- A diffuse backlight: an LED tracing light pad, or a tablet or laptop showing full white at maximum brightness with one sheet of plain printer paper on top.
+- Something that holds the phone still between frames (a stand or a stack of books, and the self-timer).
+- A dim room.
+- A phone that shoots RAW with exposure lock or manual exposure.
+- Nothing else. No ND filter, sphere or colorimeter.
+
+**Geometry.**
+
+- The mask lies on the diffuser; the coupons sit over its windows.
+- The phone is parallel to the pad, at 25 cm or more, so the field angle stays within 12° or so. This is the near-normal camera cone that the kernel's reciprocal `transmit` estimator assumes: diffuse in, cone out (`app/src/lib/lightmodel/v2/kernel.ts:6-8`).
+- One window always stays empty (the open control). The solid part of the mask is the blocked region.
+
+**Frames, all at one fixed exposure** (lowest ISO, shutter 1/60 s or longer to average screen PWM, focus locked):
+
+1. Open flat field: mask only, every window empty.
+2. Dark: backlight off and room light unchanged. This measures the ambient reflection off the coupons and the black level, and is taken after the coupons are placed.
+3. Samples: coupons over the windows, in up to eight groups. Each group is shot twice, re-placing the coupons in between.
+4. The diffuser surface photographed in reflection next to the W board, to record its reflectance r_d (used below).
+
+**Normalised signal**, per window i and linear RAW channel c: T_ic = (S_ic − D_ic) / (O_ic − D_ic), with O from frame 1 (the same window, the same pixels) and D from frame 2. Divide by the open control's drift factor d = S_ctrl / O_ctrl.
+
+**Requirements** (stated, to be frozen with the tolerances):
+
+| Check                                          | Requirement                                                                  | Otherwise                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------- |
+| Open window, brightest raw channel             | Between 50 % and 85 % of full scale                                          | Reshoot                            |
+| Drift (\|d − 1\|)                              | At most 0.03                                                                 | Reshoot                            |
+| Ambient (D − black level)                      | At most 5 % of O − D                                                         | Darken the room                    |
+| Blocked region                                 | At most 0.5 % of open                                                        | Flare too high: shield and reshoot |
+| Within-window non-uniformity of the open field | At most 2 %                                                                  | Use a more diffuse backlight       |
+| Floor                                          | T below 3 x the dark-frame sd is reported as "below floor", never as a value | —                                  |
+
+JPEG is not accepted for transmission (the tone curve is not sRGB; handoff open item).
+
+**Known systematic: sample substitution.** Light that the coupon reflects back onto a reflective diffuser is re-emitted, so T reads high, by up to about R_coupon x r_d. Model it: add a backlight that both emits and reflects (r_d) to the kernel, a small change to the `escape` back (G7). Do not correct it with a fudge factor.
+
+**No haze claims.** One cone and one geometry cannot separate direct from scattered transmission (no ASTM D1003). The fins and the over-K reflectance are diagnostics only.
+
+### Tolerances (requirements; freeze before confirmation)
+
+- **Floor.** f = 2.486 x σ_rep, where 2.486 is z(0.95) + z(0.80) (one-sided α 0.05, power 0.8, the factor used in S9, `project/decisions.md`). σ_rep comes from the Job 1 placement repeats. It is computed separately for T (per channel), CR, and ΔE00 of the reflected and transmitted colour (the transmitted colour is T_c with the open window as white).
+- **Product tolerance.** Proposed: transmitted and reflected colour of a part, median ΔE00 ≤ 5, the same perceptual scale as the opaque-wall gate (the user compares the preview with the print); CR within ±0.05 absolute.
+- **Freeze rule.** If f exceeds the product tolerance, the metric cannot be verified and the gate stays open (§6 "Transparency" row). Tolerances are committed before Job 2's held-out regions and before any confirmation reading.
+
+## 4. Competing predictions (computed with the existing code; illustrative inputs)
+
+Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `modelFromSet` and `predictPart` with the set optics (H_B, generic index ratio 0.571), 4000 photons, seed 11. The owner's real hex and TD are not known yet, so the inputs are stand-ins: a near-white hex for clear, a dark grey hex for Mist Black, a light grey hex for cloudy white. The pre-registration must recompute with the real values. The Monte Carlo sd of Y is 0.001 to 0.004 everywhere. The script was a scratch vitest run and is not committed; reproduce it from this description.
+
+| Case                                  | ΔE00(A,B) over W / over K                                 | Backlit T, A versus B      | CR, A versus B             |
+| ------------------------------------- | --------------------------------------------------------- | -------------------------- | -------------------------- |
+| Clear, TD 50, 1 to 12 mm              | 0.6-1.9 / 7.2-13.9                                        | 0.97→0.70 versus 0.94→0.51 | 0.06→0.42 versus 0.10→0.64 |
+| Clear, TD 100                         | ≤ 0.5 / ≤ 1.1 (A and B coincide: both 0.14 /mm, albedo 1) | Within 0.012               | Within 0.01                |
+| Mist Black, TD missing, 0.4 to 3.2 mm | 1.1-25.5 / 7.3-8.1                                        | 0.75→0.09 versus 0.19→0.00 | 0.06→0.94 versus 0.84→1.00 |
+| Mist Black, TD 5 mm                   | 4.3-18.6 / 7.7-8.1                                        | 0.75→0.09 versus 0.41→0.00 | —                          |
+| Cloudy white, TD 8 mm, 1 to 4 mm      | 6.4-18.5 / 45-54                                          | 0.94→0.74 versus 0.50→0.20 | 0.06→0.26 versus 0.65→0.93 |
+
+**H_F (surface term).** A smooth, non-scattering slab viewed at normal through a diffuse backlight transmits at most (1 − R)/(1 + R), which is 0.906 for n 1.57 (PETG) and 0.923 for n 1.5 (with R = ((n−1)/(n+1))²). H_A and H_B predict 0.97 at 1 mm of clear, so H_F differs from both by about 0.06 to 0.07 in T at the thin end. The amount by which diffuser recycling (section 3) raises the measured T is not computed yet. It must be modelled before H_F is scored.
+
+## 5. Pre-job records
+
+**Job 1.**
+
+- Decisions served: D1 to D4 (section 2).
+- Competing predictions: H_A, H_B, H_F (section 4). Predicted values go in `project/calibration/` (or the 3C intake folder) as a hashed pre-registration before printing.
+- MDE: 2.486 x sqrt(σ_rep² + σ_pred²).
+  - Transmission: with the required σ_T ≤ 0.01, the MDE is about 0.025 in T. That resolves H_F against H_A and H_B (0.06), and A against B for Mist Black, cloudy white and clear at TD 50 (0.03 to 0.56). Clear at TD 100 is resolved only by H_F.
+  - Reflected: with σ of 1 to 3 ΔE00 (the Dec 3 wedge repeats, `project/calibration/wedge-results/README.md`), the MDE is 2.5 to 7.5 ΔE00. That resolves every A-versus-B row except clear at TD 100.
+- Missing evidence: the owner's hex and TD for the four materials, the PETG brands, the diffuser reflectance r_d, and the slot or head plan for PETG.
+- References: the K and W boards in every reflected frame; the open control, flat field and dark frame in transmission; the grey card for drift only.
+- Stop rules:
+  - Cancel if, with the owner's real inputs, all hypotheses coincide within the MDE for every coupon (every outcome leads to the same decision).
+  - Do not print if the slice shows a coupon interior that is not solid single-filament, or a cost above 1.3 x the estimate.
+  - A failed capture check means a reshoot, never a reprint.
+  - If σ_rep makes the MDE exceed the largest divergence, D1 is inconclusive and no second thickness job is booked.
+- After scoring the reserved coupons once, record which decisions used them.
+
+**Job 2 (outline, mixtures).**
+
+- **Preconditions:**
+  - Job 1's fit and decisions are committed.
+  - G1 is resolved.
+  - A layered `predictPart` exists (G5).
+  - A mixed see-through slot is exported and checked in a headless slice for PETG sub-layers through a solid volume.
+  - Predictions are pre-registered.
+- **Mixtures:** unseen, at two dose levels each, chosen where the frozen predictors diverge by more than Job 1's MDE.
+  - PETG: clear plus cloudy white (proposed 25 % and 50 %) and clear plus black (proposed 5 % and 15 %; possibly near-opaque from the top, which is itself a prediction to test).
+  - PLA: Mist Black plus one chromatic PLA (tinted plus colour), or, if a clear PLA is bought, clear plus cyan and clear plus magenta.
+- **Construction:** flat tiles (stacked view) and upright fins (striped view), 3 mm thick, plus one reserved thickness for one recipe.
+- **Backing change:** the same coupons over K, over W and backlit.
+- **Integration piece:** one app-exported model with a clear part next to an opaque part, to check the sliced interior and the neighbour-infill leak (G8).
+- **Cost (rough):** about 20 g PETG and 15 g PLA, about 2 h of machine time over two plates, about 60 min of photography.
+- **Can colour and TD alone give an estimate?** Not established, and not likely in general.
+  - A hex and one TD do not determine per-channel absorption, scattering and the surface term.
+  - TD meters saturate (100 = ceiling), and the hex of a clear filament carries no optical meaning.
+  - The two current conventions differ by tens of ΔE00 (section 4).
+  - An estimate is possible under disclosed assumptions: the hex is the colour over white at one TD of thickness (tint); scattering follows from the hex lightness through the solid-wall inversion; the surface term follows from the material's index; the part is solid.
+  - Job 1's cloudy-white holdout and Job 2's estimate-only arm measure how good it is.
+- **Stop rule:**
+  - Cancel if Job 1 shows the pure-part predictor failing its tolerance (fix that first).
+  - Cancel if no dose gives a divergence above the MDE.
+
+## 6. Open questions for the lead and the owner
+
+1. Buy one clear PLA? Without it, "CMY plus clear" (`docs/goals.md:12`) cannot be tested on the owner's printer, because the same-material rule and the owner's stock (clear only in PETG) rule it out.
+2. What is in head 6, and can three heads be switched to PETG for one session? (`project/handoff.md:90`)
+3. The brands, hex and TD of the clear, cloudy white and black PETG, and the hex of Mist Black (no TD is published).
+4. Does Job 1 (two plates) count as one job or two against the remaining ceiling of 10?
+5. G1 choice of the single representation, before Job 2: a lead decision informed by D1.
+
+## What was not checked
+
+- No Studio slice of the proposed coupons and no generator, so the cost is a hand estimate.
+- PETG sub-layer mixing through a solid volume on the P3C.
+- The kernel's behaviour with an air-gap backing.
+- Adding-doubling (AD) eligibility for the transmit observable.
+- Whether three.js transmission could replace the flat colour.
+- The size of the diffuser-recycling effect.
+- The translucent black (TK) prints: this note reads only their legends. They remain a locked set for this question and could serve once as a bonded reflected test of a fitted Mist Black model, after pre-registration.
