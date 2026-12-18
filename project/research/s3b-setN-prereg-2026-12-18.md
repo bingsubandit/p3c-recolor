@@ -229,3 +229,5 @@ The statistic is d = e_R90 − e_E45.
   its own).
 - A full audit that no commit used set D tops to choose the generic estimate pipeline.
 - AD-vs-MC parity for these 8 recipes (all AD solves were exact).
+
+> Note (Dec 18, added later; the text above is frozen): the 13 owner click files were uploaded by Maia on Dec 13 and are now in `data/dev-marking/clicks/setN/`. The statements above that they are missing are out of date. No photo was opened and no sim run.
