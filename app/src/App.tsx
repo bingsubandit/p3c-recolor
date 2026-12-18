@@ -23,6 +23,7 @@ import { Section } from './components/Section';
 import { ExportDialog } from './components/ExportDialog';
 import { ExportWait } from './components/ExportWait';
 import { buildChecklist } from './lib/exportChecklist';
+import type { Model } from './lib/lightmodel/model';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import {
   saveSwatch,
@@ -792,6 +793,8 @@ export default function App() {
     const out = new Map<number, NonNullable<Row['seeThrough']>>();
     const pending: (() => void)[] = [];
     if (!model || stale) return { out, pending };
+    // the slot's filament in the active light model is the material of the part; no model, the group's tint prior
+    const lightModel = calActive ? (optics as Model) : undefined;
     const candidates = seeThroughFilaments(fset.filaments).map((f) => ({
       slot: f.slot,
       name: f.name,
@@ -809,8 +812,8 @@ export default function App() {
         ? (autoThickness(model, g.members)?.mm ?? FALLBACK_THICKNESS_MM)
         : (t.thicknessMm as number);
       const fil = fset.filaments.find((f) => f.slot === slot);
-      const c = cachedSeeThroughColor(t, mm, fil);
-      if (!c) pending.push(() => void seeThroughColor(t, mm, fil));
+      const c = cachedSeeThroughColor(t, mm, fil, lightModel);
+      if (!c) pending.push(() => void seeThroughColor(t, mm, fil, lightModel));
       out.set(g.id, {
         candidates,
         slot,
@@ -822,7 +825,16 @@ export default function App() {
     }
     return { out, pending };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, groups, pal.transparency, fset, stale, seeTick]);
+  }, [
+    model,
+    groups,
+    pal.transparency,
+    fset,
+    stale,
+    seeTick,
+    optics,
+    calActive,
+  ]);
   const seeInfo = seeData.out;
   useEffect(() => {
     if (!seeData.pending.length) return;

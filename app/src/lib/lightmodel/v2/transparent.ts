@@ -1,15 +1,20 @@
 // Transparent closed-mesh PART (docs/transparency-model.md): a filament optics PRIOR for clear or tinted filaments
 // and a prediction of a part of a given thickness over a white, black, backlit or scene background, using the
 // existing v2 kernel. UNCALIBRATED and UNVALIDATED against prints. Surface alpha is out of scope. Nothing here
-// is called by the optimiser, preview or export, so every existing prediction is unchanged.
+// is called by the optimiser or export, so every existing prediction is unchanged. With a model and a slot
+// (stage 3C G1) the part is a one-filament observation of the model (`predictObs`); without them the prior
+// `transparentOptics` is used.
 import { hexToLin, type RGB } from '../../color';
 import type { Transparency } from '../../palette';
 import { runKernel } from './kernel';
+import { predictObs } from './predict';
 import type {
   FilamentOpticsV2,
   KernelInput,
   ModelV2,
+  ObsGeometry,
   Prediction,
+  RecipeRef,
 } from './types';
 
 /** Scattering floor of every transparent filament, 1/mm: 14/TD at the TD 100 of Prusament / Overture clear PETG. */
@@ -88,6 +93,51 @@ export interface PartOptions {
   optics?: FilamentOpticsV2;
   /** Hex used as tint when a tinted part has no tintHex (the filament's own hex). */
   fallbackHex?: string;
+  /**
+   * 1-based slot of the part's filament in the model (stage 3C G1). With a full ModelV2 as first argument, the
+   * part is then predicted from that filament's optics (the mix path's material), through `buildKernelInput`.
+   * `opts.optics` replaces the filament's optics for this call.
+   */
+  slot?: number;
+}
+
+/** The material and geometry of a one-filament part: the recipe, observation geometry and model it is predicted on. */
+export function partObservation(
+  m: ModelV2,
+  slot: number,
+  thicknessMm: number,
+  background: PartBackground,
+  sceneReflectance: number = DEFAULT_SCENE_R,
+  optics?: FilamentOpticsV2,
+): { model: ModelV2; recipe: RecipeRef; geom: ObsGeometry } {
+  const model = optics
+    ? {
+        ...m,
+        filaments: m.filaments.map((f, i) => (i === slot - 1 ? optics : f)),
+      }
+    : m;
+  const backing: ObsGeometry['backing'] =
+    background === 'backlit'
+      ? { kind: 'escape' }
+      : {
+          kind: 'lambert',
+          r:
+            background === 'scene'
+              ? sceneReflectance
+              : BACKGROUND_R[background],
+        };
+  return {
+    model,
+    recipe: { comps: [slot - 1], ratios: [1] },
+    geom: {
+      mode: background === 'backlit' ? 'transmit' : 'top',
+      theta: 0,
+      psi: 0,
+      depth: thicknessMm,
+      layer: m.layer,
+      backing,
+    },
+  };
 }
 
 /**
@@ -98,7 +148,7 @@ export interface PartOptions {
  * UNCALIBRATED: see docs/transparency-model.md. Throws when the thickness cannot be resolved.
  */
 export function predictPart(
-  m: Pick<ModelV2, 'ri'>,
+  m: Pick<ModelV2, 'ri'> | ModelV2,
   t: Transparency,
   opts: PartOptions,
 ): Prediction {
@@ -108,6 +158,26 @@ export function predictPart(
   );
   if (!th.ok) throw new Error(`predictPart: thickness ${th.reason}`);
   const bg = opts.background ?? t.background ?? 'white';
+  // one material representation (stage 3C G1): with the model and the part's slot, the part is a one-filament
+  // observation of the model, predicted by the same kernel input as any recipe
+  if (
+    'filaments' in m &&
+    opts.slot !== undefined &&
+    m.filaments[opts.slot - 1]
+  ) {
+    const ob = partObservation(
+      m,
+      opts.slot,
+      th.mm,
+      bg,
+      opts.sceneReflectance,
+      opts.optics,
+    );
+    return predictObs(ob.model, ob.recipe, ob.geom, {
+      photons: opts.photons,
+      seed: opts.seed ?? 7,
+    });
+  }
   const o = opts.optics ?? transparentOptics(t, opts.fallbackHex);
   const back =
     bg === 'backlit'

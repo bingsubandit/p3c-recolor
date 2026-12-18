@@ -4,6 +4,16 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## 3C gap G1: one material representation and one index ratio for transparent parts and mixes (Dec 18, lead decisions, implemented)
+
+- Done: `ModelFromSetOptions.transparentInit` ('A' = `transparentOptics` fed with the filament hex, no albedo inversion; 'B' = today's `muPrior` plus inversion), applied only to a filament with `transparency` and no `optics`. `predictPart` on a full model and a slot is a one-filament observation (`partObservation`, then `predictObs`); without a model it falls back to `transparentOptics` as before. `seeThroughColor` takes the model; its cache key holds the optics and the index ratio. `ESTIMATE_SPEC` 1 to 2.
+- Default is B pending D1. Nothing changes for any set without a transparent filament (fixture `app/tests/fixtures/preset_models_pre_g1.json`, captured before the change, byte-equal). The default may change only by the 3C D1 result after the plate A/B print.
+- The slot's filament wins over the group's tint and attenuation whenever a model is present; the group's `tintHex` and `attenuationMm` are the fallback with no model (App passes the calibrated or estimated model, and none while only the quick preview optics exist).
+- `SEE_THROUGH_RI` 0.6 is removed. With no model the part uses the generic derived ratio (`genericShared().ri`, Fresnel of PLA); with a model, `model.ri`.
+- Assumption to state at pre-registration: the ratio of PLA is used for PETG too (per-material refractive index is not modelled).
+- Still blocking pre-registration of H_F: G3 (surface and air-gap term) and G7 (the diffuser backlight). H_A and H_B can be recomputed on one ratio with `app/sims/s3c_hypotheses.sim.ts` (written, not run as a scoring; nothing frozen).
+- Tests unchanged: `v2/transparent.test.ts`, `seeThrough.test.ts` pass as they were. New: `tests/unit/transparentInit.test.ts`, `tests/unit/presetModelsPreG1.test.ts`.
+
 ## Filament inventory clarification and ordered transparent PLAs (Dec 18, Maia)
 
 - Records unchanged except: black PETG stays "fully opaque" (she does not recall a transparent black PETG; still having it unconfirmed); cloudy white PETG is highly opaque; she ordered several transparent PLAs (not yet named).

@@ -24,6 +24,7 @@ import {
 import { invertFilamentEngine } from './lightmodel/engineInvert';
 import { BAKE_TARGET_DE00 } from './lightmodel/photonBudget';
 import { filamentOpaque } from './lightmodel/v2/opacity';
+import { transparentOptics } from './lightmodel/v2/transparent';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { materialOf, sameMaterial } from './materials';
 import { type Roles, type Table, type TableRecipe } from './optimizer';
@@ -482,6 +483,13 @@ export interface ModelFromSetOptions {
   bases?: (RGB | undefined)[];
   /** prior options (benchmark comparators only; default: the production prior) */
   prior?: MuPriorOptions;
+  /**
+   * Start of a filament that has `transparency` and no `optics` (stage 3C G1). 'B' (default, today's mix path):
+   * `muPrior` grey extinction and the albedo inversion of a solid wall. 'A': `transparentOptics` (Beer-Lambert tint
+   * from the hex at the attenuation length, scattering floor), no inversion. Every other filament is unaffected.
+   * The production default stays 'B' until the 3C D1 result (project/decisions.md, Dec 18).
+   */
+  transparentInit?: 'A' | 'B';
 }
 
 /**
@@ -500,14 +508,30 @@ function* modelSteps(
   const seed = opts.seed ?? ESTIMATE_SEED;
   const n = set.filaments.length;
   const roles = filamentRoles(set.filaments);
+  // filaments started from the transparent prior (option A): see ModelFromSetOptions.transparentInit
+  const prior = set.filaments.map((f) =>
+    opts.transparentInit === 'A' && f.transparency && !f.optics
+      ? transparentOptics(
+          {
+            kind: f.transparency.kind,
+            attenuationMm: f.transparency.attenuationMm,
+          },
+          f.hex,
+        )
+      : undefined,
+  );
   const model: Model = {
-    filaments: set.filaments.map((f) => ({
-      mut: f.optics
-        ? [...f.optics.mut]
-        : (Array(3).fill(muPrior(f.hex, f.td, opts.prior)) as RGB),
-      alb: f.optics
-        ? [...f.optics.alb]
-        : ([ALBEDO_INIT, ALBEDO_INIT, ALBEDO_INIT] as RGB),
+    filaments: set.filaments.map((f, i) => ({
+      mut: prior[i]
+        ? [...prior[i]!.mut]
+        : f.optics
+          ? [...f.optics.mut]
+          : (Array(3).fill(muPrior(f.hex, f.td, opts.prior)) as RGB),
+      alb: prior[i]
+        ? [...prior[i]!.alb]
+        : f.optics
+          ? [...f.optics.alb]
+          : ([ALBEDO_INIT, ALBEDO_INIT, ALBEDO_INIT] as RGB),
     })),
     rback: opts.shared?.rback ?? GENERIC.rback,
     ri: opts.shared?.ri ?? GENERIC.ri,
@@ -517,7 +541,8 @@ function* modelSteps(
     white: roles.flatMap((r, i) => (r.white ? [i] : [])),
   };
   const base: RGB[] = [];
-  const todo = set.filaments.filter((f) => !f.optics).length * 3;
+  const todo =
+    set.filaments.filter((f, i) => !f.optics && !prior[i]).length * 3;
   let done = 0;
   for (let i = 0; i < n; i++) {
     const f = set.filaments[i];
@@ -525,7 +550,7 @@ function* modelSteps(
       Math.max(TARGET_FLOOR, v * WHITE_LEVEL),
     ) as RGB;
     base.push(f.optics && opts.bases?.[i] ? opts.bases[i]! : target);
-    if (f.optics) continue;
+    if (f.optics || prior[i]) continue;
     if (kernel === 'engine') {
       const r = invertFilamentEngine(model, i, target, {
         seed,

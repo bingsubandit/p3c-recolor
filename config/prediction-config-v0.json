@@ -206,7 +206,7 @@
       "settledBy": null,
       "state": "frozen",
       "value": {
-        "ESTIMATE_SPEC": 1,
+        "ESTIMATE_SPEC": 2,
         "GENERIC_LAYER_MM": 0.2,
         "GENERIC_LINE_WIDTH_MM": 0.4,
         "GENERIC_WALL_LOOPS": 3,
@@ -502,5 +502,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v0",
-  "sha256": "9926cc6448479b4c2ececbfff3240f1e68b0721b788f762fea7b78800aa12f90"
+  "sha256": "8ec73098c031465a23dc30fe2203a91719c0f4fe03ece749d94c7002c319caf0"
 }
