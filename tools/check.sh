@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI's quick gates, in one command (run from anywhere; also the git pre-push hook).
 # CI's `quick` job runs `npm run check`, so this cannot drift from CI.
-# Not included: e2e, slow tier, mc shards, bench, wasm, build (CI only).
+# Not included: e2e, slow tier, mc shards, bench, wasm (CI only).
 set -euo pipefail
 cd "$(dirname "$0")/../app"
 start=$SECONDS
@@ -25,6 +25,8 @@ step "prediction config manifest equals the code (config/prediction-config-v0.js
 npm run --silent config:check
 step "sudsy check (repo root)"
 npx --yes @sudsylint/sudsy@0.0.4 check ..
+step "build and bundle check (npm run build: tsc -b, vite build, check_bundle)"
+npm run --silent build
 step "fast vitest tier (no lightmodel, calibration, slow)"
 npm run --silent test:fast
 echo

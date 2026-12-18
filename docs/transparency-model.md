@@ -26,15 +26,14 @@ Thickness: a number, or `'auto'`. `'auto'` needs `opts.autoThicknessMm`; without
 ## Assumptions and known limits
 
 - 1D laterally infinite slab: no lateral leakage (see `project/research/lateral-leakage.md`, clear sets are the worst case, 4 to 24 dE00 for clear black near neighbours), no image transmission (a clear part blurs whatever is behind it; real prints transmit 3 to 7 % direct light as printed, `project/research/transparent-filaments.md`).
-- The kernel has no specular surface reflection. The interior reflection `ri` = 0.6 traps light: a clear 2 mm part over white gives 0.69 (not 0.85), over black 0.07 to 0.10 (not 0.022). These come from the existing fit's `ri`, not from a transparent-specific fit.
+- The kernel has no specular surface reflection. The interior reflection `ri` (the derived generic ratio of PLA, `genericShared().ri`, 0.571; it was 0.6 before stage 3C G1) traps light: a clear 2 mm part over white gives 0.71 (not 0.85), over black 0.07 (not 0.022). These come from the existing fit's `ri`, not from a transparent-specific fit.
 - Print structure (walls, infill, layer lines, voids) is not modelled; the part is assumed printed solid (per-part 100 % infill, as the standing rules require).
 - Prior for scattering is one constant; real clear filaments differ (haze, moisture, flow).
 
-## Sanity numbers (4000 photons, red tint #d02020, L = 3 mm; not validation)
+## Sanity numbers (20000 photons, seed 7, no model, `ri` 0.571; red tint #d02020, L = 3 mm; not validation)
 
-Clear 2 mm: over white 0.69, over black 0.07, 3 mm backlit 0.91. Red over white, 0.2 / 1 / 6 mm: L* 59 / 34 / 14, chroma 32 / 57 / 27 (chroma peaks then falls as the part blackens). Red backlit, red channel at 0.5 / 1 / 2 / 4 / 8 mm: 0.90 / 0.80 / 0.63 / 0.38 / 0.13.
-
-## What a validation print must measure
+Clear 2 mm: over white 0.71, over black 0.07, 3 mm backlit 0.91. Red over white, 0.2 / 1 / 6 mm: L* 61 / 34 / 15, chroma 32 / 58 / 28 (chroma peaks then falls as the part blackens). Red backlit, red channel at 0.5 / 1 / 2 / 4 / 8 mm: 0.90 / 0.81 / 0.63 / 0.38 / 0.13.
+Computed by `predictPart({ ri }, ...)` with the tint prior (`transparentOptics`) and `genericShared().ri`, channel values clamped to [0, 1] for L* and chroma. The earlier figures (4000 photons, `ri` 0.6) were within 0.02 of these for the clear and backlit values and within 2 L* units for the red part.
 
 1. Clear part, 1 to 8 mm wedge, over white paper, over black, and backlit (transmitted fraction): gives mu_s, `ri` and the surface haze of clear printing.
 2. Tinted parts at 3 or more thicknesses over white and over black, plus a backlit step wedge: checks the Beer-Lambert tint convention and the attenuation length (compare the fitted L with the declared one).
