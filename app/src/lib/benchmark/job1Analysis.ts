@@ -1,23 +1,38 @@
-// The S10 / job-1 analysis (s9-amend-lmmap-arm-2026-12-17.md sections 3.1 to 3.3; s9-amend-2b-benefit-2026-12-17.md
+// The S10 / job-1 analysis (s9-amend-lmmap-arm-2026-12-17.md section 3.1 and Amendment 2; s9-amend-2b-benefit-2026-12-17.md
 // section 2). Pure functions on given data; nothing here reads a photo, a measurement file or a locked set. Written
-// and tested on synthetic inputs before any job-1 data exist. The rules (m, margins, seeds, branches) are the declared
-// ones; none is tuned.
+// and tested on synthetic inputs before any job-1 data exist. The rule (Amendment 2, A2.11): the arm with the lowest
+// point estimate E ships, an exact tie goes to ARMS order; the confidence set, U, the optimism, S_a and the release
+// gate are reported, never decisive. The seeds are the declared ones; none is tuned.
 import type { RGB } from '../color';
 import { dE00Lin, mulberry32 } from './calibratedArm';
 import { fTail, fUpper } from './targetsV2';
 
 /** The accuracy margin m = T (sqrt(10)/3 - 1) = 0.27 (part 2 section 2.1). */
 export const MARGIN_M = 5 * (Math.sqrt(10) / 3 - 1);
-/** The release gate on the spread statistic (release-plan-v2.md:416). */
+/** The release gate on the spread statistic (release-plan-v2.md:416); reported only, not read by the selection. */
 export const SPREAD_GATE_S = 1.5;
+/** The release gate on the error: median and p90 over the primary recipes (release-plan-v2.md:416); reported only. */
+export const RELEASE_MEDIAN = 5;
+export const RELEASE_P90 = 8;
+/** Confidence set for the best arm (Hsu's MCB, Bonferroni over the 2 other arms); reported only. */
+export const MCB_ALPHA = 0.05;
+/** Winner's-optimism bootstrap (Amendment 2, A2.6). */
+export const OPTIMISM_BOOTSTRAP_SEED = 2026121704;
 /** The bootstrap sensitivity of D (declared Dec 16) and the bootstrap of B (declared Dec 17). */
 export const D_BOOTSTRAP_SEED = 2026121602;
 export const B_BOOTSTRAP_SEED = 2026121703;
 export const BOOTSTRAP_B = 10000;
 
-export type Arm = 'coord' | 'lmeb' | 'lmmap';
-/** Tie-break order for equal point D: lmeb, then lmmap. */
-const TIE_ORDER: Arm[] = ['lmeb', 'lmmap'];
+/** The arms, in the order that breaks an exact tie in E (fewest declared constants first). */
+export const ARMS = ['coord', 'lmeb', 'lmmap'] as const;
+export type Arm = (typeof ARMS)[number];
+export type Pair = 'lmeb-coord' | 'lmmap-coord' | 'lmmap-lmeb';
+export const PAIRS: readonly Pair[] = [
+  'lmeb-coord',
+  'lmmap-coord',
+  'lmmap-lmeb',
+];
+const pairArms = (p: Pair): [Arm, Arm] => p.split('-') as [Arm, Arm];
 
 // ---- Student t ----------------------------------------------------------------------------------------------------
 
@@ -123,15 +138,6 @@ export function bounds95(t: Pick<TwoWay, 'est' | 'se' | 'df'>): {
   return { lower: t.est - q * t.se, upper: t.est + q * t.se };
 }
 
-/** p-value of the non-inferiority null H0: D >= m (one-sided t). */
-export function niPValue(
-  t: Pick<TwoWay, 'est' | 'se' | 'df'>,
-  m: number,
-): number {
-  if (!(t.se > 0)) return t.est < m ? 0 : 1;
-  return tCdf(Math.max(t.df, 1e-6), (t.est - m) / t.se);
-}
-
 // ---- spread S_a and its jackknife -------------------------------------------------------------------------------------
 
 /** predictions[s][z][r]: capture set s, fit seed z, recipe r (model-scale linear). */
@@ -189,8 +195,8 @@ export function jackknife(
 export interface SpreadReport {
   S: Record<Arm, number>;
   jackknife: Record<Arm, Jackknife>;
-  /** dS_a = S_a - S_coord with its jackknife (lmeb, lmmap) */
-  dS: Record<'lmeb' | 'lmmap', Jackknife>;
+  /** dS = S_a - S_b for each of the 3 pairs, with its jackknife; reported only */
+  dS: Record<Pair, Jackknife>;
 }
 export function spreadReport(
   preds: Record<Arm, Predictions>,
@@ -199,138 +205,27 @@ export function spreadReport(
   const k = preds.coord.length;
   const S = {} as SpreadReport['S'];
   const jk = {} as SpreadReport['jackknife'];
-  for (const a of ['coord', 'lmeb', 'lmmap'] as const) {
+  for (const a of ARMS) {
     S[a] = spreadS(preds[a], recipes);
     jk[a] = jackknife(k, (sets) => spreadS(preds[a], recipes, sets));
   }
   const dS = {} as SpreadReport['dS'];
-  for (const a of ['lmeb', 'lmmap'] as const)
-    dS[a] = jackknife(
+  for (const p of PAIRS) {
+    const [a, b] = pairArms(p);
+    dS[p] = jackknife(
       k,
       (sets) =>
-        spreadS(preds[a], recipes, sets) - spreadS(preds.coord, recipes, sets),
+        spreadS(preds[a], recipes, sets) - spreadS(preds[b], recipes, sets),
     );
+  }
   return { S, jackknife: jk, dS };
 }
 
-// ---- the branch of section 3.3 --------------------------------------------------------------------------------------
-
-export type Branch = 1 | 2 | 4 | 5;
-export interface Gate {
-  G: Arm[];
-  /** challengers shown more repeatable than coord (dS upper bound below 0) */
-  C: Arm[];
-  branch: Branch;
-}
-/** G, C and the branch that applies, from the spreads alone (committed at S10, before any job-1 photo). */
-export function gateAndBranch(r: SpreadReport, gate = SPREAD_GATE_S): Gate {
-  const G = (['coord', 'lmeb', 'lmmap'] as const).filter((a) => r.S[a] <= gate);
-  const C = (['lmeb', 'lmmap'] as const).filter((a) => r.dS[a].upper < 0);
-  const branch: Branch = G.includes('coord')
-    ? 1
-    : G.length
-      ? 2
-      : C.length
-        ? 4
-        : 5;
-  return { G, C, branch };
-}
-
 export interface ArmComparison {
-  /** D(a, coord): positive = a is less accurate */
+  /** D(a, b) = E_a - E_b: positive = a is less accurate */
   D: TwoWay;
   lower: number;
   upper: number;
-  pNI: number;
-}
-export interface Decision {
-  branch: Branch;
-  defaultArm: Arm;
-  switched: boolean;
-  /** NI passed (branch 1) or harm shown (branches 2 and 4) per challenger, for the report */
-  niPassed: Partial<Record<Arm, boolean>>;
-  harmShown: Partial<Record<Arm, boolean>>;
-  gateMet: boolean;
-  note: string;
-}
-
-const byPointD = (
-  arms: readonly Arm[],
-  cmp: Record<'lmeb' | 'lmmap', ArmComparison>,
-): Arm | null => {
-  let best: Arm | null = null;
-  for (const a of TIE_ORDER) {
-    if (!arms.includes(a)) continue;
-    const c = a as 'lmeb' | 'lmmap';
-    if (best === null || cmp[c].D.est < cmp[best as 'lmeb' | 'lmmap'].D.est)
-      best = a;
-  }
-  return best;
-};
-
-/** The five branches of section 3.3. Strict inequalities as declared: NI if upper bound < m, harm if lower bound > m. */
-export function decide(
-  gate: Gate,
-  cmp: Record<'lmeb' | 'lmmap', ArmComparison>,
-  m = MARGIN_M,
-  alpha = 0.05,
-): Decision {
-  const niPassed: Decision['niPassed'] = {};
-  const harmShown: Decision['harmShown'] = {};
-  const result = (
-    defaultArm: Arm,
-    gateMet: boolean,
-    note: string,
-  ): Decision => ({
-    branch: gate.branch,
-    defaultArm,
-    switched: defaultArm !== 'coord',
-    niPassed,
-    harmShown,
-    gateMet,
-    note,
-  });
-  if (gate.branch === 1) {
-    // Holm over the challengers in G
-    const tested = (['lmeb', 'lmmap'] as const)
-      .filter((a) => gate.G.includes(a))
-      .map((a) => ({ a, p: cmp[a].pNI }))
-      .sort((x, y) => x.p - y.p);
-    let reject = true;
-    tested.forEach(({ a, p }, i) => {
-      reject = reject && p <= alpha / (tested.length - i);
-      niPassed[a] = reject;
-    });
-    const winner = byPointD(
-      tested.map((x) => x.a).filter((a) => niPassed[a]),
-      cmp,
-    );
-    return winner
-      ? result(winner, true, `${winner} shows non-inferiority (Holm)`)
-      : result(
-          'coord',
-          true,
-          'coord stays: no challenger shows non-inferiority',
-        );
-  }
-  if (gate.branch === 5)
-    return result(
-      'coord',
-      false,
-      'no arm meets the gate and none is more repeatable: coord stays, gate unmet',
-    );
-  const pool = gate.branch === 2 ? gate.G : gate.C;
-  for (const a of pool) harmShown[a] = cmp[a as 'lmeb' | 'lmmap'].lower > m;
-  const ok = pool.filter((a) => !harmShown[a]);
-  const winner = byPointD(ok, cmp);
-  const gateMet = gate.branch === 2 && winner !== null;
-  return winner
-    ? result(winner, gateMet, `${winner}: smallest point D without harm shown`)
-    : result(
-        'coord',
-        false,
-        'every candidate shows harm: nothing switches, the gate stays unmet, the owner decides',
-      );
 }
 
 // ---- errors: D, bootstrap, B -----------------------------------------------------------------------------------------
@@ -345,14 +240,186 @@ export function compareArms(
   ea: Errors,
   eb: Errors,
   recipes: readonly number[],
-  m = MARGIN_M,
 ): ArmComparison {
   const a = meanSeeds(ea);
   const b = meanSeeds(eb);
   const d = recipes.map((r) => a[r].map((v, s) => v - b[r][s]));
   const D = twoWay(d);
   const { lower, upper } = bounds95(D);
-  return { D, lower, upper, pNI: niPValue(D, m) };
+  return { D, lower, upper };
+}
+
+// ---- E_a, the pairwise differences and the selection (Amendment 2) ---------------------------------------------------
+
+/** Per-recipe error E(a, r): the mean over the capture sets and seeds. */
+const perRecipe = (e: Errors, recipes: readonly number[]): number[] =>
+  recipes.map((r) => mean(e[r].map((s) => mean(s))));
+
+/** E_a: the mean over the recipes of E(a, r), equal to the mean over calibrations of the mean over recipes (A2.2). */
+export function meanError(e: Errors, recipes: readonly number[]): number {
+  return mean(perRecipe(e, recipes));
+}
+/** E^med_a: the mean over calibrations of the median over recipes (sensitivity, decides nothing). */
+export function medianErrorSensitivity(
+  e: Errors,
+  recipes: readonly number[],
+): number {
+  const cal: number[] = [];
+  const k = e[recipes[0]].length;
+  const z = e[recipes[0]][0].length;
+  for (let s = 0; s < k; s++)
+    for (let q = 0; q < z; q++)
+      cal.push(median(recipes.map((r) => e[r][s][q])));
+  return mean(cal);
+}
+
+/** All 3 pairwise comparisons D(a, b), each with its own matrix and Satterthwaite df. */
+export function pairwise(
+  errors: Record<Arm, Errors>,
+  recipes: readonly number[],
+): Record<Pair, ArmComparison> {
+  const out = {} as Record<Pair, ArmComparison>;
+  for (const p of PAIRS) {
+    const [a, b] = pairArms(p);
+    out[p] = compareArms(errors[a], errors[b], recipes);
+  }
+  return out;
+}
+/** D(a, b) from the pair table: the reversed order flips the sign and keeps se and df. */
+function diff(
+  pairs: Record<Pair, ArmComparison>,
+  a: Arm,
+  b: Arm,
+): { est: number; se: number; df: number } {
+  const direct = `${a}-${b}` as Pair;
+  if (direct in pairs) return pairs[direct].D;
+  const rev = pairs[`${b}-${a}` as Pair].D;
+  return { est: -rev.est, se: rev.se, df: rev.df };
+}
+const critical = (df: number, se: number, alpha: number): number =>
+  se > 0 ? tUpper(Math.min(Math.max(df, 1e-6), 1e6), alpha / 2) : 0;
+
+export interface Selection {
+  /** the confidence set for the best arm (reported only) */
+  A: Arm[];
+  /** the arm with the lowest point E; an exact tie goes to ARMS order */
+  chosen: Arm;
+  decidedBy: 'error' | 'order';
+  /** 95 % upper bound of how much worse the chosen arm can be than the true best (reported only) */
+  U: number;
+  /** t critical value used per pair (reported only) */
+  crit: Record<Pair, number>;
+}
+/** Amendment 2: the lowest point E ships. Reads no spread, gate or margin. A and U are reported (Hsu's MCB). */
+export function selectArm(
+  E: Record<Arm, number>,
+  pairs: Record<Pair, ArmComparison>,
+  alpha = MCB_ALPHA,
+): Selection {
+  const crit = {} as Record<Pair, number>;
+  for (const p of PAIRS)
+    crit[p] = critical(pairs[p].D.df, pairs[p].D.se, alpha);
+  const d = (a: Arm, b: Arm) => {
+    const x = diff(pairs, a, b);
+    const key = (`${a}-${b}` in pairs ? `${a}-${b}` : `${b}-${a}`) as Pair;
+    return { est: x.est, margin: crit[key] * x.se };
+  };
+  const A = ARMS.filter((a) =>
+    ARMS.every((b) => b === a || d(a, b).est - d(a, b).margin <= 0),
+  );
+  let chosen: Arm = ARMS[0];
+  for (const a of ARMS) if (E[a] < E[chosen]) chosen = a;
+  const lowest = ARMS.filter((a) => E[a] === E[chosen]);
+  const U = Math.max(
+    0,
+    ...ARMS.filter((b) => b !== chosen).map((b) => {
+      const x = d(chosen, b);
+      return x.est + x.margin;
+    }),
+  );
+  return {
+    A: [...A],
+    chosen,
+    decidedBy: lowest.length > 1 ? 'order' : 'error',
+    U,
+    crit,
+  };
+}
+
+export interface Optimism {
+  /** mean over replicates of E_full(a_b) - E_boot(a_b) for the replicate's choice a_b */
+  optimism: number;
+  /** how often each arm was chosen in the replicates */
+  chosenShare: Record<Arm, number>;
+}
+/** Winner's curse of the chosen arm's job-1 E: paired two-stage bootstrap, same indices for all arms (A2.6). */
+export function selectionOptimism(
+  errors: Record<Arm, Errors>,
+  recipes: readonly number[],
+  seed = OPTIMISM_BOOTSTRAP_SEED,
+  B = BOOTSTRAP_B,
+): Optimism {
+  const mat = {} as Record<Arm, number[][]>;
+  const full = {} as Record<Arm, number>;
+  for (const a of ARMS) {
+    mat[a] = meanSeeds(errors[a]).filter((_, r) => recipes.includes(r));
+    full[a] = mean(mat[a].flat());
+  }
+  const rnd = mulberry32(seed);
+  const n = recipes.length;
+  const k = mat.coord[0].length;
+  let sum = 0;
+  const count: Record<Arm, number> = { coord: 0, lmeb: 0, lmmap: 0 };
+  for (let b = 0; b < B; b++) {
+    const rs = Array.from({ length: n }, () => Math.floor(rnd() * n));
+    const cs = Array.from({ length: k }, () => Math.floor(rnd() * k));
+    const E = {} as Record<Arm, number>;
+    for (const a of ARMS)
+      E[a] = mean(rs.flatMap((r) => cs.map((c) => mat[a][r][c])));
+    let w: Arm = ARMS[0];
+    for (const a of ARMS) if (E[a] < E[w]) w = a;
+    sum += full[w] - E[w];
+    count[w]++;
+  }
+  return {
+    optimism: sum / B,
+    chosenShare: {
+      coord: count.coord / B,
+      lmeb: count.lmeb / B,
+      lmmap: count.lmmap / B,
+    },
+  };
+}
+
+export interface ReleaseGateRow {
+  median: number;
+  p90: number;
+  S: number;
+  meetsMedian: boolean;
+  meetsP90: boolean;
+  meetsSpread: boolean;
+}
+/** The release gate per arm (release-plan-v2.md:416), reported only: median and p90 of E(a, r) and S_a. */
+export function releaseGateReport(
+  errors: Record<Arm, Errors>,
+  recipes: readonly number[],
+  S: Record<Arm, number>,
+): Record<Arm, ReleaseGateRow> {
+  const out = {} as Record<Arm, ReleaseGateRow>;
+  for (const a of ARMS) {
+    const per = perRecipe(errors[a], recipes);
+    const med = median(per);
+    const p90 = quantile7(per, 0.9);
+    out[a] = {
+      median: med,
+      p90,
+      S: S[a],
+      meetsMedian: med <= RELEASE_MEDIAN,
+      meetsP90: p90 <= RELEASE_P90,
+      meetsSpread: S[a] <= SPREAD_GATE_S,
+    };
+  }
+  return out;
 }
 
 /** Two-stage bootstrap (recipes, then capture sets) of a statistic of the resampled matrix [recipe][set]. */
@@ -403,6 +470,8 @@ export interface BenefitResult {
   R: number;
   /** "earns its cost" only if lower > R */
   earnsItsCost: boolean;
+  /** lower > 0: calibration lowers the expected error at all; reported only, never read by earnsItsCost */
+  lowerAboveZero: boolean;
   verdict: string;
   dark: {
     B: TwoWay;
@@ -428,10 +497,8 @@ export function benefit(
   B = BOOTSTRAP_B,
 ): BenefitResult {
   const cal = meanSeeds(inp.calibrated); // [r][s]
-  const perRecipe = (idx: readonly number[]) =>
-    idx.map((r) => inp.estimate[r] - mean(cal[r]));
   const all = inp.estimate.map((_, r) => r);
-  const stat = median(perRecipe(all));
+  const stat = median(all.map((r) => inp.estimate[r] - mean(cal[r])));
   // resample matrix of b_rs = e_est,r - (set s mean); B = median over recipes of e_est - mean over sets
   const bm = all.map((r) => cal[r].map((c) => inp.estimate[r] - c));
   const boot = twoStageBootstrap(
@@ -456,6 +523,7 @@ export function benefit(
     lower,
     R,
     earnsItsCost: earns,
+    lowerAboveZero: lower > 0,
     verdict: earns
       ? du < -m
         ? 'earns its cost, except a shown regression in dark mixes'
@@ -515,7 +583,8 @@ export interface FreezeInput {
 }
 export interface FreezeOutput {
   spread: SpreadReport;
-  gate: Gate;
+  /** S_a against the release gate, reported only; nothing selects on it */
+  spreadGate: Record<Arm, { S: number; meets: boolean }>;
   /** R_a = S_a: the repeatability bar of the benefit rule, committed with the predictions */
   R: Record<Arm, number>;
   darkRecipes: readonly number[];
@@ -523,14 +592,16 @@ export interface FreezeOutput {
   mde: number;
   neededTrueB: number;
 }
-/** S10, before any photo: S_a with jackknife, G, C, the branch that will apply, R_a, the dark list and the power line. */
+/** S10, before any photo: S_a with jackknife, the reported spread gate, R_a, the dark list and the power line. */
 export function freeze(input: FreezeInput): FreezeOutput {
   const spread = spreadReport(input.predictions, input.seeded24);
-  const gate = gateAndBranch(spread);
+  const spreadGate = {} as FreezeOutput['spreadGate'];
+  for (const a of ARMS)
+    spreadGate[a] = { S: spread.S[a], meets: spread.S[a] <= SPREAD_GATE_S };
   const mde = mainTestMde(28, input.predictions.coord.length);
   return {
     spread,
-    gate,
+    spreadGate,
     R: spread.S,
     darkRecipes: input.dark,
     mde,
@@ -545,54 +616,84 @@ export interface AnalyseInput {
   estimate: readonly number[];
   seeded24: readonly number[];
   dark: readonly number[];
-  frozen: Pick<FreezeOutput, 'gate' | 'R'>;
+  /** R = S_a, committed at S10; used for the benefit bar and the reported spread */
+  frozen: Pick<FreezeOutput, 'R'>;
 }
 export interface AnalyseOutput {
-  /** primary: the 24 seeded recipes */
-  comparison: Record<'lmeb' | 'lmmap', ArmComparison>;
-  /** sensitivity: all 28 recipes */
-  comparison28: Record<'lmeb' | 'lmmap', ArmComparison>;
-  bootstrapD: Record<'lmeb' | 'lmmap', { lower: number; upper: number }>;
-  decision: Decision;
+  /** E_a on the 24 seeded recipes (primary) */
+  E: Record<Arm, number>;
+  /** E^med_a, sensitivity */
+  Emedian: Record<Arm, number>;
+  /** the 3 pairwise D on the 24 (primary) and on all 28 (sensitivity) */
+  pairwise: Record<Pair, ArmComparison>;
+  pairwise28: Record<Pair, ArmComparison>;
+  bootstrapD: Record<Pair, { lower: number; upper: number }>;
+  /** the choice: the lowest point E (A, U reported) */
+  selection: Selection;
+  selection28: Selection;
+  optimism: Optimism;
+  releaseGate: Record<Arm, ReleaseGateRow>;
   /** B per arm against its own R_a; the coord one is the main 2B verdict, the others are reported only */
   benefit: Record<Arm, BenefitResult>;
   /** B of coord on the 24 seeded recipes against the same R (sensitivity) */
   benefitCoord24: BenefitResult;
+  /** the shipped arm's B, labelled: 'clean' only for coord, otherwise used for selection */
+  benefitShipped: { arm: Arm; label: 'clean' | 'used for selection' };
 }
-/** S10, after the photos: D, the decision of section 3.3, B and the benefit rule. Frozen inputs are read, never refit. */
+const forArms = <T>(f: (a: Arm) => T): Record<Arm, T> => ({
+  coord: f('coord'),
+  lmeb: f('lmeb'),
+  lmmap: f('lmmap'),
+});
+/** S10, after the photos: E, the choice (lowest E), the reported set A, U, optimism and gates, B and the benefit rule. Frozen inputs are read, never refit. */
 export function analyse(input: AnalyseInput): AnalyseOutput {
   const all = input.estimate.map((_, r) => r);
-  const mk = (idx: readonly number[]) => {
-    const out = {} as Record<'lmeb' | 'lmmap', ArmComparison>;
-    for (const a of ['lmeb', 'lmmap'] as const)
-      out[a] = compareArms(input.errors[a], input.errors.coord, idx);
-    return out;
-  };
-  const comparison = mk(input.seeded24);
+  const E = forArms((a) => meanError(input.errors[a], input.seeded24));
+  const E28 = forArms((a) => meanError(input.errors[a], all));
+  const pw = pairwise(input.errors, input.seeded24);
+  const pw28 = pairwise(input.errors, all);
   const sens = {} as AnalyseOutput['bootstrapD'];
-  for (const a of ['lmeb', 'lmmap'] as const)
-    sens[a] = bootstrapD(input.errors[a], input.errors.coord, input.seeded24);
-  const ben = {} as AnalyseOutput['benefit'];
-  for (const a of ['coord', 'lmeb', 'lmmap'] as const)
-    ben[a] = benefit(
+  for (const p of PAIRS) {
+    const [a, b] = pairArms(p);
+    sens[p] = bootstrapD(input.errors[a], input.errors[b], input.seeded24);
+  }
+  const ben = forArms((a) =>
+    benefit(
       {
         estimate: input.estimate,
         calibrated: input.errors[a],
         dark: input.dark,
       },
       input.frozen.R[a],
-    );
+    ),
+  );
   const sub = (idx: readonly number[]) => ({
     estimate: idx.map((r) => input.estimate[r]),
     calibrated: idx.map((r) => input.errors.coord[r]),
     dark: input.dark.map((r) => idx.indexOf(r)).filter((i) => i >= 0),
   });
+  const selection = selectArm(E, pw);
   return {
-    comparison,
-    comparison28: mk(all),
+    E,
+    Emedian: forArms((a) =>
+      medianErrorSensitivity(input.errors[a], input.seeded24),
+    ),
+    pairwise: pw,
+    pairwise28: pw28,
     bootstrapD: sens,
-    decision: decide(input.frozen.gate, comparison),
+    selection,
+    selection28: selectArm(E28, pw28),
+    optimism: selectionOptimism(input.errors, input.seeded24),
+    releaseGate: releaseGateReport(
+      input.errors,
+      input.seeded24,
+      input.frozen.R,
+    ),
     benefit: ben,
     benefitCoord24: benefit(sub(input.seeded24), input.frozen.R.coord),
+    benefitShipped: {
+      arm: selection.chosen,
+      label: selection.chosen === 'coord' ? 'clean' : 'used for selection',
+    },
   };
 }

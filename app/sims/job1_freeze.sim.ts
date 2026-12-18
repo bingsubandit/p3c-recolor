@@ -1,7 +1,7 @@
 // Job-1 S10 freeze (benchmark/job1Freeze.ts): after all 60 calibrations (eval2b_calibrations.sim.ts) and before any
 // photo of plate 2. Fills the 4 optimizer slots, predicts every slot recipe from each saved fitted table, writes
 // recipes-v2.json, one predictions file per arm and calibration, the estimate, P4 and scorecard comparator
-// predictions, and the manifest (every hash, the config hash, the commit, S_a per arm, R = S_coord). It refuses to
+// predictions, and the manifest (every hash, the config hash, the commit, S_a per arm, reported only; R = S_coord; no gate or tie-break order, Amendment 2). It refuses to
 // overwrite any file it would freeze. It scores nothing and opens no photo. The plate 3MF with the real slot
 // recipes is a later step (manifest.rebuild3mf).
 // Env: CAL_DIR = the folder with all run-*.json, predictions-*.json and table-*.json.gz (the 60 calibrations);

@@ -43,14 +43,19 @@ import {
   pythonRunner,
   type ComparatorRunner,
 } from './comparators';
-import { freeze, type Arm, type Predictions } from './job1Analysis';
+import {
+  freeze,
+  OPTIMISM_BOOTSTRAP_SEED,
+  type Arm,
+  type Predictions,
+} from './job1Analysis';
 import { sha256Hex } from './registrationCache';
 import { fillOptimizerSlots, modalPick, type ArmPicks } from './slotFill';
 import { canonicalJson } from './targets';
 
 export const RECIPES_V2_SCHEMA = 'eval-card-2b-recipes-v2';
 export const FREEZE_PREDICTIONS_SCHEMA = 'job1-freeze-predictions-v1';
-export const FREEZE_MANIFEST_SCHEMA = 'job1-freeze-manifest-v1';
+export const FREEZE_MANIFEST_SCHEMA = 'job1-freeze-manifest-v2';
 /** The declared stop condition: more than 1 failed fit in an arm's 20 calibrations (lmmap amendment, section 6). */
 export const MAX_FAILED_PER_ARM = 1;
 const ANGLE_DEG = 90;
@@ -445,7 +450,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     });
   }
 
-  // 4. S_a per arm from the predictions alone, R = S_coord, G, C and the branch that will apply
+  // 4. S_a per arm from the predictions alone, R = S_coord; S_a is reported only (Amendment 2, no gate or branch)
   // dark = recipes with black (slot 4); the P2 rule's list is over the primary 24 (lead, Dec 17), the 28 a sensitivity
   const darkOf = (n: number) =>
     fixed
@@ -477,7 +482,10 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     S: analysis.spread.S,
     S_jackknife: analysis.spread.jackknife,
     dS: analysis.spread.dS,
-    gate: analysis.gate,
+    spreadGateReportedOnly: analysis.spreadGate,
+    selectionRule:
+      's9-amend-lmmap-arm-2026-12-17.md Amendment 2 (lowest point E; exact tie by arm order; MCB set, S_a and release gate reported only)',
+    optimismSeed: OPTIMISM_BOOTSTRAP_SEED,
     R: analysis.R,
     S_coord: analysis.R.coord,
     darkRecipesPrimary24: analysis.darkRecipes,

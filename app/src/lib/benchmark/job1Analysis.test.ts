@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { RGB } from '../color';
 import { dE00Lin } from './calibratedArm';
+import { mulberry32 } from './calibratedArm';
 import {
+  ARMS,
   MARGIN_M,
+  PAIRS,
+  SPREAD_GATE_S,
   analyse,
   benefit,
   bootstrapD,
   compareArms,
-  decide,
   freeze,
-  gateAndBranch,
   jackknife,
-  niPValue,
+  meanError,
+  medianErrorSensitivity,
+  pairwise,
+  releaseGateReport,
+  selectArm,
+  selectionOptimism,
   spreadPerRecipe,
   spreadReport,
   tCdf,
@@ -20,10 +27,8 @@ import {
   type Arm,
   type ArmComparison,
   type Errors,
-  type Gate,
-  type Jackknife,
+  type Pair,
   type Predictions,
-  type SpreadReport,
   type TwoWay,
 } from './job1Analysis';
 
@@ -73,13 +78,6 @@ describe('two-way layout and Satterthwaite', () => {
     expect(u.msR + u.msC - u.msRC).toBeLessThan(0);
     expect(u.fallback).toBe(true);
     close(u.variance, (u.msR + u.msC) / 12, 1e-12);
-  });
-  it('NI p-value is monotone in the estimate', () => {
-    const base: Pick<TwoWay, 'est' | 'se' | 'df'> = { est: 0, se: 0.2, df: 5 };
-    expect(niPValue(base, 0.27)).toBeLessThan(
-      niPValue({ ...base, est: 0.2 }, 0.27),
-    );
-    expect(niPValue({ ...base, est: 0.27 }, 0.27)).toBeCloseTo(0.5, 9);
   });
 });
 
@@ -136,39 +134,7 @@ describe('jackknife', () => {
   });
 });
 
-const jk = (est: number, upper = est): Jackknife => ({
-  est,
-  se: 0,
-  df: 3,
-  lower: est,
-  upper,
-});
-const report = (
-  S: [number, number, number],
-  dsUpper: [number, number],
-): SpreadReport => ({
-  S: { coord: S[0], lmeb: S[1], lmmap: S[2] },
-  jackknife: { coord: jk(S[0]), lmeb: jk(S[1]), lmmap: jk(S[2]) },
-  dS: { lmeb: jk(S[1] - S[0], dsUpper[0]), lmmap: jk(S[2] - S[0], dsUpper[1]) },
-});
-
-describe('G, C and the branch of section 3.3', () => {
-  it('branch 1: coord meets the gate', () => {
-    expect(gateAndBranch(report([1.4, 1.2, 2], [1, 1])).branch).toBe(1);
-  });
-  it('branch 2: coord fails, an arm meets the gate', () => {
-    const g = gateAndBranch(report([3, 1.5, 2], [1, 1]));
-    expect(g.branch).toBe(2);
-    expect(g.G).toEqual(['lmeb']);
-  });
-  it('branch 4: nobody meets the gate, a challenger is shown more repeatable', () => {
-    const g = gateAndBranch(report([3, 2, 2.5], [-0.1, 0.2]));
-    expect(g.branch).toBe(4);
-    expect(g.C).toEqual(['lmeb']);
-  });
-  it('branch 5: nobody meets the gate, nobody shown more repeatable', () => {
-    expect(gateAndBranch(report([3, 2, 2.5], [0.1, 0.2])).branch).toBe(5);
-  });
+describe('the spread report', () => {
   it('the spread report on synthetic predictions', () => {
     const mk = (amp: number) =>
       preds(4, 3, 3, (s, z, r) => 0.3 + amp * (s + 0.1 * z) + 0.02 * r);
@@ -178,100 +144,14 @@ describe('G, C and the branch of section 3.3', () => {
     );
     expect(r.S.lmeb).toBeLessThan(r.S.lmmap);
     expect(r.S.lmmap).toBeLessThan(r.S.coord);
-    expect(r.dS.lmeb.est).toBeLessThan(0);
+    expect(r.dS['lmeb-coord'].est).toBeLessThan(0);
+    expect(Object.keys(r.dS)).toEqual([
+      'lmeb-coord',
+      'lmmap-coord',
+      'lmmap-lmeb',
+    ]);
+    expect(r.dS['lmmap-lmeb'].est).toBeGreaterThan(0);
     expect(r.jackknife.coord.df).toBe(3);
-  });
-});
-
-const cmp = (
-  est: number,
-  se = 0.1,
-  df = 8,
-): Record<string, never> | ArmComparison => {
-  const D = { est, se, df } as TwoWay;
-  const q = 1.86; // t(0.95, 8), exact value is irrelevant here: bounds are set below
-  return {
-    D,
-    lower: est - q * se,
-    upper: est + q * se,
-    pNI: niPValue(D, MARGIN_M),
-  };
-};
-const gate = (G: Arm[], C: Arm[], branch: Gate['branch']): Gate => ({
-  G,
-  C,
-  branch,
-});
-const both = (
-  a: ArmComparison,
-  b: ArmComparison,
-): Record<'lmeb' | 'lmmap', ArmComparison> => ({ lmeb: a, lmmap: b });
-const c = (e: number, se?: number) => cmp(e, se) as ArmComparison;
-
-describe('decision, five branches', () => {
-  it('branch 1: both pass NI, the smaller point D wins', () => {
-    const d = decide(
-      gate(['coord', 'lmeb', 'lmmap'], [], 1),
-      both(c(-0.5), c(-0.8)),
-    );
-    expect(d.defaultArm).toBe('lmmap');
-    expect(d.niPassed).toEqual({ lmeb: true, lmmap: true });
-  });
-  it('branch 1: Holm is stricter than each p <= 0.05', () => {
-    const x = c(0.0);
-    // choose estimates so both p are between 0.025 and 0.05 under the Holm threshold alpha / 2 = 0.025
-    const p1 = c(0.27 - 2.1 * 0.1, 0.1);
-    const p2 = c(0.27 - 1.95 * 0.1, 0.1);
-    expect(p1.pNI).toBeLessThan(0.05);
-    expect(p1.pNI).toBeGreaterThan(0.025);
-    expect(p2.pNI).toBeLessThan(0.05);
-    expect(p2.pNI).toBeGreaterThan(0.025);
-    const d = decide(gate(['coord', 'lmeb', 'lmmap'], [], 1), both(p1, p2));
-    expect(d.defaultArm).toBe('coord');
-    // one clearly passes (p < 0.025), the other between 0.025 and 0.05: Holm rejects both (second at 0.05)
-    const d2 = decide(gate(['coord', 'lmeb', 'lmmap'], [], 1), both(x, p2));
-    expect(d2.niPassed).toEqual({ lmeb: true, lmmap: true });
-    expect(d2.defaultArm).toBe('lmeb');
-  });
-  it('branch 1: a challenger outside G is not tested; exact tie goes to lmeb', () => {
-    const d = decide(gate(['coord', 'lmeb'], [], 1), both(c(-0.5), c(-0.9)));
-    expect(d.defaultArm).toBe('lmeb');
-    expect(d.niPassed.lmmap).toBeUndefined();
-    const t = decide(
-      gate(['coord', 'lmeb', 'lmmap'], [], 1),
-      both(c(-0.5), c(-0.5)),
-    );
-    expect(t.defaultArm).toBe('lmeb');
-  });
-  it('branch 2: harm guard inside G; without shown harm the smallest point D wins; coord fails the gate', () => {
-    // lmeb has a worse point D but no harm shown (wide interval); lmmap is better and within G
-    const d = decide(
-      gate(['lmeb', 'lmmap'], [], 2),
-      both(c(0.4, 0.5), c(0.1, 0.1)),
-    );
-    expect(d.harmShown).toEqual({ lmeb: false, lmmap: false });
-    expect(d.defaultArm).toBe('lmmap');
-    expect(d.gateMet).toBe(true);
-    // harm shown: lower bound above m
-    const h = decide(gate(['lmeb'], [], 2), both(c(1.5, 0.1), c(0)));
-    expect(h.harmShown.lmeb).toBe(true);
-    expect(h.defaultArm).toBe('coord');
-    expect(h.gateMet).toBe(false);
-  });
-  it('branch 4: harm guard within C; the gate stays unmet', () => {
-    const d = decide(
-      gate([], ['lmeb', 'lmmap'], 4),
-      both(c(0.3, 0.5), c(1.5, 0.1)),
-    );
-    expect(d.harmShown).toEqual({ lmeb: false, lmmap: true });
-    expect(d.defaultArm).toBe('lmeb');
-    expect(d.gateMet).toBe(false);
-  });
-  it('branch 5: coord stays, gate unmet', () => {
-    const d = decide(gate([], [], 5), both(c(-1), c(-1)));
-    expect(d.defaultArm).toBe('coord');
-    expect(d.gateMet).toBe(false);
-    expect(d.switched).toBe(false);
   });
 });
 
@@ -287,6 +167,234 @@ const errs = (
       Array.from({ length: nZ }, (_, z) => f(r, s, z)),
     ),
   );
+
+// ---- Amendment 2: the lowest point E ships ---------------------------------------------------------------------------
+
+/** A pair table from hand values: D(a, b) = E_a - E_b with a common se and df (df large: t(0.025) = 1.960). */
+const handPairs = (
+  E: Record<Arm, number>,
+  se = 0.1,
+  df = 1e6,
+): Record<Pair, ArmComparison> => {
+  const out = {} as Record<Pair, ArmComparison>;
+  for (const p of PAIRS) {
+    const [a, b] = p.split('-') as [Arm, Arm];
+    out[p] = {
+      D: { est: E[a] - E[b], se, df } as TwoWay,
+      lower: 0,
+      upper: 0,
+    };
+  }
+  return out;
+};
+const T = 1.96;
+
+describe('selectArm: the lowest point E ships (Amendment 2)', () => {
+  it('the point-best arm is always in A, and is chosen', () => {
+    for (const E of [
+      { coord: 3, lmeb: 2.9, lmmap: 3.1 },
+      { coord: 3, lmeb: 3.4, lmmap: 2.2 },
+      { coord: 2, lmeb: 2.01, lmmap: 2.02 },
+    ]) {
+      const s = selectArm(E, handPairs(E));
+      const best = ARMS.reduce((x, y) => (E[y] < E[x] ? y : x));
+      expect(s.chosen).toBe(best);
+      expect(s.A).toContain(best);
+      expect(s.decidedBy).toBe('error');
+    }
+  });
+  it('an arm leaves A exactly where its Bonferroni lower bound passes 0 (hand t, both sides)', () => {
+    // lmmap vs lmeb: D = E_lmmap - E_lmeb, margin T * se = 0.196
+    const mk = (gap: number) => {
+      const E = { coord: 9, lmeb: 3, lmmap: 3 + gap };
+      return selectArm(E, handPairs(E));
+    };
+    expect(mk(0.19).A).toContain('lmmap');
+    expect(mk(0.2).A).not.toContain('lmmap');
+    // coord (E = 9) is excluded in both
+    expect(mk(0.19).A).not.toContain('coord');
+    // the critical value is t(0.025) at the pair's df
+    expect(Math.abs(mk(0.19).crit['lmmap-lmeb'] - T)).toBeLessThan(2e-3);
+  });
+  it('the lowest E wins when the set has several members, whatever the spread', () => {
+    const E = { coord: 3, lmeb: 2.95, lmmap: 3.05 };
+    const s = selectArm(E, handPairs(E, 0.5));
+    expect(s.A).toEqual(['coord', 'lmeb', 'lmmap']);
+    expect(s.chosen).toBe('lmeb');
+  });
+  it('an exact tie goes to coord, then lmeb, then lmmap', () => {
+    const t = (E: Record<Arm, number>) => selectArm(E, handPairs(E));
+    const all = t({ coord: 3, lmeb: 3, lmmap: 3 });
+    expect(all.chosen).toBe('coord');
+    expect(all.decidedBy).toBe('order');
+    expect(t({ coord: 4, lmeb: 3, lmmap: 3 }).chosen).toBe('lmeb');
+    expect(t({ coord: 4, lmeb: 3, lmmap: 3 }).decidedBy).toBe('order');
+    expect(t({ coord: 3, lmeb: 4, lmmap: 3 }).chosen).toBe('coord');
+    expect(t({ coord: 4, lmeb: 5, lmmap: 3 }).decidedBy).toBe('error');
+  });
+  it('U on a hand case', () => {
+    const E = { coord: 3, lmeb: 2.9, lmmap: 3.1 };
+    const s = selectArm(E, handPairs(E));
+    expect(s.chosen).toBe('lmeb');
+    // max(0, -0.1 + 0.196, -0.2 + 0.196)
+    expect(Math.abs(s.U - 0.096)).toBeLessThan(2e-3);
+    // a clear winner: U is 0
+    const W = { coord: 9, lmeb: 3, lmmap: 9 };
+    expect(selectArm(W, handPairs(W)).U).toBe(0);
+  });
+  it('E_a - E_b equals compareArms D.est to 1e-12, for all 3 pairs', () => {
+    const rnd = mulberry32(7);
+    const e = (off: number) =>
+      errs(24, 4, 5, (r, s, z) => off + 0.3 * r + rnd() + 0.1 * s + 0.01 * z);
+    const errors = { coord: e(3), lmeb: e(2.5), lmmap: e(2.8) };
+    const R = Array.from({ length: 24 }, (_, i) => i);
+    const pw = pairwise(errors, R);
+    for (const p of PAIRS) {
+      const [a, b] = p.split('-') as [Arm, Arm];
+      expect(
+        Math.abs(
+          meanError(errors[a], R) -
+            meanError(errors[b], R) -
+            compareArms(errors[a], errors[b], R).D.est,
+        ),
+      ).toBeLessThan(1e-12);
+      expect(pw[p].D.est).toBe(compareArms(errors[a], errors[b], R).D.est);
+    }
+  });
+  it('the median sensitivity: mean over calibrations of the median over recipes', () => {
+    // recipe errors 1, 2, 10 for every calibration: median 2
+    const e = errs(3, 2, 2, (r) => [1, 2, 10][r]);
+    expect(medianErrorSensitivity(e, [0, 1, 2])).toBe(2);
+    expect(meanError(e, [0, 1, 2])).toBeCloseTo(13 / 3, 12);
+  });
+});
+
+describe('the selection reads no spread or gate', () => {
+  const nR = 28;
+  const idx24 = Array.from({ length: 24 }, (_, i) => i + 4);
+  const e = (base: number) =>
+    errs(nR, 4, 5, (r, s, z) => base + 0.05 * r + 0.1 * s + 0.01 * z);
+  const input = (R: Record<Arm, number>) => ({
+    errors: { coord: e(3), lmeb: e(2.9), lmmap: e(3.4) },
+    estimate: Array.from({ length: nR }, (_, r) => 6 + 0.05 * r),
+    seeded24: idx24,
+    dark: [0, 1, 2, 3, 4],
+    frozen: { R },
+  });
+  it('S_a above or below 1.5 never changes the choice; a larger spread does not stop the lowest E', () => {
+    const low = analyse(input({ coord: 1, lmeb: 1, lmmap: 1 }));
+    const high = analyse(input({ coord: 1, lmeb: 9, lmmap: 0.2 }));
+    expect(low.selection).toEqual(high.selection);
+    expect(low.selection.chosen).toBe('lmeb');
+    expect(high.releaseGate.lmeb.meetsSpread).toBe(false);
+    expect(low.releaseGate.lmeb.meetsSpread).toBe(true);
+    expect(SPREAD_GATE_S).toBe(1.5);
+  });
+  it('analyse outputs E, the choice, A, U, the optimism and the D table; deterministic', () => {
+    const a = analyse(input({ coord: 1, lmeb: 1, lmmap: 1 }));
+    expect(a.E.lmeb).toBeLessThan(a.E.coord);
+    expect(a.selection.chosen).toBe('lmeb');
+    expect(a.selection28.chosen).toBe('lmeb');
+    expect(Object.keys(a.pairwise).sort()).toEqual([...PAIRS].sort());
+    expect(Object.keys(a.bootstrapD).sort()).toEqual([...PAIRS].sort());
+    expect(a.pairwise['lmeb-coord'].D.est).toBeLessThan(0);
+    expect(a.pairwise28['lmmap-coord'].D.est).toBeGreaterThan(0);
+    expect(a.benefitShipped).toEqual({
+      arm: 'lmeb',
+      label: 'used for selection',
+    });
+    expect(a.benefit.coord.lowerAboveZero).toBe(true);
+    expect(analyse(input({ coord: 1, lmeb: 1, lmmap: 1 }))).toEqual(a);
+  });
+  it('the coord choice is labelled clean', () => {
+    const inp = input({ coord: 1, lmeb: 1, lmmap: 1 });
+    inp.errors.coord = e(1);
+    expect(analyse(inp).benefitShipped).toEqual({
+      arm: 'coord',
+      label: 'clean',
+    });
+  });
+});
+
+describe('release gate report', () => {
+  it('median, p90 and S_a against 5, 8 and 1.5; reported only', () => {
+    const flat = (v: number) => errs(10, 2, 2, (r) => v + (r === 9 ? 10 : 0));
+    const g = releaseGateReport(
+      { coord: flat(1), lmeb: flat(6), lmmap: flat(1) },
+      Array.from({ length: 10 }, (_, i) => i),
+      { coord: 1.4, lmeb: 1.5, lmmap: 1.6 },
+    );
+    expect(g.coord.median).toBe(1);
+    expect(g.coord.meetsMedian).toBe(true);
+    expect(g.lmeb.meetsMedian).toBe(false);
+    expect(g.lmeb.p90).toBeCloseTo(7, 9);
+    expect(g.lmeb.meetsP90).toBe(true);
+    expect(g.coord.meetsSpread).toBe(true);
+    expect(g.lmeb.meetsSpread).toBe(true);
+    expect(g.lmmap.meetsSpread).toBe(false);
+  });
+});
+
+describe('selection optimism and the coverage of A', () => {
+  const R24 = Array.from({ length: 24 }, (_, i) => i);
+  it('is deterministic for its seed and near 0 when one arm dominates', () => {
+    const rnd = mulberry32(11);
+    const noise = errs(24, 4, 3, () => rnd());
+    const mk = (off: number): Errors =>
+      noise.map((r) => r.map((s) => s.map((v) => v + off)));
+    const errors = { coord: mk(3), lmeb: mk(8), lmmap: mk(8) };
+    const a = selectionOptimism(errors, R24, 2026121704, 300);
+    expect(selectionOptimism(errors, R24, 2026121704, 300)).toEqual(a);
+    expect(Math.abs(a.optimism)).toBeLessThan(0.05);
+    expect(a.chosenShare.coord).toBe(1);
+  });
+  it('is positive when three arms are nearly equal (winner curse)', () => {
+    const rnd = mulberry32(5);
+    const mk = (): Errors => {
+      const rec = Array.from({ length: 24 }, () => rnd());
+      const set = Array.from({ length: 4 }, () => rnd());
+      return errs(24, 4, 3, (r, s) => 3 + rec[r] + set[s] + 0.5 * rnd());
+    };
+    const a = selectionOptimism(
+      { coord: mk(), lmeb: mk(), lmmap: mk() },
+      R24,
+      2026121704,
+      400,
+    );
+    expect(a.optimism).toBeGreaterThan(0);
+  });
+  it('A contains the true best at about the nominal level in a seeded simulation', () => {
+    const rnd = mulberry32(2026121704);
+    const gauss = () =>
+      Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+    const mu: Record<Arm, number> = { coord: 3.0, lmeb: 3.1, lmmap: 3.1 };
+    const reps = 400;
+    let hit = 0;
+    for (let i = 0; i < reps; i++) {
+      const rec = Array.from({ length: 24 }, () => 1 * gauss());
+      const set = Array.from({ length: 4 }, () => 0.3 * gauss());
+      const arm = (a: Arm): Errors => {
+        const inter = Array.from({ length: 24 }, () =>
+          Array.from({ length: 4 }, () => 0.3 * gauss()),
+        );
+        return errs(24, 4, 1, (r, s) => mu[a] + rec[r] + set[s] + inter[r][s]);
+      };
+      const errors = {
+        coord: arm('coord'),
+        lmeb: arm('lmeb'),
+        lmmap: arm('lmmap'),
+      };
+      const E = {
+        coord: meanError(errors.coord, R24),
+        lmeb: meanError(errors.lmeb, R24),
+        lmmap: meanError(errors.lmmap, R24),
+      };
+      if (selectArm(E, pairwise(errors, R24)).A.includes('coord')) hit++;
+    }
+    // reported: the coverage of the confidence set for the true best (coord); nominal 0.95
+    expect(hit / reps).toBeGreaterThanOrEqual(0.93);
+  });
+});
 
 describe('D and its bootstrap sensitivity', () => {
   it('a constant difference gives a zero-width interval; the bootstrap is deterministic', () => {
@@ -319,6 +427,29 @@ describe('P2: the benefit rule', () => {
     expect(benefit(inp, 4.0001, MARGIN_M, 200).verdict).toBe(
       'benefit beyond repeatability not shown',
     );
+  });
+  it('lowerAboveZero is reported and never changes earnsItsCost', () => {
+    const inp = {
+      estimate: Array(n).fill(6),
+      calibrated: errs(n, 4, 5, () => 2),
+      dark,
+    };
+    const hi = benefit(inp, 3.9999, MARGIN_M, 200);
+    expect(hi.lowerAboveZero).toBe(true);
+    expect(hi.earnsItsCost).toBe(true);
+    // lower = 4 > 0 but R = 4: not earned, yet lowerAboveZero stays true
+    const edge = benefit(inp, 4, MARGIN_M, 200);
+    expect(edge.lowerAboveZero).toBe(true);
+    expect(edge.earnsItsCost).toBe(false);
+    // no gain at all: lower = 0, so lowerAboveZero is false; with R = -1 it still earns its cost
+    const flat = benefit(
+      { estimate: Array(n).fill(2), calibrated: errs(n, 4, 5, () => 2), dark },
+      -1,
+      MARGIN_M,
+      200,
+    );
+    expect(flat.lowerAboveZero).toBe(false);
+    expect(flat.earnsItsCost).toBe(true);
   });
   it('dark regression only when the upper bound is below -m', () => {
     const mk = (darkB: number) => ({
@@ -355,7 +486,7 @@ describe('the two phases on synthetic inputs', () => {
   const nR = 28;
   const idx24 = Array.from({ length: 24 }, (_, i) => i + 4);
   const dark = [0, 1, 2, 3, 4];
-  it('freeze: S_a, gate, branch, R and the power line from predictions alone', () => {
+  it('freeze: S_a, the reported spread gate, R and the power line from predictions alone', () => {
     const mk = (amp: number) =>
       preds(4, 5, nR, (s, z, r) => 0.3 + amp * s + 0.001 * z + 0.002 * r);
     const f = freeze({
@@ -364,19 +495,17 @@ describe('the two phases on synthetic inputs', () => {
       dark,
     });
     expect(f.R.coord).toBe(f.spread.S.coord);
-    expect(f.gate.branch).toBe(
-      f.spread.S.coord <= 1.5
-        ? 1
-        : f.gate.G.length
-          ? 2
-          : f.gate.C.length
-            ? 4
-            : 5,
-    );
+    expect('gate' in f).toBe(false);
+    expect('tieBreakOrder' in f).toBe(false);
+    for (const a of ARMS)
+      expect(f.spreadGate[a]).toEqual({
+        S: f.spread.S[a],
+        meets: f.spread.S[a] <= 1.5,
+      });
     close(f.mde, 2.486475 * Math.sqrt(25 / 28 + 1.21 / 4), 1e-5);
     close(f.neededTrueB, f.R.coord + f.mde, 1e-12);
   });
-  it('analyse: runs every part, deterministic, and reads the frozen branch', () => {
+  it('analyse: reads only R from the freeze, runs every part, deterministic', () => {
     const e = (base: number) =>
       errs(nR, 4, 5, (r, s, z) => base + 0.05 * r + 0.1 * s + 0.01 * z);
     const input = {
@@ -384,19 +513,11 @@ describe('the two phases on synthetic inputs', () => {
       estimate: Array.from({ length: nR }, (_, r) => 6 + 0.05 * r),
       seeded24: idx24,
       dark,
-      frozen: {
-        gate: {
-          G: ['coord', 'lmeb', 'lmmap'] as Arm[],
-          C: [],
-          branch: 1 as const,
-        },
-        R: { coord: 1, lmeb: 1, lmmap: 1 },
-      },
+      frozen: { R: { coord: 1, lmeb: 1, lmmap: 1 } },
     };
     const a = analyse(input);
-    expect(a.decision.branch).toBe(1);
-    expect(a.comparison.lmeb.D.est).toBeLessThan(0);
-    expect(a.comparison28.lmmap.D.est).toBeGreaterThan(0);
+    expect(a.selection.chosen).toBe('lmeb');
+    expect(a.pairwise['lmmap-coord'].D.est).toBeGreaterThan(0);
     expect(a.benefit.coord.earnsItsCost).toBe(true);
     expect(a.benefitCoord24.B).toBeGreaterThan(0);
     expect(analyse(input)).toEqual(a);

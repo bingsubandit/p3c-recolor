@@ -334,12 +334,21 @@ describe('S10 freeze, end to end on synthetic inputs', () => {
     expect(p.tableGzSha256).toBeNull();
   });
 
-  it('S_a per arm from predictions alone, R = S_coord, gate and branch', () => {
+  it('S_a per arm from predictions alone, R = S_coord, spread gate reported only', () => {
     for (const a of ['coord', 'lmeb', 'lmmap'])
       expect(Number.isFinite(manifest.S[a])).toBe(true);
     expect(manifest.R.coord).toBe(manifest.S.coord);
     expect(manifest.S_coord).toBe(manifest.S.coord);
-    expect([1, 2, 4, 5]).toContain(manifest.gate.branch);
+    for (const a of ['coord', 'lmeb', 'lmmap'])
+      expect(manifest.spreadGateReportedOnly[a].S).toBe(manifest.S[a]);
+    expect('gate' in manifest).toBe(false);
+    expect('tieBreakOrder' in manifest).toBe(false);
+    expect(manifest.optimismSeed).toBe(2026121704);
+    expect(Object.keys(manifest.dS).sort()).toEqual([
+      'lmeb-coord',
+      'lmmap-coord',
+      'lmmap-lmeb',
+    ]);
     expect(manifest.darkRecipesPrimary24).toEqual([0, 1, 2, 3]);
     expect(manifest.darkRecipesOf28Sensitivity.length).toBeGreaterThanOrEqual(
       4,
