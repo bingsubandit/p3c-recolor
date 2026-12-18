@@ -368,22 +368,59 @@ it('s3b top methods', () => {
   console.log(JSON.stringify({ ...out, results: undefined }, null, 1));
 });
 
-// Competing predictions for the draft job's regions (NOT frozen; recomputed and frozen with the commit before printing).
-// JOB=<targets json of project/research/s3b-tops/s3b_job_make.py>. Per target: the app's current preview per face
-// (predictedLin with the shipped table and roof weight 0: wall 90, 45 -> wall, 20 -> blend, flat -> 10 degree entry),
-// the engine's Monte Carlo at 45 and 20 degrees (R on both halves at 45, R on half A and S on half B at 20), and the
-// flat tops by adding-doubling over the planar cavity (T1's chosen interior): R (half A), S (half B); thin roofs at
-// the sliced lid depth (3 layers) over the void.
-it.runIf(!!process.env.JOB)('s3b job predictions (draft)', async () => {
+// Frozen predictions of the tops job (stage 3B; design project/research/s3b-tops-design-2026-12-17.md §4-§7).
+// JOB=<job_targets_draft.json> THREEMF=<final 3MF> SIM_OUT=project/test-prints/s3b-tops -> predictions.json.
+// Solid units: the flat tops of R (half A) and S (half B) are a 1.0 mm slab over ONE shared backing, the K base of
+// the print: a cavity (5.4 mm gap = 7.4 mm top - 1.0 slab - 1.0 K) over a K far wall (1.0 mm), then the bed.
+// The thin unit keeps the draft chain (3-layer lid over a 4 mm cavity, R far wall, 1 mm K, bed): descriptive only.
+// Monte Carlo keys: MC_PHOTONS photons, seed 7; a seed 13 rerun is a check only. Adding-doubling keys must be exact.
+// Needs a clean tree (the commit is recorded). Colour values are linear sRGB, white-normalised.
+it.runIf(!!process.env.JOB)('s3b job predictions (frozen)', async () => {
   const { readFileSync } = await import('node:fs');
+  const { execSync } = await import('node:child_process');
+  const { createHash } = await import('node:crypto');
   const { predictedLin } = await import('../src/lib/optimizer');
+  const { MC_TARGET_DE00, mcSdDE00 } =
+    await import('../src/lib/lightmodel/photonBudget');
+  const { repeatability, K_CAPTURES } =
+    await import('../src/lib/calibration/tops/topsReadout');
+  const geomJson = (
+    await import('../src/lib/calibration/tops/topsGeometry.json', {
+      with: { type: 'json' },
+    })
+  ).default as { units: { label: string; thin: boolean }[] };
   mkdirSync(OUT, { recursive: true });
-  const jobs = JSON.parse(readFileSync(process.env.JOB!, 'utf8')) as {
+  const sh = (c: string) => execSync(c, { encoding: 'utf8' }).trim();
+  const dirty = sh('git status --porcelain');
+  if (dirty) throw new Error('tree not clean:\n' + dirty);
+  const commit = sh('git rev-parse HEAD');
+  const fileHash = (f: string) =>
+    createHash('sha256').update(readFileSync(f)).digest('hex');
+  const canon = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(canon)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  const jobFile = process.env.JOB!;
+  const threemf = process.env.THREEMF;
+  if (!threemf) throw new Error('THREEMF is required');
+  const layoutFile = join(jobFile, '..', 'job_layout_draft.json');
+  const tableFile = new URL('../src/assets/generic_table.json', import.meta.url)
+    .pathname;
+  const jobs = JSON.parse(readFileSync(jobFile, 'utf8')) as {
     label: string;
     R: [number, number][];
     S: [number, number][];
     thin?: boolean;
   }[];
+  const labels = geomJson.units.map((u) => u.label);
+  if (JSON.stringify(labels) !== JSON.stringify(jobs.map((j) => j.label)))
+    throw new Error('labels differ from topsGeometry');
   const v1 = modelFromSet(BUILTIN_SET, {
     kernel: 'engine',
     mcTarget: BAKE_TARGET_DE00,
@@ -404,58 +441,166 @@ it.runIf(!!process.env.JOB)('s3b job predictions (draft)', async () => {
       { slots: x.map(([s]) => s), ratios: x.map(([, r]) => r) },
       a,
     ) as RGB;
-  const mc = (x: [number, number][], a: number) =>
-    predictRecipe(m, rr(x).comps, rr(x).ratios, a, SLOPE_PHOTONS, 7);
-  const lid = 3 * LAYER;
-  const out = jobs.map((t) => {
-    const top = (x: [number, number][]) =>
-      t.thin
-        ? adPredict(
-            m,
-            rr(x),
-            topGeo(lid, {
-              kind: 'cavity',
-              gap: 4,
-              farWall: { recipe: rr(t.R), depth: 0.6 },
-              then: { kind: 'solid', material: K, thickness: 1, then: bed },
-            }),
-          ).value
-        : adPredict(m, rr(x), bakeGeometry(m, rr(x), 'top')).value;
-    const wall = app(t.R, 90);
-    const p = {
-      wall_app: wall,
-      R45_app: app(t.R, 45),
-      R45_mc: mc(t.R, 45),
-      R20_app: app(t.R, 20),
-      R20_mc: mc(t.R, 20),
-      S20_app: app(t.S, 20),
-      S20_mc: mc(t.S, 20),
-      Rtop_app: app(t.R, 0),
-      Rtop_ad: top(t.R),
-      Stop_app: app(t.S, 0),
-      Stop_ad: top(t.S),
-    };
-    const d = (a: RGB, b: RGB) => r4(de(a, b));
-    return {
-      label: t.label,
-      lin: Object.fromEntries(
-        Object.entries(p).map(([k, v]) => [k, v.map(r4)]),
-      ),
-      dE: {
-        R45_mc_vs_wall: d(p.R45_mc, wall),
-        R20_mc_vs_app: d(p.R20_mc, p.R20_app),
-        S20_mc_vs_R20_mc: d(p.S20_mc, p.R20_mc),
-        Rtop_ad_vs_app: d(p.Rtop_ad, p.Rtop_app),
-        Rtop_ad_vs_wall: d(p.Rtop_ad, wall),
-        Stop_ad_vs_wall: d(p.Stop_ad, wall),
-        Stop_ad_vs_Rtop_ad: d(p.Stop_ad, p.Rtop_ad),
-        continuity_gain: r4(de(p.Rtop_ad, wall) - de(p.Stop_ad, wall)),
-      },
-    };
+  const mcSd: { key: string; sd: number }[] = [];
+  const mcCheck: { key: string; dE_seed7_vs_13: number }[] = [];
+  const mc = (key: string, x: [number, number][], a: number) => {
+    const g = bakeGeometry(m, rr(x), a);
+    const p = predictObs(m, rr(x), g, { photons: MC_PHOTONS, seed: 7 });
+    const q = predictObs(m, rr(x), g, { photons: MC_PHOTONS, seed: 13 });
+    mcSd.push({ key, sd: mcSdDE00(p.value, p.variance) });
+    mcCheck.push({ key, dE_seed7_vs_13: de(p.value, q.value) });
+    return p.value;
+  };
+  const exactCheck: string[] = [];
+  const ad = (key: string, x: [number, number][], geo: ObsGeometry) => {
+    const a = adPredict(m, rr(x), geo);
+    if (!a.exact) throw new Error(`AD not exact: ${key}`);
+    exactCheck.push(key);
+    return a.value;
+  };
+  const kRef: RecipeRef = { comps: [K], ratios: [1] };
+  /** the K base of the print under every solid unit, shared by R and S */
+  const kBase = (): Backing => ({
+    kind: 'cavity',
+    gap: 5.4,
+    farWall: { recipe: kRef, depth: 1.0 },
+    then: bed,
   });
-  writeFileSync(
-    join(OUT, 's3b_job_predictions_draft.json'),
-    JSON.stringify(out, null, 1),
+  const lid = 3 * LAYER;
+  const thinTop = (x: [number, number][], t: (typeof jobs)[0]) =>
+    adPredict(
+      m,
+      rr(x),
+      topGeo(lid, {
+        kind: 'cavity',
+        gap: 4,
+        farWall: { recipe: rr(t.R), depth: 0.6 },
+        then: { kind: 'solid', material: K, thickness: 1, then: bed },
+      }),
+    ).value;
+  const L = (v: RGB) => [...v];
+  const units: Record<string, unknown>[] = [];
+  const descriptive: Record<string, unknown>[] = [];
+  const slab06: Record<string, unknown>[] = [];
+  const gains: number[] = [];
+  for (const t of jobs) {
+    const wall = app(t.R, 90);
+    if (t.thin) {
+      const Rt = thinTop(t.R, t);
+      const St = thinTop(t.S, t);
+      descriptive.push({
+        label: t.label,
+        thin: true,
+        note: 'draft chain: 3-layer lid over a 4 mm cavity, R far wall, 1 mm K, bed',
+        wall_app: L(wall),
+        Rtop_ad: L(Rt),
+        Stop_ad: L(St),
+        Rtop_app: L(app(t.R, 0)),
+        Stop_app: L(app(t.S, 0)),
+      });
+      continue;
+    }
+    const Rtop = ad(`${t.label}/Rtop_ad`, t.R, topGeo(SLAB, kBase()));
+    const Stop = ad(`${t.label}/Stop_ad`, t.S, topGeo(SLAB, kBase()));
+    const R45 = mc(`${t.label}/R45_mc`, t.R, 45);
+    const R20 = mc(`${t.label}/R20_mc`, t.R, 20);
+    const S20 = mc(`${t.label}/S20_mc`, t.S, 20);
+    const Rapp = app(t.R, 0);
+    gains.push(de(Rtop, wall) - de(Stop, wall));
+    units.push({
+      label: t.label,
+      wall_app: L(wall),
+      R45_mc: L(R45),
+      Rtop_ad: L(Rtop),
+      Rtop_app: L(Rapp),
+      Stop_ad: L(Stop),
+    });
+    descriptive.push({
+      label: t.label,
+      R45_app: L(app(t.R, 45)),
+      R20_app: L(app(t.R, 20)),
+      R20_mc: L(R20),
+      S20_app: L(app(t.S, 20)),
+      S20_mc: L(S20),
+      Stop_app: L(app(t.S, 0)),
+    });
+    slab06.push({
+      label: t.label,
+      unscored: true,
+      Rtop_ad: L(ad(`${t.label}/Rtop_ad_06`, t.R, topGeo(0.6, kBase()))),
+      Stop_ad: L(ad(`${t.label}/Stop_ad_06`, t.S, topGeo(0.6, kBase()))),
+    });
+  }
+  const med = (xs: number[]) => {
+    const s = [...xs].sort((a, b) => a - b);
+    const h = s.length >> 1;
+    return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+  };
+  const rep = repeatability(K_CAPTURES, gains.length);
+  const medianGain = med(gains);
+  const stop = {
+    rule: 'frozen pooled predicted gain below the pooled MDE cancels the job (design :152)',
+    gain_per_unit: Object.fromEntries(
+      units.map((u, i) => [u.label as string, gains[i]]),
+    ),
+    median_gain: medianGain,
+    k: K_CAPTURES,
+    n: gains.length,
+    pooled_MDE: rep.pooledMDE,
+    cancelled: medianGain < rep.pooledMDE,
+  };
+  const sds = mcSd.map((x) => x.sd);
+  const out = {
+    format: 's3b-tops-predictions-1',
+    frozen: '2026-12-18',
+    note: 'Frozen before any photo of the tops print exists. Colour values are linear sRGB, white-normalised.',
+    provenance: {
+      commit,
+      tree_clean: true,
+      sim: 'app/sims/s3b_top_methods.sim.ts (it "s3b job predictions (frozen)")',
+    },
+    hashes: {
+      model_v2_canonical_json: createHash('sha256')
+        .update(JSON.stringify(canon(m)))
+        .digest('hex'),
+      generic_table_json: fileHash(tableFile),
+      job_targets_draft_json: fileHash(jobFile),
+      job_layout_draft_json: fileHash(layoutFile),
+      threemf: fileHash(threemf),
+      sim_file: fileHash(new URL(import.meta.url).pathname),
+    },
+    optics:
+      'modelFromSet(BUILTIN_SET, engine, mcTarget 1.1, seed 7) -> v1ToV2, physical black, NO_BLACK, deposit 0',
+    k_base_chain:
+      'solid units, flat tops of R and S: 1.0 mm slab over cavity gap 5.4 mm, K far wall 1.0 mm, bed (lambert 0.9)',
+    monte_carlo: {
+      photons: MC_PHOTONS,
+      seed: 7,
+      check_seed: 13,
+      check_only: true,
+      ad_keys_exact: exactCheck,
+      target_de00: MC_TARGET_DE00,
+      sd_min: Math.min(...sds),
+      sd_max: Math.max(...sds),
+      sd_within_target: sds.every((x) => x <= MC_TARGET_DE00),
+      per_key_sd: mcSd,
+      seed_check: mcCheck,
+    },
+    stop_rule: stop,
+    units,
+    descriptive,
+    sensitivity_slab06: slab06,
+  };
+  writeFileSync(join(OUT, 'predictions.json'), JSON.stringify(out, null, 1));
+  console.log(
+    JSON.stringify(
+      {
+        stop,
+        sd: [Math.min(...sds), Math.max(...sds)],
+        maxSeedDiff: Math.max(...mcCheck.map((x) => x.dE_seed7_vs_13)),
+      },
+      null,
+      1,
+    ),
   );
-  for (const o of out) console.log(o.label, JSON.stringify(o.dE));
 });
