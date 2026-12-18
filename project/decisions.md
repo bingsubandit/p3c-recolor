@@ -4,6 +4,12 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## Filament inventory clarification and ordered transparent PLAs (Dec 18, Maia)
+
+- Records unchanged except: black PETG stays "fully opaque" (she does not recall a transparent black PETG; still having it unconfirmed); cloudy white PETG is highly opaque; she ordered several transparent PLAs (not yet named).
+- Effect: A+ cloudy white probes G4 only near the opaque end (still worth including); Job 2's PLA mixtures (CMY plus clear) and possible clear-PLA tiles on plate B are pending the arrival and naming of the PLAs, not designed. The lead checks the sealed-set rule on arrival. Open: whether the old "fully transparent PETG" is the Bambu Clear.
+- Docs: `docs/standing-rules.md` (inventory), `project/research/s3c-transparency-design-2026-12-17.md` (Rev. Dec 18). No code, no constant, no data changed.
+
 ## Job 1 (2B): Amendment 2, choose the lowest expected error; the spread gate is reported only (Dec 17, lead, after the owner's question)
 
 - Prompted by the owner (Maia, Dec 17): "I don't see why we need a bar, like what do we do if it fails? We have no other option but to proceed with the best result." Written before any job-1 or S7 photo, capture set, calibration, prediction or S10 freeze. The lead had seen the Dec 13 development spread figures before writing it (disclosed; they favour lmmap in a tie). Text: `project/research/s9-amend-lmmap-arm-2026-12-17.md`, "Amendment 2". It replaces §3.3 and §3.7 there (G, C, the five branches, NI with Holm, the harm guard).

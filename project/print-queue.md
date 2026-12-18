@@ -26,6 +26,8 @@ Grams are totals including purge and tower unless marked "model". "Sliced" means
 
 Notes on the rows.
 
+- Pending (owner, Dec 18): she ordered several transparent PLAs (products not yet named). Plate B (row 4) may gain clear-PLA tiles and job 2's PLA mixtures (row 5, CMY plus clear) wait for them; not designed. The lead must check they are not part of the sealed Bambu PLA Palette set. Her cloudy white PETG is highly opaque (A+ add-on).
+
 - J1 per spool (total / model, purge derived as the difference): cyan 4.81 / 2.76 (2.05), magenta 5.48 / 3.43 (2.05), yellow 3.72 / 2.69 (1.03), Overture black 14.76 / 11.09 (3.67), Bambu White 12.61 / 10.52 (2.09). Recipes in the four optimizer cells are placeholders until S10.
 - Tops per spool (total): cyan 2.53, magenta 4.02, yellow 0.96, Overture black 11.15, Bambu White 4.20.
 - Plate A per spool (estimate, model only): colourless PETG about 16.4, cyan PETG about 7.7. Plate B per spool (total): Mist Black PLA 5.49, Overture black PLA 19.20, Bambu PLA Basic Jade White 9.02 (placeholder slot, to confirm).
