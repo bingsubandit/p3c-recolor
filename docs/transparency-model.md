@@ -23,6 +23,10 @@ A flat slab seen along its thickness: v2 kernel, mode `top`, one material, depth
 
 Thickness: a number, or `'auto'`. `'auto'` needs `opts.autoThicknessMm`; without it `resolvePartThickness` returns `{ ok: false, reason: 'auto-not-implemented' }` and `predictPart` throws. The app supplies it from `lib/partThickness.ts` (below).
 
+## Opt-in refracting surface and diffuser (stage 3C G3 and G7, Dec 18 2026)
+
+`PartOptions.surface = {n}` (kernel `KernelInput.surface`) replaces the constant interior reflection `ri` of a flat part by Snell refraction and the angle-resolved unpolarised Fresnel R(θ, n) (total internal reflection included) at the top face and the back face; a white, black or scene background then lies under a planar air gap (`{kind:'air'}`). `PartOptions.diffuser = {r, specular}` puts a reflecting diffuser behind a `backlit` part, T(r) = T_s / (1 − r R_s), the pair in `Prediction.diffuser`. Without them every prediction is unchanged bit for bit. The index per material is not yet a table: PLA's derived value is `PLA_INDEX`; no citable PETG index has been found (`project/decisions.md`). Details: `app/src/lib/lightmodel/v2/surface.test.ts`, `viewFactor.ts`.
+
 ## Assumptions and known limits
 
 - 1D laterally infinite slab: no lateral leakage (see `project/research/lateral-leakage.md`, clear sets are the worst case, 4 to 24 dE00 for clear black near neighbours), no image transmission (a clear part blurs whatever is behind it; real prints transmit 3 to 7 % direct light as printed, `project/research/transparent-filaments.md`).

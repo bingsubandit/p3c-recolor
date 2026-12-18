@@ -184,7 +184,12 @@ function walk(b: Backing, out: RecipeRef[]): void {
       b = b.then;
       continue;
     }
-    if (b.kind === 'mirror' || b.kind === 'escape' || b.kind === 'lambert')
+    if (
+      b.kind === 'mirror' ||
+      b.kind === 'escape' ||
+      b.kind === 'lambert' ||
+      b.kind === 'diffuser'
+    )
       return;
     b = b.then;
   }

@@ -19,6 +19,21 @@ export type Backing =
   | { kind: 'escape' }
   /** Paper or bed under a top-down slab. */
   | { kind: 'lambert'; r: number }
+  /**
+   * A planar air gap between the slab and a Lambert backing `then` (reflectance r_b, measured in air). Needs
+   * KernelInput.surface: the slab's underside is a Fresnel interface, light returning from the paper enters
+   * through it or is reflected back to the paper, and the gap's multiple reflections come out of the photon loop.
+   * Reflected-light slabs only (top mode, stage 3C G3).
+   */
+  | { kind: 'air'; then: Backing }
+  /**
+   * A reflecting diffuser behind a transmit slab (stage 3C G7). Every arrival at the back scores its weight w, then
+   * the photon goes on with w r and a Lambert return into the slab; r = 0 is `escape`. `r` is the effective
+   * reflectance seen by the slab (a finite aperture lowers the paper's own: see `diffuserViewFactor`). With
+   * KernelInput.surface the return passes the slab's underside as `air`, and `specular` (default 1) is the share of
+   * a specular round trip (underside, back to the diffuser) that lands on the diffuser again.
+   */
+  | { kind: 'diffuser'; r: number; specular?: number }
   /** A solid slab of one material (K or W core, base). */
   | { kind: 'solid'; material: MaterialRef; thickness: number; then: Backing }
   /** Free-flight gap, then a far wall (its own recipe and depth), then `then`. */
@@ -186,6 +201,8 @@ export interface Prediction {
   ess?: number;
   /** Kernel photon steps spent on this prediction (all channels, including finite-difference runs). */
   steps?: number;
+  /** A transmit part behind a diffuser: (T_s, R_s) per channel and their Monte Carlo variances (see KernelOutput.diffuser). */
+  diffuser?: { ts: RGB; rs: RGB; tsVar: RGB; rsVar: RGB };
 }
 
 /** One channel's materials for the kernel; index = material id. */
@@ -245,6 +262,19 @@ export interface TailOp {
   R: Float64Array;
 }
 
+/**
+ * Refracting surface of a flat slab (stage 3C G3; opt-in, absent is the legacy kernel bit for bit). The camera cone is
+ * refracted by Snell's law and enters with 1 - R(theta, n); the top face reflects light inside with the unpolarised
+ * Fresnel R(theta, n) of the inside angle (total internal reflection beyond the critical angle) instead of the constant
+ * `ri`; the back face of an `escape` backing (a free slab in air) does the same, in reflected and transmitted light.
+ * The specular reflection of the source at the top face is not part of the value (the rig keeps the mirror
+ * direction dark). Top and transmit slabs only. `ri` still serves the cavity gaps.
+ */
+export interface SurfaceParams {
+  /** refractive index of the slab relative to air */
+  n: number;
+}
+
 export interface KernelInput {
   /** Resolved: backings reference kernel material indices. */
   geometry: ObsGeometry;
@@ -282,6 +312,8 @@ export interface KernelInput {
    * cover the true mu_t as well.
    */
   anchor?: { mut: Float64Array; ri: number; rLayer: number; rLoop: number };
+  /** Refracting surface (opt-in, top and transmit slabs). */
+  surface?: SurfaceParams;
 }
 
 export interface KernelOutput {
@@ -300,6 +332,11 @@ export interface KernelOutput {
   ess?: number;
   /** Photon steps, for the work counter. */
   steps: number;
+  /**
+   * Transmit runs with a diffuser terminal: T(r) = ts / (1 - r rs), `value` is T at the terminal's r. ts is the first
+   * arrival (r = 0), rs the arrival of one Lambert return (NaN when r = 0), with the Monte Carlo variances.
+   */
+  diffuser?: { ts: number; tsVar: number; rs: number; rsVar: number };
 }
 
 /**

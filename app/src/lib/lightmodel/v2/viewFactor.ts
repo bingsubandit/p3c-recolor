@@ -1,0 +1,102 @@
+/**
+ * View factors for the diffuser terminal of a transmit slab (stage 3C G7). The coupon sits on a mask of thickness g
+ * over a diffuse backlight, a window of side W is open in the mask, and the mask's walls are black. A point of the
+ * coupon's underside, inside the window, sees the diffuser only through the window, so a Lambert return from the
+ * underside reaches the diffuser with the point-to-rectangle view factor F (the rest hits the black wall and is lost),
+ * and the diffuser's own reflectance r_d acts on the slab as r_eff = r_d F.
+ *
+ * Source: Howell, "A Catalog of Radiation Heat Transfer Configuration Factors", configuration B-3
+ * (http://www.thermalradiation.net/sectionb/B-3.html): differential planar element to a finite parallel rectangle a x b
+ * at the distance c, the element's normal passing through a corner of the rectangle (Hottel 1931; Hamilton and Morgan
+ * 1952), with A = a / c and B = b / c:
+ *   F = 1 / (2 pi) [ A / sqrt(1 + A^2) atan(B / sqrt(1 + A^2)) + B / sqrt(1 + B^2) atan(A / sqrt(1 + B^2)) ].
+ * A point that is not under a corner is handled by the algebra of configuration factors (Howell, "Factor algebra"): the
+ * rectangle is the signed sum of four corner rectangles, F = G(x1, y1) - G(x0, y1) - G(x1, y0) + G(x0, y0) with
+ * G(x, y) = sign(x) sign(y) F_B3(|x|, |y|) for the rectangle from the point's foot to (x, y). The enclosure of
+ * enclosure.ts uses the catalogue's section C (finite to finite) for the same kind of box.
+ *
+ * Specular underside, image method. A ray from the diffuser that the coupon's underside reflects specularly (the
+ * Fresnel reflection of the air gap) goes back to the diffuser as if it came from the mirror image of the diffuser in
+ * the underside plane: the image patch lies at the distance 2 g. The ray crosses the underside plane inside the window
+ * whenever its start and its end are inside the prism of the window (the prism is convex), so the share of a point's
+ * Lambert emission that is reflected back onto the diffuser is the same point-to-rectangle view factor at 2 g.
+ *
+ * No constant is fitted: the inputs are the window side, the mask thickness and the point.
+ */
+
+/** Howell B-3: differential element to a parallel rectangle a x b at distance c, normal through a corner. */
+export function fHowellB3(a: number, b: number, c: number): number {
+  if (!(a > 0) || !(b > 0)) return 0;
+  const A = a / c;
+  const B = b / c;
+  const sa = Math.sqrt(1 + A * A);
+  const sb = Math.sqrt(1 + B * B);
+  return (
+    ((A / sa) * Math.atan(B / sa) + (B / sb) * Math.atan(A / sb)) /
+    (2 * Math.PI)
+  );
+}
+
+/**
+ * View factor from a point (its foot at the origin) to the parallel rectangle [x0, x1] x [y0, y1] at the distance c
+ * (factor algebra over the four corner rectangles of B-3).
+ */
+export function fPointToRect(
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  c: number,
+): number {
+  const G = (x: number, y: number) =>
+    Math.sign(x) * Math.sign(y) * fHowellB3(Math.abs(x), Math.abs(y), c);
+  return G(x1, y1) - G(x0, y1) - G(x1, y0) + G(x0, y0);
+}
+
+/** The point (px, py), measured from the window's centre, to the square window of side `w`, at the distance c. */
+export function fPointToWindow(w: number, c: number, px = 0, py = 0): number {
+  const h = w / 2;
+  return fPointToRect(-h - px, h - px, -h - py, h - py, c);
+}
+
+export interface DiffuserAperture {
+  /** side of the square window, mm */
+  window: number;
+  /** distance from the coupon's underside to the diffuser, mm (the mask thickness) */
+  gap: number;
+  /** the point of the underside seen by the camera, from the window's centre, mm (default the centre) */
+  at?: [number, number];
+}
+
+/**
+ * Effective diffuser of a transmit slab behind a finite window: `r` is the diffuser's reflectance times the view
+ * factor of one diffuse leg (`f`), `specular` the share of the specular round trip that lands on the diffuser again
+ * (the view factor at twice the gap). Use them as the `r` and `specular` of KernelInput's `{kind: 'diffuser'}`.
+ */
+export function effectiveDiffuser(
+  rd: number,
+  ap: DiffuserAperture,
+): { r: number; specular: number; f: number } {
+  const [px, py] = ap.at ?? [0, 0];
+  const f = fPointToWindow(ap.window, ap.gap, px, py);
+  return {
+    r: rd * f,
+    specular: fPointToWindow(ap.window, 2 * ap.gap, px, py),
+    f,
+  };
+}
+
+/**
+ * The robustness subset of a tile: light trapped in the coupon by total internal reflection moves 2 t tan(theta_c)
+ * sideways per round trip (theta_c the critical angle, sin theta_c = 1 / n); the one-dimensional slab model holds for
+ * the window when that is below half of its side. Returns the lateral step, mm, and whether the tile is in the subset.
+ */
+export function lateralSubset(
+  thicknessMm: number,
+  n: number,
+  windowMm: number,
+): { step: number; inSubset: boolean } {
+  const s = 1 / n;
+  const step = (2 * thicknessMm * s) / Math.sqrt(1 - s * s);
+  return { step, inSubset: step < windowMm / 2 };
+}

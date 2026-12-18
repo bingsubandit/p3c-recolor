@@ -23,12 +23,26 @@
  * adding of sub-layers, interfaces and the terminal. The cone average is a Lagrange interpolation of the response
  * over the extra directions.
  *
+ * Refracting surface (opt-in, KernelInput.surface = {n}, Prahl 1993 and Prahl, Van Gemert, Welch 1993 for the angle
+ * resolved boundaries): the nodes are the angles inside the slab; the top and back faces are diagonal interfaces with
+ * the unpolarised Fresnel R(mu, n) of the node (total internal reflection below the critical angle), the camera cone
+ * is refracted by Snell's law and enters with 1 - R, and the nodes are Gauss-Legendre on the two sides of the critical
+ * cosine (the Fresnel step is not smooth). An air gap over a Lambert paper is a terminal matrix: specular R on the
+ * slab's underside, light that goes through reaches the paper, whose return enters with the Snell density
+ * 2 n^2 mu (1 - R) and returns to the paper at the cosine-weighted R otherwise: a geometric series. A diffuser behind
+ * a transmit slab is T(r) = T_s / (1 - r R_s), R_s from the slab turned over. None of this ships (check_bundle).
+ *
  * Not 1D (returned with `exact: false`, as the lowest fidelity approximation): mixed walls and skins at 90 degrees
  * (a laminate perpendicular to the face: homogenised), roofs (the face as a tilted plane: depths times sin theta,
  * laminate homogenised), the lateral K|W edge of a wedge window (its own half) and a z-split core in face mode (the
  * two halves averaged), rLayer in a face and rLoop in a top (ignored).
  */
 import { COSC } from '../mc';
+import {
+  fresnelAir,
+  fresnelInside,
+  refractCosine,
+} from '../../internalReflectance';
 import { type BoxMedium, sheetMedium, solveEnclosure } from './enclosure';
 import type {
   Backing,
@@ -52,6 +66,8 @@ export interface ADOptions {
 
 export interface ADResult {
   value: number;
+  /** a diffuser terminal: T_s (r = 0) and R_s of T(r) = T_s / (1 - r R_s) */
+  diffuser?: { ts: number; rs: number };
   /** False when the geometry is not a stack of parallel layers (see the header). */
   exact: boolean;
   /** Why it is not exact. */
@@ -190,14 +206,19 @@ interface Nodes {
   cw: Float64Array;
   key: string;
   muMinReal: number;
-  /** Legendre table per state, l < 2n */
+  /** Legendre terms of the phase function: 2n, or n on the two-piece nodes of a refracting surface */
+  M: number;
+  /** Legendre table per state, l < M */
   P: Float64Array[];
 }
 
 const nodeCache = new Map<string, Nodes>();
 
 /** The camera cone as samples of the incidence cosine mu: (mu, weight), weights summing to 1. */
-function coneSamples(psiDeg: number): { mu: number[]; wt: number[] } {
+function coneSamples(
+  psiDeg: number,
+  surfN = 0,
+): { mu: number[]; wt: number[] } {
   const cps = Math.cos((psiDeg * Math.PI) / 180);
   const sps = Math.sin((psiDeg * Math.PI) / 180);
   const ns = 12;
@@ -218,15 +239,41 @@ function coneSamples(psiDeg: number): { mu: number[]; wt: number[] } {
     }
   }
   const s = wt.reduce((p, q) => p + q, 0);
+  if (surfN > 1) {
+    // Snell inside, entry weight 1 - R (the weights keep that loss: they sum to the mean entry transmission)
+    return {
+      mu: mu.map((m) => refractCosine(surfN, m)),
+      wt: wt.map((v, i) => (v * (1 - fresnelAir(surfN, mu[i]))) / s),
+    };
+  }
   return { mu, wt: wt.map((v) => v / s) };
 }
 
-function getNodes(n: number, K: number, psiDeg: number): Nodes {
-  const key = `${n}|${K}|${psiDeg.toFixed(9)}`;
+function getNodes(n: number, K: number, psiDeg: number, surfN = 0): Nodes {
+  const sn = surfN > 1 ? surfN : 0;
+  const key = `${n}|${K}|${psiDeg.toFixed(9)}|${sn}`;
   const hit = nodeCache.get(key);
   if (hit) return hit;
-  const gl = gaussLegendre01(n);
-  const cs = coneSamples(psiDeg);
+  let gl = gaussLegendre01(n);
+  if (sn > 0) {
+    // two Gauss-Legendre pieces split at the critical cosine, where the Fresnel reflectance steps to 1
+    const muC = Math.sqrt(1 - 1 / (sn * sn));
+    const n1 = Math.max(2, Math.floor(n / 2));
+    const a = gaussLegendre01(n1);
+    const b = gaussLegendre01(n - n1);
+    gl = {
+      x: Float64Array.from([
+        ...a.x.map((v) => v * muC),
+        ...b.x.map((v) => muC + v * (1 - muC)),
+      ]),
+      w: Float64Array.from([
+        ...a.w.map((v) => v * muC),
+        ...b.w.map((v) => v * (1 - muC)),
+      ]),
+    };
+  }
+  const M = sn > 0 ? n : 2 * n;
+  const cs = coneSamples(psiDeg, sn);
   let lo = Infinity;
   let hi = -Infinity;
   for (const m of cs.mu) {
@@ -260,7 +307,7 @@ function getNodes(n: number, K: number, psiDeg: number): Nodes {
     w[i] = gl.w[i];
   }
   for (let k = 0; k < Ke; k++) mu[n + k] = ex[k];
-  const P = Array.from({ length: N }, (_, i) => legendre(mu[i], 2 * n));
+  const P = Array.from({ length: N }, (_, i) => legendre(mu[i], M));
   const nd: Nodes = {
     n,
     N,
@@ -270,6 +317,7 @@ function getNodes(n: number, K: number, psiDeg: number): Nodes {
     cw,
     key,
     muMinReal: gl.x[0],
+    M,
     P,
   };
   nodeCache.set(key, nd);
@@ -326,7 +374,7 @@ function slabLayer(
     const Z = new Float64Array(N * N);
     layer = { R: Z, T: I, Rp: Z, Tp: I };
   } else {
-    const M = 2 * nd.n;
+    const M = nd.M;
     const f = g === 0 ? 0 : g ** M;
     const a = (alb * (1 - f)) / (1 - alb * f);
     const tauS = (1 - alb * f) * tau;
@@ -415,10 +463,24 @@ interface Iface {
   rd: number;
   ru: number;
 }
-type Elem = Slab | Iface;
+/** A Fresnel face of a refracting surface (reflectance per node, from inside: see `faceR`). */
+interface FaceV {
+  kind: 'face';
+}
+type Elem = Slab | Iface | FaceV;
 interface Terminal {
-  kind: 'sink' | 'mirror' | 'lambert' | 'transmit';
+  kind:
+    | 'sink'
+    | 'mirror'
+    | 'lambert'
+    | 'transmit'
+    /** air gap over a Lambert paper (refracting surface) */
+    | 'air'
+    /** reflecting diffuser behind a transmit slab */
+    | 'diffuser';
   r: number;
+  /** diffuser: share of a specular round trip that lands on it again */
+  spec?: number;
   /** a Lambert terminal whose reflectance is the enclosure's (solved in composePlan, where the nodes are known) */
   enc?: { b: EnclosureBacking; inp?: KernelInput };
 }
@@ -429,6 +491,8 @@ interface Plan {
   trans: boolean;
   /** the share of this plan in the result (halves of a z-split core) */
   weight: number;
+  /** refractive index of the refracting surface (0: none) */
+  surf: number;
 }
 
 interface Region {
@@ -451,6 +515,16 @@ function compileChain(
     if (b.kind === 'escape') return { regions, term: { kind: 'sink', r: 0 } };
     if (b.kind === 'lambert')
       return { regions, term: { kind: 'lambert', r: b.r } };
+    if (b.kind === 'air')
+      return {
+        regions,
+        term: { kind: 'air', r: b.then.kind === 'lambert' ? b.then.r : 0 },
+      };
+    if (b.kind === 'diffuser')
+      return {
+        regions,
+        term: { kind: 'diffuser', r: b.r, spec: b.specular ?? 1 },
+      };
     if (b.kind === 'enclosure')
       return {
         regions: [
@@ -670,12 +744,30 @@ function planFor(
   }
   // layer planes were placed at multiples of P from each region start; the region helper cannot know the offsets of
   // sin theta in a top (none) so nothing more to do
-  const term: Terminal = trans
-    ? { kind: 'transmit', r: 0 }
-    : chain.term.enc
-      ? { ...chain.term, enc: { b: chain.term.enc.b, inp } }
-      : chain.term;
-  return { elems, term, trans, weight };
+  const surfN = inp.surface && inp.surface.n > 1 ? inp.surface.n : 0;
+  if (inp.surface && !top)
+    throw new Error('surface: top and transmit slabs only');
+  if (chain.term.kind === 'air' && !(inp.surface && !trans))
+    throw new Error("the 'air' backing needs surface and reflected light");
+  if (chain.term.kind === 'diffuser' && !trans)
+    throw new Error("the 'diffuser' terminal is for a transmit slab");
+  const term: Terminal =
+    chain.term.kind === 'diffuser'
+      ? chain.term
+      : trans
+        ? { kind: 'transmit', r: 0 }
+        : chain.term.enc
+          ? { ...chain.term, enc: { b: chain.term.enc.b, inp } }
+          : chain.term;
+  // the back face of a free slab (escape, or what the diffuser sees) is a Fresnel interface into air
+  if (
+    surfN > 0 &&
+    (term.kind === 'transmit' ||
+      term.kind === 'sink' ||
+      term.kind === 'diffuser')
+  )
+    elems.push({ kind: 'face' });
+  return { elems, term, trans, weight, surf: surfN };
 }
 
 function isZCore(b: Backing | ZCore): b is ZCore {
@@ -702,6 +794,52 @@ function plansOf(inp: KernelInput, notes: string[]): Plan[] {
   return [planFor(inp, geo.backing, 1, notes)];
 }
 
+/** Fresnel reflectance of light inside the slab at each node (extra states included): `fresnelInside`. */
+function faceR(nd: Nodes, n: number): Float64Array {
+  return Float64Array.from(nd.mu, (m) => fresnelInside(n, m));
+}
+
+/** A Fresnel face: reflects with R(mu) in the node's own direction, transmits the rest. */
+function faceLayer(nd: Nodes, n: number): Layer {
+  const N = nd.N;
+  const R = new Float64Array(N * N);
+  const T = new Float64Array(N * N);
+  const r = faceR(nd, n);
+  for (let i = 0; i < N; i++) {
+    R[i * N + i] = r[i];
+    T[i * N + i] = 1 - r[i];
+  }
+  return { R, T, Rp: R, Tp: T };
+}
+
+/** Density over the real nodes of a Lambertian return in air that enters the slab (Snell), with the entry loss. */
+function airEntry(nd: Nodes, n: number): Float64Array {
+  const q = new Float64Array(nd.n);
+  const r = faceR(nd, n);
+  const muC = Math.sqrt(1 - 1 / (n * n));
+  for (let i = 0; i < nd.n; i++)
+    if (nd.mu[i] > muC) q[i] = 2 * n * n * nd.mu[i] * nd.w[i] * (1 - r[i]);
+  return q;
+}
+
+/**
+ * Air gap over a Lambert paper r_b, seen from the slab: a node reflects specularly with R, the rest reaches the paper
+ * and returns through the underside with the density q (above) or is reflected back to the paper; the geometric
+ * series of those reflections is 1 / (1 - r_b (1 - sum q)).
+ */
+function airTerminal(n: number, rb: number, nd: Nodes): Float64Array {
+  const N = nd.N;
+  const R = new Float64Array(N * N);
+  const r = faceR(nd, n);
+  const q = airEntry(nd, n);
+  const c = rb / (1 - rb * (1 - q.reduce((a, v) => a + v, 0)));
+  for (let j = 0; j < N; j++) {
+    R[j * N + j] += r[j];
+    for (let i = 0; i < nd.n; i++) R[i * N + j] += (1 - r[j]) * c * q[i];
+  }
+  return R;
+}
+
 function composePlan(
   plan: Plan,
   nd: Nodes,
@@ -713,8 +851,10 @@ function composePlan(
   const I = identity(N);
   let comp: { R: Float64Array; T: Float64Array };
   const t = plan.term;
-  if (t.kind === 'transmit') comp = { R: Z, T: I };
+  if (t.kind === 'transmit' || t.kind === 'diffuser') comp = { R: Z, T: I };
   else if (t.kind === 'mirror') comp = { R: I.map((v) => v * t.r), T: Z };
+  else if (t.kind === 'air')
+    comp = { R: airTerminal(plan.surf, t.r, nd), T: Z };
   else if (t.kind === 'lambert') {
     const R = new Float64Array(N * N);
     if (t.enc && !t.enc.inp)
@@ -729,7 +869,9 @@ function composePlan(
     const layer =
       el.kind === 'slab'
         ? slabLayer(nd, el.mut, el.alb, el.g, el.len, init)
-        : ifaceLayer(N, el.rd, el.ru);
+        : el.kind === 'face'
+          ? faceLayer(nd, plan.surf)
+          : ifaceLayer(N, el.rd, el.ru);
     comp = addOver(layer, comp, N, plan.trans);
   }
   return comp;
@@ -845,7 +987,100 @@ export function adEnclosure(
   return adEnclosureR(inp, b, nd, opts.init ?? 0.01);
 }
 
+/** (I - R D)^-1 R e_k for the columns `cols` (D diagonal): arrivals at the top face of a composite R. */
+function arrivals(
+  R: Float64Array,
+  D: Float64Array,
+  N: number,
+  cols: number[],
+): Float64Array {
+  const m = new Float64Array(N * N);
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N; j++)
+      m[i * N + j] = (i === j ? 1 : 0) - R[i * N + j] * D[j];
+  const rhs = new Float64Array(N * cols.length);
+  for (let i = 0; i < N; i++)
+    cols.forEach((c, k) => (rhs[i * cols.length + k] = R[i * N + c]));
+  return solve(m, rhs, N, cols.length);
+}
+
+/** evalPlan for a refracting surface: the top face reflects with R(mu) of each node (see the header). */
+function evalPlanSurf(plan: Plan, nd: Nodes, init: number): number {
+  const N = nd.N;
+  const n = nd.n;
+  const comp = composePlan(plan, nd, init);
+  const D = faceR(nd, plan.surf);
+  const cols = Array.from({ length: nd.K }, (_, k) => n + k);
+  const U = arrivals(comp.R, D, N, cols);
+  let value = 0;
+  for (let k = 0; k < nd.K; k++) {
+    let f = 0;
+    if (!plan.trans) {
+      for (let i = 0; i < N; i++) f += (1 - D[i]) * U[i * nd.K + k];
+    } else {
+      for (let i = 0; i < N; i++) {
+        let s = comp.T[i * N + n + k];
+        for (let j = 0; j < N; j++)
+          s += comp.T[i * N + j] * D[j] * U[j * nd.K + k];
+        f += s;
+      }
+    }
+    value += nd.cw[k] * f;
+  }
+  return value;
+}
+
+/**
+ * R_s of a diffuser terminal: what a Lambert return from the diffuser brings back to it, the slab turned over
+ * (so the back face is the top face). With a refracting surface the return enters with the Snell density and the
+ * rest (`spec` of it) goes back to the diffuser as a specular reflection; without one it enters directly.
+ */
+function diffuserReturn(
+  plan: Plan,
+  nd: Nodes,
+  ri: number,
+  init: number,
+): number {
+  const N = nd.N;
+  const n = nd.n;
+  const spec = plan.term.spec ?? 1;
+  const body = plan.elems
+    .filter((e) => e.kind !== 'face')
+    .reverse()
+    .map((e): Elem => (e.kind === 'iface' ? { ...e, rd: e.ru, ru: e.rd } : e));
+  const front: Elem =
+    plan.surf > 0 ? { kind: 'face' } : { kind: 'iface', rd: ri, ru: ri };
+  const flipped: Plan = {
+    elems: [...body, front],
+    term: { kind: 'sink', r: 0 },
+    trans: false,
+    weight: 1,
+    surf: plan.surf,
+  };
+  const comp = composePlan(flipped, nd, init);
+  const D = plan.surf > 0 ? faceR(nd, plan.surf) : new Float64Array(N);
+  const cols = Array.from({ length: n }, (_, j) => j);
+  const U = arrivals(comp.R, D, N, cols);
+  const f = new Float64Array(n);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < N; i++) f[j] += (1 - D[i]) * U[i * n + j];
+  if (plan.surf > 0) {
+    const q = airEntry(nd, plan.surf);
+    let out = 0;
+    let enter = 0;
+    for (let j = 0; j < n; j++) {
+      out += q[j] * f[j];
+      enter += q[j];
+    }
+    return spec * (1 - enter) + out;
+  }
+  let out = 0;
+  for (let j = 0; j < n; j++) out += 2 * nd.mu[j] * nd.w[j] * f[j];
+  return out;
+}
+
 function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
+  if (plan.surf > 0) return evalPlanSurf(plan, nd, init);
   const N = nd.N;
   const n = nd.n;
   const comp = composePlan(plan, nd, init);
@@ -877,13 +1112,73 @@ function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {
 /** Deterministic value of one channel of a kernel input (see the header for what is exact). */
 export function adValue(inp: KernelInput, opts: ADOptions = {}): ADResult {
   const notes: string[] = [];
-  const nd = getNodes(opts.n ?? 16, opts.cone ?? 6, inp.geometry.psi);
+  const nd = getNodes(
+    opts.n ?? 16,
+    opts.cone ?? 6,
+    inp.geometry.psi,
+    inp.surface?.n ?? 0,
+  );
   const plans = plansOf(inp, notes);
+  const init = opts.init ?? 0.01;
   let value = 0;
-  for (const p of plans)
-    value += p.weight * evalPlan(p, nd, inp.ri, opts.init ?? 0.01);
+  let diffuser: ADResult['diffuser'];
+  for (const p of plans) {
+    let v = evalPlan(p, nd, inp.ri, init);
+    if (p.term.kind === 'diffuser') {
+      const rs = diffuserReturn(p, nd, inp.ri, init);
+      diffuser = { ts: v, rs };
+      v = v / (1 - p.term.r * rs);
+    }
+    value += p.weight * v;
+  }
   const uniq = [...new Set(notes)];
-  return { value, exact: uniq.length === 0, notes: uniq };
+  return {
+    value,
+    exact: uniq.length === 0,
+    notes: uniq,
+    ...(diffuser && { diffuser }),
+  };
+}
+
+/**
+ * Transmittance of a transmit slab for diffuse (cosine weighted) light from the front, to everything behind: the
+ * quantity that is the same for a slab and the slab turned over (reciprocity). With a refracting surface the diffuse
+ * light enters with the Snell density and the entry loss; without it, directly. A test oracle (stage 3C).
+ */
+export function adDiffuseTransmittance(
+  inp: KernelInput,
+  opts: ADOptions = {},
+): number {
+  const nd = getNodes(
+    opts.n ?? 16,
+    opts.cone ?? 6,
+    inp.geometry.psi,
+    inp.surface?.n ?? 0,
+  );
+  const plan = plansOf(inp, [])[0];
+  if (!plan.trans) throw new Error('adDiffuseTransmittance: a transmit slab');
+  const N = nd.N;
+  const n = nd.n;
+  const comp = composePlan(plan, nd, opts.init ?? 0.01);
+  const D =
+    plan.surf > 0 ? faceR(nd, plan.surf) : new Float64Array(N).fill(inp.ri);
+  const cols = Array.from({ length: n }, (_, j) => j);
+  const U = arrivals(comp.R, D, N, cols);
+  const q =
+    plan.surf > 0
+      ? airEntry(nd, plan.surf)
+      : Float64Array.from({ length: n }, (_, j) => 2 * nd.mu[j] * nd.w[j]);
+  let total = 0;
+  for (let j = 0; j < n; j++) {
+    let f = 0;
+    for (let i = 0; i < N; i++) {
+      let s = comp.T[i * N + j];
+      for (let l = 0; l < N; l++) s += comp.T[i * N + l] * D[l] * U[l * n + j];
+      f += s;
+    }
+    total += q[j] * f;
+  }
+  return total;
 }
 
 /** Whether the input is a stack of parallel layers (so AD is exact), without solving it. */

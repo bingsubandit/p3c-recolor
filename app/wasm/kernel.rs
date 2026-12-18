@@ -38,6 +38,8 @@ const ANCHOR: u32 = 1 << 14;
 const TAIL_ON: u32 = 1 << 15;
 const CV: u32 = 1 << 16;
 const SAME_LAYOUT: u32 = 1 << 17;
+/// Opt-in refracting surface (KernelInput.surface): Snell entry, angle-resolved Fresnel at the faces. Top mode only.
+const SURF: u32 = 1 << 18;
 
 /// xoshiro128** seeded via splitmix32, as `Rng` in ../src/lib/lightmodel/mc.ts.
 struct Rng {
@@ -179,6 +181,31 @@ fn at_least_zero(x: f64) -> f64 {
     }
 }
 
+/// Unpolarised Fresnel reflectance of light inside a medium of index `n` meeting its surface to air at the inside
+/// cosine `c` (> 0): total internal reflection (1) beyond the critical angle. Exactly 0 for n = 1.
+fn fresnel_in(c: f64, n: f64) -> f64 {
+    if n == 1.0 {
+        return 0.0;
+    }
+    let s2 = (1.0 - c * c) * n * n;
+    if s2 >= 1.0 {
+        return 1.0;
+    }
+    let ct = (1.0 - s2).sqrt();
+    let rs = (n * c - ct) / (n * c + ct);
+    let rp = (c - n * ct) / (c + n * ct);
+    0.5 * (rs * rs + rp * rp)
+}
+
+/// The same from air at the air-side cosine `ca`: equal to `fresnel_in` at the refracted inside cosine (reciprocity).
+fn fresnel_air(ca: f64, n: f64) -> f64 {
+    if n == 1.0 {
+        return 0.0;
+    }
+    let ci = (1.0 - (1.0 - ca * ca) / (n * n)).sqrt();
+    fresnel_in(ci, n)
+}
+
 struct Reader<'a> {
     data: &'a [f64],
     pos: usize,
@@ -225,6 +252,8 @@ struct Layout<'a> {
     term: i32,
     term_r: f64,
     term_flag: bool,
+    /// terminal 4 (diffuser): share of the specular round trip that lands on the diffuser again (1: unbounded gap)
+    term_x: f64,
     start: &'a [f64],
     end: &'a [f64],
     kind: &'a [f64],
@@ -235,11 +264,15 @@ struct Layout<'a> {
 impl<'a> Layout<'a> {
     fn read(r: &mut Reader<'a>) -> Self {
         let n = r.one() as usize;
+        let term = r.one() as i32;
+        let term_r = r.one();
+        let term_x = r.one();
         Layout {
             n,
-            term: r.one() as i32,
-            term_r: r.one(),
-            term_flag: r.one() != 0.0,
+            term,
+            term_r,
+            term_flag: term_x != 0.0,
+            term_x,
             start: r.take(n + 1),
             end: r.take(n),
             kind: r.take(n + 1),
@@ -583,6 +616,7 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
     let r0_lay = h[26];
     let r0_loo = h[27];
     let sin2 = h[28];
+    let nref = h[29];
 
     let mutt = rd.take(nm);
     let alb = rd.take(nm);
@@ -614,6 +648,9 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
     let anc = EXTRAS && has(ANCHOR);
     let tail_on = has(TAIL_ON);
     let cv = has(CV);
+    let surf = top_mode && has(SURF);
+    // a diffuser terminal (transmit): every arrival at the back scores, so the score is not the final weight
+    let diff = trans && (lay_a.term == 4 || lay_b.term == 4);
     // index of the layout above the split: 0 when both selectors are the very same layout
     let upper: usize = if has(SAME_LAYOUT) { 0 } else { 1 };
     let layouts = [&lay_a, &lay_b];
@@ -638,13 +675,14 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
 
     let nb = 2 * nm + 1;
     out.clear();
-    out.resize(16 + 3 * nm + 3 * nb, 0.0);
+    out.resize(16 + 3 * nm + 3 * nb + 8, 0.0);
     let (scalars, rest) = out.split_at_mut(16);
     let (t_mut, rest) = rest.split_at_mut(nm);
     let (t_alb, rest) = rest.split_at_mut(nm);
     let (t_g, rest) = rest.split_at_mut(nm);
     let (cv_u, rest) = rest.split_at_mut(nb);
-    let (cv_a, cv_b) = rest.split_at_mut(nb);
+    let (cv_a, rest) = rest.split_at_mut(nb);
+    let (cv_b, dtally) = rest.split_at_mut(nb);
 
     // per-photon scores
     let mut s_mut = vec![0.0f64; nm];
@@ -671,6 +709,11 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
     let mut lr_s = 0.0;
     let mut lr_s2 = 0.0;
     let mut n_ent = 0u32;
+    // diffuser terminal: arrivals' weights of the photon, the first one, and the sums for (T_s, R_s)
+    let mut acc;
+    let mut a1;
+    let mut arrived;
+    let mut dt = [0.0f64; 6];
 
     let mut rng = Rng {
         s0: 0,
@@ -714,6 +757,8 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
         let mut z;
         let wgt;
         let mut inside;
+        // entry transmission of a refracting surface (1 without it)
+        let mut entry = 1.0;
         if top_mode {
             let ax = r0 * cos0;
             uy = r0 * sin0;
@@ -726,6 +771,13 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
             x = x_lo + (x_hi - x_lo) * rng.random();
             z = 0.0;
             inside = true;
+            if surf && nref != 1.0 {
+                // Snell: the camera ray in air continues inside at sin(inside) = sin(air) / n; it enters with 1 - R
+                entry = 1.0 - fresnel_air(uz, nref);
+                ux /= nref;
+                uy /= nref;
+                uz = (1.0 - (ux * ux + uy * uy)).sqrt();
+            }
         } else {
             let an = c0;
             let at = r0 * cos0;
@@ -750,7 +802,10 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
             inside = false;
         }
         norm += wgt;
-        let mut w = wgt;
+        let mut w = wgt * entry;
+        acc = 0.0;
+        a1 = 0.0;
+        arrived = false;
         lr = 1.0;
         n_ent += 1;
         // lateral coordinate for the top-mode loop planes (no rng draw unless loop planes are on)
@@ -770,7 +825,7 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
             dw_p = 0.0;
         }
         let mut escaped = false;
-        for _step in 0..MAX_STEPS {
+        'steps: for _step in 0..MAX_STEPS {
             steps += 1;
             if !inside {
                 // void flight after leaving the solid through a facet (face mode only)
@@ -937,7 +992,11 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
                     x += ux * tt;
                     y += uy * tt;
                     z = 0.0;
-                    let reflect = fres!();
+                    let reflect = if surf {
+                        rng.random() < fresnel_in(-uz, nref)
+                    } else {
+                        fres!()
+                    };
                     if anc {
                         w *= frf;
                         dw_l *= frf;
@@ -945,12 +1004,12 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
                     }
                     if reflect {
                         uz = -uz;
-                        if want_ri {
+                        if want_ri && !surf {
                             s_ri += 1.0 / ri;
                         }
                         continue;
                     }
-                    if want_ri {
+                    if want_ri && !surf {
                         s_ri -= 1.0 / (1.0 - ri);
                     }
                     if !trans {
@@ -1246,6 +1305,91 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
             if k1 >= l1.n {
                 // terminal beyond the last region
                 let bd = l1.end[l1.n - 1];
+                // terminals of a refracting surface (escape = the back face into air), the air gap over a Lambert
+                // paper (3) and the diffuser of a transmit run (4); everything else is the legacy terminal below
+                let special = (surf && l1.term == 1) || l1.term >= 3;
+                if special {
+                    // Fresnel at the back face, inside cosine uz (reflects, total internal reflection included)
+                    let rfb = if surf { fresnel_in(uz, nref) } else { 0.0 };
+                    let back = rfb >= 1.0 || (rfb > 0.0 && rng.random() < rfb);
+                    if back {
+                        fz = 2.0 * bd - z1;
+                        uz = -uz;
+                        fd = fz;
+                        k1 = l1.region_of(fd);
+                        if k1 >= l1.n {
+                            x = fx;
+                            z = fz;
+                            continue;
+                        }
+                    } else if l1.term == 1 {
+                        if trans {
+                            escaped = true;
+                        }
+                        break;
+                    } else {
+                        let rb = l1.term_r;
+                        if l1.term == 4 {
+                            // diffuser: the arrival scores, the photon goes on with the weight w r
+                            acc += w;
+                            if !arrived {
+                                a1 = w;
+                                arrived = true;
+                            }
+                            escaped = true;
+                            if rb <= 0.0 {
+                                break 'steps;
+                            }
+                            w *= rb;
+                        }
+                        loop {
+                            if l1.term == 3 {
+                                // Lambert paper in the gap: weighted or roulette, as the bonded paper
+                                if lam_weight {
+                                    if rb <= 0.0 {
+                                        break 'steps;
+                                    }
+                                    w *= rb;
+                                } else if rng.random() >= rb {
+                                    break 'steps;
+                                }
+                            }
+                            let cc = rng.random().sqrt();
+                            let ss = (1.0 - cc * cc).sqrt();
+                            let (sin_p, cos_p) = sin_cos_turn(rng.random());
+                            if surf {
+                                let rfa = fresnel_air(cc, nref);
+                                if rfa > 0.0 && rng.random() < rfa {
+                                    // specular return from the underside: back to the paper or the diffuser
+                                    if l1.term == 4 {
+                                        w *= l1.term_x;
+                                        acc += w;
+                                        if !(w > 0.0) {
+                                            break 'steps;
+                                        }
+                                        w *= rb;
+                                    }
+                                    continue;
+                                }
+                            }
+                            if surf && nref != 1.0 {
+                                ux = ss * cos_p / nref;
+                                uy = ss * sin_p / nref;
+                                uz = -(1.0 - (ux * ux + uy * uy)).sqrt();
+                            } else {
+                                uz = -cc;
+                                ux = ss * cos_p;
+                                uy = ss * sin_p;
+                            }
+                            break;
+                        }
+                        fz = bd - EPS;
+                        x = fx;
+                        z = fz;
+                        continue 'steps;
+                    }
+                }
+                if !special {
                 if trans {
                     escaped = true;
                     break;
@@ -1315,6 +1459,7 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
                     x = fx;
                     z = fz;
                     continue;
+                }
                 }
             }
             x = fx;
@@ -1485,8 +1630,10 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
             uy = vy;
             uz = vz;
         }
+        // the score of the photon: its final weight, or with a diffuser the sum of its arrivals
+        let score = if diff { acc } else { w };
         if cv && want_any {
-            let we = if escaped { w } else { 0.0 };
+            let we = if escaped { score } else { 0.0 };
             let wl = wgt * lr;
             for q in 0..nb {
                 let sc = if q < nm {
@@ -1508,18 +1655,28 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
         lr_s2 += lr * lr;
         s_gg += wgt * wgt;
         if escaped {
-            s_ww += w * w;
-            s_wg += w * wgt;
-            tot += w;
+            s_ww += score * score;
+            s_wg += score * wgt;
+            tot += score;
+            if diff {
+                // (T_s, R_s) tallies: first arrival a1, later arrivals b = acc - a1
+                let b = acc - a1;
+                dt[0] += a1;
+                dt[1] += a1 * a1;
+                dt[2] += a1 * wgt;
+                dt[3] += b;
+                dt[4] += b * b;
+                dt[5] += b * acc;
+            }
             if want_any {
                 for m in 0..nm {
-                    t_mut[m] += w * s_mut[m];
-                    t_alb[m] += w * s_alb[m];
-                    t_g[m] += w * s_g[m];
+                    t_mut[m] += score * s_mut[m];
+                    t_alb[m] += score * s_alb[m];
+                    t_g[m] += score * s_g[m];
                 }
-                t_ri += w * s_ri;
-                t_rb += w * s_rb;
-                t_lam += w * s_lam;
+                t_ri += score * s_ri;
+                t_rb += score * s_rb;
+                t_lam += score * s_lam;
                 t_rl += dw_l;
                 t_rp += dw_p;
             }
@@ -1541,4 +1698,5 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
         t_rl,
         t_rp,
     ]);
+    dtally[..6].copy_from_slice(&dt);
 }

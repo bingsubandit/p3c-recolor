@@ -37,3 +37,27 @@ export function internalDiffuseReflectance(n: number): number {
 export function plaIndex(lambdaNm = 589): number {
   return 1.445 + 4892 / (lambdaNm * lambdaNm);
 }
+
+/**
+ * Unpolarised Fresnel reflectance of light inside a medium of index `n` that meets its surface to air at the inside
+ * cosine `cosInside` (0, 1]: the same value as `fresnelUnpolarised` at the refracted outside angle, and 1 beyond the
+ * critical angle (total internal reflection). This is the law of the kernel's refracting surface (KernelInput.surface).
+ * Its cosine-weighted mean over the inside hemisphere is `internalDiffuseReflectance(n)` (Egan and Hilgeman).
+ */
+export function fresnelInside(n: number, cosInside: number): number {
+  if (n === 1) return 0;
+  const s = n * Math.sqrt(Math.max(0, 1 - cosInside * cosInside));
+  if (s >= 1) return 1;
+  return fresnelUnpolarised(n, Math.asin(s));
+}
+
+/** The same from air at the air-side cosine `cosAir`: R(theta, n) of `fresnelUnpolarised`, by cosine. */
+export function fresnelAir(n: number, cosAir: number): number {
+  if (n === 1) return 0;
+  return fresnelUnpolarised(n, Math.acos(Math.min(1, Math.max(-1, cosAir))));
+}
+
+/** Snell: inside cosine of a ray that arrives from air at the air-side cosine `cosAir`. */
+export function refractCosine(n: number, cosAir: number): number {
+  return Math.sqrt(1 - (1 - cosAir * cosAir) / (n * n));
+}

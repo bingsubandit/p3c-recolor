@@ -79,11 +79,13 @@ interface Layout {
   scale: Float64Array;
   /** 1 where the region is wall loops (loop planes apply); 0 for solid cores, infill (layer planes only) */
   loop: Uint8Array;
-  /** 0 mirror, 1 escape, 2 lambert */
+  /** 0 mirror, 1 escape, 2 lambert, 3 air gap over a Lambert paper, 4 diffuser (transmit) */
   term: number;
   termR: number;
   /** mirror reflectance is the interior rback (gradient flag 'rback' applies) */
   termFlag: boolean;
+  /** terminal 4 (diffuser): share of a specular round trip that lands on the diffuser again */
+  termX: number;
 }
 
 function compileLayout(backing: Backing, depth: number, rback: number): Layout {
@@ -107,6 +109,7 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
   let term = 1;
   let termR = 0;
   let termFlag = false;
+  let termX = 1;
   for (let guard = 0; guard < 32; guard++) {
     if (b.kind === 'mirror') {
       term = 0;
@@ -121,6 +124,19 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
     if (b.kind === 'lambert') {
       term = 2;
       termR = b.r;
+      break;
+    }
+    if (b.kind === 'air') {
+      if (b.then.kind !== 'lambert')
+        throw new Error("the 'air' backing lies over a lambert backing");
+      term = 3;
+      termR = b.then.r;
+      break;
+    }
+    if (b.kind === 'diffuser') {
+      term = 4;
+      termR = b.r;
+      termX = b.specular ?? 1;
       break;
     }
     if (b.kind === 'solid') {
@@ -149,6 +165,7 @@ function compileLayout(backing: Backing, depth: number, rback: number): Layout {
     term,
     termR,
     termFlag,
+    termX,
   };
 }
 
@@ -180,7 +197,7 @@ export interface PreparedKernel {
   /** input in doubles (see wasm/kernel.rs) */
   input: Float64Array;
   nm: number;
-  /** tallies (scalars at 0..13, then tMut, tAlb, tG, cvU, cvA, cvB at 16...) to the result */
+  /** tallies (scalars at 0..13, then tMut, tAlb, tG, cvU, cvA, cvB at 16..., then 6 diffuser tallies) to the result */
   finish(t: Float64Array): KernelOutput;
 }
 
@@ -206,7 +223,8 @@ export function runPrepared(prep: PreparedKernel): KernelOutput {
 
 /** Number of doubles of the tallies of a run with `nm` materials. */
 export function tallyLength(nm: number): number {
-  return 16 + 3 * nm + 3 * (2 * nm + 1);
+  // + 8: the diffuser tallies (6 used)
+  return 16 + 3 * nm + 3 * (2 * nm + 1) + 8;
 }
 
 export function prepareKernel(inp: KernelInput): PreparedKernel {
@@ -292,6 +310,8 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
   // absorption score is not tallied.
   const cv = inp.baseline !== false;
   const nb = 2 * nm + 1;
+  const hasDiffuser = layA.term === 4 || layB.term === 4;
+  const diffuserR = layA.term === 4 ? layA.termR : layB.termR;
 
   // homogeneous tail operators (opt-in): the first solid region of a layout swallows the photon
   const tailA = inp.tail?.a;
@@ -308,6 +328,21 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
   // Fresnel, plane reflection) is drawn with the anchor's probability and the weight carries the likelihood ratio of
   // the true parameters against it, so a fixed-seed value is smooth in them.
   const anc = inp.anchor;
+
+  // Refracting surface (opt-in): top-mode slabs only. The legacy internal reflection ri is not used by it.
+  const surf = inp.surface;
+  if (surf) {
+    if (!(surf.n >= 1)) throw new Error('surface: the index n must be >= 1');
+    if (!topMode) throw new Error('surface: top and transmit slabs only');
+    if (inp.anchor) throw new Error('surface: not combined with anchoring');
+  }
+  const usesTerm = (Lx: Layout, t: number) => Lx.term === t;
+  if ([layA, layB].some((Lx) => usesTerm(Lx, 3))) {
+    if (!surf) throw new Error("the 'air' backing needs surface: {n}");
+    if (trans) throw new Error("the 'air' backing is for reflected light");
+  }
+  if ([layA, layB].some((Lx) => usesTerm(Lx, 4)) && (!trans || !topMode))
+    throw new Error("the 'diffuser' terminal is for a transmit slab");
 
   // Face geometry constants.
   const wst =
@@ -336,6 +371,7 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
     tailOn,
     cv,
     layA === layB,
+    !!surf,
   ].reduce((bits, on, i) => (on ? bits | (1 << i) : bits), 0);
 
   const header = [
@@ -368,6 +404,7 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
     anc ? Math.min(1, Math.max(0, anc.rLayer)) : 0,
     anc ? Math.min(1, Math.max(0, anc.rLoop)) : 0,
     SIN2,
+    surf ? surf.n : 1,
   ];
 
   // the arrays, in the order wasm/kernel.rs reads them: [offset in doubles, values]
@@ -387,7 +424,12 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
     put(st.zend, st.mat.length);
   }
   for (const Lx of [layA, layB]) {
-    put([Lx.n, Lx.term, Lx.termR, Lx.termFlag ? 1 : 0]);
+    put([
+      Lx.n,
+      Lx.term,
+      Lx.termR,
+      Lx.term >= 3 ? Lx.termX : Lx.termFlag ? 1 : 0,
+    ]);
     // start and type have one entry past the last region (NaN and -1)
     put(Lx.start);
     put([NaN]);
@@ -435,6 +477,7 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
     const cvU = slice(16 + 3 * nm, nb);
     const cvA = slice(16 + 3 * nm + nb, nb);
     const cvB = slice(16 + 3 * nm + 2 * nb, nb);
+    const dT = slice(16 + 3 * nm + 3 * nb, 6);
 
     const nrm = Math.max(norm, 1e-12);
     const value = tot / nrm;
@@ -444,6 +487,29 @@ export function prepareKernel(inp: KernelInput): PreparedKernel {
       0,
     );
     const out: KernelOutput = { value, variance, steps };
+    if (hasDiffuser) {
+      // T(r) = T_s / (1 - r R_s) for the diffuser's reflectance r: T_s is the first arrival (what `escape` scores),
+      // R_s the arrival, per unit of weight returned from the diffuser, of a Lambert return into the slab. Each
+      // return starts afresh (cosine in air), so the arrivals form a geometric series. R_s needs r > 0.
+      const [a1, a1a1, a1w, bb, bbb, bAcc] = dT;
+      const ts = a1 / nrm;
+      const tsVar = Math.max(
+        (a1a1 - 2 * ts * a1w + ts * ts * sGG) / (nrm * nrm),
+        0,
+      );
+      const rd = diffuserR;
+      const rs = rd > 0 && tot > 0 ? bb / (rd * tot) : NaN;
+      // ratio estimator bb / (rd tot): residual b_i - rs rd A_i, with sum A_i = tot, sum A_i^2 = sWW
+      const rsVar =
+        rd > 0 && tot > 0
+          ? Math.max(
+              (bbb - 2 * rs * rd * bAcc + rs * rs * rd * rd * sWW) /
+                (rd * tot) ** 2,
+              0,
+            )
+          : NaN;
+      out.diffuser = { ts, tsVar, rs, rsVar };
+    }
     if (anc) out.ess = lrS2 > 0 ? (lrS * lrS) / (nEnt * lrS2) : 1;
     if (wantAny) {
       // t - b u for control-variate slot q

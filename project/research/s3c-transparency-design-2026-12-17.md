@@ -158,7 +158,13 @@ Normalise per frame with the bare boards (per-row K and W references, standing r
 1. Open flat field: mask only, every window empty.
 2. Dark: backlight off and room light unchanged. This measures the ambient reflection off the coupons and the black level, and is taken after the coupons are placed.
 3. Samples: coupons over the windows, in up to eight groups. Each group is shot twice, re-placing the coupons in between.
-4. The diffuser surface photographed in reflection next to the W board, to record its reflectance r_d (used below).
+4. The diffuser's reflectance r_d (rewritten Dec 18 2026; the model side is the kernel's `diffuser` terminal, below). Procedure, all at the exposure locked for frames 1 to 3:
+   - Front-lit, backlight off: the front lighting of the reflected-appearance frames, the mirror direction dark.
+   - A dark frame at the same exposure with the front lighting off as well (backlight off): D4, the black level and the ambient.
+   - The K board and the W board in the shot, lying on the diffuser beside the window, with the open window between or next to them, so one frame carries the white reference, the black reference and the diffuser.
+   - Per linear RAW channel c, read the centre of the empty window (the diffuser seen through the open mask window) and the W board: ratio_c = (S_win,c − D4_c) / (S_W,c − D4_c). The K board checks the stray light: its reading above D4 must be at most 0.5 % of the W board's.
+   - r_d,c = ratio_c × r_W,c. r_W is the W board's recorded reflectance (`opacity.ts:23-24`, BACK_W 0.85, a measured value of the plate that is never fitted), and its σ is propagated: (σ(r_d)/r_d)² = (σ_ratio/ratio)² + (σ(r_W)/r_W)². The provenance and σ of r_W are not recorded yet (open, `project/decisions.md`).
+   - Requirement: |dT/dr_d| σ(r_d) ≤ MDE / 2 per tile and channel, with MDE the minimum detectable effect from the Job 1 repeats (f = 2.486 σ_rep above) and, for r_eff = F r_d and T = T_s / (1 − r_eff R_s), dT/dr_d = F T_s R_s / (1 − F r_d R_s)². If a tile fails it, its T is reported with the r_d band, never as a point.
 
 **Normalised signal**, per window i and linear RAW channel c: T_ic = (S_ic − D_ic) / (O_ic − D_ic), with O from frame 1 (the same window, the same pixels) and D from frame 2. Divide by the open control's drift factor d = S_ctrl / O_ctrl.
 
@@ -175,7 +181,7 @@ Normalise per frame with the bare boards (per-row K and W references, standing r
 
 JPEG is not accepted for transmission (the tone curve is not sRGB; handoff open item).
 
-**Known systematic: sample substitution.** Light that the coupon reflects back onto a reflective diffuser is re-emitted, so T reads high, by up to about R_coupon x r_d. Model it: add a backlight that both emits and reflects (r_d) to the kernel, a small change to the `escape` back (G7). Do not correct it with a fudge factor.
+**Known systematic: sample substitution.** Light that the coupon reflects back onto a reflective diffuser is re-emitted, so T reads high, by up to about R_coupon x r_d. Modelled since Dec 18 (G7, no fudge factor): the kernel's transmit terminal `{kind: 'diffuser', r}` scores every arrival at the back, then continues the photon with weight w r and a Lambert return, so that T(r) = T_s / (1 − r R_s) with the pair (T_s, R_s) reported per run (R_s needs r > 0); r = 0 is `escape` bit for bit. The tiles sit on a 1.2 mm mask over a 12 mm window, so the diffuser is seen only through the window: r_eff = r_d F, with F the view factor from the point of the underside to the window (Howell B-3, differential element to a parallel rectangle, by factor algebra; `viewFactor.ts`, about 0.97 at the centre), and the specular reflection of the underside is the same factor at twice the gap (image method), because the Fresnel round trip of the air gap is traced in the kernel. Robustness row only: the tiles for which 2 t tan θc is below half the window (`lateralSubset`), where the one-dimensional slab model holds for the window.
 
 **No haze claims.** One cone and one geometry cannot separate direct from scattered transmission (no ASTM D1003). The fins and the over-K reflectance are diagnostics only.
 

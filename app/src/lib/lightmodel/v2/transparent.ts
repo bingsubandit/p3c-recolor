@@ -99,6 +99,18 @@ export interface PartOptions {
    * `opts.optics` replaces the filament's optics for this call.
    */
   slot?: number;
+  /**
+   * Opt-in refracting surface of the part (stage 3C G3, KernelInput.surface): the index relative to air. Absent: the
+   * legacy constant internal reflection `ri`. With a surface a 'white', 'black' or 'scene' background lies under an air
+   * gap, and a 'backlit' part has Fresnel back face.
+   */
+  surface?: { n: number };
+  /**
+   * Opt-in reflecting diffuser behind a 'backlit' part (stage 3C G7): `r` the effective reflectance seen by the part
+   * and `specular` the share of the specular round trip that lands on the diffuser again (see viewFactor.ts).
+   * `kernelOutput` of the run then carries (T_s, R_s) in `Prediction.diffuser`.
+   */
+  diffuser?: { r: number; specular?: number };
 }
 
 /** The material and geometry of a one-filament part: the recipe, observation geometry and model it is predicted on. */
@@ -109,6 +121,8 @@ export function partObservation(
   background: PartBackground,
   sceneReflectance: number = DEFAULT_SCENE_R,
   optics?: FilamentOpticsV2,
+  surface?: { n: number },
+  diffuser?: { r: number; specular?: number },
 ): { model: ModelV2; recipe: RecipeRef; geom: ObsGeometry } {
   const model = optics
     ? {
@@ -116,16 +130,21 @@ export function partObservation(
         filaments: m.filaments.map((f, i) => (i === slot - 1 ? optics : f)),
       }
     : m;
+  const paper: ObsGeometry['backing'] = {
+    kind: 'lambert',
+    r:
+      background === 'scene' || background === 'backlit'
+        ? sceneReflectance
+        : BACKGROUND_R[background],
+  };
   const backing: ObsGeometry['backing'] =
     background === 'backlit'
-      ? { kind: 'escape' }
-      : {
-          kind: 'lambert',
-          r:
-            background === 'scene'
-              ? sceneReflectance
-              : BACKGROUND_R[background],
-        };
+      ? diffuser
+        ? { kind: 'diffuser', ...diffuser }
+        : { kind: 'escape' }
+      : surface
+        ? { kind: 'air', then: paper }
+        : paper;
   return {
     model,
     recipe: { comps: [slot - 1], ratios: [1] },
@@ -172,27 +191,47 @@ export function predictPart(
       bg,
       opts.sceneReflectance,
       opts.optics,
+      opts.surface,
+      opts.diffuser,
     );
     // the non-gradient path of `predictObs` (not imported: it would pull adding-doubling into the bundle)
     const v: RGB = [0, 0, 0];
     const va: RGB = [0, 0, 0];
+    const pair: NonNullable<Prediction['diffuser']> = {
+      ts: [0, 0, 0],
+      rs: [0, 0, 0],
+      tsVar: [0, 0, 0],
+      rsVar: [0, 0, 0],
+    };
     let st = 0;
     for (let c = 0; c < 3; c++) {
+      const built = buildKernelInput(
+        ob.model,
+        ob.recipe,
+        ob.geom,
+        c,
+        opts.photons,
+        opts.seed ?? 7,
+      ).input;
       const out = runKernel(
-        buildKernelInput(
-          ob.model,
-          ob.recipe,
-          ob.geom,
-          c,
-          opts.photons,
-          opts.seed ?? 7,
-        ).input,
+        opts.surface ? { ...built, surface: opts.surface } : built,
       );
       v[c] = out.value;
       va[c] = out.variance ?? 0;
       st += out.steps;
+      if (out.diffuser) {
+        pair.ts[c] = out.diffuser.ts;
+        pair.rs[c] = out.diffuser.rs;
+        pair.tsVar[c] = out.diffuser.tsVar;
+        pair.rsVar[c] = out.diffuser.rsVar;
+      }
     }
-    return { value: v, variance: va, steps: st };
+    return {
+      value: v,
+      variance: va,
+      steps: st,
+      ...(opts.diffuser && { diffuser: pair }),
+    };
   }
   const o = opts.optics ?? transparentOptics(t, opts.fallbackHex);
   const back =
