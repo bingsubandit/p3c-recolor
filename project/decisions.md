@@ -316,6 +316,14 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - Open for the lead: the registered cluster-robust covariance (edges as clusters, G/(G-7)) is anti-conservative on synthetic data (95 % Wald coverage 3/50 and 15/50 in the estimator's own generative model; the test is recorded as an expected failure, `edgeRegister.test.ts`); G1 adequacy is calibrated (49/50 passes).
 - The owner's click files are missing and requested; registration waits for them.
 
+## Stage 3B tops print: photo readout frozen (Dec 18 2026)
+
+- **Decided (Maia, Dec 18: stay on the plan):** set N and the branch `amend8-wip` are parked. The tops print does not use edge registration (`edgeRegister.ts` is not used): each measured face gets its own 4-corner homography from two clicks of its corners.
+- **Frozen before any photo exists** (`project/test-prints/s3b-tops/READOUT-FREEZE.md`, sha256 in `SHA256SUMS` there): geometry of every measured face and pin face (`app/src/lib/calibration/tops/topsGeometry.ts` and `.json`, derived from `job_layout_draft.json`), the readout and scores D1-D3 (`topsReadout.ts`), unit tests on synthetic renders.
+- **Window guard** (fills the gap at design :213): G3 containment with the click uncertainty from one repeated click per face, G4, G5, the K pin black test and `readingZ`, all existing rules. A face that fails is reshot, never substituted. The earlier "1 mm" idea was dropped (derived wrongly).
+- **Pin windows:** 3 mm along the pin, the pin material's own transport length across it (W 2 mm; K 0.0407 mm from black's fitted optics).
+- **Open:** (1) the K pin window's 0.0407 mm inset cannot meet G3's 2 px margin at any practical photo scale, so as frozen every K pin, and so every unit window, would be reshot. Needs a decision and a dated amendment before photos. (2) Predictions are not frozen: the K base under the solid units is not modelled and the hash and keys are not specified (`PREDICTIONS-NOT-FROZEN.md`).
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
