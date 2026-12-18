@@ -120,6 +120,7 @@ import {
   cachedSeeThroughColor,
   seeThroughColor,
   seeThroughFilaments,
+  partLightModel,
 } from './lib/seeThrough';
 import type { RGB } from './lib/color';
 import {
@@ -339,9 +340,9 @@ export default function App() {
     [fset, calActive, tableEpoch, printer],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
-  // transparency preview: the light-model optics (calibrated ones when there are any, else the cheap
-  // TD/hex estimate; never the Monte Carlo fallback of currentModel()), on by default when a filament
-  // of the set is clearly see-through; the user's choice overrides that
+  // transparency preview: the light-model optics (calibrated or the published estimate when there is one, else the
+  // cheap TD/hex quick optics; never the Monte Carlo fallback of currentModel(), which composeModel computes
+  // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
   const optics = useMemo(
     () => (calActive ? Cal.currentModel() : quickOptics(fset)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -793,8 +794,10 @@ export default function App() {
     const out = new Map<number, NonNullable<Row['seeThrough']>>();
     const pending: (() => void)[] = [];
     if (!model || stale) return { out, pending };
-    // the slot's filament in the active light model is the material of the part; no model, the group's tint prior
-    const lightModel = calActive ? (optics as Model) : undefined;
+    // the slot's filament in the active light model is the material of the part. The model is the calibration or the
+    // set's published estimate (the mix path's model); while the estimate runs there is none and the group's tint
+    // prior shows, as the provisional preview (estimateState). Never the synchronous composeModel fallback.
+    const lightModel = partLightModel(calActive, () => optics as Model);
     const candidates = seeThroughFilaments(fset.filaments).map((f) => ({
       slot: f.slot,
       name: f.name,
