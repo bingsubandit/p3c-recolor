@@ -4,6 +4,8 @@ Plan of record: `project/release-plan-v2.md` §3C (lines 332-341) and §4 (lines
 
 **Conclusion.** The app has a wired but unvalidated see-through-part path. It cannot represent a scattering (cloudy) material, cannot predict or export a clear-plus-colour mixture through a volume, and gives a part a different optical model from the one the same filament gets in mixes. Computed with the code as it stands, the two paths disagree by up to about 50 ΔE00 for the same filament. Job 1 (thickness and backing) can decide between them: every competing prediction below differs by more than the minimum detectable difference, except clear PETG when its TD is 100 mm. Job 2 (mixtures) needs code first (a layered part predictor and a mixed see-through export) and must wait for Job 1's analysis. With the owner's stock the only clear filament is PETG, whose only same-material colours are black and cloudy white. The goal's headline case, CMY plus clear, cannot be tested without a clear PLA (open question 1).
 
+**Revision of Dec 17 (owner's filaments).** The owner's see-through filaments are SUNLU Transparent Mist Black PLA, Bambu PETG Translucent Clear (colourless) and a Bambu PETG Translucent colour she calls cyan (Light Blue or Teal, to be confirmed). Head 6 holds nothing relevant. Whether the cloudy white, black and other-brand clear PETG are still available is unconfirmed. Sections 2, 4, 5 and 6 are revised below (marked "Rev. Dec 17"); the text they replace is kept for the record. In short: plate A (PETG) is built around colourless PETG (clear case) and cyan PETG (tinted case), with cloudy white and black PETG as an optional add-on; plate B (PLA) is unchanged; Job 2's primary mixture is colourless plus cyan PETG, a real clear-plus-colour case within one material. CMY plus clear stays untestable: there is no clear PLA (open question 1 stands). Published inputs and their sources are in `project/test-prints/s3c-job1/filament-provenance.json` (no values in this note).
+
 ## 1. Code-gap inventory (main at bccd175)
 
 What exists:
@@ -59,12 +61,41 @@ Plan exit items (§3C, line 341) still missing: measured held-out results (none)
 
 Bambu PLA Palette is not used. Plan §5: "Do not spend Bambu to validate transparency".
 
+**Rev. Dec 17: materials.** The plan's caution concerns the sealed Bambu PLA Palette CMYKW set (`project/release-plan-v2.md:375-377`, `:388`). The two Bambu filaments below are PETG Translucent, a different product line and material, so they are not part of the sealed set and may be used.
+
+| Material                                            | Role                                                                                             | Kind   | Status                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------ | ------------------------- |
+| Bambu PETG Translucent Clear (colourless)           | Clear part; pure component for Job 2                                                             | clear  | confirmed                 |
+| Bambu PETG Translucent, "cyan" (Light Blue or Teal) | Tinted part with a chromatic tint; estimate-only material holdout (D3); pure component for Job 2 | tinted | confirmed, colour to name |
+| SUNLU Transparent Mist Black PLA                    | Tinted part with a near-neutral tint (plate B, unchanged)                                        | tinted | confirmed                 |
+| Cloudy white PETG, black PETG (brands unknown)      | Optional add-on: scattering translucent (G4) and opacity check, as in the original plate A       | -      | availability unconfirmed  |
+| Overture black PLA and Bambu PLA Basic Jade White   | Backing boards and the transmission mask (not test materials)                                    | refs   | confirmed                 |
+
+**Decisions the cyan PETG serves.**
+
+- D1: the tinted case for the part predictor in a second material, with a chromatic tint. Mist Black is near-neutral, so it cannot test whether the per-channel absorption follows the hex; cyan can.
+- D2: the slab form across thickness for a tinted material (reserved 3 mm tile).
+- D3: whether colour and TD alone give a usable estimate. Cyan has a published hex and no published TD, which is the common customer case. Its fit tiles are scored once with the estimate-only route before any fit uses them; then they become development data. This replaces cloudy white as the D3 material when cloudy white is not confirmed.
+- Job 2: the coloured component of the colourless-plus-cyan mixture.
+- Not served: scattering materials (G4). Without the cloudy white PETG, G4 stays untested and the gate says so.
+
+**Decisions the colourless PETG serves.** D1 for the clear case, including the surface term H_F (the only hypothesis that separates from the others when the TD is high), D2 (reserved 6 mm tile), D4 (placement repeats on a low-absorption sample), and the missing-TD route for a clear filament (section 4, Rev.).
+
 **Coupons.** Flat square tiles printed flat and viewed through their layers, top side up and bed side down. Every coupon is a separate object, so no infill merges between them. Each uses the export's own construction (`SEE_THROUGH_PART_SETTINGS`: 100 % zig-zag, top and bottom shells 999, 3 walls), so the test checks what ships. Side length is max(20, 8 + 2t) mm. The measured window is the central 8 x 8 mm, which leaves a lateral margin of at least t for the 1D-slab assumption. Layers are 0.2 mm (the P3C "0.20mm CMYK" process), with flush into infill off, ironing off and the prime tower on.
 
 | Plate    | Coupons (thickness, mm)                                                                                                                                                                                | Reserved                                                                |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | A (PETG) | Clear 1, 2, 4, 10 (fit); cloudy white 1, 2, 4; black PETG 2; clear 3 mm fin printed upright (orientation diagnostic, laid flat for photos)                                                             | Clear 6 (form test, D2); cloudy white, all three (material holdout, D3) |
 | B (PLA)  | Mist Black 0.4, 1, 2, 4 (fit); Mist Black 1 mm fin upright; K board and W board (100 x 60 x 1.2 mm each); transmission mask (100 x 84 x 1.2 mm Overture black, nine 12 x 12 mm windows at pitch 28 mm) | Mist Black 3 (form test)                                                |
+
+**Rev. Dec 17: plate A (PETG), replaces the row above.**
+
+| Plate                          | Coupons (thickness, mm)                                                                                                                                            | Reserved                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| A (PETG)                       | Colourless 1, 2, 4, 10 (fit); cyan 1, 2, 4, 6 (fit, first scored estimate-only for D3); colourless 3 mm fin upright (orientation diagnostic, laid flat for photos) | Colourless 6 (form test); cyan 3 (form test) |
+| A+ (add-on, only if confirmed) | Cloudy white 1, 2, 4 (as before, all reserved for D3); black PETG 2                                                                                                | Cloudy white, all three                      |
+
+Cyan stops at 6 mm: by the existing part prior its transmission at 6 mm is already low, and the 20 mm side holds up to 6 mm, so the mask layout of section 7 is unchanged (one 28 mm tile, colourless 10 mm). No cyan fin: the clear fin already serves the orientation diagnostic (minimal-print rule). Plate B (PLA) is unchanged.
 
 Thicknesses are spaced roughly geometrically: ln T is about linear in t, and the hypotheses diverge most at the ends. The range covers the auto thickness of typical parts (1 to 10 mm). Mist Black stops at 4 mm because thicker tiles would fall below the transmission floor.
 
@@ -76,6 +107,8 @@ Reserved coupons are photographed with the others. The intake extracts only the 
 | ------- | -------------------------------------------------- | --------------- | ------ | ------------ |
 | A, PETG | Clear 16.6 g, cloudy 3.6 g, black 1.0 g, fin 1.1 g | about 3 g       | ≈ 25 g | ≈ 55 min     |
 | B, PLA  | Mist 5.6 g, boards 17.8 g, mask 7.0 g              | about 1 g       | ≈ 32 g | ≈ 45 min     |
+
+**Rev. Dec 17: cost of plate A (ESTIMATE, not sliced).** Scaled from the sliced plate A of section 7 (same tile construction): colourless tiles and fin unchanged (about 16.4 g); cyan 1, 2, 3, 4, 6 mm on 20 mm tiles is 16 mm of tile thickness against cloudy white's 7 mm, so about 7.7 g; two PETG filaments instead of three, about 30 tool changes and about 0.8 g purge and tower. Total about 25 g and about 1 h 05 m machine time (model time scaled by mass, 48 min x 24.1 / 20.7, plus 7 min overhead), band ±30 %. With the add-on A+: about 29 g and about 1 h 15 m. Plate B stays at its sliced 1 h 04 m and 33.7 g. The re-slice replaces these figures; the 1.3 stop rule applies to the estimate until then.
 
 Manual time: about 15 min to load the PETG spools, plus about 60 min of photography (section 3).
 
@@ -162,6 +195,20 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
 
 **H_F (surface term).** A smooth, non-scattering slab viewed at normal through a diffuse backlight transmits at most (1 − R)/(1 + R), which is 0.906 for n 1.57 (PETG) and 0.923 for n 1.5 (with R = ((n−1)/(n+1))²). H_A and H_B predict 0.97 at 1 mm of clear, so H_F differs from both by about 0.06 to 0.07 in T at the thin end. The amount by which diffuser recycling (section 3) raises the measured T is not computed yet. It must be modelled before H_F is scored.
 
+**Rev. Dec 17: competing predictions for the owner's PETG.** Same method and settings as above (4000 photons, seed 11, existing code at f9d6490). Inputs: the published hex of each Bambu product from the bundled OpenPrintTag snapshot (`project/test-prints/s3c-job1/filament-provenance.json`); no TD is published for either, so the missing-TD route is computed (the set then uses DEFAULT_TD 2.5), with TD stand-ins as sensitivity rows. H_A uses the default attenuation length of 5 mm for the cyan tint. Both cyan candidates are computed because the colour name is not confirmed. Differences between hypotheses only: ΔE00 of the reflected colour over W and over K, ΔE00 of the transmitted colour, and the A minus B difference in backlit luminance transmittance (ΔT) and in contrast ratio (ΔCR). The scratch script was not committed; reproduce it from this description.
+
+| Case (thicknesses, mm)                         | ΔE00(A,B) over W / over K | ΔE00 transmitted | ΔT (A − B) | ΔCR (A − B)    |
+| ---------------------------------------------- | ------------------------- | ---------------- | ---------- | -------------- |
+| Colourless, TD missing (1, 2, 4, 6, 10)        | 3.5-7.5 / 26-58           | 21-77            | 0.60-0.78  | −0.63 to −0.83 |
+| Colourless, TD 50 (sensitivity)                | 0.6-1.8 / 7.2-13.9        | 0.9-6.8          | 0.03-0.19  | −0.05 to −0.22 |
+| Colourless, TD 100 (sensitivity)               | ≤ 0.5 / ≤ 1.1             | ≤ 0.4            | ≤ 0.011    | ≥ −0.008       |
+| Cyan as Light Blue, TD missing (1, 2, 3, 4, 6) | 6.5-33 / 40-45            | 41-73            | 0.21-0.74  | −0.47 to −0.90 |
+| Cyan as Light Blue, TD 10 (sensitivity)        | 11-34 / 40-42             | 23-49            | 0.20-0.48  | −0.47 to −0.76 |
+| Cyan as Teal, TD missing                       | 8.3-29 / 46-58            | 27-45            | 0.39-0.58  | −0.53 to −0.79 |
+| Cyan as Teal, TD 10 (sensitivity)              | 9.5-31 / 42-49            | 12-26            | 0.30-0.40  | −0.47 to −0.62 |
+
+Reading: with the inputs a customer actually has (hex, no TD), the mix-path representation (H_B) treats both PETGs as nearly hiding, while the part prior (H_A) treats them as see-through; the two disagree by far more than the MDE on every coupon, so Job 1 decides D1 for both materials. Only the colourless TD 100 row is unresolved between A and B, and there H_F still separates (about 0.06 to 0.07 in T at 1 mm for n 1.57). Job 2's mixtures cannot be computed yet: no layered part predictor exists (G5).
+
 ## 5. Pre-job records
 
 **Job 1.**
@@ -172,6 +219,8 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
   - Transmission: with the required σ_T ≤ 0.01, the MDE is about 0.025 in T. That resolves H_F against H_A and H_B (0.06), and A against B for Mist Black, cloudy white and clear at TD 50 (0.03 to 0.56). Clear at TD 100 is resolved only by H_F.
   - Reflected: with σ of 1 to 3 ΔE00 (the Dec 3 wedge repeats, `project/calibration/wedge-results/README.md`), the MDE is 2.5 to 7.5 ΔE00. That resolves every A-versus-B row except clear at TD 100.
 - Missing evidence: the owner's hex and TD for the four materials, the PETG brands, the diffuser reflectance r_d, and the slot or head plan for PETG.
+- Rev. Dec 17, missing evidence: the colour name of the cyan PETG (Light Blue or Teal; the pre-registration needs its hex), whether the cloudy white and black PETG are still available (add-on A+), the owner's Bambu PETG Translucent preset in Studio (replaces the hand-written profile), and r_d. The published hexes are recorded; no TD is published for either Bambu PETG.
+- Rev. Dec 17, MDE resolution with the owner's inputs: every colourless and cyan coupon separates A from B at the transmission MDE (about 0.025) and the reflected MDE (2.5 to 7.5 ΔE00), with the missing-TD inputs; at a TD stand-in of 50 the colourless 1 mm tile is below the reflected MDE over W, at the upper end of it over K, and resolved in T (0.034).
 - References: the K and W boards in every reflected frame; the open control, flat field and dark frame in transmission; the grey card for drift only.
 - Stop rules:
   - Cancel if, with the owner's real inputs, all hypotheses coincide within the MDE for every coupon (every outcome leads to the same decision).
@@ -179,6 +228,10 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
   - A failed capture check means a reshoot, never a reprint.
   - If σ_rep makes the MDE exceed the largest divergence, D1 is inconclusive and no second thickness job is booked.
 - After scoring the reserved coupons once, record which decisions used them.
+- Rev. Dec 17, added stop rules:
+  - Do not print plate A until the cyan PETG's product colour is confirmed and its predictions are pre-registered with that hex.
+  - Print the add-on A+ only if the owner confirms both the cloudy white and black PETG; its absence does not block plate A (G4 is then reported as untested).
+  - The D3 estimate-only score of the cyan fit tiles is computed once, before any fit uses those tiles; the reserved cyan 3 mm tile stays unextracted until the fitted predictions are committed and hashed.
 
 **Job 2 (outline, mixtures).**
 
@@ -205,6 +258,16 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
   - Cancel if Job 1 shows the pure-part predictor failing its tolerance (fix that first).
   - Cancel if no dose gives a divergence above the MDE.
 
+**Job 2, Rev. Dec 17 (replaces the "Mixtures" and "Cost" bullets above).** The colourless PETG is PETG, not PLA (owner's correction, Dec 17), so CMY plus clear stays untestable and open question 1 stands.
+
+- **Primary, PETG: colourless plus cyan.** A clear-plus-colour mixture within one material, mixed in one see-through slot. Two dose levels of cyan (proposed 25 % and 50 %, final values chosen where the frozen predictors diverge by more than Job 1's MDE, computed before printing). Flat 3 mm tiles (stacked view) and 3 mm upright fins (striped view); one reserved recipe at a second thickness (6 mm) for the form test. Backing change: the same coupons over K, over W and backlit.
+- What it can and cannot claim: it tests dilution of a low-scattering tint by clear in sub-layers. It does not stand for CMY plus clear, whose colours are scattering pigmented PLA; that claim stays open.
+- **Secondary, PLA: Mist Black plus one Snapmaker CMY PLA** (tinted plus a scattering colour), two doses, the same tile, fin and backing set.
+- **Optional, PETG, only if confirmed:** colourless plus black PETG (proposed 5 % and 15 %) and colourless plus cloudy white (25 % and 50 %).
+- **Integration piece (G8):** one app-exported model with a colourless PETG part next to a cyan PETG part (or black PETG if confirmed), to check the sliced interior and the neighbour-infill leak.
+- **Construction check before printing:** a headless slice of a mixed see-through PETG slot through a solid volume (sub-layers, higher slot on top), as already required.
+- **Cost (rough ESTIMATE, not sliced):** PETG plate about 20 g and about 1 h; PLA plate about 12 g and about 45 min; about 60 min of photography.
+
 ## 6. Open questions for the lead and the owner
 
 1. Buy one clear PLA? Without it, "CMY plus clear" (`docs/goals.md:12`) cannot be tested on the owner's printer, because the same-material rule and the owner's stock (clear only in PETG) rule it out.
@@ -212,6 +275,12 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
 3. The brands, hex and TD of the clear, cloudy white and black PETG, and the hex of Mist Black (no TD is published).
 4. Does Job 1 (two plates) count as one job or two against the remaining ceiling of 10?
 5. G1 choice of the single representation, before Job 2: a lead decision informed by D1.
+
+**Rev. Dec 17: answers and remaining questions.** Answered by the owner on Dec 17: head 6 holds nothing relevant (question 2, first half); the PETG and PLA plates may be one job or two (question 4); transparent filaments are Mist Black PLA, Bambu PETG Translucent Clear and a Bambu PETG Translucent cyan (question 3, in part). Remaining:
+
+1. Buy one clear PLA? Unchanged: without it CMY plus clear cannot be tested.
+2. For the owner, in one message: "Which Bambu PETG Translucent colour is your cyan spool (the label says Light Blue or Teal)? Do you still have the cloudy white PETG, the black PETG and the other-brand clear PETG? If yes, can the cloudy white and black join the PETG session (two more heads), or only the two Bambu ones?"
+3. The heads for the PETG session: head 6 is free, so one PETG can go there without unloading a CMYKW spool; the second (and any add-on) replaces a CMYKW head for the session.
 
 ## What was not checked
 
@@ -226,6 +295,8 @@ Method: `transparentOptics` and `predictPart` (H_A, index ratio 0.6) against `mo
 ## 7. Sliced job-1 plates (Dec 17 2026, provisional, not to be printed now)
 
 Generator: `app/sims/s3c_coupons_export.sim.ts` (same exporter as the app, `exportP3C` with `seeThroughExtruders`, so every tile has `SEE_THROUGH_PART_SETTINGS`: 100 % zig-zag infill, shells 999). Output and records: `project/test-prints/s3c-job1/` (two 3MFs through LFS, `assignment.json`, `sliced.json`, `solid_check.py` and `solid_check.txt`). `tools/check_3mf.py` prints OK for both. Reserved tiles carry `RESERVED` in the object and part name and `role: reserved` in `assignment.json` (clear 6 mm, cloudy white 1, 2, 4 mm, Mist Black 3 mm). The files hold no colour values. Sliced with `bambu-studio-cli` 02.09.02.62, `--slice 0`, the 0.20mm CMYK settings embedded in the 3MF, prime tower on, flush into infill, objects and support off.
+
+**Rev. Dec 17: plate A below is superseded** (it uses clear, cloudy white and black PETG); the generator update and re-slice for the revised plate A are a later implementer step (list in the Dec 17 report and in `project/decisions.md`). Plate B stands.
 
 **Placeholder slots (the owner's slot 6 and PETG heads are unknown).** Plate A: slot 1 clear PETG, slot 2 cloudy white PETG, slot 3 black PETG (the three heads switched to PETG). Plate B: slot 1 Mist Black PLA, slot 4 Overture black PLA (K board and mask), slot 5 Bambu Jade White PLA (W board). Slot 6 is unused. The PETG profile is hand-written (`PETG_PROFILE` in the generator: type PETG, 255 °C, density 1.27, max volumetric speed 10 mm³/s, bed 70, cooling slow-down 12 s) because the Flathub Studio build ships no system presets. The P3C flow ratios of the template are kept. Time and mass of plate A are therefore approximate until the owner's real PETG profiles are used (check `; filament_type = PETG` in the header).
 
