@@ -18,8 +18,7 @@ import { bedCenter } from '../src/lib/textured';
 
 type Mat =
   | 'clear PETG'
-  | 'cloudy white PETG'
-  | 'black PETG'
+  | 'teal PETG'
   | 'Mist Black PLA'
   | 'Overture black PLA'
   | 'Jade White PLA';
@@ -95,19 +94,22 @@ const fin = (mat: Mat, t: number, at: [number, number]): Item => ({
   note: 'printed upright (layers along the thin axis); laid flat for photos',
 });
 
-// Plate A (PETG). Rows of tiles at pitch 28 (8 mm gap), every piece well under 130 mm.
+// Plate A (PETG), revised Dec 18: colourless (Bambu PETG Translucent Clear) and Bambu PETG Translucent Teal (design
+// "Rev. Dec 17" plate A table). Cloudy white and black PETG are the optional add-on A+, NOT on this plate.
+// Rows of tiles at pitch 28 (8 mm gap), every piece well under 130 mm.
 const X4 = [-42, -14, 14, 42];
 export const PLATE_A: Item[] = [
   tile('clear PETG', 1, [X4[0], 24], 'fit'),
   tile('clear PETG', 2, [X4[1], 24], 'fit'),
   tile('clear PETG', 4, [X4[2], 24], 'fit'),
   tile('clear PETG', 6, [X4[3], 24], 'reserved'),
-  tile('cloudy white PETG', 1, [X4[0], 0], 'reserved'),
-  tile('cloudy white PETG', 2, [X4[1], 0], 'reserved'),
-  tile('cloudy white PETG', 4, [X4[2], 0], 'reserved'),
-  tile('black PETG', 2, [X4[3], 0], 'fit'),
+  tile('teal PETG', 1, [X4[0], 0], 'fit'),
+  tile('teal PETG', 2, [X4[1], 0], 'fit'),
+  tile('teal PETG', 3, [X4[2], 0], 'reserved'),
+  tile('teal PETG', 4, [X4[3], 0], 'fit'),
   tile('clear PETG', 10, [-38, -28], 'fit'),
   fin('clear PETG', 3, [-8, -28]),
+  tile('teal PETG', 6, [24, -28], 'fit'),
 ];
 // Plate B (PLA): boards and mask on the left, Mist Black tiles on the right.
 const BX = [27, 55, 83];
@@ -150,16 +152,14 @@ export const PLATE_B: Item[] = [
 /** Placeholder source extruder -> physical slot (the owner's PETG heads and slot 6 are unknown). */
 export const SLOTS: Record<Mat, number> = {
   'clear PETG': 1,
-  'cloudy white PETG': 2,
-  'black PETG': 3,
+  'teal PETG': 2,
   'Mist Black PLA': 1,
   'Overture black PLA': 4,
   'Jade White PLA': 5,
 };
 const EXTRUDER: Record<Mat, number> = {
   'clear PETG': 1,
-  'cloudy white PETG': 2,
-  'black PETG': 3,
+  'teal PETG': 2,
   'Mist Black PLA': 1,
   'Overture black PLA': 2,
   'Jade White PLA': 3,
@@ -310,13 +310,8 @@ async function sourceBytes(items: Item[]): Promise<Uint8Array> {
   return z.generateAsync({ type: 'uint8array' });
 }
 
-/** Extruders that carry see-through (clear, tinted, cloudy) or otherwise optically measured solid tiles. */
-const SEE_THROUGH: Mat[] = [
-  'clear PETG',
-  'cloudy white PETG',
-  'black PETG',
-  'Mist Black PLA',
-];
+/** Extruders that carry see-through (clear, tinted) or otherwise optically measured solid tiles. */
+const SEE_THROUGH: Mat[] = ['clear PETG', 'teal PETG', 'Mist Black PLA'];
 
 /**
  * PETG filament profile for the PETG heads. The Flathub Studio build ships no system presets (docs/bambu-studio-headless.md),

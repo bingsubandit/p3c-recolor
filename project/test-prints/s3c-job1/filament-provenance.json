@@ -9,7 +9,7 @@
   "sealedSetCheck": "The sealed stage 5 set is the Bambu PLA Palette CMYKW (five PLA filaments, project/release-plan-v2.md:375-377). Both Bambu filaments below are PETG (PETG Translucent line), so neither is part of it. The sealed set was not opened.",
   "filaments": [
     {
-      "owner": "Bambu transparent colorless PETG (Maia, Dec 17; first said PLA, corrected to PETG the same day)",
+      "owner": "Bambu PETG Translucent Clear. Maia confirmed on Dec 18 that her old 'fully transparent PETG' is this spool (no separate other-brand clear PETG)",
       "product": "Bambu Lab PETG Translucent, colour Clear",
       "kind": "clear",
       "material": "PETG",
@@ -26,32 +26,23 @@
       "checked": "Store pages and retailers list Clear in the PETG Translucent line with no hex; the hex is the OpenPrintTag value and has no optical meaning for a clear filament."
     },
     {
-      "owner": "Bambu transparent cyan PETG (Maia, Dec 17)",
-      "product": "Bambu Lab PETG Translucent, colour NOT CONFIRMED: the line has no colour named cyan; candidates are Translucent Light Blue and Translucent Teal (ask the owner for the spool label)",
+      "owner": "Bambu PETG Translucent Teal (Maia, confirmed Dec 18; earlier called 'cyan')",
+      "product": "Bambu Lab PETG Translucent, colour Teal (confirmed Dec 18)",
       "kind": "tinted",
       "material": "PETG",
-      "candidates": [
-        {
-          "openprinttagEntry": "BambuLab / PETG / PETG Translucent Light Blue",
-          "hex": "#61b0ff",
-          "td": null,
-          "density": 1.25,
-          "storePage": "https://asia.store.bambulab.com/products/petg-translucent",
-          "storePageAgrees": true
-        },
-        {
-          "openprinttagEntry": "BambuLab / PETG / PETG Translucent Teal",
-          "hex": "#77edd7",
-          "td": null,
-          "density": 1.25,
-          "storePage": "https://asia.store.bambulab.com/products/petg-translucent",
-          "storePageAgrees": true
-        }
-      ],
       "td": {
         "value": null,
         "note": "no published TD found"
-      }
+      },
+      "published": {
+        "openprinttagEntry": "BambuLab / PETG / PETG Translucent Teal",
+        "hex": "#77edd7",
+        "td": null,
+        "density": 1.25
+      },
+      "storePage": "https://asia.store.bambulab.com/products/petg-translucent",
+      "storePageAgrees": true,
+      "candidateDropped": "Light Blue (Dec 17 candidate), ruled out by the Dec 18 confirmation; its hex is no longer recorded"
     },
     {
       "owner": "SUNLU Transparent Mist Black PLA",
@@ -63,6 +54,19 @@
         "value": null,
         "note": "not in the OpenPrintTag data; SUNLU publishes no TD (docs/standing-rules.md)"
       }
+    },
+    {
+      "owner": "Black PETG, brand unknown (Maia, confirmed Dec 18: she still has it)",
+      "product": "opaque black PETG, brand unknown",
+      "kind": "opaque",
+      "material": "PETG",
+      "published": null,
+      "td": {
+        "value": null,
+        "note": "opaque, NOT transparent; no published values (brand unknown)"
+      },
+      "plateA": "not on plate A: the 3C design lists black PETG only in the optional add-on A+ (with cloudy white); see design open questions"
     }
-  ]
+  ],
+  "confirmed": "2026-12-18"
 }

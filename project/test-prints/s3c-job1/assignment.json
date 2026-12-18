@@ -47,44 +47,44 @@
           "placeholderSlot": 1
         },
         {
-          "name": "RESERVED cloudy white PETG tile 1 mm",
-          "material": "cloudy white PETG",
+          "name": "teal PETG tile 1 mm",
+          "material": "teal PETG",
           "kind": "tile",
-          "role": "reserved",
+          "role": "fit",
           "thickness_mm": 1,
           "size_mm": [20, 20, 1],
           "centre_from_bed_centre_mm": [-42, 0],
           "placeholderSlot": 2
         },
         {
-          "name": "RESERVED cloudy white PETG tile 2 mm",
-          "material": "cloudy white PETG",
+          "name": "teal PETG tile 2 mm",
+          "material": "teal PETG",
           "kind": "tile",
-          "role": "reserved",
+          "role": "fit",
           "thickness_mm": 2,
           "size_mm": [20, 20, 2],
           "centre_from_bed_centre_mm": [-14, 0],
           "placeholderSlot": 2
         },
         {
-          "name": "RESERVED cloudy white PETG tile 4 mm",
-          "material": "cloudy white PETG",
+          "name": "RESERVED teal PETG tile 3 mm",
+          "material": "teal PETG",
           "kind": "tile",
           "role": "reserved",
-          "thickness_mm": 4,
-          "size_mm": [20, 20, 4],
+          "thickness_mm": 3,
+          "size_mm": [20, 20, 3],
           "centre_from_bed_centre_mm": [14, 0],
           "placeholderSlot": 2
         },
         {
-          "name": "black PETG tile 2 mm",
-          "material": "black PETG",
+          "name": "teal PETG tile 4 mm",
+          "material": "teal PETG",
           "kind": "tile",
           "role": "fit",
-          "thickness_mm": 2,
-          "size_mm": [20, 20, 2],
+          "thickness_mm": 4,
+          "size_mm": [20, 20, 4],
           "centre_from_bed_centre_mm": [42, 0],
-          "placeholderSlot": 3
+          "placeholderSlot": 2
         },
         {
           "name": "clear PETG tile 10 mm",
@@ -106,6 +106,16 @@
           "centre_from_bed_centre_mm": [-8, -28],
           "placeholderSlot": 1,
           "note": "printed upright (layers along the thin axis); laid flat for photos"
+        },
+        {
+          "name": "teal PETG tile 6 mm",
+          "material": "teal PETG",
+          "kind": "tile",
+          "role": "fit",
+          "thickness_mm": 6,
+          "size_mm": [20, 20, 6],
+          "centre_from_bed_centre_mm": [24, -28],
+          "placeholderSlot": 2
         }
       ]
     },
