@@ -124,6 +124,18 @@ const keyOf = (
 /** Key of one colour request: the optics, index ratio, thickness and background that decide it. */
 export const seeKey = keyOf;
 
+/**
+ * The light model a see-through part is predicted on (stage 3C G1, one representation with the mixes). The set's
+ * estimate is published as the active calibration (uncalibrated or partial) when `ensureEstimate` finishes, so
+ * `active` is then the very model the mix path uses. Until then there is none and the group's tint prior is shown
+ * (the app marks that state provisional through the estimate state). `current` is read only when `active`: the
+ * store's synchronous fallback (`composeModel`, seconds on the main thread) is never started for the preview.
+ */
+export const partLightModel = <M>(
+  active: boolean,
+  current: () => M,
+): M | undefined => (active ? current() : undefined);
+
 /** The colour when it is already computed (no work), else undefined. */
 export const cachedSeeThroughColor = (
   t: Transparency,
