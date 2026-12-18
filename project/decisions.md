@@ -309,3 +309,5 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
+
+> Note (Dec 18, added later; the text above is frozen): the 13 owner click files were uploaded by Maia on Dec 13 and are now in `data/dev-marking/clicks/setN/`. The statements above that they are missing are out of date. No photo was opened and no sim run.
