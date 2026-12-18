@@ -227,6 +227,187 @@ def scorecard(m, rel=SCORECARD):
     return state, o
 
 
+# ---- Stage 2 and stage 3 step rows: each state is read from the artefact the plan names -------------------------
+# A step whose artefact is a file that a future event creates (photos, freeze) reads "pending" while it is absent. A
+# step whose artefact is a decisions entry or a research file reads "unknown (no artefact)" while it is absent, since
+# the step may have been done without leaving that file. Nothing here guesses.
+
+UNKNOWN = "unknown (no artefact)"
+DECISIONS = "project/decisions.md"
+PIECES = "data/benchmark/production/pieces.json"
+S7_REL = "project/calibration/photo-session-2026-12/rel.json"
+S7_REL_SCHEMA = "photo-session-rel-v1"
+CONFIG_V1 = "config/prediction-config-v1.json"
+JOB1_MANIFEST = "data/benchmark/production/eval-2b/freeze/manifest.json"
+JOB1_MANIFEST_SCHEMA = "job1-freeze-manifest-v2"
+S3B_DIR = "project/test-prints/s3b-tops"
+S3B_SCORES = S3B_DIR + "/scores.json"
+S3C_PREREG_GLOB = "project/research/s3c-prereg-*.md"
+S3C_JOB1_NUMBERS = "project/test-prints/s3c-job1/measurements.json"
+
+
+def exists(root, rel):
+    return os.path.isfile(os.path.join(root, rel))
+
+
+def files(root, pattern):
+    return sorted(
+        os.path.relpath(p, root) for p in glob.glob(os.path.join(root, pattern))
+    )
+
+
+def text_of(root, rel):
+    p = os.path.join(root, rel)
+    return open(p, encoding="utf-8").read() if os.path.isfile(p) else None
+
+
+def entry(root, pattern):
+    """Heading text of the first '## ' entry of project/decisions.md matching the regex, or None."""
+    t = text_of(root, DECISIONS)
+    if t is None:
+        return None
+    m = re.search(rf"^## ({pattern}.*?)\s*$", t, re.M)
+    return m.group(1) if m else None
+
+
+def by_entry(root, pattern, label):
+    h = entry(root, pattern)
+    return f'{label}: decisions entry "{h}"' if h else UNKNOWN
+
+
+def jload(root, rel):
+    try:
+        return json.loads(text_of(root, rel))
+    except json.JSONDecodeError as e:
+        fail(f"{rel} is not valid JSON: {e}")
+
+
+def stage2_steps(root=ROOT):
+    """[(step, state)] for S0 to S10 of project/research/stage2-plan-2026-12-16.md, section 5."""
+    rows = []
+    cfg = "config/prediction-config-v0.json"
+    if exists(root, cfg):
+        rows.append(("S0", f"done: {cfg} (sha256 {jload(root, cfg)['sha256'][:12]})"))
+    else:
+        rows.append(("S0", UNKNOWN))
+    rows.append(("S1", by_entry(root, r"S1 done", "done")))
+    sliced = exists(root, PIECES) and "recipeSliced" in text_of(root, PIECES)
+    rows.append(("S2", f"done: sliced composition in {PIECES}" if sliced else UNKNOWN))
+    rows.append(("S3", by_entry(root, r"S3 closed", "closed")))
+    rows.append(("S4a", by_entry(root, r"S4a done", "done")))
+    rows.append(("S4b", by_entry(root, r"S4b done", "done")))
+    close = entry(root, r"S5 v2 / S6 close-out")
+    rows.append(
+        ("S5", f'closed, not adopted: decisions entry "{close}"' if close else UNKNOWN)
+    )
+    res = files(root, "project/research/s6-results-*.md")
+    rows.append(
+        (
+            "S6",
+            f"result committed: {res[0]}"
+            if res and entry(root, r"S6 result")
+            else UNKNOWN,
+        )
+    )
+    if exists(root, S7_REL):
+        schema = jload(root, S7_REL).get("schema")
+        if schema != S7_REL_SCHEMA:
+            fail(f"{S7_REL}: schema {schema!r}, expected {S7_REL_SCHEMA!r}")
+        rows.append(("S7", f"intake committed: {S7_REL}"))
+    else:
+        rows.append(("S7", f"pending: no {S7_REL} (owner photos, intake)"))
+    rows.append(
+        (
+            "S8",
+            f"frozen: {CONFIG_V1}"
+            if exists(root, CONFIG_V1)
+            else f"pending: no {CONFIG_V1}",
+        )
+    )
+    lst = "data/benchmark/production/eval-2b/recipes-v1.json"
+    three = files(root, "project/test-prints/eval-2b-job1/*.3mf")
+    if exists(root, lst):
+        tail = (
+            f"; print file {os.path.basename(three[0])}" if three else "; no print file"
+        )
+        rows.append(("S9", f"recipe list frozen ({lst}){tail}"))
+    else:
+        rows.append(("S9", UNKNOWN))
+    if exists(root, JOB1_MANIFEST):
+        got = jload(root, JOB1_MANIFEST).get("schema")
+        if got != JOB1_MANIFEST_SCHEMA:
+            fail(f"{JOB1_MANIFEST}: schema {got!r}, expected {JOB1_MANIFEST_SCHEMA!r}")
+        rows.append(("S10", f"frozen: {JOB1_MANIFEST} ({JOB1_MANIFEST_SCHEMA})"))
+    else:
+        rows.append(("S10", f"pending: no job 1 freeze manifest v2 at {JOB1_MANIFEST}"))
+    return rows
+
+
+def stage3_items(root=ROOT):
+    """[(item, state)] for the 3B tops print and 3C (transparent parts)."""
+    rows = []
+    pf = files(root, S3B_DIR + "/PREDICTIONS-FROZEN-*.md")
+    pj = S3B_DIR + "/predictions.json"
+    rows.append(
+        (
+            "3B predictions",
+            f"frozen: {pj}, {os.path.basename(pf[0])}"
+            if pf and exists(root, pj)
+            else "pending: no PREDICTIONS-FROZEN note with predictions.json",
+        )
+    )
+    rf = S3B_DIR + "/READOUT-FREEZE.md"
+    rows.append(
+        (
+            "3B readout",
+            f"frozen: {rf}" if exists(root, rf) else "pending: no READOUT-FREEZE.md",
+        )
+    )
+    sc = files(root, S3B_DIR + "/SLICE-CHECK-*.md")
+    rows.append(
+        (
+            "3B slice check",
+            f"done: {os.path.basename(sc[0])}"
+            if sc
+            else "pending: no SLICE-CHECK note",
+        )
+    )
+    rows.append(
+        (
+            "3B photos",
+            f"scored: {S3B_SCORES}"
+            if exists(root, S3B_SCORES)
+            else f"pending: no {S3B_SCORES}",
+        )
+    )
+    for g, pat in [("3C G1", r"3C gap G1"), ("3C G3 and G7", r"Stage 3C G3 and G7")]:
+        h = entry(root, pat)
+        rows.append((g, f'landed: decisions entry "{h}"' if h else UNKNOWN))
+    pre = files(root, S3C_PREREG_GLOB)
+    if pre:
+        m = re.search(r"^\*\*Status: (.+?)\*\*", text_of(root, pre[0]), re.M)
+        got = m.group(1).rstrip(".") if m else "status line not found"
+        rows.append(("3C prereg", f"{got} ({pre[0]})"))
+    else:
+        rows.append(("3C prereg", UNKNOWN))
+    rows.append(
+        (
+            "3C Job 1 numbers",
+            f"in: {S3C_JOB1_NUMBERS}"
+            if exists(root, S3C_JOB1_NUMBERS)
+            else f"pending: no {S3C_JOB1_NUMBERS}",
+        )
+    )
+    rows.append(("3C owner answers", UNKNOWN))
+    return rows
+
+
+def summary(rows):
+    pend = sum(1 for _, s in rows if s.startswith("pending"))
+    unk = sum(1 for _, s in rows if s == UNKNOWN)
+    return f"{len(rows) - pend - unk} of {len(rows)} recorded, {pend} pending, {unk} {UNKNOWN}"
+
+
 def build():
     plan = read("project/release-plan-v2.md")
     hand = read("project/handoff.md")
@@ -346,6 +527,7 @@ def build():
         "Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff.md`, stage 1 state from the production scorecard manifest."
     )
     o.append("")
+    s2, s3 = stage2_steps(), stage3_items()
     trows = [["Stage", "Finish with", "State"]]
     for n, name, fin in srows:
         if n == 0:
@@ -353,13 +535,26 @@ def build():
         elif n == 1:
             st = sc_state
         elif n == 2:
-            st = "S5/S6 closed, not adopted (production keeps rule legacy); other stage 2 items: no status recorded (`project/decisions.md`, Dec 16)"
+            st = f"S0 to S10: {summary(s2)} (table below)"
+        elif n == 3:
+            st = f"3B and 3C: {summary(s3)} (table below)"
         elif n == 4:
             st = "queue committed: `project/print-queue.md` (`data/print-queue.json`); 4 of 11 queued prints sliced or estimated, 7 undesigned or conditional"
         else:
             st = "no status recorded"
         trows.append([f"{n} · {name}", fin, st])
     o += table(trows)
+    o.append("")
+    o.append(
+        "Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each read from the file the plan names; "
+        f"\"{UNKNOWN}\" means no file can tell:"
+    )
+    o.append("")
+    o += table([["Step", "State"]] + [[a, b] for a, b in s2])
+    o.append("")
+    o.append("Stage 3 items (3B tops print, 3C transparent parts), same rule:")
+    o.append("")
+    o += table([["Item", "State"]] + [[a, b] for a, b in s3])
     o.append("")
     o.append("Stage 0 remaining (handoff, \"Remaining in stage 0\"):")
     o.append("")

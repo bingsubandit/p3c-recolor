@@ -18,11 +18,42 @@ Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff.md
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 1 remaining item(s), 0 in progress                                                                                                    |
 | 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b                     |
-| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S5/S6 closed, not adopted (production keeps rule legacy); other stage 2 items: no status recorded (`project/decisions.md`, Dec 16)          |
-| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | no status recorded                                                                                                                          |
+| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S0 to S10: 9 of 12 recorded, 3 pending, 0 unknown (no artefact) (table below)                                                               |
+| 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | 3B and 3C: 6 of 9 recorded, 2 pending, 1 unknown (no artefact) (table below)                                                                |
 | 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | queue committed: `project/print-queue.md` (`data/print-queue.json`); 4 of 11 queued prints sliced or estimated, 7 undesigned or conditional |
 | 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                                                                                                                          |
 | 6 · Release                  | One signed-off candidate and a verified live build                                                                              | no status recorded                                                                                                                          |
+
+Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each read from the file the plan names; "unknown (no artefact)" means no file can tell:
+
+| Step | State                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------- |
+| S0   | done: config/prediction-config-v0.json (sha256 8ec73098c031)                                                  |
+| S1   | done: decisions entry "S1 done: estimate inversion and 90 degree bake on the engine (Dec 16)"                 |
+| S2   | done: sliced composition in data/benchmark/production/pieces.json                                             |
+| S3   | closed: decisions entry "S3 closed without adoption (Dec 16, lead)"                                           |
+| S4a  | done: decisions entry "S4a done: continuous TD transition of the extinction prior (Dec 16)"                   |
+| S4b  | done: decisions entry "S4b done: continuous dark-lightness transition of the extinction prior (Dec 16)"       |
+| S5   | closed, not adopted: decisions entry "S5 v2 / S6 close-out (Dec 16, lead)"                                    |
+| S6   | result committed: project/research/s6-results-2026-12-16.md                                                   |
+| S7   | pending: no project/calibration/photo-session-2026-12/rel.json (owner photos, intake)                         |
+| S8   | pending: no config/prediction-config-v1.json                                                                  |
+| S9   | recipe list frozen (data/benchmark/production/eval-2b/recipes-v1.json); print file p3c_eval2b_provisional.3mf |
+| S10  | pending: no job 1 freeze manifest v2 at data/benchmark/production/eval-2b/freeze/manifest.json                |
+
+Stage 3 items (3B tops print, 3C transparent parts), same rule:
+
+| Item             | State                                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3B predictions   | frozen: project/test-prints/s3b-tops/predictions.json, PREDICTIONS-FROZEN-2026-12-18.md                                                                    |
+| 3B readout       | frozen: project/test-prints/s3b-tops/READOUT-FREEZE.md                                                                                                     |
+| 3B slice check   | done: SLICE-CHECK-2026-12-18.md                                                                                                                            |
+| 3B photos        | pending: no project/test-prints/s3b-tops/scores.json                                                                                                       |
+| 3C G1            | landed: decisions entry "3C gap G1: one material representation and one index ratio for transparent parts and mixes (Dec 18, lead decisions, implemented)" |
+| 3C G3 and G7     | landed: decisions entry "Stage 3C G3 and G7: refracting surface, air gap, diffuser terminal (Dec 18 2026)"                                                 |
+| 3C prereg        | DRAFT, NOT FROZEN (project/research/s3c-prereg-draft-2026-12-18.md)                                                                                        |
+| 3C Job 1 numbers | pending: no project/test-prints/s3c-job1/measurements.json                                                                                                 |
+| 3C owner answers | unknown (no artefact)                                                                                                                                      |
 
 Stage 0 remaining (handoff, "Remaining in stage 0"):
 

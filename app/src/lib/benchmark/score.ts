@@ -25,6 +25,11 @@ export interface Convention {
 }
 /** Floor of the model scale (measure.ts `toModelScale`): a linear value never goes below it. */
 export const LIN_FLOOR = 1e-5;
+/**
+ * Lead decision (Dec 18): bK = 0.02 stays the registered scoring convention (continuity with the registered scores).
+ * The model's BACK_K = 0.022 (`lightmodel/v2/opacity.ts`) is a separate physical value; the two differ on purpose, and
+ * unifying them would change frozen scores (`project/decisions.md`, Dec 18).
+ */
 /** D1 primary: bW* = 0.85, bK* = 0.02. Chosen for continuity with the registered E2c scores; NOT derived. */
 export const CONVENTION_PRIMARY: Convention = {
   id: 'd1-primary-0.85-0.02',

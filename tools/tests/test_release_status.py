@@ -1,7 +1,9 @@
 """Tests for the bullet parser of tools/release_status.py. Run: python3 -m unittest tools/tests/test_release_status.py"""
 
 import importlib.util
+import json
 import os
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location(
@@ -89,6 +91,138 @@ class Scorecard(unittest.TestCase):
     def test_a_manifest_without_status_stops(self):
         with self.assertRaises(SystemExit):
             rs.scorecard({"mode": "quick"})
+
+
+class StepRows(unittest.TestCase):
+    """Every stage 2 and stage 3 row reads its artefact; a missing one gives the unknown or pending wording."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def put(self, rel, text):
+        p = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def s2(self):
+        return dict(rs.stage2_steps(self.root))
+
+    def s3(self):
+        return dict(rs.stage3_items(self.root))
+
+    def test_empty_repository_gives_unknown_or_pending_never_done(self):
+        for step, state in rs.stage2_steps(self.root) + rs.stage3_items(self.root):
+            self.assertTrue(
+                state == rs.UNKNOWN or state.startswith("pending"), (step, state)
+            )
+
+    def test_s0_reads_the_config_manifest(self):
+        self.put("config/prediction-config-v0.json", json.dumps({"sha256": "ab" * 32}))
+        self.assertEqual(
+            self.s2()["S0"],
+            "done: config/prediction-config-v0.json (sha256 abababababab)",
+        )
+
+    def test_decisions_entries_are_read_and_quoted(self):
+        self.put(
+            "project/decisions.md",
+            "# L\n\n## S1 done: x (Dec 16)\n\n## S3 closed without adoption (Dec 16)\n\n"
+            "## S4a done: a\n\n## S4b done: b\n\n## S5 v2 / S6 close-out (Dec 16)\n\n"
+            "## S6 result: fails (Dec 16)\n",
+        )
+        self.put("project/research/s6-results-2026-12-16.md", "r")
+        s = self.s2()
+        self.assertEqual(s["S1"], 'done: decisions entry "S1 done: x (Dec 16)"')
+        self.assertIn("S3 closed without adoption", s["S3"])
+        self.assertIn("S4a done: a", s["S4a"])
+        self.assertIn("S4b done: b", s["S4b"])
+        self.assertTrue(s["S5"].startswith("closed, not adopted"))
+        self.assertEqual(
+            s["S6"], "result committed: project/research/s6-results-2026-12-16.md"
+        )
+
+    def test_s2_needs_recipe_sliced_in_pieces(self):
+        self.put(rs.PIECES, json.dumps({"pieces": [{"recipeSliced": 1}]}))
+        self.assertTrue(self.s2()["S2"].startswith("done"))
+        self.put(rs.PIECES, json.dumps({"pieces": []}))
+        self.assertEqual(self.s2()["S2"], rs.UNKNOWN)
+
+    def test_s7_s8_s10_pending_until_their_file_exists(self):
+        s = self.s2()
+        for k in ("S7", "S8", "S10"):
+            self.assertTrue(s[k].startswith("pending"), k)
+        self.put(rs.S7_REL, json.dumps({"schema": rs.S7_REL_SCHEMA}))
+        self.put(rs.CONFIG_V1, "{}")
+        self.put(rs.JOB1_MANIFEST, json.dumps({"schema": rs.JOB1_MANIFEST_SCHEMA}))
+        s = self.s2()
+        self.assertTrue(s["S7"].startswith("intake committed"))
+        self.assertTrue(s["S8"].startswith("frozen"))
+        self.assertTrue(s["S10"].startswith("frozen"))
+
+    def test_wrong_manifest_schema_stops(self):
+        self.put(rs.JOB1_MANIFEST, json.dumps({"schema": "job1-freeze-manifest-v1"}))
+        with self.assertRaises(SystemExit):
+            rs.stage2_steps(self.root)
+        os.remove(os.path.join(self.root, rs.JOB1_MANIFEST))
+        self.put(rs.S7_REL, json.dumps({"schema": "other"}))
+        with self.assertRaises(SystemExit):
+            rs.stage2_steps(self.root)
+
+    def test_s9_names_the_frozen_list_and_print_file(self):
+        self.put("data/benchmark/production/eval-2b/recipes-v1.json", "{}")
+        self.assertIn("no print file", self.s2()["S9"])
+        self.put("project/test-prints/eval-2b-job1/a.3mf", "x")
+        self.assertIn("print file a.3mf", self.s2()["S9"])
+
+    def test_3b_rows_read_their_files(self):
+        d = rs.S3B_DIR
+        self.put(d + "/predictions.json", "{}")
+        self.assertTrue(self.s3()["3B predictions"].startswith("pending"))
+        self.put(d + "/PREDICTIONS-FROZEN-2026-12-18.md", "x")
+        self.put(d + "/READOUT-FREEZE.md", "x")
+        self.put(d + "/SLICE-CHECK-2026-12-18.md", "x")
+        s = self.s3()
+        self.assertTrue(s["3B predictions"].startswith("frozen"))
+        self.assertTrue(s["3B readout"].startswith("frozen"))
+        self.assertEqual(s["3B slice check"], "done: SLICE-CHECK-2026-12-18.md")
+        self.assertTrue(s["3B photos"].startswith("pending"))
+        self.put(rs.S3B_SCORES, "{}")
+        self.assertTrue(self.s3()["3B photos"].startswith("scored"))
+
+    def test_3c_rows(self):
+        self.put(
+            "project/decisions.md",
+            "## 3C gap G1: x\n\n## Stage 3C G3 and G7: y\n",
+        )
+        self.put(
+            "project/research/s3c-prereg-draft-2026-12-18.md",
+            "# T\n\n**Status: DRAFT, NOT FROZEN.** more\n",
+        )
+        s = self.s3()
+        self.assertTrue(s["3C G1"].startswith("landed"))
+        self.assertTrue(s["3C G3 and G7"].startswith("landed"))
+        self.assertTrue(s["3C prereg"].startswith("DRAFT, NOT FROZEN"))
+        self.assertTrue(s["3C Job 1 numbers"].startswith("pending"))
+        self.assertEqual(s["3C owner answers"], rs.UNKNOWN)
+        self.put(rs.S3C_JOB1_NUMBERS, "{}")
+        self.assertTrue(self.s3()["3C Job 1 numbers"].startswith("in:"))
+
+    def test_summary_counts(self):
+        rows = [("a", "done"), ("b", "pending: x"), ("c", rs.UNKNOWN)]
+        self.assertEqual(
+            rs.summary(rows), "1 of 3 recorded, 1 pending, 1 unknown (no artefact)"
+        )
+
+    def test_committed_repository_reads_its_artefacts(self):
+        s2, s3 = dict(rs.stage2_steps()), dict(rs.stage3_items())
+        self.assertTrue(s2["S0"].startswith("done"))
+        self.assertTrue(s2["S10"].startswith("pending"))
+        self.assertTrue(s3["3C prereg"].startswith("DRAFT"))
 
 
 if __name__ == "__main__":

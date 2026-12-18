@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## score.ts bK 0.02 against the model's BACK_K 0.022 (Dec 18, lead)
+
+- **Decided:** `score.ts` keeps bK = 0.02 as the registered scoring convention (`CONVENTION_PRIMARY`, continuity with the registered scores). The model's `BACK_K` = 0.022 (`app/src/lib/lightmodel/v2/opacity.ts`) is a separate physical value. They are intentionally different.
+- **Why:** unifying them would change frozen scores. Closes the open item of "Stage 3C: return-leg factor, joint clear fit, r_K, comment" below.
+- The same note is a comment above `CONVENTION_PRIMARY` in `app/src/lib/benchmark/score.ts`.
+- **Reopen:** only with a new scoring convention declared before any scoring, never to make the two constants agree.
+
 ## 3C gap G1: one material representation and one index ratio for transparent parts and mixes (Dec 18, lead decisions, implemented)
 
 - Done: `ModelFromSetOptions.transparentInit` ('A' = `transparentOptics` fed with the filament hex, no albedo inversion; 'B' = today's `muPrior` plus inversion), applied only to a filament with `transparency` and no `optics`. `predictPart` on a full model and a slot is a one-filament observation (`partObservation`, then `predictObs`); without a model it falls back to `transparentOptics` as before. `seeThroughColor` takes the model; its cache key holds the optics and the index ratio. `ESTIMATE_SPEC` 1 to 2.
