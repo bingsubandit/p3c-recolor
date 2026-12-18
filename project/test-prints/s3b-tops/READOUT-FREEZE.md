@@ -54,3 +54,34 @@ A window's value is the mean of its k = 3 passing captures (normalised linear RG
 
 - With the K pin inset at 0.0407 mm, G3 (needs at least 2 px plus `z u` of margin) cannot be met at any practical photo scale: it needs about 50 px/mm or more, and more with click noise. As frozen, every K pin window is reshot on G3 and so every unit window. The synthetic tests pass only with a larger K inset (`topsReadout.test.ts`, which also asserts the frozen failure). Options: set the pin's across-width inset to the larger of the transport length and the G3 need in mm, or accept a K inset that is stated in pixels. This needs a decision and a new dated amendment before photos.
 - The predictions are not frozen here (see `PREDICTIONS-NOT-FROZEN.md`).
+
+---
+
+# AMENDMENT1 (2026-12-18): window insets cover positioning uncertainty (K pin and every window)
+
+Dated amendment by lead decision, Dec 18. Written before any photo of the tops print exists; no photo, click file, sealed file or colour value was opened. It resolves the first "Known limits" item above. The text above stays as frozen and is superseded only where this section says so (the pin and window insets). The geometry (`topsGeometry.ts`, `.json`), the layout, G3 to G5, normalisation, averaging and scores are unchanged.
+
+## Rule
+
+A window edge on a face edge must cover both the physical bleed and the positioning error. For every window, per photo and per face, each edge that lies on a face edge sits at least
+
+    inset = max(design inset, G3 need in mm)
+
+inside the face, where the design inset is the frozen one (3 mm for unit windows, wall z 1-3 mm, W 2 mm, K `1 / sigma_eff` = 0.0407 mm across the pin) and
+
+    G3 need (mm) = (z u + 2 px) / s
+
+- `z u + 2 px` is the existing G3 need (`guards.ts` `containment`, `CONTAIN_MARGIN_PX` = 2), with `z = containmentZ(N windows)` and `u` the largest 1-sigma semi-axis (px) of a window corner's position error from the measured repeated click (`windowCornerU`, as frozen). No new constant.
+- `s` is the face homography's local scale for that photo: the smallest singular value (px per mm) of the Jacobian of the mean-click homography at the window's four corners. A shift of d mm in the face plane moves a point at least `s d` px, so `inset_mm >= need_px / s` guarantees `inset_px >= need_px`. The smallest value is the conservative one.
+- `u` depends on where the window corners are, and they move with the inset: the rule is the fixed point, found by iterating `amendWindow` (`topsReadout.ts`; `u` kept at its running maximum, so the window only shrinks). The A|B split is not a face edge and is not moved.
+- If the window has zero width or height (u1 <= u0 or v1 <= v0) after this, the face is reshot (reason "narrow", all attempts kept). That includes a K pin whose 3 mm width cannot hold twice its need; a face with a large click disagreement is now reshot as "narrow" where the superseded rule reported G3.
+- The same `max()` applies to every window, so no window can sit inside its own positioning uncertainty. Where the design inset already exceeds the need (unit windows at practical scales: 3 mm against roughly 0.1 to 0.3 mm), the window is the frozen one exactly (test "design window where the design inset already exceeds the need"). It changes in effect only the K pin, whose frozen 0.04 mm inset was inside its own uncertainty, and W only when its 2 mm is not enough.
+- G3 itself (`containment`, the 2 px and `z u` test on the amended window) still runs on every window and is unchanged.
+
+## Code and tests
+
+`readCapture(geom, capture, pinLateral?, amended = true)` applies the rule. `readCaptureSuperseded` is the frozen-text rule (no `max()`), kept only so `topsReadout.test.ts` still asserts that it fails every K pin (the test is labelled "SUPERSEDED RULE" and its assertions are unchanged). New tests: the amended rule passes the synthetic pipeline with no pin override at three camera scales (about 5, 7 and 10 px/mm), leaves unit windows unchanged, and reshoots a K pin too narrow for its click uncertainty (4 px click noise).
+
+## Frozen files after AMENDMENT1
+
+Only `topsReadout.ts` changed; its hash in `SHA256SUMS` is now `064b5e48f13cf518d0214c498c969beab5af492ad539fcc97edee13b15913fb4`. The other three hashes in the table above are unchanged and still in force.

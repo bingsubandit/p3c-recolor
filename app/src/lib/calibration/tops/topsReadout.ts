@@ -191,6 +191,84 @@ export function windowCornerU(f: FaceFit, w: WinRect, c: FaceClicks): number {
   return worst;
 }
 
+/**
+ * AMENDMENT1 (READOUT-FREEZE.md): every window edge that lies on a face edge sits at least max(design inset, G3 need in
+ * mm) inside the face, where the G3 need is `z u + CONTAIN_MARGIN_PX` (guards.ts `containment`) converted to mm with the
+ * smallest singular value of the face homography's Jacobian at the window's corners (px per mm in the worst direction,
+ * so the mm are the conservative ones). `u` is that of the window being adjusted; the fixed point is found by iterating
+ * (u kept at its running maximum so the window only shrinks). The A|B split edge is not a face edge and is not moved.
+ * Returns null when the window has no width or height left: the face is reshot.
+ */
+export function amendWindow(
+  f: FaceFit,
+  w: WinRect,
+  c: FaceClicks,
+  z: number,
+): WinRect | null {
+  let cur = w;
+  let uMax = 0;
+  for (let it = 0; it < 25; it++) {
+    const u = windowCornerU(f, cur, c);
+    if (!Number.isFinite(u)) return null;
+    uMax = Math.max(uMax, u);
+    const needPx = containment(Infinity, uMax, z).need;
+    let s = Infinity;
+    for (const [a, b] of [
+      [cur.u0, cur.v0],
+      [cur.u1, cur.v0],
+      [cur.u1, cur.v1],
+      [cur.u0, cur.v1],
+    ])
+      s = Math.min(s, minScale(f.H, a, b));
+    if (!(s > 0)) return null;
+    const need = needPx / s;
+    const next: WinRect = {
+      ...w,
+      u0: w.half === 'B' ? w.u0 : Math.max(w.u0, need),
+      u1: w.half === 'A' ? w.u1 : Math.min(w.u1, f.uLen - need),
+      v0: Math.max(w.v0, need),
+      v1: Math.min(w.v1, f.vLen - need),
+    };
+    if (!(next.u1 > next.u0) || !(next.v1 > next.v0)) return null;
+    const same =
+      Math.abs(next.u0 - cur.u0) +
+        Math.abs(next.u1 - cur.u1) +
+        Math.abs(next.v0 - cur.v0) +
+        Math.abs(next.v1 - cur.v1) <
+      1e-9;
+    cur = next;
+    if (same) break;
+  }
+  return cur;
+}
+
+/** Smallest singular value (px per mm) of the Jacobian of the face homography at in-plane (u, v). */
+function minScale(H: number[], u: number, v: number): number {
+  const h = 1e-4;
+  const d = (du: number, dv: number): [number, number] => {
+    const a = project(H, u + du, v + dv),
+      b = project(H, u - du, v - dv);
+    return [(a.x - b.x) / (2 * h), (a.y - b.y) / (2 * h)];
+  };
+  const [a, c] = d(h, 0),
+    [b, e] = d(0, h);
+  // J = [[a, b], [c, e]]; singular values from the eigenvalues of J^T J
+  const p = a * a + c * c,
+    q = a * b + c * e,
+    r = b * b + e * e;
+  const tr = p + r,
+    det = p * r - q * q;
+  const disc = Math.sqrt(Math.max(0, (tr * tr) / 4 - det));
+  return Math.sqrt(Math.max(0, tr / 2 - disc));
+}
+
+/** The superseded freeze rule (design insets only; every K pin fails G3 at practical scales). Documented by a test. */
+export const readCaptureSuperseded = (
+  geom: TopsGeometry,
+  cap: Capture,
+  pinLateral?: { K: number; W: number },
+): CaptureReading => readCapture(geom, cap, pinLateral, false);
+
 // ---- one capture ------------------------------------------------------------------------------------------------
 
 /** Mean linear RGB of the pixels (RAW input is already linear) and its standard error (sd / sqrt(n / PIX_CORR)). */
@@ -226,6 +304,8 @@ export function readCapture(
   cap: Capture,
   /** pin lateral insets in mm; the frozen values (topsGeometry.ts) unless a test overrides them */
   pinLateral?: { K: number; W: number },
+  /** false: the superseded freeze rule (design insets only, no AMENDMENT1 max()); kept for `readCaptureSuperseded` */
+  amended = true,
 ): CaptureReading {
   const faces = VIEW_FACES[cap.view];
   const wins: {
@@ -276,9 +356,21 @@ export function readCapture(
       fail(key, r.reasons[0]);
       continue;
     }
-    const quad = windowQuad(fit, w);
+    let win = w;
+    if (amended) {
+      const a = amendWindow(fit, w, clicks, z3);
+      if (!a) {
+        r.reasons.push(
+          'narrow: window width is zero or less once its positioning uncertainty is covered (reshoot)',
+        );
+        fail(key, r.reasons[0]);
+        continue;
+      }
+      win = a;
+    }
+    const quad = windowQuad(fit, win);
     const inset = Math.min(...quad.map((p) => insetPx(fit.mean, p)));
-    r.g3 = containment(inset, windowCornerU(fit, w, clicks), z3);
+    r.g3 = containment(inset, windowCornerU(fit, win, clicks), z3);
     if (!r.g3.pass)
       r.reasons.push('G3: window plus click uncertainty leaves the face');
     const px = quadPixels(cap.image, quad, true);

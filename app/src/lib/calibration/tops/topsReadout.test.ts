@@ -6,7 +6,9 @@ import {
   K_CAPTURES,
   combineCaptures,
   fitFace,
+  amendWindow,
   readCapture,
+  readCaptureSuperseded,
   repeatability,
   scoreTops,
   windowCornerU,
@@ -16,7 +18,12 @@ import {
   type UnitPrediction,
   type WindowMeasure,
 } from './topsReadout';
-import { unitWindows, type FaceKind, type TopsGeometry } from './topsGeometry';
+import {
+  pinWindow,
+  unitWindows,
+  type FaceKind,
+  type TopsGeometry,
+} from './topsGeometry';
 import {
   clickFace,
   facePoint,
@@ -156,19 +163,73 @@ describe('tops readout on synthetic renders', () => {
     expect(m['P1U1/top/A'].used).toHaveLength(K_CAPTURES);
   });
 
-  it('the frozen K inset (0.04 mm) cannot meet the 2 px containment margin at this scale', () => {
-    const r = readCapture(geom, capture('a', 1, 1));
+  it('SUPERSEDED RULE (freeze text, before AMENDMENT1): the frozen K inset (0.04 mm) cannot meet the 2 px containment margin at this scale', () => {
+    const r = readCaptureSuperseded(geom, capture('a', 1, 1));
     const k = r.windows.find((x) => x.id === 'P1K0/top/P')!;
     expect(k.g3!.pass).toBe(false);
     expect(k.g3!.inset).toBeLessThan(2);
     expect(r.reshoot['P1U1/top']).toMatch(/K pin/);
   });
 
+  it('AMENDMENT1: max(transport length, G3 need) lets every face pass with no pin override, at several scales', () => {
+    for (const f of [1700, 2300, 3200]) {
+      const c2 = lookAt([128, 60, 330], [128, 75, 7], [0, 1, 0], f, W, H);
+      const r = (() => {
+        const rr = rng(31);
+        const image = render(
+          geom,
+          c2,
+          W,
+          H,
+          ['top', 'slope20'],
+          paint(),
+          1,
+          rr,
+        );
+        const clicks: Capture['clicks'] = {};
+        for (const e of [...geom.units, ...geom.pins])
+          for (const fk of ['top', 'slope20'] as FaceKind[])
+            clicks[`${e.id}/${fk}`] = clickFace(c2, e.faces[fk], rr, 0.3);
+        return readCapture(geom, { id: 'a', view: 'overhead', image, clicks });
+      })();
+      expect(r.reshoot).toEqual({});
+      const k = r.windows.find((x) => x.id === 'P1K0/top/P')!;
+      expect(k.g3!.pass).toBe(true);
+      expect(k.g3!.inset).toBeGreaterThanOrEqual(k.g3!.need);
+    }
+  });
+
+  it('AMENDMENT1: the amended window is the design window where the design inset already exceeds the need', () => {
+    const cl = clickFace(cam, geom.units[0].faces.top, rng(2), 0.3);
+    const fit = fitFace(
+      geom.units[0].faces.top.uLen,
+      geom.units[0].faces.top.vLen,
+      cl,
+    )!;
+    const w = unitWindows(geom.units[0], 'top')[0];
+    expect(amendWindow(fit, w, cl, 4)).toEqual(w);
+    const k = pinWindow(geom.pins[0], 'top');
+    const a = amendWindow(fit, k, cl, 4)!;
+    expect(k.u0).toBeLessThan(0.05);
+    expect(a.u0).toBeGreaterThan(k.u0);
+  });
+
+  it('AMENDMENT1: a K pin too narrow for its click uncertainty is reshot, not read', () => {
+    const r = readCapture(geom, capture('a', 1, 3, { sigma: 4 }));
+    const k = r.windows.find((x) => x.id === 'P1K0/top/P')!;
+    expect(k.ok).toBe(false);
+    expect(k.reasons[0]).toMatch(/narrow/);
+    expect(k.raw).toBeUndefined();
+    expect(r.reshoot['P1U1/top']).toMatch(/K pin/);
+    expect(r.reshoot['P1K0/top']).toMatch(/narrow/);
+  });
+
   it('reshoots a face whose repeated click moved: G3', () => {
     const c = capture('a', 1, 4, { shift: { 'P1U2/top': 40 } });
     const r = readCapture(geom, c, LAT);
     expect(Object.keys(r.reshoot)).toContain('P1U2/top');
-    expect(r.reshoot['P1U2/top']).toMatch(/G3/);
+    // under AMENDMENT1 a 40 px click disagreement leaves no window width: reshot as narrow (before it, as G3)
+    expect(r.reshoot['P1U2/top']).toMatch(/G3|narrow/);
     expect(r.reshoot['P1U1/top']).toBeUndefined();
     const w = r.windows.find((x) => x.id === 'P1U2/top/A')!;
     expect(w.ok).toBe(false);
