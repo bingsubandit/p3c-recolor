@@ -354,6 +354,8 @@ def build():
             st = sc_state
         elif n == 2:
             st = "S5/S6 closed, not adopted (production keeps rule legacy); other stage 2 items: no status recorded (`project/decisions.md`, Dec 16)"
+        elif n == 4:
+            st = "queue committed: `project/print-queue.md` (`data/print-queue.json`); 4 of 11 queued prints sliced or estimated, 7 undesigned or conditional"
         else:
             st = "no status recorded"
         trows.append([f"{n} · {name}", fin, st])
