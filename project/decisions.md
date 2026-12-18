@@ -8,6 +8,7 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
 
 - Records unchanged except: black PETG stays "fully opaque" (she does not recall a transparent black PETG; still having it unconfirmed); cloudy white PETG is highly opaque; she ordered several transparent PLAs (not yet named).
 - Effect: A+ cloudy white probes G4 only near the opaque end (still worth including); Job 2's PLA mixtures (CMY plus clear) and possible clear-PLA tiles on plate B are pending the arrival and naming of the PLAs, not designed. The lead checks the sealed-set rule on arrival. Open: whether the old "fully transparent PETG" is the Bambu Clear.
+- Ceiling (lead, Dec 18): the 3C job-1 PETG and PLA plates count as ONE job (owner: either is fine), which frees one Transparency line for 3C job 2 (mixtures); only the conditional calibration card (J1C) still draws on contingency. Plate B's 1 h 04 m is approved under the owner's Dec 17 "job length is fine". Queue files updated.
 - Docs: `docs/standing-rules.md` (inventory), `project/research/s3c-transparency-design-2026-12-17.md` (Rev. Dec 18). No code, no constant, no data changed.
 
 ## Job 1 (2B): Amendment 2, choose the lowest expected error; the spread gate is reported only (Dec 17, lead, after the owner's question)

@@ -11,7 +11,7 @@
       "Bambu": 2,
       "Contingency": 2
     },
-    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + J3C-A and J3C-B 2 + J5 2 + contingency 2 = 10. J3C-2 (mixtures) and conditional J1C have no allotted line and would draw on contingency; if the owner runs plates A and B as one job (she said either is fine) one line is freed for J3C-2."
+    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + 3C job 1 (plates A and B as ONE job) 1 + 3C job 2 1 + J5 2 + contingency 2 = 10. Lead decision Dec 18: the owner said the PETG and PLA plates may run as one job or two, so they count as one against the ceiling and the freed line goes to 3C job 2 (J3C-2). Only conditional J1C has no allotted line and would draw on contingency, leaving one contingency line."
   },
   "jobs": [
     {
@@ -176,7 +176,7 @@
       "id": "J3C-A",
       "name": "3C job 1 plate A (PETG): colourless + cyan thickness and backing tiles",
       "stage_gate": "Stage 3 gate (3C exit)",
-      "ceiling_line": "Transparency",
+      "ceiling_line": "Transparency (job 1, plates A and B together)",
       "ceiling_count": 1,
       "decision": "D1 which representation predicts pure parts (H_A, H_B, H_F); D2 slab form across thickness; D3 estimate-only holdout; D4 repeatability floor",
       "status": "designed (revised Dec 17); not re-sliced; provisional 3MF is the superseded clear/cloudy/black plate",
@@ -216,8 +216,8 @@
       "id": "J3C-B",
       "name": "3C job 1 plate B (PLA): Mist Black tiles over K and W boards, transmission mask",
       "stage_gate": "Stage 3 gate (3C exit)",
-      "ceiling_line": "Transparency",
-      "ceiling_count": 1,
+      "ceiling_line": "Transparency (counted with plate A as one job)",
+      "ceiling_count": 0,
       "decision": "Same decisions as plate A for the tinted PLA; reference boards and mask reused later",
       "status": "sliced (provisional, lead accepted time Dec 17)",
       "blocked_on": [
@@ -225,7 +225,8 @@
         "r_d",
         "stage 2 freeze",
         "placeholder slots to confirm",
-        "Pending (owner, Dec 18): she has ordered a set of several transparent PLAs (products not yet named). Plate B may gain clear-PLA tiles and Job 2's PLA mixtures (CMY plus clear) wait for them; not designed. The lead must check the new PLAs are not part of the sealed Bambu PLA Palette set. Cloudy white PETG is highly opaque (A+ add-on)."
+        "Pending (owner, Dec 18): she has ordered a set of several transparent PLAs (products not yet named). Plate B may gain clear-PLA tiles and Job 2's PLA mixtures (CMY plus clear) wait for them; not designed. The lead must check the new PLAs are not part of the sealed Bambu PLA Palette set. Cloudy white PETG is highly opaque (A+ add-on).",
+        "approved Dec 18 (lead record): length within owner's Dec 17 'job length is fine'"
       ],
       "time_s": 3862,
       "time_text": "1 h 04 m 22 s",
@@ -252,13 +253,14 @@
       "sources": [
         "project/research/s3c-transparency-design-2026-12-17.md section 7",
         "project/test-prints/s3c-job1/sliced.json"
-      ]
+      ],
+      "approval": "Time 1 h 04 m 22 s falls under the owner's Dec 17 'job length is fine': approved (print gates still apply)."
     },
     {
       "id": "J3C-2",
       "name": "3C job 2: mixtures (PETG colourless + cyan plate; PLA Mist Black + Snapmaker colour plate)",
       "stage_gate": "Stage 3 gate (3C exit)",
-      "ceiling_line": "Transparency (over the two counted for job 1)",
+      "ceiling_line": "Transparency (second line, freed by counting job 1 as one)",
       "ceiling_count": 1,
       "decision": "Whether dilution of a tint by clear in sub-layers is predicted; estimate-only arm; integration piece (neighbour-infill leak)",
       "status": "outlined only; blocked-on job 1 analysis and code",

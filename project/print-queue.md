@@ -56,17 +56,17 @@ With the 3C job 2 estimate added: about 154.9 g, about 9 h 31 m, about 245 human
 
 ## Count against the remaining ceiling of 10
 
-| Plan line        | Allowed | Counted                                  |
-| ---------------- | ------: | ---------------------------------------- |
-| Original set     |       1 | J1 (row 1)                               |
-| Alternative sets |       2 | rows 6, 7 (not designed)                 |
-| Tops             |       1 | row 2                                    |
-| Transparency     |       2 | plates A and B (rows 3, 4), counted as 2 |
-| Bambu            |       2 | rows 8, 9 (not designed)                 |
-| Contingency      |       2 | rows 10, 11 (reserve)                    |
-| **Total**        |  **10** | **10 of 10**                             |
+| Plan line        | Allowed | Counted                                                       |
+| ---------------- | ------: | ------------------------------------------------------------- |
+| Original set     |       1 | J1 (row 1)                                                    |
+| Alternative sets |       2 | rows 6, 7 (not designed)                                      |
+| Tops             |       1 | row 2                                                         |
+| Transparency     |       2 | plates A and B as one job (rows 3, 4): 1; 3C job 2 (row 5): 1 |
+| Bambu            |       2 | rows 8, 9 (not designed)                                      |
+| Contingency      |       2 | rows 10, 11 (reserve)                                         |
+| **Total**        |  **10** | **10 of 10**                                                  |
 
-The owner said the PETG and PLA plates may run as one job or two; either is fine. Counted as 2 here, as instructed. Consequence: 3C job 2 (row 5) and the conditional calibration card (row 1c) have no line. Each would draw on contingency, so both occurring leaves no contingency. If plates A and B are printed as one job, one line is freed for 3C job 2. The lead owns that choice. The S7 photo session (row 0) prints nothing and counts 0.
+The owner said the PETG and PLA plates may run as one job or two; either is fine. Lead decision (Dec 18): they count as ONE job against the ceiling, which frees one line for 3C job 2 (row 5). Only the conditional calibration card (row 1c) has no line; it would draw on contingency, leaving one contingency line. Plate B's 1 h 04 m falls under the owner's Dec 17 "job length is fine": approved (print gates still apply). The S7 photo session (row 0) prints nothing and counts 0.
 
 ## Not yet designed
 
