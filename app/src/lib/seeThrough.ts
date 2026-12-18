@@ -2,7 +2,11 @@
 // of the part (docs/transparency-model.md, predictPart, UNCALIBRATED) and the print setting the export writes.
 // Scope: closed-mesh solid parts through their volume only, never surface alpha.
 import { linToHex, type RGB } from './color';
-import { predictPart } from './lightmodel/v2/transparent';
+import { genericShared } from './genericOptics';
+import { engineModel } from './lightmodel/engine';
+import type { Model } from './lightmodel/model';
+import { predictPart, transparentOptics } from './lightmodel/v2/transparent';
+import type { FilamentOpticsV2, ModelV2 } from './lightmodel/v2/types';
 import type { SetFilament } from './filaments';
 import type { Transparency } from './palette';
 import { localThickness, type PartThickness } from './partThickness';
@@ -18,8 +22,6 @@ export const SEE_THROUGH_INFILL_PATTERN = 'zig-zag';
  * filaments even at 100% (docs/bambu-studio-notes.md), so 100% infill alone is not enough.
  */
 export const SEE_THROUGH_SHELL_LAYERS = 999;
-/** Index ratio of the existing fit, used when no calibrated model gives one (model_cone.json: 0.6). */
-export const SEE_THROUGH_RI = 0.6;
 /**
  * Photons of the preview estimate. Measured (4-core box, docs/transparency-model.md): a thick clear part traps light
  * (ri 0.6), so its cost grows with thickness: clear 20 mm over white took 4.0 s at 3000 photons, 0.70 s at 500 and
@@ -62,57 +64,98 @@ export interface SeeThroughColor {
 
 const cache = new Map<string, SeeThroughColor>();
 
+/** The filament of a see-through part: its colour, see-through kind and, with a model, its 1-based slot. */
+export type SeeThroughFilament = Pick<SetFilament, 'hex' | 'transparency'> & {
+  slot?: number;
+};
+
+const v2Of = new WeakMap<Model, ModelV2>();
+const engineOf = (model: Model): ModelV2 => {
+  let v = v2Of.get(model);
+  if (!v) v2Of.set(model, (v = engineModel(model)));
+  return v;
+};
+
+/**
+ * Material of a part. With a model and a slot of it, the slot's filament is the material (its optics and the
+ * model's index ratio) and the group's own tint and attenuation are not used (stage 3C G1: one representation).
+ * Without them the group's tint prior (`transparentOptics`) and the generic index ratio of PLA.
+ */
+function materialOf(
+  t: Transparency,
+  filament: SeeThroughFilament | undefined,
+  model: Model | undefined,
+): { model?: ModelV2; slot?: number; optics: FilamentOpticsV2; ri: number } {
+  const slot = filament?.slot;
+  if (model && slot !== undefined && model.filaments[slot - 1]) {
+    const m = engineOf(model);
+    return { model: m, slot, optics: m.filaments[slot - 1], ri: m.ri };
+  }
+  return {
+    optics: transparentOptics(
+      {
+        ...t,
+        attenuationMm: t.attenuationMm ?? filament?.transparency?.attenuationMm,
+      },
+      filament?.hex,
+    ),
+    ri: genericShared().ri,
+  };
+}
+
 const keyOf = (
   t: Transparency,
   mm: number,
-  filament?: Pick<SetFilament, 'hex' | 'transparency'>,
-  ri: number = SEE_THROUGH_RI,
-): string =>
-  JSON.stringify([
-    {
-      ...t,
-      attenuationMm: t.attenuationMm ?? filament?.transparency?.attenuationMm,
-    },
+  filament?: SeeThroughFilament,
+  model?: Model,
+): string => {
+  const mat = materialOf(t, filament, model);
+  return JSON.stringify([
+    t.kind,
+    t.background ?? 'white',
     mm,
-    filament?.hex,
-    ri,
+    Array.from(mat.optics.mut),
+    Array.from(mat.optics.alb),
+    mat.optics.g ?? 0,
+    mat.ri,
   ]);
+};
 
-/** Key of one colour request: the optics, thickness and background that decide it. */
+/** Key of one colour request: the optics, index ratio, thickness and background that decide it. */
 export const seeKey = keyOf;
 
 /** The colour when it is already computed (no work), else undefined. */
 export const cachedSeeThroughColor = (
   t: Transparency,
   mm: number,
-  filament?: Pick<SetFilament, 'hex' | 'transparency'>,
-  ri?: number,
-): SeeThroughColor | undefined => cache.get(keyOf(t, mm, filament, ri));
+  filament?: SeeThroughFilament,
+  model?: Model,
+): SeeThroughColor | undefined => cache.get(keyOf(t, mm, filament, model));
 
 /**
  * Predicted colour of a see-through part of the given thickness over the control's background (default white),
- * seen along its thickness. Deterministic (fixed seed) and cached. `filament` supplies the tint of a tinted part
- * without its own tint colour and its attenuation length when the control gives none.
+ * seen along its thickness. Deterministic (fixed seed) and cached. With `model` and the filament's slot the
+ * part is made of that filament, as in the mixes (`predictPart` on the model); otherwise `filament` supplies the
+ * tint of a tinted part without its own tint colour and its attenuation length when the control gives none.
  */
 export function seeThroughColor(
   t: Transparency,
   thicknessMm: number,
-  filament?: Pick<SetFilament, 'hex' | 'transparency'>,
-  ri: number = SEE_THROUGH_RI,
+  filament?: SeeThroughFilament,
+  model?: Model,
 ): SeeThroughColor {
-  const tt: Transparency = {
-    ...t,
-    attenuationMm: t.attenuationMm ?? filament?.transparency?.attenuationMm,
-  };
-  const key = keyOf(t, thicknessMm, filament, ri);
+  const key = keyOf(t, thicknessMm, filament, model);
   const hit = cache.get(key);
   if (hit) return hit;
-  const p = predictPart({ ri }, tt, {
+  const mat = materialOf(t, filament, model);
+  const opts = {
     photons: previewPhotons(thicknessMm),
     thicknessMm,
     background: t.background ?? 'white',
-    fallbackHex: filament?.hex,
-  });
+  };
+  const p = mat.model
+    ? predictPart(mat.model, t, { ...opts, slot: mat.slot })
+    : predictPart({ ri: mat.ri }, t, { ...opts, optics: mat.optics });
   const lin: RGB = [
     Math.min(1, Math.max(0, p.value[0])),
     Math.min(1, Math.max(0, p.value[1])),

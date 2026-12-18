@@ -49,4 +49,4 @@ export function genericShared(): GenericShared {
 export const PREBAKED_PHOTONS = 4000;
 export const ESTIMATE_SEED = 7;
 /** Bump when the generic defaults or the estimate pipeline change: a stored estimate of another spec is recomputed. */
-export const ESTIMATE_SPEC = 1;
+export const ESTIMATE_SPEC = 2;
