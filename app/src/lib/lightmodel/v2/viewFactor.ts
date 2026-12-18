@@ -100,3 +100,72 @@ export function lateralSubset(
   const step = (2 * thicknessMm * s) / Math.sqrt(1 - s * s);
   return { step, inSubset: step < windowMm / 2 };
 }
+
+/**
+ * Arrival-side window factor (stage 3C G7, Dec 18). A ray that leaves the coupon's underside at the polar angle theta
+ * in air (cosine `cosAir`) lands on the diffuser plane at the lateral distance L = g tan(theta) from where it left.
+ * It reaches the diffuser only if that landing point lies inside the window; otherwise it hits the black wall of the
+ * mask. For the point at the window's centre the landing point is inside the square window of side W exactly when
+ * L max(|cos phi|, |sin phi|) < W / 2 (phi the azimuth), so with s = W / (2 L) the share of azimuths that reach it is
+ *   s >= 1: 1;   1 / sqrt 2 < s < 1: 1 - (4 / pi) acos(s);   s <= 1 / sqrt 2: 0
+ * (in the first octant of phi the condition cos phi < s holds for phi > acos s, and the octants repeat eight times).
+ * A point off the centre has no such closed form: the share is the exact radial limit of the rectangle along each
+ * azimuth, integrated by a midpoint rule over the azimuth (`AZIMUTH_NODES`, a quadrature, not a fitted number).
+ * The Lambert exit distribution gives back `fPointToWindow` exactly (Howell B-3 is that integral): the test pins it.
+ */
+export const AZIMUTH_NODES = 4096;
+
+export function windowReach(cosAir: number, ap: DiffuserAperture): number {
+  if (!(cosAir > 0)) return 0;
+  const L = (ap.gap * Math.sqrt(Math.max(0, 1 - cosAir * cosAir))) / cosAir;
+  const [px, py] = ap.at ?? [0, 0];
+  const h = ap.window / 2;
+  if (px === 0 && py === 0) {
+    const s = h / L;
+    if (!(s < 1)) return 1;
+    if (s <= Math.SQRT1_2) return 0;
+    return 1 - (4 * Math.acos(s)) / Math.PI;
+  }
+  let inside = 0;
+  for (let k = 0; k < AZIMUTH_NODES; k++) {
+    const phi = (2 * Math.PI * (k + 0.5)) / AZIMUTH_NODES;
+    const c = Math.cos(phi);
+    const s = Math.sin(phi);
+    // distance from the point to the boundary of [-h, h]^2 along (c, s)
+    const tx = c > 0 ? (h - px) / c : c < 0 ? (-h - px) / c : Infinity;
+    const ty = s > 0 ? (h - py) / s : s < 0 ? (-h - py) / s : Infinity;
+    if (L < Math.min(tx, ty)) inside++;
+  }
+  return inside / AZIMUTH_NODES;
+}
+
+/**
+ * Flux-weighted share of a first-arrival exit distribution (`adExitDistribution`: cosines in air and fluxes) that
+ * reaches the window: Phi = sum flux_i reach(cos_i) / sum flux_i. 1 when nothing leaves.
+ */
+export function arrivalWindowFactor(
+  exits: { cosAir: number[]; flux: number[] },
+  ap: DiffuserAperture,
+): number {
+  let num = 0;
+  let den = 0;
+  exits.flux.forEach((f, i) => {
+    num += f * windowReach(exits.cosAir[i], ap);
+    den += f;
+  });
+  return den > 0 ? num / den : 1;
+}
+
+/**
+ * The backlit transmittance behind the diffuser, T(r_d) = Phi T_s / (1 - r_d F R_s): `reach` is the arrival-side
+ * window factor Phi (1 leaves T_s as measured by the kernel), `f` the departure-side view factor of the aperture.
+ */
+export function backlitT(
+  ts: number,
+  rs: number,
+  rd: number,
+  f: number,
+  reach = 1,
+): number {
+  return (reach * ts) / (1 - rd * f * rs);
+}

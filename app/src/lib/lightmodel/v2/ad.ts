@@ -1141,6 +1141,63 @@ export function adValue(inp: KernelInput, opts: ADOptions = {}): ADResult {
 }
 
 /**
+ * The exit-direction distribution of the first arrival of a transmit slab (stage 3C, the window factor of the
+ * diffuser terminal, viewFactor.ts): per angular state i of the adding-doubling grid (the real nodes and the camera
+ * cone's extra states), the cosine of the direction in air (Snell's law when the input has a refracting surface,
+ * else the node's own cosine) and the flux that leaves the underside in it. The fluxes sum to T_s, which is what
+ * `adValue` gives for the same input with the diffuser's r = 0 (or `escape`): a test pins that.
+ */
+export function adExitDistribution(
+  inp: KernelInput,
+  opts: ADOptions = {},
+): { cosAir: number[]; flux: number[] } {
+  const nd = getNodes(
+    opts.n ?? 16,
+    opts.cone ?? 6,
+    inp.geometry.psi,
+    inp.surface?.n ?? 0,
+  );
+  const plans = plansOf(inp, []);
+  const N = nd.N;
+  const n = nd.n;
+  const K = nd.K;
+  const flux = new Float64Array(N);
+  for (const plan of plans) {
+    if (!plan.trans) throw new Error('adExitDistribution: a transmit slab');
+    const comp = composePlan(plan, nd, opts.init ?? 0.01);
+    let D: Float64Array;
+    let U: Float64Array;
+    if (plan.surf > 0) {
+      D = faceR(nd, plan.surf);
+      U = arrivals(
+        comp.R,
+        D,
+        N,
+        Array.from({ length: K }, (_, k) => n + k),
+      );
+    } else {
+      D = new Float64Array(N).fill(inp.ri);
+      const Rc = new Float64Array(N * K);
+      for (let i = 0; i < N; i++)
+        for (let k = 0; k < K; k++) Rc[i * K + k] = comp.R[i * N + n + k];
+      U = solve(iMinus(comp.R, inp.ri, N), Rc, N, K);
+    }
+    for (let k = 0; k < K; k++)
+      for (let i = 0; i < N; i++) {
+        let s = comp.T[i * N + n + k];
+        for (let j = 0; j < N; j++)
+          s += comp.T[i * N + j] * D[j] * U[j * K + k];
+        flux[i] += plan.weight * nd.cw[k] * s;
+      }
+  }
+  const sn = inp.surface?.n ?? 0;
+  const cosAir = Array.from(nd.mu, (m) =>
+    sn > 1 ? Math.sqrt(Math.max(0, 1 - sn * sn * (1 - m * m))) : m,
+  );
+  return { cosAir, flux: Array.from(flux) };
+}
+
+/**
  * Transmittance of a transmit slab for diffuse (cosine weighted) light from the front, to everything behind: the
  * quantity that is the same for a slab and the slab turned over (reciprocity). With a refracting surface the diffuse
  * light enters with the Snell density and the entry loss; without it, directly. A test oracle (stage 3C).
