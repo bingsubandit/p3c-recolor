@@ -7,7 +7,7 @@
 import { hexToLin, type RGB } from '../../color';
 import type { Transparency } from '../../palette';
 import { runKernel } from './kernel';
-import { predictObs } from './predict';
+import { buildKernelInput } from './predict';
 import type {
   FilamentOpticsV2,
   KernelInput,
@@ -173,10 +173,26 @@ export function predictPart(
       opts.sceneReflectance,
       opts.optics,
     );
-    return predictObs(ob.model, ob.recipe, ob.geom, {
-      photons: opts.photons,
-      seed: opts.seed ?? 7,
-    });
+    // the non-gradient path of `predictObs` (not imported: it would pull adding-doubling into the bundle)
+    const v: RGB = [0, 0, 0];
+    const va: RGB = [0, 0, 0];
+    let st = 0;
+    for (let c = 0; c < 3; c++) {
+      const out = runKernel(
+        buildKernelInput(
+          ob.model,
+          ob.recipe,
+          ob.geom,
+          c,
+          opts.photons,
+          opts.seed ?? 7,
+        ).input,
+      );
+      v[c] = out.value;
+      va[c] = out.variance ?? 0;
+      st += out.steps;
+    }
+    return { value: v, variance: va, steps: st };
   }
   const o = opts.optics ?? transparentOptics(t, opts.fallbackHex);
   const back =
