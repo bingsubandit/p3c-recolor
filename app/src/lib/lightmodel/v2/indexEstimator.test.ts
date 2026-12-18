@@ -6,8 +6,12 @@ import { PLA_INDEX } from '../../genericOptics';
 import {
   INDEX_BAND,
   PETG_INDEX_BOUND,
+  estimateClear,
   estimateIndex,
+  clearTransmittance,
+  ABSORPTION_BAND,
   plateauTransmittance,
+  type ClearCoupon,
   type PlateauCoupon,
 } from './indexEstimator';
 
@@ -91,5 +95,109 @@ describe('estimateIndex on synthetic data', () => {
     c[1] = { ...c[1], split: 'reserved' };
     expect(() => estimateIndex(c)).toThrow(/reserved/);
     expect(() => estimateIndex([])).toThrow();
+  });
+});
+
+// Joint fit of n and the absorption scale s from all clear fit coupons (1, 2, 4, 10 mm), synthetic data only.
+const THICK = [1, 2, 4, 10];
+function clearSynth(
+  n: number,
+  s: number,
+  z: () => number,
+  noise = 1,
+  thick = THICK,
+): ClearCoupon[] {
+  return thick.map((t) => {
+    const c = { thicknessMm: t, rd: 0.5, aperture: AP };
+    return {
+      split: 'fit',
+      y: clearTransmittance(n, s, c) + noise * SD * z(),
+      sd: SD,
+      ...c,
+    };
+  });
+}
+
+describe('estimateClear (joint n and absorption scale) on synthetic data', () => {
+  it('the forward model falls with thickness and with the absorption scale', () => {
+    const c = (t: number) => ({ thicknessMm: t, rd: 0.5, aperture: AP });
+    expect(clearTransmittance(1.52, 0.2, c(10))).toBeLessThan(
+      clearTransmittance(1.52, 0.2, c(1)),
+    );
+    expect(clearTransmittance(1.52, 1, c(4))).toBeLessThan(
+      clearTransmittance(1.52, 0.2, c(4)),
+    );
+  });
+
+  it('recovers both parameters exactly from noise-free coupons', () => {
+    for (const [n, s] of [
+      [1.52, 0.15],
+      [1.47, 0.6],
+      [1.56, 0.05],
+    ]) {
+      const e = estimateClear(clearSynth(n, s, normals(1), 0));
+      expect(e.n).toBeCloseTo(n, 4);
+      expect(e.s).toBeCloseTo(s, 4);
+      expect(e.chi2).toBeLessThan(1e-6);
+      expect(e.atBound).toEqual({ n: false, s: false });
+      expect(e.singular).toBe(false);
+      expect(e.dof).toBe(2);
+    }
+  });
+
+  it('the four thicknesses identify the pair: information not singular, correlation below 1, and better than one thickness', () => {
+    const e4 = estimateClear(clearSynth(1.52, 0.15, normals(1), 0));
+    expect(e4.singular).toBe(false);
+    expect(Math.abs(e4.corr)).toBeLessThan(0.99);
+    expect(e4.seN).toBeGreaterThan(0);
+    expect(e4.seS).toBeGreaterThan(0);
+    // two conditions at the one thin thickness cannot separate absorption from the faces as well
+    const thin: ClearCoupon[] = [0, 1].map((k) => ({
+      ...clearSynth(1.52, 0.15, normals(1), 0, [1])[0],
+      rd: k === 0 ? 0.5 : 0.85,
+      y: clearTransmittance(1.52, 0.15, {
+        thicknessMm: 1,
+        rd: k === 0 ? 0.5 : 0.85,
+        aperture: AP,
+      }),
+    }));
+    const e1 = estimateClear(thin);
+    expect(e1.seS).toBeGreaterThan(e4.seS);
+  });
+
+  it('its standard errors describe the scatter of repeated noisy estimates', () => {
+    const z = normals(7);
+    const R = 12;
+    const est = Array.from({ length: R }, () =>
+      estimateClear(clearSynth(1.52, 0.4, z)),
+    );
+    for (const k of ['n', 's'] as const) {
+      const mean = est.reduce((a, e) => a + e[k], 0) / R;
+      const sdEmp = Math.sqrt(
+        est.reduce((a, e) => a + (e[k] - mean) ** 2, 0) / (R - 1),
+      );
+      const se = est.reduce((a, e) => a + (k === 'n' ? e.seN : e.seS), 0) / R;
+      expect(Math.abs(mean - (k === 'n' ? 1.52 : 0.4))).toBeLessThan(
+        3 * (sdEmp / Math.sqrt(R)) + 1e-4,
+      );
+      expect(sdEmp / se, k).toBeGreaterThan(0.5);
+      expect(sdEmp / se, k).toBeLessThan(2);
+    }
+  });
+
+  it('flags a parameter that ends at a band end', () => {
+    const noAbs = estimateClear(clearSynth(1.52, 0, normals(3), 0));
+    expect(noAbs.atBound.s).toBe(true);
+    expect(noAbs.s).toBeCloseTo(ABSORPTION_BAND[0], 6);
+    const out = estimateClear(clearSynth(1.62, 0.2, normals(3), 0));
+    expect(out.atBound.n).toBe(true);
+    expect(out.n).toBeCloseTo(PETG_INDEX_BOUND, 5);
+  });
+
+  it('refuses a reserved coupon, and an empty set', () => {
+    const c = clearSynth(1.5, 0.2, normals(5), 0);
+    c[2] = { ...c[2], split: 'reserved' };
+    expect(() => estimateClear(c)).toThrow(/reserved/);
+    expect(() => estimateClear([])).toThrow();
   });
 });

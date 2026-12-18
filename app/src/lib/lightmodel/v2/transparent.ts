@@ -7,6 +7,7 @@
 import { hexToLin, type RGB } from '../../color';
 import type { Transparency } from '../../palette';
 import { runKernel } from './kernel';
+import { BACK_K, BACK_W } from './opacity';
 import { buildKernelInput } from './predict';
 import type {
   FilamentOpticsV2,
@@ -23,8 +24,8 @@ export const CLEAR_MUS = 0.14;
 export const DEFAULT_ATTENUATION_MM = 5;
 /** Lowest transmittance at one attenuation length (a channel of the tint that is exactly 0). */
 export const MIN_TINT_T = 0.01;
-/** Backings of the "white" and "black" backgrounds: the measured white and black bases of the plate (opacity.ts). */
-export const BACKGROUND_R = { white: 0.85, black: 0.022 } as const;
+/** Backings of the "white" and "black" backgrounds: the shared pair of opacity.ts (white a convention, see there). */
+export const BACKGROUND_R = { white: BACK_W, black: BACK_K } as const;
 /** Reflectance of the 'scene' background when the caller gives none: a mid grey. Assumption. */
 export const DEFAULT_SCENE_R = 0.18;
 const LAYER = 0.2;

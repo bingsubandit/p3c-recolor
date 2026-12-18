@@ -32,12 +32,16 @@ import {
 } from '../src/lib/filaments';
 import { PLA_INDEX } from '../src/lib/genericOptics';
 import { engineModel } from '../src/lib/lightmodel/engine';
-import { adExitDistribution } from '../src/lib/lightmodel/v2/ad';
+import {
+  adExitDistribution,
+  adReturnExitDistribution,
+} from '../src/lib/lightmodel/v2/ad';
 import { PETG_INDEX_BOUND } from '../src/lib/lightmodel/v2/indexEstimator';
 import { buildKernelInput } from '../src/lib/lightmodel/v2/predict';
 import {
   arrivalWindowFactor,
   backlitT,
+  returnWindowFactor,
   effectiveDiffuser,
   lateralSubset,
 } from '../src/lib/lightmodel/v2/viewFactor';
@@ -144,7 +148,8 @@ function row(f: SetFilament, mm: number, bg: PartBackground) {
  * Arrival-side window factor (Dec 18): the first arrival T_s is multiplied by Phi, the flux-weighted share of the
  * exit directions that reach the 12 mm window through the 1.2 mm mask (viewFactor.ts `arrivalWindowFactor`, the exit
  * distribution of the adding-doubling oracle for the same kernel input, per channel). `curve[].T` carries Phi;
- * `curve[].TnoReach` is the earlier curve (Phi = 1), kept so the effect of the factor is visible.
+ * `curve[].TnoReach` is the earlier curve (Phi = 1), kept so the effect of the factor is visible. Return leg (Dec 18):
+ * R_s is limited by the same aperture, Phi_R from `adReturnExitDistribution`; `curve[].TnoReturn` has Phi_R = 1.
  */
 function design(
   f: SetFilament,
@@ -176,20 +181,39 @@ function design(
     surface,
     { r: 0 },
   );
-  const reach = [0, 1, 2].map((c) => {
+  const builts = [0, 1, 2].map((c) => {
     const built = buildKernelInput(ob.model, ob.recipe, ob.geom, c, 1, 1).input;
-    return arrivalWindowFactor(
-      adExitDistribution(surface ? { ...built, surface } : built),
-      { window: WINDOW_MM, gap: MASK_MM },
-    );
+    return surface ? { ...built, surface } : built;
   });
+  const win = { window: WINDOW_MM, gap: MASK_MM };
+  const reach = builts.map((b) =>
+    arrivalWindowFactor(adExitDistribution(b), win),
+  );
+  // return leg (Dec 18): the same aperture limits R_s; the specular share of the return is already windowed
+  const reachReturn = builts.map((b) =>
+    returnWindowFactor(
+      adReturnExitDistribution({
+        ...b,
+        geometry: {
+          ...b.geometry,
+          backing: { kind: 'diffuser', r: 0, specular: ap.specular },
+        },
+      }),
+      win,
+    ),
+  );
   const curve = RD_CURVE.map((rd) => {
     const e = effectiveDiffuser(rd, { window: WINDOW_MM, gap: MASK_MM });
     return {
       rd,
       rEff: e.r,
-      T: pair.ts.map((ts, c) => backlitT(ts, pair.rs[c], rd, e.f, reach[c])),
+      T: pair.ts.map((ts, c) =>
+        backlitT(ts, pair.rs[c], rd, e.f, reach[c], reachReturn[c]),
+      ),
       TnoReach: pair.ts.map((ts, c) => backlitT(ts, pair.rs[c], rd, e.f)),
+      TnoReturn: pair.ts.map((ts, c) =>
+        backlitT(ts, pair.rs[c], rd, e.f, reach[c]),
+      ),
     };
   });
   return {
@@ -202,6 +226,7 @@ function design(
     lateral: lateralSubset(mm, surfaceN ?? PLA_INDEX, WINDOW_MM),
     viewFactor: { f: ap.f, specular: ap.specular },
     arrivalWindowFactor: reach,
+    returnWindowFactor: reachReturn,
     pair,
     curve,
   };

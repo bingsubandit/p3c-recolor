@@ -19,9 +19,17 @@ export const OPACITY_WALL_MM = 1.2;
 export const OPACITY_DE_MAX = 2;
 /** TD (mm) above which a dark filament is taken as translucent when no optics exist. */
 export const OPAQUE_TD_MAX = 2.5;
-/** Backing reflectances of the test (measured black and white bases of the plate). */
-const BACK_K = 0.022;
-const BACK_W = 0.85;
+/**
+ * Backing reflectances of the hiding test and of the white and black backgrounds of a transparent part
+ * (transparent.ts `BACKGROUND_R`); the one shared pair of the v2 model.
+ * BACK_K is the plate's black base, close to the red and green values of `DEFAULT_BLACK_BASE` (0.0221, 0.0223); it
+ * entered with the v2 model in c7ba793. BACK_W is a scaling CONVENTION, not a measurement: the print-1 photo rows were scaled to 0.85
+ * divided by each row's white wall, so the "measured" white base is 0.85 by construction
+ * (project/research/refit-2026-12/README.md:10). The benchmark's convention in `score.ts` (bK 0.02) is a separate,
+ * registered one and is not changed here (it is frozen with the registered scores).
+ */
+export const BACK_K = 0.022;
+export const BACK_W = 0.85;
 /** Interface reflection used when only a bare optics pair is known (the shipped model's value). */
 const DEFAULT_RI = 0.6;
 const PHOTONS = 3000;

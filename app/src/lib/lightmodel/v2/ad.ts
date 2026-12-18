@@ -1030,20 +1030,15 @@ function evalPlanSurf(plan: Plan, nd: Nodes, init: number): number {
   return value;
 }
 
-/**
- * R_s of a diffuser terminal: what a Lambert return from the diffuser brings back to it, the slab turned over
- * (so the back face is the top face). With a refracting surface the return enters with the Snell density and the
- * rest (`spec` of it) goes back to the diffuser as a specular reflection; without one it enters directly.
- */
-function diffuserReturn(
+/** The turned-over slab's arrivals for the Lambert return of a diffuser terminal (shared by R_s and its exits). */
+function returnArrivals(
   plan: Plan,
   nd: Nodes,
   ri: number,
   init: number,
-): number {
+): { U: Float64Array; D: Float64Array } {
   const N = nd.N;
   const n = nd.n;
-  const spec = plan.term.spec ?? 1;
   const body = plan.elems
     .filter((e) => e.kind !== 'face')
     .reverse()
@@ -1060,7 +1055,24 @@ function diffuserReturn(
   const comp = composePlan(flipped, nd, init);
   const D = plan.surf > 0 ? faceR(nd, plan.surf) : new Float64Array(N);
   const cols = Array.from({ length: n }, (_, j) => j);
-  const U = arrivals(comp.R, D, N, cols);
+  return { U: arrivals(comp.R, D, N, cols), D };
+}
+
+/**
+ * R_s of a diffuser terminal: what a Lambert return from the diffuser brings back to it, the slab turned over
+ * (so the back face is the top face). With a refracting surface the return enters with the Snell density and the
+ * rest (`spec` of it) goes back to the diffuser as a specular reflection; without one it enters directly.
+ */
+function diffuserReturn(
+  plan: Plan,
+  nd: Nodes,
+  ri: number,
+  init: number,
+): number {
+  const N = nd.N;
+  const n = nd.n;
+  const spec = plan.term.spec ?? 1;
+  const { U, D } = returnArrivals(plan, nd, ri, init);
   const f = new Float64Array(n);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < N; i++) f[j] += (1 - D[i]) * U[i * n + j];
@@ -1077,6 +1089,55 @@ function diffuserReturn(
   let out = 0;
   for (let j = 0; j < n; j++) out += 2 * nd.mu[j] * nd.w[j] * f[j];
   return out;
+}
+
+/**
+ * The exit directions of the diffuser terminal's return leg R_s (stage 3C, the return-leg window factor): the same
+ * quantity as `diffuserReturn`, but per exit state i of the adding-doubling grid instead of summed. The Lambert return
+ * of the diffuser enters the turned-over slab (Snell density `q`, or the node density without a surface) and the part
+ * that is reflected leaves the same face; `flux[i]` is what leaves in the state i, `cosAir[i]` its cosine in air
+ * (Snell's law when the input has a refracting surface). `specular` is the share of the return that the face reflects
+ * specularly without entering, `spec (1 - enter)`: its landing on the window is already in `spec` (the input's
+ * `specular`, the view factor at twice the gap), so it carries no further reach. flux sums to the diffuse part of
+ * `adValue(inp).diffuser.rs`, and flux plus `specular` to all of it.
+ */
+export function adReturnExitDistribution(
+  inp: KernelInput,
+  opts: ADOptions = {},
+): { cosAir: number[]; flux: number[]; specular: number } {
+  const nd = getNodes(
+    opts.n ?? 16,
+    opts.cone ?? 6,
+    inp.geometry.psi,
+    inp.surface?.n ?? 0,
+  );
+  const plans = plansOf(inp, []);
+  const N = nd.N;
+  const n = nd.n;
+  const flux = new Float64Array(N);
+  let specular = 0;
+  for (const plan of plans) {
+    if (plan.term.kind !== 'diffuser')
+      throw new Error('adReturnExitDistribution: a diffuser terminal');
+    const { U, D } = returnArrivals(plan, nd, inp.ri, opts.init ?? 0.01);
+    const q =
+      plan.surf > 0
+        ? airEntry(nd, plan.surf)
+        : Float64Array.from({ length: n }, (_, j) => 2 * nd.mu[j] * nd.w[j]);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < N; i++)
+        flux[i] += plan.weight * q[j] * (1 - D[i]) * U[i * n + j];
+    if (plan.surf > 0) {
+      let enter = 0;
+      for (let j = 0; j < n; j++) enter += q[j];
+      specular += plan.weight * (plan.term.spec ?? 1) * (1 - enter);
+    }
+  }
+  const sn = inp.surface?.n ?? 0;
+  const cosAir = Array.from(nd.mu, (m) =>
+    sn > 1 ? Math.sqrt(Math.max(0, 1 - sn * sn * (1 - m * m))) : m,
+  );
+  return { cosAir, flux: Array.from(flux), specular };
 }
 
 function evalPlan(plan: Plan, nd: Nodes, ri: number, init: number): number {

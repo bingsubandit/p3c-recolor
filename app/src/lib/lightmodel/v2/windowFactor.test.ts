@@ -1,12 +1,13 @@
 // Stage 3C G7, arrival-side window factor (viewFactor.ts `windowReach`, `arrivalWindowFactor`, `backlitT`) and the
 // exit distribution of the adding-doubling oracle (`adExitDistribution`). No Monte Carlo: every check is deterministic.
 import { describe, expect, it } from 'vitest';
-import { adExitDistribution, adValue } from './ad';
+import { adExitDistribution, adReturnExitDistribution, adValue } from './ad';
 import {
   arrivalWindowFactor,
   backlitT,
   effectiveDiffuser,
   fPointToWindow,
+  returnWindowFactor,
   windowReach,
   type DiffuserAperture,
 } from './viewFactor';
@@ -152,6 +153,92 @@ describe('arrivalWindowFactor of the oracle exit distribution', () => {
     const phi = arrivalWindowFactor(exits, AP);
     expect(backlitT(d.ts, d.rs, 0.5, 0.968, phi)).toBeCloseTo(
       phi * backlitT(d.ts, d.rs, 0.5, 0.968),
+      14,
+    );
+  });
+});
+
+describe('return-leg window factor Phi_R (returnWindowFactor, adReturnExitDistribution)', () => {
+  const spec = fPointToWindow(12, 2.4);
+  const inp: KernelInput = {
+    ...scatterSlab(3, 1.57, 20),
+    geometry: {
+      ...scatterSlab(3, 1.57, 20).geometry,
+      backing: { kind: 'diffuser', r: 0, specular: spec },
+    },
+  };
+  const exits = adReturnExitDistribution(inp);
+
+  it('the exit fluxes and the specular share sum to R_s of the same input', () => {
+    const rs = adValue(inp).diffuser!.rs;
+    const sum = exits.flux.reduce((a, v) => a + v, 0);
+    expect(sum + exits.specular).toBeCloseTo(rs, 10);
+    expect(exits.specular).toBeGreaterThan(0);
+  });
+
+  it('tends to 1 as the window grows, exactly 1 for a huge one, and rises with the window', () => {
+    const big = (w: number) =>
+      returnWindowFactor(exits, { window: w, gap: 1.2 });
+    expect(big(1e6)).toBe(1);
+    expect(big(12)).toBeLessThan(1);
+    expect(big(12)).toBeGreaterThan(0.5);
+    let prev = 0;
+    for (const w of [2, 4, 8, 12, 24, 48, 96, 400]) {
+      const v = big(w);
+      expect(v).toBeGreaterThanOrEqual(prev - 1e-12);
+      prev = v;
+    }
+    expect(1 - big(400)).toBeLessThan(1e-3);
+  });
+
+  it('matches the direct quadrature, the specular share counting as reach 1', () => {
+    const num =
+      exits.specular +
+      exits.flux.reduce((s, f, i) => s + f * brute(exits.cosAir[i], AP), 0);
+    const den = exits.specular + exits.flux.reduce((s, f) => s + f, 0);
+    expect(returnWindowFactor(exits, AP)).toBeCloseTo(num / den, 4);
+  });
+
+  it('a Lambert-like return (a thick, strongly scattering slab) gives about the view factor', () => {
+    const thick = adReturnExitDistribution({
+      ...scatterSlab(30, 1.57),
+      materials: {
+        mut: Float64Array.of(8),
+        alb: Float64Array.of(0.99),
+        g: Float64Array.of(0),
+      },
+    });
+    const phi = returnWindowFactor({ ...thick, specular: 0 }, AP);
+    expect(Math.abs(phi - fPointToWindow(12, 1.2))).toBeLessThan(0.03);
+  });
+
+  it('without a surface the exit cosines are the nodes and the fluxes sum to R_s', () => {
+    const plain: KernelInput = { ...scatterSlab(3, 1.57), surface: undefined };
+    const e = adReturnExitDistribution(plain);
+    expect(e.specular).toBe(0);
+    expect(e.flux.reduce((a, v) => a + v, 0)).toBeCloseTo(
+      adValue(plain).diffuser!.rs,
+      10,
+    );
+  });
+
+  it('Phi_R = 1 is bit-identical to the curve without it, and acts as a factor on the loop', () => {
+    const d = adValue(inp).diffuser!;
+    const phi = arrivalWindowFactor(adExitDistribution(inp), AP);
+    for (const rd of [0, 0.25, 0.5, 1]) {
+      const e = effectiveDiffuser(rd, AP);
+      expect(backlitT(d.ts, d.rs, rd, e.f, phi, 1)).toBe(
+        backlitT(d.ts, d.rs, rd, e.f, phi),
+      );
+      expect(backlitT(d.ts, d.rs, rd, e.f, 1, 1)).toBe(d.ts / (1 - e.r * d.rs));
+    }
+    // a smaller Phi_R lowers the loop gain and so T
+    const pr = returnWindowFactor(exits, AP);
+    expect(backlitT(d.ts, d.rs, 0.8, 0.968, phi, pr)).toBeLessThan(
+      backlitT(d.ts, d.rs, 0.8, 0.968, phi),
+    );
+    expect(backlitT(d.ts, d.rs, 0.8, 0.968, phi, pr)).toBeCloseTo(
+      (phi * d.ts) / (1 - 0.8 * 0.968 * pr * d.rs),
       14,
     );
   });

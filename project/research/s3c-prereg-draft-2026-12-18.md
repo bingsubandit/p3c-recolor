@@ -4,7 +4,7 @@
 
 Sources: design note `project/research/s3c-transparency-design-2026-12-17.md` (§2 coupons, §3 protocol and frame 4 at :161-167, tolerances at :188-192, §5 pre-job record at :224-244), decisions `project/decisions.md:7-15` (G1) and `:341-347` (G3/G7, the six blockers), plan `project/release-plan-v2.md:332-341` (§3C) and `:223-231` (targets independent of the predictor), the 2 x 2 sim `app/sims/s3c_hypotheses.sim.ts`, the layout `project/test-prints/s3c-job1/assignment.json` and inputs `project/test-prints/s3c-job1/filament-provenance.json`, the selection logic of `project/research/s9-amend-lmmap-arm-2026-12-17.md` (A2.2-A2.4, A2.11).
 
-This draft settles blockers (1) to (4) of `project/decisions.md:347`. Blockers (5) (arrival-side window factor) and (6) (PETG index) are addressed only as far as the lead's split needs: (6) is replaced by fitting n on the clear fit tiles (section 4.2); (5) stays open (section 8).
+This draft settles blockers (1) to (4) of `project/decisions.md:347`. Blockers (5) (arrival-side window factor) and (6) (PETG index) are addressed only as far as the lead's split needs: (6) is replaced by fitting n on the clear fit tiles (section 4.2); (5) is settled by the lead's Dec 18 decisions (section 4.2a, 5.4). Amended Dec 18 (Sonnet implementer, per the lead): joint clear-absorption fit in every cell, return-leg window factor, open list for Maia. Still DRAFT, nothing frozen.
 
 ## 1. Decisions served and the four cells
 
@@ -60,7 +60,7 @@ Fixed by the layout (`assignment.json`): plate A fit = clear 1, 2, 4, 10 mm and 
 
 Fitted, per cell, on fit observations only:
 
-1. **n (F cells only):** fitted on the clear fit tiles, with the cell's own init and the clear filament's published inputs. n is then used for every PETG tile of that cell (assumption, stated: Clear and Teal are one product line and share an index). Non-F cells fit nothing on the clear tiles: their clear predictions are the missing-TD estimate.
+1. **Clear filament, every cell (amended Dec 18, lead): n and an absorption scale s jointly, from ALL clear fit coupons (1, 2, 4, 10 mm), no plateau rule.** Two-parameter weighted least squares with the full forward model (`app/src/lib/lightmodel/v2/indexEstimator.ts` `estimateClear`): faces at n, the scattering floor `CLEAR_MUS`, absorption mu_a = s / `DEFAULT_ATTENUATION_MM`, the arrival and return window factors and the diffuser at the measured r_d. Weights 1/sd^2 with sd = the repeat scatter of section 5.1. Reported: the covariance of (n, s) (scaled by chi2/dof when above 1), the correlation, and a flag for a parameter that ends at a band end (n in [`PLA_INDEX`, 1.57], s in [0, 4]); a singular information matrix is reported as "not jointly identified". Reserved coupons are refused by the estimator. Synthetic check (noise sd 0.004 on T, truth n 1.52, s 0.15, one rig condition r_d 0.5): not singular, standard errors 0.027 (n) and 0.0068 (s), correlation -0.93, i.e. the pair is identified but n is only weakly separated from s by the four thicknesses; real standard errors come from Job 1. In the F cells the fitted n is used for every PETG tile of that cell (assumption, stated: Clear and Teal are one product line and share an index). In the non-F cells n has no role (bonded backing, constant `ri`) and only s is carried to the clear predictions; the fit still uses the full model of the cell, so the cell's own backing and init decide the fit residual.
 2. **Teal absorption scale s (all four cells):** with n fixed from step 1 in the F cells. Parametrisation as the sim's band (`s3c_hypotheses.sim.ts:187-207`): init A divides the attenuation length by s, init B multiplies TD (`DEFAULT_TD`, `filaments.ts:70`, because Teal has none) by s.
 3. **Loss of the fit = the decision loss** (mean ΔE00 over the fit observations of that material), so estimation and decision use one loss (minimum-risk estimation). One-dimensional search in ln(n − 1) and ln s, started at the shipped values (`PLA_INDEX`, `app/src/lib/genericOptics.ts:10`; s = 1), golden-section with bracket expansion and common random numbers (the same seeds for every evaluation, so the objective is deterministic); stop when the bracket's two inner losses differ by less than the Monte Carlo sd of the loss (finer steps are below the noise). A fit that ends at the edge of an expanding bracket is reported as unbounded.
 4. **D3 first** (design :244): before step 2 uses them, the Teal fit tiles are scored once with s = 1 and n = `PLA_INDEX` in all four cells (the estimate a customer gets), recorded and hashed. After that they are development data.
@@ -119,15 +119,16 @@ The capture checks of design :171-182 stay as written; a failed check is a resho
 For the lead:
 
 1. Accept the grey-card Type B anchor for u(r_W) (section 2), or the fallback band.
-2. Clear PETG gets no absorption fit in the non-F cells (the lead's split). The clear reserved tile then mostly scores the missing-TD prior for B0 and A0 against fitted-n F cells. Alternative: fit a clear absorption scale in every cell too (one parameter per material in all cells, plus n in the F cells). Not adopted here (stay on the split); flagged because it changes what the clear tile can say.
-3. Blocker 5 (the arrival-side window factor on T_s) is not addressed; it acts on every cell's T_s alike but not on the R_s term, so it can bias F against non-F. Needs a lead decision before H1.
-4. Which r_K: `opacity.ts:23` and `transparent.ts:27` against `score.ts:32` differ. This draft locks `transparent.ts:27`.
-5. The opacity.ts:23 comment says "measured"; it should say "convention" (a doc fix, not done here).
+2. (Closed Dec 18, lead) a clear absorption scale is fitted in every cell, jointly with n in the F cells (section 4.2).
+3. (Closed Dec 18, lead) Window factors: arrival Phi on T_s and return Phi_R on R_s, both from the adding-doubling exit distributions and the same mask aperture; T = Phi T_s / (1 - r_d F Phi_R R_s), derivation in `app/src/lib/lightmodel/v2/viewFactor.ts` (`returnWindowFactor`). The specular share of the return is already windowed by the kernel's `specular` and counts as reach 1. Not corrected: both factors take the tile's underside point at the window centre (as the view factor F does for the camera's point).
+4. (Closed Dec 18) r_K: `BACK_K` 0.022 is one shared constant of `opacity.ts` used by `transparent.ts`; the benchmark's `score.ts` keeps its registered bK 0.02 (frozen with the registered E2c scores, `score.test.ts`, `predictionConfig.ts`), a separate convention. The draft locks `BACKGROUND_R` (0.022) for targets and predictions.
+5. (Closed Dec 18) the `opacity.ts` comment now says the white board value 0.85 is a convention.
 
-For Maia:
+For Maia (open; none is answered here):
 
-6. The hex she would enter for Mist Black PLA (and confirm she has none from SUNLU).
-7. Which white PLA the W board is printed in (it is a placeholder on plate B).
+6. The hex she would enter for SUNLU Transparent Mist Black PLA, and whether she has none (SUNLU publishes none). Without it plate B serves D2 and D4 only (section 6).
+7. Which filament the W board is printed in (it is a placeholder on plate B, `data/print-queue.json` J3C-B).
+8. Whether she has a grey card (18 % neutral). If yes, the Type B anchor of section 2 applies. If she has none, the fallback band of section 2 applies: every r_d-dependent value is a band between r_W at the convention and the physical upper bound 1 - R(0, n_PLA), the decision is computed at the point and marked "r_d unanchored".
 
 ## 9. Not checked
 

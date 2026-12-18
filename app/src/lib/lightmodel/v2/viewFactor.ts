@@ -157,8 +157,39 @@ export function arrivalWindowFactor(
 }
 
 /**
- * The backlit transmittance behind the diffuser, T(r_d) = Phi T_s / (1 - r_d F R_s): `reach` is the arrival-side
- * window factor Phi (1 leaves T_s as measured by the kernel), `f` the departure-side view factor of the aperture.
+ * Return-leg window factor (stage 3C, Dec 18). The light that the tile reflects back toward the diffuser (R_s, the
+ * return leg) leaves the underside through the same mask aperture as the first arrival, so the same geometry limits it:
+ * a ray leaving at the air angle theta lands at L = g tan(theta) and hits the black wall unless that point is inside the
+ * window. Derivation of the geometric series: after the first arrival (T_s, window share Phi) the diffuser reflects a
+ * share r_d of it as a Lambert emission; the share F of that emission reaches the underside (view factor of the
+ * window, the walls are black); the tile reflects R_s of it into the exit distribution of `adReturnExitDistribution`;
+ * of that, the window share Phi_R reaches the diffuser again (the rest is absorbed by the wall). One round trip
+ * therefore multiplies by r_d F Phi_R R_s, and the series 1 + x + x^2 + ... with x = r_d F Phi_R R_s gives
+ *   T = Phi T_s / (1 - r_d F Phi_R R_s).
+ * The specular share of the return (`specular`, spec (1 - enter)) is a ray that never entered: its landing on the
+ * window is already in the kernel's `specular` (the view factor at twice the gap), so it counts as reach 1 here and
+ * Phi_R is (specular + sum flux_i reach_i) / (specular + sum flux_i). 1 when nothing returns. Like Phi, no constant is
+ * fitted; for a huge window Phi_R is exactly 1.
+ */
+export function returnWindowFactor(
+  exits: { cosAir: number[]; flux: number[]; specular?: number },
+  ap: DiffuserAperture,
+): number {
+  const sp = exits.specular ?? 0;
+  let num = sp;
+  let den = sp;
+  exits.flux.forEach((f, i) => {
+    num += f * windowReach(exits.cosAir[i], ap);
+    den += f;
+  });
+  return den > 0 ? num / den : 1;
+}
+
+/**
+ * The backlit transmittance behind the diffuser, T(r_d) = Phi T_s / (1 - r_d F Phi_R R_s): `reach` is the
+ * arrival-side window factor Phi and `reachReturn` the return-leg factor Phi_R (`returnWindowFactor`); both 1 leave the
+ * kernel's T_s and R_s as measured. `f` is the departure-side view factor of the aperture. `reachReturn` = 1 is
+ * bit-identical to the curve without it (a product with 1 is exact).
  */
 export function backlitT(
   ts: number,
@@ -166,6 +197,7 @@ export function backlitT(
   rd: number,
   f: number,
   reach = 1,
+  reachReturn = 1,
 ): number {
-  return (reach * ts) / (1 - rd * f * rs);
+  return (reach * ts) / (1 - rd * f * reachReturn * rs);
 }
