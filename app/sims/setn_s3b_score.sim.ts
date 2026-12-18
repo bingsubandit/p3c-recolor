@@ -28,6 +28,7 @@ import { windowGuards } from '../src/lib/calibration/v3/windowGuards';
 import type { CameraModel, RawReading } from '../src/lib/calibration/v3/types';
 import type { PinColour } from '../src/lib/calibration/v3/pins';
 import { scoreSet, type CellReading, type PredCell } from './setnScoreLib';
+import { psiFromAcceptedList } from './setnPsiLib';
 
 const OUT =
   process.env.OUT ?? '../project/test-prints/plate-A-prime/setN-registration';
@@ -76,6 +77,9 @@ it('score set N stage 3B once', async () => {
     }
   ).photos;
   const plan = cmykwPlan();
+  // the camera angles of the accepted photos by the fixed rule (setnPsiLib.ts, Amendment 8 (5c)); the angle-keyed
+  // predictions are made with ACCEPTED_PHOTOS=<accepted_photos.json> in setn_s3b_predict.sim.ts
+  const psi = psiFromAcceptedList({ photos: accepted });
   const readings = new Map<string, CellReading>();
   const inconclusive: string[] = [];
   const decoded = new Map<string, Awaited<ReturnType<typeof readDngFile>>>();
@@ -151,6 +155,7 @@ it('score set N stage 3B once', async () => {
     JSON.stringify(
       {
         predictionsSha256: sha,
+        psi,
         photos: accepted.map((p) => ({ key: p.key, sha256: p.photoSha256 })),
         inconclusive,
         result,

@@ -421,7 +421,17 @@ export interface G3Window extends Containment {
   feature: string;
 }
 export interface RegistrationReport {
+  /**
+   * G1, G2 and G3 of every window pass: the app's rule (a calibration photo needs all its windows). Set N's stage 3B
+   * scoring does not use it: see `registered`.
+   */
   accepted: boolean;
+  /**
+   * The photo is registered: G1 and G2 pass (per photo). G3 is applied per cell, each window on its own
+   * (`g3.windows[i].pass`; set N Amendment 8 (5a), prereg section 4: a window that fails G3 is a FAILED cell, the photo
+   * stays).
+   */
+  registered: boolean;
   camera: CameraModel;
   g1: G1Result;
   g2: { checks: G2Check[]; pass: boolean };
@@ -556,6 +566,7 @@ export function checkRegistration(
   }
   return {
     accepted: g1.pass && g2pass && g3pass,
+    registered: g1.pass && g2pass,
     camera: cam,
     g1,
     g2: { checks, pass: g2pass },

@@ -136,4 +136,24 @@ describe('scoreSet on synthetic photos rendered from one arm', () => {
     expect(r.tops.readable).toBe(6);
     expect(r.d3).toBe('INCONCLUSIVE');
   });
+
+  it('G3 is per cell: a window missing from one photo drops that photo from that cell only; a cell in no photo fails alone', () => {
+    const m = fromArm((c) => (c.feature === 'top' ? 'TL' : 'E45'));
+    const top = pred
+      .filter((c) => c.scorable && c.feature === 'top')
+      .map((c) => c.id);
+    // a second photo of the same view for the first top: its window failed G3 there, so it is not listed; the cell is
+    // read from the photo that has it, and every other cell is untouched
+    const r1 = m.get(top[0])!;
+    m.set(top[0], { id: top[0], photos: [r1.photos[0]] });
+    const a = scoreSet(pred, m);
+    expect(a.cells.find((c) => c.id === top[0])!.e).toBeDefined();
+    expect(a.tops.readable).toBe(8);
+    // the only photo of another top failed G3 for it: that cell FAILED, the others (also those of its photo) read
+    m.delete(top[1]);
+    const b = scoreSet(pred, m);
+    expect(b.cells.find((c) => c.id === top[1])!.failed).toBeTruthy();
+    expect(b.tops.readable).toBe(7);
+    expect(b.d3).toBe('TL');
+  });
 });

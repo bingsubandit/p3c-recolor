@@ -4,7 +4,7 @@
 // only, the step that wrote it opened no set N photo). It computes and writes no cell colour value.
 //
 // Order (section 4 of project/research/s3b-setN-prereg-2026-12-18.md): registration; G1 to G3 (hand clicks before, edge
-// refinement after: the Amendment 6(d) table); blind G4 and G5 of every scored and reference window (pass or fail
+// refinement after: the Amendment 6(d) table; G1 and G2 per photo, G3 per cell, Amendment 8); blind G4 and G5 of every scored and reference window (pass or fail
 // only); controls 1 to 4 per photo; then accepted_photos.json, which is committed before setn_s3b_score.sim.ts runs.
 //
 //   MANIFEST=<json [{key, clicksFile, photoFile}]> (photoFile: the DNG, decoded as readDngFile(file, 2400), the image
@@ -223,8 +223,10 @@ it('register the set N photos', async () => {
       pass:
         dev4.length > 0 && medianOf(dev4) <= 0.03 && Math.max(...dev4) <= 0.07,
     };
-    const dropped = !report.accepted
-      ? 'registration G1 to G3'
+    // G1 and G2 are per photo; G3 is per cell (Amendment 8 (5a)): a window that fails G3 is a failed cell (not in
+    // `readable`), the photo stays. T view: no fallback frame (Amendment 8 (5b)), the registered photo is the only one.
+    const dropped = !report.registered
+      ? 'registration G1 or G2'
       : !control1.pass
         ? 'control 1'
         : !control2.pass
@@ -245,6 +247,7 @@ it('register the set N photos', async () => {
         g2: before.g2.pass,
         g3: before.g3.pass,
         g3Failed: before.g3.windows.filter((w) => !w.pass).length,
+        registered: before.registered,
         accepted: before.accepted,
       },
       after: edgeRegisterReport(edge, report),

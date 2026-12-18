@@ -23,7 +23,10 @@ export interface PredCell {
 /** A cell's measurement: its window value and the values of its assigned same-geometry K and W pins in the same photo. */
 export interface CellReading {
   id: string;
-  /** one entry per accepted photo of the cell's view and piece; a photo with a failed pin or window is not listed */
+  /**
+   * one entry per accepted photo of the cell's view and piece in which the cell's window passed G3 to G5; a photo whose
+   * window failed G3 (per cell, Amendment 8) is not listed for that cell only, and is listed for its other cells
+   */
   photos: { raw: RGB; rawK: RGB; rawW: RGB }[];
 }
 

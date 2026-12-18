@@ -21,14 +21,25 @@ import {
   syntheticPhotos,
 } from './plateALib';
 
-export interface Psi {
-  psiF: number;
-  psiT: number;
-}
-/** The camera angles of the run: PSI_F (elevation of the F photos) and PSI_T (tilt of the T photos), degrees, default 0 (nominal). */
+import { readFileSync } from 'node:fs';
+import { psiFromAcceptedList, type Psi } from './setnPsiLib';
+
+export type { Psi };
+/**
+ * The camera angles of the run, degrees, default 0 (nominal): PSI_F (elevation of the F photos) and PSI_T (tilt of the T
+ * photos), or, from the registration, ACCEPTED_PHOTOS=<accepted_photos.json>: the angles computed from its cameras by the
+ * rule of `setnPsiLib.ts` (Amendment 8 (5c)). Both at once is an error.
+ */
 export function psiFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): Psi {
+  if (env.ACCEPTED_PHOTOS) {
+    if (env.PSI_F || env.PSI_T)
+      throw new Error('ACCEPTED_PHOTOS and PSI_F / PSI_T are exclusive');
+    return psiFromAcceptedList(
+      JSON.parse(readFileSync(env.ACCEPTED_PHOTOS, 'utf8')),
+    );
+  }
   const num = (v: string | undefined) =>
     v === undefined || v === '' ? 0 : Number(v);
   const psi = { psiF: num(env.PSI_F), psiT: num(env.PSI_T) };

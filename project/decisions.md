@@ -306,6 +306,13 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - Open for the lead: the registered cluster-robust covariance (edges as clusters, G/(G-7)) is anti-conservative on synthetic data (95 % Wald coverage 3/50 and 15/50 in the estimator's own generative model; the test is recorded as an expected failure, `edgeRegister.test.ts`); G1 adequacy is calibrated (49/50 passes).
 - The owner's click files are missing and requested; registration waits for them.
 
+## Set N Amendment 8: edge-fit error model, GLS covariance, G1, multi-start (Dec 18 2026, WIP: stop condition hit, not on main)
+
+- `project/research/s3b-setN/AMENDMENT8.md` (draft from the researcher plus the lead's decisions (a) to (c) and the implementation notes) is implemented in `v3/edgeRegister.ts`: covariance (J^T V^-1 J)^-1 with V = diag(sigma_loc^2) + sigma_g^2 Z Z^T + b^2/3 per edge (`faceModel`, `peakBiasBound`), G1 = m^T C_m^+ m, seven starts along the main axis of the hand-click covariance, sigma_n from the unblurred planes; G3 per cell (`registration.ts` `registered`, `setn_register.sim.ts`), PSI_F and PSI_T from the stored cameras (`sims/setnPsiLib.ts`, `ACCEPTED_PHOTOS`). Synthetic renders only; no set N photo, click file or sealed file opened; no sim run; `predictions.json` untouched.
+- Stop condition of section (e) met (T view, image renders with 0.2 mm per-face print error, 50 seeds): 95 % coverage of the 7-parameter Wald region 40/50 against a band of 43..50. Nothing was tuned and no test was weakened; the work is on branch `amend8-wip`, not on main, for the lead's decision. Numbers and the other conditions are in the Amendment 8 results section.
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
+
+> Note (Dec 18, added later; the text above is frozen): the 13 owner click files were uploaded by Maia on Dec 13 and are now in `data/dev-marking/clicks/setN/`. The statements above that they are missing are out of date. No photo was opened and no sim run.

@@ -179,6 +179,17 @@ describe('G1 to G3 on exact synthetic clicks', () => {
     expect(r.reasons.join(' ')).toMatch(/not safely inside their patch/);
   });
 
+  it('G3 is per cell: a failed window fails that cell only, the photo stays registered (set N Amendment 8)', () => {
+    const s = scene('T', 0, { sigma: 8, jitter: 0 });
+    const r = registerPhoto(plan, { view: 'T', piece: 0, ...s });
+    const failed = r.g3.windows.filter((w) => !w.pass).length;
+    expect(failed).toBeGreaterThan(0);
+    expect(r.g3.windows.filter((w) => w.pass).length).toBeGreaterThan(0);
+    expect(r.g1.pass && r.g2.pass).toBe(true);
+    expect(r.registered).toBe(true);
+    expect(r.accepted).toBe(false);
+  });
+
   it('G3: the same exact clicks with a 0.3 px sigma put every window inside, with margin', () => {
     const s = scene('T', 0, { sigma: 0.3, jitter: 0 });
     const r = registerPhoto(plan, { view: 'T', piece: 0, ...s });

@@ -52,7 +52,8 @@ const OUT = process.env.OUT ?? '../project/research/s3b-setN';
 const PHOTONS = Number(process.env.PHOTONS ?? 200000);
 // Camera angle option (degrees): PSI_F elevation of the F photos, PSI_T tilt of the T photos. The default 0 is the
 // registered nominal camera; it writes predictions.json. Another angle writes predictions_psiF<a>_psiT<b>.json and
-// never touches the frozen file.
+// never touches the frozen file. ACCEPTED_PHOTOS=<accepted_photos.json> computes both angles from the registered cameras
+// by the rule of setnPsiLib.ts (Amendment 8 (5c)) and always writes the angle-named file.
 const PSI = psiFromEnv();
 const plan = () => planLib(PSI);
 const mcItems = () => mcItemsLib(PSI);
@@ -212,11 +213,13 @@ it('all or merge', () => {
     cells,
   };
   mkdirSync(OUT, { recursive: true });
-  const name = isNominal(PSI)
+  // angles from the registration (ACCEPTED_PHOTOS) never write the frozen file name, even at exactly 0 and 0
+  const frozen = isNominal(PSI) && !process.env.ACCEPTED_PHOTOS;
+  const name = frozen
     ? 'predictions.json'
     : `predictions_psiF${PSI.psiF}_psiT${PSI.psiT}.json`;
   writeFileSync(
     join(OUT, name),
-    JSON.stringify(isNominal(PSI) ? out : { ...out, psi: PSI }, null, 1),
+    JSON.stringify(frozen ? out : { ...out, psi: PSI }, null, 1),
   );
 }, 21_600_000);
