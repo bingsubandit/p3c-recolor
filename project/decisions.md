@@ -298,6 +298,14 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - The Q test is centred on the weighted mean, whereas the reported value is the median or Huber centre, so the test and the target describe different estimators.
 - 6 of 16 regions flagged on the Dec 13 card suggest misspecification rather than chance: level-dependent scatter (the error depends on the colour level) and correlated per-photo offsets (a shared photo offset, which the additive tau does not model). v3 should model both, and report the se of the estimator it reports. No change to v2 values or pins.
 
+## Set N pre-registered for D3 (D2 secondary) (Dec 18 2026)
+
+- Set N's stage 3B test is pre-registered (`project/research/s3b-setN-prereg-2026-12-18.md`, Amendment 7; frozen predictions `project/research/s3b-setN/predictions.json`, hash in `SHA256SUMS` there). Primary decision D3 (flat-face tops: T10 against top_lin); D2 (roofs: 90 degree rule against engine 45) is secondary.
+- Photo controls stay exactly as registered, including control 1 (black pin over white pin at most 0.08): no re-derivation, no relaxed limit. If a photo fails a control, D3 moves to the tops print; the control is not weakened.
+- Code, tested on synthetic renders only (no set N photo opened): `v3/edgeRegister.ts` (Amendment 6(b)), `robustCheckTargets` in `v3/clicks.ts` (6(c)), a camera-angle option in the prediction sim (the default reproduces the frozen values exactly), `sims/setn_register.sim.ts` (registration and controls, writes the accepted-photo list) and `sims/setn_s3b_score.sim.ts` (checks the predictions hash, refuses a second run, scores once). Neither sim has been run.
+- Open for the lead: the registered cluster-robust covariance (edges as clusters, G/(G-7)) is anti-conservative on synthetic data (95 % Wald coverage 3/50 and 15/50 in the estimator's own generative model; the test is recorded as an expected failure, `edgeRegister.test.ts`); G1 adequacy is calibrated (49/50 passes).
+- The owner's click files are missing and requested; registration waits for them.
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.

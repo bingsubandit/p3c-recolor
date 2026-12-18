@@ -96,7 +96,7 @@ const round2 = (v: number): number => Math.round(v * 100) / 100 + 0;
 const mean = (v: RGB): number => (v[0] + v[1] + v[2]) / 3;
 
 /** Reading usable as a reference: present, not clipped, and (K only) really dark unless the K is translucent. */
-function refProblem(
+export function refProblem(
   r: RawReading | undefined,
   kind: 'K' | 'W',
   translucentK: boolean,

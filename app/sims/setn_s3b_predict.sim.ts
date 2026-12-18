@@ -20,18 +20,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import type { RGB } from '../src/lib/color';
-import { BUILTIN_SET, modelFromSet } from '../src/lib/filaments';
-import { BAKE_TARGET_DE00 } from '../src/lib/lightmodel/photonBudget';
-import { ESTIMATE_SEED } from '../src/lib/genericOptics';
-import { v1ToV2 } from '../src/lib/lightmodel/v2/model';
-import { NO_BLACK } from '../src/lib/lightmodel/v2/materials';
 import { adPredict } from '../src/lib/lightmodel/v2/hybrid';
-import { predictObs } from '../src/lib/lightmodel/v2/predict';
-import type {
-  ModelV2,
-  ObsGeometry,
-  RecipeRef,
-} from '../src/lib/lightmodel/v2/types';
+import type { ObsGeometry, RecipeRef } from '../src/lib/lightmodel/v2/types';
 import {
   basePredictedLin,
   recipeKey,
@@ -40,47 +30,33 @@ import {
 } from '../src/lib/optimizer';
 import table from '../src/assets/generic_table.json' with { type: 'json' };
 import topCol from '../src/assets/generic_top_lin.json' with { type: 'json' };
+import { PHOTON_SEEDS } from './plateALib';
 import {
-  PHOTON_SEEDS,
-  plateAPlan,
-  plateObservations,
-  predKeyOf,
-  syntheticPhotos,
-} from './plateALib';
+  K_MAT,
+  SCORABLE,
+  W_MAT,
+  genericModel,
+  isNominal,
+  label,
+  mc as mcLib,
+  mcItems as mcItemsLib,
+  mcKey,
+  parts,
+  plan as planLib,
+  psiFromEnv,
+  r5,
+} from './setnPredictLib';
 
 const MODE = process.env.PMODE ?? 'all';
 const OUT = process.env.OUT ?? '../project/research/s3b-setN';
 const PHOTONS = Number(process.env.PHOTONS ?? 200000);
-const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
-const SLOT = ['C', 'M', 'Y', 'K', 'W'];
-const label = (r: RecipeRef) =>
-  r.comps
-    .map((c, i) => `${SLOT[c]}${Math.round(r.ratios[i] * 100)}`)
-    .join('')
-    .replace(/^([CMYKW])100$/, '$1');
-const K_MAT = 3;
-const W_MAT = 4;
-/** Scorable under Amendments 2 and 3 (set N has no top-down photo of piece A). */
-const SCORABLE = (id: string, unit: number) =>
-  id.startsWith('F:roofF:') || unit >= 8;
-
-let model: ModelV2 | null = null;
-function genericModel(): ModelV2 {
-  if (!model) {
-    const v1 = modelFromSet(BUILTIN_SET, {
-      kernel: 'engine',
-      mcTarget: BAKE_TARGET_DE00,
-      seed: ESTIMATE_SEED,
-    });
-    model = {
-      ...v1ToV2(v1),
-      blackModel: 'physical',
-      black: { ...NO_BLACK },
-      deposit: 0,
-    };
-  }
-  return model;
-}
+// Camera angle option (degrees): PSI_F elevation of the F photos, PSI_T tilt of the T photos. The default 0 is the
+// registered nominal camera; it writes predictions.json. Another angle writes predictions_psiF<a>_psiT<b>.json and
+// never touches the frozen file.
+const PSI = psiFromEnv();
+const plan = () => planLib(PSI);
+const mcItems = () => mcItemsLib(PSI);
+const mc = (r: RecipeRef, g: ObsGeometry) => mcLib(r, g, PHOTONS);
 
 function withCore(g: ObsGeometry, mat: number): ObsGeometry {
   const b = g.backing;
@@ -94,45 +70,6 @@ function withCore(g: ObsGeometry, mat: number): ObsGeometry {
     },
   };
 }
-
-function plan() {
-  const p = plateAPlan();
-  return plateObservations(p, syntheticPhotos(p), { psiF: 0, psiT: 0 }).filter(
-    (o) => ['top', 'roofF', 'roofT'].includes(o.feature),
-  );
-}
-type Obs = ReturnType<typeof plan>[number];
-const parts = (o: Obs): [RecipeRef, ObsGeometry][] => [
-  [o.recipe, o.geometry],
-  [o.ref!.k.recipe, o.ref!.k.geometry],
-  [o.ref!.w.recipe, o.ref!.w.geometry],
-];
-const mcKey = (recipe: RecipeRef, geometry: ObsGeometry) =>
-  predKeyOf({ recipe, geometry });
-
-/** The Monte Carlo items: every E45 cell and pin (roofs), deduplicated, in a fixed order. */
-function mcItems(): [RecipeRef, ObsGeometry][] {
-  const seen = new Set<string>();
-  const out: [RecipeRef, ObsGeometry][] = [];
-  for (const o of plan())
-    if (o.feature !== 'top')
-      for (const [r, g] of parts(o)) {
-        const k = mcKey(r, g);
-        if (seen.has(k)) continue;
-        seen.add(k);
-        out.push([r, g]);
-      }
-  return out;
-}
-const mc = (r: RecipeRef, g: ObsGeometry): RGB => {
-  const runs = PHOTON_SEEDS.map(
-    (seed) =>
-      predictObs(genericModel(), r, g, { photons: PHOTONS, seed }).value,
-  );
-  return [0, 1, 2].map(
-    (c) => runs.reduce((s, v) => s + v[c], 0) / runs.length,
-  ) as RGB;
-};
 
 it('shard', () => {
   if (MODE !== 'shard') return;
@@ -275,5 +212,11 @@ it('all or merge', () => {
     cells,
   };
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, 'predictions.json'), JSON.stringify(out, null, 1));
+  const name = isNominal(PSI)
+    ? 'predictions.json'
+    : `predictions_psiF${PSI.psiF}_psiT${PSI.psiT}.json`;
+  writeFileSync(
+    join(OUT, name),
+    JSON.stringify(isNominal(PSI) ? out : { ...out, psi: PSI }, null, 1),
+  );
 }, 21_600_000);

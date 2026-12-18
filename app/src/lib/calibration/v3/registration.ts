@@ -41,7 +41,7 @@ import type {
 type Quad = [V3, V3, V3, V3];
 
 /** Parameters of the pinhole fit: focal length, rotation vector, translation (camera.ts fitPinhole). */
-const N_PARAMS = 7;
+export const N_PARAMS = 7;
 
 // ---- the camera's covariance --------------------------------------------------------------------------------
 
@@ -68,6 +68,47 @@ export function cameraUncertainty(
   cam: CameraModel,
   clicks: ClickPoint[],
 ): CameraUncertainty {
+  const { at, jacobian } = cameraParametrisation(cam);
+  const H = Array.from({ length: N_PARAMS }, () =>
+    new Array<number>(N_PARAMS).fill(0),
+  );
+  let chi2 = 0;
+  for (const c of clicks) {
+    const sg = c.sigma ?? DEFAULT_CLICK_SIGMA;
+    const J = jacobian(c.world);
+    for (let a = 0; a < N_PARAMS; a++)
+      for (let b = 0; b < N_PARAMS; b++)
+        H[a][b] += (J[0][a] * J[0][b] + J[1][a] * J[1][b]) / (sg * sg);
+    const q = project(cam, c.world);
+    chi2 += ((q.x - c.px.x) ** 2 + (q.y - c.px.y) ** 2) / (sg * sg);
+  }
+  const sigma = invert(H);
+  if (!sigma)
+    throw new Error('The camera fit is degenerate (singular Jacobian).');
+  return {
+    at,
+    jacobian,
+    sigma,
+    chi2,
+    dof: 2 * clicks.length - N_PARAMS,
+  };
+}
+
+/**
+ * The 7-parameter pinhole parametrisation of a fitted camera, without any observations: `at(u)` the camera of the
+ * dimensionless parameter vector u (the perturbation of parameter k is STEP[k] u[k]), `jacobian(X)` the 2 x 7 Jacobian
+ * of the projection of a plate point. `steps` are the STEP values (f in px, rotation in rad, translation in mm).
+ * The steps are typical sizes that keep J^T W J well conditioned: a relative 1e-3 of the focal length, 1e-4 rad, and
+ * 1e-4 of the distance for the translation (each moves a point by a fraction of a pixel to a few pixels; the central
+ * difference error is then below 1e-5 px). The principal point is the fit's (cam.principal).
+ */
+export function cameraParametrisation(cam: CameraModel): {
+  at(u: number[]): CameraModel;
+  jacobian(X: V3): number[][];
+  steps: number[];
+  focal: number;
+  dist: number;
+} {
   if (!cam.principal)
     throw new Error('The guards need the pinhole fit (camera.principal).');
   const { f, R, t } = decomposePinhole(cam.P, cam.principal);
@@ -113,34 +154,12 @@ export function cameraUncertainty(
     }
     return rows;
   };
-  const H = Array.from({ length: N_PARAMS }, () =>
-    new Array<number>(N_PARAMS).fill(0),
-  );
-  let chi2 = 0;
-  for (const c of clicks) {
-    const sg = c.sigma ?? DEFAULT_CLICK_SIGMA;
-    const J = jacobian(c.world);
-    for (let a = 0; a < N_PARAMS; a++)
-      for (let b = 0; b < N_PARAMS; b++)
-        H[a][b] += (J[0][a] * J[0][b] + J[1][a] * J[1][b]) / (sg * sg);
-    const q = project(cam, c.world);
-    chi2 += ((q.x - c.px.x) ** 2 + (q.y - c.px.y) ** 2) / (sg * sg);
-  }
-  const sigma = invert(H);
-  if (!sigma)
-    throw new Error('The camera fit is degenerate (singular Jacobian).');
-  return {
-    at,
-    jacobian,
-    sigma,
-    chi2,
-    dof: 2 * clicks.length - N_PARAMS,
-  };
+  return { at, jacobian, steps: STEP, focal: f, dist };
 }
 
 // ---- the plate model (for the visibility ray test) --------------------------------------------------------------
 
-type Plane = { n: V3; d: number };
+export type Plane = { n: V3; d: number };
 const plane = (n: V3, d: number): Plane => ({ n, d });
 
 /** A convex solid as half-spaces n . x <= d. */
@@ -247,6 +266,47 @@ export function hidden(solids: Plane[][], from: V3, to: V3): boolean {
   }
   return false;
 }
+
+/**
+ * Longest stretch (mm) of the segment from `from` to `to` that lies inside one solid (Cyrus-Beck clipping, as `hidden`
+ * but over the whole segment and returning the length). 0 for a segment that touches a solid only at its end point.
+ * Edge registration (Amendment 6(b)2) calls a sample point visible when this is at most `EDGE_VISIBLE_MM`.
+ */
+export function chordMm(solids: Plane[][], from: V3, to: V3): number {
+  const dir: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const len = Math.hypot(...dir);
+  let best = 0;
+  for (const planes of solids) {
+    let t0 = 0,
+      t1 = 1;
+    let empty = false;
+    for (const { n, d } of planes) {
+      const den = n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2];
+      const num = d - (n[0] * from[0] + n[1] * from[1] + n[2] * from[2]);
+      if (Math.abs(den) < 1e-12) {
+        if (num < 0) {
+          empty = true;
+          break;
+        }
+        continue;
+      }
+      const t = num / den;
+      if (den < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+      if (t0 > t1) {
+        empty = true;
+        break;
+      }
+    }
+    if (!empty && t1 > t0) best = Math.max(best, (t1 - t0) * len);
+  }
+  return best;
+}
+
+/** Half the default layer height (0.2 mm): a chord shorter than this is inside the printed tolerance of the line of sight. */
+export const EDGE_VISIBLE_MM = 0.1;
+
+export type PlateSolid = Plane[];
 
 // ---- parts of the windows -----------------------------------------------------------------------------------------
 
@@ -399,18 +459,29 @@ export function checkRegistration(
     checks: ClickPoint[];
     camera: CameraModel;
   },
+  /**
+   * Edge registration (edgeRegister.ts, Amendment 6(b)8): the camera's covariance and the adequacy test come from the
+   * edge fit instead of the clicks. `uncertainty.chi2 / dof` is the scale of G3, `g1` replaces the click G1.
+   */
+  edge?: { uncertainty: CameraUncertainty; g1: G1Result },
 ): RegistrationReport {
   const cam = a.camera;
   const reasons: string[] = [];
-  const unc = cameraUncertainty(cam, a.clicks);
+  const unc = edge ? edge.uncertainty : cameraUncertainty(cam, a.clicks);
   const dof = unc.dof;
-  const g1: G1Result = {
-    chi2: unc.chi2,
-    dof,
-    limit: dof >= 1 ? chi2Upper(dof, GUARD_CHI2_P) : 0,
-    pass: dof >= 1 && unc.chi2 <= chi2Upper(dof, GUARD_CHI2_P),
-  };
-  if (!g1.pass)
+  const g1: G1Result = edge
+    ? edge.g1
+    : {
+        chi2: unc.chi2,
+        dof,
+        limit: dof >= 1 ? chi2Upper(dof, GUARD_CHI2_P) : 0,
+        pass: dof >= 1 && unc.chi2 <= chi2Upper(dof, GUARD_CHI2_P),
+      };
+  if (edge && !g1.pass)
+    reasons.push(
+      `the plate's edges disagree with the fitted camera beyond their location noise and the print tolerance (chi-square ${g1.chi2.toFixed(1)}, limit ${g1.limit.toFixed(1)} on ${g1.dof} degrees of freedom, or too few edges)`,
+    );
+  else if (!g1.pass)
     reasons.push(
       dof < 1
         ? 'too few corners clicked to test the camera fit'

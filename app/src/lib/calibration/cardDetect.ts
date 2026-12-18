@@ -68,7 +68,7 @@ export interface DetectOptions {
 
 // ---- small image helpers ------------------------------------------------------------------------------
 
-interface Gray {
+export interface Gray {
   w: number;
   h: number;
   d: Float32Array;
@@ -147,7 +147,7 @@ function lumaOf(p: Gray[]): Gray {
 }
 
 /** Binomial [1 4 6 4 1] / 16 blur, sigma = 1 px, edges clamped. */
-function blur(g: Gray): Gray {
+export function blur(g: Gray): Gray {
   const { w, h } = g;
   const t = new Float32Array(w * h),
     o = new Float32Array(w * h);
@@ -178,10 +178,10 @@ function blur(g: Gray): Gray {
 }
 
 /** Edge-difference baselines, px: a sharp edge shows over one pixel, a defocused one over three. */
-const BASES = [1, 3];
+export const BASES = [1, 3];
 
 /** Robust sigma (MAD) of the differences at distance `d` over all planes: flat-region noise of an edge filter. */
-function stepNoise(planes: Gray[], d: number): number {
+export function stepNoise(planes: Gray[], d: number): number {
   const v: number[] = [];
   // a regular subsample of about 20 000 differences is enough for a median
   const n = planes.length * planes[0].w * planes[0].h;
@@ -194,7 +194,7 @@ function stepNoise(planes: Gray[], d: number): number {
 }
 
 /** Bilinear sample; pixel centres at +0.5. */
-function sample(g: Gray, x: number, y: number): number {
+export function sample(g: Gray, x: number, y: number): number {
   const fx = Math.min(g.w - 1, Math.max(0, x - 0.5)),
     fy = Math.min(g.h - 1, Math.max(0, y - 0.5));
   const x0 = Math.floor(fx),
@@ -658,7 +658,7 @@ function buildProbes(layout: CardLayout, foot: 1 | -1, fine: boolean): Probe[] {
   return P;
 }
 
-const TUKEY_C = 4.685;
+export const TUKEY_C = 4.685;
 
 function cornersToVec(c: Quad): number[] {
   return c.flatMap((p) => [p.x, p.y]);

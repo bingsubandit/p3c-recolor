@@ -6,6 +6,8 @@ import { checkErrors, fitCamera } from './camera';
 import { BASE_Z, ROOF_RUN, clickTargets, layoutBoxes } from './layout';
 import { cameraPrecision, type CameraPrecision } from './quality';
 import { pinPlace, piecePins } from './pins';
+import { solidVertices } from './edgeRegister';
+import { EDGE_VISIBLE_MM, chordMm, plateSolids } from './registration';
 import type {
   CameraModel,
   ClickPoint,
@@ -164,6 +166,79 @@ export function checkTargets(
     [p0.x0, y, g.zTop],
     [p1.x0 + p1.w, y, g.zTop],
   ];
+}
+
+/**
+ * The nominal cameras of a view for the robust visibility test of the check corners (set N Amendment 6(c)): 400 mm from
+ * the centre of the piece's base top face. F views: azimuth -30 to +30 degrees in steps of 15 (0 = straight in front),
+ * elevation 10 to 60 degrees in steps of 10 (the clicking guide's low to medium angle). T views: azimuth 0 to 330 in
+ * steps of 30, elevation 60 to 90 in steps of 10 (a top-down photo held by hand).
+ */
+export function nominalCameras(
+  plan: PlateV3Plan,
+  view: 'F' | 'T',
+  piece: number,
+): V3[] {
+  const pc = plan.pieces[piece];
+  const zBase = pc.kind === 'row' ? BASE_Z : plan.geometry.sbase;
+  const c: V3 = [
+    (pc.base.x0 + pc.base.x1) / 2,
+    (pc.base.y0 + pc.base.y1) / 2,
+    zBase,
+  ];
+  const az =
+    view === 'F'
+      ? [-30, -15, 0, 15, 30]
+      : Array.from({ length: 12 }, (_, i) => 30 * i);
+  const el = view === 'F' ? [10, 20, 30, 40, 50, 60] : [60, 70, 80, 90];
+  const out: V3[] = [];
+  for (const a of az)
+    for (const e of el) {
+      const ar = (a * Math.PI) / 180,
+        er = (e * Math.PI) / 180;
+      out.push([
+        c[0] + 400 * Math.cos(er) * Math.sin(ar),
+        c[1] - 400 * Math.cos(er) * Math.cos(ar),
+        c[2] + 400 * Math.sin(er),
+      ]);
+    }
+  return out;
+}
+
+/**
+ * Replacement check targets where the registered ones are hidden (set N Amendment 6(c)), chosen from the plate model
+ * alone. Candidates are all vertices of the convex solids of `plateSolids` of the piece (solid order, then plane triple
+ * order). A candidate is robustly visible when no camera of `nominalCameras` sees it behind a solid by more than
+ * EDGE_VISIBLE_MM (the ray test of edge registration). The checks are the two robustly visible candidates farthest
+ * from the centroid of the fit corners (`fitTargets`), one each side of that centroid along x (ties: candidate order).
+ * Fewer than two are returned when a side has no robustly visible candidate.
+ */
+export function robustCheckTargets(
+  plan: PlateV3Plan,
+  view: 'F' | 'T',
+  piece: number,
+  scheme: ClickScheme = DEFAULT_SCHEME,
+): V3[] {
+  const solids = plateSolids(plan, piece);
+  const cams = nominalCameras(plan, view, piece);
+  const fit = fitTargets(plan, view, piece, scheme);
+  const cen = [0, 1, 2].map(
+    (k) => fit.reduce((s, p) => s + p[k], 0) / fit.length,
+  );
+  const dist = (p: V3) =>
+    Math.hypot(p[0] - cen[0], p[1] - cen[1], p[2] - cen[2]);
+  let left: V3 | undefined, right: V3 | undefined;
+  for (const planes of solids)
+    for (const { x } of solidVertices(planes)) {
+      const side = x[0] < cen[0] ? 'l' : x[0] > cen[0] ? 'r' : '';
+      if (!side) continue;
+      const best = side === 'l' ? left : right;
+      if (best && dist(x) <= dist(best) + 1e-9) continue;
+      if (cams.some((c) => chordMm(solids, c, x) > EDGE_VISIBLE_MM)) continue;
+      if (side === 'l') left = x;
+      else right = x;
+    }
+  return [left, right].filter((p): p is V3 => !!p);
 }
 
 /** Pins of scheme v2 whose top corners are clicked: the first pin and the 7th (local index 6). */
