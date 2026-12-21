@@ -3,6 +3,7 @@ import {
   LIGHT_KEY,
   defaultLightPrefs,
   dirOf,
+  hasStoredLight,
   loadLightPrefs,
   saveLightPrefs,
 } from './viewerLightPrefs';
@@ -55,5 +56,14 @@ describe('viewer light preferences', () => {
     const s = memory();
     s.setItem(LIGHT_KEY, '{"id":"studio","dirs":{"studio":{"az":0,"el":400}}}');
     expect(loadLightPrefs(s).dirs.studio?.el).toBe(90);
+  });
+});
+
+describe('hasStoredLight', () => {
+  it('is false until a choice is saved, then true', () => {
+    const m = memory();
+    expect(hasStoredLight(m)).toBe(false);
+    saveLightPrefs({ id: 'window', dirs: {} }, m);
+    expect(hasStoredLight(m)).toBe(true);
   });
 });
