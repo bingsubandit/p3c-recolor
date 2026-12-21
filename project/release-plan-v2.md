@@ -6,6 +6,8 @@
 
 **Printed and photographed by Maia. Photos pending transfer to the lead.** Treat this as the original development set pending confirmation of filament identities. Keep the Bambu PLA Palette evaluation separate. No replacement print or new photography is scheduled.
 
+_Note, Dec 21 2026: the five RAW photos of the Dec 13 card arrived on Dec 15 (handoff); the line above is the original text, kept as written._
+
 1. While awaiting the files, continue cleanup and prepare the replay. Identify the exact card design and slot mapping used at print time from the original project or export. Save the uncalibrated predictions for that design before inspecting measured colours.
 2. On receipt, retain the original photos and verify the physical materials, printed layout, assigned references and usable cells. Match the photos to the as-printed card even if the generator has since changed. Record any mismatch and which comparisons remain valid.
 3. Use valid observations for calibration. Reserve separate unseen recipes for evaluating the fit. If an image fails, identify the affected regions and check the other captures first. Request another photo of the existing piece only if needed. A replacement print requires a documented physical defect or missing evidence that cannot be recovered from the existing piece.
