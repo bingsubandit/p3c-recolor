@@ -9,14 +9,14 @@ import {
 } from './load';
 import { remapPaintString, type PaintDialect } from './paint';
 import {
-  getLayerHeightMm,
   previewHex,
   recipeKey,
   topRecipeEnabled,
   topRecipeFor,
 } from '../optimizer';
-import { DEFAULT_TOP_SHELL_LAYERS } from '../lightmodel/v2/backing';
+import { processOf } from '../printEstimate';
 import { paintTopFaces, type TopFaceReport } from './topFaces';
+import { applyOrientation } from './orient';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import { getRoles } from '../optimizer';
@@ -658,6 +658,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       ctx?.set ?? getActiveFilamentSet(),
       ctx?.projectOverrides,
     );
+    await applyOrientation(zip, model.orient);
     return gen(zip);
   }
 
@@ -773,14 +774,26 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     );
   }
 
+  // 5. print orientation: composed into the build items before the top faces are chosen, so the world-up angle of
+  // paintTopFaces is the oriented one
+  await applyOrientation(zip, model.orient);
+
   if (tops) {
+    // the process of the project written above (template plus overrides), as the preview reads it
+    const projSettings = JSON.parse(
+      (await zip.file('Metadata/project_settings.config')!.async('string')) ||
+        '{}',
+    ) as Settings;
     const rep = tops.topOf.size
       ? await paintTopFaces(
           zip,
           tops.topOf,
-          DEFAULT_TOP_SHELL_LAYERS * getLayerHeightMm(),
+          processOf(
+            projSettings,
+            (model.raw as { settings?: Record<string, string> }).settings,
+          ),
         )
-      : { repainted: 0, candidates: 0, thin: 0, shared: 0 };
+      : { repainted: 0, candidates: 0, thin: 0, shared: 0, capCounts: [] };
     ctx?.onTopReport?.({
       ...rep,
       recipes: tops.topOf.size,

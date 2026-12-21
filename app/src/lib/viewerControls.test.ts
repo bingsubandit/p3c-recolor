@@ -66,17 +66,38 @@ describe('turntable camera', () => {
     }
   });
 
-  it('clamps the polar angle: straight down at most, just below the bed at most', () => {
+  // Requirement changed at the owner's request (Dec 21): the camera may orbit all the way underneath (was 100 deg).
+  it('reaches the bottom pole without flipping and keeps the horizon level', () => {
     const { camera, controls } = rig();
     camera.position.copy(controls.target).add(new THREE.Vector3(0, 0, 100));
     controls.update();
-    expect(polar(camera, controls.target)).toBeGreaterThanOrEqual(0);
     expect(polar(camera, controls.target)).toBeLessThan(0.01);
-    camera.position.copy(controls.target).add(new THREE.Vector3(10, 0, -100));
-    controls.update();
-    expect(polar(camera, controls.target)).toBeLessThanOrEqual(
-      MAX_POLAR + 1e-6,
-    );
-    expect(MAX_POLAR).toBeGreaterThan(Math.PI / 2);
+    expect(MAX_POLAR).toBe(Math.PI);
+    for (const dir of [
+      new THREE.Vector3(0.05, 0, -100),
+      new THREE.Vector3(0, 0, -100),
+      new THREE.Vector3(0, 0, -100.0001),
+    ]) {
+      camera.position.copy(controls.target).add(dir);
+      controls.update();
+      const p = polar(camera, controls.target);
+      expect(p).toBeGreaterThan(Math.PI - 0.01);
+      expect(p).toBeLessThanOrEqual(Math.PI);
+      // looking up at the target, not flipped, and no roll
+      const look = new THREE.Vector3();
+      camera.getWorldDirection(look);
+      const toTarget = controls.target.clone().sub(camera.position).normalize();
+      expect(look.dot(toTarget)).toBeGreaterThan(0.999999);
+      expect(look.z).toBeGreaterThan(0.99);
+      camera.updateMatrixWorld();
+      const right = new THREE.Vector3().setFromMatrixColumn(
+        camera.matrixWorld,
+        0,
+      );
+      expect(Math.abs(right.z)).toBeLessThan(1e-6);
+      const pos = camera.position.clone();
+      controls.update();
+      expect(camera.position.distanceTo(pos)).toBeLessThan(1e-6);
+    }
   });
 });

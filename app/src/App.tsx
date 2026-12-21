@@ -22,6 +22,16 @@ import { Icon } from './components/Icon';
 import { Section } from './components/Section';
 import { ExportDialog } from './components/ExportDialog';
 import { ExportWait } from './components/ExportWait';
+import {
+  ROT_IDENT,
+  isIdentityRot,
+  layOnFaceRot,
+  mulRot,
+  orientModel,
+  rotated,
+  type Rot,
+} from './lib/orientation';
+import { OrientBar } from './components/OrientBar';
 import { buildChecklist } from './lib/exportChecklist';
 import type { Model } from './lib/lightmodel/model';
 import { CalibrationDialog } from './components/CalibrationDialog';
@@ -215,7 +225,16 @@ interface TexInfo {
 }
 
 export default function App() {
-  const [model, setModel] = useState<LoadedModel | null>(null);
+  const [baseModel, setModel] = useState<LoadedModel | null>(null);
+  // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
+  const [rot, setRot] = useState<Rot>(ROT_IDENT);
+  const [laying, setLaying] = useState(false);
+  /** a new orientation makes an open export checklist out of date */
+  const orientChanged = () => setShowChecklist(false);
+  const model = useMemo(
+    () => (baseModel ? orientModel(baseModel, rot) : null),
+    [baseModel, rot],
+  );
   const [name, setName] = useState('model');
   const [pal, setPal] = useState<PaletteState>(() => emptyState([], {}));
   const [selected, setSelected] = useState<number[]>([]);
@@ -376,6 +395,8 @@ export default function App() {
       const saved = restoreRef.current;
       restoreRef.current = null;
       setModel(m);
+      setRot(saved?.rot ?? ROT_IDENT);
+      setLaying(false);
       setSelected([]);
       setHist(emptyHistory());
       const same =
@@ -591,6 +612,7 @@ export default function App() {
             tex: source ? tex : null,
             hidden,
             active,
+            ...(isIdentityRot(rot) ? {} : { rot }),
           }
         : null,
   });
@@ -611,6 +633,7 @@ export default function App() {
     source,
     hidden,
     active,
+    rot,
   ]);
   useEffect(() => {
     const flush = () => void saver.flush();
@@ -625,9 +648,9 @@ export default function App() {
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
   const stale = Object.values(pal.recipes).some((r) => !hasRecipe(r));
   useEffect(() => {
-    if (stale && model) setPal(initPalette(model, params, pal, seeFn));
+    if (stale && baseModel) setPal(initPalette(baseModel, params, pal, seeFn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale, model]);
+  }, [stale, baseModel]);
 
   // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
   // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
@@ -654,15 +677,19 @@ export default function App() {
   ]);
   useEffect(() => cancelRefine, []);
 
-  const areas = useMemo(() => (model ? areasOf(model) : {}), [model]);
+  // surface shares do not depend on how the model lies on the bed
+  const areas = useMemo(
+    () => (baseModel ? areasOf(baseModel) : {}),
+    [baseModel],
+  );
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
   /** the colour of every used extruder in the model, before any edit */
   const modelTargets = useMemo(() => {
     const t: Record<number, string> = {};
-    for (const e of model?.usedExtruders ?? [])
-      t[e] = model?.sourcePalette[e - 1] ?? '#808080';
+    for (const e of baseModel?.usedExtruders ?? [])
+      t[e] = baseModel?.sourcePalette[e - 1] ?? '#808080';
     return t;
-  }, [model]);
+  }, [baseModel]);
 
   /** The forced solve of the current palette against the table in effect (what a re-solve would apply). */
   const solveAgain = (hook = true) => {
@@ -754,10 +781,10 @@ export default function App() {
     setReoptTick((t) => t + 1);
   }, [corrVersion]);
   useEffect(() => {
-    if (reoptTick === 0 || !model) return;
+    if (reoptTick === 0 || !baseModel) return;
     const id = setTimeout(() => guardedRef.current(), REOPT_DEBOUNCE_MS);
     return () => clearTimeout(id);
-  }, [reoptTick, model]);
+  }, [reoptTick, baseModel]);
   // a background re-bake of the table after a filament change finished: solve the unlocked colours again
   const rebakeDone = useSyncExternalStore(
     Sets.subscribeRebake,
@@ -1034,6 +1061,8 @@ export default function App() {
     hasStoredModel.current = false;
     restoreRef.current = null;
     setModel(null);
+    setRot(ROT_IDENT);
+    setLaying(false);
     setHist(emptyHistory());
     setPal(emptyState([], {}));
     setSelected([]);
@@ -1076,10 +1105,11 @@ export default function App() {
             })),
             trust,
             notes,
+            oriented: !isIdentityRot(rot),
           })
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showChecklist, fset, printer, rowList, trust, notes],
+    [showChecklist, fset, printer, rowList, trust, notes, rot],
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
   const buildExport = () =>
@@ -1718,10 +1748,20 @@ export default function App() {
                 optics={optics}
                 transparency={transparency}
                 seeThrough={seeColors}
+                topProcess={proc}
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}
                 light={{ id: lightPrefs.id, dir: dirOf(lightPrefs) }}
+                onLayFace={
+                  laying
+                    ? (n) => {
+                        setRot((r) => mulRot(r, layOnFaceRot(n)));
+                        setLaying(false);
+                        orientChanged();
+                      }
+                    : undefined
+                }
                 onPickRegion={(e) => {
                   const g = groups.find((x) => x.members.includes(e));
                   if (g) setActive(g.id);
@@ -1739,6 +1779,23 @@ export default function App() {
                 onResetView={() => setResetTick((t) => t + 1)}
                 light={lightPrefs.id}
                 onLight={pickLight}
+              />
+              <OrientBar
+                laying={laying}
+                rotated={!isIdentityRot(rot)}
+                onLay={() => setLaying((v) => !v)}
+                onTip={(axis, deg) => {
+                  setRot((r) => rotated(r, axis, deg));
+                  orientChanged();
+                }}
+                onTurn={(deg) => {
+                  setRot((r) => rotated(r, 'z', deg));
+                  orientChanged();
+                }}
+                onReset={() => {
+                  setRot(ROT_IDENT);
+                  orientChanged();
+                }}
               />
               {!presetOf(lightPrefs.id).headlight && (
                 <LightDial

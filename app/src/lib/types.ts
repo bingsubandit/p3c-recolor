@@ -18,6 +18,11 @@ export interface LoadedModel {
   partIds?: Uint32Array; // length = triCount
   /** Per used source extruder: 'part' = every triangle of it lies in a closed (watertight, consistently oriented) mesh part that carries no face paint, so it can be printed through its volume; 'paint' = surface colour only (face painting, textured import, open meshes). Absent = treat every extruder as 'paint'. */
   groupKinds?: Record<number, GroupKind>;
+  /**
+   * Print orientation (lib/orientation.ts): the 3MF transform that was applied to `positions` on top of the loaded
+   * build transforms. The exporter composes it into every build item. Absent = as loaded.
+   */
+  orient?: number[];
   /** Opaque handle the exporter needs (raw zip, parsed XML, etc). */
   raw: unknown;
 }

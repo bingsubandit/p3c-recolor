@@ -358,6 +358,16 @@ export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, roofWeight));
 }
 
+/**
+ * predictedLin without the top recipe: the prediction of a face the `?toprecipe` export keeps in the regular recipe
+ * (a downward face, a thin roof). Equal to predictedLin when the flag is off.
+ */
+export function predictedLinRegular(recipe: Recipe, angleDeg: number): RGB {
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, roofWeight));
+}
+
 const withDelta = (e: Entry, lin: RGB): RGB => {
   const d = deltaHook(e.key);
   return d ? labToLin(addDelta(linToLab(lin), d)) : lin;

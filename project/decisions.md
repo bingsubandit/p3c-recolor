@@ -10,6 +10,12 @@ The entries from Dec 12-15 were written by the outgoing Claude lead from the ses
 - **Cancel check (design stop rule), pre-freeze, not a prediction:** do NOT cancel, unconditionally in the index n and the diffuser r_d; every coupon separates the four cells beyond the prior MDE at all 25 grid points. `project/test-prints/s3c-job1/pre-freeze-cancel-check.md`. Conditional only on the MDE being measured (it would have to reach T 0.79 and dE00 57.6). Plate B has no hex and is not needed for the verdict.
 - **Intake:** `app/src/lib/calibration/s3c/`, `sims/s3c_intake.sim.ts`; rehearsal `project/rehearsals/s3c-2026-12-21.md`. Open for the lead: the design's frame-4 K-board stray-light limit (0.5 % of W) cannot pass for a real black board (it reads 2.6 % of W by its own reflectance); the intake checks the excess over r_K / r_W instead.
 
+## Partly estimated sets: engine90 for calibrated-only recipes (Dec 21 2026, lead decision, implemented)
+
+- A partly estimated set's calibrated-only recipes bake their 90-degree column on engine90 (planned to `BAKE_TARGET_DE00`, or fixed `photons`), as fully calibrated sets do (bd71459, `buildSetTable` in `filaments.ts`). They used v1 at 3700 photons, median dE00 sd about 3.9 to 5.0. Slopes stay on v1; estimated filaments' recipes are unchanged (proved in `estimateWorkers.test.ts`).
+- This supersedes the earlier requirement "uncalibrated-set behaviour unchanged by the photon change" for the 90-degree column only. The old fixture `partly-calibrated-before-photon-change.json` is kept unchanged and still matched when the old path is forced (`legacyCalibrated90`, test-only opt-out); the new default is pinned by `partly-calibrated-engine90.json`.
+- Measurement P1 (`project/rehearsals/mc-noise-2026-12-21.md`): the engine's median 90-degree sd was 1.13 on prusa1 and prusa3 against the planned target of 1.1 (the other six fixtures pass, 0.98 to 1.07). Reported as is: the engine's photon planner slightly under-delivers on those two fixtures. OPEN for the engine planner; not tuned.
+
 ## Job 1: blank optimizer slot, band placement of the slot cells, plate photo names (Dec 21, researcher, before any job-1 data)
 
 Written before any S7 photo, job-1 capture set, calibration, prediction, freeze or plate photo exists. Nothing was scored, no colour value and no sealed or locked file was read. Raised by the job-1 rehearsal (`project/rehearsals/job1-2026-12-21.md:36`).
