@@ -11,6 +11,7 @@
 // pipeline's guards (G3 containment with the click uncertainty, G4 homogeneity, G5 clipping, `v3/windowGuards.ts`); a window
 // that fails is RESHOT, never substituted. Reserved coupons are not read unless the intake is unlocked with the commit of
 // their frozen predictions.
+import { BACK_K } from '../../lightmodel/v2/opacity';
 import { deltaE00, linToLab, srgbToLinear, type RGB } from '../../color';
 import { PIX_CORR, containment, containmentZ, insetPx } from '../guards';
 import {
@@ -38,7 +39,7 @@ export const MEASURE_MM = 8;
 /** The W board's recorded reflectance (opacity.ts BACK_W, a convention, prereg section 2); not imported (predictor-free). */
 export const R_W_CONVENTION = 0.85;
 /** The K board's recorded reflectance (opacity.ts BACK_K, a convention); the stray-light check is the excess above it. */
-export const R_K_CONVENTION = 0.022;
+export const R_K_CONVENTION = BACK_K;
 /** Reflectance of the neutral grey card's field. */
 export const GREY_CARD = 0.18;
 
@@ -52,13 +53,34 @@ export const LIMITS = {
   nonUniform: 0.02,
   /** the floor of T: this many standard errors of the dark window mean, over the open span */
   floorSd: 3,
-  /**
-   * frame 4: the K board's reading above D4 over the W board's, MINUS the ratio its own reflectance gives (r_K / r_W).
-   * The design text says "at most 0.5 % of the W board's" without that subtraction; a black board of reflectance 0.022 reads
-   * 2.6 % of a white one in a clean frame, so the literal rule can never pass (open item, reported to the lead).
-   */
-  kStray: 0.005,
 } as const;
+
+/**
+ * Frame 4 stray-light limit, derived (amendment of Dec 21 2026; prereg draft section 4.1 and 5.4, design frame 4).
+ * Veiling glare is an additive offset V on every reading of the frame (ISO 18844 model). With v = V / (k r_W), k the
+ * lighting gain, the K board's excess over its own reflectance is e = kRatio - rho_K = v (1 - rho_K) / (1 + v), and the
+ * one-point r_d = ratio r_W is biased by d_rd = e (r_W - r_d) / (1 - rho_K). Predictor-free sensitivity bound of the
+ * backlit transmittance: dT/dr_d <= 1 / (4 (1 - r_d)). The bias budget is b_max = Delta_T - MDE_T (the project MDE rule,
+ * z0.95 + z0.80), so the limit on the excess, per channel, is
+ *   e_max(r_d,c) = 4 b_max (1 - rho_K) (1 - r_d,c) / |r_W - r_d,c|,   rho_K = r_K / r_W.
+ * Assumptions: glare at the window equals glare at the K board (checked by the mask's solid patch, same black, which
+ * counts through e = max(e_Kboard, e_mask)); the true r_K is at least the recorded 0.022 (a lighter board would hide
+ * glare, so e is a lower bound only when r_K is under-recorded); r_d is interpolated inside the fit ranges.
+ * PROVISIONAL inputs: DELTA_T_MIN is the smallest between-cell separation of the cancel check (B0/BF,
+ * `project/research/pre-freeze-cancel-check.md`) and MDE_T_PRIOR a prior on the T repeat MDE; the freeze replaces Delta_T
+ * with the H2 reserved-tile prediction separation (predictions only, no data).
+ */
+export const DELTA_T_MIN = 0.067;
+export const MDE_T_PRIOR = 0.025;
+export const B_MAX = DELTA_T_MIN - MDE_T_PRIOR;
+
+/** The limit on the K board's excess for a diffuser reflectance r_d (one channel); Infinity when r_d = r_W. */
+export function kStrayLimit(rd: number, bMax: number = B_MAX): number {
+  const dr = Math.abs(R_W_CONVENTION - rd);
+  if (dr === 0) return Infinity;
+  const rhoK = R_K_CONVENTION / R_W_CONVENTION;
+  return (4 * bMax * (1 - rhoK) * (1 - rd)) / dr;
+}
 
 // ---- layout (from assignment.json) -------------------------------------------------------------------------------------
 
@@ -145,6 +167,8 @@ export interface PhotoSpec {
   /** sample group and placement repeat (1 or 2): reflected, samples and dark frames */
   group?: string;
   repeat?: number;
+  /** rdFront: 1 for the first shooting, 2 after a stray-light reshoot (a second failure is flagged, not blocked) */
+  attempt?: number;
   /** reflected frames: the board the coupons lie on */
   over?: 'K' | 'W';
   /** samples and dark frames: mask window index (0..8, row-major) to coupon name, or 'open' for the control */
@@ -701,7 +725,19 @@ export interface DiffuserRead {
   /** the K board's reading above D4 over the W board's, and its excess over r_K / r_W (the stray light) */
   kRatio: number;
   kStray: number;
+  /** the excess of the K board and of the mask's solid patch alone (mask: NaN when not read) */
+  kStrayK: number;
+  kStrayMask: number;
+  /** the limit per channel at the measured r_d, the budget used, and whether kStray is within it in every channel */
+  kStrayLimitC: RGB;
+  bMax: number;
   kStrayPass: boolean;
+  /** one-point r_d bias implied by kStray (d_rd = e (r_W - r_d) / (1 - rho_K)), per channel */
+  rdBias: RGB;
+  /** two-point r_d = r_K + (S_d - S_K) / (S_W - S_K) (r_W - r_K): glare-free under the additive model */
+  rdTwoPoint: RGB;
+  /** set (not blocking) when the limit was exceeded on the second try, or the budget b_max is not positive */
+  kStrayFlag?: string;
   /** relative standard uncertainty of r_d per channel, when sigma_rel is given */
   sigmaRd?: RGB;
   /** r_W from the grey card (r_W^gc) and the Type B half-width, per channel; absent without a grey card */
@@ -713,26 +749,50 @@ export interface DiffuserRead {
 
 /** Frame 4: ratio_c = (S_win - D4) / (S_W - D4), r_d = ratio r_W (design :161-167, prereg section 2 and 5.4). */
 export function diffuserReflectance(
-  front: { win: RGB; W: RGB; K: RGB; grey?: RGB },
-  dark: { win: RGB; W: RGB; K: RGB; grey?: RGB },
+  front: { win: RGB; W: RGB; K: RGB; mask?: RGB; grey?: RGB },
+  dark: { win: RGB; W: RGB; K: RGB; mask?: RGB; grey?: RGB },
   sigmaRel: RGB | undefined,
+  bMax: number = B_MAX,
 ): DiffuserRead {
   const ratio = [0, 1, 2].map(
     (c) => (front.win[c] - dark.win[c]) / (front.W[c] - dark.W[c]),
   ) as RGB;
-  const kRatio = Math.max(
-    ...[0, 1, 2].map(
-      (c) => (front.K[c] - dark.K[c]) / (front.W[c] - dark.W[c]),
-    ),
-  );
-  const kStray = kRatio - R_K_CONVENTION / R_W_CONVENTION;
+  const ratioOf = (x: RGB, dx: RGB) =>
+    Math.max(
+      ...[0, 1, 2].map((c) => (x[c] - dx[c]) / (front.W[c] - dark.W[c])),
+    );
+  const rhoK = R_K_CONVENTION / R_W_CONVENTION;
+  const kRatio = ratioOf(front.K, dark.K);
+  const kStrayK = kRatio - rhoK;
+  const kStrayMask =
+    front.mask && dark.mask
+      ? ratioOf(front.mask, dark.mask) - rhoK
+      : Number.NaN;
+  const kStray = Number.isNaN(kStrayMask)
+    ? kStrayK
+    : Math.max(kStrayK, kStrayMask);
   const rd = ratio.map((x) => x * R_W_CONVENTION) as RGB;
+  const limit = rd.map((r) => kStrayLimit(r, bMax)) as RGB;
   const out: DiffuserRead = {
     rd,
     ratio,
     kRatio,
     kStray,
-    kStrayPass: kStray <= LIMITS.kStray,
+    kStrayK,
+    kStrayMask,
+    kStrayLimitC: limit,
+    bMax,
+    kStrayPass: limit.every((l) => kStray <= l),
+    rdBias: rd.map((r) => (kStray * (R_W_CONVENTION - r)) / (1 - rhoK)) as RGB,
+    rdTwoPoint: [0, 1, 2].map((c) => {
+      const sW = front.W[c] - dark.W[c];
+      const sK = front.K[c] - dark.K[c];
+      const sd = front.win[c] - dark.win[c];
+      return (
+        R_K_CONVENTION +
+        ((sd - sK) / (sW - sK)) * (R_W_CONVENTION - R_K_CONVENTION)
+      );
+    }) as RGB,
     unanchored: !front.grey,
   };
   let uRel: RGB = [0, 0, 0];
@@ -799,6 +859,9 @@ export interface IntakeOptions {
   photoSha256?: Record<string, string>;
   /** the commit of the frozen predictions of the reserved coupons: without it reserved coupons are never read */
   reservedUnlock?: string;
+  /** frame 4 budget inputs (default: the provisional DELTA_T_MIN and MDE_T_PRIOR) */
+  deltaTMin?: number;
+  mdeT?: number;
 }
 
 export interface CouponMeasurement {
@@ -945,10 +1008,11 @@ export function runIntake(
   const front = photos.find((x) => x.frame === 'rdFront');
   const rdark = photos.find((x) => x.frame === 'rdDark');
   const rdWindow = manifest.rdWindow ?? 4;
+  const bMax = (opts.deltaTMin ?? DELTA_T_MIN) - (opts.mdeT ?? MDE_T_PRIOR);
   const rdReads = (p: PhotoSpec) => {
     const image = images(p);
     const m = readMask(p, image, layout, [rdWindow], {
-      blocked: false,
+      blocked: true,
       mode: p.frame === 'rdDark' ? 'light' : 'full',
       quadrants: false,
     });
@@ -976,6 +1040,8 @@ export function runIntake(
     const d = rdReads(dspec);
     merge(f.m.reshoot);
     merge(d.m.reshoot);
+    // the solid patch is a second black reading (Overture, as the K board); its excess joins the K board's
+    const mk = f.m.blocked?.ok && d.m.blocked?.ok;
     for (const r of [...f.refs, ...d.refs])
       if (!r.ok) reshoot[`${front.id}/${r.key}`] ??= r.reasons[0];
     const w = f.m.windows[rdWindow],
@@ -1003,21 +1069,30 @@ export function runIntake(
             win: w.raw!,
             W: pick(f.refs, 'ref:W')!.raw!,
             K: pick(f.refs, 'ref:K')!.raw!,
+            ...(mk ? { mask: f.m.blocked!.raw! } : {}),
             ...(g?.ok ? { grey: g.raw! } : {}),
           },
           {
             win: wd.raw!,
             W: pick(d.refs, 'ref:W')!.raw!,
             K: pick(d.refs, 'ref:K')!.raw!,
+            ...(mk ? { mask: d.m.blocked!.raw! } : {}),
             ...(gd?.ok ? { grey: gd.raw! } : {}),
           },
           undefined,
+          bMax,
         ),
       };
-      if (!rdOut.kStrayPass)
-        reshoot[
-          `${front.id}/ref:K`
-        ] = `stray light: K reads ${(rdOut.kStray * 100).toFixed(2)} % of W above its own reflectance (limit 0.5 %)`;
+      if (!rdOut.kStrayPass) {
+        const lim = Math.min(...rdOut.kStrayLimitC);
+        const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+        if (bMax > 0 && (front.attempt ?? 1) < 2)
+          reshoot[
+            `${front.id}/ref:K`
+          ] = `stray light: the black reference reads ${pct(rdOut.kStray)} of the white one above its own level, more than the ${pct(lim)} this check allows. Reshoot frame 4: shade the lamp or move it away from the diffuser, and clean the lens. Nothing needs reprinting.`;
+        else
+          rdOut.kStrayFlag = `stray light ${pct(rdOut.kStray)} is above the limit ${pct(lim)}${bMax > 0 ? ' on the second try' : ' (no error budget: the freeze separation does not exceed the repeat MDE)'}; the result is flagged "r_d-sensitive" when the chosen cell changes between r_d and its two-point value`;
+      }
     }
   } else problems.push('frame 4 needs an rdFront and an rdDark photo');
 

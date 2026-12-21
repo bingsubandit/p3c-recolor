@@ -6,6 +6,7 @@ import {
   REAL_MEASUREMENTS_PATH,
   assertWritable,
   diffuserReflectance,
+  kStrayLimit,
   layoutFromAssignment,
   pooledRelativeSd,
   pooledRepeatDE,
@@ -151,7 +152,8 @@ describe('s3c intake on synthetic sessions', () => {
   it('a K board with stray light fails the frame-4 check; no grey card leaves r_d unanchored', () => {
     const c = makeSession(layout, truth, {
       seed: 3,
-      kStray: 0.03,
+      // twice the derived limit of the weakest channel (the old 0.03 is now inside it)
+      kStray: 2 * Math.min(...truth.rd.map((r) => kStrayLimit(r))),
       greyCard: false,
       only: (id) => id.startsWith('rd_'),
     });

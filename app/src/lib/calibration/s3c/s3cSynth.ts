@@ -44,6 +44,10 @@ export interface SynthOptions {
   greyCard: boolean;
   /** stray light on the K board in frame 4 (share of W) */
   kStray: number;
+  /** veiling glare in frame 4 as v = V / (gain x r_W): an additive offset on every region (window, W, K, mask, grey card) */
+  glare?: number;
+  /** the same offset on the window and the mask only (the K and W boards unaffected): glare that differs at the window */
+  glareNear?: number;
   /** per-photo exposure override (a clipped or too dark frame) */
   gainOf?: Record<string, number>;
   /** photos to leave out of the session */
@@ -420,13 +424,20 @@ export function makeSession(
       const d4 = 0.003;
       if (!front) return grey(d4);
       const light = g * (1 + 0.004 * ((px - 50) / 100));
+      const all = (o.glare ?? 0) * BOARD_W * light;
+      const near = all + (o.glareNear ?? 0) * BOARD_W * light;
       for (let i = 0; i < 9; i++)
-        if (inside(winRect(i), px, py)) return add(scale(truth.rd, light), d4);
-      if (inside(maskR, px, py)) return add(grey(BOARD_K * light), d4);
+        if (inside(winRect(i), px, py))
+          return add(scale(truth.rd, light), near + d4);
+      if (inside(maskR, px, py)) return add(grey(BOARD_K * light + near), d4);
       if (inside(rK, px, py))
-        return add(grey(BOARD_K * light + o.kStray * BOARD_W * light), d4);
-      if (inside(rW, px, py)) return add(grey(BOARD_W * light), d4);
-      if (inside(rG, px, py) && o.greyCard) return add(grey(0.18 * light), d4);
+        return add(
+          grey(BOARD_K * light + o.kStray * BOARD_W * light + all),
+          d4,
+        );
+      if (inside(rW, px, py)) return add(grey(BOARD_W * light + all), d4);
+      if (inside(rG, px, py) && o.greyCard)
+        return add(grey(0.18 * light + all), d4);
       return add(grey(0.3 * light), d4);
     };
     const img = scene.render(paint);
