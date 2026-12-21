@@ -2,7 +2,13 @@
 // finalPlate.ts, and synthetic photos (tests/helpers/platePhoto.ts) whose cells carry a known relative value plus known
 // noise. The planted best arm has the smallest offset from that value. No real photo, calibration or colour value.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -16,6 +22,7 @@ import { analyse, ARMS } from './job1Analysis';
 import {
   analyseInputs,
   cardOfName,
+  parseCardSheet,
   runJob1Score,
   scoreJob1,
   verifyFreeze,
@@ -282,5 +289,142 @@ describe('runJob1Score: once, committed, verified', () => {
       }),
     ).toThrow(/done once/);
     mkdirSync(join(freezeDir, '..', 'unused'), { recursive: true });
+  }, 600_000);
+});
+
+describe("the card sheet (the phone's own photo names)", () => {
+  it('maps file names to A or B in the S7 sheet format and refuses malformed lines', () => {
+    const m = parseCardSheet(
+      'file,card\nIMG_0012.dng,A\n# a comment\n\nIMG_0013.DNG, b\n',
+    );
+    expect([...m]).toEqual([
+      ['IMG_0012.dng', 'A'],
+      ['IMG_0013.DNG', 'B'],
+    ]);
+    expect(() => parseCardSheet('IMG_1.dng,C')).toThrow(/line 1/);
+    expect(() => parseCardSheet('IMG_1.dng,A\nIMG_1.dng,B')).toThrow(
+      /listed twice/,
+    );
+  });
+  it('runJob1Score reads phone names through sheet.csv, and names a listed file that is missing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'job1score-sheet-'));
+    cpSync(freezeDir, join(root, 'freeze'), { recursive: true });
+    const d = join(root, 'photos');
+    mkdirSync(d);
+    const rows = ['file,card'];
+    photos.forEach((p, i) => {
+      const phone = `IMG_${String(i + 1).padStart(4, '0')}.png`;
+      writeFileSync(join(d, phone), p.bytes);
+      rows.push(`${phone},${p.card}`);
+    });
+    writeFileSync(join(d, 'sheet.csv'), rows.join('\n'));
+    const base = {
+      freezeDir: join(root, 'freeze'),
+      plateDir,
+      photoDir: d,
+      decode: decodePng,
+      extensions: ['.png'],
+      repoRoot: null,
+      allowRehearsal: true,
+    };
+    writeFileSync(join(d, 'sheet.csv'), `${rows.join('\n')}\nIMG_9999.png,A`);
+    expect(() => runJob1Score(base)).toThrow(/not in the folder: IMG_9999/);
+    writeFileSync(join(d, 'sheet.csv'), rows.join('\n'));
+    const r = runJob1Score(base);
+    const res = JSON.parse(readFileSync(r.resultFile, 'utf8'));
+    expect(res.cards.A.photos.map((x: { name: string }) => x.name)).toEqual(
+      photos
+        .map((p, i) => ({ p, n: `IMG_${String(i + 1).padStart(4, '0')}.png` }))
+        .filter((x) => x.p.card === 'A')
+        .map((x) => x.n),
+    );
+  }, 600_000);
+});
+
+describe('a blank optimizer slot (the list ran out for one target)', () => {
+  it('prints a base-slot blank, scores 31 cells, and reports the slot errors by target with the blank marked', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'job1score-blank-'));
+    const fdir = join(root, 'freeze');
+    const { recipesV2Text } = writeSyntheticFreeze(fdir, {
+      lin: (_a, _s, _z, r) => linOf(relTrue(r).map((v) => v + 0.03)),
+      refK: () => K,
+      refW: () => W,
+      references: ['estimate'],
+      blankSlot: 1,
+    });
+    const out = await buildFinalPlate({
+      recipesV2Text,
+      outDir: join(root, 'plate'),
+      repoRoot: ROOT,
+      check3mf: () => ({ ok: true, output: 'OK   x\n' }),
+      slice: () => ({
+        totalSeconds: 13608,
+        mainSeconds: 10086,
+        grams: [],
+        gcodeFile: null,
+      }),
+    });
+    const texts = {
+      A: readFileSync(join(root, 'plate', 'plan_A.json'), 'utf8'),
+      B: readFileSync(join(root, 'plate', 'plan_B.json'), 'utf8'),
+    };
+    const pl = { A: rebuildCardPlan(texts.A), B: rebuildCardPlan(texts.B) };
+    expect(pl.A.cells + pl.B.cells).toBe(31);
+    const v = verifyFreeze((f) => readFileSync(join(fdir, f), 'utf8'));
+    const all = [
+      ...v.recipesV2.unseen,
+      ...v.recipesV2.repeats,
+      ...v.recipesV2.slots.filter((s) => s.c),
+    ];
+    const idx = (n: 'A' | 'B') =>
+      pl[n].nubs
+        .slice(0, pl[n].cells)
+        .map((c) =>
+          all.findIndex(
+            (x) =>
+              `${x.c!.join('+')}@${x.r!.map((y) => y.toFixed(4)).join('/')}` ===
+              `${c.recipe.slots.join('+')}@${c.recipe.ratios.map((y) => y.toFixed(4)).join('/')}`,
+          ),
+        );
+    const ci = { A: idx('A'), B: idx('B') };
+    const ph = renderPlatePhotos(pl, {
+      rel: (card, i) => relTrue(ci[card][i]),
+      noiseSd: 0.004,
+      photosPerCard: 2,
+      seed: 20261221,
+    });
+    const s = scoreJob1({
+      freeze: v,
+      plate: out.record,
+      planTexts: texts,
+      photos: ph,
+      decode: decodePng,
+    });
+    expect(
+      [...s.cellRecipe.A, ...s.cellRecipe.B].sort((a, b) => a - b),
+    ).toEqual(Array.from({ length: 31 }, (_, i) => i));
+    expect(s.slotTargets.map((t) => t.blank)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(s.slotTargets[1].label).toMatch(/blank, not measured/);
+    for (const a of ARMS) {
+      expect(s.slotErrors[a]).toHaveLength(4);
+      expect(s.slotErrors[a][1]).toBeNull();
+      expect(s.slotErrors[a].filter(Boolean)).toHaveLength(3);
+      expect(
+        s.slotErrors[a]
+          .flat(3)
+          .filter((x) => x !== null)
+          .every(Number.isFinite),
+      ).toBe(true);
+      expect(s.errors[a]).toHaveLength(28);
+    }
+    expect(s.estimateSlots[1]).toBeNull();
+    expect(s.estimateSlots.filter((x) => x !== null)).toHaveLength(3);
+    // the blank is in no dark slot recipe and no E: only the 28 are in errors
+    expect(s.darkSlotRecipes.every((i) => i >= 28 && i < 31)).toBe(true);
   }, 600_000);
 });

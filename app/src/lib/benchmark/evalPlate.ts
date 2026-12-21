@@ -14,7 +14,8 @@
 // the split slot, so an optimizer recipe that lacks the split slot fits either band. The first `wildUpper` such recipes
 // (target order) take the upper band, the rest the lower band. If fewer than `wildUpper` lack the split slot, the
 // upper band is filled from the remaining recipes in target order (they add a slot to the upper band; the slice time
-// then shows the cost and the stop rule judges it). A target without a recipe (blank cell) is not designed: it throws.
+// then shows the cost and the stop rule judges it). A target without a recipe (the list ran out) is a blank cell: the
+// card's base filament at its assigned position, never measured (s9-part2-design-2026-12-16.md:42; decisions Dec 21).
 import JSZip from 'jszip';
 import { mulberry32 } from './calibratedArm';
 import {
@@ -23,6 +24,7 @@ import {
   CARD,
   CARD_GAP,
   CARD_PLAN_FILE,
+  cardBaseSlot,
   planCardGrid,
   serializeCardPlan,
   type CardPlan,
@@ -60,6 +62,8 @@ export interface PlateCell {
   /** final plate only: the optimizer slot number 1..4 (target order) and its target */
   optimizerSlot?: number;
   target?: string;
+  /** final plate only: the list ran out for this target; printed in the base filament, not measured */
+  blank?: boolean;
 }
 export interface EvalList {
   unseen: { c: number[]; r: number[]; stratum: string }[];
@@ -149,11 +153,17 @@ export function assignPlate(
   if (slotRecipes) {
     if (slotRecipes.length !== 4)
       throw new Error(`${slotRecipes.length} optimizer slots, expected 4`);
+    const base = cardBaseSlot(AVAILABLE);
     const opt: PlateCell[] = slotRecipes.map((x, i) => {
       if (!x.c || !x.r)
-        throw new Error(
-          `optimizer slot ${i + 1} has no recipe (the list ran out): a blank cell is not designed; stop and report`,
-        );
+        return {
+          slots: [base],
+          ratios: [1],
+          stratum: 'optimizer',
+          optimizerSlot: i + 1,
+          ...(x.target ? { target: x.target } : {}),
+          blank: true,
+        };
       return {
         slots: x.c,
         ratios: x.r,
@@ -207,10 +217,14 @@ export function assignPlate(
   };
 }
 
-const item = (c: PlateCell): Item => ({
-  recipe: rec(c.slots, c.ratios),
-  role: c.slots.length === 2 ? 'pair' : 'white-mix',
-});
+const AVAILABLE = [1, 2, 3, 4, 5];
+const item = (c: PlateCell): Item | null =>
+  c.blank
+    ? null
+    : {
+        recipe: rec(c.slots, c.ratios),
+        role: c.slots.length === 2 ? 'pair' : 'white-mix',
+      };
 
 export interface BuiltPlate {
   bytes: Uint8Array;
@@ -231,7 +245,7 @@ export async function buildPlate(
         ? `optimizer slot ${c.optimizerSlot}`
         : undefined,
 ): Promise<BuiltPlate> {
-  const av = [1, 2, 3, 4, 5];
+  const av = AVAILABLE;
   const plans: CardPlan[] = assignment.cards.map((c) => {
     const p = planCardGrid(
       av,
@@ -239,15 +253,19 @@ export async function buildPlate(
       PER_CARD_ROW,
       { design: CARD_DESIGN_SLOT_V1 },
     );
-    c.rows.flat().forEach((cell, i) => {
-      const l = label(cell);
-      if (l) p.nubs[i].label = `${l}: ${p.nubs[i].label}`;
-    });
+    c.rows
+      .flat()
+      .filter((cell) => !cell.blank)
+      .forEach((cell, i) => {
+        const l = label(cell);
+        if (l) p.nubs[i].label = `${l}: ${p.nubs[i].label}`;
+      });
     p.planId = cardPlanId(p);
     return p;
   });
   for (const p of plans) {
-    if (p.cells !== 16) throw new Error('a card must hold 16 cells');
+    if (p.cells + p.blanks.length !== 16)
+      throw new Error('a card must hold 16 cells (blanks included)');
     if (p.footWidth > 130) throw new Error('foot wider than 130 mm');
   }
   const built = await buildCardsPrint(plans);

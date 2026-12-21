@@ -94,13 +94,46 @@ describe('the plate assignment', () => {
     expect(b.cards.flatMap((c) => c.rows[1])).toHaveLength(16);
   });
 
-  it('stops on a target without a recipe (a blank cell is not designed)', () => {
-    expect(() =>
-      assignPlate(v1, [
-        { c: null, r: null },
-        ...slots.slice(1).map((s) => ({ c: s.c, r: s.r })),
-      ]),
-    ).toThrow(/no recipe/);
+  // CORRECTION to the registered design, not a weakening: this test used to assert a throw for a target without a
+  // recipe, which contradicts s9-part2-design-2026-12-16.md:42 ("the remaining cells are printed as blanks in the base
+  // filament and are not measured") and project/decisions.md, Dec 21 "Job 1: blank optimizer slot".
+  it('a target without a recipe is a base-slot blank, printed at its position and not measured', async () => {
+    const withBlank = (i: number) =>
+      slots.map((s, j) =>
+        j === i
+          ? { c: null, r: null, target: s.target }
+          : { c: s.c, r: s.r, target: s.target },
+      );
+    const a = assignPlate(v1, withBlank(1));
+    const cells = a.cards.flatMap((c) => c.rows.flat());
+    expect(cells).toHaveLength(32);
+    const blanks = cells.filter((c) => c.blank);
+    expect(blanks).toHaveLength(1);
+    expect(blanks[0]).toMatchObject({
+      slots: [4],
+      ratios: [1],
+      stratum: 'optimizer',
+      optimizerSlot: 2,
+      target: slots[1].target,
+    });
+    // the other 31 cells are the 28 list recipes and the 3 filled slots, each once
+    const rest = cells.filter((c) => !c.blank);
+    expect(new Set(rest.map((c) => key(c.slots, c.ratios))).size).toBe(31);
+    for (const c of a.cards) for (const r of c.rows) expect(r).toHaveLength(8);
+    // the plan keeps the geometry: 16 positions per card, the blank is a plan blank (never a nub)
+    const built = await buildPlate(a);
+    const bc = a.cards.findIndex((c) => c.rows.flat().some((x) => x.blank));
+    expect(built.plans[bc].cells).toBe(15);
+    expect(built.plans[bc].blanks).toHaveLength(1);
+    expect(built.plans[1 - bc].cells).toBe(16);
+    expect(built.plans[1 - bc].blanks).toHaveLength(0);
+    const total = built.plans.reduce((n, p) => n + p.nubs.length, 0);
+    expect(total).toBe(31 + 4); // 31 cells + K and W reference nub per card
+    // the blank is at the position the assignment gave it
+    const pos = a.cards[bc].rows.flat().findIndex((x) => x.blank);
+    const b = built.plans[bc].blanks[0];
+    expect(b.u0).toBeCloseTo(built.plans[bc].strips[pos % 8].u1, 6);
+    expect(b.v0).toBeCloseTo(Math.floor(pos / 8) * (b.v1 - b.v0), 6);
   });
 
   it('recipeIndexOf finds each cell once in recipes-v2 order', () => {
@@ -190,6 +223,30 @@ describe('buildFinalPlate', () => {
     expect(over.record.stopRule.reason).toMatch(/re-ask the owner/);
     const none = await buildFinalPlate(opts(fresh(), null));
     expect(none.record.stopRule.passed).toBeNull();
+  }, 120_000);
+
+  it('a blank slot: the plate record and assignment list it, check_3mf prints OK, the stop rule is unchanged', async () => {
+    const v2 = JSON.parse(recipesV2Text);
+    v2.slots[2] = { ...v2.slots[2], c: null, r: null };
+    const r = await buildFinalPlate(
+      opts(fresh(), 13000, {
+        recipesV2Text: canonicalJson(v2),
+        check3mf: undefined,
+      }),
+    );
+    expect(r.record.check3mf).toBe('OK');
+    expect(r.record.stopRule.passed).toBe(true);
+    const blanks = (r.record as unknown as Record<string, unknown>).blanks as {
+      optimizerSlot: number;
+      target: string;
+    }[];
+    expect(blanks).toHaveLength(1);
+    expect(blanks[0].optimizerSlot).toBe(3);
+    expect(blanks[0].target).toBe(v2.slots[2].target);
+    const asg = JSON.parse(
+      readFileSync(join(r.plateFile, '..', 'assignment.json'), 'utf8'),
+    );
+    expect(JSON.stringify(asg)).toContain('blank, base filament, not measured');
   }, 120_000);
 
   it('a failed check_3mf or failed slice checks stop the plate', async () => {

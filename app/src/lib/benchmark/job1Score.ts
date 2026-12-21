@@ -191,6 +191,30 @@ export function cardOfName(name: string): 'A' | 'B' {
   return m[1].toUpperCase() as 'A' | 'B';
 }
 
+export const CARD_SHEET_FILE = 'sheet.csv';
+
+/**
+ * The card of each photo from a sheet (the S7 intake's format, protocol.md "Or a sheet", with the card in place of
+ * session and condition): one line per photo, `file,card` (card A or B), an optional header line `file,card`, blank and
+ * `#` lines skipped. The phone's own file names stay as they are.
+ */
+export function parseCardSheet(csv: string): Map<string, 'A' | 'B'> {
+  const out = new Map<string, 'A' | 'B'>();
+  csv.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return;
+    const [file, c] = t.split(',').map((x) => x.trim());
+    if (i === 0 && /^file$/i.test(file)) return;
+    const card = c?.toUpperCase();
+    if (!file || (card !== 'A' && card !== 'B'))
+      throw new Error(`sheet line ${i + 1}: expected file,card (A or B)`);
+    if (out.has(file))
+      throw new Error(`sheet line ${i + 1}: ${file} is listed twice`);
+    out.set(file, card);
+  });
+  return out;
+}
+
 const cellId = (i: number) => `cell${i + 1}`;
 
 function pieceOf(
@@ -227,9 +251,14 @@ export interface JobScore {
   errorsSensitivity: Record<Arm, number[][][]>;
   estimate: number[];
   estimateSensitivity: number[];
-  /** the optimizer-slot recipes (28..31), descriptive: per arm [slot][set][seed], and the estimate per slot */
+  /**
+   * the optimizer-slot recipes (28..31), descriptive, one entry per target in `slotTargets` order (the recipes-v2 slot
+   * order): per arm [slot][set][seed], and the estimate per slot. A blank slot (the list ran out; printed in the base
+   * filament, not measured) is null: it is in no error, no E and no dark slot recipe.
+   */
   slotErrors: Record<Arm, (number[][] | null)[]>;
   estimateSlots: (number | null)[];
+  slotTargets: { target: string; blank: boolean; label: string }[];
   /** the scorecard comparators, estimate-nofloor and estimate-tdreg on the 28 (reported only) */
   referenceErrors: Record<string, number[]>;
   sets: string[];
@@ -407,15 +436,24 @@ export function scoreJob1(input: ScoreInput): JobScore {
     lmeb: [],
     lmmap: [],
   } as unknown as JobScore['slotErrors'];
-  const nSlots = nRecipes - N_FIXED;
+  // recipe index of each recipes-v2 slot (null for a blank); filled slots follow the 28 in slot order
+  let nextIdx = N_FIXED;
+  const slotIdx = freeze.recipesV2.slots.map((s) =>
+    s.c && s.r ? nextIdx++ : null,
+  );
+  const slotTargets = freeze.recipesV2.slots.map((s) => ({
+    target: s.target,
+    blank: !(s.c && s.r),
+    label: s.c && s.r ? s.target : `${s.target}: blank, not measured`,
+  }));
   for (const a of ARMS) {
     for (let r = 0; r < N_FIXED; r++) {
       errors[a][r] = sets.map(() => []);
       errorsSensitivity[a][r] = sets.map(() => []);
     }
-    slotErrors[a] = Array.from({ length: nSlots }, () =>
-      sets.map(() => []),
-    ) as number[][][];
+    slotErrors[a] = slotIdx.map((i) =>
+      i === null ? null : sets.map(() => []),
+    ) as (number[][] | null)[];
   }
   for (const c of freeze.manifest.calibrations) {
     const a = c.arm.replace(/^cal-/, '') as Arm;
@@ -428,8 +466,10 @@ export function scoreJob1(input: ScoreInput): JobScore {
       errors[a][r][si][zi] = e.primary[r];
       errorsSensitivity[a][r][si][zi] = e.sensitivity[r];
     }
-    for (let j = 0; j < nSlots; j++)
-      (slotErrors[a][j] as number[][])[si][zi] = e.primary[N_FIXED + j];
+    slotIdx.forEach((idx, j) => {
+      if (idx !== null)
+        (slotErrors[a][j] as number[][])[si][zi] = e.primary[idx];
+    });
   }
   const referenceErrors: Record<string, number[]> = {};
   let estimate: number[] = [];
@@ -441,7 +481,9 @@ export function scoreJob1(input: ScoreInput): JobScore {
     if (ref.arm === 'estimate') {
       estimate = e.primary.slice(0, N_FIXED);
       estimateSensitivity = e.sensitivity.slice(0, N_FIXED);
-      estimateSlots = e.primary.slice(N_FIXED);
+      estimateSlots = slotIdx.map((idx) =>
+        idx === null ? null : e.primary[idx],
+      );
     }
   }
   if (!estimate.length) throw new Error('the freeze has no estimate arm');
@@ -470,6 +512,7 @@ export function scoreJob1(input: ScoreInput): JobScore {
     estimateSensitivity,
     slotErrors,
     estimateSlots,
+    slotTargets,
     referenceErrors,
     sets,
     seeds: JOB1_FIT_SEEDS,
@@ -569,14 +612,25 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
     A: read(o.plateDir)(plate.cards.find((c) => c.name === 'A')!.planFile),
     B: read(o.plateDir)(plate.cards.find((c) => c.name === 'B')!.planFile),
   };
+  const sheetPath = join(o.photoDir, CARD_SHEET_FILE);
+  const sheet = existsSync(sheetPath)
+    ? parseCardSheet(readFileSync(sheetPath, 'utf8'))
+    : null;
   const exts = o.extensions ?? ['.dng'];
   const files = readdirSync(o.photoDir)
     .filter((f) => exts.includes(f.slice(f.lastIndexOf('.')).toLowerCase()))
     .sort();
   if (!files.length)
     throw new Error(`no ${exts.join('/')} photo in ${o.photoDir}`);
+  if (sheet) {
+    const missing = [...sheet.keys()].filter((f) => !files.includes(f));
+    if (missing.length)
+      throw new Error(
+        `${CARD_SHEET_FILE} lists files that are not in the folder: ${missing.join(', ')}`,
+      );
+  }
   const photos = files.map((name) => ({
-    card: cardOfName(name),
+    card: sheet?.get(name) ?? cardOfName(name),
     name,
     bytes: new Uint8Array(readFileSync(join(o.photoDir, name))),
   }));
