@@ -103,11 +103,11 @@ const lookup = (c: number[], r: number[]) => {
 
 describe('the D2 photon reference', () => {
   // S1 (L8): the estimate arm's reference is the shipped slope photons; the calibrated route keeps defaultPhotons(3)
-  it('the estimate reference is the shipped slope photons (4000); the calibrated reference stays 2800; the lower bound is 2000', () => {
+  it('the estimate reference is the shipped slope photons (4000); the calibrated reference is the fixed CALIBRATED_PHOTONS (3700, S8); the lower bound is 2000', () => {
     expect(REFERENCE_WORKERS).toBe(3);
     expect(REFERENCE_PHOTONS).toBe(ESTIMATE_SLOPE_PHOTONS);
     expect(REFERENCE_PHOTONS).toBe(4000);
-    expect(CALIBRATED_REFERENCE_PHOTONS).toBe(2800);
+    expect(CALIBRATED_REFERENCE_PHOTONS).toBe(3700);
     expect(LOWER_BOUND_PHOTONS).toBe(2000);
   });
 });

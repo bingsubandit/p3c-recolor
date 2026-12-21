@@ -1,4 +1,5 @@
 import {
+  CALIBRATED_PHOTONS,
   defaultPhotons,
   selectRecipes,
   bakeRecipes,
@@ -30,7 +31,7 @@ export interface RecipeTable {
   [k: string]: unknown;
 }
 
-export { defaultPhotons };
+export { defaultPhotons, CALIBRATED_PHOTONS };
 
 export interface BakeRunOptions {
   photons?: number;
