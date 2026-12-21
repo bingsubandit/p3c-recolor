@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildChecklist, settingLines } from '../../src/lib/exportChecklist';
+import {
+  buildChecklist,
+  settingLines,
+  WALLS_NOTE,
+} from '../../src/lib/exportChecklist';
 import { PRESETS } from '../../src/lib/filaments';
 import { trustState } from '../../src/lib/trust';
 import p3c from '../../src/assets/p3c_project_settings.json';
@@ -57,9 +61,28 @@ describe('export checklist', () => {
     ]);
   });
 
-  it('a calibrated set with reachable colours has only the orientation note', () => {
+  it('a calibrated set with reachable colours has only the orientation and walls notes', () => {
     const c = buildChecklist({ ...base, layers: [layer(1, [1])] });
-    expect(c.warnings.map((w) => w.id)).toEqual(['orientation']);
+    expect(c.warnings.map((w) => w.id)).toEqual(['orientation', 'walls']);
+  });
+
+  it('the walls note is info on every export, and one stronger warning replaces it below 3 walls', () => {
+    const walls = (settings: Record<string, unknown>) =>
+      buildChecklist({
+        ...base,
+        settings,
+        layers: [layer(1, [1])],
+      }).warnings.filter((w) => w.id === 'walls');
+    for (const s of [{}, { wall_loops: '3' }, { wall_loops: ['4'] }]) {
+      const w = walls(s);
+      expect(w).toHaveLength(1);
+      expect(w[0]!.level).toBe('info');
+      expect(w[0]!.text).toBe(WALLS_NOTE);
+    }
+    const few = walls({ wall_loops: '2' });
+    expect(few).toHaveLength(1);
+    expect(few[0]!.level).toBe('warn');
+    expect(few[0]!.text).toContain('set to 2 walls');
   });
 
   it('warns about estimates, far colours and a see-through layer without a clear filament (exported opaque)', () => {
@@ -73,7 +96,13 @@ describe('export checklist', () => {
       ],
     });
     const ids = c.warnings.map((w) => w.id);
-    expect(ids).toEqual(['trust', 'far', 'see-through-none', 'orientation']);
+    expect(ids).toEqual([
+      'trust',
+      'far',
+      'see-through-none',
+      'orientation',
+      'walls',
+    ]);
     expect(c.warnings.find((w) => w.id === 'far')!.text).toContain('#2');
     const t = c.warnings.find((w) => w.id === 'see-through-none')!.text;
     expect(t).toContain('exported opaque');

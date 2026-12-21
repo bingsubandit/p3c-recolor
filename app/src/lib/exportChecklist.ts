@@ -120,6 +120,10 @@ function studioListLine(inp: ChecklistInput, mixedCount: number): string {
 export const ORIENTATION_NOTE =
   'Print in this orientation. Turning it on the bed is fine; tipping it onto another side changes how colours print.';
 
+/** Shown in every export checklist: the predictions were made for prints with 3 or more walls. */
+export const WALLS_NOTE =
+  'Keep 3 or more walls in Bambu Studio. The colours are predicted for 3 walls or more; fewer walls change the colours.';
+
 export function buildChecklist(inp: ChecklistInput): Checklist {
   const count = new Map<number, number>();
   for (const l of inp.layers)
@@ -194,6 +198,16 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     id: 'orientation',
     text: ORIENTATION_NOTE,
     level: 'info',
+  });
+  // one walls item: the stronger warning when the file's own setting is below 3, the plain note otherwise
+  const wallCount = Number(first(inp.settings.wall_loops));
+  const fewWalls = Number.isFinite(wallCount) && wallCount < 3;
+  warnings.push({
+    id: 'walls',
+    text: fewWalls
+      ? `This file is set to ${wallCount} wall${wallCount === 1 ? '' : 's'}. The colours are predicted for 3 walls or more; fewer walls change the colours. Set Walls to 3 or more in Bambu Studio.`
+      : WALLS_NOTE,
+    level: fewWalls ? 'warn' : 'info',
   });
   if (inp.layers.length === 0)
     warnings.push({
