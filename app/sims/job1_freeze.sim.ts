@@ -42,6 +42,8 @@ it.skipIf(!process.env.CAL_DIR)(
       commit: sh('git rev-parse HEAD'),
       treeClean: sh('git status --porcelain').length === 0,
       set: BUILTIN_SET,
+      // the slot recipes are refined on each calibration's saved model (calibration/refine.ts)
+      requireSlotRefine: true,
       photons: process.env.PHOTONS ? Number(process.env.PHOTONS) : undefined,
     });
     console.log(`manifest ${r.manifestFile} sha256 ${r.manifestSha256}`);

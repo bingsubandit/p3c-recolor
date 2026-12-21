@@ -571,12 +571,7 @@ export interface OptimizeResult {
   outOfReach: boolean;
 }
 
-/** `alternatives` has up to 12 distinct entries ranked by cost; alternatives[0] is `best`. */
-export function optimizeColor(
-  targetHex: string,
-  params: Partial<OptimizerParams> = {},
-): OptimizeResult {
-  const { simplicityPenalty } = { ...DEFAULT_PARAMS, ...params };
+function rankedEntries(targetHex: string, simplicityPenalty: number) {
   const target = hexToLab(targetHex);
   const scored = entries.filter(feasible).map((e) => {
     const de = deltaE00(target, effLab90(e));
@@ -584,6 +579,33 @@ export function optimizeColor(
     return { e, de, cost };
   });
   scored.sort((a, b) => a.cost - b.cost);
+  return scored;
+}
+
+/**
+ * Every allowed table recipe ranked by cost to a target (dE00 at 90 deg plus `simplicityPenalty` per extra component),
+ * best first: what `optimizeColor` ranks, before it thins the list. Used to find the recipes that a re-bake could
+ * still change the choice among (calibration/refine.ts).
+ */
+export function rankedCandidates(
+  targetHex: string,
+  simplicityPenalty: number = DEFAULT_PARAMS.simplicityPenalty,
+): { recipe: Recipe; key: string; de: number; cost: number }[] {
+  return rankedEntries(targetHex, simplicityPenalty).map((s) => ({
+    recipe: s.e.recipe,
+    key: s.e.key,
+    de: s.de,
+    cost: s.cost,
+  }));
+}
+
+/** `alternatives` has up to 12 distinct entries ranked by cost; alternatives[0] is `best`. */
+export function optimizeColor(
+  targetHex: string,
+  params: Partial<OptimizerParams> = {},
+): OptimizeResult {
+  const { simplicityPenalty } = { ...DEFAULT_PARAMS, ...params };
+  const scored = rankedEntries(targetHex, simplicityPenalty);
   const picked: typeof scored = [];
   for (const s of scored) {
     if (picked.length >= 12) break;

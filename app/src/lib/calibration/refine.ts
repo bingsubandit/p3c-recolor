@@ -7,13 +7,26 @@
 // refinement when the palette first uses them; a cache keyed by the calibration and the recipe remembers what was
 // refined (and the calibration keeps the list, so a reload does not repeat the work).
 //
+// Winners alone are not enough (Dec 21): the optimizer chooses on the noisy fast column, so the winner is a winner's
+// curse. For every palette target the recipes that the noise leaves in contention with the best (`nearRecipes`, the Holm
+// step-down of nearCandidates.ts) are refined too; the table swap that follows makes the optimizer choose again from
+// the refined values.
+//
 // Only the 90-degree column is refined, as the fast bake only moved that column to the engine; the slope columns
 // (60, 30 and 10 degrees) stay as the v1 bake made them.
 import type { RGB } from '../color';
 import { bakeTable } from '../lightmodel/bake';
 import { MC_TARGET_DE00 } from '../lightmodel/photonBudget';
 import type { RecipeSpec } from '../lightmodel/bakeCore';
-import { defaultTable, recipeKey, type Table } from '../optimizer';
+import { BAKE_TARGET_DE00 } from '../lightmodel/photonBudget';
+import {
+  defaultTable,
+  rankedCandidates,
+  recipeKey,
+  setTable,
+  type Table,
+} from '../optimizer';
+import { inContention } from './nearCandidates';
 import type { Recipe } from '../types';
 import { calPhotonsOverride } from '../debug';
 import {
@@ -66,6 +79,109 @@ export const clearRefineCache = (): void => cache.clear();
 function refinedList(c: Calibration, key: string): Set<string> {
   const r = c.meta.refined;
   return new Set(r && r.key === key ? r.recipes : []);
+}
+
+/** Monte Carlo sd of a table entry's 90-degree value, as planned: the refined target once refined, else the bake's. */
+function plannedSd(c: Calibration): (key: string) => number {
+  const key = calibrationKey(c);
+  const listed = refinedList(c, key);
+  return (k) =>
+    listed.has(k) || cache.has(ck(key, k))
+      ? REFINE_TARGET_DE00
+      : BAKE_TARGET_DE00;
+}
+
+/** What a palette asks the refinement about: its targets (hex) and the per-component cost it solves with. */
+export interface RefineTargets {
+  hexes: readonly string[];
+  /** the palette's per-component cost (`PaletteState.lambda`); absent = 0 */
+  lambda?: number;
+}
+
+/**
+ * Per palette target, the recipes in contention with the best (see nearCandidates.ts), on the live table, which is
+ * the calibration's. The best is included.
+ */
+export function nearRecipes(
+  c: Calibration | null,
+  targets: RefineTargets | undefined,
+): Recipe[] {
+  if (!refinable(c) || !targets) return [];
+  return nearFor(targets, plannedSd(c));
+}
+
+/** The near candidates of every target on the live table, each recipe once, with `sd` as the entries' planned sd. */
+function nearFor(
+  targets: RefineTargets,
+  sd: (key: string) => number,
+): Recipe[] {
+  const out = new Map<string, Recipe>();
+  for (const hex of new Set(targets.hexes)) {
+    const ranked = rankedCandidates(hex, targets.lambda ?? 0);
+    const keep = new Set(inContention(ranked, sd));
+    for (const r of ranked) if (keep.has(r.key)) out.set(r.key, r.recipe);
+  }
+  return [...out.values()];
+}
+
+/** `table` with the 90-degree column of the given recipes replaced (pure; recipes not in the table are ignored). */
+export function refined90Table(
+  table: Table,
+  values: ReadonlyMap<string, RGB>,
+): Table {
+  const i90 = table.angles_deg.indexOf(ANGLE);
+  if (i90 < 0 || !values.size) return table;
+  return {
+    ...table,
+    recipes: table.recipes.map((r) => {
+      const v = values.get(recipeKey({ slots: r.c, ratios: r.r }));
+      return v
+        ? { ...r, lin: r.lin.map((l, j) => (j === i90 ? v.map(r5) : l)) }
+        : r;
+    }),
+  };
+}
+
+/**
+ * The refinement without the app: for a model's table and the targets, re-bake the near candidates of every target
+ * (at the refined target), choose again on the refined table and repeat until no new recipe comes into contention.
+ * The optimizer's live table is left as the refined table. Used by the job-1 calibrations (sims/eval2b_calibrations.sim.ts)
+ * so that their picks are what the app would ship. Returns the refined table and the refined values by key.
+ */
+export async function refineForTargets(
+  model: Calibration['model'],
+  table: Table,
+  targets: RefineTargets,
+  o: { bake?: BakeFn; workers?: number; photons?: number } = {},
+): Promise<{ table: Table; values: Map<string, RGB> }> {
+  const bakeFn = o.bake ?? bakeRefined;
+  const values = new Map<string, RGB>();
+  let t = table;
+  for (;;) {
+    setTable(t);
+    const inTable = new Set(
+      table.recipes.map((r) => recipeKey({ slots: r.c, ratios: r.r })),
+    );
+    const todo = nearFor(targets, (k) =>
+      values.has(k) ? REFINE_TARGET_DE00 : BAKE_TARGET_DE00,
+    ).filter((r) => inTable.has(recipeKey(r)) && !values.has(recipeKey(r)));
+    if (!todo.length) return { table: t, values };
+    const lin = await bakeFn(
+      model,
+      todo.map((r) => ({
+        comps: r.slots.map((x) => x - 1),
+        ratios: [...r.ratios],
+      })),
+      {
+        photons: o.photons,
+        workers: o.workers ?? 0,
+        signal: new AbortController().signal,
+        onProgress: () => {},
+      },
+    );
+    todo.forEach((r, i) => values.set(recipeKey(r), lin[i]));
+    t = refined90Table(table, values);
+  }
 }
 
 export interface RefineItem {
@@ -198,6 +314,12 @@ export const subscribeRefine = (fn: () => void): (() => void) => {
 export const getRefine = (): RefineProgress | null => state;
 
 let wanted: readonly Recipe[] = [];
+let wantedTargets: RefineTargets | undefined;
+/** the palette's recipes and the near candidates of its targets, on the live table */
+const wantedAll = (c: Calibration | null): Recipe[] => [
+  ...wanted,
+  ...nearRecipes(c, wantedTargets),
+];
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: { ac: AbortController; key: string } | undefined;
 let again = false;
@@ -215,6 +337,7 @@ export function setRefineDeps(d: { bake?: BakeFn; debounceMs?: number }) {
 export function cancelRefine(): void {
   clearTimeout(timer);
   wanted = [];
+  wantedTargets = undefined;
   again = false;
   running?.ac.abort();
 }
@@ -223,14 +346,18 @@ export function cancelRefine(): void {
  * Ask for the palette's recipes to be refined (call it whenever the palette or the table changes; calls are coalesced).
  * Cheap when everything is refined already.
  */
-export function requestRefine(used: readonly Recipe[]): void {
+export function requestRefine(
+  used: readonly Recipe[],
+  targets?: RefineTargets,
+): void {
   wanted = used;
+  wantedTargets = targets;
   clearTimeout(timer);
   const c = currentCalibration();
   // a running refinement of another calibration is of no use any more
   if (running && (!refinable(c) || calibrationKey(c) !== running.key))
     running.ac.abort();
-  if (!refinable(c) || !planRefine(c, used).length) return;
+  if (!refinable(c) || !planRefine(c, wantedAll(c)).length) return;
   timer = setTimeout(() => void tick(), debounce);
 }
 
@@ -241,7 +368,7 @@ export async function tick(): Promise<void> {
     return;
   }
   const c = currentCalibration();
-  const items = planRefine(c, wanted);
+  const items = planRefine(c, wantedAll(c));
   if (!c || !items.length) return;
   const key = calibrationKey(c);
   const slot = getActiveKey();
@@ -280,7 +407,11 @@ export async function tick(): Promise<void> {
     running = undefined;
     set(null);
   }
-  if (again || (!failed && planRefine(currentCalibration(), wanted).length)) {
+  if (
+    again ||
+    (!failed &&
+      planRefine(currentCalibration(), wantedAll(currentCalibration())).length)
+  ) {
     again = false;
     await tick();
   }
