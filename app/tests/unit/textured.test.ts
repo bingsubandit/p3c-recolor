@@ -157,11 +157,12 @@ describe('format helpers', () => {
       'a.PNG',
       'a.jpeg',
       'a.ply',
+      'a.FBX',
       'a.webp',
       'a.bmp',
     ])
       expect(isSupportedName(n), n).toBe(true);
-    for (const n of ['a.stl', 'a.txt', 'a.step', 'a', 'a.fbx'])
+    for (const n of ['a.stl', 'a.txt', 'a.step', 'a'])
       expect(isSupportedName(n), n).toBe(false);
   });
   it('mimeOf by extension and hint', () => {

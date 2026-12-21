@@ -891,7 +891,7 @@ describe('calibration state per filament in the app', () => {
 });
 
 describe('textured import', () => {
-  for (const kind of ['glb', 'gltf', 'obj', 'ply'] as const) {
+  for (const kind of ['glb', 'gltf', 'obj', 'ply', 'fbx'] as const) {
     it(`${kind}: shows clusters and the Textured model controls, then exports`, async () => {
       const user = userEvent.setup();
       const { container } = render(<App />);
