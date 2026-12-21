@@ -1,7 +1,12 @@
 // Plain-language checklist shown before an export: which filaments to load in which slots, which print
 // settings the file carries, what to look at in Bambu Studio, and warnings (estimated colours, colours the
 // set cannot reach, settings the print ignores). Pure: no UI and no light model, so it is cheap to test.
-import type { SetFilament } from './filaments';
+import {
+  fallbackSlot,
+  setRoles,
+  type FilamentSet,
+  type SetFilament,
+} from './filaments';
 import type { Transparency } from './palette';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
@@ -167,6 +172,20 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   for (const n of inp.notes)
     if (n.id === 'no-black' || n.id === 'see-through' || n.id === 'material')
       warnings.push({ id: 'note-' + n.id, text: n.text, level: 'info' });
+  // colours the file cannot map go to the white filament; without one a different filament takes their place
+  const set: FilamentSet = {
+    id: 'checklist',
+    name: 'checklist',
+    filaments: [...inp.filaments],
+  };
+  if (inp.filaments.length && setRoles(set).white === undefined) {
+    const sub = inp.filaments.find((f) => f.slot === fallbackSlot(set));
+    warnings.push({
+      id: 'no-white',
+      text: `This set has no white filament, so any part the preview cannot match is printed in ${sub?.name ?? 'the first filament'} instead of white. Check those parts in Bambu Studio, or add a white filament.`,
+      level: 'warn',
+    });
+  }
   if (inp.layers.length === 0)
     warnings.push({
       id: 'empty',
