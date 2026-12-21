@@ -235,7 +235,13 @@ describe('filament library', () => {
     const legacy = Cal.toFile({
       model: m,
       table: Cal.currentTable(),
-      meta: { fittedAt: '2026-01-02T00:00:00.000Z', before: 6, after: 2 },
+      // a calibration made for the built-in set carries its identity (one without is not adopted, sets.legacyKey.test.ts)
+      meta: {
+        fittedAt: '2026-01-02T00:00:00.000Z',
+        before: 6,
+        after: 2,
+        identity: Sets.setIdentity(BUILTIN_SET),
+      },
       roofWeight: 0.4,
     });
     localStorage.setItem(Cal.STORAGE_KEY, JSON.stringify(legacy));
