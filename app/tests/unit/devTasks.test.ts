@@ -91,7 +91,10 @@ describe('dev tasks manifest', () => {
   });
   it('list order: T1 primary, other T1, 7 set N priority tasks (labelled), the rest optional, earlier tasks last', () => {
     const rank = (t: { rank?: number }) => t.rank ?? 0;
-    const sorted = [...manifest.tasks].sort((a, b) => rank(a) - rank(b));
+    // the tops task (stage 3B, rank -1) is listed before all of these and has its own tests (devTops.test.ts)
+    const sorted = manifest.tasks
+      .filter((t) => t.plate !== 'TOPS')
+      .sort((a, b) => rank(a) - rank(b));
     expect(sorted[0].id).toBe('t1-APC_0048-dng');
     expect(sorted.slice(1, 6).every((t) => t.id.startsWith('t1-'))).toBe(true);
     const pr = sorted.filter(
@@ -151,7 +154,12 @@ describe('dev tasks manifest', () => {
         for (const i of x.at ?? [0])
           expect(i, t.id).toBeLessThan(nFit + plate.checks(slot).length);
     }
-    expect(manifest.tasks.filter((t) => !t.staged)).toHaveLength(28);
+    expect(
+      manifest.tasks.filter((t) => !t.staged && t.plate !== 'TOPS'),
+    ).toHaveLength(28);
+    expect(
+      manifest.tasks.filter((t) => !t.staged && t.plate === 'TOPS'),
+    ).toHaveLength(1);
   });
   it('review clicks preload every F corner and the shared T corners', () => {
     const plate = blackVDescriptor();

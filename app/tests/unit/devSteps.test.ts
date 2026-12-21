@@ -18,14 +18,20 @@ const manifest = JSON.parse(
     'utf8',
   ),
 ) as DevManifest;
-const tasks = manifest.tasks.filter((t) => !t.staged);
+// the tops task has its own example (devTops.test.ts), a synthetic render, not the solids of the other plates
+const tasks = manifest.tasks.filter((t) => !t.staged && t.plate !== 'TOPS');
 
 describe('dev step examples: one single source of truth with the scorer', () => {
   it.each(tasks.map((t) => [t.id, t] as const))('%s', (_id, t) => {
     const plate = devPlate(t);
     const slot = plate.slots.find((s) => s.key === t.slot)!;
     const worlds = [...(plate.targets(slot) ?? []), ...plate.checks(slot)];
-    const ex = devSteps(t.plate, plate, slot, SCHEMATICS[t.schematic].orient);
+    const ex = devSteps(
+      t.plate as Exclude<typeof t.plate, 'TOPS'>,
+      plate,
+      slot,
+      SCHEMATICS[t.schematic].orient,
+    );
     expect(ex, 'the task has an example').not.toBeNull();
     // the steps ARE the corners of the scorer's list, in its order
     expect(stepsMatch(ex!, worlds)).toBe(true);

@@ -12,6 +12,7 @@ import {
 } from './calibration/v3/clicks';
 import { cmykwPlan } from './calibration/v3/synth';
 import { t1Descriptor } from './devT1';
+import { topsDescriptor } from './devTops';
 import type { V3 } from './calibration/v3/types';
 import type { Orient } from './devScene';
 
@@ -77,8 +78,8 @@ export const SCHEMATICS: Record<
 export interface DevTask {
   id: string;
   title: string;
-  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops), 'A' = plate v3 A' (pieces A, B, C) */
-  plate: 'V' | 'VF' | 'A' | 'T1';
+  /** 'V' = print V, 'VF' = print V F re-click (camera above the pin tops), 'A' = plate v3 A' (pieces A, B, C), 'TOPS' = the stage 3B tops print (devTops.ts: every face of a piece clicked twice) */
+  plate: 'V' | 'VF' | 'A' | 'T1' | 'TOPS';
   /** plate 'A': the click scheme of the T views of the row pieces (default: the marker's default) */
   clickScheme?: ClickScheme;
   /** list order, lowest first (ties keep the manifest order): T1 primary, other T1, set N priority, set N rest, earlier tasks */
@@ -118,6 +119,7 @@ export interface DevTask {
 /** The marker's plate descriptor of a task. */
 export function devPlate(task: Pick<DevTask, 'plate' | 'clickScheme'>) {
   if (task.plate === 'T1') return t1Descriptor();
+  if (task.plate === 'TOPS') return topsDescriptor();
   if (task.plate === 'A')
     return platePrimeDescriptor(cmykwPlan(), task.clickScheme);
   return task.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();

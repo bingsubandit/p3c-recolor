@@ -84,3 +84,25 @@ the accepted click). The step sentence names the part first (colour, count from 
 descriptor's own corner list (the scorer's `targets` and `checks`); `tests/unit/devSteps.test.ts` checks, for every
 task, that each annotated point is a corner of the part its sentence names. `corners` / `checks` in a task still
 override the generated sentences.
+
+## Tops print (stage 3B): "click each measured face's 4 corners, twice"
+
+Plate `TOPS` (`src/lib/devTops.ts`), group "Tops print (stage 3B)", listed first (rank -1). One task is one photo and one
+slot `P<piece>_<view>`: `overhead` (flat top and 20 degree roof of every unit and pin of the piece), `frontal` (the walls),
+`perp45` (the 45 degree faces). The faces, their corner order and the world corners are the frozen `topsGeometry.json`
+(`READOUT-FREEZE.md`, "Registration"). Round 1 clicks every face of the slot (face kind, then element left to right, corners
+1 to 4 in the face's own order), round 2 clicks them all again. Each step says the round, the face, the element and which corner
+(for example "Flat top ... of unit C40M25K35 (number 2 from the left of 9): corner 3 of 4, the back-right ..."), and shows an
+example drawing made by `topsSynth` from the same geometry and camera: the whole piece with the face outlined and, in a second
+close-up drawing, the four corners numbered with the one to click in red (`TopsStepExample.tsx`, `devTopsExample.ts`).
+The task `tops-example-P1_overhead` runs on a synthetic picture (`tops_example_photo.sim.ts` renders it; not a photo).
+
+For a real photo: put its JPEG in `photos/`, add a `photos` entry (as `render_dev_photos.ts` prints), and add a task copying
+`tops-example-P1_overhead` with its own `id`, `photo`, `slot` (the piece and view the photo shows), `exportKey`
+(`tops_<slot>_<photo>`) and `piece`/`view` (`T` for overhead, `F` otherwise). Make a task per photo and piece.
+
+Export: one `<exportKey>.clicks.json` per photo and slot (the marker's `p3c-v3-clicks` file, plate "Stage 3B tops print"). The
+scorer `app/sims/s3b_tops_score.sim.ts` (`src/lib/calibration/tops/topsScore.ts`) reads each click by its position in the step order (checked
+against the world corner) and takes the first round as the first click and the second as the repeat; it reads `raw`, the click
+as placed, not the snapped corner, so the repeat keeps its scatter. A file with a missing click is not read at all (reshoot).
+Rehearsal on synthetic renders: `project/rehearsals/tops-2026-12-21.md`.
