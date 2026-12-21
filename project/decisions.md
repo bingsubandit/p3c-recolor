@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S8 draft: config-v1 and the photon decision (Dec 21, lead; implementation held)
+
+- **Decided (lead, kind N):** a prediction must not depend on the device it runs on. A set made only of calibrated filaments gets a fixed, device-independent photon count instead of `photonsForTime(recipes, workers)`; the count follows from `MC_TARGET_DE00` = 0.43 by `photonsFor` (photonBudget.ts). `eval2b_calibrations` uses the same function instead of its fixed 2800. Sets with an uncalibrated filament are unchanged.
+- **NOT implemented, stop condition hit.** Rule: N = N0 (s0 / 0.43)^2 for the v1 column. S1 measured the v1 median entry sd at 4000 photons: 2.83 pooled (3.71 cmykw, 4.78 dark; p90 6.46), `s1-estimate-mc-results-2026-12-16.md`. That gives N = 4000 (2.83/0.43)^2 = 173,000 photons (pooled median), 297,000 for cmykw, 494,000 for dark, against `PHOTON_LIMITS.max` 200,000 and the present 2,000 to 6,000. Cost at 173,000: 1905 recipes x 4 angles = 386 cpu-s x 173/4 = about 16,700 cpu-s, about 70 min on 4 workers, against the 90 s wall target (about 190 times). Not applied; the lead decides (fewer angles, the engine 90-degree column for calibrated recipes, or a different target).
+- **Config:** `photons.calibrated` is unchanged and its version item is not bumped until the count is settled.
+- **Draft config-v1:** `config/prediction-config-v1.DRAFT.json` (`predictionConfigV1Draft.ts`) settles every item from the entries above; open only `calibrationInputs.cardDesign` (S7) and `calibrationInputs.maxPhotos` (Maia). The search carries coord, lmeb and lmmap, coord the default until the job 1 analysis (Amendment 2 supersedes "search per lmeb", stage2-plan:114, noted there). `ITEM_META` closes S4a, S3 and S5/S6 (v0 hash regenerated). The real `prediction-config-v1.json` is not written, so S8 stays pending. Item `calibrated.start`: the plan freezes the clean estimate, but `CalibrationDialog.tsx:328` still passes `currentModel()` (R1); the code change is open.
+
 ## score.ts bK 0.02 against the model's BACK_K 0.022 (Dec 18, lead)
 
 - **Decided:** `score.ts` keeps bK = 0.02 as the registered scoring convention (`CONVENTION_PRIMARY`, continuity with the registered scores). The model's `BACK_K` = 0.022 (`app/src/lib/lightmodel/v2/opacity.ts`) is a separate physical value. They are intentionally different.

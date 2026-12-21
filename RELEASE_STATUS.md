@@ -28,7 +28,7 @@ Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each re
 
 | Step | State                                                                                                         |
 | ---- | ------------------------------------------------------------------------------------------------------------- |
-| S0   | done: config/prediction-config-v0.json (sha256 8ec73098c031)                                                  |
+| S0   | done: config/prediction-config-v0.json (sha256 100e8abdb1a8)                                                  |
 | S1   | done: decisions entry "S1 done: estimate inversion and 90 degree bake on the engine (Dec 16)"                 |
 | S2   | done: sliced composition in data/benchmark/production/pieces.json                                             |
 | S3   | closed: decisions entry "S3 closed without adoption (Dec 16, lead)"                                           |
