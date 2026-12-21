@@ -178,13 +178,14 @@ export const CAL_MAX_ROWS = 4;
 /** Rows on one piece of a piece-split plate (both rows fit one photo), and most pieces on a plate. */
 export const CAL_PIECE_ROWS = 2;
 export const CAL_MAX_PIECES = 4;
-export const ALL_FILAMENTS = [1, 2, 3, 4, 5];
 
-/** Slots of the active filament set (1..n). */
-export const activeSlots = (): number[] =>
-  activeTable.filaments?.length
-    ? activeTable.filaments.map((f) => f.slot)
-    : ALL_FILAMENTS;
+/** Slots of the active filament set (1..n): the table's filaments, else the active set's own slot count. */
+export const activeSlots = (): number[] => {
+  if (activeTable.filaments?.length)
+    return activeTable.filaments.map((f) => f.slot);
+  const n = getActiveFilamentSet()?.filaments.length ?? 0;
+  return Array.from({ length: n }, (_, i) => i + 1);
+};
 
 /** Recipe of a (fraction ra) and b (1 - ra) with ascending slots. */
 export const mix = (a: number, ra: number, b: number): Recipe =>

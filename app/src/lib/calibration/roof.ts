@@ -2,7 +2,7 @@
 // roof weight (see optimizer.ts: predictedLin blends from the wall prediction toward the table's
 // own angle dependence by roofWeight).
 import { deltaE00, linToLab, type RGB } from '../color';
-import { predictedLinWith } from '../optimizer';
+import { getRoles, predictedLinWith } from '../optimizer';
 import type { Recipe } from '../types';
 import type { MeasuredNub, NormMethod } from './measure';
 import type { CalPlan } from './print';
@@ -55,8 +55,14 @@ export interface RoofFit {
   fitted: number;
 }
 
-const W_SOLO: Recipe = { slots: [5], ratios: [1] };
-const K_SOLO: Recipe = { slots: [4], ratios: [1] };
+/** The set's own white and opaque black references (roles of the active table), not fixed slots; absent when the set has none. */
+function referenceSolos(): { W?: Recipe; K?: Recipe } {
+  const r = getRoles();
+  return {
+    W: r.white === undefined ? undefined : { slots: [r.white], ratios: [1] },
+    K: r.dark.length ? { slots: [r.dark[0]], ratios: [1] } : undefined,
+  };
+}
 
 /**
  * The cone photo is normalized with the black/white reference CONES, as if they read like walls. But
@@ -66,8 +72,11 @@ const K_SOLO: Recipe = { slots: [4], ratios: [1] };
 function remap(o: RoofObservation, w: number): RGB {
   if (!o.norm || o.norm === 'paper' || !o.whiteBase || !o.blackBase)
     return o.measuredLin;
-  const sW = ratio(W_SOLO, w),
-    sK = ratio(K_SOLO, w);
+  const { W, K } = referenceSolos();
+  // without both references of its own the set has no reference cones to re-map by
+  if (!W || !K) return o.measuredLin;
+  const sW = ratio(W, w),
+    sK = ratio(K, w);
   const out: RGB = [0, 0, 0];
   for (let c = 0; c < 3; c++) {
     const bW = o.whiteBase[c],
