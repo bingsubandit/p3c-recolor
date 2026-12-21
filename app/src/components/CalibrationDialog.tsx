@@ -10,7 +10,7 @@ import {
 import './Calibration.css';
 import { deltaE00, linToHex, linToLab } from '../lib/color';
 import { saveFile } from '../lib/download';
-import { defaultPhotons, type RecipeTable } from '../lib/lightmodel/bake';
+import { CALIBRATED_PHOTONS, type RecipeTable } from '../lib/lightmodel/bake';
 import {
   getTableEpoch,
   predictedLin,
@@ -88,7 +88,7 @@ import {
 } from '../lib/calibration/photoQuality';
 import { buildObservations } from '../lib/calibration/observations';
 import { fitAndBake, type FitSummary } from '../lib/calibration/fit';
-import { calibrationInputs } from '../lib/calibration/inputs';
+import { calibrationInputs, cleanStartModel } from '../lib/calibration/inputs';
 import {
   applyCalibration,
   currentCalibration,
@@ -324,18 +324,28 @@ function CalibrationDialogInner({
         );
         return;
       }
-      const res = await fitAndBake(
+      // the clean estimate, not the last fit (stage 2 plan section 1, R1): a second calibration is path independent
+      const start = await cleanStartModel(
         currentModel(),
+        Sets.activeSet(),
+        free,
+        {
+          photons: lowPhotons ?? undefined,
+          signal: ac.signal,
+        },
+      );
+      const res = await fitAndBake(
+        start,
         obs,
         currentTable() as unknown as RecipeTable,
         {
           // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
-          fit: calibrationInputs(currentModel(), Sets.activeSet()).fitOptions(
+          fit: calibrationInputs(start, Sets.activeSet()).fitOptions(
             free,
             lowPhotons,
             pairs,
           ),
-          photons: lowPhotons ?? defaultPhotons(workers),
+          photons: lowPhotons ?? CALIBRATED_PHOTONS,
           engine90: lowPhotons ? { photons: lowPhotons } : {},
           workers,
           signal: ac.signal,

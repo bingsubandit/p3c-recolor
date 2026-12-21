@@ -47,7 +47,7 @@ const SETTLED: Record<string, ReturnType<typeof settled>> = {
     'Amendment 2 (decisions.md, "Job 1 (2B): Amendment 2", Dec 17) supersedes "search per lmeb" of stage2-plan:114: the arm with the lowest E_a in job 1 ships (tie: coord, lmeb, lmmap). All three arms are carried; coord is the default until the job 1 analysis runs',
   ),
   'calibrated.start': settled(
-    'stage 2 plan section 1: freeze as the clean estimate (the benchmark pins it). The dialog still passes currentModel() (CalibrationDialog.tsx, R1); wiring it is a code change outside this draft',
+    'stage 2 plan section 1: freeze as the clean estimate (the benchmark pins it). Wired Dec 21: the dialog resets the filaments it fits to the estimate (cleanStartModel, R1)',
   ),
   'calibrated.priors': settled(
     'S3 closed without adoption (Dec 16): sigma_p ln 2 incumbent; alpha_c as declared for lmeb',
@@ -56,7 +56,7 @@ const SETTLED: Record<string, ReturnType<typeof settled>> = {
     'S5/S6 closed (Dec 16): S5 v2 not adopted, production keeps the legacy ratio rule',
   ),
   'photons.calibrated': settled(
-    'frozen at the current rule (photonsForTime for sets of calibrated filaments only). The lead decision of Dec 21 (fixed, device-independent count from MC_TARGET_DE00) is NOT implemented: the derived count is too slow (decisions.md); this item changes when it is',
+    'lead decision Dec 21 (decisions.md, "S8 draft"): a fixed, device-independent CALIBRATED_PHOTONS for sets of calibrated filaments, sized to the 90 s budget on the 4-worker reference, not to MC_TARGET_DE00',
   ),
 };
 export const SEARCH_ARMS = ['coord', 'lmeb', 'lmmap'] as const;

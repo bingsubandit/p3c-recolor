@@ -97,7 +97,11 @@ import {
   PREBAKED_PHOTONS,
   genericShared,
 } from './genericOptics';
-import { ENGINE_PILOT } from './lightmodel/bakeCore';
+import {
+  CALIBRATED_PHOTONS,
+  CALIBRATED_REFERENCE_WORKERS,
+  ENGINE_PILOT,
+} from './lightmodel/bakeCore';
 import { defaultFitSearch, fitSearchSettings } from './lightmodel/calibrate';
 import { CONVENTIONS, canonicalJson, sha256Hex } from './lightmodel/material';
 import { ALBEDO_BRACKET_HI, ANGLES_DEG } from './lightmodel/model';
@@ -306,7 +310,8 @@ export function gatherValues(): Record<string, unknown> {
     },
     'calibrated.start': {
       benchmark: 'clean estimate (benchmark/arms.ts calibratedStart)',
-      dialog: 'unchecked (R1): the dialog starts from the last fit',
+      dialog:
+        'clean estimate (R1, Dec 21): the dialog resets the filaments it fits to the estimate (cleanStartModel); the others keep the model',
     },
     'calibrated.priors': {
       priorSigma: fit.priorSigma,
@@ -336,6 +341,10 @@ export function gatherValues(): Record<string, unknown> {
       PILOT_PHOTONS,
       fitPilotPhotons: fit.pilotPhotons,
       PHOTON_KNOB,
+      CALIBRATED_PHOTONS,
+      CALIBRATED_REFERENCE_WORKERS,
+      calibratedRule:
+        'fixed count for a set of calibrated filaments only, whatever the device (S8, Dec 21); a set with an uncalibrated filament keeps photonsForTime for its calibrated-only recipes',
     },
     'photons.refine': { REFINE_TARGET_DE00, BAKE_TARGET_DE00 },
     'calibrationInputs.cardDesign': {

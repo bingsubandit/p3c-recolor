@@ -104,3 +104,59 @@ describe('estimate table without a dependence on the device', () => {
     expect(built[0].table.version).toContain('calibrated-only recipes');
   }, 300_000);
 });
+
+// Stage 2 S8 (lead, Dec 21): a set of calibrated filaments only bakes at the fixed CALIBRATED_PHOTONS, byte-equal for any
+// number of workers; a set with an uncalibrated filament keeps its former route (fixture captured before the change).
+import fixture from './fixtures/partly-calibrated-before-photon-change.json';
+import { CALIBRATED_PHOTONS } from './bakeCore';
+
+describe('calibrated table without a dependence on the device', () => {
+  const cal: FilamentSet = {
+    ...SET,
+    filaments: [
+      { ...SET.filaments[0], optics: { mut: [3, 3, 3], alb: [0.2, 0.2, 0.2] } },
+      { ...SET.filaments[1], optics: { mut: [1, 2, 4], alb: [0.5, 0.6, 0.8] } },
+    ],
+  };
+  const strip = (t: { version: string }) => ({
+    ...t,
+    version: t.version.replace(/^\d{4}-\d\d-\d\d/, 'DATE'),
+  });
+
+  it('1, 2 and 4 workers give byte-equal tables at CALIBRATED_PHOTONS (3700)', async () => {
+    expect(CALIBRATED_PHOTONS).toBe(3700);
+    const tables = await Promise.all(
+      [1, 2, 4].map((workers) =>
+        buildSetTable(cal, { workers, seed: 7, specs: part2Specs }).then((b) =>
+          JSON.stringify(strip(b.table)),
+        ),
+      ),
+    );
+    expect(tables[1]).toBe(tables[0]);
+    expect(tables[2]).toBe(tables[0]);
+    expect(JSON.parse(tables[0]).prediction.photons).toBe(CALIBRATED_PHOTONS);
+  }, 300_000);
+
+  it('a set with an uncalibrated filament is unchanged (fixture from before the change)', async () => {
+    const part: FilamentSet = {
+      ...SET,
+      filaments: [
+        {
+          ...SET.filaments[0],
+          optics: { mut: [3, 3, 3], alb: [0.2, 0.2, 0.2] },
+        },
+        SET.filaments[1],
+      ],
+    };
+    for (const w of [1, 4]) {
+      const b = await buildSetTable(part, {
+        workers: w,
+        seed: 7,
+        specs: part2Specs,
+      });
+      expect(strip(b.table)).toEqual(
+        (fixture as Record<string, unknown>)[`w${w}`],
+      );
+    }
+  }, 300_000);
+});
