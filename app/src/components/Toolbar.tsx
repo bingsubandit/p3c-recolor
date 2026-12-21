@@ -8,6 +8,8 @@ export function Toolbar({
   onSummary,
   canUndo = false,
   canRedo = false,
+  undoLabel = null,
+  redoLabel = null,
   onUndo,
   onRedo,
   printerLabel,
@@ -25,6 +27,8 @@ export function Toolbar({
   onSummary?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
+  undoLabel?: string | null;
+  redoLabel?: string | null;
   onUndo?: () => void;
   onRedo?: () => void;
   printerLabel: string;
@@ -51,7 +55,7 @@ export function Toolbar({
         type="button"
         className="ui-btn ui-ibtn ghost"
         aria-label="Undo"
-        data-tip="Undo (Ctrl+Z)"
+        data-tip={`Undo${undoLabel ? ` ${undoLabel}` : ''} (Ctrl+Z)`}
         disabled={!canUndo}
         onClick={onUndo}
       >
@@ -61,7 +65,7 @@ export function Toolbar({
         type="button"
         className="ui-btn ui-ibtn ghost"
         aria-label="Redo"
-        data-tip="Redo (Shift+Ctrl+Z)"
+        data-tip={`Redo${redoLabel ? ` ${redoLabel}` : ''} (Shift+Ctrl+Z)`}
         disabled={!canRedo}
         onClick={onRedo}
       >

@@ -4,6 +4,7 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+- Dec 21 (Maia + lead): app-wide undo. Snapshot history (one immutable state per step, structural sharing, the mesh held by reference), built as a generic engine (`app/src/lib/undo/history.ts`, no React, no app types) with a project store on top; plan `project/research/undo-plan-2026-12-21.md`. Setup and calibration join the same timeline after user-state stages 2-3; undo hides calibration fits, never deletes them. History is not persisted across a reload; at most one previous model is kept. The stale re-solve after a set change will keep user edits (stage 3). App-made re-solves are labelled steps. Selection is restored with a step and is never a step. Stage 1 (palette, hidden rows, params, selection) is in; derived data is never in the state and undo never calls the solver.
 - Dec 21 (Maia): the orientation note shows on every export, rotated or not (`ORIENTATION_NOTE` in `app/src/lib/exportChecklist.ts`; UI only, export bytes unchanged).
 
 ## Stage 3C job 1 pre-print work: preset, cancel check, intake (Dec 21, implementer; the lead confirms)
