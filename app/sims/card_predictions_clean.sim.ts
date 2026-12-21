@@ -107,6 +107,8 @@ it('card predictions, clean arms', () => {
     const model = modelFromSet(clean, {
       photons,
       seed: 7,
+      // the record's inversion kernel (the default until Dec 16, S1); the engine kernel is the default now
+      kernel: 'v1',
       shared: { rback: arm.rback, ri, layer, depth },
     });
     const lins = bakeRecipes(model, specs, { photons, angles: [90], seed: 7 });
