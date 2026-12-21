@@ -66,7 +66,7 @@ test('?dev: every task opens with the goal, a step and its diagram', async ({ pa
   const buttons = page
     .getByTestId('dev-tasks')
     .getByRole('button', { name: 'Open' });
-  await expect(buttons).toHaveCount(28);
+  await expect(buttons).toHaveCount(29);
   const n = await buttons.count();
   for (let i = 0; i < n; i++) {
     await page.goto('/?dev');
@@ -149,14 +149,62 @@ test('the normal page does not show the dev list', async ({ page }) => {
 test('?dev: the list is ordered T1 primary first and set N priority tasks are labelled', async ({ page }) => {
   await page.goto('/?dev');
   const items = page.getByTestId('dev-tasks').getByRole('listitem');
-  await expect(items).toHaveCount(28);
-  await expect(items.first()).toContainText('APC_0048');
-  await expect(items.first()).toContainText('primary');
-  await expect(items.nth(6)).toContainText('[priority]');
+  await expect(items).toHaveCount(29);
+  // the tops print task (stage 3B) is listed first, then T1
+  await expect(items.first()).toContainText('Tops print');
+  await expect(items.nth(1)).toContainText('APC_0048');
+  await expect(items.nth(1)).toContainText('primary');
+  await expect(items.nth(7)).toContainText('[priority]');
   await expect(
     page.getByTestId('task-label').filter({ hasText: /^\[priority\]$/ }),
   ).toHaveCount(7);
   await expect(items.last()).toContainText(
     'optional, not needed for the release',
+  );
+});
+
+test('?dev tops task: every step names its face and corner with a generated example, clicks advance, the second round follows', async ({ page }) => {
+  await page.goto('/?dev');
+  await expect(
+    page.getByRole('heading', { name: 'Tops print (stage 3B)' }),
+  ).toBeVisible();
+  await page
+    .getByTestId('dev-tasks')
+    .getByRole('listitem')
+    .filter({ hasText: 'Tops print, piece 1 from above' })
+    .getByRole('button', { name: 'Open' })
+    .click();
+  const canvas = page.getByLabel('Photo P1_overhead');
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]))
+    .toEqual([2016, 1512]);
+  const steps = page.getByTestId('steps');
+  // piece 1: 9 elements, flat top and 20 degree roof, 4 corners, 2 rounds
+  await expect(steps.getByTestId('step')).toContainText('Step 1 of 144');
+  await expect(steps.getByTestId('step')).toContainText('Round 1 of 2');
+  await expect(steps.getByTestId('step')).toContainText(
+    'Flat top (the level face behind the 20 degree roof) of narrow black reference pin P1K0 (number 1 from the left of 9)',
+  );
+  await expect(steps.getByTestId('step')).toContainText(
+    'corner 1 of 4, the front-left',
+  );
+  await expect(
+    steps.getByRole('img', { name: /Example drawing of the whole piece/ }),
+  ).toBeVisible();
+  // the example numbers the four corners of the face in both drawings
+  await expect(steps.locator('svg [data-corner]')).toHaveCount(8);
+  const box = (await canvas.boundingBox())!;
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.move(
+      box.x + box.width * (0.1 + 0.05 * i),
+      box.y + box.height * 0.5,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await expect(steps.getByTestId('step')).toContainText('Step 5 of 144');
+  await expect(steps.getByTestId('step')).toContainText(
+    'unit C40M25K35 (number 2 from the left of 9): corner 1 of 4',
   );
 });
