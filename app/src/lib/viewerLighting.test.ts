@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AMBIENT_SHARE, lightIntensities, shade } from './viewerLighting';
+import {
+  AMBIENT_SHARE,
+  defaultLightFor,
+  lightIntensities,
+  shade,
+} from './viewerLighting';
 
 describe('viewer lighting normalisation', () => {
   it('a face toward the camera shows exactly its own colour (ambient + key = 1)', () => {
@@ -143,5 +148,13 @@ describe('lighting presets', () => {
     expect(s.lights[0]).toMatchObject({ az: k.az + 20, el: 55 });
     expect(s.lights[1].az).toBeCloseTo(p.lights[1].az + 20, 12);
     expect(s.lights[1].el).toBe(p.lights[1].el);
+  });
+});
+
+describe('default lighting per view', () => {
+  it('predicted starts on Colour-true, painted on a shaded side-lit preset (not the headlight)', () => {
+    expect(defaultLightFor('predicted')).toBe('colour-true');
+    expect(defaultLightFor('painted')).toBe('studio');
+    expect(presetOf(defaultLightFor('painted')).headlight).toBeFalsy();
   });
 });

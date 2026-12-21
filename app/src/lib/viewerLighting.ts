@@ -138,6 +138,16 @@ export const LIGHT_PRESETS: readonly LightPreset[] = [
 
 export const DEFAULT_LIGHT: LightId = 'colour-true';
 
+/**
+ * Preset in effect before the user has picked one. Both views share one material (Lambert, vertex colours) and one
+ * rig; the predicted view starts on Colour-true (a face toward the camera shows its predicted colour). The painted
+ * view has no angle-dependent colour of its own, so under the headlight preset a flat-coloured part reads almost
+ * flat; it starts on Studio (key, fill and rim from the side) so the shape reads. Once the user picks a preset it
+ * applies to both views.
+ */
+export const defaultLightFor = (mode: 'painted' | 'predicted'): LightId =>
+  mode === 'painted' ? 'studio' : DEFAULT_LIGHT;
+
 export const presetOf = (id: LightId): LightPreset =>
   LIGHT_PRESETS.find((p) => p.id === id) ?? LIGHT_PRESETS[0];
 

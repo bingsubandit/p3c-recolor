@@ -21,7 +21,7 @@ export function ViewToggle({
   onLight?: (id: LightId) => void;
 }) {
   return (
-    <div className="ui-float" role="group" aria-label="View">
+    <div className="ui-float view-bar" role="group" aria-label="View">
       <div className="ui-seg">
         <button
           type="button"

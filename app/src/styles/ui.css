@@ -393,6 +393,11 @@
   gap: 2px;
   padding: 3px;
 }
+.ui-float.view-bar {
+  /* above the orientation bar below it, so the lighting menu is not covered by it */
+  z-index: 6;
+}
+
 .ui-float .sep {
   width: 1px;
   height: 18px;

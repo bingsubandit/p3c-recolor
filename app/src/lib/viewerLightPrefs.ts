@@ -48,6 +48,17 @@ export function loadLightPrefs(
   }
 }
 
+/** True when the user has picked a preset before (a stored choice exists). */
+export function hasStoredLight(
+  store: Pick<Storage, 'getItem'> | undefined = safeStorage(),
+): boolean {
+  try {
+    return !!store?.getItem(LIGHT_KEY);
+  } catch {
+    return false;
+  }
+}
+
 export function saveLightPrefs(
   prefs: LightPrefs,
   store: Pick<Storage, 'setItem'> | undefined = safeStorage(),

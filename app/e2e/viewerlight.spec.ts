@@ -56,6 +56,12 @@ async function centre(page: Page): Promise<number[]> {
   }, png.toString('base64'));
 }
 
+/** Pick a lighting preset from the viewport menu. */
+async function pickPreset(page: Page, label: string) {
+  await page.getByRole('button', { name: /^Lighting:/ }).click();
+  await page.getByRole('menuitemradio', { name: label }).click();
+}
+
 const COLOUR: [number, number, number] = [200, 100, 50];
 const TOL = 2; // of 255: 8-bit rounding of the sRGB encode plus the screenshot's colour handling
 
@@ -75,6 +81,7 @@ test('lighting is colour-true in every mode: a face toward the camera shows its 
   await page.waitForTimeout(500);
 
   await page.getByRole('button', { name: /^Painted \(/ }).click();
+  await pickPreset(page, 'Colour-true');
   await page.waitForTimeout(500);
   const painted = await centre(page);
   test
@@ -153,8 +160,12 @@ test('lighting presets: Colour-true is the default and exact; Overhead darkens a
     timeout: 60_000,
   });
   await expect(page.locator('canvas').first()).toBeVisible();
-  await page.getByRole('button', { name: /^Painted \(/ }).click();
   const menu = page.getByRole('button', { name: /^Lighting:/ });
+  // before any pick: the predicted view starts on Colour-true, the painted view on Studio (shape reads)
+  await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
+  await page.getByRole('button', { name: /^Painted \(/ }).click();
+  await expect(menu).toHaveAccessibleName('Lighting: Studio');
+  await pickPreset(page, 'Colour-true');
   await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
   await expect(
     page.getByRole('slider', { name: 'Light direction' }),
@@ -192,4 +203,29 @@ test('lighting presets: Colour-true is the default and exact; Overhead darkens a
     page.getByRole('button', { name: /^Lighting:/ }),
   ).toHaveAccessibleName('Lighting: Overhead');
   expect(errors).toEqual([]);
+});
+
+test('the lighting choice applies to both views: painted and predicted shade the same under one preset', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[type="file"]:not([accept*="json"])')
+    .setInputFiles({
+      name: 'plane.obj',
+      mimeType: 'text/plain',
+      buffer: planeObj(COLOUR),
+    });
+  await expect(page.locator('.palette .row')).toHaveCount(1, {
+    timeout: 60_000,
+  });
+  const menu = page.getByRole('button', { name: /^Lighting:/ });
+  await page.getByRole('button', { name: /^Painted \(/ }).click();
+  await pickPreset(page, 'Overhead');
+  await page.waitForTimeout(500);
+  const paintedLit = await centre(page);
+  // the same preset shades the painted face darker than its colour (lit, not flat)
+  expect(paintedLit.some((v, i) => COLOUR[i] - v > 10)).toBe(true);
+  await page.getByRole('button', { name: 'Predicted print' }).click();
+  await expect(menu).toHaveAccessibleName('Lighting: Overhead');
+  await page.getByRole('button', { name: /^Painted \(/ }).click();
+  await expect(menu).toHaveAccessibleName('Lighting: Overhead');
 });

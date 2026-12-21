@@ -52,11 +52,17 @@ import { ViewToggle } from './components/ViewToggle';
 import { LightDial } from './components/LightPicker';
 import {
   dirOf,
+  hasStoredLight,
   loadLightPrefs,
   saveLightPrefs,
   type LightPrefs,
 } from './lib/viewerLightPrefs';
-import { LIGHT_PRESETS, presetOf, type LightId } from './lib/viewerLighting';
+import {
+  defaultLightFor,
+  LIGHT_PRESETS,
+  presetOf,
+  type LightId,
+} from './lib/viewerLighting';
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { trustState } from './lib/trust';
@@ -277,11 +283,14 @@ export default function App() {
   const [lightPrefs, setLightPrefs] = useState<LightPrefs>(() =>
     loadLightPrefs(),
   );
+  // until the user picks a preset, each view starts on its own default (defaultLightFor); a pick applies to both
+  const [lightChosen, setLightChosen] = useState(() => hasStoredLight());
   const changeLight = (next: LightPrefs) => {
     setLightPrefs(next);
+    setLightChosen(true);
     saveLightPrefs(next);
   };
-  const pickLight = (id: LightId) => changeLight({ ...lightPrefs, id });
+  const pickLight = (id: LightId) => changeLight({ ...effLight, id });
   const [showPrinter, setShowPrinter] = useState(false);
   // phone: the palette is a bottom sheet that can be folded down to its header
   const [sheetOpen, setSheetOpen] = useState(true);
@@ -359,6 +368,9 @@ export default function App() {
     [fset, calActive, tableEpoch, printer],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
+  const effLight: LightPrefs = lightChosen
+    ? lightPrefs
+    : { ...lightPrefs, id: defaultLightFor(mode) };
   // transparency preview: the light-model optics (calibrated or the published estimate when there is one, else the
   // cheap TD/hex quick optics; never the Monte Carlo fallback of currentModel(), which composeModel computes
   // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
@@ -1390,7 +1402,7 @@ export default function App() {
         ...LIGHT_PRESETS.map((p) => ({
           id: `light-${p.id}`,
           label: `Lighting: ${p.label}`,
-          checked: lightPrefs.id === p.id,
+          checked: effLight.id === p.id,
           radio: true,
           disabled: !model,
           onSelect: () => pickLight(p.id),
@@ -1773,7 +1785,7 @@ export default function App() {
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}
-                light={{ id: lightPrefs.id, dir: dirOf(lightPrefs) }}
+                light={{ id: effLight.id, dir: dirOf(effLight) }}
                 onLayFace={
                   laying
                     ? (n) => {
@@ -1799,7 +1811,7 @@ export default function App() {
                     : 'Painted'
                 }
                 onResetView={() => setResetTick((t) => t + 1)}
-                light={lightPrefs.id}
+                light={effLight.id}
                 onLight={pickLight}
               />
               <OrientBar
@@ -1819,19 +1831,19 @@ export default function App() {
                   orientChanged();
                 }}
               />
-              {!presetOf(lightPrefs.id).headlight && (
+              {!presetOf(effLight.id).headlight && (
                 <LightDial
-                  dir={dirOf(lightPrefs)}
+                  dir={dirOf(effLight)}
                   onChange={(d) =>
                     changeLight({
-                      ...lightPrefs,
-                      dirs: { ...lightPrefs.dirs, [lightPrefs.id]: d },
+                      ...effLight,
+                      dirs: { ...effLight.dirs, [effLight.id]: d },
                     })
                   }
                   onReset={() => {
-                    const dirs = { ...lightPrefs.dirs };
-                    delete dirs[lightPrefs.id];
-                    changeLight({ ...lightPrefs, dirs });
+                    const dirs = { ...effLight.dirs };
+                    delete dirs[effLight.id];
+                    changeLight({ ...effLight, dirs });
                   }}
                 />
               )}
