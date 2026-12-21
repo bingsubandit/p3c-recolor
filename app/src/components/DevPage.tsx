@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import {
+  DEV_DECODE_MAX_PX,
   devPlate,
   devUrl,
   fetchManifest,
@@ -20,6 +21,12 @@ import {
   type ReviewClicks,
   SCHEMATICS,
 } from '../lib/devTasks';
+import {
+  TOPS_CAPTURES,
+  localTopsTask,
+  parseTopsPhotoName,
+  topsSlotChoices,
+} from '../lib/devTopsLocal';
 import { devSteps, stepsMatch, type DevSteps } from '../lib/devSteps';
 import { T1_SHADOW_STEP } from '../lib/devT1';
 import { RealCrop, StepExample } from './StepExample';
@@ -35,12 +42,15 @@ import {
 } from './V3PhotoMarker';
 
 function Task({
-  m,
+  photos,
   task,
+  localFile,
   onShown,
 }: {
-  m: DevManifest;
+  photos: DevManifest['photos'];
   task: DevTask;
+  /** a photo chosen on this device: decoded in the browser, never fetched */
+  localFile?: File;
   /** the photo is in: the page scrolls so that the photo fits the window */
   onShown: () => void;
 }) {
@@ -51,7 +61,7 @@ function Task({
   const slot = plate.slots.find((s) => s.key === task.slot);
   const [preset, setPreset] = useState<PresetPhoto | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const ph = m.photos[task.photo];
+  const ph = photos[task.photo];
   useEffect(() => {
     if (!slot || !ph) return;
     let live = true;
@@ -65,7 +75,8 @@ function Task({
         }
         if (live)
           setPreset({
-            url: devUrl(ph.file),
+            url: localFile ? '' : devUrl(ph.file),
+            file: localFile,
             name: ph.source,
             sha256: ph.sourceSha256,
             points,
@@ -78,7 +89,7 @@ function Task({
     return () => {
       live = false;
     };
-  }, [plate, slot, ph, task]);
+  }, [plate, slot, ph, task, localFile]);
   const ex = useMemo(
     () =>
       slot && task.plate !== 'TOPS'
@@ -389,16 +400,128 @@ function StepPanel({
           )}
         </>
       )}
+      {photo.width ? (
+        <p className="note">
+          The photo is {photo.width} x {photo.height} px (the decoded{' '}
+          {photo.source}); clicks are positions on that grid. When you are done,
+          send the exported file to Claude in the chat.
+        </p>
+      ) : (
+        <p className="note" data-testid="local-note">
+          The photo ({photo.source}) stays on this device: nothing is uploaded.
+          A DNG is decoded by the app (upright, longest side at most{' '}
+          {DEV_DECODE_MAX_PX} px) and clicks are positions on that decoded grid,
+          the one the scorer reads. A JPEG or PNG is a preview only: its clicks
+          are refused by the scorer. When you are done, keep the exported file
+          next to the DNG.
+        </p>
+      )}
+    </details>
+  );
+}
+
+/** The photo entry of a local file: size unknown until decoded (0), the name is the file's. */
+const localPhotos = (name: string): DevManifest['photos'] => ({
+  local: {
+    file: '',
+    width: 0,
+    height: 0,
+    bytes: 0,
+    source: name,
+    sourceSha256: '',
+    sourceSize: { width: 0, height: 0 },
+  },
+});
+
+/** "Use a photo from this device": pick a file, the slot and the capture; the task is made in memory. */
+function LocalTops({
+  onOpen,
+}: {
+  onOpen: (task: DevTask, file: File) => void;
+}) {
+  const choices = useMemo(() => topsSlotChoices(), []);
+  const [file, setFile] = useState<File | null>(null);
+  const [slot, setSlot] = useState(choices[0].key);
+  const [capture, setCapture] = useState(1);
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    setFile(f);
+    const n = parseTopsPhotoName(f.name);
+    if (n) {
+      setSlot(n.slot);
+      setCapture(n.capture);
+    }
+  };
+  const named = file ? parseTopsPhotoName(file.name) : null;
+  return (
+    <details className="tasklist" open data-testid="local-tops">
+      <summary>Use a photo from this device (tops print, stage 3B)</summary>
       <p className="note">
-        The photo is {photo.width} x {photo.height} px (the decoded{' '}
-        {photo.source}); clicks are positions on that grid. When you are done,
-        send the exported file to Claude in the chat.
+        The photo is read in this browser only: it is not uploaded, not saved
+        and not added to the repository. Only the clicks file you export is
+        kept. Use the DNG (expected name P1_overhead_1.dng); a JPEG or PNG shows
+        a preview but its clicks cannot be scored.
       </p>
+      <div className="photobar">
+        <label>
+          Photo{' '}
+          <input
+            type="file"
+            accept="image/*,.dng,image/x-adobe-dng"
+            aria-label="Photo from this device"
+            onChange={(e) => pick(e.target.files?.[0])}
+          />
+        </label>
+        <label>
+          Slot{' '}
+          <select
+            aria-label="Slot"
+            value={slot}
+            onChange={(e) => setSlot(e.target.value)}
+          >
+            {choices.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.key}: {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Photo number{' '}
+          <select
+            aria-label="Capture"
+            value={capture}
+            onChange={(e) => setCapture(Number(e.target.value))}
+          >
+            {TOPS_CAPTURES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="ghost small"
+          disabled={!file}
+          onClick={() => file && onOpen(localTopsTask(slot, capture), file)}
+        >
+          Open this photo
+        </button>
+      </div>
+      {file && !named && (
+        <p className="note">
+          The name {file.name} does not match P1_overhead_1.dng: check the slot
+          and the number above.
+        </p>
+      )}
     </details>
   );
 }
 
 export function DevPage() {
+  const [local, setLocal] = useState<{ task: DevTask; file: File } | null>(
+    null,
+  );
   const [m, setM] = useState<DevManifest | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -415,7 +538,11 @@ export function DevPage() {
     .map((t, i) => ({ t, i }))
     .sort((a, b) => (a.t.rank ?? 0) - (b.t.rank ?? 0) || a.i - b.i)
     .map((x) => x.t);
-  const task = tasks.find((t) => t.id === open);
+  const localSet = useMemo(
+    () => (local ? localPhotos(local.file.name) : null),
+    [local],
+  );
+  const task = local?.task ?? tasks.find((t) => t.id === open);
   const groups = [...new Set(tasks.map((t) => t.group ?? ''))];
   return (
     <main className="devpage">
@@ -426,6 +553,12 @@ export function DevPage() {
         file to Claude in the chat; nothing is uploaded from here. Colour
         readings are not shown.
       </p>
+      <LocalTops
+        onOpen={(task, file) => {
+          setOpen(null);
+          setLocal({ task, file });
+        }}
+      />
       {err && <p className="note bad">Could not load the task list: {err}</p>}
       {!m && !err && <p className="note">Loading the task list...</p>}
       {m && (
@@ -451,7 +584,10 @@ export function DevPage() {
                         <button
                           className="ghost small"
                           aria-pressed={open === t.id}
-                          onClick={() => setOpen(open === t.id ? null : t.id)}
+                          onClick={() => {
+                            setLocal(null);
+                            setOpen(open === t.id ? null : t.id);
+                          }}
                         >
                           {open === t.id ? 'Close' : 'Open'}
                         </button>{' '}
@@ -473,15 +609,29 @@ export function DevPage() {
           </div>
         </details>
       )}
-      {m && task && (
+      {task && (
         <h2 className="taskhead" ref={head}>
           {task.title}{' '}
-          <button className="ghost small" onClick={() => setOpen(null)}>
+          <button
+            className="ghost small"
+            onClick={() => {
+              setOpen(null);
+              setLocal(null);
+            }}
+          >
             Close task
           </button>
         </h2>
       )}
-      {m && task && <Task key={task.id} m={m} task={task} onShown={showTask} />}
+      {task && (
+        <Task
+          key={`${task.id}${local ? `:${local.file.name}:${local.file.size}` : ''}`}
+          photos={localSet ?? m?.photos ?? {}}
+          task={task}
+          localFile={local?.file}
+          onShown={showTask}
+        />
+      )}
     </main>
   );
 }

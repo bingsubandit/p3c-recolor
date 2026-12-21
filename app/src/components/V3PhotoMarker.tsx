@@ -47,6 +47,8 @@ export interface PresetPhoto {
   points?: Pts;
   /** exported file is `${exportKey}.clicks.json` */
   exportKey?: string;
+  /** a photo chosen on this device (dev tops task): decoded here, never fetched or stored; the hash is computed here */
+  file?: File;
 }
 
 export const APP_VERSION = '0.0.0';
@@ -600,14 +602,23 @@ export function V3PhotoMarker({
     let live = true;
     (async () => {
       try {
-        const r = await fetch(preset.url);
-        if (!r.ok) throw new Error(`HTTP ${r.status} for ${preset.url}`);
-        const blob = await r.blob();
-        const shot = await loadShot(blob, 0, true);
+        let shot: Awaited<ReturnType<typeof loadShot>>;
+        let sha256 = preset.sha256;
+        if (preset.file) {
+          // a local file: the DNG goes through the app's own decoder (the scorer's grid), nothing is fetched
+          sha256 = await sha256Hex(await preset.file.arrayBuffer());
+          shot = isDngFile(preset.file)
+            ? await loadDngShot(preset.file, 0)
+            : await loadShot(preset.file, 0, true);
+        } else {
+          const r = await fetch(preset.url);
+          if (!r.ok) throw new Error(`HTTP ${r.status} for ${preset.url}`);
+          shot = await loadShot(await r.blob(), 0, true);
+        }
         if (!live) return;
         setPhoto({
           name: preset.name,
-          sha256: preset.sha256,
+          sha256,
           image: shot.image,
           canvas: shot.canvas,
         });

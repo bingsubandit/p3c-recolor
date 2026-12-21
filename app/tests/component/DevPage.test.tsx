@@ -9,6 +9,10 @@ import { T1_CHECK, T1_FIT, T1_UNIT_IDS } from '../../src/lib/devT1';
 import type { DevManifest } from '../../src/lib/devTasks';
 import { facesFromClicks } from '../../src/lib/calibration/tops/topsScore';
 import { TOPS_GEOMETRY } from '../../src/lib/devTops';
+import { decodeDngPhoto } from '../../src/lib/benchmark/intake';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import './setup';
 
 const W = 64,
@@ -494,5 +498,75 @@ describe('DevPage', () => {
     const k = r.clicks['P2K0/wall'];
     expect(k.first[0]).toEqual({ x: 4, y: 3 });
     expect(k.repeat[0]).toEqual({ x: 4 + 7 * 4, y: 3 + 6 * 3 });
+  });
+
+  it('local photo flow: a file from this device makes the tops task in memory, with no network request', async () => {
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    fetchMock.mockClear();
+    const input = screen.getByLabelText('Photo from this device');
+    await userEvent.upload(
+      input,
+      new File([new Uint8Array(jpeg)], 'P2_frontal_3.jpg', {
+        type: 'image/jpeg',
+      }),
+    );
+    // not the expected name: the slot stays to be chosen
+    expect(screen.getByText(/does not match P1_overhead_1.dng/)).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText('Slot'), 'P2_frontal');
+    await userEvent.selectOptions(screen.getByLabelText('Capture'), '3');
+    const open = screen.getByTestId('local-tops').querySelector('button')!;
+    await userEvent.click(open);
+    expect(await screen.findByLabelText('Photo P2_frontal')).toBeTruthy();
+    const steps = await screen.findByTestId('steps');
+    expect(steps).toHaveTextContent('Step 1 of 56');
+    expect(steps).toHaveTextContent('Round 1 of 2');
+    expect(screen.getByTestId('local-note')).toHaveTextContent(
+      'stays on this device',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('local photo flow: a DNG named P1_overhead_2.dng pre-fills the slot and is shown on the decoded grid', async () => {
+    const dng = new Uint8Array(
+      readFileSync(
+        join(
+          dirname(fileURLToPath(import.meta.url)),
+          '..',
+          'fixtures',
+          'dng',
+          'iphone12pro-crop.dng',
+        ),
+      ),
+    );
+    const ctx = document
+      .createElement('canvas')
+      .getContext('2d') as unknown as Record<string, unknown>;
+    ctx.createImageData = (w: number, h: number) => ({
+      width: w,
+      height: h,
+      data: new Uint8ClampedArray(w * h * 4),
+    });
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.upload(
+      screen.getByLabelText('Photo from this device'),
+      new File([dng], 'P1_overhead_2.dng'),
+    );
+    expect((screen.getByLabelText('Slot') as HTMLSelectElement).value).toBe(
+      'P1_overhead',
+    );
+    expect((screen.getByLabelText('Capture') as HTMLSelectElement).value).toBe(
+      '2',
+    );
+    await userEvent.click(
+      screen.getByTestId('local-tops').querySelector('button')!,
+    );
+    const canvas = (await screen.findByLabelText(
+      'Photo P1_overhead',
+    )) as HTMLCanvasElement;
+    await waitFor(() => expect(canvas.width).toBeGreaterThan(0));
+    const dec = decodeDngPhoto(dng).image;
+    expect([canvas.width, canvas.height]).toEqual([dec.width, dec.height]);
   });
 });

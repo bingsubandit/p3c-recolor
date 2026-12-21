@@ -97,9 +97,19 @@ example drawing made by `topsSynth` from the same geometry and camera: the whole
 close-up drawing, the four corners numbered with the one to click in red (`TopsStepExample.tsx`, `devTopsExample.ts`).
 The task `tops-example-P1_overhead` runs on a synthetic picture (`tops_example_photo.sim.ts` renders it; not a photo).
 
-For a real photo: put its JPEG in `photos/`, add a `photos` entry (as `render_dev_photos.ts` prints), and add a task copying
-`tops-example-P1_overhead` with its own `id`, `photo`, `slot` (the piece and view the photo shows), `exportKey`
-(`tops_<slot>_<photo>`) and `piece`/`view` (`T` for overhead, `F` otherwise). Make a task per photo and piece.
+For a real photo, no file goes into the repository (no further photos are committed): open `?dev`, "Use a photo from this
+device (tops print, stage 3B)", choose the DNG, check the slot (`P<1|2>_<overhead|frontal|perp45>`) and the photo number
+1..3, and press "Open this photo". A file named `P<1|2>_<overhead|frontal|perp45>_<1|2|3>.dng` pre-fills both. The task is
+made in memory (`src/lib/devTopsLocal.ts`) with the same steps, examples and export key `tops_<slot>_<photo number>` as the
+example task. The photo is read and decoded in the browser (the app's DNG decoder, upright, longest side at most 2400 px,
+the grid the scorer decodes to): no network request, nothing stored, only the exported clicks file is kept. A JPEG or PNG
+opens as a preview only; its clicks are refused by the scorer (hash and grid differ). Make one task per photo and piece.
+
+Manifest for the scorer: put the DNGs and the exported `tops_*.clicks.json` files in one folder and run (from `app/`)
+`PHOTOS=<folder> npx vitest run -c sims/vitest.sims.config.ts sims/s3b_tops_manifest.sim.ts` (optional `CLICKS=<folder>`,
+`OUT=<file>`). It pairs each DNG with the clicks made on it (image name and SHA-256), takes view and capture from the
+names, lists every problem (photo without clicks, clicks made on another file, bad name) and only then writes
+`manifest.json` (`s3b-tops-manifest-v1`). Then `MANIFEST=<folder>/manifest.json` goes to `sims/s3b_tops_score.sim.ts`.
 
 Export: one `<exportKey>.clicks.json` per photo and slot (the marker's `p3c-v3-clicks` file, plate "Stage 3B tops print"). The
 scorer `app/sims/s3b_tops_score.sim.ts` (`src/lib/calibration/tops/topsScore.ts`) reads each click by its position in the step order (checked
