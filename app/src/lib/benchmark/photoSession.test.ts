@@ -373,7 +373,7 @@ describe('folder intake end to end on synthetic card photos', () => {
     // the top capture changed nothing but its framing: far below the back one
     expect(top.medianDE00).toBeLessThan(back.medianDE00);
     expect(readFileSync(r.decisionFile, 'utf8')).toMatch(/Outcome:/);
-  }, 120_000);
+  }, 600_000); // takes about 60 s alone, over 120 s on the shared box at load 20+ (pre-push hook timeouts, Dec 21)
 
   it('a dark band above the card flips the detector: that capture is refused with its reason, never read', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ps-flip-'));

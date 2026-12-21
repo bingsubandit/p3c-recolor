@@ -339,6 +339,24 @@ export async function buildFinalPlate(
       : null,
     templateRules: problems.length ? problems : 'OK',
     splitSlot: assignment.splitSlot,
+    blanks: assignment.cards.flatMap((c) =>
+      c.rows.flatMap((r, ri) =>
+        r.flatMap((x, ci) =>
+          x.blank
+            ? [
+                {
+                  card: c.name,
+                  row: ri + 1,
+                  col: ci + 1,
+                  optimizerSlot: x.optimizerSlot,
+                  target: x.target,
+                  note: 'blank, base filament, not measured',
+                },
+              ]
+            : [],
+        ),
+      ),
+    ),
     seed: PLATE_SEED,
     bambuStudioVersion: BAMBU_STUDIO_VERSION,
   };
@@ -361,6 +379,9 @@ export async function buildFinalPlate(
               stratum: x.stratum,
               ...(x.optimizerSlot
                 ? { optimizerSlot: x.optimizerSlot, target: x.target }
+                : {}),
+              ...(x.blank
+                ? { blank: true, note: 'blank, base filament, not measured' }
                 : {}),
             })),
           ),

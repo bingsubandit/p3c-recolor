@@ -22,8 +22,15 @@ import {
   defaultTable,
   predictedLin,
   recipeFeasible,
+  recipeKey as optimizerKey,
   setTable,
 } from '../optimizer';
+import {
+  bakeRefined,
+  refined90Table,
+  REFINE_TARGET_DE00,
+} from '../calibration/refine';
+import { modelFromJson, type Model, type ModelJson } from '../lightmodel/model';
 import { predictionConfigRecord } from '../predictionConfig';
 import {
   estimateArm,
@@ -85,6 +92,20 @@ export interface FreezeOptions {
    * says `rehearsal: true` and the scorer refuses it. Never set for the real freeze.
    */
   allowSmoke?: boolean;
+  /**
+   * REHEARSAL ONLY (needs `allowSmoke`): make every pick of every arm for this target (0-based) count as excluded, so
+   * the list runs out and the slot is blank (printed in the base filament, not measured; decisions Dec 21). Never set
+   * for the real freeze.
+   */
+  rehearsalForceBlankTarget?: number;
+  /**
+   * Refine of the 4 slot recipes (Dec 21, MC noise on the calibrated route): each saved fitted model re-bakes the slot
+   * recipes' 90-degree values at the refined target (the app's refinement, calibration/refine.ts) before they are
+   * predicted. Test seam; default `bakeRefined` on the main thread.
+   */
+  refineSlots?: (model: Model, recipes: ListedRecipe[]) => Promise<RGB[]>;
+  /** refuse an ok calibration that saved no model (no refine possible); the real freeze sets it, the default is off */
+  requireSlotRefine?: boolean;
   /** test seam: the reference arms (default `referenceArmDefs`: estimate, P4, scorecard comparators) */
   referenceArms?: (recipes: ListedRecipe[]) => ArmDef[];
 }
@@ -128,6 +149,9 @@ interface RunRecord {
   predictionsSha256: string;
   tableFile?: string;
   tableGzSha256?: string;
+  /** the fitted model (ModelJson, gzipped), saved so that the freeze can refine the slot recipes */
+  modelFile?: string;
+  modelGzSha256?: string;
   picks?: string[];
 }
 interface CalPredictions {
@@ -135,6 +159,24 @@ interface CalPredictions {
   generic: { c: number[]; r: number[]; lin: RGB }[];
   picks: { target: string; c: number[]; r: number[]; key: string }[] | null;
 }
+
+/** the app's refinement bake, on the main thread, for the slot recipes of one calibration */
+const defaultRefineSlots: NonNullable<FreezeOptions['refineSlots']> = (
+  model,
+  recipes,
+) =>
+  bakeRefined(
+    model,
+    recipes.map((x) => ({
+      comps: x.c.map((c) => c - 1),
+      ratios: [...x.r],
+    })),
+    {
+      workers: 0,
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    },
+  );
 
 const sameLin = (a: RGB, b: RGB) => a.every((v, i) => Object.is(v, b[i]));
 
@@ -301,12 +343,26 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     sample: ListedRecipe[];
   };
   resetOptimizerState();
+  const forced = new Set<string>();
+  if (o.rehearsalForceBlankTarget !== undefined) {
+    if (!o.allowSmoke)
+      throw new Error(
+        'rehearsalForceBlankTarget is for a rehearsal freeze only',
+      );
+    for (const a of armPicks)
+      for (const pk of a.picks) {
+        const k = pk[o.rehearsalForceBlankTarget];
+        if (k) forced.add(k);
+      }
+  }
   const slotFill = fillOptimizerSlots({
     nTargets: list.reservedTargets.length,
     arms: armPicks,
     alreadyOnCard: new Set(fixed.map((x) => recipeKey(x.c, x.r))),
     notMeasured: new Set(
-      [...calList.card, ...calList.sample].map((x) => recipeKey(x.c, x.r)),
+      [...calList.card, ...calList.sample]
+        .map((x) => recipeKey(x.c, x.r))
+        .concat([...forced]),
     ),
     feasible: (key) => {
       const x = byKey.get(key)!;
@@ -358,6 +414,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     return sha256Hex(text);
   };
   const lins: Record<Arm, Predictions> = { coord: [], lmeb: [], lmmap: [] };
+  let slotRefined = 0;
   const calibrations: unknown[] = [];
   mkdirSync(o.outDir, { recursive: true });
   // the default table is what a failed fit leaves (the calibration sim wrote it as `generic` for the 28)
@@ -385,7 +442,32 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
           if (tableSha !== rec.tableGzSha256)
             throw new Error(`${rec.tableFile}: hash differs from its record`);
           const table = JSON.parse(gunzipSync(gz).toString('utf8')) as Table;
-          const got = await predictWith(() => table, all);
+          let got = await predictWith(() => table, all);
+          // the slot recipes refined on this calibration's own model (rule of calibration/refine.ts); the 28 are not
+          if (rec.modelFile && slotRecipes.length) {
+            const mgz = readFileSync(join(o.calDir, rec.modelFile));
+            if (sha256Hex(mgz) !== rec.modelGzSha256)
+              throw new Error(`${rec.modelFile}: hash differs from its record`);
+            const model = modelFromJson(
+              JSON.parse(gunzipSync(mgz).toString('utf8')) as ModelJson,
+            );
+            const lins = await (o.refineSlots ?? defaultRefineSlots)(
+              model,
+              slotRecipes,
+            );
+            const values = new Map(
+              slotRecipes.map((x, i) => [
+                optimizerKey({ slots: x.c, ratios: x.r }),
+                lins[i],
+              ]),
+            );
+            const refinedTable = refined90Table(table, values);
+            got = await predictWith(() => refinedTable, all);
+            slotRefined++;
+          } else if (o.requireSlotRefine && slotRecipes.length)
+            throw new Error(
+              `calibration ${k}: no saved model, so the slot recipes cannot be refined`,
+            );
           lin = got.lin;
           refs = { refK: got.refK, refW: got.refW };
           p.calibrated.forEach((x, i) => {
@@ -511,6 +593,11 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     recipesV2: { file: recipesFile, sha256: recipesV2Sha },
     estimatePhotons: o.photons ?? null,
     failedCalibrations: failed,
+    slotRefine: {
+      targetDE00: REFINE_TARGET_DE00,
+      calibrationsRefined: slotRefined,
+      rule: 'calibration/refine.ts: 90-degree column of the slot recipes re-baked on each calibration model at MC_TARGET_DE00',
+    },
     calibrations,
     references,
     S: analysis.spread.S,

@@ -134,6 +134,10 @@ it.skipIf(STAGE !== 'chain')(
       set: BUILTIN_SET,
       photons: Number(process.env.EST_PHOTONS ?? 300),
       allowSmoke: true,
+      // FORCE_BLANK_TARGET=<0-based target>: the list runs out for it, its slot is a base-filament blank
+      ...(process.env.FORCE_BLANK_TARGET
+        ? { rehearsalForceBlankTarget: Number(process.env.FORCE_BLANK_TARGET) }
+        : {}),
     });
     const manifest = JSON.parse(readFileSync(f.manifestFile, 'utf8'));
     summary.freeze = {

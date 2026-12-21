@@ -1,7 +1,15 @@
 // `?dev`: a list of prepared marking tasks. Opening one puts its photo straight into the plate marker, with the right
 // plate and scheme; review tasks start with the committed clicks. No readings are shown (honest evaluation): the
 // marker only draws windows, and "Export clicks" downloads the JSON that Maia sends to Claude in chat.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   devPlate,
   devUrl,
@@ -15,6 +23,9 @@ import {
 import { devSteps, stepsMatch, type DevSteps } from '../lib/devSteps';
 import { T1_SHADOW_STEP } from '../lib/devT1';
 import { RealCrop, StepExample } from './StepExample';
+
+// the tops example pulls in the synthetic renderer and the frozen geometry: its own chunk, only for the tops tasks
+const TopsStepExample = lazy(() => import('./TopsStepExample'));
 import type { MarkedPoint } from '../lib/calibration/v3/clicks';
 import {
   V3PhotoMarker,
@@ -70,7 +81,7 @@ function Task({
   }, [plate, slot, ph, task]);
   const ex = useMemo(
     () =>
-      slot
+      slot && task.plate !== 'TOPS'
         ? devSteps(task.plate, plate, slot, SCHEMATICS[task.schematic].orient)
         : null,
     [task.plate, task.schematic, plate, slot],
@@ -234,6 +245,11 @@ function StepPanel({
                     ` (check corner ${cur - st.nFit + 1} of ${n - st.nFit})`}
                 </h3>
                 <p className="stepText">{texts[cur]}</p>
+                {task.plate === 'TOPS' && (
+                  <Suspense fallback={null}>
+                    <TopsStepExample slot={task.slot} step={cur} />
+                  </Suspense>
+                )}
                 {isCheck && (
                   <p className="note">
                     Check corners are held out of the fit; they test it.
