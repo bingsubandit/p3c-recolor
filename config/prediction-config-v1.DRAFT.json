@@ -17,14 +17,33 @@
       "state": "frozen",
       "value": {
         "albedoUMax": 11.5,
-        "arms": ["coord", "lmeb", "lmmap"],
+        "arms": [
+          "coord",
+          "lmeb",
+          "lmmap"
+        ],
         "chosenBy": "job 1 analysis, Amendment 2: lowest E_a",
         "cmaEvals": 400,
         "cmaSigma0": 0.5,
         "coordSteps": [
-          [0.3, 0.6, 1.6, 3],
-          [0.75, 0.9, 1.12, 1.35],
-          [0.92, 0.97, 1.03, 1.08]
+          [
+            0.3,
+            0.6,
+            1.6,
+            3
+          ],
+          [
+            0.75,
+            0.9,
+            1.12,
+            1.35
+          ],
+          [
+            0.92,
+            0.97,
+            1.03,
+            1.08
+          ]
         ],
         "default": "coord",
         "defaultSearch": "coord",
@@ -36,19 +55,23 @@
         "lmebBeta0": 1.77514792899,
         "lmebOuter": 5,
         "muBox": 32,
-        "multistartScales": [1, 2, 0.5],
+        "multistartScales": [
+          1,
+          2,
+          0.5
+        ],
         "pilotPhotons": 2000,
         "priorSigma": 0.69314718056,
         "rounds": 2
       }
     },
     "calibrated.start": {
-      "note": "stage 2 plan section 1: freeze as the clean estimate (the benchmark pins it). The dialog still passes currentModel() (CalibrationDialog.tsx, R1); wiring it is a code change outside this draft",
+      "note": "stage 2 plan section 1: freeze as the clean estimate (the benchmark pins it). Wired Dec 21: the dialog resets the filaments it fits to the estimate (cleanStartModel, R1)",
       "settledBy": null,
       "state": "frozen",
       "value": {
         "benchmark": "clean estimate (benchmark/arms.ts calibratedStart)",
-        "dialog": "unchecked (R1): the dialog starts from the last fit"
+        "dialog": "clean estimate (R1, Dec 21): the dialog resets the filaments it fits to the estimate (cleanStartModel); the others keep the model"
       }
     },
     "calibrationInputs.cardDesign": {
@@ -102,13 +125,30 @@
       "state": "frozen",
       "value": {
         "BAND_PATCH_MM": {
-          "colour": [13, 17],
-          "k": [0.4, 1.6],
-          "w": [5.5, 7.5]
+          "colour": [
+            13,
+            17
+          ],
+          "k": [
+            0.4,
+            1.6
+          ],
+          "w": [
+            5.5,
+            7.5
+          ]
         },
         "CLIP_LIN": 0.955104599234,
-        "DEFAULT_BLACK_BASE": [0.0221, 0.0223, 0.0255],
-        "DEFAULT_WHITE_BASE": [0.85, 0.85, 0.85],
+        "DEFAULT_BLACK_BASE": [
+          0.0221,
+          0.0223,
+          0.0255
+        ],
+        "DEFAULT_WHITE_BASE": [
+          0.85,
+          0.85,
+          0.85
+        ],
         "MIN_WK_MARGIN": 0.05,
         "PAPER_TO_WHITE": 0.9,
         "REFUSE_WHEN_WHITE_NOT_BRIGHTER": false,
@@ -428,11 +468,13 @@
       }
     },
     "photons.calibrated": {
-      "note": "frozen at the current rule (photonsForTime for sets of calibrated filaments only). The lead decision of Dec 21 (fixed, device-independent count from MC_TARGET_DE00) is NOT implemented: the derived count is too slow (decisions.md); this item changes when it is",
+      "note": "lead decision Dec 21 (decisions.md, \"S8 draft\"): a fixed, device-independent CALIBRATED_PHOTONS for sets of calibrated filaments, sized to the 90 s budget on the 4-worker reference, not to MC_TARGET_DE00",
       "settledBy": null,
       "state": "frozen",
       "value": {
         "BAKE_TARGET_DE00": 1.1,
+        "CALIBRATED_PHOTONS": 3700,
+        "CALIBRATED_REFERENCE_WORKERS": 4,
         "ENGINE_PILOT": 1000,
         "FIT_PARAMETERS": 2,
         "MC_SHARE": 0.333333333333,
@@ -443,6 +485,7 @@
         },
         "PHOTO_NOISE_DE00": 1.3,
         "PILOT_PHOTONS": 1000,
+        "calibratedRule": "fixed count for a set of calibrated filaments only, whatever the device (S8, Dec 21); a set with an uncalibrated filament keeps photonsForTime for its calibrated-only recipes",
         "fitPilotPhotons": 2000
       }
     },
@@ -482,14 +525,30 @@
         "mask": "mask-v2",
         "predictions": "predictions-v1",
         "primary": {
-          "bK": [0.02, 0.02, 0.02],
-          "bW": [0.85, 0.85, 0.85],
+          "bK": [
+            0.02,
+            0.02,
+            0.02
+          ],
+          "bW": [
+            0.85,
+            0.85,
+            0.85
+          ],
           "id": "d1-primary-0.85-0.02",
           "note": "bW* 0.85, bK* 0.02 (continuity with the registered scores; not derived)"
         },
         "sensitivity": {
-          "bK": [0.0040247170185, 0.0056053916242, 0.00439144203741],
-          "bW": [1, 1, 1],
+          "bK": [
+            0.0040247170185,
+            0.0056053916242,
+            0.00439144203741
+          ],
+          "bW": [
+            1,
+            1,
+            1
+          ],
           "id": "d1-published-refs",
           "note": "published colours of the assigned references: W #FFFFFF, K #0d110e"
         },
@@ -508,5 +567,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v1",
-  "sha256": "0d6954178f9d7e6d4fe15c74272c68b8f988bbe5a82857a6b4a5a4e0c87de65f"
+  "sha256": "0d4d4fe7f1203280161c68318764dac7ef85b693e9bf40e7dd753de7edd2f405"
 }

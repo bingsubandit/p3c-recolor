@@ -234,3 +234,17 @@ export function defaultPhotons(workers: number): number {
     ) * r.roundTo
   );
 }
+
+/**
+ * Workers of the reference bench for the calibrated bake (the repo's 4-core box). Stage 2 S8 (lead, Dec 21): the photons
+ * of a table of calibrated filaments no longer depend on the device.
+ */
+export const CALIBRATED_REFERENCE_WORKERS = 4;
+/**
+ * The fixed photon count of a calibrated-only bake: the largest count at which the full 1905-recipe table meets
+ * `DEFAULT_PHOTONS_RULE.targetWallSeconds` (90 s) on `CALIBRATED_REFERENCE_WORKERS` workers, from the measured
+ * 386 cpu-s per 4000 photons: 90 x 4 x 4000 / 386 = 3731, rounded to 100 = 3700. Sized to the cost budget, not to
+ * MC_TARGET_DE00 (that target would need about 173000 photons, 190 times the budget: decisions.md). The bake seed is
+ * fixed and every recipe is baked from its own spec with that seed, so the table is the same for any worker count.
+ */
+export const CALIBRATED_PHOTONS = defaultPhotons(CALIBRATED_REFERENCE_WORKERS);

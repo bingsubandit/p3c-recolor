@@ -3,8 +3,7 @@
 // Env: ARM = coord | lmeb | lmmap; SET = capture set id (session1 ... session4); CAPTURES = path to the intake's own
 // `rel.json` (sims/photo_session_intake.sim.ts, schema photo-session-rel-v1); benchmark/captureSetsFromRel turns its
 // `captureSets` and normal captures into the sets' reference-relative card readings, with the photo sha256 values,
-// which go into every output below. No hand step. PHOTONS = bake photons (default 2800, the
-// config-v1 value); SIM_OUT = output directory; SMOKE_FIT_PHOTONS = code-path test only (marks the run `smoke`).
+// which go into every output below. No hand step. bake photons = CALIBRATED_PHOTONS (the app's fixed count); SIM_OUT = output directory; SMOKE_FIT_PHOTONS = code-path test only (marks the run `smoke`).
 // Route: the same as benchmark/calibrated.bench.ts (clean estimate, calibrationInputs, runCoverage, fitAndBake, then
 // optimizer.predictedLin at 90 degrees). The three arms differ only in search, alpha and priorSigma
 // (calibratedFitOptions). The search is passed explicitly; defaultFitSearch() is not recorded.
@@ -47,6 +46,7 @@ import { BUILTIN_SET } from '../src/lib/filaments';
 import { ESTIMATE_SEED } from '../src/lib/genericOptics';
 import { DEFAULT_ANGLES, type RecipeTable } from '../src/lib/lightmodel/bake';
 import { bakeRecord, bakeSnapshot } from '../src/lib/lightmodel/bakeCore';
+import { CALIBRATED_PHOTONS } from '../src/lib/lightmodel/bakeCore';
 import { predictionConfigRecord } from '../src/lib/predictionConfig';
 import {
   defaultTable,
@@ -60,7 +60,8 @@ const ROOT = resolve(__dirname, '../..');
 const ARM = (process.env.ARM ?? '') as Job1Search;
 const SET_ID = process.env.SET ?? '';
 const CAPTURES = process.env.CAPTURES ?? '';
-const PHOTONS = Number(process.env.PHOTONS ?? 2800);
+// the same fixed count the app bakes a calibrated set with (S8, Dec 21), not an environment value
+const PHOTONS = CALIBRATED_PHOTONS;
 const SMOKE = process.env.SMOKE_FIT_PHOTONS
   ? Number(process.env.SMOKE_FIT_PHOTONS)
   : null;

@@ -2,7 +2,13 @@
 // options of the fit. The calibration dialog and the production scorecard's arms (benchmark/arms.ts) both call this,
 // so the benchmark exercises the dialog's own choice (stage 1 plan, step 8; risk R1: pin the start to a clean model).
 import type { RGB } from '../color';
-import { opaqueDarkSlot, setRoles, type FilamentSet } from '../filaments';
+import {
+  modelFromSetAsync,
+  opaqueDarkSlot,
+  setRoles,
+  type FilamentSet,
+} from '../filaments';
+import { ESTIMATE_SEED } from '../genericOptics';
 import type { Model } from '../lightmodel/model';
 import type { RunFitOptions } from './fit';
 
@@ -49,4 +55,36 @@ export function calibrationInputs(model: Model, set: FilamentSet) {
     blackBase: dark !== undefined ? model.measuredBase?.[dark - 1] : undefined,
   };
   return { bases, fitOptions };
+}
+
+/**
+ * The model a fit starts from (stage 2 plan section 1: the clean estimate; risk R1). A second calibration must not start
+ * from the previous fit, or production is path-dependent: the filaments being fitted (`free`) are reset to the estimate
+ * of their set entry (hex and TD, no optics, inverted on the engine at the shared target and seed, exactly as the
+ * benchmark's `calibratedStart`), every other filament and every shared term keeps the model's value.
+ */
+export async function cleanStartModel(
+  model: Model,
+  set: FilamentSet,
+  free: readonly number[],
+  opts: { photons?: number; signal?: AbortSignal } = {},
+): Promise<Model> {
+  if (!free.length) return model;
+  const estimate = await modelFromSetAsync(
+    {
+      ...set,
+      filaments: set.filaments.map((f) => ({ ...f, optics: undefined })),
+    },
+    {
+      seed: ESTIMATE_SEED,
+      ...(opts.photons ? { photons: opts.photons } : {}),
+      signal: opts.signal,
+    },
+  );
+  return {
+    ...model,
+    filaments: model.filaments.map((f, i) =>
+      free.includes(i) ? { ...estimate.filaments[i] } : f,
+    ),
+  };
 }

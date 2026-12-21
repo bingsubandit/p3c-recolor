@@ -11,6 +11,7 @@ import { hexToLab, hexToLin, type RGB } from './color';
 import {
   bakeTable,
   defaultPhotons,
+  CALIBRATED_PHOTONS,
   type BakeRunOptions,
   type RecipeSpec,
   type RecipeTable,
@@ -648,7 +649,7 @@ export function photonsForTime(
     (Math.max(1, recipes) * CPU_S_PER_RECIPE_KPHOTON);
   return Math.round(Math.min(6000, Math.max(2000, k * 1000)) / 100) * 100;
 }
-export { defaultPhotons };
+export { defaultPhotons, CALIBRATED_PHOTONS };
 
 export function recipePlanFor(
   set: FilamentSet,
@@ -794,7 +795,13 @@ export async function buildSetTable(
   // column and estimated slopes all use it. Without it the engine work is planned to the noise target.
   const fixed = hasEstimated ? opts.photons : undefined;
   const slopePhotons = opts.slopePhotons ?? fixed ?? ESTIMATE_SLOPE_PHOTONS;
-  const calPhotons = opts.photons ?? photonsForTime(plan.count, workers);
+  // a set of calibrated filaments only bakes at the fixed CALIBRATED_PHOTONS (no device dependence, S8); a set with an
+  // uncalibrated filament keeps the former time rule for its calibrated-only recipes
+  const calPhotons =
+    opts.photons ??
+    (estimated.some(Boolean)
+      ? photonsForTime(plan.count, workers)
+      : CALIBRATED_PHOTONS);
   const photons = hasEstimated ? slopePhotons : calPhotons;
   const mcTarget = opts.mcTarget ?? BAKE_TARGET_DE00;
   const seed = opts.seed ?? ESTIMATE_SEED;
