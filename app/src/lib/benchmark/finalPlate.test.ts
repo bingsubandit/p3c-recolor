@@ -236,7 +236,7 @@ describe('buildFinalPlate', () => {
     );
     expect(r.record.check3mf).toBe('OK');
     expect(r.record.stopRule.passed).toBe(true);
-    const blanks = r.record.blanks as {
+    const blanks = (r.record as unknown as Record<string, unknown>).blanks as {
       optimizerSlot: number;
       target: string;
     }[];
