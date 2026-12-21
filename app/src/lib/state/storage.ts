@@ -21,6 +21,10 @@ export const KEYS = {
   library: 'p3c-recolor.filament-library.v1',
   /** plans of the calibration cards that were exported, newest first (calibration/cardPlanStore.ts, global) */
   printedCards: 'p3c-recolor.printed-cards.v1',
+  /** viewer lighting choice (viewerLightPrefs.ts, device preference) */
+  viewerLight: 'p3c.viewerLight',
+  /** the unified user state: filaments, printers, loadouts, calibrations (userState/, global) */
+  userState: 'p3c-recolor.user-state.v1',
 } as const;
 
 export const IDB_NAME = 'p3c-recolor';

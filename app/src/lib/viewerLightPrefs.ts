@@ -1,4 +1,5 @@
 // The viewer lighting choice (preset and the light direction per preset) kept in localStorage.
+import { KEYS } from './state/storage';
 import {
   DEFAULT_LIGHT,
   LIGHT_PRESETS,
@@ -8,7 +9,7 @@ import {
   type LightId,
 } from './viewerLighting';
 
-export const LIGHT_KEY = 'p3c.viewerLight';
+export const LIGHT_KEY = KEYS.viewerLight;
 
 export interface LightPrefs {
   id: LightId;

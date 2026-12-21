@@ -4,6 +4,15 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+- Dec 21 (Maia + lead): unified user state (plan: `project/research/user-state-plan-2026-12-21.md`; stage 1 schema and migration in `app/src/lib/userState/`).
+  - Maia: calibrations match per filament; one user-state file for the whole site; no cloud sync now; export/import only (no backup reminders).
+  - Lead: per-filament matching in the PRODUCT supersedes release-plan-v2 0B/0C "no set can borrow another set's observations" for the app. Evaluation code that pre-registrations depend on (job 1 / 2B arms, any file with a recorded hash) keeps its isolation unchanged and is not touched. The isolation tests are rewritten only in stage 2, for the app path only.
+  - Lead: the newest calibration of a filament (same printer model first) wins everywhere; history is kept.
+  - Lead: "Reset" removes a calibration from matching (held), recoverable from a calibration history list; nothing is deleted silently.
+  - Lead: legacy fits with no material recorded are treated as PLA (all legacy owner fits were PLA prints).
+  - Lead: quarantined fits stay out of matching until the user attaches them.
+  - Lead: built-in filament identities from the owner's spool list: Snapmaker PLA Translucent Cyan / Magenta / Yellow, Overture PLA Basic Black, Bambu PLA Basic Jade White (owner to correct).
+  - Open (owner): whether to spend a print validating the reduced calibration card (stage 5).
 - Dec 21 (Maia): the orientation note shows on every export, rotated or not (`ORIENTATION_NOTE` in `app/src/lib/exportChecklist.ts`; UI only, export bytes unchanged).
 
 ## Stage 3C job 1 pre-print work: preset, cancel check, intake (Dec 21, implementer; the lead confirms)
