@@ -6,6 +6,7 @@
 // `prefs` are global (survive "Clear model"); `project` is per loaded model (cleared with it).
 // Printer/filament setup, calibration, library and corrections are global and have their own keys
 // (see KEYS); they are not part of this envelope. Docs: docs/state.md.
+import { isIdentityRot } from '../orientation';
 import type { OptimizerParams } from '../optimizer';
 import { DEFAULT_PARAMS } from '../optimizer';
 import type { PaletteState, Transparency } from '../palette';
@@ -46,6 +47,8 @@ export interface ProjectState {
   hidden: number[];
   /** group id of the sticky-highlighted row */
   active: number | null;
+  /** print orientation (lib/orientation.ts Rot); absent = as loaded */
+  rot?: number[];
 }
 
 export interface SessionState {
@@ -193,6 +196,23 @@ function cleanPrefs(x: unknown): Prefs {
   };
 }
 
+/** A stored orientation must be a proper rotation (orthonormal, det +1); anything else is dropped. */
+function cleanRot(x: unknown): number[] | null {
+  if (!Array.isArray(x) || x.length !== 9 || !x.every(isNum)) return null;
+  const r = x as number[];
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++) {
+      let d = 0;
+      for (let k = 0; k < 3; k++) d += r[i * 3 + k] * r[j * 3 + k];
+      if (Math.abs(d - (i === j ? 1 : 0)) > 1e-6) return null;
+    }
+  const det =
+    r[0] * (r[4] * r[8] - r[5] * r[7]) -
+    r[1] * (r[3] * r[8] - r[5] * r[6]) +
+    r[2] * (r[3] * r[7] - r[4] * r[6]);
+  return Math.abs(det - 1) < 1e-6 && !isIdentityRot(r) ? r : null;
+}
+
 function cleanProject(x: unknown): ProjectState | null {
   if (!isObj(x)) return null;
   const palette = cleanPalette(x.palette);
@@ -208,6 +228,7 @@ function cleanProject(x: unknown): ProjectState | null {
         : null,
     hidden: intList(x.hidden),
     active: Number.isInteger(x.active) ? (x.active as number) : null,
+    ...(cleanRot(x.rot) ? { rot: cleanRot(x.rot)! } : {}),
   };
 }
 
