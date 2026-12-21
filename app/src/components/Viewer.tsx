@@ -32,6 +32,9 @@ import type { ColorAssignment, LoadedModel } from '../lib/types';
 
 THREE.ColorManagement.enabled = true;
 
+/** pointer travel (px) up to which down+up is a click, not an orbit/pan drag; 4 px is the usual browser/OS drag threshold (Chromium 4, Windows 4) */
+const CLICK_SLOP_PX = 4;
+
 export type ViewMode = 'painted' | 'predicted';
 
 const LUT_STEPS = 81; // 10..90 deg, 1 deg steps
@@ -54,7 +57,8 @@ interface Props {
   /** source extruders of the hovered / selected row: everything else is dimmed */
   highlight?: number[] | null;
   /** click on the model (no drag): the source extruder under the pointer */
-  onPickRegion?: (extruder: number) => void;
+  /** an extruder for a click on the model; null for a click on empty space */
+  onPickRegion?: (extruder: number | null) => void;
   /** Lay on face: a click on the model gives the clicked face's outward normal (instead of selecting a colour row) */
   onLayFace?: (normal: [number, number, number]) => void;
   /** increase to refit the camera to the model (Reset view) */
@@ -293,7 +297,7 @@ export function Viewer({
       if (
         !d ||
         !(pickRef.current || layRef.current) ||
-        Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4
+        Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP_PX
       )
         return;
       const r = renderer.domElement.getBoundingClientRect();
@@ -305,7 +309,11 @@ export function Viewer({
         camera,
       );
       const hit = ray.intersectObject(mesh, false)[0];
-      if (!hit || hit.faceIndex == null) return;
+      if (!hit || hit.faceIndex == null) {
+        // empty space: deselect, except while laying a face (that mode keeps its own behaviour)
+        if (!hit && !layRef.current) pickRef.current?.(null);
+        return;
+      }
       const tri = geo.index
         ? Math.floor(geo.index.getX(hit.faceIndex * 3) / 3)
         : hit.faceIndex;
