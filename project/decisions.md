@@ -4,6 +4,8 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+- Dec 21 (Maia): the orientation note shows on every export, rotated or not (`ORIENTATION_NOTE` in `app/src/lib/exportChecklist.ts`; UI only, export bytes unchanged).
+
 ## Stage 3C job 1 pre-print work: preset, cancel check, intake (Dec 21, implementer; the lead confirms)
 
 - **Plate A slice with the owner's default settings.** The PETG slots now carry Bambu Studio's SYSTEM preset "Bambu PETG Translucent @BBL P3C" (profile bundle 02.09.00.89, app 02.09.02.62), flattened by `tools/studio_preset_snapshot.py` into `project/test-prints/s3c-job1/petg-translucent-p3c-preset.json`; it replaces the hand-written Generic PETG. Sliced (2 filaments, clear and Teal): 1 h 20 m 15 s total (1 h 12 m 51 s model), 70 layers, 25.0 g with purge (model 24.2 g: clear 16.5 g, Teal 7.7 g); plate B unchanged at 1 h 4 m 21 s, 33.7 g. The preset's volumetric limit of 6 mm3/s (the hand-written one had 10) is the reason plate A grew from 55 m to 80 m. Together 2 h 25 m, still two plates in one session. check_3mf OK, every coupon interior solid and single-filament (`solid_check.txt`).
