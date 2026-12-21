@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { hexToLin } from '../lib/color';
-import { predictedLin } from '../lib/optimizer';
+import {
+  predictedLin,
+  predictedLinRegular,
+  topRecipeEnabled,
+} from '../lib/optimizer';
+import {
+  TOP_PAINT,
+  topFaceDecision,
+  type TopRuleProcess,
+} from '../lib/topFaceRule';
 import {
   previewOptics,
   transmissiveParams,
@@ -50,6 +59,8 @@ interface Props {
   onLayFace?: (normal: [number, number, number]) => void;
   /** increase to refit the camera to the model (Reset view) */
   resetTick?: number;
+  /** print process (layer grid, top colour depth): with `?toprecipe` on, which faces get the top recipe is decided as the export does */
+  topProcess?: TopRuleProcess;
   /** lighting preset (lib/viewerLighting.ts) and the key light's direction; default Colour-true */
   light?: { id: LightId; dir?: LightDir };
 }
@@ -130,6 +141,7 @@ export function Viewer({
   onLayFace,
   resetTick = 0,
   light = DEFAULT_VIEWER_LIGHT,
+  topProcess,
 }: Props) {
   const lightRef = useRef(light);
   lightRef.current = light;
@@ -151,6 +163,16 @@ export function Viewer({
   } | null>(null);
   // crease-aware smoothed vertex normals: shading and the angle-dependent colour vary smoothly over curved surfaces
   const smooth = useMemo(() => smoothNormals(model.positions), [model]);
+  // `?toprecipe`: the export's own decision per triangle (lib/topFaceRule.ts); a triangle that is not painted in the
+  // top recipe there (downward face, thin roof) is shown in the regular recipe
+  const topOn = topRecipeEnabled();
+  const topMask = useMemo(
+    () =>
+      topOn && topProcess
+        ? topFaceDecision(model.positions, topProcess)
+        : undefined,
+    [topOn, topProcess, model],
+  );
 
   useEffect(() => {
     host.current!.style.cursor = onLayFace ? 'crosshair' : '';
@@ -478,6 +500,7 @@ export function Viewer({
     const states = model.states;
     const fallback = model.usedExtruders[0] ?? 1;
     const lut = new Map<number, Float32Array>();
+    const lutRegular = new Map<number, Float32Array>();
     const rgbOf = new Map<number, [number, number, number]>();
     for (const e of new Set([...model.usedExtruders, fallback])) {
       rgbOf.set(e, hexToLin(model.sourcePalette[e - 1] ?? '#cccccc'));
@@ -492,12 +515,21 @@ export function Viewer({
         for (let k = 0; k < LUT_STEPS; k++)
           t.set(predictedLin(a.recipe, 10 + k), k * 3);
         lut.set(e, t);
+        if (topMask) {
+          const r = new Float32Array(LUT_STEPS * 3);
+          for (let k = 0; k < LUT_STEPS; k++)
+            r.set(predictedLinRegular(a.recipe, 10 + k), k * 3);
+          lutRegular.set(e, r);
+        }
       }
     }
     const dim = highlight && highlight.length ? new Set(highlight) : null;
     for (let i = 0; i < states.length; i++) {
       const e = states[i] || fallback;
-      const t = lut.get(e);
+      const t =
+        topMask && topMask[i] !== TOP_PAINT
+          ? (lutRegular.get(e) ?? lut.get(e))
+          : lut.get(e);
       const o = i * 9;
       if (mode === 'predicted' && t) {
         // per corner: the LUT is sampled at the smoothed normal's angle, interpolating between steps
@@ -522,7 +554,7 @@ export function Viewer({
     }
     ca.needsUpdate = true;
     render.current();
-  }, [model, mode, assignments, smooth, highlight, seeThrough]);
+  }, [model, mode, assignments, smooth, highlight, seeThrough, topMask]);
 
   // a new preset or key direction: set the intensities and the background, draw again
   useEffect(() => {

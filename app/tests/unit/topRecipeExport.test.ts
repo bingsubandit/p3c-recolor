@@ -37,6 +37,56 @@ async function cube(transform?: string): Promise<Uint8Array> {
   return zip.generateAsync({ type: 'uint8array' });
 }
 
+/** The 20 x 20 x 10 mm cube with an internal cavity [9,12]^2 from z = 2 to `ceiling` (inward normals). */
+async function cubeWithCavity(ceiling: number): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(fixtureBytes('unpainted_cube.3mf'));
+  const t = await zip.file('3D/3dmodel.model')!.async('string');
+  const box = (x0: number, x1: number, z0: number, z1: number) =>
+    [
+      [x0, x0, z0],
+      [x1, x0, z0],
+      [x1, x1, z0],
+      [x0, x1, z0],
+      [x0, x0, z1],
+      [x1, x0, z1],
+      [x1, x1, z1],
+      [x0, x1, z1],
+    ] as number[][];
+  const outer = box(0, 20, 0, 10);
+  const inner = box(9, 12, 2, ceiling);
+  const verts = [...outer, ...inner]
+    .map((v) => `<vertex x="${v[0]}" y="${v[1]}" z="${v[2]}"/>`)
+    .join('');
+  const cubeTris = [
+    [0, 2, 1],
+    [0, 3, 2],
+    [4, 5, 6],
+    [4, 6, 7],
+    [0, 1, 5],
+    [0, 5, 4],
+    [1, 2, 6],
+    [1, 6, 5],
+    [2, 3, 7],
+    [2, 7, 6],
+    [3, 0, 4],
+    [3, 4, 7],
+  ];
+  const tris = [
+    ...cubeTris,
+    ...cubeTris.map(([a, b, c]) => [a + 8, c + 8, b + 8]),
+  ]
+    .map((v) => `<triangle v1="${v[0]}" v2="${v[1]}" v3="${v[2]}"/>`)
+    .join('');
+  zip.file(
+    '3D/3dmodel.model',
+    t.replace(
+      /<mesh>[\s\S]*<\/mesh>/,
+      `<mesh><vertices>${verts}</vertices><triangles>${tris}</triangles></mesh>`,
+    ),
+  );
+  return zip.generateAsync({ type: 'uint8array' });
+}
+
 const files = async (b: Uint8Array) => {
   const z = await JSZip.loadAsync(b);
   const o: Record<string, string> = {};
@@ -58,11 +108,13 @@ const run = async (
   bytes: Uint8Array,
   topRecipe: boolean | undefined,
   recipe: Recipe = R,
+  projectOverrides?: Record<string, string>,
 ) => {
   const m = await load(bytes);
   report = undefined;
   return exportP3C(m, [assignmentFor(1, recipe)], {
     topRecipe,
+    projectOverrides,
     onTopReport: (r) => (report = r),
   });
 };
@@ -150,6 +202,43 @@ describe('top-recipe export', () => {
     expect(
       paints((await files(bytes))['3D/3dmodel.model']).every((p) => p === ''),
     ).toBe(true);
+  });
+
+  it('thin roof: the depth is top_color_penetration_layers layer midplanes, from the project settings', async () => {
+    // 20 x 20 x 0.8 mm plate: layers of 0.2 mm, midplanes at 0.1, 0.3, 0.5, 0.7 -> 4 layers under the top
+    const plate = await cube('1 0 0 0 1 0 0 0 0.04 100 100 0');
+    setTopRecipe(true);
+    await run(plate, undefined);
+    expect(report).toMatchObject({ candidates: 2, thin: 2, repainted: 0 });
+    // N = 3 from the settings: the same plate is deep enough
+    await run(plate, undefined, R, { top_color_penetration_layers: '3' });
+    expect(report).toMatchObject({ candidates: 2, thin: 0, repainted: 2 });
+    // a finer layer height: 0.8 mm is 7 layers (first 0.2, then 0.1 mm), N = 5 is met
+    await run(plate, undefined, R, { layer_height: '0.1' });
+    setTopRecipe(false);
+    expect(report).toMatchObject({ thin: 0, repainted: 2 });
+  });
+
+  it('a plate of exactly N layers is painted (not thin), N - 1 layers is thin', async () => {
+    setTopRecipe(true);
+    await run(await cube('1 0 0 0 1 0 0 0 0.05 100 100 0'), undefined); // 1.0 mm = 5 layers
+    expect(report).toMatchObject({ thin: 0, repainted: 2 });
+    setTopRecipe(false);
+  });
+
+  it('a triangle straddling a cavity with a thin lid keeps the regular recipe (judged at more than its centroid)', async () => {
+    const lid = (ceiling: number) => cubeWithCavity(ceiling);
+    setTopRecipe(true);
+    // lid of 0.6 mm (3 layers) over a small cavity under the diagonal's midpoint; both top triangles touch it
+    await run(await lid(9.4), undefined);
+    // (the cavity floor also faces up and is deep enough: it is painted)
+    expect(report).toMatchObject({ candidates: 4, thin: 2, repainted: 2 });
+    // lid of 1.2 mm (6 layers): painted, the cap depth is the full N (information)
+    const bytes = await run(await lid(8.8), undefined);
+    setTopRecipe(false);
+    expect(report).toMatchObject({ candidates: 4, thin: 0, repainted: 4 });
+    expect(report!.capCounts.reduce((a, b) => a + b, 0)).toBe(4);
+    expect(hasPython() ? check3mf(bytes) : 'OK').toMatch(/OK/);
   });
 
   it('leaves faces steeper than 30 deg alone (tilted 35 deg: no top)', async () => {

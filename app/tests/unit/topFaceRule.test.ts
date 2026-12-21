@@ -1,0 +1,117 @@
+// The shared decision of the `?toprecipe` flag: the preview (Viewer) and the export read the same function.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
+import {
+  assignmentFor,
+  predictedLin,
+  predictedLinRegular,
+  resetTable,
+  setTopColumn,
+  setTopRecipe,
+} from '../../src/lib/optimizer';
+import { shippedTopColumn } from '../../src/lib/topRecipe';
+import {
+  midplanesBetween,
+  TOP_NONE,
+  TOP_PAINT,
+  TOP_THIN,
+  topFaceDecision,
+} from '../../src/lib/topFaceRule';
+import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
+import { load } from '../../src/lib/threemf/load';
+import type { Recipe } from '../../src/lib/types';
+import { fixtureBytes } from '../helpers';
+
+const PROC = { layerHeight: 0.2, firstLayerHeight: 0.2, topColourLayers: 5 };
+const R: Recipe = { slots: [1, 2, 4], ratios: [0.4, 0.25, 0.35] };
+
+beforeAll(() => setTopColumn(shippedTopColumn()));
+afterAll(() => {
+  setTopRecipe(false);
+  setTopColumn(null);
+  resetTable();
+});
+
+describe('layer midplanes', () => {
+  it('counts the midplanes strictly between two heights', () => {
+    expect(midplanesBetween(0, 1, 0.2, 0.2)).toBe(5);
+    expect(midplanesBetween(0, 0.8, 0.2, 0.2)).toBe(4);
+    expect(midplanesBetween(0.3, 1, 0.2, 0.2)).toBe(4); // 0.5 .. 0.9 (0.3 is a layer top, 0.1 is gone)
+    expect(midplanesBetween(0.1, 1, 0.2, 0.2)).toBe(4); // a surface on a midplane excludes it
+    expect(midplanesBetween(0, 1, 0.1, 0.2)).toBe(1 + 8); // first layer 0.2, then 0.1 mm: 0.1, 0.25 .. 0.95
+  });
+});
+
+async function cubeWorld(zScale: number, flipped = false) {
+  const zip = await JSZip.loadAsync(fixtureBytes('unpainted_cube.3mf'));
+  const t = await zip.file('3D/3dmodel.model')!.async('string');
+  zip.file(
+    '3D/3dmodel.model',
+    t.replace(
+      /(<item [^>]*transform=")[^"]*"/,
+      `$11 0 0 0 1 0 0 0 ${flipped ? -zScale : zScale} 100 100 ${flipped ? 20 * zScale : 0}"`,
+    ),
+  );
+  return load(await zip.generateAsync({ type: 'uint8array' }));
+}
+
+describe('topFaceDecision', () => {
+  it('a cube: the two upward triangles are painted, the bottom and the walls are not', async () => {
+    const m = await cubeWorld(1);
+    const d = topFaceDecision(m.positions, PROC);
+    expect(d).toHaveLength(12);
+    expect([...d].filter((v) => v === TOP_PAINT)).toHaveLength(2);
+    expect(d[0]).toBe(TOP_NONE); // bottom face: faces down, flat, never the top recipe
+    expect(d[1]).toBe(TOP_NONE);
+    expect(d[2]).toBe(TOP_PAINT);
+  });
+
+  it('a thin plate (3 layers) is a candidate kept in the regular recipe', async () => {
+    const m = await cubeWorld(0.03);
+    const d = topFaceDecision(m.positions, PROC);
+    expect([...d].filter((v) => v === TOP_THIN)).toHaveLength(2);
+    expect([...d].filter((v) => v === TOP_PAINT)).toHaveLength(0);
+  });
+
+  it('the same decision is what the export paints (preview = export)', async () => {
+    setTopRecipe(true);
+    for (const z of [1, 0.03, 0.05, 0.04]) {
+      const m = await cubeWorld(z);
+      const d = topFaceDecision(m.positions, PROC);
+      let rep: TopExportReport | undefined;
+      await exportP3C(await cubeWorld(z), [assignmentFor(1, R)], {
+        topRecipe: true,
+        onTopReport: (r) => (rep = r),
+      });
+      expect(rep!.repainted).toBe([...d].filter((v) => v === TOP_PAINT).length);
+      expect(rep!.thin).toBe([...d].filter((v) => v === TOP_THIN).length);
+    }
+    setTopRecipe(false);
+  });
+
+  it('a model turned upside down: the old bottom is the top, the old top faces down', async () => {
+    const m = await cubeWorld(1, true);
+    const d = topFaceDecision(m.positions, PROC);
+    expect([...d].filter((v) => v === TOP_PAINT)).toHaveLength(2);
+    // the cube's own top triangles (2, 3) now face down
+    expect(d[2]).toBe(TOP_NONE);
+    expect(d[3]).toBe(TOP_NONE);
+  });
+});
+
+describe('preview colour of a face the export keeps in the regular recipe', () => {
+  it('with the flag on, the regular prediction differs from the top one on a flat face; flag off they agree', () => {
+    setTopRecipe(false);
+    expect(predictedLinRegular(R, 10)).toEqual(predictedLin(R, 10));
+    setTopRecipe(true);
+    const top = predictedLin(R, 10);
+    const reg = predictedLinRegular(R, 10);
+    setTopRecipe(false);
+    expect(reg).toEqual(predictedLin(R, 10));
+    expect(top).not.toEqual(reg);
+    // a wall is the same either way
+    setTopRecipe(true);
+    expect(predictedLinRegular(R, 90)).toEqual(predictedLin(R, 90));
+    setTopRecipe(false);
+  });
+});

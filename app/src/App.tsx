@@ -1748,6 +1748,7 @@ export default function App() {
                 optics={optics}
                 transparency={transparency}
                 seeThrough={seeColors}
+                topProcess={proc}
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}
