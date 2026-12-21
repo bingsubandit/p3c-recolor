@@ -100,7 +100,6 @@ describe('estimate table without a dependence on the device', () => {
       modelFromSet(part, { seed: 7 }).filaments[1].alb,
     );
     expect(built[0].table.version).toContain('engine 90 deg');
-    // the calibrated filament's own recipe keeps the v1 route and the time rule of workers
     expect(built[0].table.version).toContain('calibrated-only recipes');
   }, 300_000);
 });
@@ -108,6 +107,7 @@ describe('estimate table without a dependence on the device', () => {
 // Stage 2 S8 (lead, Dec 21): a set of calibrated filaments only bakes at the fixed CALIBRATED_PHOTONS, byte-equal for any
 // number of workers; a set with an uncalibrated filament keeps its former route (fixture captured before the change).
 import fixture from './fixtures/partly-calibrated-before-photon-change.json';
+import newFixture from './fixtures/partly-calibrated-engine90.json';
 import { CALIBRATED_PHOTONS } from './bakeCore';
 
 describe('calibrated table without a dependence on the device', () => {
@@ -137,7 +137,7 @@ describe('calibrated table without a dependence on the device', () => {
     expect(JSON.parse(tables[0]).prediction.photons).toBe(CALIBRATED_PHOTONS);
   }, 300_000);
 
-  it('a set with an uncalibrated filament is unchanged (fixture from before the change)', async () => {
+  it('a set with an uncalibrated filament is unchanged when the old path is forced (fixture from before the change)', async () => {
     const part: FilamentSet = {
       ...SET,
       filaments: [
@@ -153,10 +153,47 @@ describe('calibrated table without a dependence on the device', () => {
         workers: w,
         seed: 7,
         specs: part2Specs,
+        legacyCalibrated90: true,
       });
       expect(strip(b.table)).toEqual(
         (fixture as Record<string, unknown>)[`w${w}`],
       );
+    }
+  }, 300_000);
+
+  // Lead decision Dec 21 (project/decisions.md, "partly estimated sets: engine90 for calibrated-only recipes"): this
+  // supersedes the earlier "uncalibrated-set behaviour unchanged" requirement for the 90-degree column only. Slopes stay
+  // on v1 and the estimated filament's recipes stay exactly as in the old fixture.
+  it('a partly estimated set bakes its calibrated-only recipes on engine90 (new default); estimated recipes unchanged', async () => {
+    const part: FilamentSet = {
+      ...SET,
+      filaments: [
+        {
+          ...SET.filaments[0],
+          optics: { mut: [3, 3, 3], alb: [0.2, 0.2, 0.2] },
+        },
+        SET.filaments[1],
+      ],
+    };
+    const old = fixture as unknown as Record<
+      string,
+      { recipes: { c: number[] }[] }
+    >;
+    for (const w of [1, 4]) {
+      const b = await buildSetTable(part, {
+        workers: w,
+        seed: 7,
+        specs: part2Specs,
+      });
+      expect(strip(b.table)).toEqual(
+        (newFixture as Record<string, unknown>)[`w${w}`],
+      );
+      const est = (r: { c: number[] }) => r.c.includes(2);
+      expect(b.table.recipes.filter(est)).toEqual(
+        old[`w${w}`].recipes.filter(est),
+      );
+      const calOnly = b.table.recipes.filter((r) => !est(r));
+      expect(calOnly).not.toEqual(old[`w${w}`].recipes.filter((r) => !est(r)));
     }
   }, 300_000);
 });

@@ -744,6 +744,8 @@ export interface BuildTableOptions extends Pick<
 > {
   /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (recipes of calibrated filaments only: photonsForTime) */
   photons?: number;
+  /** test hook: bake the calibrated-only recipes of a partly estimated set at the former v1 90-degree column (fixture of before Dec 21) */
+  legacyCalibrated90?: boolean;
   /** photons of the v1 slope columns of the estimated recipes (default ESTIMATE_SLOPE_PHOTONS; ablations of the benchmark) */
   slopePhotons?: number;
   /** bake only these recipes (default: the set's whole plan); the benchmark bakes the recipes of a piece */
@@ -808,10 +810,9 @@ export async function buildSetTable(
   const engine90 = fixed !== undefined ? { photons: fixed } : { mcTarget };
   // the calibrated group's 90-degree column is on the engine too (Dec 21, MC noise on the calibrated route): the v1 kernel
   // at CALIBRATED_PHOTONS left that column with a median sd of about 3.6 dE00, and the optimizer chooses on it. Same
-  // planning as the fit path (`bakeTable` with `engine90`); its slope columns stay on v1 at `calPhotons`. Only a set of
-  // calibrated filaments only: the calibrated-only recipes of a partly estimated set keep the former v1 route (fixture
-  // `partly-calibrated-before-photon-change.json` pins it; an open item for the lead).
-  const calEngine90 = estimated.some(Boolean)
+  // planning as the fit path (`bakeTable` with `engine90`); its slope columns stay on v1 at `calPhotons`. This holds for
+  // a partly estimated set too (lead decision Dec 21, project/decisions.md); `legacyCalibrated90` is the test opt-out.
+  const calEngine90 = opts.legacyCalibrated90
     ? undefined
     : opts.photons !== undefined
       ? { photons: opts.photons }
