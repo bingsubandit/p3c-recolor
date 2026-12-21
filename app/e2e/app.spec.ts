@@ -27,6 +27,7 @@ const TEXTURED: Record<string, string[]> = {
     'textured_cube_obj/cube.mtl',
     'textured_cube_obj/tex.png',
   ],
+  fbx: ['textured_cube_fbx/cube.fbx'],
   ply: ['cube_vertex_colors.ply'],
 };
 

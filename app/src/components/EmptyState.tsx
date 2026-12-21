@@ -50,7 +50,7 @@ export function EmptyState({
           <Icon name="upload" size={28} />
         </span>
         <h2>{status ?? 'Drop a model to start'}</h2>
-        <p>Painted 3MF, or a textured GLB, glTF, OBJ or PLY</p>
+        <p>Painted 3MF, or a textured GLB, glTF, OBJ, PLY or FBX</p>
         <div className="btns">
           <button type="button" className="ui-btn primary" onClick={onOpen}>
             <Icon name="folder-open" />

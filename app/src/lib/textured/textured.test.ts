@@ -17,6 +17,8 @@ import {
   LAYOUT_FRAC,
   layoutColor,
   makeCubeGltf,
+  makeCubeFbx,
+  makeCubeFbxBinary,
   makeCubeObj,
   makePng,
 } from './testAssets';
@@ -100,6 +102,33 @@ describe('textured import', () => {
 
   it('OBJ + MTL + texture (v-up)', async () => {
     const src = await loadSource(makeCubeObj(png));
+    checkCube(convertSource(src, { sizeMm: 80, paletteSize: 4 }));
+  });
+
+  it('FBX with an embedded texture: palette, orientation, area proportions', async () => {
+    const src = await loadSource(makeCubeFbx(png, { texture: 'embedded' }));
+    expect(src.warnings).toEqual([]);
+    checkCube(convertSource(src, { sizeMm: 80, paletteSize: 4 }));
+  });
+
+  it('binary FBX with a raw embedded texture and UnitScaleFactor 0.1 (mm)', async () => {
+    const src = await loadSource(makeCubeFbxBinary(png, 0.1));
+    expect(src.warnings).toEqual([]);
+    expect(src.pos.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeCloseTo(
+      1,
+      4,
+    );
+    checkCube(convertSource(src, { sizeMm: 80, paletteSize: 4 }));
+  });
+
+  it('FBX with an external texture matched by base name (path in the file is ignored)', async () => {
+    const files = makeCubeFbx(png, {
+      texture: 'external',
+      textureName: 'C:\\art\\maps\\tex.png',
+    });
+    files[1].name = 'Tex.PNG';
+    const src = await loadSource(files);
+    expect(src.warnings).toEqual([]);
     checkCube(convertSource(src, { sizeMm: 80, paletteSize: 4 }));
   });
 

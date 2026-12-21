@@ -7,6 +7,7 @@ import {
   LAYOUT_COLORS,
   layoutColor,
   makeCubeGltf,
+  makeCubeFbx,
   makeCubeObj,
   makePng,
 } from '../../src/lib/textured/testAssets';
@@ -293,6 +294,10 @@ export async function buildFixtures(): Promise<Fixture[]> {
       data: f.data,
     })),
     ...obj.map((f) => ({ name: 'textured_cube_obj/' + f.name, data: f.data })),
+    ...makeCubeFbx(png, { texture: 'embedded' }).map((f) => ({
+      name: 'textured_cube_fbx/' + f.name,
+      data: f.data,
+    })),
     plyCube(),
   ];
 }

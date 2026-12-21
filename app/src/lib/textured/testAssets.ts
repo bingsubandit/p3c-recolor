@@ -252,3 +252,353 @@ export function makeCubeObj(
     { name: 'tex.png', data: png },
   ];
 }
+
+export interface CubeFbxOptions {
+  /** 'embedded': Video Content (base64); 'external': file name only plus the png as a sidecar; none: flat colour. */
+  texture?: 'embedded' | 'external' | 'none';
+  /** Phong DiffuseColor (sRGB 0..1), default white with a texture, mid gray without. */
+  diffuse?: [number, number, number];
+  /** Per-vertex colours (sRGB 0..1), one per cube vertex (24). */
+  vertexColors?: [number, number, number][];
+  /** GlobalSettings UnitScaleFactor: centimetres per file unit (1 = cm, 0.1 = mm). */
+  unitScale?: number;
+  /** FBXVersion, default 7400. */
+  version?: number;
+  /** Texture file name (default tex.png). */
+  textureName?: string;
+}
+
+/** ASCII FBX 7.x cube (same geometry and uv convention as the OBJ cube: v up). */
+export function makeCubeFbx(
+  png: Uint8Array,
+  o: CubeFbxOptions = {},
+): { name: string; data: Uint8Array }[] {
+  const g = cubeGeometry();
+  const tex = o.texture ?? 'embedded';
+  const texName = o.textureName ?? 'tex.png';
+  const d = o.diffuse ?? (tex === 'none' ? [0.5, 0.5, 0.5] : [1, 1, 1]);
+  const poly = Array.from(g.idx, (v, i) => (i % 3 === 2 ? -v - 1 : v));
+  const uvv: number[] = [];
+  for (let i = 0; i < 24; i++) uvv.push(g.uv[i * 2], 1 - g.uv[i * 2 + 1]);
+  const L: string[] = [
+    '; FBX 7.4.0 project file',
+    'FBXHeaderExtension:  {',
+    '\tFBXHeaderVersion: 1003',
+    `\tFBXVersion: ${o.version ?? 7400}`,
+    '}',
+    'GlobalSettings:  {',
+    '\tVersion: 1000',
+    '\tProperties70:  {',
+    `\t\tP: "UnitScaleFactor", "double", "Number", "",${o.unitScale ?? 1}`,
+    '\t}',
+    '}',
+    'Objects:  {',
+    '\tGeometry: 100, "Geometry::cube", "Mesh" {',
+    `\t\tVertices: *72 {\n\t\t\ta: ${Array.from(g.pos).join(',')}\n\t\t}`,
+    `\t\tPolygonVertexIndex: *36 {\n\t\t\ta: ${poly.join(',')}\n\t\t}`,
+    '\t\tGeometryVersion: 124',
+    '\t\tLayerElementUV: 0 {',
+    '\t\t\tVersion: 101',
+    '\t\t\tName: "UVMap"',
+    '\t\t\tMappingInformationType: "ByPolygonVertex"',
+    '\t\t\tReferenceInformationType: "IndexToDirect"',
+    `\t\t\tUV: *48 {\n\t\t\t\ta: ${uvv.join(',')}\n\t\t\t}`,
+    `\t\t\tUVIndex: *36 {\n\t\t\t\ta: ${Array.from(g.idx).join(',')}\n\t\t\t}`,
+    '\t\t}',
+  ];
+  if (o.vertexColors)
+    L.push(
+      '\t\tLayerElementColor: 0 {',
+      '\t\t\tVersion: 101',
+      '\t\t\tName: "Col"',
+      '\t\t\tMappingInformationType: "ByPolygonVertex"',
+      '\t\t\tReferenceInformationType: "IndexToDirect"',
+      `\t\t\tColors: *96 {\n\t\t\t\ta: ${o.vertexColors.map((c) => `${c[0]},${c[1]},${c[2]},1`).join(',')}\n\t\t\t}`,
+      `\t\t\tColorIndex: *36 {\n\t\t\t\ta: ${Array.from(g.idx).join(',')}\n\t\t\t}`,
+      '\t\t}',
+    );
+  L.push(
+    '\t\tLayerElementMaterial: 0 {',
+    '\t\t\tVersion: 101',
+    '\t\t\tName: ""',
+    '\t\t\tMappingInformationType: "AllSame"',
+    '\t\t\tReferenceInformationType: "IndexToDirect"',
+    '\t\t\tMaterials: *1 {\n\t\t\t\ta: 0\n\t\t\t}',
+    '\t\t}',
+    '\t\tLayer: 0 {',
+    '\t\t\tVersion: 100',
+    '\t\t\tLayerElement:  {\n\t\t\t\tType: "LayerElementMaterial"\n\t\t\t\tTypedIndex: 0\n\t\t\t}',
+    '\t\t\tLayerElement:  {\n\t\t\t\tType: "LayerElementUV"\n\t\t\t\tTypedIndex: 0\n\t\t\t}',
+    ...(o.vertexColors
+      ? [
+          '\t\t\tLayerElement:  {\n\t\t\t\tType: "LayerElementColor"\n\t\t\t\tTypedIndex: 0\n\t\t\t}',
+        ]
+      : []),
+    '\t\t}',
+    '\t}',
+    '\tModel: 200, "Model::cube", "Mesh" {',
+    '\t\tVersion: 232',
+    '\t\tProperties70:  {\n\t\t}',
+    '\t}',
+    '\tMaterial: 300, "Material::mat", "" {',
+    '\t\tVersion: 102',
+    '\t\tShadingModel: "phong"',
+    `\t\tProperties70:  {\n\t\t\tP: "DiffuseColor", "Color", "", "A",${d.join(',')}\n\t\t}`,
+    '\t}',
+  );
+  if (tex !== 'none') {
+    L.push(
+      '\tTexture: 400, "Texture::tex", "" {',
+      '\t\tType: "TextureVideoClip"',
+      '\t\tVersion: 202',
+      `\t\tFileName: "${texName}"`,
+      `\t\tRelativeFilename: "${texName}"`,
+      '\t}',
+      '\tVideo: 500, "Video::tex", "Clip" {',
+      '\t\tType: "Clip"',
+      `\t\tFileName: "${texName}"`,
+      `\t\tRelativeFilename: "${texName}"`,
+    );
+    if (tex === 'embedded') {
+      let s = '';
+      for (let i = 0; i < png.length; i += 0x8000)
+        s += String.fromCharCode(...png.subarray(i, i + 0x8000));
+      L.push(`\t\tContent: "${btoa(s)}"`);
+    }
+    L.push('\t}');
+  }
+  L.push(
+    '}',
+    'Connections:  {',
+    '\tC: "OO",200,0',
+    '\tC: "OO",100,200',
+    '\tC: "OO",300,200',
+  );
+  if (tex !== 'none')
+    L.push('\tC: "OP",400,300, "DiffuseColor"', '\tC: "OO",500,400');
+  L.push('}');
+  const out: { name: string; data: Uint8Array }[] = [
+    { name: 'cube.fbx', data: new TextEncoder().encode(L.join('\n') + '\n') },
+  ];
+  if (tex === 'external') out.push({ name: texName, data: png });
+  return out;
+}
+
+type BinProp =
+  | { t: 'I'; v: number }
+  | { t: 'L'; v: number }
+  | { t: 'D'; v: number }
+  | { t: 'S'; v: string }
+  | { t: 'R'; v: Uint8Array }
+  | { t: 'd'; v: number[] }
+  | { t: 'i'; v: number[] };
+interface BinNode {
+  name: string;
+  props?: BinProp[];
+  kids?: BinNode[];
+}
+
+/** Minimal binary FBX 7.4 writer (uncompressed arrays), enough for the cube below. */
+function writeBinaryFbx(roots: BinNode[], version: number): Uint8Array {
+  const enc = new TextEncoder();
+  const out: number[] = [];
+  const u32 = (v: number) =>
+    out.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255);
+  const f64 = (v: number) => {
+    const b = new Uint8Array(new Float64Array([v]).buffer);
+    out.push(...b);
+  };
+  out.push(...enc.encode('Kaydara FBX Binary  '), 0, 0x1a, 0);
+  u32(version);
+  const node = (n: BinNode | null) => {
+    if (!n) {
+      for (let i = 0; i < 13; i++) out.push(0);
+      return;
+    }
+    const start = out.length;
+    u32(0); // end offset, patched below
+    u32(n.props?.length ?? 0);
+    const lenAt = out.length;
+    u32(0); // property list length, patched below
+    const nm = enc.encode(n.name);
+    out.push(nm.length, ...nm);
+    const propStart = out.length;
+    for (const p of n.props ?? []) {
+      out.push(p.t.charCodeAt(0));
+      if (p.t === 'I') u32(p.v);
+      else if (p.t === 'L') {
+        u32(p.v);
+        u32(0);
+      } else if (p.t === 'D') f64(p.v);
+      else if (p.t === 'S') {
+        const b = enc.encode(p.v);
+        u32(b.length);
+        out.push(...b);
+      } else if (p.t === 'R') {
+        u32(p.v.length);
+        for (let i = 0; i < p.v.length; i++) out.push(p.v[i]);
+      } else {
+        u32(p.v.length);
+        u32(0);
+        u32(p.v.length * (p.t === 'd' ? 8 : 4));
+        for (const x of p.v) {
+          if (p.t === 'd') f64(x);
+          else u32(x);
+        }
+      }
+    }
+    const plen = out.length - propStart;
+    out[lenAt] = plen & 255;
+    out[lenAt + 1] = (plen >> 8) & 255;
+    out[lenAt + 2] = (plen >> 16) & 255;
+    out[lenAt + 3] = (plen >>> 24) & 255;
+    if (n.kids?.length) {
+      for (const k of n.kids) node(k);
+      node(null);
+    }
+    const end = out.length;
+    out[start] = end & 255;
+    out[start + 1] = (end >> 8) & 255;
+    out[start + 2] = (end >> 16) & 255;
+    out[start + 3] = (end >>> 24) & 255;
+  };
+  for (const r of roots) node(r);
+  node(null);
+  return new Uint8Array(out);
+}
+
+/** Binary FBX 7.4 cube with an embedded raw PNG (Video Content), the layout of makeCubeFbx. */
+export function makeCubeFbxBinary(
+  png: Uint8Array,
+  unitScale = 1,
+): { name: string; data: Uint8Array }[] {
+  const g = cubeGeometry();
+  const S = (v: string): BinProp => ({ t: 'S', v });
+  const L = (v: number): BinProp => ({ t: 'L', v });
+  const poly = Array.from(g.idx, (v, i) => (i % 3 === 2 ? -v - 1 : v));
+  const uvv: number[] = [];
+  for (let i = 0; i < 24; i++) uvv.push(g.uv[i * 2], 1 - g.uv[i * 2 + 1]);
+  const P = (name: string, type: string, ...v: number[]): BinNode => ({
+    name: 'P',
+    props: [
+      S(name),
+      S(type),
+      S(''),
+      S('A'),
+      ...v.map((x): BinProp => ({ t: 'D', v: x })),
+    ],
+  });
+  const roots: BinNode[] = [
+    {
+      name: 'FBXHeaderExtension',
+      kids: [{ name: 'FBXVersion', props: [{ t: 'I', v: 7400 }] }],
+    },
+    {
+      name: 'GlobalSettings',
+      kids: [
+        {
+          name: 'Properties70',
+          kids: [
+            {
+              name: 'P',
+              props: [
+                S('UnitScaleFactor'),
+                S('double'),
+                S('Number'),
+                S(''),
+                { t: 'D', v: unitScale },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'Objects',
+      kids: [
+        {
+          name: 'Geometry',
+          props: [L(100), S('Geometry::cube'), S('Mesh')],
+          kids: [
+            { name: 'Vertices', props: [{ t: 'd', v: Array.from(g.pos) }] },
+            { name: 'PolygonVertexIndex', props: [{ t: 'i', v: poly }] },
+            {
+              name: 'LayerElementUV',
+              props: [{ t: 'I', v: 0 }],
+              kids: [
+                {
+                  name: 'MappingInformationType',
+                  props: [S('ByPolygonVertex')],
+                },
+                {
+                  name: 'ReferenceInformationType',
+                  props: [S('IndexToDirect')],
+                },
+                { name: 'UV', props: [{ t: 'd', v: uvv }] },
+                { name: 'UVIndex', props: [{ t: 'i', v: Array.from(g.idx) }] },
+              ],
+            },
+            {
+              name: 'LayerElementMaterial',
+              props: [{ t: 'I', v: 0 }],
+              kids: [
+                { name: 'MappingInformationType', props: [S('AllSame')] },
+                {
+                  name: 'ReferenceInformationType',
+                  props: [S('IndexToDirect')],
+                },
+                { name: 'Materials', props: [{ t: 'i', v: [0] }] },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Model',
+          props: [L(200), S('Model::cube'), S('Mesh')],
+          kids: [{ name: 'Version', props: [{ t: 'I', v: 232 }] }],
+        },
+        {
+          name: 'Material',
+          props: [L(300), S('Material::mat'), S('')],
+          kids: [
+            { name: 'ShadingModel', props: [S('phong')] },
+            {
+              name: 'Properties70',
+              kids: [P('DiffuseColor', 'Color', 1, 1, 1)],
+            },
+          ],
+        },
+        {
+          name: 'Texture',
+          props: [L(400), S('Texture::tex'), S('')],
+          kids: [
+            { name: 'Type', props: [S('TextureVideoClip')] },
+            { name: 'FileName', props: [S('tex.png')] },
+            { name: 'RelativeFilename', props: [S('tex.png')] },
+          ],
+        },
+        {
+          name: 'Video',
+          props: [L(500), S('Video::tex'), S('Clip')],
+          kids: [
+            { name: 'Type', props: [S('Clip')] },
+            { name: 'FileName', props: [S('tex.png')] },
+            { name: 'RelativeFilename', props: [S('tex.png')] },
+            { name: 'Content', props: [{ t: 'R', v: png }] },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'Connections',
+      kids: [
+        { name: 'C', props: [S('OO'), L(200), L(0)] },
+        { name: 'C', props: [S('OO'), L(100), L(200)] },
+        { name: 'C', props: [S('OO'), L(300), L(200)] },
+        { name: 'C', props: [S('OP'), L(400), L(300), S('DiffuseColor')] },
+        { name: 'C', props: [S('OO'), L(500), L(400)] },
+      ],
+    },
+  ];
+  return [{ name: 'cube.fbx', data: writeBinaryFbx(roots, 7400) }];
+}

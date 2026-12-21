@@ -23,6 +23,7 @@ export const TEXTURED_FILES: Record<string, () => File[]> = {
     fixtureFile('textured_cube_obj/cube.mtl'),
     fixtureFile('textured_cube_obj/tex.png'),
   ],
+  fbx: () => [fixtureFile('textured_cube_fbx/cube.fbx')],
   ply: () => [fixtureFile('cube_vertex_colors.ply')],
 };
 

@@ -12,7 +12,7 @@ export interface InputFile {
   data: Uint8Array;
 }
 
-const TEXTURED_EXT = ['glb', 'gltf', 'obj', 'ply'];
+const TEXTURED_EXT = ['glb', 'gltf', 'obj', 'ply', 'fbx'];
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'bmp'];
 export const extOf = (n: string) => n.toLowerCase().split('.').pop() ?? '';
 export const isTexturedName = (n: string) => TEXTURED_EXT.includes(extOf(n));
@@ -470,20 +470,206 @@ function readPly(main: InputFile): SourceMesh {
   return b.finish('ply', 'z', []);
 }
 
+// ---------------------------------------------------------------- FBX
+
+const FBX_FIX = 'Re-export it as FBX 2013 or newer (binary) or as glTF.';
+
+async function blobBytes(b: Blob): Promise<Uint8Array> {
+  if (typeof b.arrayBuffer === 'function')
+    return new Uint8Array(await b.arrayBuffer());
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(new Uint8Array(r.result as ArrayBuffer));
+    r.onerror = () => rej(r.error);
+    r.readAsArrayBuffer(b);
+  });
+}
+
+/**
+ * FBX (binary or ASCII, version 7000+) through three's FBXLoader, loaded on first use so the main bundle stays small.
+ * Embedded textures (Video Content) and external ones (matched by base name against the dropped files) both go through
+ * our own image decoder, so no DOM image loading is needed. Colours: material colours come out of the loader in linear
+ * light; FBXLoader converts vertex colours from sRGB to linear too. A diffuse map replaces the material colour (exporters
+ * write a 0.8 gray default next to a texture, which would darken every palette colour). Units: UnitScaleFactor is
+ * centimetres per file unit (three only stores it in userData), applied so positions end up in millimetres.
+ * Skinned meshes use their bind-pose geometry; animations, cameras and lights are ignored.
+ */
+async function readFbx(
+  files: InputFile[],
+  main: InputFile,
+): Promise<SourceMesh> {
+  const warnings: string[] = [];
+  const byName = new Map(files.map((f) => [base(f.name), f.data]));
+  const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
+
+  // Embedded images become blob URLs inside the loader; capture the bytes instead of creating real object URLs.
+  const blobs = new Map<string, Blob>();
+  type Fail = { file: string; why: string };
+  const failed = new Map<THREE.Texture, Fail>();
+  const pending: Promise<void>[] = [];
+  const texLoader = {
+    path: '' as string | undefined,
+    setPath(p: string | undefined) {
+      this.path = p;
+      return this;
+    },
+    load(url: string): THREE.Texture {
+      const t = new THREE.DataTexture(new Uint8Array(0), 1, 1);
+      t.flipY = true; // FBX uv v points up, like OBJ
+      const embedded = /^(blob|data):/.test(url);
+      const file = embedded ? 'embedded image' : url;
+      pending.push(
+        (async () => {
+          try {
+            let bytes: Uint8Array | undefined;
+            const blob = blobs.get(url);
+            if (blob) bytes = await blobBytes(blob);
+            else if (url.startsWith('data:'))
+              bytes = Uint8Array.from(
+                atob(url.slice(url.indexOf(',') + 1)),
+                (c) => c.charCodeAt(0),
+              );
+            else bytes = byName.get(base(url));
+            if (!bytes) {
+              failed.set(t, { file, why: 'was not provided' });
+              return;
+            }
+            const img = await decodeImage(bytes, mimeOf(url, sniffMime(bytes)));
+            (t as unknown as { image: unknown }).image = {
+              data: img.data,
+              width: img.w,
+              height: img.h,
+            };
+          } catch (e) {
+            failed.set(t, {
+              file,
+              why: `could not be decoded: ${(e as Error).message}`,
+            });
+          }
+        })(),
+      );
+      return t;
+    },
+  };
+  const manager = new THREE.LoadingManager();
+  manager.addHandler(
+    /\.(png|jpe?g|webp|bmp|gif|tga|tiff?)$/i,
+    texLoader as never,
+  );
+
+  const buf = main.data.buffer.slice(
+    main.data.byteOffset,
+    main.data.byteOffset + main.data.byteLength,
+  ) as ArrayBuffer;
+  const urlApi = URL as unknown as {
+    createObjectURL?: (b: Blob) => string;
+  };
+  const origCreate = urlApi.createObjectURL;
+  let nBlob = 0;
+  urlApi.createObjectURL = (b: Blob) => {
+    const u = `blob:p3c-fbx/${nBlob++}`;
+    blobs.set(u, b);
+    return u;
+  };
+  let group: THREE.Group;
+  try {
+    group = new FBXLoader(manager).parse(buf, '');
+  } catch (e) {
+    const msg = (e as Error).message.replace(/^THREE\.FBXLoader:\s*/, '');
+    throw new Error(`This FBX file could not be read (${msg}). ${FBX_FIX}`);
+  } finally {
+    if (origCreate) urlApi.createObjectURL = origCreate;
+    else delete urlApi.createObjectURL;
+  }
+  await Promise.all(pending);
+
+  const mmPerUnit =
+    ((group.userData as { unitScaleFactor?: number }).unitScaleFactor ?? 1) *
+    10;
+  const unit = new THREE.Matrix4().makeScale(mmPerUnit, mmPerUnit, mmPerUnit);
+  group.updateMatrixWorld(true);
+  const b = new Builder();
+  const matIndex = new Map<THREE.Material, number>();
+  const texCache = new Map<THREE.Texture, import('./types').TexData>();
+  const matFor = (m: THREE.Material): number => {
+    let i = matIndex.get(m);
+    if (i !== undefined) return i;
+    const pm = m as THREE.MeshPhongMaterial;
+    const color = pm.color ?? new THREE.Color(1, 1, 1);
+    const sc: SurfaceMaterial = { flat: packSrgb(color), uvChannel: 0 };
+    const map = pm.map;
+    const img = map?.image as
+      { data?: ArrayLike<number>; width: number; height: number } | undefined;
+    if (map && img?.data?.length) {
+      let td = texCache.get(map);
+      if (!td) {
+        map.updateMatrix();
+        texCache.set(
+          map,
+          (td = bakeTexture(
+            { w: img.width, h: img.height, data: img.data },
+            [1, 1, 1],
+            {
+              flipY: map.flipY,
+              wrapS: map.wrapS,
+              wrapT: map.wrapT,
+              matrix: map.matrix.elements.slice(),
+            },
+          )),
+        );
+      }
+      sc.tex = td;
+    } else if (map) {
+      const f = failed.get(map);
+      warnings.push(
+        f
+          ? `texture "${f.file}" for material "${m.name}" ${f.why}; using flat colour`
+          : `material "${m.name}": texture could not be found in the FBX file, using flat colour`,
+      );
+    }
+    i = b.materials.length;
+    b.materials.push(sc);
+    matIndex.set(m, i);
+    return i;
+  };
+  const meshes: THREE.Mesh[] = [];
+  group.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o as THREE.Mesh);
+  });
+  for (const mesh of meshes) {
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const ids = mats.map(matFor);
+    b.add(
+      mesh.geometry,
+      unit.clone().multiply(mesh.matrixWorld),
+      (k) => ids[Math.min(k, ids.length - 1)],
+      true, // FBXLoader converts vertex colours from sRGB to linear itself
+      mats.some((m) => m.vertexColors),
+    );
+  }
+  if (!b.materials.length) b.materials.push({ flat: 0xcccccc, uvChannel: 0 });
+  whiteWhereVertexColored(b);
+  return b.finish('fbx', 'y', warnings);
+}
+
 /** Read a textured/vertex-colored model from dropped files (main model + sidecars). */
 export async function readTexturedFiles(
   files: InputFile[],
 ): Promise<SourceMesh> {
   const main = files.find((f) => isTexturedName(f.name));
   if (!main)
-    throw new Error('No .glb/.gltf/.obj/.ply file among the dropped files');
+    throw new Error(
+      'No .glb/.gltf/.obj/.ply/.fbx file among the dropped files',
+    );
   const e = extOf(main.name);
   const mesh =
     e === 'glb' || e === 'gltf'
       ? await readGltf(files, main)
       : e === 'obj'
         ? await readObj(files, main)
-        : readPly(main);
+        : e === 'fbx'
+          ? await readFbx(files, main)
+          : readPly(main);
   if (!mesh.tris.length) throw new Error('Model has no triangles');
   return mesh;
 }

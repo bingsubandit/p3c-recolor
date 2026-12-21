@@ -211,7 +211,8 @@ function initPalette(
 }
 
 const toFile = (f: StoredFile) => new File([f.data], f.name);
-const ACCEPT = '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.png,.jpg,.jpeg,.webp,.bmp';
+const ACCEPT =
+  '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 
 interface TexParams {
@@ -484,7 +485,7 @@ export default function App() {
       const ok = files.filter((f) => isSupportedName(f.name));
       if (!ok.length) {
         setError(
-          'Unsupported file type. Use .3mf, .glb, .gltf, .obj (+ .mtl and texture images) or .ply.',
+          'Unsupported file type. Use .3mf, .glb, .gltf, .obj (+ .mtl and texture images), .ply or .fbx.',
         );
         return;
       }
@@ -501,7 +502,7 @@ export default function App() {
       const main = ok.find((f) => isTexturedName(f.name));
       if (!main) {
         setError(
-          'Drop the model file (.glb, .gltf, .obj or .ply) together with its texture files.',
+          'Drop the model file (.glb, .gltf, .obj, .ply or .fbx) together with its texture files.',
         );
         return;
       }
