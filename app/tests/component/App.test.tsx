@@ -34,7 +34,7 @@ vi.mock('../../src/components/Viewer', () => ({
     assignments: unknown[];
     transparency?: boolean;
     seeThrough?: Record<number, number[]>;
-    onPickRegion?: (extruder: number) => void;
+    onPickRegion?: (extruder: number | null) => void;
   }) => (
     <div
       data-testid="viewer"
@@ -46,6 +46,10 @@ vi.mock('../../src/components/Viewer', () => ({
       {/* stands for a click on the model: the real viewer reports the extruder of the picked triangle */}
       <button type="button" onClick={() => p.onPickRegion?.(2)}>
         pick region 2
+      </button>
+      {/* stands for a click on empty space */}
+      <button type="button" onClick={() => p.onPickRegion?.(null)}>
+        click empty space
       </button>
     </div>
   ),
@@ -678,6 +682,19 @@ describe('selection, lock and undo', () => {
     // closing returns to the summary
     await user.click(screen.getByRole('button', { name: 'Close inspector' }));
     expect(screen.getByTestId('print-summary')).toBeInTheDocument();
+    expect(container.querySelector('.row.active')).toBeNull();
+  });
+
+  it('a click on empty space and Escape both clear the selected colour', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'pick region 2' }));
+    expect(container.querySelector('.row.active')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'click empty space' }));
+    expect(container.querySelector('.row.active')).toBeNull();
+    expect(screen.getByTestId('print-summary')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'pick region 2' }));
+    expect(container.querySelector('.row.active')).not.toBeNull();
+    await user.keyboard('{Escape}');
     expect(container.querySelector('.row.active')).toBeNull();
   });
 

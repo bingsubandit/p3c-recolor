@@ -97,3 +97,32 @@ test('lay the painted cube on a face by clicking it', async ({ page }) => {
   expect(r).not.toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   expect(t[11]).toBeGreaterThanOrEqual(-1e-6);
 });
+
+test('clicking empty space deselects the colour; a drag or lay-on-face mode does not', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.stage input[type=file]').setInputFiles(CUBE);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  const box = (await page.locator('.stage canvas').boundingBox())!;
+  const mid = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  const corner = [box.x + 12, box.y + box.height - 12] as const;
+  const active = page.locator('.palette .row.active');
+  await page.mouse.click(...mid);
+  await expect(active).toHaveCount(1);
+  // a drag that starts and ends on empty space orbits, it does not deselect
+  await page.mouse.move(...corner);
+  await page.mouse.down();
+  await page.mouse.move(corner[0] + 40, corner[1] - 10, { steps: 4 });
+  await page.mouse.up();
+  await expect(active).toHaveCount(1);
+  // lay-on-face mode: empty space keeps the selection and the mode
+  const lay = page
+    .getByRole('group', { name: 'Print orientation' })
+    .getByRole('button', { name: 'Lay on face' });
+  await lay.click();
+  await page.mouse.click(...corner);
+  await expect(lay).toHaveAttribute('aria-pressed', 'true');
+  await expect(active).toHaveCount(1);
+  await lay.click();
+  await page.mouse.click(...corner);
+  await expect(active).toHaveCount(0);
+});

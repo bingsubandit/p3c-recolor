@@ -767,6 +767,28 @@ export default function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+  // Escape clears the selected colour unless a dialog or text field has focus
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.isContentEditable ||
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+      )
+        return;
+      if (
+        document.querySelector(
+          'dialog[open], [role="dialog"], [role="alertdialog"], [popover]:popover-open',
+        )
+      )
+        return;
+      setActive(null);
+    };
+    document.addEventListener('keydown', onEsc);
+    return () => document.removeEventListener('keydown', onEsc);
+  }, []);
   const reoptimizeAll = () => apply(pal, true);
   // Slider and by-eye corrections re-solve the unlocked colors on their own, once after the user stops
   // changing them. 300 ms: longer than the gap between slider-drag events and key repeats, short enough to feel
@@ -1762,6 +1784,7 @@ export default function App() {
                     : undefined
                 }
                 onPickRegion={(e) => {
+                  if (e === null) return setActive(null);
                   const g = groups.find((x) => x.members.includes(e));
                   if (g) setActive(g.id);
                 }}
