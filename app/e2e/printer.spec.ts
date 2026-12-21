@@ -1,7 +1,11 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { importOwnerCalibration, openPrinter } from './helpers';
+import {
+  importOwnerCalibration,
+  openHeadsAdvanced,
+  openPrinter,
+} from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -148,7 +152,19 @@ test('P3C head count and per-slot "use for colours": any N', async ({ page }) =>
   await openPrinter(page);
   const heads = page.getByLabel('Print heads');
   await expect(heads).toHaveValue('5');
+  // all-colour profile: the Advanced disclosure is closed
+  await expect(
+    page
+      .getByTestId('heads-advanced')
+      .evaluate((e) => (e as HTMLDetailsElement).open),
+  ).resolves.toBe(false);
+  await expect(page.getByLabel('Slot 6 use for colours')).toHaveCount(0);
   await heads.fill('6');
+  // a non-colour head opens the disclosure so it can be seen
+  await expect(page.getByTestId('heads-advanced')).toHaveJSProperty(
+    'open',
+    true,
+  );
   // a head beyond the filament count starts as "not for colour": five colours fit, a sixth filament does not
   await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
     'aria-pressed',
@@ -158,6 +174,7 @@ test('P3C head count and per-slot "use for colours": any N', async ({ page }) =>
   await expect(
     page.getByRole('button', { name: 'More filaments' }),
   ).toBeDisabled();
+  await openHeadsAdvanced(page);
   await page.getByLabel('Slot 6 use for colours').click();
   await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
     'aria-pressed',
@@ -170,4 +187,17 @@ test('P3C head count and per-slot "use for colours": any N', async ({ page }) =>
   await expect(page.getByLabel('Slot 8 use for colours')).toBeVisible();
   await heads.fill('5');
   await expect(page.getByTestId('filament-count')).toHaveText('5');
+});
+
+test('a saved profile with a non-colour head opens the Advanced heads disclosure', async ({ page }) => {
+  await page.goto('/');
+  await openPrinter(page);
+  await page.getByLabel('Print heads').fill('6');
+  await page.reload();
+  await openPrinter(page);
+  await expect(page.getByTestId('heads-advanced')).toHaveJSProperty(
+    'open',
+    true,
+  );
+  await expect(page.getByLabel('Slot 6 use for colours')).toBeVisible();
 });

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
-import { openPrinter } from './helpers';
+import { openHeadsAdvanced, openPrinter } from './helpers';
 import { PNG } from 'pngjs';
 
 const FIX = join(
@@ -25,6 +25,7 @@ test('6 heads with 5 filaments: head 6 is not for colour, chips are clean, the e
   await expect(page.locator('.palette .row').first()).toBeVisible();
   await openPrinter(page);
   await page.getByLabel('Print heads').fill('6');
+  await openHeadsAdvanced(page);
   const six = page.getByLabel('Slot 6 use for colours');
   await expect(six).toHaveAttribute('aria-pressed', 'false');
   await expect(six).toContainText('not for colour');

@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   listPrinterModels,
   findPrinterModel,
@@ -32,6 +32,11 @@ export function PrinterCard() {
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
   const isP3C = !printer.template && (printer.modelId ?? P3C_ID) === P3C_ID;
   const roles = slotRolesOf(printer);
+  const hasOther = roles.some((r) => r !== 'colour');
+  const [advOpen, setAdvOpen] = useState(hasOther);
+  useEffect(() => {
+    if (hasOther) setAdvOpen(true);
+  }, [hasOther]);
   const setHeads = (n: number, rs: SlotRole[]) =>
     void Sets.setP3cHeads(n, { roles: rs }).then(() =>
       n === 5 && !rs.includes('other') ? Sets.followFilamentCount() : undefined,
@@ -133,28 +138,40 @@ export function PrinterCard() {
               onChange={(e) => onHeads(e.target.value)}
             />
           </label>
-          <div className="slot-roles" role="group" aria-label="Slot roles">
-            {roles.map((r, i) => (
-              <button
-                key={i}
-                type="button"
-                className={
-                  'ghost small role-chip' + (r === 'colour' ? ' on' : '')
-                }
-                aria-label={`Slot ${i + 1} use for colours`}
-                aria-pressed={r === 'colour'}
-                onClick={() => toggleRole(i)}
-              >
-                {i + 1} {r === 'colour' ? 'colour' : 'not for colour'}
-              </button>
-            ))}
-          </div>
           <p className="note" data-testid="heads-note">
-            Each head holds one spool. Heads marked colour take the filaments of
-            your set, in order; a head that is not for colour is left empty or
-            holds something else (support, a spare). Add filaments in the list
-            to use more heads.
+            Each head holds one spool. Your set’s filaments go into heads 1, 2,
+            3… in order. If a head in the middle holds something else (support,
+            a spare), mark it under Advanced.
           </p>
+          <details
+            className="heads-advanced"
+            data-testid="heads-advanced"
+            open={advOpen}
+            onToggle={(e) => setAdvOpen(e.currentTarget.open)}
+          >
+            <summary>Advanced: a head in the middle is not for colour</summary>
+            <p className="note">
+              Press a head to switch it between colour and not for colour; a
+              head that is not for colour is skipped when the filaments are
+              placed.
+            </p>
+            <div className="slot-roles" role="group" aria-label="Slot roles">
+              {roles.map((r, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={
+                    'ghost small role-chip' + (r === 'colour' ? ' on' : '')
+                  }
+                  aria-label={`Slot ${i + 1} use for colours`}
+                  aria-pressed={r === 'colour'}
+                  onClick={() => toggleRole(i)}
+                >
+                  {i + 1} {r === 'colour' ? 'colour' : 'not for colour'}
+                </button>
+              ))}
+            </div>
+          </details>
         </>
       )}
       {model && !upload && (

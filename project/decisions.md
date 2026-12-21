@@ -4,6 +4,7 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+- Dec 21 (Maia): per-head 'not for colour' toggle moved behind Advanced; head count stays.
 - Dec 21 (Maia): the orientation note shows on every export, rotated or not (`ORIENTATION_NOTE` in `app/src/lib/exportChecklist.ts`; UI only, export bytes unchanged).
 
 ## Stage 3C job 1 pre-print work: preset, cancel check, intake (Dec 21, implementer; the lead confirms)
