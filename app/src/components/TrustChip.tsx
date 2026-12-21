@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 import { CalCount, FilamentDots } from './FilamentStatus';
 import type { FilamentCal } from '../lib/filamentStatus';
 import type { MixFilament } from './PalettePanel';
-import type { Trust } from '../lib/trust';
+import { routeNote, type Trust } from '../lib/trust';
 import { BLACK_MIX_MESSAGE, type SetNote } from '../lib/setNotes';
 
 /**
@@ -47,6 +47,9 @@ export function TrustChip({
       {open && (
         <div className="pop" role="dialog" aria-label="About the preview">
           <p>{trust.detail}</p>
+          <p className="note" data-testid="trust-routes">
+            {routeNote(trust.kind).join(' ')}
+          </p>
           {cal && cal.length > 0 && onCalibrate && (
             <CalCount
               cal={cal}

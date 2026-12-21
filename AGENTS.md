@@ -13,6 +13,8 @@ Shared start sequence for every contributor: a person, or an AI agent from any p
 
 The README ([`README.md`](README.md)) has installation and navigation for people. The quick gate is `bash tools/check.sh` (same as `cd app && npm run check`).
 
+Colour routes, in plain words. Estimate: the preview is worked out from each filament's published colour and transparency (TD); no print is needed and it is uncalibrated. Calibrated: the user prints a calibration card, photographs it and the app fits the optics of those filaments on that printer. The app says the same in the status chip popover (`app/src/lib/trust.ts`, `routeNote`); the user moves from estimate to calibrated with the Calibrate button.
+
 Next deliverable (plan v2): show the owner a clean-browser estimate, a user-calibrated estimate and the matching exported assignments on one existing fixture, each with the code that ran, where its material parameters came from and which deployment was verified. Keep the Bambu PLA Palette set sealed (its white differs from Jade White). Historical results do not establish acceptance.
 
 ## Rules for every contributor

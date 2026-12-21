@@ -114,3 +114,18 @@ export function trustState(
     estimatedSlots: [],
   };
 }
+
+/** Plain-language description of the two colour routes, shown in the status popover (no accuracy numbers). */
+export const ROUTE_ESTIMATE =
+  'Estimate: the preview is worked out from each filament’s published colour and transparency (TD). You need no print for it, and it is a good first look.';
+export const ROUTE_CALIBRATED =
+  'Calibrated: you print a calibration card, photograph it and the app measures how these filaments look on your printer. The preview then follows that measurement.';
+export const ROUTE_HOW =
+  'To go from estimate to calibrated, press Calibrate and follow the steps.';
+
+/** The route sentences that fit a status: the route in use first, then how to reach the other. */
+export function routeNote(kind: TrustKind): string[] {
+  if (kind === 'calibrated') return [ROUTE_CALIBRATED];
+  if (kind === 'partial') return [ROUTE_CALIBRATED, ROUTE_ESTIMATE, ROUTE_HOW];
+  return [ROUTE_ESTIMATE, ROUTE_CALIBRATED, ROUTE_HOW];
+}

@@ -32,3 +32,25 @@ describe('TrustChip black-mix note', () => {
     expect(screen.queryByTestId('trust-note-black-mix')).toBeNull();
   });
 });
+
+describe('TrustChip colour routes', () => {
+  it('names the estimate route and how to calibrate when estimated', async () => {
+    const user = userEvent.setup();
+    render(<TrustChip trust={trust} />);
+    await user.click(screen.getByRole('button', { name: 'Estimate' }));
+    const t = screen.getByTestId('trust-routes').textContent ?? '';
+    expect(t).toMatch(/^Estimate:/);
+    expect(t).toContain('Calibrated:');
+    expect(t).toContain('press Calibrate');
+    expect(t).not.toMatch(/role/i);
+  });
+  it('names the calibrated route when calibrated', async () => {
+    const user = userEvent.setup();
+    const cal: Trust = { ...trust, kind: 'calibrated', label: 'Calibrated' };
+    render(<TrustChip trust={cal} />);
+    await user.click(screen.getByRole('button', { name: 'Calibrated' }));
+    const t = screen.getByTestId('trust-routes').textContent ?? '';
+    expect(t).toMatch(/^Calibrated:/);
+    expect(t).not.toContain('Estimate:');
+  });
+});
