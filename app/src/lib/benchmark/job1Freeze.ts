@@ -85,6 +85,12 @@ export interface FreezeOptions {
    * says `rehearsal: true` and the scorer refuses it. Never set for the real freeze.
    */
   allowSmoke?: boolean;
+  /**
+   * REHEARSAL ONLY (needs `allowSmoke`): make every pick of every arm for this target (0-based) count as excluded, so
+   * the list runs out and the slot is blank (printed in the base filament, not measured; decisions Dec 21). Never set
+   * for the real freeze.
+   */
+  rehearsalForceBlankTarget?: number;
   /** test seam: the reference arms (default `referenceArmDefs`: estimate, P4, scorecard comparators) */
   referenceArms?: (recipes: ListedRecipe[]) => ArmDef[];
 }
@@ -301,12 +307,26 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     sample: ListedRecipe[];
   };
   resetOptimizerState();
+  const forced = new Set<string>();
+  if (o.rehearsalForceBlankTarget !== undefined) {
+    if (!o.allowSmoke)
+      throw new Error(
+        'rehearsalForceBlankTarget is for a rehearsal freeze only',
+      );
+    for (const a of armPicks)
+      for (const pk of a.picks) {
+        const k = pk[o.rehearsalForceBlankTarget];
+        if (k) forced.add(k);
+      }
+  }
   const slotFill = fillOptimizerSlots({
     nTargets: list.reservedTargets.length,
     arms: armPicks,
     alreadyOnCard: new Set(fixed.map((x) => recipeKey(x.c, x.r))),
     notMeasured: new Set(
-      [...calList.card, ...calList.sample].map((x) => recipeKey(x.c, x.r)),
+      [...calList.card, ...calList.sample]
+        .map((x) => recipeKey(x.c, x.r))
+        .concat([...forced]),
     ),
     feasible: (key) => {
       const x = byKey.get(key)!;
