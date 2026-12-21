@@ -80,6 +80,11 @@ export interface FreezeOptions {
   photons?: number;
   /** comparators: default the python formulas of tools/bench */
   comparatorRunner?: ComparatorRunner;
+  /**
+   * REHEARSAL ONLY (app/sims/job1_rehearsal.sim.ts): accept calibrations made with SMOKE_FIT_PHOTONS. The manifest then
+   * says `rehearsal: true` and the scorer refuses it. Never set for the real freeze.
+   */
+  allowSmoke?: boolean;
   /** test seam: the reference arms (default `referenceArmDefs`: estimate, P4, scorecard comparators) */
   referenceArms?: (recipes: ListedRecipe[]) => ArmDef[];
 }
@@ -133,21 +138,35 @@ interface CalPredictions {
 
 const sameLin = (a: RGB, b: RGB) => a.every((v, i) => Object.is(v, b[i]));
 
+/**
+ * The card's reference strips are solid K (slot 4) and W (slot 5) walls. The frozen scoring maps a prediction into the
+ * reference-relative space with the candidate's own prediction of the assigned K and W strips
+ * (score.ts, stage1-plan section 3.4 point 4), so every frozen prediction carries `refK` and `refW`, predicted from the
+ * same table as its recipes. They are appended to the recipe list for the prediction and split off again.
+ */
+export const REF_K_RECIPE: ListedRecipe = { c: [4], r: [1] };
+export const REF_W_RECIPE: ListedRecipe = { c: [5], r: [1] };
+
 function predictAll(recipes: ListedRecipe[]): RGB[] {
   return recipes.map(
     (x) => predictedLin({ slots: x.c, ratios: x.r }, ANGLE_DEG) as RGB,
   );
 }
 
-/** The table in effect for `build()`, predictions for `recipes`; the optimizer is reset before and after. */
+/** The table in effect for `build()`, predictions for `recipes` and for the K and W strips; the optimizer is reset before and after. */
 async function predictWith(
   build: () => Promise<Table> | Table,
   recipes: ListedRecipe[],
-): Promise<RGB[]> {
+): Promise<{ lin: RGB[]; refK: RGB; refW: RGB }> {
   resetOptimizerState();
   try {
     setTable(await build());
-    return predictAll(recipes);
+    const all = predictAll([...recipes, REF_K_RECIPE, REF_W_RECIPE]);
+    return {
+      lin: all.slice(0, recipes.length),
+      refK: all[recipes.length],
+      refW: all[recipes.length + 1],
+    };
   } finally {
     resetOptimizerState();
   }
@@ -227,7 +246,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     );
   for (const [k, { rec }] of runs) {
     const why =
-      rec.smoke != null
+      rec.smoke != null && !o.allowSmoke
         ? 'a smoke run'
         : rec.captureSetsSha256 !== relSha
           ? 'made from another rel.json'
@@ -357,6 +376,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
         const { rec, file, sha } = runs.get(k)!;
         const p = preds.get(k)!;
         let lin: RGB[];
+        let refs: { refK: RGB; refW: RGB };
         let substituted: string | null = null;
         let tableSha: string | null = null;
         if (rec.status === 'ok') {
@@ -365,7 +385,9 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
           if (tableSha !== rec.tableGzSha256)
             throw new Error(`${rec.tableFile}: hash differs from its record`);
           const table = JSON.parse(gunzipSync(gz).toString('utf8')) as Table;
-          lin = await predictWith(() => table, all);
+          const got = await predictWith(() => table, all);
+          lin = got.lin;
+          refs = { refK: got.refK, refW: got.refW };
           p.calibrated.forEach((x, i) => {
             if (!sameLin(x.lin, lin[i]))
               throw new Error(
@@ -373,7 +395,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
               );
           });
         } else {
-          lin = generic;
+          lin = generic.lin;
+          refs = { refK: generic.refK, refW: generic.refW };
           substituted =
             'failed fit: the default table, as the calibration wrote for the 28 (`generic`)';
           p.generic.forEach((x, i) => {
@@ -397,6 +420,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
           recipesV2Sha256: recipesV2Sha,
           keys,
           lin,
+          refK: refs.refK,
+          refW: refs.refW,
           capturePhotos: rec.capturePhotos,
           runRecord: { file, sha256: sha },
           calibrationPredictions: {
@@ -425,7 +450,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     : referenceArmDefs(o.set, all, o.photons, o.comparatorRunner);
   const references: unknown[] = [];
   for (const def of refDefs) {
-    const lin = await predictWith(def.build, all);
+    const { lin, refK, refW } = await predictWith(def.build, all);
     const text = canonicalJson({
       schema: FREEZE_PREDICTIONS_SCHEMA,
       kind: def.family,
@@ -439,6 +464,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
       recipesV2Sha256: recipesV2Sha,
       keys,
       lin,
+      refK,
+      refW,
     });
     const file = `freeze-${def.id}.json`;
     if (!planned.includes(file)) throw new Error(`unplanned file ${file}`);
@@ -469,6 +496,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     schema: FREEZE_MANIFEST_SCHEMA,
     commit: o.commit,
     treeClean: o.treeClean,
+    rehearsal: !!o.allowSmoke,
     node: process.version,
     config: { sha256: config.sha256, file: config.file, open: config.open },
     relSha256: relSha,
