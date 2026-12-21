@@ -132,12 +132,11 @@
       "ceiling_line": "Tops",
       "ceiling_count": 1,
       "decision": "D1 adopt method B as automatic top method; D2 30 degree rule vs engine angle; D3 flat-face preview; D4 thin-roof fallback (n = 1, descriptive)",
-      "status": "sliced (draft) + owner-approved Dec 17 at 1 h 50 m; predictions not frozen",
+      "status": "sliced (draft) + owner-approved Dec 17 at 1 h 50 m; predictions frozen (fe2f69c); readout frozen with AMENDMENT1 (7b54fee); slice check done; file sent to Maia Dec 18",
       "blocked_on": [
-        "frozen predictions with commit and optics hash (pre-registration)",
+        "owner print and photos",
         "stage 2 freeze",
-        "cancel if frozen pooled gain below MDE",
-        "3MF is regenerable, not committed"
+        "frozen pooled gain 5.71 against MDE 2.33: not cancelled"
       ],
       "time_s": 6594,
       "time_text": "1 h 49 m 54 s (model 1 h 42 m 39 s)",
@@ -166,7 +165,7 @@
       "owner_minutes_text": "about 65 (estimated: Studio check 10, handling 10, photos 15, registration about 30)",
       "mde": "Pooled continuity gain 2.9 dE00 (k = 2) or 2.3 (k = 3); per target 6.9 / 5.6; derived from T1 capture spread (design section 5)",
       "stop_rule": "Before printing: check_3mf not OK, S not on B faces, R changed beyond one-layer rim, time over 2 h, frozen pooled gain below MDE. After: failed reference or window = reshoot, never substitute; no redesign after any value is read",
-      "threemf": "not committed; regenerate with project/research/s3b-tops/s3b_job_make.py (sha256 18a05572...b4a75d)",
+      "threemf": "project/test-prints/s3b-tops/P3C test print s3b tops.3mf (sha256 18a05572...b4a75d)",
       "sources": [
         "project/research/s3b-tops-design-2026-12-17.md sections 2, 5",
         "project/decisions.md (Dec 17 approvals)"
@@ -179,12 +178,11 @@
       "ceiling_line": "Transparency (job 1, plates A and B together)",
       "ceiling_count": 1,
       "decision": "D1 which representation predicts pure parts (H_A, H_B, H_F); D2 slab form across thickness; D3 estimate-only holdout; D4 repeatability floor",
-      "status": "designed (revised Dec 17); not re-sliced; provisional 3MF is the superseded clear/cloudy/black plate",
+      "status": "regenerated for Bambu PETG Translucent Teal and Clear (04d6acf); prereg DRAFT (not frozen); not re-sliced",
       "blocked_on": [
-        "cyan PETG product colour confirmed and pre-registered",
-        "generator update and re-slice with the owner's Bambu PETG Translucent preset",
-        "owner hex/TD, r_d",
-        "pre-registration hash",
+        "Job 1 numbers and owner answers (Mist Black hex, W board filament, grey card)",
+        "re-slice with the owner's Bambu PETG Translucent preset",
+        "r_d",
         "stage 2 freeze"
       ],
       "time_s": 3900,
@@ -207,7 +205,7 @@
       "owner_minutes_text": "about 75 for both plates together (15 loading PETG + about 60 photography; not split per plate)",
       "mde": "Transmission about 0.025 in T (needs sigma_T <= 0.01); reflected 2.5-7.5 dE00 (design section 5)",
       "stop_rule": "Cancel if all hypotheses coincide within MDE; do not print if a coupon interior is not solid or cost above 1.3 x estimate; do not print until cyan colour confirmed; failed capture = reshoot not reprint; D1 inconclusive = no second thickness job",
-      "threemf": "project/test-prints/s3c-job1/s3c_job1_plateA_petg_provisional.3mf (superseded; revised plate not built)",
+      "threemf": "project/test-prints/s3c-job1/s3c_job1_plateA_petg_provisional.3mf (regenerated for Teal in 04d6acf)",
       "sources": [
         "project/research/s3c-transparency-design-2026-12-17.md sections 2 (Rev. Dec 17), 5, 7"
       ]
