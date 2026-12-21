@@ -11,6 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { defaultModel } from '../../../tests/fixtures/historical/ownerFit';
+import { modelToJson } from '../calibration/store';
 import { syntheticRel } from '../../../tests/helpers/photoSessionRel';
 import { BUILTIN_SET, quickTable } from '../filaments';
 import {
@@ -97,7 +99,11 @@ const cands = base.recipes
 function writeCalibrations(
   dir: string,
   relText: string,
-  opts: { failLmmapSeed?: number; failCoord?: number } = {},
+  opts: {
+    failLmmapSeed?: number;
+    failCoord?: number;
+    withModel?: boolean;
+  } = {},
 ) {
   mkdirSync(dir, { recursive: true });
   const rel = JSON.parse(relText);
@@ -182,6 +188,12 @@ function writeCalibrations(
           rec.status = 'ok';
           rec.tableFile = `table-${stem}.json.gz`;
           rec.tableGzSha256 = sha256Hex(gz);
+          if (opts.withModel) {
+            const mgz = gzipSync(JSON.stringify(modelToJson(defaultModel)));
+            writeFileSync(join(dir, `model-${stem}.json.gz`), mgz);
+            rec.modelFile = `model-${stem}.json.gz`;
+            rec.modelGzSha256 = sha256Hex(mgz);
+          }
           rec.picks = picks.map((p: { key: string }) => p.key);
         }
         resetOptimizerState();
@@ -463,5 +475,55 @@ describe('the real reference arms are wired to the freeze recipes', () => {
         ).toBe(true);
       resetOptimizerState();
     }
+  }, 300_000);
+});
+
+describe('the slot recipes are refined at the freeze (Dec 21, MC noise on the calibrated route)', () => {
+  const REFINED: [number, number, number] = [0.123, 0.234, 0.345];
+  it('each calibration model re-bakes the 4 slot recipes; the 28 and the K and W strips stay as saved', async () => {
+    const relText = syntheticRel([1, 2, 3, 4]);
+    const cal = mkdtempSync(join(tmpdir(), 'freeze-calr-'));
+    writeCalibrations(cal, relText, { withModel: true });
+    const calls: { model: unknown; n: number }[] = [];
+    const out = mkdtempSync(join(tmpdir(), 'freeze-outr-'));
+    await runFreeze({
+      ...opts(cal, out, relText),
+      requireSlotRefine: true,
+      refineSlots: async (model, recipes) => {
+        calls.push({ model, n: recipes.length });
+        return recipes.map(() => REFINED);
+      },
+    });
+    // one refine per ok calibration (60), each with the 4 slot recipes
+    expect(calls).toHaveLength(60);
+    expect(calls.every((c) => c.n === 4)).toBe(true);
+    const manifest = JSON.parse(
+      readFileSync(join(out, 'manifest.json'), 'utf8'),
+    );
+    expect(manifest.slotRefine.calibrationsRefined).toBe(60);
+    const plain = mkdtempSync(join(tmpdir(), 'freeze-outp-'));
+    const calPlain = mkdtempSync(join(tmpdir(), 'freeze-calp-'));
+    writeCalibrations(calPlain, relText);
+    await runFreeze(opts(calPlain, plain, relText));
+    const f = `freeze-cal-coord-session1-${JOB1_FIT_SEEDS[0]}.json`;
+    const a = JSON.parse(readFileSync(join(out, f), 'utf8'));
+    const b = JSON.parse(readFileSync(join(plain, f), 'utf8'));
+    expect(a.lin.slice(0, 28)).toEqual(b.lin.slice(0, 28));
+    expect(a.refK).toEqual(b.refK);
+    expect(a.refW).toEqual(b.refW);
+    for (const v of a.lin.slice(28))
+      v.forEach((x: number, c: number) => expect(x).toBeCloseTo(REFINED[c], 4));
+  }, 900_000);
+
+  it('requireSlotRefine refuses a calibration without its saved model', async () => {
+    const relText = syntheticRel([1, 2, 3, 4]);
+    const cal = mkdtempSync(join(tmpdir(), 'freeze-calm-'));
+    writeCalibrations(cal, relText);
+    await expect(
+      runFreeze({
+        ...opts(cal, mkdtempSync(join(tmpdir(), 'f-')), relText),
+        requireSlotRefine: true,
+      }),
+    ).rejects.toThrow(/no saved model/);
   }, 300_000);
 });

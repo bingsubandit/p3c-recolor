@@ -656,8 +656,25 @@ export default function App() {
   // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
   useEffect(() => {
     if (!stale)
-      requestRefine(Object.values(pal.recipes).filter((r) => hasRecipe(r)));
-  }, [pal.recipes, stale, tableEpoch, calActive]);
+      requestRefine(
+        Object.values(pal.recipes).filter((r) => hasRecipe(r)),
+        {
+          // a locked or hand-set group is not chosen by the optimizer, so its target has no near candidates
+          hexes: Object.entries(pal.targets)
+            .filter(([e]) => !pal.locked.includes(+e))
+            .map(([, hex]) => hex),
+          lambda: pal.lambda,
+        },
+      );
+  }, [
+    pal.recipes,
+    pal.targets,
+    pal.locked,
+    pal.lambda,
+    stale,
+    tableEpoch,
+    calActive,
+  ]);
   useEffect(() => cancelRefine, []);
 
   // surface shares do not depend on how the model lies on the bed
