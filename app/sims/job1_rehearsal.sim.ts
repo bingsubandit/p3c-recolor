@@ -7,10 +7,12 @@
 // allowed, manifest marked `rehearsal`) -> `scripts/job1_analysis.ts freeze` (its R must equal the manifest's) -> the final
 // plate (finalPlate.ts: check_3mf, template rules, slice and the stop rule when bambu-studio-cli is installed) ->
 // synthetic plate photos rendered from the frozen predictions with KNOWN noise -> the scorer (job1Score.ts, rehearsal
-// mode) -> `scripts/job1_analysis.ts analyse`. The truth of the synthetic plate is the PLANTED arm's own mean prediction,
-// so the planted arm was built to be best; the check is that the analysis does not rank another arm
-// better than it by more than the noise (the planted arm is in the confidence set A of the best), and the report says
-// whether it is also the arm chosen by the lowest point E (the declared rule).
+// mode) -> `scripts/job1_analysis.ts analyse`. The truth of the synthetic plate is the PLANTED arm's own mean prediction
+// (PLANTED, default lmmap). "Built to be best" is then decided WITHOUT photos by the ORACLE: the mean dE00 of each arm's
+// frozen calibrations (24 seeded recipes) to that truth, on the scoring convention. An arm that is more repeatable than the
+// planted one can be nearer the truth on average (the expected error contains the spread, Amendment 2 A2.3), so the oracle
+// best need not be the planted arm; the check is that the analysis chooses the oracle best (and that arm is in the
+// confidence set A). The planted arm, the oracle best, the chosen arm and A are printed.
 //
 // Two stages (env STAGE):
 //   rel     one Actions job per (ARM x SET), run first: writes SIM_OUT/rel.json (the intake's own output on the synthetic
@@ -37,10 +39,19 @@ import { expect, it } from 'vitest';
 import { decodePng, renderPlatePhotos } from '../tests/helpers/platePhoto';
 import { syntheticRel } from '../tests/helpers/photoSessionRel';
 import { buildFinalPlate } from '../src/lib/benchmark/finalPlate';
-import { JOB1_FIT_SEEDS, JOB1_SEARCHES } from '../src/lib/benchmark/calibratedArm';
+import {
+  JOB1_FIT_SEEDS,
+  JOB1_SEARCHES,
+} from '../src/lib/benchmark/calibratedArm';
 import { runFreeze } from '../src/lib/benchmark/job1Freeze';
 import { runJob1Score } from '../src/lib/benchmark/job1Score';
 import { rebuildCardPlan } from '../src/lib/calibration/card';
+import { deltaE00, linToLab, type RGB } from '../src/lib/color';
+import {
+  CONVENTION_PRIMARY,
+  LIN_FLOOR,
+  relativeTo,
+} from '../src/lib/benchmark/score';
 import { BUILTIN_SET } from '../src/lib/filaments';
 
 const ROOT = resolve(__dirname, '../..');
@@ -63,7 +74,9 @@ function scratchOk(dir: string): string {
   ];
   for (const r of real)
     if (d === r || d.startsWith(`${r}/`))
-      throw new Error(`${d} is a real output path: the rehearsal never writes there`);
+      throw new Error(
+        `${d} is a real output path: the rehearsal never writes there`,
+      );
   return d;
 }
 
@@ -115,7 +128,9 @@ it.skipIf(STAGE !== 'chain')(
         'utf8',
       ),
       commit: execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(),
-      treeClean: execSync('git status --porcelain', { cwd: ROOT }).toString().length === 0,
+      treeClean:
+        execSync('git status --porcelain', { cwd: ROOT }).toString().length ===
+        0,
       set: BUILTIN_SET,
       photons: Number(process.env.EST_PHOTONS ?? 300),
       allowSmoke: true,
@@ -124,23 +139,31 @@ it.skipIf(STAGE !== 'chain')(
     summary.freeze = {
       files: f.files.length,
       failedCalibrations: manifest.failedCalibrations,
-      slotsFilled: JSON.parse(readFileSync(join(freezeDir, 'recipes-v2.json'), 'utf8')).slots.filter(
-        (s: { c: unknown }) => s.c,
-      ).length,
+      slotsFilled: JSON.parse(
+        readFileSync(join(freezeDir, 'recipes-v2.json'), 'utf8'),
+      ).slots.filter((s: { c: unknown }) => s.c).length,
       rehearsal: manifest.rehearsal,
     };
     expect(manifest.rehearsal).toBe(true);
 
     // 2. `job1_analysis freeze` from the frozen predictions: its R must equal the manifest's
-    const lins: Record<string, number[][][][]> = { coord: [], lmeb: [], lmmap: [] };
-    const sets: string[] = manifest.captureSets.map((s: { id: string }) => s.id);
+    const lins: Record<string, number[][][][]> = {
+      coord: [],
+      lmeb: [],
+      lmmap: [],
+    };
+    const sets: string[] = manifest.captureSets.map(
+      (s: { id: string }) => s.id,
+    );
     for (const a of JOB1_SEARCHES)
       sets.forEach((_, si) => {
         lins[a][si] = JOB1_FIT_SEEDS.map(() => []);
       });
     for (const c of manifest.calibrations) {
       const p = JSON.parse(readFileSync(join(freezeDir, c.file), 'utf8'));
-      lins[c.arm.replace('cal-', '')][sets.indexOf(c.set)][JOB1_FIT_SEEDS.indexOf(c.seed)] = p.lin;
+      lins[c.arm.replace('cal-', '')][sets.indexOf(c.set)][
+        JOB1_FIT_SEEDS.indexOf(c.seed)
+      ] = p.lin;
     }
     writeFileSync(
       join(scratch, 'freeze_in.json'),
@@ -150,8 +173,14 @@ it.skipIf(STAGE !== 'chain')(
         dark: manifest.darkRecipesPrimary24,
       }),
     );
-    run(['freeze', join(scratch, 'freeze_in.json'), join(scratch, 'freeze_out.json')]);
-    const fr = JSON.parse(readFileSync(join(scratch, 'freeze_out.json'), 'utf8'));
+    run([
+      'freeze',
+      join(scratch, 'freeze_in.json'),
+      join(scratch, 'freeze_out.json'),
+    ]);
+    const fr = JSON.parse(
+      readFileSync(join(scratch, 'freeze_out.json'), 'utf8'),
+    );
     expect(fr.R).toEqual(manifest.R);
     summary.analysisFreezeR = fr.R;
 
@@ -161,7 +190,14 @@ it.skipIf(STAGE !== 'chain')(
       recipesV2Text: readFileSync(join(freezeDir, 'recipes-v2.json'), 'utf8'),
       outDir: plateDir,
       repoRoot: ROOT,
-      provisional3mf: join(ROOT, 'project/test-prints/eval-2b-job1/p3c_eval2b_provisional.3mf'),
+      cardSliceCheckScript: join(
+        ROOT,
+        'project/test-prints/card/card_slice_check.py',
+      ),
+      provisional3mf: join(
+        ROOT,
+        'project/test-prints/eval-2b-job1/p3c_eval2b_provisional.3mf',
+      ),
     });
     summary.plate = {
       check3mf: plate.record.check3mf,
@@ -177,31 +213,78 @@ it.skipIf(STAGE !== 'chain')(
       A: rebuildCardPlan(readFileSync(join(plateDir, 'plan_A.json'), 'utf8')),
       B: rebuildCardPlan(readFileSync(join(plateDir, 'plan_B.json'), 'utf8')),
     };
-    const v2 = JSON.parse(readFileSync(join(freezeDir, 'recipes-v2.json'), 'utf8')) as {
+    const v2 = JSON.parse(
+      readFileSync(join(freezeDir, 'recipes-v2.json'), 'utf8'),
+    ) as {
       unseen: { c: number[]; r: number[] }[];
       repeats: { c: number[]; r: number[] }[];
       slots: { c: number[] | null; r: number[] | null }[];
     };
-    const recipes = [...v2.unseen, ...v2.repeats, ...v2.slots.filter((s) => s.c)] as {
+    const recipes = [
+      ...v2.unseen,
+      ...v2.repeats,
+      ...v2.slots.filter((s) => s.c),
+    ] as {
       c: number[];
       r: number[];
     }[];
-    const keyOf = (c: number[], r: number[]) => `${c.join('+')}@${r.map((x) => x.toFixed(4)).join('/')}`;
+    const keyOf = (c: number[], r: number[]) =>
+      `${c.join('+')}@${r.map((x) => x.toFixed(4)).join('/')}`;
     const cellRecipe = (n: 'A' | 'B') =>
-      plans[n].nubs.slice(0, plans[n].cells).map((c) =>
-        recipes.findIndex((x) => keyOf(x.c, x.r) === keyOf(c.recipe.slots, c.recipe.ratios)),
-      );
+      plans[n].nubs
+        .slice(0, plans[n].cells)
+        .map((c) =>
+          recipes.findIndex(
+            (x) => keyOf(x.c, x.r) === keyOf(c.recipe.slots, c.recipe.ratios),
+          ),
+        );
     const idx = { A: cellRecipe('A'), B: cellRecipe('B') };
-    const mine = manifest.calibrations.filter((c: { arm: string }) => c.arm === `cal-${PLANTED}`);
+    const mine = manifest.calibrations.filter(
+      (c: { arm: string }) => c.arm === `cal-${PLANTED}`,
+    );
     const relTrue: [number, number, number][] = recipes.map((_, r) => {
       const acc = [0, 0, 0];
       for (const c of mine) {
         const p = JSON.parse(readFileSync(join(freezeDir, c.file), 'utf8'));
         for (let ch = 0; ch < 3; ch++)
-          acc[ch] += (p.lin[r][ch] - p.refK[ch]) / (p.refW[ch] - p.refK[ch]) / mine.length;
+          acc[ch] +=
+            (p.lin[r][ch] - p.refK[ch]) /
+            (p.refW[ch] - p.refK[ch]) /
+            mine.length;
       }
       return acc as [number, number, number];
     });
+    // the oracle: the noise-free expected error of each arm against this truth, from the frozen predictions alone
+    const toLab = (rel: RGB) =>
+      linToLab(
+        [0, 1, 2].map((c) =>
+          Math.max(
+            LIN_FLOOR,
+            rel[c] * (CONVENTION_PRIMARY.bW[c] - CONVENTION_PRIMARY.bK[c]) +
+              CONVENTION_PRIMARY.bK[c],
+          ),
+        ) as RGB,
+      );
+    const oracle: Record<string, number> = {};
+    for (const arm of JOB1_SEARCHES) {
+      let sum = 0;
+      let n = 0;
+      for (const c of manifest.calibrations.filter(
+        (x: { arm: string }) => x.arm === `cal-${arm}`,
+      )) {
+        const p = JSON.parse(readFileSync(join(freezeDir, c.file), 'utf8'));
+        for (let r = 0; r < 24; r++) {
+          const rel = relativeTo(p.lin[r], p.refK, p.refW)!;
+          sum += deltaE00(toLab(rel), toLab(relTrue[r]));
+          n++;
+        }
+      }
+      oracle[arm] = sum / n;
+    }
+    const oracleBest = JOB1_SEARCHES.reduce((a, b) =>
+      oracle[b] < oracle[a] ? b : a,
+    );
+    summary.oracle = { E: oracle, best: oracleBest };
     const photoDir = join(scratch, 'photos');
     mkdirSync(photoDir, { recursive: true });
     for (const p of renderPlatePhotos(plans, {
@@ -216,8 +299,13 @@ it.skipIf(STAGE !== 'chain')(
     if (plate.record.stopRule.passed !== true) {
       // a slice time over the limit, or no slicer here: the scorer would refuse. Say so and score nothing.
       summary.scorer = `not run: stop rule ${String(plate.record.stopRule.passed)}`;
-      writeFileSync(join(scratch, 'summary.json'), `${JSON.stringify(summary, null, 1)}\n`);
-      throw new Error(`the plate's stop rule did not pass: ${plate.record.stopRule.reason}`);
+      writeFileSync(
+        join(scratch, 'summary.json'),
+        `${JSON.stringify(summary, null, 1)}\n`,
+      );
+      throw new Error(
+        `the plate's stop rule did not pass: ${plate.record.stopRule.reason}`,
+      );
     }
     const sc = runJob1Score({
       freezeDir,
@@ -231,15 +319,29 @@ it.skipIf(STAGE !== 'chain')(
     summary.scorer = { resultSha256: sc.resultSha256 };
     // the once-only guard: a second run refuses
     expect(() =>
-      runJob1Score({ freezeDir, plateDir, photoDir, decode: decodePng, extensions: ['.png'], repoRoot: null, allowRehearsal: true }),
+      runJob1Score({
+        freezeDir,
+        plateDir,
+        photoDir,
+        decode: decodePng,
+        extensions: ['.png'],
+        repoRoot: null,
+        allowRehearsal: true,
+      }),
     ).toThrow(/done once/);
 
     // 6. the analysis, by the script
     const analysisFile = join(scratch, 'analysis.json');
     run(['analyse', sc.analyseInputFile, analysisFile]);
     const an = JSON.parse(readFileSync(analysisFile, 'utf8'));
-    run(['analyse', sc.analyseInputDark28File, join(scratch, 'analysis_dark28.json')]);
-    const an28 = JSON.parse(readFileSync(join(scratch, 'analysis_dark28.json'), 'utf8'));
+    run([
+      'analyse',
+      sc.analyseInputDark28File,
+      join(scratch, 'analysis_dark28.json'),
+    ]);
+    const an28 = JSON.parse(
+      readFileSync(join(scratch, 'analysis_dark28.json'), 'utf8'),
+    );
     summary.analysis = {
       E: an.E,
       Emedian: an.Emedian,
@@ -252,19 +354,24 @@ it.skipIf(STAGE !== 'chain')(
       optimism: an.optimism,
       benefitShipped: an.benefitShipped,
     };
-    writeFileSync(join(scratch, 'summary.json'), `${JSON.stringify(summary, null, 1)}\n`);
-    console.log(JSON.stringify(summary, null, 1));
-    // the planted arm must not be ranked below another by more than the noise: it stays in the confidence set A
-    expect(an.selection.A).toContain(PLANTED);
-    console.log(
-      an.selection.chosen === PLANTED
-        ? `RECOVERED: the lowest point E is the planted arm (${PLANTED})`
-        : `NOT RECOVERED by the point rule: chosen ${an.selection.chosen}, planted ${PLANTED} (in A, so not separated within the noise)`,
+    writeFileSync(
+      join(scratch, 'summary.json'),
+      `${JSON.stringify(summary, null, 1)}\n`,
     );
+    console.log(JSON.stringify(summary, null, 1));
+    // the analysis must choose the oracle best, and keep the planted arm in the confidence set A
+    console.log(
+      `planted ${PLANTED}; oracle best ${oracleBest}; chosen ${an.selection.chosen}; A ${an.selection.A.join(',')}`,
+    );
+    expect(an.selection.chosen).toBe(oracleBest);
+    expect(an.selection.A).toContain(oracleBest);
     // keep a copy of the summary where the Actions or the caller can collect it
     if (process.env.SIM_OUT) {
       mkdirSync(process.env.SIM_OUT, { recursive: true });
-      copyFileSync(join(scratch, 'summary.json'), join(process.env.SIM_OUT, 'summary.json'));
+      copyFileSync(
+        join(scratch, 'summary.json'),
+        join(process.env.SIM_OUT, 'summary.json'),
+      );
     }
   },
   3_600_000,

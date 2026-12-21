@@ -63,7 +63,11 @@ export function renderPlatePhotos(
         gradientX: 0.1 + 0.04 * p + (card === 'B' ? 0.03 : 0),
         gradientY: 0.05,
       });
-      out.push({ card, name: `${card}_${p + 1}.png`, bytes: new Uint8Array(png) });
+      out.push({
+        card,
+        name: `${card}_${p + 1}.png`,
+        bytes: new Uint8Array(png),
+      });
     }
   return out;
 }

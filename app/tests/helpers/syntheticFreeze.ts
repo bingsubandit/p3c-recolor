@@ -83,7 +83,10 @@ export function writeSyntheticFreeze(
     r: number[];
   }[];
   const keys = all.map((x) => recipeKey(x.c, x.r));
-  const sets = Array.from({ length: o.nSets ?? 4 }, (_, i) => `session${i + 1}`);
+  const sets = Array.from(
+    { length: o.nSets ?? 4 },
+    (_, i) => `session${i + 1}`,
+  );
   const write = (file: string, body: object) => {
     const text = canonicalJson(body);
     writeFileSync(join(dir, file), text);
@@ -119,7 +122,9 @@ export function writeSyntheticFreeze(
       kind: 'estimate',
       arm,
       keys,
-      lin: all.map((_, r) => (o.refLin ?? ((a, i) => o.lin(a, 0, 0, i)))(arm, r)),
+      lin: all.map((_, r) =>
+        (o.refLin ?? ((a, i) => o.lin(a, 0, 0, i)))(arm, r),
+      ),
       refK: o.refK(arm),
       refW: o.refW(arm),
       recipesV2Sha256,
@@ -148,6 +153,9 @@ export function writeSyntheticFreeze(
   });
   writeFileSync(join(dir, 'manifest.json'), manifestText);
   const manifestSha256 = sha256Hex(manifestText);
-  writeFileSync(join(dir, 'manifest.sha256'), `${manifestSha256}  manifest.json\n`);
+  writeFileSync(
+    join(dir, 'manifest.sha256'),
+    `${manifestSha256}  manifest.json\n`,
+  );
   return { recipesV2Text, manifestSha256 };
 }

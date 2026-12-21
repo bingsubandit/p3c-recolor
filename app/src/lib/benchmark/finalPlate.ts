@@ -25,7 +25,6 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import JSZip from 'jszip';
 import {
@@ -67,6 +66,8 @@ export interface FinalPlateOptions {
   /** test seams; default: python3 tools/check_3mf.py, bambu-studio-cli (when installed), the slice checkers */
   check3mf?: (file: string) => ToolRun;
   slice?: (file: string) => SliceResult | null;
+  /** project/test-prints/card/card_slice_check.py (the caller passes it: app/src does not read project/); without it the per-card slice check is not run and `checks` stays null */
+  cardSliceCheckScript?: string;
   sliceChecks?: (
     gcode: string,
     layouts: { name: string; layout: string; cells: string }[],
@@ -86,7 +87,10 @@ const run = (cmd: string, args: string[], cwd?: string): ToolRun => {
     };
   } catch (e) {
     const x = e as { stdout?: string; stderr?: string; message: string };
-    return { ok: false, output: `${x.stdout ?? ''}${x.stderr ?? ''}${x.message}` };
+    return {
+      ok: false,
+      output: `${x.stdout ?? ''}${x.stderr ?? ''}${x.message}`,
+    };
   }
 };
 
@@ -128,7 +132,7 @@ export function sliceWithCli(file: string): SliceResult | null {
     totalSeconds: p.total_predication,
     mainSeconds: p.main_predication,
     grams: (p.filaments ?? []).map((f, i) => ({
-      slot: (f.id ?? i) + 1,
+      slot: f.id ?? i + 1,
       total: f.total_used_g ?? 0,
       model: f.main_used_g ?? 0,
     })),
@@ -229,18 +233,26 @@ export async function buildFinalPlate(
   problems.push(...(await templateRulesProblems(built.bytes, reference)));
 
   // check_3mf.py: must print OK
-  const check = (o.check3mf ?? ((f) => run('python3', [join(o.repoRoot, 'tools/check_3mf.py'), f])))(
-    threeMfFile,
-  );
+  const check = (
+    o.check3mf ??
+    ((f) => run('python3', [join(o.repoRoot, 'tools/check_3mf.py'), f]))
+  )(threeMfFile);
   const checkOk = check.ok && /^OK\b/m.test(check.output);
-  if (!checkOk) problems.push(`check_3mf did not print OK: ${check.output.slice(-300)}`);
+  if (!checkOk)
+    problems.push(`check_3mf did not print OK: ${check.output.slice(-300)}`);
   if (/warning/i.test(check.output))
     problems.push(`check_3mf printed a warning: ${check.output.slice(-300)}`);
 
   // layouts and plans
   for (const l of built.layouts) {
-    writeFileSync(join(out, `layout_${l.name}.json`), JSON.stringify(l.layout), { flag: 'wx' });
-    writeFileSync(join(out, `cells_${l.name}.json`), JSON.stringify(l.cells), { flag: 'wx' });
+    writeFileSync(
+      join(out, `layout_${l.name}.json`),
+      JSON.stringify(l.layout),
+      { flag: 'wx' },
+    );
+    writeFileSync(join(out, `cells_${l.name}.json`), JSON.stringify(l.cells), {
+      flag: 'wx',
+    });
   }
   for (const p of built.planFiles)
     writeFileSync(join(out, `plan_${p.name}.json`), p.text, { flag: 'wx' });
@@ -248,17 +260,15 @@ export async function buildFinalPlate(
   // the slice, its checks and the stop rule
   const sliced = (o.slice ?? sliceWithCli)(threeMfFile);
   let sliceChecks: ToolRun | null = null;
-  if (sliced?.gcodeFile) {
+  if (sliced?.gcodeFile && (o.sliceChecks || o.cardSliceCheckScript)) {
     sliceChecks = (
       o.sliceChecks ??
       ((gcode, layouts) => {
         const outs = layouts.map((l) => {
-          const a = run('python3', [
-            join(o.repoRoot, 'project/test-prints/card/card_slice_check.py'),
-            gcode,
-            l.layout,
-          ]);
-          const yFace = (JSON.parse(readFileSync(l.layout, 'utf8')) as { yFace: number }).yFace;
+          const a = run('python3', [o.cardSliceCheckScript!, gcode, l.layout]);
+          const yFace = (
+            JSON.parse(readFileSync(l.layout, 'utf8')) as { yFace: number }
+          ).yFace;
           const b = run('python3', [
             join(o.repoRoot, 'tools/gcode_check.py'),
             gcode,
@@ -272,7 +282,10 @@ export async function buildFinalPlate(
             output: `${l.name}: ${a.output.split('\n').slice(-2).join(' ')} | gcode_check exit ${b.ok ? 0 : 1}`,
           };
         });
-        return { ok: outs.every((x) => x.ok), output: outs.map((x) => x.output).join('\n') };
+        return {
+          ok: outs.every((x) => x.ok),
+          output: outs.map((x) => x.output).join('\n'),
+        };
       })
     )(
       sliced.gcodeFile,
@@ -282,7 +295,8 @@ export async function buildFinalPlate(
         cells: join(out, `cells_${l.name}.json`),
       })),
     );
-    if (!sliceChecks.ok) problems.push(`slice checks failed: ${sliceChecks.output.slice(-400)}`);
+    if (!sliceChecks.ok)
+      problems.push(`slice checks failed: ${sliceChecks.output.slice(-400)}`);
   }
   const approved = o.approvedSeconds ?? APPROVED_SECONDS;
   const limit = stopSeconds(approved);
@@ -290,7 +304,8 @@ export async function buildFinalPlate(
   let reason: string;
   if (!sliced) {
     passed = null;
-    reason = 'not sliced (bambu-studio-cli is not installed): the stop rule cannot be applied';
+    reason =
+      'not sliced (bambu-studio-cli is not installed): the stop rule cannot be applied';
   } else if (sliced.totalSeconds > limit) {
     passed = false;
     reason = `slice time ${Math.round(sliced.totalSeconds)} s is over the limit ${Math.round(limit)} s (approved ${approved} s + 10 %): re-ask the owner before printing`;

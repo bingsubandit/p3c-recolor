@@ -22,16 +22,27 @@ it.skipIf(!process.env.FREEZE_DIR)(
     const dir = resolve(process.env.FREEZE_DIR!);
     const freeze = verifyFreeze((f) => readFileSync(join(dir, f), 'utf8'));
     const r = await buildFinalPlate({
-      recipesV2Text: readFileSync(join(dir, freeze.manifest.recipesV2.file), 'utf8'),
+      recipesV2Text: readFileSync(
+        join(dir, freeze.manifest.recipesV2.file),
+        'utf8',
+      ),
       outDir: resolve(process.env.OUT!),
       repoRoot: ROOT,
+      cardSliceCheckScript: join(
+        ROOT,
+        'project/test-prints/card/card_slice_check.py',
+      ),
       provisional3mf: join(
         ROOT,
         'project/test-prints/eval-2b-job1/p3c_eval2b_provisional.3mf',
       ),
     });
-    console.log(`stop rule: ${String(r.record.stopRule.passed)} (${r.record.stopRule.reason})`);
-    console.log(`check_3mf: ${r.record.check3mf}; problems: ${r.problems.length}`);
+    console.log(
+      `stop rule: ${String(r.record.stopRule.passed)} (${r.record.stopRule.reason})`,
+    );
+    console.log(
+      `check_3mf: ${r.record.check3mf}; problems: ${r.problems.length}`,
+    );
     console.log(`plate ${r.plateFile}`);
   },
   3_600_000,

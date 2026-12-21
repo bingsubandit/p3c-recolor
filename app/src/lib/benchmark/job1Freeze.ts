@@ -446,8 +446,14 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
 
   // the estimate arm, the P4 comparators and the scorecard comparators, same recipes
   const refDefs = o.referenceArms
-    ? o.referenceArms(all)
-    : referenceArmDefs(o.set, all, o.photons, o.comparatorRunner);
+    ? o.referenceArms([...all, REF_K_RECIPE, REF_W_RECIPE])
+    : referenceArmDefs(
+        o.set,
+        // the reference tables must also hold the solid K and W strips the scoring maps each prediction with
+        [...all, REF_K_RECIPE, REF_W_RECIPE],
+        o.photons,
+        o.comparatorRunner,
+      );
   const references: unknown[] = [];
   for (const def of refDefs) {
     const { lin, refK, refW } = await predictWith(def.build, all);

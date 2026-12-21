@@ -4,7 +4,7 @@
 // point estimate E ships, an exact tie goes to ARMS order; the confidence set, U, the optimism, S_a and the release
 // gate are reported, never decisive. The seeds are the declared ones; none is tuned.
 import type { RGB } from '../color';
-import { dE00Lin, mulberry32 } from './calibratedArm';
+import { dE00Lin, mulberry32 } from './lightUtil';
 import { fTail, fUpper } from './targetsV2';
 
 /** The accuracy margin m = T (sqrt(10)/3 - 1) = 0.27 (part 2 section 2.1). */

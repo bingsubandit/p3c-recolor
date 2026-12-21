@@ -145,7 +145,10 @@ export function verifyFreeze(
     predictions.set(f.file, p);
   }
   const n = manifest.calibrations.length;
-  if (n !== JOB1_SEARCHES.length * manifest.captureSets.length * JOB1_FIT_SEEDS.length)
+  if (
+    n !==
+    JOB1_SEARCHES.length * manifest.captureSets.length * JOB1_FIT_SEEDS.length
+  )
     throw new Error(`${n} calibrations in the manifest, expected a full grid`);
   return {
     manifest,
@@ -200,7 +203,10 @@ function pieceOf(
     kind: 'cell',
     surface: 'wall',
     angleDeg: 90,
-    recipeIntended: { comps: [...n.recipe.slots], ratios: [...n.recipe.ratios] },
+    recipeIntended: {
+      comps: [...n.recipe.slots],
+      ratios: [...n.recipe.ratios],
+    },
     recipeSliced: null,
     slicedSource: null,
     assignedRefs: null,
@@ -292,10 +298,7 @@ export function scoreJob1(input: ScoreInput): JobScore {
   const nRecipes =
     N_FIXED + freeze.recipesV2.slots.filter((s) => s.c && s.r).length;
   const covered = [...cellRecipe.A, ...cellRecipe.B].sort((a, b) => a - b);
-  if (
-    covered.length !== nRecipes ||
-    covered.some((v, i) => v !== i)
-  )
+  if (covered.length !== nRecipes || covered.some((v, i) => v !== i))
     throw new Error(
       `the 32 cells do not hold each of the ${nRecipes} recipes of recipes-v2 once`,
     );
@@ -379,7 +382,8 @@ export function scoreJob1(input: ScoreInput): JobScore {
     ] as const)
       for (const row of conv.rows) {
         const n = row.pieceId.endsWith('-A') ? 'A' : 'B';
-        const idx = cellRecipe[n][Number(/^cell(\d+)$/.exec(row.regionId)![1]) - 1];
+        const idx =
+          cellRecipe[n][Number(/^cell(\d+)$/.exec(row.regionId)![1]) - 1];
         out[key][idx] = row.dE00;
       }
     for (const key of ['primary', 'sensitivity'] as const)
@@ -392,10 +396,17 @@ export function scoreJob1(input: ScoreInput): JobScore {
 
   const sets = freeze.manifest.captureSets.map((s) => s.id);
   const empty = () =>
-    ({ coord: [], lmeb: [], lmmap: [] }) as unknown as Record<Arm, number[][][]>;
+    ({ coord: [], lmeb: [], lmmap: [] }) as unknown as Record<
+      Arm,
+      number[][][]
+    >;
   const errors = empty();
   const errorsSensitivity = empty();
-  const slotErrors = { coord: [], lmeb: [], lmmap: [] } as unknown as JobScore['slotErrors'];
+  const slotErrors = {
+    coord: [],
+    lmeb: [],
+    lmmap: [],
+  } as unknown as JobScore['slotErrors'];
   const nSlots = nRecipes - N_FIXED;
   for (const a of ARMS) {
     for (let r = 0; r < N_FIXED; r++) {
@@ -410,7 +421,8 @@ export function scoreJob1(input: ScoreInput): JobScore {
     const a = c.arm.replace(/^cal-/, '') as Arm;
     const si = sets.indexOf(c.set);
     const zi = JOB1_FIT_SEEDS.indexOf(c.seed);
-    if (si < 0 || zi < 0) throw new Error(`calibration ${c.file}: unknown set or seed`);
+    if (si < 0 || zi < 0)
+      throw new Error(`calibration ${c.file}: unknown set or seed`);
     const e = errorsOf(freeze.predictions.get(c.file)!, c.arm, 'calibrated');
     for (let r = 0; r < N_FIXED; r++) {
       errors[a][r][si][zi] = e.primary[r];
@@ -528,8 +540,13 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
   const resultFile = join(outDir, 'job1_score.json');
   // once: before anything is read or computed
   if (existsSync(resultFile))
-    throw new Error(`${resultFile} exists: the scoring is done once (no overwrite)`);
-  const read = (dir: string) => (f: string) => readFileSync(join(dir, f), 'utf8');
+    throw new Error(
+      `${resultFile} exists: the scoring is done once (no overwrite)`,
+    );
+  const read =
+    (dir: string) =>
+    (f: string) =>
+      readFileSync(join(dir, f), 'utf8');
   const freeze = verifyFreeze(read(o.freezeDir), {
     allowRehearsal: o.allowRehearsal,
   });
@@ -556,7 +573,8 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
   const files = readdirSync(o.photoDir)
     .filter((f) => exts.includes(f.slice(f.lastIndexOf('.')).toLowerCase()))
     .sort();
-  if (!files.length) throw new Error(`no ${exts.join('/')} photo in ${o.photoDir}`);
+  if (!files.length)
+    throw new Error(`no ${exts.join('/')} photo in ${o.photoDir}`);
   const photos = files.map((name) => ({
     card: cardOfName(name),
     name,

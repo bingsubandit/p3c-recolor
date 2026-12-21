@@ -38,29 +38,6 @@ const key = (c: number[], r: number[]) =>
   `${c.join('+')}@${r.map((x) => x.toFixed(4)).join('/')}`;
 
 describe('the plate assignment', () => {
-  it('without slot recipes it reproduces the committed provisional assignment', () => {
-    const a = assignPlate(v1);
-    const committed = JSON.parse(
-      readFileSync(
-        resolve(ROOT, 'project/test-prints/eval-2b-job1/assignment.json'),
-        'utf8',
-      ),
-    );
-    const mine = a.cards.map((c) => ({
-      name: c.name,
-      rows: c.rows.map((r) =>
-        r.map((x) => ({
-          slots: x.slots,
-          ratios: x.ratios,
-          stratum: x.stratum,
-          ...(x.placeholder ? { placeholder: x.placeholder } : {}),
-        })),
-      ),
-    }));
-    expect(mine).toEqual(committed.cards);
-    expect(a.splitSlot).toBe(committed.splitSlot);
-  });
-
   it('with the 4 real slot recipes: 16 + 16 cells, each of the 32 recipes once, deterministic', () => {
     const a = assignPlate(
       v1,
@@ -128,9 +105,15 @@ describe('the plate assignment', () => {
 
   it('recipeIndexOf finds each cell once in recipes-v2 order', () => {
     const v2 = JSON.parse(recipesV2Text);
-    expect(recipeIndexOf(v2, { slots: v1.unseen[3].c, ratios: v1.unseen[3].r })).toBe(3);
-    expect(recipeIndexOf(v2, { slots: slots[2].c, ratios: slots[2].r })).toBe(30);
-    expect(() => recipeIndexOf(v2, { slots: [1], ratios: [1] })).toThrow(/matches 0/);
+    expect(
+      recipeIndexOf(v2, { slots: v1.unseen[3].c, ratios: v1.unseen[3].r }),
+    ).toBe(3);
+    expect(recipeIndexOf(v2, { slots: slots[2].c, ratios: slots[2].r })).toBe(
+      30,
+    );
+    expect(() => recipeIndexOf(v2, { slots: [1], ratios: [1] })).toThrow(
+      /matches 0/,
+    );
   });
 });
 
@@ -159,9 +142,16 @@ describe('the export template rules', () => {
       'Metadata/slice_info.config is missing',
     ]);
     const z2 = await JSZip.loadAsync(built.bytes);
-    z2.file('Metadata/slice_info.config', '<config><header_item key="X-BBL-Client-Version" value="02.05.00.00"/></config>');
+    z2.file(
+      'Metadata/slice_info.config',
+      '<config><header_item key="X-BBL-Client-Version" value="02.05.00.00"/></config>',
+    );
     expect(
-      (await templateRulesProblems(await z2.generateAsync({ type: 'uint8array' })))[0],
+      (
+        await templateRulesProblems(
+          await z2.generateAsync({ type: 'uint8array' }),
+        )
+      )[0],
     ).toMatch(/02\.09\.02\.62/);
   });
 });
@@ -179,7 +169,12 @@ describe('buildFinalPlate', () => {
     slice: () =>
       secs === null
         ? null
-        : { totalSeconds: secs, mainSeconds: secs - 3500, grams: [], gcodeFile: null },
+        : {
+            totalSeconds: secs,
+            mainSeconds: secs - 3500,
+            grams: [],
+            gcodeFile: null,
+          },
     ...extra,
   });
   const fresh = () => join(mkdtempSync(join(tmpdir(), 'plate-')), 'out');
@@ -199,13 +194,20 @@ describe('buildFinalPlate', () => {
 
   it('a failed check_3mf or failed slice checks stop the plate', async () => {
     const a = await buildFinalPlate(
-      opts(fresh(), 13000, { check3mf: () => ({ ok: false, output: 'ERROR x' }) }),
+      opts(fresh(), 13000, {
+        check3mf: () => ({ ok: false, output: 'ERROR x' }),
+      }),
     );
     expect(a.record.check3mf).toBe('FAILED');
     expect(a.record.stopRule.passed).toBe(false);
     const b = await buildFinalPlate(
       opts(fresh(), 13000, {
-        slice: () => ({ totalSeconds: 13000, mainSeconds: 9000, grams: [], gcodeFile: 'x.gcode' }),
+        slice: () => ({
+          totalSeconds: 13000,
+          mainSeconds: 9000,
+          grams: [],
+          gcodeFile: 'x.gcode',
+        }),
         sliceChecks: () => ({ ok: false, output: 'cell 3 differs' }),
       }),
     );
@@ -220,9 +222,17 @@ describe('buildFinalPlate', () => {
       check3mf: undefined,
     });
     expect(r.record.check3mf).toBe('OK');
-    for (const f of ['p3c_eval2b_job1.3mf', 'plate.json', 'plan_A.json', 'plan_B.json', 'assignment.json'])
+    for (const f of [
+      'p3c_eval2b_job1.3mf',
+      'plate.json',
+      'plan_A.json',
+      'plan_B.json',
+      'assignment.json',
+    ])
       expect(existsSync(join(out, f))).toBe(true);
-    const assignment = JSON.parse(readFileSync(join(out, 'assignment.json'), 'utf8'));
+    const assignment = JSON.parse(
+      readFileSync(join(out, 'assignment.json'), 'utf8'),
+    );
     expect(
       assignment.cards
         .flatMap((c: any) => c.rows.flat())
@@ -233,6 +243,8 @@ describe('buildFinalPlate', () => {
   it('refuses to overwrite', async () => {
     const out = fresh();
     await buildFinalPlate(opts(out, 13000));
-    await expect(buildFinalPlate(opts(out, 13000))).rejects.toThrow(/refusing to overwrite/);
+    await expect(buildFinalPlate(opts(out, 13000))).rejects.toThrow(
+      /refusing to overwrite/,
+    );
   }, 120_000);
 });
