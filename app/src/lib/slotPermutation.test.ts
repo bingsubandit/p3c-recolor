@@ -5,7 +5,21 @@
 // Layer order is physical, not a role: `stack` (lightmodel/model.ts) puts the HIGHER slot on top, as Bambu does with
 // sub-layers, so two slot assignments that reverse the order of two mixed materials print different walls. The
 // "equivalent recipe" after a permutation is therefore the same materials and ratios in the same deposition order.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  defaultTable,
+  getRoles,
+  predictedLinWith,
+  resetTable,
+  setTable,
+  type Table,
+} from './optimizer';
+import {
+  fitRoofWeight,
+  ROOF_ANGLE,
+  type RoofObservation,
+} from './calibration/roof';
+import type { Recipe } from './types';
 import {
   filamentRoles,
   modelFromSet,
@@ -124,5 +138,70 @@ describe('slot permutation (3A)', () => {
     const mixAB = predict(base, [0, 1], [0.7, 0.3], 90, PHOTONS);
     const mixBA = predict(base, [0, 1], [0.3, 0.7], 90, PHOTONS);
     expect(mixAB).not.toEqual(mixBA);
+  });
+});
+
+// Roof calibration references (roof.ts) follow the set's roles, not slots 4 and 5.
+describe('slot permutation of the roof fit (3A)', () => {
+  const rotate = [3, 4, 5, 1, 2]; // new slot of old slot i + 1 is rotate[i]
+  const relabelRecipe = (r: Recipe): Recipe => {
+    const pairs = r.slots
+      .map((s, i) => [rotate[s - 1], r.ratios[i]] as [number, number])
+      .sort((a, b) => a[0] - b[0]);
+    return { slots: pairs.map((p) => p[0]), ratios: pairs.map((p) => p[1]) };
+  };
+  const relabelTable = (t: Table): Table => ({
+    ...t,
+    filaments: t.filaments.map((f) => ({ ...f, slot: rotate[f.slot - 1] })),
+    roles: {
+      dark: t.roles!.dark.map((s) => rotate[s - 1]),
+      white:
+        t.roles!.white === undefined ? undefined : rotate[t.roles!.white - 1],
+    },
+    recipes: t.recipes.map((e) => {
+      const r = relabelRecipe({ slots: e.c, ratios: e.r });
+      return { ...e, c: r.slots, r: r.ratios };
+    }),
+  });
+  afterEach(() => resetTable());
+
+  it('gives the same weight and medians with the materials in other slots', () => {
+    const base = defaultTable;
+    const recipes: Recipe[] = [
+      { slots: [1], ratios: [1] },
+      { slots: [2, 5], ratios: [0.5, 0.5] },
+      { slots: [1, 3], ratios: [0.5, 0.5] },
+      { slots: [3, 4], ratios: [0.7, 0.3] },
+      { slots: [2], ratios: [1] },
+    ];
+    // readings made in the original table, before it is relabelled
+    const read = recipes.map(
+      (r, i) =>
+        predictedLinWith(r, ROOF_ANGLE, 0.4).map(
+          (v) => v * (1 + 0.03 * Math.sin(i)),
+        ) as [number, number, number],
+    );
+    const obs = (map: (r: Recipe) => Recipe): RoofObservation[] =>
+      recipes.map((r, i) => ({
+        recipe: map(r),
+        measuredLin: read[i],
+        norm: 'kw' as const,
+        whiteBase: [0.8, 0.79, 0.78] as [number, number, number],
+        blackBase: [0.02, 0.021, 0.022] as [number, number, number],
+      }));
+    const a = fitRoofWeight(obs((r) => r));
+    setTable(relabelTable(base));
+    expect(getRoles().dark).toEqual([rotate[3]]);
+    expect(getRoles().white).toBe(rotate[4]);
+    const b = fitRoofWeight(obs(relabelRecipe));
+    expect(b.weight).toBeCloseTo(a.weight, 9);
+    expect(b.wall).toBeCloseTo(a.wall, 9);
+    expect(b.raw).toBeCloseTo(a.raw, 9);
+    expect(b.fitted).toBeCloseTo(a.fitted, 9);
+  });
+
+  it('refuses a table without role information', () => {
+    const t = { ...defaultTable, roles: undefined };
+    expect(() => setTable(t)).toThrow(/black\/white/);
   });
 });

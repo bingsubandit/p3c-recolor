@@ -7,7 +7,8 @@ import {
   lsMem,
   reportStorageFailure,
 } from '../state/storage';
-import { BUILTIN_SET, modelFromSet } from '../filaments';
+import { BUILTIN_SET, modelFromSet, setRoles } from '../filaments';
+import { getActiveFilamentSet } from '../printers';
 import { ESTIMATE_SEED } from '../genericOptics';
 import {
   cloneModel,
@@ -28,6 +29,7 @@ import {
   setRoofWeight,
   setTable,
   validateTable,
+  type Roles,
   type Table,
 } from '../optimizer';
 
@@ -245,6 +247,25 @@ export async function dropCalibration(key: string): Promise<void> {
 }
 
 /**
+ * A table from an older file has no roles. They come from the active filament set (its own colours decide
+ * which filament is the opaque black and the white), else from the roles stored with the model; with neither,
+ * the table is left as it is and the optimizer refuses it (it never assumes CMYKW).
+ */
+function withRoles(c: Calibration): Calibration {
+  if (c.table.roles) return c;
+  const set = getActiveFilamentSet();
+  let roles: Roles | undefined;
+  if (set && set.filaments.length === c.table.filaments?.length)
+    roles = setRoles(set);
+  else if (c.model.dark || c.model.white)
+    roles = {
+      dark: (c.model.dark ?? []).map((i) => i + 1),
+      ...(c.model.white?.length ? { white: c.model.white[0] + 1 } : {}),
+    };
+  return roles ? { ...c, table: { ...c.table, roles } } : c;
+}
+
+/**
  * Make a calibration active (optimizer table swapped) and optionally persist it. With `guard` (from
  * `captureContext` before the work started) the write happens only while that context is still the
  * active one; returns false (nothing written, nothing persisted) otherwise.
@@ -256,6 +277,7 @@ export async function applyCalibration(
 ): Promise<boolean> {
   if (guard && !contextIsCurrent(guard)) return false;
   const key = activeKey;
+  c = withRoles(c);
   current = c;
   setTable(c.table);
   setRoofWeight(c.roofWeight ?? 0);

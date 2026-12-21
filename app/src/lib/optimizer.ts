@@ -26,8 +26,6 @@ export interface Roles {
   /** lightest high-albedo slot, if any (1-based) */
   white?: number;
 }
-/** Roles of the built-in CMYKW table: slot 4 is black, slot 5 white. */
-export const DEFAULT_ROLES: Roles = { dark: [4], white: 5 };
 export interface TableFilament {
   slot: number;
   name: string;
@@ -57,7 +55,7 @@ export interface TablePrediction {
 export interface Table {
   version: string;
   filaments: TableFilament[];
-  /** absent = DEFAULT_ROLES (the shipped CMYKW table) */
+  /** required: a table without roles is refused (buildEntries), never read as CMYKW */
   roles?: Roles;
   /** true when the table was baked from default optics (hex/TD), not from a calibration */
   uncalibrated?: boolean;
@@ -73,6 +71,8 @@ export let defaultTable = tableJson as unknown as Table;
  */
 export function setDefaultTableForTests(t: Table): void {
   defaultTable = t;
+  // the historical owner table predates roles: the hook states them, the app never does
+  testTableRoles = t.roles ? undefined : { dark: [4], white: 5 };
   setTable(t);
 }
 /** Live bindings: they change when setTable() swaps in a calibrated table. */
@@ -80,7 +80,9 @@ export let table: Table = defaultTable;
 export let TABLE_VERSION = table.version.trim();
 export let FILAMENTS = table.filaments;
 export const OUT_OF_REACH = 6;
-let roles: Roles = DEFAULT_ROLES;
+/** roles the test hook gives a role-less historical default table (setDefaultTableForTests); never set by the app */
+let testTableRoles: Roles | undefined;
+let roles!: Roles; // set by buildEntries before first use
 export const getRoles = (): Roles => roles;
 
 /**
@@ -205,7 +207,12 @@ let entries: Entry[] = [];
 let byKey = new Map<string, Entry>();
 
 function buildEntries(t: Table): void {
-  roles = t.roles ?? DEFAULT_ROLES;
+  const given = t.roles ?? testTableRoles;
+  if (!given)
+    throw new Error(
+      'This filament table has no black/white information, so the colours cannot be read for it. Rebuild the table from the filament set.',
+    );
+  roles = given;
   angles = [...t.angles_deg].reverse();
   entries = t.recipes.map((r) => {
     const lin = [...r.lin].reverse() as RGB[];
