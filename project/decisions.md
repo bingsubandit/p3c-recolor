@@ -4,6 +4,13 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## S8 draft: config-v1 and the photon decision (Dec 21, lead; implementation held)
+
+- **Decided (lead, kind N):** a prediction must not depend on the device it runs on. A set made only of calibrated filaments gets a fixed, device-independent photon count instead of `photonsForTime(recipes, workers)`; the count follows from `MC_TARGET_DE00` = 0.43 by `photonsFor` (photonBudget.ts). `eval2b_calibrations` uses the same function instead of its fixed 2800. Sets with an uncalibrated filament are unchanged.
+- **NOT implemented, stop condition hit.** Rule: N = N0 (s0 / 0.43)^2 for the v1 column. S1 measured the v1 median entry sd at 4000 photons: 2.83 pooled (3.71 cmykw, 4.78 dark; p90 6.46), `s1-estimate-mc-results-2026-12-16.md`. That gives N = 4000 (2.83/0.43)^2 = 173,000 photons (pooled median), 297,000 for cmykw, 494,000 for dark, against `PHOTON_LIMITS.max` 200,000 and the present 2,000 to 6,000. Cost at 173,000: 1905 recipes x 4 angles = 386 cpu-s x 173/4 = about 16,700 cpu-s, about 70 min on 4 workers, against the 90 s wall target (about 190 times). Not applied; the lead decides (fewer angles, the engine 90-degree column for calibrated recipes, or a different target).
+- **Config:** `photons.calibrated` is unchanged and its version item is not bumped until the count is settled.
+- **Draft config-v1:** `config/prediction-config-v1.DRAFT.json` (`predictionConfigV1Draft.ts`) settles every item from the entries above; open only `calibrationInputs.cardDesign` (S7) and `calibrationInputs.maxPhotos` (Maia). The search carries coord, lmeb and lmmap, coord the default until the job 1 analysis (Amendment 2 supersedes "search per lmeb", stage2-plan:114, noted there). `ITEM_META` closes S4a, S3 and S5/S6 (v0 hash regenerated). The real `prediction-config-v1.json` is not written, so S8 stays pending. Item `calibrated.start`: the plan freezes the clean estimate, but `CalibrationDialog.tsx:328` still passes `currentModel()` (R1); the code change is open.
+
 ## score.ts bK 0.02 against the model's BACK_K 0.022 (Dec 18, lead)
 
 - **Decided:** `score.ts` keeps bK = 0.02 as the registered scoring convention (`CONVENTION_PRIMARY`, continuity with the registered scores). The model's `BACK_K` = 0.022 (`app/src/lib/lightmodel/v2/opacity.ts`) is a separate physical value. They are intentionally different.
@@ -330,6 +337,8 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - **Window guard** (fills the gap at design :213): G3 containment with the click uncertainty from one repeated click per face, G4, G5, the K pin black test and `readingZ`, all existing rules. A face that fails is reshot, never substituted. The earlier "1 mm" idea was dropped (derived wrongly).
 - **Pin windows:** 3 mm along the pin, the pin material's own transport length across it (W 2 mm; K 0.0407 mm from black's fitted optics).
 - **Open:** (1) the K pin window's 0.0407 mm inset cannot meet G3's 2 px margin at any practical photo scale, so as frozen every K pin, and so every unit window, would be reshot. Needs a decision and a dated amendment before photos. (2) Predictions are not frozen: the K base under the solid units is not modelled and the hash and keys are not specified (`PREDICTIONS-NOT-FROZEN.md`).
+
+- **Update (Dec 21, records step):** both open items above were settled the same day. Item (1), the K pin window inset, by AMENDMENT1 (7b54fee, `project/test-prints/s3b-tops/READOUT-FREEZE.md`): every window inset is the larger of the design inset and the G3 need; a window that cannot hold it is reshot as "narrow". Item (2), the unfrozen predictions, by the entry below (fe2f69c). The text above is left as it was written.
 
 ## Stage 3B tops print: predictions frozen, final 3MF (Dec 18 2026)
 

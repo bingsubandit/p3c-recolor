@@ -162,6 +162,11 @@ export interface PredictionConfigFile extends PredictionConfig {
 }
 
 const FROZEN: ItemMeta = { state: 'frozen', settledBy: null };
+const closed = (note: string): ItemMeta => ({
+  state: 'frozen',
+  settledBy: null,
+  note,
+});
 const open = (settledBy: string, note?: string): ItemMeta => ({
   state: 'open',
   settledBy,
@@ -176,7 +181,9 @@ export const ITEM_META: Record<string, ItemMeta> = {
   },
   'estimate.defaultTd': FROZEN,
   'estimate.darkFloor': FROZEN,
-  'estimate.tdOverride': open('S4a', 'TD continuity at the cap'),
+  'estimate.tdOverride': closed(
+    'S4a done (decisions.md, "S4a done", Dec 16): continuous TD blend, stated assumption',
+  ),
   'estimate.whiteLevel': FROZEN,
   'estimate.genericShared': FROZEN,
   'estimate.albedoInversion': open(
@@ -197,10 +204,11 @@ export const ITEM_META: Record<string, ItemMeta> = {
   ),
   'calibrated.search': open('lmeb selection (L1), S8'),
   'calibrated.start': open('R1 check of the dialog fit start (stage 1), S8'),
-  'calibrated.priors': open('S3', 'sigma_p per channel; alpha_c (lmeb)'),
-  'coverage.settings': open(
-    'S6, L3',
-    'S5 step 6 is on main as research code, OFF by default (rule s5; production keeps the legacy rule until independent review and S6); sigma_p stays the ln 2 placeholder',
+  'calibrated.priors': closed(
+    'S3 closed without adoption (decisions.md, "S3 closed without adoption", Dec 16): sigma_p stays the ln 2 incumbent; alpha_c stays as declared for lmeb',
+  ),
+  'coverage.settings': closed(
+    'S5/S6 closed (decisions.md, "S5 v2 / S6 close-out", Dec 16): S5 v2 failed S6 rules 1-3, not adopted; production keeps the legacy ratio rule; sigma_p ln 2 incumbent',
   ),
   'photons.calibrated': FROZEN,
   'photons.refine': FROZEN,

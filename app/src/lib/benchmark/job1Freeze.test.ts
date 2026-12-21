@@ -257,6 +257,7 @@ describe('S10 freeze, end to end on synthetic inputs', () => {
 
   it('records the commit, the config hash, the photo sha256 and that the 3MF must be rebuilt', () => {
     expect(manifest.schema).toBe(FREEZE_MANIFEST_SCHEMA);
+    expect(manifest.rehearsal).toBe(false);
     expect(manifest.commit).toBe(COMMIT);
     expect(manifest.config.sha256).toBe(predictionConfigRecord().sha256);
     expect(manifest.relSha256).toBe(sha256Hex(relText));
@@ -292,6 +293,10 @@ describe('S10 freeze, end to end on synthetic inputs', () => {
       const p = JSON.parse(text);
       expect(p.lin).toHaveLength(32);
       expect(p.keys).toHaveLength(32);
+      // the frozen scoring maps a prediction with its own K and W strip predictions (solid slot 4 and slot 5)
+      expect(p.refK).toHaveLength(3);
+      expect(p.refW).toHaveLength(3);
+      expect(p.refW.every((v: number, i: number) => v > p.refK[i])).toBe(true);
     }
     expect(readdirSync(outDir)).toHaveLength(60 + 6 + 3);
     expect(readFileSync(join(outDir, 'manifest.sha256'), 'utf8')).toContain(
@@ -386,6 +391,12 @@ describe('S10 freeze, end to end on synthetic inputs', () => {
     await expect(runFreeze(opts(cal2, out3, relText))).rejects.toThrow(
       /smoke run/,
     );
+    // the rehearsal switch accepts the same smoke run and marks the manifest; the real freeze never sets it
+    const out3b = mkdtempSync(join(tmpdir(), 'freeze-out3b-'));
+    await runFreeze({ ...opts(cal2, out3b, relText), allowSmoke: true });
+    expect(
+      JSON.parse(readFileSync(join(out3b, 'manifest.json'), 'utf8')).rehearsal,
+    ).toBe(true);
     writeFileSync(one, text);
     // a table whose hash differs from its record
     const gzFile = join(

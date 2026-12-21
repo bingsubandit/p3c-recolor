@@ -1,0 +1,35 @@
+// THE JOB-1 SCORING (stage 2 step S10, after the photos; app/src/lib/benchmark/job1Score.ts). IT IS DONE ONCE.
+// Pre-registration: project/research/s9-amend-lmmap-arm-2026-12-17.md section 3.1 and Amendment 2; this script and
+// job1Score.ts are committed before any job-1 photo exists (the void rule). It
+//  1. verifies manifest.sha256, every freeze file and recipes-v2.json against the manifest, and refuses a rehearsal freeze;
+//  2. requires job1Score.ts, this file, the freeze folder and the plate folder to be committed and unmodified;
+//  3. refuses to run when <freeze folder>/../score/job1_score.json exists (written with flag 'wx', never overwritten);
+//  4. reads the photos (A_*.dng, B_*.dng) through the app's card pipeline, scores every frozen prediction, and writes
+//     job1_score.json (errors and decisions, no colour value), analyse_input.json and analyse_input_dark28.json.
+// Then: npx tsx scripts/job1_analysis.ts analyse <score folder>/analyse_input.json <out>.json (from app/).
+// Env: FREEZE_DIR (data/benchmark/production/eval-2b/freeze), PLATE_DIR (the folder of eval2b_final_plate.sim.ts' output),
+//   PHOTO_DIR (the owner's DNGs, outside the repository). Run (from app/):
+//   FREEZE_DIR=... PLATE_DIR=... PHOTO_DIR=... npx vitest run -c sims/vitest.sims.config.ts sims/job1_score.sim.ts
+// Without PHOTO_DIR the test is skipped.
+import { resolve } from 'node:path';
+import { expect, it } from 'vitest';
+import { runJob1Score } from '../src/lib/benchmark/job1Score';
+
+const ROOT = resolve(__dirname, '../..');
+
+it.skipIf(!process.env.PHOTO_DIR)(
+  'job 1 scoring, once',
+  () => {
+    expect(process.env.FREEZE_DIR, 'FREEZE_DIR is required').toBeTruthy();
+    expect(process.env.PLATE_DIR, 'PLATE_DIR is required').toBeTruthy();
+    const r = runJob1Score({
+      freezeDir: resolve(process.env.FREEZE_DIR!),
+      plateDir: resolve(process.env.PLATE_DIR!),
+      photoDir: resolve(process.env.PHOTO_DIR!),
+      repoRoot: ROOT,
+    });
+    console.log(`result ${r.resultFile} sha256 ${r.resultSha256}`);
+    console.log(`analyse input ${r.analyseInputFile}`);
+  },
+  3_600_000,
+);

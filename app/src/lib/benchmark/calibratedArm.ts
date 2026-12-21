@@ -5,7 +5,11 @@
 //    frozen targets file) and the bases of the dialog's own `calibrationInputs`;
 // 3. the descriptive repeatability measure (delta E00 between predictions of independent calibrations).
 // The card is fit data here: nothing in this file scores a prediction against a measurement.
-import { deltaE00, linToLab, type RGB } from '../color';
+import type { RGB } from '../color';
+import { dE00Lin, mulberry32 } from './lightUtil';
+
+// both live in lightUtil.ts (no heavy imports, so scripts/job1_analysis.ts runs under tsx) and keep their old home here
+export { dE00Lin, mulberry32 };
 import { recipePlanFor, type FilamentSet } from '../filaments';
 import type { Observation as FitObservation } from '../lightmodel/calibrate';
 import type { RunFitOptions } from '../calibration/fit';
@@ -35,18 +39,6 @@ export interface RecipeList {
   planCount: number;
   card: ListedRecipe[];
   sample: ListedRecipe[];
-}
-
-/** mulberry32 (Tommy Ettinger's public-domain 32-bit generator), seeded. */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export const recipeKey = (c: number[], r: number[]) =>
@@ -183,8 +175,6 @@ export interface PredictionRecipe extends ListedRecipe {
   /** the table prediction at 90 degrees, model scale (white-normalised linear) */
   lin: RGB;
 }
-export const dE00Lin = (a: RGB, b: RGB): number =>
-  deltaE00(linToLab(a), linToLab(b));
 
 export interface Summary {
   n: number;
