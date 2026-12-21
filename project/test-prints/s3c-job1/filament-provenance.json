@@ -6,7 +6,7 @@
     "source": "https://github.com/OpenPrintTag/openprinttag-database",
     "commit": "040fd69b35960650f5004ace0f711bfcea6bc29b"
   },
-  "sealedSetCheck": "The sealed stage 5 set is the Bambu PLA Palette CMYKW (five PLA filaments, project/release-plan-v2.md:375-377). Both Bambu filaments below are PETG (PETG Translucent line), so neither is part of it. The sealed set was not opened.",
+  "sealedSetCheck": "The sealed stage 5 set is the Bambu PLA Palette CMYKW (five PLA filaments, project/release-plan-v2.md:375-377). Both Bambu filaments below are PETG (PETG Translucent line), so neither is part of it. The sealed set was not opened. Updated Dec 21: the owner's inventory includes the Bambu PLA Palette CMYKW (the sealed set). None of its entries were copied into this file or used here; the sealed files were not opened.",
   "filaments": [
     {
       "owner": "Bambu PETG Translucent Clear. Maia confirmed on Dec 18 that her old 'fully transparent PETG' is this spool (no separate other-brand clear PETG)",
@@ -23,7 +23,15 @@
         "value": null,
         "note": "Bambu publishes no TD that was found; the OpenPrintTag entry has none"
       },
-      "checked": "Store pages and retailers list Clear in the PETG Translucent line with no hex; the hex is the OpenPrintTag value and has no optical meaning for a clear filament."
+      "checked": "Store pages and retailers list Clear in the PETG Translucent line with no hex; the hex is the OpenPrintTag value and has no optical meaning for a clear filament.",
+      "spooldb": {
+        "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+        "spooldbFilamentId": 150,
+        "hex": "#EBEBEB",
+        "td": 100,
+        "communityValues": "community-submitted values, not manufacturer specs",
+        "disagreement": "hex differs slightly from the OpenPrintTag hex; OpenPrintTag has no TD, spooldb gives a TD (a value this high for a clear filament is a community figure, not a measured one; wedge measurement decides)"
+      }
     },
     {
       "owner": "Bambu PETG Translucent Teal (Maia, confirmed Dec 18; earlier called 'cyan')",
@@ -42,7 +50,15 @@
       },
       "storePage": "https://asia.store.bambulab.com/products/petg-translucent",
       "storePageAgrees": true,
-      "candidateDropped": "Light Blue (Dec 17 candidate), ruled out by the Dec 18 confirmation; its hex is no longer recorded"
+      "candidateDropped": "Light Blue (Dec 17 candidate), ruled out by the Dec 18 confirmation; its hex is no longer recorded",
+      "spooldb": {
+        "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+        "spooldbFilamentId": 532,
+        "hex": "#77EDD7",
+        "td": 80,
+        "communityValues": "community-submitted values, not manufacturer specs",
+        "disagreement": "hex agrees with the OpenPrintTag hex; OpenPrintTag has no TD, spooldb gives one (community figure)"
+      }
     },
     {
       "owner": "SUNLU Transparent Mist Black PLA",
@@ -53,20 +69,125 @@
       "td": {
         "value": null,
         "note": "not in the OpenPrintTag data; SUNLU publishes no TD (docs/standing-rules.md)"
+      },
+      "spooldb": {
+        "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+        "spooldbFilamentId": 23941,
+        "hex": "#000000",
+        "td": 37.5,
+        "communityValues": "community-submitted values, not manufacturer specs",
+        "note": "listed as 'Mist Black (1kg)'. The hex is pure black, the same as SUNLU's own colour table (https://www.sunlu.com/products/transparent-pla-filament prints the same value with a photo swatch), which looks like a placeholder, not a measured colour. Source of the TD is unknown beyond spooldb.",
+        "placeholderHexSuspected": true
       }
     },
     {
-      "owner": "Black PETG, brand unknown (Maia, confirmed Dec 18: she still has it)",
-      "product": "opaque black PETG, brand unknown",
+      "owner": "Overture PETG Basic Black (brand now known from the owner's spool list, Dec 21; was 'brand unknown', confirmed Dec 18 that she still has it)",
+      "product": "Overture PETG Basic, colour Black",
       "kind": "opaque",
       "material": "PETG",
       "published": null,
       "td": {
         "value": null,
-        "note": "opaque, NOT transparent; no published values (brand unknown)"
+        "note": "opaque, NOT transparent; TD is the spooldb community value, no manufacturer spec found"
       },
-      "plateA": "not on plate A: the 3C design lists black PETG only in the optional add-on A+ (with cloudy white); see design open questions"
+      "plateA": "not on plate A: the 3C design lists black PETG only in the optional add-on A+ (with cloudy white); see design open questions",
+      "note": "brand identified Dec 21 from the spool list; opaque, NOT transparent",
+      "spooldb": {
+        "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+        "spooldbFilamentId": 430,
+        "hex": "#000000",
+        "td": 2.3,
+        "communityValues": "community-submitted values, not manufacturer specs"
+      }
+    },
+    {
+      "owner": "W board filament (plate B placeholder): Bambu PLA Basic Jade White (10100), in the owner's inventory",
+      "product": "Bambu Lab PLA Basic, colour Jade White (10100)",
+      "kind": "opaque",
+      "material": "PLA",
+      "role": "W board filament",
+      "assumption": "assumed by the lead Dec 21: slot 5 'Bambu White' is Jade White (the sealed Palette White is a different filament); owner to correct if wrong",
+      "spooldb": {
+        "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+        "spooldbFilamentId": 77,
+        "hex": "#FFFFFF",
+        "td": 5,
+        "communityValues": "community-submitted values, not manufacturer specs"
+      }
+    },
+    {
+      "owner": "Cloudy white PETG (owner, 2026-12-21: California Filament cloudy white; neither the Bambu PETG Basic White nor the eSUN PETG Solid White in her spool list)",
+      "product": "California Filament PETG, cloudy white",
+      "brand": "California Filament",
+      "kind": "cloudy white",
+      "material": "PETG",
+      "published": null,
+      "td": {
+        "value": null,
+        "note": "no hex or TD from her spool list; none recorded"
+      }
+    },
+    {
+      "owner": "SUNLU Transparent PLA bundle bought Dec 2026 (4 x 250 g 'Transparent Series': Clear, Red, Orange, Blue)",
+      "product": "SUNLU PLA Transparent, Clear / Red / Orange / Blue",
+      "kind": "transparent, clear and tinted",
+      "material": "PLA",
+      "flag": "TD around 6 is implausible for a transparent filament; the Clear/Red/Orange/Blue entries filed as PLA Basic with TD 5.5 to 6 are probably mismatched catalogue records. Not to be used as a published prior without the wedge measurement.",
+      "spooldb": [
+        {
+          "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+          "spooldbFilamentId": 9206,
+          "hex": "#E7E7E7",
+          "td": null,
+          "communityValues": "community-submitted values, not manufacturer specs",
+          "color": "Clear",
+          "materialType": "Transparent",
+          "note": "TD is null in spooldb"
+        },
+        {
+          "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+          "spooldbFilamentId": 1134,
+          "hex": "#E60505",
+          "td": 6,
+          "communityValues": "community-submitted values, not manufacturer specs",
+          "color": "Clear Red",
+          "materialType": "Basic (filed as PLA Basic, not Transparent)",
+          "suspect": true
+        },
+        {
+          "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+          "spooldbFilamentId": 7395,
+          "hex": "#F25F0F",
+          "td": 5.5,
+          "communityValues": "community-submitted values, not manufacturer specs",
+          "color": "Clear Orange",
+          "materialType": "Basic (filed as PLA Basic, not Transparent)",
+          "suspect": true
+        },
+        {
+          "source": "spooldb.com community filament entry, via the owner's spool list export, 2026-12-21",
+          "spooldbFilamentId": 1304,
+          "hex": "#0065B5",
+          "td": 5.5,
+          "communityValues": "community-submitted values, not manufacturer specs",
+          "color": "Clear Blue",
+          "materialType": "Basic (filed as PLA Basic, not Transparent)",
+          "suspect": true
+        }
+      ],
+      "openprinttag": {
+        "present": true,
+        "note": "the snapshot has SUNLU PLA Transparent entries; no TD (null) and no density in any of them",
+        "entries": {
+          "SUNLU / PLA / PLA Transparent": "#E4E7E5",
+          "SUNLU / PLA / PLA Transparent Red": "#E20010",
+          "SUNLU / PLA / PLA Transparent Orange": "#F67405",
+          "SUNLU / PLA / PLA Transparent Blue": "#0066D9"
+        }
+      },
+      "namingConflict": "SUNLU's own Transparent Series pages list names such as Orange Juice and Strawberry Jam, not Red/Orange/Blue; the bundle line the owner bought is unconfirmed, so which of the records above matches her spools is open."
     }
   ],
-  "confirmed": "2026-12-18"
+  "confirmed": "2026-12-18",
+  "updated": "2026-12-21"
 }
