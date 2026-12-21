@@ -541,11 +541,11 @@
   font-size: var(--fs-md);
   color: var(--text);
 }
-.ui-empty .chips {
-  display: flex;
-  gap: var(--s-2);
-  flex-wrap: wrap;
-  justify-content: center;
+.ui-empty .setline {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted, var(--text));
+  text-align: center;
 }
 
 /* breakpoints: 1280 narrower columns and icon-only toolbar, 1024 stacked, 720 phone */

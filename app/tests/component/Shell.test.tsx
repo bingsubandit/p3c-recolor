@@ -127,18 +127,18 @@ describe('StatusBar', () => {
 });
 
 describe('EmptyState', () => {
-  it('offers open, the example and calibration, and lists the filament set', async () => {
+  it('offers open, the example and calibration, and names the filament set in one line', async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
     const onExample = vi.fn();
     const onCalibrate = vi.fn();
+    const onChangeSet = vi.fn();
     render(
       <EmptyState
         status={null}
-        chips={[
-          { slot: 1, name: 'Cyan', hex: '#0086d6' },
-          { slot: 2, name: 'Magenta', hex: '#ec0080' },
-        ]}
+        setName="Starter set"
+        calibration="estimated colours"
+        onChangeSet={onChangeSet}
         onOpen={onOpen}
         onExample={onExample}
         onCalibrate={onCalibrate}
@@ -151,8 +151,11 @@ describe('EmptyState', () => {
     expect(onOpen).toHaveBeenCalled();
     expect(onExample).toHaveBeenCalled();
     expect(onCalibrate).toHaveBeenCalled();
-    expect(
-      screen.getByRole('list', { name: 'Filament set' }).children,
-    ).toHaveLength(2);
+    expect(screen.getByTestId('set-line')).toHaveTextContent(
+      'Filaments: Starter set · estimated colours · Change…',
+    );
+    expect(screen.queryByRole('list', { name: 'Filament set' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Change…' }));
+    expect(onChangeSet).toHaveBeenCalledTimes(1);
   });
 });

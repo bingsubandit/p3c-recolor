@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { FilamentCal } from '../lib/filamentStatus';
-import { FilamentStatusList } from './FilamentStatus';
 import { Icon } from './Icon';
-import type { MixFilament } from './PalettePanel';
 import { PrinterSetup } from './PrinterSetup';
 
 /**
@@ -11,12 +9,10 @@ import { PrinterSetup } from './PrinterSetup';
  */
 export function PrinterPanel({
   cal,
-  filaments,
   onClose,
   onCalibrate,
 }: {
   cal: FilamentCal[];
-  filaments: MixFilament[];
   onClose: () => void;
   onCalibrate: () => void;
 }) {
@@ -51,8 +47,7 @@ export function PrinterPanel({
         </button>
       </header>
       <div className="ppbody">
-        <PrinterSetup />
-        <FilamentStatusList cal={cal} filaments={filaments} />
+        <PrinterSetup onCalibrate={onCalibrate} />
         {elsewhere.length > 0 && (
           <p className="ppnote">
             <Icon name="repeat" size={16} />
@@ -68,15 +63,6 @@ export function PrinterPanel({
             </button>
           </p>
         )}
-        <p className="ppnote quiet">
-          <Icon name="circle-help" size={16} />
-          <span>
-            Calibration is optional. Colours are predicted either way.
-          </span>
-          <button type="button" className="ui-btn" onClick={onCalibrate}>
-            Calibrate…
-          </button>
-        </p>
       </div>
     </div>
   );

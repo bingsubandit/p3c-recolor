@@ -8,7 +8,6 @@ import {
   CalCount,
   FilamentChip,
   FilamentDots,
-  FilamentStatusList,
 } from '../../src/components/FilamentStatus';
 import { Meter, MixBar, mixLabel } from '../../src/components/Meter';
 import { Inspector } from '../../src/components/Inspector';
@@ -363,16 +362,6 @@ describe('calibration state per filament', () => {
       screen.getByRole('button', { name: 'Calibrate the rest' }),
     );
     expect(onCalibrate).toHaveBeenCalledTimes(1);
-  });
-
-  it('the filament list of the Printer and filaments panel names each state in words', () => {
-    render(<FilamentStatusList cal={CAL} filaments={FILS} />);
-    const list = screen.getByTestId('filament-status');
-    expect(list).toHaveTextContent('4 of 5 calibrated');
-    const items = within(list).getAllByRole('listitem');
-    expect(items[3]).toHaveTextContent('Black');
-    expect(items[3]).toHaveTextContent('Not calibrated');
-    expect(items[0]).toHaveTextContent('Calibrated');
   });
 });
 

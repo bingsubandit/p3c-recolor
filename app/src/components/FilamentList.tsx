@@ -8,7 +8,13 @@ import * as Sets from '../lib/sets';
 import { FilamentPicker } from './FilamentPicker';
 
 /** Numbered filament slots of the active set, like Bambu Studio's: count, per-slot picker, saved sets. */
-export function FilamentList({ advanced }: { advanced?: ReactNode }) {
+export function FilamentList({
+  advanced,
+  onCalibrate,
+}: {
+  advanced?: ReactNode;
+  onCalibrate?: () => void;
+}) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
   const printer = Sets.activePrinter();
@@ -18,6 +24,7 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
   const [msg, setMsg] = useState<string | null>(null);
   const status = Sets.calibrationStatus(set);
   const n = set.filaments.length;
+  const nCal = status.filter((x) => x.calibrated).length;
   const model = printer.template
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
@@ -142,9 +149,10 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
         </div>
       )}
       {set.builtin && (
-        <p className="note">
-          This set is calibrated. Changing any filament makes your own copy,
-          which is only an estimate until you calibrate it.
+        <p className="note" data-testid="set-note">
+          {nCal === n
+            ? 'This set is calibrated. Changing a filament makes your own copy, which is only an estimate until you calibrate it.'
+            : 'Starter set. Colours are estimated from published values until you calibrate. Changing a filament makes your own copy.'}
         </p>
       )}
       {note && (
@@ -178,6 +186,19 @@ export function FilamentList({ advanced }: { advanced?: ReactNode }) {
           );
         })}
       </ol>
+      {onCalibrate && (
+        <p className="ppnote quiet" data-testid="cal-summary">
+          <span>
+            <b data-testid="set-cal-count">
+              {nCal} of {n} calibrated
+            </b>
+            . Calibration is optional. Colours are predicted either way.
+          </span>
+          <button type="button" className="ui-btn" onClick={onCalibrate}>
+            Calibrate…
+          </button>
+        </p>
+      )}
       {open !== null && set.filaments[open] && (
         <FilamentPicker
           slot={open + 1}

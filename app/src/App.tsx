@@ -77,7 +77,11 @@ import {
 } from './lib/history';
 import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
-import { filamentCalStates, uncalibratedIn } from './lib/filamentStatus';
+import {
+  calibratedCount,
+  filamentCalStates,
+  uncalibratedIn,
+} from './lib/filamentStatus';
 import {
   estimateFromGeometry,
   processOf,
@@ -1851,12 +1855,15 @@ export default function App() {
           ) : (
             <EmptyState
               status={processing ? 'Processing…' : busy ? 'Loading…' : null}
-              chips={fset.filaments.map((f, i) => ({
-                slot: i + 1,
-                name: f.name,
-                hex: f.hex,
-                cal: calStates[i],
-              }))}
+              setName={fset.name}
+              calibration={
+                calStates.every((c) => c.state !== 'uncalibrated')
+                  ? 'calibrated'
+                  : calStates.some((c) => c.state !== 'uncalibrated')
+                    ? `${calibratedCount(calStates)} of ${calStates.length} calibrated`
+                    : 'estimated colours'
+              }
+              onChangeSet={() => setShowPrinter(true)}
               onOpen={() => fileInput.current?.click()}
               onExample={() => void loadExample()}
               onCalibrate={() => setShowCal(true)}
@@ -2083,7 +2090,6 @@ export default function App() {
       {showPrinter && (
         <PrinterPanel
           cal={calStates}
-          filaments={fset.filaments}
           onClose={() => setShowPrinter(false)}
           onCalibrate={() => {
             setShowPrinter(false);
