@@ -418,7 +418,7 @@ export function planCardSlotV1(available: number[] = activeSlots()): CardPlan {
  */
 export function planCardGrid(
   av: number[],
-  rows: Item[][],
+  rows: (Item | null)[][],
   cols: number,
   meta: { design?: string; candidates?: Recipe[] } = {},
 ): CardPlan {
@@ -428,7 +428,8 @@ export function planCardGrid(
     roles.white !== undefined && av.includes(roles.white)
       ? roles.white
       : undefined;
-  const cellItems = rows.flat();
+  // a null entry is a blank at its position (printed in the base filament, never a nub, never measured)
+  const cellItems = rows.flat().filter((x): x is Item => x !== null);
   const hasK = kSlot !== undefined,
     hasW = wSlot !== undefined;
   const items: Item[] = [...cellItems];
@@ -466,7 +467,8 @@ export function planCardGrid(
   const rowOf: number[] = [],
     colOf: number[] = [];
   rows.forEach((row, r) =>
-    row.forEach((_, c) => {
+    row.forEach((x, c) => {
+      if (!x) return;
       rowOf.push(r);
       colOf.push(c);
     }),
@@ -503,13 +505,15 @@ export function planCardGrid(
   });
   const blanks: CardPlan['blanks'] = [];
   rows.forEach((row, r) => {
-    for (let c = row.length; c < cols; c++)
+    for (let c = 0; c < cols; c++) {
+      if (row[c]) continue;
       blanks.push({
         u0: strips[c].u1,
         u1: strips[c].u1 + CARD.cellW,
         v0: r * CARD.cellH,
         v1: (r + 1) * CARD.cellH,
       });
+    }
   });
   // a swatch card (swatch.ts) is made by the caller from the palette: its own design id
   const design = meta.design ?? 'swatch-grid-v1';
@@ -544,6 +548,15 @@ export function planCardGrid(
   plan.planId = cardPlanId(plan);
   return plan;
 }
+
+/** The filament a blank cell, the foot and the short rows print in: the darkest of the available slots. */
+export const cardBaseSlot = (av: number[]): number => {
+  const roles = getRoles();
+  return darkest(
+    av,
+    roles.dark.find((s) => av.includes(s)),
+  );
+};
 
 /** Centre of a cell on the card face, mm. */
 export const cellCentre = (n: Pick<CardNub, 'u0' | 'u1' | 'v0' | 'v1'>) => ({
@@ -745,6 +758,8 @@ export function serializeCardPlan(plan: CardPlan): string {
       ratios: n.recipe.ratios,
       role: n.role,
       label: n.label,
+      // only a cell after an interior blank carries its column (a plan without one serialises as before)
+      ...(n.col !== rows[n.row].length ? { col: n.col } : {}),
     });
   return JSON.stringify({
     format: CARD_PLAN_FENCE,
@@ -775,6 +790,7 @@ export function rebuildCardPlan(text: string): CardPlan {
       ratios: number[];
       role: Item['role'];
       label?: string;
+      col?: number;
     }[][];
   };
   try {
@@ -791,13 +807,18 @@ export function rebuildCardPlan(text: string): CardPlan {
     typeof o.cols !== 'number'
   )
     throw new Error('This file does not hold a card plan.');
-  const rows: Item[][] = o.rows.map((r) =>
-    r.map((c) => ({
-      recipe: { slots: c.slots, ratios: c.ratios },
-      role: c.role,
-      ...(c.label ? { label: c.label } : {}),
-    })),
-  );
+  const rows: (Item | null)[][] = o.rows.map((r) => {
+    const out: (Item | null)[] = [];
+    for (const c of r) {
+      while (c.col !== undefined && out.length < c.col) out.push(null); // an interior blank
+      out.push({
+        recipe: { slots: c.slots, ratios: c.ratios },
+        role: c.role,
+        ...(c.label ? { label: c.label } : {}),
+      });
+    }
+    return out;
+  });
   const plan = planCardGrid(o.available, rows, o.cols, { design: o.design });
   if (plan.planId !== o.planId)
     throw new Error(

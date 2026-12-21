@@ -39,6 +39,13 @@ Written before any S7 photo, job-1 capture set, calibration, prediction, freeze 
 - **Not checked:** how the detector behaves on a 10 mm black blank between strips (item 5 checks it); the likelihood of a blank; the open "dark list over 24 or 28" item of the rehearsal report.
 - **Reopen:** only by a pre-data amendment of part 2 §1.2 / three-arm §5.2, never after any pick is seen.
 
+## Job 1 blank slot implemented; scorer hashes (Dec 21, implementer, before any job-1 photo)
+
+The Dec 21 blank-slot change list (items 1 to 6) is implemented: `assignPlate` makes a null slot a base-slot blank cell, the card plan prints it at its position (`planCardGrid` takes null entries; `serializeCardPlan` records the column of a cell after an interior blank), the plate record and assignment list it ("blank, base filament, not measured"), `job1Score` reports `slotErrors` per target with the blank null and marked, and the scorer also accepts the phone's own photo names with a `sheet.csv` (`file,card`, the S7 format). `finalPlate.test.ts` no longer asserts a throw: that test contradicted the registered design (`s9-part2-design-2026-12-16.md:42`), so it now asserts the designed behaviour; a correction, not a weakening. The rehearsal with a forced blank passed (`project/rehearsals/job1-2026-12-21.md`). New scorer hashes (void rule; the scorer is committed before any job-1 photo exists):
+
+- `app/src/lib/benchmark/job1Score.ts` sha256 `f5e506427456a002f0443efa94696e9b74dfed842b29539e952fa5bc6d593f41`
+- `app/sims/job1_score.sim.ts` sha256 `5089ea4d001250fd7f669689a67b90b6060279fb1e4412043f6bd533fd538fee`
+
 ## S8 draft: config-v1, the photon decision and the clean fit start (Dec 21, lead)
 
 - **Decided (lead, kind N):** a prediction must not depend on the device. A set of calibrated filaments only is baked at a fixed count, `CALIBRATED_PHOTONS` (bakeCore.ts), sized to the existing cost budget, not to `MC_TARGET_DE00` = 0.43. The first reading (N from 0.43 by `photonsFor`) gave 173,000 photons pooled (297,000 cmykw, 494,000 dark), about 190 times the 90 s budget, and was rejected: 0.43 was set for a different purpose and is not a requirement of this bake.
