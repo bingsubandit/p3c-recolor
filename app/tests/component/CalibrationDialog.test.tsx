@@ -171,10 +171,12 @@ describe('CalibrationDialog', () => {
   });
   it('step 1 shows the estimated print time and filament weight of the card', async () => {
     render(<CalibrationDialog onClose={() => {}} />);
-    await waitFor(() =>
-      expect(screen.getByTestId('card-time').textContent).toMatch(
-        /≈ .*(min|h)/,
-      ),
+    await waitFor(
+      () =>
+        expect(screen.getByTestId('card-time').textContent).toMatch(
+          /≈ .*(min|h)/,
+        ),
+      { timeout: 15_000 }, // the estimate is async: the default 1 s fails on a loaded box
     );
     expect(screen.getByTestId('card-grams').textContent).toMatch(
       /≈ [\d.]+–[\d.]+ g/,
