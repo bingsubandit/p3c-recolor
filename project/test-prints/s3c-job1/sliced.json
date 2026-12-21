@@ -1,44 +1,39 @@
 {
-  "tool": "bambu-studio-cli 02.09.02.62, --slice 0, project settings embedded in the 3MF (default 0.20mm CMYK process); PETG plate with the hand-written Generic PETG profile (approximate); placeholder slots",
+  "tool": "bambu-studio-cli 02.09.02.62 (Flathub), --slice 0, project settings embedded in the 3MF (default 0.20mm CMYK process); placeholder slots. Dec 21: the PETG slots carry the Bambu Studio SYSTEM preset \"Bambu PETG Translucent @BBL P3C\" (profile bundle 02.09.00.89, snapshot petg-translucent-p3c-preset.json), replacing the Dec 17 hand-written Generic PETG approximation",
   "plates": {
     "plateA_petg": {
-      "model_time": "48m 14s",
-      "total_time": "55m 31s",
+      "model_time": "1h 12m 51s",
+      "total_time": "1h 20m 15s",
       "layers": 70,
       "tool_changes": 34,
       "filaments": [
         {
           "slot": 1,
-          "model_g": 16.44,
-          "total_g": 16.87
+          "model_g": 16.51,
+          "total_g": 17.06
         },
         {
           "slot": 2,
-          "model_g": 3.35,
-          "total_g": 3.55
-        },
-        {
-          "slot": 3,
-          "model_g": 0.95,
-          "total_g": 1.16
+          "model_g": 7.65,
+          "total_g": 7.96
         }
       ],
       "feature_minutes": {
-        "Bottom surface": 2.1,
-        "Custom": 7.0,
-        "Flush": 3.8,
-        "Inner wall": 5.9,
-        "Internal solid infill": 25.2,
-        "Outer wall": 5.7,
-        "Prime tower": 1.8,
-        "Top surface": 1.5,
-        "Travel": 2.5,
-        "Undefined": 2.5
+        "Bottom surface": 2.5,
+        "Custom": 7.2,
+        "Flush": 3.0,
+        "Inner wall": 9.6,
+        "Internal solid infill": 43.5,
+        "Outer wall": 6.6,
+        "Prime tower": 2.9,
+        "Top surface": 2.4,
+        "Travel": 2.7,
+        "Undefined": 2.7
       }
     },
     "plateB_pla": {
-      "model_time": "57m 7s",
-      "total_time": "1h 4m 22s",
+      "model_time": "57m 6s",
+      "total_time": "1h 4m 21s",
       "layers": 70,
       "tool_changes": 16,
       "filaments": [
@@ -74,5 +69,6 @@
       }
     }
   },
-  "note_plateB": "Dec 17: re-sliced after the mask re-layout (100 x 84 mm, 28 mm pitch)."
+  "note_plateB": "Dec 21: re-sliced with the same CLI; the PLA plate is unchanged since the Dec 17 mask re-layout (100 x 84 mm, 28 mm pitch).",
+  "note_plateA": "Dec 21: two PETG filaments (clear, teal); the Dec 17 slice was the cloudy-white / black PETG layout."
 }

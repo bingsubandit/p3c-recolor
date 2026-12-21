@@ -314,35 +314,47 @@ async function sourceBytes(items: Item[]): Promise<Uint8Array> {
 const SEE_THROUGH: Mat[] = ['clear PETG', 'teal PETG', 'Mist Black PLA'];
 
 /**
- * PETG filament profile for the PETG heads. The Flathub Studio build ships no system presets (docs/bambu-studio-headless.md),
- * so the Generic PETG values are written by hand from the Bambu generic PETG preset as remembered (APPROXIMATE: only used
- * for the sliced time and mass; the owner's real PETG profiles replace them). Per-filament arrays hold 2 values per
- * filament (extruder variants), the others one. Flow ratios of the template (P3C) are kept.
+ * PETG filament settings for the PETG heads: Bambu Studio's own SYSTEM preset "Bambu PETG Translucent @BBL P3C" (Maia
+ * prints PETG on default settings), flattened and recorded by `tools/studio_preset_snapshot.py` in
+ * `project/test-prints/s3c-job1/petg-translucent-p3c-preset.json` (name, profile bundle version, Studio version). It
+ * replaces the hand-written Generic PETG approximation of Dec 17. Every preset key that the template's project settings
+ * hold as a per-filament array is applied to the PETG slots (1 or 2 values per filament, the preset's array broadcast or
+ * cut to that width); `filament_settings_id` becomes the preset name.
  */
-export const PETG_PROFILE: Record<string, string> = {
-  filament_type: 'PETG',
-  filament_settings_id: 'Generic PETG (approximate, hand-written)',
-  filament_density: '1.27',
-  filament_cost: '25',
-  nozzle_temperature: '255',
-  nozzle_temperature_initial_layer: '255',
-  nozzle_temperature_range_low: '220',
-  nozzle_temperature_range_high: '260',
-  hot_plate_temp: '70',
-  hot_plate_temp_initial_layer: '70',
-  textured_plate_temp: '70',
-  textured_plate_temp_initial_layer: '70',
-  eng_plate_temp: '70',
-  eng_plate_temp_initial_layer: '70',
-  filament_max_volumetric_speed: '10',
-  fan_min_speed: '30',
-  fan_max_speed: '40',
-  overhang_fan_speed: '90',
-  close_fan_the_first_x_layers: '3',
-  fan_cooling_layer_time: '30',
-  slow_down_layer_time: '12',
-  temperature_vitrification: '70',
-};
+export const PETG_PRESET_FILE = path.resolve(
+  __dirname,
+  '../../project/test-prints/s3c-job1/petg-translucent-p3c-preset.json',
+);
+
+export function petgPresetSettings(): {
+  preset: string;
+  settings: Record<string, unknown>;
+} {
+  return JSON.parse(fs.readFileSync(PETG_PRESET_FILE, 'utf8'));
+}
+
+/** Pure: apply a flattened preset to the filaments `slots` (1-based) of a project_settings object; returns the keys set. */
+export function applyPreset(
+  d: Record<string, unknown>,
+  preset: { preset: string; settings: Record<string, unknown> },
+  slots: number[],
+): string[] {
+  const n = (d.filament_colour as string[]).length;
+  const done: string[] = [];
+  for (const [k, v] of Object.entries(preset.settings)) {
+    const a = d[k];
+    if (!Array.isArray(a) || !Array.isArray(v) || a.length % n) continue;
+    const per = a.length / n;
+    if (per > 2 || v.length === 0) continue;
+    for (const slot of slots)
+      for (let j = 0; j < per; j++)
+        a[(slot - 1) * per + j] = v[Math.min(j, v.length - 1)];
+    done.push(k);
+  }
+  const ids = d.filament_settings_id as string[];
+  for (const slot of slots) ids[slot - 1] = preset.preset;
+  return done;
+}
 
 export async function petgProfile(
   bytes: Uint8Array,
@@ -351,14 +363,7 @@ export async function petgProfile(
   const z = await JSZip.loadAsync(bytes);
   const name = 'Metadata/project_settings.config';
   const d = JSON.parse(await z.file(name)!.async('string'));
-  const n = (d.filament_colour as string[]).length;
-  for (const [k, v] of Object.entries(PETG_PROFILE)) {
-    const a = d[k] as string[] | undefined;
-    if (!Array.isArray(a)) throw new Error(`project_settings has no ${k}`);
-    const per = a.length / n; // 1 or 2 values per filament
-    for (const slot of slots)
-      for (let j = 0; j < per; j++) a[(slot - 1) * per + j] = v;
-  }
+  applyPreset(d, petgPresetSettings(), slots);
   z.file(name, JSON.stringify(d, null, 4));
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

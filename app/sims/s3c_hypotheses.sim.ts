@@ -19,12 +19,23 @@
 // run is for the code only, and no colour value is read from it. The index n of the surface is UNKNOWN for PETG (no citable value,
 // project/decisions.md): every surface cell is given over a grid of n in [PLA_INDEX, 1.57] (the upper end a bound, not an
 // estimate). The first arrival T_s also carries the arrival-side window factor Phi (see `design`).
+// Pre-freeze cancel check (Dec 21, stage 3C job 1): per plate-A coupon (assignment.json, fins excluded) the sim also writes
+// `s3c_cancel_<ONLY|all>.json`, the pairwise divergences of the four cells over the n grid and the r_d curve for the reflected
+// observations (over W and over K, dE00) and the backlit T. Differences only, no colour value; the rule is applied by
+// `s3c_cancel_merge.sim.ts` (library `src/lib/benchmark/s3cCancel.ts`). ONLY=<substring of the owner name> restricts the
+// filaments (one Actions job per filament).
 // Run: OUT=<dir> [PHOTONS=4000] [SEEDS=11,12,13,14,15] [THICKNESS=1,2,3,4,6] \
 //   npx vitest run -c sims/vitest.sims.config.ts sims/s3c_hypotheses.sim.ts
 import { it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deltaE00, linToLab, type RGB } from '../src/lib/color';
+import { deltaE00, linToLab, type Lab, type RGB } from '../src/lib/color';
+import {
+  reduce,
+  type CellId,
+  type CellValues,
+  type CouponAtNu,
+} from '../src/lib/benchmark/s3cCancel';
 import {
   DEFAULT_TD,
   modelFromSet,
@@ -61,6 +72,8 @@ interface Entry {
   td: { value: number | null };
 }
 const PROV = '../project/test-prints/s3c-job1/filament-provenance.json';
+const ASSIGN = '../project/test-prints/s3c-job1/assignment.json';
+const ONLY = process.env.ONLY;
 const PHOTONS = Number(process.env.PHOTONS ?? 4000);
 const SEEDS = (process.env.SEEDS ?? '11,12,13,14,15').split(',').map(Number);
 const MM = (process.env.THICKNESS ?? '1,2,3,4,6').split(',').map(Number);
@@ -232,12 +245,104 @@ function design(
   };
 }
 
+/** Plate A coupon thicknesses (fit and reserved, fins excluded) of the owner entry `e`, from the layout file. */
+function couponThicknesses(e: Entry): number[] {
+  const plateA = (
+    JSON.parse(readFileSync(ASSIGN, 'utf8')) as {
+      plates: {
+        plate: string;
+        items: { material: string; kind: string; thickness_mm: number }[];
+      }[];
+    }
+  ).plates.find((p) => p.plate === 'A')!;
+  const word = /Teal/i.test(e.owner) ? 'teal' : /Clear/i.test(e.owner) ? 'clear' : '';
+  if (!word) return [];
+  return plateA.items
+    .filter((i) => i.kind === 'tile' && i.material.toLowerCase().startsWith(word))
+    .map((i) => i.thickness_mm);
+}
+
+/** Lab of the mean (over the seeds) reflected prediction of one cell, over `bg`. The cell: init and index (null: no surface). */
+function reflectedLab(
+  f: SetFilament,
+  mm: number,
+  bg: 'white' | 'black',
+  init: 'A' | 'B',
+  n: number | null,
+): Lab {
+  const model = modelOf(f, init);
+  const t = { kind: f.transparency!.kind };
+  const v: RGB = [0, 0, 0];
+  for (const seed of SEEDS) {
+    const p = predictPart(model, t, {
+      photons: PHOTONS,
+      seed,
+      slot: 1,
+      thicknessMm: mm,
+      background: bg,
+      ...(n === null ? {} : { surface: { n } }),
+    });
+    for (let c = 0; c < 3; c++) v[c] += p.value[c] / SEEDS.length;
+  }
+  return linToLab(v);
+}
+
+type Design = ReturnType<typeof design>;
+
+/** The rows of the cancel check for one filament: every coupon, every n of the grid, every r_d of the curve. */
+function cancelRows(
+  f: SetFilament,
+  e: Entry,
+  twoByTwo: Design[],
+): CouponAtNu[] {
+  const tOf = new Map<string, number[]>();
+  for (const d of twoByTwo)
+    tOf.set(
+      `${d.init}|${d.mm}|${d.n}`,
+      d.curve.map((c) => mean(c.T)),
+    );
+  const rows: CouponAtNu[] = [];
+  for (const mm of couponThicknesses(e)) {
+    const name = `${e.kind === 'clear' ? 'clear' : 'teal'} PETG ${mm} mm`;
+    const refl = (bg: 'white' | 'black', n: number) => {
+      const lab: Record<CellId, Lab> = {
+        B0: reflectedLab(f, mm, bg, 'B', null),
+        BF: reflectedLab(f, mm, bg, 'B', n),
+        A0: reflectedLab(f, mm, bg, 'A', null),
+        AF: reflectedLab(f, mm, bg, 'A', n),
+      };
+      return { kind: 'reflected', bg: bg === 'white' ? 'W' : 'K', lab } as CellValues;
+    };
+    for (const n of INDEX_GRID) {
+      const w = reduce(refl('white', n));
+      const k = reduce(refl('black', n));
+      RD_CURVE.forEach((rd, i) => {
+        const T = (init: 'A' | 'B', nn: number | null) =>
+          tOf.get(`${init}|${mm}|${nn}`)![i];
+        const back = reduce({
+          kind: 'backlit',
+          T: {
+            B0: T('B', null),
+            BF: T('B', n),
+            A0: T('A', null),
+            AF: T('A', n),
+          },
+        });
+        rows.push({ coupon: name, nu: { n, rd }, obs: [w, k, back] });
+      });
+    }
+  }
+  return rows;
+}
+
 it('s3c hypotheses H_A and H_B on one index ratio', () => {
   const out = process.env.OUT ?? '/tmp/s3c_hypotheses';
   mkdirSync(out, { recursive: true });
   const prov = JSON.parse(readFileSync(PROV, 'utf8')) as { filaments: Entry[] };
   const results: unknown[] = [];
+  const cancel: CouponAtNu[] = [];
   for (const e of prov.filaments) {
+    if (ONLY && !e.owner.includes(ONLY)) continue;
     if (!e.published?.hex) {
       results.push({ owner: e.owner, skipped: 'no published hex' });
       continue;
@@ -259,6 +364,7 @@ it('s3c hypotheses H_A and H_B on one index ratio', () => {
         ...INDEX_GRID.map((n) => design(base, mm, init, n)),
       ]),
     );
+    cancel.push(...cancelRows(base, e, twoByTwo));
     // sensitivity band over the absorption scale, only when the TD is missing (the stand-in is then a guess)
     const band =
       e.td.value == null
@@ -289,6 +395,21 @@ it('s3c hypotheses H_A and H_B on one index ratio', () => {
       absorptionScaleBand: band,
     });
   }
+  writeFileSync(
+    join(out, `s3c_cancel_${ONLY ?? 'all'}.json`),
+    JSON.stringify(
+      {
+        note: 'pre-freeze check, differences only; not a frozen prediction',
+        photons: PHOTONS,
+        seeds: SEEDS,
+        indexGrid: INDEX_GRID,
+        rdCurve: RD_CURVE,
+        rows: cancel,
+      },
+      null,
+      0,
+    ),
+  );
   writeFileSync(
     join(out, 's3c_hypotheses.json'),
     JSON.stringify(
