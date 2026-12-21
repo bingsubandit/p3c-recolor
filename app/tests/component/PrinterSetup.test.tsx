@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { builtinModel } from '../fixtures/historical/ownerFit';
 import { PrinterSetup } from '../../src/components/PrinterSetup';
 import { setRoles } from '../../src/lib/filaments';
 import { slotLabel } from '../../src/lib/optimizer';
@@ -37,6 +38,40 @@ const openCustom = async (user: User, slot: number) => {
 };
 
 describe('PrinterSetup', () => {
+  it('shows the set once, with the calibration count and the Calibrate button under it', async () => {
+    const user = userEvent.setup();
+    const onCalibrate = vi.fn();
+    const { container } = render(<PrinterSetup onCalibrate={onCalibrate} />);
+    expect(container.querySelectorAll('ol.slots')).toHaveLength(1);
+    expect(screen.queryByText('Filament set')).toBeNull();
+    expect(screen.queryByTestId('filament-status')).toBeNull();
+    expect(screen.queryByText('Not calibrated')).toBeNull();
+    const slots = screen.getAllByRole('button', { name: /^Slot \d:/ });
+    expect(slots).toHaveLength(5);
+    for (const b of slots) expect(b).toHaveAccessibleName(/, estimate\./);
+    expect(screen.getByTestId('set-cal-count')).toHaveTextContent(
+      '0 of 5 calibrated',
+    );
+    expect(screen.getByTestId('cal-summary')).toHaveTextContent(
+      'Calibration is optional. Colours are predicted either way.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Calibrate…' }));
+    expect(onCalibrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the built-in set is calibrated once every filament is', async () => {
+    await Sets.recordFit(builtinModel());
+    render(<PrinterSetup onCalibrate={() => undefined} />);
+    expect(screen.getByTestId('set-cal-count')).toHaveTextContent(
+      '5 of 5 calibrated',
+    );
+    expect(screen.getByTestId('set-note')).toHaveTextContent(
+      'This set is calibrated. Changing a filament makes your own copy, which is only an estimate until you calibrate it.',
+    );
+    for (const b of screen.getAllByRole('button', { name: /^Slot \d:/ }))
+      expect(b).toHaveAccessibleName(/, calibrated\./);
+  });
+
   it('shows the built-in P3C + CMYKW by default', () => {
     render(<PrinterSetup />);
     expect(screen.getByLabelText('Printer model')).toHaveValue('bambu-p3c');
@@ -45,7 +80,10 @@ describe('PrinterSetup', () => {
     expect(screen.getAllByRole('button', { name: /^Slot \d:/ })).toHaveLength(
       5,
     );
-    expect(screen.getByText(/This set is calibrated/)).toBeInTheDocument();
+    expect(screen.getByTestId('set-note')).toHaveTextContent(
+      'Starter set. Colours are estimated from published values until you calibrate. Changing a filament makes your own copy.',
+    );
+    expect(screen.queryByText(/This set is calibrated/)).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Rebuild colour table' }),
     ).toBeNull();

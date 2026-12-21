@@ -701,38 +701,6 @@ aside.right {
 .ui-chip .calic {
   margin-left: 2px;
 }
-.statuslist {
-  margin-top: var(--s-4);
-}
-.statuslist .caps {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.statuslist ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-}
-.statuslist li {
-  display: grid;
-  grid-template-columns: 22px 14px minmax(0, 1fr) auto;
-  gap: var(--s-2);
-  align-items: center;
-  padding: var(--s-2) var(--s-3);
-  border-bottom: 1px solid var(--border);
-}
-.statuslist li:last-child {
-  border-bottom: 0;
-}
-.statuslist .dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(29 29 28 / 0.35);
-}
 .calbadge {
   display: inline-flex;
   gap: 6px;
@@ -752,12 +720,6 @@ aside.right {
 .calbadge.elsewhere {
   background: var(--info-soft);
   color: var(--info);
-}
-.calsum-pill {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: var(--fs-sm);
-  color: var(--warn);
 }
 
 /* ---- Printer and filaments panel ---- */

@@ -109,6 +109,19 @@ async function expectStatus(text: string) {
 }
 
 describe('App shell', () => {
+  it('the empty state names the filament set in one line; Change… opens the filament panel', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.getByTestId('set-line')).toHaveTextContent(
+      /^Filaments: .+ · estimated colours · Change…$/,
+    );
+    expect(document.querySelector('.ui-empty .chips')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Change…' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Printer and filaments' }),
+    ).toBeInTheDocument();
+  });
+
   it('renders the empty state with a drop zone and example button', () => {
     render(<App />);
     expect(
@@ -849,9 +862,11 @@ describe('calibration state per filament in the app', () => {
       screen.getByRole('menuitem', { name: /Printer and filaments/ }),
     );
     const dlg = screen.getByRole('dialog', { name: 'Printer and filaments' });
-    expect(within(dlg).getByTestId('filament-status')).toHaveTextContent(
-      'Not calibrated',
+    expect(within(dlg).getByTestId('set-cal-count')).toHaveTextContent(
+      '0 of 3 calibrated',
     );
+    for (const b of within(dlg).getAllByRole('button', { name: /^Slot \d:/ }))
+      expect(b).toHaveAccessibleName(/, estimate\./);
     await user.click(
       within(dlg).getByRole('button', { name: 'Hide printer and filaments' }),
     );

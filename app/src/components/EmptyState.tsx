@@ -1,20 +1,12 @@
 import { useState, type DragEvent } from 'react';
-import { CAL_LABEL, type FilamentCal } from '../lib/filamentStatus';
-import { CalIcon } from './FilamentStatus';
 import { Icon } from './Icon';
 
-export interface EmptyChip {
-  slot: number;
-  name: string;
-  hex: string;
-  /** calibration state of the filament */
-  cal?: FilamentCal;
-}
-
-/** Empty state: drop zone, optional calibration card, the filament set as chips. */
+/** Empty state: drop zone, optional calibration card, one line naming the filament set. */
 export function EmptyState({
   status,
-  chips,
+  setName,
+  calibration,
+  onChangeSet,
   onOpen,
   onExample,
   onCalibrate,
@@ -22,7 +14,10 @@ export function EmptyState({
 }: {
   /** "Processing…" / "Loading…" while a file is read; null otherwise */
   status: string | null;
-  chips: EmptyChip[];
+  setName: string;
+  /** "estimated colours", "calibrated" or "N of M calibrated" */
+  calibration: string;
+  onChangeSet: () => void;
   onOpen: () => void;
   onExample: () => void;
   onCalibrate: () => void;
@@ -75,29 +70,12 @@ export function EmptyState({
           Calibrate
         </button>
       </div>
-      <ul
-        className="chips"
-        aria-label="Filament set"
-        style={{ padding: 0, margin: 0, listStyle: 'none' }}
-      >
-        {chips.map((c) => (
-          <li
-            key={c.slot}
-            className="ui-chip"
-            data-state={c.cal?.state}
-            aria-label={
-              c.cal
-                ? `${c.name}: ${CAL_LABEL[c.cal.state].toLowerCase()}`
-                : undefined
-            }
-          >
-            <b>{c.slot}</b>
-            <span className="dot" style={{ background: c.hex }} />
-            {c.name}
-            {c.cal && <CalIcon state={c.cal.state} />}
-          </li>
-        ))}
-      </ul>
+      <p className="setline" data-testid="set-line">
+        Filaments: {setName} · {calibration} ·{' '}
+        <button type="button" className="linkbtn" onClick={onChangeSet}>
+          Change…
+        </button>
+      </p>
     </div>
   );
 }

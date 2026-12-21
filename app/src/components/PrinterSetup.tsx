@@ -18,11 +18,20 @@ const fmtSeconds = (s: number) =>
   s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
 
 /** Printer card and filament list (UI stage 3); the colour-table build and setup files sit under Advanced. */
-export function PrinterSetup({ photons }: { photons?: number }) {
+export function PrinterSetup({
+  photons,
+  onCalibrate,
+}: {
+  photons?: number;
+  onCalibrate?: () => void;
+}) {
   return (
     <>
       <PrinterCard />
-      <FilamentList advanced={<Advanced photons={photons} />} />
+      <FilamentList
+        onCalibrate={onCalibrate}
+        advanced={<Advanced photons={photons} />}
+      />
     </>
   );
 }
