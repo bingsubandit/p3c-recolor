@@ -408,10 +408,25 @@ def summary(rows):
     return f"{len(rows) - pend - unk} of {len(rows)} recorded, {pend} pending, {unk} {UNKNOWN}"
 
 
+HANDOFF_INDEX = "project/handoff.md"
+
+
+def handoff_path(index_text):
+    """Path of the dated handoff that the index names on its '- Current state:' line."""
+    m = re.search(
+        r"^- Current state: \[[^\]]*\]\((handoff-\d{4}-\d{2}-\d{2}\.md)\)",
+        index_text,
+        re.M,
+    )
+    if not m:
+        fail(f"{HANDOFF_INDEX}: no line '- Current state: [..](handoff-YYYY-MM-DD.md)'")
+    return f"project/{m.group(1)}"
+
+
 def build():
     plan = read("project/release-plan-v2.md")
-    hand = read("project/handoff.md")
-    H = "project/handoff.md"
+    H = handoff_path(read(HANDOFF_INDEX))
+    hand = read(H)
 
     commit_m = re.search(r"`main` at ([0-9a-f]{7,40}) when this file was written", hand)
     if not commit_m:
@@ -514,7 +529,7 @@ def build():
     )
     o.append("")
     o.append(
-        f"Handoff last updated: {updated_m.group(1)} (`project/handoff.md`, main at `{commit_m.group(1)}`)."
+        f"Handoff last updated: {updated_m.group(1)} (`{H}`, main at `{commit_m.group(1)}`)."
     )
     o.append("")
     o.append("## Live now")
@@ -524,7 +539,7 @@ def build():
     o.append("## Stage checklist")
     o.append("")
     o.append(
-        "Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff.md`, stage 1 state from the production scorecard manifest."
+        f"Stages from `project/release-plan-v2.md`; stage 0 state from `{H}`, stage 1 state from the production scorecard manifest."
     )
     o.append("")
     s2, s3 = stage2_steps(), stage3_items()

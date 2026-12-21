@@ -331,6 +331,8 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - **Pin windows:** 3 mm along the pin, the pin material's own transport length across it (W 2 mm; K 0.0407 mm from black's fitted optics).
 - **Open:** (1) the K pin window's 0.0407 mm inset cannot meet G3's 2 px margin at any practical photo scale, so as frozen every K pin, and so every unit window, would be reshot. Needs a decision and a dated amendment before photos. (2) Predictions are not frozen: the K base under the solid units is not modelled and the hash and keys are not specified (`PREDICTIONS-NOT-FROZEN.md`).
 
+- **Update (Dec 21, records step):** both open items above were settled the same day. Item (1), the K pin window inset, by AMENDMENT1 (7b54fee, `project/test-prints/s3b-tops/READOUT-FREEZE.md`): every window inset is the larger of the design inset and the G3 need; a window that cannot hold it is reshot as "narrow". Item (2), the unfrozen predictions, by the entry below (fe2f69c). The text above is left as it was written.
+
 ## Stage 3B tops print: predictions frozen, final 3MF (Dec 18 2026)
 
 - **Frozen before any photo exists** (`project/test-prints/s3b-tops/predictions.json`, `PREDICTIONS-FROZEN-2026-12-18.md`, sha256 in `SHA256SUMS` there). Per-unit keys are those of `UnitPrediction`; the other draft keys and the thin unit are in a `descriptive` block; the 0.6 mm slab is an unscored `sensitivity_slab06` block.

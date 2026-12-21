@@ -41,6 +41,20 @@ class Bullets(unittest.TestCase):
         self.assertEqual(rs.bullets("- a\n\nNext paragraph\n- b\n"), ["a"])
 
 
+class HandoffPath(unittest.TestCase):
+    def test_the_index_names_the_dated_handoff(self):
+        text = "# Current handoff\n\n- Current state: [`handoff-2026-12-21.md`](handoff-2026-12-21.md)\n"
+        self.assertEqual(rs.handoff_path(text), "project/handoff-2026-12-21.md")
+
+    def test_an_index_without_the_line_stops(self):
+        with self.assertRaises(SystemExit):
+            rs.handoff_path("# Current handoff\n\n- Last updated: Dec 21 2026.\n")
+
+    def test_a_link_to_something_else_stops(self):
+        with self.assertRaises(SystemExit):
+            rs.handoff_path("- Current state: [plan](release-plan-v2.md)\n")
+
+
 MANIFEST = {
     "mode": "quick",
     "commit": "abc1234",
