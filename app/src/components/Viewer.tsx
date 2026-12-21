@@ -75,7 +75,10 @@ function noBodyTint(m: THREE.MeshPhysicalMaterial) {
   m.customProgramCacheKey = () => 'p3c-transmission-white';
 }
 
-/** Light checker floor behind the model so see-through parts have something to show. */
+/**
+ * Light checker floor behind the model so see-through parts have something to show. One-sided: it faces up, so it is
+ * culled (invisible) when the camera orbits underneath the bed and does not hide the underside of the model.
+ */
 function checkerFloor(
   bs: THREE.Sphere,
   zMin: number,
