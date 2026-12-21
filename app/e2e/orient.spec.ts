@@ -1,0 +1,91 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import JSZip from 'jszip';
+import { expect, test, type Page } from '@playwright/test';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CUBE = join(HERE, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
+const CHECK = join(HERE, '..', '..', 'tools', 'check_3mf.py');
+const SHOTS = process.env.SHOTS;
+const NOTE =
+  'Print in this orientation. Turning it on the bed is fine; tipping it onto another side changes how colours print.';
+
+async function exportAndRead(page: Page) {
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
+  const note = dlg.getByTestId('cl-orientation');
+  await expect(note).toHaveText(NOTE);
+  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
+  await dlg.getByRole('button', { name: /^Next: download/ }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dlg.getByRole('button', { name: 'Download painted_cube_P3C.3mf' }).click(),
+  ]);
+  const path = (await download.path())!;
+  expect(
+    execFileSync('python3', [CHECK, path], { encoding: 'utf8' }),
+  ).toContain('OK');
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file('3D/3dmodel.model')!.async('string');
+  const t = /<item\b[^>]*transform="([^"]*)"/
+    .exec(xml)![1]
+    .split(/\s+/)
+    .map(Number);
+  return t;
+}
+
+test('tip the painted cube onto its side: the checklist says so and the export carries the rotation', async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: SHOTS ? 2 : 1,
+    acceptDownloads: true,
+  });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await page.locator('.stage input[type=file]').setInputFiles(CUBE);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  const bar = page.getByRole('group', { name: 'Print orientation' });
+  await expect(
+    bar.getByRole('button', { name: 'Reset orientation' }),
+  ).toBeDisabled();
+  await bar.getByRole('button', { name: 'Tip about X + 90°' }).click();
+  await expect(
+    bar.getByRole('button', { name: 'Reset orientation' }),
+  ).toBeEnabled();
+  if (SHOTS) {
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: join(SHOTS, 'orientation.png') });
+  }
+  const t = await exportAndRead(page);
+  // quarter turn about x: (x, y, z) -> (x, -z, y), cube 100..120 in x and y, 0..20 in z, kept on the bed
+  expect(t.map((v) => Math.round(v * 1e6) / 1e6)).toEqual([
+    1, 0, 0, 0, 0, 1, 0, -1, 0, 100, 120, 0,
+  ]);
+  await ctx.close();
+});
+
+test('lay the painted cube on a face by clicking it', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.stage input[type=file]').setInputFiles(CUBE);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  const bar = page.getByRole('group', { name: 'Print orientation' });
+  const lay = bar.getByRole('button', { name: 'Lay on face' });
+  await lay.click();
+  await expect(lay).toHaveAttribute('aria-pressed', 'true');
+  const box = (await page.locator('.stage canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(lay).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    bar.getByRole('button', { name: 'Reset orientation' }),
+  ).toBeEnabled();
+  const t = await exportAndRead(page);
+  const r = t.slice(0, 9);
+  // a proper rotation (cube: a permutation matrix with signs), not the identity, the cube still on the bed
+  expect(
+    r.every((v) => Math.abs(v) < 1e-6 || Math.abs(Math.abs(v) - 1) < 1e-6),
+  ).toBe(true);
+  expect(r).not.toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  expect(t[11]).toBeGreaterThanOrEqual(-1e-6);
+});

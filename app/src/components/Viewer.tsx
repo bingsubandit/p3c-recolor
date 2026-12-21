@@ -17,6 +17,7 @@ import {
   type LightSetup,
 } from '../lib/viewerLighting';
 import { createTurntable } from '../lib/viewerControls';
+import { faceNormal } from '../lib/orientation';
 import { smoothNormals } from '../lib/smoothNormals';
 import type { ColorAssignment, LoadedModel } from '../lib/types';
 
@@ -45,6 +46,8 @@ interface Props {
   highlight?: number[] | null;
   /** click on the model (no drag): the source extruder under the pointer */
   onPickRegion?: (extruder: number) => void;
+  /** Lay on face: a click on the model gives the clicked face's outward normal (instead of selecting a colour row) */
+  onLayFace?: (normal: [number, number, number]) => void;
   /** increase to refit the camera to the model (Reset view) */
   resetTick?: number;
   /** lighting preset (lib/viewerLighting.ts) and the key light's direction; default Colour-true */
@@ -121,6 +124,7 @@ export function Viewer({
   hidden = EMPTY,
   highlight = null,
   onPickRegion,
+  onLayFace,
   resetTick = 0,
   light = DEFAULT_VIEWER_LIGHT,
 }: Props) {
@@ -129,6 +133,8 @@ export function Viewer({
   const applyLight = useRef<() => void>(() => {});
   const pickRef = useRef(onPickRegion);
   pickRef.current = onPickRegion;
+  const layRef = useRef(onLayFace);
+  layRef.current = onLayFace;
   const host = useRef<HTMLDivElement>(null);
   const colorAttr = useRef<THREE.BufferAttribute | null>(null);
   const render = useRef<() => void>(() => {});
@@ -142,6 +148,10 @@ export function Viewer({
   } | null>(null);
   // crease-aware smoothed vertex normals: shading and the angle-dependent colour vary smoothly over curved surfaces
   const smooth = useMemo(() => smoothNormals(model.positions), [model]);
+
+  useEffect(() => {
+    host.current!.style.cursor = onLayFace ? 'crosshair' : '';
+  }, [onLayFace]);
 
   useEffect(() => {
     const el = host.current!;
@@ -257,7 +267,7 @@ export function Viewer({
       down = null;
       if (
         !d ||
-        !pickRef.current ||
+        !(pickRef.current || layRef.current) ||
         Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4
       )
         return;
@@ -274,7 +284,15 @@ export function Viewer({
       const tri = geo.index
         ? Math.floor(geo.index.getX(hit.faceIndex * 3) / 3)
         : hit.faceIndex;
-      pickRef.current(model.states[tri] || (model.usedExtruders[0] ?? 1));
+      if (layRef.current) {
+        const n = faceNormal(model.positions, tri);
+        // the side the camera sees (a face with a flipped winding is shaded from the viewer's side too)
+        const d = ray.ray.direction;
+        const s = n[0] * d.x + n[1] * d.y + n[2] * d.z > 0 ? -1 : 1;
+        layRef.current([n[0] * s, n[1] * s, n[2] * s]);
+        return;
+      }
+      pickRef.current?.(model.states[tri] || (model.usedExtruders[0] ?? 1));
     };
     // double-click focuses the orbit target on the surface point under the pointer
     const onDbl = (e: MouseEvent) => {

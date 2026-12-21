@@ -224,6 +224,27 @@ describe('session round trip', () => {
   });
 });
 
+describe('print orientation in the project state', () => {
+  const rot = [1, 0, 0, 0, 0, -1, 0, 1, 0]; // a quarter turn about x
+  it('is saved with the project and restored', () => {
+    saveSession({ ...full(), project: { ...full().project!, rot } });
+    expect(loadSession().project!.rot).toEqual(rot);
+  });
+  it('an older project has none; a bad one (not a rotation) is dropped', () => {
+    expect(parseSession(full()).project!.rot).toBeUndefined();
+    for (const bad of [
+      [1, 2, 3],
+      [2, 0, 0, 0, 1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1, 0, 0, 0, -1],
+      'x',
+    ])
+      expect(
+        parseSession({ ...full(), project: { ...full().project!, rot: bad } })
+          .project!.rot,
+      ).toBeUndefined();
+  });
+});
+
 describe('corrupt or odd data starts clean and never throws', () => {
   it.each([
     ['not json', '{nope'],
