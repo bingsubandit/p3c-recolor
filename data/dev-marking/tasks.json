@@ -347,6 +347,18 @@
         "width": 4224,
         "height": 3024
       }
+    },
+    "tops_example_P1_overhead": {
+      "file": "photos/tops_example_P1_overhead.jpg",
+      "width": 2016,
+      "height": 1512,
+      "bytes": 102980,
+      "source": "tops_example_P1_overhead.jpg",
+      "sourceSha256": "ca134c29a661b76ddfd18a87833e8ceb12511144c30ebb194a07c78dbae17d51",
+      "sourceSize": {
+        "width": 2016,
+        "height": 1512
+      }
     }
   },
   "tasks": [
@@ -1310,6 +1322,35 @@
         "tile Y30W70",
         "W pad row 2"
       ]
+    },
+    {
+      "id": "tops-example-P1_overhead",
+      "rank": -1,
+      "label": "rehearsal on a synthetic picture, not a photo of the print",
+      "title": "Tops print, piece 1 from above: click every face twice (example picture)",
+      "plate": "TOPS",
+      "photo": "tops_example_P1_overhead",
+      "view": "T",
+      "piece": 1,
+      "slot": "P1_overhead",
+      "exportKey": "tops_P1_overhead_example",
+      "mode": "place",
+      "group": "Tops print (stage 3B)",
+      "goal": "Click the 4 corners of every flat top and every 20 degree roof of piece 1, units and pins, then click them all a second time.",
+      "photoNote": "This picture is drawn by the program, not photographed: it only lets you try the task. For the real photos the same task is made for each photo and piece (the view says which faces: from above the flat tops and 20 degree roofs, from the front the walls, from the side the 45 degree faces).",
+      "notes": [
+        {
+          "text": "Click the corner of the face itself, not the corner of the unit's foot or of the neighbouring face. Each step says which face and which corner; the picture under it shows the face outlined and the corner numbered.",
+          "level": "info",
+          "at": [0]
+        },
+        {
+          "text": "The second round clicks the same corners again. Click them again on the photo as exactly as you can, without trying to land on your first click: the scatter between the two rounds is measured and used.",
+          "level": "warn",
+          "at": [72]
+        }
+      ],
+      "schematic": "top"
     }
   ]
 }

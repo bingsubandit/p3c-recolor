@@ -7,6 +7,8 @@ import { DevPage } from '../../src/components/DevPage';
 import type { V3 } from '../../src/lib/calibration/v3/types';
 import { T1_CHECK, T1_FIT, T1_UNIT_IDS } from '../../src/lib/devT1';
 import type { DevManifest } from '../../src/lib/devTasks';
+import { facesFromClicks } from '../../src/lib/calibration/tops/topsScore';
+import { TOPS_GEOMETRY } from '../../src/lib/devTops';
 import './setup';
 
 const W = 64,
@@ -121,6 +123,21 @@ const manifest: DevManifest = {
       mode: 'place',
       shadowUnits: T1_UNIT_IDS,
       group: 'T1 test print, as printed',
+    },
+    {
+      id: 'tops-p2-front',
+      rank: 9,
+      title: 'Tops piece 2, front',
+      plate: 'TOPS',
+      goal: 'Click the 4 corners of every wall of piece 2, twice.',
+      schematic: 'front',
+      photo: 'P',
+      view: 'F',
+      piece: 2,
+      slot: 'P2_frontal',
+      exportKey: 'tops_P2_frontal_P',
+      mode: 'place',
+      group: 'Tops print (stage 3B)',
     },
     {
       id: 'staged',
@@ -390,5 +407,92 @@ describe('DevPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'No shadow' }));
     expect(shadow).toHaveTextContent('Answer: no unit is in a shadow.');
     await waitFor(() => expect(exportBtn).toBeEnabled());
+  });
+  it('tops task: one corner at a time with a generated example, two rounds, and the export is what the runner reads', async () => {
+    // the canvas is shown 40 times larger, so that the grab radius (screen px) is small against the click spacing
+    const S = 40;
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: W * S,
+      height: H * S,
+      right: W * S,
+      bottom: H * S,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const blobs: Blob[] = [];
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: (b: Blob) => (blobs.push(b), 'blob:x'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: () => undefined,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      () => undefined,
+    );
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    expect(
+      screen.getByRole('heading', { name: 'Tops print (stage 3B)' }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open' })[4]);
+    const canvas = await screen.findByLabelText('Photo P2_frontal');
+    const steps = await screen.findByTestId('steps');
+    // piece 2: 7 elements, the wall of each, 4 corners, 2 rounds
+    expect(steps).toHaveTextContent('Step 1 of 56');
+    expect(steps).toHaveTextContent('Round 1 of 2');
+    expect(steps).toHaveTextContent(
+      'narrow black reference pin P2K0 (number 1 from the left of 7)',
+    );
+    expect(steps).toHaveTextContent('corner 1 of 4, the bottom-left');
+    expect(
+      await screen.findByLabelText(/Example drawing of the whole piece/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Close-up of the face: corners 1 to 4/),
+    ).toBeInTheDocument();
+    expect(steps).toHaveTextContent('Left and right are as in the photo.');
+    const pos = (i: number) => [
+      (4 + 7 * (i % 8)) * S,
+      (3 + 6 * Math.floor(i / 8)) * S,
+    ];
+    for (let i = 0; i < 28; i++) {
+      const [x, y] = pos(i);
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    expect(steps).toHaveTextContent('Step 29 of 56');
+    expect(steps).toHaveTextContent('Round 2 of 2');
+    expect(steps).toHaveTextContent('without looking at your first click');
+    expect(steps).toHaveTextContent(
+      'narrow black reference pin P2K0 (number 1 from the left of 7)',
+    );
+    for (let i = 28; i < 56; i++) {
+      const [x, y] = pos(i);
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Done: export clicks/ }),
+    );
+    expect(blobs).toHaveLength(1);
+    const file = JSON.parse(await blobs[0].text());
+    expect(file.plate).toBe('Stage 3B tops print');
+    expect(file.slot).toBe('P2_frontal');
+    expect(file.points).toHaveLength(56);
+    // the runner reads one clicks file per photo: seven faces, each with the first and the repeat click
+    const r = facesFromClicks(TOPS_GEOMETRY, file.slot, file.points);
+    expect(r.problems).toEqual([]);
+    expect(Object.keys(r.clicks)).toHaveLength(7);
+    const k = r.clicks['P2K0/wall'];
+    expect(k.first[0]).toEqual({ x: 4, y: 3 });
+    expect(k.repeat[0]).toEqual({ x: 4 + 7 * 4, y: 3 + 6 * 3 });
   });
 });
