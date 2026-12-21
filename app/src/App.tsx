@@ -66,15 +66,15 @@ import {
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { trustState } from './lib/trust';
+import { bindUndoKeys } from './lib/undo/keys';
+import { useGesture, useHistory } from './lib/undo/react';
 import {
-  canRedo,
-  canUndo,
-  emptyHistory,
-  pushHistory,
-  redoHistory,
-  undoHistory,
-  type History,
-} from './lib/history';
+  createProjectHistory,
+  docSetters,
+  emptyDoc,
+  type ProjectDoc,
+} from './lib/undo/store';
+import type { Token } from './lib/undo/history';
 import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
 import {
@@ -186,13 +186,6 @@ import {
   type StoredFile,
 } from './lib/state/session';
 
-/** What Undo restores: the palette (recipes, locks, targets), which rows are hidden and the switch slider. */
-interface UndoSnap {
-  pal: PaletteState;
-  hidden: number[];
-  params: OptimizerParams;
-}
-
 const areasOf = (m: LoadedModel) =>
   surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
 
@@ -247,10 +240,21 @@ export default function App() {
     [baseModel, rot],
   );
   const [name, setName] = useState('model');
-  const [pal, setPal] = useState<PaletteState>(() => emptyState([], {}));
-  const [selected, setSelected] = useState<number[]>([]);
-  const [hidden, setHidden] = useState<number[]>([]);
-  const [active, setActive] = useState<number | null>(null);
+  const [history] = useState(() =>
+    createProjectHistory(emptyDoc(DEFAULT_PARAMS)),
+  );
+  const {
+    state: { pal, hidden, params, selected, active },
+    canUndo,
+    canRedo,
+    undoLabel,
+    redoLabel,
+  } = useHistory(history);
+  const { setPal, setHidden, setSelected, setActive } = useMemo(
+    () => docSetters(history),
+    [history],
+  );
+  const gesture = useGesture(history);
   const [hover, setHover] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(PANEL_DEFAULT);
   // false until the stored session has been applied: nothing is autosaved before that
@@ -301,8 +305,6 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(true);
   // a target picker is open in the inspector: the palette rows keep their places
   const [editingTarget, setEditingTarget] = useState(false);
-  // undo / redo of palette edits
-  const [hist, setHist] = useState<History<UndoSnap>>(emptyHistory);
   {
     // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
     // before the epoch is read so every memo below sees them
@@ -394,7 +396,6 @@ export default function App() {
     null,
   );
   const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
-  const [params, setParams] = useState<OptimizerParams>(DEFAULT_PARAMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<SourceMesh | null>(null);
@@ -414,19 +415,16 @@ export default function App() {
       setModel(m);
       setRot(saved?.rot ?? ROT_IDENT);
       setLaying(false);
-      setSelected([]);
-      setHist(emptyHistory());
       const same =
         saved &&
         m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
         m.usedExtruders.every((e) => saved.palette.targets[e] !== undefined);
       if (saved && same) {
         setName(saved.name);
-        setParams(saved.params);
         // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
         const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
-        setPal(
-          complete
+        history.reset({
+          pal: complete
             ? saved.palette
             : {
                 ...saved.palette,
@@ -434,18 +432,20 @@ export default function App() {
                   seeThroughSlot: seeFn,
                 }).recipes,
               },
-        );
-        setHidden(saved.hidden);
-        setActive(saved.active);
+          hidden: saved.hidden,
+          params: saved.params,
+          selected: [],
+          active: saved.active,
+        });
       } else {
         setName(n.replace(/\.\w+$/i, ''));
-        setPal(initPalette(m, DEFAULT_PARAMS, undefined, seeFn));
-        setParams(DEFAULT_PARAMS);
-        setHidden([]);
-        setActive(null);
+        history.reset({
+          ...emptyDoc(DEFAULT_PARAMS),
+          pal: initPalette(m, DEFAULT_PARAMS, undefined, seeFn),
+        });
       }
     },
-    [seeFn],
+    [seeFn, history],
   );
 
   const openBytes = useCallback(
@@ -479,8 +479,12 @@ export default function App() {
         if (n !== undefined) setLoaded(r.model, n);
         else {
           setModel(r.model);
-          setPal((p) => initPalette(r.model, params, p, seeFn));
-          setSelected([]);
+          const d = history.state;
+          history.reset({
+            ...d,
+            pal: initPalette(r.model, d.params, d.pal, seeFn),
+            selected: [],
+          });
         }
         setTexInfo({
           leaves: r.stats.leaves,
@@ -493,7 +497,7 @@ export default function App() {
         if (seq === texSeq.current) setProcessing(false);
       }
     },
-    [setLoaded, params, seeFn],
+    [setLoaded, history, seeFn],
   );
 
   const openFiles = useCallback(
@@ -720,70 +724,51 @@ export default function App() {
   };
   const solveAgainRef = useRef(solveAgain);
   solveAgainRef.current = solveAgain;
-  /** Apply a new palette state and (re)solve the groups that need a recipe. */
-  const apply = (next: PaletteState, force = false) =>
-    setPal({
-      ...next,
-      recipes: solve(next, areas, params, { force, seeThroughSlot: seeFn })
-        .recipes,
-    });
-  /** A user edit: the state it replaces goes on the undo trail (edits with one `key` in a row are one step). */
-  const snap = (): UndoSnap => ({ pal, hidden, params });
-  const record = (key?: string) => setHist((h) => pushHistory(h, snap(), key));
-  const restore = (s: UndoSnap) => {
-    setPal(s.pal);
-    setHidden(s.hidden);
-    setParams(s.params);
-  };
-  const applyEdit = (next: PaletteState, key?: string, force = false) => {
-    record(key);
-    apply(next, force);
-  };
-  const setEdit = (next: PaletteState, key?: string) => {
-    record(key);
-    setPal(next);
-  };
-  const undo = () => {
-    const r = undoHistory(hist, snap());
-    if (!r) return;
-    setHist(r.history);
-    restore(r.state);
-  };
-  const redo = () => {
-    const r = redoHistory(hist, snap());
-    if (!r) return;
-    setHist(r.history);
-    restore(r.state);
-  };
-  const undoRef = useRef(undo);
-  undoRef.current = undo;
-  const redoRef = useRef(redo);
-  redoRef.current = redo;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      const k = e.key.toLowerCase();
-      if (k !== 'z' && k !== 'y') return;
-      // text fields keep their own undo
-      const t = e.target as HTMLElement | null;
-      if (
-        t &&
-        (t.isContentEditable ||
-          t.tagName === 'TEXTAREA' ||
-          t.tagName === 'SELECT' ||
-          (t.tagName === 'INPUT' &&
-            !['range', 'checkbox', 'radio', 'color', 'button'].includes(
-              (t as HTMLInputElement).type,
-            )))
-      )
-        return;
-      e.preventDefault();
-      if (k === 'y' || e.shiftKey) redoRef.current();
-      else undoRef.current();
+  const solved = (
+    next: PaletteState,
+    force: boolean,
+    p: OptimizerParams = params,
+  ): PaletteState => ({
+    ...next,
+    recipes: solve(next, areas, p, { force, seeThroughSlot: seeFn }).recipes,
+  });
+  /**
+   * A user edit as one undo step. `solve` fills the colours that lack a recipe ('missing') or solves every
+   * unlocked colour again ('all'); `extra` changes other parts of the document in the same step. With a `key`
+   * the edit is part of a gesture: the steps of one gesture are one.
+   */
+  const edit = (
+    label: string,
+    next: PaletteState,
+    o: {
+      solve?: 'missing' | 'all';
+      key?: string;
+      extra?: Partial<ProjectDoc>;
+    } = {},
+  ) => {
+    const d: ProjectDoc = {
+      ...history.state,
+      ...o.extra,
+      pal: o.solve ? solved(next, o.solve === 'all') : next,
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+    if (o.key) gesture.change(o.key, label, d);
+    else history.commit(d, label);
+  };
+  const undo = () => void history.undo();
+  const redo = () => void history.redo();
+  useEffect(() => bindUndoKeys(document, () => history), [history]);
+  /** Solve every unlocked colour again. A `token` makes it a late result of an earlier step, dropped if that step is no longer current. */
+  const reoptimizeAll = (
+    label = 'Re-optimise all colours',
+    token: Token | null = null,
+  ) => {
+    if (token)
+      history.amend(token, (d) => ({
+        ...d,
+        pal: solved(d.pal, true, d.params),
+      }));
+    else edit(label, pal, { solve: 'all' });
+  };
   // Escape clears the selected colour unless a dialog or text field has focus
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -806,22 +791,32 @@ export default function App() {
     document.addEventListener('keydown', onEsc);
     return () => document.removeEventListener('keydown', onEsc);
   }, []);
-  const reoptimizeAll = () => apply(pal, true);
   // Slider and by-eye corrections re-solve the unlocked colors on their own, once after the user stops
   // changing them. 300 ms: longer than the gap between slider-drag events and key repeats, short enough to feel
   // immediate. The ref makes the timer call the newest closure (latest pal/params).
   const reoptRef = useRef(reoptimizeAll);
   reoptRef.current = reoptimizeAll;
+  const reoptPending = useRef<{ label: string; token: Token | null }>({
+    label: '',
+    token: null,
+  });
   const [reoptTick, setReoptTick] = useState(0);
   const lastCorrVersion = useRef(corrVersion);
   useEffect(() => {
     if (corrVersion === lastCorrVersion.current) return;
     lastCorrVersion.current = corrVersion;
+    reoptPending.current = {
+      label: 'Update colours for the print corrections',
+      token: null,
+    };
     setReoptTick((t) => t + 1);
   }, [corrVersion]);
   useEffect(() => {
     if (reoptTick === 0 || !baseModel) return;
-    const id = setTimeout(() => guardedRef.current(), REOPT_DEBOUNCE_MS);
+    const id = setTimeout(() => {
+      const { label, token } = reoptPending.current;
+      guardedRef.current(label, token);
+    }, REOPT_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [reoptTick, baseModel]);
   // a background re-bake of the table after a filament change finished: solve the unlocked colours again
@@ -839,7 +834,10 @@ export default function App() {
   } | null>(null);
   const [lateEstimate, setLateEstimate] = useState<number | null>(null);
   /** The usual re-solve of the unlocked colours, unless it would change what was exported: then ask first. */
-  const guardedReopt = () => {
+  const guardedReopt = (
+    label = 'Update colours for the new estimate',
+    token: Token | null = null,
+  ) => {
     if (
       exported !== null &&
       exported.hash === recipesHash(pal.recipes) &&
@@ -851,7 +849,7 @@ export default function App() {
         return;
       }
     }
-    reoptimizeAll();
+    reoptimizeAll(label, token);
   };
   const guardedRef = useRef(guardedReopt);
   guardedRef.current = guardedReopt;
@@ -967,7 +965,7 @@ export default function App() {
     for (const g of groups)
       if (pal.transparency?.[g.id])
         for (const e of g.members) delete recipes[e];
-    apply({ ...pal, recipes });
+    setPal(solved({ ...pal, recipes }, false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeMismatch]);
 
@@ -1077,8 +1075,14 @@ export default function App() {
     setActive((a) => (a === null || ids.has(a) ? a : null));
   }, [groups, model]);
   const toggleHidden = (id: number) => {
-    record();
-    setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+    const was = hidden.includes(id);
+    history.commit(
+      {
+        ...history.state,
+        hidden: was ? hidden.filter((x) => x !== id) : [...hidden, id],
+      },
+      was ? 'Show colour' : 'Hide colour',
+    );
   };
   const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => {
@@ -1102,11 +1106,7 @@ export default function App() {
     setModel(null);
     setRot(ROT_IDENT);
     setLaying(false);
-    setHist(emptyHistory());
-    setPal(emptyState([], {}));
-    setSelected([]);
-    setHidden([]);
-    setActive(null);
+    history.reset(emptyDoc(params));
     setSummaryOpen(false);
     setHover(null);
     setSource(null);
@@ -1178,8 +1178,10 @@ export default function App() {
   /** one lock: filled = keep this mix; clicking it again gives the automatic mix back */
   const onLock = (id: number) => {
     const r = toggleKeepMix(pal, groups, id);
-    if (r.solve) applyEdit(r.state);
-    else setEdit(r.state);
+    const locked = groups.find((x) => x.members.includes(id))?.locked;
+    edit(locked ? 'Unlock mix' : 'Lock mix', r.state, {
+      solve: r.solve ? 'missing' : undefined,
+    });
   };
   const onTransparency = (id: number, t: Transparency | undefined) => {
     if (!model) return;
@@ -1191,7 +1193,7 @@ export default function App() {
     const was = pal.transparency?.[id]?.kind;
     if (g && (!t || !was || seeFn(t) !== seeFn(pal.transparency![id])))
       for (const e of g.members) delete recipes[e];
-    applyEdit({ ...r.state, recipes });
+    edit('Change see-through', { ...r.state, recipes }, { solve: 'missing' });
   };
   // colours whose mix uses a filament that is not calibrated: less certain
   const uncalUsed = useMemo(() => {
@@ -1339,18 +1341,18 @@ export default function App() {
       items: [
         {
           id: 'undo',
-          label: 'Undo',
+          label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
           icon: 'undo-2',
           shortcut: 'Ctrl+Z',
-          disabled: !canUndo(hist),
+          disabled: !canUndo,
           onSelect: undo,
         },
         {
           id: 'redo',
-          label: 'Redo',
+          label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
           icon: 'redo-2',
           shortcut: 'Shift+Ctrl+Z',
-          disabled: !canRedo(hist),
+          disabled: !canRedo,
           onSelect: redo,
         },
         { kind: 'sep', id: 'e1' },
@@ -1359,7 +1361,7 @@ export default function App() {
           label: 'Re-optimise all colours',
           icon: 'rotate-ccw',
           disabled: !model,
-          onSelect: () => applyEdit(pal, undefined, true),
+          onSelect: () => reoptimizeAll(),
         },
         {
           id: 'corr-reset',
@@ -1509,8 +1511,10 @@ export default function App() {
           setActive(null);
           setSummaryOpen((o) => !o);
         }}
-        canUndo={canUndo(hist)}
-        canRedo={canRedo(hist)}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        undoLabel={undoLabel}
+        redoLabel={redoLabel}
         onUndo={undo}
         onRedo={redo}
         printerLabel={printerLabel}
@@ -1572,10 +1576,12 @@ export default function App() {
                   farOnly={farOnly}
                   onFarOnly={setFarOnly}
                   hiddenCount={hidden.length}
-                  onShowAll={() => {
-                    record();
-                    setHidden([]);
-                  }}
+                  onShowAll={() =>
+                    history.commit(
+                      { ...history.state, hidden: [] },
+                      'Show all colours',
+                    )
+                  }
                 >
                   <Popover
                     icon="settings"
@@ -1602,10 +1608,10 @@ export default function App() {
                           aria-label="Palette size"
                           onChange={(e) => {
                             const v = +e.target.value;
-                            applyEdit(
+                            edit(
+                              'Palette size',
                               { ...pal, size: v >= sizeMax ? null : v },
-                              'size',
-                              true,
+                              { solve: 'all', key: 'size' },
                             );
                           }}
                         />
@@ -1634,7 +1640,7 @@ export default function App() {
                         className="ghost"
                         data-tip="Start over, for example to drop colours you picked by hand. Locked colours are skipped. Other changes apply by themselves."
                         data-tip-pos="up"
-                        onClick={reoptimizeAll}
+                        onClick={() => reoptimizeAll()}
                       >
                         <Icon name="rotate-ccw" />
                         Re-optimise all
@@ -1668,11 +1674,18 @@ export default function App() {
                     step={0.05}
                     value={LAMBDA_MAX - (pal.lambda ?? 0)}
                     onChange={(e) => {
-                      record('switches');
-                      setPal({
-                        ...pal,
-                        lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
-                      });
+                      edit(
+                        'Simpler mixes',
+                        {
+                          ...pal,
+                          lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
+                        },
+                        { key: 'switches' },
+                      );
+                      reoptPending.current = {
+                        label: 'Simpler mixes',
+                        token: history.token(),
+                      };
                       setReoptTick((t) => t + 1);
                     }}
                   />
@@ -1726,10 +1739,13 @@ export default function App() {
                 onHover={setHover}
                 onToggleHidden={toggleHidden}
                 onClearSelection={() => setSelected([])}
-                onMerge={() => {
-                  applyEdit(mergeMany(pal, selected));
-                  setSelected([]);
-                }}
+                onMerge={() =>
+                  edit(
+                    `Merge ${selected.length} colours`,
+                    mergeMany(pal, selected),
+                    { solve: 'missing', extra: { selected: [] } },
+                  )
+                }
               />
               <div className="tools">
                 {source && (
@@ -1888,7 +1904,13 @@ export default function App() {
                 className="ui-btn"
                 onClick={() => {
                   // the colours the notice counted: the same solve, applied
-                  setPal({ ...pal, recipes: solveAgain() });
+                  history.commit(
+                    {
+                      ...history.state,
+                      pal: { ...pal, recipes: solveAgain() },
+                    },
+                    'Update colours for the new estimate',
+                  );
                   setLateEstimate(null);
                   setExported(null);
                   setShowChecklist(false);
@@ -2043,26 +2065,36 @@ export default function App() {
                 onLock={onLock}
                 onToggleHidden={toggleHidden}
                 onPick={(id, recipe) =>
-                  setEdit(setRecipe(pal, groups, id, recipe))
+                  edit('Pick mix', setRecipe(pal, groups, id, recipe))
                 }
                 onTarget={(id, hex) => {
                   const g = groups.find((x) => x.id === id);
                   if (g)
-                    applyEdit(editTarget(pal, g.members, hex), `target:${id}`);
+                    edit('Change colour', editTarget(pal, g.members, hex), {
+                      solve: 'missing',
+                      key: `target:${id}`,
+                    });
                 }}
                 onEditing={setEditingTarget}
                 onResetTarget={(id) => {
                   const g = groups.find((x) => x.id === id);
                   if (g)
-                    applyEdit(restoreTargets(pal, g.members, modelTargets));
+                    edit(
+                      'Reset colour',
+                      restoreTargets(pal, g.members, modelTargets),
+                      { solve: 'missing' },
+                    );
                 }}
                 onCustomMix={(id, recipe) =>
-                  setEdit(setCustomMix(pal, groups, id, recipe), `mix:${id}`)
+                  edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
+                    key: `mix:${id}`,
+                  })
                 }
                 onTransparency={onTransparency}
                 onUnmerge={(id) => {
-                  setSelected([]);
-                  setEdit(unmerge(pal, groups, id));
+                  edit('Unmerge colours', unmerge(pal, groups, id), {
+                    extra: { selected: [] },
+                  });
                 }}
               />
             ) : (

@@ -815,6 +815,76 @@ describe('selection, lock and undo', () => {
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('the menu and the toolbar name the step to undo and redo', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    await pickOther(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(
+      screen.getByRole('menuitem', { name: /^Undo Custom mix/ }),
+    ).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('menuitem', { name: /^Redo/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Custom mix (Ctrl+Z)',
+    );
+    await user.click(
+      screen.getByRole('menuitem', { name: /^Undo Custom mix/ }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(
+      screen.getByRole('menuitem', { name: /^Redo Custom mix/ }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('a slider drag is one undo step', async () => {
+    await loadPainted();
+    const slider = screen.getByRole('slider', {
+      name: /Simpler mixes or closer colour/,
+    }) as HTMLInputElement;
+    const before = slider.value;
+    fireEvent.pointerDown(slider);
+    for (const v of ['1.5', '1', '0.5', '0'])
+      fireEvent.change(slider, { target: { value: v } });
+    fireEvent.pointerUp(slider);
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute('data-tip', 'Undo Simpler mixes (Ctrl+Z)');
+    fireEvent.click(undo);
+    expect(
+      (
+        screen.getByRole('slider', {
+          name: /Simpler mixes or closer colour/,
+        }) as HTMLInputElement
+      ).value,
+    ).toBe(before);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  });
+
+  it('Ctrl+Z does not reach the palette while a dialog is open or when another handler took the key', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    await pickOther(user);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    await user.keyboard('{Control>}z{/Control}');
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    dialog.remove();
+    const owner = document.createElement('button');
+    owner.addEventListener('keydown', (e) => e.preventDefault());
+    document.body.append(owner);
+    owner.focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    owner.remove();
+    document.body.focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('loading another model clears the undo trail', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
