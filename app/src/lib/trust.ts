@@ -123,9 +123,16 @@ export const ROUTE_CALIBRATED =
 export const ROUTE_HOW =
   'To go from estimate to calibrated, press Calibrate and follow the steps.';
 
-/** The route sentences that fit a status: the route in use first, then how to reach the other. */
-export function routeNote(kind: TrustKind): string[] {
-  if (kind === 'calibrated') return [ROUTE_CALIBRATED];
-  if (kind === 'partial') return [ROUTE_CALIBRATED, ROUTE_ESTIMATE, ROUTE_HOW];
-  return [ROUTE_ESTIMATE, ROUTE_CALIBRATED, ROUTE_HOW];
+/**
+ * The route sentences the status detail does not already say. The detail of an estimate
+ * names the estimate route, that of a calibrated set the calibrated route; a partly
+ * calibrated set names the estimate route only when it lists published-colour slots.
+ */
+export function routeNote(kind: TrustKind, detail = ''): string[] {
+  if (kind === 'calibrated') return [ROUTE_ESTIMATE];
+  if (kind === 'partial')
+    return /published/.test(detail)
+      ? [ROUTE_CALIBRATED, ROUTE_HOW]
+      : [ROUTE_CALIBRATED, ROUTE_ESTIMATE, ROUTE_HOW];
+  return [ROUTE_CALIBRATED, ROUTE_HOW];
 }

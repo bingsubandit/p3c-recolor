@@ -34,23 +34,34 @@ describe('TrustChip black-mix note', () => {
 });
 
 describe('TrustChip colour routes', () => {
-  it('names the estimate route and how to calibrate when estimated', async () => {
+  const estimateDetail =
+    'The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look.';
+  it('names both routes once and how to calibrate when estimated', async () => {
     const user = userEvent.setup();
-    render(<TrustChip trust={trust} />);
+    const est: Trust = { ...trust, detail: estimateDetail };
+    render(<TrustChip trust={est} />);
     await user.click(screen.getByRole('button', { name: 'Estimate' }));
+    const pop = screen.getByRole('dialog').textContent ?? '';
     const t = screen.getByTestId('trust-routes').textContent ?? '';
-    expect(t).toMatch(/^Estimate:/);
-    expect(t).toContain('Calibrated:');
+    expect(t).toMatch(/^Calibrated:/);
     expect(t).toContain('press Calibrate');
-    expect(t).not.toMatch(/role/i);
+    expect(pop).toContain('published colour');
+    expect(pop.split('published colour')).toHaveLength(2);
+    expect(pop).toContain('Calibrated:');
+    expect(pop).not.toMatch(/role/i);
   });
-  it('names the calibrated route when calibrated', async () => {
+  it('names the estimate route beside the calibrated detail', async () => {
     const user = userEvent.setup();
-    const cal: Trust = { ...trust, kind: 'calibrated', label: 'Calibrated' };
+    const cal: Trust = {
+      ...trust,
+      kind: 'calibrated',
+      label: 'Calibrated',
+      detail: 'Every filament has optics measured from a photo.',
+    };
     render(<TrustChip trust={cal} />);
     await user.click(screen.getByRole('button', { name: 'Calibrated' }));
     const t = screen.getByTestId('trust-routes').textContent ?? '';
-    expect(t).toMatch(/^Calibrated:/);
-    expect(t).not.toContain('Estimate:');
+    expect(t).toMatch(/^Estimate:/);
+    expect(t).not.toContain('Calibrated:');
   });
 });

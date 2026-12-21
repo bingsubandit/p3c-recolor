@@ -48,7 +48,7 @@ export function TrustChip({
         <div className="pop" role="dialog" aria-label="About the preview">
           <p>{trust.detail}</p>
           <p className="note" data-testid="trust-routes">
-            {routeNote(trust.kind).join(' ')}
+            {routeNote(trust.kind, trust.detail).join(' ')}
           </p>
           {cal && cal.length > 0 && onCalibrate && (
             <CalCount
