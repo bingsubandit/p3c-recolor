@@ -6,19 +6,27 @@ blocked or full storage means "nothing stored").
 
 ## What is stored where
 
-| Key / store                                                                       | Owner                          | Scope   | Contents                                    |
-| --------------------------------------------------------------------------------- | ------------------------------ | ------- | ------------------------------------------- |
-| `p3c-recolor.session` (localStorage)                                              | `state/session.ts`             | session | `{ v, prefs, project }` small JSON          |
-| IndexedDB `blobs` / `project-files`                                               | `state/session.ts`             | project | bytes of the loaded model files             |
-| `p3c-recolor.setup.v1`                                                            | `sets.ts`                      | global  | printer profiles, filament sets, active ids |
-| `p3c-recolor.calibration.v1[.set.<id>]` (localStorage, IndexedDB `kv` when large) | `calibration/store.ts`         | global  | calibrations                                |
-| `p3c-recolor.filament-library.v1`                                                 | `calibration/library.ts`       | global  | per-filament optics                         |
-| `p3c-recolor.printed-cards.v1`                                                    | `calibration/cardPlanStore.ts` | global  | exact plans of exported calibration cards   |
-| `p3c-recolor.corrections.v1`                                                      | `corrections.ts`               | global  | by-eye colour corrections                   |
+| Key / store                                                                       | Owner                          | Scope   | Contents                                     |
+| --------------------------------------------------------------------------------- | ------------------------------ | ------- | -------------------------------------------- |
+| `p3c-recolor.session` (localStorage)                                              | `state/session.ts`             | session | `{ v, prefs, project }` small JSON           |
+| IndexedDB `blobs` / `project-files`                                               | `state/session.ts`             | project | bytes of the loaded model files              |
+| `p3c-recolor.setup.v1`                                                            | `sets.ts`                      | global  | printer profiles, filament sets, active ids  |
+| `p3c-recolor.calibration.v1[.set.<id>]` (localStorage, IndexedDB `kv` when large) | `calibration/store.ts`         | global  | calibrations                                 |
+| `p3c-recolor.filament-library.v1`                                                 | `calibration/library.ts`       | global  | per-filament optics                          |
+| `p3c-recolor.printed-cards.v1`                                                    | `calibration/cardPlanStore.ts` | global  | exact plans of exported calibration cards    |
+| `p3c-recolor.corrections.v1`                                                      | `corrections.ts`               | global  | by-eye colour corrections (legacy, held)     |
+| `p3c-recolor.corrections.v2`                                                      | `corrections.ts`               | global  | corrections per set, by material identity    |
+| `p3c-recolor.corrections.quarantine`                                              | `corrections.ts`               | global  | corrections on hold until attached           |
+| `p3c.viewerLight`                                                                 | `viewerLightPrefs.ts`          | device  | viewer lighting preset and key directions    |
+| `p3c-recolor.user-state.v1`                                                       | `userState/store.ts`           | global  | unified user state (not read by the app yet) |
 
 All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. The pre-existing keys and formats were
 kept as they were, so saved calibrations, setups and corrections load unchanged (they have their own
 version fields and upgrade paths).
+
+## Unified user state
+
+`app/src/lib/userState/` holds the schema of `p3c-recolor.user-state.v1` (filaments by brand, line, colour and material, with hex and TD as attributes and legacy keys as aliases; printers; loadouts; calibration records; corrections; printed card plans; active selection), the validator `parseUserState`, and `migrateLegacy`, a pure function that builds it from the stored text of every key above and of the IndexedDB `kv` calibration slots. Stage 1 only reads: the legacy keys stay authoritative, nothing is written or deleted, and the app does not read the new state yet. A part that cannot be read or mapped is skipped with its reason (`report.skipped`); a calibration that does not say which filaments it was made for, a quarantined fit and the old shared library entries become `held` records. Plan: `project/research/user-state-plan-2026-12-21.md`.
 
 ## Session schema
 
