@@ -404,6 +404,7 @@ function CalibrationDialogInner({
   useEffect(() => () => abort.current?.abort(), []);
 
   const cal = currentCalibration();
+  const unmatched = Sets.unmatchedCalibration();
   const exportCal = async () => {
     if (!cal) return;
     try {
@@ -1268,6 +1269,24 @@ function CalibrationDialogInner({
               e.target.value = '';
             }}
           />
+          {unmatched && (
+            <p className="note" role="status">
+              A saved calibration from{' '}
+              {new Date(unmatched.fittedAt).toLocaleDateString()} doesn't match
+              these filaments.{' '}
+              <button
+                className="ui-btn"
+                disabled={busy}
+                onClick={() =>
+                  void Sets.useUnmatchedCalibration()
+                    .then(() => setMsg('Saved calibration applied.'))
+                    .catch((e) => fail(e))
+                }
+              >
+                Use it anyway
+              </button>
+            </p>
+          )}
           {msg && (
             <p className="note" role="status">
               {msg}
