@@ -314,7 +314,10 @@ async function doApply(): Promise<void> {
   const s = activeSet();
   setActivePrinter(p);
   setActiveFilamentSet(s);
-  if (s.builtin) await Cal.switchCalibration(Cal.STORAGE_KEY, null);
+  if (s.builtin)
+    await Cal.switchCalibration(Cal.STORAGE_KEY, null, (c) =>
+      identityMatches(c, s),
+    );
   else {
     // the set's optics when it has no stored calibration: stored per-filament optics where the library
     // has them, hex/TD defaults for the rest (computed once, on first use)
@@ -967,6 +970,15 @@ export function setIdentity(s: FilamentSet = activeSet()): string {
   );
 }
 
+/** Whether a calibration was made for the material identities of a set (the legacy identity of the built-in set counts). */
+function identityMatches(c: Cal.Calibration, set: FilamentSet): boolean {
+  const id = c.meta.identity;
+  if (!id) return false;
+  return (
+    id === setIdentity(set) || (!!set.builtin && id === legacyBuiltinIdentity())
+  );
+}
+
 /**
  * Whether a calibration may be applied to the active set. A file made for another set (or without a
  * recorded identity) is refused even when the filament count matches: a slot-by-slot mapping of
@@ -987,10 +999,7 @@ export function calibrationCompatibility(
       reason:
         'The file does not say which filaments it was made for, so it cannot be matched to this set',
     };
-  if (
-    c.meta.identity !== setIdentity() &&
-    !(activeSet().builtin && c.meta.identity === legacyBuiltinIdentity())
-  )
+  if (!identityMatches(c, activeSet()))
     return {
       ok: false,
       reason:
@@ -1462,6 +1471,8 @@ async function adoptStoredCalibration(
   source: 'migrated' = 'migrated',
 ): Promise<void> {
   const c = await Cal.loadStored(key);
+  // the built-in set's slot is the old shared key: a calibration made for other filaments is not its fit
+  if (c && set.builtin && !identityMatches(c, set)) return;
   // a v2 slot carries only a legacy view of its model: never record that as v1 optics
   if (!c || c.modelV2 || c.meta.uncalibrated || c.meta.partial) return;
   if (c.model.filaments.length !== set.filaments.length) return;
@@ -1506,6 +1517,43 @@ export async function migrateLegacyCalibrations(): Promise<void> {
   }
   for (const set of [BUILTIN_SET, ...state.sets])
     await adoptStoredCalibration(set);
+}
+
+/**
+ * A stored calibration of the active set's slot that was not applied because it was made for other filaments:
+ * its date, for the notice in the calibration dialog. It stays stored.
+ */
+export const unmatchedCalibration = (): { fittedAt: string } | null => {
+  const u = Cal.getUnmatched();
+  return u && u.key === Cal.getActiveKey() ? { fittedAt: u.fittedAt } : null;
+};
+
+/**
+ * Use the unmatched stored calibration anyway: it is stamped with the active set's identity and persisted, its
+ * optics are recorded as the set's fits (so the status count reads them) and it is applied (so the predictions
+ * read the same). Returns false when there is none.
+ */
+export async function useUnmatchedCalibration(): Promise<boolean> {
+  const u = unmatchedCalibration();
+  if (!u) return false;
+  const c = await Cal.loadStored(Cal.getActiveKey());
+  if (!c) return false;
+  const ticket = captureTicket();
+  const stamped: Cal.Calibration = {
+    ...c,
+    meta: { ...c.meta, identity: setIdentity() },
+  };
+  if (!c.modelV2 && !c.meta.uncalibrated && !c.meta.partial)
+    await recordFit(c.model, undefined, c.roofWeight, ticket, {
+      fittedAt: c.meta.fittedAt,
+      printer: c.meta.printer,
+      source: 'import',
+    });
+  if (!(await Cal.applyCalibration(stamped, true, ticket.cal)))
+    throw new StaleResultError();
+  Cal.clearUnmatched();
+  notify();
+  return true;
 }
 
 /** Old-library fits that no set owns and that wait for the user (see `attachQuarantinedFits`). */

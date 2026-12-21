@@ -2,7 +2,14 @@
 // to the closest printable recipes. Gamut map Π = HPMINDE in CAM16-UCS hue planes on the convex hull of the
 // predictions (frozen config project/research/onestep/step2-frozen-config.json, version 2), then a p-median
 // over the feasible recipes (lazy greedy, FasterPAM swaps, distorted greedy when a per-component cost is set).
-import { deltaE00, hexToLab, labToHex, type Lab } from '../color';
+import {
+  deltaE00,
+  hexToLab,
+  labToHex,
+  labToXyz,
+  xyzToLab,
+  type Lab,
+} from '../color';
 import { buildBoundary, makeGamutMap } from '../gamut';
 import { candidateRecipes, recipeKey, recipeLab } from '../optimizer';
 import type { Recipe } from '../types';
@@ -28,12 +35,64 @@ export interface Client {
   w: number;
 }
 
+/**
+ * How a target is moved into the printable range before the nearest recipe is chosen.
+ * - 'baseline': the hue-keeping hull map alone (HPMINDE, CAM16-UCS); the neutral axis ends where the hull's
+ *   axis interval ends, so a pure black lands at the lowest grey the predictions enclose.
+ * - 'bpc': black-point compensation (ICC v4 media-relative with BPC, ISO 18619): a linear map in XYZ taking
+ *   the source black to the darkest and the source white to the lightest predicted mix, then the hull map.
+ * - 'lightness': the lightness range 0..100 is mapped linearly onto the darkest..lightest predicted L*
+ *   (the lightness remap of CIE 156 SGCK, chroma and hue kept), then the hull map.
+ * - 'none': no move; the nearest recipe to the original target (what "nearest to the original" reduces to).
+ */
+export type MappingMode = 'baseline' | 'bpc' | 'lightness' | 'none';
+let mappingMode: MappingMode = 'baseline';
+/** Internal option: choose the move into the printable range (the evaluation sim switches it). */
+export function setMappingMode(m: MappingMode): void {
+  mappingMode = m;
+}
+export const getMappingMode = (): MappingMode => mappingMode;
+
 interface Gamut {
   cands: { recipe: Recipe; lab: Lab }[];
-  map: (l: Lab) => Lab;
+  /** the hull map alone */
+  hull: (l: Lab) => Lab;
+  /** the move of the active mapping mode (Π of a colour) */
+  readonly map: (l: Lab) => Lab;
+  /** the range's black and white points: the darkest and the lightest predicted mix */
+  black: Lab;
+  white: Lab;
+  maps: Partial<Record<MappingMode, (l: Lab) => Lab>>;
   cache: Map<string, Lab>;
 }
 let gamut: { key: string; g: Gamut } | null = null;
+
+/** The move of a mode: a range remap of the target followed by the hull map. */
+function modeMap(g: Gamut, mode: MappingMode): (l: Lab) => Lab {
+  if (mode === 'baseline') return g.hull;
+  if (mode === 'none') return (l) => l;
+  if (mode === 'lightness') {
+    const k = g.black[0],
+      w = g.white[0];
+    return (l) => g.hull([k + (l[0] * (w - k)) / 100, l[1], l[2]]);
+  }
+  // bpc: XYZ' = XYZ_k + XYZ * (XYZ_w - XYZ_k) / XYZ_white(source), per channel
+  const xk = labToXyz(g.black),
+    xw = labToXyz(g.white),
+    xs = labToXyz([100, 0, 0]);
+  return (l) => {
+    const x = labToXyz(l);
+    return g.hull(
+      xyzToLab(
+        [0, 1, 2].map((i) => xk[i] + (x[i] * (xw[i] - xk[i])) / xs[i]) as [
+          number,
+          number,
+          number,
+        ],
+      ),
+    );
+  };
+}
 /** The candidate recipes of the active table and the frozen gamut map built from their predictions. */
 export function activeGamut(): Gamut {
   const cands = candidateRecipes();
@@ -56,18 +115,35 @@ export function activeGamut(): Gamut {
   } catch {
     map = (l) => l;
   }
-  const g = { cands, map, cache: new Map<string, Lab>() };
+  let black = cands[0].lab,
+    white = cands[0].lab;
+  for (const c of cands) {
+    if (c.lab[0] < black[0]) black = c.lab;
+    if (c.lab[0] > white[0]) white = c.lab;
+  }
+  const g: Gamut = {
+    cands,
+    hull: map,
+    get map() {
+      return (l: Lab) => mapLab(l);
+    },
+    black,
+    white,
+    maps: {},
+    cache: new Map<string, Lab>(),
+  };
   gamut = { key, g };
   return g;
 }
 
-/** Π of a Lab colour (cached per Lab value). */
+/** Π of a Lab colour (cached per mode and Lab value). */
 export function mapLab(lab: Lab): Lab {
   const g = activeGamut();
-  const k = `${lab[0].toFixed(4)},${lab[1].toFixed(4)},${lab[2].toFixed(4)}`;
+  const k = `${mappingMode}:${lab[0].toFixed(4)},${lab[1].toFixed(4)},${lab[2].toFixed(4)}`;
   let v = g.cache.get(k);
   if (!v) {
-    v = g.map(lab);
+    const f = (g.maps[mappingMode] ??= modeMap(g, mappingMode));
+    v = f(lab);
     g.cache.set(k, v);
   }
   return v;

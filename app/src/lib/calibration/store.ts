@@ -226,13 +226,16 @@ export const getActiveKey = (): string => activeKey;
 export async function switchCalibration(
   key: string,
   fallback?: { table: Table; model: () => Model } | null,
+  /** whether a stored calibration belongs to the set being switched to; one that does not is kept, not applied */
+  accept?: (c: Calibration) => boolean,
 ): Promise<void> {
   activeKey = key;
+  unmatched = null;
   fallbackModel = fallback?.model ?? null;
   fallbackTable = fallback?.table ?? null;
   bumpContext();
   const mine = epoch;
-  const restored = await restoreCalibration(key);
+  const restored = await restoreCalibration(key, accept);
   if (restored || mine !== epoch) return; // a newer switch owns the state now
   current = null;
   if (fallbackTable) setTable(fallbackTable);
@@ -240,6 +243,16 @@ export async function switchCalibration(
   setRoofWeight(0);
   notify();
 }
+
+/** A stored calibration of the active slot that does not match the active set (kept, not applied), if any. */
+let unmatched: { key: string; fittedAt: string } | null = null;
+export const getUnmatched = (): { key: string; fittedAt: string } | null =>
+  unmatched;
+export const clearUnmatched = (): void => {
+  if (!unmatched) return;
+  unmatched = null;
+  notify();
+};
 
 /** Remove the stored calibration of a slot (when its filament set is deleted). */
 export async function dropCalibration(key: string): Promise<void> {
@@ -363,12 +376,20 @@ export async function loadStored(key = activeKey): Promise<Calibration | null> {
 }
 
 /** Restore a persisted calibration (call once at startup). Returns whether one was applied. */
-export async function restoreCalibration(key = activeKey): Promise<boolean> {
+export async function restoreCalibration(
+  key = activeKey,
+  accept?: (c: Calibration) => boolean,
+): Promise<boolean> {
   const ctx = captureContext();
   const c = await loadStored(key);
   if (!c) return false;
   // the slot was switched or reset while reading: this stored value is for a context that is gone
   if (key !== activeKey || ctx.epoch !== epoch) return false;
+  if (accept && !accept(c)) {
+    // made for other filaments: never applied silently. Kept in storage; an estimate is not worth a notice.
+    unmatched = c.meta.uncalibrated ? null : { key, fittedAt: c.meta.fittedAt };
+    return false;
+  }
   await applyCalibration(c, false);
   return true;
 }
