@@ -278,7 +278,7 @@ describe('painted 3mf', () => {
     ).toBeInTheDocument();
   });
 
-  it('the status bar has one trust chip with the calibration count inside it, and a short assumption note with the full text as tooltip', async () => {
+  it('the status bar has one trust chip with the calibration count inside it, and no assumption note', async () => {
     const { user } = await loadPainted();
     const bar = screen.getByRole('contentinfo');
     // one chip: the "N of M filaments calibrated" count is not a second chip beside it
@@ -287,12 +287,9 @@ describe('painted 3mf', () => {
     expect(
       within(bar).getByTestId('trust-chip').querySelector('.caldots'),
     ).not.toBeNull();
-    const note = within(bar).getByRole('note');
-    expect(note).toHaveTextContent(/^Assumes 3\+ walls$/);
-    expect(note).toHaveAttribute(
-      'data-tip',
-      expect.stringMatching(/^Predictions assume 3\+ walls and /),
-    );
+    // the walls assumption is no longer a footer chip: it is an export checklist note (exportChecklist tests)
+    expect(within(bar).queryByRole('note')).toBeNull();
+    expect(bar).not.toHaveTextContent('Assumes 3+ walls');
     await user.click(
       within(bar).getByRole('button', { name: /estimate only/i }),
     );

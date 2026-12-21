@@ -2077,19 +2077,8 @@ export default function App() {
             )}
           />
         }
-        note={`${debug ? `Colour table ${TABLE_VERSION} · ` : ''}Assumes 3+ walls`}
-        noteTip={`${debug ? `Colour table ${TABLE_VERSION}. ` : ''}Predictions assume 3+ walls and ${
-          fset.builtin && !Cal.currentCalibration()
-            ? 'the published colours and transparency (TD) of the Snapmaker C/M/Y, Overture Black and Bambu White filaments (estimated, not calibrated).'
-            : fset.builtin
-              ? 'your calibrated filaments (Snapmaker C/M/Y, Overture Black, Bambu White).'
-              : Cal.currentCalibration() &&
-                !Cal.currentCalibration()?.meta.uncalibrated
-              ? `your calibrated ${fset.name} filaments.`
-              : trust.kind === 'partial'
-                ? `${fset.name}: some filaments measured, the rest estimated from hex colours and TD; calibrate for accuracy.`
-                : `${fset.name}: uncalibrated estimates from hex colours and TD; calibrate for accuracy.`
-        }`}
+        note={debug ? `Colour table ${TABLE_VERSION}` : undefined}
+        noteTip={debug ? `Colour table ${TABLE_VERSION}.` : undefined}
         layerHeight={layerHeight}
         walls={walls}
         credits={<Credits open={creditsOpen} onOpenChange={setCreditsOpen} />}

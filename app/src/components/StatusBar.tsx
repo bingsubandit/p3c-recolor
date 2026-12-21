@@ -4,7 +4,7 @@ import { BUILD_ID } from '../lib/buildId';
 import { PREDICTION_CONFIG_SHA } from '../lib/predictionConfigId';
 import type { ReactNode } from 'react';
 
-/** Status bar: the trust chip, a short assumption note (full text in its tooltip), layer height and walls, credits. */
+/** Status bar: the trust chip, an optional note, layer height and walls, credits. */
 export function StatusBar({
   trust,
   note,
@@ -14,9 +14,9 @@ export function StatusBar({
   credits,
 }: {
   trust: ReactNode;
-  /** short assumption chip text; the full sentence is its tooltip */
-  note: ReactNode;
-  noteTip: string;
+  /** optional short chip text (debug info); the full sentence is its tooltip */
+  note?: ReactNode;
+  noteTip?: string;
   layerHeight?: number;
   walls?: number;
   credits: ReactNode;
@@ -24,17 +24,19 @@ export function StatusBar({
   return (
     <footer className="ui-status" aria-label="Status">
       {trust}
-      <span
-        className="statnote"
-        tabIndex={0}
-        role="note"
-        aria-label={noteTip}
-        data-tip={noteTip}
-        data-tip-pos="up"
-      >
-        <Icon name="info" size={14} />
-        {note}
-      </span>
+      {note !== undefined && (
+        <span
+          className="statnote"
+          tabIndex={0}
+          role="note"
+          aria-label={noteTip}
+          data-tip={noteTip}
+          data-tip-pos="up"
+        >
+          <Icon name="info" size={14} />
+          {note}
+        </span>
+      )}
       <RefineStatus />
       <span className="grow" />
       {layerHeight !== undefined && walls !== undefined && (
