@@ -343,10 +343,8 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   await upload(page, ['painted_cube.3mf']);
   await expect(page.getByRole('heading', { name: 'Palette' })).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await expect(page.getByRole('note')).toHaveAttribute(
-    'data-tip',
-    /uncalibrated estimates/,
-  );
+  // the footer assumption chip is gone (the walls note moved to the export checklist); the trust chip says it
+  await expect(page.getByTestId('trust-chip')).toContainText(/Estimate only/);
   const { name, zip } = await exportAndUnzip(page);
   expect(name).toBe('painted_cube_P3C.3mf');
   const cfg = JSON.parse(
