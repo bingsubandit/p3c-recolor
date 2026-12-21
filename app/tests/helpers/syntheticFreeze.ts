@@ -58,6 +58,8 @@ export interface SyntheticFreezeOptions {
   refLin?: (arm: string, r: number) => RGB;
   rehearsal?: boolean;
   nSets?: number;
+  /** blank this optimizer slot (0-based): the list ran out for its target, so it has no recipe and no prediction */
+  blankSlot?: number;
 }
 
 export function writeSyntheticFreeze(
@@ -67,7 +69,9 @@ export function writeSyntheticFreeze(
   mkdirSync(dir, { recursive: true });
   const v1Text = readRecipesV1();
   const v1 = JSON.parse(v1Text);
-  const slots = syntheticSlots(v1);
+  const slots = syntheticSlots(v1).map((x, i) =>
+    i === o.blankSlot ? { ...x, c: null, r: null, key: null } : x,
+  );
   const recipesV2Text = canonicalJson({
     schema: 'eval-card-2b-recipes-v2',
     recipesV1Sha256: sha256Hex(v1Text),
@@ -78,7 +82,7 @@ export function writeSyntheticFreeze(
   });
   const recipesV2Sha256 = sha256Hex(recipesV2Text);
   writeFileSync(join(dir, 'recipes-v2.json'), recipesV2Text);
-  const all = [...v1.unseen, ...v1.repeats, ...slots] as {
+  const all = [...v1.unseen, ...v1.repeats, ...slots.filter((x) => x.c)] as {
     c: number[];
     r: number[];
   }[];

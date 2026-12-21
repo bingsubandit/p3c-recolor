@@ -42,6 +42,8 @@ import {
   runCoverage,
 } from '../src/lib/calibration/cardCoverageRun';
 import { fitAndBake } from '../src/lib/calibration/fit';
+import { refineForTargets } from '../src/lib/calibration/refine';
+import { modelToJson } from '../src/lib/calibration/store';
 import { BUILTIN_SET } from '../src/lib/filaments';
 import { ESTIMATE_SEED } from '../src/lib/genericOptics';
 import { DEFAULT_ANGLES, type RecipeTable } from '../src/lib/lightmodel/bake';
@@ -49,6 +51,7 @@ import { bakeRecord, bakeSnapshot } from '../src/lib/lightmodel/bakeCore';
 import { CALIBRATED_PHOTONS } from '../src/lib/lightmodel/bakeCore';
 import { predictionConfigRecord } from '../src/lib/predictionConfig';
 import {
+  DEFAULT_PARAMS,
   defaultTable,
   optimizeColor,
   predictedLin,
@@ -188,6 +191,18 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
       const msFitBake = Date.now() - t1;
       setTable(res.table as unknown as Table);
       const calibrated = predictAll(fixed);
+      // the optimizer picks are what the app ships: the near candidates of each reserved target are refined on this
+      // fit's model and the choice is made again (calibration/refine.ts, Dec 21). The saved table and `calibrated`
+      // (the 28) stay unrefined; the freeze refines the slot recipes from the saved model.
+      await refineForTargets(
+        res.fit.model,
+        res.table as unknown as Table,
+        {
+          hexes: list.reservedTargets,
+          lambda: DEFAULT_PARAMS.simplicityPenalty,
+        },
+        { photons: SMOKE || undefined },
+      );
       const picks = list.reservedTargets.map((t) => {
         const best = optimizeColor(t).best.recipe;
         return {
@@ -215,12 +230,16 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
       expect(sha256Hex(readFileSync(`${OUT}/${file}`, 'utf8'))).toBe(sha); // read back by hash
       const tableGz = gzipSync(JSON.stringify(res.table));
       writeFileSync(`${OUT}/table-${stem}.json.gz`, tableGz);
+      const modelGz = gzipSync(JSON.stringify(modelToJson(res.fit.model)));
+      writeFileSync(`${OUT}/model-${stem}.json.gz`, modelGz);
       record = {
         status: 'ok',
         predictionsFile: file,
         predictionsSha256: sha,
         tableFile: `table-${stem}.json.gz`,
         tableGzSha256: sha256Hex(tableGz),
+        modelFile: `model-${stem}.json.gz`,
+        modelGzSha256: sha256Hex(modelGz),
         picks: picks.map((p) => p.key),
         predict: bakeRecord(bakeSnapshot(res.fit.model), {
           photons: PHOTONS,

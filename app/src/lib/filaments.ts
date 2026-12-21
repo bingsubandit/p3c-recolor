@@ -744,6 +744,8 @@ export interface BuildTableOptions extends Pick<
 > {
   /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (recipes of calibrated filaments only: photonsForTime) */
   photons?: number;
+  /** test hook: bake the calibrated-only recipes of a partly estimated set at the former v1 90-degree column (fixture of before Dec 21) */
+  legacyCalibrated90?: boolean;
   /** photons of the v1 slope columns of the estimated recipes (default ESTIMATE_SLOPE_PHOTONS; ablations of the benchmark) */
   slopePhotons?: number;
   /** bake only these recipes (default: the set's whole plan); the benchmark bakes the recipes of a piece */
@@ -806,6 +808,15 @@ export async function buildSetTable(
   const mcTarget = opts.mcTarget ?? BAKE_TARGET_DE00;
   const seed = opts.seed ?? ESTIMATE_SEED;
   const engine90 = fixed !== undefined ? { photons: fixed } : { mcTarget };
+  // the calibrated group's 90-degree column is on the engine too (Dec 21, MC noise on the calibrated route): the v1 kernel
+  // at CALIBRATED_PHOTONS left that column with a median sd of about 3.6 dE00, and the optimizer chooses on it. Same
+  // planning as the fit path (`bakeTable` with `engine90`); its slope columns stay on v1 at `calPhotons`. This holds for
+  // a partly estimated set too (lead decision Dec 21, project/decisions.md); `legacyCalibrated90` is the test opt-out.
+  const calEngine90 = opts.legacyCalibrated90
+    ? undefined
+    : opts.photons !== undefined
+      ? { photons: opts.photons }
+      : { mcTarget };
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {
@@ -839,7 +850,11 @@ export async function buildSetTable(
       specs: g.idx.map((i) => wanted[i]),
       ...(only ? { onlySlot: only[0], base: merged } : {}),
       photons: g.engine ? slopePhotons : calPhotons,
-      ...(g.engine ? { engine90 } : {}),
+      ...(g.engine
+        ? { engine90 }
+        : calEngine90
+          ? { engine90: calEngine90 }
+          : {}),
       seed,
       workers,
       onProgress: (d) => opts.onProgress?.(offset + d, wanted.length),
@@ -859,7 +874,7 @@ export async function buildSetTable(
   const engineCount = groups[0].idx.length;
   const route = hasEstimated
     ? `engine 90 deg to ${mcTarget} dE00, slopes ${slopePhotons} photons${engineCount < wanted.length ? `, calibrated-only recipes ${calPhotons} photons` : ''}`
-    : `${calPhotons} photons`;
+    : `${calPhotons} photons${calEngine90 ? `, 90 deg on the engine ${opts.photons !== undefined ? `at ${opts.photons} photons` : `to ${mcTarget} dE00`}` : ''}`;
   const table: Table = {
     version: `${stamp} ${calibrated ? 'custom optics' : 'uncalibrated optics from hex/TD'} (${route}, ${plan.count} recipes${only ? `, slot${only.length > 1 ? 's' : ''} ${only.map((x) => x + 1).join(', ')} re-baked` : ''})`,
     ...tableMeta(set),
@@ -872,7 +887,7 @@ export async function buildSetTable(
         'Monte Carlo wall-slice light model: albedo inversion per channel, recipe bake',
       seed,
       photons,
-      ...(hasEstimated && fixed === undefined
+      ...(opts.photons === undefined && (hasEstimated || calEngine90)
         ? { mcTargetDE00: mcTarget }
         : {}),
       recipes: plan.count,
