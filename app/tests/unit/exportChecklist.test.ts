@@ -57,9 +57,9 @@ describe('export checklist', () => {
     ]);
   });
 
-  it('a calibrated set with reachable colours has no warnings', () => {
+  it('a calibrated set with reachable colours has only the orientation note', () => {
     const c = buildChecklist({ ...base, layers: [layer(1, [1])] });
-    expect(c.warnings).toEqual([]);
+    expect(c.warnings.map((w) => w.id)).toEqual(['orientation']);
   });
 
   it('warns about estimates, far colours and a see-through layer without a clear filament (exported opaque)', () => {
@@ -73,7 +73,7 @@ describe('export checklist', () => {
       ],
     });
     const ids = c.warnings.map((w) => w.id);
-    expect(ids).toEqual(['trust', 'far', 'see-through-none']);
+    expect(ids).toEqual(['trust', 'far', 'see-through-none', 'orientation']);
     expect(c.warnings.find((w) => w.id === 'far')!.text).toContain('#2');
     const t = c.warnings.find((w) => w.id === 'see-through-none')!.text;
     expect(t).toContain('exported opaque');

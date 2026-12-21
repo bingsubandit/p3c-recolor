@@ -50,6 +50,14 @@ test('tip the painted cube onto its side: the checklist says so and the export c
   await expect(
     bar.getByRole('button', { name: 'Reset orientation' }),
   ).toBeDisabled();
+  // the note shows on every export, also for an unrotated model
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Export 3MF' })
+      .getByTestId('cl-orientation'),
+  ).toHaveText(NOTE);
+  await page.keyboard.press('Escape');
   await bar.getByRole('button', { name: 'Tip about X + 90°' }).click();
   await expect(
     bar.getByRole('button', { name: 'Reset orientation' }),

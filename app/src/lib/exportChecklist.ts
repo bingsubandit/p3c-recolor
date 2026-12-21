@@ -40,8 +40,6 @@ export interface ChecklistInput {
   layers: readonly ChecklistLayer[];
   trust: Trust;
   notes: readonly SetNote[];
-  /** the model is turned from the orientation of its file (lib/orientation.ts) */
-  oriented?: boolean;
 }
 
 export interface SlotLine {
@@ -118,7 +116,7 @@ function studioListLine(inp: ChecklistInput, mixedCount: number): string {
   return t + '.';
 }
 
-/** Shown in the checklist of a turned model: the colour plan was made for this orientation. */
+/** Shown in every export checklist: the colour plan was made for this orientation. */
 export const ORIENTATION_NOTE =
   'Print in this orientation. Turning it on the bed is fine; tipping it onto another side changes how colours print.';
 
@@ -192,12 +190,11 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       level: 'warn',
     });
   }
-  if (inp.oriented)
-    warnings.push({
-      id: 'orientation',
-      text: ORIENTATION_NOTE,
-      level: 'info',
-    });
+  warnings.push({
+    id: 'orientation',
+    text: ORIENTATION_NOTE,
+    level: 'info',
+  });
   if (inp.layers.length === 0)
     warnings.push({
       id: 'empty',

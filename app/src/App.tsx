@@ -1105,7 +1105,6 @@ export default function App() {
             })),
             trust,
             notes,
-            oriented: !isIdentityRot(rot),
           })
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps

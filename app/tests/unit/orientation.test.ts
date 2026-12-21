@@ -261,7 +261,7 @@ describe('top-recipe faces follow the orientation', () => {
 });
 
 describe('export checklist', () => {
-  it('the note appears only for a turned model', () => {
+  it('the note appears for every model, turned or not', () => {
     const base = {
       filaments: [],
       printerName: 'P3C',
@@ -270,12 +270,7 @@ describe('export checklist', () => {
       trust: { kind: 'calibrated', label: '', detail: '' } as never,
       notes: [],
     };
-    expect(
-      buildChecklist(base).warnings.some((w) => w.id === 'orientation'),
-    ).toBe(false);
-    const w = buildChecklist({ ...base, oriented: true }).warnings.find(
-      (x) => x.id === 'orientation',
-    );
+    const w = buildChecklist(base).warnings.find((x) => x.id === 'orientation');
     expect(w?.text).toBe(ORIENTATION_NOTE);
     expect(w?.level).toBe('info');
   });
