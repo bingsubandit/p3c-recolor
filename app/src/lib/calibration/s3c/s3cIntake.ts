@@ -135,12 +135,7 @@ export function blockedCentre(l: Layout): [number, number] {
 // ---- manifest ------------------------------------------------------------------------------------------------------
 
 export type FrameKind =
-  | 'reflected'
-  | 'open'
-  | 'dark'
-  | 'samples'
-  | 'rdFront'
-  | 'rdDark';
+  'reflected' | 'open' | 'dark' | 'samples' | 'rdFront' | 'rdDark';
 
 export interface PhotoSpec {
   id: string;
@@ -248,14 +243,17 @@ export function readFaceWindows(
     const quad = windowQuad(fit, w);
     const inset = Math.min(...quad.map((p) => insetPx(fit.mean, p)));
     const g3 = containment(inset, windowCornerU(fit, w, clicks), z);
-    if (!g3.pass) r.reasons.push('G3: window plus click uncertainty leaves the face');
+    if (!g3.pass)
+      r.reasons.push('G3: window plus click uncertainty leaves the face');
     const px = quadPixels(image, quad, true);
     if (px.n === 0) {
       r.reasons.push('window has no pixels');
     } else {
       const g = windowGuards(px, quad, nWin);
       if (mode === 'full' && !g.g4.pass)
-        r.reasons.push('G4: window not homogeneous (glare, shadow edge or straddle)');
+        r.reasons.push(
+          'G4: window not homogeneous (glare, shadow edge or straddle)',
+        );
       if (!g.g5.pass) r.reasons.push('G5: window clipped');
       const s = meanLin(px);
       r.raw = s.mean;
@@ -269,7 +267,10 @@ export function readFaceWindows(
           { u0: um, u1: rect.u1, v0: rect.v0, v1: vm },
           { u0: um, u1: rect.u1, v0: vm, v1: rect.v1 },
           { u0: rect.u0, u1: um, v0: vm, v1: rect.v1 },
-        ].map((q) => meanLin(quadPixels(image, windowQuad(fit, asWin(q)), true)).mean);
+        ].map(
+          (q) =>
+            meanLin(quadPixels(image, windowQuad(fit, asWin(q)), true)).mean,
+        );
       }
     }
     r.ok = r.reasons.length === 0;
@@ -321,7 +322,9 @@ export function readReflected(
   extract: (c: LayoutCoupon) => boolean,
 ): ReflectedRead {
   if (!spec.over || !spec.group || spec.repeat === undefined)
-    throw new Error(`${spec.id}: a reflected photo needs over, group and repeat`);
+    throw new Error(
+      `${spec.id}: a reflected photo needs over, group and repeat`,
+    );
   const out: ReflectedRead = {
     photoId: spec.id,
     over: spec.over,
@@ -391,7 +394,9 @@ export function readReflected(
       raw: r.raw!,
       rel: relativeToRefs(r.raw!, 'kw', anchors),
       lin: normalizeLin(r.raw!, 'kw', anchors),
-      seLin: r.se!.map((s, k) => s / (anchors.white[k] - anchors.black[k])) as RGB,
+      seLin: r.se!.map(
+        (s, k) => s / (anchors.white[k] - anchors.black[k]),
+      ) as RGB,
     };
   }
   return out;
@@ -497,12 +502,18 @@ export function transmission(
   inp: TransmissionInput,
   layout: Layout,
   extract: (c: LayoutCoupon) => boolean,
-): { reads: TransmissionRead[]; checks: CheckResult[]; reshoot: Record<string, string> } {
+): {
+  reads: TransmissionRead[];
+  checks: CheckResult[];
+  reshoot: Record<string, string>;
+} {
   const reads: TransmissionRead[] = [];
   const checks: CheckResult[] = [];
   const reshoot: Record<string, string> = {};
   // open flat field: the mean over the open photos, per window
-  const oOf = (i: number): { O: RGB; nonUniform: number; photo: string } | undefined => {
+  const oOf = (
+    i: number,
+  ): { O: RGB; nonUniform: number; photo: string } | undefined => {
     const rs = inp.open
       .map((m) => ({ m, w: m.windows[i] }))
       .filter((x) => x.w?.ok);
@@ -531,7 +542,10 @@ export function transmission(
     };
     for (const [k, why] of Object.entries(S.reshoot)) reshoot[k] ??= why;
     if (!D) {
-      fail('dark', `no dark frame for ${key}: shoot it with the coupons in place`);
+      fail(
+        'dark',
+        `no dark frame for ${key}: shoot it with the coupons in place`,
+      );
       continue;
     }
     for (const [k, why] of Object.entries(D.reshoot)) reshoot[k] ??= why;
@@ -544,7 +558,9 @@ export function transmission(
       fail('control', 'no open control window in this frame');
       continue;
     }
-    const ratio = (i: number): { t: RGB; O: RGB; Dk: RGB; se: RGB } | undefined => {
+    const ratio = (
+      i: number,
+    ): { t: RGB; O: RGB; Dk: RGB; se: RGB } | undefined => {
       const s = S.windows[i],
         d = D.windows[i],
         o = oOf(i);
@@ -571,13 +587,19 @@ export function transmission(
       limit: `<= ${LIMITS.drift}`,
       otherwise: 'reshoot',
     });
-    if (!driftPass) fail('drift', `drift |d - 1| = ${driftErr.toFixed(3)} above ${LIMITS.drift}`);
+    if (!driftPass)
+      fail(
+        'drift',
+        `drift |d - 1| = ${driftErr.toFixed(3)} above ${LIMITS.drift}`,
+      );
     // blocked region (flare), against the mean open of the control windows
     if (S.blocked?.ok && D.blocked?.ok && controls.length) {
       const o = ctrl[0]!.O;
       const blk = Math.max(
         ...[0, 1, 2].map(
-          (c) => (S.blocked!.raw![c] - D.blocked!.raw![c]) / (o[c] - D.blocked!.raw![c]),
+          (c) =>
+            (S.blocked!.raw![c] - D.blocked!.raw![c]) /
+            (o[c] - D.blocked!.raw![c]),
         ),
       );
       const pass = blk <= LIMITS.blocked;
@@ -616,11 +638,12 @@ export function transmission(
         {
           id: 'ambient',
           photo: S.photoId,
-          pass: Math.max(
-            ...[0, 1, 2].map(
-              (k) => (r.Dk[k] - inp.blackLevel[k]) / Math.max(1e-12, span[k]),
-            ),
-          ) <= LIMITS.ambient,
+          pass:
+            Math.max(
+              ...[0, 1, 2].map(
+                (k) => (r.Dk[k] - inp.blackLevel[k]) / Math.max(1e-12, span[k]),
+              ),
+            ) <= LIMITS.ambient,
           value: Math.max(
             ...[0, 1, 2].map(
               (k) => (r.Dk[k] - inp.blackLevel[k]) / Math.max(1e-12, span[k]),
@@ -641,7 +664,10 @@ export function transmission(
       checks.push(...req.map((x) => ({ ...x, photo: `${x.photo}/w${i}` })));
       const bad = req.find((x) => !x.pass);
       if (bad) {
-        fail(wkey, `${bad.id}: ${bad.value.toFixed(3)} (${bad.limit}); ${bad.otherwise}`);
+        fail(
+          wkey,
+          `${bad.id}: ${bad.value.toFixed(3)} (${bad.limit}); ${bad.otherwise}`,
+        );
         continue;
       }
       if (!driftPass) continue;
@@ -713,7 +739,8 @@ export function diffuserReflectance(
   if (front.grey && dark.grey) {
     const gc = [0, 1, 2].map(
       (c) =>
-        (GREY_CARD * (front.W[c] - dark.W[c])) / (front.grey![c] - dark.grey![c]),
+        (GREY_CARD * (front.W[c] - dark.W[c])) /
+        (front.grey![c] - dark.grey![c]),
     ) as RGB;
     out.rWGrey = gc;
     // Type B, rectangular (JCGM 100:2008 4.3.7): half-width |r_W^gc - r_W|, u = a / sqrt 3
@@ -721,8 +748,8 @@ export function diffuserReflectance(
     uRel = out.uRW.map((u) => u / R_W_CONVENTION) as RGB;
   }
   if (sigmaRel)
-    out.sigmaRd = rd.map((r, c) =>
-      r * Math.hypot(Math.SQRT2 * sigmaRel[c], uRel[c]),
+    out.sigmaRd = rd.map(
+      (r, c) => r * Math.hypot(Math.SQRT2 * sigmaRel[c], uRel[c]),
     ) as RGB;
   return out;
 }
@@ -754,12 +781,16 @@ export function pooledRelativeSd(pairs: [RGB, RGB][]): RGB {
 export function pooledRepeatDE(pairs: [RGB, RGB][]): number {
   if (pairs.length === 0) return NaN;
   return Math.sqrt(
-    pairs.reduce((s, [a, b]) => s + deltaE00(linToLab(a), linToLab(b)) ** 2, 0) /
+    pairs.reduce(
+      (s, [a, b]) => s + deltaE00(linToLab(a), linToLab(b)) ** 2,
+      0,
+    ) /
       (2 * pairs.length),
   );
 }
 
-export const luma = (v: RGB): number => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+export const luma = (v: RGB): number =>
+  0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 
 // ---- the whole intake ------------------------------------------------------------------------------------------------
 
@@ -778,7 +809,14 @@ export interface CouponMeasurement {
   /** 'reserved: locked' when the reserved regions are not extracted yet */
   status: 'read' | 'incomplete' | 'reserved: locked';
   reflected?: {
-    over: Record<'K' | 'W', { repeats: { rel: RGB; lin: RGB; seLin: RGB }[]; lin: RGB; rel: RGB } | null>;
+    over: Record<
+      'K' | 'W',
+      {
+        repeats: { rel: RGB; lin: RGB; seLin: RGB }[];
+        lin: RGB;
+        rel: RGB;
+      } | null
+    >;
     /** contrast ratio Y_overK / Y_overW of the mean readings, and per repeat */
     CR: number | null;
     CRRepeats: number[];
@@ -826,7 +864,9 @@ export function runIntake(
   opts: IntakeOptions = {},
 ): Measurements {
   if (manifest.schema !== MANIFEST_SCHEMA)
-    throw new Error(`manifest schema ${manifest.schema} is not ${MANIFEST_SCHEMA}`);
+    throw new Error(
+      `manifest schema ${manifest.schema} is not ${MANIFEST_SCHEMA}`,
+    );
   const unlocked = !!opts.reservedUnlock;
   const extract = (c: LayoutCoupon) =>
     c.kind === 'tile' && (c.role !== 'reserved' || unlocked);
@@ -865,25 +905,39 @@ export function runIntake(
   const samples = new Map<string, MaskRead>();
   const darks = new Map<string, MaskRead>();
   const placements = new Map<string, Record<string, string>>();
-  for (const p of photos.filter((x) => x.frame === 'samples' || x.frame === 'dark')) {
+  for (const p of photos.filter(
+    (x) => x.frame === 'samples' || x.frame === 'dark',
+  )) {
     if (!p.group || p.repeat === undefined || !p.placement) {
-      problems.push(`${p.id}: a ${p.frame} photo needs group, repeat and placement`);
+      problems.push(
+        `${p.id}: a ${p.frame} photo needs group, repeat and placement`,
+      );
       continue;
     }
     const k = key(p.group, p.repeat);
     const wins = Object.entries(p.placement)
-      .filter(([, name]) => name === 'open' || extract(couponByName(layout, name)))
+      .filter(
+        ([, name]) => name === 'open' || extract(couponByName(layout, name)),
+      )
       .map(([w]) => Number(w));
     const m = readMask(p, images(p), layout, wins, {
       blocked: true,
       mode: p.frame === 'dark' ? 'light' : 'full',
       quadrants: false,
     });
-    (p.frame === 'dark' ? darks : samples).set(k, { ...m, group: p.group, repeat: p.repeat });
+    (p.frame === 'dark' ? darks : samples).set(k, {
+      ...m,
+      group: p.group,
+      repeat: p.repeat,
+    });
     if (p.frame === 'samples') placements.set(k, p.placement);
     else if (!placements.has(k)) placements.set(k, p.placement);
   }
-  const tr = transmission({ open, samples, darks, placements, blackLevel }, layout, extract);
+  const tr = transmission(
+    { open, samples, darks, placements, blackLevel },
+    layout,
+    extract,
+  );
   merge(tr.reshoot);
 
   // frame 4
@@ -901,7 +955,15 @@ export function runIntake(
     const refKeys = ['ref:K', 'ref:W', ...(p.clicks.grey ? ['grey'] : [])];
     const refs = refKeys.map(
       (k) =>
-        readFaceWindows(image, p.clicks[k], 1, 1, [{ key: k, rect: REF_RECT }], refKeys.length + 1, p.frame === 'rdDark' ? 'light' : 'full')[0],
+        readFaceWindows(
+          image,
+          p.clicks[k],
+          1,
+          1,
+          [{ key: k, rect: REF_RECT }],
+          refKeys.length + 1,
+          p.frame === 'rdDark' ? 'light' : 'full',
+        )[0],
     );
     return { m, refs };
   };
@@ -920,11 +982,19 @@ export function runIntake(
       wd = d.m.windows[rdWindow];
     const pick = (rs: WinRead[], k: string) => rs.find((x) => x.key === k);
     const ok =
-      w?.ok && wd?.ok && pick(f.refs, 'ref:K')?.ok && pick(f.refs, 'ref:W')?.ok && pick(d.refs, 'ref:K')?.ok && pick(d.refs, 'ref:W')?.ok;
+      w?.ok &&
+      wd?.ok &&
+      pick(f.refs, 'ref:K')?.ok &&
+      pick(f.refs, 'ref:W')?.ok &&
+      pick(d.refs, 'ref:K')?.ok &&
+      pick(d.refs, 'ref:W')?.ok;
     if (ok) {
       const g = pick(f.refs, 'grey'),
         gd = pick(d.refs, 'grey');
-      const flaw = diagnoseBands(pick(f.refs, 'ref:K')!.raw!, pick(f.refs, 'ref:W')!.raw!);
+      const flaw = diagnoseBands(
+        pick(f.refs, 'ref:K')!.raw!,
+        pick(f.refs, 'ref:W')!.raw!,
+      );
       if (flaw) reshoot[`${front.id}/ref`] = `reference regions: ${flaw.text}`;
       rdOut = {
         window: rdWindow,
@@ -945,7 +1015,9 @@ export function runIntake(
         ),
       };
       if (!rdOut.kStrayPass)
-        reshoot[`${front.id}/ref:K`] = `stray light: K reads ${(rdOut.kStray * 100).toFixed(2)} % of W above its own reflectance (limit 0.5 %)`;
+        reshoot[
+          `${front.id}/ref:K`
+        ] = `stray light: K reads ${(rdOut.kStray * 100).toFixed(2)} % of W above its own reflectance (limit 0.5 %)`;
     }
   } else problems.push('frame 4 needs an rdFront and an rdDark photo');
 
@@ -966,7 +1038,9 @@ export function runIntake(
       continue;
     }
     const m: CouponMeasurement = { ...base, status: 'read' };
-    const over = { K: null, W: null } as NonNullable<CouponMeasurement['reflected']>['over'];
+    const over = { K: null, W: null } as NonNullable<
+      CouponMeasurement['reflected']
+    >['over'];
     const crRep: number[] = [];
     for (const b of ['K', 'W'] as const) {
       const rs = refl
@@ -978,7 +1052,11 @@ export function runIntake(
         lin: r.coupons[c.name].lin,
         seLin: r.coupons[c.name].seLin,
       }));
-      over[b] = { repeats: reps, lin: mean3(reps.map((x) => x.lin)), rel: mean3(reps.map((x) => x.rel)) };
+      over[b] = {
+        repeats: reps,
+        lin: mean3(reps.map((x) => x.lin)),
+        rel: mean3(reps.map((x) => x.rel)),
+      };
       if (reps.length === 2) reflPairs.push([reps[0].rel, reps[1].rel]);
     }
     if (over.K && over.W) {
@@ -992,7 +1070,9 @@ export function runIntake(
       CR: over.K && over.W ? luma(over.K.lin) / luma(over.W.lin) : null,
       CRRepeats: crRep,
     };
-    const ts = tr.reads.filter((t) => t.coupon === c.name).sort((a, b) => a.repeat - b.repeat);
+    const ts = tr.reads
+      .filter((t) => t.coupon === c.name)
+      .sort((a, b) => a.repeat - b.repeat);
     if (ts.length) {
       m.backlit = {
         repeats: ts.map((t) => ({ T: t.T })),
@@ -1005,7 +1085,14 @@ export function runIntake(
       if (ts.length === 2 && ts.every((t) => t.T.every((v) => v !== null)))
         tPairs.push([ts[0].T as unknown as RGB, ts[1].T as unknown as RGB]);
     }
-    if (!over.K || !over.W || !m.backlit || over.K.repeats.length < 2 || over.W.repeats.length < 2 || m.backlit.repeats.length < 2)
+    if (
+      !over.K ||
+      !over.W ||
+      !m.backlit ||
+      over.K.repeats.length < 2 ||
+      over.W.repeats.length < 2 ||
+      m.backlit.repeats.length < 2
+    )
       m.status = 'incomplete';
     out.push(m);
   }
@@ -1013,14 +1100,22 @@ export function runIntake(
   // frame 4's sigma now that the reflected repeats exist (prereg section 5.4: sqrt 2 sigma_rel, pooled over channels' own)
   if (front && rdark && rdOut && Number.isFinite(sdRel[0])) {
     const redo = rdOut;
-    redo.sigmaRd = redo.rd.map((r, c) =>
-      r * Math.hypot(Math.SQRT2 * sdRel[c], redo.uRW ? redo.uRW[c] / R_W_CONVENTION : 0),
+    redo.sigmaRd = redo.rd.map(
+      (r, c) =>
+        r *
+        Math.hypot(
+          Math.SQRT2 * sdRel[c],
+          redo.uRW ? redo.uRW[c] / R_W_CONVENTION : 0,
+        ),
     ) as RGB;
   }
   const crSd =
     crPairs.length === 0
       ? null
-      : Math.sqrt(crPairs.reduce((s, [a, b]) => s + (a - b) ** 2, 0) / (2 * crPairs.length));
+      : Math.sqrt(
+          crPairs.reduce((s, [a, b]) => s + (a - b) ** 2, 0) /
+            (2 * crPairs.length),
+        );
   const complete =
     Object.keys(reshoot).length === 0 &&
     problems.length === 0 &&
@@ -1043,7 +1138,9 @@ export function runIntake(
       reflRel: pooledRepeatSd(reflPairs),
       reflRelRelative: sdRel,
       reflDE: pooledRepeatDE(
-        reflPairs.map(([a, b]) => [relToLinRef(a), relToLinRef(b)] as [RGB, RGB]),
+        reflPairs.map(([a, b]) =>
+          [relToLinRef(a), relToLinRef(b)] as [RGB, RGB],
+        ),
       ),
       T: pooledRepeatSd(tPairs),
       CR: crSd,
@@ -1059,15 +1156,23 @@ const relToLinRef = (rel: RGB): RGB =>
 // ---- path guard ----------------------------------------------------------------------------------------------------------
 
 /** The path `tools/release_status.py` reads; a rehearsal may never write here, a real run may write nowhere else. */
-export const REAL_MEASUREMENTS_PATH = 'project/test-prints/s3c-job1/measurements.json';
+export const REAL_MEASUREMENTS_PATH =
+  'project/test-prints/s3c-job1/measurements.json';
 
 /**
  * Throws when a rehearsal manifest reaches the real measurements path, or when a real run does not write to it only if
  * complete. `isReal` is the resolved target equals the real path.
  */
-export function assertWritable(m: Pick<Measurements, 'rehearsal' | 'complete'>, isReal: boolean): void {
+export function assertWritable(
+  m: Pick<Measurements, 'rehearsal' | 'complete'>,
+  isReal: boolean,
+): void {
   if (m.rehearsal && isReal)
-    throw new Error('refused: a rehearsal manifest never writes the real measurements path');
+    throw new Error(
+      'refused: a rehearsal manifest never writes the real measurements path',
+    );
   if (!m.rehearsal && isReal && !m.complete)
-    throw new Error('refused: an incomplete intake never writes the real measurements path (reshoot first)');
+    throw new Error(
+      'refused: an incomplete intake never writes the real measurements path (reshoot first)',
+    );
 }

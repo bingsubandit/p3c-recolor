@@ -1,13 +1,7 @@
 {
   "label": "pre-freeze check, not a frozen prediction; differences only (dE00, T); no colour value",
   "photons": 4000,
-  "seeds": [
-    11,
-    12,
-    13,
-    14,
-    15
-  ],
+  "seeds": [11, 12, 13, 14, 15],
   "indexGrid": [
     1.4591011930670095,
     1.486825894800257,
@@ -59,10 +53,7 @@
         "T": 0.7880783252486763,
         "dE": 57.59501868813782
       },
-      "rdRange": [
-        0,
-        1
-      ]
+      "rdRange": [0, 1]
     },
     {
       "scenario": "dE MDE 2.5 (smallest of the prior band)",
@@ -94,10 +85,7 @@
         "T": 0.7880783252486763,
         "dE": 57.59501868813782
       },
-      "rdRange": [
-        0,
-        1
-      ]
+      "rdRange": [0, 1]
     }
   ],
   "pairMinOverNuOfMaxOverCoupons": [
@@ -142,13 +130,7 @@
       "ONLY=Teal THICKNESS=1,2,3,4,6"
     ],
     "merge": "sims/s3c_cancel_merge.sim.ts",
-    "rdCurve": [
-      0,
-      0.25,
-      0.5,
-      0.75,
-      1
-    ],
+    "rdCurve": [0, 0.25, 0.5, 0.75, 1],
     "nGridPoints": 5
   }
 }

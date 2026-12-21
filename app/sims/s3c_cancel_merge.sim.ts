@@ -40,7 +40,10 @@ it('s3c cancel check summary', () => {
   );
   const rows = shards.flatMap((s) => s.rows);
   const scenarios = [
-    { name: 'dE MDE 7.5 (largest of the prior band, favours cancelling)', dE: PRIOR_MDE.dE.high },
+    {
+      name: 'dE MDE 7.5 (largest of the prior band, favours cancelling)',
+      dE: PRIOR_MDE.dE.high,
+    },
     { name: 'dE MDE 2.5 (smallest of the prior band)', dE: PRIOR_MDE.dE.low },
   ];
   const verdicts = scenarios.map((s) => ({
@@ -91,14 +94,19 @@ it('s3c cancel check summary', () => {
     };
   });
   const summary = {
-    label: 'pre-freeze check, not a frozen prediction; differences only (dE00, T); no colour value',
+    label:
+      'pre-freeze check, not a frozen prediction; differences only (dE00, T); no colour value',
     photons: shards[0].photons,
     seeds: shards[0].seeds,
     indexGrid: shards[0].indexGrid,
     coupons,
-    plateB: 'not evaluated: SUNLU Mist Black has no published hex (no input for the prior); the rule needs every coupon to coincide, so plate A alone decides "do not cancel"',
+    plateB:
+      'not evaluated: SUNLU Mist Black has no published hex (no input for the prior); the rule needs every coupon to coincide, so plate A alone decides "do not cancel"',
     results: detail,
     pairMinOverNuOfMaxOverCoupons: pairs,
   };
-  writeFileSync(join(out, 's3c_cancel_summary.json'), JSON.stringify(summary, null, 2) + '\n');
+  writeFileSync(
+    join(out, 's3c_cancel_summary.json'),
+    JSON.stringify(summary, null, 2) + '\n',
+  );
 }, 600_000);

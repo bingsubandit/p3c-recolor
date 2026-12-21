@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { RGB } from '../../color';
+import type { RGB } from '../../src/lib/color';
 import {
   REAL_MEASUREMENTS_PATH,
   assertWritable,
@@ -13,15 +13,18 @@ import {
   runIntake,
   type CouponMeasurement,
   type Layout,
-} from './s3cIntake';
-import { makeSession, type SynthTruth } from './s3cSynth';
+} from '../../src/lib/calibration/s3c/s3cIntake';
+import {
+  makeSession,
+  type SynthTruth,
+} from '../../src/lib/calibration/s3c/s3cSynth';
 
 const layout: Layout = layoutFromAssignment(
   JSON.parse(
     readFileSync(
       resolve(
         __dirname,
-        '../../../../../project/test-prints/s3c-job1/assignment.json',
+        '../../../project/test-prints/s3c-job1/assignment.json',
       ),
       'utf8',
     ),
@@ -73,7 +76,9 @@ describe('s3c intake on synthetic sessions', () => {
         expect(Math.abs((v as number) - T[k])).toBeLessThan(0.015);
       });
     }
-    m.rd!.rd.forEach((v, k) => expect(Math.abs(v - truth.rd[k])).toBeLessThan(0.02));
+    m.rd!.rd.forEach((v, k) =>
+      expect(Math.abs(v - truth.rd[k])).toBeLessThan(0.02),
+    );
     expect(m.rd!.unanchored).toBe(false);
     expect(m.complete).toBe(true);
     expect(m.sigmaRep.pairsT).toBeGreaterThan(5);
@@ -83,8 +88,19 @@ describe('s3c intake on synthetic sessions', () => {
   it('never reads the reserved coupons without the unlock, and reads them with it', () => {
     const res = m.coupons.filter((c) => c.role === 'reserved');
     expect(res).toHaveLength(3);
-    expect(res.every((c) => c.status === 'reserved: locked' && !c.reflected && !c.backlit)).toBe(true);
-    const u = runIntake(s.manifest, (p) => s.images.get(p.id)!, layout, {
+    expect(
+      res.every(
+        (c) => c.status === 'reserved: locked' && !c.reflected && !c.backlit,
+      ),
+    ).toBe(true);
+    // only the photos that carry the reserved 6 mm clear coupon (its group, its backlit group): the unlock is the point
+    const sub = {
+      ...s.manifest,
+      photos: s.manifest.photos.filter((p) =>
+        /^(refl_g1_|open_1|samples_b1_|dark_b1_)/.test(p.id),
+      ),
+    };
+    const u = runIntake(sub, (p) => s.images.get(p.id)!, layout, {
       reservedUnlock: 'deadbeef',
     });
     const r = named(u, 'RESERVED clear PETG tile 6');
@@ -93,10 +109,16 @@ describe('s3c intake on synthetic sessions', () => {
   });
 
   it('a clipped frame is a reshoot, not a substitution', () => {
-    const c = makeSession(layout, truth, { seed: 3, gainOf: { refl_g2_W_1: 1.4 }, only: (id) => id.startsWith('refl_g2') });
+    const c = makeSession(layout, truth, {
+      seed: 3,
+      gainOf: { refl_g2_W_1: 1.4 },
+      only: (id) => id.startsWith('refl_g2'),
+    });
     const r = runIntake(c.manifest, (p) => c.images.get(p.id)!, layout, {});
     expect(r.complete).toBe(false);
-    expect(Object.keys(r.reshoot).some((k) => k.startsWith('refl_g2_W_1/'))).toBe(true);
+    expect(
+      Object.keys(r.reshoot).some((k) => k.startsWith('refl_g2_W_1/')),
+    ).toBe(true);
     const t = named(r, 'teal PETG tile 1 mm');
     expect(t.status).toBe('incomplete');
     // the other repeat of that coupon is untouched, its value is not copied over the failed one
@@ -104,7 +126,11 @@ describe('s3c intake on synthetic sessions', () => {
   });
 
   it('flare above 0.5 % of open fails the blocked check and the frame is reshot', () => {
-    const c = makeSession(layout, truth, { seed: 3, flare: 0.02, only: onlyB1 });
+    const c = makeSession(layout, truth, {
+      seed: 3,
+      flare: 0.02,
+      only: onlyB1,
+    });
     const r = runIntake(c.manifest, (p) => c.images.get(p.id)!, layout, {});
     expect(r.complete).toBe(false);
     expect(r.checks.some((k) => k.id === 'blocked' && !k.pass)).toBe(true);
@@ -112,14 +138,23 @@ describe('s3c intake on synthetic sessions', () => {
   });
 
   it('an open window above 85 % of full scale is refused', () => {
-    const c = makeSession(layout, truth, { seed: 3, openLevel: 0.9, only: onlyB1 });
+    const c = makeSession(layout, truth, {
+      seed: 3,
+      openLevel: 0.9,
+      only: onlyB1,
+    });
     const r = runIntake(c.manifest, (p) => c.images.get(p.id)!, layout, {});
     expect(r.checks.some((k) => k.id === 'open-level' && !k.pass)).toBe(true);
     expect(r.complete).toBe(false);
   });
 
   it('a K board with stray light fails the frame-4 check; no grey card leaves r_d unanchored', () => {
-    const c = makeSession(layout, truth, { seed: 3, kStray: 0.03, greyCard: false, only: (id) => id.startsWith('rd_') });
+    const c = makeSession(layout, truth, {
+      seed: 3,
+      kStray: 0.03,
+      greyCard: false,
+      only: (id) => id.startsWith('rd_'),
+    });
     const r = runIntake(c.manifest, (p) => c.images.get(p.id)!, layout, {});
     expect(r.rd!.kStrayPass).toBe(false);
     expect(r.rd!.unanchored).toBe(true);
@@ -127,14 +162,24 @@ describe('s3c intake on synthetic sessions', () => {
   });
 
   it('a missing dark frame is a reshoot of that group', () => {
-    const c = makeSession(layout, truth, { seed: 3, omit: ['dark_b1_2'], only: onlyB1 });
+    const c = makeSession(layout, truth, {
+      seed: 3,
+      omit: ['dark_b1_2'],
+      only: onlyB1,
+    });
     const r = runIntake(c.manifest, (p) => c.images.get(p.id)!, layout, {});
-    expect(Object.keys(r.reshoot).some((k) => k.startsWith('samples_b1_2/dark'))).toBe(true);
+    expect(
+      Object.keys(r.reshoot).some((k) => k.startsWith('samples_b1_2/dark')),
+    ).toBe(true);
     expect(r.complete).toBe(false);
   });
 
   it('a very dark coupon reads below the floor, never as a value', () => {
-    const t2: SynthTruth = { ...truth, T: (n) => (n.includes('tile 4 mm') ? [0.0005, 0.0005, 0.0005] : truth.T(n)) };
+    const t2: SynthTruth = {
+      ...truth,
+      T: (n) =>
+        n.includes('tile 4 mm') ? [0.0005, 0.0005, 0.0005] : truth.T(n),
+    };
     const c = makeSession(layout, t2, { seed: 3, only: onlyB1 });
     const r = runIntake(c.manifest, (p) => c.images.get(p.id)!, layout, {});
     const d = r.coupons.find((x) => x.name === 'clear PETG tile 4 mm')!;
@@ -149,32 +194,62 @@ describe('s3c intake arithmetic', () => {
     const sd = pooledRepeatSd([[a, b]]);
     expect(sd[0]).toBeCloseTo(0.1 / Math.SQRT2, 12);
     expect(sd[2]).toBe(0);
-    expect(pooledRelativeSd([[a, b]])[0]).toBeCloseTo((0.1 / 1.05) / Math.SQRT2, 12);
+    expect(pooledRelativeSd([[a, b]])[0]).toBeCloseTo(
+      0.1 / 1.05 / Math.SQRT2,
+      12,
+    );
     expect(pooledRepeatDE([[a, a]])).toBe(0);
     expect(pooledRepeatDE([])).toBeNaN();
   });
 
   it('frame 4: ratio, r_W and the grey-card Type B uncertainty', () => {
-    const front = { win: [0.3, 0.3, 0.3] as RGB, W: [0.6, 0.6, 0.6] as RGB, K: [0.012, 0.012, 0.012] as RGB, grey: [0.2, 0.2, 0.2] as RGB };
-    const dark = { win: [0.01, 0.01, 0.01] as RGB, W: [0.01, 0.01, 0.01] as RGB, K: [0.01, 0.01, 0.01] as RGB, grey: [0.01, 0.01, 0.01] as RGB };
+    const front = {
+      win: [0.3, 0.3, 0.3] as RGB,
+      W: [0.6, 0.6, 0.6] as RGB,
+      K: [0.012, 0.012, 0.012] as RGB,
+      grey: [0.2, 0.2, 0.2] as RGB,
+    };
+    const dark = {
+      win: [0.01, 0.01, 0.01] as RGB,
+      W: [0.01, 0.01, 0.01] as RGB,
+      K: [0.01, 0.01, 0.01] as RGB,
+      grey: [0.01, 0.01, 0.01] as RGB,
+    };
     const d = diffuserReflectance(front, dark, [0.01, 0.01, 0.01]);
     expect(d.ratio[0]).toBeCloseTo(0.29 / 0.59, 12);
     expect(d.rd[0]).toBeCloseTo((0.29 / 0.59) * 0.85, 12);
     expect(d.kStrayPass).toBe(true);
     // r_W from the grey card: 0.18 * 0.59 / 0.19
     expect(d.rWGrey![0]).toBeCloseTo((0.18 * 0.59) / 0.19, 12);
-    expect(d.uRW![0]).toBeCloseTo(Math.abs((0.18 * 0.59) / 0.19 - 0.85) / Math.sqrt(3), 12);
+    expect(d.uRW![0]).toBeCloseTo(
+      Math.abs((0.18 * 0.59) / 0.19 - 0.85) / Math.sqrt(3),
+      12,
+    );
     expect(d.sigmaRd![0]).toBeGreaterThan(0);
-    const n = diffuserReflectance({ ...front, grey: undefined }, dark, undefined);
+    const n = diffuserReflectance(
+      { ...front, grey: undefined },
+      dark,
+      undefined,
+    );
     expect(n.unanchored).toBe(true);
     expect(n.sigmaRd).toBeUndefined();
   });
 
   it('a rehearsal never writes the real path; an incomplete real run does not either', () => {
-    expect(REAL_MEASUREMENTS_PATH).toBe('project/test-prints/s3c-job1/measurements.json');
-    expect(() => assertWritable({ rehearsal: true, complete: true }, true)).toThrow(/rehearsal/);
-    expect(() => assertWritable({ rehearsal: false, complete: false }, true)).toThrow(/incomplete/);
-    expect(() => assertWritable({ rehearsal: true, complete: false }, false)).not.toThrow();
-    expect(() => assertWritable({ rehearsal: false, complete: true }, true)).not.toThrow();
+    expect(REAL_MEASUREMENTS_PATH).toBe(
+      'project/test-prints/s3c-job1/measurements.json',
+    );
+    expect(() =>
+      assertWritable({ rehearsal: true, complete: true }, true),
+    ).toThrow(/rehearsal/);
+    expect(() =>
+      assertWritable({ rehearsal: false, complete: false }, true),
+    ).toThrow(/incomplete/);
+    expect(() =>
+      assertWritable({ rehearsal: true, complete: false }, false),
+    ).not.toThrow();
+    expect(() =>
+      assertWritable({ rehearsal: false, complete: true }, true),
+    ).not.toThrow();
   });
 });

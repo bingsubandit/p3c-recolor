@@ -9,7 +9,6 @@ import type { Corners } from '../cardMeasure';
 import type { FaceClicks } from '../tops/topsReadout';
 import {
   MANIFEST_SCHEMA,
-  blockedCentre,
   maskWindowCentre,
   type Layout,
   type Manifest,
@@ -103,7 +102,10 @@ function inverse(H: number[]): Mat9 {
 }
 const proj = (H: number[], x: number, y: number) => {
   const d = H[6] * x + H[7] * y + 1;
-  return { x: (H[0] * x + H[1] * y + H[2]) / d, y: (H[3] * x + H[4] * y + H[5]) / d };
+  return {
+    x: (H[0] * x + H[1] * y + H[2]) / d,
+    y: (H[3] * x + H[4] * y + H[5]) / d,
+  };
 };
 
 interface Rect {
@@ -118,13 +120,21 @@ const inside = (r: Rect, x: number, y: number) =>
 class Scene {
   readonly H: number[];
   readonly Hi: Mat9;
+  readonly w: number;
+  readonly h: number;
+  private rnd: () => number;
+  private o: SynthOptions;
   constructor(
-    readonly w: number,
-    readonly h: number,
+    w: number,
+    h: number,
     pxPerMm: number,
-    private rnd: () => number,
-    private o: SynthOptions,
+    rnd: () => number,
+    o: SynthOptions,
   ) {
+    this.w = w;
+    this.h = h;
+    this.rnd = rnd;
+    this.o = o;
     this.H = homography(pxPerMm);
     this.Hi = inverse(this.H);
   }
@@ -216,12 +226,17 @@ export function makeSession(
   truth: SynthTruth,
   options: Partial<SynthOptions> = {},
   rehearsal = true,
-): { manifest: Manifest; images: Map<string, ImageLike>; groups: Record<string, string[]> } {
+): {
+  manifest: Manifest;
+  images: Map<string, ImageLike>;
+  groups: Record<string, string[]>;
+} {
   const o: SynthOptions = { ...SYNTH_DEFAULTS, ...options };
   const rnd = mulberry32(o.seed);
   const ppm = o.pxPerMm ?? 3;
   const tiles = layout.coupons.filter((c) => c.kind === 'tile');
-  const byMat = (m: string) => tiles.filter((c) => c.name.includes(`${m} PETG`));
+  const byMat = (m: string) =>
+    tiles.filter((c) => c.name.includes(`${m} PETG`));
   const mist = tiles.filter((c) => c.name.includes('Mist Black'));
   const groups: Record<string, string[]> = {
     g1: byMat('clear')
@@ -240,7 +255,8 @@ export function makeSession(
     g4: mist.slice(0, 4).map((c) => c.name),
     g5: mist.slice(4).map((c) => c.name),
   };
-  const sideOf = (n: string) => layout.coupons.find((c) => c.name === n)!.sideMm;
+  const sideOf = (n: string) =>
+    layout.coupons.find((c) => c.name === n)!.sideMm;
   const images = new Map<string, ImageLike>();
   const photos: PhotoSpec[] = [];
   const omit = new Set(o.omit ?? []);
@@ -277,9 +293,12 @@ export function makeSession(
         const paint = (px: number, py: number): RGB => {
           const light = gain * (1 + 0.004 * ((px - 100) / 100));
           for (const p of placed)
-            if (inside(p.rect, px, py)) return scale(truth.refl(p.name, over), light);
-          if (inside(refK, px, py) || inside(boardK, px, py)) return grey(BOARD_K * light);
-          if (inside(refW, px, py) || inside(boardW, px, py)) return grey(BOARD_W * light);
+            if (inside(p.rect, px, py))
+              return scale(truth.refl(p.name, over), light);
+          if (inside(refK, px, py) || inside(boardK, px, py))
+            return grey(BOARD_K * light);
+          if (inside(refW, px, py) || inside(boardW, px, py))
+            return grey(BOARD_W * light);
           if (inside(greyR, px, py) && o.greyCard) return grey(0.18 * light);
           return grey(0.3 * light);
         };
@@ -289,23 +308,39 @@ export function makeSession(
           'ref:W': scene.clicks(refW),
           ...(o.greyCard ? { grey: scene.clicks(greyR) } : {}),
         };
-        for (const p of placed) clicks[`coupon:${p.name}`] = scene.clicks(p.rect);
-        push({ id, file: `${id}.dng`, frame: 'reflected', group: g, repeat: rep, over, clicks }, img);
+        for (const p of placed)
+          clicks[`coupon:${p.name}`] = scene.clicks(p.rect);
+        push(
+          {
+            id,
+            file: `${id}.dng`,
+            frame: 'reflected',
+            group: g,
+            repeat: rep,
+            over,
+            clicks,
+          },
+          img,
+        );
       }
   }
 
   // ---- backlit: the mask 100 x 84 at the origin, refs beside it for frame 4
-  const maskR: Rect = { x0: 0, y0: 0, x1: layout.mask.sizeMm[0], y1: layout.mask.sizeMm[1] };
+  const maskR: Rect = {
+    x0: 0,
+    y0: 0,
+    x1: layout.mask.sizeMm[0],
+    y1: layout.mask.sizeMm[1],
+  };
   const half = layout.mask.windowMm / 2;
   const winRects: Rect[] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
     const [cx, cy] = maskWindowCentre(layout, i);
     return { x0: cx - half, y0: cy - half, x1: cx + half, y1: cy + half };
   });
   const winRect = (i: number): Rect => winRects[i];
-  const blk = blockedCentre(layout);
-  const blockedR: Rect = { x0: blk[0] - 4, y0: blk[1] - 4, x1: blk[0] + 4, y1: blk[1] + 4 };
   const lightField = (x: number) => o.openLevel * (1 + 0.004 * ((x - 50) / 50));
-  const maskScene = () => new Scene(160 * ppm + 120, 90 * ppm + 80, ppm, rnd, o);
+  const maskScene = () =>
+    new Scene(160 * ppm + 120, 90 * ppm + 80, ppm, rnd, o);
   const maskPhoto = (
     id: string,
     kind: 'open' | 'dark' | 'samples',
@@ -326,7 +361,10 @@ export function makeSession(
       const amb = o.dark;
       if (i === undefined) {
         if (!inside(maskR, px, py)) return grey(amb);
-        return grey(amb + back * o.flare * lightField(px) * (kind === 'samples' ? 1 : 0.8));
+        return grey(
+          amb +
+            back * o.flare * lightField(px) * (kind === 'samples' ? 1 : 0.8),
+        );
       }
       const name = placement[String(i)];
       const T: RGB =
@@ -340,7 +378,15 @@ export function makeSession(
     const img = scene.render(paint);
     const clicks = { mask: scene.clicks(maskR) };
     push(
-      { id, file: `${id}.dng`, frame: kind, group, repeat: rep, placement: kind === 'open' ? undefined : placement, clicks },
+      {
+        id,
+        file: `${id}.dng`,
+        frame: kind,
+        group,
+        repeat: rep,
+        placement: kind === 'open' ? undefined : placement,
+        clicks,
+      },
       img,
     );
   };
@@ -377,7 +423,8 @@ export function makeSession(
       for (let i = 0; i < 9; i++)
         if (inside(winRect(i), px, py)) return add(scale(truth.rd, light), d4);
       if (inside(maskR, px, py)) return add(grey(BOARD_K * light), d4);
-      if (inside(rK, px, py)) return add(grey(BOARD_K * light + o.kStray * BOARD_W * light), d4);
+      if (inside(rK, px, py))
+        return add(grey(BOARD_K * light + o.kStray * BOARD_W * light), d4);
       if (inside(rW, px, py)) return add(grey(BOARD_W * light), d4);
       if (inside(rG, px, py) && o.greyCard) return add(grey(0.18 * light), d4);
       return add(grey(0.3 * light), d4);
@@ -392,7 +439,12 @@ export function makeSession(
     push({ id, file: `${id}.dng`, frame: kind, clicks }, img);
   }
   return {
-    manifest: { schema: MANIFEST_SCHEMA, rehearsal, blackLevel: [0, 0, 0], photos },
+    manifest: {
+      schema: MANIFEST_SCHEMA,
+      rehearsal,
+      blackLevel: [0, 0, 0],
+      photos,
+    },
     images,
     groups,
   };

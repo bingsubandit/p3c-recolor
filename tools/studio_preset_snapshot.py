@@ -41,7 +41,15 @@ def flatten(idx: dict, name: str) -> dict:
     return {k: v for k, v in merged.items() if not is_nil(v)}
 
 
-IDENTITY = {"name", "inherits", "from", "instantiation", "include", "type", "compatible_printers"}
+IDENTITY = {
+    "name",
+    "inherits",
+    "from",
+    "instantiation",
+    "include",
+    "type",
+    "compatible_printers",
+}
 
 
 def is_nil(v) -> bool:
@@ -56,7 +64,11 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     root = Path(a.profiles)
-    bundle = json.loads((root.parent / "BBL.json").read_text()) if (root.parent / "BBL.json").exists() else {}
+    bundle = (
+        json.loads((root.parent / "BBL.json").read_text())
+        if (root.parent / "BBL.json").exists()
+        else {}
+    )
     flat = flatten(index(root), a.preset)
     snap = {
         "preset": a.preset,
@@ -66,7 +78,9 @@ def main():
         "settings": dict(sorted(flat.items())),
     }
     Path(a.out).write_text(json.dumps(snap, indent=2) + "\n")
-    print(f"{a.preset}: {len(flat)} keys, bundle {snap['bundleVersion']}", file=sys.stderr)
+    print(
+        f"{a.preset}: {len(flat)} keys, bundle {snap['bundleVersion']}", file=sys.stderr
+    )
 
 
 if __name__ == "__main__":

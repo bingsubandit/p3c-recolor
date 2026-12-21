@@ -4,6 +4,12 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+## Stage 3C job 1 pre-print work: preset, cancel check, intake (Dec 21, implementer; the lead confirms)
+
+- **Plate A slice with the owner's default settings.** The PETG slots now carry Bambu Studio's SYSTEM preset "Bambu PETG Translucent @BBL P3C" (profile bundle 02.09.00.89, app 02.09.02.62), flattened by `tools/studio_preset_snapshot.py` into `project/test-prints/s3c-job1/petg-translucent-p3c-preset.json`; it replaces the hand-written Generic PETG. Sliced (2 filaments, clear and Teal): 1 h 20 m 15 s total (1 h 12 m 51 s model), 70 layers, 25.0 g with purge (model 24.2 g: clear 16.5 g, Teal 7.7 g); plate B unchanged at 1 h 4 m 21 s, 33.7 g. The preset's volumetric limit of 6 mm3/s (the hand-written one had 10) is the reason plate A grew from 55 m to 80 m. Together 2 h 25 m, still two plates in one session. check_3mf OK, every coupon interior solid and single-filament (`solid_check.txt`).
+- **Cancel check (design stop rule), pre-freeze, not a prediction:** do NOT cancel, unconditionally in the index n and the diffuser r_d; every coupon separates the four cells beyond the prior MDE at all 25 grid points. `project/test-prints/s3c-job1/pre-freeze-cancel-check.md`. Conditional only on the MDE being measured (it would have to reach T 0.79 and dE00 57.6). Plate B has no hex and is not needed for the verdict.
+- **Intake:** `app/src/lib/calibration/s3c/`, `sims/s3c_intake.sim.ts`; rehearsal `project/rehearsals/s3c-2026-12-21.md`. Open for the lead: the design's frame-4 K-board stray-light limit (0.5 % of W) cannot pass for a real black board (it reads 2.6 % of W by its own reflectance); the intake checks the excess over r_K / r_W instead.
+
 ## S8 draft: config-v1, the photon decision and the clean fit start (Dec 21, lead)
 
 - **Decided (lead, kind N):** a prediction must not depend on the device. A set of calibrated filaments only is baked at a fixed count, `CALIBRATED_PHOTONS` (bakeCore.ts), sized to the existing cost budget, not to `MC_TARGET_DE00` = 0.43. The first reading (N from 0.43 by `photonsFor`) gave 173,000 photons pooled (297,000 cmykw, 494,000 dark), about 190 times the 90 s budget, and was rejected: 0.43 was set for a different purpose and is not a requirement of this bake.

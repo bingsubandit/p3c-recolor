@@ -129,8 +129,7 @@ export function cancelCheck(rows: CouponAtNu[], m: Mdes): CancelVerdict {
     .filter((v) => v.separatingCoupons.length === 0)
     .map((v) => v.nu);
   // the least favourable nu for separation, per kind; kinds absent at a nu (reflected has no r_d) are skipped per kind
-  const minOf = (f: (v: NuVerdict) => number) =>
-    Math.min(...perNu.map(f));
+  const minOf = (f: (v: NuVerdict) => number) => Math.min(...perNu.map(f));
   return {
     mde: m,
     perNu,

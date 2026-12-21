@@ -39,7 +39,12 @@ Slicing the 20 mm painted cube export (100 layers) takes under 1 s. Paths must l
 - No 'custom project inside preset' text appears: that warning is GUI-only. The log shows the template's
   `filament_settings_*.config` loaded as project embedded presets, "printer_model_string: Bambu Lab P3C,
   is_bbl_vendor_preset 1", printer `Bambu Lab P3C 0.4 nozzle` from the 3MF.
-- The Flathub build ships no `profiles/BBL` system presets (they are downloaded by the GUI from
+- The headless run has no user datadir presets and does not download them. (Correction Dec 21: the Flathub app files DO carry
+  the system profiles, read-only, under
+  `/var/lib/flatpak/app/com.bambulab.BambuStudio/x86_64/stable/active/files/share/BambuStudio/profiles/BBL`, bundle 02.09.00.89;
+  `tools/studio_preset_snapshot.py` flattens one of them, as done for "Bambu PETG Translucent @BBL P3C" in
+  `project/test-prints/s3c-job1/`. The bwrap sandbox of `bambu-studio-cli` binds only `/tmp` and `/root`, so slice a COPY of a
+  3MF under `/tmp`.) Earlier note: the build ships no `profiles/BBL` in the datadir (the GUI downloads them from
   bambulab.com, blocked): log warns `can not find system preset file: .../machine_full/Bambu Lab P3C 0.4 nozzle.json`.
   Slicing uses the settings embedded in the 3MF, which is what we want, but `--load-settings` with a system
   profile name will not resolve. The preset-warning check itself still needs Maia's GUI.

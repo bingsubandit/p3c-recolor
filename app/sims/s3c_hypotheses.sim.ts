@@ -255,10 +255,16 @@ function couponThicknesses(e: Entry): number[] {
       }[];
     }
   ).plates.find((p) => p.plate === 'A')!;
-  const word = /Teal/i.test(e.owner) ? 'teal' : /Clear/i.test(e.owner) ? 'clear' : '';
+  const word = /Teal/i.test(e.owner)
+    ? 'teal'
+    : /Clear/i.test(e.owner)
+      ? 'clear'
+      : '';
   if (!word) return [];
   return plateA.items
-    .filter((i) => i.kind === 'tile' && i.material.toLowerCase().startsWith(word))
+    .filter(
+      (i) => i.kind === 'tile' && i.material.toLowerCase().startsWith(word),
+    )
     .map((i) => i.thickness_mm);
 }
 
@@ -311,7 +317,11 @@ function cancelRows(
         A0: reflectedLab(f, mm, bg, 'A', null),
         AF: reflectedLab(f, mm, bg, 'A', n),
       };
-      return { kind: 'reflected', bg: bg === 'white' ? 'W' : 'K', lab } as CellValues;
+      return {
+        kind: 'reflected',
+        bg: bg === 'white' ? 'W' : 'K',
+        lab,
+      } as CellValues;
     };
     for (const n of INDEX_GRID) {
       const w = reduce(refl('white', n));
