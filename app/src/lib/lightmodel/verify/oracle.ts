@@ -166,50 +166,75 @@ export function oracleStaircase(inp: OracleInput): OracleResult {
     return -1;
   };
 
-  /** Fly through the air above the staircase. True if it enters the solid (position and layer updated), false if it escapes. */
-  const marchAir = (ux: number, uz: number): boolean => {
+  const AIR_ESCAPED = 0;
+  const AIR_ENTERED = 1;
+  const AIR_ABSORBED = 2;
+  /** Direction along z at the end of the last marchAir (a mirror hit from the air flips it). */
+  let airUz = 0;
+
+  /**
+   * Fly through the air above the staircase. Entering the solid updates the position and layer. A sawtooth backing
+   * thinner than one riser run (D < W) leaves the part of each back tread beyond the layer below (xc > jn W + D) open to
+   * the air: a ray reaching it meets the mirror, which absorbs with probability 1 - RB and otherwise flips uz.
+   */
+  const marchAir = (ux: number, uz: number): number => {
     let cx = x;
     let cz = z;
     let jj = j;
-    const dn = ux * NX + uz * NZ;
+    let vz = uz;
+    airUz = uz;
     for (let g = 0; g < 1e6; g++) {
+      const dn = ux * NX + vz * NZ;
       const h = cx * NX + (cz - P) * NZ;
       const th = dn > 0 ? (h >= 0 ? 0 : -h / dn) : Infinity;
       let tz =
-        uz > 0
-          ? ((jj + 1) * P - cz) / uz
-          : uz < 0
-            ? (jj * P - cz) / uz
+        vz > 0
+          ? ((jj + 1) * P - cz) / vz
+          : vz < 0
+            ? (jj * P - cz) / vz
             : Infinity;
       if (tz < 0) tz = 0;
       let tr = ux > 0 ? (jj * W - cx) / ux : Infinity;
       if (tr < 0) tr = 0;
-      if (th <= tr && th <= tz) return false;
+      if (th <= tr && th <= tz) {
+        airUz = vz;
+        return AIR_ESCAPED;
+      }
       if (tr <= tz) {
         x = jj * W;
-        z = cz + uz * tr;
+        z = cz + vz * tr;
         j = jj;
-        return true;
+        airUz = vz;
+        return AIR_ENTERED;
       }
       const xc = cx + ux * tz;
-      if (uz > 0) {
+      if (vz > 0) {
         cx = xc;
         cz = (jj + 1) * P;
         jj++;
       } else {
         const jn = jj - 1;
+        if (sawtooth && xc > jn * W + D) {
+          if (rnd() >= RB) return AIR_ABSORBED;
+          cx = xc;
+          cz = jj * P;
+          vz = -vz;
+          continue;
+        }
         if (xc >= jn * W) {
           x = xc;
           z = jj * P;
           j = jn;
-          return true;
+          airUz = vz;
+          return AIR_ENTERED;
         }
         cx = xc;
         cz = jj * P;
         jj = jn;
       }
     }
-    return false;
+    airUz = vz;
+    return AIR_ESCAPED;
   };
 
   let tot = 0;
@@ -236,7 +261,10 @@ export function oracleStaircase(inp: OracleInput): OracleResult {
     let uz = -a * NZ + b * Math.cos(ph) * TZ;
     let w = 1;
     let esc = false;
-    if (!marchAir(ux, uz)) esc = true;
+    const first = marchAir(ux, uz);
+    if (first === AIR_ABSORBED) continue;
+    uz = airUz;
+    if (first === AIR_ESCAPED) esc = true;
     while (!esc) {
       const s = -Math.log(1 - rnd()) / MUMAX;
       const e = marchIn(ux, uz, s);
@@ -252,7 +280,13 @@ export function oracleStaircase(inp: OracleInput): OracleResult {
         }
         const jSave = j;
         j = e === FRONT_TREAD ? j + 1 : j;
-        if (marchAir(ux, uz)) continue;
+        const air = marchAir(ux, uz);
+        uz = airUz;
+        if (air === AIR_ENTERED) continue;
+        if (air === AIR_ABSORBED) {
+          w = 0;
+          break;
+        }
         j = jSave;
         esc = true;
         break;

@@ -39,7 +39,7 @@ export function TrustChip({
           name={trust.kind === 'calibrated' ? 'shield-check' : 'triangle-alert'}
           size={14}
         />
-        {trust.label}
+        <span className="trustlabel">{trust.label}</span>
         {cal && cal.length > 0 && (
           <FilamentDots cal={cal} filaments={filaments} />
         )}

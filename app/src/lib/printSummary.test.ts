@@ -62,13 +62,20 @@ describe('wording', () => {
   });
   it('a time is a range with ≈: minutes under two hours, hours above', () => {
     expect(timeRangeText(89 * 60, 0.2)).toBe('≈ 70–105 min');
-    expect(timeRangeText(10 * 3600, 0.2)).toBe('≈ 8.0–12.0 h');
+    expect(timeRangeText(10 * 3600, 0.2)).toBe('≈ 8–12 h');
+    expect(timeRangeText(2.5 * 3600, 0.2)).toBe('≈ 2–3 h');
   });
   it('a weight is a range with ≈ and a single filament one value with ≈', () => {
-    expect(gramsRangeText(16.42, 0.2)).toBe('≈ 13.1–19.7 g');
+    expect(gramsRangeText(16.42, 0.2)).toBe('≈ 13–20 g');
+    expect(gramsRangeText(27.25, 0.2)).toBe('≈ 22–33 g');
     expect(gramsRangeText(150, 0.2)).toBe('≈ 120–180 g');
     expect(gramsText(6.24)).toBe('≈ 6.2 g');
     expect(gramsText(120.4)).toBe('≈ 120 g');
+  });
+  it('a range never collapses to one number', () => {
+    expect(gramsRangeText(10, 0.02)).toBe('≈ 9–11 g');
+    expect(gramsRangeText(10.2, 0.01)).toBe('≈ 10–11 g');
+    expect(timeRangeText(2.5 * 3600, 0.01)).toBe('≈ 2–3 h');
   });
   it('shares', () => {
     expect(shareText(0.27)).toBe('27%');

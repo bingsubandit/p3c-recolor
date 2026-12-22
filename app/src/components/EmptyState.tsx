@@ -66,14 +66,16 @@ export function EmptyState({
       {!guide && (
         <p className="setline" data-testid="set-line" data-state={landing.kind}>
           <span>{landing.text}</span>{' '}
-          {landing.canCalibrate && (
-            <button type="button" className="linkbtn" onClick={onCalibrate}>
-              Calibrate
+          <span className="setactions">
+            {landing.canCalibrate && (
+              <button type="button" className="linkbtn" onClick={onCalibrate}>
+                Calibrate
+              </button>
+            )}{' '}
+            <button type="button" className="linkbtn" onClick={onChangeSet}>
+              Change…
             </button>
-          )}{' '}
-          <button type="button" className="linkbtn" onClick={onChangeSet}>
-            Change…
-          </button>
+          </span>
         </p>
       )}
     </div>

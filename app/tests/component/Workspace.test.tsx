@@ -389,12 +389,8 @@ describe('PrintSummary', () => {
   it('shows time and weight as ranges with ≈, layers, switches, filament use with grams and per-layer bars', () => {
     render(<PrintSummary estimate={estimate} rows={rows} layerHeight={0.2} />);
     const sum = screen.getByTestId('print-summary');
-    expect(screen.getByTestId('estimate-time')).toHaveTextContent(
-      '≈ 2.4–3.6 h',
-    );
-    expect(screen.getByTestId('estimate-grams')).toHaveTextContent(
-      '≈ 16.0–24.0 g',
-    );
+    expect(screen.getByTestId('estimate-time')).toHaveTextContent('≈ 2–4 h');
+    expect(screen.getByTestId('estimate-grams')).toHaveTextContent('≈ 16–24 g');
     expect(screen.getByTestId('estimate-grams')).toHaveTextContent('3 spools');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('5');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent(
