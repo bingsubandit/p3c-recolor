@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -136,9 +135,24 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
     }
   };
 
+  // accepted readings; only the accepted COLOUR cells count toward the minimum (the K and W strips are measured too
+  // and are used in the fit, but they are not colour cells)
+  const accepted = useMemo(
+    () => acceptedSet(measured, wallIssues, overridden),
+    [measured, wallIssues, overridden],
+  );
+  const nMeasured = measured.length;
+  const nRecipe = acceptedRecipeCells(cardPlan, accepted);
+  const minCells = minRecipeCells(cardPlan);
+  const enough = nRecipe >= minCells;
+  const canFit = enough && !busy && photoOk;
+  // the colour cells (the reference strips are measured too, but are not shown as colours read)
+  const readCells = measured.filter((m) => m.index < cardPlan.cells);
+
   // ---- fit + bake ----------------------------------------------------------------------------
   const workers = defaultWorkerCount();
-  const run = useCallback(async () => {
+  // a plain function: each render's button runs with that render's cells, the ones the dialog shows
+  const run = async () => {
     const ac = new AbortController();
     abort.current = ac;
     setBusy(true);
@@ -179,23 +193,9 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
       setStage(null);
       if (abort.current === ac) abort.current = null;
     }
-  }, [plan, measured, workers]);
+  };
 
   useEffect(() => () => abort.current?.abort(), []);
-
-  // accepted readings; only the accepted COLOUR cells count toward the minimum (the K and W strips are measured too
-  // and are used in the fit, but they are not colour cells)
-  const accepted = useMemo(
-    () => acceptedSet(measured, wallIssues, overridden),
-    [measured, wallIssues, overridden],
-  );
-  const nMeasured = measured.length;
-  const nRecipe = acceptedRecipeCells(cardPlan, accepted);
-  const minCells = minRecipeCells(cardPlan);
-  const enough = nRecipe >= minCells;
-  const canFit = enough && !busy && photoOk;
-  // the colour cells (the reference strips are measured too, but are not shown as colours read)
-  const readCells = measured.filter((m) => m.index < cardPlan.cells);
 
   // ---- the card flow: four steps --------------------------------------------------------------
   const [step, setStep] = useState(0);
