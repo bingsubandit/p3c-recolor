@@ -6,6 +6,8 @@
 // (`serializeCardPlan`) and `importCardPlan` loads it on another device. The calibration dialog reads the photo
 // against the newest record that fits the active set, and says so when there is none.
 //
+// Project swatches (swatch.ts) are kept the same way, one record per exported swatch.
+//
 // A card printed before this record existed (the Dec 13 card) has no record: its design is
 // `CARD_DESIGN_SLOT_V1`, and `planCard(av, CARD_DESIGN_SLOT_V1)` rebuilds it for the set's slots (card.ts
 // `planCardSlotV1`, unchanged).
@@ -20,6 +22,15 @@ import {
   type CardPlan,
 } from './card';
 import { CARD_DESIGN_SLOT_V1 } from './cardCanon';
+import type { FilamentSet } from '../filaments';
+import {
+  changedSlots,
+  rebuildSwatchPlan,
+  SWATCH_PLAN_FENCE,
+  SWATCH_PLAN_FILE,
+  swatchId,
+  type SwatchPlan,
+} from './swatch';
 
 export interface PrintedCard {
   planId: string;
@@ -31,7 +42,7 @@ export interface PrintedCard {
   imported?: boolean;
 }
 
-const MAX_RECORDS = 12;
+export const MAX_RECORDS = 12;
 
 const valid = (r: unknown): r is PrintedCard => {
   const p = (r as PrintedCard | undefined)?.plan;
@@ -146,6 +157,22 @@ export function resolveCardPlan(
   };
 }
 
+/** The plan text in a legend (.md, fenced block), a 3MF (plan file) or the bare text; undefined when there is none. */
+async function planText(
+  name: string,
+  data: Uint8Array | string,
+  file: string,
+  fence: string,
+): Promise<string | undefined> {
+  if (typeof data !== 'string' && /\.3mf$/i.test(name)) {
+    const zip = await JSZip.loadAsync(data).catch(() => null);
+    return (await zip?.file(file)?.async('string')) ?? undefined;
+  }
+  const t = typeof data === 'string' ? data : new TextDecoder().decode(data);
+  const m = new RegExp('```' + fence + '\\s*\\n([\\s\\S]*?)\\n```').exec(t);
+  return m ? m[1] : t.trim().startsWith('{') ? t : undefined;
+}
+
 /**
  * The plan in a card legend (.md), a card 3MF or the bare plan text. Throws in plain words when the file holds none
  * (a legend or 3MF of the Dec 13 card, or any other file).
@@ -154,17 +181,7 @@ export async function readCardPlanFile(
   name: string,
   data: Uint8Array | string,
 ): Promise<CardPlan> {
-  let text: string | undefined;
-  if (typeof data !== 'string' && /\.3mf$/i.test(name)) {
-    const zip = await JSZip.loadAsync(data).catch(() => null);
-    text = (await zip?.file(CARD_PLAN_FILE)?.async('string')) ?? undefined;
-  } else {
-    const t = typeof data === 'string' ? data : new TextDecoder().decode(data);
-    const m = new RegExp(
-      '```' + CARD_PLAN_FENCE + '\\s*\\n([\\s\\S]*?)\\n```',
-    ).exec(t);
-    text = m ? m[1] : t.trim().startsWith('{') ? t : undefined;
-  }
+  const text = await planText(name, data, CARD_PLAN_FILE, CARD_PLAN_FENCE);
   if (!text)
     throw new Error(
       'This file carries no card plan. Use the legend or the 3MF that the app exported (a legend or 3MF from before the plan was written into it does not carry one: choose the design instead).',
@@ -181,4 +198,69 @@ export async function importCardPlan(
   const plan = await readCardPlanFile(name, data);
   recordPrintedCard(plan, now, true);
   return plan;
+}
+
+export interface PrintedSwatch {
+  /** `swatchId` of the plan */
+  id: string;
+  /** ISO time of the export */
+  savedAt: string;
+  plan: SwatchPlan;
+  /** loaded from a legend or a 3MF, not exported here */
+  imported?: boolean;
+}
+
+/** A stored swatch whose cards and id are those of its content. */
+export const validSwatch = (r: unknown): r is PrintedSwatch => {
+  const x = r as PrintedSwatch | undefined;
+  try {
+    return (
+      !!x &&
+      x.plan.cards.every((c) => cardPlanId(c.plan) === c.plan.planId) &&
+      swatchId(x.plan) === x.id
+    );
+  } catch {
+    return false;
+  }
+};
+
+export function printedSwatches(): PrintedSwatch[] {
+  const v = lsReadJSON(KEYS.printedSwatches);
+  return Array.isArray(v) ? v.filter(validSwatch) : [];
+}
+
+/** Keep a swatch that is being exported (newest first, the same one only once). */
+export function recordPrintedSwatch(
+  plan: SwatchPlan,
+  now = new Date(),
+  imported = false,
+): string {
+  const id = swatchId(plan);
+  const rec: PrintedSwatch = {
+    id,
+    savedAt: now.toISOString(),
+    plan,
+    ...(imported ? { imported: true } : {}),
+  };
+  const rest = printedSwatches().filter((r) => r.id !== id);
+  lsWriteJSON(KEYS.printedSwatches, [rec, ...rest].slice(0, MAX_RECORDS));
+  return id;
+}
+
+/** Whether any kept swatch was printed with the filaments the set holds now. */
+export const hasFittingSwatch = (set: FilamentSet): boolean =>
+  printedSwatches().some((r) => !changedSlots(r.plan, set).length);
+
+/** Load a swatch from its legend or 3MF, keep it (marked as imported) and return its id. */
+export async function importSwatchPlan(
+  name: string,
+  data: Uint8Array | string,
+  now = new Date(),
+): Promise<string> {
+  const text = await planText(name, data, SWATCH_PLAN_FILE, SWATCH_PLAN_FENCE);
+  if (!text)
+    throw new Error(
+      'This file does not say which swatch was printed. Use the legend or the 3MF of the swatch that the app exported.',
+    );
+  return recordPrintedSwatch(rebuildSwatchPlan(text), now, true);
 }

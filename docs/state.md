@@ -15,6 +15,7 @@ blocked or full storage means "nothing stored").
 | `p3c-recolor.filament-library.v1`                                                 | `calibration/library.ts`       | global  | per-filament optics                         |
 | `p3c-recolor.calibration-readings.v1` (IndexedDB `kv`; not kept without it)       | `calibration/readings.ts`      | global  | what each calibration was fitted to         |
 | `p3c-recolor.printed-cards.v1`                                                    | `calibration/cardPlanStore.ts` | global  | exact plans of exported calibration cards   |
+| `p3c-recolor.printed-swatches.v1`                                                 | `calibration/cardPlanStore.ts` | global  | plans of exported project swatches          |
 | `p3c-recolor.corrections.v1`                                                      | `corrections.ts`               | global  | by-eye colour corrections (legacy, held)    |
 | `p3c-recolor.corrections.v2`                                                      | `corrections.ts`               | global  | corrections per set, by material identity   |
 | `p3c-recolor.corrections.quarantine`                                              | `corrections.ts`               | global  | corrections on hold until attached          |

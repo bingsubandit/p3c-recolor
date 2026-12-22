@@ -112,6 +112,7 @@ describe('export, clear storage, import', () => {
       calibrations: 0,
       corrections: 0,
       printedCards: 0,
+      printedSwatches: 0,
     });
     await applyImport(again, false);
     expect(mem.get(KEYS.library)).toBe(lib);

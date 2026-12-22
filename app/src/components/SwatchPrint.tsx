@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { saveFile } from '../lib/download';
+import { recordPrintedSwatch } from '../lib/calibration/cardPlanStore';
 import {
   buildSwatchPrint,
   planSwatch,
@@ -12,9 +13,13 @@ import {
 export const useSwatchPlan = (
   colors: SwatchColor[],
   epoch: unknown,
+  filaments: unknown,
 ): SwatchPlan | null =>
-  // the table epoch changes the predicted hex values and which filaments exist
-  useMemo(() => (colors.length ? planSwatch(colors) : null), [colors, epoch]);
+  // the table epoch changes the predicted hex values; the set says which filament is in each slot
+  useMemo(
+    () => (colors.length ? planSwatch(colors) : null),
+    [colors, epoch, filaments],
+  );
 
 /**
  * Download the model's swatch plate (3MF and legend). Returns the message to show: where the files went, that
@@ -27,6 +32,7 @@ export async function saveSwatch(
   try {
     const { bytes } = await buildSwatchPrint(swatch);
     const a = await saveFile(`${name}_swatch.3mf`, bytes, 'model/3mf');
+    recordPrintedSwatch(swatch);
     const b = await saveFile(
       `${name}_swatch_legend.md`,
       swatchLegendMarkdown(swatch),

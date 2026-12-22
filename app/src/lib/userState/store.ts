@@ -17,6 +17,7 @@ const LEGACY_KEYS = [
   KEYS.setup,
   KEYS.library,
   KEYS.printedCards,
+  KEYS.printedSwatches,
   KEYS.corrections,
   KEYS.correctionsBySet,
   KEYS.correctionsQuarantine,

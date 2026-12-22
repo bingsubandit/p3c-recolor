@@ -2,7 +2,11 @@
 // filaments and calibrations in one document, the same shape in storage and in an exported file.
 import type { RGB } from '../color';
 import { cardPlanId, hash53 } from '../calibration/card';
-import type { PrintedCard } from '../calibration/cardPlanStore';
+import {
+  validSwatch,
+  type PrintedCard,
+  type PrintedSwatch,
+} from '../calibration/cardPlanStore';
 import { parseReadings, type ReadingsBlock } from '../calibration/readings';
 import {
   parseTdSource,
@@ -123,6 +127,7 @@ export interface UserState {
   calibrations: CalibrationRecord[];
   corrections?: CorrectionRecord[];
   printedCards?: PrintedCard[];
+  printedSwatches?: PrintedSwatch[];
   /** readings of fits that no record holds any more (fitted again since), kept for a later pooled fit */
   supersededReadings?: ReadingsBlock[];
   active?: { printerId?: string; loadoutId?: string };
@@ -306,6 +311,12 @@ export function parseUserState(raw: unknown): ParsedUserState {
     (x) => x as unknown as PrintedCard,
     (c) => c.planId,
   );
+  const printedSwatches = list<PrintedSwatch>(
+    'printedSwatches',
+    (x) => (validSwatch(x) ? null : 'not a swatch of its own id'),
+    (x) => x as unknown as PrintedSwatch,
+    (s) => s.id,
+  );
   const active = isObj(raw.active)
     ? {
         ...(str(raw.active.printerId)
@@ -328,6 +339,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
     calibrations,
     ...(corrections.length ? { corrections } : {}),
     ...(printedCards.length ? { printedCards } : {}),
+    ...(printedSwatches.length ? { printedSwatches } : {}),
     ...(supersededReadings.length ? { supersededReadings } : {}),
     ...(active && Object.keys(active).length ? { active } : {}),
     ...(raw.setupConfirmed === true ? { setupConfirmed: true as const } : {}),

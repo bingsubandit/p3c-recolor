@@ -17,10 +17,17 @@ import {
   arrangeGrid,
   buildCardsPrint,
   CARD,
+  hash53,
   planCardGrid,
+  rebuildCardPlan,
+  serializeCardPlan,
+  withPlanFile,
   type CardNub,
   type CardPlan,
 } from './card';
+import { BUILTIN_SET, type FilamentSet } from '../filaments';
+import { getActiveFilamentSet } from '../printers';
+import { filamentKey, identityOfLegacy } from '../userState/identity';
 import { PHOTO_PROTOCOL, GLARE_NOTE } from './photoText';
 
 /** One palette colour (group) with the recipe the app chose for it. */
@@ -34,6 +41,17 @@ export interface SwatchColor {
   /** Share of surface area, 0..1; decides which mixes are kept when the plate is full. */
   area?: number;
 }
+
+/** Whether the active colour table has every mix on the swatch (a printer may allow fewer filaments per mix). */
+export const swatchInTable = (s: SwatchPlan): boolean =>
+  s.entries.every((e) => {
+    try {
+      basePredictedLin(swatchNub(s, e.nub)!.nub.recipe, 90);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 
 /** Cells per card: at most 3 rows of 6 (see `swatchShape`). */
 export const SWATCH_COLS = 6;
@@ -68,6 +86,37 @@ export interface SwatchPlan {
   dropped: SwatchColor[];
   /** Most mixes one plate holds. */
   capacity: number;
+  /** The filament in each slot when the plan was made (identity: brand, line, colour, material). */
+  slots: SlotFilament[];
+}
+
+export interface SlotFilament {
+  slot: number;
+  id: string;
+}
+
+const slotFilaments = (set: FilamentSet): SlotFilament[] =>
+  set.filaments.map((f, i) => ({
+    slot: f.slot ?? i + 1,
+    id: filamentKey(identityOfLegacy(f)),
+  }));
+
+/** The slots whose filament the printed cards are made of (cells, reference strips and foot). */
+const usedSlots = (s: SwatchPlan): number[] => [
+  ...new Set(
+    s.cards.flatMap((c) => [
+      c.plan.baseSlot,
+      ...c.plan.nubs.flatMap((n) => n.recipe.slots),
+    ]),
+  ),
+];
+
+/** The slots that no longer hold the filament the swatch was printed with (empty: it fits the set). */
+export function changedSlots(s: SwatchPlan, set: FilamentSet): number[] {
+  const now = new Map(slotFilaments(set).map((f) => [f.slot, f.id]));
+  return usedSlots(s).filter(
+    (slot) => now.get(slot) !== s.slots.find((f) => f.slot === slot)?.id,
+  );
 }
 
 const colorName = (c: SwatchColor): string =>
@@ -85,12 +134,15 @@ export const swatchCapacity = (): number =>
  * (30 mm, 3 : 1 across 90 mm) still fill a 4:3 photo to two thirds of its width. 1 to 3 cells make one row,
  * 4 to 12 two (like the user card), more three; columns then follow from the rows, at least `CARD.minCols`.
  */
-export function swatchShape(c: number): { rows: number; cols: number } {
+export function swatchShape(
+  c: number,
+  minCols: number = CARD.minCols,
+): { rows: number; cols: number } {
   const rows =
     c <= 3
       ? 1
       : Math.min(SWATCH_MAX_ROWS, Math.max(2, Math.ceil(c / SWATCH_COLS)));
-  return { rows, cols: Math.max(CARD.minCols, Math.ceil(c / rows)) };
+  return { rows, cols: Math.max(minCols, Math.ceil(c / rows)) };
 }
 
 /** Sizes of the cards for n cells: as few cards as possible (18 cells each), cells shared out evenly. */
@@ -105,9 +157,12 @@ export function swatchCardSizes(n: number): number[] {
 /**
  * Plan the swatch for a palette. Recipes are deduplicated (colours sharing a recipe share a cell); every other
  * recipe gets a cell, black and white solos included. Cells are ordered so that rows (and cards) share filaments.
- * Returns null when nothing is left to print.
+ * Returns null when nothing is left to print. `minCols` 1 gives the layout of swatches that had one column for one mix.
  */
-export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
+export function planSwatch(
+  colors: SwatchColor[],
+  minCols: number = CARD.minCols,
+): SwatchPlan | null {
   const available = activeSlots();
   const byKey = new Map<string, SwatchColor[]>();
   for (const c of [...colors].sort((a, b) => a.id - b.id)) {
@@ -142,7 +197,7 @@ export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
   const entries: SwatchEntry[] = [];
   let offset = 0;
   for (const list of perCard) {
-    const { rows, cols } = swatchShape(list.length);
+    const { rows, cols } = swatchShape(list.length, minCols);
     const plan = planCardGrid(available, arrangeGrid(list, rows, cols), cols);
     plan.nubs.slice(0, plan.cells).forEach((n, i) => {
       const g = groupOf.get(list.find((it) => it.recipe === n.recipe)!)!;
@@ -157,7 +212,13 @@ export function planSwatch(colors: SwatchColor[]): SwatchPlan | null {
     cards.push({ plan, offset });
     offset += plan.nubs.length;
   }
-  return { cards, entries, dropped, capacity };
+  return {
+    cards,
+    entries,
+    dropped,
+    capacity,
+    slots: slotFilaments(getActiveFilamentSet() ?? BUILTIN_SET),
+  };
 }
 
 /** The card nub with this global number. */
@@ -171,8 +232,113 @@ export function swatchNub(
   }
 }
 
-export const buildSwatchPrint = (s: SwatchPlan) =>
-  buildCardsPrint(s.cards.map((c) => c.plan));
+/** Name of the plan file inside the swatch 3MF, and of the fenced block in its legend. */
+export const SWATCH_PLAN_FILE = 'Metadata/p3c_swatch_plan.json';
+export const SWATCH_PLAN_FENCE = 'p3c-swatch-plan';
+
+export async function buildSwatchPrint(s: SwatchPlan) {
+  const built = await buildCardsPrint(s.cards.map((c) => c.plan));
+  const bytes = await withPlanFile(
+    built.bytes,
+    SWATCH_PLAN_FILE,
+    serializeSwatchPlan(s),
+  );
+  return { ...built, bytes };
+}
+
+/** Name of a printed swatch: a hash of its filaments, cards and which palette colour each cell stands for. */
+export const swatchId = (s: SwatchPlan): string =>
+  hash53(
+    JSON.stringify([
+      s.slots.map((f) => [f.slot, f.id]),
+      s.cards.map((c) => [c.offset, c.plan.planId]),
+      s.entries.map((e) => [
+        e.nub,
+        e.colors.map((c) => [c.id, c.members ?? null, c.target]),
+      ]),
+    ]),
+  );
+
+/** The swatch plan as text another device can rebuild it from; each card as `serializeCardPlan` writes it. */
+export function serializeSwatchPlan(s: SwatchPlan): string {
+  return JSON.stringify({
+    format: SWATCH_PLAN_FENCE,
+    version: 1,
+    slots: s.slots,
+    capacity: s.capacity,
+    cards: s.cards.map((c) => ({
+      offset: c.offset,
+      plan: serializeCardPlan(c.plan),
+    })),
+    entries: s.entries.map((e) => ({
+      nub: e.nub,
+      card: e.card,
+      colors: e.colors.map(({ id, members, target }) => ({
+        id,
+        members,
+        target,
+      })),
+    })),
+    dropped: s.dropped,
+  });
+}
+
+/** Rebuild a plan from `serializeSwatchPlan` text. Throws, in plain words, when that cannot be done. */
+export function rebuildSwatchPlan(text: string): SwatchPlan {
+  let o: {
+    format?: string;
+    slots?: SlotFilament[];
+    capacity?: number;
+    cards?: { offset: number; plan: string }[];
+    entries?: {
+      nub: number;
+      card: number;
+      colors: Omit<SwatchColor, 'recipe'>[];
+    }[];
+    dropped?: SwatchColor[];
+  };
+  try {
+    o = JSON.parse(text);
+  } catch {
+    throw new Error('This file does not hold a swatch.');
+  }
+  if (
+    o?.format !== SWATCH_PLAN_FENCE ||
+    !Array.isArray(o.slots) ||
+    !Array.isArray(o.cards) ||
+    !Array.isArray(o.entries)
+  )
+    throw new Error('This file does not hold a swatch.');
+  try {
+    const cards = o.cards.map((c) => ({
+      offset: c.offset,
+      plan: rebuildCardPlan(c.plan),
+    }));
+    const s: SwatchPlan = {
+      cards,
+      entries: [],
+      dropped: o.dropped ?? [],
+      capacity: o.capacity ?? swatchCapacity(),
+      slots: o.slots,
+    };
+    s.entries = o.entries.map((e) => {
+      const n = swatchNub(s, e.nub)!.nub;
+      const colors = e.colors.map((c) => ({ ...c, recipe: n.recipe }));
+      n.usedBy = colors.flatMap((c) => c.members ?? [c.id]);
+      return {
+        nub: e.nub,
+        card: e.card,
+        colors,
+        predictedHex: linToHex(predictedLin(n.recipe, 90)),
+      };
+    });
+    return s;
+  } catch {
+    throw new Error(
+      'The swatch in this file cannot be read with your filament set. Set up the same filaments in the same slots, then load it again.',
+    );
+  }
+}
 
 /** Legend: the palette mapping, then the card layout and photo instructions. */
 export function swatchLegendMarkdown(s: SwatchPlan): string {
@@ -198,6 +364,14 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
       `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The largest-area colours were kept.`,
       '',
     );
+  head.push(
+    'The printed swatch in full, to load in "Photograph a printed swatch" on another device (do not edit):',
+    '',
+    '```' + SWATCH_PLAN_FENCE,
+    serializeSwatchPlan(s),
+    '```',
+    '',
+  );
   return head.join('\n');
 }
 

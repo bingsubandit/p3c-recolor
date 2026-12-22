@@ -739,13 +739,23 @@ export const CARD_PLAN_FILE = 'Metadata/p3c_card_plan.json';
 export async function buildCardPrint(plan: CardPlan = planCard()) {
   const built = await buildCardsPrint([plan]);
   // the plan travels with the file: a card exported here can be photographed on another device
-  const zip = await JSZip.loadAsync(built.bytes);
-  zip.file(CARD_PLAN_FILE, serializeCardPlan(plan));
-  const bytes = await zip.generateAsync({
-    type: 'uint8array',
-    compression: 'DEFLATE',
-  });
+  const bytes = await withPlanFile(
+    built.bytes,
+    CARD_PLAN_FILE,
+    serializeCardPlan(plan),
+  );
   return { bytes, plan, model: built.model };
+}
+
+/** The 3MF with a plan file added. */
+export async function withPlanFile(
+  threeMf: Uint8Array,
+  path: string,
+  text: string,
+): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(threeMf);
+  zip.file(path, text);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
 /** Name of the fenced block in the legend (and of the file in the 3MF) that carries the whole plan. */

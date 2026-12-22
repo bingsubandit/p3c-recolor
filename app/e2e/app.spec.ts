@@ -252,6 +252,9 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(3);
   const apply = dlg.getByRole('button', { name: 'Apply measured colours' });
+  // nothing was downloaded here: the user confirms the listed mixes first
+  await expect(apply).toBeDisabled();
+  await dlg.getByLabel(/matches the legend/).check();
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();

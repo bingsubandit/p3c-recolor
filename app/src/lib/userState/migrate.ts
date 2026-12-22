@@ -1,5 +1,6 @@
 // Pure migration of every legacy storage key into one UserState. It reads the stored texts it is given and never
 // writes or deletes anything; a part that cannot be read or mapped is skipped with its reason, never guessed.
+import { validSwatch } from '../calibration/cardPlanStore';
 import type { RGB } from '../color';
 import {
   BUILTIN_SET,
@@ -349,6 +350,17 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
   });
   if (cards !== undefined && !Array.isArray(cards))
     skip(KEYS.printedCards, 'not a list');
+  const swatches = read(KEYS.printedSwatches);
+  const printedSwatches = (Array.isArray(swatches) ? swatches : []).filter(
+    (s, i) => {
+      const ok = validSwatch(s);
+      if (!ok)
+        skip(`${KEYS.printedSwatches}[${i}]`, 'not a swatch of its own id');
+      return ok;
+    },
+  );
+  if (swatches !== undefined && !Array.isArray(swatches))
+    skip(KEYS.printedSwatches, 'not a list');
   const light = texts[KEYS.viewerLight];
   const lightPrefs =
     light === undefined ? undefined : loadLightPrefs({ getItem: () => light });
@@ -365,6 +377,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
       ? { corrections: [...corrections.values()].sort(byKey((c) => c.id)) }
       : {}),
     ...(printedCards.length ? { printedCards } : {}),
+    ...(printedSwatches.length ? { printedSwatches } : {}),
     ...(superseded.length ? { supersededReadings: superseded } : {}),
     ...(activePrinter || activeSet
       ? {
@@ -393,6 +406,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
         held: out.calibrations.filter((c) => c.held).length,
         corrections: out.corrections?.length ?? 0,
         printedCards: printedCards.length,
+        printedSwatches: printedSwatches.length,
       },
     },
   };

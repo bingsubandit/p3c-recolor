@@ -564,6 +564,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
 /** The dialog; a set of one filament has no mixes to calibrate, so it only says so. */
 export function CalibrationDialog(props: {
   onClose: () => void;
+  /** Given (null: the palette yields none), the dialog is the swatch one. */
   swatch?: SwatchPlan | null;
   onApplied?: () => void;
 }) {
@@ -597,9 +598,9 @@ function CalibrationFlow({
   swatch: swatchProp,
   onApplied,
 }: Parameters<typeof CalibrationDialog>[0]) {
-  // the printed swatch is fixed for this dialog: solving again after applying must not renumber its nubs
+  // the palette's swatch is fixed for this dialog: solving again after applying must not renumber its nubs
   const [swatch] = useState(swatchProp);
-  return swatch ? (
+  return swatch !== undefined ? (
     <SwatchCalibration
       swatch={swatch}
       onClose={onClose}

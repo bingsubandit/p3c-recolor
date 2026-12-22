@@ -21,6 +21,8 @@ export const KEYS = {
   library: 'p3c-recolor.filament-library.v1',
   /** plans of the calibration cards that were exported, newest first (calibration/cardPlanStore.ts, global) */
   printedCards: 'p3c-recolor.printed-cards.v1',
+  /** the swatches that were exported, newest first (calibration/cardPlanStore.ts, global) */
+  printedSwatches: 'p3c-recolor.printed-swatches.v1',
   /** readings the calibrations were fitted to (calibration/readings.ts, global; IndexedDB `kv` only) */
   readings: 'p3c-recolor.calibration-readings.v1',
   /** viewer lighting choice (viewerLightPrefs.ts, device preference) */

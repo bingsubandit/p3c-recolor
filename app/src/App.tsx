@@ -40,6 +40,7 @@ import {
   swatchHint,
   useSwatchPlan,
 } from './components/SwatchPrint';
+import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
 import { Popover } from './components/Popover';
 import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
@@ -1282,7 +1283,12 @@ export default function App() {
       })),
     [rowList],
   );
-  const swatch = useSwatchPlan(swatchColors, tableEpoch);
+  const swatch = useSwatchPlan(swatchColors, tableEpoch, fset);
+  // exporting and the dialog change what is kept; both change one of these
+  const printedSwatch = useMemo(
+    () => hasFittingSwatch(fset),
+    [fset, info, showSwatchCal],
+  );
   const hiddenExtruders = useMemo(
     () => groups.filter((g) => hidden.includes(g.id)).flatMap((g) => g.members),
     [groups, hidden],
@@ -1663,7 +1669,7 @@ export default function App() {
           label: 'Photograph a printed swatch…',
           icon: 'camera',
           hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
-          disabled: !swatch || stale,
+          disabled: !printedSwatch && (!swatch || stale),
           onSelect: () => setShowSwatchCal(true),
         },
       ],
@@ -2370,9 +2376,9 @@ export default function App() {
         />
       )}
       {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
-      {showSwatchCal && swatch && (
+      {showSwatchCal && (
         <CalibrationDialog
-          swatch={swatch}
+          swatch={stale ? null : swatch}
           onApplied={() => reoptimizeAll('Update colours for the calibration')}
           onClose={() => setShowSwatchCal(false)}
         />

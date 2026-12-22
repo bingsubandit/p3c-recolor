@@ -19,7 +19,11 @@ import {
   type SharedTerms,
   type SharedTermsV2,
 } from '../calibration/library';
-import { printedCards } from '../calibration/cardPlanStore';
+import {
+  MAX_RECORDS,
+  printedCards,
+  printedSwatches,
+} from '../calibration/cardPlanStore';
 import { addReadings } from '../calibration/readings';
 import * as Corr from '../corrections';
 import { BUILTIN_SET, DEFAULT_SET_ID, type SetFilament } from '../filaments';
@@ -85,6 +89,7 @@ export interface ImportPlan {
     calibrations: number;
     corrections: number;
     printedCards: number;
+    printedSwatches: number;
   };
   /** items of the file that are on this device already, with the same content */
   present: number;
@@ -118,6 +123,7 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
       calibrations: 0,
       corrections: 0,
       printedCards: 0,
+      printedSwatches: 0,
     },
     present: 0,
     conflicts: [],
@@ -187,6 +193,11 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
     if (curCards.has(c.planId)) plan.present++;
     else plan.added.printedCards++;
   }
+  const curSwatches = new Set((cur.printedSwatches ?? []).map((s) => s.id));
+  for (const s of incoming.printedSwatches ?? []) {
+    if (curSwatches.has(s.id)) plan.present++;
+    else plan.added.printedSwatches++;
+  }
   return plan;
 }
 
@@ -201,6 +212,8 @@ export function describeAdded(a: ImportPlan['added']): string {
       `${a.corrections} colour correction${a.corrections === 1 ? '' : 's'}`,
     a.printedCards &&
       `${a.printedCards} printed card${a.printedCards === 1 ? '' : 's'}`,
+    a.printedSwatches &&
+      `${a.printedSwatches} printed swatch${a.printedSwatches === 1 ? '' : 'es'}`,
   ].filter((x): x is string => !!x);
   return parts.length ? parts.join(', ') : 'nothing new';
 }
@@ -549,7 +562,19 @@ export async function applyImport(
   const known = new Set(printedCards().map((c) => c.planId));
   const more = (inc.printedCards ?? []).filter((c) => !known.has(c.planId));
   if (more.length)
-    lsWriteJSON(KEYS.printedCards, [...printedCards(), ...more].slice(0, 12));
+    lsWriteJSON(
+      KEYS.printedCards,
+      [...printedCards(), ...more].slice(0, MAX_RECORDS),
+    );
+  const haveSwatches = new Set(printedSwatches().map((s) => s.id));
+  const moreSwatches = (inc.printedSwatches ?? []).filter(
+    (s) => !haveSwatches.has(s.id),
+  );
+  if (moreSwatches.length)
+    lsWriteJSON(
+      KEYS.printedSwatches,
+      [...printedSwatches(), ...moreSwatches].slice(0, MAX_RECORDS),
+    );
   if (inc.prefs?.viewerLight && !lsReadJSON(KEYS.viewerLight))
     lsWriteJSON(KEYS.viewerLight, inc.prefs.viewerLight);
 
