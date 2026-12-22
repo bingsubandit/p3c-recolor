@@ -1248,23 +1248,49 @@ function stripsUniform(
 }
 
 /**
+ * Whether the strips read the same on the card turned by half a turn: then every strip has a partner of its kind at
+ * the mirrored position, the strips cannot tell the two orientations apart and only the foot can. Otherwise (a card
+ * with an odd number of columns: black at one end, white at the other) the strips set the orientation.
+ */
+export function halfTurnSymmetric(layout: CardLayout): boolean {
+  return layout.strips.every((s) =>
+    layout.strips.some(
+      (t) =>
+        t.kind === s.kind &&
+        Math.abs(t.u0 - (layout.width - s.u1)) < 1e-6 &&
+        Math.abs(t.u1 - (layout.width - s.u0)) < 1e-6,
+    ),
+  );
+}
+
+/**
  * Smallest share of strip boundaries that must be found. The layout repeats: shifted by one period (black strip
  * to black strip, 29 mm) most boundaries land on another boundary of the same sign, so a copy of the pattern
- * displaced by a period still matches that many and is a fit that looks good on edges alone. A genuine
- * fit must beat the best such self-match; and an M-estimator needs a majority anyway.
+ * displaced by a period still matches that many and is a fit that looks good on edges alone. Where the layout is
+ * not half-turn symmetric the copy turned by half a turn (boundaries at width - u, signs reversed) and moved along
+ * the card is a second such look-alike, at any shift including none. A genuine fit must beat the best such
+ * self-match; and an M-estimator needs a majority anyway.
  */
 export function minBoundaryShare(layout: CardLayout): number {
   const b = boundaries(layout);
   let best = 0;
+  const matched = (copy: typeof b, P: number) =>
+    copy.filter((x) =>
+      b.some((y) => y.sign === x.sign && Math.abs(y.u - (x.u + P)) < 0.5),
+    ).length;
   for (const j of b)
     for (const k of b) {
       const P = k.u - j.u;
       if (P <= 0.5 || j.sign !== k.sign) continue;
-      const m = b.filter((x) =>
-        b.some((y) => y.sign === x.sign && Math.abs(y.u - (x.u + P)) < 0.5),
-      ).length;
-      best = Math.max(best, m);
+      best = Math.max(best, matched(b, P));
     }
+  if (!halfTurnSymmetric(layout)) {
+    const turned = b.map((x) => ({ u: layout.width - x.u, sign: -x.sign }));
+    for (const j of turned)
+      for (const k of b)
+        if (j.sign === k.sign)
+          best = Math.max(best, matched(turned, k.u - j.u));
+  }
   return Math.max(0.5, (best + 1) / b.length);
 }
 
@@ -1430,7 +1456,12 @@ export function detectCard(
     cov?: number[][];
   }
   let hyps: Hyp[] = [];
-  for (const nu of nus) {
+  // A half-turn symmetric card looks the same along a direction and its opposite, so each line direction is searched
+  // once and both ends are tried as the foot. Otherwise both senses of every direction are searched with the foot
+  // at v = height: the matched filter's signed contrast then fixes the orientation.
+  const symmetric = halfTurnSymmetric(layout);
+  const feet = symmetric ? ([1, -1] as const) : ([1] as const);
+  for (const nu of symmetric ? nus : nus.flatMap((a) => [a, a + Math.PI])) {
     const frame = rotateFrame(c0, nu);
     const cs = columnSums(frame.f);
     for (const b of coarseSearch(
@@ -1452,7 +1483,7 @@ export function detectCard(
         frameToImage(nu, frame, b.tx + b.wpx, b.yc + hr / 2),
         frameToImage(nu, frame, b.tx, b.yc + hl / 2),
       ];
-      for (const foot of [1, -1] as const)
+      for (const foot of feet)
         hyps.push({
           vec: cornersToVec(q0),
           found: 0,
@@ -1467,7 +1498,7 @@ export function detectCard(
   }
   if (!hyps.length) return fail('no strip pattern found');
   if (opts.from)
-    hyps = ([1, -1] as const).map((foot) => ({
+    hyps = feet.map((foot) => ({
       vec: cornersToVec(opts.from!).map((x) => x * levels[0].k),
       found: 0,
       ends: 0,
@@ -1508,12 +1539,12 @@ export function detectCard(
   hyps.sort((a, b) => b.all - a.all || a.res - b.res);
   hyps = hyps.slice(0, CARRY_FULL);
   for (const h of hyps) for (const st of STAGES.slice(1)) run(h, st);
-  // Which end is the foot decides before the fit's quality does: with the light from behind, the wrong orientation
+  // Symmetric strips: which end is the foot decides before the fit's quality does: with the light from behind, the wrong orientation
   // can fit the strips as well as the right one (they are symmetric), and only the foot tells them apart. The test
   // is the one that sets the output order below (the band beyond the foot's end is darker than the band beyond the
   // other end); a hypothesis that passes it ranks first, then the share of edges found, then the residual.
   const footSeen = new Map(
-    hyps.map((h) => {
+    (symmetric ? hyps : []).map((h) => {
       const Hh = quadHomography(
         layout.width,
         layout.height,
@@ -1531,7 +1562,9 @@ export function detectCard(
   );
   hyps.sort(
     (a, b) =>
-      footSeen.get(b)! - footSeen.get(a)! || b.all - a.all || a.res - b.res,
+      (footSeen.get(b) ?? 0) - (footSeen.get(a) ?? 0) ||
+      b.all - a.all ||
+      a.res - b.res,
   );
   const best = hyps[0];
   const q = vecToCorners(best.vec.map((x) => x / levels[best.cur].k));
@@ -1585,14 +1618,31 @@ export function detectCard(
     reasons.push(
       'the strips change along their length (the card ends are not where the fit put them)',
     );
-  // strips read black and white in order
+  // orientation: the dark foot sits below the face, the surroundings above are lighter
+  const { below, above } = endBands(luma, H, layout);
+  const se = Math.hypot(below.se, above.se);
+  const sure = Math.abs(above.mean - below.mean) > 3 * se;
+  const darkAbove = above.mean < below.mean;
+  // symmetric strips: the foot chooses between the two orientations; otherwise the strips have chosen, and a foot
+  // that clearly says the opposite means the fit is wrong
+  const flip = symmetric && darkAbove;
+  if (!symmetric && darkAbove && sure)
+    reasons.push('the dark foot is on the wrong side for these strips');
+  const turn = (c: Quad): Quad => (flip ? [c[2], c[3], c[0], c[1]] : c);
+  const out = turn(q);
+  // strips read black and white in order, on the corners that are returned
+  const Hout = quadHomography(
+    layout.width,
+    layout.height,
+    turn(vecToCorners(best.vec)),
+  )!;
   const ks: number[] = [],
     ws: number[] = [];
   for (const s of layout.strips) {
     const m = (s.u1 - s.u0) / 4;
     const r = readRect(
       luma,
-      H,
+      Hout,
       s.u0 + m,
       s.u1 - m,
       layout.height * 0.2,
@@ -1602,12 +1652,6 @@ export function detectCard(
   }
   if (ks.length && ws.length && !(Math.max(...ks) < Math.min(...ws)))
     reasons.push('the strips do not read black and white in order');
-  // orientation: the dark foot sits below the face, the surroundings above are lighter
-  const { below, above } = endBands(luma, H, layout);
-  const flip = above.mean < below.mean;
-  const se = Math.hypot(below.se, above.se);
-  const sure = Math.abs(above.mean - below.mean) > 3 * se;
-  const out: Quad = flip ? [q[2], q[3], q[0], q[1]] : q;
   // covariance in photo px^2, in the order of `out`
   const k2 = levels[best.cur].k ** 2;
   const perm = flip ? [2, 3, 0, 1] : [0, 1, 2, 3];

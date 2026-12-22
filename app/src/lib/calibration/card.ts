@@ -182,9 +182,14 @@ export function cardGenericCells(
  * cells by whether they use one slot s, the one whose "without" group is closest to half; the group without s
  * fills row 1 (extras and a short group spill into row 2). Order inside a row keeps the list order.
  */
-export function arrangeRows(items: Item[]): { rows: Item[][]; cols: number } {
+export function arrangeRows(
+  items: Item[],
+  minCols: number = CARD.minCols,
+): { rows: Item[][]; cols: number } {
   const n = items.length;
-  const cols = Math.max(1, Math.ceil(n / CARD.rows));
+  const cols = Math.max(minCols, Math.ceil(n / CARD.rows));
+  // no more cells than one row holds at the minimum width: one row, so no row is left empty
+  if (minCols > 1 && n <= minCols) return { rows: [items], cols };
   const slots = [...new Set(items.flatMap((it) => it.recipe.slots))];
   let best: { s: number; d: number } | undefined;
   for (const s of slots) {
@@ -407,7 +412,8 @@ export function planCardSlotV1(available: number[] = activeSlots()): CardPlan {
   );
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
-  const { rows, cols } = arrangeRows(inner);
+  // the first design's arrangement, one column included: its cards are already printed
+  const { rows, cols } = arrangeRows(inner, 1);
   return planCardGrid(av, rows, cols, { design: CARD_DESIGN_SLOT_V1 });
 }
 

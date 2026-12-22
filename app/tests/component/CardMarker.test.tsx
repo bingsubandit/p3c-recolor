@@ -5,7 +5,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { planCard } from '../../src/lib/calibration/card';
+import {
+  planCard,
+  planCardGrid,
+  type CardPlan,
+} from '../../src/lib/calibration/card';
+import { pct } from '../../src/lib/calibration/print';
 import type { Corners } from '../../src/lib/calibration/cardMeasure';
 import type { PhotoDetection } from '../../src/lib/calibration/cardDetectJob';
 import './setup';
@@ -82,10 +87,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function upload() {
+async function upload(plan: CardPlan = planCard()) {
   const user = userEvent.setup();
   const onMeasured = vi.fn();
-  render(<CardMarker plan={planCard()} onMeasured={onMeasured} />);
+  render(<CardMarker plan={plan} onMeasured={onMeasured} />);
   await user.upload(
     screen.getByLabelText('Choose photo'),
     new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
@@ -309,5 +314,23 @@ describe('CardMarker automatic detection', () => {
     const msg = await screen.findByText(/Couldn't read that file as a photo/);
     expect(msg).not.toHaveTextContent(/decoded/);
     expect(detect).not.toHaveBeenCalled();
+  });
+});
+
+describe('card with one column (printed before two columns were the minimum)', () => {
+  it('is not searched for: one line says why and the corners are placed by hand', async () => {
+    const plan = planCardGrid(
+      [1, 2, 3, 4, 5],
+      [[pct([1, 100])], [pct([2, 100])]],
+      1,
+    );
+    await upload(plan);
+    expect(
+      await screen.findByText(/This card has one column/),
+    ).toHaveTextContent('Click the four outer corners of the card by hand.');
+    expect(detect).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Find the card automatically' }),
+    ).toBeNull();
   });
 });

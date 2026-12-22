@@ -38,6 +38,8 @@ import {
   containmentZ,
   insetPx,
   maxSemiAxis,
+  normalUpper,
+  GUARD_ALPHA,
   propagate2,
   homogeneity,
   type Containment,
@@ -302,6 +304,8 @@ export interface CardMeasurement extends RowMeasurement {
   stripPx: number;
   /** a corner lies outside the photo */
   cutOff: boolean;
+  /** the strips planned as black read brighter than those planned as white */
+  stripsSwapped: boolean;
   /** white strips read at or above the clip level (indices of plan.strips) */
   clippedStrips: number[];
   /** the guards of this photo: windows tested, and where the corners' covariance came from */
@@ -325,6 +329,42 @@ export const GUARD_TEXT = {
   g5: 'the measuring spot is over-exposed',
 } as const;
 
+export const STRIPS_SWAPPED_TEXT =
+  'The black and white strips look swapped. Check that the corners match the card.';
+
+/**
+ * Whether the black strips read brighter than the white ones beyond their sampling error (one-sided, at the guards'
+ * error rate): the corners then do not match the card. Only asked where the plan prints the white strips in the
+ * white reference's filament and the black strips in another one; a set without white prints both dark, and its
+ * strips have no expected order.
+ */
+function stripsReadSwapped(
+  shot: CardShot,
+  plan: CardPlan,
+  H: Homography,
+): boolean {
+  const { black, white } = plan.refs;
+  if (white === undefined || shot.missing?.black || shot.missing?.white)
+    return false;
+  const blackSlot =
+    black === undefined ? plan.baseSlot : plan.nubs[black].recipe.slots[0];
+  if (plan.nubs[white].recipe.slots[0] === blackSlot) return false;
+  const [k, w] = (['black', 'white'] as const).map((kind) => {
+    const reads = plan.strips
+      .filter((s) => s.kind === kind)
+      .map((s) => {
+        const win = stripWin(s, CARD.patch / 2, plan.height - CARD.patch / 2);
+        const m = median(readWin(shot.image, H, win).luma.map((p) => p.l));
+        return { m, se: patchRelErr(shot.image, H, win) * m };
+      });
+    return {
+      m: median(reads.map((r) => r.m)),
+      se: Math.hypot(...reads.map((r) => r.se)) / reads.length,
+    };
+  });
+  return k.m - w.m > normalUpper(GUARD_ALPHA) * Math.hypot(k.se, w.se);
+}
+
 /** Covariance of the 8 corner coordinates when each is placed independently with a standard deviation of `sigmaPx`. */
 export const cornerCovOf = (sigmaPx: number): number[][] =>
   Array.from({ length: 8 }, (_, i) =>
@@ -347,6 +387,7 @@ export function measureCard(
   const H = cardHomography(plan.width, plan.height, shot.corners);
   if (!H)
     throw new Error('The four corners do not form a card; mark them again.');
+  const stripsSwapped = stripsReadSwapped(shot, plan, H);
   const vAll = { v0: CARD.patch / 2, v1: plan.height - CARD.patch / 2 };
   const bandOf = (n: { v0: number; v1: number }) => ({
     v0: n.v0 + (CARD.cellH - CARD.patch) / 2,
@@ -523,7 +564,7 @@ export function measureCard(
     : strict;
   if (!choice.method)
     throw new Error(
-      `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. Mark the white paper or fix the reference strips.`,
+      `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. ${stripsSwapped ? STRIPS_SWAPPED_TEXT : 'Mark the white paper or fix the reference strips.'}`,
     );
   const twoPoint = choice.method === 'kw';
   const unreadable = new Map<number, string>();
@@ -674,6 +715,7 @@ export function measureCard(
     patchPx: Number.isFinite(patchPx) ? patchPx : 0,
     stripPx: Number.isFinite(stripPx) ? stripPx : 0,
     cutOff: !shot.corners.every(inFrame),
+    stripsSwapped,
     clippedStrips,
     guards: {
       windows: nW,
@@ -758,6 +800,15 @@ export function cardQuality(
       nubs: [],
       message: 'A corner of the card is outside the photo.',
       retake: 'Retake with the whole card in frame, or mark the corners again.',
+    });
+  if (m.stripsSwapped)
+    issues.push({
+      code: 'strips-swapped',
+      severity: 'block',
+      nubs: [],
+      message: STRIPS_SWAPPED_TEXT,
+      retake:
+        'Place the corners again, with number 1 on the first patch of the card.',
     });
   if (m.refusal)
     issues.push({

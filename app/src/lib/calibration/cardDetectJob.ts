@@ -117,6 +117,7 @@ const PLAIN: [RegExp, string][] = [
   [/plain colour/, 'the colour cells are not clear (glare, shadow or blur)'],
   [/strips change along/, 'part of the card is hidden or the light is uneven'],
   [/read black and white in order/, 'the black and white strips look wrong'],
+  [/foot is on the wrong side/, "the card's foot and strips do not agree"],
 ];
 
 /** One refusal reason in plain language (unknown reasons are passed on as the detector wrote them). */
