@@ -85,6 +85,9 @@ export function docSetters(history: ProjectHistory) {
         typeof v === 'function'
           ? (v as (p: ProjectDoc[K]) => ProjectDoc[K])(d[key])
           : v;
+      // an unchanged field leaves the document as it is: a new object would no longer be the state a load, an undo
+      // or a redo installed
+      if (Object.is(next, d[key])) return;
       history.replace({ ...d, [key]: next });
     };
   return {

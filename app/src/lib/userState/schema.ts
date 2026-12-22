@@ -23,6 +23,8 @@ export interface Filament {
   td?: number;
   /** where `td` came from; display only */
   tdSource?: TdSource;
+  /** `td` is the top of a database's scale, so the real value is at least this; display only */
+  tdAtLeast?: boolean;
   transparency?: FilamentTransparency;
   /** every legacy key seen for it (library keys, `id:` forms, old set identities), for lookups */
   aliases: string[];
@@ -219,10 +221,13 @@ export function parseUserState(raw: unknown): ParsedUserState {
         : 'missing key, brand or colour',
     (x) => x as unknown as Filament,
     (f) => f.key,
-  ).map(({ tdSource: stored, ...f }) => ({
+  ).map(({ tdSource: stored, tdAtLeast: atLeast, ...f }) => ({
     ...f,
     ...(typeof f.td === 'number' && parseTdSource(stored)
       ? { tdSource: parseTdSource(stored) }
+      : {}),
+    ...(typeof f.td === 'number' && atLeast === true
+      ? { tdAtLeast: true }
       : {}),
     material: typeof f.material === 'string' ? f.material : '',
     aliases: Array.isArray(f.aliases) ? f.aliases.filter(str) : [],

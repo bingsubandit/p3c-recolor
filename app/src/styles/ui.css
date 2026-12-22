@@ -463,10 +463,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: var(--s-4);
   padding: var(--s-5);
   overflow: auto;
+}
+/* centred when there is room, scrollable from the top when there is not (justify-content: center would cut the top) */
+.ui-empty::before,
+.ui-empty::after {
+  content: "";
+  flex: 1 0 0;
 }
 .ui-empty .zone {
   width: min(470px, 100%);
@@ -511,41 +516,65 @@
   flex-wrap: wrap;
   justify-content: center;
 }
-.ui-empty .calcard {
+.ui-empty .setline {
   width: min(470px, 100%);
+  margin: 0;
   display: flex;
-  align-items: center;
-  gap: var(--s-3);
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  text-align: center;
+}
+.ui-empty .guide {
+  width: min(470px, 100%);
   padding: var(--s-3);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-}
-.ui-empty .calcard .ico {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: var(--r-sm);
-  display: grid;
-  place-items: center;
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.ui-empty .calcard div {
-  flex: 1;
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
-.ui-empty .calcard strong {
-  display: block;
+.ui-empty .guide h3 {
+  margin: 0 0 var(--s-2);
   font-size: var(--fs-md);
   color: var(--text);
 }
-.ui-empty .setline {
+.ui-empty .guide ol {
   margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-muted, var(--text));
-  text-align: center;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.ui-empty .guide li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.ui-empty .guide .gtext {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.ui-empty .guide .gtext strong {
+  color: var(--text);
+}
+.ui-empty .guide .gbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.ui-empty .guide .gload {
+  margin: var(--s-3) 0 0;
 }
 
 /* breakpoints: 1280 narrower columns and icon-only toolbar, 1024 stacked, 720 phone */

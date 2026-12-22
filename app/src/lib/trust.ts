@@ -12,6 +12,15 @@ export interface Trust {
   estimatedSlots: number[];
 }
 
+/** Date (YYYY-MM-DD) of the newest fit among the filaments; none for the shipped fit alone. */
+export function latestFit(filaments: FilamentStatus[]): string | undefined {
+  const fitted = filaments
+    .map((f) => f.fittedAt)
+    .filter((d): d is string => !!d && d !== 'built-in')
+    .sort();
+  return fitted.length ? fitted[fitted.length - 1].slice(0, 10) : undefined;
+}
+
 /**
  * Trust state of the preview from the per-filament calibration status of the active set. `stale` is for
  * the day calibrations record the filament they were fitted for; nothing sets it yet.
@@ -37,10 +46,6 @@ export function trustState(
   } = {},
 ): Trust {
   const est = filaments.filter((f) => !f.calibrated).map((f) => f.slot);
-  const fitted = filaments
-    .map((f) => f.fittedAt)
-    .filter((d): d is string => !!d && d !== 'built-in')
-    .sort();
   if (opts.stale)
     return {
       kind: 'stale',
@@ -97,9 +102,7 @@ export function trustState(
       detail: `Calibrated filaments use measured optics;${est.length ? ` slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD.` : ' the others are estimates.'} Mixes with the estimated filaments are less certain.${editedNote}`,
       estimatedSlots: est,
     };
-  const date = fitted.length
-    ? fitted[fitted.length - 1].slice(0, 10)
-    : 'shipped fit';
+  const date = latestFit(filaments) ?? 'shipped fit';
   return {
     kind: 'calibrated',
     label: `Calibrated for this printer and these filaments, ${date}`,

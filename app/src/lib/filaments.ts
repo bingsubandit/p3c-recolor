@@ -62,7 +62,10 @@ export interface SetFilament {
    * whether anything must be recomputed.
    */
   tdSource?: TdSource;
-  /** `td` is the top of filamentcolors.xyz's 0-100 scale: the real value is at least this, not measured */
+  /**
+   * `td` is the top of filamentcolors.xyz's 0-100 scale: the real value is at least this, not measured. Display only,
+   * like `tdSource`.
+   */
   tdAtLeast?: boolean;
   /** material type ('PLA', 'PETG', ...); stored for the filament picker and later the export preset. No effect on predictions. */
   material?: string;

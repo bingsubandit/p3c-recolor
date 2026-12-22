@@ -66,6 +66,9 @@ import {
 } from './lib/viewerLighting';
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
+import { SetupGuide } from './components/SetupGuide';
+import { landingStatus } from './lib/landingStatus';
+import { isFirstVisit } from './lib/userState/firstVisit';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
 import { useGesture, useHistory } from './lib/undo/react';
@@ -80,11 +83,7 @@ import {
 import type { Token } from './lib/undo/history';
 import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
-import {
-  calibratedCount,
-  filamentCalStates,
-  uncalibratedIn,
-} from './lib/filamentStatus';
+import { filamentCalStates, uncalibratedIn } from './lib/filamentStatus';
 import {
   estimateFromGeometry,
   processOf,
@@ -117,9 +116,9 @@ import { cancelRefine, requestRefine } from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
 import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
+import { freshPalette, paletteHasEdits } from './lib/paletteFresh';
 import {
   buildGroups,
-  emptyState,
   errorCurve,
   mappedGroups,
   groupDe,
@@ -176,6 +175,7 @@ import {
   setPrintProcess,
   setTopRecipe,
   subscribeTable,
+  type MatchMode,
   type OptimizerParams,
 } from './lib/optimizer';
 import type { ColorAssignment, LoadedModel, Recipe } from './lib/types';
@@ -198,23 +198,14 @@ import {
 const areasOf = (m: LoadedModel) =>
   surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
 
-/** Fresh palette state for a model; keeps the palette size and the simpler-mixes setting from `keep`. */
+/** Fresh palette state for a model, with its recipes solved; see `freshPalette` for what is kept from `keep`. */
 function initPalette(
   m: LoadedModel,
   params: OptimizerParams,
   keep?: PaletteState,
   seeThroughSlot?: SeeThroughSlotFn,
 ): PaletteState {
-  const targets: Record<number, string> = {};
-  for (const e of m.usedExtruders)
-    targets[e] = m.sourcePalette[e - 1] ?? '#808080';
-  const base = {
-    ...emptyState(m.usedExtruders, targets),
-    ...(keep?.size != null ? { size: keep.size } : {}),
-    ...(keep?.lambda ? { lambda: keep.lambda } : {}),
-    // see-through settings belong to the extruders, so they survive a re-solve
-    ...(keep?.transparency ? { transparency: keep.transparency } : {}),
-  };
+  const base = freshPalette(m, keep);
   return {
     ...base,
     recipes: solve(base, areasOf(m), params, { force: true, seeThroughSlot })
@@ -406,6 +397,28 @@ export default function App() {
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, setupVersion, calActive, tableEpoch, printer],
+  );
+  // the first-time guide: shown to a browser that has stored nothing yet, until the user answers it or has a setup
+  const [guideOpen, setGuideOpen] = useState(isFirstVisit);
+  const hasSetup =
+    !fset.builtin ||
+    !printer.builtin ||
+    calStates.some((c) => c.state !== 'uncalibrated');
+  const showGuide = guideOpen && !hasSetup;
+  const setLabel = fset.builtin ? 'Starter set' : fset.name;
+  const landing = useMemo(
+    () =>
+      landingStatus({
+        printer: printerComparable(printer)
+          ? printerShortName(printerKey(printer))
+          : printer.name,
+        setName: setLabel,
+        cal: calStates,
+        statuses: Sets.calibrationStatus(),
+        trust,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setLabel, printer, calStates, trust],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
   const effLight: LightPrefs = lightChosen
@@ -806,8 +819,9 @@ export default function App() {
   const installed = useRef<ProjectDoc | null>(null);
   /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
   const systemChange = (label: string, next: ProjectDoc) => {
-    if (history.state === installed.current) history.replace(next);
-    else if (
+    if (history.state === installed.current) {
+      history.replace(next);
+    } else if (
       // what a setup change makes stale is part of that change
       !(setupToken.current && history.amend(setupToken.current, () => next))
     )
@@ -908,6 +922,56 @@ export default function App() {
     if (o.key) gesture.change(o.key, label, d);
     else history.commit(d, label);
   };
+  /** The mode a switch was made to while colour edits stopped the texture's colours from being redone. */
+  const [keptEdits, setKeptEdits] = useState<MatchMode | null>(null);
+  useEffect(() => setKeptEdits(null), [modelRef]);
+  /**
+   * Match colours. The conversion of a texture to palette colours depends on the mode, so with nothing in the palette
+   * that a new conversion would discard it is made again, and the palette, the painted triangles and the recipes
+   * are one step. With such edits only the recipes are solved again.
+   */
+  const chooseMatchMode = async (v: MatchMode, text: string) => {
+    const label = `Match colours: ${text}`;
+    const next = { ...history.state.params, matchMode: v };
+    const m = history.state.model;
+    if (!m?.source || !m.tex || paletteHasEdits(pal, m.loaded)) {
+      if (m?.source) setKeptEdits(v);
+      edit(label, pal, { solve: 'all', extra: { params: next } });
+      return;
+    }
+    setKeptEdits(null);
+    const seq = ++texSeq.current;
+    setProcessing(true);
+    setError(null);
+    await tick(); // let "Processing…" paint before the synchronous work
+    try {
+      const r = convertSource(m.source, m.tex, { mappingMode: v });
+      if (seq !== texSeq.current) return;
+      const d = history.state;
+      history.commit(
+        {
+          ...d,
+          params: next,
+          model: {
+            ...m,
+            loaded: r.model,
+            texInfo: {
+              leaves: r.stats.leaves,
+              tris: r.stats.sourceTris,
+              warnings: m.source.warnings,
+            },
+          },
+          pal: initPalette(r.model, next, d.pal, seeFn),
+          selected: [],
+        },
+        label,
+      );
+    } catch (e) {
+      setError(`Could not process model: ${(e as Error).message}`);
+    } finally {
+      if (seq === texSeq.current) setProcessing(false);
+    }
+  };
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
     texSeq.current++;
@@ -923,6 +987,19 @@ export default function App() {
   };
   /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
   const setupToken = useRef<Token | null>(null);
+  /**
+   * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
+   * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
+   */
+  const rederivePending = () => {
+    const c = rebakeCause.current;
+    if (c && reoptPending.current.derived)
+      reoptPending.current = {
+        ...reoptPending.current,
+        token: c.token,
+        derived: { join: c.join },
+      };
+  };
   useEffect(() => {
     Sets.setSetupObserver(({ state, label, first }) => {
       const d = history.state;
@@ -934,6 +1011,7 @@ export default function App() {
       const t = setupToken.current;
       if (!first && t && history.amend(t, (x) => ({ ...x, setup: state }))) {
         rebakeCause.current = { token: history.token(), join: true };
+        rederivePending();
         return;
       }
       const before = history.token();
@@ -941,6 +1019,7 @@ export default function App() {
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
       rebakeCause.current = { token: after, join: setupToken.current !== null };
+      rederivePending();
     });
     return () => Sets.setSetupObserver(null);
   }, [history]);
@@ -1967,17 +2046,18 @@ export default function App() {
                           name="matchMode"
                           value={v}
                           checked={(params.matchMode ?? 'baseline') === v}
-                          onChange={() => {
-                            edit(`Match colours: ${text}`, pal, {
-                              solve: 'all',
-                              extra: { params: { ...params, matchMode: v } },
-                            });
-                          }}
+                          onChange={() => void chooseMatchMode(v, text)}
                         />
                         <span>{text}</span>
                       </label>
                     ))}
                   </div>
+                  {keptEdits === (params.matchMode ?? 'baseline') && (
+                    <p className="hint" role="status">
+                      Your colour edits are kept, so the texture&apos;s colours
+                      were not redone.
+                    </p>
+                  )}
                   <p className="hint">
                     Keep hue: colours the printer can&apos;t reach keep their
                     hue and change lightness or strength. Closest colour: the
@@ -2160,13 +2240,21 @@ export default function App() {
           ) : (
             <EmptyState
               status={processing ? 'Processing…' : busy ? 'Loading…' : null}
-              setName={fset.name}
-              calibration={
-                calStates.every((c) => c.state !== 'uncalibrated')
-                  ? 'calibrated'
-                  : calStates.some((c) => c.state !== 'uncalibrated')
-                    ? `${calibratedCount(calStates)} of ${calStates.length} calibrated`
-                    : 'estimated colours'
+              landing={landing}
+              guide={
+                showGuide ? (
+                  <SetupGuide
+                    printerName={printer.name}
+                    setName={setLabel}
+                    onChange={() => setShowPrinter(true)}
+                    onCalibrate={() => {
+                      setGuideOpen(false);
+                      setShowCal(true);
+                    }}
+                    onUseEstimates={() => setGuideOpen(false)}
+                    onLoadSetup={mySetup.choose}
+                  />
+                ) : undefined
               }
               onChangeSet={() => setShowPrinter(true)}
               onOpen={() => fileInput.current?.click()}
