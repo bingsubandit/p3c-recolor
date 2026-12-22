@@ -62,7 +62,12 @@ export const withinBudget =
 /** Opaque handle to the step that was current when it was issued. */
 export interface Token {
   readonly step: number;
+  /** counts undo, redo and reset: a token from before one of them belongs to a timeline position that is gone */
+  readonly travel: number;
 }
+
+/** What `followUp` did with a derived update. */
+export type FollowUpResult = 'joined' | 'committed' | 'dropped';
 
 export interface Snapshot<S> {
   state: S;
@@ -110,6 +115,18 @@ export interface History<S> {
   token(): Token;
   /** Apply a late result to the present state if `token` is still valid; returns whether it applied. */
   amend(token: Token, fn: (state: S) => S): boolean;
+  /**
+   * Apply a derived update (an automatic re-solve after a change) that was requested at `token`. Undo, redo or a
+   * reset since then drops it: it belongs to a state the user has left, and must neither apply nor land on the
+   * redo stack. Otherwise, with `join` and the step still current, it becomes part of that step; in every other
+   * case it is a step of its own named `label`.
+   */
+  followUp(
+    token: Token,
+    label: string,
+    fn: (state: S) => S,
+    join: boolean,
+  ): FollowUpResult;
 }
 
 export function createHistory<S>(
@@ -123,6 +140,7 @@ export function createHistory<S>(
   let future: readonly FutureStep<S>[] = [];
   let txn: { label: string; before: S } | null = null;
   let step = 0;
+  let travel = 0;
   let snap: Snapshot<S> | null = null;
   const listeners = new Set<() => void>();
 
@@ -228,6 +246,7 @@ export function createHistory<S>(
       future = [...future, { label: s.label, after: present }];
       present = s.before;
       step++;
+      travel++;
       changed();
       return true;
     },
@@ -242,6 +261,7 @@ export function createHistory<S>(
       past = retain([...past, { label: s.label, before: present }], s.after);
       present = s.after;
       step++;
+      travel++;
       changed();
       return true;
     },
@@ -257,10 +277,11 @@ export function createHistory<S>(
       future = [];
       txn = null;
       step++;
+      travel++;
       changed();
     },
 
-    token: () => ({ step }),
+    token: () => ({ step, travel }),
     amend(token, fn) {
       if (token.step !== step) return false;
       const next = fn(present);
@@ -269,6 +290,12 @@ export function createHistory<S>(
         changed();
       }
       return true;
+    },
+    followUp(token, label, fn, join) {
+      if (token.travel !== travel) return 'dropped';
+      if (join && api.amend(token, fn)) return 'joined';
+      api.commit(fn(present), label);
+      return 'committed';
     },
   };
   return api;

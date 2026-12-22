@@ -275,7 +275,8 @@ export const isApplyingSetup = (): boolean => applying > 0;
  */
 export async function restoreSetupState(next: SetupState): Promise<void> {
   if (next === state) return;
-  if (next.setId !== state.setId) cancelRebake();
+  // an estimate being computed belongs to the setup that is being left, whichever of its parts changed
+  cancelRebake();
   state = next;
   muted = true;
   try {

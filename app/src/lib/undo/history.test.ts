@@ -256,6 +256,91 @@ describe('tokens', () => {
   });
 });
 
+describe('followUp: a derived update of a change', () => {
+  const derive = (s: number) => s + 100;
+
+  it('arrives before undo: joins the step that caused it, so one undo takes back both', () => {
+    const h = make(0);
+    h.commit(1, 'change');
+    const t = h.token();
+    expect(h.followUp(t, 'derived', derive, true)).toBe('joined');
+    expect(h.state).toBe(101);
+    expect(h.undoLabel).toBe('change');
+    h.undo();
+    expect(h.state).toBe(0);
+    expect(h.canUndo).toBe(false);
+    expect(h.redoLabel).toBe('change');
+  });
+
+  it('arrives before undo but after another step: a step of its own', () => {
+    const h = make(0);
+    h.commit(1, 'change');
+    const t = h.token();
+    h.commit(2, 'other');
+    expect(h.followUp(t, 'derived', derive, true)).toBe('committed');
+    expect(h.state).toBe(102);
+    expect(h.undoLabel).toBe('derived');
+  });
+
+  it('without join it is a step of its own', () => {
+    const h = make(0);
+    h.commit(1, 'change');
+    expect(h.followUp(h.token(), 'derived', derive, false)).toBe('committed');
+    expect(h.undoLabel).toBe('derived');
+  });
+
+  it('arrives after undo: dropped, the present and the redo stack are untouched', () => {
+    const h = make(0);
+    h.commit(1, 'change');
+    const t = h.token();
+    h.undo();
+    expect(h.followUp(t, 'derived', derive, true)).toBe('dropped');
+    expect(h.followUp(t, 'derived', derive, false)).toBe('dropped');
+    expect(h.state).toBe(0);
+    expect(h.redoLabel).toBe('change');
+    expect(h.canUndo).toBe(false);
+  });
+
+  it('arrives after undo and redo: dropped, the redone step is not extended', () => {
+    const h = make(0);
+    h.commit(1, 'change');
+    const t = h.token();
+    h.undo();
+    h.redo();
+    expect(h.followUp(t, 'derived', derive, true)).toBe('dropped');
+    expect(h.state).toBe(1);
+    expect(h.undoLabel).toBe('change');
+  });
+
+  it('a request made after the redo applies to the redone step', () => {
+    const h = make(0);
+    h.commit(1, 'change');
+    h.undo();
+    h.redo();
+    expect(h.followUp(h.token(), 'derived', derive, true)).toBe('joined');
+    expect(h.state).toBe(101);
+  });
+
+  it('is dropped after a reset', () => {
+    const h = make(0);
+    const t = h.token();
+    h.reset(5);
+    expect(h.followUp(t, 'derived', derive, false)).toBe('dropped');
+    expect(h.state).toBe(5);
+  });
+
+  it('a dropped request never clears the redo stack', () => {
+    const h = make(0);
+    h.commit(1, 'a');
+    h.commit(2, 'b');
+    const t = h.token();
+    h.undo();
+    h.followUp(t, 'late', derive, false);
+    expect(h.redoLabel).toBe('b');
+    expect(h.undoLabel).toBe('a');
+  });
+});
+
 describe('property: undo-all and redo-all revisit the same states', () => {
   it.each([1, 2, 3, 4, 5])('seed %i', (seed) => {
     const rnd = mulberry32(seed);

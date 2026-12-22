@@ -932,12 +932,15 @@ export default function App() {
         return;
       }
       const t = setupToken.current;
-      if (!first && t && history.amend(t, (x) => ({ ...x, setup: state })))
+      if (!first && t && history.amend(t, (x) => ({ ...x, setup: state }))) {
+        rebakeCause.current = { token: history.token(), join: true };
         return;
+      }
       const before = history.token();
       history.commit({ ...d, setup: state }, label);
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
+      rebakeCause.current = { token: after, join: setupToken.current !== null };
     });
     return () => Sets.setSetupObserver(null);
   }, [history]);
@@ -951,6 +954,7 @@ export default function App() {
       cancelPending();
       const ok = history.undo();
       installed.current = history.state;
+      rebakeCause.current = { token: history.token(), join: false };
       restoreSetup();
       return ok;
     },
@@ -958,6 +962,7 @@ export default function App() {
       cancelPending();
       const ok = history.redo();
       installed.current = history.state;
+      rebakeCause.current = { token: history.token(), join: false };
       restoreSetup();
       return ok;
     },
@@ -972,6 +977,30 @@ export default function App() {
     setHover(null);
     if (!modelRef) setSummaryOpen(false);
   }, [modelRef]);
+  /** Whether the step at `token` (default: the present one) is the setup change that is still the newest step. */
+  const causedBySetup = () =>
+    setupToken.current !== null &&
+    setupToken.current.step === history.token().step;
+  /** Where the background re-bake of the table was asked for: the newest step then, or the state restored. */
+  const rebakeCause = useRef<{ token: Token; join: boolean } | null>(null);
+  /**
+   * Re-solve the unlocked colours as the consequence of a change the user made earlier (a filament change, the
+   * corrections): it joins that change's step while that is the newest, is a step of its own after other
+   * edits, and is dropped when the user has stepped back or forward since the request (`token`), because the
+   * state it was asked for is gone. A restored state takes it without a step, like any normaliser.
+   */
+  const followUp = (token: Token, label: string, join: boolean) => {
+    const derive = (d: ProjectDoc): ProjectDoc => ({
+      ...d,
+      pal: solved(d.pal, true, d.params),
+    });
+    if (history.state === installed.current) {
+      if (token.travel !== history.token().travel) return;
+      const next = derive(history.state);
+      history.replace(next);
+      installed.current = next;
+    } else history.followUp(token, label, derive, join);
+  };
   /** Solve every unlocked colour again. A `token` makes it a late result of an earlier step, dropped if that step is no longer current. */
   const reoptimizeAll = (
     label = 'Re-optimise all colours',
@@ -1011,7 +1040,12 @@ export default function App() {
   // immediate. The ref makes the timer call the newest closure (latest pal/params).
   const reoptRef = useRef(reoptimizeAll);
   reoptRef.current = reoptimizeAll;
-  const reoptPending = useRef<{ label: string; token: Token | null }>({
+  const reoptPending = useRef<{
+    label: string;
+    token: Token | null;
+    /** an update the app derives from a change (not a user's own step): see `followUp` */
+    derived?: { join: boolean };
+  }>({
     label: '',
     token: null,
   });
@@ -1022,15 +1056,16 @@ export default function App() {
     lastCorrVersion.current = corrVersion;
     reoptPending.current = {
       label: 'Update colours for the print corrections',
-      token: null,
+      token: history.token(),
+      derived: { join: causedBySetup() },
     };
     setReoptTick((t) => t + 1);
   }, [corrVersion]);
   useEffect(() => {
     if (reoptTick === 0 || !baseModel) return;
     const id = setTimeout(() => {
-      const { label, token } = reoptPending.current;
-      guardedRef.current(label, token);
+      const { label, token, derived } = reoptPending.current;
+      guardedRef.current(label, token, derived);
     }, REOPT_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [reoptTick, baseModel]);
@@ -1052,6 +1087,7 @@ export default function App() {
   const guardedReopt = (
     label = 'Update colours for the new estimate',
     token: Token | null = null,
+    derived?: { join: boolean },
   ) => {
     if (
       exported !== null &&
@@ -1064,14 +1100,19 @@ export default function App() {
         return;
       }
     }
-    reoptimizeAll(label, token);
+    if (derived && token) followUp(token, label, derived.join);
+    else reoptimizeAll(label, token);
   };
   const guardedRef = useRef(guardedReopt);
   guardedRef.current = guardedReopt;
   useEffect(() => {
     if (rebakeDone === lastRebake.current) return;
     lastRebake.current = rebakeDone;
-    if (model) guardedReopt();
+    if (model) {
+      // the re-bake belongs to the change that started it, or to the state undo or redo put back
+      const c = rebakeCause.current ?? { token: history.token(), join: false };
+      guardedReopt(undefined, c.token, { join: c.join });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rebakeDone]);
   // an edit after the export makes the recorded export obsolete: re-solves go back to the usual behaviour
