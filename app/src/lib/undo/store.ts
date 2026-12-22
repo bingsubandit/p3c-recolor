@@ -1,7 +1,14 @@
 import type { OptimizerParams } from '../optimizer';
+import { ROT_IDENT, type Rot } from '../orientation';
 import { emptyState, type PaletteState } from '../palette';
 import { deepEqual } from './equal';
-import { createHistory, type History } from './history';
+import {
+  createHistory,
+  keepLast,
+  DEFAULT_STEP_LIMIT,
+  type History,
+} from './history';
+import { retainModels, type ModelRef } from './modelRef';
 
 /**
  * What undo restores. Recipes are part of it: they are what is exported, and undo must give a hand-set or
@@ -9,6 +16,12 @@ import { createHistory, type History } from './history';
  * Derived data (previews, errors, tables, estimates) is not here.
  */
 export interface ProjectDoc {
+  /** the open model's geometry, shared by reference (never copied); null = nothing open */
+  model: ModelRef | null;
+  /** display and export base name */
+  name: string;
+  /** print orientation applied on top of the loaded model */
+  rot: Rot;
   pal: PaletteState;
   hidden: number[];
   params: OptimizerParams;
@@ -19,6 +32,9 @@ export interface ProjectDoc {
 export type ProjectHistory = History<ProjectDoc>;
 
 export const emptyDoc = (params: OptimizerParams): ProjectDoc => ({
+  model: null,
+  name: 'model',
+  rot: ROT_IDENT,
   pal: emptyState([], {}),
   hidden: [],
   params,
@@ -26,11 +42,25 @@ export const emptyDoc = (params: OptimizerParams): ProjectDoc => ({
   active: null,
 });
 
-export const docEquals = (a: ProjectDoc, b: ProjectDoc): boolean =>
-  deepEqual(a, b);
+/** The model is compared by identity (it is never copied, and its arrays are far too large to walk). */
+export const docEquals = (a: ProjectDoc, b: ProjectDoc): boolean => {
+  if (a.model !== b.model) return false;
+  const { model: _a, ...ra } = a;
+  const { model: _b, ...rb } = b;
+  return deepEqual(ra, rb);
+};
 
-export const createProjectHistory = (initial: ProjectDoc): ProjectHistory =>
-  createHistory(initial, { equals: docEquals });
+/** Newest `limit` steps, and no more than one model besides the open one (see `retainModels`). */
+export const createProjectHistory = (
+  initial: ProjectDoc,
+  limit = DEFAULT_STEP_LIMIT,
+): ProjectHistory => {
+  const byCount = keepLast<ProjectDoc>(limit);
+  return createHistory(initial, {
+    equals: docEquals,
+    retain: (past, present) => retainModels(byCount(past, present), present),
+  });
+};
 
 type Update<T> = T | ((prev: T) => T);
 

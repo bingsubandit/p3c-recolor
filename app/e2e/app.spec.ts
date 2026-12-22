@@ -310,7 +310,6 @@ test('clear model returns to the drop zone', async ({ page }) => {
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await page.getByRole('button', { name: 'Clear model' }).click();
-  await page.getByRole('button', { name: 'Really clear?' }).click();
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
 });
 

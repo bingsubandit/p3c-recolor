@@ -16,9 +16,13 @@ export interface FutureStep<S> {
   after: S;
 }
 
-/** Decides which past steps survive after a new one is added (oldest first in, oldest first out). */
+/**
+ * Decides which past steps survive after the steps or the present changed (oldest first in, oldest first out).
+ * `present` is the state the newest step leads to, so a policy can count what the whole timeline holds.
+ */
 export type Retain<S> = (
   past: readonly PastStep<S>[],
+  present: S,
 ) => readonly PastStep<S>[];
 
 export interface HistoryOptions<S> {
@@ -134,7 +138,7 @@ export function createHistory<S>(
     const t = txn;
     txn = null;
     if (!equals(t.before, present)) {
-      past = retain([...past, { label: t.label, before: t.before }]);
+      past = retain([...past, { label: t.label, before: t.before }], present);
       future = [];
     }
   };
@@ -187,7 +191,7 @@ export function createHistory<S>(
       closeTxn();
       const [next, label] = args;
       if (!equals(present, next)) {
-        past = retain([...past, { label, before: present }]);
+        past = retain([...past, { label, before: present }], next);
         future = [];
         present = next;
         step++;
@@ -235,7 +239,7 @@ export function createHistory<S>(
       const s = future[future.length - 1];
       if (!s) return false;
       future = future.slice(0, -1);
-      past = retain([...past, { label: s.label, before: present }]);
+      past = retain([...past, { label: s.label, before: present }], s.after);
       present = s.after;
       step++;
       changed();

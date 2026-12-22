@@ -35,6 +35,7 @@ vi.mock('../../src/components/Viewer', () => ({
     transparency?: boolean;
     seeThrough?: Record<number, number[]>;
     onPickRegion?: (extruder: number | null) => void;
+    onLayFace?: (normal: [number, number, number]) => void;
   }) => (
     <div
       data-testid="viewer"
@@ -47,6 +48,12 @@ vi.mock('../../src/components/Viewer', () => ({
       <button type="button" onClick={() => p.onPickRegion?.(2)}>
         pick region 2
       </button>
+      {/* stands for a click on a face while Lay on face is on (the real viewer passes the face normal) */}
+      {p.onLayFace && (
+        <button type="button" onClick={() => p.onLayFace?.([1, 0, 0])}>
+          click a face
+        </button>
+      )}
       {/* stands for a click on empty space */}
       <button type="button" onClick={() => p.onPickRegion?.(null)}>
         click empty space
@@ -537,18 +544,8 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('button', { name: 'Re-optimise all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
-    await user.click(screen.getByRole('button', { name: 'Really clear?' }));
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
     expect(screen.queryByTestId('viewer')).toBeNull();
-  });
-
-  it('Clear model needs a second click to confirm', async () => {
-    const { user, container } = await loadPainted();
-    await user.click(screen.getByRole('button', { name: 'Clear model' }));
-    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
-    expect(
-      screen.getByRole('button', { name: 'Really clear?' }),
-    ).toBeInTheDocument();
   });
 
   it('merge needs two ticked rows', async () => {
@@ -652,7 +649,6 @@ describe('painted 3mf', () => {
   it('loading a second model replaces the first', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Clear model' }));
-    await user.click(screen.getByRole('button', { name: 'Really clear?' }));
     await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
     // the second model's name replaces the first (Export 3MF exists without a model too, so it cannot prove the load)
     expect(await screen.findByText('unpainted_cube')).toBeInTheDocument();
@@ -678,6 +674,69 @@ describe('selection, lock and undo', () => {
       .find((li) => !li.classList.contains('sel'))!;
     await user.click(within(other as HTMLElement).getByRole('button'));
   }
+
+  // Maia asked for the "Really clear?" confirmation to go: Clear is immediate because it is undoable.
+  it('Clear model is immediate and undoable: Undo brings back the model, its palette and its selection', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    await pickOther(user);
+    const boxes =
+      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    await user.click(boxes[1]);
+    expect(boxes[1].checked).toBe(true);
+    const mixes = [0, 1, 2].map((i) => recipeOf(container, i));
+    await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    expect(screen.queryByRole('button', { name: 'Really clear?' })).toBeNull();
+    expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Clear model (Ctrl+Z)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+    expect([0, 1, 2].map((i) => recipeOf(container, i))).toEqual(mixes);
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      container.querySelectorAll<HTMLInputElement>('.palette input.sel')[1]
+        .checked,
+    ).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
+  });
+
+  it('lay on face is one undo step: Undo restores the previous orientation, Redo the new one', async () => {
+    const { user } = await loadPainted();
+    const reset = () =>
+      screen.getByRole('button', { name: 'Reset orientation' });
+    expect(reset()).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Lay on face' }));
+    await user.click(screen.getByRole('button', { name: 'click a face' }));
+    expect(reset()).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Lay on face (Ctrl+Z)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(reset()).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(reset()).toBeEnabled();
+    await user.click(reset());
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Reset orientation (Ctrl+Z)',
+    );
+    await user.keyboard('{Control>}z{/Control}');
+    expect(reset()).toBeEnabled();
+  });
+
+  it('Undo of Open model returns to the empty start and Redo opens it again', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+  });
 
   it('a click on the model selects its colour: the row is accented and the inspector shows it', async () => {
     const { user, container } = await loadPainted();
@@ -742,7 +801,11 @@ describe('selection, lock and undo', () => {
 
   it('Undo and Redo are in the toolbar and the Edit menu, disabled until there is something to do', async () => {
     const { user, container } = await loadPainted();
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    // opening the model is the first step; nothing to redo
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
@@ -757,7 +820,10 @@ describe('selection, lock and undo', () => {
     );
     await user.click(screen.getByRole('menuitem', { name: /^Undo/ }));
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
   });
@@ -777,7 +843,10 @@ describe('selection, lock and undo', () => {
         }) as HTMLInputElement
       ).value,
     ).toBe(before);
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(
       (
@@ -860,7 +929,10 @@ describe('selection, lock and undo', () => {
         }) as HTMLInputElement
       ).value,
     ).toBe(before);
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
   });
 
   it('Ctrl+Z does not reach the palette while a dialog is open or when another handler took the key', async () => {
@@ -885,15 +957,27 @@ describe('selection, lock and undo', () => {
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('loading another model clears the undo trail', async () => {
+  it('loading another model is one undo step: Undo brings the first one back with its colours', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
-    await user.upload(fileInput(container), fixtureFile('painted_cube.3mf'));
+    const mixes = [0, 1, 2].map((i) => recipeOf(container, i));
+    await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled(),
+      expect(container.querySelectorAll('.palette .row')).toHaveLength(1),
     );
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+    expect([0, 1, 2].map((i) => recipeOf(container, i))).toEqual(mixes);
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    // and once more: the empty start
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
   });
 });
 

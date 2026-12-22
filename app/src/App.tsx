@@ -68,6 +68,8 @@ import { EmptyState } from './components/EmptyState';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
 import { useGesture, useHistory } from './lib/undo/react';
+import { createFileSync } from './lib/state/persist';
+import type { ModelRef, TexParams } from './lib/undo/modelRef';
 import {
   createProjectHistory,
   docSetters,
@@ -223,33 +225,22 @@ const ACCEPT =
   '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 
-interface TexParams {
-  sizeMm: number;
-  paletteSize: number;
-}
-interface TexInfo {
-  leaves: number;
-  tris: number;
-  warnings: string[];
-}
-
 export default function App() {
-  const [baseModel, setModel] = useState<LoadedModel | null>(null);
-  // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
-  const [rot, setRot] = useState<Rot>(ROT_IDENT);
-  const [laying, setLaying] = useState(false);
-  /** a new orientation makes an open export checklist out of date */
-  const orientChanged = () => setShowChecklist(false);
-  const model = useMemo(
-    () => (baseModel ? orientModel(baseModel, rot) : null),
-    [baseModel, rot],
-  );
-  const [name, setName] = useState('model');
   const [history] = useState(() =>
     createProjectHistory(emptyDoc(DEFAULT_PARAMS)),
   );
   const {
-    state: { pal, hidden, params, selected, active },
+    state: {
+      model: modelRef,
+      name,
+      // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
+      rot,
+      pal,
+      hidden,
+      params,
+      selected,
+      active,
+    },
     canUndo,
     canRedo,
     undoLabel,
@@ -260,14 +251,30 @@ export default function App() {
     [history],
   );
   const gesture = useGesture(history);
+  const baseModel = modelRef?.loaded ?? null;
+  const source = modelRef?.source ?? null;
+  const texInfo = modelRef?.texInfo ?? null;
+  const [laying, setLaying] = useState(false);
+  const model = useMemo(
+    () => (baseModel ? orientModel(baseModel, rot) : null),
+    [baseModel, rot],
+  );
+  // the project store follows the open model's files, whoever changed them (open, Clear, undo)
+  const fileSync = useMemo(
+    () =>
+      createFileSync({ put: saveProjectFiles, delete: () => clearProject() }),
+    [],
+  );
+  useEffect(() => {
+    const sync = () => fileSync.sync(history.state.model?.files ?? null);
+    return history.subscribe(sync);
+  }, [history, fileSync]);
   const [hover, setHover] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(PANEL_DEFAULT);
   // false until the stored session has been applied: nothing is autosaved before that
   const [hydrated, setHydrated] = useState(false);
   /** stored project state applied by the next setLoaded (restore on load) */
   const restoreRef = useRef<ProjectState | null>(null);
-  /** the current model's files are in the project store (false for the ?stub model) */
-  const hasStoredModel = useRef(false);
   const [info, setInfo] = useState<string | null>(null);
   const [order, setOrder] = useState<LayerOrder>('model');
   const [farOnly, setFarOnly] = useState(false);
@@ -279,6 +286,8 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
+  // a new orientation (also by undo) makes an open export checklist out of date
+  useEffect(() => setShowChecklist(false), [rot]);
   // under 1024 px the inspector is a drawer: the summary button opens it with nothing selected
   const [summaryOpen, setSummaryOpen] = useState(false);
   useEffect(() => {
@@ -414,32 +423,36 @@ export default function App() {
   const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [source, setSource] = useState<SourceMesh | null>(null);
   const [tex, setTex] = useState<TexParams>({
     sizeMm: DEFAULT_CONVERT.sizeMm,
     paletteSize: DEFAULT_CONVERT.paletteSize,
   });
-  const [texInfo, setTexInfo] = useState<TexInfo | null>(null);
   const [processing, setProcessing] = useState(false);
   const texSeq = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  /**
+   * Install a loaded model with a fresh project document (the stored one on a restore). A normal open is one
+   * undo step ("Open model"); a restore at startup and the stub model are the first state, not a step.
+   */
   const setLoaded = useCallback(
-    (m: LoadedModel, n: string) => {
+    (ref: ModelRef, n: string, initial = false) => {
+      const m = ref.loaded;
       const saved = restoreRef.current;
       restoreRef.current = null;
-      setModel(m);
-      setRot(saved?.rot ?? ROT_IDENT);
       setLaying(false);
       const same =
         saved &&
         m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
         m.usedExtruders.every((e) => saved.palette.targets[e] !== undefined);
+      let doc: ProjectDoc;
       if (saved && same) {
-        setName(saved.name);
         // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
         const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
-        history.reset({
+        doc = {
+          model: ref,
+          name: saved.name,
+          rot: saved.rot ?? ROT_IDENT,
           pal: complete
             ? saved.palette
             : {
@@ -452,16 +465,22 @@ export default function App() {
           params: saved.params,
           selected: [],
           active: saved.active,
-        });
+        };
       } else {
-        setName(n.replace(/\.\w+$/i, ''));
-        history.reset({
+        doc = {
           ...emptyDoc(DEFAULT_PARAMS),
+          model: ref,
+          name: n.replace(/\.\w+$/i, ''),
           pal: initPalette(m, DEFAULT_PARAMS, undefined, seeFn),
-        });
+        };
       }
+      if (saved || initial) {
+        // these files came from the store: do not write them back
+        fileSync.prime(ref.files);
+        history.reset(doc);
+      } else history.commit(doc, 'Open model');
     },
-    [seeFn, history],
+    [seeFn, history, fileSync],
   );
 
   const openBytes = useCallback(
@@ -469,7 +488,16 @@ export default function App() {
       setBusy(true);
       setError(null);
       try {
-        setLoaded(await load(bytes), n);
+        setLoaded(
+          {
+            loaded: await load(bytes),
+            source: null,
+            tex: null,
+            texInfo: null,
+            files: [{ name: n, data: bytes }],
+          },
+          n,
+        );
         return true;
       } catch (e) {
         restoreRef.current = null;
@@ -484,7 +512,7 @@ export default function App() {
 
   /** Run palette reduction + painting for a textured source and (re)optimize colors. */
   const runTextured = useCallback(
-    async (src: SourceMesh, p: TexParams, n?: string) => {
+    async (src: SourceMesh, p: TexParams, n?: string, files?: StoredFile[]) => {
       const seq = ++texSeq.current;
       setProcessing(true);
       setError(null);
@@ -492,21 +520,31 @@ export default function App() {
       try {
         const r = convertSource(src, p);
         if (seq !== texSeq.current) return;
-        if (n !== undefined) setLoaded(r.model, n);
+        const ref: ModelRef = {
+          loaded: r.model,
+          source: src,
+          tex: p,
+          texInfo: {
+            leaves: r.stats.leaves,
+            tris: r.stats.sourceTris,
+            warnings: src.warnings,
+          },
+          files: files ?? history.state.model?.files ?? null,
+        };
+        if (n !== undefined) setLoaded(ref, n);
         else {
-          setModel(r.model);
+          madeTex.current = p;
           const d = history.state;
-          history.reset({
-            ...d,
-            pal: initPalette(r.model, d.params, d.pal, seeFn),
-            selected: [],
-          });
+          history.commit(
+            {
+              ...d,
+              model: ref,
+              pal: initPalette(r.model, d.params, d.pal, seeFn),
+              selected: [],
+            },
+            'Change texture colours',
+          );
         }
-        setTexInfo({
-          leaves: r.stats.leaves,
-          tris: r.stats.sourceTris,
-          warnings: src.warnings,
-        });
       } catch (e) {
         setError(`Could not process model: ${(e as Error).message}`);
       } finally {
@@ -527,12 +565,7 @@ export default function App() {
       }
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
-        setSource(null);
-        setTexInfo(null);
-        const data = await threemf.arrayBuffer();
-        hasStoredModel.current = true; // before the load: its state change schedules the first autosave
-        if (await openBytes(data, threemf.name))
-          void saveProjectFiles([{ name: threemf.name, data }]);
+        await openBytes(await threemf.arrayBuffer(), threemf.name);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -558,13 +591,13 @@ export default function App() {
           sizeMm: DEFAULT_CONVERT.sizeMm,
           paletteSize: DEFAULT_CONVERT.paletteSize,
         };
-        setSource(src);
         setTex(p);
-        hasStoredModel.current = true;
-        void saveProjectFiles(
+        await runTextured(
+          src,
+          p,
+          main.name,
           inputs.map((f) => ({ name: f.name, data: f.data.slice().buffer })),
         );
-        await runTextured(src, p, main.name);
       } catch (e) {
         setError(`Could not load model: ${(e as Error).message}`);
         setProcessing(false);
@@ -596,10 +629,18 @@ export default function App() {
   // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
   // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
   const lastTex = useRef<{ s: number; p: number } | null>(null);
+  const madeTex = useRef<TexParams | null>(null);
+  // a model the document brings (a load, an undo) sets the sliders to the settings it was made with
   useEffect(() => {
-    lastTex.current = source ? { s: tex.sizeMm, p: tex.paletteSize } : null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source]);
+    const t = modelRef?.source ? modelRef.tex : null;
+    // the model this run just made: the sliders already hold these (or newer) settings
+    if (t && t === madeTex.current) {
+      madeTex.current = null;
+      return;
+    }
+    lastTex.current = t ? { s: t.sizeMm, p: t.paletteSize } : null;
+    if (t) setTex(t);
+  }, [modelRef]);
   useEffect(() => {
     const last = lastTex.current;
     if (!source || !last) return;
@@ -625,7 +666,18 @@ export default function App() {
       setPanelWidth(sess.prefs.panelWidth);
       setMode(sess.prefs.mode);
       setTransparencyPick(sess.prefs.transparency);
-      if (stub) setLoaded(makeStubModel(), 'stub_model.3mf');
+      if (stub)
+        setLoaded(
+          {
+            loaded: makeStubModel(),
+            source: null,
+            tex: null,
+            texInfo: null,
+            files: null,
+          },
+          'stub_model.3mf',
+          true,
+        );
       else if (sess.project) {
         const files = await loadProjectFiles();
         if (files) {
@@ -643,7 +695,7 @@ export default function App() {
     v: 1,
     prefs: { panelWidth, mode, transparency: transparencyPick },
     project:
-      model && hasStoredModel.current
+      model && modelRef?.files
         ? {
             name,
             palette: pal,
@@ -772,9 +824,31 @@ export default function App() {
     if (o.key) gesture.change(o.key, label, d);
     else history.commit(d, label);
   };
-  const undo = () => void history.undo();
-  const redo = () => void history.redo();
-  useEffect(() => bindUndoKeys(document, () => history), [history]);
+  // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
+  const cancelPending = () => {
+    texSeq.current++;
+    setProcessing(false);
+  };
+  const stepBack = {
+    undo: () => {
+      cancelPending();
+      return history.undo();
+    },
+    redo: () => {
+      cancelPending();
+      return history.redo();
+    },
+  };
+  const stepBackRef = useRef(stepBack);
+  stepBackRef.current = stepBack;
+  const undo = () => void stepBack.undo();
+  const redo = () => void stepBack.redo();
+  useEffect(() => bindUndoKeys(document, () => stepBackRef.current), []);
+  // a model that goes away or changes leaves no hover or summary drawer of the old one
+  useEffect(() => {
+    setHover(null);
+    if (!modelRef) setSummaryOpen(false);
+  }, [modelRef]);
   /** Solve every unlocked colour again. A `token` makes it a late result of an earlier step, dropped if that step is no longer current. */
   const reoptimizeAll = (
     label = 'Re-optimise all colours',
@@ -1102,38 +1176,21 @@ export default function App() {
       was ? 'Show colour' : 'Hide colour',
     );
   };
-  const [confirmClear, setConfirmClear] = useState(false);
-  useEffect(() => {
-    if (!confirmClear) return;
-    const t = setTimeout(() => setConfirmClear(false), 4000);
-    return () => clearTimeout(t);
-  }, [confirmClear]);
-  const onClearClick = () => {
-    if (!confirmClear) {
-      setConfirmClear(true);
-      return;
-    }
-    setConfirmClear(false);
-    clearModel();
-  };
+  /** Clear is one undo step: Undo brings back the model with its colours, orientation and selection. */
   const clearModel = () => {
     texSeq.current++;
-    saver.cancel();
-    hasStoredModel.current = false;
     restoreRef.current = null;
-    setModel(null);
-    setRot(ROT_IDENT);
     setLaying(false);
-    history.reset(emptyDoc(params));
     setSummaryOpen(false);
     setHover(null);
-    setSource(null);
-    setTexInfo(null);
     setProcessing(false);
     setError(null);
     setInfo(null);
-    void clearProject();
+    history.commit(emptyDoc(params), 'Clear model');
   };
+  /** One orientation change as one undo step. */
+  const orient = (label: string, next: Rot) =>
+    history.commit({ ...history.state, rot: next }, label);
   const select = (id: number) =>
     setSelected((s) =>
       s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
@@ -1524,10 +1581,10 @@ export default function App() {
                 </span>
                 <button
                   className="ui-btn ghost"
-                  onClick={onClearClick}
+                  onClick={clearModel}
                   title="Remove the model and its colours, locks and hidden rows. Printer setup and calibration are kept."
                 >
-                  {confirmClear ? 'Really clear?' : 'Clear model'}
+                  Clear model
                 </button>
               </div>
             )}
@@ -1843,9 +1900,8 @@ export default function App() {
                 onLayFace={
                   laying
                     ? (n) => {
-                        setRot((r) => mulRot(r, layOnFaceRot(n)));
+                        orient('Lay on face', mulRot(rot, layOnFaceRot(n)));
                         setLaying(false);
-                        orientChanged();
                       }
                     : undefined
                 }
@@ -1872,18 +1928,11 @@ export default function App() {
                 laying={laying}
                 rotated={!isIdentityRot(rot)}
                 onLay={() => setLaying((v) => !v)}
-                onTip={(axis, deg) => {
-                  setRot((r) => rotated(r, axis, deg));
-                  orientChanged();
-                }}
-                onTurn={(deg) => {
-                  setRot((r) => rotated(r, 'z', deg));
-                  orientChanged();
-                }}
-                onReset={() => {
-                  setRot(ROT_IDENT);
-                  orientChanged();
-                }}
+                onTip={(axis, deg) =>
+                  orient('Tip model', rotated(rot, axis, deg))
+                }
+                onTurn={(deg) => orient('Turn model', rotated(rot, 'z', deg))}
+                onReset={() => orient('Reset orientation', ROT_IDENT)}
               />
               {!presetOf(effLight.id).headlight && (
                 <LightDial
