@@ -840,12 +840,34 @@ fn trace<const FACE_ONLY: bool, const EXTRAS: bool>(input: &[f64], out: &mut Vec
                 } else {
                     1e3
                 };
-                let (tc, _) = first_change(x, z, ux, uz, false, tmax, p, wst);
+                let (tc, riser) = first_change(x, z, ux, uz, false, tmax, p, wst);
                 if tc == f64::INFINITY {
                     if dn > 0.0 && !trans {
                         escaped = true;
                     }
                     break;
+                }
+                if stair_back && !riser {
+                    // A tread of the outer surface at the layer boundary zt. Behind x = (j - 1) w + e (e: the back
+                    // plane of the layer below) it is the mirror backing's underside, not the outer surface: with
+                    // e < w the part of the backing between the layer below and the next outer riser is open to the
+                    // air, and a ray there meets the mirror from the air side.
+                    let zt = z + uz * tc;
+                    let j = (zt / p).round();
+                    let lb = layout_at(zt - EPS);
+                    if back_e[lb].is_finite() && x + ux * tc - (j - 1.0) * wst >= back_e[lb] {
+                        if rng.random() >= layouts[lb].term_r {
+                            break;
+                        }
+                        if layouts[lb].term_flag && want_rb {
+                            s_rb += 1.0 / layouts[lb].term_r;
+                        }
+                        x += ux * tc;
+                        y += uy * tc;
+                        uz = -uz;
+                        z = zt + if uz > 0.0 { EPS } else { -EPS };
+                        continue;
+                    }
                 }
                 x += ux * (tc + EPS);
                 z += uz * (tc + EPS);
