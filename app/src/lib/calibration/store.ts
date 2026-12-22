@@ -63,6 +63,8 @@ export interface CalibrationMeta {
   identity?: string;
   /** printer the calibration was fitted on (printers.ts printerKey); absent = P3C */
   printer?: string;
+  /** a partial calibration: the filament keys (userState/identity.ts) whose optics this fit measured; the others are estimates */
+  calibratedKeys?: string[];
   /** where the numbers come from, in words (e.g. an imported historical fit) */
   provenance?: string;
   /** estimates only: key of the inputs (filament colours, TD, optics, process, generic spec) the estimate was computed from (sets.ts estimateKey) */
@@ -333,23 +335,21 @@ export async function updateRoofWeight(
 // ---- persistence ----------------------------------------------------------------------------------
 
 async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
-  const text = JSON.stringify(toFile(c));
+  await storeSlotText(key, JSON.stringify(toFile(c)));
+}
+/** Store a calibration file's text in a slot without activating it (an imported user state); the slot is read again on activation. */
+export async function storeSlotText(key: string, text: string): Promise<void> {
   try {
     const store = lsMem();
     if (store && text.length <= LOCALSTORAGE_LIMIT) {
-      store.setItem(key, text); // a failed write is kept in memory and reported by the store itself
-      // an older big copy in IndexedDB must not outlive it; when IndexedDB is blocked there is none to remove
+      store.setItem(key, text);
       if (hasIdb())
         await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
     } else if (hasIdb()) {
       store?.removeItem(key);
       await idbOp('kv', 'readwrite', (s) => s.put(text, key));
-    } else {
-      // too big for localStorage (or none) and no IndexedDB: kept in memory for the session
-      reportStorageFailure(key, text);
-    }
+    } else reportStorageFailure(key, text);
   } catch {
-    // storage unavailable or full: the calibration still applies for this session, kept in memory (storage.ts)
     reportStorageFailure(key, text);
   }
 }

@@ -4,9 +4,7 @@ import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
 import * as Cal from './calibration/store';
 import {
-  filamentId,
   fitsForWrite,
-  fitsOf,
   loadLibrary,
   putOptics,
   saveLibrary,
@@ -50,8 +48,9 @@ describe('resetActiveCalibration', () => {
   });
 });
 
-describe('reset in one set never touches another set that shares filaments', () => {
-  const calibrateBuiltin = () => calibrate(BUILTIN_SET);
+// Decision 1 (Maia, Dec 21: calibrations match per filament) replaced the earlier invariant that no set reads another
+// set's fits: calibrating or resetting X changes exactly the sets that contain X.
+describe('reset follows the filament into every set that holds it', () => {
   const setB = () => ({
     id: 'b',
     name: 'B',
@@ -61,49 +60,35 @@ describe('reset in one set never touches another set that shares filaments', () 
       slot: k + 1,
     })),
   });
-  const snapshotA = () => ({
-    status: JSON.stringify(Sets.calibrationStatus(BUILTIN_SET)),
-    entries: JSON.stringify(
-      BUILTIN_SET.filaments.map(
-        (f) => fitsOf(loadLibrary(), BUILTIN_SET.id).entries[filamentId(f)],
-      ),
-    ),
-    table: mem.get(Cal.STORAGE_KEY) ?? null,
-  });
+  const flags = (s: Parameters<typeof Sets.calibrationStatus>[0]) =>
+    Sets.calibrationStatus(s).map((x) => x.calibrated);
 
-  it('A stays byte-identical after Reset in B, B is un-calibrated, a new fit in B clears its mask, a new fit in A leaves B alone', async () => {
-    calibrateBuiltin();
+  it('a fit made in A calibrates B, Reset in B removes it from A too (and names A), and the filaments only A holds stay', async () => {
+    calibrate(BUILTIN_SET);
     await Sets.saveSet(setB());
-    // B shares filaments with A but has no fit of its own: it is not calibrated by A's
-    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
-    calibrate(setB());
-    const A = snapshotA();
-    expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
+    expect(flags(undefined)).toEqual([true, true, true]);
 
-    await Sets.resetActiveCalibration();
-    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
-    expect(snapshotA()).toEqual(A);
-    expect(Sets.calibrationStatus(BUILTIN_SET).every((s) => s.calibrated)).toBe(
-      true,
+    // A's stored table was baked from fits that are about to go
+    mem.set(Cal.STORAGE_KEY, '{}');
+    const affected = await Sets.resetActiveCalibration();
+    expect(affected).toEqual([BUILTIN_SET.name]);
+    expect(mem.has(Cal.STORAGE_KEY)).toBe(false);
+    // nothing is deleted silently: the reset fits are kept as history, out of matching and not offered as held fits
+    expect(Object.keys(loadLibrary().history?.entries ?? {})).not.toHaveLength(
+      0,
     );
+    expect(Sets.quarantinedFitCount()).toBe(0);
+    expect(flags(undefined)).toEqual([false, false, false]);
+    // A: cyan, magenta and white are reset with B; yellow and black are not in B and keep their fit
+    expect(flags(BUILTIN_SET)).toEqual([false, false, true, true, false]);
 
-    // B's own fits are gone for good: that survives a reload
+    // the reset survives a reload
     await Sets.restoreSetup();
-    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
+    expect(flags(undefined)).toEqual([false, false, false]);
 
-    // a fit made in A does not apply in B while B is reset
-    calibrateBuiltin();
-    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
-
-    // a new calibration run in B clears B's mask; A's status is unchanged
-    const model = Cal.currentModel();
-    await Sets.recordFit(model, [0, 1, 2]);
-    expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
-    expect(JSON.stringify(Sets.calibrationStatus(BUILTIN_SET))).toBe(A.status);
-    expect(snapshotA().table).toBe(A.table);
-
-    // calibrating A again leaves B on its own fit
-    calibrateBuiltin();
-    expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
+    // a new fit in B calibrates its filaments, and A reads it for the ones it shares
+    await Sets.recordFit(Cal.currentModel(), [0, 1, 2]);
+    expect(flags(undefined)).toEqual([true, true, true]);
+    expect(flags(BUILTIN_SET)).toEqual([true, true, true, true, true]);
   });
 });

@@ -96,6 +96,11 @@ import {
 import { isDebug, topRecipeFlag } from './lib/debug';
 import { installTopRecipe } from './lib/topRecipe';
 import * as Sets from './lib/sets';
+import { useMySetup } from './components/MySetup';
+import {
+  hydrateFromStoredUserState,
+  startUserStateMirror,
+} from './lib/userState/runtime';
 import {
   P3C_ID,
   printerComparable,
@@ -268,6 +273,9 @@ export default function App() {
   const [farOnly, setFarOnly] = useState(false);
   const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion);
   const corrFile = useRef<HTMLInputElement>(null);
+  const mySetup = useMySetup((text, isError) =>
+    isError ? setError(text) : setInfo(text),
+  );
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
@@ -322,7 +330,10 @@ export default function App() {
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
-  useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  const setupVersion = useSyncExternalStore(
+    Sets.subscribeSetup,
+    Sets.getSetupVersion,
+  );
   const printer = Sets.activePrinter();
   const fset = Sets.activeSet();
   const setupProblems = Sets.setupProblems();
@@ -348,21 +359,26 @@ export default function App() {
     Sets.getEstimateState,
   );
   const trust = useMemo(
-    () =>
-      trustState(Sets.calibrationStatus(), {
+    () => {
+      const status = Sets.calibrationStatus();
+      return trustState(status, {
         estimate: estimateState,
         otherPrinter: !!calibratedOn,
         calibratedOn: calibratedOn && printerShortName(calibratedOn),
-        // an edited set is never reported as calibrated unless it was fitted as a whole
-        edited:
-          !fset.builtin &&
-          (() => {
-            const m = Cal.currentCalibration()?.meta;
-            return !m || !!m.uncalibrated || !!m.partial;
-          })(),
-      }),
+        // a set of your own is calibrated filament by filament; the note says so while some filament is an estimate
+        edited: !fset.builtin && status.some((f) => !f.calibrated),
+      });
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fset, calActive, tableEpoch, printer, calibratedOn, estimateState],
+    [
+      fset,
+      setupVersion,
+      calActive,
+      tableEpoch,
+      printer,
+      calibratedOn,
+      estimateState,
+    ],
   );
   // calibration state of every filament of the set (per filament, from the stored optics)
   const calStates = useMemo(
@@ -372,7 +388,7 @@ export default function App() {
         printerComparable(printer) ? printerKey(printer) : undefined,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fset, calActive, tableEpoch, printer],
+    [fset, setupVersion, calActive, tableEpoch, printer],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
   const effLight: LightPrefs = lightChosen
@@ -601,7 +617,9 @@ export default function App() {
     if (started.current) return;
     started.current = true;
     void (async () => {
+      await hydrateFromStoredUserState();
       await Sets.restoreSetup();
+      startUserStateMirror();
       const stub = new URLSearchParams(location.search).has('stub');
       const sess = loadSession();
       setPanelWidth(sess.prefs.panelWidth);
@@ -1333,6 +1351,19 @@ export default function App() {
           icon: 'upload',
           onSelect: () => corrFile.current?.click(),
         },
+        { kind: 'sep', id: 'f2' },
+        {
+          id: 'mysetup-save',
+          label: 'Save my setup…',
+          icon: 'file-down',
+          onSelect: () => void mySetup.save(),
+        },
+        {
+          id: 'mysetup-load',
+          label: 'Load my setup…',
+          icon: 'upload',
+          onSelect: mySetup.choose,
+        },
       ],
     },
     {
@@ -1553,6 +1584,8 @@ export default function App() {
           }
         }}
       />
+      {mySetup.input}
+      {mySetup.prompt}
       <main
         className={model ? 'workspace has-model' : 'workspace'}
         data-inspector={

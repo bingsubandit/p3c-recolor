@@ -6,7 +6,7 @@ import {
   recipePlanFor,
 } from '../lib/filaments';
 import * as Sets from '../lib/sets';
-import { saveFile } from '../lib/download';
+import { useMySetup } from './MySetup';
 import { CalibrationStatus } from './CalibrationStatus';
 import { FilamentList } from './FilamentList';
 import { PrinterCard } from './PrinterCard';
@@ -48,7 +48,7 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
     frac: number;
   } | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const importIn = useRef<HTMLInputElement>(null);
+  const mySetup = useMySetup((text) => setMsg(text));
   const problems = Sets.setupProblems();
   const plan = recipePlanFor(set, printer.maxMixComponents);
   const workers = workersNow();
@@ -84,20 +84,6 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
         setProgress(null);
         abort.current = null;
       }
-    }
-  };
-
-  const exportJson = async () => {
-    try {
-      const r = await saveFile(
-        'p3c_recolor_setup.json',
-        Sets.exportSetup(),
-        'application/json',
-      );
-      setMsg(r.note ?? `Saved ${r.filename}.`);
-    } catch (e) {
-      const er = e as { code?: string; message?: string };
-      setMsg(er.code === 'declined' ? 'Cancelled.' : `Failed: ${er.message}`);
     }
   };
 
@@ -157,34 +143,15 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
         </>
       )}
       <div className="actions wrap">
-        <button className="ghost small" onClick={() => void exportJson()}>
-          Save setup…
+        <button className="ghost small" onClick={() => void mySetup.save()}>
+          Save my setup…
         </button>
-        <button
-          className="ghost small"
-          onClick={() => importIn.current?.click()}
-        >
-          Load setup…
+        <button className="ghost small" onClick={mySetup.choose}>
+          Load my setup…
         </button>
-        <input
-          ref={importIn}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          aria-label="Import setup file"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            try {
-              const r = Sets.importSetup(await f.text());
-              setMsg(`Imported ${r.printers} printers and ${r.sets} sets.`);
-            } catch (er) {
-              setMsg(`Could not import: ${(er as Error).message}`);
-            }
-          }}
-        />
+        {mySetup.input}
       </div>
+      {mySetup.prompt}
       {msg && (
         <p className="note" role="status">
           {msg}

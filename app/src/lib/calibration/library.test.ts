@@ -76,8 +76,11 @@ describe('filament library', () => {
     expect(lookupOptics(K, lib)?.optics.mut).toEqual([7, 7, 7]);
     expect(lookupOptics(K, lib)?.source).toBe('calibration');
     expect(lookupOptics(W, lib)?.optics.mut).toEqual([7, 7, 7]);
-    // a different black is not captured by the legacy key
-    expect(lookupOptics({ ...K, hex: '#111111' }, lib)).toBeUndefined();
+    // hex is not identity: the same filament with a corrected hex keeps its fit; another name does not
+    expect(lookupOptics({ ...K, hex: '#111111' }, lib)?.optics.mut).toEqual([
+      7, 7, 7,
+    ]);
+    expect(lookupOptics({ ...K, name: 'Other black' }, lib)).toBeUndefined();
     // an entry under the current key wins
     const cur = { ...k.e, id: filamentId(K), hex: K.hex, td: K.td };
     cur.optics = { mut: [9, 9, 9], alb: [0.4, 0.4, 0.4] };
@@ -107,8 +110,11 @@ describe('filament library', () => {
         },
       } as ReturnType<typeof loadLibrary>;
       expect(lookupOptics(f, lib)?.optics.mut).toEqual([3, 3, 3]);
-      // another colour under the same name is not captured
-      expect(lookupOptics({ ...f, hex: '#123456' }, lib)).toBeUndefined();
+      // hex is not identity (a corrected hex keeps the fit); another name is another filament
+      expect(lookupOptics({ ...f, hex: '#123456' }, lib)?.optics.mut).toEqual([
+        3, 3, 3,
+      ]);
+      expect(lookupOptics({ ...f, name: 'Other' }, lib)).toBeUndefined();
     });
   });
 
@@ -172,32 +178,36 @@ describe('filament library', () => {
     );
   }, 60_000);
 
-  it('a rename keeps a calibrated filament; another set reusing a filament is not calibrated by it but can be offered it as a prior', async () => {
+  it('a calibration follows the filament: another set holding it is calibrated by it, and swapping it out and back returns it', async () => {
     const set = cmy();
     await Sets.saveSet(set);
     const m = await fitted(set);
     const cur = Sets.activeSet();
+    // a different colour name is a different filament (identity is brand, line, colour and material)
     await Sets.saveSet({
       ...cur,
       filaments: cur.filaments.map((f, i) =>
         i === 0 ? { ...f, name: 'Renamed' } : f,
       ),
     });
-    expect(Sets.calibrationStatus()[0].calibrated).toBe(true);
+    expect(Sets.calibrationStatus().map((f) => f.calibrated)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    // swapping it back finds the fit again (identity by name, not by an id stamped on the first fit)
+    await Sets.saveSet(cur);
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
     const other: FilamentSet = {
       id: 'lib-other',
       name: 'Other',
       filaments: [{ ...Sets.activeSet().filaments[1], slot: 1 }],
     };
-    // release-plan-v2 check 1 (set isolation): an independent set is not calibrated by another set's fit; the fit is
-    // only offered as a prior. (A fork or copy does start with its origin's fits, see sets.perset.test.ts.)
-    expect(Sets.calibrationStatus(other)[0].calibrated).toBe(false);
-    expect(
-      lookupOptics(other.filaments[0], fitsOf(loadLibrary(), other.id)),
-    ).toBeUndefined();
-    const prior = Sets.priorFromOtherSet(other.filaments[0], other);
-    expect(prior?.entry.optics.mut).toEqual(m.filaments[1].mut);
-    expect(prior?.setName).toBe(Sets.activeSet().name);
+    // per-filament matching (Maia, Dec 21): a set holding the filament is calibrated by the fit made in another set
+    expect(Sets.calibrationStatus(other)[0].calibrated).toBe(true);
+    expect(Sets.composeModel(other).filaments[0].mut).toEqual(
+      m.filaments[1].mut,
+    );
     // an unrelated filament is not calibrated
     expect(
       Sets.calibrationStatus({
@@ -215,7 +225,7 @@ describe('filament library', () => {
     await Sets.saveSet({
       ...cur,
       filaments: cur.filaments.map((f, i) =>
-        i === 1 ? { ...f, hex: '#FF00FF' } : f,
+        i === 1 ? { ...f, name: 'Other magenta', hex: '#FF00FF' } : f,
       ),
     });
     expect(Sets.isQuickTable()).toBe(true);

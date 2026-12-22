@@ -151,7 +151,7 @@ export function FilamentList({
       {set.builtin && (
         <p className="note" data-testid="set-note">
           {nCal === n
-            ? 'This set is calibrated. Changing a filament makes your own copy, which is only an estimate until you calibrate it.'
+            ? 'This set is calibrated. Changing a filament makes your own copy: the filaments you keep stay calibrated, the new one is an estimate until you calibrate it.'
             : 'Starter set. Colours are estimated from published values until you calibrate. Changing a filament makes your own copy.'}
         </p>
       )}

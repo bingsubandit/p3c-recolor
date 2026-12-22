@@ -6,6 +6,7 @@ import { BUILTIN_SET, type SetFilament } from '../filaments';
 import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
 import { P3C_ID } from '../printers';
+import { filamentKey, identityOfLegacy } from '../userState/identity';
 import type { Model } from '../lightmodel/model';
 import type {
   BlackModel,
@@ -37,10 +38,12 @@ export interface FamilyRecord {
 }
 
 export interface LibraryEntry {
-  /** library key (see filamentId) */
+  /** library key: the filament key of the user state (`fitKey`); entries older than that carry `filamentId` forms */
   id: string;
   brand?: string;
   name: string;
+  /** material of the filament it was fitted for; absent on an older entry, which then matches any material */
+  material?: string;
   hex: string;
   td?: number;
   optics: { mut: RGB; alb: RGB };
@@ -108,6 +111,11 @@ export interface Library {
   sets?: Record<string, Library>;
   /** fits of the old shared library that no set owns, with the user to decide (perSet.ts) */
   quarantine?: FitQuarantine;
+  /**
+   * Fits that a Reset took out of matching, kept so that nothing is deleted silently (same shape as the quarantine, keyed
+   * `<library key>|<family>|<fitted at>`). Never read by matching.
+   */
+  history?: FitQuarantine;
   /** the old shared entries (one per filament). Emptied by the per-set migration, which then sets `perSet`. */
   entries: Record<string, LibraryEntry>;
   /** v1 shared terms, as always (kept in step with sharedByFamily.v1) */
@@ -128,7 +136,14 @@ export function fitsForWrite(lib: Library, setId: string): Library {
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
 
-/** Identity of a filament: its explicit id, else brand + name + hex + TD. */
+/**
+ * Key a fit is stored under: brand, line, colour and material of the filament (userState/identity.ts). Hex and TD are
+ * attributes, so correcting a published hex never orphans a fit.
+ */
+export const fitKey = (f: SetFilament): string =>
+  filamentKey(identityOfLegacy(f));
+
+/** Identity of a filament as the card plans and older libraries keep it: its explicit id, else brand + name + hex + TD. */
 export function filamentId(f: SetFilament): string {
   if (f.id) return `id:${f.id}`;
   return `${norm(f.brand)}|${norm(f.name)}|${norm(f.hex)}|${f.td ?? ''}`;
@@ -152,9 +167,6 @@ function legacyBuiltinKeys(): Map<string, string> {
   });
   return out;
 }
-
-const sameColor = (e: LibraryEntry, f: SetFilament) =>
-  norm(e.hex) === norm(f.hex) && (e.td ?? null) === (f.td ?? null);
 
 export function loadLibrary(): Library {
   try {
@@ -225,41 +237,55 @@ export function inFamily(
 }
 
 /**
+ * The keys under which a filament's fit may be stored, newest form first: its filament key, then the forms older
+ * libraries used (explicit id, brand + name + hex + TD, and the key a shipped filament had before its published hex).
+ */
+function storedKeys(f: SetFilament): string[] {
+  const id = filamentId(f);
+  const old = f.id ? undefined : (legacyCache ??= legacyBuiltinKeys()).get(id);
+  return [
+    ...new Set(
+      [fitKey(f), f.id ? `id:${f.id}` : undefined, id, old].filter(
+        (k): k is string => !!k,
+      ),
+    ),
+  ];
+}
+
+/** The key of the entry holding a filament's fit, if any: an exact key first, else an older entry of the same brand and name. */
+function findKey(f: SetFilament, lib: Library): string | undefined {
+  for (const k of storedKeys(f)) if (lib.entries[k]) return k;
+  // an entry made before fits were keyed by identity names no material and carries a hex that may since have been
+  // corrected: it belongs to the filament of the same brand and name
+  const brand = norm(f.brand);
+  const name = norm(f.name);
+  return Object.keys(lib.entries).find((k) => {
+    const e = lib.entries[k];
+    return !e.material && norm(e.brand) === brand && norm(e.name) === name;
+  });
+}
+
+/**
  * Stored optics of a filament in one family (default 'v1', so existing callers never see v2 optics):
- * the user's library only, or undefined (no fit: nothing owner-fitted is ever returned).
+ * the user's library only, or undefined (no fit: the caller estimates from the published hex and TD).
  */
 export function lookupOptics(
   f: SetFilament,
   lib: Library = loadLibrary(),
   family: Family = 'v1',
 ): LibraryEntry | undefined {
-  const id = filamentId(f);
-  const e = lib.entries[id];
-  if (e && sameColor(e, f)) {
-    const r = inFamily(e, family);
-    if (r) return r;
-  }
-  // the shipped filaments, and the keys they had earlier, only ever carry v1 optics
-  if (family === 'v2') return undefined;
-  // optics stored under the key the shipped filament had before its published hex/TD: still its own
-  if (!e && !f.id) {
-    const old = (legacyCache ??= legacyBuiltinKeys()).get(id);
-    const l = old ? lib.entries[old] : undefined;
-    const lv = l && inFamily(l, 'v1');
-    if (lv) return lv;
-  }
-  // no stored fit: the caller estimates from the published hex and TD (genericOptics.ts)
-  return undefined;
+  const k = findKey(f, lib);
+  const e = k ? lib.entries[k] : undefined;
+  return e && inFamily(e, family);
 }
 
-/** Remove a filament's stored fit (and the record under the key the shipped filament had earlier); true when there was one. */
+/** Remove a filament's stored fit under every key it may have; true when there was one. */
 export function forgetOptics(f: SetFilament, lib: Library): boolean {
-  const id = filamentId(f);
-  const old = f.id ? undefined : (legacyCache ??= legacyBuiltinKeys()).get(id);
   let any = false;
-  for (const k of [id, old])
-    if (k && lib.entries[k]) {
-      delete lib.entries[k];
+  const k = findKey(f, lib);
+  for (const key of new Set([...storedKeys(f), ...(k ? [k] : [])]))
+    if (lib.entries[key]) {
+      delete lib.entries[key];
       any = true;
     }
   return any;
@@ -289,10 +315,10 @@ export function putOptics(
   f: SetFilament,
   p: Putting,
 ): LibraryEntry {
-  const id = filamentId(f);
+  const id = fitKey(f);
   const fam: Family = p.family ?? 'v1';
-  const prev = lib.entries[id];
-  const keep = prev && sameColor(prev, f) ? prev : undefined;
+  const prevKey = findKey(f, lib);
+  const keep = prevKey ? lib.entries[prevKey] : undefined;
   // the record of the other family that survives this write
   let other: FamilyRecord | undefined;
   if (keep) {
@@ -303,6 +329,7 @@ export function putOptics(
         name: _n,
         hex: _h,
         td: _t,
+        material: _m,
         other: _o,
         setId: _s,
         identity: _y,
@@ -315,6 +342,7 @@ export function putOptics(
     id,
     ...(f.brand ? { brand: f.brand } : {}),
     name: f.name,
+    material: identityOfLegacy(f).material,
     hex: f.hex,
     ...(f.td !== undefined ? { td: f.td } : {}),
     optics: { mut: [...p.optics.mut], alb: [...p.optics.alb] },
@@ -328,6 +356,9 @@ export function putOptics(
     ...(p.setId ? { setId: p.setId } : {}),
     ...(p.identity ? { identity: p.identity } : {}),
   };
+  // the entry moves to the filament key; the key it was found under (an older form) goes
+  for (const k of storedKeys(f)) delete lib.entries[k];
+  if (prevKey) delete lib.entries[prevKey];
   lib.entries[id] = e;
   return e;
 }

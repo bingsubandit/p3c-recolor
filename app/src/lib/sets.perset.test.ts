@@ -1,10 +1,10 @@
-// Fits belong to one filament set each: calibrating or resetting in one set never changes another set's status,
-// optics or predictions (release plan v2, check 1).
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// Fits belong to filaments (Maia, Dec 21: calibrations match per filament), which replaced release plan v2 check 1
+// (no set reads another set's fits). The invariant now: calibrating or resetting X changes exactly the sets that contain X;
+// the newest fit of a filament wins, ties go to the set's own.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { PRESETS, type FilamentSet } from './filaments';
-import { trustState } from './trust';
 import { cloneModel } from './lightmodel/model';
 
 const mem = new Map<string, string>();
@@ -13,10 +13,17 @@ const mem = new Map<string, string>();
   setItem: (k: string, v: string) => void mem.set(k, v),
   removeItem: (k: string) => void mem.delete(k),
 };
-beforeEach(() => mem.clear());
+beforeEach(() => {
+  mem.clear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+});
 afterEach(async () => {
+  vi.useRealTimers();
   await Sets.resetSetupForTests();
 });
+/** later fits are newer: the newest fit of a filament wins */
+const later = () => vi.setSystemTime(new Date(Date.now() + 60_000));
 
 const setA = (): FilamentSet =>
   JSON.parse(
@@ -46,111 +53,104 @@ const view = (s: FilamentSet) => ({
   family: Sets.setFamily(s).family,
 });
 
-describe('a prior from another set', () => {
-  it('a filament without a fit of its own starts from another set’s fit, is still an estimate, and says where it comes from', async () => {
+describe('a fit made in another set', () => {
+  it('calibrates a set that holds the same filament, and a fit of its own replaces it', async () => {
     await Sets.saveSet(setA());
     await fit(3); // cyan mut 3, magenta 4, yellow 5
-    const aName = Sets.activeSet().name;
     await Sets.saveSet(setB());
     const B = Sets.activeSet();
-    // the estimate's starting point and the fit's start (the active model) are the other set's optics
     expect(Sets.composeModel(B).filaments.map((f) => f.mut[0])).toEqual([3, 4]);
     expect(Cal.currentModel().filaments.map((f) => f.mut[0])).toEqual([3, 4]);
-    // not calibrated: no record of its own, state stays estimated, the source is named
-    const st = Sets.calibrationStatus(B);
-    expect(st.map((f) => f.calibrated)).toEqual([false, false]);
-    expect(st.map((f) => f.priorFrom)).toEqual([aName, aName]);
+    expect(Sets.calibrationStatus(B).map((f) => f.calibrated)).toEqual([
+      true,
+      true,
+    ]);
     expect(Sets.setFamily(B).family).toBe('v1');
-    expect(Sets.getEstimateState()).toBe('provisional');
-    const t = trustState(st);
-    expect(t.kind).toBe('estimate');
-    expect(t.detail).toContain('calibration made in another filament set');
-    expect(t.detail).toContain(aName);
-    // the other set is untouched by it
+    // the other set holds the fit; B wrote nothing
     expect(
       Object.keys(JSON.parse(mem.get('p3c-recolor.filament-library.v1')!).sets),
     ).toEqual(['iso-a']);
-    // its own calibration replaces the prior
+    later();
     await fit(40);
-    // (the fit stamped ids on its filaments: read the set again)
-    const B2 = Sets.activeSet();
-    expect(
-      Sets.calibrationStatus(B2).every((f) => f.calibrated && !f.priorFrom),
-    ).toBe(true);
-    expect(Sets.composeModel(B2).filaments[0].mut[0]).toBe(40);
+    expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).toBe(40);
   }, 60_000);
 
   it('without any other set’s fit the estimate is the hex and TD one', async () => {
     await Sets.saveSet(setB());
     expect(
-      Sets.calibrationStatus(Sets.activeSet()).some((f) => f.priorFrom),
+      Sets.calibrationStatus(Sets.activeSet()).some((f) => f.calibrated),
     ).toBe(false);
     expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).not.toBe(3);
   }, 60_000);
 });
 
-describe('fits are per set', () => {
-  it('calibrating B leaves A byte-identical and A again leaves B identical', async () => {
+describe('fits follow the filament', () => {
+  it('calibrating B changes A exactly where they share filaments, and the newest fit wins', async () => {
     await Sets.saveSet(setA());
     await fit(3);
-    const A = view(Sets.activeSet());
-    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
+    const A = JSON.parse(view(get('iso-a')).model);
     await Sets.saveSet(setB());
-    // sharing filaments with A does not calibrate B
-    expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
-    await fit(40);
-    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
-    expect(view(get('iso-a'))).toEqual(A);
-    const B = view(Sets.activeSet());
+    later();
+    await fit(40); // cyan and magenta of B
+    const A2 = JSON.parse(view(get('iso-a')).model);
+    expect(A2.filaments.map((f: { mut: number[] }) => f.mut[0])).toEqual([
+      40,
+      41,
+      A.filaments[2].mut[0],
+    ]);
+    later();
     await Sets.selectSet('iso-a');
     await fit(70);
-    expect(view(get('iso-a'))).not.toEqual(A);
-    expect(view(get('iso-b'))).toEqual(B);
-    expect(Sets.composeModel(get('iso-b')).filaments[0].mut[0]).toBe(40);
     expect(Sets.composeModel(get('iso-a')).filaments[0].mut[0]).toBe(70);
+    // B reads A's newer fit of its filaments
+    expect(Sets.composeModel(get('iso-b')).filaments[0].mut[0]).toBe(70);
   }, 60_000);
 
-  it('Reset in either set leaves the other untouched', async () => {
+  it('Reset in B removes the fits of its filaments everywhere and names the other set', async () => {
     await Sets.saveSet(setA());
     await fit(3);
     await Sets.saveSet(setB());
-    await fit(40);
-    const A = view(get('iso-a'));
-    await Sets.resetActiveCalibration(); // B
+    const others = await Sets.resetActiveCalibration();
+    expect(others).toEqual([get('iso-a').name]);
     expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
-    expect(view(get('iso-a'))).toEqual(A);
-    // a new fit in A does not reach the reset B
-    await Sets.selectSet('iso-a');
-    await fit(3);
-    expect(Sets.calibrationStatus(get('iso-b')).some((f) => f.calibrated)).toBe(
-      false,
-    );
-    // B calibrated again, then Reset in A leaves B alone, also after a reload
-    await Sets.selectSet('iso-b');
-    await fit(40);
-    const B = view(get('iso-b'));
-    await Sets.selectSet('iso-a');
-    await Sets.resetActiveCalibration(); // A
-    expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
-    expect(view(get('iso-b'))).toEqual(B);
+    // A keeps the yellow only
+    expect(
+      Sets.calibrationStatus(get('iso-a')).map((f) => f.calibrated),
+    ).toEqual([false, false, true]);
     await Sets.restoreSetup();
-    expect(view(get('iso-b'))).toEqual(B);
+    expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
   }, 60_000);
 
-  it('a fork or copy starts with the origin\u2019s fits; recalibrating either leaves the other byte-identical', async () => {
+  it('swapping a filament out of a set and back returns its calibration', async () => {
+    await Sets.saveSet(setA());
+    await fit(3);
+    const a = Sets.activeSet();
+    await Sets.saveSet({
+      ...a,
+      filaments: a.filaments.map((f, i) =>
+        i === 0 ? { ...f, name: 'Another cyan' } : f,
+      ),
+    });
+    expect(Sets.calibrationStatus().map((f) => f.calibrated)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    await Sets.saveSet(a);
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
+    expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).toBe(3);
+  }, 60_000);
+
+  it('a fork or copy starts with the origin\u2019s fits; recalibrating the copy reaches the origin for the same filaments', async () => {
     await Sets.saveSet(setA());
     await fit(3);
     const origin = Sets.activeSet();
     const copy = await Sets.copySet(origin, 'copy');
     expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
-    const A = view(get('iso-a'));
+    later();
     await fit(40); // recalibrate the copy
-    expect(view(get('iso-a'))).toEqual(A);
-    const C = view(get(copy.id));
-    expect(JSON.parse(C.model).filaments[0].mut[0]).toBe(40);
-    await Sets.selectSet('iso-a');
-    await fit(70);
-    expect(view(get(copy.id))).toEqual(C);
+    expect(Sets.composeModel(get(copy.id)).filaments[0].mut[0]).toBe(40);
+    expect(Sets.composeModel(get('iso-a')).filaments[0].mut[0]).toBe(40);
   }, 60_000);
 
   it('a fit records its set and the identity of the calibration that produced it', async () => {
@@ -166,12 +166,14 @@ describe('fits are per set', () => {
     expect(lib.entries).toEqual({});
   }, 60_000);
 
-  it('deleting a set removes its fits', async () => {
+  it('deleting a set keeps its fits: they belong to the filaments', async () => {
     await Sets.saveSet(setA());
     await fit(3);
     await Sets.deleteSet('iso-a');
     expect(
       JSON.parse(mem.get('p3c-recolor.filament-library.v1')!),
-    ).not.toHaveProperty('sets.iso-a');
+    ).toHaveProperty('sets.iso-a');
+    await Sets.saveSet(setA());
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
   }, 60_000);
 });

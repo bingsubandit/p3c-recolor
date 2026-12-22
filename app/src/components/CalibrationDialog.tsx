@@ -371,7 +371,13 @@ function CalibrationDialogInner({
           table: res.table as unknown as Table,
           meta: {
             identity: Sets.setIdentity(),
-            ...(allDone ? {} : { partial: true }),
+            printer: printerKey(Sets.activePrinter()),
+            ...(allDone
+              ? {}
+              : {
+                  partial: true,
+                  calibratedKeys: Sets.calibratedKeys(),
+                }),
             fittedAt: new Date().toISOString(),
             before: res.summary.before,
             after: res.summary.after,
@@ -421,24 +427,15 @@ function CalibrationDialogInner({
   const importCal = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const ticket = Sets.captureTicket();
-      const c = parseCalibration(
-        await f.text(),
-        currentModel().filaments.length,
+      const c = parseCalibration(await f.text());
+      const r = await Sets.importCalibration(c);
+      setMsg(
+        `${
+          r.tableApplied
+            ? 'Calibration imported and applied.'
+            : `Calibration imported: ${r.matched} of ${Sets.activeSet().filaments.length} filaments of this set are in the file. The recipe table is baked again for this set from their calibration.`
+        }${r.unknownFits ? ' The file is a partial calibration that does not say which filaments it measured, so none of its filaments were marked calibrated.' : ''}`,
       );
-      const ok = Sets.calibrationCompatibility(c);
-      if (!ok.ok) throw new Error(ok.reason);
-      // record the imported optics per filament first, so the set counts as calibrated (with the file's own date
-      // and printer) as soon as the table swap re-renders the trust chip
-      if (!c.modelV2 && !c.meta.uncalibrated && !c.meta.partial)
-        await Sets.recordFit(c.model, undefined, c.roofWeight, ticket, {
-          fittedAt: c.meta.fittedAt,
-          printer: c.meta.printer,
-          source: 'import',
-        });
-      if (!(await applyCalibration(c, true, ticket.cal)))
-        throw new Sets.StaleResultError();
-      setMsg('Calibration imported and applied.');
     } catch (e) {
       setMsg(`Could not import: ${(e as Error).message}`);
     }
@@ -1248,8 +1245,12 @@ function CalibrationDialogInner({
                     className="ui-btn"
                     disabled={!cal || busy}
                     onClick={() =>
-                      void Sets.resetActiveCalibration().then(() =>
-                        setMsg('Reset to the default calibration.'),
+                      void Sets.resetActiveCalibration().then((others) =>
+                        setMsg(
+                          others.length
+                            ? `Reset to the default calibration. These filaments are in ${others.join(', ')} too, so those sets lost their calibration as well.`
+                            : 'Reset to the default calibration.',
+                        ),
                       )
                     }
                   >

@@ -66,7 +66,7 @@ describe('PrinterSetup', () => {
       '5 of 5 calibrated',
     );
     expect(screen.getByTestId('set-note')).toHaveTextContent(
-      'This set is calibrated. Changing a filament makes your own copy, which is only an estimate until you calibrate it.',
+      'This set is calibrated. Changing a filament makes your own copy: the filaments you keep stay calibrated, the new one is an estimate until you calibrate it.',
     );
     for (const b of screen.getAllByRole('button', { name: /^Slot \d:/ }))
       expect(b).toHaveAccessibleName(/, calibrated\./);
@@ -288,28 +288,86 @@ describe('PrinterSetup', () => {
     expect(Sets.isQuickTable()).toBe(false);
   }, 90000);
 
-  it('exports and imports the setup as JSON', async () => {
+  it('saves and loads my setup as one file (an older setup file loads too)', async () => {
     const user = userEvent.setup();
     render(<PrinterSetup />);
     await chooseSet(user, /^RGB \+ White/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
-    await user.click(screen.getByRole('button', { name: 'Save setup…' }));
+    const legacy = Sets.exportSetup();
+    await user.click(screen.getByRole('button', { name: 'Save my setup…' }));
     await waitFor(() => expect(dl.saved).toHaveLength(1));
+    expect(dl.saved[0].filename).toBe('p3c_recolor_my_setup.json');
     const json = await dl.saved[0].blob.text();
-    expect(JSON.parse(json).sets[0].filaments).toHaveLength(4);
+    const file = JSON.parse(json);
+    expect(file.kind).toBe('user-state');
+    expect(
+      file.loadouts.find((l: { heads: unknown[] }) => l.heads.length === 4),
+    ).toBeTruthy();
     await Sets.deleteSet(Sets.activeSet().id);
     await user.upload(
-      screen.getByLabelText('Import setup file'),
+      screen.getByLabelText('Load my setup file'),
       new File([json], 'setup.json'),
     );
     expect(
-      await screen.findByText(/Imported 0 printers and 1 sets/),
+      await screen.findByText(/Loaded your setup: 1 filament set added\./),
+    ).toBeInTheDocument();
+    expect(Sets.allSets().some((s) => s.filaments.length === 4)).toBe(true);
+    // the older setup file: nothing differs now, so it loads without a question
+    await user.upload(
+      screen.getByLabelText('Load my setup file'),
+      new File([legacy], 'old-setup.json'),
+    );
+    expect(
+      await screen.findByText(/Loaded 0 printers and 1 filament set\./),
     ).toBeInTheDocument();
     await user.upload(
-      screen.getByLabelText('Import setup file'),
+      screen.getByLabelText('Load my setup file'),
       new File(['{'], 'bad.json'),
     );
-    expect(await screen.findByText(/Could not import/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Could not load the file/),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before a loaded file replaces something that is here, and keeps this device on "Keep mine"', async () => {
+    const user = userEvent.setup();
+    render(<PrinterSetup />);
+    await chooseSet(user, /^RGB \+ White/);
+    await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
+    const id = Sets.activeSet().id;
+    await user.click(screen.getByRole('button', { name: 'Save my setup…' }));
+    await waitFor(() => expect(dl.saved).toHaveLength(1));
+    const json = await dl.saved[0].blob.text();
+    // this device changes the set after the file was saved
+    await Sets.saveSet({ ...Sets.activeSet(), name: 'Changed here' });
+    await user.upload(
+      screen.getByLabelText('Load my setup file'),
+      new File([json], 'setup.json'),
+    );
+    const q = await screen.findByTestId('mysetup-prompt');
+    expect(q).toHaveTextContent(
+      'different versions of things already on this device',
+    );
+    expect(q).toHaveTextContent('RGB + White');
+    // nothing was written yet
+    expect(Sets.allSets().find((s) => s.id === id)!.name).toBe('Changed here');
+    await user.click(screen.getByRole('button', { name: 'Keep mine' }));
+    expect(
+      await screen.findByText(/differ from the file and were kept/),
+    ).toBeInTheDocument();
+    expect(Sets.allSets().find((s) => s.id === id)!.name).toBe('Changed here');
+    expect(screen.queryByTestId('mysetup-prompt')).toBeNull();
+    // again, and this time use the file's version
+    await user.upload(
+      screen.getByLabelText('Load my setup file'),
+      new File([json], 'setup.json'),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: "Use the file's" }),
+    );
+    await waitFor(() =>
+      expect(Sets.allSets().find((s) => s.id === id)!.name).toBe('RGB + White'),
+    );
   });
 
   it('selecting the calibrated set returns to CMYKW', async () => {

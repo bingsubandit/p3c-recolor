@@ -213,7 +213,9 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   await expect(page.getByTestId('filament-count')).toHaveText('5');
 });
 
-test('a set that shares filaments with the starter: Reset in it leaves the starter set calibrated and unchanged', async ({ page }) => {
+// Calibrations follow the filament (Maia, Dec 21): Reset in a set removes the fits of its filaments in every set that holds
+// them, and so do their stored tables (a cache of those fits). The starter keeps the fit of the filament only it has (the white).
+test('a set that shares filaments with the starter: Reset in it resets the shared filaments in the starter too and keeps the starter\u2019s own white', async ({ page }) => {
   test.setTimeout(480_000);
   page.setDefaultTimeout(60_000);
   await load(page);
@@ -241,13 +243,19 @@ test('a set that shares filaments with the starter: Reset in it leaves the start
   await resetCal(page);
   await expect(trust(page)).toContainText('Estimate only');
 
-  // back on the starter set: still calibrated, same fit
+  // back on the starter set: the four shared filaments lost their fit and the table baked from it, the white keeps its own
+  const slotA = () => page.evaluate((k) => localStorage.getItem(k), CAL_KEY);
   await useStarter(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
-  expect(await fitA()).toBe(calA);
+  await expect(trust(page)).toContainText(
+    'Partly calibrated: 4 filaments estimated',
+  );
+  expect(await slotA()).toBeNull();
   await page.reload();
-  await expect(trust(page)).toContainText('Calibrated for this printer');
-  expect(await fitA()).toBe(calA);
+  await expect(trust(page)).toContainText(
+    'Partly calibrated: 4 filaments estimated',
+  );
+  expect(await slotA()).toBeNull();
+  expect(calA).toBeTruthy();
 });
 
 test('calibrating in a set that shares filaments with the starter leaves the starter\u2019s fits and status identical, also after a reload', async ({ page }) => {

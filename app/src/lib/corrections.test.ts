@@ -85,7 +85,7 @@ describe('corrections', () => {
     C.setObservedHex(key, '#336699');
     // stored by material identity, not by slot numbers
     const saved = store.get(C.STORAGE_KEY)!;
-    expect(saved).toContain('Cyan');
+    expect(saved).toContain('cyan'); // the filament key is normalised to lower case
     C.clearAll();
     expect(store.has(C.STORAGE_KEY)).toBe(false);
     store.set(C.STORAGE_KEY, saved);

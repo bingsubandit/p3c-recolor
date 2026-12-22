@@ -14,8 +14,8 @@ export function StorageNotice() {
     >
       Your browser is not letting this page save anything (storage is blocked or
       full). Everything still works, but your calibration, filament sets and
-      model will be lost when you close or reload this tab. Use Calibrate &gt;
-      Export calibration to keep a calibration.
+      model will be lost when you close or reload this tab. Use File &gt; Save
+      my setup to keep your printers, filament sets and calibrations.
     </div>
   );
 }

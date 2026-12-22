@@ -251,14 +251,14 @@ describe('guarded writers', () => {
 });
 
 describe('importing a calibration made for other filaments', () => {
-  it('same filament count but different identities is refused; a missing identity too', async () => {
+  it('is matched filament by filament: one shared filament is enough, none or no recorded identity is refused', async () => {
     await Sets.saveSet(cmy('src', 3));
     const r = Sets.rebuildActiveTable();
     (await started(1)).resolve();
     await r;
     const cal = Cal.currentCalibration()!;
     expect(Sets.calibrationCompatibility(cal)).toEqual({ ok: true });
-    // another set with the same number of filaments
+    // another set with the same number of filaments, one of them swapped: the other two still match
     const other = cmy('dst', 3);
     other.filaments[0] = {
       ...other.filaments[0],
@@ -266,14 +266,23 @@ describe('importing a calibration made for other filaments', () => {
       hex: '#FF0000',
     };
     await Sets.saveSet(other);
-    const res = Sets.calibrationCompatibility(cal);
-    expect(res.ok).toBe(false);
+    const part = Sets.matchCalibration(cal);
+    expect(part.ok && part.pairs.map((p) => p.slot)).toEqual([1, 2]);
+    expect(part.ok && part.full).toBe(false);
+    // a set sharing no filament with the file is refused
+    const none = cmy('none', 3);
+    none.filaments = none.filaments.map((f, i) => ({
+      ...f,
+      name: `Unrelated ${i}`,
+    }));
+    await Sets.saveSet(none);
+    expect(Sets.calibrationCompatibility(cal).ok).toBe(false);
     // an older file without identity cannot be matched either
     const legacy = { ...cal, meta: { ...cal.meta, identity: undefined } };
     await Sets.saveSet(cmy('src', 3));
     expect(Sets.calibrationCompatibility(legacy).ok).toBe(false);
-    // a different count is refused as before
+    // a different count of filaments no longer refuses: the shared ones are matched
     await Sets.saveSet(cmy('two', 2));
-    expect(Sets.calibrationCompatibility(cal).ok).toBe(false);
+    expect(Sets.calibrationCompatibility(cal).ok).toBe(true);
   });
 });

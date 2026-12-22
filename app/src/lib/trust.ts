@@ -37,12 +37,6 @@ export function trustState(
   } = {},
 ): Trust {
   const est = filaments.filter((f) => !f.calibrated).map((f) => f.slot);
-  // where an estimate starts from a calibration made in another set (plain language; it stays an estimate here)
-  const fromOther = filaments.filter((f) => !f.calibrated && f.priorFrom);
-  const pubSlots = est.filter((s) => !fromOther.some((f) => f.slot === s));
-  const priorNote = fromOther.length
-    ? ` ${fromOther.map((f) => `${f.name} (slot ${f.slot})`).join(', ')} ${fromOther.length === 1 ? 'starts' : 'start'} from a calibration made in another filament set (${[...new Set(fromOther.map((f) => f.priorFrom))].join(', ')}), not from the published colour; it is still an estimate in this set until you calibrate here.`
-    : '';
   const fitted = filaments
     .map((f) => f.fittedAt)
     .filter((d): d is string => !!d && d !== 'built-in')
@@ -78,7 +72,7 @@ export function trustState(
     return {
       kind: 'estimate',
       label: 'Estimate only (published colour + TD)',
-      detail: `The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look, but real prints can differ. Calibrate for this printer and these filaments to make it accurate.${priorNote}${editedNote}`,
+      detail: `The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look, but real prints can differ. Calibrate for this printer and these filaments to make it accurate.${editedNote}`,
       estimatedSlots: est,
     };
   if (opts.otherPrinter && est.length < filaments.length)
@@ -100,7 +94,7 @@ export function trustState(
     return {
       kind: 'partial',
       label: `Partly calibrated: ${est.length} filament${est.length === 1 ? '' : 's'} estimated`,
-      detail: `Calibrated filaments use measured optics;${pubSlots.length ? ` slot${pubSlots.length === 1 ? '' : 's'} ${pubSlots.join(', ')} still use published colour + TD.` : ' the others are estimates.'}${priorNote} Mixes with the estimated filaments are less certain.${editedNote}`,
+      detail: `Calibrated filaments use measured optics;${est.length ? ` slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD.` : ' the others are estimates.'} Mixes with the estimated filaments are less certain.${editedNote}`,
       estimatedSlots: est,
     };
   const date = fitted.length

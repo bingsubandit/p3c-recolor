@@ -38,8 +38,8 @@ export interface SetFilament {
   /** 1-based physical slot (= position in the set) */
   slot: number;
   /**
-   * Stable identity for the filament library (calibration/library.ts), stamped when the filament is
-   * first calibrated so a later rename keeps its optics. Absent: identity is brand + name + hex + TD.
+   * Explicit library id stamped by earlier versions at the first calibration; fits are matched by the filament key
+   * (brand, line, colour, material: userState/identity.ts) now, and an id is only read to find an older fit.
    */
   id?: string;
   brand?: string;

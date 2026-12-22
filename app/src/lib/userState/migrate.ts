@@ -134,14 +134,33 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
       });
     }
     if (alias) keyOfLegacy.set(alias, key);
+    // a library written since fits are keyed by identity stores the filament key itself
+    keyOfLegacy.set(key, key);
     return key;
   };
   for (const s of sets) for (const f of s.filaments) addFilament(f);
+  /** a filament key read from storage: the known filament, else one made from the key itself */
+  const addKey = (key: string): string => {
+    if (!filaments.has(key)) {
+      const [brand, line, colour, material] = key.split('|');
+      filaments.set(key, {
+        key,
+        brand,
+        ...(line ? { line } : {}),
+        colour,
+        material,
+        aliases: [],
+      });
+    }
+    return key;
+  };
   const keyOfEntry = (e: LibraryEntry, set?: FilamentSet): string => {
     const known = keyOfLegacy.get(e.id);
     if (known) return known;
     // a fit whose filament no set holds any more: identity from the entry itself
-    const m = set?.filaments.find((f) => filamentId(f) === e.id)?.material;
+    const m =
+      e.material ??
+      set?.filaments.find((f) => filamentId(f) === e.id)?.material;
     const f: SetFilament = {
       slot: 0,
       ...(e.brand ? { brand: e.brand } : {}),
@@ -216,6 +235,24 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
           skip,
         ),
       );
+    // fits a Reset took out of matching: held, kept in the file
+    const h = lib.history;
+    if (isObj(h) && isObj(h.entries))
+      records.push(
+        ...libraryRecords(
+          {
+            version: 2,
+            entries: h.entries as Record<string, LibraryEntry>,
+            sharedByFamily:
+              h.sharedByFamily ?? (h.shared ? { v1: h.shared } : undefined),
+          },
+          undefined,
+          true,
+          undefined,
+          keyOfEntry,
+          skip,
+        ),
+      );
     if (Object.keys(lib.entries).length)
       records.push(
         ...libraryRecords(lib, undefined, true, undefined, keyOfEntry, skip),
@@ -253,7 +290,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
     for (const bucket of Object.values(v2.sets)) {
       if (!isObj(bucket)) continue;
       for (const e of Object.values(bucket)) {
-        const c = correctionOf(e, addFilament);
+        const c = correctionOf(e, addFilament, addKey);
         if (c) corrections.set(c.id, c);
         else skip(KEYS.correctionsBySet, 'a correction could not be read');
       }
@@ -642,6 +679,7 @@ function libraryRecords(
 function correctionOf(
   e: unknown,
   addFilament: (f: SetFilament) => string,
+  addKey: (key: string) => string,
 ): CorrectionRecord | undefined {
   if (!isObj(e) || !Array.isArray(e.parts)) return undefined;
   const lin = rgbOf(e.lin);
@@ -649,25 +687,30 @@ function correctionOf(
   const parts: { key: string; ratio: number }[] = [];
   for (const p of e.parts) {
     if (!Array.isArray(p) || typeof p[0] !== 'string') return undefined;
+    const ratio = Number(p[1]);
+    if (!Number.isFinite(ratio)) return undefined;
     let t: unknown;
     try {
       t = JSON.parse(p[0]);
     } catch {
-      return undefined;
+      t = undefined;
     }
-    if (!Array.isArray(t) || typeof t[1] !== 'string') return undefined;
-    const ratio = Number(p[1]);
-    if (!Number.isFinite(ratio)) return undefined;
-    parts.push({
-      key: addFilament({
-        slot: 0,
-        ...(typeof t[0] === 'string' ? { brand: t[0] } : {}),
-        name: t[1],
-        hex: typeof t[2] === 'string' ? t[2] : '',
-        ...(typeof t[4] === 'string' ? { material: t[4] } : {}),
-      }),
-      ratio,
-    });
+    if (Array.isArray(t) && typeof t[1] === 'string') {
+      // an identity stored as `[brand, name, hex, td, material]`
+      parts.push({
+        key: addFilament({
+          slot: 0,
+          ...(typeof t[0] === 'string' ? { brand: t[0] } : {}),
+          name: t[1],
+          hex: typeof t[2] === 'string' ? t[2] : '',
+          ...(typeof t[4] === 'string' ? { material: t[4] } : {}),
+        }),
+        ratio,
+      });
+    } else if (t === undefined && p[0].split('|').length === 4) {
+      // a filament key (brand|line|colour|material)
+      parts.push({ key: addKey(p[0]), ratio });
+    } else return undefined;
   }
   parts.sort((a, b) => (a.key + a.ratio < b.key + b.ratio ? -1 : 1));
   return {

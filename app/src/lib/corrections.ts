@@ -18,6 +18,7 @@ import {
 } from './optimizer';
 import { KEYS, ls, lsBlocked, reportStorageFailure } from './state/storage';
 import type { FilamentSet, SetFilament } from './filaments';
+import { filamentKey, identityOfLegacy } from './userState/identity';
 import {
   activeSet,
   captureTicket,
@@ -49,14 +50,46 @@ let version = 0;
 let freshFor: FilamentSet | undefined;
 let bucketCache = '';
 
-const materialId = (f: SetFilament): string =>
-  JSON.stringify([
-    f.brand ?? null,
-    f.name,
-    f.hex.toLowerCase(),
-    f.td ?? null,
-    f.material ?? null,
-  ]);
+/**
+ * Identity of a filament in a correction: its filament key (brand, line, colour, material; hex and TD are attributes).
+ * Corrections stored before that used the JSON of `[brand, name, hex, td, material]`; `idOfStored` reads both.
+ */
+const materialId = (f: SetFilament): string => filamentKey(identityOfLegacy(f));
+const materialTuple = (f: SetFilament): unknown[] => [
+  f.brand ?? null,
+  f.name,
+  f.hex.toLowerCase(),
+  f.td ?? null,
+  f.material ?? null,
+];
+/** A stored or file identity (an old tuple as JSON, or a filament key) as a filament key. */
+const idOfStored = (id: string): string => {
+  try {
+    const t = JSON.parse(id) as unknown;
+    if (Array.isArray(t) && typeof t[1] === 'string')
+      return filamentKey(
+        identityOfLegacy({
+          ...(typeof t[0] === 'string' ? { brand: t[0] } : {}),
+          name: t[1],
+          ...(typeof t[4] === 'string' ? { material: t[4] } : {}),
+        }),
+      );
+  } catch {
+    /* already a key */
+  }
+  return id;
+};
+/** A stored bucket (the sorted identities of a set's filaments as JSON) with its identities as filament keys. */
+const bucketOfStored = (b: string): string => {
+  try {
+    const l = JSON.parse(b) as unknown;
+    if (Array.isArray(l) && l.every((x) => typeof x === 'string'))
+      return JSON.stringify(l.map(idOfStored).sort());
+  } catch {
+    /* keep it as it is */
+  }
+  return b;
+};
 const bucketOf = (set: FilamentSet): string =>
   JSON.stringify(set.filaments.map(materialId).sort());
 const slotOf = (f: SetFilament, set: FilamentSet): number =>
@@ -286,7 +319,7 @@ export function toJSON(): {
   }
   const materials = [...set.filaments]
     .sort((x, y) => slotOf(x, set) - slotOf(y, set))
-    .map((f) => JSON.parse(materialId(f)) as unknown);
+    .map(materialTuple);
   return { app: 'p3c-recolor', version: 2, materials, observed };
 }
 export const exportJSON = (): string => JSON.stringify(toJSON(), null, 2);
@@ -321,14 +354,8 @@ export function importJSON(text: string, merge = true): number {
   fresh();
   const set = activeSet();
   const fileMats = Array.isArray(j.materials)
-    ? (j.materials as unknown[][]).map((m) =>
-        JSON.stringify(
-          Array.isArray(m)
-            ? m.map((x, i) =>
-                i === 2 && typeof x === 'string' ? x.toLowerCase() : x,
-              )
-            : m,
-        ),
+    ? (j.materials as unknown[]).map((m) =>
+        idOfStored(Array.isArray(m) ? JSON.stringify(m) : String(m)),
       )
     : undefined;
   const have = set.filaments.map(materialId);
@@ -433,9 +460,13 @@ export function loadPersisted(): number {
       ? (JSON.parse(t) as { sets?: Record<string, Record<string, Entry>> })
       : null;
     for (const [b, m] of Object.entries(j?.sets ?? {})) {
-      for (const [c, e] of Object.entries(m ?? {})) {
+      for (const e of Object.values(m ?? {})) {
         if (valid(e?.lin) && Array.isArray(e.parts)) {
-          put(b, c, { lin: clamp01(e.lin), parts: e.parts });
+          const parts = e.parts.map(([id, r]) => [idOfStored(id), r] as Part);
+          put(bucketOfStored(b), canonOf(parts), {
+            lin: clamp01(e.lin),
+            parts,
+          });
           n++;
         }
       }
