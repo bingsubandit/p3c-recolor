@@ -1,5 +1,6 @@
 // Typed loader and search for the bundled OpenPrintTag snapshot (assets/openprinttag.json, built by
-// tools/build_openprinttag.py; see docs/openprinttag.md). Data: MIT, Copyright 2025 PRUSA RESEARCH A.S.
+// tools/build_openprinttag.py; see docs/openprinttag.md) and the full list the picker fetches from
+// public/openprinttag-full.json. Data: MIT, Copyright 2025 PRUSA RESEARCH A.S.
 import raw from '../../assets/openprinttag.json';
 
 export interface OpenPrintTagMeta {
@@ -71,11 +72,74 @@ export function loadOpenPrintTag(): readonly OpenPrintTagEntry[] {
   return (cache ??= expand(snapshot));
 }
 
+/** Where the full list is served: beside index.html, whatever base path the site is hosted under. */
+export function fullListUrl(): string {
+  const base = (globalThis as { location?: { href: string } }).location?.href;
+  return new URL(
+    `${import.meta.env.BASE_URL}openprinttag-full.json`,
+    base ?? 'http://localhost/',
+  ).href;
+}
+
+let fullPromise: Promise<readonly OpenPrintTagEntry[]> | undefined;
+
+/**
+ * Fetches the full list once (same origin, no third party) and keeps it in memory. A failed fetch is not
+ * cached, so the next call retries. Rejects when the response is not the expected file.
+ */
+export function loadFullOpenPrintTag(opts: {
+  fetch?: typeof fetch;
+  url?: string;
+} = {}): Promise<readonly OpenPrintTagEntry[]> {
+  if (fullPromise) return fullPromise;
+  const p = (async () => {
+    const res = await (opts.fetch ?? fetch)(opts.url ?? fullListUrl());
+    if (!res.ok) throw new Error(`full list: HTTP ${res.status}`);
+    const snap = (await res.json()) as Snapshot;
+    if (
+      !Array.isArray(snap?.entries) ||
+      !Array.isArray(snap.brands) ||
+      !Array.isArray(snap.materials) ||
+      snap.meta?.commit !== OPENPRINTTAG_META.commit
+    )
+      throw new Error('full list: not the expected file');
+    return expand(snap);
+  })();
+  fullPromise = p;
+  p.catch(() => {
+    if (fullPromise === p) fullPromise = undefined;
+  });
+  return p;
+}
+
+/** Forget the in-memory full list (tests). */
+export function resetFullOpenPrintTag(): void {
+  fullPromise = undefined;
+}
+
 const words = (s: string): string[] =>
   s
     .toLowerCase()
     .split(/[^a-z0-9+]+/)
     .filter(Boolean);
+
+// Word lists are split once per entry: with the full list (16k entries) re-splitting on every keystroke
+// dominates the query time.
+const wordCache = new WeakMap<
+  OpenPrintTagEntry,
+  { nameW: string[]; brandW: string[] }
+>();
+function wordsOf(e: OpenPrintTagEntry) {
+  let w = wordCache.get(e);
+  if (!w) {
+    w = {
+      nameW: words(`${e.name} ${e.material ?? ''}`),
+      brandW: words(e.brand),
+    };
+    wordCache.set(e, w);
+  }
+  return w;
+}
 
 /**
  * Case-insensitive search over brand, name and material words. Every query word must match (as a word
@@ -96,8 +160,7 @@ export function searchFilaments(
   const scored: { e: OpenPrintTagEntry; s: number }[] = [];
   for (const e of opts.entries ?? loadOpenPrintTag()) {
     if (mat && e.material?.toLowerCase() !== mat) continue;
-    const nameW = words(`${e.name} ${e.material ?? ''}`);
-    const brandW = words(e.brand);
+    const { nameW, brandW } = wordsOf(e);
     let score = 0;
     let ok = true;
     for (const w of q) {

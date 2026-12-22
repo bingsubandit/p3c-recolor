@@ -40,3 +40,13 @@ if (!/^[0-9a-f]{64}$/.test(cfg.sha256) || !html.includes(cfg.sha256)) {
   process.exit(1);
 }
 console.log(`check_bundle: prediction config ${cfg.sha256} embedded`);
+
+// The full OpenPrintTag list is served beside index.html and fetched when the filament picker opens; it must
+// not be inlined (a brand that only the full list has is the needle).
+if (html.includes('Fiberlogy')) {
+  console.error(
+    'check_bundle: dist/index.html contains the full OpenPrintTag list (it must stay a separate file)',
+  );
+  process.exit(1);
+}
+console.log('check_bundle: full OpenPrintTag list not inlined');
