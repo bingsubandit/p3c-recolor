@@ -806,8 +806,9 @@ export default function App() {
   const installed = useRef<ProjectDoc | null>(null);
   /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
   const systemChange = (label: string, next: ProjectDoc) => {
-    if (history.state === installed.current) history.replace(next);
-    else if (
+    if (history.state === installed.current) {
+      history.replace(next);
+    } else if (
       // what a setup change makes stale is part of that change
       !(setupToken.current && history.amend(setupToken.current, () => next))
     )
@@ -923,6 +924,19 @@ export default function App() {
   };
   /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
   const setupToken = useRef<Token | null>(null);
+  /**
+   * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
+   * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
+   */
+  const rederivePending = () => {
+    const c = rebakeCause.current;
+    if (c && reoptPending.current.derived)
+      reoptPending.current = {
+        ...reoptPending.current,
+        token: c.token,
+        derived: { join: c.join },
+      };
+  };
   useEffect(() => {
     Sets.setSetupObserver(({ state, label, first }) => {
       const d = history.state;
@@ -934,6 +948,7 @@ export default function App() {
       const t = setupToken.current;
       if (!first && t && history.amend(t, (x) => ({ ...x, setup: state }))) {
         rebakeCause.current = { token: history.token(), join: true };
+        rederivePending();
         return;
       }
       const before = history.token();
@@ -941,6 +956,7 @@ export default function App() {
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
       rebakeCause.current = { token: after, join: setupToken.current !== null };
+      rederivePending();
     });
     return () => Sets.setSetupObserver(null);
   }, [history]);
