@@ -81,3 +81,19 @@ Question: 1x3 was refused in 63 of 200 scenes above. Should a swatch of 3 mixes 
   than 1x3's with the two-sided 95 % interval of the difference (Newcombe 1998, score method for independent
   proportions) excluding 0. Correct detections with a quality block are reported, not part of the rule. No tuning on
   the result; no rerun with these seeds after any change.
+
+## Three mixes as 1x3 or 2x2: result
+
+Run once: `sim.yml` run 51155250963 at ec185487 (artifacts expire after 14 days).
+
+| Layout | Scenes | Correct | Refused | Wrong but accepted | Correct with a quality block |
+| ------ | ------ | ------- | ------- | ------------------ | ---------------------------- |
+| 1x3    | 200    | 148     | 52      | 0                  | 0                            |
+| 2x2    | 200    | 197     | 2       | 1                  | 3                            |
+
+Refusal share of 2x2 minus 1x3: -25.0 points, two-sided 95 % interval -31.5 to -18.9.
+
+**The rule is not met (2x2 has one wrong-but-accepted detection), so the swatch keeps 1x3.** The case is scene 142
+(seed 84220142, roll 180, dark background), worst corner 46 mm: a turned or shifted copy, not a small misfit. The
+measurement put a "no usable reference" block on it, which the rule did not count. 1x3 refusals were again mostly
+"the strips change along their length" (52). Nothing was changed after the run.
