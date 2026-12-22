@@ -17,6 +17,7 @@ import {
   setMappingMode,
   solveSize,
   type Client,
+  type MappingMode,
 } from './onestep/solve';
 
 /** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
@@ -358,6 +359,7 @@ export function errorCurve(
   state: PaletteState,
   areas: Record<number, number>,
   seeThroughSlot?: SeeThroughSlotFn,
+  mode?: MappingMode,
 ): number[] {
   const groups = buildGroups(state, areas);
   const pinned: Recipe[] = [];
@@ -376,7 +378,7 @@ export function errorCurve(
     lab: hexToLab(g.target),
     w: g.area || 1e-9,
   }));
-  const pr = buildProblem(clients, { N: 0, lambda: 0, pinned });
+  const pr = buildProblem(clients, { N: 0, lambda: 0, pinned, mode });
   const out: number[] = [];
   for (let k = 0; k <= free.length; k++) {
     const a = solveSize(pr, k).assign;
@@ -390,9 +392,12 @@ export function errorCurve(
 }
 
 /** ΔE00 from each group's target to the colour the gamut map moves it to (0 when it is printable). */
-export function mappedGroups(groups: readonly Group[]): Record<number, number> {
+export function mappedGroups(
+  groups: readonly Group[],
+  mode?: MappingMode,
+): Record<number, number> {
   const out: Record<number, number> = {};
-  for (const g of groups) out[g.id] = mappingDe(g.target);
+  for (const g of groups) out[g.id] = mappingDe(g.target, mode);
   return out;
 }
 

@@ -1,4 +1,5 @@
 // Types for textured / vertex-colored model import.
+import type { MappingMode } from '../onestep/solve';
 
 /** Decoded texture with the factor already baked in (packed 0xRRGGBB sRGB per texel). */
 export interface TexData {
@@ -49,6 +50,8 @@ export interface ConvertOptions {
   paletteSize: number;
   /** Per-component cost of the one-step palette (mean-ΔE00 units); 0 = closest colour. */
   lambda?: number;
+  /** Move into the printable range (default: the solver's current mode). */
+  mappingMode?: MappingMode;
   /** Max subdivision depth per triangle. */
   maxDepth: number;
   /** Soft cap on total leaf triangles. */

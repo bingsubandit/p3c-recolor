@@ -10,6 +10,7 @@ import {
   mapLab,
   oneStepSolve,
   type Client,
+  type MappingMode,
 } from '../onestep/solve';
 import type { Recipe } from '../types';
 import type { ColorSamples, Palette } from './palette';
@@ -25,12 +26,13 @@ export interface OneStepPalette extends Palette {
 
 /**
  * At most `size` palette entries (every entry counts, pure filaments too). `lambda` is the per-component
- * cost (0 = closest colour).
+ * cost (0 = closest colour). `mode` is the move into the printable range (default: the solver's current mode).
  */
 export function onestepPalette(
   samples: ColorSamples,
   size: number,
   lambda = 0,
+  mode?: MappingMode,
 ): OneStepPalette {
   const raw: Client[] = [];
   for (let i = 0; i < samples.n; i++)
@@ -39,7 +41,12 @@ export function onestepPalette(
       w: samples.w[i],
     });
   const co = coarsen(raw, activeGamut().cands.length);
-  const r = oneStepSolve(co.clients, { N: size, lambda, pureFree: false });
+  const r = oneStepSolve(co.clients, {
+    N: size,
+    lambda,
+    pureFree: false,
+    mode,
+  });
   // entries: the facilities that serve at least one colour, heaviest first
   const weight = new Map<number, number>();
   co.clients.forEach((c, i) =>
@@ -63,7 +70,7 @@ export function onestepPalette(
     const k = `${l[0].toFixed(3)},${l[1].toFixed(3)},${l[2].toFixed(3)}`;
     let c = memo.get(k);
     if (c !== undefined) return c;
-    const t = mapLab(l);
+    const t = mapLab(l, mode);
     let bd = Infinity;
     c = 0;
     for (let i = 0; i < prints.length; i++) {

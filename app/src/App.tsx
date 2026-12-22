@@ -139,7 +139,7 @@ import {
 } from './lib/palette';
 import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
-import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
+import { LAMBDA_MAX, MAPPED_DE00 } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import {
   FALLBACK_THICKNESS_MM,
@@ -247,8 +247,6 @@ export default function App() {
     undoLabel,
     redoLabel,
   } = useHistory(history);
-  // the solver's move into the printable range follows the document, also after undo, redo and a reload
-  setMappingMode(params.matchMode ?? 'baseline');
   const { setHidden, setSelected, setActive } = useMemo(
     () => docSetters(history),
     [history],
@@ -560,7 +558,9 @@ export default function App() {
       setError(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
-        const r = convertSource(src, p);
+        const r = convertSource(src, p, {
+          mappingMode: history.state.params.matchMode ?? 'baseline',
+        });
         if (seq !== texSeq.current) return;
         const ref: ModelRef = {
           loaded: r.model,
@@ -1182,13 +1182,16 @@ export default function App() {
 
   // how far the gamut map moves each row's target (the colour is outside what the set can print)
   const mapDe = useMemo(
-    () => (stale ? {} : mappedGroups(groups)),
+    () => (stale ? {} : mappedGroups(groups, params.matchMode ?? 'baseline')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [groups, pal.targets, tableEpoch, stale, params.matchMode],
   );
   const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
   const curve = useMemo(
-    () => (model && !stale ? errorCurve(pal, areas, seeFn) : []),
+    () =>
+      model && !stale
+        ? errorCurve(pal, areas, seeFn, params.matchMode ?? 'baseline')
+        : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pal, areas, tableEpoch, stale, model, fset, params.matchMode],
   );

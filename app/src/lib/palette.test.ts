@@ -15,6 +15,7 @@ import {
   editTarget,
   emptyState,
   errorCurve,
+  mappedGroups,
   meanTarget,
   mergeManual,
   mergeMany,
@@ -358,6 +359,74 @@ describe('match mode (params.matchMode)', () => {
     try {
       solve(st(), areas(), { matchMode: 'none' }, { force: true });
       expect(getMappingMode()).toBe('none');
+    } finally {
+      setMappingMode('baseline');
+    }
+  });
+
+  // a colour well outside what the CMYK + white set can print
+  const OUT = { 1: '#00FF30', 2: '#FF00C8', 3: '#3A7BC8' };
+  const outState = () => emptyState([1, 2, 3], OUT);
+  const outAreas = { 1: 0.4, 2: 0.4, 3: 0.2 };
+
+  it('the gamut-map readouts take the mode as an argument and leave the solver mode alone', () => {
+    setMappingMode('baseline');
+    const groups = buildGroups(outState(), outAreas);
+    const keep = mappedGroups(groups, 'baseline');
+    const near = mappedGroups(groups, 'none');
+    expect(getMappingMode()).toBe('baseline');
+    expect(near[1]).toBe(0);
+    expect(near[2]).toBe(0);
+    expect(keep[1]).toBeGreaterThan(1.3);
+    // the default argument is the solver's own mode
+    expect(mappedGroups(groups)).toEqual(keep);
+    const c = errorCurve(outState(), outAreas, undefined, 'none');
+    expect(getMappingMode()).toBe('baseline');
+    expect(c).toEqual(errorCurve(outState(), outAreas, undefined, 'none'));
+    expect(c).not.toEqual(
+      errorCurve(outState(), outAreas, undefined, 'baseline'),
+    );
+  });
+
+  it('switching the mode re-solves: the recipes follow the mode, and back again gives the first ones', () => {
+    try {
+      const base = solve(
+        outState(),
+        outAreas,
+        { matchMode: 'baseline' },
+        { force: true },
+      );
+      const none = solve(
+        { ...outState(), recipes: base.recipes },
+        outAreas,
+        { matchMode: 'none' },
+        { force: true },
+      );
+      const back = solve(
+        { ...outState(), recipes: none.recipes },
+        outAreas,
+        { matchMode: 'baseline' },
+        { force: true },
+      );
+      expect(none.recipes).not.toEqual(base.recipes);
+      expect(back.recipes).toEqual(base.recipes);
+      // closest colour is never further from the original targets than keep hue
+      expect(none.cost).toBeLessThanOrEqual(base.cost + 1e-9);
+    } finally {
+      setMappingMode('baseline');
+    }
+  });
+
+  it('a hand-set mix survives a switch of the mode, in both directions', () => {
+    try {
+      const st0 = outState();
+      const mix: Recipe = { slots: [1, 5], ratios: [0.5, 0.5] };
+      const custom = setCustomMix(st0, buildGroups(st0, outAreas), 1, mix);
+      for (const m of ['none', 'baseline', 'none'] as const) {
+        const r = solve(custom, outAreas, { matchMode: m }, { force: true });
+        expect(r.recipes[1]).toEqual(mix);
+        expect(r.recipes[2]).toBeDefined();
+      }
     } finally {
       setMappingMode('baseline');
     }

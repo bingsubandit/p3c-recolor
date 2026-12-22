@@ -219,7 +219,12 @@ export function convertToPainted(
 
   // 2. palette
   const samples = hist.finish();
-  const palette = onestepPalette(samples, opts.paletteSize, opts.lambda ?? 0);
+  const palette = onestepPalette(
+    samples,
+    opts.paletteSize,
+    opts.lambda ?? 0,
+    opts.mappingMode,
+  );
   const nPal = palette.hex.length;
   const t2 = performance.now();
 

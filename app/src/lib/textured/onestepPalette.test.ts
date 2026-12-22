@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, linToLab } from '../color';
 import { ColorHistogram } from './palette';
+import { getMappingMode } from '../onestep/solve';
 import { onestepPalette } from './onestepPalette';
 
 const samples = () => {
@@ -52,5 +53,22 @@ describe('one-step palette of a textured model', () => {
   });
   it('reports no coarsening for a small set', () => {
     expect(onestepPalette(samples(), 3).coarsenDe).toBeLessThan(1e-9);
+  });
+  it("follows the mapping mode it is given, not the solver's global one", () => {
+    const h = new ColorHistogram();
+    // saturated colours outside what the set prints, and one inside
+    for (const [rgb, w] of [
+      [0x00ff30, 500],
+      [0xff00c8, 500],
+      [0x3a7bc8, 300],
+    ] as const)
+      h.add(rgb, w);
+    const out = h.finish();
+    const mode = getMappingMode();
+    const keep = onestepPalette(out, 3, 0, 'baseline');
+    const near = onestepPalette(out, 3, 0, 'none');
+    expect(getMappingMode()).toBe(mode);
+    // nearest to the original colour, or to the hue-keeping map of it: the palettes differ
+    expect(near.recipes).not.toEqual(keep.recipes);
   });
 });

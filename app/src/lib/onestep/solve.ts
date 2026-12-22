@@ -136,22 +136,22 @@ export function activeGamut(): Gamut {
   return g;
 }
 
-/** Π of a Lab colour (cached per mode and Lab value). */
-export function mapLab(lab: Lab): Lab {
+/** Π of a Lab colour (cached per mode and Lab value); `mode` defaults to the one set by `setMappingMode`. */
+export function mapLab(lab: Lab, mode: MappingMode = mappingMode): Lab {
   const g = activeGamut();
-  const k = `${mappingMode}:${lab[0].toFixed(4)},${lab[1].toFixed(4)},${lab[2].toFixed(4)}`;
+  const k = `${mode}:${lab[0].toFixed(4)},${lab[1].toFixed(4)},${lab[2].toFixed(4)}`;
   let v = g.cache.get(k);
   if (!v) {
-    const f = (g.maps[mappingMode] ??= modeMap(g, mappingMode));
+    const f = (g.maps[mode] ??= modeMap(g, mode));
     v = f(lab);
     g.cache.set(k, v);
   }
   return v;
 }
 /** ΔE00 from a hex target to its mapped colour: 0 for a printable colour. */
-export const mappingDe = (hex: string): number => {
+export const mappingDe = (hex: string, mode?: MappingMode): number => {
   const l = hexToLab(hex);
-  return deltaE00(l, mapLab(l));
+  return deltaE00(l, mapLab(l, mode));
 };
 
 export interface OneStepOptions {
@@ -163,6 +163,8 @@ export interface OneStepOptions {
   pinned?: readonly Recipe[];
   /** pure filaments are free open facilities (default); false = N counts every palette entry */
   pureFree?: boolean;
+  /** the move into the printable range (default: the mode set by `setMappingMode`) */
+  mode?: MappingMode;
 }
 
 export interface OneStepResult {
@@ -216,7 +218,7 @@ export function buildProblem(
   }
   const n = clients.length,
     m = facilities.length;
-  const mapped = clients.map((c) => mapLab(c.lab));
+  const mapped = clients.map((c) => mapLab(c.lab, opts.mode));
   const mapDe = clients.map((c, i) => deltaE00(c.lab, mapped[i]));
   const total = clients.reduce((s, c) => s + c.w, 0) || 1;
   const w = Float64Array.from(clients, (c) => c.w / total);
