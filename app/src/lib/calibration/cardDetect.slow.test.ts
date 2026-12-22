@@ -1,7 +1,8 @@
 // Slow tier (`npm run test:slow`, own CI job): the full detector accuracy matrix, about 100 s.
 // cardDetect.test.ts keeps one small case in the fast tier.
 import { describe, expect, it } from 'vitest';
-import { planCard } from './card';
+import { CARD_MIXES, planCard, planCardGrid } from './card';
+import { pct } from './print';
 import { planSwatch } from './swatch';
 import { cardHomography, measureCard } from './cardMeasure';
 import { fromDetector } from './cardDetectJob';
@@ -280,6 +281,34 @@ describe('card detection: orientation', () => {
       expect(cornerError(d, sc.corners)).toBeLessThan(1);
     }
   });
+});
+
+// An odd number of columns: black strip at one end, white at the other, so the strips set the orientation.
+describe('card detection: odd numbers of columns', () => {
+  for (const [rows, cols] of [
+    [2, 3],
+    [2, 5],
+    [2, 7],
+    [3, 5],
+  ]) {
+    const items = Array.from({ length: rows * cols }, (_, i) =>
+      pct(...CARD_MIXES[i % CARD_MIXES.length]),
+    );
+    const odd = planCardGrid(
+      [1, 2, 3, 4, 5],
+      Array.from({ length: rows }, (_, r) =>
+        items.slice(r * cols, (r + 1) * cols),
+      ),
+      cols,
+    );
+    for (const roll of [0, 90, 180, 270])
+      it(`${rows}x${cols} at roll ${roll}`, () => {
+        const sc = renderScene(odd, { roll, size: 0.55, seed: 5 });
+        const d = detectCard(sc.image, odd);
+        expect(d.reasons).toEqual([]);
+        expect(cornerError(d, sc.corners)).toBeLessThan(1.5);
+      });
+  }
 });
 
 describe('card detection: other layouts and sizes', () => {

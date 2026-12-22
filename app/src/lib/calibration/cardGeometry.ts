@@ -13,6 +13,8 @@ export const CARD = {
   /** most colour cells: 2 rows of 8 */
   maxCells: 16,
   rows: 2,
+  /** fewest columns planned: a one-column card cannot be told from its turned copy by the detector */
+  minCols: 2,
   /** black foot: thickness, how far it sticks out in front of the face and behind the wall, extra width per side */
   footThickness: 1.5,
   footFront: 4,

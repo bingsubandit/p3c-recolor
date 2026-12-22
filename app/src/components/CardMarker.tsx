@@ -41,6 +41,8 @@ import { Loupe } from './Loupe';
 import { Icon } from './Icon';
 
 const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
+const ONE_COLUMN_NOTE =
+  'This card has one column, which the app cannot find reliably.';
 
 type Loaded = Awaited<ReturnType<typeof loadShot>>;
 type Marker = 'paper' | number;
@@ -413,6 +415,12 @@ export function CardMarker({
     setDetectNote(null);
     setCorners([]);
     searchRefused.current = false;
+    // hand corners are still snapped: the fine alignment from the clicks does not search
+    if (plan.cols < CARD.minCols) {
+      setPhase('manual');
+      setDetectNote(ONE_COLUMN_NOTE);
+      return;
+    }
     try {
       const d = await detectCardInPhoto(shot.image, plan, {
         signal: ctl.signal,
@@ -513,7 +521,7 @@ export function CardMarker({
           <Icon name={photo ? 'image' : 'upload'} />
           {photo ? 'Replace photo' : 'Choose photo'}
         </button>
-        {photo && phase === 'manual' && (
+        {photo && phase === 'manual' && plan.cols >= CARD.minCols && (
           <button
             className="ghost small"
             onClick={() => void find(photo)}
@@ -612,7 +620,7 @@ export function CardMarker({
             {phase === 'found' && (
               <p className="found" data-testid="card-found" role="status">
                 <Icon name="circle-check" />
-                Card found automatically
+                Card found. Check that number 1 is on the first patch.
               </p>
             )}
             <canvas
