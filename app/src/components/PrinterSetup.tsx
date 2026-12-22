@@ -1,4 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
+import { defaultWorkerCount } from '../lib/workers';
 import * as Cal from '../lib/calibration/store';
 import {
   DEFAULT_TD,
@@ -11,8 +12,7 @@ import { CalibrationStatus } from './CalibrationStatus';
 import { FilamentList } from './FilamentList';
 import { PrinterCard } from './PrinterCard';
 
-const workersNow = () =>
-  Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+const workersNow = () => defaultWorkerCount();
 
 const fmtSeconds = (s: number) =>
   s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;

@@ -7,6 +7,7 @@ import {
   genericShared,
   PREBAKED_PHOTONS,
 } from './genericOptics';
+import { defaultWorkerCount } from './workers';
 import { hexToLab, hexToLin, type RGB } from './color';
 import {
   bakeTable,
@@ -778,9 +779,7 @@ export async function buildSetTable(
   opts: BuildTableOptions = {},
 ): Promise<BuiltTable> {
   const plan = recipePlanFor(set, opts.maxComponents);
-  const hw =
-    typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  const workers = opts.workers ?? Math.max(1, Math.min(8, hw - 1));
+  const workers = opts.workers ?? defaultWorkerCount();
   // An estimated filament is one without its own optics (hex + TD). Stage 2 S1 (L8): wherever the optics are not given
   // as a model, every estimated filament is inverted on the engine and every recipe that contains one has its 90-degree
   // column baked on the engine, both planned to BAKE_TARGET_DE00 per entry, and its v1 slope columns at fixed photons:

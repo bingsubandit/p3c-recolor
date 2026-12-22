@@ -15,6 +15,7 @@
 // Only the 90-degree column is refined, as the fast bake only moved that column to the engine; the slope columns
 // (60, 30 and 10 degrees) stay as the v1 bake made them.
 import type { RGB } from '../color';
+import { defaultWorkerCount } from '../workers';
 import { bakeTable } from '../lightmodel/bake';
 import { MC_TARGET_DE00 } from '../lightmodel/photonBudget';
 import type { RecipeSpec } from '../lightmodel/bakeCore';
@@ -419,7 +420,5 @@ export async function tick(): Promise<void> {
 
 /** Fewer workers than the bake: the page keeps its cores for the re-solve and the viewer. */
 function workerCount(): number {
-  const hw =
-    typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  return Math.max(1, Math.min(3, hw - 2));
+  return defaultWorkerCount(2, 3);
 }

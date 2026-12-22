@@ -6,6 +6,7 @@ import { modelFromSetAsync, type FilamentSet } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { CardPlan } from './card';
 import { planCoverage, type CoverageStage } from './cardCoverage';
+import { runWorkerOnce } from '../workers';
 import CoverageWorker from './coverage.worker?worker&inline';
 import type { CoverageJob, CoverageResult } from './coverage.worker';
 import {
@@ -75,26 +76,15 @@ export function runCoverage(
           : {}),
       }),
     );
-  return new Promise((resolve, reject) => {
-    const w = new CoverageWorker();
-    const stop = (err: unknown) => {
-      w.terminate();
-      reject(err);
-    };
-    signal?.addEventListener('abort', () =>
-      stop(new DOMException('aborted', 'AbortError')),
-    );
-    w.onmessage = (e: MessageEvent<CoverageResult>) => {
-      w.terminate();
-      resolve(e.data);
-    };
-    w.onerror = (e) => stop(e.error ?? new Error(e.message));
-    w.postMessage({
+  return runWorkerOnce<CoverageResult>(
+    new CoverageWorker(),
+    {
       model,
       plan,
       accepted: [...accepted],
       stages,
       ...extra,
-    } satisfies CoverageJob);
-  });
+    } satisfies CoverageJob,
+    { signal },
+  );
 }

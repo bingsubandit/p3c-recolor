@@ -4,6 +4,7 @@
 //
 // `?worker&inline` embeds the worker in the main bundle (blob URL): vite-plugin-singlefile cannot load a
 // separate worker file (same as lightmodel/bake.ts).
+import { runWorkerOnce } from '../workers';
 import DetectWorker from './cardDetect.worker?worker&inline';
 import type { CardLayout } from './cardDetect';
 import type { Corners } from './cardMeasure';
@@ -51,29 +52,14 @@ export function detectCardInPhoto(
         }
       }, 0),
     );
-  return new Promise((resolve, reject) => {
-    const w = new DetectWorker();
-    const end = () => {
-      signal?.removeEventListener('abort', onAbort);
-      w.terminate();
-    };
-    const onAbort = () => {
-      end();
-      reject(aborted());
-    };
-    signal?.addEventListener('abort', onAbort);
-    w.onmessage = (e: MessageEvent<DetectResponse>) => {
-      end();
-      try {
-        resolve(settle(e.data));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    w.onerror = (e) => {
-      end();
-      reject(new Error(e.message || 'the card detector could not start'));
-    };
-    w.postMessage(req);
-  });
+  return runWorkerOnce<PhotoDetection, DetectResponse>(
+    new DetectWorker(),
+    req,
+    {
+      signal,
+      onMessage: (r) => ({ value: settle(r) }),
+      onError: (e) =>
+        new Error(e.message || 'the card detector could not start'),
+    },
+  );
 }

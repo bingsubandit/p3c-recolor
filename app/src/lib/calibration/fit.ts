@@ -14,6 +14,7 @@ import {
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import type { Model } from '../lightmodel/model';
 import { median } from './stats';
+import { runWorkerOnce } from '../workers';
 import FitWorker from './fit.worker?worker&inline';
 import type { FitMessage, FitJob } from './fit.worker';
 
@@ -64,29 +65,24 @@ export function runFit(
       fitAll(model, obs, { ...fo, onProgress: (f) => onProgress?.(f) }),
     );
   }
-  return new Promise((resolve, reject) => {
-    const w = new FitWorker();
-    const stop = (err: unknown) => {
-      w.terminate();
-      reject(err);
-    };
-    signal?.addEventListener('abort', () =>
-      stop(new DOMException('aborted', 'AbortError')),
-    );
-    w.onmessage = (e: MessageEvent<FitMessage>) => {
-      if (e.data.type === 'progress') onProgress?.(e.data.fraction);
-      else {
-        w.terminate();
-        resolve(e.data.result);
-      }
-    };
-    w.onerror = (e) => stop(e.error ?? new Error(e.message));
-    w.postMessage({
+  return runWorkerOnce<FitResult, FitMessage>(
+    new FitWorker(),
+    {
       snapshot: bakeSnapshot(model),
       obs,
       opts: fo,
-    } satisfies FitJob);
-  });
+    } satisfies FitJob,
+    {
+      signal,
+      onMessage: (m) => {
+        if (m.type === 'progress') {
+          onProgress?.(m.fraction);
+          return undefined;
+        }
+        return { value: m.result };
+      },
+    },
+  );
 }
 
 export interface CalibrateResult {

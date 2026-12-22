@@ -1,4 +1,5 @@
 import { calPhotonsOverride, isDebug } from '../lib/debug';
+import { defaultWorkerCount } from '../lib/workers';
 import {
   useCallback,
   useEffect,
@@ -283,10 +284,7 @@ function CalibrationDialogInner({
   };
 
   // ---- fit + bake ----------------------------------------------------------------------------
-  const workers = Math.max(
-    1,
-    Math.min(8, (navigator.hardwareConcurrency || 4) - 1),
-  );
+  const workers = defaultWorkerCount();
   const run = useCallback(async () => {
     const obs = buildObservations(
       plan,

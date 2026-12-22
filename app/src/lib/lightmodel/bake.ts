@@ -11,6 +11,7 @@ import {
   type BakeOptions,
   type RecipeSpec,
 } from './bakeCore';
+import { defaultWorkerCount } from '../workers';
 import { BAKE_TARGET_DE00 } from './photonBudget';
 import { planRecipes, type Model, type Recipe } from './model';
 // `?worker&inline` embeds the worker source in the main bundle (blob URL), which is what
@@ -45,7 +46,7 @@ export interface BakeRunOptions {
   engine90?: BakeOptions['engine90'];
   /** Previous table; with onlySlot the other recipes are kept from it. */
   base?: RecipeTable;
-  /** number of workers (default hardwareConcurrency-1, min 1, max 8); 0 = main thread */
+  /** number of workers (default hardwareConcurrency-1, min 1, max 8, see defaultWorkerCount); 0 = main thread */
   workers?: number;
   chunkSize?: number;
   onProgress?: (done: number, total: number) => void;
@@ -84,9 +85,7 @@ export async function bakeTable(
   for (let i = 0; i < total; i += chunk) chunks.push(specs.slice(i, i + chunk));
   const results: Recipe[][] = new Array(chunks.length);
   let done = 0;
-  const hw =
-    typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  const nw = run.workers ?? Math.max(1, Math.min(8, hw - 1));
+  const nw = run.workers ?? defaultWorkerCount();
   // the immutable optics every worker and the fallback bake from (1A M4)
   const snapshot = bakeSnapshot(model);
   const canWorker = typeof Worker !== 'undefined' && nw > 0;
