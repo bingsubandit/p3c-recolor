@@ -21,6 +21,8 @@ export const KEYS = {
   library: 'p3c-recolor.filament-library.v1',
   /** plans of the calibration cards that were exported, newest first (calibration/cardPlanStore.ts, global) */
   printedCards: 'p3c-recolor.printed-cards.v1',
+  /** readings the calibrations were fitted to (calibration/readings.ts, global; IndexedDB `kv` only) */
+  readings: 'p3c-recolor.calibration-readings.v1',
   /** viewer lighting choice (viewerLightPrefs.ts, device preference) */
   viewerLight: 'p3c.viewerLight',
   /** the unified user state: filaments, printers, loadouts, calibrations (userState/, global) */
@@ -153,6 +155,32 @@ export async function idbOp<T>(
     });
   } finally {
     db.close();
+  }
+}
+
+/**
+ * Put one value and wait for the transaction: a full quota aborts it, possibly after the request has succeeded.
+ * False when it was not stored; unlike `idbPut` this is not reported as a storage failure.
+ */
+export async function idbWrite(
+  store: Store,
+  key: string,
+  value: unknown,
+): Promise<boolean> {
+  try {
+    const db = await openDb();
+    try {
+      return await new Promise<boolean>((resolve) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
+        tx.objectStore(store).put(value, key);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
   }
 }
 

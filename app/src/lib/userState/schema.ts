@@ -3,6 +3,7 @@
 import type { RGB } from '../color';
 import { cardPlanId, hash53 } from '../calibration/card';
 import type { PrintedCard } from '../calibration/cardPlanStore';
+import { parseReadings, type ReadingsBlock } from '../calibration/readings';
 import {
   parseTdSource,
   type FilamentTransparency,
@@ -96,6 +97,8 @@ export interface CalibrationRecord {
   setId?: string;
   /** the baked table of the legacy slot, in the slot's head order (a cache, never the source of truth) */
   legacyTable?: { order: string[]; table: unknown };
+  /** what this fit was fitted to; absent = no readings. Not part of the record's identity */
+  readings?: ReadingsBlock;
 }
 
 export interface CorrectionRecord {
@@ -120,6 +123,8 @@ export interface UserState {
   calibrations: CalibrationRecord[];
   corrections?: CorrectionRecord[];
   printedCards?: PrintedCard[];
+  /** readings of fits that no record holds any more (fitted again since), kept for a later pooled fit */
+  supersededReadings?: ReadingsBlock[];
   active?: { printerId?: string; loadoutId?: string };
   setupConfirmed?: true;
   /** device preferences carried along (viewer lighting) */
@@ -268,6 +273,17 @@ export function parseUserState(raw: unknown): ParsedUserState {
         : 'missing field or bad optics',
     (x) => x as unknown as CalibrationRecord,
     (c) => c.id,
+  ).map((c) => {
+    if (c.readings === undefined || parseReadings(c.readings)) return c;
+    bad(`calibrations.${c.id}.readings`, 'not a readings block');
+    const { readings: _r, ...rest } = c;
+    return rest;
+  });
+  const supersededReadings = list<ReadingsBlock>(
+    'supersededReadings',
+    (x) => (parseReadings(x) ? null : 'not a readings block'),
+    (x) => x as unknown as ReadingsBlock,
+    (b) => b.id,
   );
   const corrections = list<CorrectionRecord>(
     'corrections',
@@ -312,6 +328,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
     calibrations,
     ...(corrections.length ? { corrections } : {}),
     ...(printedCards.length ? { printedCards } : {}),
+    ...(supersededReadings.length ? { supersededReadings } : {}),
     ...(active && Object.keys(active).length ? { active } : {}),
     ...(raw.setupConfirmed === true ? { setupConfirmed: true as const } : {}),
     ...(isObj(raw.prefs) ? { prefs: raw.prefs } : {}),

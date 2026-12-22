@@ -16,12 +16,17 @@ import {
 } from './store';
 
 /**
- * The stored copy leaves the baked tables out: they are a cache of the fits and would double the size of the
- * stored data. (An exported file keeps them, so the built-in set's table travels.)
+ * The stored copy leaves out the baked tables (a cache of the fits, which would double the size of the stored data)
+ * and the readings (they have their own store). An exported file keeps both.
  */
-const withoutTables = (s: UserState): UserState => ({
+const withoutTables = ({
+  supersededReadings: _s,
+  ...s
+}: UserState): UserState => ({
   ...s,
-  calibrations: s.calibrations.map(({ legacyTable: _t, ...r }) => r),
+  calibrations: s.calibrations.map(
+    ({ legacyTable: _t, readings: _r, ...r }) => r,
+  ),
 });
 
 /** Write the current user state to its own key. */

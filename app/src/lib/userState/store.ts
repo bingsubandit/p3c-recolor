@@ -9,6 +9,7 @@ import {
   lsReadJSON,
   lsWriteJSON,
 } from '../state/storage';
+import { readingsText } from '../calibration/readings';
 import { migrateLegacy, type LegacyTexts, type Migration } from './migrate';
 import { parseUserState, type ParsedUserState, type UserState } from './schema';
 
@@ -63,6 +64,8 @@ export async function readLegacyTexts(): Promise<LegacyTexts> {
       if (typeof t === 'string') texts[k] = t;
     }
   }
+  const readings = await readingsText();
+  if (readings) texts[KEYS.readings] = readings;
   return texts;
 }
 

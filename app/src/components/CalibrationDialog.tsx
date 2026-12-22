@@ -87,6 +87,8 @@ import {
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
 import { buildObservations } from '../lib/calibration/observations';
+import { draftReadings } from '../lib/calibration/readings';
+import type { DroppedReading } from '../lib/calibration/combine';
 import { fitAndBake, type FitSummary } from '../lib/calibration/fit';
 import { calibrationInputs, cleanStartModel } from '../lib/calibration/inputs';
 import {
@@ -173,6 +175,10 @@ function CalibrationDialogInner({
   // a swatch is one or more cards, each photographed and marked on its own (local nub numbers, offset to global)
   const pieces = useMemo(() => swatch?.cards ?? [], [swatch]);
   const [cardNubs, setCardNubs] = useState<MeasuredNub[]>([]);
+  const cardPhotos = useRef<{
+    photos: MeasuredNub[][];
+    dropped: readonly DroppedReading[];
+  }>({ photos: [], dropped: [] });
   const [cardIssues, setCardIssues] = useState<QualityIssue[]>([]);
   const [spreadBy, setSpreadBy] = useState<Map<number, number>[]>([]);
   const [cardSpread, setCardSpread] = useState<Map<number, number>>(new Map());
@@ -285,10 +291,8 @@ function CalibrationDialogInner({
   // ---- fit + bake ----------------------------------------------------------------------------
   const workers = defaultWorkerCount();
   const run = useCallback(async () => {
-    const obs = buildObservations(
-      plan,
-      measured.filter((m) => accepted.has(m.index)),
-    );
+    const fitted = measured.filter((m) => accepted.has(m.index));
+    const obs = buildObservations(plan, fitted);
     const lowPhotons = calPhotonsOverride();
     const ac = new AbortController();
     abort.current = ac;
@@ -331,13 +335,21 @@ function CalibrationDialogInner({
           signal: ac.signal,
         },
       );
+      // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
+      const fit = calibrationInputs(start, Sets.activeSet()).fitOptions(
+        free,
+        lowPhotons,
+        pairs,
+      );
+      const readings = draftReadings({
+        plan,
+        measured: fitted,
+        ...cardPhotos.current,
+        start,
+        options: fit,
+      });
       const res = await fitAndBake(start, obs, currentTable(), {
-        // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
-        fit: calibrationInputs(start, Sets.activeSet()).fitOptions(
-          free,
-          lowPhotons,
-          pairs,
-        ),
+        fit,
         photons: lowPhotons ?? CALIBRATED_PHOTONS,
         engine90: lowPhotons ? { photons: lowPhotons } : {},
         workers,
@@ -355,7 +367,15 @@ function CalibrationDialogInner({
         free.includes(f),
       );
       // the fit belongs to the set and printer it started in: a late result is dropped, not applied elsewhere
-      await Sets.recordFit(res.fit.model, moved, undefined, ticket);
+      const fittedAt = new Date().toISOString();
+      await Sets.recordFit(
+        res.fit.model,
+        moved,
+        undefined,
+        ticket,
+        { fittedAt },
+        readings,
+      );
       const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
       const applied = await applyCalibration(
         {
@@ -370,7 +390,7 @@ function CalibrationDialogInner({
                   partial: true,
                   calibratedKeys: Sets.calibratedKeys(),
                 }),
-            fittedAt: new Date().toISOString(),
+            fittedAt,
             before: res.summary.before,
             after: res.summary.after,
             nObservations: obs.length,
@@ -977,6 +997,9 @@ function CalibrationDialogInner({
                 plan={cardPlan}
                 bases={bases}
                 onMeasured={setCardNubs}
+                onPhotos={(photos, dropped) => {
+                  cardPhotos.current = { photos, dropped };
+                }}
                 onSpread={setCardSpread}
                 onQuality={setCardIssues}
                 canvasLabel="Photo of the card"

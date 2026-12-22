@@ -20,6 +20,7 @@ import {
   type SharedTermsV2,
 } from '../calibration/library';
 import { printedCards } from '../calibration/cardPlanStore';
+import { addReadings } from '../calibration/readings';
 import * as Corr from '../corrections';
 import { BUILTIN_SET, DEFAULT_SET_ID, type SetFilament } from '../filaments';
 import { P3C_ID } from '../printers';
@@ -505,6 +506,11 @@ export async function applyImport(
       tables++;
   }
   if (fits) saveLibrary(lib);
+  // readings are matched to their record by fit time and optics, so they are added whichever version was kept
+  await addReadings([
+    ...inc.calibrations.flatMap((r) => r.readings ?? []),
+    ...(inc.supersededReadings ?? []),
+  ]);
 
   // ---- corrections
   let corrections = 0;

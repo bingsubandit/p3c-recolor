@@ -90,6 +90,36 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
     .poll(async () => rows.evaluateAll((r) => r.map((e) => e.innerHTML)))
     .not.toEqual(before);
   expect(await page.getByTestId('trust-chip').innerText()).not.toBe('');
+  // the accepted readings are kept beside the fit, under the fit time of the applied calibration
+  const readings = await page.evaluate(async () => {
+    const text = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('p3c-recolor');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const get = open.result
+          .transaction('kv')
+          .objectStore('kv')
+          .get('p3c-recolor.calibration-readings.v1');
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      };
+    });
+    const [block] = JSON.parse(text).blocks;
+    const cal = JSON.parse(
+      localStorage.getItem('p3c-recolor.calibration.v1') ?? 'null',
+    );
+    return {
+      sameFit: block.fittedAt === cal.meta.fittedAt,
+      n: block.readings.length,
+      observations: cal.meta.nObservations,
+      photos: block.readings.every(
+        (r: { photos: { photo: number }[] }) => r.photos[0]?.photo === 1,
+      ),
+    };
+  });
+  expect(readings.sameFit).toBe(true);
+  expect(readings.n).toBe(readings.observations);
+  expect(readings.photos).toBe(true);
   // the recipes the palette uses are re-baked at the finer target in the background (refine.ts) and stored with the
   // calibration; the note is gone when it is done. The photons are the same 100, so only the code path is checked.
   const refined = () =>

@@ -4,6 +4,7 @@
 import * as Cal from './calibration/store';
 import {
   entryPrinter,
+  fitKey,
   fitsForWrite,
   fitsOf,
   forgetOptics,
@@ -23,6 +24,11 @@ import {
   type LibraryEntry,
 } from './calibration/library';
 import * as PerSet from './calibration/perSet';
+import {
+  addReadings,
+  completeReadings,
+  type ReadingsDraft,
+} from './calibration/readings';
 import { matchFilament } from './userState/match';
 import { filamentKey, identityOfLegacy } from './userState/identity';
 import type { Model } from './lightmodel/model';
@@ -1628,6 +1634,8 @@ export async function recordFit(
   ticket?: RequestTicket,
   /** an imported calibration file records its own date, printer and source (default: now, the active printer, 'calibration') */
   origin?: { fittedAt?: string; printer?: string; source?: 'import' },
+  /** what the model was fitted to, kept beside the fit */
+  readings?: ReadingsDraft,
 ): Promise<void> {
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
@@ -1653,6 +1661,27 @@ export async function recordFit(
     sharedOf(model, now, roofWeight ?? sharedV1(own)?.roofWeight),
   );
   saveLibrary(lib);
+  // not awaited: a reader waits for the write, and nothing else depends on it
+  if (readings) {
+    const { layerHeight, wallLoops } = processSettings(activePrinter());
+    void addReadings([
+      completeReadings(readings, {
+        fittedAt: now,
+        printer: origin?.printer ?? printerKey(activePrinter()),
+        process: { layerHeight, wallLoops },
+        filaments: s.filaments.map((f) => ({
+          key: fitKey(f),
+          hex: f.hex,
+          ...(f.td !== undefined ? { td: f.td } : {}),
+        })),
+        fitted: s.filaments.flatMap((f, i) =>
+          idx.includes(i) && model.filaments[i]
+            ? [{ key: fitKey(f), ...model.filaments[i] }]
+            : [],
+        ),
+      }),
+    ]);
+  }
   notify();
 }
 

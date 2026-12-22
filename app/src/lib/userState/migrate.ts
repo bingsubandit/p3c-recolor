@@ -9,6 +9,7 @@ import {
 } from '../filaments';
 import { P3C_ID, P3C_PROFILE, legacyHeadsProfile } from '../printers';
 import { cardPlanId } from '../calibration/card';
+import { readingsOfText, type ReadingsBlock } from '../calibration/readings';
 import {
   filamentId,
   sharedV1,
@@ -290,6 +291,11 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
   const calibrations = new Map<string, CalibrationRecord>();
   for (const r of merged) calibrations.set(r.id, calibrations.get(r.id) ?? r);
 
+  const superseded = attachReadings(
+    [...calibrations.values()],
+    readingsOfText(texts[KEYS.readings]),
+  );
+
   // ---- corrections
   const corrections = new Map<string, CorrectionRecord>();
   const v2 = read(KEYS.correctionsBySet);
@@ -359,6 +365,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
       ? { corrections: [...corrections.values()].sort(byKey((c) => c.id)) }
       : {}),
     ...(printedCards.length ? { printedCards } : {}),
+    ...(superseded.length ? { supersededReadings: superseded } : {}),
     ...(activePrinter || activeSet
       ? {
           active: {
@@ -393,6 +400,32 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
 
 const same = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * Give each block to the one record of its fit: same fit time and printer, holding optics the block recorded.
+ * Returns the blocks of fits that no record holds any more.
+ */
+function attachReadings(
+  records: CalibrationRecord[],
+  blocks: ReadingsBlock[],
+): ReadingsBlock[] {
+  return blocks.filter((b) => {
+    const r = records.find(
+      (c) =>
+        !c.readings &&
+        c.family === b.fit.family &&
+        c.fittedAt === b.fittedAt &&
+        c.printerModel === b.printer &&
+        b.fitted.some((f) =>
+          c.filaments.some(
+            (o) => o.key === f.key && same(o.mut, f.mut) && same(o.alb, f.alb),
+          ),
+        ),
+    );
+    if (r) r.readings = b;
+    return !r;
+  });
+}
 
 function severalFits(records: CalibrationRecord[]): number {
   const seen = new Map<string, Set<string>>();

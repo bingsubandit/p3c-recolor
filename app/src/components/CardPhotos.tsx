@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   combineMeasurements,
   UNREADABLE_NOTE,
+  type DroppedReading,
 } from '../lib/calibration/combine';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import { photoCountWarning } from '../lib/calibration/photoBudget';
@@ -20,6 +21,11 @@ export interface CardPhotosProps extends CardMarkerProps {
   onMeasured: (nubs: MeasuredNub[]) => void;
   /** per cell: spread in dE00 across the photos (cells with two or more) */
   onSpread?: (spread: Map<number, number>) => void;
+  /** every photo's own measurement and the readings the combination set aside */
+  onPhotos?: (
+    photos: MeasuredNub[][],
+    dropped: readonly DroppedReading[],
+  ) => void;
   /** cells of the combined measurement, to draw as "what the app read" next to the list (dialog layout) */
   aside?: React.ReactNode;
 }
@@ -41,6 +47,7 @@ export function CardPhotos({
   onMeasured,
   onQuality,
   onSpread,
+  onPhotos,
   aside,
   canvasLabel = 'Photo of the card',
 }: CardPhotosProps) {
@@ -58,11 +65,14 @@ export function CardPhotos({
     [nubsBy, asked],
   );
   const issues = useMemo(() => issuesBy.flat(), [issuesBy]);
-  const refs = useRef({ onMeasured, onQuality, onSpread });
-  refs.current = { onMeasured, onQuality, onSpread };
+  const refs = useRef({ onMeasured, onQuality, onSpread, onPhotos });
+  refs.current = { onMeasured, onQuality, onSpread, onPhotos };
   useEffect(() => {
     refs.current.onMeasured(combined.nubs);
   }, [combined]);
+  useEffect(() => {
+    refs.current.onPhotos?.(nubsBy, combined.dropped);
+  }, [nubsBy, combined]);
   useEffect(() => {
     refs.current.onSpread?.(combined.spread);
   }, [combined]);

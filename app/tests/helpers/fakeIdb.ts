@@ -12,13 +12,23 @@ export function installFakeIdb(): {
 } {
   const stores = new Map<string, Map<string, unknown>>();
   const later = (f: () => void) => setTimeout(f, 0);
-  const objectStore = (name: string) => {
+  type Tx = { oncomplete?: () => void; onabort?: () => void };
+  const objectStore = (name: string, tx: Tx) => {
     const m = stores.get(name)!;
     const op = <T>(fn: () => T): Req<T> => {
       const r: Req<T> = {};
       later(() => {
-        r.result = fn();
+        try {
+          r.result = fn();
+        } catch (e) {
+          // a write the store refuses (a test standing in for a full quota)
+          r.error = e;
+          r.onerror?.();
+          tx.onabort?.();
+          return;
+        }
         r.onsuccess?.();
+        tx.oncomplete?.();
       });
       return r;
     };
@@ -31,7 +41,11 @@ export function installFakeIdb(): {
   const db = {
     objectStoreNames: { contains: (n: string) => stores.has(n) },
     createObjectStore: (n: string) => void stores.set(n, new Map()),
-    transaction: (n: string) => ({ objectStore: () => objectStore(n) }),
+    transaction: (n: string) => {
+      const tx: Tx & { objectStore?: () => unknown } = {};
+      tx.objectStore = () => objectStore(n, tx);
+      return tx;
+    },
     close: () => {},
   };
   (globalThis as { indexedDB?: unknown }).indexedDB = {
