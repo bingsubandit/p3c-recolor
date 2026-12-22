@@ -126,7 +126,7 @@ export function FilamentList({
           <h4>Starting points (colours only)</h4>
           <ul>
             {starts.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className="startset">
                 <button
                   role="menuitem"
                   className="ghost small"

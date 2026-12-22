@@ -69,7 +69,7 @@ import {
   physicalSlotsFor,
   profileForModel,
 } from './printers/slots';
-import { KEYS, lsReadJSON, lsWriteJSON } from './state/storage';
+import { KEYS, ls, lsReadJSON, lsRemove, lsWriteJSON } from './state/storage';
 
 export const SETUP_KEY = KEYS.setup;
 export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
@@ -534,8 +534,46 @@ function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/**
+ * Remove the stored estimate tables of deleted sets (a deletion keeps its table so that undoing it computes nothing,
+ * which no later session can undo). Only per-set slots that hold an estimate (never a calibration, never a partial
+ * one) and whose set id is absent from the stored setup are removed; a tab that still holds such a set and undoes its
+ * deletion re-bakes the estimate. Does nothing when the setup is absent or unreadable or storage throws.
+ */
+export function pruneOrphanTables(): void {
+  try {
+    const setup = lsReadJSON(SETUP_KEY) as { sets?: unknown } | null;
+    if (!setup || !Array.isArray(setup.sets)) return;
+    const ids = new Set<string>();
+    for (const x of setup.sets) {
+      const id = (x as { id?: unknown } | null)?.id;
+      if (typeof id !== 'string') return;
+      ids.add(id);
+    }
+    const store = ls();
+    if (!store) return;
+    const orphans: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (
+        key?.startsWith(SET_CAL_PREFIX) &&
+        !ids.has(key.slice(SET_CAL_PREFIX.length))
+      )
+        orphans.push(key);
+    }
+    for (const key of orphans) {
+      const meta = (lsReadJSON(key) as { meta?: Cal.CalibrationMeta } | null)
+        ?.meta;
+      if (meta?.uncalibrated && !meta.partial) lsRemove(key);
+    }
+  } catch {
+    /* storage unavailable: leave everything as it is */
+  }
+}
+
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
+  pruneOrphanTables();
   let oldMasks: Record<string, string[]> | undefined;
   try {
     const j = lsReadJSON(SETUP_KEY) as
@@ -719,7 +757,7 @@ function changedSlots(prev: FilamentSet, next: FilamentSet): number[] | null {
   );
 }
 
-const recipeKey = (r: { c: number[]; r: number[] }): string =>
+const tableRowKey = (r: { c: number[]; r: number[] }): string =>
   r.c.join(',') + '|' + r.r.map((x) => Math.round(x * 1e4)).join(',');
 
 /**
@@ -736,13 +774,13 @@ export function seedTable(
   const keep = new Map(
     old.recipes
       .filter((r) => !r.c.some((c) => changed.includes(c - 1)))
-      .map((r) => [recipeKey(r), r]),
+      .map((r) => [tableRowKey(r), r]),
   );
   return {
     ...quick,
     version: `${old.version.trim()} (slot${changed.length > 1 ? 's' : ''} ${changed.map((x) => x + 1).join(', ')} estimated until re-baked)`,
     ...(old.uncalibrated ? {} : { uncalibrated: undefined }),
-    recipes: quick.recipes.map((r) => keep.get(recipeKey(r)) ?? r),
+    recipes: quick.recipes.map((r) => keep.get(tableRowKey(r)) ?? r),
   };
 }
 

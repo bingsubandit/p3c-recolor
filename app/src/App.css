@@ -590,7 +590,8 @@ aside.left > .panel {
 .setmenu li {
   flex-wrap: wrap;
 }
-.setmenu li.savedset {
+.setmenu li.savedset,
+.setmenu li.startset {
   margin-bottom: 4px;
 }
 .setmenu li button:first-child {
