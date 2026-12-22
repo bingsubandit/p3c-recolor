@@ -17,7 +17,7 @@ import { applyOrientation } from '../src/lib/calibration/raw/orient';
 import { detectInPhoto, layoutOf } from '../src/lib/calibration/cardDetectJob';
 import { measureCard, type Corners } from '../src/lib/calibration/cardMeasure';
 import { planCard } from '../src/lib/calibration/card';
-import { MAX_PX } from '../src/components/PhotoMarker';
+import { MAX_PX } from '../src/lib/calibration/photoLoad';
 import type { RGB } from '../src/lib/color';
 
 it('renorm', () => {

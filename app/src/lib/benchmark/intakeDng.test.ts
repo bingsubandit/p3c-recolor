@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { realLfsFile } from '../../../tests/helpers/lfsFile';
 import { planCard } from '../calibration/card';
 import type { RGB } from '../color';
-import { MAX_PX as APP_MAX_PX } from '../../components/PhotoMarker';
+import { MAX_PX as APP_MAX_PX } from '../calibration/photoLoad';
 import {
   DETECTOR_VERSION_PRE_C8D0BF1,
   MAX_PX,

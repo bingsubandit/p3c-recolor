@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decode } from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
-import { MAX_PX } from '../../src/components/PhotoMarker';
+import { MAX_PX } from '../../src/lib/calibration/photoLoad';
 import { readDngFile } from '../../src/lib/calibration/raw/file';
 import { blackVDescriptor } from '../../src/lib/calibration/v3/clicks';
 import {

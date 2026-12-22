@@ -35,7 +35,12 @@ import type { ImageLike, Pt } from '../lib/calibration/measure';
 import { isDngFile } from '../lib/calibration/raw/file';
 import { CornerDiagram } from './CornerDiagram';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
-import { loadDngShot, loadShot } from './PhotoMarker';
+import { loadDngShot, loadShot } from '../lib/calibration/photoLoad';
+import {
+  nearestWithin,
+  reachInImage,
+  toImagePoint,
+} from '../lib/ui/canvasPick';
 import { BUILD_ID } from '../lib/buildId';
 
 /** A photo supplied by the dev page instead of picked from disk (see lib/devTasks.ts). */
@@ -347,14 +352,8 @@ export function V3PhotoMarker({
   // ---- pointer ---------------------------------------------------------------------------------------------
   // The click is exactly the crosshair of the loupe: the point under the pointer, mapped through the canvas's
   // on-screen rectangle to image pixels, so it is the same at every zoom level and scroll position.
-  const toImage = (e: { clientX: number; clientY: number }): Pt => {
-    const c = cvs.current!;
-    const r = c.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * c.width,
-      y: ((e.clientY - r.top) / r.height) * c.height,
-    };
-  };
+  const toImage = (e: { clientX: number; clientY: number }): Pt =>
+    toImagePoint(cvs.current!, e);
   const inImage = (p: Pt) => {
     const c = cvs.current!;
     return p.x >= 0 && p.y >= 0 && p.x <= c.width && p.y <= c.height;
@@ -415,18 +414,12 @@ export function V3PhotoMarker({
     // placed one can be placed), a larger one when all are placed; fingers need more (screen pixels)
     const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const reachPx = nextIdx >= 0 ? (touch ? 12 : 7) : touch ? 20 : 14;
-    const reach = reachPx * (c.width / c.getBoundingClientRect().width);
-    let best = -1,
-      bd = Infinity;
-    pts.forEach((q, i) => {
-      if (!q) return;
-      const d = Math.hypot(q.pt.x - p.x, q.pt.y - p.y);
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
-    });
-    if (best >= 0 && bd <= reach) {
+    const best = nearestWithin(
+      pts.flatMap((q, i) => (q ? [{ key: i, at: q.pt }] : [])),
+      p,
+      reachInImage(c, reachPx),
+    );
+    if (best !== null) {
       setHistory((h) => [...h, pts]);
       gesture.current = {
         kind: 'move',

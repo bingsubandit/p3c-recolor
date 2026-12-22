@@ -26,7 +26,12 @@ import {
 } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import type { RGB } from '../lib/color';
-import { loadDngShot, loadShot } from './PhotoMarker';
+import { loadDngShot, loadShot } from '../lib/calibration/photoLoad';
+import {
+  nearestWithin,
+  reachInImage,
+  toImagePoint,
+} from '../lib/ui/canvasPick';
 import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
@@ -334,14 +339,7 @@ export function CardMarker({
     }
   }, [photo, corners, paper, plan, full]);
 
-  const toImage = (e: React.PointerEvent): Pt => {
-    const c = cvs.current!;
-    const r = c.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * c.width,
-      y: ((e.clientY - r.top) / r.height) * c.height,
-    };
-  };
+  const toImage = (e: React.PointerEvent): Pt => toImagePoint(cvs.current!, e);
   const expected: Marker | null =
     pick ?? (corners.length < 4 ? corners.length : null);
   const place = (m: Marker, p: Pt) => {
@@ -355,20 +353,15 @@ export function CardMarker({
     if (!photo || phase === 'finding') return;
     const p = toImage(e);
     const c = cvs.current!;
-    const reach = 14 * (c.width / c.getBoundingClientRect().width);
     if (!pick) {
-      const cand: { m: Marker; d: number }[] = corners.map((q, i) => ({
-        m: i,
-        d: Math.hypot(q.x - p.x, q.y - p.y),
+      const cand: { key: Marker; at: Pt }[] = corners.map((q, i) => ({
+        key: i,
+        at: q,
       }));
-      if (paper)
-        cand.push({
-          m: 'paper',
-          d: Math.hypot(paper.x - p.x, paper.y - p.y),
-        });
-      cand.sort((a, b) => a.d - b.d);
-      if (cand[0] && cand[0].d <= reach) {
-        drag.current = cand[0].m;
+      if (paper) cand.push({ key: 'paper', at: paper });
+      const hit = nearestWithin(cand, p, reachInImage(c, 14));
+      if (hit !== null) {
+        drag.current = hit;
         setDragging(true);
         cancelJob();
         c.setPointerCapture(e.pointerId);

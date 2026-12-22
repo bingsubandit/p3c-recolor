@@ -24,7 +24,7 @@ import {
   type RegistrationCache,
 } from './registrationCache';
 
-/** Largest photo side after the downscale the app applies to a photo (components/PhotoMarker.tsx MAX_PX). */
+/** Largest photo side after the downscale the app applies to a photo (calibration/photoLoad.ts MAX_PX). */
 export const MAX_PX = 2400;
 /** Bump when the decoder, detector or measurement changes in a way that can move a reading (invalidates cache and targets). */
 export const DECODER_VERSION = 'dng-orient-maxpx2400';

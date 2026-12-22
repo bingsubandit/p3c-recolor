@@ -12,8 +12,8 @@ import { planCard } from '../lib/calibration/card';
 
 const loadDngShot = vi.fn();
 const loadShot = vi.fn();
-vi.mock('./PhotoMarker', async (orig) => ({
-  ...(await orig<typeof import('./PhotoMarker')>()),
+vi.mock('../lib/calibration/photoLoad', async (orig) => ({
+  ...(await orig<typeof import('../lib/calibration/photoLoad')>()),
   loadDngShot: (...a: unknown[]) => loadDngShot(...a),
   loadShot: (...a: unknown[]) => loadShot(...a),
 }));

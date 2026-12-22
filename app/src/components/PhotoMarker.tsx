@@ -10,7 +10,6 @@ import {
   nubCenters,
   patchSize,
   paperHalf,
-  type ImageLike,
   type MeasuredNub,
   type PhotoKind,
   type Pt,
@@ -22,87 +21,25 @@ import {
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
 import type { CalPlan } from '../lib/calibration/print';
-import {
-  supportsDisplayP3Canvas,
-  type PhotoColorSpace,
-} from '../lib/calibration/photoDecode';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe } from './Loupe';
 import { bandMarkerZ } from '../lib/strip';
 import type { RGB } from '../lib/color';
-import { isDngFile, readDngFile } from '../lib/calibration/raw/file';
+import { isDngFile } from '../lib/calibration/raw/file';
+import {
+  loadDngShot,
+  loadShot,
+  type Photo,
+  type RowMarks,
+} from '../lib/calibration/photoLoad';
+import {
+  reachInImage,
+  nearestWithin,
+  toImagePoint,
+} from '../lib/ui/canvasPick';
 
-export const MAX_PX = 2400;
-
-interface RowMarks {
-  first?: Pt;
-  last?: Pt;
-  centers: Pt[];
-  /** the user marked the row's K / W reference nub as unusable */
-  missingK?: boolean;
-  missingW?: boolean;
-}
-interface Photo {
-  name: string;
-  /** full-resolution pixels (downscaled to MAX_PX) */
-  image: ImageLike;
-  canvas: HTMLCanvasElement;
-  /** optional white paper patch (fallback normalization) */
-  paper?: Pt;
-  rows: RowMarks[];
-  /** decode warnings the user must see (a required DNG correction this page cannot apply) */
-  warnings?: string[];
-}
 type Pick = { row: number; kind: 'first' | 'last' } | 'paper';
 type Marker = 'paper' | { row: number; i: number };
-
-export async function loadShot(
-  file: Blob & { name?: string },
-  rows: number,
-  /** the dev tasks decode their JPEG as plain sRGB (the pipeline grid), whatever the display supports */
-  forceSrgb = false,
-): Promise<Photo> {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const s = Math.min(1, MAX_PX / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * s);
-  canvas.height = Math.round(bmp.height * s);
-  // Display P3 canvas where supported, so saturated colours of a P3 photo are not clipped to sRGB
-  const colorSpace: PhotoColorSpace =
-    !forceSrgb && supportsDisplayP3Canvas() ? 'display-p3' : 'srgb';
-  const ctx = canvas.getContext('2d', {
-    willReadFrequently: true,
-    colorSpace,
-  })!;
-  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close();
-  const d = ctx.getImageData(0, 0, canvas.width, canvas.height, { colorSpace });
-  return {
-    name: file.name ?? '',
-    image: { width: d.width, height: d.height, data: d.data, colorSpace },
-    canvas,
-    rows: Array.from({ length: rows }, () => ({ centers: [] })),
-  };
-}
-
-/** RAW path: a DNG is decoded to linear floats (no sRGB curve downstream); the canvas shows an sRGB copy. */
-export async function loadDngShot(file: File, rows: number): Promise<Photo> {
-  const { image, warnings } = await readDngFile(file, MAX_PX);
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  const id = ctx.createImageData(image.width, image.height);
-  id.data.set(image.data as Uint8ClampedArray);
-  ctx.putImageData(id, 0, 0);
-  return {
-    name: file.name,
-    image,
-    canvas,
-    rows: Array.from({ length: rows }, () => ({ centers: [] })),
-    warnings,
-  };
-}
 
 const withCenters = (m: RowMarks, n: number): RowMarks =>
   m.first && m.last
@@ -274,14 +211,7 @@ export function PhotoMarker({
     });
   }, [photo, rowIdx, kind, markerZ, labelOffset]);
 
-  const toImage = (e: React.PointerEvent): Pt => {
-    const c = cvs.current!;
-    const r = c.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * c.width,
-      y: ((e.clientY - r.top) / r.height) * c.height,
-    };
-  };
+  const toImage = (e: React.PointerEvent): Pt => toImagePoint(cvs.current!, e);
   const updateRow = (r: number, f: (m: RowMarks) => RowMarks) =>
     setPhoto((p) =>
       p ? { ...p, rows: p.rows.map((m, i) => (i === r ? f(m) : m)) } : p,
@@ -301,26 +231,16 @@ export function PhotoMarker({
     if (!photo) return;
     const p = toImage(e);
     const c = cvs.current!;
-    const reach = 14 * (c.width / c.getBoundingClientRect().width);
     if (!pick) {
       // drag an existing marker
-      const cand: { kind: Marker; d: number }[] = [];
-      if (photo.paper)
-        cand.push({
-          kind: 'paper',
-          d: Math.hypot(photo.paper.x - p.x, photo.paper.y - p.y),
-        });
+      const cand: { key: Marker; at: Pt }[] = [];
+      if (photo.paper) cand.push({ key: 'paper', at: photo.paper });
       photo.rows.forEach((m, r) =>
-        m.centers.forEach((q, i) =>
-          cand.push({
-            kind: { row: r, i },
-            d: Math.hypot(q.x - p.x, q.y - p.y),
-          }),
-        ),
+        m.centers.forEach((q, i) => cand.push({ key: { row: r, i }, at: q })),
       );
-      cand.sort((a, b) => a.d - b.d);
-      if (cand[0] && cand[0].d <= reach) {
-        drag.current = cand[0].kind;
+      const hit = nearestWithin(cand, p, reachInImage(c, 14));
+      if (hit !== null) {
+        drag.current = hit;
         c.setPointerCapture(e.pointerId);
         return;
       }
