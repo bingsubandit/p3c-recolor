@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { deltaE00, hexToLab } from './color';
 import { assignmentFor, candidateRecipes, recipeLab } from './optimizer';
-import { activeGamut, mapLab } from './onestep/solve';
+import {
+  activeGamut,
+  getMappingMode,
+  mapLab,
+  setMappingMode,
+} from './onestep/solve';
 import type { Recipe } from './types';
 import {
   type PaletteState,
@@ -342,5 +347,19 @@ describe('see-through groups and the optimiser', () => {
     const all = summarize({ ...withSee(), recipes: r.recipes }, areas(), {});
     // counted as opaque colours the clear recipe would add its large distance to the targets
     expect(r.cost).toBeLessThan(all.cost);
+  });
+});
+
+describe('match mode (params.matchMode)', () => {
+  it('reaches the solver, and no mode in the params leaves the default', () => {
+    setMappingMode('baseline');
+    solve(st(), areas(), {}, { force: true });
+    expect(getMappingMode()).toBe('baseline');
+    try {
+      solve(st(), areas(), { matchMode: 'none' }, { force: true });
+      expect(getMappingMode()).toBe('none');
+    } finally {
+      setMappingMode('baseline');
+    }
   });
 });

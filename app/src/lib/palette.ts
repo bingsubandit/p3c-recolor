@@ -14,6 +14,7 @@ import {
   buildProblem,
   mappingDe,
   oneStepSolve,
+  setMappingMode,
   solveSize,
   type Client,
 } from './onestep/solve';
@@ -298,6 +299,7 @@ export function solve(
   opts: SolveOptions = {},
 ): Solution {
   const p = { ...DEFAULT_PARAMS, ...params };
+  if (p.matchMode) setMappingMode(p.matchMode);
   const groups = buildGroups(state, areas);
   const size =
     state.size === null || state.size === undefined

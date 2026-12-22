@@ -73,6 +73,7 @@ import App from '../../src/App';
 import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
+import { getMappingMode } from '../../src/lib/onestep/solve';
 
 beforeAll(() => installNodeImageDecoder());
 let dl: ReturnType<typeof captureDownloads>;
@@ -501,6 +502,36 @@ describe('painted 3mf', () => {
     expect(rows()[0]).toBe(lockedBefore);
     await new Promise((r) => setTimeout(r, 600));
     expect(solveSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Match colours: Closest colour re-solves once, is one undo step, and undo and redo need no solve', async () => {
+    const { user } = await loadPainted();
+    const keep = screen.getByRole('radio', { name: 'Keep hue' });
+    const closest = screen.getByRole('radio', { name: 'Closest colour' });
+    expect(keep).toBeChecked();
+    expect(getMappingMode()).toBe('baseline');
+    // let the debounced re-solve that follows opening a model fire first
+    await new Promise((r) => setTimeout(r, REOPT_DEBOUNCE_MS + 200));
+    solveSpy.mockClear();
+    await user.click(closest);
+    expect(solveSpy).toHaveBeenCalledTimes(1);
+    expect(getMappingMode()).toBe('none');
+    expect(closest).toBeChecked();
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute(
+      'data-tip',
+      'Undo Match colours: Closest colour (Ctrl+Z)',
+    );
+    solveSpy.mockClear();
+    await user.click(undo);
+    expect(keep).toBeChecked();
+    expect(getMappingMode()).toBe('baseline');
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(closest).toBeChecked();
+    expect(getMappingMode()).toBe('none');
+    expect(solveSpy).not.toHaveBeenCalled();
+    await user.click(keep);
+    expect(getMappingMode()).toBe('baseline');
   });
 
   it('a by-eye correction re-solves without pressing Re-optimise', async () => {

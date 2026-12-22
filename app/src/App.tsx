@@ -139,7 +139,7 @@ import {
 } from './lib/palette';
 import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
-import { LAMBDA_MAX, MAPPED_DE00 } from './lib/onestep/solve';
+import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import {
   FALLBACK_THICKNESS_MM,
@@ -247,6 +247,8 @@ export default function App() {
     undoLabel,
     redoLabel,
   } = useHistory(history);
+  // the solver's move into the printable range follows the document, also after undo, redo and a reload
+  setMappingMode(params.matchMode ?? 'baseline');
   const { setHidden, setSelected, setActive } = useMemo(
     () => docSetters(history),
     [history],
@@ -892,7 +894,9 @@ export default function App() {
     const d: ProjectDoc = {
       ...history.state,
       ...o.extra,
-      pal: o.solve ? solved(next, o.solve === 'all') : next,
+      pal: o.solve
+        ? solved(next, o.solve === 'all', o.extra?.params ?? params)
+        : next,
     };
     if (o.key) gesture.change(o.key, label, d);
     else history.commit(d, label);
@@ -1180,13 +1184,13 @@ export default function App() {
   const mapDe = useMemo(
     () => (stale ? {} : mappedGroups(groups)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, pal.targets, tableEpoch, stale],
+    [groups, pal.targets, tableEpoch, stale, params.matchMode],
   );
   const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
   const curve = useMemo(
     () => (model && !stale ? errorCurve(pal, areas, seeFn) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pal, areas, tableEpoch, stale, model, fset],
+    [pal, areas, tableEpoch, stale, model, fset, params.matchMode],
   );
   const rowList: Row[] = useMemo(
     () =>
@@ -1897,6 +1901,38 @@ export default function App() {
                     }}
                   />
                 </label>
+                <fieldset className="matchmode">
+                  <legend>Match colours</legend>
+                  <div className="segctl" role="radiogroup">
+                    {(
+                      [
+                        ['baseline', 'Keep hue'],
+                        ['none', 'Closest colour'],
+                      ] as const
+                    ).map(([v, text]) => (
+                      <label key={v}>
+                        <input
+                          type="radio"
+                          name="matchMode"
+                          value={v}
+                          checked={(params.matchMode ?? 'baseline') === v}
+                          onChange={() => {
+                            edit(`Match colours: ${text}`, pal, {
+                              solve: 'all',
+                              extra: { params: { ...params, matchMode: v } },
+                            });
+                          }}
+                        />
+                        <span>{text}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="hint">
+                    Keep hue: colours the printer can&apos;t reach keep their
+                    hue and change lightness or strength. Closest colour: the
+                    nearest printable colour, which can shift the hue.
+                  </p>
+                </fieldset>
                 {source && (
                   <label className="sliderrow">
                     <span className="two">
