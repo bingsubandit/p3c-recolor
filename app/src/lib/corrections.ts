@@ -13,6 +13,7 @@ import {
   basePredictedLin,
   recipeFromKey,
   recipeKey,
+  parseRecipeKey,
   setLabDeltaHook,
   subscribeTable,
 } from './optimizer';
@@ -324,16 +325,6 @@ export function toJSON(): {
 }
 export const exportJSON = (): string => JSON.stringify(toJSON(), null, 2);
 
-const parseKey = (key: string): Recipe | undefined => {
-  const [sl, ra] = key.split('@');
-  if (!sl || !ra) return undefined;
-  const slots = sl.split('+').map(Number);
-  const ratios = ra.split('/').map(Number);
-  return slots.length === ratios.length &&
-    [...slots, ...ratios].every(Number.isFinite)
-    ? { slots, ratios }
-    : undefined;
-};
 let skipped = 0;
 /** Corrections of the last importJSON that were for materials the active set does not have. */
 export const lastImportSkipped = (): number => skipped;
@@ -368,7 +359,7 @@ export function importJSON(text: string, merge = true): number {
       : typeof v?.hex === 'string'
         ? hexToLin(v.hex)
         : null;
-    const r = parseKey(k);
+    const r = parseRecipeKey(k);
     if (!lin || !r) continue;
     let c: { canon: string; parts: Part[] } | undefined;
     if (fileMats) {
@@ -402,7 +393,7 @@ const readQuarantine = (): Record<string, RGB> => {
     const j = t ? (JSON.parse(t) as { observed?: Record<string, RGB> }) : null;
     const out: Record<string, RGB> = {};
     for (const [k, v] of Object.entries(j?.observed ?? {}))
-      if (valid(v) && parseKey(k)) out[k] = v;
+      if (valid(v) && parseRecipeKey(k)) out[k] = v;
     return out;
   } catch {
     return {};
@@ -429,7 +420,7 @@ export function attachQuarantine(): number {
   fresh();
   let n = 0;
   for (const [k, lin] of Object.entries(quarantine)) {
-    const r = parseKey(k);
+    const r = parseRecipeKey(k);
     const c = r && canonForRecipe(r, activeSet());
     if (!c) continue;
     put(bucketCache, c.canon, { lin: clamp01(lin), parts: c.parts });
@@ -483,7 +474,7 @@ export function loadPersisted(): number {
         observed?: Record<string, { lin?: unknown }>;
       };
       for (const [k, v] of Object.entries(j.observed ?? {}))
-        if (valid(v?.lin) && parseKey(k)) quarantine[k] = clamp01(v.lin);
+        if (valid(v?.lin) && parseRecipeKey(k)) quarantine[k] = clamp01(v.lin);
       writeQuarantine();
       if (s.getItem(QUARANTINE_KEY) || !Object.keys(quarantine).length)
         s.removeItem(LEGACY_KEY);

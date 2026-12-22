@@ -11,13 +11,12 @@ import {
 import './Calibration.css';
 import { deltaE00, linToHex, linToLab } from '../lib/color';
 import { saveFile } from '../lib/download';
-import { CALIBRATED_PHOTONS, type RecipeTable } from '../lib/lightmodel/bake';
+import { CALIBRATED_PHOTONS } from '../lib/lightmodel/bake';
 import {
   getTableEpoch,
   predictedLin,
   subscribeTable,
   slotName,
-  type Table,
 } from '../lib/optimizer';
 import {
   buildCardPrint,
@@ -332,29 +331,24 @@ function CalibrationDialogInner({
           signal: ac.signal,
         },
       );
-      const res = await fitAndBake(
-        start,
-        obs,
-        currentTable() as unknown as RecipeTable,
-        {
-          // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
-          fit: calibrationInputs(start, Sets.activeSet()).fitOptions(
-            free,
-            lowPhotons,
-            pairs,
-          ),
-          photons: lowPhotons ?? CALIBRATED_PHOTONS,
-          engine90: lowPhotons ? { photons: lowPhotons } : {},
-          workers,
-          signal: ac.signal,
-          onStage: (s) => {
-            setStage(s);
-            setFrac(0);
-          },
-          onFit: setFrac,
-          onBake: (d, t) => setFrac(d / t),
+      const res = await fitAndBake(start, obs, currentTable(), {
+        // `?calphotons` fixes the photons of every run (a code-path test); otherwise they are planned from the noise target
+        fit: calibrationInputs(start, Sets.activeSet()).fitOptions(
+          free,
+          lowPhotons,
+          pairs,
+        ),
+        photons: lowPhotons ?? CALIBRATED_PHOTONS,
+        engine90: lowPhotons ? { photons: lowPhotons } : {},
+        workers,
+        signal: ac.signal,
+        onStage: (s) => {
+          setStage(s);
+          setFrac(0);
         },
-      );
+        onFit: setFrac,
+        onBake: (d, t) => setFrac(d / t),
+      });
       setSummary(res.summary);
       // the filaments this fit moved become calibrated in the filament library
       const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
@@ -366,7 +360,7 @@ function CalibrationDialogInner({
       const applied = await applyCalibration(
         {
           model: res.fit.model,
-          table: res.table as unknown as Table,
+          table: res.table,
           meta: {
             identity: Sets.setIdentity(),
             printer: printerKey(Sets.activePrinter()),

@@ -849,11 +849,9 @@ export async function buildSetTable(
   ];
   wanted.forEach((sp, i) => groups[onEngine(sp) ? 0 : 1].idx.push(i));
   const out: TableRecipe[] = new Array(wanted.length);
-  let rt: RecipeTable | null = only
-    ? (opts.base as unknown as RecipeTable)
-    : null;
+  let rt: RecipeTable | null = only ? (opts.base ?? null) : null;
   let before = 0;
-  let merged = opts.base as unknown as RecipeTable | undefined;
+  let merged: RecipeTable | undefined = opts.base;
   for (const g of groups) {
     if (!g.idx.length) continue;
     const offset = before;
@@ -874,7 +872,7 @@ export async function buildSetTable(
     before += g.idx.length;
     if (only) merged = rt;
     else
-      (rt.recipes as unknown as TableRecipe[]).forEach((r, k) => {
+      rt.recipes.forEach((r, k) => {
         out[g.idx[k]] = r;
       });
   }
@@ -904,7 +902,7 @@ export async function buildSetTable(
       recipes: plan.count,
     },
     angles_deg: rt.angles_deg,
-    recipes: only ? (rt.recipes as unknown as TableRecipe[]) : out,
+    recipes: only ? rt.recipes : out,
   };
   return { table, model, plan };
 }

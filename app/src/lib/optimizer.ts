@@ -11,14 +11,9 @@ import {
 } from './color';
 import type { ColorAssignment, Recipe } from './types';
 import type { PredictRecord } from './lightmodel/predictApi';
+import type { Recipe as BakedRecipe } from './lightmodel/model';
 
-export interface TableRecipe {
-  c: number[];
-  r: number[];
-  lin: number[][];
-  /** flat top, linear RGB (v2 bake only) */
-  top_lin?: number[];
-}
+export type TableRecipe = BakedRecipe;
 /** Which slots play the "black" (dark, opaque) and "white" roles; drives the black-in-colored-mixes rule. */
 export interface Roles {
   /** opaque dark slots (1-based); only used to flag black+colour mixes (mixesBlackWithColour) and for the calibration references */
@@ -63,6 +58,8 @@ export interface Table {
   prediction?: TablePrediction;
   angles_deg: number[];
   recipes: TableRecipe[];
+  /** the measured base of the bake (absent in a table that was not baked from a model) */
+  measured_base_lin?: number[][];
 }
 export let defaultTable = tableJson as unknown as Table;
 /**
@@ -185,6 +182,18 @@ function feasible(e: Entry): boolean {
 /** Stable identity of a recipe: physical slots and ratios. */
 export const recipeKey = (r: Recipe): string =>
   r.slots.join('+') + '@' + r.ratios.map((x) => x.toFixed(4)).join('/');
+
+/** The recipe a `recipeKey` string names (ratios to the four decimals of the key), or undefined for a malformed key. */
+export const parseRecipeKey = (key: string): Recipe | undefined => {
+  const [sl, ra] = key.split('@');
+  if (!sl || !ra) return undefined;
+  const slots = sl.split('+').map(Number);
+  const ratios = ra.split('/').map(Number);
+  return slots.length === ratios.length &&
+    [...slots, ...ratios].every(Number.isFinite)
+    ? { slots, ratios }
+    : undefined;
+};
 
 /**
  * Hook for by-eye corrections (see corrections.ts): returns the Lab delta (observed - predicted at 90 deg)

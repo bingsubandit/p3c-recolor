@@ -6,11 +6,8 @@ import {
   type FitResult,
   type Observation,
 } from '../lightmodel/calibrate';
-import {
-  bakeTable,
-  type BakeOptions,
-  type RecipeTable,
-} from '../lightmodel/bake';
+import { bakeTable, type BakeOptions } from '../lightmodel/bake';
+import type { Table } from '../optimizer';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import type { Model } from '../lightmodel/model';
 import { median } from './stats';
@@ -88,14 +85,14 @@ export function runFit(
 export interface CalibrateResult {
   fit: FitResult;
   summary: FitSummary;
-  table: RecipeTable;
+  table: Table;
 }
 
 /** Fit from `model`, then bake a full table from the fitted model. */
 export async function fitAndBake(
   model: Model,
   obs: Observation[],
-  base: RecipeTable,
+  base: Table,
   opts: {
     fit?: RunFitOptions;
     photons?: number;
@@ -115,7 +112,7 @@ export async function fitAndBake(
     signal: opts.signal,
   });
   opts.onStage?.('bake');
-  const table = await bakeTable(fit.model, {
+  const baked = await bakeTable(fit.model, {
     base,
     photons: opts.photons,
     ...(opts.engine90 === false ? {} : { engine90: opts.engine90 ?? {} }),
@@ -123,6 +120,7 @@ export async function fitAndBake(
     onProgress: opts.onBake,
     signal: opts.signal,
   });
+  const table: Table = { ...baked, filaments: base.filaments };
   // a fitted table is no longer the uncalibrated hex/TD estimate
   delete (table as { uncalibrated?: boolean }).uncalibrated;
   return { fit, summary: summarizeFit(obs, fit), table };

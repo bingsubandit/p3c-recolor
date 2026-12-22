@@ -13,6 +13,7 @@ import {
 } from './bakeCore';
 import { defaultWorkerCount } from '../workers';
 import { BAKE_TARGET_DE00 } from './photonBudget';
+import type { Table } from '../optimizer';
 import { planRecipes, type Model, type Recipe } from './model';
 // `?worker&inline` embeds the worker source in the main bundle (blob URL), which is what
 // vite-plugin-singlefile needs: a plain `new Worker(new URL(...))` is emitted as a separate
@@ -22,15 +23,9 @@ import BakeWorker from './bake.worker?worker&inline';
 export { selectRecipes, bakeRecipes, DEFAULT_ANGLES };
 export type { BakeOptions, RecipeSpec };
 
-/** Table with the same schema as tests/fixtures/historical/recipes.json. */
-export interface RecipeTable {
-  version: string;
-  filaments?: unknown[];
-  measured_base_lin: number[][];
-  angles_deg: number[];
-  recipes: Recipe[];
-  [k: string]: unknown;
-}
+/** A table before its filament list is attached (tests/fixtures/historical/recipes.json has none). */
+export type RecipeTable = Omit<Table, 'filaments'> &
+  Partial<Pick<Table, 'filaments'>>;
 
 export { defaultPhotons, CALIBRATED_PHOTONS };
 

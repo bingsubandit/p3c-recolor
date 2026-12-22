@@ -237,7 +237,7 @@ export interface Recipe {
   /** 1-based slots, as in recipes.json */
   c: number[];
   r: number[];
-  lin?: number[][];
+  lin: number[][];
   /** flat top (linear RGB), v2 bake only */
   top_lin?: number[];
 }

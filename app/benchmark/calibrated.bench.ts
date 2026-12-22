@@ -36,7 +36,7 @@ import {
 import { fitAndBake } from '../src/lib/calibration/fit';
 import { BUILTIN_SET } from '../src/lib/filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../src/lib/genericOptics';
-import { DEFAULT_ANGLES, type RecipeTable } from '../src/lib/lightmodel/bake';
+import { DEFAULT_ANGLES } from '../src/lib/lightmodel/bake';
 import { bakeRecord, bakeSnapshot } from '../src/lib/lightmodel/bakeCore';
 import { defaultFitSearch } from '../src/lib/lightmodel/calibrate';
 import { calibratedStart } from '../src/lib/benchmark/arms';
@@ -149,17 +149,12 @@ it(`calibrated arm: ${SET_ID} at ${PHOTONS} photons`, async () => {
   const t1 = Date.now();
   let res: Awaited<ReturnType<typeof fitAndBake>>;
   try {
-    res = await fitAndBake(
-      start.model,
-      obs,
-      defaultTable as unknown as RecipeTable,
-      {
-        fit: start.fitOptions(free, SMOKE),
-        photons: PHOTONS,
-        engine90: SMOKE ? { photons: SMOKE } : {},
-        workers: 0,
-      },
-    );
+    res = await fitAndBake(start.model, obs, defaultTable, {
+      fit: start.fitOptions(free, SMOKE),
+      photons: PHOTONS,
+      engine90: SMOKE ? { photons: SMOKE } : {},
+      workers: 0,
+    });
   } finally {
     resetOptimizerState();
   }
