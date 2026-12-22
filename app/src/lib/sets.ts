@@ -332,6 +332,9 @@ function cleanSet(x: unknown): FilamentSet {
         ...(typeof f.td === 'number' && parseTdSource(f.tdSource)
           ? { tdSource: parseTdSource(f.tdSource) }
           : {}),
+        ...(typeof f.td === 'number' && f.tdAtLeast === true
+          ? { tdAtLeast: true }
+          : {}),
         ...(typeof f.material === 'string' && f.material
           ? { material: f.material }
           : {}),
@@ -421,10 +424,12 @@ export function setupImportConflicts(text: string): string[] {
   const { printers, sets } = readSetupFile(text);
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
-  // the TD label is display only: a set that differs in nothing else is not a conflict
+  // the TD labels are display only: a set that differs in nothing else is not a conflict
   const unlabelled = (s: FilamentSet): FilamentSet => ({
     ...s,
-    filaments: s.filaments.map(({ tdSource: _label, ...f }) => f),
+    filaments: s.filaments.map(
+      ({ tdSource: _label, tdAtLeast: _atLeast, ...f }) => f,
+    ),
   });
   return [
     ...printers

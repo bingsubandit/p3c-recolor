@@ -231,6 +231,7 @@ function setFilamentOf(
     hex: f.hex ?? '#808080',
     ...(f.td !== undefined ? { td: f.td } : {}),
     ...(f.td !== undefined && f.tdSource ? { tdSource: f.tdSource } : {}),
+    ...(f.td !== undefined && f.tdAtLeast ? { tdAtLeast: true } : {}),
     // PLA is what a filament without a material means (identity.ts), so it is not written back
     ...(f.material && f.material !== LEGACY_MATERIAL
       ? { material: f.material }

@@ -135,6 +135,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
         ...(f.hex ? { hex: f.hex } : {}),
         ...(f.td !== undefined ? { td: f.td } : {}),
         ...(f.td !== undefined && f.tdSource ? { tdSource: f.tdSource } : {}),
+        ...(f.td !== undefined && f.tdAtLeast ? { tdAtLeast: true } : {}),
         ...(f.transparency ? { transparency: f.transparency } : {}),
         aliases: alias ? [alias] : [],
       });
@@ -452,6 +453,9 @@ function setOf(s: unknown): FilamentSet | undefined {
       ...(typeof f.td === 'number' ? { td: f.td } : {}),
       ...(typeof f.td === 'number' && parseTdSource(f.tdSource)
         ? { tdSource: parseTdSource(f.tdSource) }
+        : {}),
+      ...(typeof f.td === 'number' && f.tdAtLeast === true
+        ? { tdAtLeast: true }
         : {}),
       ...(typeof f.material === 'string' ? { material: f.material } : {}),
       ...(isObj(f.transparency)
