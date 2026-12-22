@@ -82,6 +82,9 @@ describe('swatch photo flow', () => {
     const table = screen.getByRole('table', { name: 'Swatch measurements' });
     expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(Corr.count()).toBe(0);
+    // no swatch was exported: the user confirms the listed mixes first
+    expect(apply.disabled).toBe(true);
+    await user.click(screen.getByLabelText(/matches the legend/));
     await user.click(apply);
     expect(onApplied).toHaveBeenCalledTimes(1);
     expect(Corr.count()).toBe(2);
