@@ -587,9 +587,37 @@ aside.left > .panel {
   gap: 4px;
   align-items: center;
 }
+.setmenu li {
+  flex-wrap: wrap;
+}
+.setmenu li.savedset {
+  margin-bottom: 4px;
+}
 .setmenu li button:first-child {
   flex: 1;
+  min-width: 0;
   text-align: left;
+}
+.setmenu .setstatus {
+  flex-basis: 100%;
+  order: 1;
+  padding: 0 8px 4px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.setmenu .confirmset,
+.setmenu .renameset {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  order: 2;
+  font-size: 13px;
+}
+.setmenu .renameset input {
+  flex: 1 1 8em;
+  min-width: 0;
 }
 .setmenu button.on {
   background: var(--accent-soft);

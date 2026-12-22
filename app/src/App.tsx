@@ -87,7 +87,12 @@ import {
 import type { Token } from './lib/undo/history';
 import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
-import { filamentCalStates, uncalibratedIn } from './lib/filamentStatus';
+import { joinNames } from './lib/joinNames';
+import {
+  filamentCalStates,
+  uncalibratedIn,
+  uncalibratedNames,
+} from './lib/filamentStatus';
 import {
   estimateFromGeometry,
   processOf,
@@ -1533,12 +1538,14 @@ export default function App() {
     edit('Change see-through', { ...r.state, recipes }, { solve: 'missing' });
   };
   // colours whose mix uses a filament that is not calibrated: less certain
-  const uncalUsed = useMemo(() => {
-    const names = new Set<string>();
-    for (const r of rowList)
-      for (const n of uncalibratedIn(r.recipe, calStates)) names.add(n);
-    return [...names];
-  }, [rowList, calStates]);
+  const uncalUsed = useMemo(
+    () =>
+      uncalibratedNames(
+        rowList.map((r) => r.recipe),
+        calStates,
+      ),
+    [rowList, calStates],
+  );
   const lessCertain = useMemo(
     () =>
       rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
@@ -2102,7 +2109,7 @@ export default function App() {
                   <Icon name="circle-alert" size={16} />
                   <span>
                     {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
-                    certain: {uncalUsed.join(' and ')}{' '}
+                    certain: {joinNames(uncalUsed)}{' '}
                     {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
                   </span>
                 </p>

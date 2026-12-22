@@ -1,5 +1,6 @@
 // Plain-language notes about the active filament set and printer, shown in the calibration dialog ("check
 // the set") and in the trust popover. Pure: no jargon, nothing about how the optimiser works inside.
+import { joinNames } from './joinNames';
 import type { FilamentStatus } from './sets';
 import { filamentRoles, hasOpaqueDark, type FilamentSet } from './filaments';
 import { materialOf, nonPlaFilaments } from './materials';
@@ -38,11 +39,6 @@ export function printerShortName(id: string): string {
   return m ? m.name.replace(/^Bambu Lab /, '') : 'another printer';
 }
 
-const list = (names: string[]) =>
-  names.length < 3
-    ? names.join(' and ')
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
 /**
  * Notes for a set. `calibratedOn` is the printer id the set's stored calibrations were made on when that
  * is not the active printer (absent: nothing to say).
@@ -76,13 +72,13 @@ export function setNotes(
   if (see.length)
     out.push({
       id: 'see-through',
-      text: `${list(see.map((f) => f.name))} ${see.length > 1 ? 'are' : 'is'} clear or see-through. ${see.length > 1 ? 'They are' : 'It is'} calibrated as a colour and never used as a reference. Mark a solid part see-through to print it in ${see.length > 1 ? 'one of them' : 'it'}.`,
+      text: `${joinNames(see.map((f) => f.name))} ${see.length > 1 ? 'are' : 'is'} clear or see-through. ${see.length > 1 ? 'They are' : 'It is'} calibrated as a colour and never used as a reference. Mark a solid part see-through to print it in ${see.length > 1 ? 'one of them' : 'it'}.`,
     });
   const other = nonPlaFilaments(fs);
   if (other.length)
     out.push({
       id: 'material',
-      text: `${list(
+      text: `${joinNames(
           other.map((f) =>
             f.name.toUpperCase().includes(materialOf(f))
               ? f.name

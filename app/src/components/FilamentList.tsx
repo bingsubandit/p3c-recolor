@@ -7,6 +7,7 @@ import { aboveShippedNote, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { FilamentPicker } from './FilamentPicker';
+import { SavedSets } from './SavedSets';
 
 /** Numbered filament slots of the active set, like Bambu Studio's: count, per-slot picker, saved sets. */
 export function FilamentList({
@@ -67,7 +68,6 @@ export function FilamentList({
     }
   };
 
-  const savedSets = Sets.allSets();
   const starts = PRESETS.filter((p) => !p.builtin);
   return (
     <section className="panel filaments" aria-label="Filaments">
@@ -111,39 +111,18 @@ export function FilamentList({
       {menu && (
         <div className="setmenu" role="menu" aria-label="Filament sets">
           <h4>Your sets</h4>
-          <ul>
-            {savedSets.map((s) => (
-              <li key={s.id}>
-                <button
-                  role="menuitem"
-                  className={`ghost small ${s.id === set.id ? 'on' : ''}`}
-                  onClick={() =>
-                    void useSet('Change filament set', () =>
-                      Sets.selectSet(s.id),
-                    )
-                  }
-                >
-                  {s.builtin
-                    ? 'CMYKW starter set (Snapmaker, Overture, Bambu)'
-                    : s.name}{' '}
-                  ({s.filaments.length})
-                </button>
-                {!s.builtin && (
-                  <button
-                    className="ghost small"
-                    aria-label={`Delete set ${s.name}`}
-                    onClick={() =>
-                      void useSet('Delete filament set', () =>
-                        Sets.deleteSet(s.id),
-                      )
-                    }
-                  >
-                    ×
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <SavedSets
+            activeId={set.id}
+            onUse={(id) =>
+              void useSet('Change filament set', () => Sets.selectSet(id))
+            }
+            onRename={(id, name) =>
+              void useSet('Rename filament set', () => Sets.renameSet(id, name))
+            }
+            onDelete={(id) =>
+              void useSet('Delete filament set', () => Sets.deleteSet(id))
+            }
+          />
           <h4>Starting points (colours only)</h4>
           <ul>
             {starts.map((p) => (

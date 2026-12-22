@@ -153,3 +153,34 @@ describe('undo of a filament edit while the estimate is baked again', () => {
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
   });
 });
+
+describe('filament sets: each action is one undo step, and undo does not solve again', () => {
+  it('switching, renaming and deleting a set each take one Undo, and the late estimate adds nothing', async () => {
+    const { user } = await start();
+    const mine = Sets.activeSet().id;
+    const started = hold.started;
+    const stepOf = async (fn: () => Promise<unknown>, label: RegExp) => {
+      const before = tip('Undo');
+      await act(fn);
+      await settled();
+      await idle();
+      expect(tip('Undo')).toMatch(label);
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      await settled();
+      await idle();
+      // exactly one step was taken back
+      expect(tip('Undo')).toBe(before);
+    };
+    await stepOf(() => Sets.selectSet('cmykw'), /^Undo Change filament set/);
+    expect(Sets.activeSet().id).toBe(mine);
+    await stepOf(
+      () => Sets.renameSet(mine, 'Renamed'),
+      /^Undo Rename filament set/,
+    );
+    expect(Sets.activeSet().name).toBe('CMY');
+    await stepOf(() => Sets.deleteSet(mine), /^Undo Delete filament set/);
+    expect(Sets.activeSet().id).toBe(mine);
+    // none of this baked an estimate again: the sets were already estimated
+    expect(hold.started).toBe(started);
+  });
+});

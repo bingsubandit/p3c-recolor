@@ -1,3 +1,4 @@
+import { joinNames } from '../lib/joinNames';
 import { uncalibratedIn, type FilamentCal } from '../lib/filamentStatus';
 import * as C from '../lib/corrections';
 import { recipeKey, type OptimizerParams } from '../lib/optimizer';
@@ -54,7 +55,7 @@ export function Inspector({
   const uncertain = (r: Recipe) => {
     const u = uncalibratedIn(r, calStates);
     return u.length
-      ? `${u.join(' and ')} ${u.length > 1 ? 'are' : 'is'} not calibrated, so this prediction is less certain.`
+      ? `${joinNames(u)} ${u.length > 1 ? 'are' : 'is'} not calibrated, so this prediction is less certain.`
       : '';
   };
   return (
@@ -121,7 +122,7 @@ export function Inspector({
                 <span
                   className="calmark"
                   role="img"
-                  aria-label={`Less certain: ${unc.join(' and ')} not calibrated`}
+                  aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
                   data-tip={uncertain(row.recipe)}
                 >
                   <Icon name="circle-alert" size={16} />

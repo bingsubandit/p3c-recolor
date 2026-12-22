@@ -596,28 +596,61 @@ async function selectModelInner(
   await addPrinter(prof, true);
 }
 
+/** Whether two sets hold the same filaments: same identities in the same slot order, and nothing else that changes a colour. */
+const sameFilaments = (a: FilamentSet, b: FilamentSet): boolean =>
+  setIdentity(a) === setIdentity(b) &&
+  opticsSignature(a) === opticsSignature(b) &&
+  JSON.stringify(a.filaments.map((f) => f.transparency ?? null)) ===
+    JSON.stringify(b.filaments.map((f) => f.transparency ?? null));
+
 /**
- * Edit the active set: the built-in (calibrated) set is locked, so the first edit forks a custom copy
- * (named after it) that becomes the active set. Returns the saved set.
+ * Edit the active set. The built-in (calibrated) set is locked, so its first edit makes one custom copy (named
+ * after it) that becomes the active set; further edits change that set. An edit whose result equals another
+ * saved set (the built-in one included) selects that set and makes nothing, and leaves the edited set as it was;
+ * an edit that changes nothing does nothing.
+ * Returns the set that is active afterwards.
  */
 async function editActiveSetInner(
   edit: (filaments: SetFilament[]) => SetFilament[],
 ): Promise<FilamentSet> {
   const cur = activeSet();
-  const base: FilamentSet = cur.builtin
+  const edited = normalizeSet({
+    ...cur,
+    filaments: edit(cur.filaments.map((f) => ({ ...f }))),
+  });
+  if (sameFilaments(cur, edited)) return cur;
+  const same = allSets().find(
+    (s) => s.id !== cur.id && sameFilaments(s, edited),
+  );
+  if (same) {
+    await selectSetInner(same.id);
+    return activeSet();
+  }
+  const next: FilamentSet = cur.builtin
     ? {
-        ...cur,
+        ...edited,
         id: newId('set'),
         builtin: undefined,
         name: 'My filaments (from CMYKW)',
       }
-    : cur;
-  const next = {
-    ...base,
-    filaments: edit(base.filaments.map((f) => ({ ...f }))),
-  };
+    : edited;
   await saveSet(next, true, cur.builtin ? cur : undefined);
   return activeSet();
+}
+
+/** Give a saved set a new name (the built-in set keeps its own). */
+async function renameSetInner(id: string, name: string): Promise<void> {
+  const next = name.trim();
+  if (!next || id === DEFAULT_SET_ID) return;
+  const cur = state.sets.find((s) => s.id === id);
+  if (!cur || cur.name === next) return;
+  state = {
+    ...state,
+    sets: state.sets.map((s) => (s.id === id ? { ...s, name: next } : s)),
+  };
+  persist();
+  if (state.setId === id) setActiveFilamentSet(activeSet());
+  notify();
 }
 
 /**
@@ -1035,8 +1068,8 @@ async function deleteSetInner(id: string): Promise<void> {
     setId: state.setId === id ? DEFAULT_SET_ID : state.setId,
   };
   persist();
-  // the fits stay: they belong to their filaments, which another set may hold now or later
-  await Cal.dropCalibration(SET_CAL_PREFIX + id);
+  // the fits stay: they belong to their filaments, which another set may hold now or later. The set's own
+  // stored table stays too, so that undoing the deletion brings the set back without computing anything.
   await applyActive();
 }
 
@@ -1988,6 +2021,9 @@ export const copySet = (
   name?: string,
 ): Promise<FilamentSet> =>
   setupStep('Copy filament set', () => copySetInner(src, name));
+
+export const renameSet = (id: string, name: string): Promise<void> =>
+  setupStep('Rename filament set', () => renameSetInner(id, name));
 
 export const deleteSet = (id: string): Promise<void> =>
   setupStep('Delete filament set', () => deleteSetInner(id));
