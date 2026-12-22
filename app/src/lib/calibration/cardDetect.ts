@@ -94,6 +94,16 @@ function areaResize(
     x0[i] = Math.floor(i * rx);
     x1[i] = Math.min(sw - 1, Math.ceil((i + 1) * rx) - 1);
   }
+  const wo = new Int32Array(nw + 1);
+  for (let i = 0; i < nw; i++)
+    wo[i + 1] = wo[i] + Math.max(0, x1[i] - x0[i] + 1);
+  const wt = new Float64Array(wo[nw]);
+  for (let i = 0; i < nw; i++) {
+    const a = i * rx,
+      b = (i + 1) * rx;
+    for (let x = x0[i], k = wo[i]; x <= x1[i]; x++, k++)
+      wt[k] = Math.min(x + 1, b) - Math.max(x, a);
+  }
   for (let y = 0; y < sh; y++) {
     row(y, bufs);
     const j0 = Math.floor(y / ry),
@@ -102,11 +112,9 @@ function areaResize(
       const buf = bufs[c],
         out = outs[c];
       for (let i = 0; i < nw; i++) {
-        const a = i * rx,
-          b = (i + 1) * rx;
         let s = 0;
-        for (let x = x0[i]; x <= x1[i]; x++)
-          s += buf[x] * (Math.min(x + 1, b) - Math.max(x, a));
+        for (let k = wo[i], x = x0[i], e = wo[i + 1]; k < e; k++, x++)
+          s += buf[x] * wt[k];
         hrow[i] = s / rx;
       }
       for (let j = j0; j <= j1; j++) {
@@ -123,11 +131,12 @@ function areaResize(
 function planesFromImage(img: ImageLike, nw: number, nh: number): Gray[] {
   const { width: sw, data } = img;
   return areaResize(sw, img.height, nw, nh, 3, (y, out) => {
+    const [r, g, b] = out;
     let p = y * sw * 4;
     for (let x = 0; x < sw; x++, p += 4) {
-      out[0][x] = data[p] as number;
-      out[1][x] = data[p + 1] as number;
-      out[2][x] = data[p + 2] as number;
+      r[x] = data[p] as number;
+      g[x] = data[p + 1] as number;
+      b[x] = data[p + 2] as number;
     }
   });
 }
@@ -441,28 +450,39 @@ function coarseSearch(
     const wpx = s * layout.width;
     const hp = layout.height * s;
     const binW = Math.max(step, Math.round(18 * s));
-    const bins = new Map<number, Seed>();
-    const offs = bd.map((b) => Math.round(b.u * s));
-    const sgn = bd.map((b) => b.sign);
+    const offs = Int32Array.from(bd, (b) => Math.round(b.u * s));
+    const sgn = Float64Array.from(bd, (b) => b.sign);
     const hh = Math.round(hp / 2);
     const nb = offs.length;
+    const nx = S - offs[nb - 1];
+    const nBins =
+      nx > 0 ? Math.floor(((Math.ceil(nx / step) - 1) * step) / binW) + 1 : 0;
+    const bs = new Float64Array(nBins),
+      bt = new Int32Array(nBins),
+      by = new Int32Array(nBins).fill(-1);
+    const diff = new Float64Array(S);
+    const den = Math.max(1, 2 * hh);
     for (let yc = hh + 1; yc + hh < S - 1; yc += step) {
       const r0 = (yc - hh) * S,
         r1 = (yc + hh) * S;
-      for (let tx = 0; tx + offs[nb - 1] < S; tx += step) {
+      for (let x = 0; x < S; x++) diff[x] = cs[r1 + x] - cs[r0 + x];
+      for (let tx = 0; tx < nx; tx += step) {
         let sc = 0;
-        for (let k = 0; k < nb; k++) {
-          const x = tx + offs[k];
-          sc += sgn[k] * (cs[r1 + x] - cs[r0 + x]);
-        }
-        sc /= Math.max(1, 2 * hh);
+        for (let k = 0; k < nb; k++) sc += sgn[k] * diff[tx + offs[k]];
+        sc /= den;
         const key = Math.floor(tx / binW);
-        const cur = bins.get(key);
-        if (!cur || sc > cur.score)
-          bins.set(key, { wpx, q: 0, tx, yc, score: sc });
+        if (by[key] < 0 || sc > bs[key]) {
+          bs[key] = sc;
+          bt[key] = tx;
+          by[key] = yc;
+        }
       }
     }
-    for (const m of bins.values()) if (m.score > 0) all.push(m);
+    const bins: Seed[] = [];
+    for (let k = 0; k < nBins; k++)
+      if (by[k] >= 0)
+        bins.push({ wpx, q: 0, tx: bt[k], yc: by[k], score: bs[k] });
+    for (const m of bins) if (m.score > 0) all.push(m);
   }
   all.sort((a, b) => b.score - a.score);
   const out: Seed[] = [];
@@ -722,7 +742,19 @@ function alignStage(
   const g = lv.g;
   let vec = vec0.slice();
   const dt = 0.5;
-  const profBuf = [0, 1, 2].map(() => new Float32Array(4096));
+  const HS = BASES.map((b) => Math.round(b / 2 / dt));
+  const maxH = Math.ceil(Math.max(...BASES) / 2 / dt);
+  // Work buffers of this call only (never returned, never shared between calls): `scr` holds, per probe and colour
+  // channel, the profile along the normal every half pixel (a baseline of d px is 2d half-pixel steps, so the edge
+  // differences at every baseline are index differences of it); `rsp` the per probe response. Both are rewritten over
+  // the range read before each use, so they are only grown, never cleared.
+  let scr = new Float32Array(0),
+    rsp = new Float64Array(0);
+  const [g0, g1, g2] = [g[0].d, g[1].d, g[2].d];
+  const gw = g[0].w,
+    gh = g[0].h,
+    gwm = gw - 1,
+    ghm = gh - 1;
   let found = 0,
     foundEnds = 0,
     foundAll = 0,
@@ -748,8 +780,19 @@ function alignStage(
       J: number[];
       probe: number;
     }
-    const resp: number[][] = [];
-    const profs: { p: Float32Array[]; reach: number; l: Float32Array[] }[] = [];
+    const rowHalf = Math.min(
+      nSe,
+      Math.floor(
+        Math.max(1, NEAR_HALF * (layout.height / (layout.rows ?? 1)) * pxmm) /
+          dt,
+      ),
+    );
+    const stride = 2 * (Math.max(nS, nSe) + maxH) + 1;
+    if (scr.length < 3 * stride * probes.length) {
+      scr = new Float32Array(3 * stride * probes.length);
+      rsp = new Float64Array(stride * probes.length);
+    }
+    const nsOf = new Int32Array(probes.length);
     const pos: (Pt & { nx: number; ny: number })[] = [];
     for (const pr of probes) {
       const p = proj(H, pr.u, pr.v);
@@ -763,53 +806,52 @@ function alignStage(
       nx /= len;
       ny /= len;
       pos.push({ ...p, nx, ny });
-      const r: number[] = [];
-      const rowH = layout.height / (layout.rows ?? 1);
-      const ns =
-        pr.dir === 'u'
-          ? nS
-          : pr.group === 'row'
-            ? Math.min(
-                nSe,
-                Math.floor(Math.max(1, NEAR_HALF * rowH * pxmm) / dt),
-              )
-            : nSe;
-      // the profile along the normal, every half pixel, for each colour channel; the edge differences at every
-      // baseline are index differences of it (a baseline of d px is 2d half-pixel steps)
-      const maxBase = Math.max(...BASES);
-      const reach = ns + Math.ceil(maxBase / 2 / dt);
-      const prof = profBuf.map((o) => o.subarray(0, 2 * reach + 1));
-      for (let c = 0; c < 3; c++)
-        for (let j = -reach; j <= reach; j++)
-          prof[c][j + reach] = sample(
-            g[c],
-            p.x + nx * j * dt,
-            p.y + ny * j * dt,
-          );
-      for (let i = -ns; i <= ns; i++) {
-        // a boundary shows in at least one colour channel (a yellow cell beside the white strip only differs
-        // in blue), so the response is the best channel's
+      const pi = pos.length - 1;
+      const ns = pr.dir === 'u' ? nS : pr.group === 'row' ? rowHalf : nSe;
+      nsOf[pi] = ns;
+      const reach = ns + maxH,
+        len1 = 2 * reach + 1;
+      const o0 = 3 * stride * pi,
+        o1 = o0 + stride,
+        o2 = o1 + stride;
+      const px = p.x,
+        py = p.y;
+      for (let j = -reach, k = 0; k < len1; j++, k++) {
+        const fx = Math.min(gwm, Math.max(0, px + nx * j * dt - 0.5)),
+          fy = Math.min(ghm, Math.max(0, py + ny * j * dt - 0.5));
+        const x0 = Math.floor(fx),
+          y0 = Math.floor(fy);
+        const x1 = Math.min(gwm, x0 + 1),
+          y1 = Math.min(ghm, y0 + 1);
+        const ax = fx - x0,
+          ay = fy - y0,
+          bx = 1 - ax,
+          by = 1 - ay;
+        const a = y0 * gw + x0,
+          b = y0 * gw + x1,
+          c = y1 * gw + x0,
+          d = y1 * gw + x1;
+        scr[o0 + k] =
+          (g0[a] * bx + g0[b] * ax) * by + (g0[c] * bx + g0[d] * ax) * ay;
+        scr[o1 + k] =
+          (g1[a] * bx + g1[b] * ax) * by + (g1[c] * bx + g1[d] * ax) * ay;
+        scr[o2 + k] =
+          (g2[a] * bx + g2[b] * ax) * by + (g2[c] * bx + g2[d] * ax) * ay;
+      }
+      const sign = pr.sign,
+        ro = stride * pi;
+      for (let k = 0, m = maxH; k <= 2 * ns; k++, m++) {
+        // a boundary shows in at least one colour channel (a yellow cell beside the white strip only differs in
+        // blue), so the response is the best channel's
         let val = -Infinity;
-        for (let c = 0; c < 3; c++)
-          for (let bi = 0; bi < BASES.length; bi++) {
-            const h = Math.round(BASES[bi] / 2 / dt);
-            const d = prof[c][i + h + reach] - prof[c][i - h + reach];
-            const z =
-              (pr.sign === 0 ? Math.abs(d) : pr.sign * d) / lv.noise[bi];
+        for (let o = o0, c = 0; c < 3; c++, o += stride)
+          for (let bi = 0; bi < HS.length; bi++) {
+            const d = scr[o + m + HS[bi]] - scr[o + m - HS[bi]];
+            const z = (sign === 0 ? Math.abs(d) : sign * d) / lv.noise[bi];
             if (z > val) val = z;
           }
-        r.push(val);
+        rsp[ro + k] = val;
       }
-      resp.push(r);
-      const pl = [0, 1, 2].map(() => new Float32Array(2 * reach + 1));
-      for (let c = 0; c < 3; c++)
-        for (let j = -reach; j <= reach; j++)
-          pl[c][j + reach] = sample(
-            lv.gl[c],
-            p.x + nx * j * dt,
-            p.y + ny * j * dt,
-          );
-      profs.push({ p: prof.map((a) => Float32Array.from(a)), reach, l: pl });
     }
     // responses are in noise sigmas; the gate is 3 sigma
     const gate = 3;
@@ -827,8 +869,8 @@ function alignStage(
       posPlus.push(H2 ? probes.map((pr) => proj(H2, pr.u, pr.v)) : []);
     }
     probes.forEach((pr, i) => {
-      const r = resp[i];
-      const nS = (r.length - 1) / 2;
+      const nS = nsOf[i];
+      const r = rsp.subarray(stride * i, stride * i + 2 * nS + 1);
       const isEdgeLine = pr.dir === 'u';
       if (isEdgeLine) nEdgeAll++;
       else if (pr.group !== 'b') nEndAll[END_GROUP[pr.group]]++;
@@ -860,7 +902,11 @@ function alignStage(
         // linear light, in the colour channel and at the baseline that responded most. Optical blur and area
         // averaging are linear in radiance, so in encoded values the edge's midpoint is pulled toward the dark
         // side by the curve (a bright rim against a dark band moves by a fraction of a pixel).
-        const { p: pf, reach, l: pl } = profs[i];
+        const reach = nS + maxH,
+          len1 = 2 * reach + 1;
+        const pf = [0, 1, 2].map((c) =>
+          scr.subarray((3 * i + c) * stride, (3 * i + c) * stride + len1),
+        );
         let bc = 0,
           bb = 0,
           bv = -Infinity;
@@ -883,12 +929,19 @@ function alignStage(
             : Math.sign(
                 pf[bc][bi - nS + h + reach] - pf[bc][bi - nS - h + reach],
               ) || 1;
+        const lin = (k: number) =>
+          Math.fround(
+            sample(
+              lv.gl[bc],
+              pos[i].x + pos[i].nx * (k - reach) * dt,
+              pos[i].y + pos[i].ny * (k - reach) * dt,
+            ),
+          );
         const f = (k: number) => {
           const a = k + h + reach,
             b = k - h + reach;
-          if (a < 0 || b < 0 || a >= pl[bc].length || b >= pl[bc].length)
-            return -Infinity;
-          return sgn * (pl[bc][a] - pl[bc][b]);
+          if (a < 0 || b < 0 || a >= len1 || b >= len1) return -Infinity;
+          return sgn * (lin(a) - lin(b));
         };
         // the maximum within one baseline of the encoded maximum, then the parabola through its neighbours
         let k0 = bi - nS;
