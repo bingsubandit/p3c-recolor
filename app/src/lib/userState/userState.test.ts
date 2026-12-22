@@ -14,17 +14,9 @@ import {
   readLegacyTexts,
   saveUserState,
 } from './store';
+import { installMemStorage } from '../../../tests/helpers/memStorage';
 
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-  key: (i: number) => [...mem.keys()][i] ?? null,
-  get length() {
-    return mem.size;
-  },
-};
+const mem = installMemStorage({ enumerable: true });
 beforeEach(() => mem.clear());
 afterEach(() => removeFakeIdb());
 

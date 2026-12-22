@@ -42,17 +42,13 @@ import * as Cal from './calibration/store';
 import { buildStripFromPlan, planStrip } from './strip';
 import { syntheticTemplate } from '../../tests/templateHelper';
 import type { Recipe } from './types';
+import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const preset = (id: string): FilamentSet => {
   const s = PRESETS.find((p) => p.id === id)!;
   return JSON.parse(JSON.stringify({ ...s, id: 'test-' + id })) as FilamentSet;
 };
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-};
+const mem = installMemStorage();
 
 afterEach(async () => {
   mem.clear(); // includes the filament library

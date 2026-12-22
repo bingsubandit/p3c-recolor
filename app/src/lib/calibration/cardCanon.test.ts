@@ -13,13 +13,10 @@ import { filamentId } from './library';
 import { opaqueDarkSlot, setRoles } from '../filaments';
 import type { Recipe } from '../types';
 import { solo } from './print';
+import { installMemStorage } from '../../../tests/helpers/memStorage';
+import { mulberry32 } from '../rng';
 
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-};
+const mem = installMemStorage();
 afterEach(async () => {
   mem.clear();
   await Sets.resetSetupForTests();
@@ -71,16 +68,7 @@ void M0;
 void Y0;
 
 // a seeded shuffle (mulberry32), so the sampled permutations are the same on every run
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const rng = mulberry32;
 function permutations(n: number, max: number, seed: number): number[][] {
   const out: number[][] = [];
   const idx = Array.from({ length: n }, (_, i) => i);

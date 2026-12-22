@@ -18,13 +18,9 @@ import {
   type SessionState,
 } from './session';
 import { KEYS } from './storage';
+import { installMemStorage } from '../../../tests/helpers/memStorage';
 
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-};
+const mem = installMemStorage();
 beforeEach(() => mem.clear());
 afterEach(() => {
   removeFakeIdb();

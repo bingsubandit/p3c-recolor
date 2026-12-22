@@ -14,13 +14,9 @@ import type { ModelV2 } from '../lightmodel/v2/types';
 import { planCard } from './card';
 import { coverageOf, sensitivityRows } from './cardCoverage';
 import { currentModel } from './store';
+import { installMemStorage } from '../../../tests/helpers/memStorage';
 
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-};
+const mem = installMemStorage();
 afterEach(async () => {
   mem.clear();
   await Sets.resetSetupForTests();

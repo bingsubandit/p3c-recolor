@@ -27,6 +27,7 @@ import {
   type Blocks,
 } from './coverageDecision';
 import { studentUpper } from './guards';
+import { mulberry32 } from '../rng';
 
 /** every test here runs the S5 rule, which is off by default in production */
 const coverageOf = (
@@ -406,13 +407,7 @@ describe('root mean square error of the albedo follow-up du/dtheta (shrinkage bi
       12,
     );
     // simulation: T = -rho U, mT ~ N(T, sT^2), mU ~ N(U, v); E[mmseDu] is about kappa rho with kappa = U^2 / (U^2 + v)
-    let st = 20261216;
-    const u = () => {
-      st = (st + 0x6d2b79f5) | 0;
-      let t = Math.imul(st ^ (st >>> 15), 1 | st);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const u = mulberry32(20261216);
     const normal = () =>
       Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
     const rho = -0.9;

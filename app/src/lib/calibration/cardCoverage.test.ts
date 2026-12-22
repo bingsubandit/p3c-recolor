@@ -23,13 +23,10 @@ import {
 import { currentModel } from './store';
 import { studentUpper } from './guards';
 import { pureWallAd } from '../../../tests/helpers/pureWallAd';
+import { installMemStorage } from '../../../tests/helpers/memStorage';
+import { mulberry32 } from '../rng';
 
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-};
+const mem = installMemStorage();
 afterEach(async () => {
   mem.clear();
   await Sets.resetSetupForTests();
@@ -287,13 +284,7 @@ describe('coverage noise model', () => {
   it('simulation: with a known sigma_model and known photo and Monte Carlo noise the estimate recovers sigma_model within its sampling error', () => {
     // residual coordinates ~ N(0, (sigma_model^2 + photo^2 + mc^2) / 3); after fitting p parameters rss has nu = 3n - p
     // independent squared coordinates (a chi-square with nu degrees of freedom times s^2 / 3)
-    let st = 20261216;
-    const u = () => {
-      st = (st + 0x6d2b79f5) | 0;
-      let t = Math.imul(st ^ (st >>> 15), 1 | st);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const u = mulberry32(20261216);
     const normal = () =>
       Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
     const sigmaModel = 2;

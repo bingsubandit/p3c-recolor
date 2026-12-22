@@ -6,6 +6,7 @@ import { deltaE00, linToLab, type Lab, type RGB } from '../../color';
 import { frameAgreement, frameCentre } from '../guards';
 import type { FeatureKind, WindowUncertainty } from './types';
 import type { WindowEstimate } from './lightfield';
+import { mulberry32 } from '../../rng';
 
 // RETIRING (joint photometric fit, fitv2/joint.ts, run with `FitV2Options.joint`): the joint likelihood replaces
 // SIGMA_CALIBRATION, the Birge ratio (robust.ts), the FULL_SIGMA / EXCLUDE_SIGMA cut-offs, the glare sigma and the fixed
@@ -35,14 +36,7 @@ export function rngFrom(seed: string): () => number {
   let h = 1779033703;
   for (let i = 0; i < seed.length; i++)
     h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
-  let a = (h ^ (h >>> 16)) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return mulberry32(h ^ (h >>> 16));
 }
 
 export function gaussian(rand: () => number): number {

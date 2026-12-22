@@ -15,17 +15,11 @@ import {
   fUpper,
   pooledTau,
 } from './targetsV2';
+import { mulberry32 } from '../rng';
 
 // small seeded generator (mulberry32) and Box-Muller normals
 function rng(seed: number) {
-  let a = seed >>> 0;
-  const u = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const u = mulberry32(seed);
   const n = () =>
     Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
   return { u, n };

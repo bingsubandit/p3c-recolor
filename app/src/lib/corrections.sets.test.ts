@@ -6,13 +6,9 @@ import * as C from './corrections';
 import { predictedLin, previewHex, recipeKey } from './optimizer';
 import * as Sets from './sets';
 import { KEYS } from './state/storage';
+import { installMemStorage } from '../../tests/helpers/memStorage';
 
-const mem = new Map<string, string>();
-(globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-};
+const mem = installMemStorage();
 
 const R = { slots: [1, 3], ratios: [0.5, 0.5] };
 const key = recipeKey(R);

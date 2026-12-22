@@ -8,6 +8,7 @@ import { coreHalves, piecePins, pinPlace } from './pins';
 import { linearToSrgb } from '../../color';
 import { adjacentPins } from './pins';
 import type { CameraModel, PhotoId, PinLayout, PlateV3Plan, V3 } from './types';
+import { mulberry32 } from '../../rng';
 
 /**
  * The CMYKW plan of the legend: pieces A and B of 9 recipe units each (the pins are the references), the wedge strip as
@@ -523,16 +524,7 @@ export const FAMILY_VALIDATION: LightFamily = {
 };
 
 /** Small deterministic generator for scenes (mulberry32 on a number). */
-export function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export const rng = mulberry32;
 
 export interface SceneSpec {
   family: LightFamily;

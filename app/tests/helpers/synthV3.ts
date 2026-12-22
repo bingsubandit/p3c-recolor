@@ -22,6 +22,7 @@ import type {
   PlateV3Plan,
   V3,
 } from '../../src/lib/calibration/v3/types';
+import { mulberry32 } from '../../src/lib/rng';
 
 export { cmykwPlan } from '../../src/lib/calibration/v3/synth';
 
@@ -102,16 +103,7 @@ export function cameraFor(
 }
 
 /** mulberry32 */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const rng = mulberry32;
 const gauss = (r: () => number): number =>
   Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 

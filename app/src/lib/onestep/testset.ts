@@ -24,6 +24,7 @@ import {
   type Lab,
 } from '../color';
 import { candidateRecipes, isDefaultTable } from '../optimizer';
+import { mulberry32 } from '../rng';
 
 export type SeedSetName = 'A' | 'B';
 export const SEED_SETS: Record<SeedSetName, readonly number[]> = {
@@ -63,16 +64,7 @@ export interface TestCase {
 // ---- small deterministic helpers -------------------------------------------------------------------
 
 /** mulberry32: integer arithmetic only, identical on every JS engine. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const rng = mulberry32;
 const caseSeed = (seed: number, cls: number): number =>
   Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(cls + 1, 0xc2b2ae35);
 

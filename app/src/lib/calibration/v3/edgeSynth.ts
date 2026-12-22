@@ -8,17 +8,11 @@ import type { PlateSolid } from './registration';
 import { solidVertices } from './edgeRegister';
 import { project } from './camera';
 import type { CameraModel, V3 } from './types';
+import { mulberry32 } from '../../rng';
 
 /** Seeded generator (mulberry32) and a normal deviate, so the tests are deterministic. */
 export function seeded(seed: number): { u: () => number; n: () => number } {
-  let a = seed >>> 0;
-  const u = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const u = mulberry32(seed);
   return {
     u,
     n: () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u()),
