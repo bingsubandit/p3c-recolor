@@ -68,7 +68,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
-  await expect(dlg.getByText(/normalized by/)).toBeVisible();
+  await expect(dlg.getByText(/Colours read using/)).toBeVisible();
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await expect(
@@ -161,7 +161,7 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
     await photo.getByLabel('Choose photo').setInputFiles(join(FIX, file));
     // the card is found automatically; the second photo is marked by hand instead (the four-click flow)
     if (testid === 'card-photo-1') {
-      await expect(photo.getByText(/normalized by/)).toBeVisible();
+      await expect(photo.getByText(/Colours read using/)).toBeVisible();
       return;
     }
     await photo.getByRole('button', { name: 'Place corners by hand' }).click();

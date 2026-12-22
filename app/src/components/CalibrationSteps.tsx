@@ -1,5 +1,6 @@
 // Presentational pieces of the calibration dialog steps: the photo tips, the camera positions, the agreement bar
 // and the check rows. No state; the dialog (CalibrationDialog.tsx) owns the flow.
+import { PHOTO_COUNT } from '../lib/calibration/photoText';
 import { matchLevel } from '../lib/matchLevel';
 import { Icon, type IconName } from './Icon';
 
@@ -40,7 +41,7 @@ export const PHOTO_TIPS: readonly Tip[] = [
     icon: 'file-text',
     title: 'White paper in the frame',
     text: 'Lay a sheet beside the card. It anchors white.',
-    tip: 'A sheet of white paper must be in the frame; it anchors the white level. It is also in the frame of an overhead photo.',
+    tip: 'A sheet of white paper must be in the frame; it anchors the white level.',
   },
   {
     id: 'raw',
@@ -63,9 +64,9 @@ export const PHOTO_WIDE: readonly Tip[] = [
   {
     id: 'many',
     icon: 'camera',
-    title: 'Take 2 or more photos',
-    text: 'From slightly different positions. They are combined and the spread is shown.',
-    tip: 'One photo is enough, but more from slightly different positions give a steadier result: each cell is combined from all the photos (a robust average, a reading spoiled by glare or light from behind is set aside) and the spread between the photos is shown.',
+    title: 'One photo or more',
+    text: PHOTO_COUNT,
+    tip: 'Take extra photos from slightly different positions: each patch is combined from all of them (a robust average, a reading spoiled by glare or light from behind is set aside) and the spread between the photos is shown.',
   },
 ];
 

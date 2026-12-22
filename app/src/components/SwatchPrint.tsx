@@ -50,5 +50,5 @@ export async function saveSwatch(
 /** What the swatch is and how to use it: the tooltip of its menu items. */
 export const swatchHint = (swatch: SwatchPlan | null): string =>
   swatch
-    ? `A small upright card (like the calibration card) with the ${swatch.entries.length} mixes chosen for this model, one cell each between black and white reference strips, and a legend of each cell's palette colour and predicted hex. Print it, then photograph it to refine the predictions, or compare it by eye and use "After printing" in a colour row.${swatch.dropped.length ? ` The plate holds ${swatch.capacity} mixes; ${swatch.dropped.length} smaller colour(s) are left off.` : ''}`
+    ? `A small upright card (like the calibration card) with the ${swatch.entries.length} mixes chosen for this model, one patch each between black and white strips, and a legend with each patch's palette colour and preview hex. Print it, then photograph it to correct the preview, or compare it by eye and use "After printing" in a colour row.${swatch.dropped.length ? ` The plate holds ${swatch.capacity} mixes; ${swatch.dropped.length} smaller colour(s) are left off.` : ''}`
     : 'No mixes to print yet.';

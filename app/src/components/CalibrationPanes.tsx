@@ -1,7 +1,7 @@
 // The first three steps of the card calibration: print, how to photograph, which card plan a photo is read against.
 import { CARD, type CardPlan } from '../lib/calibration/card';
 import type { resolveCardPlan } from '../lib/calibration/cardPlanStore';
-import { PHOTO_PROTOCOL } from '../lib/calibration/photoText';
+import { PHOTO_COUNT, PHOTO_PROTOCOL } from '../lib/calibration/photoText';
 import { filamentCalStates } from '../lib/filamentStatus';
 import type { PrintEstimate } from '../lib/printEstimate';
 import { printerComparable, printerKey } from '../lib/printers';
@@ -147,16 +147,15 @@ export function PhotoTipsPane({
         >
           <summary>Help: the photo instructions in full</summary>
           <p className="note">
-            Take ONE photo of the card straight on (the camera level with the
+            {PHOTO_COUNT} Take each photo straight on (the camera level with the
             card, square to it), the card filling most of the frame, in diffuse
             light: a window on a cloudy day, or a lamp bounced off a white wall,
             with no lamp at the mirror angle (no reflection of a lamp may show
             on the card). {PHOTO_PROTOCOL} In the next step the card is found
             automatically; if the outline is off, drag a corner, or click the
             four OUTER corners of the card yourself: top left, top right, bottom
-            right, bottom left (the card itself, not its foot). For a steadier
-            result take several photos from slightly different positions and add
-            each one (the cells are combined).
+            right, bottom left (the card itself, not its foot). Take extra
+            photos from slightly different positions and add each one.
           </p>
         </details>
       </div>

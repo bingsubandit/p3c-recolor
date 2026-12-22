@@ -17,11 +17,12 @@ import {
   type CardMeasurement,
   type Corners,
 } from '../lib/calibration/cardMeasure';
+import { needsWhitePaper } from './calibrationShared';
 import { CARD, type CardPlan } from '../lib/calibration/card';
 import {
-  NORM_LABEL,
   paperHalf,
   type MeasuredNub,
+  type NormMethod,
   type Pt,
 } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
@@ -41,6 +42,13 @@ import { Loupe } from './Loupe';
 import { Icon } from './Icon';
 
 const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
+/** What the colours of a card photo are read against, in the dialog's words. */
+const READ_AGAINST: Record<NormMethod, string> = {
+  kw: "the card's black and white strips",
+  paper: 'the white paper',
+  white: 'the white strips only',
+  black: 'the black strips only',
+};
 const ONE_COLUMN_NOTE =
   'This card has one column, which the app cannot find reliably.';
 
@@ -554,10 +562,17 @@ export function CardMarker({
         {photo && (
           <button className="ghost small" onClick={() => setPick('paper')}>
             <Icon name={paper ? 'square-check' : 'square'} />
-            {paper ? 'Re-pick paper' : 'Mark white paper (optional)'}
+            {paper ? 'Re-pick paper' : 'Mark white paper'}
           </button>
         )}
       </div>
+      {photo && !paper && (
+        <p className="note" data-testid="paper-hint">
+          {needsWhitePaper()
+            ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
+            : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
+        </p>
+      )}
       <input
         ref={fileIn}
         type="file"
@@ -638,10 +653,10 @@ export function CardMarker({
           <div className="rowinfo">
             {ok ? (
               <span>
-                normalized by{' '}
+                Colours read using{' '}
                 {ok.nubs.some((n) => n.perNub)
-                  ? `each cell's own black and white strips (${ok.nubs.filter((n) => n.perNub).length} of ${plan.cells}; the rest by the card-wide strips)`
-                  : NORM_LABEL[ok.method]}
+                  ? `the black and white strips next to each patch (${ok.nubs.filter((n) => n.perNub).length} of ${plan.cells}${ok.nubs.filter((n) => n.perNub).length < plan.cells ? "; the others use all the card's strips" : ''})`
+                  : READ_AGAINST[ok.method]}
                 {ok.reasons.length > 0 &&
                   ` (fallback: ${ok.reasons.join('; ')})`}
               </span>
@@ -654,7 +669,7 @@ export function CardMarker({
               .filter((n) => n.warning)
               .map((n) => (
                 <div key={n.index} className="note bad" role="alert">
-                  Cell {n.index + 1}: {n.warning}
+                  Patch {n.index + 1}: {n.warning}
                 </div>
               ))}
             {hasK && (

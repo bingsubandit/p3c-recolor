@@ -112,7 +112,7 @@ describe('CalibrationDialog', () => {
     // step 2: the instructions
     await user.click(screen.getByRole('button', { name: /Next: take photos/ }));
     const help = screen.getByTestId('card-photo-help').textContent!;
-    expect(help).toMatch(/ONE photo of the card/);
+    expect(help).toMatch(/Each photo shows one card\. Take at least one photo/);
     expect(help).toMatch(/straight on/);
     expect(help).toMatch(/Live Photo/);
     expect(help).toMatch(/mirror angle/);
@@ -223,7 +223,7 @@ describe('CalibrationDialog', () => {
     );
     await waitFor(() => expect(dl.saved).toHaveLength(2));
     const md = await dl.saved[1].blob.text();
-    expect(md).toContain('ONE photo');
+    expect(md).toContain('Each photo shows one card');
     expect(md).toContain('four OUTER corners');
     expect(md).toContain('black strip on one side and a white strip');
   });

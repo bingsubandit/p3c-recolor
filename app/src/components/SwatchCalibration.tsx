@@ -7,7 +7,7 @@ import {
 } from '../lib/calibration/cardPlanStore';
 import './Calibration.css';
 import type { MeasuredNub } from '../lib/calibration/measure';
-import { PHOTO_STEPS } from '../lib/calibration/photoText';
+import { PHOTO_COUNT, PHOTO_STEPS } from '../lib/calibration/photoText';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import {
   buildSwatchPrint,
@@ -144,11 +144,7 @@ function SwatchPhotos({
       )}
       <div className="note" data-testid="card-photo-help">
         <ol>
-          <li>
-            {pieces.length > 1
-              ? 'Take one photo of each card.'
-              : 'Take one photo of the card.'}
-          </li>
+          <li>{PHOTO_COUNT}</li>
           <li>
             Hold the camera level with the card and square to it, so the card
             fills most of the frame.

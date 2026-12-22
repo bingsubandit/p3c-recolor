@@ -28,7 +28,7 @@ import {
 import { BUILTIN_SET, type FilamentSet } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
-import { PHOTO_STEPS, GLARE_NOTE } from './photoText';
+import { PHOTO_COUNT, PHOTO_STEPS, GLARE_NOTE } from './photoText';
 
 /** One palette colour (group) with the recipe the app chose for it. */
 export interface SwatchColor {
@@ -369,7 +369,8 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
     '## Take the photos',
     '',
     ...[
-      'Take one photo of each card, from the front.',
+      PHOTO_COUNT,
+      'Take each photo from the front.',
       'Hold the camera level with the card and square to it, so the card fills most of the frame.',
       ...PHOTO_STEPS,
       GLARE_NOTE,
