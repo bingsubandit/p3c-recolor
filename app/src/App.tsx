@@ -34,7 +34,6 @@ import {
 } from './lib/orientation';
 import { OrientBar } from './components/OrientBar';
 import { buildChecklist } from './lib/exportChecklist';
-import type { Model } from './lib/lightmodel/model';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import {
   saveSwatch,
@@ -135,16 +134,8 @@ import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
 import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
-import {
-  FALLBACK_THICKNESS_MM,
-  autoThickness,
-  resolveSeeThroughSlot,
-  cachedSeeThroughColor,
-  seeThroughColor,
-  seeThroughFilaments,
-  partLightModel,
-} from './lib/seeThrough';
-import type { RGB } from './lib/color';
+import { resolveSeeThroughSlot } from './lib/seeThrough';
+import { useSeeThrough } from './hooks/useSeeThrough';
 import {
   DEFAULT_CONVERT,
   convertSource,
@@ -1186,82 +1177,16 @@ export default function App() {
     }
   }, [pal.recipes, exported]);
 
-  // see-through groups: the slot, thickness and estimated colour of each (undefined slot = stays opaque). The
-  // colour is a Monte Carlo estimate (up to a few hundred ms for a thick clear part): it is computed one at a
-  // time after the paint (effect below) and read from the cache here; until then `hex` is undefined.
-  const [seeTick, setSeeTick] = useState(0);
-  const seeData = useMemo(() => {
-    const out = new Map<number, NonNullable<Row['seeThrough']>>();
-    const pending: (() => void)[] = [];
-    if (!model || stale) return { out, pending };
-    // the slot's filament in the active light model is the material of the part. The model is the calibration or the
-    // set's published estimate (the mix path's model); while the estimate runs there is none and the group's tint
-    // prior shows, as the provisional preview (estimateState). Never the synchronous composeModel fallback.
-    const lightModel = partLightModel(calActive, () => optics as Model);
-    const candidates = seeThroughFilaments(fset.filaments).map((f) => ({
-      slot: f.slot,
-      name: f.name,
-    }));
-    for (const g of groups) {
-      const t = pal.transparency?.[g.id];
-      if (!t) continue;
-      const slot = seeFn(t);
-      if (slot === undefined) {
-        out.set(g.id, { candidates });
-        continue;
-      }
-      const auto = typeof t.thicknessMm !== 'number';
-      const mm = auto
-        ? (autoThickness(model, g.members)?.mm ?? FALLBACK_THICKNESS_MM)
-        : (t.thicknessMm as number);
-      const fil = fset.filaments.find((f) => f.slot === slot);
-      const c = cachedSeeThroughColor(t, mm, fil, lightModel);
-      if (!c) pending.push(() => void seeThroughColor(t, mm, fil, lightModel));
-      out.set(g.id, {
-        candidates,
-        slot,
-        thicknessMm: mm,
-        auto,
-        hex: c?.hex,
-        lin: c?.lin,
-      });
-    }
-    return { out, pending };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
+  const { seeInfo, seeColors, seeExtruders } = useSeeThrough({
     model,
-    groups,
-    pal.transparency,
-    fset,
     stale,
-    seeTick,
+    groups,
+    transparency: pal.transparency,
+    fset,
     optics,
     calActive,
-  ]);
-  const seeInfo = seeData.out;
-  useEffect(() => {
-    if (!seeData.pending.length) return;
-    const h = setTimeout(() => {
-      seeData.pending[0]();
-      setSeeTick((n) => n + 1);
-    }, 30);
-    return () => clearTimeout(h);
-  }, [seeData]);
-  const seeColors = useMemo(() => {
-    const out: Record<number, RGB> = {};
-    for (const g of groups) {
-      const lin = seeInfo.get(g.id)?.lin;
-      if (lin) for (const e of g.members) out[e] = lin;
-    }
-    return Object.keys(out).length ? out : undefined;
-  }, [groups, seeInfo]);
-  const seeExtruders = useMemo(
-    () =>
-      groups
-        .filter((g) => seeInfo.get(g.id)?.slot !== undefined)
-        .flatMap((g) => g.members),
-    [groups, seeInfo],
-  );
+    seeFn,
+  });
 
   // a changed filament set can change which slot a see-through group takes (or leave it with none): re-solve those
   const seeMismatch = useMemo(() => {
