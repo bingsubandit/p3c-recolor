@@ -7,6 +7,12 @@ import {
   type OpenPrintTagEntry,
 } from '../lib/filaments/openprinttag';
 import {
+  loadFilamentColors,
+  mergeFilamentColors,
+  tdSourceLabel,
+  tdText,
+} from '../lib/filaments/filamentcolors';
+import {
   MATERIALS,
   blankForm,
   formOf,
@@ -60,7 +66,15 @@ export function FilamentPicker({
   const fetchFull = useCallback(() => {
     setFailed(false);
     loadFullOpenPrintTag().then(
-      (entries) => alive.current && arrived(entries),
+      (entries) => {
+        if (!alive.current) return;
+        arrived(entries);
+        // The extra TDs are optional and come second: if their file cannot load, the list stays as it is.
+        loadFilamentColors().then(
+          (fc) => alive.current && arrived(mergeFilamentColors(entries, fc)),
+          () => undefined,
+        );
+      },
       () => alive.current && setFailed(true),
     );
   }, []);
@@ -238,7 +252,15 @@ export function FilamentPicker({
                       </small>
                     </span>
                     <span className={`td ${e.td === undefined ? 'unk' : ''}`}>
-                      {e.td === undefined ? 'TD unknown' : `TD ${e.td}`}
+                      {e.td === undefined
+                        ? 'TD unknown'
+                        : tdText(e.td, e.tdAtLeast)}
+                      {e.td !== undefined && tdSourceLabel(e.tdSource) && (
+                        <small className="tdsrc">
+                          {' · '}
+                          {tdSourceLabel(e.tdSource)}
+                        </small>
+                      )}
                     </span>
                   </button>
                 </li>

@@ -2,6 +2,8 @@
 
 Data for the filament picker (stage 4 of `docs/ui-redesign.md`). The picker (`components/FilamentPicker.tsx`) shows the bundled short list at once and fetches the full list when it opens.
 
+Starting TDs from a second source (filamentcolors.xyz, CC BY 4.0) are added to this list by the picker; see `docs/filamentcolors.md`. They never replace a TD from here.
+
 ## Source and pin
 
 - Database: https://github.com/OpenPrintTag/openprinttag-database, pinned at commit `040fd69b35960650f5004ace0f711bfcea6bc29b` (Dec 2 2026). The commit is also in `meta.commit` of the output.

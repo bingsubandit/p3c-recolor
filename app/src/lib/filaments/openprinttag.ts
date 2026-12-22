@@ -24,6 +24,10 @@ export interface OpenPrintTagEntry {
   multiColor: boolean;
   /** transmission distance in mm, when the database has it */
   td?: number;
+  /** which database the `td` is from (absent when there is none) */
+  tdSource?: 'openprinttag' | 'filamentcolors';
+  /** `td` is the top of the 0-100 scale of filamentcolors.xyz: at least this, not a measurement */
+  tdAtLeast?: boolean;
   /** g/cm3 */
   density?: number;
 }
@@ -35,6 +39,8 @@ export interface FilamentDraft {
   name: string;
   hex?: string;
   td?: number;
+  tdSource?: 'openprinttag' | 'filamentcolors';
+  tdAtLeast?: boolean;
 }
 
 type Row = [
@@ -61,6 +67,7 @@ export function expand(snap: Snapshot): OpenPrintTagEntry[] {
     hex: hex ? `#${hex}` : undefined,
     multiColor: multi === 1,
     td: td ?? undefined,
+    ...(td != null ? { tdSource: 'openprinttag' as const } : {}),
     density: density ?? undefined,
   }));
 }
@@ -209,5 +216,7 @@ export function toFilamentDraft(entry: OpenPrintTagEntry): FilamentDraft {
     name: entry.name,
     hex: entry.hex,
     td: entry.td,
+    ...(entry.tdSource ? { tdSource: entry.tdSource } : {}),
+    ...(entry.tdAtLeast ? { tdAtLeast: true } : {}),
   };
 }

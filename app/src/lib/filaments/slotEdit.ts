@@ -80,6 +80,8 @@ export function fromEntry(slot: number, e: OpenPrintTagEntry): SetFilament {
     name: d.name,
     hex: d.hex ?? '#808080',
     ...(d.td !== undefined ? { td: d.td } : {}),
+    ...(d.td !== undefined && d.tdSource ? { tdSource: d.tdSource } : {}),
+    ...(d.td !== undefined && d.tdAtLeast ? { tdAtLeast: true } : {}),
     ...(d.material ? { material: d.material } : {}),
   };
 }
@@ -113,6 +115,12 @@ export function fromForm(
               : {}),
           },
         }
+      : {}),
+    ...(td !== undefined && prev?.td === td && prev.tdSource
+      ? { tdSource: prev.tdSource }
+      : {}),
+    ...(td !== undefined && prev?.td === td && prev.tdAtLeast
+      ? { tdAtLeast: true }
       : {}),
     ...(same && prev?.id ? { id: prev.id } : {}),
     ...(same && prev?.abbr ? { abbr: prev.abbr } : {}),
