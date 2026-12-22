@@ -106,7 +106,7 @@ describe('CalibrationDialog photo and slot text', () => {
       })),
     );
     render(<CalibrationDialog onClose={() => {}} swatch={swatch} />);
-    expect(screen.getAllByText(/^Card \d+ of \d+: cells/).length).toBe(
+    expect(screen.getAllByText(/^Card \d+ of \d+: \d+ patches/).length).toBe(
       swatch!.cards.length,
     );
     expect(swatch!.cards.length).toBeGreaterThan(1);

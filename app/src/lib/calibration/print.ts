@@ -639,7 +639,7 @@ export function calibrationLegendMarkdown(plan: CalPlan): string {
         ]
       : []),
     '',
-    `${pieces.length > 1 ? 'Take ONE photo per piece' : 'Then take ONE photo of the whole plate'}: straight on from the front, with the camera slightly above (about 10-20 degrees), ${oneRow ? 'the whole piece' : pieces.length > 1 ? 'both rows of the piece' : 'both rows'} fully visible. ${PHOTO_PROTOCOL} ${GLARE_NOTE} Put the light above the camera (not low in front, or the front cones shadow the back row) and shoot straight on.`,
+    `${pieces.length > 1 ? 'Take ONE photo per piece' : 'Then take ONE photo of the whole plate'}: straight on from the front, with the camera slightly above (about 10-20 degrees), ${oneRow ? 'the whole piece' : pieces.length > 1 ? 'both rows of the piece' : 'both rows'} fully visible. ${PHOTO_PROTOCOL} ${GLARE_NOTE} For the optional roof photo glare matters most, because the cone slopes face the light. Put the light above the camera (not low in front, or the front cones shadow the back row) and shoot straight on.`,
     ...(banded
       ? [
           '',

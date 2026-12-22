@@ -28,7 +28,7 @@ import {
 import { BUILTIN_SET, type FilamentSet } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
-import { PHOTO_PROTOCOL, GLARE_NOTE } from './photoText';
+import { PHOTO_STEPS, GLARE_NOTE } from './photoText';
 
 /** One palette colour (group) with the recipe the app chose for it. */
 export interface SwatchColor {
@@ -340,28 +340,58 @@ export function rebuildSwatchPlan(text: string): SwatchPlan {
   }
 }
 
+/** Where a mix sits, as read on the card from the front; the card is named only when there are several. */
+export function swatchPlace(s: SwatchPlan, e: SwatchEntry): string {
+  const { nub } = swatchNub(s, e.nub)!;
+  const at = `${nub.row + 1}, patch ${nub.col + 1}`;
+  return s.cards.length > 1 ? `Card ${e.card + 1}, row ${at}` : `Row ${at}`;
+}
+
 /** Legend: the palette mapping, then the card layout and photo instructions. */
 export function swatchLegendMarkdown(s: SwatchPlan): string {
+  const cards = s.cards
+    .map(
+      (c) =>
+        `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} patches`,
+    )
+    .join('; ');
   const head = [
     "# Project swatch print: this model's colours",
     '',
-    `Each cell is the mix the app chose for one palette colour (${s.entries.length} mixes on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'}: ${s.cards.map((c) => `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} cells`).join('; ')}; each card stands on its own black foot of at most 130 mm). It is the same kind of card as the calibration card: black (${CARD.kStripW} mm) and white (${CARD.wStripW} mm) strips alternate between the cells, so every cell has a black strip on one side and a white strip on the other at its own height. Print it standing up with the same filaments as your model and your usual process (3+ walls; the cells are not solid, they have the same walls and sparse infill behind the face as your model). Do not change the settings of the object.`,
+    `Each colour patch is the mix the app chose for one of your palette colours: ${s.entries.length} mix${s.entries.length === 1 ? '' : 'es'} on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'} (${cards}). Black (${CARD.kStripW} mm) and white (${CARD.wStripW} mm) strips between the patches help the app judge the light. Each card stands on its own black foot.`,
     '',
-    `Take ONE photo of EACH card straight on from the front, the card filling most of the frame, in diffuse light with no lamp at the mirror angle. ${PHOTO_PROTOCOL} ${GLARE_NOTE}`,
+    '## Print',
     '',
-    `In the app ("Photograph a printed swatch") load each photo and click the four OUTER corners of that card (top left, top right, bottom right, bottom left; the card without its foot). The app reads each cell against the black and white strips beside it, shows each measured colour next to its prediction, and can record them as corrections.`,
+    '1. Print it standing up.',
+    '2. Use the same filaments as your model, and your usual settings with at least 3 walls.',
+    '3. Do not change the settings of the object.',
     '',
-    '| # | Card, row, col | Palette colour | Target hex | Recipe | Predicted hex |',
+    '## Take the photos',
+    '',
+    ...[
+      'Take one photo of each card, from the front.',
+      'Hold the camera level with the card and square to it, so the card fills most of the frame.',
+      ...PHOTO_STEPS,
+      GLARE_NOTE,
+    ].map((t, i) => `${i + 1}. ${t}`),
+    '',
+    '## Read them in the app',
+    '',
+    '1. Open "Photograph a printed swatch" and load each photo.',
+    '2. If the outline is off, drag a corner, or click the four OUTER corners of that card: top left, top right, bottom right, bottom left. Use the card itself, not its foot.',
+    '3. Compare each colour of your print with the preview, then apply the measured colours.',
+    '',
+    '| # | Position | Palette colour | Target hex | Mix | Preview hex |',
     '|---|---|---|---|---|---|',
     ...s.entries.map((e) => {
       const { nub: n } = swatchNub(s, e.nub)!;
-      return `| ${e.nub + 1} | ${e.card + 1}, ${n.row + 1}, ${n.col + 1} | ${e.colors.map(colorName).join('; ')} | ${[...new Set(e.colors.map((c) => c.target))].join(', ')} | ${recipeText(n.recipe)} (${n.recipe.slots.map(slotName).join(' + ')}) | ${e.predictedHex} |`;
+      return `| ${e.nub + 1} | ${swatchPlace(s, e)} | ${e.colors.map(colorName).join('; ')} | ${[...new Set(e.colors.map((c) => c.target))].join(', ')} | ${recipeText(n.recipe)} (${n.recipe.slots.map(slotName).join(' + ')}) | ${e.predictedHex} |`;
     }),
     '',
   ];
   if (s.dropped.length)
     head.push(
-      `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The largest-area colours were kept.`,
+      `Not on this plate (it holds ${s.capacity} mixes): ${s.dropped.map(colorName).join('; ')}. The colours that cover most of your model were kept.`,
       '',
     );
   head.push(

@@ -114,7 +114,7 @@ describe('which swatch a photo is read as', () => {
     expect(
       screen.getByTestId('card-example').querySelectorAll('rect').length,
     ).toBeGreaterThan(0);
-    const cells = () => screen.getByText(/single cell/);
+    const cells = () => screen.getByText(/only one patch/);
     fireEvent.click(cells());
     expect(planSwatch([colour(0.6)], 1)!.cards[0].plan.cols).toBe(1);
     fireEvent.click(screen.getByText('read photo'));
