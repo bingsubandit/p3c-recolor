@@ -39,4 +39,23 @@ The study's seeds (51,000,000 range), its no-white scenes (61,000,000 range) and
 
 ## Result
 
-Pending.
+Run once: `sim.yml` run 51127677831 at dd477af4 (artifacts expire after 14 days).
+
+| Layout | Scenes | Correct | Refused | Wrong but accepted | 95 % upper bound of wrong |
+| --- | --- | --- | --- | --- | --- |
+| 2x3 | 200 | 199 | 1 | 0 | 1.5 % |
+| 2x5 | 200 | 200 | 0 | 0 | 1.5 % |
+| 2x7 | 200 | 200 | 0 | 0 | 1.5 % |
+| 3x5 | 200 | 199 | 1 | 0 | 1.5 % |
+| 1x3 | 200 | 136 | 63 | 1 | 2.3 % |
+| All | 1000 | 934 | 65 | 1 | 0.5 % |
+
+**The rule (zero wrong-but-accepted) is not met: one case.** 1x3, scene 1 (seed 83130001, roll 90, paper background),
+worst corner 0.906 mm against the limit of 0.9 mm, no quality block: a slightly misplaced fit, not a column shift or a
+turned copy. Among multi-row layouts: 0 of 800 (upper bound 0.4 %).
+
+Refusals: 64 of the 65 are "the strips change along their length" (63 of them on 1x3), one 1x3 refusal is the
+required share of strip edges. The foot rule refused nothing. The strip-order block appeared on no accepted
+detection; three correct detections had another quality block (unreadable cells twice on 1x3, reference once on 3x5).
+
+Nothing was changed after the run.
