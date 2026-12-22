@@ -44,10 +44,38 @@ export function uncalibratedIn(
   recipe: Recipe,
   cal: readonly FilamentCal[],
 ): string[] {
-  return recipe.slots
-    .map((s) => cal.find((c) => c.slot === s))
-    .filter((c): c is FilamentCal => !!c && c.state === 'uncalibrated')
+  return uncalibratedNames([recipe], cal);
+}
+
+/** Names of the uncalibrated filaments that any of the recipes uses, in slot order. */
+export function uncalibratedNames(
+  recipes: readonly Recipe[],
+  cal: readonly FilamentCal[],
+): string[] {
+  const used = new Set(recipes.flatMap((r) => r.slots));
+  return cal
+    .filter((c) => c.state === 'uncalibrated' && used.has(c.slot))
+    .sort((a, b) => a.slot - b.slot)
     .map((c) => c.name);
+}
+
+/**
+ * What a saved set can say about its calibration, from its per-filament status: "calibrated 2026-12-10"
+ * (the newest fit), "4 of 5 filaments calibrated" or "estimates only".
+ */
+export function calibrationSummary(
+  statuses: readonly Pick<FilamentStatus, 'calibrated' | 'fittedAt'>[],
+): string {
+  const done = statuses.filter((s) => s.calibrated);
+  if (done.length === 0) return 'estimates only';
+  if (done.length < statuses.length)
+    return `${done.length} of ${statuses.length} filaments calibrated`;
+  const times = done
+    .map((s) => Date.parse(s.fittedAt ?? ''))
+    .filter(Number.isFinite);
+  return times.length
+    ? `calibrated ${new Date(Math.max(...times)).toISOString().slice(0, 10)}`
+    : 'calibrated';
 }
 
 /** Plain-language tooltip of a filament's state. */

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as C from '../lib/corrections';
+import { joinNames } from '../lib/joinNames';
 import { uncalibratedIn, type FilamentCal } from '../lib/filamentStatus';
 import { matchLevel } from '../lib/matchLevel';
 import { recipeKey } from '../lib/optimizer';
@@ -169,7 +170,7 @@ export function PalettePanel({
           const uncText =
             unc.length === 0
               ? ''
-              : `${unc.join(' and ')} ${unc.length > 1 ? 'are' : 'is'} not calibrated, so this prediction is less certain.`;
+              : `${joinNames(unc)} ${unc.length > 1 ? 'are' : 'is'} not calibrated, so this prediction is less certain.`;
           return (
             <div
               key={r.id}
@@ -268,7 +269,7 @@ export function PalettePanel({
                     <span
                       className="calmark"
                       role="img"
-                      aria-label={`Less certain: ${unc.join(' and ')} not calibrated`}
+                      aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
                       data-tip={uncText}
                     >
                       <Icon name="circle-alert" size={16} />

@@ -155,6 +155,7 @@ describe('PrinterSetup', () => {
     expect(screen.getByTestId('set-name')).toHaveTextContent(/Your set/);
     await user.click(screen.getByRole('button', { name: 'Sets…' }));
     await user.click(screen.getByRole('button', { name: /^Delete set/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
     await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw'));
   });
 

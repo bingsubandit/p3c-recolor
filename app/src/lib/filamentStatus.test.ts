@@ -4,7 +4,9 @@ import {
   calibratedCount,
   filamentCalStates,
   uncalibratedIn,
+  uncalibratedNames,
 } from './filamentStatus';
+import { joinNames } from './joinNames';
 import type { FilamentStatus } from './sets';
 
 const st = (
@@ -98,5 +100,29 @@ describe('calTip', () => {
     expect(calTip(a)).toMatch(/is calibrated/);
     expect(calTip(b)).toMatch(/not calibrated.*less certain/);
     expect(calTip(c, 'X1 Carbon')).toMatch(/calibrated on a X1 Carbon/);
+  });
+});
+
+describe('lists of uncalibrated filaments read in slot order', () => {
+  const cal = filamentCalStates(
+    ['Cyan', 'Magenta', 'Yellow', 'Black', 'White'].map((name, i) =>
+      st(i + 1, { name, calibrated: i === 3 }),
+    ),
+  );
+  const recipe = (slots: number[]) => ({ slots }) as never;
+
+  it('whatever order the rows use them in', () => {
+    const names = uncalibratedNames(
+      [recipe([2, 3]), recipe([5, 1]), recipe([4, 2])],
+      cal,
+    );
+    expect(names).toEqual(['Cyan', 'Magenta', 'Yellow', 'White']);
+    expect(joinNames(names)).toBe('Cyan, Magenta, Yellow and White');
+  });
+
+  it('joins one, two and three names', () => {
+    expect(joinNames(['A'])).toBe('A');
+    expect(joinNames(['A', 'B'])).toBe('A and B');
+    expect(joinNames(['A', 'B', 'C'])).toBe('A, B and C');
   });
 });
