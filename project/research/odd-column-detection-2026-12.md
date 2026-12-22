@@ -42,13 +42,13 @@ The study's seeds (51,000,000 range), its no-white scenes (61,000,000 range) and
 Run once: `sim.yml` run 51127677831 at dd477af4 (artifacts expire after 14 days).
 
 | Layout | Scenes | Correct | Refused | Wrong but accepted | 95 % upper bound of wrong |
-| --- | --- | --- | --- | --- | --- |
-| 2x3 | 200 | 199 | 1 | 0 | 1.5 % |
-| 2x5 | 200 | 200 | 0 | 0 | 1.5 % |
-| 2x7 | 200 | 200 | 0 | 0 | 1.5 % |
-| 3x5 | 200 | 199 | 1 | 0 | 1.5 % |
-| 1x3 | 200 | 136 | 63 | 1 | 2.3 % |
-| All | 1000 | 934 | 65 | 1 | 0.5 % |
+| ------ | ------ | ------- | ------- | ------------------ | ------------------------- |
+| 2x3    | 200    | 199     | 1       | 0                  | 1.5 %                     |
+| 2x5    | 200    | 200     | 0       | 0                  | 1.5 %                     |
+| 2x7    | 200    | 200     | 0       | 0                  | 1.5 %                     |
+| 3x5    | 200    | 199     | 1       | 0                  | 1.5 %                     |
+| 1x3    | 200    | 136     | 63      | 1                  | 2.3 %                     |
+| All    | 1000   | 934     | 65      | 1                  | 0.5 %                     |
 
 **The rule (zero wrong-but-accepted) is not met: one case.** 1x3, scene 1 (seed 83130001, roll 90, paper background),
 worst corner 0.906 mm against the limit of 0.9 mm, no quality block: a slightly misplaced fit, not a column shift or a
