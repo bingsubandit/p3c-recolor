@@ -97,8 +97,8 @@ describe('Export dialog stepper', () => {
       'step',
     );
     const tiles = within(dlg).getByTestId('export-tiles');
-    expect(tiles).toHaveTextContent('≈ 2.4–3.6 h');
-    expect(tiles).toHaveTextContent('≈ 16.0–24.0 g');
+    expect(tiles).toHaveTextContent('≈ 2–4 h');
+    expect(tiles).toHaveTextContent('≈ 16–24 g');
     expect(tiles).toHaveTextContent('600');
     expect(tiles).toHaveTextContent('2,184');
     const heads = within(dlg).getByRole('list', { name: 'Filaments to load' });
@@ -156,7 +156,7 @@ describe('Export dialog stepper', () => {
   it('the estimate check compares what is typed from Studio with ours and says if it is inside our range', async () => {
     const { user } = setup();
     await next(user, /^Next: settings/);
-    expect(screen.getByTestId('ours-time')).toHaveTextContent('≈ 2.4–3.6 h');
+    expect(screen.getByTestId('ours-time')).toHaveTextContent('≈ 2–4 h');
     await user.type(screen.getByLabelText('Studio print time'), '2h 20m');
     await user.type(screen.getByLabelText('Studio weight in grams'), '30');
     const diff = screen.getByTestId('estimate-diff');

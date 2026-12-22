@@ -57,7 +57,17 @@ export function durationText(seconds: number): string {
   return r === 0 ? `${h} h` : `${h} h ${r} min`;
 }
 
-/** The time as a range: minutes (to 5) under two hours, hours with a decimal above. "≈ 3.0–4.5 h", "≈ 50–75 min". */
+/**
+ * A range as whole numbers. Both ends are rounded; when that makes them the same number the range is widened to the
+ * whole numbers around the exact ones, so a range never reads as a single value.
+ */
+function wholeRange(lo: number, hi: number): [number, number] {
+  const a = Math.round(lo);
+  const b = Math.round(hi);
+  return a < b ? [a, b] : [Math.floor(lo), Math.ceil(hi)];
+}
+
+/** The time as a range: minutes (to 5) under two hours, whole hours above. "≈ 3–5 h", "≈ 50–75 min". */
 export function timeRangeText(
   seconds: number,
   error: number = ESTIMATE_ERROR.time,
@@ -68,16 +78,17 @@ export function timeRangeText(
     const r = (s: number) => Math.max(1, Math.round(s / 300) * 5);
     return `≈ ${r(lo)}–${r(hi)} min`;
   }
-  return `≈ ${(lo / 3600).toFixed(1)}–${(hi / 3600).toFixed(1)} h`;
+  const [a, b] = wholeRange(lo / 3600, hi / 3600);
+  return `≈ ${a}–${b} h`;
 }
 
-/** The weight as a range: one decimal under 100 g, whole grams above. "≈ 35–48 g". */
+/** The weight as a range in whole grams. "≈ 35–48 g". */
 export function gramsRangeText(
   grams: number,
   error: number = ESTIMATE_ERROR.grams,
 ): string {
-  const f = (g: number) => (g < 100 ? g.toFixed(1) : String(Math.round(g)));
-  return `≈ ${f(grams * (1 - error))}–${f(grams * (1 + error))} g`;
+  const [a, b] = wholeRange(grams * (1 - error), grams * (1 + error));
+  return `≈ ${a}–${b} g`;
 }
 
 /** One value with "≈": for a single filament, whose error is larger than the total's. */

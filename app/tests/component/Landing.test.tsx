@@ -48,6 +48,10 @@ describe('landing: first visit', () => {
     expect(within(g).getByText('Bambu Lab P3C')).toBeVisible();
     expect(within(g).getByText('Starter set')).toBeVisible();
     expect(within(g).getByText('Is this what you have?')).toBeVisible();
+    // the filaments are named in one plain line, from the set itself
+    expect(within(g).getByTestId('guide-filaments')).toHaveTextContent(
+      'Snapmaker cyan, magenta, yellow · Overture black · Bambu white',
+    );
     // print time and filament of the card come from the print estimate
     await waitFor(
       () =>
@@ -124,6 +128,51 @@ describe('landing: first visit', () => {
       within(guide()!).getByRole('button', { name: 'Load my setup…' }),
     );
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays after a reload that answered nothing, and is gone after a reload that followed an answer', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    expect(guide()).toBeInTheDocument();
+    // the app's own first write is not an answer
+    await waitFor(
+      () => expect(localStorage.getItem(KEYS.userState)).not.toBeNull(),
+      { timeout: 10_000 },
+    );
+    first.unmount();
+    const second = render(<App />);
+    expect(guide()).toBeInTheDocument();
+    await user.click(
+      within(guide()!).getByRole('button', { name: 'Use estimates for now' }),
+    );
+    second.unmount();
+    render(<App />);
+    expect(guide()).toBeNull();
+    expect(screen.getByTestId('set-line')).toBeInTheDocument();
+  }, 60_000);
+
+  it('is gone on the next start once a model was opened', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await user.upload(
+      first.container.querySelector(
+        'input[type="file"]:not([accept*="json"])',
+      ) as HTMLInputElement,
+      fixtureFile('painted_cube.3mf'),
+    );
+    await screen.findByRole('heading', { name: 'Palette' });
+    await waitFor(() => expect(localStorage.getItem(KEYS.guide)).toBe('done'));
+    first.unmount();
+    window.localStorage.removeItem(KEYS.session);
+    render(<App />);
+    expect(guide()).toBeNull();
+  }, 60_000);
+
+  it('is not given to a browser that stored something before the guide existed', () => {
+    returning();
+    render(<App />);
+    expect(guide()).toBeNull();
+    expect(localStorage.getItem(KEYS.guide)).toBeNull();
   });
 
   it('is gone once the browser has stored anything of the user', () => {

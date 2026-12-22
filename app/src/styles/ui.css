@@ -517,7 +517,7 @@
   justify-content: center;
 }
 .ui-empty .setline {
-  width: min(470px, 100%);
+  width: min(640px, 100%);
   margin: 0;
   display: flex;
   flex-wrap: wrap;
@@ -527,6 +527,11 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
   text-align: center;
+}
+.ui-empty .setline .setactions {
+  display: inline-flex;
+  gap: var(--s-3);
+  white-space: nowrap;
 }
 .ui-empty .guide {
   width: min(470px, 100%);
@@ -718,9 +723,10 @@
     gap: var(--s-1) var(--s-3);
     padding: var(--s-1) var(--s-3);
   }
+  /* the chip takes the whole row, so its text and dots fit inside the pill */
   .trust {
     position: static;
-    flex: 1;
+    flex: 1 1 100%;
     min-width: 0;
   }
   .trust > button {
@@ -731,6 +737,14 @@
     white-space: normal;
     text-align: left;
     line-height: 1.25;
+  }
+  .trust > button .trustlabel {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .trust > button svg,
+  .trust > button .caldots {
+    flex: none;
   }
   .trust .pop {
     left: 8px;

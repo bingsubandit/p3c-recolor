@@ -40,6 +40,7 @@ function useCardEstimate(): PrintEstimate | null {
 export function SetupGuide({
   printerName,
   setName,
+  filaments,
   onChange,
   onCalibrate,
   onUseEstimates,
@@ -47,6 +48,8 @@ export function SetupGuide({
 }: {
   printerName: string;
   setName: string;
+  /** the filaments of the set in one line, grouped by brand */
+  filaments: string;
   /** opens the printer and filament panel */
   onChange: () => void;
   onCalibrate: () => void;
@@ -73,6 +76,7 @@ export function SetupGuide({
           <div className="gtext">
             <strong>2. Your filaments</strong>
             <span>{setName}</span>
+            <span data-testid="guide-filaments">{filaments}</span>
             <span>Is this what you have?</span>
           </div>
           <div className="gbtns">

@@ -68,7 +68,11 @@ import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { SetupGuide } from './components/SetupGuide';
 import { landingStatus } from './lib/landingStatus';
-import { isFirstVisit } from './lib/userState/firstVisit';
+import {
+  endGuide,
+  guideOpen as guideStillOpen,
+} from './lib/userState/firstVisit';
+import { filamentLine } from './lib/setSummary';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
 import { useGesture, useHistory } from './lib/undo/react';
@@ -398,13 +402,20 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, setupVersion, calActive, tableEpoch, printer],
   );
-  // the first-time guide: shown to a browser that has stored nothing yet, until the user answers it or has a setup
-  const [guideOpen, setGuideOpen] = useState(isFirstVisit);
+  // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
+  const [guideOpen, setGuideOpen] = useState(guideStillOpen);
   const hasSetup =
     !fset.builtin ||
     !printer.builtin ||
     calStates.some((c) => c.state !== 'uncalibrated');
-  const showGuide = guideOpen && !hasSetup;
+  const showGuide = guideOpen && !hasSetup && !model;
+  useEffect(() => {
+    if (guideOpen && (hasSetup || model)) endGuide();
+  }, [guideOpen, hasSetup, model]);
+  const closeGuide = () => {
+    endGuide();
+    setGuideOpen(false);
+  };
   const setLabel = fset.builtin ? 'Starter set' : fset.name;
   const landing = useMemo(
     () =>
@@ -2246,12 +2257,13 @@ export default function App() {
                   <SetupGuide
                     printerName={printer.name}
                     setName={setLabel}
+                    filaments={filamentLine(fset.filaments)}
                     onChange={() => setShowPrinter(true)}
                     onCalibrate={() => {
-                      setGuideOpen(false);
+                      closeGuide();
                       setShowCal(true);
                     }}
-                    onUseEstimates={() => setGuideOpen(false)}
+                    onUseEstimates={closeGuide}
                     onLoadSetup={mySetup.choose}
                   />
                 ) : undefined
