@@ -323,7 +323,6 @@ export default function App() {
     : undefined;
   const notes = useMemo(
     () => setNotes(fset, { calibratedOn }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, calibratedOn],
   );
   // the automatic estimate of the set: finished, provisional (quick preview while it runs) or simplified (failed)
@@ -389,7 +388,6 @@ export default function App() {
         statuses: Sets.calibrationStatus(),
         trust,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [setLabel, printer, calStates, trust],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
@@ -782,15 +780,18 @@ export default function App() {
   // belongs to is already on the timeline, or it is the first state)
   const installed = useRef<ProjectDoc | null>(null);
   /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
-  const systemChange = (label: string, next: ProjectDoc) => {
-    if (history.state === installed.current) {
-      history.replace(next);
-    } else if (
-      // what a setup change makes stale is part of that change
-      !(setupToken.current && history.amend(setupToken.current, () => next))
-    )
-      history.commit(next, label);
-  };
+  const systemChange = useCallback(
+    (label: string, next: ProjectDoc) => {
+      if (history.state === installed.current) {
+        history.replace(next);
+      } else if (
+        // what a setup change makes stale is part of that change
+        !(setupToken.current && history.amend(setupToken.current, () => next))
+      )
+        history.commit(next, label);
+    },
+    [history],
+  );
   // the table of a setup that undo or redo just put back is still being made active: its palette is not stale
   const settling = Sets.isApplyingSetup();
   useEffect(() => {
@@ -800,8 +801,17 @@ export default function App() {
       ...d,
       pal: refreshStale(d.pal, areasOf(baseModel), d.params, seeFn),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale, baseModel, pal, settling, setupVersion]);
+    // `pal` and `setupVersion` are triggers: the colours are refreshed again after any change of them while stale
+  }, [
+    stale,
+    baseModel,
+    pal,
+    settling,
+    setupVersion,
+    history,
+    seeFn,
+    systemChange,
+  ]);
 
   // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
   // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
@@ -1154,10 +1164,9 @@ export default function App() {
     if (model) {
       // the re-bake belongs to the change that started it, or to the state undo or redo put back
       const c = rebakeCause.current ?? { token: history.token(), join: false };
-      guardedReopt(undefined, c.token, { join: c.join });
+      guardedRef.current(undefined, c.token, { join: c.join });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rebakeDone]);
+  }, [rebakeDone, model, history]);
   // an edit after the export makes the recorded export obsolete: re-solves go back to the usual behaviour
   useEffect(() => {
     if (exported !== null && exported.hash !== recipesHash(pal.recipes)) {
@@ -1370,8 +1379,15 @@ export default function App() {
             notes,
           })
         : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showChecklist, fset, printer, rowList, trust, notes, rot],
+    [
+      showChecklist,
+      fset,
+      printer,
+      printProcess.settings,
+      rowList,
+      trust,
+      notes,
+    ],
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
   const buildExport = () =>
