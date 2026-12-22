@@ -141,7 +141,9 @@ export function slabCase(o: {
  * underside of the next layer. Without a mirror the two kernels agree at every depth, also below the riser run w where
  * the layers are disconnected slivers (checked at theta 30, 60, 75, escape and filament-core backings, D / w = 0.6,
  * 1.02, 1.1, mu_t 10 and 40: every p above 0.01). A mirror behind a sloped face is compared with the independent oracle
- * (oracle.ts, geometric sawtooth mirror) instead of v1: `mirrorSloped`, `oracleRun`.
+ * (oracle.ts, geometric sawtooth mirror) instead of v1: `mirrorSloped`, `oracleRun`. That holds for a mirror at D < w
+ * too, where part of each back tread is open to the air: both the engine and the oracle send a ray that meets it from
+ * the air into the mirror (absorbed with 1 - r, else reflected in the air), not into the plastic.
  */
 /** A sloped face with a mirror behind: the engine's geometric mirror is checked against the oracle, not against v1's fold. */
 export const mirrorSloped = (c: Case) =>
