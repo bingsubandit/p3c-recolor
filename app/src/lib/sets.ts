@@ -141,6 +141,9 @@ export const subscribeSetup = (fn: () => void): (() => void) => {
   return () => listeners.delete(fn);
 };
 const notify = () => {
+  // the undo history takes the new setup in only once the table of it is in effect: a render in between
+  // would pair the new filament set with the old table
+  flushSetupChanges();
   version++;
   for (const l of listeners) l();
 };
@@ -221,12 +224,22 @@ export const setSetupObserver = (fn: ((c: SetupChange) => void) | null) => {
 };
 let action: { label: string; emitted: boolean } | null = null;
 let muted = false;
+/** Writes waiting for the table of their setup to be active: the observer hears of them at the next `notify`. */
+let pending: SetupChange[] = [];
 function emitSetup(): void {
-  if (muted || !observer) return;
-  if (!action) return observer({ state, label: null, first: false });
+  if (muted) return;
+  if (!action) {
+    pending.push({ state, label: null, first: false });
+    return;
+  }
   const first = !action.emitted;
   action.emitted = true;
-  observer({ state, label: action.label, first });
+  pending.push({ state, label: action.label, first });
+}
+function flushSetupChanges(): void {
+  const list = pending;
+  pending = [];
+  if (observer) for (const c of list) observer(c);
 }
 /** Run one user action; the changes it makes to the setup are one undo step named `label` (the outer name wins). */
 export async function setupStep<T>(
