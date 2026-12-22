@@ -1033,6 +1033,18 @@ describe('selection, lock and undo', () => {
     await Sets.resetSetupForTests();
   });
 
+  const cmy = {
+    id: 'cmy-undo',
+    name: 'CMY',
+    filaments: [
+      ['Cyan', '#0086D6'],
+      ['Magenta', '#EC008C'],
+      ['Yellow', '#F4EE2A'],
+    ].map(([name, h], i) => ({ slot: i + 1, name, hex: h, td: 3 })),
+  };
+  const settled = () =>
+    waitFor(() => expect(Sets.isApplyingSetup()).toBe(false));
+
   it('a filament set that cannot draw the palette changes it in one labelled step that keeps the edits', async () => {
     const { user, container } = await loadPainted();
     // a colour the user chose and two rows the user merged
@@ -1049,43 +1061,117 @@ describe('selection, lock and undo', () => {
     const stepsBefore = screen
       .getByRole('button', { name: 'Undo' })
       .getAttribute('data-tip');
+    const mixes = () =>
+      [...container.querySelectorAll('.palette .mixbar')].map((m) =>
+        m.getAttribute('aria-label'),
+      );
+    const mixesBefore = mixes();
     // the built-in P3C table uses black and white slots that a three-filament set does not have
-    await Sets.saveSet({
-      id: 'cmy-undo',
-      name: 'CMY',
-      filaments: [
-        ['Cyan', '#0086D6'],
-        ['Magenta', '#EC008C'],
-        ['Yellow', '#F4EE2A'],
-      ].map(([name, h], i) => ({ slot: i + 1, name, hex: h, td: 3 })),
-    });
+    await act(() => Sets.saveSet(cmy));
     await act(() => Sets.selectSet('cmy-undo'));
+    // the set change and the colours it made stale are one step, named after the change
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
         'data-tip',
-        'Undo Update colours for the new filaments (Ctrl+Z)',
+        'Undo Edit filament set (Ctrl+Z)',
       ),
     );
-    expect(stepsBefore).not.toContain('Update colours');
+    await settled();
+    const mixesAfter = mixes();
+    expect(mixesAfter).not.toEqual(mixesBefore);
     // what the user decided is still there
     expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
     expect(screen.getByLabelText('Target colour hex')).toHaveValue('#336699');
-    // one step: Undo takes it back, Redo brings it again, and the earlier steps are still behind it
+    // Undo brings back the set AND the palette in one step, and never solves
+    solveSpy.mockClear();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await settled();
+    expect(Sets.activeSet().builtin).toBe(true);
+    expect(Sets.activeSet().filaments).toHaveLength(5);
+    expect(mixes()).toEqual(mixesBefore);
     expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
       'data-tip',
-      'Redo Update colours for the new filaments (Shift+Ctrl+Z)',
+      'Redo Edit filament set (Shift+Ctrl+Z)',
     );
-    expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
       'data-tip',
       stepsBefore,
     );
+    expect(solveSpy).not.toHaveBeenCalled();
+    // Redo puts the three-filament set and its colours back, also without solving
     await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await settled();
+    expect(Sets.activeSet().id).toBe('cmy-undo');
+    expect(mixes()).toEqual(mixesAfter);
+    expect(solveSpy).not.toHaveBeenCalled();
+  });
+
+  it('choosing a filament set is a step of its own: Undo restores the earlier set', async () => {
+    const { user } = await loadPainted();
+    await act(() => Sets.saveSet(cmy, false));
+    await settled();
+    const first = Sets.activeSet().id;
+    await act(() => Sets.selectSet('cmy-undo'));
+    await settled();
+    expect(Sets.activeSet().id).toBe('cmy-undo');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+        'data-tip',
+        'Undo Change filament set (Ctrl+Z)',
+      ),
+    );
+    solveSpy.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await settled();
+    expect(Sets.activeSet().id).toBe(first);
+    expect(solveSpy).not.toHaveBeenCalled();
+  });
+
+  it('choosing a printer is a step: Undo restores the earlier printer', async () => {
+    const { user } = await loadPainted();
+    const first = Sets.activePrinter().id;
+    await act(() => Sets.setP3cHeads(6));
+    await settled();
+    expect(Sets.activePrinter().id).not.toBe(first);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
       'data-tip',
-      'Undo Update colours for the new filaments (Ctrl+Z)',
+      'Undo Change print heads (Ctrl+Z)',
     );
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await settled();
+    expect(Sets.activePrinter().id).toBe(first);
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await settled();
+    expect(Sets.activePrinter().id).not.toBe(first);
+  });
+
+  it('a filament edit in a set of your own is a step: Undo restores the filament and the palette without solving', async () => {
+    const { user, container } = await loadPainted();
+    await act(() => Sets.saveSet(cmy));
+    await settled();
+    const mixes = () =>
+      [...container.querySelectorAll('.palette .mixbar')].map((m) =>
+        m.getAttribute('aria-label'),
+      );
+    const hexOf = () => Sets.activeSet().filaments[0].hex;
+    const before = { mixes: mixes(), hex: hexOf() };
+    await act(() =>
+      Sets.editActiveSet((fs) =>
+        fs.map((f, i) => (i === 0 ? { ...f, hex: '#00A0A0' } : f)),
+      ),
+    );
+    await settled();
+    expect(hexOf()).toBe('#00A0A0');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Edit filaments (Ctrl+Z)',
+    );
+    solveSpy.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await settled();
+    expect(hexOf().toLowerCase()).toBe(before.hex.toLowerCase());
+    expect(mixes()).toEqual(before.mixes);
+    expect(solveSpy).not.toHaveBeenCalled();
   });
 });
 

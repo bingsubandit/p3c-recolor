@@ -8,6 +8,7 @@ import {
   DEFAULT_STEP_LIMIT,
   type History,
 } from './history';
+import type { SetupState } from '../sets';
 import { retainModels, type ModelRef } from './modelRef';
 
 /**
@@ -23,6 +24,12 @@ export interface ProjectDoc {
   /** print orientation applied on top of the loaded model */
   rot: Rot;
   pal: PaletteState;
+  /**
+   * Printers, filament sets and the active choice of both (an immutable value shared between steps), so undoing
+   * a set change brings back the set and the palette drawn with it in one step. Stored calibrations and fits,
+   * corrections and imported files are not part of it: they are facts that outlive a step. null = not tracked.
+   */
+  setup: SetupState | null;
   hidden: number[];
   params: OptimizerParams;
   selected: number[];
@@ -31,11 +38,15 @@ export interface ProjectDoc {
 
 export type ProjectHistory = History<ProjectDoc>;
 
-export const emptyDoc = (params: OptimizerParams): ProjectDoc => ({
+export const emptyDoc = (
+  params: OptimizerParams,
+  setup: SetupState | null = null,
+): ProjectDoc => ({
   model: null,
   name: 'model',
   rot: ROT_IDENT,
   pal: emptyState([], {}),
+  setup,
   hidden: [],
   params,
   selected: [],

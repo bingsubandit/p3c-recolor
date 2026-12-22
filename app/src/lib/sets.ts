@@ -73,13 +73,13 @@ import { KEYS, lsReadJSON, lsWriteJSON } from './state/storage';
 export const SETUP_KEY = KEYS.setup;
 export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
 
-interface State {
+export interface SetupState {
   printers: PrinterProfile[];
   sets: FilamentSet[];
   printerId: string;
   setId: string;
 }
-let state: State = {
+let state: SetupState = {
   printers: [],
   sets: [],
   printerId: P3C_PROFILE.id,
@@ -199,6 +199,78 @@ function persist(): void {
     printerId: state.printerId,
     setId: state.setId,
   });
+  emitSetup();
+}
+
+// ---- undo hook ----------------------------------------------------------------------------------------
+//
+// The setup (printers, filament sets, the active choice) is one immutable value that is replaced, never edited:
+// the undo history keeps it as part of its document. Every user-facing change runs inside `setupStep`, which names
+// it; the observer is told about each write of the setup, with the label of the step it belongs to.
+
+export interface SetupChange {
+  state: SetupState;
+  /** the user's action; null for a write that is not one (the stored setup read at startup) */
+  label: string | null;
+  /** the first write of this action: later writes of the same action belong to the same step */
+  first: boolean;
+}
+let observer: ((c: SetupChange) => void) | null = null;
+export const setSetupObserver = (fn: ((c: SetupChange) => void) | null) => {
+  observer = fn;
+};
+let action: { label: string; emitted: boolean } | null = null;
+let muted = false;
+function emitSetup(): void {
+  if (muted || !observer) return;
+  if (!action) return observer({ state, label: null, first: false });
+  const first = !action.emitted;
+  action.emitted = true;
+  observer({ state, label: action.label, first });
+}
+/** Run one user action; the changes it makes to the setup are one undo step named `label` (the outer name wins). */
+export async function setupStep<T>(
+  label: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const own = !action;
+  action ??= { label, emitted: false };
+  try {
+    return await fn();
+  } finally {
+    if (own) action = null;
+  }
+}
+function setupStepSync<T>(label: string, fn: () => T): T {
+  const own = !action;
+  action ??= { label, emitted: false };
+  try {
+    return fn();
+  } finally {
+    if (own) action = null;
+  }
+}
+
+export const getSetupState = (): SetupState => state;
+/** Activations still waiting or running: the table in effect is not that of the setup yet. */
+let applying = 0;
+export const isApplyingSetup = (): boolean => applying > 0;
+
+/**
+ * Put back a setup the undo history holds (undo or redo). Not a new step and not a user action: the value
+ * is installed as it is and the table of its set is made active, as for any change of the active set.
+ */
+export async function restoreSetupState(next: SetupState): Promise<void> {
+  if (next === state) return;
+  if (next.setId !== state.setId) cancelRebake();
+  state = next;
+  muted = true;
+  try {
+    persist();
+  } finally {
+    muted = false;
+  }
+  await applyActive();
 }
 
 export interface SetupFile {
@@ -351,7 +423,12 @@ export function setupImportConflicts(text: string): string[] {
  * Merge profiles and sets from a setup JSON. An id that exists here is replaced, or kept with `keepExisting` (ask first
  * with `setupImportConflicts`). Throws on bad input.
  */
-export function importSetup(
+export const importSetup = (
+  text: string,
+  opts: { keepExisting?: boolean } = {},
+): { printers: number; sets: number } =>
+  setupStepSync('Load setup file', () => importSetupInner(text, opts));
+function importSetupInner(
   text: string,
   opts: { keepExisting?: boolean } = {},
 ): { printers: number; sets: number } {
@@ -382,11 +459,25 @@ export function importSetup(
 let queue: Promise<void> = Promise.resolve();
 /** Activations run one after another and always apply the latest state (rapid edits cannot interleave). */
 function applyActive(): Promise<void> {
+  applying++;
   queue = queue.then(doApply, doApply);
   return queue;
 }
 
 async function doApply(): Promise<void> {
+  try {
+    await activate();
+  } finally {
+    // before the notification below: a listener must see the table of the setup as in effect
+    applying--;
+  }
+  cancelObsolete();
+  notify();
+  // every set starts from the TD-aware generic estimate: start it (or keep the compatible one) now
+  ensureEstimate();
+}
+
+async function activate(): Promise<void> {
   const p = activePrinter();
   const s = activeSet();
   setActivePrinter(p);
@@ -404,10 +495,6 @@ async function doApply(): Promise<void> {
       model: () => (cached ??= composeModel(s)),
     });
   }
-  cancelObsolete();
-  notify();
-  // every set starts from the TD-aware generic estimate: start it (or keep the compatible one) now
-  ensureEstimate();
 }
 
 function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
@@ -424,7 +511,7 @@ export async function restoreSetup(): Promise<void> {
   let oldMasks: Record<string, string[]> | undefined;
   try {
     const j = lsReadJSON(SETUP_KEY) as
-      | (Partial<State> & { /** the old per-set reset masks (before fits were per set) */
+      | (Partial<SetupState> & { /** the old per-set reset masks (before fits were per set) */
           resetMasks?: unknown;
         })
       | null;
@@ -452,14 +539,14 @@ export async function restoreSetup(): Promise<void> {
   await applyActive();
 }
 
-export async function selectSet(id: string): Promise<void> {
+async function selectSetInner(id: string): Promise<void> {
   if (!allSets().some((s) => s.id === id)) return;
   if (id !== state.setId) cancelRebake();
   state = { ...state, setId: id };
   persist();
   await applyActive();
 }
-export async function selectPrinter(id: string): Promise<void> {
+async function selectPrinterInner(id: string): Promise<void> {
   if (!allPrinters().some((p) => p.id === id)) return;
   state = { ...state, printerId: id };
   persist();
@@ -470,7 +557,7 @@ export async function selectPrinter(id: string): Promise<void> {
  * Choose a catalogue model. The profile keeps the set's filament count (the P3C with 5 or fewer filaments
  * is the unchanged built-in profile). Choosing a model never edits the set.
  */
-export async function selectModel(
+async function selectModelInner(
   modelId: string,
   count = activeSet().filaments.length,
 ): Promise<void> {
@@ -485,7 +572,7 @@ export async function selectModel(
  * Edit the active set: the built-in (calibrated) set is locked, so the first edit forks a custom copy
  * (named after it) that becomes the active set. Returns the saved set.
  */
-export async function editActiveSet(
+async function editActiveSetInner(
   edit: (filaments: SetFilament[]) => SetFilament[],
 ): Promise<FilamentSet> {
   const cur = activeSet();
@@ -510,7 +597,7 @@ export async function editActiveSet(
  * The printer profile follows (physical slots = the shipped count or the filament count, whichever is more),
  * except for an uploaded template, whose slot count is the user's own setting.
  */
-export async function setFilamentCount(n: number): Promise<void> {
+async function setFilamentCountInner(n: number): Promise<void> {
   const k = Math.max(1, Math.floor(n));
   await editActiveSet((fs) =>
     k <= fs.length
@@ -530,7 +617,7 @@ export async function setFilamentCount(n: number): Promise<void> {
 /**
  * Choose the P3C with `n` print heads and the given slot roles (default: every slot used for colour). 5 heads with all colour slots is the built-in P3C profile.
  */
-export async function setP3cHeads(
+async function setP3cHeadsInner(
   n: number,
   opts: { roles?: SlotRole[] } = {},
 ): Promise<void> {
@@ -541,7 +628,7 @@ export async function setP3cHeads(
 }
 
 /** Keep a catalogue-model profile's physical slots in step with the active set's filament count. */
-export async function followFilamentCount(): Promise<void> {
+async function followFilamentCountInner(): Promise<void> {
   const p = activePrinter();
   if (p.template || p.fixedSlots) return;
   const m = findPrinterModel(p.modelId ?? P3C_PROFILE.id);
@@ -604,7 +691,7 @@ const seedTables = new Map<string, Table>();
 const dirtySlots = new Map<string, Set<number>>();
 
 /** Add or update a custom set (and select it when `select`). The built-in set cannot be edited. */
-export async function saveSet(
+async function saveSetInner(
   set: FilamentSet,
   select = true,
   /** the set this one was forked from (the active built-in set): its table is the starting point */
@@ -897,7 +984,7 @@ async function doRebake(setId: string, ticket: RequestTicket): Promise<void> {
 }
 
 /** Copy a set (built-in or preset) as a new editable custom set and select it. */
-export async function copySet(
+async function copySetInner(
   src: FilamentSet,
   name?: string,
 ): Promise<FilamentSet> {
@@ -912,7 +999,7 @@ export async function copySet(
   return copy;
 }
 
-export async function deleteSet(id: string): Promise<void> {
+async function deleteSetInner(id: string): Promise<void> {
   if (id === DEFAULT_SET_ID) return;
   state = {
     ...state,
@@ -925,7 +1012,7 @@ export async function deleteSet(id: string): Promise<void> {
   await applyActive();
 }
 
-export async function addPrinter(
+async function addPrinterInner(
   p: PrinterProfile,
   select = true,
 ): Promise<void> {
@@ -937,7 +1024,7 @@ export async function addPrinter(
   persist();
   await applyActive();
 }
-export async function deletePrinter(id: string): Promise<void> {
+async function deletePrinterInner(id: string): Promise<void> {
   if (id === P3C_PROFILE.id) return;
   state = {
     ...state,
@@ -1832,3 +1919,56 @@ declare global {
     __p3cHoldEstimate?: Promise<void>;
   }
 }
+
+export const selectSet = (id: string): Promise<void> =>
+  setupStep('Change filament set', () => selectSetInner(id));
+
+export const selectPrinter = (id: string): Promise<void> =>
+  setupStep('Change printer', () => selectPrinterInner(id));
+
+export const selectModel = (modelId: string, count?: number): Promise<void> =>
+  setupStep('Change printer', () => selectModelInner(modelId, count));
+
+export const editActiveSet = (
+  edit: (filaments: SetFilament[]) => SetFilament[],
+): Promise<FilamentSet> =>
+  setupStep('Edit filaments', () => editActiveSetInner(edit));
+
+export const setFilamentCount = (n: number): Promise<void> =>
+  setupStep('Change filament count', () => setFilamentCountInner(n));
+
+export const setP3cHeads = (
+  n: number,
+  opts?: { roles?: SlotRole[] },
+): Promise<void> =>
+  setupStep('Change print heads', () => setP3cHeadsInner(n, opts));
+
+export const followFilamentCount = (): Promise<void> =>
+  setupStep('Match the printer to the filaments', () =>
+    followFilamentCountInner(),
+  );
+
+export const saveSet = (
+  set: FilamentSet,
+  select?: boolean,
+  from?: FilamentSet,
+): Promise<void> =>
+  setupStep('Edit filament set', () => saveSetInner(set, select, from));
+
+export const copySet = (
+  src: FilamentSet,
+  name?: string,
+): Promise<FilamentSet> =>
+  setupStep('Copy filament set', () => copySetInner(src, name));
+
+export const deleteSet = (id: string): Promise<void> =>
+  setupStep('Delete filament set', () => deleteSetInner(id));
+
+export const addPrinter = (
+  p: PrinterProfile,
+  select?: boolean,
+): Promise<void> =>
+  setupStep('Change printer', () => addPrinterInner(p, select));
+
+export const deletePrinter = (id: string): Promise<void> =>
+  setupStep('Delete printer', () => deletePrinterInner(id));

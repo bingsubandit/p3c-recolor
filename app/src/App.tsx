@@ -228,7 +228,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 
 export default function App() {
   const [history] = useState(() =>
-    createProjectHistory(emptyDoc(DEFAULT_PARAMS)),
+    createProjectHistory(emptyDoc(DEFAULT_PARAMS, Sets.getSetupState())),
   );
   const {
     state: {
@@ -484,6 +484,7 @@ export default function App() {
         const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
         doc = {
           model: ref,
+          setup: history.state.setup,
           name: saved.name,
           rot: saved.rot ?? ROT_IDENT,
           pal: complete
@@ -501,7 +502,7 @@ export default function App() {
         };
       } else {
         doc = {
-          ...emptyDoc(DEFAULT_PARAMS),
+          ...emptyDoc(DEFAULT_PARAMS, history.state.setup),
           model: ref,
           name: n.replace(/\.\w+$/i, ''),
           pal: initPalette(m, DEFAULT_PARAMS, undefined, seeFn),
@@ -711,6 +712,8 @@ export default function App() {
     void (async () => {
       await hydrateFromStoredUserState();
       await Sets.restoreSetup();
+      // the stored setup is the first state of the timeline, not a step
+      history.replace({ ...history.state, setup: Sets.getSetupState() });
       startUserStateMirror();
       const stub = new URLSearchParams(location.search).has('stub');
       const sess = loadSession();
@@ -795,17 +798,23 @@ export default function App() {
   /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
   const systemChange = (label: string, next: ProjectDoc) => {
     if (history.state === installed.current) history.replace(next);
-    else history.commit(next, label);
+    else if (
+      // what a setup change makes stale is part of that change
+      !(setupToken.current && history.amend(setupToken.current, () => next))
+    )
+      history.commit(next, label);
   };
+  // the table of a setup that undo or redo just put back is still being made active: its palette is not stale
+  const settling = Sets.isApplyingSetup();
   useEffect(() => {
-    if (!stale || !baseModel) return;
+    if (!stale || !baseModel || settling) return;
     const d = history.state;
     systemChange('Update colours for the new filaments', {
       ...d,
       pal: refreshStale(d.pal, areasOf(baseModel), d.params, seeFn),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale, baseModel, pal]);
+  }, [stale, baseModel, pal, settling, setupVersion]);
 
   // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
   // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
@@ -901,17 +910,44 @@ export default function App() {
     setProcessing(false);
     setBusy(false);
   };
+  /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
+  const setupToken = useRef<Token | null>(null);
+  useEffect(() => {
+    Sets.setSetupObserver(({ state, label, first }) => {
+      const d = history.state;
+      if (d.setup === state) return;
+      if (label === null) {
+        history.replace({ ...d, setup: state });
+        return;
+      }
+      const t = setupToken.current;
+      if (!first && t && history.amend(t, (x) => ({ ...x, setup: state })))
+        return;
+      const before = history.token();
+      history.commit({ ...d, setup: state }, label);
+      const after = history.token();
+      setupToken.current = after.step !== before.step ? after : null;
+    });
+    return () => Sets.setSetupObserver(null);
+  }, [history]);
+  // Undo and redo put the setup of the step back with its palette (no solve: the recipes were drawn with it)
+  const restoreSetup = () => {
+    const s = history.state.setup;
+    if (s && s !== Sets.getSetupState()) void Sets.restoreSetupState(s);
+  };
   const stepBack = {
     undo: () => {
       cancelPending();
       const ok = history.undo();
       installed.current = history.state;
+      restoreSetup();
       return ok;
     },
     redo: () => {
       cancelPending();
       const ok = history.redo();
       installed.current = history.state;
+      restoreSetup();
       return ok;
     },
   };
@@ -1267,7 +1303,7 @@ export default function App() {
     setProcessing(false);
     setError(null);
     setInfo(null);
-    history.commit(emptyDoc(params), 'Clear model');
+    history.commit(emptyDoc(params, history.state.setup), 'Clear model');
   };
   /** One orientation change as one undo step. */
   const orient = (label: string, next: Rot) =>

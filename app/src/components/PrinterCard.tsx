@@ -38,9 +38,10 @@ export function PrinterCard() {
     if (hasOther) setAdvOpen(true);
   }, [hasOther]);
   const setHeads = (n: number, rs: SlotRole[]) =>
-    void Sets.setP3cHeads(n, { roles: rs }).then(() =>
-      n === 5 && !rs.includes('other') ? Sets.followFilamentCount() : undefined,
-    );
+    void Sets.setupStep('Change print heads', async () => {
+      await Sets.setP3cHeads(n, { roles: rs });
+      if (n === 5 && !rs.includes('other')) await Sets.followFilamentCount();
+    });
   const onHeads = (raw: string) => {
     const n = Math.max(1, Math.min(MAX_PHYSICAL_SLOTS, Math.floor(+raw) || 1));
     setHeads(
@@ -92,7 +93,11 @@ export function PrinterCard() {
     if (v === OTHER) return setUpload(true);
     setUpload(false);
     if (uploaded.some((p) => p.id === v)) void Sets.selectPrinter(v);
-    else void Sets.selectModel(v).then(() => Sets.followFilamentCount());
+    else
+      void Sets.setupStep('Change printer', async () => {
+        await Sets.selectModel(v);
+        await Sets.followFilamentCount();
+      });
   };
 
   const [w, d] = model ? usableSize(model) : [0, 0];

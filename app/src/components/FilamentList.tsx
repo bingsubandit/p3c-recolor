@@ -48,16 +48,19 @@ export function FilamentList({
   };
   const remove = (i: number) => {
     setOpen(null);
-    Sets.editActiveSet((fs) => fs.filter((_, k) => k !== i))
-      .then(() => Sets.followFilamentCount())
-      .catch(fail);
+    Sets.setupStep('Remove filament', async () => {
+      await Sets.editActiveSet((fs) => fs.filter((_, k) => k !== i));
+      await Sets.followFilamentCount();
+    }).catch(fail);
   };
-  const useSet = async (fn: () => Promise<unknown>) => {
+  const useSet = async (label: string, fn: () => Promise<unknown>) => {
     setMenu(false);
     setMsg(null);
     try {
-      await fn();
-      await Sets.followFilamentCount();
+      await Sets.setupStep(label, async () => {
+        await fn();
+        await Sets.followFilamentCount();
+      });
     } catch (e) {
       fail(e);
     }
@@ -113,7 +116,11 @@ export function FilamentList({
                 <button
                   role="menuitem"
                   className={`ghost small ${s.id === set.id ? 'on' : ''}`}
-                  onClick={() => void useSet(() => Sets.selectSet(s.id))}
+                  onClick={() =>
+                    void useSet('Change filament set', () =>
+                      Sets.selectSet(s.id),
+                    )
+                  }
                 >
                   {s.builtin
                     ? 'CMYKW starter set (Snapmaker, Overture, Bambu)'
@@ -124,7 +131,11 @@ export function FilamentList({
                   <button
                     className="ghost small"
                     aria-label={`Delete set ${s.name}`}
-                    onClick={() => void useSet(() => Sets.deleteSet(s.id))}
+                    onClick={() =>
+                      void useSet('Delete filament set', () =>
+                        Sets.deleteSet(s.id),
+                      )
+                    }
                   >
                     ×
                   </button>
@@ -139,7 +150,11 @@ export function FilamentList({
                 <button
                   role="menuitem"
                   className="ghost small"
-                  onClick={() => void useSet(() => Sets.copySet(p, p.name))}
+                  onClick={() =>
+                    void useSet('Copy filament set', () =>
+                      Sets.copySet(p, p.name),
+                    )
+                  }
                 >
                   {p.name} ({p.filaments.length})
                 </button>

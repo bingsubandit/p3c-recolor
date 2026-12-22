@@ -147,15 +147,15 @@ test('lay on face and tip are undoable and the export carries the restored orien
   await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Tip model/);
 });
 
-test('a filament set that cannot draw the palette changes it in one labelled step that keeps the colours', async ({ page }) => {
-  await loadCube(page);
-  await page.locator('.palette .rowhead').first().click();
-  const hex = page.getByLabel('Target colour hex');
-  await hex.fill('#336699');
-  await hex.press('Enter');
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Change colour/);
-  const stepBefore = await undo(page).getAttribute('data-tip');
-  // three filaments: the built-in table's black and white slots are gone
+const undoUntil = async (page: Page, tip: string) => {
+  for (let i = 0; i < 4; i++) {
+    if ((await undo(page).getAttribute('data-tip')) === tip) return;
+    await page.keyboard.press('Control+z');
+  }
+  await expect(undo(page)).toHaveAttribute('data-tip', tip);
+};
+
+const chooseCmy = async (page: Page) => {
   await openPrinter(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
@@ -163,17 +163,55 @@ test('a filament set that cannot draw the palette changes it in one labelled ste
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
+};
+
+test('a filament set that cannot draw the palette: the change and its new colours are one step; undo brings back the set and the palette', async ({ page }) => {
+  await loadCube(page);
+  await page.locator('.palette .rowhead').first().click();
+  const hex = page.getByLabel('Target colour hex');
+  await hex.fill('#336699');
+  await hex.press('Enter');
+  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Change colour/);
+  const stepBefore = await undo(page).getAttribute('data-tip');
+  const mixesBefore = await Promise.all([0, 1, 2].map((i) => mixOf(page, i)));
+  await chooseCmy(page);
+  // choosing the set is a step (with the colours it made stale); the background estimate that follows is another
   await expect(undo(page)).toHaveAttribute(
     'data-tip',
-    /^Undo Update colours for the new filaments/,
+    /^Undo (Copy filament set|Update colours for the new estimate)/,
   );
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
-  await page.keyboard.press('Control+z');
+  await undoUntil(page, stepBefore!);
   await expect(redo(page)).toHaveAttribute(
     'data-tip',
-    /^Redo Update colours for the new filaments/,
+    /^Redo Copy filament set/,
   );
-  await expect(undo(page)).toHaveAttribute('data-tip', stepBefore!);
   await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
+  // the set is back too, with the palette it drew
+  await openPrinter(page);
+  await expect(page.getByRole('button', { name: /^Slot 5: / })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => Promise.all([0, 1, 2].map((i) => mixOf(page, i))))
+    .toEqual(mixesBefore);
+  // redo chooses the three-filament set again, and Undo once more leaves the built-in set stored
+  while (await redo(page).isEnabled()) await page.keyboard.press('Control+y');
+  await openPrinter(page);
+  await expect(
+    page.getByRole('button', { name: /^Slot 3: Yellow/ }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Slot 5: / })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await undoUntil(page, stepBefore!);
+  await page.waitForFunction(() =>
+    /"setId":"cmykw"/.test(localStorage.getItem('p3c-recolor.setup.v1') ?? ''),
+  );
+  await page.reload();
+  await openPrinter(page);
+  await expect(page.getByRole('button', { name: /^Slot 5: / })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => Promise.all([0, 1, 2].map((i) => mixOf(page, i))))
+    .toEqual(mixesBefore);
 });
