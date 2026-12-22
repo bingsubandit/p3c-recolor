@@ -130,12 +130,14 @@ export const getSublayerMixing = (): boolean => sublayerMixing;
  * setTable (notify = false from render code, which reads the epoch right after).
  */
 export function setPrintProcess(
-  layerMm: number,
+  layerMm: number | undefined,
   sublayer = true,
   notify = true,
 ): void {
   const h =
-    Number.isFinite(layerMm) && layerMm > 0 ? layerMm : DEFAULT_LAYER_HEIGHT_MM;
+    layerMm !== undefined && Number.isFinite(layerMm) && layerMm > 0
+      ? layerMm
+      : DEFAULT_LAYER_HEIGHT_MM;
   if (h === layerHeightMm && sublayer === sublayerMixing) return;
   layerHeightMm = h;
   sublayerMixing = sublayer;

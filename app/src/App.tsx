@@ -117,7 +117,7 @@ import {
   printerComparable,
   colourSlots,
   printerKey,
-  templateOf,
+  processSettings,
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
@@ -333,16 +333,8 @@ export default function App() {
   {
     // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
     // before the epoch is read so every memo below sees them
-    const st = templateOf(Sets.activePrinter()).settings as Record<
-      string,
-      unknown
-    >;
-    const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
-    setPrintProcess(
-      Number(first(st.layer_height)),
-      String(first(st.enable_mixed_color_sublayer) ?? '1') !== '0',
-      false,
-    );
+    const active = processSettings(Sets.activePrinter());
+    setPrintProcess(active.layerHeight, active.mixedSublayer, false);
   }
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
@@ -352,6 +344,7 @@ export default function App() {
     Sets.getSetupVersion,
   );
   const printer = Sets.activePrinter();
+  const printProcess = processSettings(printer);
   const fset = Sets.activeSet();
   const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
@@ -1476,7 +1469,7 @@ export default function App() {
             colourSlots: colourSlots(printer),
             physicalSlots: printer.physicalSlots,
             printerName: printer.name,
-            settings: templateOf(printer).settings as Record<string, unknown>,
+            settings: printProcess.settings,
             layers: rowList.map((r) => ({
               id: r.id,
               recipe: r.recipe,
@@ -1505,14 +1498,7 @@ export default function App() {
   const printerLabel = `${printer.name.replace(/^Bambu Lab /, '')}${
     /heads?\b/.test(printer.name) ? '' : ` · ${printer.physicalSlots} heads`
   }`;
-  const processSettings = templateOf(printer).settings as Record<
-    string,
-    unknown
-  >;
-  const firstOf = (v: unknown) => (Array.isArray(v) ? v[0] : v);
-  const layerHeight =
-    Number(firstOf(processSettings.layer_height)) || undefined;
-  const walls = Number(firstOf(processSettings.wall_loops)) || undefined;
+  const { layerHeight, wallLoops: walls } = printProcess;
   const activeRow = useMemo(
     () => rowList.find((r) => r.id === active) ?? null,
     [rowList, active],
@@ -1557,8 +1543,8 @@ export default function App() {
     model?.raw as { settings?: Record<string, string> } | undefined
   )?.settings;
   const proc = useMemo(
-    () => processOf(processSettings, objectSettings),
-    [processSettings, objectSettings],
+    () => processOf(printProcess.settings, objectSettings),
+    [printProcess.settings, objectSettings],
   );
   const geometry = useMemo(
     () =>

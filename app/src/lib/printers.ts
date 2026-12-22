@@ -189,6 +189,33 @@ export function modelTemplate(modelId?: string): ProjectTemplate {
 export const templateOf = (p: PrinterProfile): ProjectTemplate =>
   p.template ?? modelTemplate(p.modelId);
 
+/** Bambu stores most project settings as one-element lists: the value itself, or the first element of a list. */
+export const firstValue = (v: unknown): unknown =>
+  Array.isArray(v) ? v[0] : v;
+
+/** What the print process of a printer's template says about the layers, read once. */
+export interface ProcessSettings {
+  /** the template's project settings, as the exported file carries them */
+  settings: Settings;
+  /** layer height in mm; absent when the template has none */
+  layerHeight: number | undefined;
+  /** wall count; absent when the template has none */
+  wallLoops: number | undefined;
+  /** whether Bambu Studio splits each layer into sub-layers per mixed component (on unless the template says 0) */
+  mixedSublayer: boolean;
+}
+
+export function processSettings(p: PrinterProfile): ProcessSettings {
+  const settings = templateOf(p).settings;
+  return {
+    settings,
+    layerHeight: Number(firstValue(settings.layer_height)) || undefined,
+    wallLoops: Number(firstValue(settings.wall_loops)) || undefined,
+    mixedSublayer:
+      String(firstValue(settings.enable_mixed_color_sublayer) ?? '1') !== '0',
+  };
+}
+
 export interface TemplateInfo {
   /** printer preset name (printer_settings_id) */
   printerName: string;

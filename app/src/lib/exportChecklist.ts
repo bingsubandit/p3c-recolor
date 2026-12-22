@@ -12,6 +12,7 @@ import {
   SEE_THROUGH_ESTIMATE_LABEL,
   SEE_THROUGH_INFILL_PCT,
 } from './seeThrough';
+import { firstValue } from './printers';
 import type { SetNote } from './setNotes';
 import { DIFFERENT_DE } from './matchLevel';
 import type { Trust } from './trust';
@@ -69,7 +70,7 @@ export interface Checklist {
 }
 
 const first = (v: unknown): string | undefined => {
-  const x = Array.isArray(v) ? v[0] : v;
+  const x = firstValue(v);
   return x === undefined || x === null || x === '' ? undefined : String(x);
 };
 
