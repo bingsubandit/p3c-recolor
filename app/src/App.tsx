@@ -117,9 +117,9 @@ import { cancelRefine, requestRefine } from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
 import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
+import { freshPalette, paletteHasEdits } from './lib/paletteFresh';
 import {
   buildGroups,
-  emptyState,
   errorCurve,
   mappedGroups,
   groupDe,
@@ -176,6 +176,7 @@ import {
   setPrintProcess,
   setTopRecipe,
   subscribeTable,
+  type MatchMode,
   type OptimizerParams,
 } from './lib/optimizer';
 import type { ColorAssignment, LoadedModel, Recipe } from './lib/types';
@@ -198,23 +199,14 @@ import {
 const areasOf = (m: LoadedModel) =>
   surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
 
-/** Fresh palette state for a model; keeps the palette size and the simpler-mixes setting from `keep`. */
+/** Fresh palette state for a model, with its recipes solved; see `freshPalette` for what is kept from `keep`. */
 function initPalette(
   m: LoadedModel,
   params: OptimizerParams,
   keep?: PaletteState,
   seeThroughSlot?: SeeThroughSlotFn,
 ): PaletteState {
-  const targets: Record<number, string> = {};
-  for (const e of m.usedExtruders)
-    targets[e] = m.sourcePalette[e - 1] ?? '#808080';
-  const base = {
-    ...emptyState(m.usedExtruders, targets),
-    ...(keep?.size != null ? { size: keep.size } : {}),
-    ...(keep?.lambda ? { lambda: keep.lambda } : {}),
-    // see-through settings belong to the extruders, so they survive a re-solve
-    ...(keep?.transparency ? { transparency: keep.transparency } : {}),
-  };
+  const base = freshPalette(m, keep);
   return {
     ...base,
     recipes: solve(base, areasOf(m), params, { force: true, seeThroughSlot })
@@ -908,6 +900,56 @@ export default function App() {
     };
     if (o.key) gesture.change(o.key, label, d);
     else history.commit(d, label);
+  };
+  /** The mode a switch was made to while colour edits stopped the texture's colours from being redone. */
+  const [keptEdits, setKeptEdits] = useState<MatchMode | null>(null);
+  useEffect(() => setKeptEdits(null), [modelRef]);
+  /**
+   * Match colours. The conversion of a texture to palette colours depends on the mode, so with nothing in the palette
+   * that a new conversion would discard it is made again, and the palette, the painted triangles and the recipes
+   * are one step. With such edits only the recipes are solved again.
+   */
+  const chooseMatchMode = async (v: MatchMode, text: string) => {
+    const label = `Match colours: ${text}`;
+    const next = { ...history.state.params, matchMode: v };
+    const m = history.state.model;
+    if (!m?.source || !m.tex || paletteHasEdits(pal, m.loaded)) {
+      if (m?.source) setKeptEdits(v);
+      edit(label, pal, { solve: 'all', extra: { params: next } });
+      return;
+    }
+    setKeptEdits(null);
+    const seq = ++texSeq.current;
+    setProcessing(true);
+    setError(null);
+    await tick(); // let "Processing…" paint before the synchronous work
+    try {
+      const r = convertSource(m.source, m.tex, { mappingMode: v });
+      if (seq !== texSeq.current) return;
+      const d = history.state;
+      history.commit(
+        {
+          ...d,
+          params: next,
+          model: {
+            ...m,
+            loaded: r.model,
+            texInfo: {
+              leaves: r.stats.leaves,
+              tris: r.stats.sourceTris,
+              warnings: m.source.warnings,
+            },
+          },
+          pal: initPalette(r.model, next, d.pal, seeFn),
+          selected: [],
+        },
+        label,
+      );
+    } catch (e) {
+      setError(`Could not process model: ${(e as Error).message}`);
+    } finally {
+      if (seq === texSeq.current) setProcessing(false);
+    }
   };
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
@@ -1983,17 +2025,18 @@ export default function App() {
                           name="matchMode"
                           value={v}
                           checked={(params.matchMode ?? 'baseline') === v}
-                          onChange={() => {
-                            edit(`Match colours: ${text}`, pal, {
-                              solve: 'all',
-                              extra: { params: { ...params, matchMode: v } },
-                            });
-                          }}
+                          onChange={() => void chooseMatchMode(v, text)}
                         />
                         <span>{text}</span>
                       </label>
                     ))}
                   </div>
+                  {keptEdits === (params.matchMode ?? 'baseline') && (
+                    <p className="hint" role="status">
+                      Your colour edits are kept, so the texture&apos;s colours
+                      were not redone.
+                    </p>
+                  )}
                   <p className="hint">
                     Keep hue: colours the printer can&apos;t reach keep their
                     hue and change lightness or strength. Closest colour: the
