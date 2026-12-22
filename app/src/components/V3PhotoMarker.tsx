@@ -769,7 +769,6 @@ export function V3PhotoMarker({
       hasPhoto: !!photo,
       worlds: worldsAll,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur, active, nFit, nAll, placedList, history.length, canExport, !!photo]);
   useImperativeHandle(
     controlRef,
@@ -789,7 +788,6 @@ export function V3PhotoMarker({
       undo,
       exportClicks,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [pts, nAll, nextIdx, history, photo, camera, res, confirmed, shadowed],
   );
 

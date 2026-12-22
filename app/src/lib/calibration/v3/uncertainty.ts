@@ -107,31 +107,6 @@ export function sigmaDE(
 }
 
 /** The errors of a window as the Monte Carlo takes them. */
-/** The component that contributes most to a window's sigma, in words (for the reason of an automatic exclusion). */
-export function dominantReason(w: WindowEstimate): string {
-  const e = errorsOf(w);
-  const parts: [string, Errors][] = [
-    ['glare', { stat: 0, mult: 0, add: e.add, K: 0 }],
-    [
-      'light field',
-      { stat: 0, mult: Math.hypot(w.sh.field, w.sh.bleed), add: 0, K: 0 },
-    ],
-    ['black level', { stat: 0, mult: 0, add: 0, K: e.K }],
-    ['noise or placement', { stat: e.stat, mult: 0, add: 0, K: 0 }],
-    ['frames disagree', { stat: 0, mult: w.sh.frames, add: 0, K: 0 }],
-  ];
-  let best = parts[0][0],
-    bs = -1;
-  for (const [name, er] of parts) {
-    const s = sigmaDE(w.v, w.rho, er, w.id + name, 200);
-    if (s > bs) {
-      bs = s;
-      best = name;
-    }
-  }
-  return best;
-}
-
 export const errorsOf = (w: WindowEstimate): Errors => ({
   stat: w.ind.stat,
   mult: Math.hypot(w.sh.field, w.sh.bleed, w.sh.frames),

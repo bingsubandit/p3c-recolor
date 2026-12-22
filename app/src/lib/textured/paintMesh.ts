@@ -120,11 +120,6 @@ function r2(k: number): [number, number] {
 
 class TooManyLeaves extends Error {}
 
-export interface ConvertInput {
-  mesh: SourceMesh;
-  opts: ConvertOptions;
-}
-
 /** Orient to Z-up, scale so the longest side is sizeMm, center on the bed, min z = 0. Returns mm vertices. */
 export function placeVertices(
   mesh: SourceMesh,

@@ -90,7 +90,6 @@ export function ExportDialog({
         }),
     );
     // the file is built once per opening
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

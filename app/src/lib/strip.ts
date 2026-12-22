@@ -30,7 +30,6 @@ export const tierStep = (wall: number = STRIP.wallHeight): number =>
   wall + STRIP.coneHeight + STRIP.tierClearance;
 /** Tier step of the palette strip (plain nubs) / of the banded calibration plate. */
 export const TIER_STEP = tierStep(STRIP.wallHeight);
-export const TIER_STEP_BANDED = tierStep(STRIP.bandedWallHeight);
 const POST_SPACE = STRIP.postWidth + STRIP.postGap;
 
 export interface StripNub {

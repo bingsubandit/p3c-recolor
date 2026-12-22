@@ -382,7 +382,6 @@ export function t1Plan() {
     })),
   };
 }
-export type T1Plan = ReturnType<typeof t1Plan>;
 
 /**
  * Tilt of a fitted camera, degrees: the angle between the line from the camera centre to the centre of the base and the

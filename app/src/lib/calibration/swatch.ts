@@ -16,7 +16,6 @@ import { activeSlots, type Item } from './print';
 import {
   arrangeGrid,
   buildCardsPrint,
-  cardWithinLimit,
   CARD,
   planCardGrid,
   type CardNub,
@@ -171,10 +170,6 @@ export function swatchNub(
     if (n && nub >= card.offset) return { card, nub: n };
   }
 }
-
-/** Every card is one photo: its foot within a 130 mm piece. */
-export const swatchWithinLimit = (s: SwatchPlan): boolean =>
-  s.cards.every((c) => cardWithinLimit(c.plan));
 
 export const buildSwatchPrint = (s: SwatchPlan) =>
   buildCardsPrint(s.cards.map((c) => c.plan));

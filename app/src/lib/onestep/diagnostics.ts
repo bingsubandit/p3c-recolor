@@ -3,7 +3,7 @@
 // the number of unique colours per generated texture. No solver code.
 import { ConvexHull } from 'three/examples/jsm/math/ConvexHull.js';
 import { Vector3 } from 'three';
-import { deltaE00, labToLin, type Lab } from '../color';
+import { deltaE00, type Lab } from '../color';
 import { weightedMean, weightedQuantile } from './metrics';
 import { packedToLab, type TestCase } from './testset';
 
@@ -214,7 +214,3 @@ export function neutralJumpBound(
   }
   return { bound, atL, atHue, axis, epsilon };
 }
-
-/** sRGB-gamut check of a Lab colour (used by tests). */
-export const inSrgb = (lab: Lab): boolean =>
-  labToLin(lab).every((c) => c >= -1e-9 && c <= 1 + 1e-9);

@@ -212,26 +212,9 @@ export function fisherCombine(ps: number[]): number {
   return chi2Sf(s, 2 * ps.length);
 }
 
-/**
- * Chi-squared of a set of z-scores (sum of squares, k dof). Use when each z comes from a well-estimated
- * sigma (e.g. a deterministic reference against many photons).
- */
-export function chi2OfZ(zs: number[]): { chi2: number; df: number; p: number } {
-  const chi2 = zs.reduce((s, z) => s + z * z, 0);
-  return { chi2, df: zs.length, p: chi2Sf(chi2, zs.length) };
-}
-
 /** Significance thresholds. Seeds are fixed, so a pass is reproducible; these bound the false-alarm rate. */
 export const ALPHA_CASE = 1e-4;
 export const ALPHA_COMBINED = 1e-3;
-
-/** Run `f(seed)` for each seed and return the per-seed estimates. */
-export function overSeeds(
-  seeds: number[],
-  f: (seed: number) => number,
-): number[] {
-  return seeds.map(f);
-}
 
 export const seedList = (n: number, start = 1): number[] =>
   Array.from({ length: n }, (_, i) => start + i);

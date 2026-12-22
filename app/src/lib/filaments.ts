@@ -110,10 +110,6 @@ export const DARK_L_BAND = 5;
 const WHITE_L_MIN = 70;
 const WHITE_C_MAX = 25;
 
-export const DEFAULT_ABBRS = ['C', 'M', 'Y', 'K', 'W'];
-
-const labOf = (hex: string) => hexToLab(hex);
-
 export interface FilamentRole {
   L: number;
   chroma: number;
@@ -131,7 +127,7 @@ export interface FilamentRole {
  */
 export function opaqueDarkIndex(fs: readonly SetFilament[]): number {
   if (fs.length < 2) return -1;
-  const Ls = fs.map((f) => labOf(f.hex)[0]);
+  const Ls = fs.map((f) => hexToLab(f.hex)[0]);
   const i = Ls.indexOf(Math.min(...Ls));
   return Ls[i] < DARK_L_MAX && filamentOpaque(fs[i]) ? i : -1;
 }
@@ -148,7 +144,7 @@ export function opaqueDarkSlot(set: FilamentSet): number | undefined {
 
 /** Colour roles computed from the filament colours. */
 export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
-  const labs = fs.map((f) => labOf(f.hex));
+  const labs = fs.map((f) => hexToLab(f.hex));
   const Ls = labs.map((l) => l[0]);
   const maxL = Math.max(...Ls),
     minL = Math.min(...Ls);

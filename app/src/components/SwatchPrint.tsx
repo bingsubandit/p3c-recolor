@@ -14,7 +14,6 @@ export const useSwatchPlan = (
   epoch: unknown,
 ): SwatchPlan | null =>
   // the table epoch changes the predicted hex values and which filaments exist
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useMemo(() => (colors.length ? planSwatch(colors) : null), [colors, epoch]);
 
 /**

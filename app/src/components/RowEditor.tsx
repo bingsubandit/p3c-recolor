@@ -295,7 +295,6 @@ function MixOptions({
       [...optimizeColor(row.target, params).alternatives].sort(
         (a, b) => a.de - b.de,
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [row.target, params, row.previewHex],
   );
   const cur = recipeKey(row.recipe);

@@ -134,10 +134,6 @@ export function slabCase(o: {
   };
 }
 
-/** Riser run w = layer / tan(theta) of a sloped face; 0 for a wall. */
-export const riserRun = (theta: number, layer: number) =>
-  theta >= 90 ? 0 : layer / Math.tan((theta * Math.PI) / 180);
-
 /**
  * There is no excluded "thin sloped wall" regime any more (`thinSlopedMinDepth`, removed Dec 13). It existed because
  * v1 and the engine disagreed on a thin sloped wall with a mirror behind, and the disagreement was the mirror: v1 folds

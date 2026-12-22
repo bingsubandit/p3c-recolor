@@ -1,4 +1,4 @@
-import { ANGLES_DEG, type Recipe } from './model';
+import { type Recipe } from './model';
 import type { BakeOptions, RecipeSpec } from './bakeCore';
 import { bakeGeometry } from './v2/backing';
 import {
@@ -70,8 +70,6 @@ export function bakeRecipesV2(
   }
   return out;
 }
-
-export const DEFAULT_ANGLES_V2 = ANGLES_DEG;
 
 /**
  * Anchor-recipe correction (project/research/anchor-gp-validation.md): the (spec, angle) rows of the anchor design that

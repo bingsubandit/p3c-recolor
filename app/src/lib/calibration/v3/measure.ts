@@ -20,9 +20,6 @@ import type {
 import type { RGB } from '../../color';
 import { checkRegistration, type RegistrationReport } from './registration';
 
-/** Number of clicks the scheme asks for, per photo of one piece (clickTargets). */
-export const CLICKS_REQUIRED: Record<'F' | 'T', number> = { F: 6, T: 6 };
-
 /** Step in px of the finite-difference gradient of a window's reading. */
 const GEOM_STEP = 2;
 const GEOM_DRAWS = 12;
@@ -329,39 +326,6 @@ export function pinReference(
       .map((p) => p.id),
     extrapolated,
   };
-}
-
-/**
- * Horizontal light gradient across a piece from the same-colour pins: the least-squares slope of the luminance of
- * the pins' readings of one feature (e.g. F:pinMid for the white pins) against x, as a fraction of the mean per
- * 10 mm. Undefined with fewer than three usable pins.
- */
-export function pinGradient(
-  plan: PlateV3Plan,
-  read: (id: string) => RawReading | undefined,
-  photo: PhotoId,
-  feature: FeatureKind,
-  colour: PinColour,
-  piece: number,
-): number | undefined {
-  const pts = piecePins(plan, piece)
-    .map((k) => {
-      const p = pinPlace(plan, k);
-      const r = read(`${photo}:${feature}:${k}`);
-      return { x: p.x0 + p.w / 2, c: p.colour, r };
-    })
-    .filter((p) => p.c === colour && p.r && p.r.n > 0)
-    .map((p) => ({ x: p.x, y: (p.r!.lin[0] + p.r!.lin[1] + p.r!.lin[2]) / 3 }));
-  if (pts.length < 3) return undefined;
-  const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-  const my = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-  let sxy = 0,
-    sxx = 0;
-  for (const p of pts) {
-    sxy += (p.x - mx) * (p.y - my);
-    sxx += (p.x - mx) ** 2;
-  }
-  return my > 0 && sxx > 0 ? ((sxy / sxx) * 10) / my : undefined;
 }
 
 /** Thrown by measureV3Guarded when G1, G2 or G3 fail: the photo is not measured. */
