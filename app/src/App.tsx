@@ -83,12 +83,7 @@ import {
   uncalibratedIn,
   uncalibratedNames,
 } from './lib/filamentStatus';
-import {
-  estimateFromGeometry,
-  processOf,
-  sliceGeometry,
-} from './lib/printEstimate';
-import { filamentRows } from './lib/printSummary';
+import { usePrintEstimate } from './hooks/usePrintEstimate';
 import {
   calibratedElsewhere,
   printerShortName,
@@ -1517,46 +1512,19 @@ export default function App() {
       rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
     [rowList, calStates],
   );
-  // print estimate: the slicing of the mesh (slow) does not depend on the mixes, so it is kept per model and
-  // process; the estimate itself follows every recipe change
-  const objectSettings = (
-    model?.raw as { settings?: Record<string, string> } | undefined
-  )?.settings;
-  const proc = useMemo(
-    () => processOf(printProcess.settings, objectSettings),
-    [printProcess.settings, objectSettings],
-  );
-  const geometry = useMemo(
-    () =>
-      model && !stale
-        ? sliceGeometry(
-            model.positions,
-            model.states,
-            model.usedExtruders[0] ?? 1,
-            proc,
-          )
-        : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, stale, proc],
-  );
   const heads = useMemo(() => colourSlots(printer), [printer]);
-  const estimate = useMemo(
-    () =>
-      geometry && !stale
-        ? estimateFromGeometry(geometry, {
-            recipes: pal.recipes,
-            physical: (s) => heads[s - 1] ?? s,
-            groupKinds: model?.groupKinds,
-            process: proc,
-          })
-        : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [geometry, stale, pal.recipes, heads, proc],
-  );
-  const useRows = useMemo(
-    () => (estimate ? filamentRows(estimate, fset.filaments, heads) : []),
-    [estimate, fset, heads],
-  );
+  const {
+    proc,
+    estimate,
+    rows: useRows,
+  } = usePrintEstimate({
+    model,
+    stale,
+    templateSettings: printProcess.settings,
+    recipes: pal.recipes,
+    heads,
+    filaments: fset.filaments,
+  });
   const corrCount = Corr.count();
   const corrHeld = Corr.quarantineCount();
   const fitsHeld = Sets.quarantinedFitCount();
