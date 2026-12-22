@@ -31,7 +31,7 @@ import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
 import { calPhotonsOverride } from './debug';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
-import type { Table } from './optimizer';
+import { setPrintProcess, type Table } from './optimizer';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
@@ -59,6 +59,7 @@ import {
   type SlotRole,
   printerKey,
   setActiveFilamentSet,
+  processSettings,
   setActivePrinter,
   type PrinterProfile,
 } from './printers';
@@ -509,6 +510,10 @@ async function activate(): Promise<void> {
   const p = activePrinter();
   const s = activeSet();
   setActivePrinter(p);
+  // the recipes allowed depend on the layer height and sub-layer mode of the printer's template; no notification:
+  // the activation notifies once its table is in effect
+  const proc = processSettings(p);
+  setPrintProcess(proc.layerHeight, proc.mixedSublayer, false);
   setActiveFilamentSet(s);
   if (s.builtin)
     await Cal.switchCalibration(Cal.STORAGE_KEY, null, (c) =>

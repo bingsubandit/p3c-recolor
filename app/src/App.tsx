@@ -157,7 +157,6 @@ import {
   getTableEpoch,
   hasRecipe,
   mixesBlackWithColour,
-  setPrintProcess,
   setTopRecipe,
   subscribeTable,
   type MatchMode,
@@ -293,12 +292,6 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(true);
   // a target picker is open in the inspector: the palette rows keep their places
   const [editingTarget, setEditingTarget] = useState(false);
-  {
-    // the recipes allowed depend on the printer template's layer height and sub-layer mode; set them
-    // before the epoch is read so every memo below sees them
-    const active = processSettings(Sets.activePrinter());
-    setPrintProcess(active.layerHeight, active.mixedSublayer, false);
-  }
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
