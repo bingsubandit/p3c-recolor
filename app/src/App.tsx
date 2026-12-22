@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -139,7 +140,7 @@ import {
 } from './lib/palette';
 import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
-import { LAMBDA_MAX, MAPPED_DE00 } from './lib/onestep/solve';
+import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import {
   FALLBACK_THICKNESS_MM,
@@ -250,6 +251,12 @@ export default function App() {
   const { setHidden, setSelected, setActive } = useMemo(
     () => docSetters(history),
     [history],
+  );
+  // the solver's move into the printable range follows the document, also after undo, redo and a reload: set
+  // after the commit, not during render; the render-time readouts below take the mode as an argument
+  useLayoutEffect(
+    () => setMappingMode(params.matchMode ?? 'baseline'),
+    [params.matchMode],
   );
   const gesture = useGesture(history);
   const baseModel = modelRef?.loaded ?? null;
