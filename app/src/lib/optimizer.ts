@@ -553,8 +553,12 @@ export function previewHex(recipe: Recipe): string {
 
 // Black is an ordinary filament here: the black-in-colours rule (maxBlack, blackInColors) was removed
 // Dec 12 (Maia); see project/research/black-bandaids-2026-12.md.
+/** How a colour the set cannot print is matched: 'baseline' keeps its hue, 'none' takes the nearest printable colour. */
+export type MatchMode = 'baseline' | 'none';
 export interface OptimizerParams {
   simplicityPenalty: number;
+  /** absent = 'baseline' (the default); the solver follows it (see `solve` in palette.ts) */
+  matchMode?: MatchMode;
 }
 export const DEFAULT_PARAMS: OptimizerParams = {
   simplicityPenalty: 1.0,
