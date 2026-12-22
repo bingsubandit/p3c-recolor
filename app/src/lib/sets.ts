@@ -35,7 +35,7 @@ import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
-import { calPhotonsOverride } from './debug';
+import { createEstimateScheduler } from './estimateScheduler';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
 import { setPrintProcess, type Table } from './optimizer';
 import {
@@ -861,45 +861,7 @@ async function saveSetInner(
   notify();
 }
 
-// ---- automatic estimate and background re-bake (0B-C) ------------------------------------------------
-//
-// Every set starts from the generic, TD-aware estimate (hex + TD through modelFromSet with the generic shared
-// terms of genericOptics.ts), made automatically; no calibration print is ever needed. Until the estimate
-// has finished the table shows the instant linear mix (quickTable) and the preview is labelled provisional
-// (trust.ts). The built-in CMYKW set ships the same estimate pre-baked (assets/generic_table.json). The
-// estimate is stored with the key of the inputs it was computed from (meta.estimateKey) and reused after a
-// reload while that key is unchanged; otherwise it restarts. Every write goes through the 0B-A tickets
-// (rebuildActiveTable: openTicket, ticketValid, applyCalibration's context guard).
-
-export interface RebakeProgress {
-  stage: string;
-  frac: number;
-}
-/** What the preview rests on: `finished` estimate (or a calibration), `provisional` quick preview while it is computed, `simplified` after a failure. */
-export type EstimateState = 'finished' | 'provisional' | 'simplified';
-
-let rebakeProgress: RebakeProgress | null = null;
-let rebakeDone = 0;
-let rebakeAbort: AbortController | undefined;
-const rebakeListeners = new Set<() => void>();
-const setRebake = (p: RebakeProgress | null, done = false) => {
-  rebakeProgress = p;
-  if (done) rebakeDone++;
-  rebakeListeners.forEach((l) => l());
-};
-export const subscribeRebake = (fn: () => void): (() => void) => {
-  rebakeListeners.add(fn);
-  return () => rebakeListeners.delete(fn);
-};
-/** The running background re-bake (null when idle); a new object on every change. */
-export const getRebake = (): RebakeProgress | null => rebakeProgress;
-/** Counts completed background re-bakes: when it changes the colours should be solved again. */
-export const getRebakeDone = (): number => rebakeDone;
-export const cancelRebake = (): void => {
-  clearTimeout(rebakeTimer);
-  rebakeTimer = undefined;
-  rebakeAbort?.abort();
-};
+// ---- automatic estimate and background re-bake (estimateScheduler.ts) --------------------------------
 
 /** Inputs of a set's estimate: colours, TD, transparency, stored optics, the process's mix limit and the generic spec. */
 export function estimateKey(
@@ -929,168 +891,47 @@ function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
   return c.meta.estimateKey === estimateKey(composeInputs(s)[0], p);
 }
 
-/** A failed estimate, for the configuration (digest) it was started in. */
-let estimateFailure: { setId: string; digest: string; message: string } | null =
-  null;
-/** The estimate in progress: configuration it belongs to and its completion. */
-let estimateRun: { setId: string; digest: string; done: Promise<void> } | null =
-  null;
-/** Start estimates by themselves (browser: where workers exist). Tests switch it with configureEstimate. */
-let autoEstimate = typeof Worker !== 'undefined';
-let estimateOptions: BuildTableOptions = {};
-let estimateDelayMs = 1500;
-/** Test hook: switch the automatic start, set its debounce and the build options (photons, workers, ...) the estimate uses. */
-export function configureEstimate(c: {
-  auto?: boolean;
-  delayMs?: number;
-  options?: BuildTableOptions;
-}): void {
-  if (c.auto !== undefined) autoEstimate = c.auto;
-  if (c.delayMs !== undefined) estimateDelayMs = c.delayMs;
-  if (c.options) estimateOptions = c.options;
-}
+const estimates = createEstimateScheduler({
+  setId: () => activeSet().id,
+  digest: () => configDigest(),
+  finished: () => estimateFinished(activeSet(), activePrinter()),
+  settled: () => queue.catch(() => undefined),
+  open: (setId) => {
+    const ticket = captureTicket();
+    const dirty = dirtySlots.get(setId);
+    const seed = seedTables.get(setId);
+    return {
+      digest: ticket.digest,
+      bake: (options) =>
+        rebuildActiveTable({
+          ...options,
+          ...(dirty?.size && seed ? { onlySlots: [...dirty], base: seed } : {}),
+        }),
+      done: () => {
+        seedTables.delete(setId);
+        dirtySlots.delete(setId);
+      },
+      current: (e) => !(e instanceof StaleResultError) && ticketValid(ticket),
+    };
+  },
+});
+export const {
+  subscribeRebake,
+  getRebake,
+  getRebakeDone,
+  cancelRebake,
+  configureEstimate,
+  getEstimateState,
+  getEstimateFailure,
+  ensureEstimate,
+  finishEstimate,
+} = estimates;
+export type { EstimateState, RebakeProgress } from './estimateScheduler';
 
-/** `finished`, `provisional` (quick preview, estimate pending or running) or `simplified` (the estimate failed). */
-export function getEstimateState(): EstimateState {
-  const s = activeSet();
-  const f = estimateFailure;
-  if (f && f.setId === s.id && f.digest === configDigest()) return 'simplified';
-  return estimateFinished(s, activePrinter()) ? 'finished' : 'provisional';
-}
-/** The message of the failed estimate of the active configuration, if any. */
-export const getEstimateFailure = (): string | null =>
-  getEstimateState() === 'simplified'
-    ? (estimateFailure?.message ?? null)
-    : null;
 /** Subscribe to everything that changes the estimate state (setup, calibration slot, progress). */
 export function subscribeEstimate(fn: () => void): () => void {
   const offs = [subscribeSetup(fn), Cal.subscribe(fn), subscribeRebake(fn)];
   return () => offs.forEach((o) => o());
-}
-
-/** Start the automatic estimate of the active set unless it is finished, running for this configuration, or failed for it. */
-export function ensureEstimate(delayMs = estimateDelayMs): void {
-  const s = activeSet();
-  if (!autoEstimate || estimateFinished(s, activePrinter())) return;
-  const digest = configDigest();
-  if (estimateRun?.digest === digest && estimateRun.setId === s.id) return;
-  if (estimateFailure?.digest === digest && estimateFailure.setId === s.id)
-    return;
-  scheduleRebake(s.id, delayMs);
-}
-
-/**
- * Finish the estimate the active configuration needs (export calls this): joins the estimate that is running
- * (from `ensureEstimate`), or starts one now, and waits for the whole table. Resolves with the state afterwards:
- * `finished`, or `simplified` when the estimate failed (the quick preview stays and the caller must say so).
- * Aborting `signal` stops the waiting (the estimate itself carries on) and rejects with an AbortError.
- */
-export async function finishEstimate(
-  signal?: AbortSignal,
-): Promise<EstimateState> {
-  const aborted = () => new DOMException('Export cancelled', 'AbortError');
-  const until = (p: Promise<void> | undefined) =>
-    !p || !signal
-      ? p
-      : new Promise<void>((res, rej) => {
-          signal.addEventListener('abort', () => rej(aborted()), {
-            once: true,
-          });
-          p.then(res, rej);
-        });
-  for (let i = 0; i < 4; i++) {
-    if (signal?.aborted) throw aborted();
-    await queue.catch(() => undefined);
-    const s = activeSet();
-    if (estimateFinished(s, activePrinter())) return 'finished';
-    const digest = configDigest();
-    if (estimateFailure?.digest === digest && estimateFailure.setId === s.id)
-      return 'simplified';
-    if (!(estimateRun?.digest === digest && estimateRun.setId === s.id)) {
-      clearTimeout(rebakeTimer);
-      rebakeTimer = undefined;
-      void runRebake(s.id);
-    }
-    await until(estimateRun?.done);
-  }
-  return getEstimateState();
-}
-
-let rebakeTimer: ReturnType<typeof setTimeout> | undefined;
-/** Re-bake the active set's table shortly after the last edit (the debounce keeps typing from restarting it). */
-function scheduleRebake(setId: string, delayMs = estimateDelayMs): void {
-  clearTimeout(rebakeTimer);
-  rebakeAbort?.abort();
-  if (!autoEstimate) return;
-  rebakeTimer = setTimeout(() => {
-    rebakeTimer = undefined;
-    if (state.setId === setId) void runRebake(setId);
-  }, delayMs);
-  rebakeListeners.forEach((l) => l());
-}
-
-function runRebake(setId: string): Promise<void> {
-  const ticket = captureTicket();
-  const done = doRebake(setId, ticket);
-  const run = { setId, digest: ticket.digest, done };
-  estimateRun = run;
-  void done.finally(() => {
-    if (estimateRun === run) {
-      estimateRun = null;
-      rebakeListeners.forEach((l) => l());
-    }
-  });
-  return done;
-}
-
-async function doRebake(setId: string, ticket: RequestTicket): Promise<void> {
-  const ac = new AbortController();
-  rebakeAbort = ac;
-  const dirty = dirtySlots.get(setId);
-  const seed = seedTables.get(setId);
-  const OPTICS = 0.15;
-  setRebake({ stage: 'Preparing optics', frac: 0 });
-  try {
-    const low = calPhotonsOverride(); // ?calphotons=N: a quick, noisy estimate for end-to-end runs
-    // end-to-end hook: hold the full estimate until the test releases it (an export waits for it)
-    if (typeof window !== 'undefined' && window.__p3cHoldEstimate)
-      await window.__p3cHoldEstimate;
-    await rebuildActiveTable({
-      ...(low ? { photons: low } : {}),
-      ...estimateOptions,
-      signal: ac.signal,
-      ...(dirty?.size && seed ? { onlySlots: [...dirty], base: seed } : {}),
-      onOptics: (d, t) =>
-        setRebake({ stage: 'Preparing optics', frac: (OPTICS * d) / t }),
-      onProgress: (d, t) =>
-        setRebake({ stage: 'Baking', frac: OPTICS + ((1 - OPTICS) * d) / t }),
-    });
-    if (ac.signal.aborted || state.setId !== setId) return;
-    seedTables.delete(setId);
-    dirtySlots.delete(setId);
-    estimateFailure = null;
-    setRebake(null, true);
-  } catch (e) {
-    // cancelled or superseded: not a failure. A real failure is disclosed against the configuration it
-    // started in (only while that is still the active one); the quick preview stays, labelled simplified
-    const er = e as Error;
-    if (
-      !(e instanceof StaleResultError) &&
-      er.name !== 'AbortError' &&
-      !ac.signal.aborted &&
-      ticketValid(ticket)
-    )
-      estimateFailure = {
-        setId,
-        digest: ticket.digest,
-        message: er.message || 'the estimate failed',
-      };
-  } finally {
-    if (rebakeAbort === ac) {
-      rebakeAbort = undefined;
-      if (rebakeProgress) setRebake(null);
-    } else rebakeListeners.forEach((l) => l());
-  }
 }
 
 /** Copy a set (built-in or preset) as a new editable custom set and select it. */
@@ -2033,9 +1874,7 @@ export const isQuickTable = (): boolean =>
 
 /** Test hook: back to the built-in setup without touching storage. */
 export async function resetSetupForTests(): Promise<void> {
-  cancelRebake();
-  estimateFailure = null;
-  estimateRun = null;
+  estimates.reset();
   state = {
     printers: [],
     sets: [],
@@ -2045,13 +1884,6 @@ export async function resetSetupForTests(): Promise<void> {
   await applyActive();
 }
 export { tableMeta };
-
-declare global {
-  interface Window {
-    /** test hook: a promise the full estimate waits for before it starts baking */
-    __p3cHoldEstimate?: Promise<void>;
-  }
-}
 
 export const selectSet = (id: string): Promise<void> =>
   setupStep('Change filament set', () => selectSetInner(id));
