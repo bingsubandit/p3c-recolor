@@ -10,7 +10,7 @@
 
 - `.github/workflows/ci.yml` runs on every push. Jobs: `quick` (the quick gate, `tools/check.sh`), `test` (typecheck, unit and component tests, build), `e2e (chromium)`, `e2e (webkit)`, `wasm`, `mc` (Monte Carlo shards), `slow`, `bench` (card detector runtime and the accuracy benchmark, artifact `benchmark-results`). `sudsy.yml` runs `sudsy check` on every push.
 - `.github/workflows/pages.yml` runs after CI, only when CI succeeded for a push to `main`: it builds `app/` and deploys it. It does not re-run tests. The `guard` job publishes a sha only if it is reachable from `main` and a strict descendant of the live manifest's `sourceSha` (equal is a redeploy, manual dispatch only); it does not need to be the head of `main`, so deploys are not starved while `main` moves. A manual dispatch also needs a successful CI run for that exact sha. Deploys queue (one concurrency group, nothing cancelled while running). A skipped deploy means CI did not succeed, or the guard logged a reason in the run's step summary.
-- `verify-nightly.yml` runs the physics verify tests nightly, one job per test file.
+- `verify-nightly.yml` runs the physics verify tests nightly, one job per test file. `nightly-status.yml` (on push to main and after each nightly) fails when the latest completed nightly on main is not a success, and prints its URL; it is separate from CI, so it does not block Pages. A release needs the latest nightly green.
 
 ## Commands
 
