@@ -73,6 +73,7 @@ import App from '../../src/App';
 import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
+import { KEYS } from '../../src/lib/state/storage';
 import { getMappingMode } from '../../src/lib/onestep/solve';
 
 beforeAll(() => installNodeImageDecoder());
@@ -121,13 +122,20 @@ async function expectStatus(text: string) {
 }
 
 describe('App shell', () => {
-  it('the empty state names the filament set in one line; Change… opens the filament panel', async () => {
+  it('the empty state of a returning visitor names the printer and filament set in one line; Change… opens the filament panel', async () => {
+    localStorage.setItem(
+      KEYS.setup,
+      JSON.stringify({ printers: [], sets: [] }),
+    );
     const user = userEvent.setup();
     render(<App />);
     expect(screen.getByTestId('set-line')).toHaveTextContent(
-      /^Filaments: .+ · estimated colours · Change…$/,
+      /^P3C · Starter set · colours are estimates, and you can print with them Calibrate Change…$/,
     );
     expect(document.querySelector('.ui-empty .chips')).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: /First time here/ }),
+    ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Change…' }));
     expect(
       screen.getByRole('dialog', { name: 'Printer and filaments' }),

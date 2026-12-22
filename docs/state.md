@@ -35,6 +35,8 @@ Stage 2 (Dec 21):
 - **The app writes the record**: `userState/runtime.ts` rewrites `p3c-recolor.user-state.v1` (without the baked tables) after the setup, a calibration or a correction changed, and restores the setup from it when the browser has none of the older keys. The legacy keys are still the working store the rest of the app reads.
 - **One file for the whole site** (`userState/file.ts`, UI in `components/MySetup.tsx`): File > Save my setup / Load my setup, also in the printer panel. The file is the same record plus the baked tables. Loading never writes before asking: an item that exists here with other content is a conflict, listed in a question (keep this device, or use the file's); everything else is added. Older setup files and calibration files load through the same entry.
 
+- **Landing** (`components/EmptyState.tsx`, `SetupGuide.tsx`, `lib/landingStatus.ts`): a browser with no `p3c-recolor.*` key besides the session (`userState/firstVisit.ts`) gets the first-time guide until it is answered or a setup exists; the user state is written a moment after the first start, so the next visit shows the status line. The line is built from the same per-filament status and trust state as the trust chip. Neither makes an undo step.
+
 ## Session schema
 
 `prefs` (global, survive "Clear model"): `panelWidth`, `mode` (painted / predicted), `transparency`

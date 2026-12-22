@@ -1,11 +1,15 @@
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
+import type { LandingStatus } from '../lib/landingStatus';
 import { Icon } from './Icon';
 
-/** Empty state: drop zone, optional calibration card, one line naming the filament set. */
+/**
+ * Empty state: the drop zone, then either the first-time guide or one status line (printer, filament set, how far
+ * it is calibrated) with its actions.
+ */
 export function EmptyState({
   status,
-  setName,
-  calibration,
+  landing,
+  guide,
   onChangeSet,
   onOpen,
   onExample,
@@ -14,9 +18,10 @@ export function EmptyState({
 }: {
   /** "Processing…" / "Loading…" while a file is read; null otherwise */
   status: string | null;
-  setName: string;
-  /** "estimated colours", "calibrated" or "N of M calibrated" */
-  calibration: string;
+  /** the status line of a returning visitor */
+  landing: LandingStatus;
+  /** the first-time guide; it replaces the status line */
+  guide?: ReactNode;
   onChangeSet: () => void;
   onOpen: () => void;
   onExample: () => void;
@@ -57,25 +62,20 @@ export function EmptyState({
           </button>
         </div>
       </div>
-      <div className="calcard">
-        <span className="ico">
-          <Icon name="aperture" size={20} />
-        </span>
-        <div>
-          <strong>Calibrate for accurate colours</strong>
-          New printer or filaments? Print a small card and photograph it.
-          Optional, you can do it later.
-        </div>
-        <button type="button" className="ui-btn" onClick={onCalibrate}>
-          Calibrate
-        </button>
-      </div>
-      <p className="setline" data-testid="set-line">
-        Filaments: {setName} · {calibration} ·{' '}
-        <button type="button" className="linkbtn" onClick={onChangeSet}>
-          Change…
-        </button>
-      </p>
+      {guide}
+      {!guide && (
+        <p className="setline" data-testid="set-line" data-state={landing.kind}>
+          <span>{landing.text}</span>{' '}
+          {landing.canCalibrate && (
+            <button type="button" className="linkbtn" onClick={onCalibrate}>
+              Calibrate
+            </button>
+          )}{' '}
+          <button type="button" className="linkbtn" onClick={onChangeSet}>
+            Change…
+          </button>
+        </p>
+      )}
     </div>
   );
 }

@@ -66,6 +66,9 @@ import {
 } from './lib/viewerLighting';
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
+import { SetupGuide } from './components/SetupGuide';
+import { landingStatus } from './lib/landingStatus';
+import { isFirstVisit } from './lib/userState/firstVisit';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
 import { useGesture, useHistory } from './lib/undo/react';
@@ -80,11 +83,7 @@ import {
 import type { Token } from './lib/undo/history';
 import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
-import {
-  calibratedCount,
-  filamentCalStates,
-  uncalibratedIn,
-} from './lib/filamentStatus';
+import { filamentCalStates, uncalibratedIn } from './lib/filamentStatus';
 import {
   estimateFromGeometry,
   processOf,
@@ -398,6 +397,28 @@ export default function App() {
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, setupVersion, calActive, tableEpoch, printer],
+  );
+  // the first-time guide: shown to a browser that has stored nothing yet, until the user answers it or has a setup
+  const [guideOpen, setGuideOpen] = useState(isFirstVisit);
+  const hasSetup =
+    !fset.builtin ||
+    !printer.builtin ||
+    calStates.some((c) => c.state !== 'uncalibrated');
+  const showGuide = guideOpen && !hasSetup;
+  const setLabel = fset.builtin ? 'Starter set' : fset.name;
+  const landing = useMemo(
+    () =>
+      landingStatus({
+        printer: printerComparable(printer)
+          ? printerShortName(printerKey(printer))
+          : printer.name,
+        setName: setLabel,
+        cal: calStates,
+        statuses: Sets.calibrationStatus(),
+        trust,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setLabel, printer, calStates, trust],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
   const effLight: LightPrefs = lightChosen
@@ -2219,13 +2240,21 @@ export default function App() {
           ) : (
             <EmptyState
               status={processing ? 'Processing…' : busy ? 'Loading…' : null}
-              setName={fset.name}
-              calibration={
-                calStates.every((c) => c.state !== 'uncalibrated')
-                  ? 'calibrated'
-                  : calStates.some((c) => c.state !== 'uncalibrated')
-                    ? `${calibratedCount(calStates)} of ${calStates.length} calibrated`
-                    : 'estimated colours'
+              landing={landing}
+              guide={
+                showGuide ? (
+                  <SetupGuide
+                    printerName={printer.name}
+                    setName={setLabel}
+                    onChange={() => setShowPrinter(true)}
+                    onCalibrate={() => {
+                      setGuideOpen(false);
+                      setShowCal(true);
+                    }}
+                    onUseEstimates={() => setGuideOpen(false)}
+                    onLoadSetup={mySetup.choose}
+                  />
+                ) : undefined
               }
               onChangeSet={() => setShowPrinter(true)}
               onOpen={() => fileInput.current?.click()}
