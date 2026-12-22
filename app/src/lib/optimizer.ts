@@ -59,19 +59,17 @@ export interface Table {
   roles?: Roles;
   /** true when the table was baked from default optics (hex/TD), not from a calibration */
   uncalibrated?: boolean;
-  /** where the predictions come from (0B-C scorecard fields: source, solver, seed, work budget) */
+  /** where the predictions come from (source, solver, seed, work budget) */
   prediction?: TablePrediction;
   angles_deg: number[];
   recipes: TableRecipe[];
 }
 export let defaultTable = tableJson as unknown as Table;
 /**
- * Test hook: replace the default table (and make it the active one). Historical tests pin the owner's table
- * this way (tests/helpers/ownerTable.ts); the app never calls it.
+ * Test hook: replace the default table (and make it the active one); the app never calls it.
  */
 export function setDefaultTableForTests(t: Table): void {
   defaultTable = t;
-  // the historical owner table predates roles: the hook states them, the app never does
   testTableRoles = t.roles ? undefined : { dark: [4], white: 5 };
   setTable(t);
 }
@@ -86,7 +84,7 @@ let roles!: Roles; // set by buildEntries before first use
 export const getRoles = (): Roles => roles;
 
 /**
- * Thinnest sub-layer a mixed color may use, in mm (Maia, Dec 10). A component is used not at all or with
+ * Thinnest sub-layer a mixed color may use, in mm A component is used not at all or with
  * a sub-layer of at least this height, i.e. a per-layer fraction of 0 or >= MIN_SUBLAYER_MM / layer height
  * (12% at 0.2 mm, 20% at 0.12 mm). The same rule for every filament.
  *
@@ -401,12 +399,12 @@ export function roofShare(angleDeg: number): number {
 
 /**
  * (v2 tables) The flat top replaces the lowest baked angle, so a face at or below the top threshold (10 deg)
- * gets `top_lin` exactly and 10..30 deg blends from `top_lin` toward the wall as the legacy scheme does.
+ * gets `top_lin` exactly and 10..30 deg blends from `top_lin` toward the wall.
  * v1 tables have no `top_lin` and are unchanged.
  *
- * Table lookup with the roof model: the legacy prediction (effectiveAngle: walls above 30 deg, a
+ * Table lookup with the roof model: the wall-or-top prediction (effectiveAngle: walls above 30 deg, a
  * blend toward the flat top below) is moved toward the table interpolated at the true angle by
- * weight * roofShare. weight 0 is exactly the legacy behaviour.
+ * weight * roofShare. weight 0 is exactly the wall-or-top prediction.
  */
 function angleLin(lin: RGB[], angleDeg: number, weight: number): RGB {
   const legacy = interp(lin, effectiveAngle(angleDeg));
@@ -421,7 +419,7 @@ function angleLin(lin: RGB[], angleDeg: number, weight: number): RGB {
 }
 
 // ---- roof weight ------------------------------------------------------------------------------------
-// 0 = every face steeper than 30 deg prints like a wall (observed Dec 2026); 1 = the table's own
+// 0 = every face steeper than 30 deg prints like a wall (observed on the calibration check); 1 = the table's own
 // angle dependence applies to roofs (45 deg and below fully). Fitted from the calibration cones.
 let roofWeight = 0;
 export const getRoofWeight = (): number => roofWeight;
@@ -434,7 +432,7 @@ export function setRoofWeight(w: number): void {
   for (const l of tableListeners) l();
 }
 
-// ---- top recipe (stage 3B, behind a flag, off by default) -------------------------------------------------
+// ---- top recipe (behind a flag, off by default) -------------------------------------------------
 // project/research/s3b-tops-design-2026-12-17.md: a flat top printed in the wall recipe R is a different colour from R's
 // wall (adding-doubling: median 10 dE00). With the flag on, faces flatter than 30 deg are printed in a dedicated top
 // recipe S (painted on those faces by the exporter) and predicted with the flat-top column `top_lin` of S.
@@ -538,9 +536,8 @@ function topRecipeFace(
   return s && lin ? { entry: s, lin } : undefined;
 }
 
-// Calibration check (Dec 2026): 45° roofs looked the same color as vertical walls, although the
-// simulation predicted a visible shift. Until roofs are measured properly, treat every face
-// steeper than 30° as a wall and only blend toward the flat-top prediction below that.
+// Faces steeper than 30° are walls (standing decision, docs/standing-rules.md: 45° roofs look like walls);
+// below that the prediction blends toward the flat top.
 export function effectiveAngle(angleDeg: number): number {
   if (angleDeg >= 30) return 90;
   if (angleDeg <= 10) return 10;
@@ -551,8 +548,6 @@ export function previewHex(recipe: Recipe): string {
   return linToHex(predictedLin(recipe, 90));
 }
 
-// Black is an ordinary filament here: the black-in-colours rule (maxBlack, blackInColors) was removed
-// Dec 12 (Maia); see project/research/black-bandaids-2026-12.md.
 /** How a colour the set cannot print is matched: 'baseline' keeps its hue, 'none' takes the nearest printable colour. */
 export type MatchMode = 'baseline' | 'none';
 export interface OptimizerParams {

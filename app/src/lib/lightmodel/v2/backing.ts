@@ -1,16 +1,16 @@
-// Backing chains and print geometry (WS4): what lies behind a recipe region, resolved from the print settings.
+// Backing chains and print geometry: what lies behind a recipe region, resolved from the print settings.
 //
 //  surface | interior            | chain
 //  wall    | mirror              | mirror at depth wallLoops * lineWidth (v1 behaviour)
 //  wall    | cavity, infill 0    | cavity (gap = partThickness - 2 depth, default 8 mm), far wall of the same
 //          |                     | recipe, then escape
-//  wall    | cavity, infill > 0  | infill (EXPERIMENTAL until WS14), the far wall as a solid infill layer, escape
+//  wall    | cavity, infill > 0  | infill (EXPERIMENTAL until a print checks it), the far wall as a solid infill layer, escape
 //  top     | any                 | top shell (the region itself), cavity or infill, bottom shell, then the bed
 //
 // Planar approximation (see kernel.ts): the side walls of a tower are ignored. A top over a mirror interior has
 // no meaning, so tops always use the physical chain.
 //
-// Assumption, unverified until the WS14 print: Bambu prints the infill of a mixed slot with the same sub-layer
+// Assumption, unverified until a print checks it: Bambu prints the infill of a mixed slot with the same sub-layer
 // pattern as the walls, so the infill and the far wall use the recipe of the surface.
 import type {
   Backing,

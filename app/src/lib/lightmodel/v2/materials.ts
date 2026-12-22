@@ -1,4 +1,4 @@
-// Materials of a recipe for the kernel (WS4): sub-layer stacks, the two black models and virtual materials.
+// Materials of a recipe for the kernel: sub-layer stacks, the two black models and virtual materials.
 //
 // Materials table (per channel): indices 0..F-1 are the model's filaments; further indices are virtual
 // (dispersed) materials. The kernel sees only this table plus a bottom-to-top stack of material ids.
@@ -240,8 +240,8 @@ const PATCH_BOOST = 3.0;
 const PATCH_FLOOR = 0.05;
 
 /**
- * The historical black patch (the v1 model dropped it on 2026-12-10, Maia's decision; only the v2
- * blackModel 'patch' variant still uses it): dark filaments mixed with any non-white, non-dark filament
+ * The black patch (only the v2
+ * blackModel 'patch' variant uses it): dark filaments mixed with any non-white, non-dark filament
  * get a dose of 3 x max(k, 5%).
  */
 export function effectiveRatios(

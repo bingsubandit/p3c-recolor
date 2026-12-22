@@ -105,7 +105,7 @@ export const pct = (...parts: [number, number][]): Item => {
  * The 22 recipes were chosen by a D-optimal simulation study (the set that best constrains the optics
  * model); they are not hand-picked. Anything using an unavailable filament is dropped by `interior`.
  * Percent per slot in slot order (C1 M2 Y3 K4 W5). Bambu's mix dialog limits components to >= 10%, but
- * K+W 5/95 was already in the previous list, so the exporter is relied on to accept it.
+ * K+W 5/95 is in the list, so the exporter is relied on to accept it.
  */
 const INTERIOR: Item[] = [
   // solos
@@ -353,7 +353,7 @@ export interface PlanOptions {
 }
 
 /**
- * The calibration plate a user prints (R2, release plan v1): pieces of at most MAX_PIECE_MM, ONE row per
+ * The calibration plate a user prints: pieces of at most MAX_PIECE_MM, ONE row per
  * piece (no plinths, no raised rows, nothing taller than the 24 mm nubs; one photo per piece shows all its
  * nubs), each on its own plain rounded base with its own black and white reference nubs, no backdrop.
  * Per-nub black and white bands as on the banded plate (18 mm wall), so every nub is normalized by its own

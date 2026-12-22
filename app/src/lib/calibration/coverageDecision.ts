@@ -1,4 +1,4 @@
-// The decision of the card coverage (coverage criterion step 6, stage 2 plan S5): which (filament, channel) parameters
+// The decision of the card coverage which (filament, channel) parameters
 // of ln mu_t the fit frees. Derivation and pre-declared band: project/research/s5-band-prereg-2026-12-16.md,
 // project/research/coverage-criterion-2026-12-15.md section 4.4 and 4.5.
 //
@@ -11,7 +11,7 @@
 // Schur complement, so collinear parameters are charged for each other), the second the error of the parameters that
 // are kept at the estimate, carried into the free ones (omitted-variable bias treated as variance, Lehmann and Casella
 // 1998 ch. 4/5; Seber and Wild 1989), the third the pure readings' error through the albedo (delta method).
-// Action (v2, review of Dec 16): the squared-error Bayes action. The fit is chosen iff its expected squared error is
+// Action: the squared-error Bayes action. The fit is chosen iff its expected squared error is
 // below the estimate's, E[V_t] < sigma_p^2. V_t is estimated through D_t = ln(V_t / sigma_p^2); with B independent
 // batches the jackknife gives a bias-corrected D_J = B D - (B - 1) mean_b D_(b) (Quenouille 1949) and its sd s (Tukey
 // 1958), and the mean of the log-normal V = sigma_p^2 exp(D) is exp(D_J + s^2 / 2) sigma_p^2: fit iff
@@ -64,7 +64,7 @@ export function inverse(a: Mat): Mat {
 
 /**
  * Allowed probability that a recompute with fresh Monte Carlo seeds on the same cells changes a decision. A product
- * requirement (coverage criterion D-d, lead Dec 15), not derived.
+ * requirement (coverage criterion D-d), not derived.
  */
 export const DECISION_EPS = 0.01;
 /**

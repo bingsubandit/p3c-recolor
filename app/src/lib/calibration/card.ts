@@ -1,4 +1,4 @@
-// The user calibration card (Maia, Dec 12): ONE upright flat wall facing the camera, 2 rows of colour cells
+// The user calibration card: ONE upright flat wall facing the camera, 2 rows of colour cells
 // separated by vertical black and white reference strips (K | cell | W | cell | K ...), so every cell has a
 // black strip on one side and a white strip on the other at its own height. Each cell is printed like a real
 // model: the process walls and the default sparse infill of its own mix behind the face (no solid block),
@@ -6,7 +6,7 @@
 // the nub plate: the 90 degree wall colour per recipe, K and W from their strips.
 //
 // Geometry (mm): cell face 10 x 10, depth 6; black strips 3 wide, white strips 6 wide; the wall stands on a
-// plain black foot (slim card, Dec 13: 16 cells in 2 rows of 8, 119 x 20 mm). Coordinates of the card face: u to
+// plain black foot (slim card: 16 cells in 2 rows of 8, 119 x 20 mm). Coordinates of the card face: u to
 // the right from the left edge, v DOWN from the top.
 import { linToHex, linToLab } from '../color';
 import {
@@ -62,9 +62,8 @@ export const CARD_MIN_FRACTION = 0.15;
 
 /**
  * The 16 colour cells of the built-in CMYKW set, as [slot, percent] parts (C1 M2 Y3 K4 W5): the three solos
- * and thirteen mixes, every component at least 15 %. The first 12 are the Dec 12 design, the last four the next
- * greedy picks of the 16-cell design (Dec 13, researcher's slim-card study). Design: gamut-weighted A-optimal, Dec 12 (lead's researcher,
- * scratch oedX/v2.py: candidate mixes on a 5 % grid with every component >= 15 %, the design that minimises
+ * and thirteen mixes, every component at least 15 %. The first 12 are the first design, the last four the next
+ * greedy picks of the 16-cell design. Design: gamut-weighted A-optimal (candidate mixes on a 5 % grid with every component >= 15 %, the design that minimises
  * the A-optimal variance of the optics parameters with the gamut-weighted, per-class measurement noise).
  * ONE constant: swap it to change the card. The grid arrangement (rows sharing filaments) is made by
  * `arrangeRows`.
@@ -207,7 +206,7 @@ export function arrangeRows(items: Item[]): { rows: Item[][]; cols: number } {
 }
 
 /**
- * Any number of rows (the project swatch, Dec 12): the rows share filaments like `arrangeRows`, by recursive
+ * Any number of rows (the project swatch): the rows share filaments like `arrangeRows`, by recursive
  * bisection. The top half of the rows (floor(rows / 2)) takes the cells without the slot s whose "without" group
  * is closest to the top half's capacity (the rest, and a short top, fill from the other group), then each half is
  * arranged the same way. Every row but the last is full (at most `cols` cells); the last may be short.
@@ -293,7 +292,7 @@ export interface CardPlan {
   /** unused here; present so the dialog treats every plan alike */
   mixedBudget?: { wanted: number; kept: number; limit: number };
   /**
-   * Design version (`CARD_DESIGN_SLOT_V1`: the Dec 13 card, cells chosen by slot; `CARD_DESIGN_MATERIAL_V2`: cells
+   * Design version (`CARD_DESIGN_SLOT_V1`: the first card, cells chosen by slot; `CARD_DESIGN_MATERIAL_V2`: cells
    * chosen in material space, cardCanon.ts) and the id of this exact plan (`cardPlanId`: a hash of the design
    * version, the layout and every cell and reference recipe). A photo is read against the plan with the id of the
    * card that was printed (cardPlanStore.ts).
@@ -349,7 +348,7 @@ export function cardPlanId(
 /**
  * Plan the card for the given filaments (default: all of the active set). The design is made in material space
  * (`CARD_DESIGN_MATERIAL_V2`, cardCanon.ts): it depends on the set of materials, not on their slots. Pass
- * `design: CARD_DESIGN_SLOT_V1` for the plan of a card printed on Dec 13 (see `planCardSlotV1`).
+ * `design: CARD_DESIGN_SLOT_V1` for the plan of a card printed with the first design (see `planCardSlotV1`).
  */
 export function planCard(
   available: number[] = activeSlots(),
@@ -383,7 +382,7 @@ export function planCard(
 }
 
 /**
- * The Dec 13 design (`CARD_DESIGN_SLOT_V1`): the cells were chosen by slot number (the CMYKW list only for dark in
+ * The first design (`CARD_DESIGN_SLOT_V1`): the cells were chosen by slot number (the CMYKW list only for dark in
  * slot 4 and white in slot 5, `isCmykwShape`), the generic list cut at 16 before the material filter. Kept
  * unchanged so that a photo of a card printed with it is read against the cells that were printed.
  */

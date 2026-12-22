@@ -90,19 +90,19 @@ export interface FitOptions {
    */
   laplace?: boolean;
   /**
-   * S3 v2 (`lm` only). Iterations of the last LM round (default `lmIters`); with `lmTolSeeds` it is the safety cap.
+   * (`lm` only) Iterations of the last LM round (default `lmIters`); with `lmTolSeeds` it is the safety cap.
    */
   lmLastIters?: number;
   /**
-   * S3 v2 (`lm` only): stop the last LM round when the linear model's predicted decrease of the objective (1/2 |r|^2,
+   * (`lm` only) stop the last LM round when the linear model's predicted decrease of the objective (1/2 |r|^2,
    * dE00 units) is below the Monte Carlo sd of that objective. The sd is measured before the last round at the accepted
    * point as the spread over this many evaluations with other photon seeds (observations and albedo inversions), and
    * again at the end (reported in `LaplaceInfo.noise`).
    */
   lmTolSeeds?: number;
-  /** S3 v2: centre (ln mu_t per filament, all channels) of the box [centre / B, centre x B]; default the starting optics */
+  /** centre (ln mu_t per filament, all channels) of the box [centre / B, centre x B]; default the starting optics */
   boxCentre?: number[];
-  /** S3 v2: parameters held at a given ln mu_t (their albedo follows the pure cell) and left out of the search */
+  /** parameters held at a given ln mu_t (their albedo follows the pure cell) and left out of the search */
   pin?: { f: number; c: number; theta: number }[];
   onProgress?: (fraction: number, objective: number) => void;
 }
@@ -155,7 +155,7 @@ export interface FitResult {
 }
 
 /**
- * Gauss-Newton information of an unpenalised `lm` fit at its accepted point (S3 of the stage 2 plan). The Jacobian J is
+ * Gauss-Newton information of an unpenalised `lm` fit at its accepted point. The Jacobian J is
  * that of the dE00-scaled Lab residuals in ln mu_t (forward differences of `FD_STEP` under common random numbers).
  * With the misfit-as-noise scale s^2 = rss / nu, Var(theta_k) = s^2 invDiag[k] (Seber and Wild 1989, ch. 2).
  */
@@ -203,8 +203,8 @@ export interface Evidence {
 
 /**
  * Default search: still the coordinate search. Levenberg-Marquardt (2 rounds of at most 4 iterations, `lmfast` of
- * project/research/fit-search-selection-2026-12.md) won the Q4 selection but made the Prusa holdout worse, so the
- * default was not switched (stop condition of the step); `search: 'lm'` selects it.
+ * project/research/fit-search-selection-2026-12.md) won the Q4 selection but made the Prusa holdout worse, so it is
+ * not the default; `search: 'lm'` selects it.
  */
 const DEFAULT_SEARCH: FitSearch = 'coord';
 const LM_ROUNDS = 2;
@@ -388,7 +388,7 @@ function fitCore(
   let essMinAll = 1;
   // added to every observation seed; multistart's confirmation scores the finalists on fresh photons
   let seedOff = 0;
-  // S3 v2 noise probe: extra offset of the albedo inversion seeds
+  // noise probe: extra offset of the albedo inversion seeds
   let invSeedOff = 0;
 
   // pure-filament observation (prefer 90 deg) or measuredBase as albedo inversion target
@@ -410,7 +410,6 @@ function fitCore(
       vari[i][c] = r.variance;
       steps += r.steps;
     } else {
-      // slope observations stay on the v1 kernel until the slope kernel is re-based
       pred[i][c] = sloped[i]!.channel(
         c as 0 | 1 | 2,
         n,
@@ -672,7 +671,7 @@ function fitCore(
         rss,
       };
     };
-    // Gauss-Newton information at the accepted point (S3): A = J'J, no prior, residual scale rss / nu
+    // Gauss-Newton information at the accepted point: A = J'J, no prior, residual scale rss / nu
     const laplaceNow = (): LaplaceInfo => {
       const x = curX.slice();
       const r0 = residualNow();
@@ -709,7 +708,7 @@ function fitCore(
         rounds: lmRounds,
       };
     };
-    // objective noise (S3 v2): sd of 1/2 |r|^2 at the current point over `K` other photon seeds (observations and albedo
+    // objective noise: sd of 1/2 |r|^2 at the current point over `K` other photon seeds (observations and albedo
     // inversions); the state is restored afterwards
     const probeNoise = (K: number): number => {
       const keep = ch.map((c) => Array.from(c.alb));

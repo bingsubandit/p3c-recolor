@@ -1,6 +1,6 @@
 /**
- * The refractive index of a filament inferred from its clear fit coupons (stage 3C, Dec 18). Written and unit-tested
- * on synthetic data only; no real data has been run through it (project/decisions.md).
+ * The refractive index of a filament inferred from its clear fit coupons. Unit-tested on synthetic data only;
+ * no real data has been run through it.
  *
  * Why: no citable PETG index exists, so n is unknown within the band [PLA_INDEX, PETG_INDEX_BOUND]. The upper end is
  * the highest value found in any source (an uncited list row, 1.57) and is a BOUND here, not an estimate. The
@@ -14,11 +14,11 @@
  *
  * Guard: only coupons of the FIT split enter. A reserved coupon throws. Nothing is scored here.
  *
- * Joint fit (Dec 18, lead): `estimateClear` replaces the plateau rule. n and the clear filament's absorption scale s
+Joint fit: `estimateClear` replaces a plateau rule. n and the clear filament's absorption scale s
  * are estimated together from ALL clear fit coupons (every thickness) by two-parameter weighted least squares on the
  * full forward model (thickness, scattering floor, absorption, faces, window and return factors), so no rule about
  * which thicknesses count as a plateau is needed. The single-parameter `estimateIndex` stays as the special case of a
- * non-absorbing slab (its tests are unchanged) but the fit does not use it.
+ * non-absorbing slab but the fit does not use it.
  */
 import { PLA_INDEX } from '../../genericOptics';
 import { adExitDistribution, adReturnExitDistribution, adValue } from './ad';
@@ -195,7 +195,7 @@ export function estimateIndex(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Joint fit of n and the absorption scale from every clear fit coupon (stage 3C, Dec 18)
+// Joint fit of n and the absorption scale from every clear fit coupon
 
 /** Band of the absorption scale s: mu_a = s / DEFAULT_ATTENUATION_MM (1/mm); s = 0 is a non-absorbing filament. */
 export const ABSORPTION_BAND: [number, number] = [0, 4];

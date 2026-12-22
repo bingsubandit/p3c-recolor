@@ -109,8 +109,8 @@ export function runBakeJob(job: BakeJob): BakeJobResult {
 
 /**
  * Synchronous bake of a list of recipes (used by the worker, node and the main-thread fallback). Every prediction goes
- * through the shared `predict` interface (1A M2); the numbers are those of the former direct calls (v1 `predict`,
- * `bake90`), see predictApi.test.ts.
+ * through the shared `predict` interface; the numbers equal those of the direct v1 `predict` and
+ * `bake90` calls (predictApi.test.ts).
  */
 export function bakeSnapshotRecipes(
   snap: MaterialSnapshot,
@@ -203,7 +203,7 @@ export const DEFAULT_ANGLES = ANGLES_DEG;
  * 1000 photons in node/V8 (4000 photons = 386 cpu-s). Default photons target a ~90 s wall time for
  * the given worker count, clamped to [2000, 6000].
  *
- * Stage 2 (S1, lead decision L8): the estimate table no longer uses this rule. Its noise target is BAKE_TARGET_DE00
+ * The estimate table does not use this rule. Its noise target is BAKE_TARGET_DE00
  * whatever the device, so a slower device takes longer; `targetWallSeconds` is not a gate for it. Measured cold
  * CMYKW bake (project/research/s1-estimate-mc-results-2026-12-16.md): 335 s on 2 cores with 1 worker, 180 s with 2,
  * 175 s on 4 cores with 3 workers, 123 s with 4. The rule still serves the calibrated route's v1 columns
@@ -236,7 +236,7 @@ export function defaultPhotons(workers: number): number {
 }
 
 /**
- * Workers of the reference bench for the calibrated bake (the repo's 4-core box). Stage 2 S8 (lead, Dec 21): the photons
+ * Workers of the reference bench for the calibrated bake (the repo's 4-core box). The photons
  * of a table of calibrated filaments no longer depend on the device.
  */
 export const CALIBRATED_REFERENCE_WORKERS = 4;

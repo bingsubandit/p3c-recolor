@@ -1,6 +1,5 @@
-// Albedo inversion of a filament on the engine (stage 2, S1). The estimate route used to invert on the v1 kernel and
-// bake on the engine's neighbour; the inversion and the 90-degree bake now share one kernel (a solo wall must
-// reproduce its target on the kernel that bakes it; project/decisions.md, "Engine re-bake").
+// Albedo inversion of a filament on the engine. The inversion and the 90-degree bake share one kernel (a solo wall
+// must reproduce its target on the kernel that bakes it).
 //
 // Per filament, three channels: a bisection of the albedo of the solo wall (monotone in the albedo; common random
 // numbers: every probe reseeds with seed + channel, the seed the bake gives that channel). With a fixed photon count

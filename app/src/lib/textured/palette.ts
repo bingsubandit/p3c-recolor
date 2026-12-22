@@ -259,7 +259,7 @@ export function reducePalette(
  * light neighbour, i.e. washed out), whereas the L1 location estimate has a 50% breakdown point:
  * when one colour carries at least half of the cluster's area it is returned exactly, and for a
  * smooth (photographic) cluster it sits next to the mean. It needs no tuning constant. The mean in
- * linear light, as before, is the right quantity for averaging light, not for naming a colour.
+ * linear light is the right quantity for averaging light, not for naming a colour.
  */
 function weightedGeometricMedian(
   s: ColorSamples,

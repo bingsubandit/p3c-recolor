@@ -1,5 +1,5 @@
 /**
- * Boundary operators of the roof cell (cell2d.ts, step 3 of project/research/deterministic-rte-nonflat.md).
+ * Boundary operators of the roof cell (cell2d.ts; project/research/deterministic-rte-nonflat.md).
  *
  * Geometry (kernel.ts, face mode, theta < 90): layer j (z in [jP, (j+1)P)) is solid for depth d = x - j w, with
  * w = P / tan(theta); the structure is invariant under (x, z) -> (x + w, z + P). The cell is one layer strip

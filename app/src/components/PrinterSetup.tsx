@@ -17,7 +17,7 @@ const workersNow = () => defaultWorkerCount();
 const fmtSeconds = (s: number) =>
   s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
 
-/** Printer card and filament list (UI stage 3); the colour-table build and setup files sit under Advanced. */
+/** Printer card and filament list; the colour-table build and setup files sit under Advanced. */
 export function PrinterSetup({
   photons,
   onCalibrate,

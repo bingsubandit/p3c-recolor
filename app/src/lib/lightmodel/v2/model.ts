@@ -1,4 +1,4 @@
-// ModelV2 helpers: conversion from the v1 model, cloning and JSON I/O (WS4).
+// ModelV2 helpers: conversion from the v1 model, cloning and JSON I/O.
 import type { RGB } from '../../color';
 import type { Model } from '../model';
 import { genericShared } from '../../genericOptics';
@@ -163,7 +163,7 @@ export function modelV2FromJson(j: ModelV2Json): ModelV2 {
 const LEGACY_RBACK = genericShared().rback;
 
 /**
- * A v1-shaped view of a v2 model, for code that has not moved to ModelV2 yet (WS10). It is NOT equivalent:
+ * A v1-shaped view of a v2 model, for code that has not moved to ModelV2 yet. It is NOT equivalent:
  * the optics were fitted under the v2 kernel, and a cavity interior has no v1 counterpart (the generic
  * rback stands in). Never feed it back into a fit or a library entry.
  */

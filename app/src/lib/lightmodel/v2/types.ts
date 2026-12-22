@@ -1,4 +1,4 @@
-// Contracts for the v2 light model (WS0). Types only: no runtime code lives here.
+// Contracts for the v2 light model. Types only: no runtime code lives here.
 // Consumed by lightmodel/v2/* (kernel, materials, backings, predict), calibration/v3/* and calibration/fitv2/*.
 import type { RGB } from '../../color';
 
@@ -23,11 +23,11 @@ export type Backing =
    * A planar air gap between the slab and a Lambert backing `then` (reflectance r_b, measured in air). Needs
    * KernelInput.surface: the slab's underside is a Fresnel interface, light returning from the paper enters
    * through it or is reflected back to the paper, and the gap's multiple reflections come out of the photon loop.
-   * Reflected-light slabs only (top mode, stage 3C G3).
+   * Reflected-light slabs only (top mode).
    */
   | { kind: 'air'; then: Backing }
   /**
-   * A reflecting diffuser behind a transmit slab (stage 3C G7). Every arrival at the back scores its weight w, then
+   * A reflecting diffuser behind a transmit slab. Every arrival at the back scores its weight w, then
    * the photon goes on with w r and a Lambert return into the slab; r = 0 is `escape`. `r` is the effective
    * reflectance seen by the slab (a finite aperture lowers the paper's own: see `diffuserViewFactor`). With
    * KernelInput.surface the return passes the slab's underside as `air`, and `specular` (default 1) is the share of
@@ -43,7 +43,7 @@ export type Backing =
       farWall: { recipe: RecipeRef; depth: number };
       then: Backing;
     }
-  /** Homogenised infill: mu_t_eff = density * mu_t, same albedo and g. Experimental until WS14. */
+  /** Homogenised infill: mu_t_eff = density * mu_t, same albedo and g. Experimental until a print checks it. */
   | {
       kind: 'infill';
       density: number;
@@ -159,7 +159,7 @@ export interface ModelV2 {
   photons?: number;
 }
 
-/** Print settings that affect colour for translucent filaments (WS4 backingFor, WS10). */
+/** Print settings that affect colour for translucent filaments (see backingFor). */
 export interface PrintGeometry {
   wallLoops: number;
   lineWidth: number;
@@ -263,7 +263,7 @@ export interface TailOp {
 }
 
 /**
- * Refracting surface of a flat slab (stage 3C G3; opt-in, absent is the legacy kernel bit for bit). The camera cone is
+ * Refracting surface of a flat slab (opt-in, absent is the legacy kernel bit for bit). The camera cone is
  * refracted by Snell's law and enters with 1 - R(theta, n); the top face reflects light inside with the unpolarised
  * Fresnel R(theta, n) of the inside angle (total internal reflection beyond the critical angle) instead of the constant
  * `ri`; the back face of an `escape` backing (a free slab in air) does the same, in reflected and transmitted light.
@@ -348,7 +348,7 @@ export type DerivedMap = Record<
   { base: MaterialRef; weight: number }[]
 >;
 
-/** Shared terms stored per family in the library (WS9). */
+/** Shared terms stored per family in the library. */
 export interface SharedTermsV2 {
   ri: number;
   interior: InteriorModel;

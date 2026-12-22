@@ -47,10 +47,10 @@ export const LEGACY_BUILTIN: readonly { hex?: string; td?: number }[] = [
   { hex: '#ffffff' },
 ];
 
-// ---- provenance (stage 2 S0, lead addition) --------------------------------------------------------------------
+// ---- provenance --------------------------------------------------------------------
 // Where each input value of the built-in set really comes from, recorded in the prediction-config manifest. Traced
-// from git history and docs on Dec 16 2026; the maker pages were read the same day. Nothing here changes an input:
-// replacing one with a maker value is a separate factual-correction decision of the lead, never picked by a score.
+// from git history, docs and the maker pages. Nothing here changes an input: replacing one with a maker value is a
+// separate factual-correction decision, never picked by a score.
 
 export type InputSource =
   | 'fogra39-process-solid'
@@ -64,7 +64,7 @@ export interface FieldProvenance {
   what: string;
   /** repository paths and commits that show it */
   evidence: string[];
-  /** what a cross-check on Dec 16 found */
+  /** what a cross-check against the maker found */
   checked: string;
 }
 export interface MakerPublished {

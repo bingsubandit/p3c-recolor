@@ -1,14 +1,14 @@
-// Any number of photos (1 or more) of the same card combined per cell (Maia, Dec 12; the cap of three removed Dec 15): the same unit's K/W-normalised colour
+// Any number of photos (1 or more) of the same card combined per cell (no cap on the number of photos): the same unit's K/W-normalised colour
 // varied by a median of 3.0 dE00 between six photos (project/test-prints/lighting/lighting_T1.md), as large as the
 // model error. Each photo is measured on its own (measureCard); the combination is per channel in natural-log linear
 // colour AFTER normalisation (lighting errors are multiplicative), with the error model of guards.ts: each reading
 // has the variance se^2 + sigma_b^2 (sigma_b the between-photo scatter: estimated from the cells themselves with 3 or
 // more photos, SIGMA_B_PRIOR with 2) and the cell's value is Huber's M-estimator of its readings (95 % efficient at
-// the normal, bounded influence of a bad photo). A nub with a warning is never used (Dec 13, "decisions only from
-// correct data", set N Amendment 5); a cell with no clean reading in any photo is unreadable (`unreadable`), nothing
+// the normal, bounded influence of a bad photo). A nub with a warning is never used (decisions only from
+// correct data); a cell with no clean reading in any photo is unreadable (`unreadable`), nothing
 // stands in for it. The spread is the largest dE00 between two photos of the cell, shown for information only.
 //
-// Dec 15: back light and glare. Light from behind a translucent card shines through the cells and makes them read
+// Back light and glare. Light from behind a translucent card shines through the cells and makes them read
 // lighter by a term of their own colour; glare on a strip or a cell adds the same light to R, G and B. With 2 or more
 // photos each reading is tested against the others (guards.ts readingZ); a reading that fires is dropped, that cell of
 // that photo only: its other cells and the other photos stay. Guard G6 (do the photos agree beyond se^2 + sigma_b^2)

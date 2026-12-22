@@ -1,6 +1,5 @@
 /**
- * Adding-doubling (AD) 1D radiative transfer for the v2 light model (prototype, plan step 1 of the multi-fidelity
- * fit; Prahl 1993, doi 10.1364/AO.32.000559; van de Hulst 1980; delta-M after Wiscombe 1977). It evaluates what
+ * Adding-doubling (AD) 1D radiative transfer for the v2 light model (Prahl 1993, doi 10.1364/AO.32.000559; van de Hulst 1980; delta-M after Wiscombe 1977). It evaluates what
  * `runKernel` estimates, as a deterministic function of the same `KernelInput`, for every geometry that reduces to
  * a stack of parallel layers; the others get the 1D approximation (`exact: false`).
  *
@@ -1092,7 +1091,7 @@ function diffuserReturn(
 }
 
 /**
- * The exit directions of the diffuser terminal's return leg R_s (stage 3C, the return-leg window factor): the same
+ * The exit directions of the diffuser terminal's return leg R_s (the return-leg window factor): the same
  * quantity as `diffuserReturn`, but per exit state i of the adding-doubling grid instead of summed. The Lambert return
  * of the diffuser enters the turned-over slab (Snell density `q`, or the node density without a surface) and the part
  * that is reflected leaves the same face; `flux[i]` is what leaves in the state i, `cosAir[i]` its cosine in air
@@ -1202,7 +1201,7 @@ export function adValue(inp: KernelInput, opts: ADOptions = {}): ADResult {
 }
 
 /**
- * The exit-direction distribution of the first arrival of a transmit slab (stage 3C, the window factor of the
+ * The exit-direction distribution of the first arrival of a transmit slab (the window factor of the
  * diffuser terminal, viewFactor.ts): per angular state i of the adding-doubling grid (the real nodes and the camera
  * cone's extra states), the cosine of the direction in air (Snell's law when the input has a refracting surface,
  * else the node's own cosine) and the flux that leaves the underside in it. The fluxes sum to T_s, which is what
@@ -1261,7 +1260,7 @@ export function adExitDistribution(
 /**
  * Transmittance of a transmit slab for diffuse (cosine weighted) light from the front, to everything behind: the
  * quantity that is the same for a slab and the slab turned over (reciprocity). With a refracting surface the diffuse
- * light enters with the Snell density and the entry loss; without it, directly. A test oracle (stage 3C).
+ * light enters with the Snell density and the entry loss; without it, directly. A test oracle.
  */
 export function adDiffuseTransmittance(
   inp: KernelInput,

@@ -1,4 +1,4 @@
-// Prediction API of the v2 model (WS4): kernel inputs from a ModelV2, a recipe and an ObsGeometry, and the
+// Prediction API of the v2 model: kernel inputs from a ModelV2, a recipe and an ObsGeometry, and the
 // predictions used by the fit, the bake and the tests.
 import type { RGB } from '../../color';
 import { bakeGeometry, farRecipe } from './backing';

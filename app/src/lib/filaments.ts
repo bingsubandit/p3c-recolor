@@ -85,8 +85,8 @@ export const CLEAR_TD_OVERRIDE = 10;
 /**
  * Half-width of that transition as a factor on TD: the weight of the old rule rises linearly in ln TD from 0 at
  * CLEAR_TD_OVERRIDE / CLEAR_TD_BAND (8 mm, just above the largest TD of the Prusa fitting set, 7.6 mm) to 1 at
- * CLEAR_TD_OVERRIDE * CLEAR_TD_BAND (12.5 mm). An assumption, no data selects it (to validate in 3C):
- * project/research/s4a-td-continuity-prereg-2026-12-16.md.
+ * CLEAR_TD_OVERRIDE * CLEAR_TD_BAND (12.5 mm). An assumption, no data selects it
+ * (project/research/s4a-td-continuity-prereg-2026-12-16.md).
  */
 export const CLEAR_TD_BAND = 1.25;
 /** Floor of the albedo-inversion target (white-normalised linear), so a near-black hex stays invertible. */
@@ -96,7 +96,7 @@ export const ALBEDO_INIT = 0.9;
 /** Defaults of `modelFromSet` when the caller gives none: photons and bisection iterations of the albedo inversion. */
 export const ESTIMATE_INVERT_PHOTONS = 3000;
 export const ESTIMATE_INVERT_ITERS = 14;
-/** Hex colors are white-normalised to this linear level. Historical convention (it equals the historical model_cone.json's measuredBase for white), kept; see docs/generic-optics.md. */
+/** Hex colors are white-normalised to this linear level. See docs/generic-optics.md. */
 export const WHITE_LEVEL = 0.85;
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
 export const MAX_COMPONENTS = 3;
@@ -482,10 +482,9 @@ export interface ModelFromSetOptions {
   /** prior options (benchmark comparators only; default: the production prior) */
   prior?: MuPriorOptions;
   /**
-   * Start of a filament that has `transparency` and no `optics` (stage 3C G1). 'B' (default, today's mix path):
+   * Start of a filament that has `transparency` and no `optics`. 'B' (default, the mix path):
    * `muPrior` grey extinction and the albedo inversion of a solid wall. 'A': `transparentOptics` (Beer-Lambert tint
    * from the hex at the attenuation length, scattering floor), no inversion. Every other filament is unaffected.
-   * The production default stays 'B' until the 3C D1 result (project/decisions.md, Dec 18).
    */
   transparentInit?: 'A' | 'B';
 }
@@ -693,7 +692,7 @@ export function quickTable(
 export const ESTIMATE_SLOPE_PHOTONS = PREBAKED_PHOTONS;
 
 /**
- * Cost of the estimate table (stage 2 S1), for the "about X on this device" hint. One recipe costs its three v1 slope
+ * Cost of the estimate table, for the "about X on this device" hint. One recipe costs its three v1 slope
  * columns (a recipe of four angles costs CPU_S_PER_RECIPE_KPHOTON per 1000 photons, so three of them 3/4 of it, at
  * ESTIMATE_SLOPE_PHOTONS) plus its planned engine 90-degree column, whose cost per recipe is one number that depends on
  * the noise target and the entries, not on the device. That number is calibrated on the measured cold CMYKW bakes
@@ -741,7 +740,7 @@ export interface BuildTableOptions extends Pick<
 > {
   /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (recipes of calibrated filaments only: photonsForTime) */
   photons?: number;
-  /** test hook: bake the calibrated-only recipes of a partly estimated set at the former v1 90-degree column (fixture of before Dec 21) */
+  /** test hook: bake the calibrated-only recipes of a partly estimated set at the v1 90-degree column (the fixture of the old scheme) */
   legacyCalibrated90?: boolean;
   /** photons of the v1 slope columns of the estimated recipes (default ESTIMATE_SLOPE_PHOTONS; ablations of the benchmark) */
   slopePhotons?: number;
@@ -780,7 +779,7 @@ export async function buildSetTable(
 ): Promise<BuiltTable> {
   const plan = recipePlanFor(set, opts.maxComponents);
   const workers = opts.workers ?? defaultWorkerCount();
-  // An estimated filament is one without its own optics (hex + TD). Stage 2 S1 (L8): wherever the optics are not given
+  // An estimated filament is one without its own optics (hex + TD). Wherever the optics are not given
   // as a model, every estimated filament is inverted on the engine and every recipe that contains one has its 90-degree
   // column baked on the engine, both planned to BAKE_TARGET_DE00 per entry, and its v1 slope columns at fixed photons:
   // nothing of an estimated entry depends on the number of workers, and `composeModel` (the current model of a set
@@ -792,7 +791,7 @@ export async function buildSetTable(
   // column and estimated slopes all use it. Without it the engine work is planned to the noise target.
   const fixed = hasEstimated ? opts.photons : undefined;
   const slopePhotons = opts.slopePhotons ?? fixed ?? ESTIMATE_SLOPE_PHOTONS;
-  // a set of calibrated filaments only bakes at the fixed CALIBRATED_PHOTONS (no device dependence, S8); a set with an
+  // a set of calibrated filaments only bakes at the fixed CALIBRATED_PHOTONS (no device dependence); a set with an
   // uncalibrated filament keeps the former time rule for its calibrated-only recipes
   const calPhotons =
     opts.photons ??
@@ -803,10 +802,10 @@ export async function buildSetTable(
   const mcTarget = opts.mcTarget ?? BAKE_TARGET_DE00;
   const seed = opts.seed ?? ESTIMATE_SEED;
   const engine90 = fixed !== undefined ? { photons: fixed } : { mcTarget };
-  // the calibrated group's 90-degree column is on the engine too (Dec 21, MC noise on the calibrated route): the v1 kernel
+  // the calibrated group's 90-degree column is on the engine too (Monte Carlo noise on the calibrated route): the v1 kernel
   // at CALIBRATED_PHOTONS left that column with a median sd of about 3.6 dE00, and the optimizer chooses on it. Same
   // planning as the fit path (`bakeTable` with `engine90`); its slope columns stay on v1 at `calPhotons`. This holds for
-  // a partly estimated set too (lead decision Dec 21, project/decisions.md); `legacyCalibrated90` is the test opt-out.
+  // a partly estimated set too; `legacyCalibrated90` is the test opt-out.
   const calEngine90 = opts.legacyCalibrated90
     ? undefined
     : opts.photons !== undefined

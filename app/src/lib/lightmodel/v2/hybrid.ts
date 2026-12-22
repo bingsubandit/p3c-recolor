@@ -1,4 +1,4 @@
-// Routing of predictions between the Monte Carlo kernel and adding-doubling (multi-fidelity fit, plan steps 2-3).
+// Routing of predictions between the Monte Carlo kernel and adding-doubling (multi-fidelity fit).
 //   'cell' (opt-in) exact deterministic rows: the 2D cell solver (cell2d.ts) for mixed walls, skins and roofs, with
 //          adjoint gradients. Everything the cell and AD cannot do (windows, z-split cores) keeps 'gap' or 'tail'.
 //   'mc'   (with the cell route on) what is left of 'gap': the plain kernel at every pass, no surrogate (a stage anchor

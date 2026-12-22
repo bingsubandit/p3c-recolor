@@ -1,5 +1,5 @@
 /**
- * View factors for the diffuser terminal of a transmit slab (stage 3C G7). The coupon sits on a mask of thickness g
+ * View factors for the diffuser terminal of a transmit slab. The coupon sits on a mask of thickness g
  * over a diffuse backlight, a window of side W is open in the mask, and the mask's walls are black. A point of the
  * coupon's underside, inside the window, sees the diffuser only through the window, so a Lambert return from the
  * underside reaches the diffuser with the point-to-rectangle view factor F (the rest hits the black wall and is lost),
@@ -102,7 +102,7 @@ export function lateralSubset(
 }
 
 /**
- * Arrival-side window factor (stage 3C G7, Dec 18). A ray that leaves the coupon's underside at the polar angle theta
+ * Arrival-side window factor. A ray that leaves the coupon's underside at the polar angle theta
  * in air (cosine `cosAir`) lands on the diffuser plane at the lateral distance L = g tan(theta) from where it left.
  * It reaches the diffuser only if that landing point lies inside the window; otherwise it hits the black wall of the
  * mask. For the point at the window's centre the landing point is inside the square window of side W exactly when
@@ -157,7 +157,7 @@ export function arrivalWindowFactor(
 }
 
 /**
- * Return-leg window factor (stage 3C, Dec 18). The light that the tile reflects back toward the diffuser (R_s, the
+ * Return-leg window factor. The light that the tile reflects back toward the diffuser (R_s, the
  * return leg) leaves the underside through the same mask aperture as the first arrival, so the same geometry limits it:
  * a ray leaving at the air angle theta lands at L = g tan(theta) and hits the black wall unless that point is inside the
  * window. Derivation of the geometric series: after the first arrival (T_s, window share Phi) the diffuser reflects a

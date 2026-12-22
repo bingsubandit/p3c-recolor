@@ -372,7 +372,7 @@ function roundedRect(
 }
 
 /**
- * Round nub with a light trap (Maia, Dec 12; geometry of the T2 K pins adapted to the round nub): a 2.5 mm
+ * Round nub with a light trap (geometry of the T2 K pins adapted to the round nub): a 2.5 mm
  * axial hole cut into the cone tip, 6.75 mm deep with a 1.2 mm conical floor (cylinder wall down to 9.2 mm,
  * tip at 8.0 mm above z0). It is on the axis, so it never touches the measured column on the wall. The
  * wall and the cone ring around it are the same 64-facet surfaces as an ordinary nub's.

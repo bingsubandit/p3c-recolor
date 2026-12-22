@@ -95,19 +95,19 @@ export interface PartOptions {
   /** Hex used as tint when a tinted part has no tintHex (the filament's own hex). */
   fallbackHex?: string;
   /**
-   * 1-based slot of the part's filament in the model (stage 3C G1). With a full ModelV2 as first argument, the
+   * 1-based slot of the part's filament in the model. With a full ModelV2 as first argument, the
    * part is then predicted from that filament's optics (the mix path's material), through `buildKernelInput`.
    * `opts.optics` replaces the filament's optics for this call.
    */
   slot?: number;
   /**
-   * Opt-in refracting surface of the part (stage 3C G3, KernelInput.surface): the index relative to air. Absent: the
+   * Opt-in refracting surface of the part (KernelInput.surface): the index relative to air. Absent: the
    * legacy constant internal reflection `ri`. With a surface a 'white', 'black' or 'scene' background lies under an air
    * gap, and a 'backlit' part has Fresnel back face.
    */
   surface?: { n: number };
   /**
-   * Opt-in reflecting diffuser behind a 'backlit' part (stage 3C G7): `r` the effective reflectance seen by the part
+   * Opt-in reflecting diffuser behind a 'backlit' part: `r` the effective reflectance seen by the part
    * and `specular` the share of the specular round trip that lands on the diffuser again (see viewFactor.ts).
    * `kernelOutput` of the run then carries (T_s, R_s) in `Prediction.diffuser`.
    */
@@ -178,7 +178,7 @@ export function predictPart(
   );
   if (!th.ok) throw new Error(`predictPart: thickness ${th.reason}`);
   const bg = opts.background ?? t.background ?? 'white';
-  // one material representation (stage 3C G1): with the model and the part's slot, the part is a one-filament
+  // one material representation: with the model and the part's slot, the part is a one-filament
   // observation of the model, predicted by the same kernel input as any recipe
   if (
     'filaments' in m &&

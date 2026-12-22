@@ -1,4 +1,4 @@
-// Coverage of the calibration card, per material (Dec 15). A global cell count says nothing about whether each
+// Coverage of the calibration card, per material. A global cell count says nothing about whether each
 // filament's optics are determined: the planner can leave one material with a single mixture while another has
 // seven. The report is made at three stages of the same plan:
 //   'filtered'  the candidates after the material compatibility filter (before the cell limit);
@@ -44,11 +44,11 @@
 // is at least the prior's own, 1 / sigma_p^2. The fit has no prior: the app CHOOSES between the unpenalised fit
 // (error variance 1 / dataInfo) and the estimate (error variance sigma_p^2), and under squared loss the fit is the
 // better of the two exactly when 1 / dataInfo <= sigma_p^2, i.e. ratio >= 1. sigma_p = ln 2, a factor 2, is an
-// ASSUMPTION, pending step 5 (the empirical-Bayes estimate of the estimate's error on Prusa's fitting set); it is
+// ASSUMPTION, not yet estimated (an empirical-Bayes estimate of the estimate's error on Prusa's fitting set would give it); it is
 // not the START_SCALES of calibrate.ts (those are multistart points). A parameter that is not constrained keeps the
 // estimate. Albedo is "measured" when an accepted pure observation (solo cell or reference strip) fixes it, else it
 // is the published colour. A material is calibrated only when its albedo is measured and its mu_t is constrained
-// in all three channels (per-(filament, channel) fitting is step 6).
+// in all three channels (the 's5' rule fits per (filament, channel)).
 import { deltaE00, linToLab, type RGB } from '../color';
 import { cloneModel, type Model } from '../lightmodel/model';
 import { engineModel } from '../lightmodel/engine';
@@ -110,11 +110,11 @@ export function chi3MedianOverRms(): number {
  */
 export const PHOTO_SD_DE00 =
   PHOTO_NOISE_DE00 / chi3MedianOverRms() / Math.SQRT2;
-/** prior sd of ln mu_t, the error of the estimate: a factor 2. ASSUMPTION, pending the empirical-Bayes step 5 */
+/** prior sd of ln mu_t, the error of the estimate: a factor 2. ASSUMPTION, not yet estimated (see above) */
 export const MU_PRIOR_SD = Math.LN2;
 /**
  * Model discrepancy sd in dE00 and its degrees of freedom before the card's own residuals are seen. ASSUMPTION,
- * pending step 5 (the development residual on Prusa's fitting set, cross-validated on row-disjoint folds, not by filament): a placeholder of
+ * not yet estimated (it would be the development residual on Prusa's fitting set, cross-validated on row-disjoint folds, not by filament): a placeholder of
  * the size of the photo noise, worth three observations.
  */
 export const SIGMA_MODEL_PRIOR = { sigma: 1, nu0: 3 };
@@ -424,7 +424,7 @@ export function sensitivityRows(
   const perBatchPure = Math.max(1, Math.round((purePhotons * grow) / batches));
   const tag = level > 0 ? `|L${level}` : '';
   const duDtheta = new Map<number, number[]>();
-  // per filament, channel and batch: du/dtheta from that batch's own pure-wall run alone (see step 2)
+  // per filament, channel and batch: du/dtheta from that batch's own pure-wall run alone
   const duBatch = new Map<number, number[][]>();
   for (const f of used) {
     const rr: RecipeRef = { comps: [f], ratios: [1] };
@@ -612,19 +612,19 @@ export function sensitivityRows(
 export interface ParamCoverage {
   channel: number;
   /**
-   * Display figures of the first pass, as before step 6: the information of the data about ln mu_t (marginal, after the
+   * Display figures of the first pass: the information of the data about ln mu_t (marginal, after the
    * albedo constraint, every parameter free, each regularised by the prior), the posterior sd of ln mu_t, and their
    * ratio to the prior's own information. They do NOT decide; `decision` does.
    */
   dataInfo: number;
   sd: number;
   ratio: number;
-  /** the pair is fitted (action 'fit'; under legacy the decision is the action) */
+  /** the pair is fitted (action 'fit'; under the legacy rule the decision is the action) */
   constrained: boolean;
   /** the albedo of the filament is fixed by an accepted pure observation: only then can the parameter be fitted */
   candidate: boolean;
   /**
-   * Step 6 decision (`coverageDecision.ts`): 'fit' (freed), 'keep' (decisively not better than the estimate, kept) or
+   * Decision (`coverageDecision.ts`): 'fit' (freed), 'keep' (decisively not better than the estimate, kept) or
    * 'borderline' (undecided within the band; kept at the estimate, a reshoot or more photons could change it)
    */
   decision: Decision;
@@ -637,7 +637,7 @@ export interface ParamCoverage {
   sMc: number;
   /** the sd the label's band is made of (Infinity: du unbounded); borderline is |g| < t band */
   band: number;
-  /** the action of rule s5: the pair is fitted iff 'fit', whatever its label (legacy: = the decision) */
+  /** the action of rule s5: the pair is fitted iff 'fit', whatever its label (legacy rule: = the decision) */
   action: 'fit' | 'keep';
   /** the Monte Carlo alone leaves it undecided (more photons can decide it) */
   growth: boolean;
@@ -657,7 +657,7 @@ export interface MaterialCoverage {
   /** the albedo is fixed by an accepted pure observation ('measured') or stays at the published colour ('prior') */
   albedo: 'measured' | 'prior';
   /**
-   * The material is the K or W reference of the card (L3): its pure reading is the normalisation itself, so its albedo
+   * The material is the K or W reference of the card: its pure reading is the normalisation itself, so its albedo
    * is fixed by the convention (no reading error reaches the mixtures through it) and its mu_t is decided like any other
    */
   reference: boolean;
@@ -703,9 +703,9 @@ export interface CoverageNoise {
   /** model discrepancy sd, dE00 (default: the prior value, `SIGMA_MODEL_PRIOR`) */
   sigmaModel?: number;
   /**
-   * Which decision rule: 'legacy' (default, the production rule of steps 1 to 4: ratio >= 1 per parameter, whole
-   * filament calibrated when its three channels pass) or 's5' (step 6, `coverageDecision.ts`: research code, off by
-   * default pending independent review and S6; main went red when it was the default, Dec 16).
+   * Which decision rule: 'legacy' (default, the production rule: ratio >= 1 per parameter, whole
+   * filament calibrated when its three channels pass) or 's5' (`coverageDecision.ts`: research code, off by
+   * default pending independent review).
    */
   rule?: 'legacy' | 's5';
 }
@@ -873,8 +873,8 @@ export function assemble(
         [0, 1, 2].map((d) => (c === d ? s2 / 3 / Math.max(k * k, 1e-12) : 0)),
       );
     }
-    // L3: the K and W reference's pure reading is the normalisation itself: its albedo is fixed by the convention and no
-    // reading error reaches the mixtures through it (the bases' own common-mode error is not propagated, as before)
+    // the K and W reference's pure reading is the normalisation itself: its albedo is fixed by the convention and no
+    // reading error reaches the mixtures through it (the bases' own common-mode error is not propagated)
     if (refSlots.has(r.slots[0])) cov = zeros(3);
     const prev = pureCov.get(r.slots[0]);
     pureCov.set(r.slots[0], {
@@ -932,8 +932,8 @@ export function assemble(
 /**
  * The coverage of a set of observations from precomputed rows.
  *
- * Two layers. The first pass is the one of steps 1 to 4 (all parameters free, each regularised by the prior; its
- * `dataInfo`, `sd`, `ratio` are display figures). The decision is step 6 (`coverageDecision.ts`): per (filament,
+ * Two layers. The first pass (all parameters free, each regularised by the prior; its
+ * `dataInfo`, `sd`, `ratio` are display figures). The decision (`coverageDecision.ts`): per (filament,
  * channel) the Bayes action g = D_J + s^2 / 2 < 0 with backward elimination, the omitted-variable term and the albedo
  * term, jackknife over the rows' batches, and a borderline label (|g| < t s, t from `bandT`) that changes no action.
  * Rows without batch data (given rows in tests) have no Monte Carlo band: the action is the sign of D.

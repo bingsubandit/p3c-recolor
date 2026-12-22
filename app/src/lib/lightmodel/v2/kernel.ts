@@ -1,5 +1,5 @@
 /**
- * Reciprocal Monte Carlo kernel v2 (WS2). Port of tools cpk.py::run and kern.py::top, extended with a
+ * Reciprocal Monte Carlo kernel v2. Port of tools cpk.py::run and kern.py::top, extended with a
  * backing chain, a z-dependent core, a lateral K|W boundary for tops, Henyey-Greenstein g, a transmit
  * mode and likelihood-ratio gradients from the same run.
  *
@@ -29,7 +29,7 @@
  * about that face's normal, and otherwise crosses the gap in a straight line to the first solid face (entry is free).
  * A mirror backing (term 0) of a sloped face is the same sawtooth offset by the wall depth: the flight is cut at the
  * first back riser or back tread (the underside of the layer above) and reflects there with probability rback (riser
- * flips ux, tread flips uz), otherwise the photon is absorbed. Before Dec 13 the mirror was folded about x = j w + D in
+ * flips ux, tread flips uz), otherwise the photon is absorbed. An earlier version folded the mirror about x = j w + D in
  * the layer where the flight ended, which moves a flight that crossed a back tread up to 2 w sideways: not reciprocal
  * (verify/oracle.ts has both). Walls (w = 0) keep the plane fold, which is exact there.
  *
