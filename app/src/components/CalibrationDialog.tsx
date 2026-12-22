@@ -71,11 +71,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
   const statuses = Sets.calibrationStatus();
   // the card to PRINT is always the current design; a PHOTO is read against the plan of the card that was printed
   // (the newest exported card for these filaments, or the Dec 13 design when the user says the card is older)
-  const printPlan = useMemo(
-    () => planCard(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [epoch],
-  );
+  const printPlan = useMemo(() => planCard(), [epoch]);
   const [earlierDesign, setEarlierDesign] = useState(false);
   const [printedVersion, setPrintedVersion] = useState(0);
   // a plan picked by importing a legend or 3MF from another device, and the user's answer to "which design?"
@@ -83,7 +79,6 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
   const [designAnswered, setDesignAnswered] = useState(false);
   const resolved = useMemo(
     () => resolveCardPlan(undefined, earlierDesign, undefined, chosenPlanId),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [epoch, earlierDesign, printedVersion, chosenPlanId],
   );
   // never read a photo against a design picked silently when the two designs differ
@@ -222,7 +217,6 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printPlan]);
   const downloadCard = async () => {
     setBusy(true);
@@ -253,7 +247,6 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
     const k = des.length >> 1;
     return des.length % 2 ? des[k] : (des[k - 1] + des[k]) / 2;
     // the table epoch: a fit changes the predictions
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measured, plan, epoch]);
   const spreadMedian = useMemo(() => {
     const v = [...spread.values()].sort((a, b) => a - b);
