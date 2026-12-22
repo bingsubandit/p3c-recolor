@@ -137,6 +137,7 @@ import {
   type PaletteState,
   type Transparency,
 } from './lib/palette';
+import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
 import { LAMBDA_MAX, MAPPED_DE00 } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
@@ -246,7 +247,7 @@ export default function App() {
     undoLabel,
     redoLabel,
   } = useHistory(history);
-  const { setPal, setHidden, setSelected, setActive } = useMemo(
+  const { setHidden, setSelected, setActive } = useMemo(
     () => docSetters(history),
     [history],
   );
@@ -429,6 +430,38 @@ export default function App() {
   });
   const [processing, setProcessing] = useState(false);
   const texSeq = useRef(0);
+  /** counts opens: an undo, a redo or a Clear while a file is still loading drops that load */
+  const loadSeq = useRef(0);
+  /**
+   * The texture sliders' undo step. A drag (or a key held down) is one step however many re-reductions it
+   * triggers: while the input is held, or a re-reduction is waiting or running, the next result amends the
+   * step the first one made. `token` is valid until anything else changes the document.
+   */
+  const texStep = useRef<{
+    token: Token | null;
+    held: boolean;
+    queued: boolean;
+    running: boolean;
+  }>({ token: null, held: false, queued: false, running: false });
+  const settleTexStep = () => {
+    const t = texStep.current;
+    if (!t.held && !t.queued && !t.running) t.token = null;
+  };
+  useEffect(() => {
+    const release = () => {
+      texStep.current.held = false;
+      settleTexStep();
+    };
+    const ev = ['pointerup', 'pointercancel', 'keyup', 'focusout'];
+    for (const e of ev) document.addEventListener(e, release);
+    return () => {
+      for (const e of ev) document.removeEventListener(e, release);
+    };
+  }, []);
+  const holdTex = {
+    onPointerDown: () => void (texStep.current.held = true),
+    onKeyDown: () => void (texStep.current.held = true),
+  };
   const fileInput = useRef<HTMLInputElement>(null);
 
   /**
@@ -478,19 +511,22 @@ export default function App() {
         // these files came from the store: do not write them back
         fileSync.prime(ref.files);
         history.reset(doc);
+        installed.current = history.state;
       } else history.commit(doc, 'Open model');
     },
     [seeFn, history, fileSync],
   );
 
   const openBytes = useCallback(
-    async (bytes: ArrayBuffer, n: string) => {
+    async (bytes: ArrayBuffer, n: string, seq = ++loadSeq.current) => {
       setBusy(true);
       setError(null);
       try {
+        const loaded = await load(bytes);
+        if (seq !== loadSeq.current) return false;
         setLoaded(
           {
-            loaded: await load(bytes),
+            loaded,
             source: null,
             tex: null,
             texInfo: null,
@@ -500,11 +536,12 @@ export default function App() {
         );
         return true;
       } catch (e) {
+        if (seq !== loadSeq.current) return false;
         restoreRef.current = null;
         setError(`Could not load model: ${(e as Error).message}`);
         return false;
       } finally {
-        setBusy(false);
+        if (seq === loadSeq.current) setBusy(false);
       }
     },
     [setLoaded],
@@ -514,6 +551,8 @@ export default function App() {
   const runTextured = useCallback(
     async (src: SourceMesh, p: TexParams, n?: string, files?: StoredFile[]) => {
       const seq = ++texSeq.current;
+      texStep.current.queued = false;
+      texStep.current.running = true;
       setProcessing(true);
       setError(null);
       await tick(); // let "Processing…" paint before the synchronous work
@@ -534,21 +573,26 @@ export default function App() {
         if (n !== undefined) setLoaded(ref, n);
         else {
           madeTex.current = p;
-          const d = history.state;
-          history.commit(
-            {
-              ...d,
-              model: ref,
-              pal: initPalette(r.model, d.params, d.pal, seeFn),
-              selected: [],
-            },
-            'Change texture colours',
-          );
+          const next = (d: ProjectDoc): ProjectDoc => ({
+            ...d,
+            model: ref,
+            pal: initPalette(r.model, d.params, d.pal, seeFn),
+            selected: [],
+          });
+          const t = texStep.current;
+          if (!t.token || !history.amend(t.token, next)) {
+            history.commit(next(history.state), 'Change texture colours');
+            t.token = history.token();
+          }
         }
       } catch (e) {
         setError(`Could not process model: ${(e as Error).message}`);
       } finally {
-        if (seq === texSeq.current) setProcessing(false);
+        if (seq === texSeq.current) {
+          setProcessing(false);
+          texStep.current.running = false;
+          settleTexStep();
+        }
       }
     },
     [setLoaded, history, seeFn],
@@ -556,6 +600,7 @@ export default function App() {
 
   const openFiles = useCallback(
     async (files: File[]) => {
+      const seq = ++loadSeq.current;
       const ok = files.filter((f) => isSupportedName(f.name));
       if (!ok.length) {
         setError(
@@ -565,7 +610,7 @@ export default function App() {
       }
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
-        await openBytes(await threemf.arrayBuffer(), threemf.name);
+        await openBytes(await threemf.arrayBuffer(), threemf.name, seq);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -587,6 +632,7 @@ export default function App() {
           })),
         );
         const src = await loadSource(inputs);
+        if (seq !== loadSeq.current) return;
         const p = restoreRef.current?.tex ?? {
           sizeMm: DEFAULT_CONVERT.sizeMm,
           paletteSize: DEFAULT_CONVERT.paletteSize,
@@ -599,10 +645,11 @@ export default function App() {
           inputs.map((f) => ({ name: f.name, data: f.data.slice().buffer })),
         );
       } catch (e) {
+        if (seq !== loadSeq.current) return;
         setError(`Could not load model: ${(e as Error).message}`);
         setProcessing(false);
       } finally {
-        setBusy(false);
+        if (seq === loadSeq.current) setBusy(false);
       }
     },
     [openBytes, runTextured],
@@ -646,8 +693,12 @@ export default function App() {
     if (!source || !last) return;
     if (last.s === tex.sizeMm && last.p === tex.paletteSize) return;
     lastTex.current = { s: tex.sizeMm, p: tex.paletteSize };
+    texStep.current.queued = true;
     const h = setTimeout(() => void runTextured(source, tex), 350);
-    return () => clearTimeout(h);
+    return () => {
+      clearTimeout(h);
+      texStep.current.queued = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tex.sizeMm, tex.paletteSize]);
 
@@ -737,11 +788,24 @@ export default function App() {
   }, [saver]);
 
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
-  const stale = Object.values(pal.recipes).some((r) => !hasRecipe(r));
+  const stale = isStale(pal);
+  // the document a load, an undo or a redo installed: a normaliser change to it is not a step (the step it
+  // belongs to is already on the timeline, or it is the first state)
+  const installed = useRef<ProjectDoc | null>(null);
+  /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
+  const systemChange = (label: string, next: ProjectDoc) => {
+    if (history.state === installed.current) history.replace(next);
+    else history.commit(next, label);
+  };
   useEffect(() => {
-    if (stale && baseModel) setPal(initPalette(baseModel, params, pal, seeFn));
+    if (!stale || !baseModel) return;
+    const d = history.state;
+    systemChange('Update colours for the new filaments', {
+      ...d,
+      pal: refreshStale(d.pal, areasOf(baseModel), d.params, seeFn),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale, baseModel]);
+  }, [stale, baseModel, pal]);
 
   // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
   // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
@@ -827,16 +891,28 @@ export default function App() {
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
     texSeq.current++;
+    loadSeq.current++;
+    texStep.current = {
+      ...texStep.current,
+      token: null,
+      queued: false,
+      running: false,
+    };
     setProcessing(false);
+    setBusy(false);
   };
   const stepBack = {
     undo: () => {
       cancelPending();
-      return history.undo();
+      const ok = history.undo();
+      installed.current = history.state;
+      return ok;
     },
     redo: () => {
       cancelPending();
-      return history.redo();
+      const ok = history.redo();
+      installed.current = history.state;
+      return ok;
     },
   };
   const stepBackRef = useRef(stepBack);
@@ -1057,7 +1133,10 @@ export default function App() {
     for (const g of groups)
       if (pal.transparency?.[g.id])
         for (const e of g.members) delete recipes[e];
-    setPal(solved({ ...pal, recipes }, false));
+    systemChange('Update colours for the new filaments', {
+      ...history.state,
+      pal: solved({ ...pal, recipes }, false),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeMismatch]);
 
@@ -1179,6 +1258,8 @@ export default function App() {
   /** Clear is one undo step: Undo brings back the model with its colours, orientation and selection. */
   const clearModel = () => {
     texSeq.current++;
+    loadSeq.current++;
+    setBusy(false);
     restoreRef.current = null;
     setLaying(false);
     setSummaryOpen(false);
@@ -1362,7 +1443,7 @@ export default function App() {
       lastRebake.current = Sets.getRebakeDone();
       // what this export is made with: what the next solve gives, recorded before it is applied
       assigned = solveAgainRef.current(false);
-      reoptRef.current();
+      reoptRef.current('Update colours for the finished estimate');
       setInfo(
         st === 'simplified'
           ? 'The full colour estimate failed, so this export uses a simplified estimate (the published colours mixed linearly, no transparency).'
@@ -1794,6 +1875,7 @@ export default function App() {
                       max={maxPaletteColors(printer.physicalSlots)}
                       step={1}
                       value={tex.paletteSize}
+                      {...holdTex}
                       onChange={(e) =>
                         setTex({ ...tex, paletteSize: +e.target.value })
                       }
@@ -1849,6 +1931,7 @@ export default function App() {
                           max={250}
                           step={1}
                           value={tex.sizeMm}
+                          {...holdTex}
                           onChange={(e) => {
                             const v = +e.target.value;
                             if (v >= 5 && v <= 250)
@@ -2216,7 +2299,7 @@ export default function App() {
       {showSwatchCal && swatch && (
         <CalibrationDialog
           swatch={swatch}
-          onApplied={reoptimizeAll}
+          onApplied={() => reoptimizeAll('Update colours for the calibration')}
           onClose={() => setShowSwatchCal(false)}
         />
       )}

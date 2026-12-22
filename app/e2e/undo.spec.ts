@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, test, type Page } from '@playwright/test';
-import { exportOk, loadCube } from './helpers';
+import { exportOk, loadCube, openPrinter } from './helpers';
 
 const mixOf = (page: Page, i: number) =>
   page
@@ -145,4 +145,35 @@ test('lay on face and tip are undoable and the export carries the restored orien
   await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Lay on face/);
   await page.keyboard.press('Control+z');
   await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Tip model/);
+});
+
+test('a filament set that cannot draw the palette changes it in one labelled step that keeps the colours', async ({ page }) => {
+  await loadCube(page);
+  await page.locator('.palette .rowhead').first().click();
+  const hex = page.getByLabel('Target colour hex');
+  await hex.fill('#336699');
+  await hex.press('Enter');
+  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Change colour/);
+  const stepBefore = await undo(page).getAttribute('data-tip');
+  // three filaments: the built-in table's black and white slots are gone
+  await openPrinter(page);
+  await page.getByRole('button', { name: 'Sets…' }).click();
+  await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
+  await expect(
+    page.getByRole('button', { name: /^Slot 3: Yellow/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(undo(page)).toHaveAttribute(
+    'data-tip',
+    /^Undo Update colours for the new filaments/,
+  );
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+  await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
+  await page.keyboard.press('Control+z');
+  await expect(redo(page)).toHaveAttribute(
+    'data-tip',
+    /^Redo Update colours for the new filaments/,
+  );
+  await expect(undo(page)).toHaveAttribute('data-tip', stepBefore!);
+  await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
 });

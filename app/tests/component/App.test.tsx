@@ -538,6 +538,35 @@ describe('painted 3mf', () => {
     }
   });
 
+  it('the re-solve after a print correction is one labelled step, and Undo takes it back without solving', async () => {
+    const { user, container } = await loadPainted();
+    const mixes = () =>
+      [...container.querySelectorAll('.palette .mixbar')].map((m) =>
+        m.getAttribute('aria-label'),
+      );
+    const before = mixes();
+    await user.click(container.querySelector('.rowhead')!);
+    await user.click(screen.getByRole('button', { name: /^After printing/ }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      for (let i = 0; i < 8; i++)
+        fireEvent.click(screen.getByRole('button', { name: 'Lighter' }));
+      act(() => void vi.advanceTimersByTime(REOPT_DEBOUNCE_MS * 2));
+    } finally {
+      vi.useRealTimers();
+    }
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute(
+      'data-tip',
+      'Undo Update colours for the print corrections (Ctrl+Z)',
+    );
+    solveSpy.mockClear();
+    fireEvent.click(undo);
+    expect(solveSpy).not.toHaveBeenCalled();
+    expect(mixes()).toEqual(before);
+    Corr.clearAll();
+  });
+
   it('Re-optimise all keeps the palette; Clear model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
@@ -979,6 +1008,85 @@ describe('selection, lock and undo', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
   });
+
+  it('a load still running when Undo is pressed is dropped: no "Open model" step lands afterwards', async () => {
+    const { container } = await loadPainted();
+    fireEvent.click(lockOf(container, 0));
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(fileInput(container), {
+      target: { files: [fixtureFile('unpainted_cube.3mf')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
+    // the lock is still there to redo: the dropped load did not clear the redo steps
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeEnabled();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  afterEach(async () => {
+    await Sets.resetSetupForTests();
+  });
+
+  it('a filament set that cannot draw the palette changes it in one labelled step that keeps the edits', async () => {
+    const { user, container } = await loadPainted();
+    // a colour the user chose and two rows the user merged
+    await user.click(container.querySelector('.rowhead')!);
+    const hex = screen.getByLabelText('Target colour hex');
+    await user.clear(hex);
+    await user.type(hex, '#336699{Enter}');
+    const boxes =
+      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    await user.click(boxes[1]);
+    await user.click(boxes[2]);
+    await user.click(screen.getByRole('button', { name: 'Merge selected' }));
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
+    const stepsBefore = screen
+      .getByRole('button', { name: 'Undo' })
+      .getAttribute('data-tip');
+    // the built-in P3C table uses black and white slots that a three-filament set does not have
+    await Sets.saveSet({
+      id: 'cmy-undo',
+      name: 'CMY',
+      filaments: [
+        ['Cyan', '#0086D6'],
+        ['Magenta', '#EC008C'],
+        ['Yellow', '#F4EE2A'],
+      ].map(([name, h], i) => ({ slot: i + 1, name, hex: h, td: 3 })),
+    });
+    await act(() => Sets.selectSet('cmy-undo'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+        'data-tip',
+        'Undo Update colours for the new filaments (Ctrl+Z)',
+      ),
+    );
+    expect(stepsBefore).not.toContain('Update colours');
+    // what the user decided is still there
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
+    expect(screen.getByLabelText('Target colour hex')).toHaveValue('#336699');
+    // one step: Undo takes it back, Redo brings it again, and the earlier steps are still behind it
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
+      'data-tip',
+      'Redo Update colours for the new filaments (Shift+Ctrl+Z)',
+    );
+    expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      stepsBefore,
+    );
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Update colours for the new filaments (Ctrl+Z)',
+    );
+  });
 });
 
 describe('calibration state per filament in the app', () => {
@@ -1111,6 +1219,40 @@ describe('textured import', () => {
     expect(slider.max).toBe('69');
     setPaletteSize(69);
     expect(screen.getByText('69', { selector: 'b' })).toBeInTheDocument();
+  }, 30000);
+
+  it('a slider drag with pauses is one undo step: Undo brings the first colours back', async () => {
+    const container = await openGlb();
+    const slider = screen.getByLabelText(/Palette colours/) as HTMLInputElement;
+    const first = slider.value;
+    fireEvent.pointerDown(slider);
+    setPaletteSize(3);
+    await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(3), {
+      timeout: 5000,
+    });
+    // a pause longer than the debounce: a second re-reduction in the same drag
+    await new Promise((r) => setTimeout(r, 500));
+    setPaletteSize(2);
+    await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
+      timeout: 5000,
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('Processing…')).not.toBeInTheDocument(),
+    );
+    fireEvent.pointerUp(slider);
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Change texture colours (Ctrl+Z)',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo Open model (Ctrl+Z)',
+    );
+    expect(rows(container)).toBe(4);
+    expect(
+      (screen.getByLabelText(/Palette colours/) as HTMLInputElement).value,
+    ).toBe(first);
   }, 30000);
 
   // Regression: the first palette-size change after a load used to be swallowed.
