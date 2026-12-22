@@ -51,19 +51,9 @@ import { MenuBar, type MenuDef } from './components/MenuBar';
 import { Toolbar } from './components/Toolbar';
 import { ViewToggle } from './components/ViewToggle';
 import { LightDial } from './components/LightPicker';
-import {
-  dirOf,
-  hasStoredLight,
-  loadLightPrefs,
-  saveLightPrefs,
-  type LightPrefs,
-} from './lib/viewerLightPrefs';
-import {
-  defaultLightFor,
-  LIGHT_PRESETS,
-  presetOf,
-  type LightId,
-} from './lib/viewerLighting';
+import { useViewerLight } from './hooks/useViewerLight';
+import { dirOf } from './lib/viewerLightPrefs';
+import { LIGHT_PRESETS, presetOf } from './lib/viewerLighting';
 import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { SetupGuide } from './components/SetupGuide';
@@ -313,18 +303,6 @@ export default function App() {
   }, []);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
-  // viewer lighting preset and key direction, kept in localStorage
-  const [lightPrefs, setLightPrefs] = useState<LightPrefs>(() =>
-    loadLightPrefs(),
-  );
-  // until the user picks a preset, each view starts on its own default (defaultLightFor); a pick applies to both
-  const [lightChosen, setLightChosen] = useState(() => hasStoredLight());
-  const changeLight = (next: LightPrefs) => {
-    setLightPrefs(next);
-    setLightChosen(true);
-    saveLightPrefs(next);
-  };
-  const pickLight = (id: LightId) => changeLight({ ...effLight, id });
   const [showPrinter, setShowPrinter] = useState(false);
   // phone: the palette is a bottom sheet that can be folded down to its header
   const [sheetOpen, setSheetOpen] = useState(true);
@@ -430,9 +408,11 @@ export default function App() {
     [setLabel, printer, calStates, trust],
   );
   const [mode, setMode] = useState<ViewMode>('predicted');
-  const effLight: LightPrefs = lightChosen
-    ? lightPrefs
-    : { ...lightPrefs, id: defaultLightFor(mode) };
+  const {
+    light: effLight,
+    change: changeLight,
+    pick: pickLight,
+  } = useViewerLight(mode);
   // transparency preview: the light-model optics (calibrated or the published estimate when there is one, else the
   // cheap TD/hex quick optics; never the Monte Carlo fallback of currentModel(), which composeModel computes
   // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
