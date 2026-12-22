@@ -1,10 +1,10 @@
 // Fast tier: one clean accuracy case and one refusal. The full matrix (rolls, yaw, pitch, glare, noise,
 // JPEG, backgrounds, 12 MP, refusals) is cardDetect.slow.test.ts (slow tier).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { planCard } from './card';
 import { cardHomography, measureCard } from './cardMeasure';
 import { fromDetector } from './cardDetectJob';
-import { detectCard, quadraticMisfit } from './cardDetect';
+import { detectCard, quadraticMisfit, type CardDetection } from './cardDetect';
 import { chi2Upper } from './guards';
 import { renderScene } from '../../../tests/helpers/cardScene';
 
@@ -50,6 +50,40 @@ describe('card detection (fast tier)', () => {
   it('refuses a card smaller than the minimum', () => {
     const sc = renderScene(plan, { size: 0.08, seed: 7 });
     expect(detectCard(sc.image, plan).corners).toBeUndefined();
+  });
+});
+
+describe('card detection: calls do not share state', () => {
+  // the detector reuses typed work buffers inside a call; nothing may survive into the next call or reach the caller
+  const noMs = (d: CardDetection): unknown => ({
+    ...d,
+    stats: d.stats && { ...d.stats, ms: 0 },
+  });
+  it('two detections in a row on different photos equal the same detections on a fresh module', async () => {
+    const a = renderScene(plan, { seed: 3, roll: 25, yaw: 10 });
+    const b = renderScene(plan, {
+      seed: 8,
+      size: 0.5,
+      cx: 0.4,
+      cy: 0.6,
+      pitch: -12,
+      background: 'table',
+    });
+    const first = noMs(detectCard(a.image, plan));
+    const second = noMs(detectCard(b.image, plan));
+    const again = noMs(detectCard(a.image, plan));
+    expect(again).toEqual(first);
+    for (const [img, want] of [
+      [b.image, second],
+      [a.image, first],
+    ] as const) {
+      vi.resetModules();
+      const fresh = await import('./cardDetect');
+      expect(noMs(fresh.detectCard(img, plan))).toEqual(want);
+    }
+    expect((first as CardDetection).corners).toBeDefined();
+    expect((second as CardDetection).corners).toBeDefined();
+    expect(first).not.toEqual(second);
   });
 });
 
