@@ -53,7 +53,7 @@ describe('CalibrationDialog: the minimum counts recipe cells', () => {
     );
     expect(plan.refs.black).toBeGreaterThanOrEqual(plan.cells);
     expect(
-      screen.getByText(/8 cells read \(the card has 16\); at least 10/),
+      screen.getByText(/8 patches read \(the card has 16\); at least 10/),
     ).toBeTruthy();
     const confirm = screen.getByRole('button', {
       name: 'Confirm the card, read colours',

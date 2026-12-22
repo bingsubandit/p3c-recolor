@@ -27,7 +27,7 @@ export const PHOTO_TIPS: readonly Tip[] = [
     icon: 'smartphone',
     title: 'Filters off',
     text: 'Live Photo, HDR and beauty modes off.',
-    tip: 'Turn Live Photo and every phone filter, HDR or beauty mode off. Phone processing crushes shadows and makes the dark cells read too light.',
+    tip: 'Turn Live Photo and every phone filter, HDR or beauty mode off. Phone processing crushes shadows and makes the dark patches read too light.',
   },
   {
     id: 'light',

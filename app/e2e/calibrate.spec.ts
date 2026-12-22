@@ -49,7 +49,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
   await expect(dlg.getByTestId('card-description')).toContainText(
-    '16 colour cells in 2 rows',
+    '16 colour patches in 2 rows',
   );
   await expect(dlg.getByRole('radiogroup', { name: 'Plate' })).toHaveCount(0);
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);
@@ -256,4 +256,57 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await confirm(dlg).click();
   await expect(dlg.locator('table.legend').first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// Phone width: the status messages sit outside the photo, the photo takes the dialog's full width, and a finger
+// that lands near a corner handle (inside a touch target) drags it.
+test.describe('phone', () => {
+  test.use({ hasTouch: true });
+  test('calibration on a phone: full-width photo, no message over it, a corner is draggable by finger', async ({ page, browserName }) => {
+    page.setDefaultTimeout(30_000);
+    await page.goto('/');
+    await page
+      .locator('.stage input[type=file]')
+      .setInputFiles(join(FIX, 'painted_cube.3mf'));
+    await expect(page.locator('.palette .row')).toHaveCount(3);
+    await page
+      .locator('.ui-toolbar')
+      .getByRole('button', { name: 'Calibrate' })
+      .click();
+    // the toolbar button is not shown on a phone: open first, then narrow the window
+    await page.setViewportSize({ width: 390, height: 844 });
+    const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+    await toUpload(dlg);
+    await dlg
+      .getByLabel('Choose photo')
+      .setInputFiles(join(FIX, 'synth_card.png'));
+    await expect(dlg.getByText(/16 of 16/)).toBeVisible();
+    const canvas = dlg.getByLabel('Photo of the card');
+    await canvas.scrollIntoViewIfNeeded();
+    const b = (await canvas.boundingBox())!;
+    const m = (await dlg.getByTestId('card-found').boundingBox())!;
+    expect(m.y).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(b.width).toBeCloseTo((await dlg.boundingBox())!.width, 0);
+
+    if (browserName !== 'chromium') return; // touch events are sent through the Chromium protocol
+    await dlg.getByRole('checkbox', { name: /Snap corners/ }).uncheck();
+    await canvas.scrollIntoViewIfNeeded();
+    const r = (await canvas.boundingBox())!;
+    const at = (x: number, y: number) => ({
+      x: r.x + (x / W) * r.width,
+      y: r.y + (y / H) * r.height,
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, p?: { x: number; y: number }) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type: type as 'touchStart',
+        touchPoints: p ? [p] : [],
+      });
+    // 18 px left of the top left corner: outside a mouse's reach, inside a finger's; dragged to the card's middle
+    const from = at(corners[0].x, corners[0].y);
+    await touch('touchStart', { x: from.x - 18, y: from.y });
+    await touch('touchMove', at(W / 2, H / 2));
+    await touch('touchEnd');
+    await expect(dlg.getByText(/16 of 16/)).toHaveCount(0);
+  });
 });

@@ -33,7 +33,7 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       expect(screen.queryByTestId('mixed-budget-note')).toBeNull();
-      const cells = /(\d+) colour cells in 2 rows/.exec(
+      const cells = /(\d+) colour patches in 2 rows/.exec(
         screen.getByTestId('card-description').textContent!,
       );
       expect(Number(cells![1])).toBeLessThanOrEqual(16);
@@ -102,7 +102,7 @@ describe('CalibrationDialog', () => {
       '4Results',
     ]);
     // step 1: the card, the set, the estimate; no photo instructions yet
-    expect(dlg.textContent).toMatch(/16 colour cells in 2 rows/);
+    expect(dlg.textContent).toMatch(/16 colour patches in 2 rows/);
     expect(screen.getByTestId('card-example')).toBeTruthy();
     expect(
       within(screen.getByLabelText('Filaments of the set')).getAllByRole('img'),
@@ -128,7 +128,7 @@ describe('CalibrationDialog', () => {
       screen.getByRole('heading', { name: 'What the app read' }),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Choose a photo; at least 10 cells must be read/),
+      screen.getByText(/Choose a photo; at least 10 patches must be read/),
     ).toBeTruthy();
     const confirm = screen.getByRole('button', {
       name: 'Confirm the card, read colours',
@@ -235,6 +235,7 @@ describe('CalibrationDialog', () => {
       drawImage: () => {},
       strokeRect: () => {},
       fillText: () => {},
+      strokeText: () => {},
       beginPath: () => {},
       arc: () => {},
       fill: () => {},

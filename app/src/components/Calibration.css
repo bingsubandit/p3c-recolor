@@ -261,22 +261,14 @@
   align-items: center;
   gap: var(--s-2);
 }
-.canvas-wrap {
-  position: relative;
+/* one message is usually one or two lines: keep that room, so what follows does not move */
+.card-status {
+  min-height: 2lh;
 }
-.canvas-wrap .found {
-  position: absolute;
-  left: var(--s-3);
-  bottom: var(--s-3);
-  z-index: 1;
-  display: inline-flex;
+.cal .card-status .found {
+  display: flex;
   align-items: center;
   gap: var(--s-2);
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
   color: var(--ok);
   font-size: var(--fs-md);
   font-weight: 600;
@@ -450,4 +442,17 @@
 }
 .calx button.cal-add:hover {
   background: var(--accent-soft);
+}
+/* a phone: the photo takes the dialog's full width (the negative margins are the dialogs' own padding) */
+@media (max-width: 719px) {
+  .dialog.cal .canvas-wrap {
+    margin-inline: calc(-1 * var(--s-4));
+  }
+  .dialog.xd.cal .canvas-wrap {
+    margin-inline: calc(-1 * var(--s-5));
+  }
+  .cal .canvas-wrap canvas {
+    border-inline: 0;
+    border-radius: 0;
+  }
 }

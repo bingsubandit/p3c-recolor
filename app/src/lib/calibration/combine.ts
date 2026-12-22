@@ -56,7 +56,7 @@ export interface Combined {
 
 /** What to tell the user about cells no photo could read. */
 export const UNREADABLE_NOTE =
-  'Some cells could not be read from any photo. Their black or white strip was glared, clipped or unevenly lit, or the measuring spot could not be placed with certainty. They are left out and nothing else stands in for them: retake the photo (whole card in frame, square on, even diffuse light, no glare) and mark the corners precisely.';
+  'Some patches could not be read from any photo. Their black or white strip was glared, clipped or unevenly lit, or the measuring spot could not be placed with certainty. They are left out and nothing else stands in for them: retake the photo (whole card in frame, square on, even diffuse light, no glare) and mark the corners precisely.';
 
 const cellList = (cells: number[]) => {
   const l = cells.map((c) => String(c + 1));
@@ -244,11 +244,11 @@ function photoNotes(dropped: DroppedReading[]): string[] {
         .sort((a, b) => a - b);
       if (!cells.length) continue;
       const many = cells.length > 1;
-      const tail = `${many ? 'those cells were' : 'that cell was'} read from your other photos.`;
+      const tail = `${many ? 'those patches were' : 'that patch was'} read from your other photos.`;
       notes.push(
         kind === 'back'
-          ? `Light from behind shone through cell${many ? 's' : ''} ${cellList(cells)} in photo ${photo} and made ${many ? 'them' : 'it'} read lighter; ${tail}`
-          : `Glare near cell${many ? 's' : ''} ${cellList(cells)} in photo ${photo} changed how ${many ? 'they' : 'it'} read; ${tail}`,
+          ? `Light from behind shone through patch${many ? 'es' : ''} ${cellList(cells)} in photo ${photo} and made ${many ? 'them' : 'it'} read lighter; ${tail}`
+          : `Glare near patch${many ? 'es' : ''} ${cellList(cells)} in photo ${photo} changed how ${many ? 'they' : 'it'} read; ${tail}`,
       );
     }
   return notes;
@@ -258,6 +258,6 @@ function disagreeNote(disagree: Set<number>): string[] {
   if (!disagree.size) return [];
   const cells = [...disagree].sort((a, b) => a - b);
   return [
-    `Your photos disagree on cell${cells.length > 1 ? 's' : ''} ${cellList(cells)} by more than lighting usually explains; ${cells.length > 1 ? 'each is' : 'it is'} read as a robust average of the photos, so take another photo if ${cells.length > 1 ? 'those cells matter' : 'that cell matters'}.`,
+    `Your photos disagree on patch${cells.length > 1 ? 'es' : ''} ${cellList(cells)} by more than lighting usually explains; ${cells.length > 1 ? 'each is' : 'it is'} read as a robust average of the photos, so take another photo if ${cells.length > 1 ? 'those patches matter' : 'that patch matters'}.`,
   ];
 }

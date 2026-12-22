@@ -789,7 +789,7 @@ export function cardQuality(
       nubs: [],
       message: m,
       retake:
-        'Retake with the whole card in frame and its black and white strips lit like the cells, or put a white sheet of paper in the photo and click it.',
+        'Retake with the whole card in frame and its black and white strips lit like the patches, or put a white sheet of paper in the photo and click it.',
     });
     return issues;
   }
@@ -817,7 +817,7 @@ export function cardQuality(
       nubs: [],
       message: LOW_CONTRAST_MESSAGE,
       retake:
-        'Retake with the card strips in frame and lit like the cells, or put a white sheet of paper in the photo and click it.',
+        'Retake with the card strips in frame and lit like the patches, or put a white sheet of paper in the photo and click it.',
     });
   else if (m.method === 'paper')
     issues.push({
@@ -826,7 +826,7 @@ export function cardQuality(
       nubs: [],
       message: `The card's black and white strips cannot both be used (${m.reasons.join('; ')}); it is normalized by ${NORM_LABEL[m.method]} instead, which is less accurate.`,
       retake:
-        'Retake with all strips in frame, lit like the cells and not glared.',
+        'Retake with all strips in frame, lit like the patches and not glared.',
     });
   else if (m.method !== 'kw')
     issues.push({
@@ -835,7 +835,7 @@ export function cardQuality(
       nubs: [],
       message: `The card's black and white strips cannot both be used (${m.reasons.join('; ')}) and no paper is marked, so the colours cannot be scaled.`,
       retake:
-        'Retake with all strips in frame, lit like the cells and not glared, or put a white sheet of paper in the photo and click it.',
+        'Retake with all strips in frame, lit like the patches and not glared, or put a white sheet of paper in the photo and click it.',
     });
   if (m.unreadable.size) {
     const idx = [...m.unreadable.keys()].sort((a, b) => a - b);
@@ -843,7 +843,7 @@ export function cardQuality(
       code: 'cell-unreadable',
       severity: idx.length / plan.cells >= 0.5 ? 'block' : 'warn',
       nubs: idx,
-      message: `${idx.length} cell${idx.length === 1 ? '' : 's'} could not be read from this photo (${[...new Set(m.unreadable.values())].join('; ')}). ${idx.length === 1 ? 'It is' : 'They are'} left out, and no other strips are used in ${idx.length === 1 ? 'its' : 'their'} place.`,
+      message: `${idx.length} patch${idx.length === 1 ? '' : 'es'} could not be read from this photo (${[...new Set(m.unreadable.values())].join('; ')}). ${idx.length === 1 ? 'It is' : 'They are'} left out, and no other strips are used in ${idx.length === 1 ? 'its' : 'their'} place.`,
       retake:
         'Retake the photo with the whole card in frame, square on and in even, diffuse light with no glare, and with the corners marked precisely.',
     });
@@ -861,7 +861,7 @@ export function cardQuality(
       code: 'low-resolution',
       severity: m.patchPx < 6 ? 'block' : 'warn',
       nubs: [],
-      message: `The card is small in the photo (a cell patch is ${m.patchPx.toFixed(0)} px across).`,
+      message: `The card is small in the photo (one patch is ${m.patchPx.toFixed(0)} px across).`,
       retake: 'Move closer so the card fills most of the frame.',
     });
   return issues;
