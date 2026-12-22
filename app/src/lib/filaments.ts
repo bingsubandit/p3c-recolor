@@ -35,6 +35,12 @@ export interface FilamentTransparency {
   kind: 'clear' | 'tinted';
   attenuationMm?: number;
 }
+export const TD_SOURCES = ['openprinttag', 'filamentcolors'] as const;
+export type TdSource = (typeof TD_SOURCES)[number];
+/** A stored value as a TD source; anything this version does not know is dropped. */
+export const parseTdSource = (x: unknown): TdSource | undefined =>
+  TD_SOURCES.find((s) => s === x);
+
 export interface SetFilament {
   /** 1-based physical slot (= position in the set) */
   slot: number;
@@ -51,10 +57,11 @@ export interface SetFilament {
   /** transmission distance in mm (Bambu/HueForge TD); sets the default translucency */
   td?: number;
   /**
-   * Where `td` came from when it was taken from a database entry (absent: typed by the user or built in). Held in
-   * memory only: the saved user state does not carry it, so after a reload the TD stays and the label is gone.
+   * Where `td` came from when it was taken from a database entry (absent: typed by the user or built in). Only
+   * shown next to the TD: it takes no part in a filament's identity, in matching calibrations or in deciding
+   * whether anything must be recomputed.
    */
-  tdSource?: 'openprinttag' | 'filamentcolors';
+  tdSource?: TdSource;
   /** `td` is the top of filamentcolors.xyz's 0-100 scale: the real value is at least this, not measured */
   tdAtLeast?: boolean;
   /** material type ('PLA', 'PETG', ...); stored for the filament picker and later the export preset. No effect on predictions. */

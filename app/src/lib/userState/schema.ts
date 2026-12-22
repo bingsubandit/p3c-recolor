@@ -3,7 +3,11 @@
 import type { RGB } from '../color';
 import { cardPlanId, hash53 } from '../calibration/card';
 import type { PrintedCard } from '../calibration/cardPlanStore';
-import type { FilamentTransparency } from '../filaments';
+import {
+  parseTdSource,
+  type FilamentTransparency,
+  type TdSource,
+} from '../filaments';
 
 export const USER_STATE_VERSION = 1;
 
@@ -17,6 +21,8 @@ export interface Filament {
   /** attributes, not identity */
   hex?: string;
   td?: number;
+  /** where `td` came from; display only */
+  tdSource?: TdSource;
   transparency?: FilamentTransparency;
   /** every legacy key seen for it (library keys, `id:` forms, old set identities), for lookups */
   aliases: string[];
@@ -213,8 +219,11 @@ export function parseUserState(raw: unknown): ParsedUserState {
         : 'missing key, brand or colour',
     (x) => x as unknown as Filament,
     (f) => f.key,
-  ).map((f) => ({
+  ).map(({ tdSource: stored, ...f }) => ({
     ...f,
+    ...(typeof f.td === 'number' && parseTdSource(stored)
+      ? { tdSource: parseTdSource(stored) }
+      : {}),
     material: typeof f.material === 'string' ? f.material : '',
     aliases: Array.isArray(f.aliases) ? f.aliases.filter(str) : [],
   }));

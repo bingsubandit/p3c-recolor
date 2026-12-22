@@ -1,7 +1,12 @@
 // Pure migration of every legacy storage key into one UserState. It reads the stored texts it is given and never
 // writes or deletes anything; a part that cannot be read or mapped is skipped with its reason, never guessed.
 import type { RGB } from '../color';
-import { BUILTIN_SET, type FilamentSet, type SetFilament } from '../filaments';
+import {
+  BUILTIN_SET,
+  parseTdSource,
+  type FilamentSet,
+  type SetFilament,
+} from '../filaments';
 import { P3C_ID, P3C_PROFILE, legacyHeadsProfile } from '../printers';
 import { cardPlanId } from '../calibration/card';
 import {
@@ -129,6 +134,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
         material: id.material,
         ...(f.hex ? { hex: f.hex } : {}),
         ...(f.td !== undefined ? { td: f.td } : {}),
+        ...(f.td !== undefined && f.tdSource ? { tdSource: f.tdSource } : {}),
         ...(f.transparency ? { transparency: f.transparency } : {}),
         aliases: alias ? [alias] : [],
       });
@@ -444,6 +450,9 @@ function setOf(s: unknown): FilamentSet | undefined {
       name: f.name,
       hex: f.hex,
       ...(typeof f.td === 'number' ? { td: f.td } : {}),
+      ...(typeof f.td === 'number' && parseTdSource(f.tdSource)
+        ? { tdSource: parseTdSource(f.tdSource) }
+        : {}),
       ...(typeof f.material === 'string' ? { material: f.material } : {}),
       ...(isObj(f.transparency)
         ? { transparency: f.transparency as never }

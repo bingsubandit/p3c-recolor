@@ -38,6 +38,7 @@ import {
   buildSetTable,
   modelFromSet,
   normalizeSet,
+  parseTdSource,
   quickTable,
   recipePlanFor,
   tableMeta,
@@ -328,6 +329,9 @@ function cleanSet(x: unknown): FilamentSet {
         ...(typeof f.brand === 'string' ? { brand: f.brand } : {}),
         ...(typeof f.abbr === 'string' ? { abbr: f.abbr } : {}),
         ...(typeof f.td === 'number' ? { td: f.td } : {}),
+        ...(typeof f.td === 'number' && parseTdSource(f.tdSource)
+          ? { tdSource: parseTdSource(f.tdSource) }
+          : {}),
         ...(typeof f.material === 'string' && f.material
           ? { material: f.material }
           : {}),
@@ -417,6 +421,11 @@ export function setupImportConflicts(text: string): string[] {
   const { printers, sets } = readSetupFile(text);
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
+  // the TD label is display only: a set that differs in nothing else is not a conflict
+  const unlabelled = (s: FilamentSet): FilamentSet => ({
+    ...s,
+    filaments: s.filaments.map(({ tdSource: _label, ...f }) => f),
+  });
   return [
     ...printers
       .filter((p) => {
@@ -427,7 +436,7 @@ export function setupImportConflicts(text: string): string[] {
     ...sets
       .filter((s) => {
         const mine = state.sets.find((q) => q.id === s.id);
-        return mine && !same(mine, s);
+        return mine && !same(unlabelled(mine), unlabelled(s));
       })
       .map((s) => s.name),
   ];
