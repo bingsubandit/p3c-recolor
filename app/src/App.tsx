@@ -164,7 +164,7 @@ import {
   type OptimizerParams,
 } from './lib/optimizer';
 import type { ColorAssignment, LoadedModel, Recipe } from './lib/types';
-import { createAutosaver } from './lib/state/autosave';
+import { useSessionAutosave } from './hooks/useSessionAutosave';
 import {
   PANEL_DEFAULT,
   PANEL_MAX,
@@ -174,7 +174,6 @@ import {
   loadProjectFiles,
   loadSession,
   saveProjectFiles,
-  saveSession,
   type ProjectState,
   type SessionState,
   type StoredFile,
@@ -742,50 +741,40 @@ export default function App() {
   }, [setLoaded, openFiles]);
 
   /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
-  const snapshot = (): SessionState => ({
-    v: 1,
-    prefs: { panelWidth, mode, transparency: transparencyPick },
-    project:
-      model && modelRef?.files
-        ? {
-            name,
-            palette: pal,
-            params,
-            tex: source ? tex : null,
-            hidden,
-            active,
-            ...(isIdentityRot(rot) ? {} : { rot }),
-          }
-        : null,
-  });
-  const saver = useMemo(() => createAutosaver<SessionState>(saveSession), []);
-  useEffect(() => {
-    if (hydrated) saver.schedule(snapshot());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    hydrated,
-    panelWidth,
-    mode,
-    transparencyPick,
-    model,
-    name,
-    pal,
-    params,
-    tex,
-    source,
-    hidden,
-    active,
-    rot,
-  ]);
-  useEffect(() => {
-    const flush = () => void saver.flush();
-    window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', flush);
-    return () => {
-      window.removeEventListener('pagehide', flush);
-      document.removeEventListener('visibilitychange', flush);
-    };
-  }, [saver]);
+  const session = useMemo(
+    (): SessionState => ({
+      v: 1,
+      prefs: { panelWidth, mode, transparency: transparencyPick },
+      project:
+        model && modelRef?.files
+          ? {
+              name,
+              palette: pal,
+              params,
+              tex: source ? tex : null,
+              hidden,
+              active,
+              ...(isIdentityRot(rot) ? {} : { rot }),
+            }
+          : null,
+    }),
+    [
+      panelWidth,
+      mode,
+      transparencyPick,
+      model,
+      modelRef?.files,
+      name,
+      pal,
+      params,
+      source,
+      tex,
+      hidden,
+      active,
+      rot,
+    ],
+  );
+  useSessionAutosave(hydrated, session);
 
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
   const stale = isStale(pal);
