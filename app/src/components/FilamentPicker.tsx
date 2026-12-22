@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SetFilament } from '../lib/filaments';
 import {
+  loadFullOpenPrintTag,
   loadOpenPrintTag,
   searchFilaments,
   type OpenPrintTagEntry,
@@ -17,7 +18,10 @@ import {
 
 const SHOWN = 60;
 
-/** Search box over the bundled OpenPrintTag data, or the custom filament editor, for one slot. */
+/**
+ * Search box over the OpenPrintTag data, or the custom filament editor, for one slot. The bundled short list
+ * answers at once; the full list is fetched when the picker opens and replaces it when it arrives.
+ */
 export function FilamentPicker({
   slot,
   current,
@@ -50,7 +54,25 @@ export function FilamentPicker({
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
 
-  const all = loadOpenPrintTag();
+  const [full, setFull] = useState<readonly OpenPrintTagEntry[]>();
+  const [failed, setFailed] = useState(false);
+  const alive = useRef(true);
+  const fetchFull = useCallback(() => {
+    setFailed(false);
+    loadFullOpenPrintTag().then(
+      (entries) => alive.current && arrived(entries),
+      () => alive.current && setFailed(true),
+    );
+  }, []);
+  useEffect(() => {
+    alive.current = true;
+    fetchFull();
+    return () => {
+      alive.current = false;
+    };
+  }, [fetchFull]);
+
+  const all = full ?? loadOpenPrintTag();
   const brands = useMemo(
     () =>
       [...new Set(all.map((e) => e.brand))].sort((a, b) => a.localeCompare(b)),
@@ -63,12 +85,43 @@ export function FilamentPicker({
       ].sort(),
     [all],
   );
+  const key = `${query}\u0000${material}\u0000${brand}\u0000${hasTd}`;
+  // When the full list arrives, the rows already on screen keep their place (in order) and the new matches
+  // follow them, so nothing moves under the pointer or the keyboard selection. Any change of the query or a
+  // filter ranks afresh.
+  const [pin, setPin] = useState<{
+    key: string;
+    first: readonly OpenPrintTagEntry[];
+  }>();
+  const shown = useRef<{ key: string; list: readonly OpenPrintTagEntry[] }>({
+    key: '',
+    list: [],
+  });
   const found = useMemo(() => {
-    const r = searchFilaments(query, { material: material || undefined });
-    return r.filter(
+    const r = searchFilaments(query, {
+      material: material || undefined,
+      entries: all,
+    }).filter(
       (e) => (!brand || e.brand === brand) && (!hasTd || e.td !== undefined),
     );
-  }, [query, material, brand, hasTd]);
+    if (!pin || pin.key !== key) return r;
+    const have = new Set(r);
+    const kept = [...new Set(pin.first)].filter((e) => have.has(e));
+    const keptSet = new Set(kept);
+    return [...kept, ...r.filter((e) => !keptSet.has(e))];
+  }, [all, query, material, brand, hasTd, pin, key]);
+  shown.current = { key, list: found.slice(0, SHOWN) };
+  function arrived(entries: readonly OpenPrintTagEntry[]) {
+    const { key: k, list } = shown.current;
+    // The subset rows are the same objects only within one list; match them by value in the new list.
+    const id = (e: OpenPrintTagEntry) => `${e.brand}|${e.name}|${e.hex}`;
+    const byId = new Map(entries.map((e) => [id(e), e]));
+    setPin({
+      key: k,
+      first: list.map((e) => byId.get(id(e))).filter((e) => !!e),
+    });
+    setFull(entries);
+  }
 
   const pick = (e: OpenPrintTagEntry) => onApply(fromEntry(slot, e));
   const edit = (which: 'current' | 'new') => {
@@ -150,6 +203,18 @@ export function FilamentPicker({
                 Has TD
               </label>
             </div>
+            {failed && (
+              <p className="note warn" role="status">
+                Showing the short list. The full list couldn't be loaded.{' '}
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={fetchFull}
+                >
+                  Try again
+                </button>
+              </p>
+            )}
             <p className="note" role="status">
               {found.length} filament{found.length === 1 ? '' : 's'}
               {found.length > SHOWN ? `, showing the first ${SHOWN}` : ''}. TD

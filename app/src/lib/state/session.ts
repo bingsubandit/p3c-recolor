@@ -183,6 +183,9 @@ function cleanParams(x: unknown): OptimizerParams {
     simplicityPenalty: isNum(o.simplicityPenalty)
       ? o.simplicityPenalty
       : DEFAULT_PARAMS.simplicityPenalty,
+    ...(o.matchMode === 'baseline' || o.matchMode === 'none'
+      ? { matchMode: o.matchMode }
+      : {}),
   };
 }
 

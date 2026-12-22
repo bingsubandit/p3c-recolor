@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build app/src/assets/openprinttag.json from a checkout of the OpenPrintTag database.
+"""Build app/src/assets/openprinttag.json (bundled subset) and app/public/openprinttag-full.json (every
+FFF entry that has a colour or a TD, fetched by the filament picker when it opens) from a checkout of the
+OpenPrintTag database.
 
     git clone https://github.com/OpenPrintTag/openprinttag-database.git /tmp/opt
     git -C /tmp/opt checkout 040fd69b35960650f5004ace0f711bfcea6bc29b
@@ -12,9 +14,12 @@ Selection, in this order, until the cap is reached (deterministic):
      materials only (PLA, PETG, ABS, ASA, TPU, PCTG, PC, PA6, HIPS, PVA).
 A brand is added whole or not at all, so a brand never appears half cut.
 Only FFF filaments are kept (SLA resins are dropped). Needs PyYAML.
+The full file has the same columns and format; it drops the FFF entries with neither a colour nor a TD
+(the subset rule: a TD entry is kept without a colour, everything else needs a colour).
 """
 
 import argparse
+import gzip
 import json
 import re
 import subprocess
@@ -91,11 +96,28 @@ def encode(entries):
     return brands, mats, rows
 
 
+def build(sel, head, total):
+    sel = sorted(sel, key=lambda e: (e["brand"].lower(), e["name"].lower(), e["slug"]))
+    brands, mats, rows = encode(sel)
+    doc = {
+        "meta": {
+            "source": SOURCE, "commit": head, "licence": LICENCE, "copyright": COPYRIGHT,
+            "sourceTotalFff": total, "schema": 1,
+            "columns": ["brand", "material", "name", "hex", "td", "density", "multi"],
+        },
+        "brands": brands, "materials": mats, "entries": rows,
+    }  # fmt: skip
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("checkout", type=Path, help="openprinttag-database checkout")
     ap.add_argument(
         "--out", type=Path, default=ROOT / "app/src/assets/openprinttag.json"
+    )
+    ap.add_argument(
+        "--full-out", type=Path, default=ROOT / "app/public/openprinttag-full.json"
     )
     ap.add_argument("--max-bytes", type=int, default=140_000)
     ap.add_argument("--allow-other-commit", action="store_true")
@@ -114,22 +136,7 @@ def main():
     chosen = {id(e): e for e in allf if e["td"] is not None}
     rank = {b: i for i, b in enumerate(PRIORITY_BRANDS)}
 
-    def build(sel):
-        sel = sorted(
-            sel, key=lambda e: (e["brand"].lower(), e["name"].lower(), e["slug"])
-        )
-        brands, mats, rows = encode(sel)
-        doc = {
-            "meta": {
-                "source": SOURCE, "commit": head, "licence": LICENCE, "copyright": COPYRIGHT,
-                "sourceTotalFff": total, "schema": 1,
-                "columns": ["brand", "material", "name", "hex", "td", "density", "multi"],
-            },
-            "brands": brands, "materials": mats, "entries": rows,
-        }  # fmt: skip
-        return json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
-
-    text = build(chosen.values())
+    text = build(chosen.values(), head, total)
     for slug in PRIORITY_BRANDS:
         add = [
             e for e in allf
@@ -138,12 +145,22 @@ def main():
         if not add:
             continue
         trial = {**chosen, **{id(e): e for e in add}}
-        t = build(trial.values())
+        t = build(trial.values(), head, total)
         if len(t.encode()) > a.max_bytes:
             continue
         chosen, text = trial, t
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(text)
+    full = [e for e in allf if e["hex"] or e["td"] is not None]
+    full_text = build(full, head, total)
+    a.full_out.parent.mkdir(parents=True, exist_ok=True)
+    a.full_out.write_text(full_text)
+    raw = full_text.encode()
+    print(
+        f"wrote {a.full_out} ({len(raw)} bytes, {len(gzip.compress(raw, 9, mtime=0))} gzip): "
+        f"{len(full)} of {total} FFF entries ({total - len(full)} dropped: no colour and no TD), "
+        f"{len({e['brand'] for e in full})} brands, with TD {sum(e['td'] is not None for e in full)}"
+    )
     sel = list(chosen.values())
     print(
         f"wrote {a.out} ({len(text.encode())} bytes): {len(sel)} of {total} FFF entries"

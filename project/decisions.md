@@ -4,6 +4,7 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+- Dec 22 (Maia): a user choice for colours the printer cannot reach, in the palette settings: "Keep hue" (mapping mode 'baseline', the default, unchanged) or "Closest colour" ('none'). Stored as `params.matchMode` in the undo document and the session; one undoable step that re-solves the unlocked colours once. No mapping code changed; 'bpc' and 'lightness' stay internal.
 - Dec 21 (Maia + lead): unified user state (plan: `project/research/user-state-plan-2026-12-21.md`; stage 1 schema and migration in `app/src/lib/userState/`).
   - Maia: calibrations match per filament; one user-state file for the whole site; no cloud sync now; export/import only (no backup reminders).
   - Lead: per-filament matching in the PRODUCT supersedes release-plan-v2 0B/0C "no set can borrow another set's observations" for the app. Evaluation code that pre-registrations depend on (job 1 / 2B arms, any file with a recorded hash) keeps its isolation unchanged and is not touched. The isolation tests are rewritten only in stage 2, for the app path only.
