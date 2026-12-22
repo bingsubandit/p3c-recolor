@@ -36,6 +36,7 @@ import { isDngFile } from '../lib/calibration/raw/file';
 import { CornerDiagram } from './CornerDiagram';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
 import { loadDngShot, loadShot } from './PhotoMarker';
+import { BUILD_ID } from '../lib/buildId';
 
 /** A photo supplied by the dev page instead of picked from disk (see lib/devTasks.ts). */
 export interface PresetPhoto {
@@ -51,7 +52,6 @@ export interface PresetPhoto {
   file?: File;
 }
 
-export const APP_VERSION = '0.0.0';
 export const KIND_COLOUR: Record<WindowKind, string> = {
   skin: '#ff9f0a',
   wall: '#30d158',
@@ -660,7 +660,7 @@ export function V3PhotoMarker({
     if (res && (!res.chosen || !confirmed)) return;
     const used = res?.chosen;
     const file = buildClicksFile({
-      appVersion: APP_VERSION,
+      appVersion: BUILD_ID,
       plate: plate.name,
       scheme: plate.scheme,
       slot,

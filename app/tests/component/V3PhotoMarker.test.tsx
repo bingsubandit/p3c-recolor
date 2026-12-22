@@ -21,6 +21,7 @@ import {
   exactClicks,
   sceneCamera,
 } from '../../src/lib/calibration/v3/synth';
+import { BUILD_ID } from '../../src/lib/buildId';
 import './setup';
 
 const plan = cmykwPlan();
@@ -309,5 +310,24 @@ describe('V3PhotoMarker', () => {
     expect(screen.getByTestId('exclusions').textContent).toMatch(
       /F:wall:0: other \(fingerprint\)/,
     );
+  });
+
+  it('records the build id of the app in an exported click file', async () => {
+    const { user, canvas } = await load();
+    for (const c of exact) clickAt(canvas, c.px.x, c.px.y);
+    await screen.findByText(/windows drawn/);
+    const [a, b] = plate.checks(slot).map((w) => project(cam, w));
+    clickAt(canvas, a.x, a.y);
+    clickAt(canvas, b.x, b.y);
+    let blob: Blob | undefined;
+    URL.createObjectURL = ((x: Blob) => ((blob = x), 'blob:x')) as never;
+    URL.revokeObjectURL = () => undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      () => undefined,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export clicks' }));
+    const file = JSON.parse(await blob!.text());
+    expect(file.appVersion).toBe(BUILD_ID);
+    expect(file.appVersion).not.toBe('0.0.0');
   });
 });
