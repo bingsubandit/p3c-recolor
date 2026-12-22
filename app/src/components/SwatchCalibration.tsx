@@ -7,7 +7,7 @@ import {
 } from '../lib/calibration/cardPlanStore';
 import './Calibration.css';
 import type { MeasuredNub } from '../lib/calibration/measure';
-import { PHOTO_PROTOCOL } from '../lib/calibration/photoText';
+import { PHOTO_STEPS } from '../lib/calibration/photoText';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import {
   buildSwatchPrint,
@@ -18,6 +18,7 @@ import {
   swatchLegendMarkdown,
   swatchMeasurements,
   swatchNub,
+  swatchPlace,
   type SwatchPlan,
 } from '../lib/calibration/swatch';
 import * as Corr from '../lib/corrections';
@@ -98,12 +99,12 @@ function SwatchPhotos({
     );
     if (ok.includes(false)) {
       setMsg(
-        'The filament set changed after this swatch was made, so the measured colours were not recorded. Open the swatch again for the current set.',
+        'You changed filaments after this swatch was made, so nothing was saved. Open the swatch again.',
       );
       return;
     }
     setMsg(
-      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; the palette is solved again.`,
+      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; your palette is updated.`,
     );
     onApplied?.();
   };
@@ -113,55 +114,61 @@ function SwatchPhotos({
       {!recorded && (
         <div data-testid="swatch-unsaved">
           <p className="note">
-            The app does not know which swatch you printed: it may have been
-            downloaded earlier or on another device. The photo is read as the
-            mixes below, taken from your palette as it is now. Check them
-            against the legend you printed, or load that legend or 3MF above.
+            The app does not know which swatch you printed. You may have
+            downloaded it earlier or on another device.
+          </p>
+          <p className="note">
+            It will read your photo as the mixes below, taken from your palette
+            as it is now. Check them against the legend you printed, or load
+            that legend or 3MF above.
           </p>
           <table className="legend" aria-label="Mixes assumed on the swatch">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Card, row, col</th>
+                <th>Position</th>
                 <th>Palette colour</th>
-                <th>Recipe</th>
+                <th>Mix</th>
               </tr>
             </thead>
             <tbody>
-              {swatch.entries.map((e) => {
-                const { nub } = swatchNub(swatch, e.nub)!;
-                return (
-                  <tr key={e.nub}>
-                    <td>{e.nub + 1}</td>
-                    <td>
-                      {e.card + 1}, {nub.row + 1}, {nub.col + 1}
-                    </td>
-                    <td>{e.colors.map((c) => c.target).join(', ')}</td>
-                    <td>{nub.label}</td>
-                  </tr>
-                );
-              })}
+              {swatch.entries.map((e) => (
+                <tr key={e.nub}>
+                  <td>{swatchPlace(swatch, e)}</td>
+                  <td>{e.colors.map((c) => c.target).join(', ')}</td>
+                  <td>{swatchNub(swatch, e.nub)!.nub.label}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="note" data-testid="card-photo-help">
-        {pieces.length > 1
-          ? 'Take ONE photo per card (each card has its own black and white strips), '
-          : 'Take ONE photo of the card '}
-        straight on (the camera level with the card, square to it), the card
-        filling most of the frame, in diffuse light with no lamp at the mirror
-        angle. {PHOTO_PROTOCOL} The card is found automatically; drag a corner
-        if the outline is off, or click the four OUTER corners of the card
-        yourself: top left, top right, bottom right, bottom left (the card
-        itself, not its foot).
-      </p>
+      <div className="note" data-testid="card-photo-help">
+        <ol>
+          <li>
+            {pieces.length > 1
+              ? 'Take one photo of each card.'
+              : 'Take one photo of the card.'}
+          </li>
+          <li>
+            Hold the camera level with the card and square to it, so the card
+            fills most of the frame.
+          </li>
+          {PHOTO_STEPS.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+          <li>No lamp may show as a reflection on the card.</li>
+          <li>
+            The app finds the card. If the outline is off, drag a corner, or
+            click the four OUTER corners of the card yourself: top left, top
+            right, bottom right, bottom left. Use the card itself, not its foot.
+          </li>
+        </ol>
+      </div>
       {pieces.map((pc, k) => (
         <div key={`card-${k}`}>
           {pieces.length > 1 && (
             <h5>
-              Card {k + 1} of {pieces.length}: cells {pc.offset + 1} to{' '}
-              {pc.offset + pc.plan.cells}
+              Card {k + 1} of {pieces.length}: {pc.plan.cells} patches
             </h5>
           )}
           <CardExample plan={pc.plan} cur={-1} />
@@ -183,10 +190,10 @@ function SwatchPhotos({
           <thead>
             <tr>
               <th>Palette colour</th>
-              <th>Recipe</th>
-              <th>Predicted</th>
-              <th>Measured</th>
-              <th>dE00</th>
+              <th>Mix</th>
+              <th>Preview</th>
+              <th>Your print</th>
+              <th>Difference (dE00)</th>
               <th>Change (L, a, b)</th>
               {spread.size > 0 && <th>Spread between photos (dE00)</th>}
             </tr>
@@ -222,16 +229,15 @@ function SwatchPhotos({
       )}
       <h4>3. Apply to the palette</h4>
       <p className="note">
-        Records each measured colour as the colour of that recipe (the
-        prediction shifts by the same amount at every angle) and solves the
-        unlocked palette colours again, so the optimizer picks recipes given
-        what was actually printed. The filament optics are not refitted.
+        The app saves each colour as your print shows it, then picks new mixes
+        for the palette colours you have not locked. Your filament calibration
+        stays as it is.
       </p>
       {blocked && (
         <div className="note bad" role="alert">
           <p>
-            The photo checks found a problem (see the list under the photo).
-            Retake the photo, or apply anyway.
+            The photo has a problem (see the list under it). Take it again, or
+            apply anyway.
           </p>
           <label>
             <input
@@ -375,26 +381,37 @@ export function SwatchCalibration({
         <SetNotes />
         {swatch ? (
           <>
-            <p className="note" data-testid="swatch-description">
-              {mixes(swatch.entries.length)} from your palette, one cell each,
-              on {swatch.cards.length} upright card
-              {swatch.cards.length === 1 ? '' : 's'} (
-              {swatch.cards
-                .map(
-                  (c) =>
-                    `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} cells`,
-                )
-                .join('; ')}
-              ), each on its own black foot, like the calibration card: black
-              and white strips between the cells give every cell its own
-              references. Print it standing up with your usual filaments and 3+
-              walls, then photograph each card below; the measured colours are
-              compared with the predictions and can refine the model.
-              {swatch.dropped.length > 0 &&
-                ` The plate holds ${swatch.capacity} mixes, so ${swatch.dropped.length} smaller colour(s) are not on it.`}{' '}
-              Any number of measured mixes is enough: each becomes a correction
-              for that exact recipe, and the palette is solved again with it.
-            </p>
+            <div className="note" data-testid="swatch-description">
+              <p>
+                {mixes(swatch.entries.length)} from your palette, one colour
+                patch each, on {swatch.cards.length} upright card
+                {swatch.cards.length === 1 ? '' : 's'} (
+                {swatch.cards
+                  .map(
+                    (c) =>
+                      `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} patches`,
+                  )
+                  .join('; ')}
+                ).
+              </p>
+              <ol>
+                <li>
+                  Print it standing up, with the same filaments as your model
+                  and at least 3 walls.
+                </li>
+                <li>Photograph each card below.</li>
+                <li>
+                  The app compares your print with its preview and can correct
+                  the preview. Even one measured mix helps.
+                </li>
+              </ol>
+              {swatch.dropped.length > 0 && (
+                <p>
+                  Only {swatch.capacity} mixes fit on one print, so{' '}
+                  {swatch.dropped.length} smaller colour(s) are left out.
+                </p>
+              )}
+            </div>
             <div className="actions wrap">
               <button disabled={busy} onClick={() => void get3mf()}>
                 Download card .3mf
@@ -409,11 +426,11 @@ export function SwatchCalibration({
             Your palette has no mixes to print right now.
           </p>
         )}
-        <h4>2. Photograph and mark</h4>
+        <h4>2. Photograph your print</h4>
         <div className="note" data-testid="swatch-source">
           {record ? (
             <p>
-              The photo is read as the swatch with{' '}
+              Your photo is compared with the swatch with{' '}
               {mixes(record.plan.entries.length)}, {whenText(record)}.
             </p>
           ) : null}
@@ -439,7 +456,7 @@ export function SwatchCalibration({
                 ))}
                 {current && !records.some((r) => r.id === currentId) && (
                   <option value={currentId}>
-                    Another one: assume the palette as it is now
+                    Another one: use my palette as it is now
                   </option>
                 )}
               </select>
@@ -470,8 +487,7 @@ export function SwatchCalibration({
                   setChosen(undefined);
                 }}
               />{' '}
-              My printed card has a single cell between two strips (an older
-              download)
+              My printed card has only one patch (an older download)
             </label>
           )}
         </div>
