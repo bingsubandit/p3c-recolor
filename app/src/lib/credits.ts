@@ -15,6 +15,16 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 
+export const FILAMENTCOLORS_URL = 'https://filamentcolors.xyz/';
+export const FILAMENTCOLORS_LICENCE_URL =
+  'https://creativecommons.org/licenses/by/4.0/';
+
+/** Credit for the TD values from filamentcolors.xyz (CC BY 4.0; docs/filamentcolors.md). */
+export const FILAMENTCOLORS_LINE =
+  'Some TD values come from filamentcolors.xyz (Joe Kaufeld), licensed under Creative Commons Attribution 4.0';
+export const FILAMENTCOLORS_CHANGES =
+  'Changed: matched to our filament list and reduced to name, colour and TD.';
+
 export const LUCIDE_LINE =
   'Icons from Lucide (lucide.dev), Copyright (c) 2026 Lucide Icons and Contributors, ISC licence; some derived from Feather, Copyright (c) 2013-present Cole Bemis, MIT licence';
 

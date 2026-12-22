@@ -5,6 +5,7 @@ import { colourSlotCount } from '../lib/printers';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import { aboveShippedNote, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
+import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { FilamentPicker } from './FilamentPicker';
 
 /** Numbered filament slots of the active set, like Bambu Studio's: count, per-slot picker, saved sets. */
@@ -192,6 +193,11 @@ export function FilamentList({
                   <small>
                     {[f.brand, f.material].filter(Boolean).join(' · ') || ' '}
                   </small>
+                  {f.td !== undefined && tdSourceLabel(f.tdSource) && (
+                    <small data-testid={`slot-td-${i + 1}`}>
+                      {tdText(f.td, f.tdAtLeast)} · {tdSourceLabel(f.tdSource)}
+                    </small>
+                  )}
                 </span>
                 <span className={`mark ${st?.calibrated ? 'cal' : 'est'}`}>
                   {st?.calibrated ? '✓ calibrated' : 'estimate'}

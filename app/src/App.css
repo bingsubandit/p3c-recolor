@@ -758,6 +758,14 @@ button.result:hover {
 .result .td.unk {
   color: var(--text-3);
 }
+.result .td {
+  text-align: right;
+  max-width: 14em;
+}
+.result .td .tdsrc {
+  display: block;
+  color: var(--text-3);
+}
 .picker .editor {
   display: flex;
   flex-direction: column;

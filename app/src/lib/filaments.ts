@@ -50,6 +50,13 @@ export interface SetFilament {
   hex: string;
   /** transmission distance in mm (Bambu/HueForge TD); sets the default translucency */
   td?: number;
+  /**
+   * Where `td` came from when it was taken from a database entry (absent: typed by the user or built in). Held in
+   * memory only: the saved user state does not carry it, so after a reload the TD stays and the label is gone.
+   */
+  tdSource?: 'openprinttag' | 'filamentcolors';
+  /** `td` is the top of filamentcolors.xyz's 0-100 scale: the real value is at least this, not measured */
+  tdAtLeast?: boolean;
   /** material type ('PLA', 'PETG', ...); stored for the filament picker and later the export preset. No effect on predictions. */
   material?: string;
   /**

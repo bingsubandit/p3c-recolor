@@ -5,6 +5,10 @@ import {
   OPENPRINTTAG_URL,
   LUCIDE_LICENCE,
   LUCIDE_LINE,
+  FILAMENTCOLORS_CHANGES,
+  FILAMENTCOLORS_LICENCE_URL,
+  FILAMENTCOLORS_LINE,
+  FILAMENTCOLORS_URL,
 } from '../lib/credits';
 import { OPENPRINTTAG_META } from '../lib/filaments/openprinttag';
 
@@ -49,6 +53,22 @@ export function Credits({
             <summary>Licence text</summary>
             <pre data-testid="credits-licence">{OPENPRINTTAG_LICENCE}</pre>
           </details>
+          <p data-testid="credits-filamentcolors">
+            {FILAMENTCOLORS_LINE}.{' '}
+            <a href={FILAMENTCOLORS_URL} target="_blank" rel="noreferrer">
+              filamentcolors.xyz
+            </a>
+            ,{' '}
+            <a
+              href={FILAMENTCOLORS_LICENCE_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY 4.0
+            </a>
+            . {FILAMENTCOLORS_CHANGES} They are community figures from the
+            site's 0 to 100 scale, not checked by us.
+          </p>
           <p data-testid="credits-icons-line">{LUCIDE_LINE}.</p>
           <details>
             <summary>Icon licences</summary>
