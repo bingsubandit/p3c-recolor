@@ -196,16 +196,31 @@ const CASES: Case[] = [
 // built-in set run the whole matrix: the detector must not depend on what the cells look like.
 const PALETTES = Object.entries(SCENE_CELLS) as [string, readonly string[]][];
 
+// Both suites below run the same scenes: each scene is rendered and detected once, by whichever test asks first.
+const detections = new Map<
+  string,
+  { sc: ReturnType<typeof renderScene>; d: CardDetection; ms: number }
+>();
+function detectScene(palette: string, cells: readonly string[], c: Case) {
+  const key = `${palette}/${c.name}`;
+  let r = detections.get(key);
+  if (!r) {
+    const sc = renderScene(plan, { seed: 3, cells, ...c.opts });
+    const t = performance.now();
+    const d = detectCard(sc.image, plan);
+    r = { sc, d, ms: performance.now() - t };
+    detections.set(key, r);
+  }
+  return r;
+}
+
 describe.each(PALETTES)(
   'card detection: synthetic photos (%s cells)',
-  (_p, cells) => {
+  (palette, cells) => {
     const rows: string[] = [];
     for (const c of CASES)
       it(c.name, () => {
-        const sc = renderScene(plan, { seed: 3, cells, ...c.opts });
-        const t = performance.now();
-        const d = detectCard(sc.image, plan);
-        const ms = performance.now() - t;
+        const { sc, d, ms } = detectScene(palette, cells, c);
         const err = cornerError(d, sc.corners);
         rows.push(
           `${c.name.padEnd(40)} ${err === undefined ? 'REFUSED ' + d.reasons.join('; ') : err.toFixed(2) + ' px'}  conf ${d.confidence.toFixed(2)}  ${ms.toFixed(0)} ms`,
@@ -232,12 +247,11 @@ describe.each(PALETTES)(
 // its patch by more than z u + 2 px, u the 1-sigma position error propagated from the corners' covariance.
 describe.each(PALETTES)(
   'card detection: G3 with the detector covariance (%s cells)',
-  (_p, cells) => {
+  (palette, cells) => {
     const rows: string[] = [];
     for (const c of CASES)
       it(c.name, () => {
-        const sc = renderScene(plan, { seed: 3, cells, ...c.opts });
-        const d = detectCard(sc.image, plan);
+        const { sc, d } = detectScene(palette, cells, c);
         expect(d.cov).toBeDefined();
         const m = measureCard(
           {
