@@ -179,7 +179,6 @@ describe('false alarms (plain lighting noise, no back light or glare)', () => {
         if (c.dropped.length) setAside++;
         if (c.disagree.size) g6++;
       }
-      // eslint-disable-next-line no-console
       console.log(
         `K=${K} sigma=${sigma}: set aside ${setAside}/${N}, G6 ${g6}/${N}, limit ${limit.toFixed(1)}`,
       );
@@ -207,7 +206,6 @@ describe.skipIf(!existsSync(DEC13))(
         .filter((d) => names[d.photo - 1] === name && d.kind === kind)
         .map((d) => d.cell + 1);
     it('0057: the solo cells 1, 2 and 9 are back light', () => {
-      // eslint-disable-next-line no-console
       console.log(
         'Dec 13 replay',
         JSON.stringify(
@@ -225,7 +223,6 @@ describe.skipIf(!existsSync(DEC13))(
     });
     it('any two photos (sigma_b from the prior): nothing is lost, only back light that stands out against the prior is set aside', () => {
       const pair = combineMeasurements([files[3].nubs, files[1].nubs], ALL);
-      // eslint-disable-next-line no-console
       console.log(
         'Dec 13 replay, 0060 + 0057 only',
         JSON.stringify(pair.dropped.map((d) => [d.photo, d.cell + 1, d.kind])),

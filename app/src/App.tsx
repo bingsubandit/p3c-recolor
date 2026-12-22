@@ -323,28 +323,24 @@ export default function App() {
     Sets.subscribeEstimate,
     Sets.getEstimateState,
   );
-  const trust = useMemo(
-    () => {
-      const status = Sets.calibrationStatus();
-      return trustState(status, {
-        estimate: estimateState,
-        otherPrinter: !!calibratedOn,
-        calibratedOn: calibratedOn && printerShortName(calibratedOn),
-        // a set of your own is calibrated filament by filament; the note says so while some filament is an estimate
-        edited: !fset.builtin && status.some((f) => !f.calibrated),
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      fset,
-      setupVersion,
-      calActive,
-      tableEpoch,
-      printer,
-      calibratedOn,
-      estimateState,
-    ],
-  );
+  const trust = useMemo(() => {
+    const status = Sets.calibrationStatus();
+    return trustState(status, {
+      estimate: estimateState,
+      otherPrinter: !!calibratedOn,
+      calibratedOn: calibratedOn && printerShortName(calibratedOn),
+      // a set of your own is calibrated filament by filament; the note says so while some filament is an estimate
+      edited: !fset.builtin && status.some((f) => !f.calibrated),
+    });
+  }, [
+    fset,
+    setupVersion,
+    calActive,
+    tableEpoch,
+    printer,
+    calibratedOn,
+    estimateState,
+  ]);
   // calibration state of every filament of the set (per filament, from the stored optics)
   const calStates = useMemo(
     () =>
@@ -352,7 +348,6 @@ export default function App() {
         Sets.calibrationStatus(),
         printerComparable(printer) ? printerKey(printer) : undefined,
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, setupVersion, calActive, tableEpoch, printer],
   );
   // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
@@ -394,7 +389,6 @@ export default function App() {
   // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
   const optics = useMemo(
     () => (calActive ? Cal.currentModel() : quickOptics(fset)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [fset, calActive, tableEpoch],
   );
   // clear or tinted filament a see-through group prints in (a ref, so callbacks made once see the set)
@@ -687,7 +681,6 @@ export default function App() {
       clearTimeout(h);
       texStep.current.queued = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tex.sizeMm, tex.paletteSize]);
 
   // Startup: restore the printer setup, then the stored session (view prefs, and the last model with its
@@ -1204,13 +1197,11 @@ export default function App() {
       ...history.state,
       pal: solved({ ...pal, recipes }, false),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeMismatch]);
 
   // how far the gamut map moves each row's target (the colour is outside what the set can print)
   const mapDe = useMemo(
     () => (stale ? {} : mappedGroups(groups, params.matchMode ?? 'baseline')),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [groups, pal.targets, tableEpoch, stale, params.matchMode],
   );
   const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
@@ -1219,7 +1210,6 @@ export default function App() {
       model && !stale
         ? errorCurve(pal, areas, seeFn, params.matchMode ?? 'baseline')
         : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [pal, areas, tableEpoch, stale, model, fset, params.matchMode],
   );
   const rowList: Row[] = useMemo(
@@ -1253,7 +1243,6 @@ export default function App() {
             : {}),
         };
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       groups,
       pal,
@@ -1276,12 +1265,10 @@ export default function App() {
               g.members.map((e) => assignmentFor(e, pal.recipes[e])),
             )
             .sort((a, b) => a.sourceExtruder - b.sourceExtruder),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [groups, pal, corrVersion, tableEpoch, stale],
   );
   const summary = useMemo(
     () => (model && !stale ? summarize(pal, areas, params, seeFn) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [pal, areas, model, corrVersion, tableEpoch, stale, fset],
   );
   const swatchColors = useMemo(
