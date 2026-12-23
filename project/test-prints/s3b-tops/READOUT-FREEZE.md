@@ -137,3 +137,25 @@ The plan asks for a check of visible banding and seams, and design section 5 lis
 - **Resolution:** a pattern needs at least two pixels per period (Nyquist). Periods are one layer: 0.2 mm on the wall, 0.28 mm on the 45 degree face, 0.58 mm on the 20 degree face. The report gives the pixels per period for each photo. Below two, the face is reported as "not resolved", not as free of banding.
 - **Windows that fail G4** are listed with their reason. They are not evidence of banding, because glare and shadow edges fail the same test.
 - **Seams** (between halves A and B, and the rim of the wall's top layer) lie outside the windows. They are described in words from the photos, unmeasured.
+
+---
+
+# AMENDMENT3 (2026-12-23): each decision is scored on its own windows
+
+**Known when this was written.** The repository holds no photo and no click file of the tops print and no `scores.json`; none was opened. This makes the code change that AMENDMENT2, "One unreadable face", calls for. No threshold, prediction, window definition, estimator, decision rule or pass mark changes. The text above stays as written.
+
+## Why
+
+`scoreTops` scored nothing until all 24 windows of the six solid units were read, so one unreadable 45 degree face blocked D1 and D3, which do not use it.
+
+## What changed (commit ac6d64a7)
+
+- Windows per decision, on all six solid units (from AMENDMENT2): D1 `top/A`, `top/B`, `wall/AB`; D2 `slope45/AB`, `wall/AB`; D3 `top/A`.
+- `scoreTops` takes `reshootsStopped` (default false). Without it an incomplete run is as before: `complete: false`, the missing windows, no error and no decision. It is handled as under "An incomplete run".
+- With it (the lead has stopped the reshoots; run with `STOP_RESHOOTS=1`), each decision whose windows are all read is scored. Every other one is left out and listed with its unreadable windows under `notScored`; it is "not decided" as AMENDMENT2 says. The file has `complete: false` and `reshootsStopped: true`. **It holds errors, so it is final**: it is not renamed and the scorer does not run again.
+- D4 (descriptive) is reported only when both of its windows are read.
+- With all 24 windows read the output is that of the earlier code to the last bit, with or without the switch (test on synthetic values; the rehearsal's two `scores.json` differ from those of the earlier code only in the readout's hash).
+
+## Frozen files after AMENDMENT3
+
+Of the hashed files only `topsReadout.ts` changed; its hash in `SHA256SUMS` is now `009c8bb2b3acb4ecd28d098bb979766aa03f841713401121fec237366ef6bab5`. All other hashes there are unchanged. `topsScore.ts` and `s3b_tops_score.sim.ts` (runner files, not hashed) pass the switch through. **Run the scorer from a checkout of ac6d64a7 or a later commit with the same hashes.**

@@ -110,6 +110,7 @@ Manifest for the scorer: put the DNGs and the exported `tops_*.clicks.json` file
 `OUT=<file>`). It pairs each DNG with the clicks made on it (image name and SHA-256), takes view and capture from the
 names, lists every problem (photo without clicks, clicks made on another file, bad name) and only then writes
 `manifest.json` (`s3b-tops-manifest-v1`). Then `MANIFEST=<folder>/manifest.json` goes to `sims/s3b_tops_score.sim.ts`.
+If windows stay unreadable and the lead stops the reshoots, add `STOP_RESHOOTS=1` (READOUT-FREEZE.md, AMENDMENT3).
 
 Export: one `<exportKey>.clicks.json` per photo and slot (the marker's `p3c-v3-clicks` file, plate "Stage 3B tops print"). The
 scorer `app/sims/s3b_tops_score.sim.ts` (`src/lib/calibration/tops/topsScore.ts`) reads each click by its position in the step order (checked
