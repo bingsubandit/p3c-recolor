@@ -6,7 +6,8 @@
 //                    TASK=controls  every solid channel released alone; controls-<SET>.json
 //                    TASK=release SEARCH=coord|lm PART=i/n  the app's own search with one solid channel released, and
 //                               every mixture cell left out in turn; release-<SEARCH>-<SET>-<i>.json
-//                    TASK=loo   each mixture cell predicted by fits that left it out; loo-<SET>.json
+//                    TASK=loo PART=i/n  converged fits with one solid channel released, every mixture cell left out
+//                               in turn; loo-<SET>-<i>.json
 // Every misfit is computed on the same cells, photons and seeds, against the same reading (the dialog's bases) unless
 // the arm's name says otherwise.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -411,39 +412,62 @@ async function fit(controls: boolean) {
     }
 }
 
+/**
+ * Converged fits of the app's own model and objective cells (mixtures and solids, each weighed equally, sum of squared
+ * dE00), started at the estimate, with one more parameter each: one solid albedo that is no longer inverted from its
+ * reading but free, its cell still counting in the misfit. Fold -1 fits every cell, fold i leaves mixture i out.
+ */
 async function loo() {
   const s = await setup();
-  const { obs, card, cardYb, generic } = s;
+  const { obs, card, generic } = s;
+  const [part, parts] = (process.env.PART ?? '0/1').split('/').map(Number);
+  const mixes = obs.flatMap((o, i) => (isMix(o) ? [i] : []));
+  const folds = [-1, ...mixes].filter((_, k) => k % parts === part);
+  const all = [0, 1, 2].flatMap((f) => [0, 1, 2].map((c) => key(f, c)));
   const Yb = key(Y, BLUE);
-  const arms: [string, Model, Relax][] = [
-    ['hard', generic, {}],
-    [
-      'Yb free',
-      { ...generic, filaments: anchored(generic, cardYb).filaments },
-      { freeAlb: [Yb] },
-    ],
+  const shared: Relax['shared'] = ['rback', 'ri'];
+  // the main comparison first, so that a job that runs out of time still has it for every fold
+  const arms: [string, Relax][] = [
+    ['hard', {}],
+    [`free ${Yb}`, { freeAlb: [Yb] }],
+    ...all
+      .filter((k) => k !== Yb)
+      .map((k): [string, Relax] => [`free ${k}`, { freeAlb: [k] }]),
+    ['hard, shared free', { shared }],
+    [`free ${Yb}, shared free`, { freeAlb: [Yb], shared }],
   ];
-  const out: unknown[] = [];
-  const part = (process.env.PART ?? '0/1').split('/').map(Number);
-  for (const [i, o] of obs.entries()) {
-    if (!isMix(o) || i % part[1] !== part[0]) continue;
-    const rest = obs.filter((_, k) => k !== i);
-    for (const [name, m, relax] of arms) {
-      const r = converge(m, rest, card, relax);
-      out.push({
-        cell: i,
-        slots: o.slots,
-        ratios: o.ratios,
+  const rows: unknown[] = [];
+  for (const [name, relax] of arms)
+    for (const fold of folds) {
+      const r = converge(
+        generic,
+        obs.filter((_, i) => i !== fold),
+        card,
+        { ...relax, softSolids: true },
+      );
+      rows.push({
         arm: name,
-        de: score(r.model, obs).cells[i].de,
+        fold,
+        cells: score(r.model, obs).cells,
+        optics: describe(r.model),
+        stop: r.stop,
       });
       writeFileSync(
-        `${OUT}/loo-${s.cs.id}-${part[0]}.json`,
-        JSON.stringify(out),
+        `${OUT}/loo-${s.cs.id}-${part}.json`,
+        JSON.stringify({
+          set: s.cs.id,
+          recipes: obs.map((o) => ({ slots: o.slots, ratios: o.ratios })),
+          rows,
+        }),
+      );
+      console.log(
+        s.cs.id,
+        name,
+        'fold',
+        fold,
+        Math.round(performance.now() / 1000),
       );
     }
-    console.log(s.cs.id, 'cell', i, Math.round(performance.now() / 1000));
-  }
 }
 
 /**
