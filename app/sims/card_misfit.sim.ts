@@ -1,9 +1,8 @@
 // Why do well-converged fits leave 5 to 6 dE00 per mixture cell on the Dec 13 card? project/research/card-misfit-2026-12.md.
 //
 // DIAGNOSIS ONLY on opened development data: nothing is selected, no accuracy is claimed, no product code changes.
-// SET=<capture set>  TASK=fit   the misfit at the app's end points, at the owner's optics and at the crossed models,
-//                               then converged fits that relax one assumption at a time; misfit-<SET>.json into SIM_OUT
-//                    TASK=controls  every solid channel released alone; controls-<SET>.json
+// SET=<capture set>  TASK=fit   the misfit at the app's end points, at the owner's optics and at the crossed models;
+//                               misfit-<SET>.json into SIM_OUT
 //                    TASK=release SEARCH=coord|lm PART=i/n  the app's own search with one solid channel released, and
 //                               every mixture cell left out in turn; release-<SEARCH>-<SET>-<i>.json
 //                    TASK=loo PART=i/n  converged fits with one solid channel released, every mixture cell left out
@@ -136,11 +135,8 @@ function score(m: Model, obs: Observation[], photons = CONFIRM_PHOTONS) {
 interface Relax {
   /** (filament, channel) albedos that are free instead of inverted from the solid reading */
   freeAlb?: string[];
-  /** solid cells are observations with a residual, not only constraints */
-  softSolids?: boolean;
   /** shared terms that are free */
   shared?: ('rback' | 'ri')[];
-  maxIter?: number;
 }
 
 /** converged least squares (sum of dE00^2 of the cells) over ln mu_t and whatever `relax` frees, common random numbers */
@@ -167,12 +163,11 @@ function converge(
     ),
     ...shared.map((s) => logit(m[s])),
   ];
-  const used = obs.filter((o) => isMix(o) || relax.softSolids);
-  const labs = used.map((o) => linToLab(o.measuredLin));
-  const pred = used.map(() => [0, 0, 0]);
+  const labs = obs.map((o) => linToLab(o.measuredLin));
+  const pred = obs.map(() => [0, 0, 0]);
   const cur = x0.map(() => NaN);
   const evalCells = (touch: Set<string>) => {
-    used.forEach((o, i) => {
+    obs.forEach((o, i) => {
       for (let c = 0; c < 3; c++)
         if (o.slots.some((s) => touch.has(key(s, c))))
           pred[i][c] = wall(m, o, c, FIT_PHOTONS, FIT_SEED + 7 * i + c);
@@ -222,7 +217,7 @@ function converge(
   const res = levenbergMarquardt(x0, {
     lo: x0.map((_, k) => bound(k, -1)),
     hi: x0.map((_, k) => bound(k, 1)),
-    maxIter: relax.maxIter ?? MAX_ITER,
+    maxIter: MAX_ITER,
     fdStep: FD,
     residual,
   });
@@ -306,7 +301,7 @@ async function setup() {
   };
 }
 
-async function fit(controls: boolean) {
+async function fit() {
   const s = await setup();
   const { obs, card, cardYb, ownBase, generic, owner, withShared } = s;
   const G = generic;
@@ -322,94 +317,42 @@ async function fit(controls: boolean) {
   const put = (name: string, m: Model, extra = {}, o = obs) => {
     const r = score(m, o);
     arms[name] = { ...r, ...extra, optics: describe(m) };
-    writeFileSync(
-      `${OUT}/${controls ? 'controls' : 'misfit'}-${s.cs.id}.json`,
-      JSON.stringify(out),
-    );
+    writeFileSync(`${OUT}/misfit-${s.cs.id}.json`, JSON.stringify(out));
     console.log(s.cs.id, name, 'done', Math.round(performance.now() / 1000));
   };
   const OG = withShared(O, G);
   const GO = withShared(G, O);
   // A. evaluation only
-  if (!controls) {
-    put('eval estimate', anchored(G, card));
-    put('eval owner, as calibrated, owner bases', O, {}, s.ownerObs);
-    put('eval owner, as calibrated', O);
-    put('eval owner mu, owner shared, card solids', anchored(O, card));
-    put('eval owner mu, owner shared, card solids but Yb', anchored(O, cardYb));
-    put('eval owner mu, generic shared, owner solids', anchored(OG, ownBase));
-    put('eval owner mu, generic shared, card solids', anchored(OG, card));
-    put(
-      'eval owner mu, generic shared, card solids but Yb',
-      anchored(OG, cardYb),
-    );
-    put('eval estimate mu, owner shared, card solids', anchored(GO, card));
-    // B. the app's own fit, and with the one solid channel replaced
-    const obsYb = obs.map((o) =>
-      !isMix(o) && o.slots[0] === Y ? { ...o, measuredLin: cardYb[Y] } : o,
-    );
-    for (let k = 0; k < SEEDS; k++) {
-      const opts = { ...s.start.fitOptions(s.free), seed: 11 + 101 * k };
-      for (const search of ['coord', 'lm'] as const) {
-        put(`app ${search} s${k}`, fitAll(G, obs, { ...opts, search }).model);
-        put(
-          `app ${search}, Yb from owner s${k}`,
-          fitAll(G, obsYb, { ...opts, search }).model,
-        );
-      }
+  put('eval estimate', anchored(G, card));
+  put('eval owner, as calibrated, owner bases', O, {}, s.ownerObs);
+  put('eval owner, as calibrated', O);
+  put('eval owner mu, owner shared, card solids', anchored(O, card));
+  put('eval owner mu, owner shared, card solids but Yb', anchored(O, cardYb));
+  put('eval owner mu, generic shared, owner solids', anchored(OG, ownBase));
+  put('eval owner mu, generic shared, card solids', anchored(OG, card));
+  put(
+    'eval owner mu, generic shared, card solids but Yb',
+    anchored(OG, cardYb),
+  );
+  put('eval estimate mu, owner shared, card solids', anchored(GO, card));
+  // B. the app's own fit, and with the one solid channel replaced
+  const obsYb = obs.map((o) =>
+    !isMix(o) && o.slots[0] === Y ? { ...o, measuredLin: cardYb[Y] } : o,
+  );
+  for (let k = 0; k < SEEDS; k++) {
+    const opts = { ...s.start.fitOptions(s.free), seed: 11 + 101 * k };
+    for (const search of ['coord', 'lm'] as const) {
+      put(`app ${search} s${k}`, fitAll(G, obs, { ...opts, search }).model);
       put(
-        `app lm from owner mu s${k}`,
-        fitAll(OG, obs, { ...opts, search: 'lm' }).model,
+        `app ${search}, Yb from owner s${k}`,
+        fitAll(G, obsYb, { ...opts, search }).model,
       );
     }
-  }
-  // C. converged fits, one assumption relaxed at a time, from both starts
-  const run = (name: string, m: Model, t: Targets, relax: Relax = {}) => {
-    const r = converge(m, obs, t, relax);
-    put(name, r.model, { iterations: r.iterations, stop: r.stop });
-    return r.model;
-  };
-  const Yb = key(Y, BLUE);
-  const hard = run('fit hard, from estimate', G, card);
-  // an albedo of 0 has no slope to leave by, so the released yellow blue starts inside
-  const seeAlb = cloneModel(hard);
-  seeAlb.filaments[Y].alb[BLUE] = 0.5;
-  if (!controls) {
-    run('fit hard, from owner mu', OG, card);
-    run('fit hard, owner shared, from estimate', GO, card);
-    run('fit hard, owner shared, from owner mu', O, card);
-    run('fit hard, rback and ri free', hard, card, { shared: ['rback', 'ri'] });
-    run(
-      'fit Yb free, from estimate',
-      { ...G, filaments: anchored(G, cardYb).filaments },
-      card,
-      { freeAlb: [Yb] },
+    put(
+      `app lm from owner mu s${k}`,
+      fitAll(OG, obs, { ...opts, search: 'lm' }).model,
     );
-    run('fit Yb free, from owner mu', anchored(OG, cardYb), card, {
-      freeAlb: [Yb],
-    });
-    run('fit Yb free, owner shared', anchored(O, cardYb), card, {
-      freeAlb: [Yb],
-    });
-    run('fit Yb free, rback and ri free', anchored(OG, cardYb), card, {
-      freeAlb: [Yb],
-      shared: ['rback', 'ri'],
-    });
-    const cmy = [0, 1, 2].flatMap((f) => [0, 1, 2].map((c) => key(f, c)));
-    run('fit solids as observations', seeAlb, card, {
-      freeAlb: cmy,
-      softSolids: true,
-    });
-    return;
   }
-  // controls: every other solid channel released alone, from the hard optimum
-  for (let f = 0; f < 4; f++)
-    for (let c = 0; c < 3; c++) {
-      const from = key(f, c) === Yb ? seeAlb : hard;
-      run(`release ${'CMYK'[f]}${'rgb'[c]}`, from, card, {
-        freeAlb: [key(f, c)],
-      });
-    }
 }
 
 /**
@@ -443,7 +386,7 @@ async function loo() {
         generic,
         obs.filter((_, i) => i !== fold),
         card,
-        { ...relax, softSolids: true },
+        relax,
       );
       rows.push({
         arm: name,
@@ -562,5 +505,5 @@ it('card misfit', async () => {
   mkdirSync(OUT, { recursive: true });
   if (process.env.TASK === 'loo') await loo();
   else if (process.env.TASK === 'release') await release();
-  else await fit(process.env.TASK === 'controls');
+  else await fit();
 });

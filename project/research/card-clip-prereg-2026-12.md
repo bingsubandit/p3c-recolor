@@ -1,7 +1,7 @@
 # Clipped solid readings: pre-registration of the simulated test (Dec 23 2026)
 
 Written before any run and before any code of the fix exists. It becomes binding with the commit that adds the script,
-if the owner's lead approves it; until then nothing here has been run. Background, evidence and the design choice:
+if the lead approves it; until then nothing here has been run. Background, evidence and the design choice:
 [card-misfit-2026-12.md](card-misfit-2026-12.md). **Synthetic evidence only: a pass allows the change to be built in, it
 is not an accuracy claim.**
 
@@ -19,7 +19,7 @@ Same readings, start, coverage gate, search (`coord`, `FIT_ROUNDS`), fit seed an
 - `released`: a solid channel is **out of range** when its reading on the model scale, before the 1e-5 floor
   (`rel x (bW - bK) + bK`), is at or below 0, the smallest reflectance the model can produce. For such a channel, and
   no other, the albedo is not inverted from the reading. It starts at the estimate's albedo and is one more coordinate
-  of the same search, stepped in `u = -ln(1 - albedo)` with the search's own multiplicative steps. The solid cell stays
+  of the same search, visited after the filament's three extinctions and stepped in `u = -ln(1 - albedo)` with the search's own multiplicative steps. The solid cell stays
   in the summed dE00, compared with its floored reading, with the weight every cell has.
 - `estimate` (descriptive): no calibration.
 
