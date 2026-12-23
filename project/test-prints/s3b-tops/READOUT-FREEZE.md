@@ -196,3 +196,9 @@ The registered marking is unchanged and reads to the last bit as before (`topsRe
 ## Frozen files after AMENDMENT4
 
 `topsReadout.ts` (`9bbddd38b0de3ee784c9f0282b97b08083faa62fbd1facdf311aa6e822b1f942`) and the new `topsResection.ts` (`ed392af2ebf0eb69fb2ae0cb4f0fd8d19a2c5e03b74e51aa80d570ac71d44b2f`). All other hashes are unchanged. `topsScore.ts`, `devTops.ts` and the sim entry (runner files, not hashed) and the called camera code (`v3/camera.ts`, `v3/registration.ts`) are as committed with this amendment. **Run the scorer from a checkout of 8ca160ad or a later commit with the same hashes.**
+
+---
+
+# WITHDRAWN (2026-12-23)
+
+The print is withdrawn before any photo; see `WITHDRAWN-2026-12-23.md`. The text above is unchanged and is no longer in force for any print. The flat print in `../s3b-flat-tops/` has its own registration.

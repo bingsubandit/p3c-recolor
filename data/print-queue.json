@@ -127,48 +127,47 @@
     },
     {
       "id": "J3B",
-      "name": "3B tops: matched wall, 20 degree slope, flat top, 45 degree face (7 units, two pieces)",
+      "name": "3B flat tops (research print): 21 tiles let flush into a black plate",
       "stage_gate": "Stage 3 gate (3B exit), then stage 6",
       "ceiling_line": "Tops",
       "ceiling_count": 1,
-      "decision": "D1 adopt method B as automatic top method; D2 30 degree rule vs engine angle; D3 flat-face preview; D4 thin-roof fallback (n = 1, descriptive)",
-      "status": "sliced (draft) + owner-approved Dec 17 at 1 h 50 m; predictions frozen (fe2f69c); readout frozen with AMENDMENT1 (7b54fee); slice check done; file sent to Maia Dec 18",
+      "decision": "F1 accuracy of the top recipe; F2 flat preview (AD or 10 degree entry); F3 does a user need a top print",
+      "status": "sliced; check_3mf OK; slice check done; predictions frozen Dec 23. Replaces the ramp print, withdrawn Dec 23 before any photo",
       "blocked_on": [
         "owner print and photos",
-        "stage 2 freeze",
-        "frozen pooled gain 5.71 against MDE 2.33: not cancelled"
+        "readout code (pre-registration section 7) before scoring"
       ],
-      "time_s": 6594,
-      "time_text": "1 h 49 m 54 s (model 1 h 42 m 39 s)",
-      "grams_total": 22.85,
+      "time_s": 4927,
+      "time_text": "1 h 22 m 7 s (model 1 h 14 m 53 s)",
+      "grams_total": 22.63,
       "grams_model": null,
       "purge_g": null,
       "grams_per_spool": {
         "Snapmaker Cyan": {
-          "total": 2.53
+          "total": 1.52
         },
         "Snapmaker Magenta": {
-          "total": 4.02
+          "total": 1.75
         },
         "Snapmaker Yellow": {
-          "total": 0.96
+          "total": 1.31
         },
         "Overture black": {
-          "total": 11.15
+          "total": 10.16
         },
         "Bambu White": {
-          "total": 4.2
+          "total": 7.89
         }
       },
-      "cost_basis": "sliced (purge not separated in the design)",
-      "owner_minutes": 65,
-      "owner_minutes_text": "about 65 (estimated: Studio check 10, handling 10, photos 15, registration about 30)",
-      "mde": "Pooled continuity gain 2.9 dE00 (k = 2) or 2.3 (k = 3); per target 6.9 / 5.6; derived from T1 capture spread (design section 5)",
-      "stop_rule": "Before printing: check_3mf not OK, S not on B faces, R changed beyond one-layer rim, time over 2 h, frozen pooled gain below MDE. After: failed reference or window = reshoot, never substitute; no redesign after any value is read",
-      "threemf": "project/test-prints/s3b-tops/P3C test print s3b tops.3mf (sha256 18a05572...b4a75d)",
+      "cost_basis": "sliced (purge not separated)",
+      "owner_minutes": 30,
+      "owner_minutes_text": "about 30 (estimated: Studio check 10, handling 10, photos 5, marking 24 clicks 5)",
+      "mde": "Pooled 1.9 dE00 (n = 9 targets, k = 3 photos), from the T1 capture spread",
+      "stop_rule": "Before printing: check_3mf not OK or slice check fails. After: failed reference or window = reshoot, never substitute; score once",
+      "threemf": "project/test-prints/s3b-flat-tops/P3C test print flat tops.3mf (sha256 90baad93...)",
       "sources": [
-        "project/research/s3b-tops-design-2026-12-17.md sections 2, 5",
-        "project/decisions.md (Dec 17 approvals)"
+        "project/test-prints/s3b-flat-tops/PREREGISTRATION-2026-12-23.md",
+        "project/test-prints/s3b-flat-tops/SLICE-CHECK-2026-12-23.md"
       ]
     },
     {
@@ -440,13 +439,13 @@
   ],
   "cumulative_designed": {
     "basis": "J1, J3B, J3C-A, J3C-B (sliced or estimated); human minutes also include the S7 photo session (45)",
-    "machine_hours": 7.77,
-    "grams": 122.92,
-    "human_minutes_estimated": 185,
+    "machine_hours": 7.3,
+    "grams": 122.7,
+    "human_minutes_estimated": 150,
     "with_J3C2_estimate": {
-      "machine_hours": 9.52,
-      "grams": 154.92,
-      "human_minutes_estimated": 245
+      "machine_hours": 9.06,
+      "grams": 154.7,
+      "human_minutes_estimated": 210
     }
   }
 }
