@@ -503,13 +503,17 @@ export async function applyImport(
     BUILTIN_SET.filaments.map((f) => filamentKey(identityOfLegacy(f))),
   );
   const curCal = new Set(cur.calibrations.map((c) => c.id));
+  const incoming = inc.calibrations.filter(
+    (r) =>
+      !curCal.has(r.id) && !r.filaments.some((f) => f.key.startsWith('?slot|')),
+  );
+  // the library is read and written without a wait between, so fits another tab saves are not lost
   const lib = loadLibrary();
   let fits = 0;
   let tables = 0;
-  for (const r of inc.calibrations) {
-    if (curCal.has(r.id) || r.filaments.some((f) => f.key.startsWith('?slot|')))
-      continue;
-    if (recordIntoLibrary(lib, r, filaments)) fits++;
+  for (const r of incoming) if (recordIntoLibrary(lib, r, filaments)) fits++;
+  if (fits) saveLibrary(lib);
+  for (const r of incoming) {
     const sets = [BUILTIN_SET, ...setup.sets] as {
       id: string;
       filaments: SetFilament[];
@@ -518,7 +522,6 @@ export async function applyImport(
     if (set && (await restoreSlot(r, heads.get(set.id), set as never)))
       tables++;
   }
-  if (fits) saveLibrary(lib);
   // readings are matched to their record by fit time and optics, so they are added whichever version was kept
   await addReadings([
     ...inc.calibrations.flatMap((r) => r.readings ?? []),

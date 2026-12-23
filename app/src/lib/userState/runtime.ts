@@ -4,7 +4,7 @@ import * as Cal from '../calibration/store';
 import * as Corr from '../corrections';
 import { DEFAULT_SET_ID } from '../filaments';
 import { P3C_ID } from '../printers';
-import { subscribeSetup } from '../sets';
+import { subscribeSetup, syncFromOtherTab } from '../sets';
 import { KEYS } from '../state/storage';
 import { applyImport, planImport } from './file';
 import type { UserState } from './schema';
@@ -58,6 +58,19 @@ export function startUserStateMirror(delayMs = 1500): () => void {
     clearTimeout(timer);
     offs.forEach((o) => o());
   };
+}
+
+/**
+ * Show what other tabs of the app store (the browser's `storage` event, which a tab does not get for its own writes).
+ * Returns the function that stops it.
+ */
+export function followOtherTabs(): () => void {
+  const on = (e: StorageEvent) => {
+    Corr.syncFromOtherTab(e.key);
+    void syncFromOtherTab(e.key, e.newValue);
+  };
+  addEventListener('storage', on);
+  return () => removeEventListener('storage', on);
 }
 
 /**

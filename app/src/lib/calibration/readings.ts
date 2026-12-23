@@ -315,7 +315,10 @@ export function addReadings(blocks: readonly ReadingsBlock[]): Promise<void> {
     pending = lost;
     setReadingsUnsaved(lost.length > 0);
   };
-  const done = queue.then(run).catch(() => {});
+  // the lock keeps another tab from writing between this read and write; without Web Locks, best effort
+  const locks = globalThis.navigator?.locks;
+  const locked = () => (locks ? locks.request(KEYS.readings, run) : run());
+  const done = queue.then(locked).catch(() => {});
   queue = done;
   return done;
 }

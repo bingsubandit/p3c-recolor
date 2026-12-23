@@ -384,7 +384,7 @@ const isV2 = (text: string): boolean => {
   }
 };
 /** Whether a stored table is an estimate, which is baked from the stored inputs again when it is missing. */
-function isEstimate(text: string): boolean {
+export function isEstimate(text: string): boolean {
   try {
     const { meta } = JSON.parse(text) as { meta?: CalibrationMeta };
     return !!meta?.uncalibrated || meta?.estimateKey !== undefined;

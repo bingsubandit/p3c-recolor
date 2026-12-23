@@ -110,6 +110,11 @@ export interface History<S> {
   replace(next: S): void;
   /** Install a state and forget all steps. */
   reset(state: S): void;
+  /**
+   * Apply a change made outside this history (another tab) to every state it holds, so that no step takes it back.
+   * A step that no longer changes anything goes. Tokens stay valid.
+   */
+  rebase(fn: (state: S) => S): void;
 
   /** A handle that stays valid until a step is opened, undone, redone, cancelled or the history is reset. */
   token(): Token;
@@ -278,6 +283,20 @@ export function createHistory<S>(
       txn = null;
       step++;
       travel++;
+      changed();
+    },
+    rebase(fn) {
+      present = fn(present);
+      if (txn) txn = { ...txn, before: fn(txn.before) };
+      const undos = past.map((s) => ({ ...s, before: fn(s.before) }));
+      past = undos.filter(
+        (s, i) => !equals(s.before, undos[i + 1]?.before ?? present),
+      );
+      // newest last: the step redo takes first starts from the present, each other one from the one after it
+      const redos = future.map((s) => ({ ...s, after: fn(s.after) }));
+      future = redos.filter(
+        (s, i) => !equals(s.after, redos[i + 1]?.after ?? present),
+      );
       changed();
     },
 

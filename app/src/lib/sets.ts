@@ -87,6 +87,8 @@ import {
   lsRemove,
   lsWriteJSON,
 } from './state/storage';
+import { applySetup } from './setupMerge';
+import { deepEqual } from './undo/equal';
 import { atPageLoadIfOnlyTab } from './state/tabs';
 
 export const SETUP_KEY = KEYS.setup;
@@ -213,15 +215,120 @@ export const newId = (prefix: string): string =>
 
 // ---- persistence ----------------------------------------------------------------------------------
 
+/** The setup as this tab last read or wrote it: what has changed since is this tab's own change. */
+let known = state;
+
+/** The stored setup, its items cleaned; null when there is none or it does not read. */
+function storedSetup(): SetupState | null {
+  const j = lsReadJSON(SETUP_KEY) as Partial<SetupState> | null;
+  if (!j) return null;
+  try {
+    const out: SetupState = {
+      printers: (j.printers ?? []).map(cleanPrinter),
+      sets: (j.sets ?? []).map(cleanSet),
+      printerId: j.printerId ?? P3C_PROFILE.id,
+      setId: j.setId ?? DEFAULT_SET_ID,
+    };
+    const lp = legacyHeadsProfile(out.printerId);
+    if (lp) {
+      out.printers = [...out.printers.filter((p) => p.id !== lp.id), lp];
+      out.printerId = lp.id;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+type Rebase = (s: SetupState) => SetupState;
+let rebaseListener: ((rebase: Rebase) => void) | null = null;
+/** Told when another tab's change is taken in, with the function that applies it to a setup held elsewhere (undo). */
+export const setSetupRebaseListener = (
+  fn: ((rebase: Rebase) => void) | null,
+) => {
+  rebaseListener = fn;
+};
+
+/**
+ * Take in what other tabs stored since `known`: items that read the same keep their object, the active choice stays
+ * this tab's. Returns `known` when nothing changed.
+ */
+function takeIn(stored: SetupState): SetupState {
+  const was = known;
+  const adopt = <T extends { id: string }>(
+    mine: T[],
+    theirs: T[],
+    clean: (x: unknown) => T,
+  ): T[] => {
+    const out = theirs.map((x) => {
+      const m = mine.find((y) => y.id === x.id);
+      return m && deepEqual(clean(JSON.parse(JSON.stringify(m))), x) ? m : x;
+    });
+    return out.length === mine.length && out.every((x, i) => x === mine[i])
+      ? mine
+      : out;
+  };
+  const lists: SetupState = {
+    ...was,
+    printers: adopt(was.printers, stored.printers, cleanPrinter),
+    sets: adopt(was.sets, stored.sets, cleanSet),
+  };
+  if (lists.printers === was.printers && lists.sets === was.sets) return was;
+  // applied to itself: only the choice of a deleted item falls back
+  const next = applySetup(was, lists, was, true);
+  known = next;
+  const rebase: Rebase = (s) => applySetup(was, next, s, false);
+  pending = pending.map((c) => ({ ...c, state: rebase(c.state) }));
+  rebaseListener?.(rebase);
+  return next;
+}
+
+/** Write this tab's change into the newest stored setup. */
 function persist(): void {
+  const mine = state;
+  const before = known;
+  const stored = storedSetup();
+  const base = stored ? takeIn(stored) : before;
+  if (base !== before) state = applySetup(before, mine, base, true);
+  // the stored active choice is the last one made in any tab
+  const choice = (k: 'printerId' | 'setId') =>
+    mine[k] === before[k] && stored ? stored[k] : state[k];
   // storage unavailable or full: the setup still applies for this session
   lsWriteJSON(SETUP_KEY, {
     printers: state.printers,
     sets: state.sets,
-    printerId: state.printerId,
-    setId: state.setId,
+    printerId: choice('printerId'),
+    setId: choice('setId'),
   });
+  known = state;
   emitSetup();
+}
+
+/** Another tab stored `value` under `key` (null key: it cleared everything; null value: removed): show the current state. */
+export async function syncFromOtherTab(
+  key: string | null,
+  value: string | null = null,
+): Promise<void> {
+  if (key === null || key === SETUP_KEY) {
+    const stored = storedSetup();
+    if (!stored) return;
+    const was = known;
+    const printer = activePrinter();
+    const set = activeSet();
+    const next = takeIn(stored);
+    if (next === was) return;
+    state = next;
+    if (activePrinter() === printer && activeSet() === set) return notify();
+    cancelRebake();
+    seedTables.delete(set.id);
+    dirtySlots.delete(set.id);
+    await applyActive();
+  } else if (key === calKey(activeSet())) {
+    // Another tab's estimate is left alone: tabs on different printers would bake over each other's for ever.
+    if (value === null || !Cal.isEstimate(value)) await applyActive();
+  }
+  // fits are read from storage on every use: only the display has to catch up
+  else if (key === KEYS.library) notify();
 }
 
 // ---- undo hook ----------------------------------------------------------------------------------------
@@ -289,14 +396,19 @@ let applying = 0;
 export const isApplyingSetup = (): boolean => applying > 0;
 
 /**
- * Put back a setup the undo history holds (undo or redo). Not a new step and not a user action: the value
- * is installed as it is and the table of its set is made active, as for any change of the active set.
+ * Put back a setup the undo history holds (undo or redo). Not a new step and not a user action: what differs
+ * between `from`, the setup of the state being left, and `next` is applied to the setup as it is now, and the table
+ * of its set is made active, as for any change of the active set.
  */
-export async function restoreSetupState(next: SetupState): Promise<void> {
-  if (next === state) return;
+export async function restoreSetupState(
+  next: SetupState,
+  from: SetupState = state,
+): Promise<void> {
+  const to = applySetup(from, next, state, true);
+  if (to === state) return;
   // an estimate being computed belongs to the setup that is being left, whichever of its parts changed
   cancelRebake();
-  state = next;
+  state = to;
   muted = true;
   try {
     persist();
@@ -666,6 +778,7 @@ export async function restoreSetup(): Promise<void> {
   } catch {
     /* ignore a malformed setup: fall back to the defaults */
   }
+  known = state;
   await migrateLegacyCalibrations();
   if (oldMasks) persist(); // the per-set fits replaced the reset masks: they are no longer stored
   await applyActive();
@@ -1781,15 +1894,12 @@ async function adoptStoredCalibration(
  * the fits it lacks. The stored slots stay where they are, so nothing is lost. Safe to run again.
  */
 export async function migrateLegacyCalibrations(): Promise<void> {
+  const inputs: PerSet.MigrationSet[] = [];
+  for (const set of [BUILTIN_SET, ...state.sets])
+    inputs.push({ set, stored: await Cal.loadStored(calKey(set)) });
+  // read after the waits: another tab may have saved fits meanwhile
   const lib = loadLibrary();
   if (Object.keys(lib.entries).length || lib.shared || lib.sharedByFamily) {
-    const all = [BUILTIN_SET, ...state.sets];
-    const inputs: PerSet.MigrationSet[] = [];
-    for (const set of all)
-      inputs.push({
-        set,
-        stored: await Cal.loadStored(calKey(set)),
-      });
     if (PerSet.migrateToPerSet(lib, inputs)) saveLibrary(lib);
   }
   for (const set of [BUILTIN_SET, ...state.sets])
@@ -1977,7 +2087,7 @@ export const isQuickTable = (): boolean =>
 /** Test hook: back to the built-in setup without touching storage. */
 export async function resetSetupForTests(): Promise<void> {
   estimates.reset();
-  state = {
+  state = known = {
     printers: [],
     sets: [],
     printerId: P3C_PROFILE.id,

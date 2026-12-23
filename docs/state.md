@@ -26,6 +26,20 @@ All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. The pre
 kept as they were, so saved calibrations, setups and corrections load unchanged (they have their own
 version fields and upgrade paths).
 
+## Two tabs
+
+Printers and filament sets are shared by every open tab; the active printer and set are each tab's own (the stored
+choice, used by the next start, is the last one made). A change is applied item by item to the newest stored lists
+(`setupMerge.ts`), so it does not overwrite what another tab added, edited or deleted; on the same item the last
+change wins. Corrections are read again before each change. On the browser's `storage` event a tab takes the other's
+change in (`userState/runtime.ts followOtherTabs`) and applies it to every state of its undo history
+(`history.rebase`), so undo restores only what its own step changed. The calibration table of the active set is read
+again when another tab stored a calibration or removed it, not when it stored an estimate. The readings are written
+under a Web Lock where there is one.
+
+Not covered: the session (open model, view prefs) and the viewer light are each the last writer's; a table kept only in
+IndexedDB sends no event; two writes in the same instant are best effort.
+
 ## Unified user state
 
 `app/src/lib/userState/` holds the schema of `p3c-recolor.user-state.v1` (filaments by brand, line, colour and material, with hex and TD as attributes and legacy keys as aliases; printers; loadouts; calibration records; corrections; printed card plans; active selection), the validator `parseUserState`, and `migrateLegacy`, a pure function that builds it from the stored text of every key above and of the IndexedDB `kv` calibration slots. A part that cannot be read or mapped is skipped with its reason (`report.skipped`); a calibration that does not say which filaments it was made for, a quarantined fit, a fit that a Reset took out of matching (`library.history`) and the old shared library entries become `held` records. Plan: `project/research/user-state-plan-2026-12-21.md`.
