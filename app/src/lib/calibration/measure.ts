@@ -1,6 +1,6 @@
 // Photo measurement: sample a median patch at each nub, convert to linear sRGB and normalize by the
 // row's own black/white reference nubs (two-point; automatic fallbacks) so the numbers are comparable with the light model's white-normalised predictions.
-import { srgbToLinear, type RGB } from '../color';
+import { SCALE_FLOOR, srgbToLinear, type RGB } from '../color';
 import { median } from './stats';
 import { encodedToLinearSrgb, type PhotoColorSpace } from './photoDecode';
 import { STRIP } from '../stripGeometry';
@@ -131,7 +131,7 @@ export interface Anchors {
   blackBase?: RGB;
 }
 
-const floor = (v: number) => Math.max(1e-5, v);
+const floor = (v: number) => Math.max(SCALE_FLOOR, v);
 
 /**
  * Reference-relative reading of a raw linear value: no model enters. 'kw': (raw - K) / (W - K); 'white': raw / W;
@@ -173,6 +173,37 @@ export function toModelScale(
   mode: NormMode,
   a: Pick<Anchors, 'whiteBase' | 'blackBase'>,
 ): RGB {
+  return unfloored(rel, mode, a).map(floor) as RGB;
+}
+
+/**
+ * The channels whose reading on the model scale is at or below 0 before the floor. 0 is the smallest reflectance the
+ * model can produce, so such a reading is outside what it can match (a colour outside linear sRGB, clipped by the
+ * decoder): project/research/card-clip-prereg-2026-12.md.
+ */
+export function outOfRange(
+  rel: RGB,
+  mode: NormMode,
+  a: Pick<Anchors, 'whiteBase' | 'blackBase'>,
+): number[] {
+  return unfloored(rel, mode, a).flatMap((v, c) => (v <= 0 ? [c] : []));
+}
+
+/** `outOfRange` as a field to spread into a measured nub: absent when every channel is in range. */
+export function rangeFlag(
+  rel: RGB,
+  mode: NormMode,
+  a: Pick<Anchors, 'whiteBase' | 'blackBase'>,
+): { outOfRange?: number[] } {
+  const c = outOfRange(rel, mode, a);
+  return c.length ? { outOfRange: c } : {};
+}
+
+function unfloored(
+  rel: RGB,
+  mode: NormMode,
+  a: Pick<Anchors, 'whiteBase' | 'blackBase'>,
+): RGB {
   const bW = a.whiteBase ?? DEFAULT_WHITE_BASE;
   const bK = a.blackBase ?? DEFAULT_BLACK_BASE;
   const out: RGB = [0, 0, 0];
@@ -183,7 +214,7 @@ export function toModelScale(
         : mode === 'black'
           ? rel[c] + bK[c]
           : rel[c] * bW[c];
-    out[c] = floor(v);
+    out[c] = v;
   }
   return out;
 }
@@ -191,6 +222,16 @@ export function toModelScale(
 /** Map a raw linear reading to the model's white-normalised linear scale (= toModelScale of relativeToRefs). */
 export function normalizeLin(raw: RGB, mode: NormMode, a: Anchors): RGB {
   return toModelScale(relativeToRefs(raw, mode, a), mode, a);
+}
+
+/** `normalizeLin` with the out-of-range flag of the same reading. */
+export function scaledReading(
+  raw: RGB,
+  mode: NormMode,
+  a: Anchors,
+): { lin: RGB; outOfRange?: number[] } {
+  const rel = relativeToRefs(raw, mode, a);
+  return { lin: toModelScale(rel, mode, a), ...rangeFlag(rel, mode, a) };
 }
 
 /** One photographed row: where its nubs are and which plan nub each position is. */
@@ -214,6 +255,8 @@ export interface MeasuredNub {
   index: number;
   raw: RGB;
   lin: RGB;
+  /** channels whose reading is at or below 0 before the floor (`outOfRange`); absent when there is none */
+  outOfRange?: number[];
   /** normalization used for this nub's row, and the reference values it mapped to (see roof.ts) */
   norm?: NormMethod;
   whiteBase?: RGB;
@@ -296,7 +339,7 @@ export function measureShot(
   return raws.map((raw, i) => ({
     index: shot.nubIndices[i],
     raw,
-    lin: normalizeLin(raw, mode, anchors),
+    ...scaledReading(raw, mode, anchors),
   }));
 }
 
@@ -413,7 +456,7 @@ export function measureRow(
   const nubs = raws.map((raw, i) => ({
     index: shot.nubIndices[i],
     raw,
-    lin: normalizeLin(raw, choice.method!, anchors),
+    ...scaledReading(raw, choice.method!, anchors),
     norm: choice.method!,
     whiteBase,
     blackBase,
@@ -591,7 +634,7 @@ export function measureBanded(
     const row = (warning?: string): MeasuredNub => ({
       index: shot.nubIndices[i],
       raw,
-      lin: normalizeLin(raw, choice.method!, anchors),
+      ...scaledReading(raw, choice.method!, anchors),
       norm: choice.method!,
       whiteBase,
       blackBase,
@@ -611,7 +654,7 @@ export function measureBanded(
     return {
       index: shot.nubIndices[i],
       raw,
-      lin: normalizeLin(raw, 'kw', {
+      ...scaledReading(raw, 'kw', {
         white: W,
         black: K,
         whiteBase,

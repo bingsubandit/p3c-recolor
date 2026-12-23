@@ -22,7 +22,7 @@ import { hash53, type CardPlan } from './card';
 import { readingSes } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
 import { loadLibrary, type Library } from './library';
-import type { MeasuredNub } from './measure';
+import { outOfRange, type MeasuredNub, type NormMode } from './measure';
 import { buildObservations } from './observations';
 import { modelToJson } from './store';
 
@@ -176,12 +176,25 @@ export function refitInputs(b: ReadingsBlock): {
 } {
   return {
     model: modelFromJson(b.start),
-    obs: b.readings.map((r) => ({
-      slots: r.slots,
-      ratios: r.ratios,
-      angle: b.angle,
-      measuredLin: r.lin,
-    })),
+    obs: b.readings.map((r) => {
+      // from the stored relative readings, so that blocks written before the flag existed have it too
+      const out = [
+        ...new Set(
+          r.photos.flatMap((p) =>
+            p.used && p.rel && p.norm
+              ? outOfRange(p.rel, p.norm as NormMode, b.scale)
+              : [],
+          ),
+        ),
+      ].sort((x, y) => x - y);
+      return {
+        slots: r.slots,
+        ratios: r.ratios,
+        angle: b.angle,
+        measuredLin: r.lin,
+        ...(out.length ? { outOfRange: out } : {}),
+      };
+    }),
     options: b.options,
   };
 }

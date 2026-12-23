@@ -1,4 +1,4 @@
-import { deltaE00, linToLab, type RGB } from '../color';
+import { deltaE00, linToLab, SCALE_FLOOR, type RGB } from '../color';
 import { cloneModel, type FilamentOptics, type Model } from './model';
 import { CONVENTIONS, snapshotFromModel } from './material';
 import {
@@ -27,6 +27,8 @@ export interface Observation {
   ratios: number[];
   angle: number;
   measuredLin: RGB;
+  /** channels whose reading is at or below 0 before the floor (calibration/measure.ts `outOfRange`) */
+  outOfRange?: number[];
 }
 
 export interface FitOptions {
@@ -82,6 +84,12 @@ export interface FitOptions {
    * of each LM round, and reweights to the live optics; the effective sample size is reported in `ess`.
    */
   anchored?: boolean;
+  /**
+   * Off by default (project/research/card-clip-prereg-2026-12.md). For a channel that a fitted filament's solid
+   * reading has out of range, the albedo is not inverted from that reading: it starts at the starting model's and is one
+   * more coordinate of the search, after the filament's extinctions, in u = -ln(1 - albedo). `coord` and `lm` only.
+   */
+  releaseOutOfRange?: boolean;
   /** keep albedo fixed instead of re-inverting from the pure observation */
   fixedAlbedo?: boolean;
   /**
@@ -362,7 +370,30 @@ function fitCore(
     if (isUnsupported(p)) throw new Error(`fit: unsupported (${p.reason})`);
     return p;
   };
-  const labs = obs.map((o) => linToLab(o.measuredLin));
+  // the observation a filament's albedo is inverted from (prefer 90 deg)
+  const solidOf = (f: number): Observation | undefined => {
+    const pure = obs.filter((o) => o.slots.length === 1 && o.slots[0] === f);
+    return pure.find((o) => o.angle >= 89.9) ?? pure[0];
+  };
+  const released = new Set<string>(
+    opts.releaseOutOfRange
+      ? targets.flatMap((f) =>
+          (solidOf(f)?.outOfRange ?? []).map((c) => `${f}:${c}`),
+        )
+      : [],
+  );
+  // a released solid cell is compared with its floored reading (a combination of photos may have averaged above it)
+  const labs = obs.map((o) =>
+    linToLab(
+      o.slots.length === 1 && o.outOfRange
+        ? (o.measuredLin.map((v, c) =>
+            released.has(`${o.slots[0]}:${c}`) && o.outOfRange!.includes(c)
+              ? SCALE_FLOOR
+              : v,
+          ) as RGB)
+        : o.measuredLin,
+    ),
+  );
   const pred = obs.map(() => [0, 0, 0]);
   const vari = obs.map(() => [0, 0, 0]);
   const involves = Array.from({ length: nF }, (_, f) =>
@@ -391,12 +422,12 @@ function fitCore(
   // noise probe: extra offset of the albedo inversion seeds
   let invSeedOff = 0;
 
-  // pure-filament observation (prefer 90 deg) or measuredBase as albedo inversion target
-  const pureTarget = (f: number): readonly number[] | undefined => {
-    const pure = obs.filter((o) => o.slots.length === 1 && o.slots[0] === f);
-    const p = pure.find((o) => o.angle >= 89.9) ?? pure[0];
-    return p?.measuredLin ?? model.measuredBase?.[f];
-  };
+  // pure-filament observation or measuredBase as albedo inversion target
+  const pureTarget = (f: number): readonly number[] | undefined =>
+    solidOf(f)?.measuredLin ?? model.measuredBase?.[f];
+  /** the albedo of (f, c) follows from the solid reading at the current mu_t */
+  const inverts = (f: number, c: number) =>
+    !opts.fixedAlbedo && !released.has(`${f}:${c}`);
 
   // photons per observation and per pure filament, re-planned each round from the noise measured so far
   const nObs = obs.map(() => fixedN ?? PILOT_PHOTONS);
@@ -499,7 +530,7 @@ function fitCore(
   for (const q of opts.pin ?? []) {
     ch[q.c].mut[q.f] = Math.exp(q.theta);
     const tgt = pureTarget(q.f);
-    if (!opts.fixedAlbedo && tgt)
+    if (inverts(q.f, q.c) && tgt)
       ch[q.c].alb[q.f] = invertCh(
         q.f,
         q.c,
@@ -517,7 +548,20 @@ function fitCore(
   const keys = targets
     .flatMap((f) => [0, 1, 2].map((c) => [f, c] as const))
     .filter(([f, c]) => !pinned.has(`${f}:${c}`));
-  const totalSteps = keys.length * stepSets.reduce((n, s) => n + s.length, 0);
+  // released albedos are coordinates too: each follows its filament's extinctions
+  const albKeys = keys.filter(([f, c]) => released.has(`${f}:${c}`));
+  const coords = targets.flatMap((f) =>
+    [keys, albKeys].flatMap((list, alb) =>
+      list.filter((k) => k[0] === f).map(([, c]) => ({ f, c, alb: alb === 1 })),
+    ),
+  );
+  const totalSteps = coords.length * stepSets.reduce((n, s) => n + s.length, 0);
+  if (
+    released.size &&
+    ((opts.search && opts.search !== 'coord' && opts.search !== 'lm') ||
+      opts.laplace)
+  )
+    throw new Error('releaseOutOfRange: coord and lm only, no laplace');
 
   // coordinate search: multiplicative steps per (filament, channel), keep what lowers the summed dE00
   const coordSearch = (onFrac: (fr: number) => void): void => {
@@ -528,17 +572,22 @@ function fitCore(
         evalAll();
         best = objective();
       }
-      for (const [f, c] of keys) {
+      for (const { f, c, alb } of coords) {
         const aff = involves[f];
         let m0 = ch[c].mut[f];
         let a0 = ch[c].alb[f];
         const tgt = pureTarget(f);
         for (const fct of stepSets[r]) {
-          ch[c].mut[f] = m0 * fct;
-          ch[c].alb[f] =
-            opts.fixedAlbedo || !tgt
-              ? a0
-              : invertCh(f, c, tgt[c], nPure[f], a0);
+          if (alb)
+            ch[c].alb[f] =
+              1 - Math.exp(-Math.min(U_MAX, -Math.log(1 - a0) * fct));
+          else {
+            ch[c].mut[f] = m0 * fct;
+            ch[c].alb[f] =
+              !inverts(f, c) || !tgt
+                ? a0
+                : invertCh(f, c, tgt[c], nPure[f], a0);
+          }
           const old = aff.map((i) => [pred[i][c], vari[i][c]]);
           aff.forEach((i) => evalObs(i, c));
           const v = objective();
@@ -561,14 +610,23 @@ function fitCore(
     }
   };
 
-  // parametrised searches (lm, cmaes) work on x = log mu_t of every (filament, channel) key; `curX` is the point
-  // whose predictions are in pred/vari, `moveTo` brings the state to x re-evaluating only what changed
-  const curX = keys.map(([f, c]) => Math.log(ch[c].mut[f]));
-  const setKey = (k: number, lx: number) => {
-    const [f, c] = keys[k];
-    ch[c].mut[f] = Math.exp(lx);
+  // parametrised searches (lm, cmaes) work on x = log mu_t of every (filament, channel) key, then (lm) u of every
+  // released albedo; `curX` is the point whose predictions are in pred/vari, `moveTo` brings the state to x
+  // re-evaluating only what changed
+  const params = [...keys, ...albKeys];
+  const curX = [
+    ...keys.map(([f, c]) => Math.log(ch[c].mut[f])),
+    ...albKeys.map(([f, c]) => Math.min(U_MAX, -Math.log(1 - ch[c].alb[f]))),
+  ];
+  const setKey = (k: number, x: number) => {
+    const [f, c] = params[k];
+    if (k >= keys.length) {
+      ch[c].alb[f] = 1 - Math.exp(-x);
+      return;
+    }
+    ch[c].mut[f] = Math.exp(x);
     const tgt = pureTarget(f);
-    if (!opts.fixedAlbedo && tgt)
+    if (inverts(f, c) && tgt)
       ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
   };
   const moveTo = (x: number[]) => {
@@ -577,7 +635,7 @@ function fitCore(
       if (v === curX[k]) return;
       setKey(k, v);
       curX[k] = v;
-      const [f, c] = keys[k];
+      const [f, c] = params[k];
       for (const i of involves[f]) touched.add(i * 3 + c);
     });
     for (const t of touched) evalObs(Math.floor(t / 3), t % 3);
@@ -600,8 +658,12 @@ function fitCore(
   const lmRounds: LaplaceInfo['rounds'] = [];
   const boxC = (k: number) =>
     opts.boxCentre ? opts.boxCentre[keys[k][0]] : x0[k];
-  const lo = x0.map((_, k) => boxC(k) - Math.log(MU_BOX));
-  const hi = x0.map((_, k) => boxC(k) + Math.log(MU_BOX));
+  const lo = x0.map((_, k) =>
+    k < keys.length ? boxC(k) - Math.log(MU_BOX) : 0,
+  );
+  const hi = x0.map((_, k) =>
+    k < keys.length ? boxC(k) + Math.log(MU_BOX) : U_MAX,
+  );
 
   if (search === 'lm' || search === 'lmmap' || search === 'lmeb') {
     // MAP: prior rows w_k (x_k - x0_k) on every log mu_t (x0 = the starting estimate), appended to the data residuals.
@@ -625,7 +687,7 @@ function fitCore(
     // data Jacobian (forward differences under common random numbers); leaves the state at x
     const dataJac = (x: number[], r0: number[]): number[][] => {
       const cols = x.map((_, k) => {
-        const [f, c] = keys[k];
+        const [f, c] = params[k];
         const step = x[k] + FD_STEP <= hi[k] ? FD_STEP : -FD_STEP;
         const m0 = ch[c].mut[f];
         const a0 = ch[c].alb[f];
@@ -718,7 +780,7 @@ function fitCore(
         invSeedOff = 104729 * k;
         for (const [f, c] of keys) {
           const tgt = pureTarget(f);
-          if (!opts.fixedAlbedo && tgt)
+          if (inverts(f, c) && tgt)
             ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
         }
         evalAll();
@@ -889,7 +951,7 @@ function fitCore(
     if (fp === undefined) replan(mcTarget);
     for (const [f, c] of keys) {
       const tgt = pureTarget(f);
-      if (tgt)
+      if (inverts(f, c) && tgt)
         ch[c].alb[f] = invertCh(f, c, tgt[c], fp ?? nPure[f] * 4, ch[c].alb[f]);
     }
     for (let i = 0; i < obs.length; i++)

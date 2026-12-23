@@ -15,6 +15,7 @@ export function buildObservations(
       ratios: [...nub.recipe.ratios],
       angle: 90,
       measuredLin: m.lin as RGB,
+      ...(m.outOfRange ? { outOfRange: m.outOfRange } : {}),
     };
   });
 }

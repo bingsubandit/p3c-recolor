@@ -63,3 +63,62 @@ describe('release option off', () => {
     300000,
   );
 });
+
+const opts = { rounds: 2, photons: 3000, seed: 5 };
+/** yellow's blue channel truly reflects little; its solid reading is clipped to the floor, its mixtures are not */
+const dim = cloneModel(model);
+dim.filaments[2].alb[2] = 0.3;
+const read = (
+  slots: number[],
+  ratios: number[],
+  seed: number,
+): Observation => ({
+  slots,
+  ratios,
+  angle: 90,
+  measuredLin: predict(dim, slots, ratios, 90, 20000, seed) as RGB,
+});
+const solid = read([2], [1], 1);
+const clipped: Observation[] = [
+  {
+    ...solid,
+    measuredLin: [solid.measuredLin[0], solid.measuredLin[1], 1e-5],
+    outOfRange: [2],
+  },
+  read([3], [1], 2),
+  read([4], [1], 3),
+  read([2, 4], [0.5, 0.5], 4),
+  read([2, 4], [0.2, 0.8], 5),
+  read([2, 3], [0.9, 0.1], 6),
+];
+
+describe('release option on', () => {
+  it.each(['coord', 'lm'] as const)(
+    'changes nothing without an out-of-range channel (%s)',
+    (search) => {
+      const obs = clipped.map(({ outOfRange: _, ...o }) => o);
+      const off = fitAll(model, obs, { ...opts, search });
+      const on = fitAll(model, obs, {
+        ...opts,
+        search,
+        releaseOutOfRange: true,
+      });
+      expect(on).toEqual(off);
+    },
+    300000,
+  );
+  it.each(['coord', 'lm'] as const)(
+    'recovers an out-of-range albedo better than the exact inversion (%s)',
+    (search) => {
+      const err = (releaseOutOfRange: boolean) =>
+        Math.abs(
+          fitAll(model, clipped, { ...opts, search, releaseOutOfRange }).model
+            .filaments[2].alb[2] - 0.3,
+        );
+      const on = err(true);
+      expect(on).toBeLessThan(err(false));
+      expect(on).toBeLessThan(0.15);
+    },
+    300000,
+  );
+});

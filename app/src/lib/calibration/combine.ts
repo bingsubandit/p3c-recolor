@@ -193,7 +193,16 @@ export function combineMeasurements(
       sigmaB,
     );
     const lin = c.y.map((y) => Math.exp(y)) as RGB;
-    nubs.push({ ...rs[0].nub, lin });
+    // a channel out of range in any used photo is out of range in the combination; the fit that releases it compares
+    // the cell with the floor, not with this average (lightmodel/calibrate.ts)
+    const outOfRange = [
+      ...new Set(rs.flatMap((r) => r.nub.outOfRange ?? [])),
+    ].sort((a, b) => a - b);
+    nubs.push({
+      ...rs[0].nub,
+      lin,
+      ...(outOfRange.length ? { outOfRange } : {}),
+    });
     // the spread (information only) is over every clean photo, also a reading that was set aside
     let d = 0;
     for (let a = 0; a < all.length; a++)

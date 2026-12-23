@@ -56,6 +56,9 @@ export function xyzToLab([x, y, z]: RGB): Lab {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+/** floor of a reading on the model's linear scale (calibration/measure.ts) */
+export const SCALE_FLOOR = 1e-5;
+
 export function linToLab(lin: RGB): Lab {
   return xyzToLab(linToXyz(lin));
 }
