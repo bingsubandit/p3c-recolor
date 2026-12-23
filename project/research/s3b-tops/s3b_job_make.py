@@ -263,7 +263,7 @@ SOLID = (
 )
 
 
-def write(parts, layout, pieces, mixed):
+def write(parts, layout, pieces, mixed, title="s3b tops job DRAFT"):
     zin = zipfile.ZipFile(TPL)
     keep = {
         n: zin.read(n)
@@ -349,7 +349,7 @@ def write(parts, layout, pieces, mixed):
         ' <Relationship Target="/3D/Objects/object_100.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n</Relationships>'
     )
     ms = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="100">\n    <metadata key="name" value="s3b tops job DRAFT"/>\n'
+        f'<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="100">\n    <metadata key="name" value="{title}"/>\n'
         '    <metadata key="extruder" value="1"/>\n    <metadata key="layer_height" value="0.2"/>\n'
         + cfg
         + "  </object>\n"

@@ -277,3 +277,7 @@ Flag-gated wiring on `?toprecipe` (off by default; flag off is byte-identical in
 2. The paint route has no inset (the 1.26 mm inset applies only to the modifier-slab route). Known effect: a one-layer rim of the top recipe on the outer loop of the wall's top layer (slice U8).
 3. Thin roofs (less than the 5-layer top shell under the face, by a downward ray) keep R. The depth-aware choice of S is deferred; the thin-roof unit is descriptive only.
 4. The export checklist line for the top recipe is deferred (`onTopReport` is logged only).
+
+## Status note (Dec 23)
+
+The draft job of section 5 is withdrawn before any photo and replaced by a flat print: `project/test-prints/s3b-flat-tops/PREREGISTRATION-2026-12-23.md`. Sections 1 to 4 (slicer facts, methods, predictions) stay valid. D1's continuity half, D2 and D4 move to the real-model confirmation of stage 3B.

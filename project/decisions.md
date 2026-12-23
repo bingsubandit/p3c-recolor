@@ -4,6 +4,10 @@ One entry per question, newest first. Each entry gives the adopted and rejected 
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
+- Dec 23 (Maia): research prints and user calibration prints are two designs with two aims (`docs/standing-rules.md`, "Print design rules"). The stage 3B ramp print is **withdrawn before any photo** and replaced by a flat plate, tiles let into black (`project/test-prints/s3b-flat-tops/PREREGISTRATION-2026-12-23.md`, predictions frozen).
+  - It decides: accuracy of the top recipe (F1), the flat preview (F2), and whether a user needs a top print at all (F3; the default is none).
+  - It cannot decide wall-to-top continuity or the 30 degree rule. Both move to the real-model confirmation of stage 3B; method B is not adopted before that.
+  - Open, before scoring: the readout code of section 7 there, tested and frozen.
 - Dec 23 (researcher, before any photo): the registrations for the next two photo events were checked and completed.
   - **Photo session of the Dec 13 card (S7):** the leak rule stands. Amendment 2 in `project/calibration/photo-session-2026-12/preregistration.md` pins the intake to 5495f58a, says how to reshoot, and registers two descriptive readings (grey cells against reading noise, solids against leaked light). Those two run only after the S10 freeze.
   - **Tops print (3B):** hashes hold and the frozen predictions reproduce exactly at 5495f58a. AMENDMENT2 in `project/test-prints/s3b-tops/READOUT-FREEZE.md` covers reshoots, incomplete runs, an unreadable face and visible banding.
