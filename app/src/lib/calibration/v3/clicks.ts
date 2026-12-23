@@ -65,6 +65,8 @@ export interface PlateDescriptor {
   scheme?: ClickScheme;
   /** The schemes offered for this plate, when it has more than one. */
   schemes?: { id: ClickScheme; label: string }[];
+  /** The clicked corners lie in one plane and no camera is fitted: a full set of clicks can be exported. */
+  planar?: boolean;
   /** The corners to click, in order; undefined when the plate has no registered corners yet. */
   targets(slot: Slot): V3[] | undefined;
   /** Short names of the targets, same order. */
