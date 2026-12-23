@@ -76,7 +76,18 @@ import {
   physicalSlotsFor,
   profileForModel,
 } from './printers/slots';
-import { KEYS, ls, lsReadJSON, lsRemove, lsWriteJSON } from './state/storage';
+import {
+  KEYS,
+  idbDelete,
+  idbGet,
+  idbKeys,
+  ls,
+  lsMem,
+  lsReadJSON,
+  lsRemove,
+  lsWriteJSON,
+} from './state/storage';
+import { atPageLoadIfOnlyTab } from './state/tabs';
 
 export const SETUP_KEY = KEYS.setup;
 export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
@@ -546,36 +557,79 @@ function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
 }
 
 /**
+ * The set ids the stored setup and the stored user state name; null (keep everything) when the setup is absent or
+ * either of them does not read.
+ */
+function storedSetIds(): Set<string> | null {
+  const setup = lsReadJSON(SETUP_KEY) as { sets?: unknown } | null;
+  if (!setup || !Array.isArray(setup.sets)) return null;
+  const ids = new Set<string>();
+  for (const x of setup.sets) {
+    const id = (x as { id?: unknown } | null)?.id;
+    if (typeof id !== 'string') return null;
+    ids.add(id);
+  }
+  const text = lsMem()?.getItem(KEYS.userState);
+  if (!text) return ids;
+  const user = JSON.parse(text) as {
+    loadouts?: { id?: unknown }[];
+    calibrations?: { setId?: unknown }[];
+  } | null;
+  for (const id of [
+    ...(user?.loadouts ?? []).map((l) => l.id),
+    ...(user?.calibrations ?? []).map((c) => c.setId),
+  ])
+    if (typeof id === 'string') ids.add(id);
+  return ids;
+}
+
+/** An estimate, never a calibration and never a partial one: it can be baked again. */
+function onlyAnEstimate(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    const { meta } = JSON.parse(text) as { meta?: Cal.CalibrationMeta };
+    return !!meta?.uncalibrated && !meta.partial;
+  } catch {
+    return false;
+  }
+}
+
+const isOrphanSlot = (key: string, ids: Set<string>): boolean =>
+  key.startsWith(SET_CAL_PREFIX) && !ids.has(key.slice(SET_CAL_PREFIX.length));
+
+/**
  * Remove the stored estimate tables of deleted sets (a deletion keeps its table so that undoing it computes nothing,
- * which no later session can undo). Only per-set slots that hold an estimate (never a calibration, never a partial
- * one) and whose set id is absent from the stored setup are removed; a tab that still holds such a set and undoes its
- * deletion re-bakes the estimate. Does nothing when the setup is absent or unreadable or storage throws.
+ * which no later session can undo). Only per-set slots that hold an estimate and whose set id neither the stored
+ * setup nor the stored user state names are removed; a tab that still holds such a set and undoes its deletion
+ * re-bakes the estimate. Does nothing when the setup is absent or unreadable or storage throws.
  */
 export function pruneOrphanTables(): void {
   try {
-    const setup = lsReadJSON(SETUP_KEY) as { sets?: unknown } | null;
-    if (!setup || !Array.isArray(setup.sets)) return;
-    const ids = new Set<string>();
-    for (const x of setup.sets) {
-      const id = (x as { id?: unknown } | null)?.id;
-      if (typeof id !== 'string') return;
-      ids.add(id);
-    }
+    const ids = storedSetIds();
     const store = ls();
-    if (!store) return;
+    if (!ids || !store) return;
     const orphans: string[] = [];
     for (let i = 0; i < store.length; i++) {
       const key = store.key(i);
-      if (
-        key?.startsWith(SET_CAL_PREFIX) &&
-        !ids.has(key.slice(SET_CAL_PREFIX.length))
-      )
-        orphans.push(key);
+      if (key && isOrphanSlot(key, ids)) orphans.push(key);
     }
-    for (const key of orphans) {
-      const meta = (lsReadJSON(key) as { meta?: Cal.CalibrationMeta } | null)
-        ?.meta;
-      if (meta?.uncalibrated && !meta.partial) lsRemove(key);
+    for (const key of orphans)
+      if (onlyAnEstimate(store.getItem(key))) lsRemove(key);
+  } catch {
+    /* storage unavailable: leave everything as it is */
+  }
+}
+
+/** The same rule for the tables stored in IndexedDB; run it through `atPageLoadIfOnlyTab`. */
+export async function pruneOrphanIdbTables(): Promise<void> {
+  try {
+    for (const key of await idbKeys('kv')) {
+      if (!key.startsWith(SET_CAL_PREFIX)) continue;
+      const text = await idbGet<string>('kv', key);
+      // read the references after the last wait, so a set made meanwhile counts
+      const ids = storedSetIds();
+      if (ids && isOrphanSlot(key, ids) && onlyAnEstimate(text))
+        await idbDelete('kv', key);
     }
   } catch {
     /* storage unavailable: leave everything as it is */
@@ -585,6 +639,7 @@ export function pruneOrphanTables(): void {
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
   pruneOrphanTables();
+  void atPageLoadIfOnlyTab(pruneOrphanIdbTables);
   let oldMasks: Record<string, string[]> | undefined;
   try {
     const j = lsReadJSON(SETUP_KEY) as

@@ -81,6 +81,42 @@ export function reportStorageFailure(key?: string, text?: string): void {
   for (const l of failListeners) l();
 }
 
+// Calibration tables that IndexedDB refused while localStorage still works, by slot key: narrower than `failed`.
+const unsavedTables = new Set<string>();
+const announce = () => {
+  for (const l of failListeners) l();
+};
+/**
+ * Keep a refused table in memory. `tell` is false for an estimate, which the next load works out again anyway.
+ */
+export function reportUnsavedTable(
+  key: string,
+  text: string,
+  tell: boolean,
+): void {
+  memory.set(key, text);
+  if (tell) unsavedTables.add(key);
+  else unsavedTables.delete(key);
+  announce();
+}
+/** The slot was stored or removed after all. */
+export function forgetUnsavedTable(key: string): void {
+  if (unsavedTables.delete(key)) announce();
+}
+/**
+ * What the user has to be told: `all` nothing can be stored; `builtin-table` the built-in set's calibration table
+ * is not stored (its table is fixed, so a reload cannot work it out again); `set-table` another set's table is not
+ * stored (a reload bakes it again from the stored fits).
+ */
+export const storageNotice = (): 'all' | 'builtin-table' | 'set-table' | null =>
+  failed
+    ? 'all'
+    : unsavedTables.has(KEYS.calibration)
+      ? 'builtin-table'
+      : unsavedTables.size
+        ? 'set-table'
+        : null;
+
 /**
  * localStorage with an in-memory fallback for failed writes (same getItem/setItem/removeItem; setItem never throws).
  * Null only when localStorage itself is missing.
@@ -201,12 +237,18 @@ export async function idbPut(
   value: unknown,
 ): Promise<boolean> {
   if (!hasIdb()) return false;
+  if (await idbWrite(store, key, value)) return true;
+  reportStorageFailure();
+  return false;
+}
+/** Every key of `store`; empty when it cannot be read. */
+export async function idbKeys(store: Store): Promise<string[]> {
+  if (!hasIdb()) return [];
   try {
-    await idbOp(store, 'readwrite', (s) => s.put(value, key));
-    return true;
+    const keys = await idbOp(store, 'readonly', (s) => s.getAllKeys());
+    return keys.filter((k): k is string => typeof k === 'string');
   } catch {
-    reportStorageFailure();
-    return false;
+    return [];
   }
 }
 export async function idbDelete(store: Store, key: string): Promise<void> {

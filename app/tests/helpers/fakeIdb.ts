@@ -9,15 +9,23 @@ type Req<T> = {
 
 export function installFakeIdb(): {
   stores: Map<string, Map<string, unknown>>;
+  /** set `abortWrites`: a write request succeeds and its transaction then aborts, as a full quota does */
+  quota: { abortWrites: boolean };
 } {
+  const quota = { abortWrites: false };
   const stores = new Map<string, Map<string, unknown>>();
   const later = (f: () => void) => setTimeout(f, 0);
   type Tx = { oncomplete?: () => void; onabort?: () => void };
   const objectStore = (name: string, tx: Tx) => {
     const m = stores.get(name)!;
-    const op = <T>(fn: () => T): Req<T> => {
+    const op = <T>(fn: () => T, write = false): Req<T> => {
       const r: Req<T> = {};
       later(() => {
+        if (write && quota.abortWrites) {
+          r.onsuccess?.();
+          tx.onabort?.();
+          return;
+        }
         try {
           r.result = fn();
         } catch (e) {
@@ -34,7 +42,8 @@ export function installFakeIdb(): {
     };
     return {
       get: (k: string) => op(() => m.get(k)),
-      put: (v: unknown, k: string) => op(() => void m.set(k, v)),
+      getAllKeys: () => op(() => [...m.keys()]),
+      put: (v: unknown, k: string) => op(() => void m.set(k, v), true),
       delete: (k: string) => op(() => void m.delete(k)),
     };
   };
@@ -58,7 +67,7 @@ export function installFakeIdb(): {
       return r;
     },
   };
-  return { stores };
+  return { stores, quota };
 }
 
 export const removeFakeIdb = () =>

@@ -3,9 +3,12 @@
 import {
   KEYS,
   hasIdb,
+  forgetUnsavedTable,
   idbOp,
+  idbWrite,
   lsMem,
   reportStorageFailure,
+  reportUnsavedTable,
 } from '../state/storage';
 import { BUILTIN_SET, modelFromSet, setRoles } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
@@ -342,18 +345,34 @@ export async function storeSlotText(key: string, text: string): Promise<void> {
   try {
     const store = lsMem();
     if (store && text.length <= LOCALSTORAGE_LIMIT) {
-      store.setItem(key, text);
+      // a refused write reports itself; an older copy in IndexedDB is then the only stored one and stays
+      if (!store.setItem(key, text)) return;
+      forgetUnsavedTable(key);
       if (hasIdb())
         await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
     } else if (hasIdb()) {
-      store?.removeItem(key);
-      await idbOp('kv', 'readwrite', (s) => s.put(text, key));
+      // the older localStorage copy goes only once the new one is stored
+      if (await idbWrite('kv', key, text)) {
+        forgetUnsavedTable(key);
+        store?.removeItem(key);
+      } else if (store) reportUnsavedTable(key, text, !isEstimate(text));
+      else reportStorageFailure(key, text);
     } else reportStorageFailure(key, text);
   } catch {
     reportStorageFailure(key, text);
   }
 }
+/** Whether a stored table is an estimate, which is baked from the stored inputs again when it is missing. */
+function isEstimate(text: string): boolean {
+  try {
+    const { meta } = JSON.parse(text) as { meta?: CalibrationMeta };
+    return !!meta?.uncalibrated || meta?.estimateKey !== undefined;
+  } catch {
+    return false;
+  }
+}
 async function clearPersisted(key = activeKey): Promise<void> {
+  forgetUnsavedTable(key);
   try {
     lsMem()?.removeItem(key);
     if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));

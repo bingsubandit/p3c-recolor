@@ -577,12 +577,12 @@ export function CardMarker({
   const hint =
     phase === 'finding'
       ? 'Finding the card…'
-      : phase === 'found'
-        ? 'Drag a corner if the outline is off.'
-        : expected === null
-          ? 'Drag a marker to fix it.'
-          : expected === 'paper'
-            ? 'Click the white paper.'
+      : expected === 'paper'
+        ? 'Click the white paper.'
+        : phase === 'found'
+          ? 'Drag a corner if the outline is off.'
+          : expected === null
+            ? 'Drag a marker to fix it.'
             : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
   const ok = result && typeof result !== 'string' ? result : null;
   const colourNubs = ok?.nubs.filter((n) => n.index < plan.cells) ?? [];
