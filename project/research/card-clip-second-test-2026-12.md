@@ -312,6 +312,12 @@ card measurement and fit, and the test runs on the branch's product code, that o
 **Before the runs.** Merge and analysis on 2240 made-up files (8.9 MB): 9 s, results file 56 kB. One debug run
 (i = 90003) on Actions with the job command, completeness only.
 
+**Debug run used** (the only one): i = 90003, run 51424468128 at d95eb196, 686 s. The file is complete (all five arms,
+all added figures, finite); no error value was read.
+
+**Binding.** This registration, `app/sims/card_clip.sim.ts`, `app/sims/lib/cardClipRules.ts` and `sim.yml` are binding as
+of the commit that adds this sentence. Nothing changes after the first run.
+
 ## 7. Plan for an implementer (only after approval)
 
 1. Owner decides the points of section 8. Lead moves section 6 into its own file with the approved numbers.
