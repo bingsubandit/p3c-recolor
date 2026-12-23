@@ -112,6 +112,14 @@ names, lists every problem (photo without clicks, clicks made on another file, b
 `manifest.json` (`s3b-tops-manifest-v1`). Then `MANIFEST=<folder>/manifest.json` goes to `sims/s3b_tops_score.sim.ts`.
 If windows stay unreadable and the lead stops the reshoots, add `STOP_RESHOOTS=1` (READOUT-FREEZE.md, AMENDMENT3).
 
+**8 corners (`READOUT-FREEZE.md`, AMENDMENT4).** For a photo from this device, "Open this photo (8 clicks)" asks for 8
+fixed corners once (`tops/topsResection.ts`), with a drawing that marks the next one and an undo. The camera is fitted from
+them; if every window keeps area, the outlines of all faces are drawn on the photo and the question is whether they lie on
+the edges: "Looks right" saves `tops_<slot>_<n>_8corners.clicks.json` (`scheme: resection8`, `overlayConfirmed: true`).
+"Mark this photo by hand" (also the only choice when the geometry check fails) saves that file as not accepted and opens
+the full marking of the same photo; send both files. The manifest builder takes the full one. "Mark every corner by hand"
+opens the full marking directly. No fit error is shown, and no pixel is read for the check.
+
 Export: one `<exportKey>.clicks.json` per photo and slot (the marker's `p3c-v3-clicks` file, plate "Stage 3B tops print"). The
 scorer `app/sims/s3b_tops_score.sim.ts` (`src/lib/calibration/tops/topsScore.ts`) reads each click by its position in the step order (checked
 against the world corner) and takes the first round as the first click and the second as the repeat; it reads `raw`, the click

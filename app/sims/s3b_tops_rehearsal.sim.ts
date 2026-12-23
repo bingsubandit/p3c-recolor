@@ -6,7 +6,8 @@
 // Per world: 2 pieces x 3 views x k = 3 captures rendered with topsSynth (pinhole camera, per capture camera shift and light
 // gain, pixel noise), every face clicked twice with 1 px click noise from the true corners, written as the dev task's
 // clicks files, then read by the runner in scratch mode. No real photo or click file is involved; the runner refuses a
-// rehearsal in real mode, which is asserted here too. Output goes to REHEARSAL_DIR (default a temp folder); no colour value is printed.
+// rehearsal in real mode, which is asserted here too. Worlds A and B are run a second time marked as AMENDMENT4 marks them:
+// 8 corners once per photo, on their own seeds, every photo from its 8-corner file. Output goes to REHEARSAL_DIR (default a temp folder); no colour value is printed.
 //   cd app && npx vitest run -c sims/vitest.sims.config.ts sims/s3b_tops_rehearsal.sim.ts
 import {
   mkdirSync,
@@ -32,6 +33,7 @@ import {
   VIEW_FACES,
   type ViewId,
 } from '../src/lib/calibration/tops/topsReadout';
+import { RESECTION_SCHEME } from '../src/lib/calibration/tops/topsResection';
 import {
   projectCam,
   render,
@@ -49,6 +51,7 @@ import {
   TOPS_PIECES,
   TOPS_PLATE_NAME,
   TOPS_VIEWS,
+  resectionSteps,
   slotKey,
   topsDescriptor,
   topsSteps,
@@ -120,16 +123,16 @@ const gauss = (rnd: () => number) =>
   Math.sqrt(-2 * Math.log(Math.max(1e-12, rnd()))) *
   Math.cos(2 * Math.PI * rnd());
 
-function renderWorld(world: World, dir: string) {
+function renderWorld(world: World, dir: string, eight = false) {
   mkdirSync(dir, { recursive: true });
-  const rnd = rng(world === 'A' ? 11 : 12);
+  const rnd = rng((world === 'A' ? 11 : 12) + (eight ? 933_000 : 0));
   const captures: {
     photo: string;
     clicks: string;
     view: ViewId;
     capture: number;
   }[] = [];
-  const desc = topsDescriptor(geom);
+  const desc = topsDescriptor(geom, eight);
   let clickDiff = 0,
     nDiff = 0;
   for (const piece of TOPS_PIECES(geom))
@@ -166,7 +169,7 @@ function renderWorld(world: World, dir: string) {
         const bytes = encodeLinF32(img);
         writeFileSync(join(dir, `${name}.linf32`), bytes);
         const slot = desc.slots.find((s) => s.key === slotKey(piece, view))!;
-        const steps = topsSteps(geom, piece, view);
+        const steps = (eight ? resectionSteps : topsSteps)(geom, piece, view);
         const pts: MarkedPoint[] = steps.map((s) => {
           const t = projectCam(cam, s.world);
           const p = {
@@ -175,7 +178,7 @@ function renderWorld(world: World, dir: string) {
           };
           return { raw: p, pt: p, status: 'manual' as const };
         });
-        for (let i = 0; i < steps.length / 2; i++)
+        for (let i = 0; i < (eight ? 0 : steps.length / 2); i++)
           for (const c of ['x', 'y'] as const) {
             clickDiff +=
               (pts[i].raw[c] - pts[i + steps.length / 2].raw[c]) ** 2;
@@ -197,6 +200,9 @@ function renderWorld(world: World, dir: string) {
           checks: [],
           camera: null,
           exclusions: [],
+          ...(eight
+            ? { scheme: RESECTION_SCHEME, overlayConfirmed: true }
+            : {}),
         });
         writeFileSync(join(dir, `${name}.clicks.json`), JSON.stringify(file));
         captures.push({
@@ -219,6 +225,40 @@ const dropPhotos = (dir: string) => {
   for (const f of readdirSync(dir))
     if (f.endsWith('.linf32')) rmSync(join(dir, f));
 };
+/** Worlds A and B from 8-corner files: the planted decisions, every window read. */
+function eightWorld(world: World) {
+  const r = renderWorld(world, join(out, `${world}8`), true);
+  const res = runTopsScore({
+    repoRoot: ROOT,
+    manifestFile: r.manifest,
+    scratchOut: join(out, `${world}8-scores`),
+  });
+  dropPhotos(join(out, `${world}8`));
+  const s = res.scores;
+  const j = JSON.parse(readFileSync(res.resultFile, 'utf8')) as {
+    windows: Record<string, { ok: boolean; used: number }>;
+    reshoot: object;
+    captures: { scheme?: string; s?: { px: number }[]; problems: string[] }[];
+  };
+  const windows = Object.values(j.windows);
+  const sPx = j.captures.flatMap((c) => c.s?.map((x) => x.px) ?? []);
+  console.log(
+    `world ${world}, 8 corners: ${j.captures.filter((c) => c.scheme === RESECTION_SCHEME).length} of ${j.captures.length} photos from 8 corners, problems ${j.captures.flatMap((c) => c.problems).length}, s px ${Math.min(...sPx).toFixed(2)} to ${Math.max(...sPx).toFixed(2)}, windows ok ${windows.filter((w) => w.ok).length} of ${windows.length}, reshoot faces ${Object.keys(j.reshoot).length}, complete ${s.complete}`,
+  );
+  console.log(
+    `world ${world}, 8 corners: D1 accuracy ${s.d1?.accuracyPass} continuity ${s.d1?.continuityPass}, D2 ${s.d2?.winner}, D3 ${s.d3?.winner}`,
+  );
+  expect(j.captures.every((c) => c.scheme === RESECTION_SCHEME)).toBe(true);
+  expect(j.captures.flatMap((c) => c.problems)).toEqual([]);
+  expect(windows.filter((w) => !w.ok || w.used !== K)).toEqual([]);
+  expect(Object.keys(j.reshoot)).toEqual([]);
+  expect(s.complete).toBe(true);
+  expect(s.d1!.accuracyPass).toBe(world === 'A');
+  expect(s.d1!.continuityPass).toBe(world === 'A');
+  expect(s.d2!.winner).toBe(world === 'A' ? 'rule' : 'engine');
+  expect(s.d3!.winner).toBe(world === 'A' ? 'ad' : 'tenDeg');
+}
+
 const out =
   process.env.REHEARSAL_DIR ?? mkdtempSync(join(tmpdir(), 'tops-rehearsal-'));
 
@@ -314,4 +354,7 @@ describe('tops runner rehearsal on synthetic renders', () => {
     expect(s.d2!.winner).toBe('engine');
     expect(s.d3!.winner).toBe('tenDeg');
   }, 1_800_000);
+
+  it('world A, 8 corners per photo', () => eightWorld('A'), 1_800_000);
+  it('world B, 8 corners per photo', () => eightWorld('B'), 1_800_000);
 });

@@ -119,7 +119,8 @@ export interface DevTask {
 /** The marker's plate descriptor of a task. */
 export function devPlate(task: Pick<DevTask, 'plate' | 'clickScheme'>) {
   if (task.plate === 'T1') return t1Descriptor();
-  if (task.plate === 'TOPS') return topsDescriptor();
+  if (task.plate === 'TOPS')
+    return topsDescriptor(undefined, task.clickScheme === 'resection8');
   if (task.plate === 'A')
     return platePrimeDescriptor(cmykwPlan(), task.clickScheme);
   return task.plate === 'VF' ? blackVRescueDescriptor() : blackVDescriptor();

@@ -30,6 +30,9 @@ import {
 import { devSteps, stepsMatch, type DevSteps } from '../lib/devSteps';
 import { T1_SHADOW_STEP } from '../lib/devT1';
 import { RealCrop, StepExample } from './StepExample';
+import { TopsEightPanel } from './TopsEightPanel';
+import { eightResult } from '../lib/devTopsEight';
+import { RESECTION_SCHEME } from '../lib/calibration/tops/topsResection';
 
 // the tops example pulls in the synthetic renderer and the frozen geometry: its own chunk, only for the tops tasks
 const TopsStepExample = lazy(() => import('./TopsStepExample'));
@@ -46,6 +49,7 @@ function Task({
   task,
   localFile,
   onShown,
+  onByHand,
 }: {
   photos: DevManifest['photos'];
   task: DevTask;
@@ -53,6 +57,8 @@ function Task({
   localFile?: File;
   /** the photo is in: the page scrolls so that the photo fits the window */
   onShown: () => void;
+  /** 8-corner tops tasks: switch to marking every corner of the same photo */
+  onByHand: () => void;
 }) {
   const plate = useMemo(
     () => devPlate({ plate: task.plate, clickScheme: task.clickScheme }),
@@ -121,20 +127,36 @@ function Task({
       ctl.current?.goTo(0);
     }
   }, [st, task.mode]);
+  const eight = task.clickScheme === RESECTION_SCHEME && task.plate === 'TOPS';
+  const result = useMemo(
+    () =>
+      eight && st ? eightResult(task.slot, st.points, st.image, st.lens) : null,
+    [eight, task.slot, st],
+  );
   if (!slot || !ph)
     return <p className="note bad">Task {task.id} is not set up correctly.</p>;
   return (
     <div className="devtask">
-      <StepPanel
-        task={task}
-        photo={ph}
-        ex={ex}
-        real={task.clicks ? preset?.points : undefined}
-        st={st}
-        ctl={ctl}
-        shadowed={shadowed}
-        setShadowed={setShadowed}
-      />
+      {eight ? (
+        <TopsEightPanel
+          task={task}
+          st={st}
+          ctl={ctl}
+          result={result}
+          onByHand={onByHand}
+        />
+      ) : (
+        <StepPanel
+          task={task}
+          photo={ph}
+          ex={ex}
+          real={task.clicks ? preset?.points : undefined}
+          st={st}
+          ctl={ctl}
+          shadowed={shadowed}
+          setShadowed={setShadowed}
+        />
+      )}
       <div className="devphoto">
         {err && <p className="note bad">{err}</p>}
         {preset && (
@@ -145,6 +167,8 @@ function Task({
             onState={setSt}
             controlRef={ctl}
             hideDiagram
+            simple={eight}
+            outlines={result?.outlines}
             shadowed={task.shadowUnits ? shadowed : undefined}
           />
         )}
@@ -433,6 +457,10 @@ const localPhotos = (name: string): DevManifest['photos'] => ({
   },
 });
 
+/** The photo number of a local tops task, from its export name (`tops_<slot>_<n>...`). */
+const byCapture = (task: DevTask) =>
+  Number(/_(\d+)(_8corners)?$/.exec(task.exportKey)?.[1] ?? 1);
+
 /** "Use a photo from this device": pick a file, the slot and the capture; the task is made in memory. */
 function LocalTops({
   onOpen,
@@ -501,11 +529,20 @@ function LocalTops({
           </select>
         </label>
         <button
+          className="small"
+          disabled={!file}
+          onClick={() =>
+            file && onOpen(localTopsTask(slot, capture, true), file)
+          }
+        >
+          Open this photo (8 clicks)
+        </button>
+        <button
           className="ghost small"
           disabled={!file}
           onClick={() => file && onOpen(localTopsTask(slot, capture), file)}
         >
-          Open this photo
+          Mark every corner by hand
         </button>
       </div>
       {file && !named && (
@@ -549,9 +586,9 @@ export function DevPage() {
       <h1>Marking tasks (dev)</h1>
       <p className="note">
         Pick a task. The photo opens in the marker with the right plate. When
-        you are done, press Export clicks: that downloads a JSON file. Send that
-        file to Claude in the chat; nothing is uploaded from here. Colour
-        readings are not shown.
+        you are done, press Export clicks (or Looks right): that downloads a
+        JSON file. Send that file to Claude in the chat; nothing is uploaded
+        from here. Colour readings are not shown.
       </p>
       <LocalTops
         onOpen={(task, file) => {
@@ -559,7 +596,13 @@ export function DevPage() {
           setLocal({ task, file });
         }}
       />
-      {err && <p className="note bad">Could not load the task list: {err}</p>}
+      {/* the published site has no prepared tasks (their photos are served by the dev server only) */}
+      {err && !local && (
+        <p className="note">
+          There are no prepared tasks here. You can still use a photo from this
+          device above.
+        </p>
+      )}
       {!m && !err && <p className="note">Loading the task list...</p>}
       {m && (
         <details
@@ -630,6 +673,12 @@ export function DevPage() {
           task={task}
           localFile={local?.file}
           onShown={showTask}
+          onByHand={() => {
+            setLocal({
+              task: localTopsTask(task.slot, byCapture(task)),
+              file: local!.file,
+            });
+          }}
         />
       )}
     </main>

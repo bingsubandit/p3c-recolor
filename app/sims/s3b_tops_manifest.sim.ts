@@ -30,6 +30,8 @@ it.skipIf(!process.env.PHOTOS)('build the tops manifest', () => {
         slot: j.slot,
         imageName: j.image.name,
         imageSha256: j.image.sha256,
+        scheme: j.scheme,
+        overlayConfirmed: j.overlayConfirmed,
       };
     });
   const r = buildTopsManifest(

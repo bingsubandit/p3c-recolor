@@ -8,7 +8,12 @@ import type { V3 } from '../../src/lib/calibration/v3/types';
 import { T1_CHECK, T1_FIT, T1_UNIT_IDS } from '../../src/lib/devT1';
 import type { DevManifest } from '../../src/lib/devTasks';
 import { facesFromClicks } from '../../src/lib/calibration/tops/topsScore';
-import { TOPS_GEOMETRY } from '../../src/lib/devTops';
+import {
+  TOPS_GEOMETRY,
+  resectionSteps,
+  topsViewCamera,
+} from '../../src/lib/devTops';
+import { projectCam } from '../../src/lib/calibration/tops/topsSynth';
 import { decodeDngPhoto } from '../../src/lib/benchmark/intake';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -516,8 +521,9 @@ describe('DevPage', () => {
     expect(screen.getByText(/does not match P1_overhead_1.dng/)).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText('Slot'), 'P2_frontal');
     await userEvent.selectOptions(screen.getByLabelText('Capture'), '3');
-    const open = screen.getByTestId('local-tops').querySelector('button')!;
-    await userEvent.click(open);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mark every corner by hand' }),
+    );
     expect(await screen.findByLabelText('Photo P2_frontal')).toBeTruthy();
     const steps = await screen.findByTestId('steps');
     expect(steps).toHaveTextContent('Step 1 of 56');
@@ -560,7 +566,7 @@ describe('DevPage', () => {
       '2',
     );
     await userEvent.click(
-      screen.getByTestId('local-tops').querySelector('button')!,
+      screen.getByRole('button', { name: 'Mark every corner by hand' }),
     );
     const canvas = (await screen.findByLabelText(
       'Photo P1_overhead',
@@ -568,5 +574,154 @@ describe('DevPage', () => {
     await waitFor(() => expect(canvas.width).toBeGreaterThan(0));
     const dec = decodeDngPhoto(dng).image;
     expect([canvas.width, canvas.height]).toEqual([dec.width, dec.height]);
+  });
+  it('8-corner flow: one corner at a time, undo, the outlines question, and the two ways out', async () => {
+    const S = 40;
+    const slotW = 1000,
+      slotH = 750;
+    // a larger stand-in photo (the decoder is stubbed), so that the clicks can be the projections of a camera and the
+    // windows keep area (at 64 px wide none would)
+    const ctx = document
+      .createElement('canvas')
+      .getContext('2d') as unknown as Record<string, unknown>;
+    ctx.getImageData = () => ({
+      width: slotW,
+      height: slotH,
+      data: new Uint8ClampedArray(slotW * slotH * 4).fill(128),
+    });
+    vi.stubGlobal('createImageBitmap', async () => ({
+      width: slotW,
+      height: slotH,
+      close: () => undefined,
+    }));
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: slotW * S,
+      height: slotH * S,
+      right: slotW * S,
+      bottom: slotH * S,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const blobs: Blob[] = [];
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: (b: Blob) => (blobs.push(b), 'blob:x'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: () => undefined,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      () => undefined,
+    );
+    const cam = topsViewCamera(TOPS_GEOMETRY, 2, 'frontal', slotW, slotH);
+    const clicks = resectionSteps(TOPS_GEOMETRY, 2, 'frontal').map((s) =>
+      projectCam(cam, s.world),
+    );
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.upload(
+      screen.getByLabelText('Photo from this device'),
+      new File([new Uint8Array(jpeg)], 'P2_frontal_1.jpg', {
+        type: 'image/jpeg',
+      }),
+    );
+    await userEvent.selectOptions(screen.getByLabelText('Slot'), 'P2_frontal');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open this photo (8 clicks)' }),
+    );
+    const canvas = await screen.findByLabelText('Photo P2_frontal');
+    const panel = await screen.findByTestId('eight');
+    await waitFor(() =>
+      expect(screen.queryByText('Opening the photo...')).toBeNull(),
+    );
+    const press = (p: { x: number; y: number }) => {
+      fireEvent.pointerDown(canvas, at(p.x * S, p.y * S));
+      fireEvent.pointerUp(canvas, at(p.x * S, p.y * S));
+    };
+    expect(panel).toHaveTextContent('Corner 1 of 8');
+    expect(panel).toHaveTextContent('0 of 8 corners clicked');
+    expect(
+      screen.getByLabelText(/whole piece.*the red dot is corner 1$/),
+    ).toBeTruthy();
+    press({ x: 5, y: 5 });
+    expect(panel).toHaveTextContent('Corner 2 of 8');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Undo the last click' }),
+    );
+    expect(panel).toHaveTextContent('Corner 1 of 8');
+    clicks.forEach(press);
+    expect(panel).toHaveTextContent(
+      'Do the yellow lines sit on the edges in your photo?',
+    );
+    expect(panel).not.toHaveTextContent(/px|RMS/);
+    await userEvent.click(screen.getByRole('button', { name: 'Looks right' }));
+    const file = JSON.parse(await blobs[0].text());
+    expect(file.scheme).toBe('resection8');
+    expect(file.overlayConfirmed).toBe(true);
+    expect(file.points).toHaveLength(8);
+    // the undone click is recorded
+    expect(file.replaced).toEqual([{ point: 0, raw: [5, 5] }]);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saved tops_P2_frontal_1_8corners.clicks.json',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mark this photo by hand' }),
+    );
+    expect(JSON.parse(await blobs[1].text()).overlayConfirmed).toBe(false);
+    expect(await screen.findByTestId('steps')).toHaveTextContent(
+      'Step 1 of 56',
+    );
+  });
+  it('8-corner flow: clicks that do not fit the print offer the full marking only', async () => {
+    const S = 40;
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({
+      left: 0,
+      top: 0,
+      width: W * S,
+      height: H * S,
+      right: W * S,
+      bottom: H * S,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    render(<DevPage />);
+    await screen.findByTestId('dev-tasks');
+    await userEvent.upload(
+      screen.getByLabelText('Photo from this device'),
+      new File([new Uint8Array(jpeg)], 'P1_overhead_1.jpg', {
+        type: 'image/jpeg',
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open this photo (8 clicks)' }),
+    );
+    const canvas = await screen.findByLabelText('Photo P1_overhead');
+    await waitFor(() =>
+      expect(screen.queryByText('Opening the photo...')).toBeNull(),
+    );
+    for (let i = 0; i < 8; i++) {
+      const x = (4 + 7 * (i % 4)) * S,
+        y = (3 + 20 * Math.floor(i / 4)) * S;
+      fireEvent.pointerDown(canvas, at(x, y));
+      fireEvent.pointerUp(canvas, at(x, y));
+    }
+    expect(screen.getByTestId('eight')).toHaveTextContent(
+      'Please mark this photo by hand',
+    );
+    expect(screen.queryByRole('button', { name: 'Looks right' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Mark this photo by hand' }),
+    ).toBeTruthy();
   });
 });

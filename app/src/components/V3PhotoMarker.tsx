@@ -32,6 +32,7 @@ import {
 import { cameraPrecision } from '../lib/calibration/v3/quality';
 import type { ClickPoint, V3 } from '../lib/calibration/v3/types';
 import type { ImageLike, Pt } from '../lib/calibration/measure';
+import type { LensWarp } from '../lib/calibration/raw/lens';
 import { isDngFile } from '../lib/calibration/raw/file';
 import { CornerDiagram } from './CornerDiagram';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
@@ -72,6 +73,7 @@ interface Loaded {
   sha256: string;
   image: ImageLike;
   canvas: HTMLCanvasElement;
+  lens?: LensWarp;
 }
 type Pts = (MarkedPoint | undefined)[];
 
@@ -92,6 +94,10 @@ export interface MarkerState {
   hasPhoto: boolean;
   /** the corner positions of the plate, for a diagram */
   worlds: V3[];
+  /** the corners placed so far, and the decoded photo they lie on */
+  points: Pts;
+  image?: { width: number; height: number };
+  lens?: LensWarp;
 }
 /** Handle for a parent that drives the marker (step buttons). */
 export interface MarkerControl {
@@ -100,7 +106,7 @@ export interface MarkerControl {
   /** take corner i off and ask for it again */
   replace(i: number): void;
   undo(): void;
-  exportClicks(): void;
+  exportClicks(extra?: { overlayConfirmed: boolean }): void;
 }
 
 const LOUPE_SIZE_V3 = Math.max(LOUPE_SIZE, 200);
@@ -116,6 +122,8 @@ export function V3PhotoMarker({
   controlRef,
   hideDiagram,
   shadowed,
+  simple,
+  outlines,
 }: {
   plate: PlateDescriptor;
   slot: Slot;
@@ -126,6 +134,10 @@ export function V3PhotoMarker({
   hideDiagram?: boolean;
   /** T1 dev tasks: the units judged to be in a shadow (written to the export); null = not answered yet (blocks export) */
   shadowed?: string[] | null;
+  /** the parent gives the instructions and controls: photo and zoom only, clicks taken as placed (no snap) */
+  simple?: boolean;
+  /** quadrilaterals (image px) drawn on the photo, for the user to compare with its edges */
+  outlines?: Pt[][];
 }) {
   const targets = useMemo(() => plate.targets(slot), [plate, slot]);
   const labels = useMemo(() => plate.targetLabels(slot), [plate, slot]);
@@ -175,6 +187,11 @@ export function V3PhotoMarker({
   const fileIn = useRef<HTMLInputElement>(null);
   const importIn = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  // positions clicked and then taken back or moved, for the export of a `simple` task
+  const replaced = useRef<{ point: number; raw: [number, number] }[]>([]);
+  const noteReplaced = (i: number, p: MarkedPoint | undefined) => {
+    if (p) replaced.current.push({ point: i, raw: [p.raw.x, p.raw.y] });
+  };
 
   const commit = (next: Pts) => {
     setHistory((h) => [...h, pts]);
@@ -182,6 +199,11 @@ export function V3PhotoMarker({
   };
   const undo = () => {
     setActive(null);
+    const prev = history[history.length - 1];
+    if (prev)
+      pts.forEach((p, i) => {
+        if (p && prev[i] !== p) noteReplaced(i, p);
+      });
     setHistory((h) => {
       if (!h.length) return h;
       setPts(h[h.length - 1]);
@@ -301,6 +323,22 @@ export function V3PhotoMarker({
         ctx.restore();
       }
     }
+    if (outlines) {
+      ctx.save();
+      // a dark line under a yellow one stays visible on light and dark parts
+      for (const [colour, width] of [
+        ['#000000', 3 * u],
+        ['#ffe100', 1.4 * u],
+      ] as const) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = Math.max(1, width);
+        for (const q of outlines) {
+          poly(q);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     pts.forEach((p, i) => {
       if (!p) return;
       const isCheck = i >= nFit;
@@ -338,7 +376,7 @@ export function V3PhotoMarker({
         p.pt.y - r,
       );
     });
-  }, [photo, quads, pts, exclusions, selWin, camera, dispW, cur]);
+  }, [photo, quads, pts, exclusions, selWin, camera, dispW, cur, outlines]);
   function checkErrAt(k: number): number | null {
     const e = prec?.checkErr;
     if (!e) return null;
@@ -359,7 +397,8 @@ export function V3PhotoMarker({
     return p.x >= 0 && p.y >= 0 && p.x <= c.width && p.y <= c.height;
   };
   const snap = (raw: Pt, alt: boolean): MarkedPoint => {
-    if (alt || noSnap || !photo) return { raw, pt: raw, status: 'manual' };
+    if (alt || noSnap || simple || !photo)
+      return { raw, pt: raw, status: 'manual' };
     const f = fitCorner(photo.image, raw);
     return f
       ? { raw, pt: f.point, status: 'snapped' }
@@ -414,11 +453,15 @@ export function V3PhotoMarker({
     // placed one can be placed), a larger one when all are placed; fingers need more (screen pixels)
     const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const reachPx = nextIdx >= 0 ? (touch ? 12 : 7) : touch ? 20 : 14;
-    const best = nearestWithin(
-      pts.flatMap((q, i) => (q ? [{ key: i, at: q.pt }] : [])),
-      p,
-      reachInImage(c, reachPx),
-    );
+    // `simple`: two corners to click can lie 1 mm apart, so a press places the next one until all are placed
+    const best =
+      simple && nextIdx >= 0
+        ? null
+        : nearestWithin(
+            pts.flatMap((q, i) => (q ? [{ key: i, at: q.pt }] : [])),
+            p,
+            reachInImage(c, reachPx),
+          );
     if (best !== null) {
       setHistory((h) => [...h, pts]);
       gesture.current = {
@@ -492,7 +535,9 @@ export function V3PhotoMarker({
     if (g.kind === 'peek') return;
     if (g.kind === 'move') {
       const moved = pts[g.idx];
-      if (moved && !noSnap && !e.altKey) {
+      if (moved && moved !== g.before[g.idx])
+        noteReplaced(g.idx, g.before[g.idx]);
+      if (moved && !noSnap && !simple && !e.altKey) {
         const mp = snap(moved.raw, false);
         setPts((x) => setAt(x, g.idx, mp));
       }
@@ -614,7 +659,9 @@ export function V3PhotoMarker({
           sha256,
           image: shot.image,
           canvas: shot.canvas,
+          lens: 'lens' in shot ? shot.lens : undefined,
         });
+        replaced.current = [];
         setPts(preset.points ?? []);
         setHistory([]);
         setExclusions([]);
@@ -648,7 +695,7 @@ export function V3PhotoMarker({
     }
   };
 
-  const exportClicks = () => {
+  const exportClicks = (extra?: { overlayConfirmed: boolean }) => {
     if (!photo || !targets) return;
     if (res && (!res.chosen || !confirmed)) return;
     const used = res?.chosen;
@@ -666,7 +713,9 @@ export function V3PhotoMarker({
       targets: used ? used.fitWorlds : targets,
       points: used ? used.fitIdx.map((i) => pts[i]) : pts.slice(0, nFit),
       vScheme: used?.id,
-      overlayConfirmed: res ? confirmed : undefined,
+      overlayConfirmed:
+        extra?.overlayConfirmed ?? (res ? confirmed : undefined),
+      replaced: simple ? replaced.current : undefined,
       checkWorlds,
       checks: pts.slice(nFit),
       camera,
@@ -761,6 +810,11 @@ export function V3PhotoMarker({
       canExport,
       hasPhoto: !!photo,
       worlds: worldsAll,
+      points: pts,
+      image: photo
+        ? { width: photo.image.width, height: photo.image.height }
+        : undefined,
+      lens: photo?.lens,
     });
   }, [cur, active, nFit, nAll, placedList, history.length, canExport, !!photo]);
   useImperativeHandle(
@@ -774,6 +828,7 @@ export function V3PhotoMarker({
       },
       replace: (i) => {
         if (i < 0 || i >= nAll) return;
+        noteReplaced(i, pts[i]);
         setHistory((h) => [...h, pts]);
         setPts(setAt(pts, i, undefined as never));
         setActive(i);
@@ -799,10 +854,12 @@ export function V3PhotoMarker({
       className="v3slot"
       data-testid={`slot-${slot.key}`}
     >
-      <h5>
-        {slot.key}: piece {slot.pieceId},{' '}
-        {slot.view === 'F' ? 'front view' : 'overhead view'}
-      </h5>
+      {!simple && (
+        <h5>
+          {slot.key}: piece {slot.pieceId},{' '}
+          {slot.view === 'F' ? 'front view' : 'overhead view'}
+        </h5>
+      )}
       {!targets ? (
         <p className="note bad">
           This plate has no registered corners for this view yet, so the camera
@@ -810,7 +867,7 @@ export function V3PhotoMarker({
         </p>
       ) : (
         <>
-          <div className="actions wrap">
+          <div className="actions wrap" hidden={simple}>
             <button className="ghost" onClick={() => fileIn.current?.click()}>
               {photo ? 'Replace photo' : `Choose photo for ${slot.key}`}
             </button>
@@ -832,7 +889,7 @@ export function V3PhotoMarker({
             <button
               className="ghost small"
               disabled={!photo || !camera || (!!res && !confirmed)}
-              onClick={exportClicks}
+              onClick={() => exportClicks()}
             >
               Export clicks
             </button>
@@ -867,14 +924,14 @@ export function V3PhotoMarker({
             }}
           />
           {err && <p className="note bad">{err}</p>}
-          {msg && (
+          {msg && !simple && (
             <p className="note" role="status">
               {msg}
             </p>
           )}
           {photo ? (
             <>
-              <p className="note">{hint}</p>
+              {!simple && <p className="note">{hint}</p>}
               {!hideDiagram && (
                 <CornerDiagram
                   view={slot.view}
@@ -913,8 +970,9 @@ export function V3PhotoMarker({
                   {Math.round(zoom * 100)}%
                 </span>
                 <span className="note">
-                  Press and hold on the photo to see the magnifier, release to
-                  place. Esc cancels. Mouse wheel or two fingers zoom and pan.
+                  {simple
+                    ? 'Press and hold on the photo to see it enlarged, lift to set the point. + makes the photo bigger.'
+                    : 'Press and hold on the photo to see the magnifier, release to place. Esc cancels. Mouse wheel or two fingers zoom and pan.'}
                 </span>
               </div>
               <div ref={outer}>
@@ -956,10 +1014,16 @@ export function V3PhotoMarker({
                       ? [{ p: q.pt, colour: i >= nFit ? '#64d2ff' : '#ff2d55' }]
                       : [],
                   )}
-                  outlines={quads.map(({ w, px }) => ({
-                    pts: px,
-                    colour: KIND_COLOUR[w.kind],
-                  }))}
+                  outlines={[
+                    ...quads.map(({ w, px }) => ({
+                      pts: px,
+                      colour: KIND_COLOUR[w.kind],
+                    })),
+                    ...(outlines ?? []).map((px) => ({
+                      pts: px,
+                      colour: '#ffe100',
+                    })),
+                  ]}
                 />
               )}
               {res && (
@@ -984,7 +1048,7 @@ export function V3PhotoMarker({
                   )}
                 </div>
               )}
-              {camera && !res && (
+              {camera && !res && !simple && (
                 <div data-testid={`quality-${slot.key}`}>
                   <p className="note">
                     Camera fit: RMS {camera.rmsPx.toFixed(2)} px (limit 1.0).{' '}

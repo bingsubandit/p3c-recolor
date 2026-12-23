@@ -15,6 +15,10 @@ import {
   type TopsGeometry,
 } from './calibration/tops/topsGeometry';
 import { VIEW_FACES, type ViewId } from './calibration/tops/topsReadout';
+import {
+  RESECTION_SCHEME,
+  resectionPoints,
+} from './calibration/tops/topsResection';
 import { lookAt, type Cam } from './calibration/tops/topsSynth';
 
 export const TOPS_GEOMETRY = geomJson as unknown as TopsGeometry;
@@ -91,6 +95,21 @@ export function topsSteps(
             world: e.faces[face].corners[corner],
           });
   return out;
+}
+
+/** AMENDMENT4: the 8 corners of one slot, clicked once. */
+export function resectionSteps(
+  geom: TopsGeometry,
+  piece: number,
+  view: ViewId,
+): TopsStep[] {
+  return resectionPoints(geom, slotKey(piece, view)).map((p) => ({
+    pass: 1,
+    element: p.element,
+    face: p.face,
+    corner: p.corner,
+    world: p.world,
+  }));
 }
 
 export const TOPS_PIECES = (geom: TopsGeometry = TOPS_GEOMETRY): number[] =>
@@ -172,6 +191,8 @@ export function topsStepText(
 
 export function topsDescriptor(
   geom: TopsGeometry = TOPS_GEOMETRY,
+  /** 8 corners once (AMENDMENT4); false: every face corner, twice */
+  eight = false,
 ): PlateDescriptor {
   const slots: Slot[] = TOPS_PIECES(geom).flatMap((piece) =>
     TOPS_VIEWS.map((view) => ({
@@ -183,11 +204,13 @@ export function topsDescriptor(
   );
   const stepsOf = (s: Slot) => {
     const k = parseSlotKey(s.key);
-    return k ? topsSteps(geom, k.piece, k.view) : [];
+    if (!k) return [];
+    return (eight ? resectionSteps : topsSteps)(geom, k.piece, k.view);
   };
   return {
     id: 'TOPS',
     name: TOPS_PLATE_NAME,
+    ...(eight ? { scheme: RESECTION_SCHEME } : {}),
     slots,
     targets: (s) => stepsOf(s).map((x) => x.world),
     targetLabels: (s) => {

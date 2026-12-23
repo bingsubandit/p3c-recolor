@@ -11,6 +11,7 @@ import {
   slotKey,
   topsElements,
 } from './devTops';
+import { RESECTION_SCHEME } from './calibration/tops/topsResection';
 import { type ViewId } from './calibration/tops/topsReadout';
 import type { ManifestCapture } from './calibration/tops/topsScore';
 
@@ -58,14 +59,19 @@ const GOAL: Record<ViewId, string> = {
   perp45: 'every 45 degree face',
 };
 /** The task of one photo made in memory: the same fields as the example task of tasks.json. */
-export function localTopsTask(slot: string, capture: number): DevTask {
+export function localTopsTask(
+  slot: string,
+  capture: number,
+  /** 8 corners once (AMENDMENT4) instead of every corner twice */
+  eight = false,
+): DevTask {
   const k = parseSlotKey(slot);
   if (!k || !TOPS_PIECES().includes(k.piece))
     throw new Error(`no such tops slot: ${slot}`);
   if (!TOPS_CAPTURES.includes(capture))
     throw new Error(`capture must be one of ${TOPS_CAPTURES.join(', ')}`);
   const n = topsElements(TOPS_GEOMETRY, k.piece).length;
-  return {
+  const base: DevTask = {
     id: `tops-local-${slot}_${capture}`,
     title: `Tops print, piece ${k.piece}, photo ${capture} (${slot}): click every face twice`,
     plate: 'TOPS',
@@ -78,6 +84,16 @@ export function localTopsTask(slot: string, capture: number): DevTask {
     exportKey: `tops_${slot}_${capture}`,
     mode: 'place',
     group: 'Tops print (stage 3B)',
+  };
+  if (!eight) return base;
+  return {
+    ...base,
+    id: `tops-local8-${slot}_${capture}`,
+    title: `Tops print, piece ${k.piece}, photo ${capture} (${slot}): click 8 corners`,
+    goal: `Click 8 corners of piece ${k.piece}, one after the other. The drawing shows which one is next.`,
+    clickScheme: RESECTION_SCHEME,
+    // a second name: both files of a photo are kept when it is then marked in full
+    exportKey: `${base.exportKey}_8corners`,
   };
 }
 
@@ -92,6 +108,8 @@ export interface LocalClicksInfo {
   slot: string;
   imageName: string;
   imageSha256: string;
+  scheme?: string;
+  overlayConfirmed?: boolean;
 }
 export interface LocalPhotoInfo {
   /** file name of the DNG */
@@ -146,9 +164,26 @@ export function buildTopsManifest(
       return true;
     });
     if (!good.length) continue;
+    // AMENDMENT4: a full marking of a slot replaces its 8-corner file
+    const eight = (c: LocalClicksInfo) => c.scheme === RESECTION_SCHEME;
+    const full = new Set(good.filter((c) => !eight(c)).map((c) => c.slot));
+    const use = good.filter((c) => !eight(c) || !full.has(c.slot));
+    if (use.some(eight) && !use.every(eight)) {
+      problems.push(
+        `${p.file}: one piece marked in full and another with 8 corners`,
+      );
+      continue;
+    }
+    const rejected = use.find((c) => eight(c) && c.overlayConfirmed !== true);
+    if (rejected) {
+      problems.push(
+        `${rejected.file}: the 8 corners were not accepted; mark this photo in full`,
+      );
+      continue;
+    }
     captures.push({
       photo: p.file,
-      clicks: good.length === 1 ? good[0].file : good.map((c) => c.file),
+      clicks: use.length === 1 ? use[0].file : use.map((c) => c.file),
       view: VIEW_OF_SLOT(name.slot) as ViewId,
       capture: name.capture,
     });

@@ -20,11 +20,20 @@ import {
   encodeLinF32,
   facesFromClicks,
   gitCommittedAndClean,
+  loadCapture,
   runTopsScore,
   sha256,
   verifySums,
 } from '../../src/lib/calibration/tops/topsScore';
-import { TOPS_GEOMETRY as geom, topsSteps } from '../../src/lib/devTops';
+import {
+  TOPS_GEOMETRY as geom,
+  TOPS_PLATE_NAME,
+  resectionSteps,
+  topsSteps,
+  topsViewCamera,
+} from '../../src/lib/devTops';
+import { RESECTION_SCHEME } from '../../src/lib/calibration/tops/topsResection';
+import { projectCam } from '../../src/lib/calibration/tops/topsSynth';
 
 let root: string;
 const put = (rel: string, text: string) => {
@@ -202,5 +211,97 @@ describe('tops runner input', () => {
       Array.from(f32).map((v) => +v.toFixed(5)),
     );
     expect(() => decodeLinF32(new Uint8Array(32))).toThrow(/rehearsal photo/);
+  });
+});
+
+/** The clicks file of an 8-corner marking with exact clicks on the camera of the slot. */
+function eightFile(sha: string, w: number, h: number, extra: object = {}) {
+  const cam = topsViewCamera(geom, 2, 'frontal', w, h);
+  return {
+    format: 'p3c-v3-clicks',
+    appVersion: 'rehearsal',
+    plate: TOPS_PLATE_NAME,
+    scheme: RESECTION_SCHEME,
+    slot: 'P2_frontal',
+    overlayConfirmed: true,
+    image: { name: 'a.linf32', sha256: sha, width: w, height: h },
+    points: resectionSteps(geom, 2, 'frontal').map((s) => {
+      const p = projectCam(cam, s.world);
+      return { world: s.world, raw: [p.x, p.y] };
+    }),
+    ...extra,
+  };
+}
+
+describe('tops runner input, 8 corners (AMENDMENT4)', () => {
+  const W = 1000,
+    H = 750;
+  const img = {
+    width: W,
+    height: H,
+    data: new Uint8ClampedArray(W * H * 4),
+    linear: true as const,
+    dataF32: new Float32Array(W * H * 4).fill(0.2),
+  };
+  const write = (files: Record<string, (sha: string) => object>) => {
+    const bytes = encodeLinF32(img);
+    mkdirSync(join(root, 'in'), { recursive: true });
+    writeFileSync(join(root, 'in/a.linf32'), bytes);
+    for (const [name, f] of Object.entries(files))
+      put(`in/${name}`, JSON.stringify(f(sha256(bytes))));
+  };
+  const load = (clicks: string | string[]) =>
+    loadCapture(
+      geom,
+      join(root, 'in'),
+      { photo: 'a.linf32', clicks, view: 'frontal', capture: 1 },
+      false,
+    );
+  it('fits the camera from a confirmed file', () => {
+    write({ 'e.json': (s) => eightFile(s, W, H) });
+    const l = load('e.json');
+    expect(l.problems).toEqual([]);
+    expect(l.capture.clicks).toEqual({});
+    expect(l.capture.resection).toHaveLength(1);
+    expect(l.capture.resection![0].s).toBeLessThan(1e-3);
+  });
+  it('reads no face of an unconfirmed file, a wrong order or a file that fails the geometry check', () => {
+    const bent = (sha: string) => {
+      const f = eightFile(sha, W, H);
+      f.points[2].raw = [f.points[2].raw[0] + 80, f.points[2].raw[1]];
+      return f;
+    };
+    const short = (sha: string) => {
+      const f = eightFile(sha, W, H);
+      return { ...f, points: f.points.slice(1) };
+    };
+    write({
+      'u.json': (s) => eightFile(s, W, H, { overlayConfirmed: false }),
+      'b.json': bent,
+      's.json': short,
+    });
+    for (const [file, why] of [
+      ['u.json', /not confirmed/],
+      ['b.json', /geometry check fails/],
+      ['s.json', /7 clicks, 8 expected/],
+    ] as const) {
+      const l = load(file);
+      expect(l.problems[0]).toMatch(why);
+      expect(l.capture.resection).toBeUndefined();
+      expect(l.capture.clicks).toEqual({});
+    }
+  });
+  it('refuses both kinds of clicks for one photo', () => {
+    const full = (sha: string) => ({
+      ...eightFile(sha, W, H),
+      scheme: 'v1',
+      points: topsSteps(geom, 2, 'frontal').map((s) => ({
+        world: s.world,
+        raw: [1, 1],
+      })),
+    });
+    write({ 'e.json': (s) => eightFile(s, W, H), 'f.json': full });
+    expect(() => load(['e.json', 'f.json'])).toThrow(/never both/);
+    expect(() => load(['f.json', 'e.json'])).toThrow(/never both/);
   });
 });

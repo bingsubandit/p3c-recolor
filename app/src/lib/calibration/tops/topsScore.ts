@@ -12,6 +12,8 @@
 // A scratch run (`scratchOut`) is for the rehearsal only: it takes a rehearsal manifest, writes to a directory that is
 // not the real one, and skips the committed check (it still verifies the hashes). A real path is refused in scratch mode.
 //
+// A clicks file with scheme 'resection8' (AMENDMENT4) holds 8 corners clicked once: the camera is fitted to them and
+// every face corner computed. It is read only when its outlines were confirmed and every window keeps area.
 // Input: a manifest {schema, captures: [{photo, clicks, view, capture}]}; photo and clicks are relative to the manifest.
 // `capture` is the index 1..k of the repositioning. A click file is one slot of the dev marking task (devTops.ts): the
 // clicks of one piece in one view, in the order of `topsSteps`, the second round being the repeat. Nothing is dropped
@@ -23,11 +25,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import type { ImageLike } from '../measure';
 import { decodeDngPhoto } from '../../benchmark/intake';
+import { decodeDng } from '../raw/dng';
+import { orientLens, type LensWarp } from '../raw/lens';
 import geomJson from './topsGeometry.json';
 import type { TopsGeometry } from './topsGeometry';
 import {
   K_CAPTURES,
   VIEW_FACES,
+  checkResection,
   combineCaptures,
   readCapture,
   scoreTops,
@@ -36,6 +41,12 @@ import {
   type UnitPrediction,
   type ViewId,
 } from './topsReadout';
+import {
+  RESECTION_SCHEME,
+  resect,
+  resectionPoints,
+  type Resection,
+} from './topsResection';
 import {
   TOPS_PLATE_NAME,
   TOPS_PASSES,
@@ -56,6 +67,7 @@ export const RUNNER_FILES = [
 /** Must all appear in SHA256SUMS (paths from the repo root). */
 export const FROZEN_FILES = [
   'app/src/lib/calibration/tops/topsReadout.ts',
+  'app/src/lib/calibration/tops/topsResection.ts',
   'app/src/lib/calibration/tops/topsGeometry.ts',
   'app/src/lib/calibration/tops/topsGeometry.json',
   'project/research/s3b-tops/job_layout_draft.json',
@@ -166,6 +178,44 @@ interface ClicksJson {
   slot: string;
   image: { name: string; sha256: string; width: number; height: number };
   points: ClicksPoint[];
+  scheme?: string;
+  overlayConfirmed?: boolean;
+}
+
+/** The camera of one 8-corner clicks file, or why no face of the file is read. */
+export function resectionFromClicks(
+  geom: TopsGeometry,
+  slot: string,
+  j: Pick<ClicksJson, 'image' | 'points' | 'overlayConfirmed'>,
+  lens?: LensWarp,
+): { resection?: Resection; problems: string[] } {
+  const k = parseSlotKey(slot);
+  if (!k) throw new Error(`click file slot "${slot}" is not a tops slot`);
+  const no = (why: string) => ({
+    problems: [`${slot}: ${why}: no face of this file is read`],
+  });
+  const want = resectionPoints(geom, slot);
+  if (j.points.length !== want.length)
+    return no(`${j.points.length} clicks, ${want.length} expected`);
+  const bad = want.findIndex((p, i) =>
+    p.world.some((v, c) => Math.abs(v - j.points[i].world[c]) > 1e-3),
+  );
+  if (bad >= 0)
+    return no(`click ${bad + 1} is not the corner the step order expects`);
+  if (j.overlayConfirmed !== true)
+    return no('the outlines were not confirmed (mark this photo in full)');
+  const resection = resect(
+    k.piece,
+    j.points.map((p, i) => ({
+      world: want[i].world,
+      px: { x: p.raw[0], y: p.raw[1] },
+    })),
+    j.image,
+    lens,
+  );
+  if (!checkResection(geom, k.view, resection).pass)
+    return no('the geometry check fails (mark this photo in full)');
+  return { resection, problems: [] };
 }
 
 /** The faces of one slot as `${element}/${face}` -> clicks, read from the file's points by their order and world corner. */
@@ -219,6 +269,18 @@ export interface LoadedCapture {
   problems: string[];
 }
 
+/** The DNG's lens warp on the decoded, upright grid (decodeDngPhoto drops it). */
+function dngLens(bytes: Uint8Array): LensWarp | undefined {
+  const buf = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength,
+  ) as ArrayBuffer;
+  const r = decodeDng(buf, { maxDim: 2400 });
+  return (
+    r.lens && orientLens(r.lens, r.orientation, r.image.width, r.image.height)
+  );
+}
+
 export function loadCapture(
   geom: TopsGeometry,
   dir: string,
@@ -248,6 +310,10 @@ export function loadCapture(
   const problems: string[] = [];
   const pieces: number[] = [];
   const shas: string[] = [];
+  const resections: Resection[] = [];
+  const schemes = new Set<boolean>();
+  let lens: LensWarp | undefined;
+  let lensRead = false;
   for (const f of files) {
     const text = readFileSync(resolve(dir, f), 'utf8');
     shas.push(sha256(text));
@@ -271,6 +337,25 @@ export function loadCapture(
       throw new Error(
         `${f}: click grid ${j.image.width}x${j.image.height} is not the decoded photo ${image.width}x${image.height}`,
       );
+    const eight = j.scheme === RESECTION_SCHEME;
+    schemes.add(eight);
+    if (schemes.size > 1)
+      throw new Error(
+        `${m.photo}: a photo is read from full clicks or from 8 corners, never both (${f})`,
+      );
+    pieces.push(k.piece);
+    if (eight) {
+      if (resections.some((x) => x.piece === k.piece))
+        throw new Error(`${f}: piece ${k.piece} is clicked in two files`);
+      if (ext === '.dng' && !lensRead) {
+        lens = dngLens(bytes);
+        lensRead = true;
+      }
+      const r = resectionFromClicks(geom, j.slot, j, lens);
+      problems.push(...r.problems);
+      if (r.resection) resections.push(r.resection);
+      continue;
+    }
     const r = facesFromClicks(geom, j.slot, j.points);
     problems.push(...r.problems);
     for (const key of Object.keys(r.clicks)) {
@@ -280,7 +365,6 @@ export function loadCapture(
         );
       all[key] = r.clicks[key];
     }
-    pieces.push(k.piece);
   }
   return {
     capture: {
@@ -288,6 +372,7 @@ export function loadCapture(
       view: m.view,
       image,
       clicks: all,
+      ...(resections.length ? { resection: resections } : {}),
     },
     index: m.capture,
     photoSha256: photoSha,
@@ -427,6 +512,13 @@ export function runTopsScore(o: TopsScoreOptions): TopsScoreResult {
         photoSha256: l.photoSha256,
         clicksSha256: l.clicksSha256,
         problems: l.problems,
+        // only for photos marked with 8 corners: the file of a full run is as before
+        ...(l.capture.resection
+          ? {
+              scheme: RESECTION_SCHEME,
+              s: l.capture.resection.map((x) => ({ piece: x.piece, px: x.s })),
+            }
+          : {}),
         reshootFaces: Object.fromEntries(
           Object.entries(readings[i].reshoot).filter(([k]) =>
             l.piece.includes(pieceOf.get(k.split('/')[0]) ?? -1),

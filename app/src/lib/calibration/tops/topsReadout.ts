@@ -42,10 +42,12 @@ import {
 import { median } from '../stats';
 import { quadPixels } from '../v3/sample';
 import { windowGuards, type WindowGuards } from '../v3/windowGuards';
+import { faceFromCamera, resectionU, type Resection } from './topsResection';
 import {
   FACE_KINDS,
   pinWindow,
   unitWindows,
+  type FaceGeom,
   type FaceKind,
   type TopsGeometry,
   type UnitGeom,
@@ -74,6 +76,8 @@ export interface Capture {
   image: ImageLike;
   /** keyed `${element id}/${face}`, for the units and the pins of the faces of this view */
   clicks: Record<string, FaceClicks>;
+  /** AMENDMENT4: the fitted camera per piece; a capture has clicks or a resection, never both */
+  resection?: Resection[];
 }
 
 export interface WindowRead {
@@ -191,6 +195,9 @@ export function windowCornerU(f: FaceFit, w: WinRect, c: FaceClicks): number {
   return worst;
 }
 
+/** `u` of a window (px): from the repeated click, or from a camera resection. */
+export type WindowU = (w: WinRect) => number;
+
 /**
  * AMENDMENT1 (READOUT-FREEZE.md): every window edge that lies on a face edge sits at least max(design inset, G3 need in
  * mm) inside the face, where the G3 need is `z u + CONTAIN_MARGIN_PX` (guards.ts `containment`) converted to mm with the
@@ -202,13 +209,15 @@ export function windowCornerU(f: FaceFit, w: WinRect, c: FaceClicks): number {
 export function amendWindow(
   f: FaceFit,
   w: WinRect,
-  c: FaceClicks,
+  c: FaceClicks | WindowU,
   z: number,
 ): WinRect | null {
+  const uOf: WindowU =
+    typeof c === 'function' ? c : (x) => windowCornerU(f, x, c);
   let cur = w;
   let uMax = 0;
   for (let it = 0; it < 25; it++) {
-    const u = windowCornerU(f, cur, c);
+    const u = uOf(cur);
     if (!Number.isFinite(u)) return null;
     uMax = Math.max(uMax, u);
     const needPx = containment(Infinity, uMax, z).need;
@@ -271,6 +280,75 @@ export const readCaptureSuperseded = (
 
 // ---- one capture ------------------------------------------------------------------------------------------------
 
+/** Every window of a view (units and pins of both pieces), with its face and `${element}/${face}` key. */
+function viewWindows(
+  geom: TopsGeometry,
+  view: ViewId,
+  pinLateral?: { K: number; W: number },
+): { w: WinRect; face: FaceGeom; key: string }[] {
+  const wins: { w: WinRect; face: FaceGeom; key: string }[] = [];
+  for (const face of VIEW_FACES[view]) {
+    for (const u of geom.units)
+      for (const w of unitWindows(u, face))
+        wins.push({ w, face: u.faces[face], key: `${u.id}/${face}` });
+    for (const p of geom.pins)
+      wins.push({
+        w: pinWindow(p, face, pinLateral),
+        face: p.faces[face],
+        key: `${p.id}/${face}`,
+      });
+  }
+  return wins;
+}
+
+/** A face's homography and the `u` of its windows. */
+interface FaceSource {
+  fit: FaceFit;
+  uOf: WindowU;
+}
+function clickSource(face: FaceGeom, c: FaceClicks): FaceSource | null {
+  const fit = fitFace(face.uLen, face.vLen, c);
+  return fit ? { fit, uOf: (w) => windowCornerU(fit, w, c) } : null;
+}
+function cameraSource(r: Resection, face: FaceGeom): FaceSource | null {
+  const fit = faceFromCamera(r, face);
+  return fit ? { fit, uOf: (w) => resectionU(r, face, w) } : null;
+}
+
+/**
+ * AMENDMENT4: the geometry check of a photo marked by resection, from the clicks alone (no pixel is read): every window
+ * of the photo's piece must have area left under the AMENDMENT1 rule. `narrow` lists the windows that do not.
+ */
+export function checkResection(
+  geom: TopsGeometry,
+  view: ViewId,
+  r: Resection,
+): {
+  pass: boolean;
+  narrow: string[];
+  windows: { window: WinRect; amended: WinRect | null; fit: FaceFit | null }[];
+} {
+  const wins = viewWindows(geom, view);
+  const z3 = containmentZ(wins.length);
+  const mine = new Set(
+    [...geom.units, ...geom.pins]
+      .filter((e) => e.piece === r.piece)
+      .map((e) => e.id),
+  );
+  const windows = wins
+    .filter(({ w }) => mine.has(w.element))
+    .map(({ w, face }) => {
+      const src = cameraSource(r, face);
+      return {
+        window: w,
+        amended: src ? amendWindow(src.fit, w, src.uOf, z3) : null,
+        fit: src?.fit ?? null,
+      };
+    });
+  const narrow = windows.filter((x) => !x.amended).map((x) => x.window.id);
+  return { pass: windows.length > 0 && !narrow.length, narrow, windows };
+}
+
 /** Mean linear RGB of the pixels (RAW input is already linear) and its standard error (sd / sqrt(n / PIX_CORR)). */
 function meanLin(px: ReturnType<typeof quadPixels>): { mean: RGB; se: RGB } {
   const n = px.n;
@@ -307,27 +385,16 @@ export function readCapture(
   /** false: the superseded freeze rule (design insets only, no AMENDMENT1 max()); kept for `readCaptureSuperseded` */
   amended = true,
 ): CaptureReading {
-  const faces = VIEW_FACES[cap.view];
-  const wins: {
-    w: WinRect;
-    face: { uLen: number; vLen: number };
-    key: string;
-  }[] = [];
+  if (cap.resection && Object.keys(cap.clicks).length)
+    throw new Error('a capture has clicks or a resection, never both');
+  const wins = viewWindows(geom, cap.view, pinLateral);
   const unitsById = new Map<string, UnitGeom>(geom.units.map((u) => [u.id, u]));
-  for (const face of faces) {
-    for (const u of geom.units)
-      for (const w of unitWindows(u, face))
-        wins.push({ w, face: u.faces[face], key: `${u.id}/${face}` });
-    for (const p of geom.pins)
-      wins.push({
-        w: pinWindow(p, face, pinLateral),
-        face: p.faces[face],
-        key: `${p.id}/${face}`,
-      });
-  }
+  const pieceOf = new Map(
+    [...geom.units, ...geom.pins].map((e) => [e.id, e.piece]),
+  );
   const nWin = wins.length;
   const z3 = containmentZ(nWin);
-  const fits = new Map<string, FaceFit | null>();
+  const fits = new Map<string, FaceSource | null>();
   const reads = new Map<string, WindowRead>();
   const reshoot: Record<string, string> = {};
   const fail = (key: string, why: string) => {
@@ -344,21 +411,29 @@ export function readCapture(
     };
     reads.set(w.id, r);
     const clicks = cap.clicks[key];
-    if (!clicks) {
+    const camera = cap.resection?.find(
+      (x) => x.piece === pieceOf.get(w.element),
+    );
+    if (!clicks && !camera) {
       r.reasons.push('face not clicked');
       fail(key, r.reasons[0]);
       continue;
     }
-    if (!fits.has(key)) fits.set(key, fitFace(face.uLen, face.vLen, clicks));
-    const fit = fits.get(key);
-    if (!fit) {
+    if (!fits.has(key))
+      fits.set(
+        key,
+        camera ? cameraSource(camera, face) : clickSource(face, clicks),
+      );
+    const src = fits.get(key);
+    if (!src) {
       r.reasons.push('degenerate corners');
       fail(key, r.reasons[0]);
       continue;
     }
+    const { fit, uOf } = src;
     let win = w;
     if (amended) {
-      const a = amendWindow(fit, w, clicks, z3);
+      const a = amendWindow(fit, w, uOf, z3);
       if (!a) {
         r.reasons.push(
           'narrow: window width is zero or less once its positioning uncertainty is covered (reshoot)',
@@ -370,7 +445,7 @@ export function readCapture(
     }
     const quad = windowQuad(fit, win);
     const inset = Math.min(...quad.map((p) => insetPx(fit.mean, p)));
-    r.g3 = containment(inset, windowCornerU(fit, win, clicks), z3);
+    r.g3 = containment(inset, uOf(win), z3);
     if (!r.g3.pass)
       r.reasons.push('G3: window plus click uncertainty leaves the face');
     const px = quadPixels(cap.image, quad, true);

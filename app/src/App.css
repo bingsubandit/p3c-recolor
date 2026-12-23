@@ -1172,6 +1172,24 @@ main.devpage {
   }
 }
 
+/* 8-corner tops marking: the drawing and its close-up, side by side when the panel is above the photo */
+.eightpics {
+  display: grid;
+  gap: 6px;
+}
+.eightpics svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+@media (max-width: 1023px) {
+  .eightpics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+}
+
 /* dev step example: the printed object drawn in 3D, with the dots of the points to click */
 .stepexample {
   margin: 8px 0;

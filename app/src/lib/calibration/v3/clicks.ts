@@ -31,7 +31,7 @@ export const CLICKS_FORMAT = 'p3c-v3-clicks';
  * v2: 2 base corners, 4 pin-top points as the fit; the two back base corners, which snap, as the checks.
  * Exports without a scheme field are v1.
  */
-export type ClickScheme = 'v1' | 'v2';
+export type ClickScheme = 'v1' | 'v2' | 'resection8';
 export const SCHEMES: { id: ClickScheme; label: string }[] = [
   { id: 'v2', label: 'v2 (checks that snap)' },
   { id: 'v1', label: 'v1 (frozen set D)' },
@@ -740,6 +740,8 @@ export interface ClicksFile {
   overlayConfirmed?: boolean;
   /** T1 dev tasks: the unit labels the user judged by eye to be in a shadow in this photo (empty = none) */
   shadowed?: string[];
+  /** 8-corner tops marking: positions clicked and then taken back or moved */
+  replaced?: { point: number; raw: [number, number] }[];
 }
 
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -806,6 +808,7 @@ export function buildClicksFile(a: {
   vScheme?: VFSchemeId;
   overlayConfirmed?: boolean;
   shadowed?: string[];
+  replaced?: { point: number; raw: [number, number] }[];
 }): ClicksFile {
   const checkClicks = clicksOf(a.checkWorlds, a.checks);
   const prec = a.camera
@@ -869,6 +872,7 @@ export function buildClicksFile(a: {
       ? { overlayConfirmed: a.overlayConfirmed }
       : {}),
     ...(a.shadowed ? { shadowed: a.shadowed } : {}),
+    ...(a.replaced?.length ? { replaced: a.replaced } : {}),
   };
 }
 

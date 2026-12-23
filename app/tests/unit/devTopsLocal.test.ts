@@ -191,3 +191,40 @@ describe('manifest builder', () => {
     expect(r.problems.join('\n')).toMatch(/b.clicks.json: no photo/);
   });
 });
+
+describe('manifest builder, 8 corners (AMENDMENT4)', () => {
+  const photo = { file: 'P1_overhead_1.dng', sha256: 'aa' };
+  const clk = (file: string, extra: object = {}) => ({
+    file,
+    slot: 'P1_overhead',
+    imageName: photo.file,
+    imageSha256: photo.sha256,
+    ...extra,
+  });
+  const eight = (ok: boolean) =>
+    clk('e.clicks.json', { scheme: 'resection8', overlayConfirmed: ok });
+  it('takes a confirmed 8-corner file, and the full marking when there is one', () => {
+    expect(
+      buildTopsManifest([photo], [eight(true)]).manifest.captures[0].clicks,
+    ).toBe('e.clicks.json');
+    for (const ok of [true, false]) {
+      const r = buildTopsManifest([photo], [eight(ok), clk('f.clicks.json')]);
+      expect(r.problems).toEqual([]);
+      expect(r.manifest.captures[0].clicks).toBe('f.clicks.json');
+    }
+  });
+  it('asks for the full marking when the 8 corners were not accepted', () => {
+    const r = buildTopsManifest([photo], [eight(false)]);
+    expect(r.manifest.captures).toEqual([]);
+    expect(r.problems[0]).toMatch(/mark this photo in full/);
+  });
+  it('makes an 8-corner task with its own export name', () => {
+    const t = localTopsTask('P2_perp45', 3, true);
+    expect(t.exportKey).toBe('tops_P2_perp45_3_8corners');
+    const plate = devPlate(t);
+    expect(plate.scheme).toBe('resection8');
+    expect(
+      plate.targets(plate.slots.find((s) => s.key === t.slot)!),
+    ).toHaveLength(8);
+  });
+});
