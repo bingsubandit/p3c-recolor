@@ -1,10 +1,12 @@
 // Why do well-converged fits leave 5 to 6 dE00 per mixture cell on the Dec 13 card? project/research/card-misfit-2026-12.md.
 //
 // DIAGNOSIS ONLY on opened development data: nothing is selected, no accuracy is claimed, no product code changes.
-// SET=<capture set>  MODE=fit   the misfit at the app's end points, at the owner's optics and at the crossed models,
+// SET=<capture set>  TASK=fit   the misfit at the app's end points, at the owner's optics and at the crossed models,
 //                               then converged fits that relax one assumption at a time; misfit-<SET>.json into SIM_OUT
-//                    MODE=controls  every solid channel released alone; controls-<SET>.json
-//                    MODE=loo   each mixture cell predicted by fits that left it out; loo-<SET>.json
+//                    TASK=controls  every solid channel released alone; controls-<SET>.json
+//                    TASK=release SEARCH=coord|lm PART=i/n  the app's own search with one solid channel released, and
+//                               every mixture cell left out in turn; release-<SEARCH>-<SET>-<i>.json
+//                    TASK=loo   each mixture cell predicted by fits that left it out; loo-<SET>.json
 // Every misfit is computed on the same cells, photons and seeds, against the same reading (the dialog's bases) unless
 // the arm's name says otherwise.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -49,6 +51,8 @@ const OUT = resolve(process.env.SIM_OUT ?? '/tmp/card-misfit');
 /** the confirmation draws of fit_guard.sim.ts, never seen by a fit */
 const CONFIRM_PHOTONS = 60000;
 const CONFIRM_SEED = 770011;
+/** the release mode scores hundreds of fits, on the same confirmation seeds */
+const RELEASE_PHOTONS = 20000;
 const FIT_PHOTONS = Number(process.env.PHOTONS ?? 8000);
 const FIT_SEED = 4242;
 const MAX_ITER = Number(process.env.ITERS ?? 15);
@@ -107,10 +111,10 @@ function anchored(m: Model, t: Targets, skip = new Set<string>()): Model {
 }
 
 /** per cell: dE00, signed Lab error (model minus reading) and the model's linear RGB, on the confirmation draws */
-function score(m: Model, obs: Observation[]) {
+function score(m: Model, obs: Observation[], photons = CONFIRM_PHOTONS) {
   const cells = obs.map((o, i) => {
     const lin = [0, 1, 2].map((c) =>
-      wall(m, o, c, CONFIRM_PHOTONS, CONFIRM_SEED + 7 * i + c),
+      wall(m, o, c, photons, CONFIRM_SEED + 7 * i + c),
     ) as RGB;
     const p = linToLab(lin);
     const q = linToLab(o.measuredLin);
@@ -442,8 +446,97 @@ async function loo() {
   }
 }
 
+/**
+ * The app's own search (SEARCH) with one solid channel released: the channel's reading is replaced by each of four other
+ * targets, and the target with the lowest misfit is kept. That misfit counts the mixtures it was fitted to and the C, M
+ * and Y solids against their ORIGINAL readings, each cell once, so the release has to pay for the solid it no longer
+ * meets. Fold -1 fits every cell; fold i leaves mixture i out and records the error there.
+ */
+async function release() {
+  const s = await setup();
+  const { obs, card, generic } = s;
+  const search = process.env.SEARCH as 'coord' | 'lm';
+  const [part, parts] = (process.env.PART ?? '0/1').split('/').map(Number);
+  const opts = { ...s.start.fitOptions(s.free), search, seed: 11 };
+  const mixes = obs.flatMap((o, i) => (isMix(o) ? [i] : []));
+  const folds = [-1, ...mixes].filter((_, k) => k % parts === part);
+  const colour = (o: Observation) => isMix(o) || o.slots[0] < 3;
+  const one = (fold: number, f: number, c: number, target: number) => {
+    const train = obs
+      .filter((_, i) => i !== fold)
+      .map((o) =>
+        !isMix(o) && o.slots[0] === f
+          ? {
+              ...o,
+              measuredLin: o.measuredLin.map((v, k) =>
+                k === c ? target : v,
+              ) as RGB,
+            }
+          : o,
+      );
+    const r = score(fitAll(generic, train, opts).model, obs, RELEASE_PHOTONS);
+    const de = r.cells.map((x) => x.de);
+    return {
+      target,
+      de,
+      loss: de.reduce(
+        (a, v, i) => a + (i !== fold && colour(obs[i]) ? v : 0),
+        0,
+      ),
+    };
+  };
+  const hard = new Map(
+    folds.map((k) => [k, one(k, Y, BLUE, card[Y][BLUE])] as const),
+  );
+  const rows: unknown[] = [];
+  const all = [0, 1, 2].flatMap((f) => [0, 1, 2].map((c) => [f, c]));
+  // yellow's blue first: a job that runs out of time still has the main comparison for every fold
+  for (const [f, c] of [
+    [Y, BLUE],
+    ...all.filter(([f, c]) => f !== Y || c !== BLUE),
+  ]) {
+    // a reading at the floor has no scale of its own: reflectances from 1 to 8 %; else half to twice the reading
+    const grid =
+      card[f][c] <= 1e-5
+        ? [0.01, 0.02, 0.04, 0.08]
+        : [0.5, Math.SQRT1_2, Math.SQRT2, 2].map((q) =>
+            Math.min(0.98, q * card[f][c]),
+          );
+    for (const fold of folds) {
+      const h = hard.get(fold)!;
+      const tried = grid.map((t) => one(fold, f, c, t));
+      const best = tried.reduce((a, b) => (b.loss < a.loss ? b : a), h);
+      rows.push({
+        channel: `${'CMY'[f]}${'rgb'[c]}`,
+        fold,
+        hard: h,
+        best,
+        tried: tried.map((x) => [x.target, x.loss]),
+      });
+      writeFileSync(
+        `${OUT}/release-${search}-${s.cs.id}-${part}.json`,
+        JSON.stringify({
+          set: s.cs.id,
+          search,
+          recipes: obs.map((o) => ({ slots: o.slots, ratios: o.ratios })),
+          rows,
+        }),
+      );
+    }
+    console.log(
+      s.cs.id,
+      search,
+      'channel',
+      f,
+      c,
+      Math.round(performance.now() / 1000),
+    );
+  }
+}
+
 it('card misfit', async () => {
   mkdirSync(OUT, { recursive: true });
-  if (process.env.MODE === 'loo') await loo();
-  else await fit(process.env.MODE === 'controls');
+  if (process.env.TASK === 'loo') await loo();
+  else if (process.env.TASK === 'release') await release();
+  else await fit(process.env.TASK === 'controls');
 });
