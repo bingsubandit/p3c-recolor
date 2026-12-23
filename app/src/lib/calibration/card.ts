@@ -29,7 +29,7 @@ import type { TexturedRaw } from '../textured/types';
 import type { ColorAssignment, LoadedModel, Recipe } from '../types';
 import { getActiveFilamentSet, getActivePrinter } from '../printers';
 import { recipeSameMaterial } from '../materials';
-import { PHOTO_PROTOCOL, GLARE_NOTE } from './photoText';
+import { PHOTO_COUNT, PHOTO_PROTOCOL, GLARE_NOTE } from './photoText';
 import {
   CARD_DESIGN_MATERIAL_V2,
   CARD_DESIGN_SLOT_V1,
@@ -861,7 +861,7 @@ export function cardLegendMarkdown(plan: CardPlan): string {
     '',
     `Print it standing up, with your usual process (walls and infill as for a model: the cells are not solid, they have the same walls and sparse infill behind the face as your prints) and the same filaments as your models. Print with 3+ walls. Do not change the settings of the object.`,
     '',
-    `Take ONE photo straight on from the front, the card filling most of the frame, in diffuse light with no lamp at the mirror angle. ${PHOTO_PROTOCOL} ${GLARE_NOTE}`,
+    `${PHOTO_COUNT} Take each photo straight on from the front, the card filling most of the frame, in diffuse light with no lamp at the mirror angle. ${PHOTO_PROTOCOL} ${GLARE_NOTE}`,
     '',
     `In the app click the four OUTER corners of the card (top left, top right, bottom right, bottom left; the card without its foot). The app finds every cell and strip from the layout and reads each cell against the black and white strips beside it.`,
     '',

@@ -76,7 +76,7 @@ describe('S5 rule (research code, rule: s5) on the planned card', () => {
     expect(acc.materials[1].state).toBe('estimated');
     expect(acc.materials[1].mixtures).toBe(0);
     expect(acc.materials[1].reshoot).toMatch(
-      /Magenta stays estimated: photograph the card again so that cells/,
+      /Magenta stays estimated: photograph the card again so that patches/,
     );
     // per material report: shared references and a sensitivity per parameter
     const k = acc.materials[0];

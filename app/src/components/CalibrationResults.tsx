@@ -34,7 +34,7 @@ export function CoverageList({ coverage }: { coverage: CardCoverage }) {
           {m.state === 'calibrated'
             ? 'determined by the card'
             : 'estimated (the card does not determine it)'}
-          {` (${m.pure} solo, ${m.mixtures} mixture cell${m.mixtures === 1 ? '' : 's'})`}
+          {` (${m.pure} solo, ${m.mixtures} mixture patch${m.mixtures === 1 ? '' : 'es'})`}
         </CheckRow>
       ))}
     </ul>
@@ -53,7 +53,7 @@ export function FitSummaryTable({
       <thead>
         <tr>
           <th>Filament</th>
-          <th>Cells</th>
+          <th>Patches</th>
           <th>Median dE00 before</th>
           <th>after</th>
         </tr>

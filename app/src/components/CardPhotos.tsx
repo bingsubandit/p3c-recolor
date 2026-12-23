@@ -136,7 +136,7 @@ export function CardPhotos({
                     </small>
                   </span>
                   {st !== 'empty' && st !== 'finding' && i && i.cells > 0 && (
-                    <span className="ok" aria-label="cells read">
+                    <span className="ok" aria-label="patches read">
                       <Icon name="circle-check" />
                     </span>
                   )}
@@ -168,8 +168,8 @@ export function CardPhotos({
         ))}
         {combined.unreadable.length > 0 && (
           <p className="note bad" role="status">
-            {combined.unreadable.length} cell
-            {combined.unreadable.length === 1 ? '' : 's'} could not be read.{' '}
+            {combined.unreadable.length} patch
+            {combined.unreadable.length === 1 ? '' : 'es'} could not be read.{' '}
             {UNREADABLE_NOTE}
           </p>
         )}

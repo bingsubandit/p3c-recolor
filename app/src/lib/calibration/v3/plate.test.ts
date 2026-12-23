@@ -304,6 +304,10 @@ describe('plate v3: legend', () => {
     expect(md).toMatch(/enable_mixed_color_sublayer/);
     expect(md).toMatch(/20 top and bottom shell layers/);
     expect(md).toMatch(/One front and one overhead photo per piece/);
+    // white paper under the overhead photo too (docs/standing-rules.md, calibration photo protocol)
+    expect(md).toMatch(
+      /Lay each piece on white paper, with some paper visible around it/,
+    );
   });
 });
 

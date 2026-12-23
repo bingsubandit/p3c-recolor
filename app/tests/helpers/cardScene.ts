@@ -59,6 +59,8 @@ export interface SceneOpts {
   /** the cells' colours in plan order (default SCENE_CELLS.fogra; fewer than the plan has: used round again) */
   cells?: readonly string[];
   seed?: number;
+  /** colour of a card's empty cells, printed in its base filament (omitted: the grey the older scenes used) */
+  blank?: string;
   /** hide the card (the same scene without it: for refusal tests) */
   noCard?: boolean;
 }
@@ -223,6 +225,7 @@ export function renderScene(
   const kLin = hexToLin(kHex),
     wLin = hexToLin(wHex);
   const palette = o.cells ?? SCENE_CELLS.fogra;
+  const blankLin = o.blank ? hexToLin(o.blank) : [0.12, 0.12, 0.12];
   const cellCol = plan.nubs.slice(0, plan.cells).map((n, i) => {
     const l = hexToLin(palette[i % palette.length]);
     return o.shift && n.recipe.slots.length === 1 && n.recipe.slots[0] <= 3
@@ -335,7 +338,7 @@ export function renderScene(
                     : wLin
                   : ci >= 0
                     ? cellCol[ci]
-                    : [0.12, 0.12, 0.12];
+                    : blankLin;
               lin = base.map((c) => Math.min(1, c * o.topFace!.k));
             } else if (
               u >= 0 &&
@@ -347,7 +350,7 @@ export function renderScene(
               if (si >= 0) lin = plan.strips[si].kind === 'black' ? kLin : wLin;
               else {
                 const ci = cellIndex(u, v);
-                lin = ci >= 0 ? cellCol[ci] : [0.12, 0.12, 0.12];
+                lin = ci >= 0 ? cellCol[ci] : blankLin;
               }
               if (
                 o.shellGlow &&

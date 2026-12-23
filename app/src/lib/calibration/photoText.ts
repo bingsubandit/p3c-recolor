@@ -6,10 +6,14 @@ export const PHOTO_STEPS: readonly string[] = [
   'Turn Live Photo, every phone filter and beauty / HDR mode off.',
   'RAW (ProRAW or DNG) is preferred if your phone offers it and the app can read it; otherwise use the unprocessed JPEG. Phone processing makes dark colours look too light.',
   'Use even light from above the camera, with no glare and no direct sun.',
-  'A sheet of white paper must be in the frame, also in a photo taken from overhead.',
+  'A sheet of white paper must be in the frame.',
 ];
 
 export const PHOTO_PROTOCOL = PHOTO_STEPS.join(' ');
+
+/** How many photos of a card (combine.ts combines any number of photos of one card). */
+export const PHOTO_COUNT =
+  'Each photo shows one card. Take at least one photo of every card; two or more are better, because the app combines them.';
 
 /** Glare advice: diffuse light, nothing at the camera's mirror angle. */
 export const GLARE_NOTE =

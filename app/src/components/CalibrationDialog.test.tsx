@@ -9,6 +9,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_SET, type FilamentSet } from '../lib/filaments';
+import { planCard } from '../lib/calibration/card';
 import { planSwatch } from '../lib/calibration/swatch';
 import { saveFile } from '../lib/download';
 import { printedCards } from '../lib/calibration/cardPlanStore';
@@ -144,8 +145,14 @@ describe('which card plan a photo is read against', () => {
     localStorage.clear();
     render(<CalibrationDialog onClose={() => {}} />);
     expect(screen.getByTestId('card-plan-unrecorded').textContent).toMatch(
-      /no record of a card exported/,
+      /does not know which card you printed/,
     );
     expect(screen.getByTestId('card-plan-import')).toBeTruthy();
+    expect(screen.getByText('Load a legend or 3MF')).toBeTruthy();
+    // the design name and plan code are for `?debug` only
+    const source = screen.getByTestId('card-plan-source').textContent!;
+    expect(source).toContain('the current card for these filaments.');
+    expect(source).not.toMatch(planCard().planId);
+    expect(source).not.toMatch(planCard().design);
   });
 });

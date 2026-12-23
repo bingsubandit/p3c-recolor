@@ -421,7 +421,7 @@ describe('coverage of the planned card', () => {
     expect(acc.materials[0].state).toBe('estimated');
     expect(acc.materials[0].mixtures).toBe(0);
     expect(acc.materials[0].reshoot).toMatch(
-      /Cyan stays estimated: photograph the card again so that cells/,
+      /Cyan stays estimated: photograph the card again so that patches/,
     );
     // per material report: shared references and a sensitivity per parameter
     const k = acc.materials[1];

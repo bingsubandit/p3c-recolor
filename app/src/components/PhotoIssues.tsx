@@ -7,10 +7,13 @@ import {
 export function PhotoIssues({
   issues,
   labelOffset = 0,
+  noun = 'nub',
 }: {
   issues: QualityIssue[];
   /** added to the nub numbers shown (a piece of a larger plan) */
   labelOffset?: number;
+  /** what a number names: a patch of a card, a nub of the old plate */
+  noun?: 'nub' | 'patch';
 }) {
   if (!issues.length) return null;
   return (
@@ -36,7 +39,12 @@ export function PhotoIssues({
               <>
                 {' '}
                 <span className="affected">
-                  Affected: nub{i.nubs.length > 1 ? 's' : ''}{' '}
+                  Affected: {noun}
+                  {i.nubs.length > 1
+                    ? noun === 'patch'
+                      ? 'es'
+                      : 's'
+                    : ''}{' '}
                   {i.nubs.map((n) => n + 1 + labelOffset).join(', ')}.
                 </span>
               </>

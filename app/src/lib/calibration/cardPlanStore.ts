@@ -184,7 +184,7 @@ export async function readCardPlanFile(
   const text = await planText(name, data, CARD_PLAN_FILE, CARD_PLAN_FENCE);
   if (!text)
     throw new Error(
-      'This file carries no card plan. Use the legend or the 3MF that the app exported (a legend or 3MF from before the plan was written into it does not carry one: choose the design instead).',
+      'This file does not say which card was printed. Use the legend or the 3MF of the card that the app exported (older downloads do not say: choose the version of the card instead).',
     );
   return rebuildCardPlan(text);
 }

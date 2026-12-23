@@ -190,7 +190,7 @@ describe('a card exported on another device (Dec 15 review: plan records live in
   });
   it('a file without a plan, or a plan this set cannot rebuild, is refused in plain words', async () => {
     await expect(importCardPlan('x.md', '# nothing')).rejects.toThrow(
-      /carries no card plan/,
+      /does not say which card was printed/,
     );
     const old = planCardSlotV1();
     const text = cardLegendMarkdown(old).replaceAll(old.planId, 'deadbeef');

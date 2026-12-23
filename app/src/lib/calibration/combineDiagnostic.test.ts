@@ -86,7 +86,7 @@ describe('back light and glare (synthetic)', () => {
           ),
         ).toBeLessThan(0.06);
     expect(c.notes[0]).toBe(
-      'Light from behind shone through cells 1, 2 and 9 in photo 2 and made them read lighter; those cells were read from your other photos.',
+      'Light from behind shone through patches 1, 2 and 9 in photo 2 and made them read lighter; those patches were read from your other photos.',
     );
   });
   it('works with 2 photos (prior sigma_b) when the added light is large, and drops the lighter photo only', () => {
@@ -111,7 +111,7 @@ describe('back light and glare (synthetic)', () => {
       { cell: 15, photo: 3, kind: 'glare' },
     ]);
     expect(c.notes[0]).toBe(
-      'Glare near cells 8 and 16 in photo 3 changed how they read; those cells were read from your other photos.',
+      'Glare near patches 8 and 16 in photo 3 changed how they read; those patches were read from your other photos.',
     );
   });
   it('a colourless offset seen by 2 photos cannot be attributed: nothing is dropped, the disagreement is reported', () => {

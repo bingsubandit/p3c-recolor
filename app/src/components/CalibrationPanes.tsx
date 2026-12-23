@@ -1,7 +1,8 @@
 // The first three steps of the card calibration: print, how to photograph, which card plan a photo is read against.
 import { CARD, type CardPlan } from '../lib/calibration/card';
 import type { resolveCardPlan } from '../lib/calibration/cardPlanStore';
-import { PHOTO_PROTOCOL } from '../lib/calibration/photoText';
+import { PHOTO_COUNT, PHOTO_PROTOCOL } from '../lib/calibration/photoText';
+import { isDebug } from '../lib/debug';
 import { filamentCalStates } from '../lib/filamentStatus';
 import type { PrintEstimate } from '../lib/printEstimate';
 import { printerComparable, printerKey } from '../lib/printers';
@@ -89,15 +90,15 @@ export function CardPrintPane({
           One upright card, {printPlan.width.toFixed(0)} x{' '}
           {printPlan.height.toFixed(0)} mm ({printPlan.footWidth.toFixed(0)} x{' '}
           {printPlan.footDepth.toFixed(0)} mm on the bed with its black foot):{' '}
-          {printPlan.cells} colour cells in {printPlan.rows} rows (each{' '}
+          {printPlan.cells} colour patches in {printPlan.rows} rows (each{' '}
           {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how each filament
-          colours and how see-through it is. Between the cells stand black (
+          colours and how see-through it is. Between the patches stand black (
           {CARD.kStripW} mm) and white ({CARD.wStripW} mm) strips, alternating,
-          so every cell has a black strip on one side and a white strip on the
-          other at its own height; the app reads each cell against them, which
-          cancels uneven light. The cells are printed like your models, with the
-          usual walls and sparse infill behind the face (not solid). Print it
-          standing up with your usual filaments and 3+ walls.
+          so every patch has a black strip on one side and a white strip on the
+          other at its own height; the app reads each patch against them, which
+          cancels uneven light. The patches are printed like your models, with
+          the usual walls and sparse infill behind the face (not solid). Print
+          it standing up with your usual filaments and 3+ walls.
         </p>
       </div>
       <div className="cal-preview">
@@ -147,16 +148,15 @@ export function PhotoTipsPane({
         >
           <summary>Help: the photo instructions in full</summary>
           <p className="note">
-            Take ONE photo of the card straight on (the camera level with the
+            {PHOTO_COUNT} Take each photo straight on (the camera level with the
             card, square to it), the card filling most of the frame, in diffuse
             light: a window on a cloudy day, or a lamp bounced off a white wall,
             with no lamp at the mirror angle (no reflection of a lamp may show
             on the card). {PHOTO_PROTOCOL} In the next step the card is found
             automatically; if the outline is off, drag a corner, or click the
             four OUTER corners of the card yourself: top left, top right, bottom
-            right, bottom left (the card itself, not its foot). For a steadier
-            result take several photos from slightly different positions and add
-            each one (the cells are combined).
+            right, bottom left (the card itself, not its foot). Take extra
+            photos from slightly different positions and add each one.
           </p>
         </details>
       </div>
@@ -180,24 +180,29 @@ export function CardPlanSource({
   onAnswered: () => void;
   onImport: (file: File | undefined) => void;
 }) {
+  // the design name and plan code mean nothing to a user; `?debug` shows them
+  const code = isDebug()
+    ? ` (plan ${resolved.plan.planId}, ${resolved.plan.design})`
+    : '';
   return (
     <div className="note" data-testid="card-plan-source">
       <p>
         {resolved.source === 'printed'
           ? resolved.imported
-            ? `The photo is read against the card plan you imported (plan ${resolved.plan.planId}, ${resolved.plan.design}).`
-            : `The photo is read against the card you exported on ${new Date(resolved.printedAt ?? 0).toLocaleDateString()} (plan ${resolved.plan.planId}, ${resolved.plan.design}).`
+            ? 'The photo is read against the card from the legend or 3MF you loaded'
+            : `The photo is read against the card you downloaded on ${new Date(resolved.printedAt ?? 0).toLocaleDateString()}`
           : resolved.source === 'earlier-design'
-            ? `The photo is read against the earlier card design (${resolved.plan.design}, plan ${resolved.plan.planId}).`
-            : `The photo is read against the current card design (${resolved.plan.design}, plan ${resolved.plan.planId}).`}
+            ? 'The photo is read against the earlier version of the card (Dec 15 and earlier)'
+            : 'The photo is read against the current card for these filaments'}
+        {code}.
       </p>
       {resolved.unrecorded && (
         <p data-testid="card-plan-unrecorded">
-          This browser has no record of a card exported for these filaments (a
-          card exported on another device or browser is not known here).{' '}
+          The app does not know which card you printed. You may have downloaded
+          it earlier or on another device.{' '}
           {resolved.alternative
-            ? 'The card design changed over time, so the photo could be of either design: choose the one you printed, or import the plan.'
-            : 'If your card was exported elsewhere, import its plan to be sure the photo is read against the cells that were printed.'}
+            ? 'The card has changed since then, so choose the one you printed, or load its legend or 3MF.'
+            : 'If so, load its legend or 3MF.'}
         </p>
       )}
       {resolved.unrecorded && (
@@ -226,8 +231,8 @@ export function CardPlanSource({
               </button>
             </>
           )}
-          <label className="ui-btn ghost">
-            Import card plan
+          <label className="ui-btn">
+            Load a legend or 3MF
             <input
               type="file"
               accept=".md,.3mf,text/markdown"
@@ -248,7 +253,7 @@ export function CardPlanSource({
             checked={earlierDesign}
             onChange={(e) => onEarlierDesign(e.target.checked)}
           />{' '}
-          My card was printed before the cells were chosen by material (Dec 15
+          My card was printed before the patches were chosen by material (Dec 15
           and earlier)
         </label>
       )}

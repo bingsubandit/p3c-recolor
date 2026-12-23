@@ -1608,7 +1608,7 @@ export function detectCard(
   const flat = flatCellShare(lv, H, layout, DETECT_TOLERANCE_MM);
   if (flat < 0.5)
     reasons.push(
-      `only ${(flat * 100).toFixed(0)} % of the cell area is plain colour`,
+      `only ${(flat * 100).toFixed(0)} % of the patch area is plain colour`,
     );
   const px = Math.hypot(
     proj(H, 1, 0).x - proj(H, 0, 0).x,

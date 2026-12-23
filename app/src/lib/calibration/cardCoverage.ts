@@ -1248,8 +1248,8 @@ export function planCoverage(
       )
       .map((n) => n.index + 1);
     m.reshoot = lost.length
-      ? `${m.name} stays estimated: photograph the card again so that cell${lost.length === 1 ? '' : 's'} ${lost.join(', ')} can be read.`
-      : `${m.name} stays estimated: photograph the card again (its cells were not read).`;
+      ? `${m.name} stays estimated: photograph the card again so that patch${lost.length === 1 ? '' : 'es'} ${lost.join(', ')} can be read.`
+      : `${m.name} stays estimated: photograph the card again (its patches were not read).`;
   });
   return out;
 }

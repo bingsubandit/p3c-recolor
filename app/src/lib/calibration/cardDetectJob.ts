@@ -114,7 +114,7 @@ const PLAIN: [RegExp, string][] = [
   [/strip edges were found/, "the card's black and white strips are not clear"],
   [/top and bottom edge/, "the card's top and bottom edges are not clear"],
   [/strip edges fit to only/, 'the strips are blurred or bent'],
-  [/plain colour/, 'the colour cells are not clear (glare, shadow or blur)'],
+  [/plain colour/, 'the colour patches are not clear (glare, shadow or blur)'],
   [/strips change along/, 'part of the card is hidden or the light is uneven'],
   [/read black and white in order/, 'the black and white strips look wrong'],
   [/foot is on the wrong side/, "the card's foot and strips do not agree"],

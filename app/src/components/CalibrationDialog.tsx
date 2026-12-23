@@ -93,7 +93,9 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
       setChosenPlanId(p.planId);
       setEarlierDesign(false);
       setPrintedVersion((v) => v + 1);
-      setMsg(`Loaded the card plan ${p.planId} (${p.design}).`);
+      setMsg(
+        `Loaded the printed card from the file${isDebug() ? ` (plan ${p.planId}, ${p.design})` : ''}.`,
+      );
     } catch (e) {
       fail(e);
     }
@@ -177,7 +179,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
       });
       setMsg(
         outcome === 'undetermined'
-          ? 'The accepted cells do not determine any filament on their own, so nothing was changed. Photograph the card again.'
+          ? 'The accepted patches do not determine any filament on their own, so nothing was changed. Photograph the card again.'
           : 'Calibration applied. Predictions and previews now use the new table.',
       );
     } catch (e) {
@@ -234,7 +236,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
     }
   };
 
-  // agreement of the current predictions with the measured cells, before any fit (median dE00)
+  // agreement of the current predictions with the measured patches, before any fit (median dE00)
   const agreement = useMemo(() => {
     if (!measured.length) return null;
     const des = measured.map((m) =>
@@ -339,8 +341,8 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
                           <li
                             key={m.index}
                             style={{ background: linToHex(m.lin) }}
-                            data-tip={`Cell ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
-                            aria-label={`Cell ${m.index + 1}, ${linToHex(m.lin)}`}
+                            data-tip={`Patch ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
+                            aria-label={`Patch ${m.index + 1}, ${linToHex(m.lin)}`}
                           />
                         ))}
                       </ul>
@@ -349,8 +351,8 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
                     )}
                     <p className="note">
                       {readCells.length
-                        ? `${readCells.length} cells read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour cells are needed`}.`
-                        : `Choose a photo; at least ${minCells} cells must be read.`}
+                        ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
+                        : `Choose a photo; at least ${minCells} patches must be read.`}
                     </p>
                   </>
                 }
@@ -374,7 +376,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
                 <h4>Checks</h4>
                 <ul className="cal-checks" aria-label="Checks">
                   <CheckRow state={enough ? 'ok' : 'bad'}>
-                    {readCells.length} of {cardPlan.cells} cells read
+                    {readCells.length} of {cardPlan.cells} patches read
                     {nRecipe < readCells.length ? `, ${nRecipe} accepted` : ''}
                     {enough ? '' : `; at least ${minCells} are needed to fit`}
                   </CheckRow>
@@ -385,7 +387,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
                     <CheckRow
                       key={`${i.code}-${k}`}
                       state={i.severity === 'block' ? 'bad' : 'warn'}
-                      detail={`To fix: ${i.retake}${i.nubs.length ? ` Affected: cell${i.nubs.length > 1 ? 's' : ''} ${i.nubs.map((n) => n + 1).join(', ')}.` : ''}`}
+                      detail={`To fix: ${i.retake}${i.nubs.length ? ` Affected: patch${i.nubs.length > 1 ? 'es' : ''} ${i.nubs.map((n) => n + 1).join(', ')}.` : ''}`}
                     >
                       {i.message}
                     </CheckRow>
@@ -417,10 +419,10 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
                 )}
                 <p className="note">
                   Refits each filament's optics to the {nMeasured} measured
-                  cells, then rebakes the whole colour table in background
+                  patches, then rebakes the whole colour table in background
                   workers ({workers} workers, a minute or two; the fit itself
                   can take a few minutes). Needs at least {minCells} measured
-                  cells.
+                  patches.
                 </p>
                 <div className="actions wrap">
                   <button
@@ -443,7 +445,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
                   <>
                     <p className="note">
                       {stage === 'coverage'
-                        ? 'Checking which filaments the cells determine…'
+                        ? 'Checking which filaments the patches determine…'
                         : stage === 'fit'
                           ? 'Fitting filament optics…'
                           : 'Rebuilding colour table…'}{' '}
@@ -542,7 +544,7 @@ function CardCalibration({ onClose }: { onClose: () => void }) {
               data-tip={
                 enough
                   ? undefined
-                  : `At least ${minCells} cells must be read from a photo first`
+                  : `At least ${minCells} patches must be read from a photo first`
               }
               onClick={() => setStep(3)}
             >

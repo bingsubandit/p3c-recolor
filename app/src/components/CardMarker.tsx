@@ -17,11 +17,12 @@ import {
   type CardMeasurement,
   type Corners,
 } from '../lib/calibration/cardMeasure';
+import { needsWhitePaper } from './calibrationShared';
 import { CARD, type CardPlan } from '../lib/calibration/card';
 import {
-  NORM_LABEL,
   paperHalf,
   type MeasuredNub,
+  type NormMethod,
   type Pt,
 } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
@@ -37,10 +38,19 @@ import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
-import { Loupe } from './Loupe';
+import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
 import { Icon } from './Icon';
 
+/** The side of a touch target on a phone (the app's button size there, styles/ui.css). */
+const TOUCH_TARGET_PX = 44;
 const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
+/** What the colours of a card photo are read against, in the dialog's words. */
+const READ_AGAINST: Record<NormMethod, string> = {
+  kw: "the card's black and white strips",
+  paper: 'the white paper',
+  white: 'the white strips only',
+  black: 'the black strips only',
+};
 const ONE_COLUMN_NOTE =
   'This card has one column, which the app cannot find reliably.';
 
@@ -194,6 +204,10 @@ export function CardMarker({
   const [pick, setPick] = useState<Marker | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loupeAt, setLoupeAt] = useState<Pt | null>(null);
+  /** where a touch loupe sits (above the finger); undefined for a mouse */
+  const [loupeBox, setLoupeBox] = useState<{ left: number; top: number }>();
+  /** on-screen width of the photo: what is drawn on it is sized in screen pixels */
+  const [shownWidth, setShownWidth] = useState(0);
   const [phase, setPhase] = useState<Phase>('manual');
   /** why the last automatic search was refused (plain language), or a note on a re-alignment */
   const [detectNote, setDetectNote] = useState<string | null>(null);
@@ -276,6 +290,14 @@ export function CardMarker({
     [thumb, photo, phase, nubs.length],
   );
 
+  useEffect(() => {
+    const c = cvs.current;
+    if (!c || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setShownWidth(c.clientWidth));
+    watch.observe(c);
+    return () => watch.disconnect();
+  }, [photo]);
+
   // ---- canvas drawing ------------------------------------------------------------------------
   useEffect(() => {
     const c = cvs.current;
@@ -285,24 +307,59 @@ export function CardMarker({
     const ctx = c.getContext('2d')!;
     ctx.drawImage(photo.canvas, 0, 0);
     const u = c.width / 1000;
-    ctx.lineWidth = Math.max(1, 1.5 * u);
-    ctx.font = `${Math.max(10, 14 * u)}px sans-serif`;
-    const dot = (p: Pt, colour: string, text: string) => {
+    // text and markers are never smaller on screen than the app's own text, however small the photo is shown
+    const screenPx = shownWidth ? c.width / shownWidth : 0;
+    const textPx = (parseFloat(getComputedStyle(c).fontSize) || 0) * screenPx;
+    const font = Math.max(10, 14 * u, textPx);
+    ctx.lineWidth = Math.max(1, 1.5 * u, screenPx);
+    ctx.font = `bold ${font}px sans-serif`;
+    /** Text with a dark or light edge, centred on (x, y) and kept inside the photo. */
+    const label = (
+      text: string,
+      x: number,
+      y: number,
+      colour: string,
+      edge: string,
+    ) => {
+      const half = (ctx.measureText?.(text)?.width ?? 0) / 2;
+      const at: [number, number] = [
+        Math.min(Math.max(x, half), c.width - half),
+        Math.min(Math.max(y, font / 2), c.height - font / 2),
+      ];
+      const width = ctx.lineWidth;
+      const stroke = ctx.strokeStyle;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = font / 4;
+      ctx.strokeStyle = edge;
+      ctx.strokeText?.(text, ...at);
       ctx.fillStyle = colour;
+      ctx.fillText(text, ...at);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = stroke;
+    };
+    const dot = (p: Pt, i: number) => {
+      const r = Math.max(5 * u, textPx / 2);
+      ctx.fillStyle = '#ff2d55';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 5 * u, 0, 2 * Math.PI);
+      ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
       ctx.fill();
-      ctx.fillStyle = '#000';
-      ctx.fillText(text, p.x + 7 * u, p.y - 7 * u);
+      // the corner's number sits outside the card
+      label(
+        String(i + 1),
+        p.x + (i === 0 || i === 3 ? -1 : 1) * (r + font / 2),
+        p.y + (i < 2 ? -1 : 1) * (r + font / 2),
+        '#000',
+        '#fff',
+      );
     };
     if (paper) {
       const h = paperHalf(photo.image);
       ctx.strokeStyle = '#0a84ff';
       ctx.strokeRect(paper.x - h, paper.y - h, 2 * h, 2 * h);
-      ctx.fillStyle = '#0a84ff';
-      ctx.fillText('paper', paper.x - h, paper.y - h - 3 * u);
+      label('paper', paper.x, paper.y - h - font / 2, '#0a84ff', '#fff');
     }
-    corners.forEach((p, i) => dot(p, '#ff2d55', String(i + 1)));
+    corners.forEach(dot);
     const H = full
       ? cardHomography(plan.width, plan.height, corners as Corners)
       : null;
@@ -318,15 +375,12 @@ export function CardMarker({
       q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
       ctx.closePath();
       ctx.stroke();
-      return q[0];
     };
     ctx.strokeStyle = '#ff2d55';
     quad({ u0: 0, u1: plan.width, v0: 0, v1: plan.height });
     for (const n of plan.nubs.slice(0, plan.cells)) {
       ctx.strokeStyle = '#ffd60a';
-      const p = quad(cellWin(n));
-      ctx.fillStyle = '#ffd60a';
-      ctx.fillText(String(n.index + 1), p.x, p.y - 3 * u);
+      quad(cellWin(n));
       const { k, w } = cellStrips(plan, n.col);
       const v0 = (n.v0 + n.v1) / 2 - CARD.patch / 2,
         v1 = v0 + CARD.patch;
@@ -339,7 +393,12 @@ export function CardMarker({
         quad(stripWin(w, v0, v1));
       }
     }
-  }, [photo, corners, paper, plan, full]);
+    // the numbers last, over every outline
+    for (const n of plan.nubs.slice(0, plan.cells)) {
+      const at = project(H, (n.u0 + n.u1) / 2, (n.v0 + n.v1) / 2);
+      label(String(n.index + 1), at.x, at.y, '#ffd60a', '#000');
+    }
+  }, [photo, corners, paper, plan, full, shownWidth]);
 
   const toImage = (e: React.PointerEvent): Pt => toImagePoint(cvs.current!, e);
   const expected: Marker | null =
@@ -361,7 +420,8 @@ export function CardMarker({
         at: q,
       }));
       if (paper) cand.push({ key: 'paper', at: paper });
-      const hit = nearestWithin(cand, p, reachInImage(c, 14));
+      const reach = e.pointerType === 'touch' ? TOUCH_TARGET_PX / 2 : 14;
+      const hit = nearestWithin(cand, p, reachInImage(c, reach));
       if (hit !== null) {
         drag.current = hit;
         setDragging(true);
@@ -385,6 +445,18 @@ export function CardMarker({
     const d = drag.current;
     const p = toImage(e);
     setLoupeAt(d !== null || expected !== null ? p : null);
+    setLoupeBox(
+      e.pointerType === 'touch'
+        ? loupePos(
+            e.clientX,
+            e.clientY,
+            true,
+            LOUPE_SIZE,
+            window.innerWidth,
+            window.innerHeight,
+          )
+        : undefined,
+    );
     if (d !== null) place(d, p);
   };
   const onUp = () => {
@@ -513,6 +585,8 @@ export function CardMarker({
             ? 'Click the white paper.'
             : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
   const ok = result && typeof result !== 'string' ? result : null;
+  const colourNubs = ok?.nubs.filter((n) => n.index < plan.cells) ?? [];
+  const beside = colourNubs.filter((n) => n.perNub).length;
 
   return (
     <>
@@ -554,7 +628,7 @@ export function CardMarker({
         {photo && (
           <button className="ghost small" onClick={() => setPick('paper')}>
             <Icon name={paper ? 'square-check' : 'square'} />
-            {paper ? 'Re-pick paper' : 'Mark white paper (optional)'}
+            {paper ? 'Re-pick paper' : 'Mark white paper'}
           </button>
         )}
       </div>
@@ -569,42 +643,76 @@ export function CardMarker({
           e.target.value = '';
         }}
       />
-      {err && <p className="note bad">{err}</p>}
-      {photo?.warnings?.map((w) => (
-        <p key={w} className="note bad" role="alert">
-          {w}
+      {photo && (
+        <div className="canvas-wrap">
+          <canvas
+            ref={cvs}
+            aria-label={canvasLabel}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onPointerLeave={() => !drag.current && setLoupeAt(null)}
+          />
+        </div>
+      )}
+      {/* below the photo, so a message that comes or goes never moves it */}
+      <div className="card-status">
+        {err && <p className="note bad">{err}</p>}
+        {photo?.warnings?.map((w) => (
+          <p key={w} className="note bad" role="alert">
+            {w}
+          </p>
+        ))}
+        {photo && (
+          <>
+            {phase === 'found' && (
+              <p className="note found" data-testid="card-found" role="status">
+                <Icon name="circle-check" />
+                Card found. Check that number 1 is on the first patch.
+              </p>
+            )}
+            {phase === 'finding' && (
+              <p className="note" role="status">
+                <span className="spinner" aria-hidden="true" /> Finding the
+                card…
+              </p>
+            )}
+            {phase !== 'finding' && (
+              <p className="note hint">
+                {phase === 'found' && <Icon name="move" />}
+                {hint}
+              </p>
+            )}
+            {refining && (
+              <p className="note" role="status">
+                <span className="spinner" aria-hidden="true" /> Snapping the
+                corners to the card edges…
+              </p>
+            )}
+            {detectNote && (
+              <p
+                className={phase === 'manual' ? 'note bad' : 'note'}
+                role={phase === 'manual' ? 'alert' : 'status'}
+              >
+                {detectNote}
+                {phase === 'manual' &&
+                  !full &&
+                  ' Click the four outer corners of the card by hand.'}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      {photo && !paper && (
+        <p className="note" data-testid="paper-hint">
+          {needsWhitePaper()
+            ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
+            : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
         </p>
-      ))}
+      )}
       {photo ? (
         <>
-          {phase === 'finding' && (
-            <p className="note" role="status">
-              <span className="spinner" aria-hidden="true" /> Finding the card…
-            </p>
-          )}
-          {phase !== 'finding' && (
-            <p className="note hint">
-              {phase === 'found' && <Icon name="move" />}
-              {hint}
-            </p>
-          )}
-          {refining && (
-            <p className="note" role="status">
-              <span className="spinner" aria-hidden="true" /> Snapping the
-              corners to the card edges…
-            </p>
-          )}
-          {detectNote && (
-            <p
-              className={phase === 'manual' ? 'note bad' : 'note'}
-              role={phase === 'manual' ? 'alert' : 'status'}
-            >
-              {detectNote}
-              {phase === 'manual' &&
-                !full &&
-                ' Click the four outer corners of the card by hand.'}
-            </p>
-          )}
           {(phase === 'found' || full) && (
             <label className="note">
               <input
@@ -616,32 +724,17 @@ export function CardMarker({
               them exactly where I put them)
             </label>
           )}
-          <div className="canvas-wrap">
-            {phase === 'found' && (
-              <p className="found" data-testid="card-found" role="status">
-                <Icon name="circle-check" />
-                Card found. Check that number 1 is on the first patch.
-              </p>
-            )}
-            <canvas
-              ref={cvs}
-              aria-label={canvasLabel}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onUp}
-              onPointerLeave={() => !drag.current && setLoupeAt(null)}
-            />
-          </div>
-          {loupeAt && <Loupe source={photo.canvas} at={loupeAt} />}
-          <PhotoIssues issues={issues} labelOffset={0} />
+          {loupeAt && (
+            <Loupe source={photo.canvas} at={loupeAt} pos={loupeBox} />
+          )}
+          <PhotoIssues issues={issues} labelOffset={0} noun="patch" />
           <div className="rowinfo">
             {ok ? (
               <span>
-                normalized by{' '}
-                {ok.nubs.some((n) => n.perNub)
-                  ? `each cell's own black and white strips (${ok.nubs.filter((n) => n.perNub).length} of ${plan.cells}; the rest by the card-wide strips)`
-                  : NORM_LABEL[ok.method]}
+                Colours read using{' '}
+                {beside
+                  ? `the black and white strips next to each patch (${beside} of ${plan.cells}${beside < colourNubs.length ? "; the others use all the card's strips" : ''})`
+                  : READ_AGAINST[ok.method]}
                 {ok.reasons.length > 0 &&
                   ` (fallback: ${ok.reasons.join('; ')})`}
               </span>
@@ -654,12 +747,18 @@ export function CardMarker({
               .filter((n) => n.warning)
               .map((n) => (
                 <div key={n.index} className="note bad" role="alert">
-                  Cell {n.index + 1}: {n.warning}
+                  Patch {n.index + 1}: {n.warning}
                 </div>
               ))}
+            {(hasK || hasW) && (
+              <p className="note">
+                Tick only if a strip on your print is covered, damaged or
+                misprinted. Colours are then read against the white paper, so
+                mark it too.
+              </p>
+            )}
             {hasK && (
               <label>
-                {' '}
                 <input
                   type="checkbox"
                   checked={missingK}
