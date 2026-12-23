@@ -96,7 +96,7 @@ export interface MarkerState {
   worlds: V3[];
   /** the corners placed so far, and the decoded photo they lie on */
   points: Pts;
-  image?: { width: number; height: number };
+  image?: ImageLike;
   lens?: LensWarp;
 }
 /** Handle for a parent that drives the marker (step buttons). */
@@ -106,6 +106,8 @@ export interface MarkerControl {
   /** take corner i off and ask for it again */
   replace(i: number): void;
   undo(): void;
+  /** take every corner off */
+  clear(): void;
   exportClicks(extra?: { overlayConfirmed: boolean }): void;
 }
 
@@ -124,6 +126,7 @@ export function V3PhotoMarker({
   shadowed,
   simple,
   outlines,
+  hideFirstRound,
 }: {
   plate: PlateDescriptor;
   slot: Slot;
@@ -138,6 +141,8 @@ export function V3PhotoMarker({
   simple?: boolean;
   /** quadrilaterals (image px) drawn on the photo, for the user to compare with its edges */
   outlines?: Pt[][];
+  /** clicks in two rounds of this many corners: the first round's marks are hidden while the second is clicked */
+  hideFirstRound?: number;
 }) {
   const targets = useMemo(() => plate.targets(slot), [plate, slot]);
   const labels = useMemo(() => plate.targetLabels(slot), [plate, slot]);
@@ -222,10 +227,10 @@ export function V3PhotoMarker({
     () =>
       res
         ? (res.chosen?.camera ?? null)
-        : photo && targets
+        : photo && targets && !plate.planar
           ? fitSlot(targets, pts.slice(0, nFit), photo.image)
           : null,
-    [photo, targets, pts, nFit, res],
+    [photo, targets, pts, nFit, res, plate],
   );
   const checkClicks: ClickPoint[] = useMemo(
     () =>
@@ -271,6 +276,8 @@ export function V3PhotoMarker({
     return -1;
   })();
   const cur = active ?? nextIdx;
+  const hidden = (i: number) =>
+    hideFirstRound !== undefined && cur >= hideFirstRound && i < hideFirstRound;
   const vpH =
     typeof window === 'undefined'
       ? 600
@@ -340,7 +347,7 @@ export function V3PhotoMarker({
       ctx.restore();
     }
     pts.forEach((p, i) => {
-      if (!p) return;
+      if (!p || hidden(i)) return;
       const isCheck = i >= nFit;
       const col = isCheck ? '#64d2ff' : '#ff2d55';
       if (p.status === 'snapped') {
@@ -792,7 +799,10 @@ export function V3PhotoMarker({
     [pts, nAll],
   );
   const canExport =
-    !!photo && !!camera && !(res && !confirmed) && shadowed !== null;
+    !!photo &&
+    (plate.planar ? nextIdx < 0 : !!camera) &&
+    !(res && !confirmed) &&
+    shadowed !== null;
   const worldsAll = useMemo(
     () => [...(targets ?? []), ...checkWorlds],
     [targets, checkWorlds],
@@ -811,9 +821,7 @@ export function V3PhotoMarker({
       hasPhoto: !!photo,
       worlds: worldsAll,
       points: pts,
-      image: photo
-        ? { width: photo.image.width, height: photo.image.height }
-        : undefined,
+      image: photo?.image,
       lens: photo?.lens,
     });
   }, [cur, active, nFit, nAll, placedList, history.length, canExport, !!photo]);
@@ -834,6 +842,12 @@ export function V3PhotoMarker({
         setActive(i);
       },
       undo,
+      clear: () => {
+        pts.forEach((p, i) => noteReplaced(i, p));
+        setHistory((h) => [...h, pts]);
+        setPts([]);
+        setActive(null);
+      },
       exportClicks,
     }),
     [pts, nAll, nextIdx, history, photo, camera, res, confirmed, shadowed],
@@ -1010,7 +1024,7 @@ export function V3PhotoMarker({
                   pos={loupe.pos}
                   size={LOUPE_SIZE_V3}
                   marks={pts.flatMap((q, i) =>
-                    q
+                    q && !hidden(i)
                       ? [{ p: q.pt, colour: i >= nFit ? '#64d2ff' : '#ff2d55' }]
                       : [],
                   )}

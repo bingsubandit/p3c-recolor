@@ -5,6 +5,7 @@ import { linToLab, type RGB } from '../../color';
 import {
   K_CAPTURES,
   combineCaptures,
+  rampWindowIds,
   fitFace,
   amendWindow,
   readCapture,
@@ -158,7 +159,7 @@ describe('tops readout on synthetic renders', () => {
         expect(Math.abs(wb.lin![c] / e2 - 1)).toBeLessThan(0.02),
       );
     }
-    const m = combineCaptures(geom, rd);
+    const m = combineCaptures(rampWindowIds(geom), rd);
     expect(m['P1U1/top/A'].ok).toBe(true);
     expect(m['P1U1/top/A'].used).toHaveLength(K_CAPTURES);
   });
@@ -283,11 +284,13 @@ describe('tops readout on synthetic renders', () => {
         LAT,
       ),
     ];
-    const m = combineCaptures(geom, rd);
+    const m = combineCaptures(rampWindowIds(geom), rd);
     expect(m['P1U1/top/A'].ok).toBe(false);
     expect(m['P1U1/top/A'].setAside[0].capture).toBe('c');
     expect(m['P1U4/top/A'].ok).toBe(true);
-    expect(combineCaptures(geom, rd, 2)['P1U1/top/A'].ok).toBe(true);
+    expect(combineCaptures(rampWindowIds(geom), rd, 2)['P1U1/top/A'].ok).toBe(
+      true,
+    );
   });
 
   it('sets aside a glared reading against the other captures (readingZ)', () => {
@@ -304,7 +307,7 @@ describe('tops readout on synthetic renders', () => {
         LAT,
       ),
     ];
-    const m = combineCaptures(geom, rd, 3);
+    const m = combineCaptures(rampWindowIds(geom), rd, 3);
     expect(m['P1U3/top/A'].setAside.some((s) => s.capture === 'd')).toBe(true);
     expect(m['P1U3/top/A'].ok).toBe(true);
     expect(m['P1U3/top/A'].used).not.toContain('d');

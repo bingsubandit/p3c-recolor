@@ -202,3 +202,7 @@ The registered marking is unchanged and reads to the last bit as before (`topsRe
 # WITHDRAWN (2026-12-23)
 
 The print is withdrawn before any photo; see `WITHDRAWN-2026-12-23.md`. The text above is unchanged and is no longer in force for any print. The flat print in `../s3b-flat-tops/` has its own registration.
+
+## Note (2026-12-23): topsReadout.ts was split for the flat print
+
+The print stays withdrawn. For the flat print (`../s3b-flat-tops/`, section 7 items 1 and 3) the per-window part and the reference step of `readCapture` became functions, `meanLin` is exported and `combineCaptures` takes the window ids. The ramp readout reads as before to the last bit (`topsReadoutGolden.test.ts`). `SHA256SUMS` now lists `topsReadout.ts` as `2aa9579c62d96b10a2bb99ac964e4349e4c6ff989f82a61937e317c78a2e4088`.
