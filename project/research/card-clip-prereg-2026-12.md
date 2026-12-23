@@ -111,27 +111,27 @@ size, another start) were compared and the best one kept, it would be a selectio
 The Dec 13 card suggested the fix, so it cannot confirm it. The confirmation on real data is the next calibration card
 together with an evaluation print, predictions of both arms registered before the photos.
 
-## Implementation notes before the first run (no registered run exists)
+## Clarifications registered before the first run
 
-The code is on branch `sim-card-clip` (option `FitOptions.releaseOutOfRange`, off by default; script
-`app/sims/card_clip.sim.ts`, a draft until the question below is decided).
+No registered run existed and no error value of a registered run had been seen when these were fixed. The code is on
+branch `sim-card-clip` (option `FitOptions.releaseOutOfRange`, off by default; script `app/sims/card_clip.sim.ts`).
 
-### Open question for the lead: the truth's white wall does not reach the model's base
+### Decisions of the lead
 
-"White is flat at 0.85" cannot be met: at debug seed 90000 the truth's white wall reads 0.80, 0.76, 0.81 (black reads
-0.02000). So the K/W scale of the readings is not the identity, and the text does not say on which scale the true colour
-of the score is. Three readings of it give different errors:
+- **Scale.** Debug seed 90000 showed that the truth's white wall can read below 0.85 (0.80, 0.76, 0.81), so the K/W
+  scale is not the identity. Readings and true colours go through the same K/W map to the model's bases, unclipped for
+  the truth: the app's predictions live on that scale and a real evaluation print is read the same way. Rejected: true
+  colours unmapped (an offset no fit can remove); no map at all (drops a registered step).
+- **Flag rule.** A channel is out of range when its raw reading is at or below 0 in the working space, or its scaled
+  reading is. In exact arithmetic this is the registered rule. It replaces the requirement that the two flag the same
+  channels, which fails only where the white wall reaches 0.85: the kernel inverts to 1e-4, and that tolerance then
+  decides the sign of a scaled 0 (built-in white and black: +1.1e-6 to +1.3e-6 at 1.6 to 3 times the estimate's white
+  mu_t, -1.3e-3 at 1 times). The product code does the same (`measure.ts rangeFlag`; stored readings have the scaled
+  condition alone).
+- **The K and W references are never released**: their strips define the scale, so a strip at raw 0 is a bad reference,
+  not a colour out of range (`releaseOutOfRange.references`, tested). This matches "C, M or Y solid" above.
 
-1. **One scale for both (recommended; what the draft does).** Readings and the true colour of the score go through the
-   same K/W map to the model's bases, as the app maps a card. The score's "true colour" is then the mapped one.
-2. Literal: readings are mapped, the score uses the unmapped truth. Both arms then carry a constant brightness offset
-   of about 0.85 / 0.80 that no fit can remove.
-3. No scale (as `fit_guard.sim.ts`): K and W readings are the truth's walls, nothing is mapped. This drops "then the
-   K/W scale".
-
-The out-of-range rule itself flags a clipped channel in all three.
-
-### Gaps filled (they apply once the question is decided)
+### Gaps filled
 
 - Published hex: the solid's spectrum colour divided by 0.85 (the app reads a hex times `WHITE_LEVEL`), clipped, 8 bit.
   The dialog's bases are then exactly 0.85 and 0.02.
@@ -139,43 +139,32 @@ The out-of-range rule itself flags a clipped channel in all three.
   the values in `gamut_scope.py` (green 480-500 and 570-580, magenta 490-500 and 580-600). D65 at the 16 bands.
 - Truth: every kernel run (also the albedo inversion) uses 60000 photons and seed 20261228, tolerance 1e-4.
 - Coverage gate: `coverageOf` on the estimate without reading errors, as `fit_guard.sim.ts`, the same for both arms.
-  Plan step 5 (coverage does not count a released channel as an anchor) is NOT implemented: its form is a design choice,
-  and the registered test could not exercise it.
 - `lm`: the released coordinate is u itself, bounds 0 to 11.5, forward difference 0.1.
 - Rules 1 and 2 use the affected runs; the margin is 0.15; percentiles are type 7.
 - `floor002` floors all channels of the C, M, Y solids. `lm` and `floor002` run on affected runs only.
 - "Solid cell's own error": prediction of a released filament's solid against its true colour. Band-averaged albedo:
   R 600-700, G 500-580, B 400-480 nm.
+- Dispatch: there is no separate search for affected runs; each run's file says whether it is affected. Runs are
+  dispatched in index ranges (4 processes per job, at most 12 jobs). Stage 1 takes the first 60 affected runs in index
+  order; the analysis takes the runs from 0 to the n-th affected one and ignores any beyond.
 
-### Debug runs used (of at most three)
+### Open points, not part of this test
+
+- Plan step 5 (coverage does not count a released channel as an anchor) is not implemented: a design choice for after a
+  pass.
+- A black or white strip that reads raw 0 has no guard of its own.
+- A released solid cell is compared with the floor 1e-5. With several photos, or a black strip that read darker than
+  the base, the app's own reading of that channel can lie above it. In this simulation the difference is at most the
+  inversion tolerance.
+
+### Debug runs (of at most three)
 
 1. i = 90000 (one attempt cut off by a shell time limit, then the same run completed; 21 min): showed the white wall
-   above and the cost. About 15 min per run per core (truth about 12 min, five fits about 2.5 min), so 1000 runs are
-   about 250 core-hours. The script changed after it (the K/W scale) and has not been run since.
+   above and the cost. The script changed after it.
+2. and 3. i = 90001 and 90002, one Actions job with four processes (run 51334413191, code 6da94a12): each process wrote
+   its own runs' files (11 and 9 min). Both runs were affected, the released arm released the flagged colour channels and
+   no fault showed, so nothing changed. Their files, renumbered and perturbed, then drove `stage1` and `merge` end to
+   end (as had fabricated files before).
 
-## Lead's decision on the open question, and the flag rule (no registered run exists; no error has been seen)
-
-- **Scale: option 1.** Readings and true colours go through the same K/W map to the model's bases, unclipped for the
-  truth, because the app's predictions live on that scale and a real evaluation print is read the same way. Options 2
-  (an offset no fit can remove) and 3 (drops a registered step) are rejected. Decided before any error was seen.
-- **Flag rule asked for:** out of range when the raw reading is at or below 0 in the working space, or the scaled
-  reading is. The product code does this (`measure.ts rangeFlag`; stored readings have the scaled condition alone).
-  Condition: in this simulation it must flag exactly the channels of the registered (scaled) rule, else stop.
-
-### Result of that condition: the two rules differ. Stopped.
-
-For a raw 0 the scaled value is `bK - K (bW - bK) / (W - K)`, which is at or below 0 exactly when `W / K <= bW / bK`.
-In exact arithmetic that holds here (W at most 0.85, K = 0.02), with equality where the white wall reaches 0.85. The
-kernel inverts each wall only to 1e-4, so there the sign is decided by Monte Carlo tolerance. Shown with the built-in
-white and black (no run seed), K inverted to 0.019998923:
-
-| white mu_t x estimate | W        | scaled value of a raw 0 | scaled rule flags |
-| --------------------- | -------- | ----------------------- | ----------------- |
-| 1                     | 0.800164 | -1.3e-3                 | yes               |
-| 1.6                   | 0.850008 | +1.3e-6                 | no                |
-| 2                     | 0.850006 | +1.2e-6                 | no                |
-| 2.5                   | 0.850006 | +1.2e-6                 | no                |
-| 3                     | 0.850002 | +1.1e-6                 | no                |
-
-The truth draws white mu_t at a factor of 2 to a standard normal per knot, so white reaches 0.85 in a sizeable share of
-runs (not counted). There a clipped channel is flagged by the raw condition and not by the registered computation.
+**Binding.** This file and `app/sims/card_clip.sim.ts` are binding as of the commit that adds this sentence. Nothing
+changes after the first registered run; no debug run is left.
