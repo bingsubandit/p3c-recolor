@@ -110,3 +110,45 @@ size, another start) were compared and the best one kept, it would be a selectio
 
 The Dec 13 card suggested the fix, so it cannot confirm it. The confirmation on real data is the next calibration card
 together with an evaluation print, predictions of both arms registered before the photos.
+
+## Implementation notes before the first run (no registered run exists)
+
+The code is on branch `sim-card-clip` (option `FitOptions.releaseOutOfRange`, off by default; script
+`app/sims/card_clip.sim.ts`, a draft until the question below is decided).
+
+### Open question for the lead: the truth's white wall does not reach the model's base
+
+"White is flat at 0.85" cannot be met: at debug seed 90000 the truth's white wall reads 0.80, 0.76, 0.81 (black reads
+0.02000). So the K/W scale of the readings is not the identity, and the text does not say on which scale the true colour
+of the score is. Three readings of it give different errors:
+
+1. **One scale for both (recommended; what the draft does).** Readings and the true colour of the score go through the
+   same K/W map to the model's bases, as the app maps a card. The score's "true colour" is then the mapped one.
+2. Literal: readings are mapped, the score uses the unmapped truth. Both arms then carry a constant brightness offset
+   of about 0.85 / 0.80 that no fit can remove.
+3. No scale (as `fit_guard.sim.ts`): K and W readings are the truth's walls, nothing is mapped. This drops "then the
+   K/W scale".
+
+The out-of-range rule itself flags a clipped channel in all three.
+
+### Gaps filled (they apply once the question is decided)
+
+- Published hex: the solid's spectrum colour divided by 0.85 (the app reads a hex times `WHITE_LEVEL`), clipped, 8 bit.
+  The dialog's bases are then exactly 0.85 and 0.02.
+- Spectra: one floor and one edge width per colour filament; two-edge shapes draw each edge over the range spanned by
+  the values in `gamut_scope.py` (green 480-500 and 570-580, magenta 490-500 and 580-600). D65 at the 16 bands.
+- Truth: every kernel run (also the albedo inversion) uses 60000 photons and seed 20261228, tolerance 1e-4.
+- Coverage gate: `coverageOf` on the estimate without reading errors, as `fit_guard.sim.ts`, the same for both arms.
+  Plan step 5 (coverage does not count a released channel as an anchor) is NOT implemented: its form is a design choice,
+  and the registered test could not exercise it.
+- `lm`: the released coordinate is u itself, bounds 0 to 11.5, forward difference 0.1.
+- Rules 1 and 2 use the affected runs; the margin is 0.15; percentiles are type 7.
+- `floor002` floors all channels of the C, M, Y solids. `lm` and `floor002` run on affected runs only.
+- "Solid cell's own error": prediction of a released filament's solid against its true colour. Band-averaged albedo:
+  R 600-700, G 500-580, B 400-480 nm.
+
+### Debug runs used (of at most three)
+
+1. i = 90000 (one attempt cut off by a shell time limit, then the same run completed; 21 min): showed the white wall
+   above and the cost. About 15 min per run per core (truth about 12 min, five fits about 2.5 min), so 1000 runs are
+   about 250 core-hours. The script changed after it (the K/W scale) and has not been run since.
