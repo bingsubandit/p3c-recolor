@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { openCalibrate } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -42,11 +43,7 @@ test('a set without white: the calibration setup and the export both say so', as
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
   await expect(page.locator('.palette .row')).toHaveCount(3);
 
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const cal = page.getByRole('dialog', { name: 'Calibrate' });
+  const cal = await openCalibrate(page);
   // the card is planned for the four filaments (no white): 9 colour patches, and the set says it needs paper in the photo
   await expect(cal.getByText(/9 colour patches in 2 rows/)).toBeVisible();
   await expect(cal.getByText('4 spools')).toBeVisible();

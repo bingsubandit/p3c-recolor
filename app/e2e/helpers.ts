@@ -13,13 +13,71 @@ export const OWNER_CALIBRATION = join(
   'owner-p3c-2026-12-10.json',
 );
 
+/** The top bar's setup chip: what is loaded. Its words say how far it can be trusted. */
+export const setupState = (page: Page) => page.getByTestId('setup-state');
+
+/** Open Setup from the chip (printer, filament set with its calibration state, setup file). */
+export async function openSetup(page: Page) {
+  const dlg = page.getByRole('dialog', { name: 'Setup' });
+  if (!(await dlg.isVisible())) await page.getByTestId('setup-chip').click();
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
+
+/** The full trust sentence, under "About this status" in Setup. */
+export async function expectTrust(page: Page, text: string) {
+  const setup = await openSetup(page);
+  await expect(setup.getByTestId('trust-detail')).toContainText(text);
+  await setup.getByRole('button', { name: 'Close setup' }).click();
+}
+
+/** Open the calibration dialog from Setup. */
+export async function openCalibrate(page: Page) {
+  const setup = await openSetup(page);
+  await setup.getByTestId('setup-calibrate').click();
+  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
+
+/** Pick an item of the model's menu (its button names the model). */
+export async function modelMenu(page: Page, item: string | RegExp) {
+  await page.getByRole('button', { name: /^Model:/ }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** Pick an item of the More menu. */
+export async function moreMenu(page: Page, item: string | RegExp) {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** Open the orientation tools on the stage. */
+export async function openOrientation(page: Page) {
+  const panel = page.getByRole('group', { name: 'Print orientation' });
+  if (!(await panel.isVisible()))
+    await page.getByRole('button', { name: 'Orientation', exact: true }).click();
+  await expect(panel).toBeVisible();
+}
+
+/** Open the print summary from the facts line on the stage. */
+export async function openSummary(page: Page) {
+  await page.getByRole('button', { name: /^Print summary: about/ }).click();
+  await expect(page.getByTestId('print-summary')).toBeVisible();
+}
+
+/** Pick a lighting preset on the stage, then close the light panel. */
+export async function pickLight(page: Page, label: string) {
+  await page.getByRole('button', { name: /^Lighting:/ }).click();
+  const panel = page.getByRole('group', { name: 'Lighting' });
+  await panel.getByText(label, { exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+}
+
 /** Import the owner calibration file through the calibration dialog's import (the public path), then close the dialog. */
 export async function importOwnerCalibration(page: Page) {
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   await dlg
     .locator('input[type=file][accept=".json,application/json"]')
     .setInputFiles(OWNER_CALIBRATION);
@@ -28,15 +86,6 @@ export async function importOwnerCalibration(page: Page) {
   );
   await dlg.getByRole('button', { name: 'Close' }).click();
   await expect(dlg).toBeHidden();
-}
-
-/** Open the Printer and filaments panel (it holds the printer card, the filament set and its calibration state). */
-export async function openPrinter(page: Page) {
-  const dlg = page.getByRole('dialog', { name: 'Printer and filaments' });
-  if (!(await dlg.isVisible()))
-    await page.getByRole('button', { name: /^Printer:/ }).click();
-  await expect(dlg).toBeVisible();
-  return dlg;
 }
 
 const CUBE = join(

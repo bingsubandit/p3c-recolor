@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtinModel } from '../fixtures/historical/ownerFit';
@@ -11,6 +12,7 @@ import { syntheticTemplate } from '../templateHelper';
 import { captureDownloads } from './helpers';
 import { applyTableOfFits } from '../helpers/calTable';
 import './setup';
+import { useMySetup } from '../../src/components/MySetup';
 
 let dl: ReturnType<typeof captureDownloads>;
 beforeEach(async () => {
@@ -286,13 +288,28 @@ describe('PrinterSetup', () => {
     expect(Sets.isQuickTable()).toBe(false);
   }, 90000);
 
+  /** The list with the setup file's Save and file input, as the Setup panel and the app wire them. */
+  function WithSetupFile() {
+    const [said, say] = useState('');
+    const file = useMySetup(say);
+    return (
+      <>
+        <PrinterSetup />
+        <button onClick={() => void file.save()}>Save my setup</button>
+        {file.input}
+        {file.prompt}
+        <p>{said}</p>
+      </>
+    );
+  }
+
   it('saves and loads my setup as one file (an older setup file loads too)', async () => {
     const user = userEvent.setup();
-    render(<PrinterSetup />);
+    render(<WithSetupFile />);
     await chooseSet(user, /^RGB \+ White/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
     const legacy = Sets.exportSetup();
-    await user.click(screen.getByRole('button', { name: 'Save my setup…' }));
+    await user.click(screen.getByRole('button', { name: 'Save my setup' }));
     await waitFor(() => expect(dl.saved).toHaveLength(1));
     expect(dl.saved[0].filename).toBe('p3c_recolor_my_setup.json');
     const json = await dl.saved[0].blob.text();
@@ -323,17 +340,17 @@ describe('PrinterSetup', () => {
       new File(['{'], 'bad.json'),
     );
     expect(
-      await screen.findByText(/Could not load the file/),
+      await screen.findByText('bad.json could not be read'),
     ).toBeInTheDocument();
   });
 
   it('asks before a loaded file replaces something that is here, and keeps this device on "Keep mine"', async () => {
     const user = userEvent.setup();
-    render(<PrinterSetup />);
+    render(<WithSetupFile />);
     await chooseSet(user, /^RGB \+ White/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
     const id = Sets.activeSet().id;
-    await user.click(screen.getByRole('button', { name: 'Save my setup…' }));
+    await user.click(screen.getByRole('button', { name: 'Save my setup' }));
     await waitFor(() => expect(dl.saved).toHaveLength(1));
     const json = await dl.saved[0].blob.text();
     // this device changes the set after the file was saved

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StatusBar } from '../../src/components/StatusBar';
+import { Credits } from '../../src/components/Credits';
 import { formatBuildId } from '../../src/lib/buildId';
 import './setup';
 
@@ -29,8 +29,8 @@ describe('build id', () => {
     expect(m.BUILD_ID).toBe('unknown · unknown');
   });
 
-  it('is shown in the status bar footer', () => {
-    render(<StatusBar trust={null} note="n" noteTip="tip" credits={null} />);
+  it('is shown under Credits and version', () => {
+    render(<Credits onClose={() => undefined} />);
     expect(screen.getByTestId('build-id')).toHaveTextContent(
       /^Build \S+ · \S+$/,
     );

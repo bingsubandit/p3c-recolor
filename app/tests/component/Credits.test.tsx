@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Credits } from '../../src/components/Credits';
 import './setup';
 
 describe('Credits', () => {
-  it('opens a popover with the OpenPrintTag line and the full MIT text', async () => {
+  it('shows the OpenPrintTag line and the full licence texts, and closes', async () => {
     const user = userEvent.setup();
-    render(<Credits />);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Credits' }));
+    const onClose = vi.fn();
+    render(<Credits onClose={onClose} />);
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      'Credits and version',
+    );
+    expect(screen.getByTestId('credits-font-line')).toHaveTextContent('Figtree');
+    expect(screen.getByTestId('credits-font-licence')).toHaveTextContent(
+      'SIL Open Font License',
+    );
     expect(screen.getByTestId('credits-line')).toHaveTextContent(
       'Filament data from the OpenPrintTag database, Copyright 2025 PRUSA RESEARCH A.S., MIT licence',
     );
@@ -26,13 +32,13 @@ describe('Credits', () => {
     expect(icons).toContain('ISC License');
     expect(icons).toContain('Copyright (c) 2013-present Cole Bemis');
     await user.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('credits filamentcolors.xyz with author, licence link and what was changed', async () => {
-    const user = userEvent.setup();
-    render(<Credits />);
-    await user.click(screen.getByRole('button', { name: 'Credits' }));
+    render(<Credits onClose={() => undefined} />);
     const p = screen.getByTestId('credits-filamentcolors');
     expect(p).toHaveTextContent('filamentcolors.xyz (Joe Kaufeld)');
     expect(p).toHaveTextContent('Creative Commons Attribution 4.0');

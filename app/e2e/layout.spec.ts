@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { openSetup, openSummary, loadCube } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -62,20 +63,15 @@ test.describe('phone layout (390x844)', () => {
     await expect(page.locator('.palette .row').first()).toBeVisible();
   });
 
-  test('the Printer and filaments panel is a full-screen sheet', async ({ page }) => {
+  test('the Setup panel is a full-screen sheet', async ({ page }) => {
     await page.goto('/');
-    // on a phone the printer chip is not in the toolbar: the menu (hamburger) has it
-    await page.getByRole('button', { name: 'Menu' }).click();
-    await page.getByRole('menuitem', { name: 'Printer' }).click();
-    await page.getByRole('menuitem', { name: /Printer and filaments/ }).click();
-    const dlg = page.getByRole('dialog', { name: 'Printer and filaments' });
-    await expect(dlg).toBeVisible();
+    const dlg = await openSetup(page);
     const b = await dlg.boundingBox();
     expect(b!.width).toBeGreaterThan(380);
     expect(b!.height).toBeGreaterThan(700);
     await expect(page.getByLabel('Printer model')).toBeVisible();
     await dlg
-      .getByRole('button', { name: 'Hide printer and filaments' })
+      .getByRole('button', { name: 'Close setup' })
       .click();
     await expect(dlg).toBeHidden();
   });
@@ -100,11 +96,16 @@ test('under 1024 px the inspector is a drawer over the viewer that opens on sele
   await expect(ins).toBeHidden();
 });
 
-test('desktop keeps three columns: palette 312 px, viewer, inspector; no selection shows the print summary', async ({ page }) => {
+test('desktop: palette 312 px and the viewer; a selected colour adds the inspector as a third column', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  // nothing selected: the stage has the room, the print summary is behind the facts line
+  await expect(page.locator('aside.right')).toBeHidden();
+  await openSummary(page);
+  await page.keyboard.press('Escape');
+  await page.locator('.palette .row .rowhead').nth(1).click();
   const l = await page.locator('aside.left').boundingBox();
   const s = await page.locator('.stage').boundingBox();
   const r = await page.locator('aside.right').boundingBox();
@@ -114,48 +115,47 @@ test('desktop keeps three columns: palette 312 px, viewer, inspector; no selecti
   expect(s!.x + s!.width).toBeLessThanOrEqual(r!.x + 8);
   expect(s!.width).toBeGreaterThan(500);
   expect(r!.width).toBeGreaterThanOrEqual(343);
-  await expect(page.getByTestId('print-summary')).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(0);
 });
 
-test('phone: the trust popover stays inside the screen', async ({ page }) => {
+test('phone: the Setup panel stays inside the screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByTestId('trust-chip').getByRole('button').click();
-  const pop = await page
-    .getByRole('dialog', { name: 'About the preview' })
-    .boundingBox();
-  expect(pop!.x).toBeGreaterThanOrEqual(0);
-  expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
+  const box = (await (await openSetup(page)).boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
-test('breakpoints: 1280 drops the toolbar labels, 720 collapses the menu', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  const label = page.locator('.ui-toolbar .calibrate-btn .lbl');
-  await expect(label).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'File' })).toBeVisible();
-
-  await page.setViewportSize({ width: 1200, height: 900 });
-  await expect(label).toBeHidden();
-  // the icon button keeps its name for assistive tech and the pointer
-  await expect(
-    page.locator('.ui-toolbar').getByRole('button', { name: 'Calibrate' }),
-  ).toBeVisible();
-
-  await page.setViewportSize({ width: 700, height: 900 });
-  await expect(page.getByRole('menuitem', { name: 'File' })).toBeHidden();
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await expect(page.getByRole('menuitem', { name: 'File' })).toBeVisible();
+test('phone: open, undo, redo and Export sit in a bottom dock, at least 44 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadCube(page);
+  for (const name of ['Open model', 'Undo', 'Redo', 'Export 3MF']) {
+    const b = (await page
+      .getByRole('button', { name, exact: true })
+      .boundingBox())!;
+    expect(b.y, name).toBeGreaterThan(844 - 80);
+    expect(b.height, name).toBeGreaterThanOrEqual(44);
+    expect(b.width, name).toBeGreaterThanOrEqual(44);
+  }
+  for (const id of ['setup-chip']) {
+    const b = (await page.getByTestId(id).boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+  }
+  // above the dock and the palette sheet the model stays visible
+  await expect(page.locator('.stage canvas')).toBeInViewport();
 });
 
-test('menu bar: File opens, arrow keys move, Escape closes', async ({ page }) => {
+test('the More menu: opens from the keyboard, arrows move, Escape closes and returns focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.getByRole('menuitem', { name: 'File' }).click();
-  await expect(page.getByRole('menu', { name: 'File' })).toBeVisible();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('menu', { name: 'Edit' })).toBeVisible();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await more.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menu', { name: 'More' })).toBeVisible();
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(more).toBeFocused();
 });

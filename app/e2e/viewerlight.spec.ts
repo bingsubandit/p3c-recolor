@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickLight } from './helpers';
 
 /** A flat plane of one vertex colour in OBJ (`v x y z r g b`), facing the default camera (view direction). */
 function planeObj(rgb: [number, number, number]) {
@@ -56,11 +57,6 @@ async function centre(page: Page): Promise<number[]> {
   }, png.toString('base64'));
 }
 
-/** Pick a lighting preset from the viewport menu. */
-async function pickPreset(page: Page, label: string) {
-  await page.getByRole('button', { name: /^Lighting:/ }).click();
-  await page.getByRole('menuitemradio', { name: label }).click();
-}
 
 const COLOUR: [number, number, number] = [200, 100, 50];
 const TOL = 2; // of 255: 8-bit rounding of the sRGB encode plus the screenshot's colour handling
@@ -80,8 +76,8 @@ test('lighting is colour-true in every mode: a face toward the camera shows its 
   await expect(page.locator('canvas').first()).toBeVisible();
   await page.waitForTimeout(500);
 
-  await page.getByRole('button', { name: /^Painted \(/ }).click();
-  await pickPreset(page, 'Colour-true');
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  await pickLight(page, 'Colour-true');
   await page.waitForTimeout(500);
   const painted = await centre(page);
   test
@@ -91,7 +87,7 @@ test('lighting is colour-true in every mode: a face toward the camera shows its 
     expect(Math.abs(v - COLOUR[i])).toBeLessThanOrEqual(TOL),
   );
 
-  await page.getByRole('button', { name: 'Predicted print' }).click();
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
   const see = page.getByRole('button', { name: 'Show transparency' });
   const setSee = async (on: boolean) => {
     if ((await see.getAttribute('aria-pressed')) !== String(on))
@@ -163,9 +159,9 @@ test('lighting presets: Colour-true is the default and exact; Overhead darkens a
   const menu = page.getByRole('button', { name: /^Lighting:/ });
   // before any pick: the predicted view starts on Colour-true, the painted view on Studio (shape reads)
   await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
-  await page.getByRole('button', { name: /^Painted \(/ }).click();
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
   await expect(menu).toHaveAccessibleName('Lighting: Studio');
-  await pickPreset(page, 'Colour-true');
+  await pickLight(page, 'Colour-true');
   await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
   await expect(
     page.getByRole('slider', { name: 'Light direction' }),
@@ -177,7 +173,10 @@ test('lighting presets: Colour-true is the default and exact; Overhead darkens a
   );
 
   await menu.click();
-  await page.getByRole('menuitemradio', { name: 'Overhead' }).click();
+  await page
+    .getByRole('group', { name: 'Lighting' })
+    .getByText('Overhead', { exact: true })
+    .click();
   await expect(menu).toHaveAccessibleName('Lighting: Overhead');
   const dial = page.getByRole('slider', { name: 'Light direction' });
   await expect(dial).toBeVisible();
@@ -218,14 +217,14 @@ test('the lighting choice applies to both views: painted and predicted shade the
     timeout: 60_000,
   });
   const menu = page.getByRole('button', { name: /^Lighting:/ });
-  await page.getByRole('button', { name: /^Painted \(/ }).click();
-  await pickPreset(page, 'Overhead');
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  await pickLight(page, 'Overhead');
   await page.waitForTimeout(500);
   const paintedLit = await centre(page);
   // the same preset shades the painted face darker than its colour (lit, not flat)
   expect(paintedLit.some((v, i) => COLOUR[i] - v > 10)).toBe(true);
-  await page.getByRole('button', { name: 'Predicted print' }).click();
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
   await expect(menu).toHaveAccessibleName('Lighting: Overhead');
-  await page.getByRole('button', { name: /^Painted \(/ }).click();
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
   await expect(menu).toHaveAccessibleName('Lighting: Overhead');
 });

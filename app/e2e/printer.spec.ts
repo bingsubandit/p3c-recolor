@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
-import { importOwnerCalibration, openPrinter } from './helpers';
+import { expect, test } from '@playwright/test';
+import { importOwnerCalibration, openSetup, setupState, moreMenu } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -12,12 +12,11 @@ const CUBE = join(
   'painted_cube.3mf',
 );
 
-const trust = (page: Page) => page.getByTestId('trust-chip');
 
 test('choosing a printer shows its bed and a plain-language switch note', async ({ page }) => {
   await page.goto('/');
   await importOwnerCalibration(page); // a P3C calibration, so the other printer can be told apart
-  await openPrinter(page);
+  await openSetup(page);
   await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
   await expect(page.getByTestId('switch-note')).toContainText('own print head');
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
@@ -29,26 +28,26 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
   );
   // the set is unchanged and no printer is labelled as tested or untested
   await expect(page.getByTestId('filament-count')).toHaveText('5');
-  await expect(trust(page)).toContainText(
-    'Calibrated on a P3C, not on this printer',
+  await expect(setupState(page)).toHaveText(
+    'Calibrated on a P3C',
   );
   await expect(
-    page.getByRole('dialog', { name: 'Printer and filaments' }),
+    page.getByRole('dialog', { name: 'Setup' }),
   ).not.toContainText(/verified|tested/i);
 });
 
 test('changing the filament count: bounded by the model, with a note above the shipped heads', async ({ page }) => {
   await page.goto('/');
-  await openPrinter(page);
+  await openSetup(page);
   const more = page.getByRole('button', { name: 'More filaments' });
   await more.click();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByTestId('filament-count')).toHaveText('6');
   await expect(page.getByTestId('above-shipped')).toContainText(
     'comes with 5 print heads',
   );
   await more.click();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByTestId('filament-count')).toHaveText('7');
   await expect(more).toBeDisabled();
   await page.getByRole('button', { name: 'Fewer filaments' }).click();
@@ -60,8 +59,8 @@ test('changing the filament count: bounded by the model, with a note above the s
 test('picking a filament from the database fills the slot and the trust chip turns honest', async ({ page }) => {
   await page.goto('/?calphotons=100'); // a quick estimate: the test is about the labels, not the colours
   await importOwnerCalibration(page);
-  await openPrinter(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await openSetup(page);
+  await expect(setupState(page)).toHaveText('Calibrated');
   await page.getByRole('button', { name: /^Slot 2:/ }).click();
   await page.getByLabel('Search filaments').fill('prusament');
   await page.getByLabel('Has TD').check();
@@ -73,17 +72,18 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await expect(slot2).toBeVisible();
   await expect(slot2).toContainText('estimate');
   await expect(page.getByTestId('set-name')).toContainText('Your set');
-  await expect(trust(page)).not.toContainText(/^Calibrated/);
-  await expect(trust(page)).toContainText(
-    'Partly calibrated: 1 filament estimated',
+  await expect(setupState(page)).not.toHaveText(/^Calibrated/);
+  await expect(setupState(page)).toHaveText(
+    '4 of 5 calibrated',
   );
-  await trust(page).getByRole('button').click();
-  await expect(trust(page)).toContainText('You changed this set');
+  await expect(page.getByTestId('trust-detail')).toContainText(
+    'You changed this set',
+  );
 });
 
 test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
   await page.goto('/');
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Frosty');
@@ -105,17 +105,17 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await importOwnerCalibration(page);
-  await openPrinter(page);
-  await expect(trust(page)).toContainText(
-    'Calibrated for this printer and these filaments',
+  await openSetup(page);
+  await expect(setupState(page)).toHaveText(
+    'Calibrated',
   );
   await page.getByRole('button', { name: /^Slot 4:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Soft black');
   await page.getByLabel('Filament colour', { exact: true }).fill('#222222');
   await page.getByRole('button', { name: 'Use this filament' }).click();
-  await expect(trust(page)).toContainText(
-    'Partly calibrated: 1 filament estimated',
+  await expect(setupState(page)).toHaveText(
+    '4 of 5 calibrated',
   );
   await expect(
     page.getByRole('button', { name: /^Slot 4:.*estimate/ }),
@@ -126,14 +126,14 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   // back to the calibrated set: green again
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
-  await expect(trust(page)).toContainText(
-    'Calibrated for this printer and these filaments',
+  await expect(setupState(page)).toHaveText(
+    'Calibrated',
   );
 });
 
-test('credits popover carries the OpenPrintTag attribution', async ({ page }) => {
+test('Credits and version carries the OpenPrintTag attribution', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Credits' }).click();
+  await moreMenu(page, 'Credits and version');
   await expect(page.getByTestId('credits-line')).toContainText(
     'Copyright 2025 PRUSA RESEARCH A.S., MIT licence',
   );
@@ -166,7 +166,7 @@ test('a saved 6-head setup loads as the P3C, with no head count asked or shown',
     );
   });
   await page.goto('/');
-  await openPrinter(page);
+  await openSetup(page);
   await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
   await expect(page.getByLabel('Print heads')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('6 heads');

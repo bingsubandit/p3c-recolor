@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { expect, test, type Page } from '@playwright/test';
+import { openOrientation } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CUBE = join(HERE, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
@@ -46,6 +47,7 @@ test('tip the painted cube onto its side: the checklist says so and the export c
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await openOrientation(page);
   const bar = page.getByRole('group', { name: 'Print orientation' });
   await expect(
     bar.getByRole('button', { name: 'Reset orientation' }),
@@ -58,7 +60,7 @@ test('tip the painted cube onto its side: the checklist says so and the export c
       .getByTestId('cl-orientation'),
   ).toHaveText(NOTE);
   await page.keyboard.press('Escape');
-  await bar.getByRole('button', { name: 'Tip about X + 90°' }).click();
+  await bar.getByRole('button', { name: 'Tip forward' }).click();
   await expect(
     bar.getByRole('button', { name: 'Reset orientation' }),
   ).toBeEnabled();
@@ -78,8 +80,9 @@ test('lay the painted cube on a face by clicking it', async ({ page }) => {
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await openOrientation(page);
   const bar = page.getByRole('group', { name: 'Print orientation' });
-  const lay = bar.getByRole('button', { name: 'Lay on face' });
+  const lay = bar.getByRole('button', { name: /^(Lay a face down|Click a face)$/ });
   await lay.click();
   await expect(lay).toHaveAttribute('aria-pressed', 'true');
   const box = (await page.locator('.stage canvas').boundingBox())!;
@@ -115,9 +118,10 @@ test('clicking empty space deselects the colour; a drag or lay-on-face mode does
   await page.mouse.up();
   await expect(active).toHaveCount(1);
   // lay-on-face mode: empty space keeps the selection and the mode
+  await openOrientation(page);
   const lay = page
     .getByRole('group', { name: 'Print orientation' })
-    .getByRole('button', { name: 'Lay on face' });
+    .getByRole('button', { name: /^(Lay a face down|Click a face)$/ });
   await lay.click();
   await page.mouse.click(...corner);
   await expect(lay).toHaveAttribute('aria-pressed', 'true');

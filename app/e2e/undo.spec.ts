@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, test, type Page } from '@playwright/test';
-import { exportOk, loadCube, openPrinter } from './helpers';
+import { exportOk, loadCube, openSetup, openOrientation, modelMenu } from './helpers';
 
 const mixOf = (page: Page, i: number) =>
   page
@@ -75,8 +75,7 @@ test('Ctrl+Z inside a text field is left to the field', async ({ page }) => {
   await expect(lock(page, 0)).toHaveAttribute('aria-pressed', 'true');
 });
 
-const clear = (page: Page) =>
-  page.getByRole('button', { name: 'Clear model' }).click();
+const clear = (page: Page) => modelMenu(page, 'Close model');
 
 test('Clear is immediate (no confirmation) and Undo brings the model back with its colours, also after a reload', async ({ page }) => {
   await loadCube(page);
@@ -117,9 +116,10 @@ test('Clear then reload: the model is gone', async ({ page }) => {
 
 test('lay on face and tip are undoable and the export carries the restored orientation', async ({ page }) => {
   await loadCube(page);
+  await openOrientation(page);
   const bar = page.getByRole('group', { name: 'Print orientation' });
   const reset = bar.getByRole('button', { name: 'Reset orientation' });
-  await bar.getByRole('button', { name: 'Tip about X + 90°' }).click();
+  await bar.getByRole('button', { name: 'Tip forward' }).click();
   await expect(reset).toBeEnabled();
   await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Tip model/);
   await page.keyboard.press('Control+z');
@@ -137,8 +137,9 @@ test('lay on face and tip are undoable and the export carries the restored orien
   ]);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+y');
+  await openOrientation(page);
   await expect(reset).toBeEnabled();
-  const lay = bar.getByRole('button', { name: 'Lay on face' });
+  const lay = bar.getByRole('button', { name: /^(Lay a face down|Click a face)$/ });
   await lay.click();
   const box = (await page.locator('.stage canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -156,7 +157,7 @@ const undoUntil = async (page: Page, tip: string) => {
 };
 
 const chooseCmy = async (page: Page) => {
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
   await expect(
@@ -189,7 +190,7 @@ test('a filament set that cannot draw the palette: the change and its new colour
   );
   await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
   // the set is back too, with the palette it drew
-  await openPrinter(page);
+  await openSetup(page);
   await expect(page.getByRole('button', { name: /^Slot 5: / })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect
@@ -197,7 +198,7 @@ test('a filament set that cannot draw the palette: the change and its new colour
     .toEqual(mixesBefore);
   // redo chooses the three-filament set again, and Undo once more leaves the built-in set stored
   while (await redo(page).isEnabled()) await page.keyboard.press('Control+y');
-  await openPrinter(page);
+  await openSetup(page);
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
@@ -208,7 +209,7 @@ test('a filament set that cannot draw the palette: the change and its new colour
     /"setId":"cmykw"/.test(localStorage.getItem('p3c-recolor.setup.v1') ?? ''),
   );
   await page.reload();
-  await openPrinter(page);
+  await openSetup(page);
   await expect(page.getByRole('button', { name: /^Slot 5: / })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect

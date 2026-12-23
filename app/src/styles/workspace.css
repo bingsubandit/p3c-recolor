@@ -33,15 +33,6 @@ aside.right {
   border-left: 1px solid var(--border);
   overflow-y: auto;
 }
-.stage .error.stageerr {
-  position: absolute;
-  z-index: 5;
-  top: var(--s-2);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(90%, 640px);
-  box-shadow: var(--e-2);
-}
 .caps {
   margin: 0 0 var(--s-2);
   font-size: var(--fs-xs);
@@ -726,17 +717,14 @@ aside.right {
 .printerpanel {
   position: fixed;
   z-index: 45;
-  top: calc(var(--menubar-h) + var(--toolbar-h) + 4px);
-  right: var(--s-3);
-  width: min(560px, calc(100vw - 24px));
-  max-height: calc(
-    100dvh - var(--menubar-h) - var(--toolbar-h) - var(--statusbar-h) - 16px
-  );
+  top: calc(var(--bar-h) + 6px);
+  right: var(--s-4);
+  width: min(560px, calc(100vw - 2 * var(--s-4)));
+  max-height: calc(100dvh - var(--bar-h) - var(--s-5));
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   box-shadow: var(--e-3);
   outline: none;
 }
@@ -1250,20 +1238,7 @@ button.sheethandle:not(.ui-btn) {
 }
 
 /* ---- viewer lighting: preset menu and light direction dial ---- */
-.light-menu {
-  position: relative;
-}
-.light-menu .ui-dd {
-  min-width: 190px;
-}
-.light-menu .ui-dd small {
-  color: var(--text-3);
-}
 .light-dial {
-  position: absolute;
-  left: var(--s-3);
-  bottom: var(--s-3);
-  z-index: 5;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -1424,24 +1399,6 @@ button.sheethandle:not(.ui-btn) {
   align-items: center;
   gap: var(--s-2);
 }
-.stageinfo {
-  position: absolute;
-  z-index: 5;
-  top: var(--s-2);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(90%, 640px);
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-2) var(--s-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  box-shadow: var(--e-2);
-  font-size: var(--fs-sm);
-  color: var(--text);
-}
 .palcount {
   white-space: nowrap;
 }
@@ -1500,7 +1457,7 @@ button.sheethandle:not(.ui-btn) {
 }
 .segctl input:checked + span {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .segctl input:focus-visible + span {
   outline: 2px solid var(--accent);

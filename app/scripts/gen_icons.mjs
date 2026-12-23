@@ -57,6 +57,10 @@ const NAMES = [
   'arrow-up-down',
   'settings',
   'funnel',
+  'ellipsis',
+  'arrow-up',
+  'arrow-down',
+  'repeat-2',
 ];
 const out = {};
 for (const n of NAMES) {

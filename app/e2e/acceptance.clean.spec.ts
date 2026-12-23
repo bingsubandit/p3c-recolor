@@ -4,21 +4,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { exportOk, loadCube as load, openPrinter } from './helpers';
+import { exportOk, loadCube as load, openSetup, openCalibrate, setupState } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, '..', 'tests', 'fixtures', 'files');
 
-const trust = (p: Page) => p.getByTestId('trust-chip');
 
 const card = (d: Locator) => d.getByLabel('Choose photo');
 
 async function openCal(page: Page) {
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   await dlg.getByRole('button', { name: /Next: take photos/ }).click();
   await dlg.getByRole('button', { name: /Next: upload photos/ }).click();
   return dlg;
@@ -86,7 +81,7 @@ async function resetCal(page: Page) {
 
 /** A second, synthetic 3-filament set made through the UI (three custom filaments, no shared identity with the starter). */
 async function makeSetB(page: Page) {
-  const dlg = await openPrinter(page);
+  const dlg = await openSetup(page);
   const fil: [string, string, string, string][] = [
     ['Synth Red', '#d02020', '3', '1'],
     ['Synth Green', '#20a040', '4', '2'],
@@ -107,17 +102,17 @@ async function makeSetB(page: Page) {
   await page.getByRole('button', { name: 'Fewer filaments' }).click();
   await expect(page.getByTestId('filament-count')).toHaveText('3');
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
   await expect(dlg).toBeHidden();
 }
 
 async function useStarter(page: Page) {
-  const dlg = await openPrinter(page);
+  const dlg = await openSetup(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
   await expect(dlg).toBeHidden();
 }
@@ -127,14 +122,14 @@ test('starter set: uncalibrated export, calibrate through the dialog, export aga
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await load(page);
-  await expect(trust(page)).toContainText('Estimate only');
+  await expect(setupState(page)).toHaveText('Estimate');
   expect(await stored(page, CAL_KEY)).toBe(false);
   const estimateRows = await rowsOf(page);
   const before = await exportOk(page);
   const hBefore = entryHashes(before.path);
 
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   expect(await stored(page, CAL_KEY)).toBe(true);
   expect(await rowsOf(page)).not.toEqual(estimateRows);
   const after = await exportOk(page);
@@ -145,16 +140,16 @@ test('starter set: uncalibrated export, calibrate through the dialog, export aga
 
   // reload: the calibration persists
   await page.reload();
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   expect(await stored(page, CAL_KEY)).toBe(true);
 
   // reset: back to the estimate, not the previous fit
   await resetCal(page);
-  await expect(trust(page)).toContainText('Estimate only');
+  await expect(setupState(page)).toHaveText('Estimate');
   expect(await stored(page, CAL_KEY)).toBe(false);
   await expect.poll(() => rowsOf(page)).toEqual(estimateRows);
   await page.reload();
-  await expect(trust(page)).toContainText('Estimate only');
+  await expect(setupState(page)).toHaveText('Estimate');
   expect(errors).toEqual([]);
 });
 
@@ -163,7 +158,7 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   page.setDefaultTimeout(60_000);
   await load(page);
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   // the fit itself (background refinement may still extend the stored table, so compare the fit, not the text)
   const fitA = (page: Page) =>
     page.evaluate((k) => {
@@ -173,15 +168,15 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   const calA = await fitA(page);
 
   await makeSetB(page);
-  await expect(trust(page)).toContainText('Estimate only');
-  await openPrinter(page);
+  await expect(setupState(page)).toHaveText('Estimate');
+  await openSetup(page);
   await expect(page.getByTestId('set-name')).toContainText('Your set');
   for (const i of [1, 2, 3])
     await expect(
       page.getByRole('button', { name: new RegExp(`^Slot ${i}:.*estimate`) }),
     ).toBeVisible();
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
   // set B keeps only an estimate of its own (flagged uncalibrated), and set A's calibration is untouched
   const bSlots = await page.evaluate(() =>
@@ -200,16 +195,16 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   expect(await fitA(page)).toBe(calA);
   await exportOk(page);
   await page.reload();
-  await expect(trust(page)).toContainText('Estimate only');
-  await openPrinter(page);
+  await expect(setupState(page)).toHaveText('Estimate');
+  await openSetup(page);
   await expect(page.getByTestId('filament-count')).toHaveText('3');
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
 
   await useStarter(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
-  await openPrinter(page);
+  await expect(setupState(page)).toHaveText('Calibrated');
+  await openSetup(page);
   await expect(page.getByTestId('filament-count')).toHaveText('5');
 });
 
@@ -220,7 +215,7 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   page.setDefaultTimeout(60_000);
   await load(page);
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   const fitA = () =>
     page.evaluate((k) => {
       const j = JSON.parse(localStorage.getItem(k) ?? 'null');
@@ -229,7 +224,7 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   const calA = await fitA();
 
   // set B: the starter's cyan, magenta, yellow and black with a custom white in slot 5 (a card of the same shape)
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Other White');
@@ -238,22 +233,22 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
   await resetCal(page);
-  await expect(trust(page)).toContainText('Estimate only');
+  await expect(setupState(page)).toHaveText('Estimate');
 
   // back on the starter set: the four shared filaments lost their fit and the table baked from it, the white keeps its own
   // fit, which no table in use holds
   const slotA = () => page.evaluate((k) => localStorage.getItem(k), CAL_KEY);
   await useStarter(page);
-  await expect(trust(page)).toContainText(
-    'Estimate only (published colour + TD)',
+  await expect(setupState(page)).toHaveText(
+    'Estimate',
   );
   expect(await slotA()).toBeNull();
   await page.reload();
-  await expect(trust(page)).toContainText(
-    'Estimate only (published colour + TD)',
+  await expect(setupState(page)).toHaveText(
+    'Estimate',
   );
   expect(await slotA()).toBeNull();
   expect(calA).toBeTruthy();
@@ -264,7 +259,7 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   page.setDefaultTimeout(60_000);
   await load(page);
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   // the starter's own fits (the per-set library part) and its stored calibration
   const fitsA = () =>
     page.evaluate((k) => {
@@ -279,7 +274,7 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   expect(JSON.parse(before)[0]).not.toBeNull();
 
   // set B: the starter's cyan, magenta, yellow and black with a custom white, calibrated on its own
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Other White');
@@ -288,21 +283,21 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
   // the edit forked the starter: B starts with copies of the four kept filaments' fits, the white is an estimate
-  await expect(trust(page)).toContainText(
-    'Partly calibrated: 1 filament estimated',
+  await expect(setupState(page)).toHaveText(
+    '4 of 5 calibrated',
   );
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   expect(await fitsA()).toBe(before);
 
   await page.reload();
-  await expect(trust(page)).toContainText('Calibrated for this printer'); // B
+  await expect(setupState(page)).toHaveText('Calibrated'); // B
   expect(await fitsA()).toBe(before);
   await useStarter(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   expect(await fitsA()).toBe(before);
 });
 
@@ -322,11 +317,14 @@ test('storage failure: the app keeps working in the session and says plainly tha
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await load(page);
-  await expect(trust(page)).toContainText('Estimate only');
+  const rings = page.getByTestId('setup-chip').locator('.spool.dashed');
+  await expect(setupState(page)).toHaveText('Not saved');
+  await expect(rings).toHaveCount(5);
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Not saved');
+  await expect(rings).toHaveCount(0);
   await expect(page.getByTestId('storage-notice')).toContainText(
-    /not letting this page save anything/,
+    /cannot save: closing loses your work/,
   );
   await exportOk(page);
   expect(errors).toEqual([]);
@@ -347,9 +345,12 @@ test('blocked storage (cookies off): reading window.localStorage throws, the app
   page.on('pageerror', (e) => errors.push(e.message));
   await load(page);
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Not saved');
+  await expect(
+    page.getByTestId('setup-chip').locator('.spool.solid'),
+  ).toHaveCount(5);
   await expect(page.getByTestId('storage-notice')).toContainText(
-    /not letting this page save anything/,
+    /cannot save: closing loses your work/,
   );
   await exportOk(page);
   expect(errors).toEqual([]);
@@ -402,7 +403,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   await expect(dlg.getByText('Nothing read yet.')).toBeVisible();
 
   await dlg.getByRole('button', { name: /^Close$/ }).click();
-  await expect(trust(page)).toContainText('Estimate only');
+  await expect(setupState(page)).toHaveText('Estimate');
   expect(await stored(page, CAL_KEY)).toBe(false);
 });
 
@@ -411,16 +412,16 @@ test('profile change: a calibration made on the P3C is flagged on another printe
   page.setDefaultTimeout(60_000);
   await load(page);
   await calibrate(page);
-  await expect(trust(page)).toContainText('Calibrated for this printer');
-  await openPrinter(page);
+  await expect(setupState(page)).toHaveText('Calibrated');
+  await openSetup(page);
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
-  await expect(trust(page)).toContainText(
-    'Calibrated on a P3C, not on this printer',
+  await expect(setupState(page)).toHaveText(
+    'Calibrated on a P3C',
   );
   await page.getByLabel('Printer model').selectOption('bambu-p3c');
-  await expect(trust(page)).toContainText('Calibrated for this printer');
+  await expect(setupState(page)).toHaveText('Calibrated');
   await page
-    .getByRole('button', { name: 'Hide printer and filaments' })
+    .getByRole('button', { name: 'Close setup' })
     .click();
 });
 
@@ -434,7 +435,7 @@ test('no owner-fitted asset is requested or shipped in a clean build', async ({ 
       bodies.push(await r.text().catch(() => ''));
   });
   await load(page);
-  await expect(trust(page)).toContainText('Estimate only');
+  await expect(setupState(page)).toHaveText('Estimate');
   await page.waitForLoadState('networkidle');
   expect(
     urls.filter((u) => /recipes\.json|model_cone\.json|owner/i.test(u)),

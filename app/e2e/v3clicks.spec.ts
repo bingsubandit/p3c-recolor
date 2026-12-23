@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openCalibrate } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -25,11 +26,7 @@ async function openSlot(
   scheme = 'v1',
 ) {
   await page.goto('/?debug');
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   await dlg.getByText(/Plate photos \(v3\)/).click();
   await dlg.getByLabel('Click scheme').selectOption(scheme);
   const slot = dlg.getByTestId(`slot-A_${view}`);

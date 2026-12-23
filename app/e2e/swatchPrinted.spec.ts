@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { loadCube } from './helpers';
+import { loadCube, modelMenu } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHOTO = join(
@@ -15,13 +15,6 @@ const PHOTO = join(
 );
 const SHOTS = process.env.SHOTS;
 
-const menu = async (page: Page, item: RegExp) => {
-  // on a phone the menu bar is folded behind one button
-  const folded = page.getByRole('button', { name: 'Menu', exact: true });
-  if (await folded.isVisible()) await folded.click();
-  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-};
 
 async function shot(page: Page, name: string) {
   if (!SHOTS) return;
@@ -46,7 +39,7 @@ for (const [device, viewport] of [
     await loadCube(page, '/');
     const dlg = page.getByRole('dialog', { name: 'Calibrate' });
 
-    await menu(page, /Photograph a printed swatch/);
+    await modelMenu(page, /Photograph a printed swatch/);
     await expect(dlg.getByTestId('swatch-unsaved')).toBeVisible();
     await shot(page, `unsaved-${device}`);
     await dlg.getByRole('button', { name: 'Close' }).click();
@@ -56,7 +49,7 @@ for (const [device, viewport] of [
       if (d.suggestedFilename().endsWith('.md'))
         files.push(readFileSync((await d.path())!, 'utf8'));
     });
-    await menu(page, /Print a swatch of this model/);
+    await modelMenu(page, /Print a swatch of this model/);
     await expect.poll(() => files.length).toBe(1);
     const printed = [...files[0].matchAll(/^\| \d+ \|.*?\| ([^|]*%) \(/gm)].map(
       (m) => m[1],
@@ -77,7 +70,7 @@ for (const [device, viewport] of [
     await expect(sliders.nth(raised)).toHaveValue('25');
     await page.keyboard.press('Escape');
 
-    await menu(page, /Photograph a printed swatch/);
+    await modelMenu(page, /Photograph a printed swatch/);
     await expect(dlg.getByTestId('swatch-source')).toContainText('3 mixes');
     await expect(dlg.getByTestId('swatch-unsaved')).toHaveCount(0);
     await shot(page, `saved-${device}`);

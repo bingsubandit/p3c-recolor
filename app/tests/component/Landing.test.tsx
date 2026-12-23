@@ -83,7 +83,7 @@ describe('landing: first visit', () => {
       within(guide()!).getAllByRole('button', { name: 'Change…' })[0],
     );
     expect(
-      screen.getByRole('dialog', { name: 'Printer and filaments' }),
+      screen.getByRole('dialog', { name: 'Setup' }),
     ).toBeVisible();
     await user.keyboard('{Escape}');
     await user.click(
@@ -103,7 +103,8 @@ describe('landing: first visit', () => {
     expect(screen.getByTestId('set-line')).toHaveTextContent(
       'colours are estimates, and you can print with them',
     );
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    // nothing to step back to: there are no undo buttons yet
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('never blocks opening a model: a file opens while the guide is showing', async () => {
@@ -215,7 +216,7 @@ describe('landing: returning visitor', () => {
       within(line).queryByRole('button', { name: 'Calibrate' }),
     ).toBeNull();
     // one source of truth: the chip says the same
-    expect(screen.getByTestId('trust-chip')).toHaveTextContent(/Calibrated/);
+    expect(screen.getByTestId('setup-state')).toHaveTextContent(/Calibrated/);
   });
 
   it('some filaments calibrated: says how many and offers Calibrate', async () => {

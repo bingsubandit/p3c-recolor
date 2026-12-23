@@ -1,15 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { importOwnerCalibration, loadCube, openPrinter } from './helpers';
+import { importOwnerCalibration, loadCube, openSetup } from './helpers';
 
 // the built-in set is a row too
 const savedRows = (page: Page) => page.locator('.setmenu .savedset');
 const openSets = async (page: Page) => {
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
 };
 /** Close the sets menu and the printer panel, so that the keyboard reaches the app. */
 const closePanels = async (page: Page) => {
-  const panel = page.getByRole('dialog', { name: 'Printer and filaments' });
+  const panel = page.getByRole('dialog', { name: 'Setup' });
   while (await panel.isVisible()) await page.keyboard.press('Escape');
 };
 
@@ -20,7 +20,7 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
 
   // A calibrates; B, opened before that, then changes a filament
   await importOwnerCalibration(a);
-  await openPrinter(b);
+  await openSetup(b);
   await b.getByRole('button', { name: /^Slot 1:/ }).click();
   await b.getByRole('button', { name: 'Custom filament…' }).click();
   await b.getByLabel('Filament name').fill('Tab B blue');

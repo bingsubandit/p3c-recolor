@@ -1,33 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LightDial, LightMenu, dialDir, dialPoint } from './LightPicker';
+import { LightDial, dialDir, dialPoint } from './LightPicker';
 
 afterEach(cleanup);
-
-describe('LightMenu', () => {
-  it('shows the current preset, lists all five and reports the chosen one', async () => {
-    const onChange = vi.fn();
-    render(<LightMenu value="colour-true" onChange={onChange} />);
-    const btn = screen.getByRole('button', { name: 'Lighting: Colour-true' });
-    await userEvent.click(btn);
-    const items = screen.getAllByRole('menuitemradio');
-    expect(items.map((i) => i.textContent)).toEqual([
-      'Colour-true (default)',
-      'Studio',
-      'Window',
-      'Overhead',
-      'Backlit',
-    ]);
-    expect(items[0].getAttribute('aria-checked')).toBe('true');
-    await userEvent.click(
-      screen.getByRole('menuitemradio', { name: 'Overhead' }),
-    );
-    expect(onChange).toHaveBeenCalledWith('overhead');
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-});
 
 describe('LightDial', () => {
   it('maps points and directions both ways', () => {

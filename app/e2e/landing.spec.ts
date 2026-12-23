@@ -68,47 +68,51 @@ test('the guide and the status line fit a phone and every control can be reached
   await expect(page.getByTestId('set-line')).toBeVisible();
 });
 
-test('on a phone the trust chip keeps its icon, text and dots inside the pill, in two lines at most, for the longest labels', async ({ page }) => {
+test('on a phone the setup chip stays on screen with its name and state inside, for the longest labels', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const chip = page.getByTestId('trust-chip').getByRole('button');
+  const chip = page.getByTestId('setup-chip');
   await expect(chip).toBeVisible();
   const labels = [
-    'Calibrated for this printer and these filaments, 2026-12-10',
-    'Calibrated on a Bambu Lab X1 Carbon, not on this printer',
-    'Simplified estimate (the full estimate failed)',
-    'Provisional preview (colour estimate still running)',
-    'Stale: filaments changed since calibration',
+    'Calibrated on a Bambu Lab X1 Carbon',
+    'Calibration not in use',
+    'Rough estimate',
+    'Updating 100%',
+    '4 of 16 calibrated',
   ];
   for (const text of labels) {
-    await chip.locator('.trustlabel').evaluate((el, t) => {
-      el.textContent = t;
+    await chip.locator('.who .state').evaluate((el, t) => {
+      el.lastChild!.textContent = t;
     }, text);
+    await chip.locator('.who b').evaluate((el) => {
+      el.textContent = 'A very long filament set name of my own';
+    });
     const r = await chip.evaluate((el) => {
       const box = el.getBoundingClientRect();
-      const label = el.querySelector('.trustlabel')!;
-      const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
-      const labelBox = label.getBoundingClientRect();
+      const state = el.querySelector('.who .state')!;
       return {
-        inside: [...el.children].every((c) => {
-          const b = c.getBoundingClientRect();
-          return (
-            b.left >= box.left - 0.5 &&
-            b.right <= box.right + 0.5 &&
-            b.top >= box.top - 0.5 &&
-            b.bottom <= box.bottom + 0.5
-          );
-        }),
-        lines: Math.round(labelBox.height / lineHeight),
-        within: box.right <= window.innerWidth,
+        inside: [...el.querySelectorAll('.who b, .who .state, .spool')].every(
+          (c) => {
+            const b = c.getBoundingClientRect();
+            return (
+              b.left >= box.left - 0.5 &&
+              b.right <= box.right + 0.5 &&
+              b.top >= box.top - 0.5 &&
+              b.bottom <= box.bottom + 0.5
+            );
+          },
+        ),
+        stateShown: state.scrollWidth <= state.clientWidth + 1,
+        within: box.left >= 0 && box.right <= window.innerWidth,
+        page: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
     expect(r, text).toEqual({
       inside: true,
-      lines: expect.any(Number),
+      stateShown: true,
       within: true,
+      page: 0,
     });
-    expect(r.lines, text).toBeLessThanOrEqual(2);
   }
 });
 

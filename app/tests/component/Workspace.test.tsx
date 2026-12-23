@@ -16,10 +16,8 @@ import { PalettePanel, type Row } from '../../src/components/PalettePanel';
 import { PrintSummary } from '../../src/components/PrintSummary';
 import type { PrintEstimate } from '../../src/lib/printEstimate';
 import type { FilamentRow } from '../../src/lib/printSummary';
-import { StatusBar } from '../../src/components/StatusBar';
-import { Toolbar } from '../../src/components/Toolbar';
-import { TrustChip } from '../../src/components/TrustChip';
-import { trustState } from '../../src/lib/trust';
+import { SetupChip } from '../../src/components/SetupChip';
+import { setupStatus } from '../../src/lib/setupStatus';
 import { filamentCalStates } from '../../src/lib/filamentStatus';
 import type { FilamentStatus } from '../../src/lib/sets';
 import './setup';
@@ -323,45 +321,35 @@ describe('calibration state per filament', () => {
     );
   });
 
-  it('the trust chip carries the filament dots; its popover holds the count and the way to calibrate the rest', async () => {
+  it('the setup chip shows one spool per filament with its ring, the name and the state', async () => {
     const user = userEvent.setup();
-    const onCalibrate = vi.fn();
-    const trust = trustState(
-      CAL.map((c) => ({
-        slot: c.slot,
-        name: c.name,
-        calibrated: c.state !== 'uncalibrated',
-      })),
-    );
+    const onToggle = vi.fn();
+    const status = setupStatus({
+      setName: 'Starter set',
+      cal: CAL,
+      notSaved: false,
+      updating: null,
+      notInUse: false,
+      rough: false,
+      apart: false,
+    });
     render(
-      <StatusBar
-        trust={
-          <TrustChip
-            trust={trust}
-            cal={CAL}
-            filaments={FILS}
-            onCalibrate={onCalibrate}
-          />
-        }
-        note="Assumes 3+ walls"
-        noteTip="x"
-        credits={null}
+      <SetupChip
+        status={status}
+        hexes={new Map(FILS.map((f) => [f.slot, f.hex]))}
+        open={false}
+        onToggle={onToggle}
       />,
     );
-    const bar = screen.getByRole('contentinfo');
-    // closed: one chip with the dots, no second "N of M" chip beside it
-    expect(within(bar).queryByTestId('cal-count')).toBeNull();
-    expect(
-      within(screen.getByTestId('trust-chip')).getAllByRole('listitem'),
-    ).toHaveLength(5);
-    await user.click(within(bar).getByRole('button', { name: /./ }));
-    expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '4 of 5 filaments calibrated',
-    );
-    await user.click(
-      screen.getByRole('button', { name: 'Calibrate the rest' }),
-    );
-    expect(onCalibrate).toHaveBeenCalledTimes(1);
+    const chip = screen.getByRole('button', {
+      name: `Setup: Starter set, ${status.words}`,
+    });
+    expect(chip.querySelectorAll('.spool.solid')).toHaveLength(4);
+    expect(chip.querySelectorAll('.spool.dashed')).toHaveLength(1);
+    expect(screen.getByTestId('setup-state')).toHaveTextContent(status.words);
+    expect(status.words).toMatch(/4 of 5/);
+    await user.click(chip);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -394,7 +382,7 @@ describe('PrintSummary', () => {
     expect(screen.getByTestId('estimate-grams')).toHaveTextContent('3 spools');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('5');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent(
-      '0.20 mm each',
+      '0.20 mm',
     );
     expect(within(sum).getByText('Cyan').nextSibling).toHaveTextContent(
       '≈ 10.0 g',
@@ -415,9 +403,6 @@ describe('PrintSummary', () => {
       '1.2 per layer',
     );
     expect(sum.querySelectorAll('.spark i')).toHaveLength(5);
-    expect(sum.textContent).toMatch(
-      /Click a colour in the list or on the model to edit it\./,
-    );
   });
 
   it('with no colours it says so and draws no bars', () => {
@@ -426,38 +411,6 @@ describe('PrintSummary', () => {
     expect(screen.getByTestId('switch-tile')).toHaveTextContent('–');
     expect(screen.getByTestId('estimate-time')).toHaveTextContent('–');
     expect(document.querySelector('.spark')).toBeNull();
-  });
-});
-
-describe('Toolbar undo and redo', () => {
-  const base = {
-    hasModel: true,
-    seeThrough: false,
-    onSeeThrough: vi.fn(),
-    printerLabel: 'P3C',
-    onOpen: vi.fn(),
-    onPrinter: vi.fn(),
-    onCalibrate: vi.fn(),
-    onExport: vi.fn(),
-    exportDisabled: false,
-    exportTip: '',
-  };
-  it('are disabled with nothing to undo and fire their actions when enabled', async () => {
-    const user = userEvent.setup();
-    const onUndo = vi.fn();
-    const onRedo = vi.fn();
-    const { rerender } = render(
-      <Toolbar {...base} onUndo={onUndo} onRedo={onRedo} />,
-    );
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
-    rerender(
-      <Toolbar {...base} canUndo canRedo onUndo={onUndo} onRedo={onRedo} />,
-    );
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await user.click(screen.getByRole('button', { name: 'Redo' }));
-    expect(onUndo).toHaveBeenCalledTimes(1);
-    expect(onRedo).toHaveBeenCalledTimes(1);
   });
 });
 

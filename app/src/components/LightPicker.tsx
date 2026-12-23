@@ -1,77 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  LIGHT_PRESETS,
-  presetOf,
-  type LightDir,
-  type LightId,
-} from '../lib/viewerLighting';
-import { Icon } from './Icon';
-
-/** Lighting preset menu (floating next to Reset view): one radio item per preset, the rationale in its tooltip. */
-export function LightMenu({
-  value,
-  onChange,
-}: {
-  value: LightId;
-  onChange: (id: LightId) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  return (
-    <div className="light-menu" ref={root}>
-      <button
-        type="button"
-        className="ui-btn ghost"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Lighting: ${presetOf(value).label}`}
-        data-tip="Lighting of the 3D view"
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name="sun" />
-        {presetOf(value).label}
-        <Icon name="chevron-down" size={14} />
-      </button>
-      {open && (
-        <div className="ui-dd" role="menu" aria-label="Lighting">
-          {LIGHT_PRESETS.map((p) => (
-            <button
-              type="button"
-              key={p.id}
-              role="menuitemradio"
-              aria-checked={p.id === value}
-              data-tip={p.rationale}
-              data-tip-pos="start"
-              onClick={() => {
-                setOpen(false);
-                onChange(p.id);
-              }}
-            >
-              <span className="chk">
-                {p.id === value && <Icon name="check" />}
-              </span>
-              {p.label}
-              {p.id === 'colour-true' && <small> (default)</small>}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
+import { useRef } from 'react';
+import type { LightDir } from '../lib/viewerLighting';
 
 const R = 30; // dial radius, px
 
@@ -90,7 +18,7 @@ export function dialDir(x: number, y: number): LightDir {
 }
 
 /**
- * Light direction control: a small top-down dial in the viewport corner. Drag the dot: its angle is the azimuth
+ * Light direction control: a small top-down dial in the lighting panel. Drag the dot: its angle is the azimuth
  * seen from above (bottom = from the camera's side), its distance from the centre the elevation (centre =
  * overhead, rim = at the horizon). Arrow keys nudge it, double-click returns to the preset's own direction.
  */
