@@ -1,13 +1,17 @@
-# Tops photos, 8 clicked corners (camera resection): validation FAILED, not adopted (2026-12-23)
+# Tops photos, 8 clicked corners (camera resection): first validation failed, second passed, adopted (2026-12-23)
+
+Adopted as AMENDMENT4 of `project/test-prints/s3b-tops/READOUT-FREEZE.md` after the second validation (at the end). The first part below is the record of the first one, as written then.
+
+## First validation: FAIL
 
 **Verdict.** The pre-stated pass rule was not met: rules 1 to 3 pass, rule 4 does not. The feature is **not** merged and there is no AMENDMENT4. Marking stays as registered (every face corner, twice; `project/test-prints/s3b-tops/READOUT-FREEZE.md`). No frozen file, prediction, window, decision rule or pass mark on `main` changed. When this was written `main` held no photo and no click file of this print; no photo, sealed file or locked set was opened.
 
-## What was run
+### What was run
 
 - Code and seeds: branch `tops-few-clicks`, commit f95693c5 (fixed before the first run). Run once: GitHub Actions `sim.yml` run 51411815811, ten jobs.
 - `app/sims/s3b_tops_resection.sim.ts` (seeds 932000 to 932008, 1200 synthetic photos per case) and `app/sims/s3b_tops_rehearsal.sim.ts` (8-corner worlds on seeds 933011 and 933012).
 
-## Rule by rule
+### Rule by rule
 
 1. Upper 95 % Clopper-Pearson bound (one-sided) on the share of accepted photos with a window corner outside its true face at most 0.05 in every case: **PASS** (largest 0.0302).
 2. No unit-window corner outside its face in any accepted photo: **PASS** (0 in all cases).
@@ -26,7 +30,7 @@
 | one corner 1 mm wrong, click 3   | 37.4 %   | 2 of 751                       | 0.0084        |
 | upside-down overhead, click 1.5  | 100 %    | 0 of 0                         | none accepted |
 
-## Why rule 4 failed (diagnosis after the run, nothing changed or rerun for a verdict)
+### Why rule 4 failed (diagnosis after the run, nothing changed or rerun for a verdict)
 
 Both failures are the 45 degree face of the K pin `P1K2`, on the G3 test: inset 5.960460 px against a need of 5.960534 px, and 6.557874 against 6.557945. They are short by less than 0.0001 px.
 
@@ -37,11 +41,11 @@ Both failures are the 45 degree face of the K pin `P1K2`, on the G3 test: inset 
 
 A repair (for example a G3 need and an inset computed from the same distance) changes `topsReadout.ts` or the rule, so it needs a decision, a new pre-stated validation on new seeds and a dated amendment before the first photo. The seeds above are spent.
 
-## Not checked
+### Not checked
 
 Any real photo of this print; bleed, layer steps, blur and shadows; clicking speed; a DNG with a lens warp through the new page.
 
-# Second validation (written before its run)
+## Second validation (this part written before its run)
 
 The lead approved one repair and one new validation, before any photo. **A second failure ends the idea: marking then stays as registered, with no third attempt.** The first result above stays on record.
 
@@ -58,3 +62,24 @@ The AMENDMENT1 inset converts the G3 need from px to mm with `s`, the smallest f
 - One change to the rehearsal, found on a trial seed before the run: in the 8-corner worlds a synthetic camera that cuts part of the piece off the frame is now drawn again. On trial seed 1000 an end pin lay outside one photo ("window has no pixels"), which says nothing about how a photo is marked. The worlds marked in full keep their cameras. Rule 4 is unchanged.
 
 Trial runs before the registered one (not verdicts): all cases passed rules 1 and 2 on seeds 7000 to 7008; the rehearsal passed on seeds 1000, 2000 and 3000 after the change above.
+
+## Second validation: result (PASS)
+
+Commit 8ca160ad (fixed before the run), run once: `sim.yml` run 51423557596, ten jobs.
+
+1. Upper 95 % bound at most 0.05 in every case: **PASS** (largest 0.0220).
+2. No unit-window corner outside its face: **PASS** (0 in all cases).
+3. Upside-down overhead photos: **PASS** (all 1200 rejected).
+4. Rehearsal worlds A and B with 8-corner files: **PASS** (planted decisions, 42 of 42 windows read, 18 of 18 photos from 8 corners in each). The worlds marked in full passed as before.
+
+| Case                             | Rejected | Accepted with a corner outside | Upper 95 %    | G3 misses |
+| -------------------------------- | -------- | ------------------------------ | ------------- | --------- |
+| click 1.5 px, print 0.058 mm     | 0.0 %    | 1 of 1200                      | 0.0039        | 0         |
+| click 3, print 0.058             | 2.0 %    | 1 of 1176                      | 0.0040        | 0         |
+| click 1.5, print 0.15            | 3.6 %    | 17 of 1157                     | 0.0220        | 0         |
+| click 1.5, distortion 2 %        | 0.0 %    | 3 of 1200                      | 0.0064        | 0         |
+| click 3, distortion 2 %          | 3.8 %    | 0 of 1154                      | 0.0026        | 0         |
+| click 1.5, piece fills 50 %      | 0.3 %    | 0 of 1197                      | 0.0025        | 0         |
+| one corner 1 mm wrong, click 1.5 | 16.8 %   | 1 of 998                       | 0.0047        | 0         |
+| one corner 1 mm wrong, click 3   | 37.7 %   | 0 of 748                       | 0.0040        | 0         |
+| upside-down overhead, click 1.5  | 100 %    | 0 of 0                         | none accepted | 0         |

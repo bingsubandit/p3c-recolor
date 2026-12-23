@@ -159,3 +159,40 @@ The plan asks for a check of visible banding and seams, and design section 5 lis
 ## Frozen files after AMENDMENT3
 
 Of the hashed files only `topsReadout.ts` changed; its hash in `SHA256SUMS` is now `009c8bb2b3acb4ecd28d098bb979766aa03f841713401121fec237366ef6bab5`. All other hashes there are unchanged. `topsScore.ts` and `s3b_tops_score.sim.ts` (runner files, not hashed) pass the switch through. **Run the scorer from a checkout of ac6d64a7 or a later commit with the same hashes.**
+
+---
+
+# AMENDMENT4 (2026-12-23): the camera is fitted from 8 clicked corners; the other corners are computed
+
+**Known when this was written.** No photo and no click file of the tops print has reached the project, and no `scores.json` exists; none was opened. No threshold, prediction, window definition, estimator, decision rule or pass mark changes. The text above stays as written and is superseded only where this section says so ("Registration", and the source of `u` in guard 1 and AMENDMENT1).
+
+## Rule
+
+- In each photo the user clicks 8 fixed corners of the piece once (table in `topsResection.ts`). The click is used as placed.
+- A pinhole camera with 7 unknowns (focal length, rotation, position; principal point at the image centre) is fitted by least squares. A lens entry in the DNG is applied if there is one.
+- Each face's four corners are the projections of the frozen geometry. The homography, the windows and every later step are as before.
+- `u` of a window corner is the largest semi-axis of `s^2 (I + J C J^T)`. `s^2` is the residual sum of squares over its 9 degrees of freedom, `C` the inverse normal matrix of the fit, `J` the derivative of the projected point. It replaces the `u` from the repeated click in G3 and in the AMENDMENT1 inset.
+- 8 points because `2N - 7` must be at least 8, the degrees of freedom of the repeated click it replaces.
+- There is no limit on the reprojection error. A poor fit raises `u`, and the photo fails when a window cannot keep area and meet G3.
+- **The amended window must meet G3 as G3 computes it.** The AMENDMENT1 inset converts px to mm with the face scale at the window's corners; on a foreshortened face that can leave the window a little short of G3. For camera resection the face edges then move further in until G3 holds. G3 is not loosened and has no tolerance. AMENDMENT1's sentence that the mm inset guarantees the px inset does not hold on such faces.
+
+## If a photo fails
+
+If any window of the photo has no area left or misses G3, or the outlines drawn on the photo do not sit on the edges, the photo is marked as first registered: every face, 4 corners, twice. This is decided before any colour is read. Both files are kept, and the full marking is the one scored. Failures of G4, G5 and the reference tests are reshot, as before.
+
+## What this gives up, and what it does not change
+
+A face is no longer measured on its own. An element that sits away from its designed place and has no clicked corner is caught only by the outlines, by G4 and by the window's distance from the edge. In return, an error made the same way in both rounds is now visible; before, it was not.
+
+The registered marking is unchanged and reads to the last bit as before (`topsReadoutGolden.test.ts`, rehearsal). The shortfall above exists there too: with click noise of several px a window can miss G3 by some tenths of a px, and its face is reshot, as before.
+
+## Validation
+
+`app/sims/s3b_tops_resection.sim.ts` (nine cases, 1200 synthetic photos each) and the 8-corner worlds of `app/sims/s3b_tops_rehearsal.sim.ts`; rules and tables in `project/research/s3b-tops-resection-validation-2026-12-23.md`.
+
+- **First** (commit f95693c5, run 51411815811): FAIL. Rules 1 to 3 passed; in rehearsal world A two K pin faces missed G3 by under 0.0001 px (40 of 42 windows read).
+- **Second** (commit 8ca160ad, run 51423557596), after the repair above, new seeds, approved as the last attempt: **PASS**. All four rules: largest upper 95 % bound 0.0220 (limit 0.05), no unit-window corner outside its face, all upside-down photos rejected, both worlds give the planted decisions with 42 of 42 windows read.
+
+## Frozen files after AMENDMENT4
+
+`topsReadout.ts` (`9bbddd38b0de3ee784c9f0282b97b08083faa62fbd1facdf311aa6e822b1f942`) and the new `topsResection.ts` (`ed392af2ebf0eb69fb2ae0cb4f0fd8d19a2c5e03b74e51aa80d570ac71d44b2f`). All other hashes are unchanged. `topsScore.ts`, `devTops.ts` and the sim entry (runner files, not hashed) and the called camera code (`v3/camera.ts`, `v3/registration.ts`) are as committed with this amendment. **Run the scorer from a checkout of 8ca160ad or a later commit with the same hashes.**
