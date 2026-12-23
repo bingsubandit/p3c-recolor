@@ -48,7 +48,7 @@ describe('bundled lighthouse', () => {
   it('has eight painted colours and stays light for a web page', () => {
     expect(model.sourcePalette).toEqual(COLOURS);
     expect(model.usedExtruders).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(Object.values(model.groupKinds)).toEqual(Array(8).fill('paint'));
+    expect(Object.values(model.groupKinds!)).toEqual(Array(8).fill('paint'));
     // every triangle is painted whole: colour borders run along mesh edges
     expect(model.states.length).toBe(mesh.tris.length / 3);
     expect(model.states.length).toBeLessThan(40000);
