@@ -189,13 +189,20 @@ export function outOfRange(
   return unfloored(rel, mode, a).flatMap((v, c) => (v <= 0 ? [c] : []));
 }
 
-/** `outOfRange` as a field to spread into a measured nub: absent when every channel is in range. */
+/**
+ * The flag of one measured nub, as a field to spread into it (absent when every channel is in range): a channel is out
+ * of range when its raw reading is at or below 0 in the working space (the decoder clipped it) or its scaled reading
+ * is (`outOfRange`). The raw condition does not depend on how dark the black reference read. Readings that were stored
+ * without their raw values have the scaled condition alone.
+ */
 export function rangeFlag(
+  raw: RGB,
   rel: RGB,
   mode: NormMode,
   a: Pick<Anchors, 'whiteBase' | 'blackBase'>,
 ): { outOfRange?: number[] } {
-  const c = outOfRange(rel, mode, a);
+  const scaled = outOfRange(rel, mode, a);
+  const c = [0, 1, 2].filter((i) => raw[i] <= 0 || scaled.includes(i));
   return c.length ? { outOfRange: c } : {};
 }
 
@@ -231,7 +238,10 @@ export function scaledReading(
   a: Anchors,
 ): { lin: RGB; outOfRange?: number[] } {
   const rel = relativeToRefs(raw, mode, a);
-  return { lin: toModelScale(rel, mode, a), ...rangeFlag(rel, mode, a) };
+  return {
+    lin: toModelScale(rel, mode, a),
+    ...rangeFlag(raw, rel, mode, a),
+  };
 }
 
 /** One photographed row: where its nubs are and which plan nub each position is. */

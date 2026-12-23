@@ -152,3 +152,30 @@ The out-of-range rule itself flags a clipped channel in all three.
 1. i = 90000 (one attempt cut off by a shell time limit, then the same run completed; 21 min): showed the white wall
    above and the cost. About 15 min per run per core (truth about 12 min, five fits about 2.5 min), so 1000 runs are
    about 250 core-hours. The script changed after it (the K/W scale) and has not been run since.
+
+## Lead's decision on the open question, and the flag rule (no registered run exists; no error has been seen)
+
+- **Scale: option 1.** Readings and true colours go through the same K/W map to the model's bases, unclipped for the
+  truth, because the app's predictions live on that scale and a real evaluation print is read the same way. Options 2
+  (an offset no fit can remove) and 3 (drops a registered step) are rejected. Decided before any error was seen.
+- **Flag rule asked for:** out of range when the raw reading is at or below 0 in the working space, or the scaled
+  reading is. The product code does this (`measure.ts rangeFlag`; stored readings have the scaled condition alone).
+  Condition: in this simulation it must flag exactly the channels of the registered (scaled) rule, else stop.
+
+### Result of that condition: the two rules differ. Stopped.
+
+For a raw 0 the scaled value is `bK - K (bW - bK) / (W - K)`, which is at or below 0 exactly when `W / K <= bW / bK`.
+In exact arithmetic that holds here (W at most 0.85, K = 0.02), with equality where the white wall reaches 0.85. The
+kernel inverts each wall only to 1e-4, so there the sign is decided by Monte Carlo tolerance. Shown with the built-in
+white and black (no run seed), K inverted to 0.019998923:
+
+| white mu_t x estimate | W        | scaled value of a raw 0 | scaled rule flags |
+| --------------------- | -------- | ----------------------- | ----------------- |
+| 1                     | 0.800164 | -1.3e-3                 | yes               |
+| 1.6                   | 0.850008 | +1.3e-6                 | no                |
+| 2                     | 0.850006 | +1.2e-6                 | no                |
+| 2.5                   | 0.850006 | +1.2e-6                 | no                |
+| 3                     | 0.850002 | +1.1e-6                 | no                |
+
+The truth draws white mu_t at a factor of 2 to a standard normal per knot, so white reaches 0.85 in a sizeable share of
+runs (not counted). There a clipped channel is flagged by the raw condition and not by the registered computation.

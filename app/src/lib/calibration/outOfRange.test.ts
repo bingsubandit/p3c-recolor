@@ -29,6 +29,12 @@ describe('out-of-range channels', () => {
       'outOfRange',
     );
   });
+  it('flags a raw 0 also where the scaled value stays above 0', () => {
+    const dark = { ...anchors, black: [1e-4, 1e-4, 1e-4] as RGB };
+    const r = scaledReading([0.5, 0.3, 0], 'kw', dark);
+    expect(r.lin[2]).toBeGreaterThan(1e-5);
+    expect(r.outOfRange).toEqual([2]);
+  });
   const nub = (lin: RGB, rel: RGB, oor?: number[]): MeasuredNub => ({
     index: 0,
     raw: lin,

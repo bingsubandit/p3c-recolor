@@ -608,6 +608,7 @@ export function measureCard(
       lin: normalizeLin(raw, choice.method!, anchors),
       rel: relativeToRefs(raw, choice.method!, anchors),
       ...rangeFlag(
+        raw,
         relativeToRefs(raw, choice.method!, anchors),
         choice.method!,
         anchors,
@@ -696,7 +697,7 @@ export function measureCard(
       index: n.index,
       raw,
       lin,
-      ...rangeFlag(rel, 'kw', bases2),
+      ...rangeFlag(raw, rel, 'kw', bases2),
       se: patchSe(img, H, cellWin(n), raw, bases2, lin),
       rel,
       relSe: patchRelSe(img, H, cellWin(n), raw, bases2, rel),
