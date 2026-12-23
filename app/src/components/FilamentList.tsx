@@ -24,7 +24,7 @@ export function FilamentList({
   const [open, setOpen] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const status = Sets.calibrationStatus(set);
+  const status = Sets.shownStatus(set);
   const n = set.filaments.length;
   const nCal = status.filter((x) => x.calibrated).length;
   const model = printer.template

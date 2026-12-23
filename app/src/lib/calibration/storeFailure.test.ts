@@ -46,6 +46,15 @@ describe('a calibration table IndexedDB aborts', () => {
     expect(mem.has(setSlot)).toBe(false);
   });
 
+  it('of plate v3 is not promised back: the rebuild on load bakes v1 optics', async () => {
+    idb.quota.abortWrites = true;
+    await Cal.storeSlotText(
+      setSlot,
+      JSON.stringify({ version: 2, meta: {}, pad: 'x'.repeat(5_000_000) }),
+    );
+    expect(S.storageNotice()).toBe('builtin-table');
+  });
+
   it('says nothing about an estimate, which the next load bakes again', async () => {
     idb.quota.abortWrites = true;
     for (const meta of [{ uncalibrated: true }, { estimateKey: 'k' }])
@@ -68,7 +77,8 @@ describe('a calibration table IndexedDB aborts', () => {
 });
 
 describe('a calibration table localStorage refuses', () => {
-  it('leaves the copy in IndexedDB alone', async () => {
+  it('leaves the copy in IndexedDB alone when IndexedDB refuses too', async () => {
+    idb.quota.abortWrites = true;
     idb.stores.set('kv', new Map([[setSlot, 'older']]));
     idb.stores.set('blobs', new Map());
     const ls = globalThis.localStorage;
@@ -81,6 +91,9 @@ describe('a calibration table localStorage refuses', () => {
     } finally {
       ls.setItem = setItem;
     }
+    expect(S.storageNotice()).toBe('set-table');
+    // the library, setup and the rest failing as well: the general notice
+    S.reportStorageFailure();
     expect(S.storageNotice()).toBe('all');
     expect(idb.stores.get('kv')!.get(setSlot)).toBe('older');
   });

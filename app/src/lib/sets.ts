@@ -939,10 +939,12 @@ export function estimateKey(
 
 /** Whether the active set has what it needs: a calibration, a compatible stored estimate, or (built-in) the pre-baked one. */
 function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
-  if (s.builtin) return true;
+  if (s.builtin) return tableHoldsFits() || !rebuildable();
   const c = Cal.currentCalibration();
   if (!c) return false;
-  if (!c.meta.uncalibrated && !c.meta.partial) return true; // the user's own calibration
+  // the user's own calibration, unless an older table than their latest fit came back and can be baked again
+  if (!c.meta.uncalibrated && !c.meta.partial)
+    return tableHoldsFits() || setFamily(s).family === 'v2';
   return c.meta.estimateKey === estimateKey(composeInputs(s)[0], p);
 }
 
@@ -1052,7 +1054,8 @@ export async function rebuildActiveTable(
   // let pending activations settle, so the context captured below is the one the user sees
   await queue.catch(() => undefined);
   const s = activeSet();
-  if (s.builtin)
+  // the built-in set's table is fixed, except to bring back a calibration whose table was not saved
+  if (s.builtin && (tableHoldsFits() || !rebuildable()))
     throw new Error(
       'The built-in set ships a pre-baked generic table; edit a copy to bake another',
     );
@@ -1366,6 +1369,50 @@ export function calibrationStatus(
     };
   });
 }
+
+/**
+ * Whether the table in effect holds the active set's fits. False when a fit is stored and its table is not: it was
+ * refused by the browser and a reload brought back the default or an older one. A table is compared with the set's own
+ * fits only: newer ones of its filaments made in other sets leave it as it is.
+ */
+export function tableHoldsFits(): boolean {
+  const set = activeSet();
+  const lib = loadLibrary();
+  const c = Cal.currentCalibration();
+  if (!c) {
+    // a Reset that took part of a fit also removed the tables baked from it, on purpose
+    const reset = new Set(
+      Object.values(lib.history?.entries ?? {}).map((e) => e.fittedAt),
+    );
+    return calibrationStatus().every(
+      (s) =>
+        !s.calibrated || s.fittedAt === 'built-in' || reset.has(s.fittedAt!),
+    );
+  }
+  const { family } = setFamily(set, lib);
+  const own = set.filaments.flatMap((f) => {
+    const at = lookupOptics(f, fitsOf(lib, set.id), family)?.fittedAt;
+    return at && at !== 'built-in' ? [at] : [];
+  });
+  if (!own.length) return true;
+  if (c.meta.uncalibrated || (family === 'v2' && !c.modelV2)) return false;
+  return own.every((at) => at <= c.meta.fittedAt);
+}
+
+/** `calibrationStatus` for display: a filament of the active set whose fit is not in the table does not show as calibrated. */
+export function shownStatus(set: FilamentSet = activeSet()): FilamentStatus[] {
+  const status = calibrationStatus(set);
+  return set.id !== activeSet().id || tableHoldsFits()
+    ? status
+    : status.map((s) => ({ slot: s.slot, name: s.name, calibrated: false }));
+}
+
+/**
+ * Whether baking from the stored fits gives the calibration's own table: every filament fitted, with v1 optics (a
+ * partial fit bakes estimated filaments differently; the bake does not read v2 optics).
+ */
+const rebuildable = (): boolean =>
+  setFamily().family === 'v1' && calibrationStatus().every((s) => s.calibrated);
 
 /** Filament keys of the set's calibrated filaments (what a partial calibration file says it measured). */
 export const calibratedKeys = (set: FilamentSet = activeSet()): string[] =>

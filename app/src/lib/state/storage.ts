@@ -81,8 +81,10 @@ export function reportStorageFailure(key?: string, text?: string): void {
   for (const l of failListeners) l();
 }
 
-// Calibration tables that IndexedDB refused while localStorage still works, by slot key: narrower than `failed`.
-const unsavedTables = new Set<string>();
+// Calibration tables that could not be stored, by slot key, with whether a reload works the same table out again from
+// the stored fits (sets.ts). Narrower than `failed`, which also covers everything else.
+const unsavedTables = new Map<string, boolean>();
+let unsavedReadings = false;
 const announce = () => {
   for (const l of failListeners) l();
 };
@@ -93,9 +95,10 @@ export function reportUnsavedTable(
   key: string,
   text: string,
   tell: boolean,
+  rebuilt: boolean,
 ): void {
   memory.set(key, text);
-  if (tell) unsavedTables.add(key);
+  if (tell) unsavedTables.set(key, rebuilt);
   else unsavedTables.delete(key);
   announce();
 }
@@ -103,19 +106,26 @@ export function reportUnsavedTable(
 export function forgetUnsavedTable(key: string): void {
   if (unsavedTables.delete(key)) announce();
 }
+/** Whether calibration readings are held in memory only (calibration/readings.ts). */
+export function setReadingsUnsaved(unsaved: boolean): void {
+  if (unsaved === unsavedReadings) return;
+  unsavedReadings = unsaved;
+  announce();
+}
 /**
- * What the user has to be told: `all` nothing can be stored; `builtin-table` the built-in set's calibration table
- * is not stored (its table is fixed, so a reload cannot work it out again); `set-table` another set's table is not
- * stored (a reload bakes it again from the stored fits).
+ * What the user has to be told: `all` nothing can be stored; `builtin-table` a calibration table is not stored and a
+ * reload may not get it back; `set-table` it is not stored, but a reload works it out again from the stored fits;
+ * `readings` only the readings behind a calibration are not stored.
  */
-export const storageNotice = (): 'all' | 'builtin-table' | 'set-table' | null =>
-  failed
-    ? 'all'
-    : unsavedTables.has(KEYS.calibration)
-      ? 'builtin-table'
-      : unsavedTables.size
-        ? 'set-table'
-        : null;
+export const storageNotice = ():
+  'all' | 'builtin-table' | 'set-table' | 'readings' | null => {
+  if (failed) return 'all';
+  if (unsavedTables.size)
+    return [...unsavedTables.values()].every(Boolean)
+      ? 'set-table'
+      : 'builtin-table';
+  return unsavedReadings ? 'readings' : null;
+};
 
 /**
  * localStorage with an in-memory fallback for failed writes (same getItem/setItem/removeItem; setItem never throws).

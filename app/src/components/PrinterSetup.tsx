@@ -89,7 +89,7 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
 
   return (
     <>
-      <CalibrationStatus filaments={Sets.calibrationStatus(set)} />
+      <CalibrationStatus filaments={Sets.shownStatus(set)} />
       <p className="note" data-testid="table-status">
         {set.builtin
           ? calibrated

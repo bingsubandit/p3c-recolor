@@ -327,6 +327,7 @@ export default function App() {
   const trust = useMemo(() => {
     const status = Sets.calibrationStatus();
     return trustState(status, {
+      tableMissing: !Sets.tableHoldsFits(),
       estimate: estimateState,
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),
@@ -346,7 +347,7 @@ export default function App() {
   const calStates = useMemo(
     () =>
       filamentCalStates(
-        Sets.calibrationStatus(),
+        Sets.shownStatus(),
         printerComparable(printer) ? printerKey(printer) : undefined,
       ),
     [fset, setupVersion, calActive, tableEpoch, printer],
@@ -374,7 +375,7 @@ export default function App() {
           : printer.name,
         setName: setLabel,
         cal: calStates,
-        statuses: Sets.calibrationStatus(),
+        statuses: Sets.shownStatus(),
         trust,
       }),
     [setLabel, printer, calStates, trust],

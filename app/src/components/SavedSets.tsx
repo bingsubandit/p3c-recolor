@@ -82,7 +82,7 @@ export function SavedSets({
                   className="setstatus"
                   data-testid={`set-status-${s.id}`}
                 >
-                  {calibrationSummary(Sets.calibrationStatus(s))}
+                  {calibrationSummary(Sets.shownStatus(s))}
                 </span>
                 {!s.builtin && (
                   <>

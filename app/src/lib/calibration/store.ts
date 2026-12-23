@@ -6,6 +6,7 @@ import {
   forgetUnsavedTable,
   idbOp,
   idbWrite,
+  ls,
   lsMem,
   reportStorageFailure,
   reportUnsavedTable,
@@ -344,24 +345,44 @@ async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
 export async function storeSlotText(key: string, text: string): Promise<void> {
   try {
     const store = lsMem();
-    if (store && text.length <= LOCALSTORAGE_LIMIT) {
-      // a refused write reports itself; an older copy in IndexedDB is then the only stored one and stays
-      if (!store.setItem(key, text)) return;
-      forgetUnsavedTable(key);
-      if (hasIdb())
-        await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
-    } else if (hasIdb()) {
-      // the older localStorage copy goes only once the new one is stored
-      if (await idbWrite('kv', key, text)) {
+    const local = ls();
+    if (local && text.length <= LOCALSTORAGE_LIMIT) {
+      try {
+        local.setItem(key, text);
+        // drops an in-memory copy from an earlier refusal
+        store?.setItem(key, text);
         forgetUnsavedTable(key);
-        store?.removeItem(key);
-      } else if (store) reportUnsavedTable(key, text, !isEstimate(text));
-      else reportStorageFailure(key, text);
-    } else reportStorageFailure(key, text);
+        if (hasIdb())
+          await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
+        return;
+      } catch {
+        /* full: IndexedDB has its own, larger quota */
+      }
+    }
+    // the older localStorage copy is read first, so it goes, but only once the new one is stored
+    if (hasIdb() && (await idbWrite('kv', key, text))) {
+      forgetUnsavedTable(key);
+      store?.removeItem(key);
+    } else if (store)
+      reportUnsavedTable(
+        key,
+        text,
+        !isEstimate(text),
+        key !== STORAGE_KEY && !isV2(text),
+      );
+    else reportStorageFailure(key, text);
   } catch {
     reportStorageFailure(key, text);
   }
 }
+/** A plate-v3 table: the rebuild on load bakes v1 optics, so it does not bring this one back. */
+const isV2 = (text: string): boolean => {
+  try {
+    return (JSON.parse(text) as Partial<CalibrationFile>).version === 2;
+  } catch {
+    return false;
+  }
+};
 /** Whether a stored table is an estimate, which is baked from the stored inputs again when it is missing. */
 function isEstimate(text: string): boolean {
   try {

@@ -11,7 +11,7 @@ import { modelFromSnapshot } from '../lightmodel/material';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import { cloneModel, predict, type Model } from '../lightmodel/model';
 import * as Sets from '../sets';
-import { KEYS } from '../state/storage';
+import { KEYS, storageNotice } from '../state/storage';
 import {
   applyImport,
   exportUserStateText,
@@ -20,7 +20,7 @@ import {
 } from '../userState/file';
 import { writeUserState } from '../userState/runtime';
 import { parseUserState, type UserState } from '../userState/schema';
-import { buildUserStateFromLegacy } from '../userState/store';
+import { buildUserStateFromLegacy, readLegacyTexts } from '../userState/store';
 import { planCard, type CardPlan } from './card';
 import { combineMeasurements } from './combine';
 import { cleanStartModel, fitOptions } from './inputs';
@@ -372,6 +372,26 @@ describe('the readings store', () => {
       restore();
     }
     expect((await stored()).map((x) => x.id)).toEqual([b.id]);
+  }, 60_000);
+
+  it('holds readings it cannot store for the setup file, says so, and stores them later', async () => {
+    await Sets.saveSet(setOf('a'));
+    await calibrate();
+    const ids = async () => (await stored()).map((x) => x.id);
+    const b = (await stored()).at(-1)!;
+    const restore = quota(0);
+    try {
+      await addReadings([{ ...b, id: 'held' }]);
+    } finally {
+      restore();
+    }
+    expect(storageNotice()).toBe('readings');
+    expect(await ids()).not.toContain('held');
+    const saved = (await readLegacyTexts())[KEYS.readings];
+    expect(readingsOfText(saved).map((x) => x.id)).toContain('held');
+    await addReadings([{ ...b, id: 'later' }]);
+    expect(storageNotice()).toBeNull();
+    expect(await ids()).toEqual(expect.arrayContaining(['held', 'later']));
   }, 60_000);
 
   it('takes no localStorage room, and without IndexedDB the calibration is saved without them', async () => {

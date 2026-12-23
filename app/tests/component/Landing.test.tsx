@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 import { builtinModel } from '../fixtures/historical/ownerFit';
 import { installNodeImageDecoder } from '../../src/lib/textured/nodeImage';
+import { applyTableOfFits } from '../helpers/calTable';
 import './setup';
 import { fixtureFile } from './helpers';
 
@@ -203,6 +204,7 @@ describe('landing: returning visitor', () => {
   it('everything calibrated: printer, set and date, with Change… and no Calibrate', async () => {
     returning();
     await Sets.recordFit(builtinModel());
+    await applyTableOfFits();
     render(<App />);
     const line = await screen.findByTestId('set-line');
     expect(line).toHaveAttribute('data-state', 'calibrated');
@@ -219,6 +221,7 @@ describe('landing: returning visitor', () => {
   it('some filaments calibrated: says how many and offers Calibrate', async () => {
     returning();
     await Sets.recordFit(builtinModel(), [0, 1, 2, 3]);
+    await applyTableOfFits();
     render(<App />);
     const line = await screen.findByTestId('set-line');
     expect(line).toHaveAttribute('data-state', 'partial');

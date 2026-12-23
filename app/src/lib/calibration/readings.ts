@@ -11,7 +11,13 @@ import {
 } from '../lightmodel/calibrate';
 import { modelFromJson, type Model, type ModelJson } from '../lightmodel/model';
 import { PREDICT_API_VERSION } from '../lightmodel/predictApi';
-import { KEYS, hasIdb, idbOp, idbWrite } from '../state/storage';
+import {
+  KEYS,
+  hasIdb,
+  idbOp,
+  idbWrite,
+  setReadingsUnsaved,
+} from '../state/storage';
 import { hash53, type CardPlan } from './card';
 import { readingSes } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
@@ -231,10 +237,13 @@ export function parseReadings(x: unknown): ReadingsBlock | null {
 }
 
 // ---- store --------------------------------------------------------------------------------------------------
-// IndexedDB, so readings never take the localStorage room the calibrations are saved in; without IndexedDB they are
-// not kept. When a write is refused, whole blocks go, those of superseded fits first, oldest first.
+// IndexedDB, so readings never take the localStorage room the calibrations are saved in. When a write is refused, whole
+// blocks go, those of superseded fits first, oldest first. New blocks that could not be stored are held in memory, for
+// File > Save my setup and the next write, and the user is told.
 
 let queue: Promise<unknown> = Promise.resolve();
+/** New blocks that could not be stored. */
+let pending: ReadingsBlock[] = [];
 
 async function readText(): Promise<string | null> {
   if (!hasIdb()) return null;
@@ -264,7 +273,8 @@ function liveFitTimes(lib: Library, out = new Set<string>()): Set<string> {
   return out;
 }
 
-async function save(all: unknown[]): Promise<void> {
+/** Returns the blocks that were stored. */
+async function save(all: unknown[]): Promise<unknown[]> {
   const live = liveFitTimes(loadLibrary());
   const at = (x: unknown) => String((x as { fittedAt?: unknown }).fittedAt);
   // the order blocks are given up in
@@ -276,24 +286,52 @@ async function save(all: unknown[]): Promise<void> {
   const gone = new Set<unknown>();
   for (const next of [...victims, undefined]) {
     const blocks = all.filter((b) => !gone.has(b));
-    if (!blocks.length) return;
-    if (await idbWrite('kv', KEYS.readings, JSON.stringify({ blocks }))) return;
+    if (!blocks.length) break;
+    if (await idbWrite('kv', KEYS.readings, JSON.stringify({ blocks })))
+      return blocks;
     gone.add(next);
   }
+  return [];
 }
 
-/** Add blocks that are not stored yet. Never throws: readings that cannot be stored are given up. */
+/** Add blocks that are not stored yet. Never throws: blocks that cannot be stored are held for the session. */
 export function addReadings(blocks: readonly ReadingsBlock[]): Promise<void> {
-  if (!blocks.length || !hasIdb()) return Promise.resolve();
+  if (!blocks.length) return Promise.resolve();
   const run = async () => {
-    const have = await entries();
-    const ids = new Set(have.map((b) => (b as { id?: unknown }).id));
-    const more = blocks.filter((b) => !ids.has(b.id));
-    if (more.length) await save([...have, ...more]);
+    const wanted = [
+      ...pending,
+      ...blocks.filter((b) => !pending.some((p) => p.id === b.id)),
+    ];
+    let lost = wanted;
+    try {
+      const have = await entries();
+      const ids = new Set(have.map((b) => (b as { id?: unknown }).id));
+      const more = wanted.filter((b) => !ids.has(b.id));
+      const stored = more.length ? await save([...have, ...more]) : have;
+      lost = more.filter((b) => !stored.includes(b));
+    } catch {
+      /* IndexedDB missing or failing: nothing was stored */
+    }
+    pending = lost;
+    setReadingsUnsaved(lost.length > 0);
   };
   const done = queue.then(run).catch(() => {});
   queue = done;
   return done;
+}
+
+/** The stored text with the blocks held in memory, for a setup file. */
+export async function readingsForSave(): Promise<string | null> {
+  const text = await readingsText();
+  if (!pending.length) return text;
+  let blocks: unknown[] = [];
+  try {
+    const j = JSON.parse(text ?? 'null') as { blocks?: unknown } | null;
+    if (Array.isArray(j?.blocks)) blocks = j.blocks;
+  } catch {
+    /* unreadable: the held blocks alone */
+  }
+  return JSON.stringify({ blocks: [...blocks, ...pending] });
 }
 
 /** The stored text, after any write under way. */
