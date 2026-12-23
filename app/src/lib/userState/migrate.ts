@@ -8,7 +8,7 @@ import {
   type FilamentSet,
   type SetFilament,
 } from '../filaments';
-import { P3C_ID, P3C_PROFILE, legacyHeadsProfile } from '../printers';
+import { P3C_ID, P3C_PROFILE, isRetiredPrinterId } from '../printers';
 import { cardPlanId } from '../calibration/card';
 import { readingsOfText, type ReadingsBlock } from '../calibration/readings';
 import {
@@ -94,13 +94,8 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
   );
   if (isObj(setup)) {
     (Array.isArray(setup.printers) ? setup.printers : []).forEach((p, i) => {
-      const legacy =
-        isObj(p) && typeof p.id === 'string'
-          ? legacyHeadsProfile(p.id)
-          : undefined;
-      const r = printerOf(
-        legacy ? (legacy as unknown as Record<string, unknown>) : p,
-      );
+      if (isObj(p) && isRetiredPrinterId(p.id)) return;
+      const r = printerOf(p);
       if (r) printers.set(r.id, r);
       else skip(`${KEYS.setup} printers[${i}]`, 'not a printer profile');
     });
@@ -109,7 +104,10 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
       if (r) customSets.push(r);
       else skip(`${KEYS.setup} sets[${i}]`, 'not a filament set');
     });
-    if (typeof setup.printerId === 'string') activePrinter = setup.printerId;
+    if (typeof setup.printerId === 'string')
+      activePrinter = isRetiredPrinterId(setup.printerId)
+        ? P3C_ID
+        : setup.printerId;
     if (typeof setup.setId === 'string') activeSet = setup.setId;
   } else if (setup !== undefined) skip(KEYS.setup, 'not an object');
   const sets = [
@@ -470,14 +468,6 @@ function printerOf(p: unknown): Printer | undefined {
     ...(typeof p.maxMixComponents === 'number'
       ? { maxMixComponents: p.maxMixComponents }
       : {}),
-    ...(Array.isArray(p.slotRoles)
-      ? {
-          slotRoles: p.slotRoles.map((r) =>
-            r === 'other' ? ('other' as const) : ('colour' as const),
-          ),
-        }
-      : {}),
-    ...(p.fixedSlots === true ? { fixedSlots: true } : {}),
     ...(p.builtin === true ? { builtin: true } : {}),
     ...(isObj(p.template) ? { template: p.template } : {}),
     ...(isObj(p.info) ? { info: p.info } : {}),

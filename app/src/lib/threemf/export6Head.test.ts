@@ -1,23 +1,16 @@
-// The 6-head P3C (Maia's printer): same printer preset as the 5-head P3C, six print heads.
+// The P3C with more than five filaments (Maia's printer has 6 heads): same printer preset, one declared slot
+// per filament.
 // Reference values are from her sliced Bambu Studio 02.09.02.62 project (docs/bambu-studio-notes.md, "6-head P3C").
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { check3mf, hasPython } from '../../../tests/check3mf';
-import {
-  LEGACY_6HEAD_COLOUR_ID,
-  LEGACY_6HEAD_SUPPORT_ID,
-  MAX_PHYSICAL_SLOTS,
-  P3C_PROFILE,
-  colourSlotCount,
-  colourSlots,
-  legacyHeadsProfile,
-  p3cHeadsProfile,
-  printerKey,
-} from '../printers';
-import { validateSet } from '../filaments';
+import { MAX_PHYSICAL_SLOTS, P3C_PROFILE, printerKey } from '../printers';
+import { findPrinterModel } from '../printers/catalogue';
+import { profileForModel } from '../printers/slots';
 import type { ColorAssignment } from '../types';
 import { exportP3C, planSlots } from './export';
 import { load, type RawModel } from './load';
@@ -38,9 +31,8 @@ const assign = (used: number[]): ColorAssignment[] =>
     previewHex: '#CB646A',
   }));
 
-const SIX_OTHER = p3cHeadsProfile(6, {
-  roles: ['colour', 'colour', 'colour', 'colour', 'colour', 'other'],
-});
+const p3c = (filaments: number) =>
+  profileForModel(findPrinterModel('bambu-p3c')!, filaments, P3C_PROFILE);
 const settingsOf = async (bytes: Uint8Array) =>
   JSON.parse(
     await (
@@ -50,53 +42,65 @@ const settingsOf = async (bytes: Uint8Array) =>
       .async('string'),
   );
 
-describe('P3C head-count profile', () => {
-  it('is the P3C with N heads: same machine key; every slot is used for colour unless marked', () => {
-    const p6 = SIX_OTHER;
-    expect(p6.physicalSlots).toBe(6);
-    expect(colourSlots(p6)).toEqual([1, 2, 3, 4, 5]);
-    expect(printerKey(p6)).toBe(printerKey(P3C_PROFILE));
-    expect(P3C_PROFILE.physicalSlots).toBe(5);
-    expect(colourSlotCount(P3C_PROFILE)).toBe(5);
-    expect(colourSlotCount(p3cHeadsProfile(8))).toBe(8);
+describe('P3C slot count', () => {
+  it('is the P3C with a slot per filament, five at least, the same machine key', () => {
+    expect(p3c(3)).toBe(P3C_PROFILE);
+    expect(p3c(5)).toBe(P3C_PROFILE);
+    for (const n of [6, 8]) {
+      expect(p3c(n).physicalSlots).toBe(n);
+      expect(printerKey(p3c(n))).toBe(printerKey(P3C_PROFILE));
+    }
   });
-  it('clamps to 1..32 and takes explicit roles', () => {
-    expect(p3cHeadsProfile(99).physicalSlots).toBe(MAX_PHYSICAL_SLOTS);
-    expect(p3cHeadsProfile(0).physicalSlots).toBe(1);
-    const p = p3cHeadsProfile(4, { roles: ['colour', 'other', 'colour'] });
-    expect(colourSlots(p)).toEqual([1, 3, 4]);
-    expect(p.physicalSlots).toBe(4);
-  });
-  it('the old fixed 6-head ids map to 6-head profiles', () => {
-    expect(colourSlots(legacyHeadsProfile(LEGACY_6HEAD_SUPPORT_ID)!)).toEqual([
-      1, 2, 3, 4, 5,
-    ]);
-    const c = legacyHeadsProfile(LEGACY_6HEAD_COLOUR_ID)!;
-    expect(c.physicalSlots).toBe(6);
-    expect(colourSlotCount(c)).toBe(6);
-    expect(legacyHeadsProfile('other')).toBeUndefined();
-  });
-  it('a set fits the colour slots only', () => {
-    const set = (n: number) => ({
+});
+
+// sha256 of project_settings.config, recorded with the build that still had the head-count setting (5 heads for
+// up to five filaments, else the N-head profile without roles). Changes with the bundled P3C template.
+const SETTINGS_BEFORE: Record<number, string> = {
+  3: 'e6653d4ea02e1a789fcf5010f3450adea10c8eae5e668e692e7a4f15abebab65',
+  5: 'fb615baad3503f7c3c37bc21160234dc01a4e754cd566d57a01d8fc5a4d60fd5',
+  6: 'e87066047589bf4da8c8562e8b2b6eb075e044715a811cdca4eefafd7ea76751',
+  8: '1d1950890a1565f3bff2854157270c92c3f8b8872faaad93af53f59016b7935f',
+};
+describe.each([3, 5, 6, 8])('export of a set of %i filaments', (n) => {
+  it('writes the same settings as before and passes check_3mf', async () => {
+    const model = await cube();
+    const set = {
       id: 's',
       name: 's',
       filaments: Array.from({ length: n }, (_, i) => ({
         slot: i + 1,
-        name: `f${i}`,
-        hex: '#808080',
+        name: `f${i + 1}`,
+        hex: `#${(i * 23 + 16).toString(16).padStart(2, '0')}8040`,
       })),
-    });
-    const p = SIX_OTHER;
-    expect(validateSet(set(5), colourSlotCount(p))).toEqual([]);
-    expect(validateSet(set(6), colourSlotCount(p))).not.toEqual([]);
-  });
+    };
+    const as: ColorAssignment[] = model.usedExtruders.map((e, i) => ({
+      sourceExtruder: e,
+      recipe:
+        i === 0
+          ? { slots: [2, 3], ratios: [0.65, 0.35] }
+          : { slots: [(i % n) + 1], ratios: [1] },
+      previewHex: '#CB646A',
+    }));
+    const out = await exportP3C(model, as, { printer: p3c(n), set });
+    const text = await (
+      await JSZip.loadAsync(out)
+    )
+      .file('Metadata/project_settings.config')!
+      .async('string');
+    expect(createHash('sha256').update(text).digest('hex')).toBe(
+      SETTINGS_BEFORE[n],
+    );
+    const s = JSON.parse(text);
+    expect(s.filament_is_mixed.slice(Math.max(5, n))).toEqual(['1']);
+    if (hasPython()) expect(check3mf(out)).toContain('OK');
+  }, 60000);
 });
 
 const NS = [1, 5, 6, 8, MAX_PHYSICAL_SLOTS];
 describe.each(NS)('export with %i heads', (N) => {
   it('writes N heads, numbers mixed slots from N+1, passes check_3mf', async () => {
     const model = await cube();
-    const printer = p3cHeadsProfile(N);
+    const printer = { ...P3C_PROFILE, physicalSlots: N };
     const as = assign(model.usedExtruders).map((a) => ({
       ...a,
       recipe:
@@ -124,8 +128,7 @@ describe.each(NS)('export with %i heads', (N) => {
   }, 60000);
 });
 
-const SIX = SIX_OTHER;
-const SIX_COLOUR = p3cHeadsProfile(6);
+const SIX = p3c(6);
 describe('6-head export', () => {
   it('writes six heads, numbers mixed slots from 7, passes check_3mf', async () => {
     const model = await cube();
@@ -173,12 +176,10 @@ describe('6-head export', () => {
         printer: P3C_PROFILE,
       }),
     );
-    for (const printer of [SIX, SIX_COLOUR]) {
-      const s = await settingsOf(
-        await exportP3C(model, assign(model.usedExtruders), { printer }),
-      );
-      for (const k of KEYS) expect(s[k], k).toEqual(base[k]);
-    }
+    const s = await settingsOf(
+      await exportP3C(model, assign(model.usedExtruders), { printer: SIX }),
+    );
+    for (const k of KEYS) expect(s[k], k).toEqual(base[k]);
   }, 60000);
 
   it('check_3mf rejects a head count that disagrees between the nozzle arrays', async () => {
@@ -195,45 +196,5 @@ describe('6-head export', () => {
     zip.file('Metadata/project_settings.config', JSON.stringify(s));
     const bad = await zip.generateAsync({ type: 'uint8array' });
     expect(() => check3mf(bad)).toThrow(/extruder_nozzle_diameter/);
-  }, 60000);
-});
-
-describe('P3C heads in the setup', () => {
-  it('stays selected with a 5-colour set and keeps its slot roles', async () => {
-    const Sets = await import('../sets');
-    await Sets.setP3cHeads(6, {
-      roles: ['colour', 'colour', 'colour', 'colour', 'colour', 'other'],
-    });
-    await Sets.followFilamentCount();
-    expect(Sets.activePrinter().physicalSlots).toBe(6);
-    expect(colourSlotCount(Sets.activePrinter())).toBe(5);
-    expect(Sets.setupProblems()).toEqual([]);
-    await Sets.setP3cHeads(5);
-    expect(Sets.activePrinter().physicalSlots).toBe(5);
-  });
-});
-
-describe('slot not for colour in the middle', () => {
-  it('set filaments skip it: filament 2 prints in slot 3, slot 2 stays a physical head', async () => {
-    const model = await cube();
-    const printer = p3cHeadsProfile(3, {
-      roles: ['colour', 'other', 'colour'],
-    });
-    const as: ColorAssignment[] = model.usedExtruders.map((e) => ({
-      sourceExtruder: e,
-      recipe: { slots: [2], ratios: [1] },
-      previewHex: '#808080',
-    }));
-    const out = await exportP3C(model, as, { printer });
-    const s = await settingsOf(out);
-    expect(s.filament_colour).toHaveLength(3);
-    expect(s.extruder_nozzle_slot).toHaveLength(3);
-    const m = await (
-      await JSZip.loadAsync(out)
-    )
-      .file('3D/3dmodel.model')!
-      .async('string');
-    expect(m).toBeTruthy();
-    if (hasPython()) expect(check3mf(out)).toContain('OK');
   }, 60000);
 });

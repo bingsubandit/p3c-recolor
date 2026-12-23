@@ -228,17 +228,6 @@ describe('estimatePrint', () => {
     );
     expect(one.seconds).toBeGreaterThan(FIT.prepareSeconds);
   });
-  it('maps set slots to heads', () => {
-    const e = estimatePrint({
-      positions: m.positions,
-      states: m.states,
-      fallback: 1,
-      recipes: { 1: solid(1) },
-      physical: (s) => s + 1,
-      process: P,
-    });
-    expect(e.filaments.map((f) => f.slot)).toEqual([2]);
-  });
   it('an empty model has no layers', () => {
     const e = estimatePrint({
       positions: new Float32Array(0),

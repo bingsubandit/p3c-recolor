@@ -102,7 +102,6 @@ import {
 import {
   P3C_ID,
   printerComparable,
-  colourSlots,
   printerKey,
   processSettings,
 } from './lib/printers';
@@ -1369,7 +1368,6 @@ export default function App() {
       showChecklist
         ? buildChecklist({
             filaments: fset.filaments,
-            colourSlots: colourSlots(printer),
             physicalSlots: printer.physicalSlots,
             printerName: printer.name,
             settings: printProcess.settings,
@@ -1405,9 +1403,7 @@ export default function App() {
     return { note: r.note };
   };
 
-  const printerLabel = `${printer.name.replace(/^Bambu Lab /, '')}${
-    /heads?\b/.test(printer.name) ? '' : ` · ${printer.physicalSlots} heads`
-  }`;
+  const printerLabel = printer.name.replace(/^Bambu Lab /, '');
   const { layerHeight, wallLoops: walls } = printProcess;
   const activeRow = useMemo(
     () => rowList.find((r) => r.id === active) ?? null,
@@ -1447,7 +1443,6 @@ export default function App() {
       rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
     [rowList, calStates],
   );
-  const heads = useMemo(() => colourSlots(printer), [printer]);
   const {
     proc,
     estimate,
@@ -1457,7 +1452,6 @@ export default function App() {
     stale,
     templateSettings: printProcess.settings,
     recipes: pal.recipes,
-    heads,
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();

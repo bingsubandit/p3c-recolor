@@ -152,29 +152,18 @@ describe('export checklist', () => {
     expect(JSON.stringify(c)).not.toMatch(/\brole\b/i);
   });
 
-  it('counts heads, not spools, for what Bambu Studio lists, and names unused heads', () => {
+  it('lists the declared slots, not the spools, and names the unused numbers', () => {
     const five = buildChecklist({ ...base, layers: [layer(1, [1, 3])] });
-    expect(five.studioSteps[1]).toContain(
-      'show 5 filaments (one per print head)',
-    );
+    expect(five.studioSteps[1]).toContain('show 5 filaments');
     expect(five.studioSteps[1]).toContain('1 mixed colour');
     const six = buildChecklist({
       ...base,
-      physicalSlots: 6,
-      colourSlots: [1, 2, 3, 4, 5],
+      physicalSlots: base.filaments.length + 1,
       layers: [layer(1, [1])],
     });
-    expect(six.studioSteps[1]).toContain('show 6 filaments');
-    expect(six.studioSteps[1]).toContain('slot 6 is not used for colour');
+    const n = base.filaments.length + 1;
+    expect(six.studioSteps[1]).toContain(`show ${n} filaments`);
+    expect(six.studioSteps[1]).toContain(`number ${n} is not used`);
     expect(six.studioSteps.join(' ')).not.toContain('spools');
-    // a head that is not for colour in the middle shifts the slot numbers of the later filaments
-    const gap = buildChecklist({
-      ...base,
-      physicalSlots: 6,
-      colourSlots: [1, 2, 4, 5, 6],
-      layers: [layer(1, [1])],
-    });
-    expect(gap.slots.map((s) => s.slot)).toEqual([1, 2, 4, 5, 6]);
-    expect(gap.studioSteps[1]).toContain('slot 3 is not used for colour');
   });
 });

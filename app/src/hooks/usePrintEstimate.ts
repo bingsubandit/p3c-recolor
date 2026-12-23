@@ -18,8 +18,6 @@ export interface PrintEstimateInput {
   /** the printer template's project settings */
   templateSettings: Settings;
   recipes: Record<number, Recipe>;
-  /** physical slot of every colour slot, in order */
-  heads: readonly number[];
   filaments: Parameters<typeof filamentRows>[1];
 }
 
@@ -32,7 +30,7 @@ export function usePrintEstimate(i: PrintEstimateInput): {
   estimate: PrintEstimate | null;
   rows: FilamentRow[];
 } {
-  const { model, stale, templateSettings, recipes, heads, filaments } = i;
+  const { model, stale, templateSettings, recipes, filaments } = i;
   const objectSettings = (
     model?.raw as { settings?: Record<string, string> } | undefined
   )?.settings;
@@ -58,16 +56,15 @@ export function usePrintEstimate(i: PrintEstimateInput): {
       geometry && !stale
         ? estimateFromGeometry(geometry, {
             recipes,
-            physical: (s) => heads[s - 1] ?? s,
             groupKinds,
             process: proc,
           })
         : null,
-    [geometry, stale, recipes, heads, groupKinds, proc],
+    [geometry, stale, recipes, groupKinds, proc],
   );
   const rows = useMemo(
-    () => (estimate ? filamentRows(estimate, filaments, heads) : []),
-    [estimate, filaments, heads],
+    () => (estimate ? filamentRows(estimate, filaments) : []),
+    [estimate, filaments],
   );
   return { proc, estimate, rows };
 }

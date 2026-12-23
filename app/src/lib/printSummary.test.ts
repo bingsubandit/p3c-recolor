@@ -28,7 +28,7 @@ describe('filamentRows', () => {
     { name: 'Magenta', hex: '#EC008C' },
     { name: 'White', hex: '#FFFFFF' },
   ];
-  it('names every used head from the set (head k of the colour slots holds filament k) with its share', () => {
+  it('names every used head from the set (head k holds filament k) with its share', () => {
     const r = filamentRows(
       est([
         [1, 6],
@@ -36,20 +36,19 @@ describe('filamentRows', () => {
         [5, 12],
       ]),
       set,
-      [1, 2, 5],
     );
     expect(r.map((x) => [x.head, x.name])).toEqual([
       [1, 'Cyan'],
-      [3, 'Filament 3'],
-      [5, 'White'],
+      [3, 'White'],
+      [5, 'Filament 5'],
     ]);
     expect(r[0].brand).toBe('Snapmaker');
     expect(r.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1);
     expect(r[2].share).toBeCloseTo(0.6);
   });
   it('leaves out heads that print nothing and handles no use', () => {
-    expect(filamentRows(est([[1, 0]]), set, [1, 2, 5])).toEqual([]);
-    expect(filamentRows(est([]), set, [1, 2, 5])).toEqual([]);
+    expect(filamentRows(est([[1, 0]]), set)).toEqual([]);
+    expect(filamentRows(est([]), set)).toEqual([]);
   });
 });
 

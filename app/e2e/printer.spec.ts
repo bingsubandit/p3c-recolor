@@ -1,11 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import {
-  importOwnerCalibration,
-  openHeadsAdvanced,
-  openPrinter,
-} from './helpers';
+import { importOwnerCalibration, openPrinter } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -147,57 +143,32 @@ test('credits popover carries the OpenPrintTag attribution', async ({ page }) =>
   );
 });
 
-test('P3C head count and per-slot "use for colours": any N', async ({ page }) => {
+test('a saved 6-head setup loads as the P3C, with no head count asked or shown', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'p3c-recolor.setup.v1',
+      JSON.stringify({
+        printers: [
+          {
+            id: 'bambu-p3c-heads',
+            name: 'Bambu Lab P3C, 6 heads',
+            physicalSlots: 6,
+            maxMixComponents: 3,
+            modelId: 'bambu-p3c',
+            builtin: true,
+            fixedSlots: true,
+          },
+        ],
+        sets: [],
+        printerId: 'bambu-p3c-heads',
+        setId: 'cmykw',
+      }),
+    );
+  });
   await page.goto('/');
   await openPrinter(page);
-  const heads = page.getByLabel('Print heads');
-  await expect(heads).toHaveValue('5');
-  // all-colour profile: the Advanced disclosure is closed
-  await expect(
-    page
-      .getByTestId('heads-advanced')
-      .evaluate((e) => (e as HTMLDetailsElement).open),
-  ).resolves.toBe(false);
-  await expect(page.getByLabel('Slot 6 use for colours')).toHaveCount(0);
-  await heads.fill('6');
-  // a non-colour head opens the disclosure so it can be seen
-  await expect(page.getByTestId('heads-advanced')).toHaveJSProperty(
-    'open',
-    true,
-  );
-  // a head beyond the filament count starts as "not for colour": five colours fit, a sixth filament does not
-  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
+  await expect(page.getByLabel('Print heads')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('6 heads');
   await expect(page.getByTestId('filament-count')).toHaveText('5');
-  await expect(
-    page.getByRole('button', { name: 'More filaments' }),
-  ).toBeDisabled();
-  await openHeadsAdvanced(page);
-  await page.getByLabel('Slot 6 use for colours').click();
-  await expect(page.getByLabel('Slot 6 use for colours')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(
-    page.getByRole('button', { name: 'More filaments' }),
-  ).toBeEnabled();
-  await heads.fill('8');
-  await expect(page.getByLabel('Slot 8 use for colours')).toBeVisible();
-  await heads.fill('5');
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
-});
-
-test('a saved profile with a non-colour head opens the Advanced heads disclosure', async ({ page }) => {
-  await page.goto('/');
-  await openPrinter(page);
-  await page.getByLabel('Print heads').fill('6');
-  await page.reload();
-  await openPrinter(page);
-  await expect(page.getByTestId('heads-advanced')).toHaveJSProperty(
-    'open',
-    true,
-  );
-  await expect(page.getByLabel('Slot 6 use for colours')).toBeVisible();
 });

@@ -22,21 +22,16 @@ interface SetFilamentLike {
   hex: string;
 }
 
-/**
- * The filaments the print uses, in head order. `heads[k]` is the head of the k-th filament of the set (the
- * printer's colour slots), `filaments[k]` that filament.
- */
+/** The filaments the print uses, in head order: `filaments[k]` sits in head k + 1. */
 export function filamentRows(
   estimate: PrintEstimate,
   filaments: readonly SetFilamentLike[],
-  heads: readonly number[],
 ): FilamentRow[] {
   const total = estimate.grams;
   return estimate.filaments
     .filter((u) => u.grams > 0)
     .map((u) => {
-      const k = heads.indexOf(u.slot);
-      const f = filaments[k];
+      const f = filaments[u.slot - 1];
       return {
         head: u.slot,
         name: f?.name ?? `Filament ${u.slot}`,

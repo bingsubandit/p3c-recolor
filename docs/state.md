@@ -26,6 +26,8 @@ All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. The pre
 kept as they were, so saved calibrations, setups and corrections load unchanged (they have their own
 version fields and upgrade paths).
 
+A printer's slot count is derived, never chosen (`sets.ts fitPrinter`): a catalogue model has the heads it ships with, or one per filament of the active set if that is more; an uploaded project its own filament count or the set's, if more. The stored `physicalSlots` (`heads` in the user state) is still written, so older builds keep working, and is replaced on reading. Saved data of builds with a head-count setting (`bambu-p3c-heads`, `bambu-p3c-6head`, `bambu-p3c-6head-colour`, `slotRoles`, `fixedSlots`) loads as the P3C; the count and roles are ignored, and no key or calibration depends on them (`lib/printers.retired.test.ts`).
+
 ## Two tabs
 
 Printers and filament sets are shared by every open tab; the active printer and set are each tab's own (the stored

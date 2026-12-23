@@ -1,7 +1,7 @@
 // Printers and filament sets are shared by every open tab; which of them is active is each tab's own. A change is
 // therefore applied item by item (by id) to the newest lists instead of writing one tab's whole copy over them.
 import { DEFAULT_SET_ID } from './filaments';
-import { legacyHeadsProfile, P3C_ID, type PrinterProfile } from './printers';
+import { P3C_ID, type PrinterProfile } from './printers';
 import type { SetupState } from './sets';
 
 /**
@@ -53,11 +53,7 @@ export function applySetup(
     from.printerId === to.printerId ? base.printerId : to.printerId;
   let setId = from.setId === to.setId ? base.setId : to.setId;
   // the active item may have been deleted meanwhile
-  if (
-    printerId !== P3C_ID &&
-    !printers.some((p) => p.id === printerId) &&
-    !legacyHeadsProfile(printerId)
-  )
+  if (printerId !== P3C_ID && !printers.some((p) => p.id === printerId))
     printerId = P3C_ID;
   if (setId !== DEFAULT_SET_ID && !sets.some((s) => s.id === setId))
     setId = DEFAULT_SET_ID;

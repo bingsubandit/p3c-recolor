@@ -1014,16 +1014,6 @@ details.setupadv > summary {
   flex: 1;
 }
 
-.slot-roles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.role-chip {
-  width: auto;
-  white-space: nowrap;
-}
-
 /* dev marking page: a plain scrolling document, not the app's panel grid */
 main.devpage,
 main.devpage[data-tab] {

@@ -428,8 +428,6 @@ const profileOf = (p: Printer): Record<string, unknown> => ({
   physicalSlots: p.heads,
   maxMixComponents: p.maxMixComponents ?? 3,
   ...(p.modelId ? { modelId: p.modelId } : {}),
-  ...(p.slotRoles ? { slotRoles: p.slotRoles } : {}),
-  ...(p.fixedSlots ? { fixedSlots: true } : {}),
   ...(p.template ? { template: p.template } : {}),
   ...(p.info ? { info: p.info } : {}),
 });

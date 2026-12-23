@@ -1169,12 +1169,12 @@ describe('selection, lock and undo', () => {
   it('choosing a printer is a step: Undo restores the earlier printer', async () => {
     const { user } = await loadPainted();
     const first = Sets.activePrinter().id;
-    await act(() => Sets.setP3cHeads(6));
+    await act(() => Sets.selectModel('bambu-x1-carbon'));
     await settled();
     expect(Sets.activePrinter().id).not.toBe(first);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
       'data-tip',
-      'Undo Change print heads (Ctrl+Z)',
+      'Undo Change printer (Ctrl+Z)',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await settled();

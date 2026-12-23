@@ -21,7 +21,6 @@ import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
 import { getRoles } from '../optimizer';
 import {
-  colourSlots,
   MAX_PHYSICAL_SLOTS,
   MAX_STUDIO_MIXED,
   MAX_STUDIO_TOTAL,
@@ -177,8 +176,6 @@ export function buildProjectSettings(
   plan: SlotPlan,
   set?: FilamentSet,
   legacy = false,
-  /** 1-based physical slot of the k-th set filament (default: slot k + 1); skips slots that are not for colour */
-  setSlots?: readonly number[],
 ): Settings {
   const T = tpl.settings;
   const n = (T.filament_colour as string[]).length;
@@ -269,11 +266,10 @@ export function buildProjectSettings(
   // physical slots show the set's colors
   if (set)
     set.filaments.forEach((f, k) => {
-      const i = (setSlots?.[k] ?? k + 1) - 1;
-      if (i >= P) return;
+      if (k >= P) return;
       for (const key of ['filament_colour', 'filament_multi_colour'])
         if (Array.isArray(out[key]))
-          (out[key] as string[])[i] = f.hex.toUpperCase();
+          (out[key] as string[])[k] = f.hex.toUpperCase();
     });
   // a Bambu Studio without mixed-filament support has no such keys: create them
   for (const [key, def] of [
@@ -361,15 +357,13 @@ export interface TopExportReport extends TopFaceReport {
 }
 
 /**
- * Stage 3B: give each used wall recipe its top recipe (`topRecipeFor`, chosen in table slots; `phys` maps them to
- * printer slots) a slot: a single filament keeps its slot, a recipe already in the plan shares its slot, any other
+ * Stage 3B: give each used wall recipe its top recipe (`topRecipeFor`) a slot: a single filament keeps its slot, a recipe already in the plan shares its slot, any other
  * is appended as a mixed slot while Bambu Studio's limits allow, largest predicted gain first.
  * Returns the extended plan and the map wall slot -> top slot.
  */
 export function planTopSlots(
   plan: SlotPlan,
   assignments: readonly ColorAssignment[],
-  phys: (s: number) => number,
 ): { plan: SlotPlan; topOf: Map<number, number>; overBudget: number } {
   const mixed = [...plan.mixed];
   const slotOfKey = new Map<string, number>();
@@ -389,12 +383,11 @@ export function planTopSlots(
   let overBudget = 0;
   for (const { slot, a, c } of wanted) {
     const s = c!.recipe;
-    const mappedS = { ...s, slots: s.slots.map(phys) };
     if (s.slots.length === 1) {
-      topOf.set(slot, mappedS.slots[0]);
+      topOf.set(slot, s.slots[0]);
       continue;
     }
-    const k = recipeKey(mappedS);
+    const k = recipeKey(s);
     let sl = slotOfKey.get(k);
     if (sl === undefined) {
       if (
@@ -406,7 +399,7 @@ export function planTopSlots(
       }
       mixed.push({
         sourceExtruder: a.sourceExtruder,
-        recipe: mappedS,
+        recipe: s,
         previewHex: previewHex(s),
       });
       sl = plan.physical + mixed.length;
@@ -582,7 +575,6 @@ async function writeProject(
     set,
     // bundled templates are P3C-shaped (29 filament slots), uploaded ones are read generically
     !!printer.builtin || !printer.template,
-    colourSlots(printer),
   );
   if (!printer.template && (printer.modelId ?? P3C_ID) === P3C_ID)
     applyHeadCount(settings, printer.physicalSlots);
@@ -606,24 +598,14 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     throw new Error(
       `Bambu Studio takes at most ${MAX_PHYSICAL_SLOTS} physical filaments, the printer profile has ${printer.physicalSlots}.`,
     );
-  // set filaments sit in the colour slots only: the k-th set filament prints in the k-th colour slot
-  const cols = colourSlots(printer);
-  const phys = (s: number) => cols[s - 1] ?? s;
-  const identity = cols.every((c, i) => c === i + 1);
-  const mapped = identity
-    ? assignments
-    : assignments.map((a) => ({
-        ...a,
-        recipe: { ...a.recipe, slots: a.recipe.slots.map(phys) },
-      }));
   const basePlan = planSlots(
-    mapped,
+    assignments,
     printer.physicalSlots,
     model.usedExtruders,
   );
   const textured = (model.raw as { kind?: string }).kind === 'textured';
   const topOn = !textured && (ctx?.topRecipe ?? topRecipeEnabled());
-  const tops = topOn ? planTopSlots(basePlan, assignments, phys) : undefined;
+  const tops = topOn ? planTopSlots(basePlan, assignments) : undefined;
   const plan = tops?.plan ?? basePlan;
   if (plan.mixed.length > MAX_STUDIO_MIXED)
     throw new Error(
@@ -634,9 +616,8 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       `Bambu Studio takes at most ${MAX_STUDIO_TOTAL} filaments in total (physical plus mixed), this export needs ${plan.total}.`,
     );
   // unmapped colors fall back to the white filament (else the first non-see-through filament)
-  const WHITE_SLOT = phys(
-    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet()),
-  );
+  const WHITE_SLOT =
+    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet());
   const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
   const gen = (z: JSZip) =>
     z.generateAsync({

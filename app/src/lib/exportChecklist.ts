@@ -31,9 +31,7 @@ export interface ChecklistLayer {
 
 export interface ChecklistInput {
   filaments: readonly SetFilament[];
-  /** physical slot (1-based) of each filament, in order; default 1..n */
-  colourSlots?: readonly number[];
-  /** print heads the file declares (Bambu Studio lists one filament per head); default: the filament count */
+  /** filament slots the file declares (Bambu Studio lists one filament per slot); default: the filament count */
   physicalSlots?: number;
   printerName: string;
   /** project settings of the printer template (what the exported file carries) */
@@ -101,17 +99,13 @@ export function settingLines(
   return out;
 }
 
-/** What Bambu Studio's filament list shows: one entry per print head, then the mixed colors of the file. */
+/** What Bambu Studio's filament list shows: one entry per declared slot, then the mixed colors of the file. */
 function studioListLine(inp: ChecklistInput, mixedCount: number): string {
   const n = inp.filaments.length;
-  const heads = Math.max(n, inp.physicalSlots ?? n);
-  const used = new Set(inp.colourSlots ?? inp.filaments.map((_, i) => i + 1));
-  const empty = Array.from({ length: heads }, (_, i) => i + 1).filter(
-    (k) => !used.has(k),
-  );
-  let t = `The filament list should show ${heads} filament${heads === 1 ? '' : 's'} (one per print head)`;
-  if (empty.length)
-    t += `, of which slot${empty.length === 1 ? '' : 's'} ${empty.join(', ')} ${empty.length === 1 ? 'is' : 'are'} not used for colour (leave ${empty.length === 1 ? 'it' : 'them'} as ${empty.length === 1 ? 'it is' : 'they are'})`;
+  const slots = Math.max(n, inp.physicalSlots ?? n);
+  let t = `The filament list should show ${slots} filament${slots === 1 ? '' : 's'}`;
+  if (slots > n)
+    t += `; ${slots === n + 1 ? `number ${slots} is` : `numbers ${n + 1} to ${slots} are`} not used (leave ${slots === n + 1 ? 'it' : 'them'} as ${slots === n + 1 ? 'it is' : 'they are'})`;
   if (mixedCount > 0)
     t += `, then ${mixedCount} mixed colour${mixedCount === 1 ? '' : 's'} added by this file. Leave them as they are`;
   return t + '.';
@@ -132,7 +126,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   const slots: SlotLine[] = inp.filaments.map((f, i) => {
     const usedBy = count.get(i + 1) ?? 0;
     return {
-      slot: inp.colourSlots?.[i] ?? i + 1,
+      slot: i + 1,
       name: f.name,
       brand: f.brand,
       hex: f.hex,
@@ -220,7 +214,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   const studioSteps = [
     `Open the file in Bambu Studio. It should show the ${inp.printerName} and the print profile above, not a custom printer.`,
     studioListLine(inp, mixedCount),
-    'Check that the spool loaded in each slot is the one listed above, in the same order.',
+    'Check that filament 1, 2, 3… in Studio is the spool listed under that number above.',
     'Slice and look at the layer preview: mixed colours appear as thin stripes of their filaments in each layer.',
   ];
   if (printed.length)

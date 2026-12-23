@@ -56,13 +56,9 @@ import {
 } from './filaments';
 import {
   MAX_MIX_COMPONENTS,
-  colourSlotCount,
-  legacyHeadsProfile,
-  MAX_PHYSICAL_SLOTS,
+  isRetiredPrinterId,
   P3C_ID,
   P3C_PROFILE,
-  p3cHeadsProfile,
-  type SlotRole,
   printerKey,
   setActiveFilamentSet,
   processSettings,
@@ -175,9 +171,7 @@ export const allPrinters = (): PrinterProfile[] => [
 ];
 export const allSets = (): FilamentSet[] => [BUILTIN_SET, ...state.sets];
 export const activePrinter = (): PrinterProfile =>
-  allPrinters().find((p) => p.id === state.printerId) ??
-  legacyHeadsProfile(state.printerId) ??
-  P3C_PROFILE;
+  allPrinters().find((p) => p.id === state.printerId) ?? P3C_PROFILE;
 export const activeSet = (): FilamentSet =>
   allSets().find((s) => s.id === state.setId) ?? BUILTIN_SET;
 const calKey = (s: FilamentSet) =>
@@ -186,17 +180,9 @@ const calKey = (s: FilamentSet) =>
 /** Problems that block exporting with the active printer + set (empty = fine). */
 export function setupProblems(): string[] {
   const p = activePrinter();
-  const fixed = !!p.fixedSlots;
-  const out = validateSet(activeSet(), fixed ? undefined : p.physicalSlots);
-  if (fixed && activeSet().filaments.length > colourSlotCount(p))
-    out.push(
-      `This printer has ${colourSlotCount(p)} colour slots of ${p.physicalSlots}; the set has ${activeSet().filaments.length} filaments. Turn on "Use for colours" for another slot or add heads in the printer setup.`,
-    );
+  const out = validateSet(activeSet());
   // a catalogue model has a most filaments it can use (an uploaded template sets its own slot count)
-  const m =
-    !p.template && !p.fixedSlots && p.modelId
-      ? findPrinterModel(p.modelId)
-      : undefined;
+  const m = !p.template && p.modelId ? findPrinterModel(p.modelId) : undefined;
   const n = activeSet().filaments.length;
   if (m && n > maxFilaments(m))
     out.push(
@@ -218,23 +204,60 @@ export const newId = (prefix: string): string =>
 /** The setup as this tab last read or wrote it: what has changed since is this tab's own change. */
 let known = state;
 
-/** The stored setup, its items cleaned; null when there is none or it does not read. */
+/**
+ * The setup with the active printer's slot count matched to the active set. The count is derived, never chosen:
+ * a catalogue model has the heads it ships with or one per filament if that is more, an uploaded project its own
+ * filaments or one per filament of the set. A stored count is ignored.
+ */
+function fitPrinter(s: SetupState): SetupState {
+  const set = s.sets.find((x) => x.id === s.setId) ?? BUILTIN_SET;
+  const p = s.printers.find((x) => x.id === s.printerId) ?? P3C_PROFILE;
+  const n = set.filaments.length;
+  const m = p.template
+    ? undefined
+    : findPrinterModel(p.modelId ?? P3C_PROFILE.id);
+  let next = p;
+  if (m && (p.id === P3C_PROFILE.id || p.id === `model-${m.id}`))
+    next = profileForModel(m, n, P3C_PROFILE);
+  else if (m) next = { ...p, physicalSlots: physicalSlotsFor(m, n) };
+  else if (p.template) {
+    const own = p.template.settings.filament_colour;
+    next = {
+      ...p,
+      physicalSlots: Math.max(n, Array.isArray(own) ? own.length : 1),
+    };
+  }
+  if (next.id === p.id && next.physicalSlots === p.physicalSlots) return s;
+  return {
+    ...s,
+    printers:
+      next === P3C_PROFILE
+        ? s.printers
+        : [...s.printers.filter((x) => x.id !== next.id), next],
+    printerId: next.id,
+  };
+}
+
+/** A setup as stored, its items cleaned. Throws when an item does not read. */
+function readSetup(j: Partial<SetupState>): SetupState {
+  const printerId = j.printerId ?? P3C_PROFILE.id;
+  return fitPrinter({
+    printers: cleanPrinters(j.printers ?? []),
+    sets: (j.sets ?? []).map(cleanSet),
+    printerId: isRetiredPrinterId(printerId) ? P3C_PROFILE.id : printerId,
+    setId: j.setId ?? DEFAULT_SET_ID,
+  });
+}
+
+const cleanPrinters = (xs: unknown[]): PrinterProfile[] =>
+  xs.filter((x) => !(isObj(x) && isRetiredPrinterId(x.id))).map(cleanPrinter);
+
+/** The stored setup; null when there is none or it does not read. */
 function storedSetup(): SetupState | null {
   const j = lsReadJSON(SETUP_KEY) as Partial<SetupState> | null;
   if (!j) return null;
   try {
-    const out: SetupState = {
-      printers: (j.printers ?? []).map(cleanPrinter),
-      sets: (j.sets ?? []).map(cleanSet),
-      printerId: j.printerId ?? P3C_PROFILE.id,
-      setId: j.setId ?? DEFAULT_SET_ID,
-    };
-    const lp = legacyHeadsProfile(out.printerId);
-    if (lp) {
-      out.printers = [...out.printers.filter((p) => p.id !== lp.id), lp];
-      out.printerId = lp.id;
-    }
-    return out;
+    return readSetup(j);
   } catch {
     return null;
   }
@@ -285,6 +308,7 @@ function takeIn(stored: SetupState): SetupState {
 
 /** Write this tab's change into the newest stored setup. */
 function persist(): void {
+  state = fitPrinter(state);
   const mine = state;
   const before = known;
   const stored = storedSetup();
@@ -317,7 +341,7 @@ export async function syncFromOtherTab(
     const set = activeSet();
     const next = takeIn(stored);
     if (next === was) return;
-    state = next;
+    state = fitPrinter(next);
     if (activePrinter() === printer && activeSet() === set) return notify();
     cancelRebake();
     seedTables.delete(set.id);
@@ -494,8 +518,6 @@ function cleanSet(x: unknown): FilamentSet {
   return normalizeSet(s);
 }
 function cleanPrinter(x: unknown): PrinterProfile {
-  const legacy = isObj(x) ? legacyHeadsProfile(String(x.id)) : undefined;
-  if (legacy) return legacy;
   if (
     !isObj(x) ||
     typeof x.name !== 'string' ||
@@ -517,14 +539,6 @@ function cleanPrinter(x: unknown): PrinterProfile {
           )
         : MAX_MIX_COMPONENTS,
     ...(typeof x.modelId === 'string' ? { modelId: x.modelId } : {}),
-    ...(Array.isArray(x.slotRoles)
-      ? {
-          slotRoles: x.slotRoles.map((r) =>
-            r === 'other' ? 'other' : 'colour',
-          ) as SlotRole[],
-        }
-      : {}),
-    ...(x.fixedSlots === true ? { fixedSlots: true } : {}),
     ...(t ? { template: t } : {}),
     ...(isObj(x.info)
       ? { info: x.info as unknown as PrinterProfile['info'] }
@@ -544,7 +558,7 @@ function readSetupFile(text: string): {
   }
   if (!isObj(j) || j.kind !== 'setup') throw new Error('Not a setup file');
   return {
-    printers: (Array.isArray(j.printers) ? j.printers : []).map(cleanPrinter),
+    printers: cleanPrinters(Array.isArray(j.printers) ? j.printers : []),
     sets: (Array.isArray(j.sets) ? j.sets : []).map(cleanSet),
   };
 }
@@ -761,20 +775,8 @@ export async function restoreSetup(): Promise<void> {
       | null;
     if (j) {
       oldMasks = cleanResetMasks(j.resetMasks);
-      state = {
-        printers: (j.printers ?? []).map(cleanPrinter),
-        sets: (j.sets ?? []).map(cleanSet),
-        printerId: j.printerId ?? P3C_PROFILE.id,
-        setId: j.setId ?? DEFAULT_SET_ID,
-      };
+      state = readSetup(j);
     }
-    const lp = legacyHeadsProfile(state.printerId);
-    if (lp)
-      state = {
-        ...state,
-        printers: [...state.printers.filter((p) => p.id !== lp.id), lp],
-        printerId: lp.id,
-      };
   } catch {
     /* ignore a malformed setup: fall back to the defaults */
   }
@@ -802,13 +804,10 @@ async function selectPrinterInner(id: string): Promise<void> {
  * Choose a catalogue model. The profile keeps the set's filament count (the P3C with 5 or fewer filaments
  * is the unchanged built-in profile). Choosing a model never edits the set.
  */
-async function selectModelInner(
-  modelId: string,
-  count = activeSet().filaments.length,
-): Promise<void> {
+async function selectModelInner(modelId: string): Promise<void> {
   const m = findPrinterModel(modelId);
   if (!m) return;
-  const prof = profileForModel(m, count, P3C_PROFILE);
+  const prof = profileForModel(m, activeSet().filaments.length, P3C_PROFILE);
   if (prof === P3C_PROFILE) return selectPrinter(P3C_PROFILE.id);
   await addPrinter(prof, true);
 }
@@ -872,8 +871,7 @@ async function renameSetInner(id: string, name: string): Promise<void> {
 
 /**
  * Set the number of filaments: the new ones are placeholders for the picker, the last ones are dropped.
- * The printer profile follows (physical slots = the shipped count or the filament count, whichever is more),
- * except for an uploaded template, whose slot count is the user's own setting.
+ * The printer's slot count follows (`fitPrinter`).
  */
 async function setFilamentCountInner(n: number): Promise<void> {
   const k = Math.max(1, Math.floor(n));
@@ -889,31 +887,6 @@ async function setFilamentCountInner(n: number): Promise<void> {
           })),
         ],
   );
-  await followFilamentCount();
-}
-
-/**
- * Choose the P3C with `n` print heads and the given slot roles (default: every slot used for colour). 5 heads with all colour slots is the built-in P3C profile.
- */
-async function setP3cHeadsInner(
-  n: number,
-  opts: { roles?: SlotRole[] } = {},
-): Promise<void> {
-  const prof = p3cHeadsProfile(Math.min(MAX_PHYSICAL_SLOTS, n), opts);
-  if (prof.physicalSlots === 5 && !prof.slotRoles)
-    return selectPrinter(P3C_PROFILE.id);
-  await addPrinter(prof, true);
-}
-
-/** Keep a catalogue-model profile's physical slots in step with the active set's filament count. */
-async function followFilamentCountInner(): Promise<void> {
-  const p = activePrinter();
-  if (p.template || p.fixedSlots) return;
-  const m = findPrinterModel(p.modelId ?? P3C_PROFILE.id);
-  if (!m) return;
-  const n = activeSet().filaments.length;
-  if (physicalSlotsFor(m, n) === p.physicalSlots) return;
-  await selectModel(m.id, n);
 }
 
 /** What a change to a filament list does to a stored calibration: any optics-relevant edit invalidates it. */
@@ -1362,8 +1335,6 @@ export function configDigest(
       id: p.id,
       slots: p.physicalSlots,
       mix: p.maxMixComponents,
-      roles: p.slotRoles ?? null,
-      fixed: !!p.fixedSlots,
       model: p.modelId ?? null,
       info: p.info ?? null,
     },
@@ -2136,8 +2107,8 @@ export const selectSet = (id: string): Promise<void> =>
 export const selectPrinter = (id: string): Promise<void> =>
   setupStep('Change printer', () => selectPrinterInner(id));
 
-export const selectModel = (modelId: string, count?: number): Promise<void> =>
-  setupStep('Change printer', () => selectModelInner(modelId, count));
+export const selectModel = (modelId: string): Promise<void> =>
+  setupStep('Change printer', () => selectModelInner(modelId));
 
 export const editActiveSet = (
   edit: (filaments: SetFilament[]) => SetFilament[],
@@ -2146,17 +2117,6 @@ export const editActiveSet = (
 
 export const setFilamentCount = (n: number): Promise<void> =>
   setupStep('Change filament count', () => setFilamentCountInner(n));
-
-export const setP3cHeads = (
-  n: number,
-  opts?: { roles?: SlotRole[] },
-): Promise<void> =>
-  setupStep('Change print heads', () => setP3cHeadsInner(n, opts));
-
-export const followFilamentCount = (): Promise<void> =>
-  setupStep('Match the printer to the filaments', () =>
-    followFilamentCountInner(),
-  );
 
 export const saveSet = (
   set: FilamentSet,

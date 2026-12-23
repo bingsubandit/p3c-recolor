@@ -239,18 +239,13 @@ describe('PrinterSetup', () => {
     await waitFor(() =>
       expect(Sets.activePrinter().name).toBe('Tiny 0.4 nozzle'),
     );
-    expect(Sets.activePrinter().physicalSlots).toBe(2);
     expect(
       await screen.findByText(/Your project: Tiny 0.4 nozzle/),
     ).toBeInTheDocument();
-    // CMYKW (5) does not fit 2 slots
-    expect(await screen.findByRole('alert')).toHaveTextContent(/do not fit/);
-    // raise the slot count
-    fireEvent.change(screen.getByLabelText('Filament slots'), {
-      target: { value: '5' },
-    });
+    // the slots follow the set: CMYKW gets five, and there is nothing to type
+    expect(screen.queryByLabelText('Filament slots')).toBeNull();
     await waitFor(() => expect(Sets.activePrinter().physicalSlots).toBe(5));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Remove printer' }));
     await waitFor(() => expect(Sets.activePrinter().id).toBe('bambu-p3c'));
   });

@@ -559,9 +559,10 @@ describe('end to end with other sets', () => {
         .filter((n) => n.recipe.slots.length > 1)
         .every((n) => n.slot > 4),
     ).toBe(true);
-    // too many filaments for the printer is reported
+    // a larger set than the project was saved with gets a slot per filament
     await Sets.saveSet(preset('cmykw-extra'));
-    expect(Sets.setupProblems()[0]).toMatch(/do not fit/);
+    expect(Sets.activePrinter().physicalSlots).toBe(7);
+    expect(Sets.setupProblems()).toEqual([]);
   });
   it('a template without mixed-filament keys still gets them', async () => {
     const z = new JSZip();

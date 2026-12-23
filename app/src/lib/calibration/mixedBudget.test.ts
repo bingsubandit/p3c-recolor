@@ -29,7 +29,7 @@ describe('mixed slot budget of the calibration plan', () => {
         kept: CALIBRATION_MAX_MIXED_SLOTS,
         limit: CALIBRATION_MAX_MIXED_SLOTS,
       });
-      const physical = 5;
+      const physical = 7; // one slot per filament of the set
       const mixedSlots = p.nubs
         .filter((n) => n.recipe.slots.length > 1)
         .map((n) => n.slot);

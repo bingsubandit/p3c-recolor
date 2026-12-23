@@ -1,9 +1,12 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import * as Cal from '../lib/calibration/store';
 import { PRESETS, type SetFilament } from '../lib/filaments';
-import { colourSlotCount } from '../lib/printers';
 import { findPrinterModel } from '../lib/printers/catalogue';
-import { aboveShippedNote, maxFilaments } from '../lib/printers/slots';
+import {
+  MAX_PHYSICAL_FILAMENTS,
+  aboveShippedNote,
+  maxFilaments,
+} from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { FilamentPicker } from './FilamentPicker';
@@ -30,12 +33,8 @@ export function FilamentList({
   const model = printer.template
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
-  const max = printer.fixedSlots
-    ? colourSlotCount(printer)
-    : model
-      ? maxFilaments(model)
-      : printer.physicalSlots;
-  const note = model && !printer.fixedSlots ? aboveShippedNote(model, n) : null;
+  const max = model ? maxFilaments(model) : MAX_PHYSICAL_FILAMENTS;
+  const note = model ? aboveShippedNote(model, n) : null;
 
   const fail = (e: unknown) => setMsg(String((e as Error).message ?? e));
   const count = (k: number) => {
@@ -50,19 +49,15 @@ export function FilamentList({
   };
   const remove = (i: number) => {
     setOpen(null);
-    Sets.setupStep('Remove filament', async () => {
-      await Sets.editActiveSet((fs) => fs.filter((_, k) => k !== i));
-      await Sets.followFilamentCount();
-    }).catch(fail);
+    Sets.setupStep('Remove filament', () =>
+      Sets.editActiveSet((fs) => fs.filter((_, k) => k !== i)),
+    ).catch(fail);
   };
   const useSet = async (label: string, fn: () => Promise<unknown>) => {
     setMenu(false);
     setMsg(null);
     try {
-      await Sets.setupStep(label, async () => {
-        await fn();
-        await Sets.followFilamentCount();
-      });
+      await Sets.setupStep(label, fn);
     } catch (e) {
       fail(e);
     }

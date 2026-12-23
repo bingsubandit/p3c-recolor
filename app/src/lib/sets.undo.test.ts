@@ -22,7 +22,7 @@ describe('setup changes seen by the undo history', () => {
     Sets.setSetupObserver(({ label, first }) => seen.push({ label, first }));
     await Sets.setupStep('Remove filament', async () => {
       await Sets.saveSet(cmy);
-      await Sets.followFilamentCount();
+      await Sets.selectModel('bambu-x1-carbon');
     });
     expect(seen.length).toBeGreaterThan(0);
     expect(new Set(seen.map((s) => s.label))).toEqual(

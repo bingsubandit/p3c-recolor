@@ -185,14 +185,14 @@ describe('legacy shapes', () => {
   it('setup: printers, custom sets as loadouts, filaments with attributes, active ids', () => {
     const m = migrateLegacy({ [KEYS.setup]: j(setup) }, AT);
     const s = m.state;
-    expect(s.printers.map((p) => p.id)).toEqual(
-      ['bambu-p3c', 'bambu-p3c-heads', 'p-x'].sort(),
-    );
+    expect(s.printers.map((p) => p.id)).toEqual(['bambu-p3c', 'p-x'].sort());
     expect(s.printers.find((p) => p.id === 'p-x')).toMatchObject({
       heads: 4,
       modelId: 'bambu-p1s',
-      slotRoles: ['colour', 'other'],
     });
+    expect(s.printers.find((p) => p.id === 'p-x')).not.toHaveProperty(
+      'slotRoles',
+    );
     const red = s.filaments.find((f) => f.key === 'acme||red|petg')!;
     expect(red).toMatchObject({ hex: '#aa0000', td: 3, material: 'PETG' });
     expect(red.aliases).toContain('id:f1');

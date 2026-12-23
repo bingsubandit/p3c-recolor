@@ -81,9 +81,3 @@ export async function exportOk(page: Page) {
   await expect(dlg).toBeHidden();
   return { out, path };
 }
-
-export async function openHeadsAdvanced(page: Page) {
-  const d = page.getByTestId('heads-advanced');
-  if (!(await d.evaluate((e) => (e as HTMLDetailsElement).open)))
-    await d.locator('summary').click();
-}

@@ -287,7 +287,6 @@ export interface LayerFilaments {
 export function layerSlots(
   g: LayerGeometry,
   recipes: Record<number, Recipe>,
-  physical: (slot: number) => number = (s) => s,
   subLayers = true,
 ): LayerFilaments[] {
   const out: LayerFilaments[] = [];
@@ -298,7 +297,7 @@ export function layerSlots(
     const notLast = new Set<number>();
     for (const [e, pres] of cols) {
       if (!pres[l]) continue;
-      const comp = recipes[e].slots.map(physical).sort((a, b) => a - b);
+      const comp = [...recipes[e].slots].sort((a, b) => a - b);
       comp.forEach((c, i) => {
         slots.add(c);
         if (subLayers && i > 0) notFirst.add(c);
@@ -452,8 +451,6 @@ export interface EstimateInput {
   fallback: number;
   /** mix per source extruder, slots of the filament set */
   recipes: Record<number, Recipe>;
-  /** physical slot (head) of the k-th filament of the set, default k */
-  physical?: (slot: number) => number;
   /** 'part' extruders are closed volumes of their own; the rest share the interior by their outline */
   groupKinds?: Record<number, 'part' | 'paint'>;
   process: Process;
@@ -474,16 +471,12 @@ export function estimatePrint(inp: EstimateInput): PrintEstimate {
  */
 export function estimateFromGeometry(
   g: LayerGeometry,
-  inp: Pick<
-    EstimateInput,
-    'recipes' | 'physical' | 'groupKinds' | 'process' | 'constants'
-  >,
+  inp: Pick<EstimateInput, 'recipes' | 'groupKinds' | 'process' | 'constants'>,
 ): PrintEstimate {
   const p = inp.process;
   const c = inp.constants ?? FIT;
-  const phys = inp.physical ?? ((s: number) => s);
   const n = g.layers;
-  const sw = switchesOf(layerSlots(g, inp.recipes, phys, p.subLayers));
+  const sw = switchesOf(layerSlots(g, inp.recipes, p.subLayers));
   const sOut = lineSpacing(p.outerWidth, p.layerHeight);
   const sIn = lineSpacing(p.innerWidth, p.layerHeight);
   const wallT = sOut + Math.max(0, p.wallLoops - 1) * sIn;
@@ -582,10 +575,10 @@ export function estimateFromGeometry(
       const r = inp.recipes[e];
       if (!r) continue;
       const passes = first
-        ? [{ ratio: 1, cap: p.maxFlow[phys(r.slots[0]) - 1] ?? p.maxFlow[0] }]
+        ? [{ ratio: 1, cap: p.maxFlow[r.slots[0] - 1] ?? p.maxFlow[0] }]
         : r.slots.map((sl, i) => ({
             ratio: r.ratios[i],
-            cap: p.maxFlow[phys(sl) - 1] ?? p.maxFlow[0],
+            cap: p.maxFlow[sl - 1] ?? p.maxFlow[0],
           }));
       const kinds: [number, number, number, number][] = [
         [
@@ -635,8 +628,7 @@ export function estimateFromGeometry(
   for (const [e, v] of vol) {
     const r = inp.recipes[e];
     if (!r) continue;
-    r.slots.forEach((s, i) => {
-      const slot = phys(s);
+    r.slots.forEach((slot, i) => {
       grams.set(
         slot,
         (grams.get(slot) ?? 0) +

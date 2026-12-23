@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
-import { openHeadsAdvanced, openPrinter } from './helpers';
+import { openPrinter } from './helpers';
 import { PNG } from 'pngjs';
 
 const FIX = join(
@@ -16,7 +16,7 @@ const FIX = join(
 );
 const SHOTS = process.env.SHOT_DIR;
 
-test('6 heads with 5 filaments: head 6 is not for colour, chips are clean, the export has 6 heads', async ({ page }) => {
+test('6 filaments on the P3C: no head count is asked, the export declares 6', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page
@@ -24,43 +24,19 @@ test('6 heads with 5 filaments: head 6 is not for colour, chips are clean, the e
     .setInputFiles(join(FIX, 'sphere_vertex_colors.ply'));
   await expect(page.locator('.palette .row').first()).toBeVisible();
   await openPrinter(page);
-  await page.getByLabel('Print heads').fill('6');
-  await openHeadsAdvanced(page);
-  const six = page.getByLabel('Slot 6 use for colours');
-  await expect(six).toHaveAttribute('aria-pressed', 'false');
-  await expect(six).toContainText('not for colour');
-  await expect(page.getByLabel('Slot 5 use for colours')).toHaveAttribute(
-    'aria-pressed',
-    'true',
+  await expect(page.getByLabel('Print heads')).toHaveCount(0);
+  await page.getByRole('button', { name: 'More filaments' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByTestId('above-shipped')).toContainText(
+    'comes with 5 print heads',
   );
-  await expect(page.getByTestId('heads-note')).toBeVisible();
-  // chips do not overlap: each starts after the previous one ends (or on a new row)
-  const boxes = await page.locator('.slot-roles button').evaluateAll((els) =>
-    els.map((e) => {
-      const r = e.getBoundingClientRect();
-      return [r.left, r.top, r.right, r.bottom];
-    }),
-  );
-  for (let i = 0; i < boxes.length; i++)
-    for (let j = i + 1; j < boxes.length; j++) {
-      const [a, b] = [boxes[i], boxes[j]];
-      const overlap = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-      expect(overlap, `chips ${i + 1} and ${j + 1}`).toBe(false);
-    }
-  for (const [i, b] of boxes.entries()) {
-    const btn = page.locator('.slot-roles button').nth(i);
-    const fits = await btn.evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
-    expect(fits, `chip ${i + 1} text fits`).toBe(true);
-    expect(b[2] - b[0]).toBeGreaterThan(20);
-  }
-  if (SHOTS) await page.waitForTimeout(500);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, 'heads6.png') });
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await dlg.getByRole('button', { name: /^Next: settings/ }).click();
   await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
-    'should show 6 filaments (one per print head), of which slot 6 is not used for colour',
+    'should show 6 filaments',
   );
   await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
     'your 5 spools',
