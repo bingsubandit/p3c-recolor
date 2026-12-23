@@ -81,6 +81,52 @@ export function reportStorageFailure(key?: string, text?: string): void {
   for (const l of failListeners) l();
 }
 
+// Calibration tables that could not be stored, by slot key, with whether a reload works the same table out again from
+// the stored fits (sets.ts). Narrower than `failed`, which also covers everything else.
+const unsavedTables = new Map<string, boolean>();
+let unsavedReadings = false;
+const announce = () => {
+  for (const l of failListeners) l();
+};
+/**
+ * Keep a refused table in memory. `tell` is false for an estimate, which the next load works out again anyway.
+ */
+export function reportUnsavedTable(
+  key: string,
+  text: string,
+  tell: boolean,
+  rebuilt: boolean,
+): void {
+  memory.set(key, text);
+  if (tell) unsavedTables.set(key, rebuilt);
+  else unsavedTables.delete(key);
+  announce();
+}
+/** The slot was stored or removed after all. */
+export function forgetUnsavedTable(key: string): void {
+  if (unsavedTables.delete(key)) announce();
+}
+/** Whether calibration readings are held in memory only (calibration/readings.ts). */
+export function setReadingsUnsaved(unsaved: boolean): void {
+  if (unsaved === unsavedReadings) return;
+  unsavedReadings = unsaved;
+  announce();
+}
+/**
+ * What the user has to be told: `all` nothing can be stored; `builtin-table` a calibration table is not stored and a
+ * reload may not get it back; `set-table` it is not stored, but a reload works it out again from the stored fits;
+ * `readings` only the readings behind a calibration are not stored.
+ */
+export const storageNotice = ():
+  'all' | 'builtin-table' | 'set-table' | 'readings' | null => {
+  if (failed) return 'all';
+  if (unsavedTables.size)
+    return [...unsavedTables.values()].every(Boolean)
+      ? 'set-table'
+      : 'builtin-table';
+  return unsavedReadings ? 'readings' : null;
+};
+
 /**
  * localStorage with an in-memory fallback for failed writes (same getItem/setItem/removeItem; setItem never throws).
  * Null only when localStorage itself is missing.
@@ -201,12 +247,18 @@ export async function idbPut(
   value: unknown,
 ): Promise<boolean> {
   if (!hasIdb()) return false;
+  if (await idbWrite(store, key, value)) return true;
+  reportStorageFailure();
+  return false;
+}
+/** Every key of `store`; empty when it cannot be read. */
+export async function idbKeys(store: Store): Promise<string[]> {
+  if (!hasIdb()) return [];
   try {
-    await idbOp(store, 'readwrite', (s) => s.put(value, key));
-    return true;
+    const keys = await idbOp(store, 'readonly', (s) => s.getAllKeys());
+    return keys.filter((k): k is string => typeof k === 'string');
   } catch {
-    reportStorageFailure();
-    return false;
+    return [];
   }
 }
 export async function idbDelete(store: Store, key: string): Promise<void> {

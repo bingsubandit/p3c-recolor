@@ -9,6 +9,7 @@ import { slotLabel } from '../../src/lib/optimizer';
 import * as Sets from '../../src/lib/sets';
 import { syntheticTemplate } from '../templateHelper';
 import { captureDownloads } from './helpers';
+import { applyTableOfFits } from '../helpers/calTable';
 import './setup';
 
 let dl: ReturnType<typeof captureDownloads>;
@@ -61,6 +62,7 @@ describe('PrinterSetup', () => {
 
   it('says the built-in set is calibrated once every filament is', async () => {
     await Sets.recordFit(builtinModel());
+    await applyTableOfFits();
     render(<PrinterSetup onCalibrate={() => undefined} />);
     expect(screen.getByTestId('set-cal-count')).toHaveTextContent(
       '5 of 5 calibrated',

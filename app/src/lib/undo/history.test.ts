@@ -373,3 +373,23 @@ describe('property: undo-all and redo-all revisit the same states', () => {
     expect(h.state).toEqual(final);
   });
 });
+
+describe('rebase (a change from outside the history)', () => {
+  it('applies to every state, drops the steps it empties and keeps tokens', () => {
+    const h = createHistory<string>('a');
+    h.commit('b', 'one');
+    h.commit('c', 'two');
+    h.commit('d', 'three');
+    h.undo();
+    const token = h.token();
+    h.rebase((s) => (s === 'b' ? 'a' : s));
+    expect(h.state).toBe('c');
+    expect(h.redoLabel).toBe('three');
+    expect(h.amend(token, (s) => s)).toBe(true);
+    expect(h.undo()).toBe(true);
+    expect(h.state).toBe('a');
+    expect(h.canUndo).toBe(false);
+    h.rebase(() => 'z');
+    expect(h.canRedo).toBe(false);
+  });
+});

@@ -92,8 +92,10 @@ import {
 import { isDebug, topRecipeFlag } from './lib/debug';
 import { installTopRecipe } from './lib/topRecipe';
 import * as Sets from './lib/sets';
+import type { SetupState } from './lib/sets';
 import { useMySetup } from './components/MySetup';
 import {
+  followOtherTabs,
   hydrateFromStoredUserState,
   startUserStateMirror,
 } from './lib/userState/runtime';
@@ -327,6 +329,7 @@ export default function App() {
   const trust = useMemo(() => {
     const status = Sets.calibrationStatus();
     return trustState(status, {
+      tableMissing: !Sets.tableHoldsFits(),
       estimate: estimateState,
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),
@@ -346,7 +349,7 @@ export default function App() {
   const calStates = useMemo(
     () =>
       filamentCalStates(
-        Sets.calibrationStatus(),
+        Sets.shownStatus(),
         printerComparable(printer) ? printerKey(printer) : undefined,
       ),
     [fset, setupVersion, calActive, tableEpoch, printer],
@@ -374,7 +377,7 @@ export default function App() {
           : printer.name,
         setName: setLabel,
         cal: calStates,
-        statuses: Sets.calibrationStatus(),
+        statuses: Sets.shownStatus(),
         trust,
       }),
     [setLabel, printer, calStates, trust],
@@ -984,26 +987,41 @@ export default function App() {
     });
     return () => Sets.setSetupObserver(null);
   }, [history]);
+  // another tab's printers and filament sets go into every state of the timeline, so undo here leaves them alone
+  useEffect(() => {
+    Sets.setSetupRebaseListener((rebase) => {
+      const open = installed.current === history.state;
+      history.rebase((d) => {
+        const setup = d.setup && rebase(d.setup);
+        return setup === d.setup ? d : { ...d, setup };
+      });
+      if (open) installed.current = history.state;
+    });
+    return () => Sets.setSetupRebaseListener(null);
+  }, [history]);
+  useEffect(followOtherTabs, []);
   // Undo and redo put the setup of the step back with its palette (no solve: the recipes were drawn with it)
-  const restoreSetup = () => {
+  const restoreSetup = (from: SetupState | null) => {
     const s = history.state.setup;
-    if (s && s !== Sets.getSetupState()) void Sets.restoreSetupState(s);
+    if (s && from && s !== from) void Sets.restoreSetupState(s, from);
   };
   const stepBack = {
     undo: () => {
       cancelPending();
+      const from = history.state.setup;
       const ok = history.undo();
       installed.current = history.state;
       rebakeCause.current = { token: history.token(), join: false };
-      restoreSetup();
+      restoreSetup(from);
       return ok;
     },
     redo: () => {
       cancelPending();
+      const from = history.state.setup;
       const ok = history.redo();
       installed.current = history.state;
       rebakeCause.current = { token: history.token(), join: false };
-      restoreSetup();
+      restoreSetup(from);
       return ok;
     },
   };

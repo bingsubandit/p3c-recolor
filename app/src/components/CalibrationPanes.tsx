@@ -28,7 +28,7 @@ export function CardPrintPane({
   estimate: PrintEstimate | null;
   onLegend: () => void;
 }) {
-  const statuses = Sets.calibrationStatus();
+  const statuses = Sets.shownStatus();
   const printer = Sets.activePrinter();
   const calStates = filamentCalStates(
     statuses,

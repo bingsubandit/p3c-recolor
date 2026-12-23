@@ -152,6 +152,8 @@ function slotKeyOf(parts: Part[]): string | undefined {
   });
 }
 
+/** A write failed: storage no longer holds this session's corrections, so it is not read again. */
+let unsaved = false;
 function persist(): void {
   try {
     const s = ls();
@@ -163,7 +165,9 @@ function persist(): void {
     for (const [b, m] of store) if (m.size) sets[b] = Object.fromEntries(m);
     if (!Object.keys(sets).length) s.removeItem(STORAGE_KEY);
     else s.setItem(STORAGE_KEY, JSON.stringify({ version: 2, sets }));
+    unsaved = false;
   } catch {
+    unsaved = true;
     // storage unavailable or full: corrections still work for this session; say so (the notice)
     reportStorageFailure();
   }
@@ -214,6 +218,7 @@ export const captureTarget = (): { bucket: string; ticket: RequestTicket } => {
 };
 
 export function setObserved(key: string, lin: RGB): void {
+  refresh();
   const c = valid(lin) ? canonFor(key) : undefined;
   if (!c) return;
   put(bucketCache, c.canon, { lin: clamp01(lin), parts: c.parts });
@@ -223,10 +228,12 @@ export function setObservedHex(key: string, hex: string): void {
   setObserved(key, hexToLin(hex));
 }
 export function reset(key: string): void {
+  refresh();
   const c = canonFor(key);
   if (c && activeMap()?.delete(c.canon)) changed();
 }
 export function clearAll(): void {
+  refresh();
   const m = activeMap();
   if (m?.size) {
     m.clear();
@@ -342,6 +349,7 @@ export function importJSON(text: string, merge = true): number {
   };
   if (!j || typeof j.observed !== 'object' || !j.observed)
     throw new Error('Not a corrections file');
+  refresh();
   fresh();
   const set = activeSet();
   const fileMats = Array.isArray(j.materials)
@@ -417,6 +425,7 @@ const writeQuarantine = (): void => {
 export const quarantineCount = (): number => Object.keys(quarantine).length;
 /** Attach the held corrections to the ACTIVE set (reading their slot numbers against it). Returns how many. */
 export function attachQuarantine(): number {
+  refresh();
   fresh();
   let n = 0;
   for (const [k, lin] of Object.entries(quarantine)) {
@@ -438,11 +447,10 @@ export function discardQuarantine(): void {
   for (const l of listeners) l();
 }
 
-/** Load persisted observations (safe without localStorage or with corrupt data); legacy ones go on hold. */
-export function loadPersisted(): number {
+/** Replace the observations in memory with the stored ones (the newest of every tab). Returns how many. */
+function read(): number {
   store.clear();
   deltaCache.clear();
-  freshFor = undefined;
   let n = 0;
   try {
     const s = ls();
@@ -466,6 +474,24 @@ export function loadPersisted(): number {
     /* corrupt: start empty */
   }
   quarantine = readQuarantine();
+  return n;
+}
+/** Before a change: it goes into what is stored now, not into what this tab read earlier. */
+function refresh(): void {
+  if (ls() && !unsaved) read();
+}
+/** Another tab wrote to storage under `key` (null: it cleared everything). */
+export function syncFromOtherTab(key: string | null): void {
+  if (key !== null && key !== STORAGE_KEY && key !== QUARANTINE_KEY) return;
+  refresh();
+  version++;
+  for (const l of listeners) l();
+}
+
+/** Load persisted observations (safe without localStorage or with corrupt data); legacy ones go on hold. */
+export function loadPersisted(): number {
+  freshFor = undefined;
+  const n = read();
   try {
     const s = ls();
     const t = s?.getItem(LEGACY_KEY);

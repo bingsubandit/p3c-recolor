@@ -6,6 +6,7 @@ import { PrinterSetup } from '../../src/components/PrinterSetup';
 import type { SetFilament } from '../../src/lib/filaments';
 import * as Cal from '../../src/lib/calibration/store';
 import * as Sets from '../../src/lib/sets';
+import { applyTableOfFits } from '../helpers/calTable';
 import { captureDownloads } from './helpers';
 import './setup';
 
@@ -43,10 +44,12 @@ describe('the saved sets in the Sets menu', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
     await Sets.recordFit(Cal.currentModel(), [0, 1]);
+    await applyTableOfFits();
     await waitFor(() =>
       expect(status(mine.id)).toHaveTextContent('2 of 5 filaments calibrated'),
     );
     await Sets.recordFit(Cal.currentModel());
+    await applyTableOfFits();
     await waitFor(() =>
       expect(status(mine.id)).toHaveTextContent('calibrated 2026-12-10'),
     );

@@ -3,9 +3,13 @@
 import {
   KEYS,
   hasIdb,
+  forgetUnsavedTable,
   idbOp,
+  idbWrite,
+  ls,
   lsMem,
   reportStorageFailure,
+  reportUnsavedTable,
 } from '../state/storage';
 import { BUILTIN_SET, modelFromSet, setRoles } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
@@ -341,19 +345,55 @@ async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
 export async function storeSlotText(key: string, text: string): Promise<void> {
   try {
     const store = lsMem();
-    if (store && text.length <= LOCALSTORAGE_LIMIT) {
-      store.setItem(key, text);
-      if (hasIdb())
-        await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
-    } else if (hasIdb()) {
+    const local = ls();
+    if (local && text.length <= LOCALSTORAGE_LIMIT) {
+      try {
+        local.setItem(key, text);
+        // drops an in-memory copy from an earlier refusal
+        store?.setItem(key, text);
+        forgetUnsavedTable(key);
+        if (hasIdb())
+          await idbOp('kv', 'readwrite', (s) => s.delete(key)).catch(() => {});
+        return;
+      } catch {
+        /* full: IndexedDB has its own, larger quota */
+      }
+    }
+    // the older localStorage copy is read first, so it goes, but only once the new one is stored
+    if (hasIdb() && (await idbWrite('kv', key, text))) {
+      forgetUnsavedTable(key);
       store?.removeItem(key);
-      await idbOp('kv', 'readwrite', (s) => s.put(text, key));
-    } else reportStorageFailure(key, text);
+    } else if (store)
+      reportUnsavedTable(
+        key,
+        text,
+        !isEstimate(text),
+        key !== STORAGE_KEY && !isV2(text),
+      );
+    else reportStorageFailure(key, text);
   } catch {
     reportStorageFailure(key, text);
   }
 }
+/** A plate-v3 table: the rebuild on load bakes v1 optics, so it does not bring this one back. */
+const isV2 = (text: string): boolean => {
+  try {
+    return (JSON.parse(text) as Partial<CalibrationFile>).version === 2;
+  } catch {
+    return false;
+  }
+};
+/** Whether a stored table is an estimate, which is baked from the stored inputs again when it is missing. */
+export function isEstimate(text: string): boolean {
+  try {
+    const { meta } = JSON.parse(text) as { meta?: CalibrationMeta };
+    return !!meta?.uncalibrated || meta?.estimateKey !== undefined;
+  } catch {
+    return false;
+  }
+}
 async function clearPersisted(key = activeKey): Promise<void> {
+  forgetUnsavedTable(key);
   try {
     lsMem()?.removeItem(key);
     if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));

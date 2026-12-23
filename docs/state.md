@@ -6,25 +6,39 @@ blocked or full storage means "nothing stored").
 
 ## What is stored where
 
-| Key / store                                                                       | Owner                          | Scope   | Contents                                    |
-| --------------------------------------------------------------------------------- | ------------------------------ | ------- | ------------------------------------------- |
-| `p3c-recolor.session` (localStorage)                                              | `state/session.ts`             | session | `{ v, prefs, project }` small JSON          |
-| IndexedDB `blobs` / `project-files`                                               | `state/session.ts`             | project | bytes of the loaded model files             |
-| `p3c-recolor.setup.v1`                                                            | `sets.ts`                      | global  | printer profiles, filament sets, active ids |
-| `p3c-recolor.calibration.v1[.set.<id>]` (localStorage, IndexedDB `kv` when large) | `calibration/store.ts`         | global  | calibrations                                |
-| `p3c-recolor.filament-library.v1`                                                 | `calibration/library.ts`       | global  | per-filament optics                         |
-| `p3c-recolor.calibration-readings.v1` (IndexedDB `kv`; not kept without it)       | `calibration/readings.ts`      | global  | what each calibration was fitted to         |
-| `p3c-recolor.printed-cards.v1`                                                    | `calibration/cardPlanStore.ts` | global  | exact plans of exported calibration cards   |
-| `p3c-recolor.printed-swatches.v1`                                                 | `calibration/cardPlanStore.ts` | global  | plans of exported project swatches          |
-| `p3c-recolor.corrections.v1`                                                      | `corrections.ts`               | global  | by-eye colour corrections (legacy, held)    |
-| `p3c-recolor.corrections.v2`                                                      | `corrections.ts`               | global  | corrections per set, by material identity   |
-| `p3c-recolor.corrections.quarantine`                                              | `corrections.ts`               | global  | corrections on hold until attached          |
-| `p3c.viewerLight`                                                                 | `viewerLightPrefs.ts`          | device  | viewer lighting preset and key directions   |
-| `p3c-recolor.user-state.v1`                                                       | `userState/store.ts`           | global  | unified user state (mirror and file)        |
+| Key / store                                                                                               | Owner                          | Scope   | Contents                                    |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------ | ------- | ------------------------------------------- |
+| `p3c-recolor.session` (localStorage)                                                                      | `state/session.ts`             | session | `{ v, prefs, project }` small JSON          |
+| IndexedDB `blobs` / `project-files`                                                                       | `state/session.ts`             | project | bytes of the loaded model files             |
+| `p3c-recolor.setup.v1`                                                                                    | `sets.ts`                      | global  | printer profiles, filament sets, active ids |
+| `p3c-recolor.calibration.v1[.set.<id>]` (localStorage, IndexedDB `kv` when large or localStorage is full) | `calibration/store.ts`         | global  | calibrations                                |
+| `p3c-recolor.filament-library.v1`                                                                         | `calibration/library.ts`       | global  | per-filament optics                         |
+| `p3c-recolor.calibration-readings.v1` (IndexedDB `kv`; not kept without it)                               | `calibration/readings.ts`      | global  | what each calibration was fitted to         |
+| `p3c-recolor.printed-cards.v1`                                                                            | `calibration/cardPlanStore.ts` | global  | exact plans of exported calibration cards   |
+| `p3c-recolor.printed-swatches.v1`                                                                         | `calibration/cardPlanStore.ts` | global  | plans of exported project swatches          |
+| `p3c-recolor.corrections.v1`                                                                              | `corrections.ts`               | global  | by-eye colour corrections (legacy, held)    |
+| `p3c-recolor.corrections.v2`                                                                              | `corrections.ts`               | global  | corrections per set, by material identity   |
+| `p3c-recolor.corrections.quarantine`                                                                      | `corrections.ts`               | global  | corrections on hold until attached          |
+| `p3c.viewerLight`                                                                                         | `viewerLightPrefs.ts`          | device  | viewer lighting preset and key directions   |
+| `p3c-recolor.user-state.v1`                                                                               | `userState/store.ts`           | global  | unified user state (mirror and file)        |
 
 All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. The pre-existing keys and formats were
 kept as they were, so saved calibrations, setups and corrections load unchanged (they have their own
 version fields and upgrade paths).
+
+## Two tabs
+
+Printers and filament sets are shared by every open tab; the active printer and set are each tab's own (the stored
+choice, used by the next start, is the last one made). A change is applied item by item to the newest stored lists
+(`setupMerge.ts`), so it does not overwrite what another tab added, edited or deleted; on the same item the last
+change wins. Corrections are read again before each change. On the browser's `storage` event a tab takes the other's
+change in (`userState/runtime.ts followOtherTabs`) and applies it to every state of its undo history
+(`history.rebase`), so undo restores only what its own step changed. The calibration table of the active set is read
+again when another tab stored a calibration or removed it, not when it stored an estimate. The readings are written
+under a Web Lock where there is one.
+
+Not covered: the session (open model, view prefs) and the viewer light are each the last writer's; a table kept only in
+IndexedDB sends no event; two writes in the same instant are best effort.
 
 ## Unified user state
 
@@ -37,7 +51,8 @@ Stage 2 (Dec 21):
 - **The app writes the record**: `userState/runtime.ts` rewrites `p3c-recolor.user-state.v1` (without the baked tables) after the setup, a calibration or a correction changed, and restores the setup from it when the browser has none of the older keys. The legacy keys are still the working store the rest of the app reads.
 - **One file for the whole site** (`userState/file.ts`, UI in `components/MySetup.tsx`): File > Save my setup / Load my setup, also in the printer panel. The file is the same record plus the baked tables. Loading never writes before asking: an item that exists here with other content is a conflict, listed in a question (keep this device, or use the file's); everything else is added. Older setup files and calibration files load through the same entry.
 
-- **Readings** (`calibration/readings.ts`): each card calibration keeps the accepted readings it was fitted to, with the fit's start model and options, so `refitInputs` gives back the arguments of `fitAll`. A block joins the record of the same fit time, printer and optics (`record.readings`); the blocks of fits that were since replaced travel as `supersededReadings`. They are not part of a record's identity or of any conflict check, the mirrored user state leaves them out, and nothing reads them for a prediction. A malformed block is dropped and the record kept. They are stored in IndexedDB only, so they never take the localStorage room of the calibrations; when a write is refused, whole blocks are given up, superseded ones first, oldest first.
+- **Readings** (`calibration/readings.ts`): each card calibration keeps the accepted readings it was fitted to, with the fit's start model and options, so `refitInputs` gives back the arguments of `fitAll`. A block joins the record of the same fit time, printer and optics (`record.readings`); the blocks of fits that were since replaced travel as `supersededReadings`. They are not part of a record's identity or of any conflict check, the mirrored user state leaves them out, and nothing reads them for a prediction. A malformed block is dropped and the record kept. They are stored in IndexedDB only, so they never take the localStorage room of the calibrations; when a write is refused, whole blocks are given up, superseded ones first, oldest first. New blocks that cannot be stored are held in memory for File > Save my setup, and the user is told.
+- **A table that was not stored** (`sets.ts tableHoldsFits`): when the table in use is missing, or older than the set's own fits, the set does not show as calibrated. The table is baked from the fits again where that gives the same table (every filament fitted, v1 optics).
 - **Landing** (`components/EmptyState.tsx`, `SetupGuide.tsx`, `lib/landingStatus.ts`): a browser with no `p3c-recolor.*` key besides the session (`userState/firstVisit.ts`) gets the first-time guide until it is answered or a setup exists; the user state is written a moment after the first start, so the next visit shows the status line. The line is built from the same per-filament status and trust state as the trust chip. Neither makes an undo step.
 
 ## Session schema

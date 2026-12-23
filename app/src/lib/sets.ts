@@ -76,7 +76,20 @@ import {
   physicalSlotsFor,
   profileForModel,
 } from './printers/slots';
-import { KEYS, ls, lsReadJSON, lsRemove, lsWriteJSON } from './state/storage';
+import {
+  KEYS,
+  idbDelete,
+  idbGet,
+  idbKeys,
+  ls,
+  lsMem,
+  lsReadJSON,
+  lsRemove,
+  lsWriteJSON,
+} from './state/storage';
+import { applySetup } from './setupMerge';
+import { deepEqual } from './undo/equal';
+import { atPageLoadIfOnlyTab } from './state/tabs';
 
 export const SETUP_KEY = KEYS.setup;
 export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
@@ -202,15 +215,120 @@ export const newId = (prefix: string): string =>
 
 // ---- persistence ----------------------------------------------------------------------------------
 
+/** The setup as this tab last read or wrote it: what has changed since is this tab's own change. */
+let known = state;
+
+/** The stored setup, its items cleaned; null when there is none or it does not read. */
+function storedSetup(): SetupState | null {
+  const j = lsReadJSON(SETUP_KEY) as Partial<SetupState> | null;
+  if (!j) return null;
+  try {
+    const out: SetupState = {
+      printers: (j.printers ?? []).map(cleanPrinter),
+      sets: (j.sets ?? []).map(cleanSet),
+      printerId: j.printerId ?? P3C_PROFILE.id,
+      setId: j.setId ?? DEFAULT_SET_ID,
+    };
+    const lp = legacyHeadsProfile(out.printerId);
+    if (lp) {
+      out.printers = [...out.printers.filter((p) => p.id !== lp.id), lp];
+      out.printerId = lp.id;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+type Rebase = (s: SetupState) => SetupState;
+let rebaseListener: ((rebase: Rebase) => void) | null = null;
+/** Told when another tab's change is taken in, with the function that applies it to a setup held elsewhere (undo). */
+export const setSetupRebaseListener = (
+  fn: ((rebase: Rebase) => void) | null,
+) => {
+  rebaseListener = fn;
+};
+
+/**
+ * Take in what other tabs stored since `known`: items that read the same keep their object, the active choice stays
+ * this tab's. Returns `known` when nothing changed.
+ */
+function takeIn(stored: SetupState): SetupState {
+  const was = known;
+  const adopt = <T extends { id: string }>(
+    mine: T[],
+    theirs: T[],
+    clean: (x: unknown) => T,
+  ): T[] => {
+    const out = theirs.map((x) => {
+      const m = mine.find((y) => y.id === x.id);
+      return m && deepEqual(clean(JSON.parse(JSON.stringify(m))), x) ? m : x;
+    });
+    return out.length === mine.length && out.every((x, i) => x === mine[i])
+      ? mine
+      : out;
+  };
+  const lists: SetupState = {
+    ...was,
+    printers: adopt(was.printers, stored.printers, cleanPrinter),
+    sets: adopt(was.sets, stored.sets, cleanSet),
+  };
+  if (lists.printers === was.printers && lists.sets === was.sets) return was;
+  // applied to itself: only the choice of a deleted item falls back
+  const next = applySetup(was, lists, was, true);
+  known = next;
+  const rebase: Rebase = (s) => applySetup(was, next, s, false);
+  pending = pending.map((c) => ({ ...c, state: rebase(c.state) }));
+  rebaseListener?.(rebase);
+  return next;
+}
+
+/** Write this tab's change into the newest stored setup. */
 function persist(): void {
+  const mine = state;
+  const before = known;
+  const stored = storedSetup();
+  const base = stored ? takeIn(stored) : before;
+  if (base !== before) state = applySetup(before, mine, base, true);
+  // the stored active choice is the last one made in any tab
+  const choice = (k: 'printerId' | 'setId') =>
+    mine[k] === before[k] && stored ? stored[k] : state[k];
   // storage unavailable or full: the setup still applies for this session
   lsWriteJSON(SETUP_KEY, {
     printers: state.printers,
     sets: state.sets,
-    printerId: state.printerId,
-    setId: state.setId,
+    printerId: choice('printerId'),
+    setId: choice('setId'),
   });
+  known = state;
   emitSetup();
+}
+
+/** Another tab stored `value` under `key` (null key: it cleared everything; null value: removed): show the current state. */
+export async function syncFromOtherTab(
+  key: string | null,
+  value: string | null = null,
+): Promise<void> {
+  if (key === null || key === SETUP_KEY) {
+    const stored = storedSetup();
+    if (!stored) return;
+    const was = known;
+    const printer = activePrinter();
+    const set = activeSet();
+    const next = takeIn(stored);
+    if (next === was) return;
+    state = next;
+    if (activePrinter() === printer && activeSet() === set) return notify();
+    cancelRebake();
+    seedTables.delete(set.id);
+    dirtySlots.delete(set.id);
+    await applyActive();
+  } else if (key === calKey(activeSet())) {
+    // Another tab's estimate is left alone: tabs on different printers would bake over each other's for ever.
+    if (value === null || !Cal.isEstimate(value)) await applyActive();
+  }
+  // fits are read from storage on every use: only the display has to catch up
+  else if (key === KEYS.library) notify();
 }
 
 // ---- undo hook ----------------------------------------------------------------------------------------
@@ -278,14 +396,19 @@ let applying = 0;
 export const isApplyingSetup = (): boolean => applying > 0;
 
 /**
- * Put back a setup the undo history holds (undo or redo). Not a new step and not a user action: the value
- * is installed as it is and the table of its set is made active, as for any change of the active set.
+ * Put back a setup the undo history holds (undo or redo). Not a new step and not a user action: what differs
+ * between `from`, the setup of the state being left, and `next` is applied to the setup as it is now, and the table
+ * of its set is made active, as for any change of the active set.
  */
-export async function restoreSetupState(next: SetupState): Promise<void> {
-  if (next === state) return;
+export async function restoreSetupState(
+  next: SetupState,
+  from: SetupState = state,
+): Promise<void> {
+  const to = applySetup(from, next, state, true);
+  if (to === state) return;
   // an estimate being computed belongs to the setup that is being left, whichever of its parts changed
   cancelRebake();
-  state = next;
+  state = to;
   muted = true;
   try {
     persist();
@@ -546,36 +669,79 @@ function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
 }
 
 /**
+ * The set ids the stored setup and the stored user state name; null (keep everything) when the setup is absent or
+ * either of them does not read.
+ */
+function storedSetIds(): Set<string> | null {
+  const setup = lsReadJSON(SETUP_KEY) as { sets?: unknown } | null;
+  if (!setup || !Array.isArray(setup.sets)) return null;
+  const ids = new Set<string>();
+  for (const x of setup.sets) {
+    const id = (x as { id?: unknown } | null)?.id;
+    if (typeof id !== 'string') return null;
+    ids.add(id);
+  }
+  const text = lsMem()?.getItem(KEYS.userState);
+  if (!text) return ids;
+  const user = JSON.parse(text) as {
+    loadouts?: { id?: unknown }[];
+    calibrations?: { setId?: unknown }[];
+  } | null;
+  for (const id of [
+    ...(user?.loadouts ?? []).map((l) => l.id),
+    ...(user?.calibrations ?? []).map((c) => c.setId),
+  ])
+    if (typeof id === 'string') ids.add(id);
+  return ids;
+}
+
+/** An estimate, never a calibration and never a partial one: it can be baked again. */
+function onlyAnEstimate(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    const { meta } = JSON.parse(text) as { meta?: Cal.CalibrationMeta };
+    return !!meta?.uncalibrated && !meta.partial;
+  } catch {
+    return false;
+  }
+}
+
+const isOrphanSlot = (key: string, ids: Set<string>): boolean =>
+  key.startsWith(SET_CAL_PREFIX) && !ids.has(key.slice(SET_CAL_PREFIX.length));
+
+/**
  * Remove the stored estimate tables of deleted sets (a deletion keeps its table so that undoing it computes nothing,
- * which no later session can undo). Only per-set slots that hold an estimate (never a calibration, never a partial
- * one) and whose set id is absent from the stored setup are removed; a tab that still holds such a set and undoes its
- * deletion re-bakes the estimate. Does nothing when the setup is absent or unreadable or storage throws.
+ * which no later session can undo). Only per-set slots that hold an estimate and whose set id neither the stored
+ * setup nor the stored user state names are removed; a tab that still holds such a set and undoes its deletion
+ * re-bakes the estimate. Does nothing when the setup is absent or unreadable or storage throws.
  */
 export function pruneOrphanTables(): void {
   try {
-    const setup = lsReadJSON(SETUP_KEY) as { sets?: unknown } | null;
-    if (!setup || !Array.isArray(setup.sets)) return;
-    const ids = new Set<string>();
-    for (const x of setup.sets) {
-      const id = (x as { id?: unknown } | null)?.id;
-      if (typeof id !== 'string') return;
-      ids.add(id);
-    }
+    const ids = storedSetIds();
     const store = ls();
-    if (!store) return;
+    if (!ids || !store) return;
     const orphans: string[] = [];
     for (let i = 0; i < store.length; i++) {
       const key = store.key(i);
-      if (
-        key?.startsWith(SET_CAL_PREFIX) &&
-        !ids.has(key.slice(SET_CAL_PREFIX.length))
-      )
-        orphans.push(key);
+      if (key && isOrphanSlot(key, ids)) orphans.push(key);
     }
-    for (const key of orphans) {
-      const meta = (lsReadJSON(key) as { meta?: Cal.CalibrationMeta } | null)
-        ?.meta;
-      if (meta?.uncalibrated && !meta.partial) lsRemove(key);
+    for (const key of orphans)
+      if (onlyAnEstimate(store.getItem(key))) lsRemove(key);
+  } catch {
+    /* storage unavailable: leave everything as it is */
+  }
+}
+
+/** The same rule for the tables stored in IndexedDB; run it through `atPageLoadIfOnlyTab`. */
+export async function pruneOrphanIdbTables(): Promise<void> {
+  try {
+    for (const key of await idbKeys('kv')) {
+      if (!key.startsWith(SET_CAL_PREFIX)) continue;
+      const text = await idbGet<string>('kv', key);
+      // read the references after the last wait, so a set made meanwhile counts
+      const ids = storedSetIds();
+      if (ids && isOrphanSlot(key, ids) && onlyAnEstimate(text))
+        await idbDelete('kv', key);
     }
   } catch {
     /* storage unavailable: leave everything as it is */
@@ -585,6 +751,7 @@ export function pruneOrphanTables(): void {
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
   pruneOrphanTables();
+  void atPageLoadIfOnlyTab(pruneOrphanIdbTables);
   let oldMasks: Record<string, string[]> | undefined;
   try {
     const j = lsReadJSON(SETUP_KEY) as
@@ -611,6 +778,7 @@ export async function restoreSetup(): Promise<void> {
   } catch {
     /* ignore a malformed setup: fall back to the defaults */
   }
+  known = state;
   await migrateLegacyCalibrations();
   if (oldMasks) persist(); // the per-set fits replaced the reset masks: they are no longer stored
   await applyActive();
@@ -884,10 +1052,12 @@ export function estimateKey(
 
 /** Whether the active set has what it needs: a calibration, a compatible stored estimate, or (built-in) the pre-baked one. */
 function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
-  if (s.builtin) return true;
+  if (s.builtin) return tableHoldsFits() || !rebuildable();
   const c = Cal.currentCalibration();
   if (!c) return false;
-  if (!c.meta.uncalibrated && !c.meta.partial) return true; // the user's own calibration
+  // the user's own calibration, unless an older table than their latest fit came back and can be baked again
+  if (!c.meta.uncalibrated && !c.meta.partial)
+    return tableHoldsFits() || setFamily(s).family === 'v2';
   return c.meta.estimateKey === estimateKey(composeInputs(s)[0], p);
 }
 
@@ -997,7 +1167,8 @@ export async function rebuildActiveTable(
   // let pending activations settle, so the context captured below is the one the user sees
   await queue.catch(() => undefined);
   const s = activeSet();
-  if (s.builtin)
+  // the built-in set's table is fixed, except to bring back a calibration whose table was not saved
+  if (s.builtin && (tableHoldsFits() || !rebuildable()))
     throw new Error(
       'The built-in set ships a pre-baked generic table; edit a copy to bake another',
     );
@@ -1311,6 +1482,50 @@ export function calibrationStatus(
     };
   });
 }
+
+/**
+ * Whether the table in effect holds the active set's fits. False when a fit is stored and its table is not: it was
+ * refused by the browser and a reload brought back the default or an older one. A table is compared with the set's own
+ * fits only: newer ones of its filaments made in other sets leave it as it is.
+ */
+export function tableHoldsFits(): boolean {
+  const set = activeSet();
+  const lib = loadLibrary();
+  const c = Cal.currentCalibration();
+  if (!c) {
+    // a Reset that took part of a fit also removed the tables baked from it, on purpose
+    const reset = new Set(
+      Object.values(lib.history?.entries ?? {}).map((e) => e.fittedAt),
+    );
+    return calibrationStatus().every(
+      (s) =>
+        !s.calibrated || s.fittedAt === 'built-in' || reset.has(s.fittedAt!),
+    );
+  }
+  const { family } = setFamily(set, lib);
+  const own = set.filaments.flatMap((f) => {
+    const at = lookupOptics(f, fitsOf(lib, set.id), family)?.fittedAt;
+    return at && at !== 'built-in' ? [at] : [];
+  });
+  if (!own.length) return true;
+  if (c.meta.uncalibrated || (family === 'v2' && !c.modelV2)) return false;
+  return own.every((at) => at <= c.meta.fittedAt);
+}
+
+/** `calibrationStatus` for display: a filament of the active set whose fit is not in the table does not show as calibrated. */
+export function shownStatus(set: FilamentSet = activeSet()): FilamentStatus[] {
+  const status = calibrationStatus(set);
+  return set.id !== activeSet().id || tableHoldsFits()
+    ? status
+    : status.map((s) => ({ slot: s.slot, name: s.name, calibrated: false }));
+}
+
+/**
+ * Whether baking from the stored fits gives the calibration's own table: every filament fitted, with v1 optics (a
+ * partial fit bakes estimated filaments differently; the bake does not read v2 optics).
+ */
+const rebuildable = (): boolean =>
+  setFamily().family === 'v1' && calibrationStatus().every((s) => s.calibrated);
 
 /** Filament keys of the set's calibrated filaments (what a partial calibration file says it measured). */
 export const calibratedKeys = (set: FilamentSet = activeSet()): string[] =>
@@ -1679,15 +1894,12 @@ async function adoptStoredCalibration(
  * the fits it lacks. The stored slots stay where they are, so nothing is lost. Safe to run again.
  */
 export async function migrateLegacyCalibrations(): Promise<void> {
+  const inputs: PerSet.MigrationSet[] = [];
+  for (const set of [BUILTIN_SET, ...state.sets])
+    inputs.push({ set, stored: await Cal.loadStored(calKey(set)) });
+  // read after the waits: another tab may have saved fits meanwhile
   const lib = loadLibrary();
   if (Object.keys(lib.entries).length || lib.shared || lib.sharedByFamily) {
-    const all = [BUILTIN_SET, ...state.sets];
-    const inputs: PerSet.MigrationSet[] = [];
-    for (const set of all)
-      inputs.push({
-        set,
-        stored: await Cal.loadStored(calKey(set)),
-      });
     if (PerSet.migrateToPerSet(lib, inputs)) saveLibrary(lib);
   }
   for (const set of [BUILTIN_SET, ...state.sets])
@@ -1875,7 +2087,7 @@ export const isQuickTable = (): boolean =>
 /** Test hook: back to the built-in setup without touching storage. */
 export async function resetSetupForTests(): Promise<void> {
   estimates.reset();
-  state = {
+  state = known = {
     printers: [],
     sets: [],
     printerId: P3C_PROFILE.id,

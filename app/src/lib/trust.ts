@@ -29,6 +29,8 @@ export function trustState(
   filaments: FilamentStatus[],
   opts: {
     stale?: boolean;
+    /** fits are stored whose table is not the one in use (sets.ts tableHoldsFits) */
+    tableMissing?: boolean;
     /**
      * The set was edited (a custom set that was not fitted as a whole): filaments that still match a
      * stored calibration reuse its optics, but the set itself is never reported as calibrated.
@@ -69,6 +71,14 @@ export function trustState(
       detail:
         'The preview mixes the published colours simply while the full estimate, which also uses each filament’s transparency (TD), is calculated. Colours may shift a little when it finishes, and the unlocked colours are chosen again then. You do not need a calibration print for it.',
       estimatedSlots: est,
+    };
+  if (opts.tableMissing)
+    return {
+      kind: 'stale',
+      label: 'Latest calibration not in use',
+      detail:
+        'The colour table in use does not include your latest calibration (it may not have been saved), so the preview does not follow it. Calibrate again, or import a calibration file you kept.',
+      estimatedSlots: filaments.map((f) => f.slot),
     };
   const editedNote = opts.edited
     ? ' You changed this set, so it counts as calibrated only for filaments that match an earlier measurement.'
