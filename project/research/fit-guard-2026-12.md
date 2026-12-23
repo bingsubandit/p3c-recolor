@@ -29,15 +29,14 @@ median / 90th percentile over all seed pairs. Actions run 51164203463.
 | 0060     | 11.58    | 8.08    | 6.07             | 5.78 | 2.20 / 5.05    | 1.84 / 4.78     | 2.03 / 4.41 |
 
 (Misfits are medians over the 8 seeds.) Repeating the same search lowered the misfit in 46 of the 48 fits, so on this card
-the default search stops early as a rule. Even the best fits leave about 5 dE00 per cell, far more than photo noise and
+the default search stops early as a rule. The better searches still leave a median of 5 to 6 dE00 per cell, far more than photo noise and
 the stated model error of 1 dE00 explain.
 
 **The owner's calibration** (`project/calibrations/owner-p3c-2026-12-10.json`) was not made from an app card or by the
 app's fit. It is the Dec 3 joint fit of 32 wall swatches and 60 wedge tiles (`project/research/joint-fit`, Python,
 its own coordinate search; [refit-2026-12/README.md](refit-2026-12/README.md)), with its table baked again on Dec 10. On
 its own data its objective is 11.89; continuing from it gives 11.94 with the coordinate search and 11.87 with `lm`
-(Actions run 51164208414). It does not look stalled. On the Dec 13 card its misfit is 3.6 to 4.4 per cell, below every
-fit in the table; its shared terms differ from the generic ones the app starts from, so this does not show that the search
+(Actions run 51164208414). It does not look stalled. On the Dec 13 card its misfit is 3.6 to 4.4 per cell, below every median in the table; its shared terms differ from the generic ones the app starts from, so this does not show that the search
 alone is to blame.
 
 ## Part 2: the guard
