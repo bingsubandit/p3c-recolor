@@ -88,8 +88,10 @@ export interface FitOptions {
    * Off by default (project/research/card-clip-prereg-2026-12.md). For a channel that a fitted filament's solid
    * reading has out of range, the albedo is not inverted from that reading: it starts at the starting model's and is one
    * more coordinate of the search, after the filament's extinctions, in u = -ln(1 - albedo). `coord` and `lm` only.
+   * `references`: the 0-based filaments of the card's black and white strips. They are never released: their strips
+   * define the reading scale, so one that reads 0 is a bad reference, not a colour out of range.
    */
-  releaseOutOfRange?: boolean;
+  releaseOutOfRange?: { references: readonly number[] };
   /** keep albedo fixed instead of re-inverting from the pure observation */
   fixedAlbedo?: boolean;
   /**
@@ -377,9 +379,11 @@ function fitCore(
   };
   const released = new Set<string>(
     opts.releaseOutOfRange
-      ? targets.flatMap((f) =>
-          (solidOf(f)?.outOfRange ?? []).map((c) => `${f}:${c}`),
-        )
+      ? targets
+          .filter((f) => !opts.releaseOutOfRange!.references.includes(f))
+          .flatMap((f) =>
+            (solidOf(f)?.outOfRange ?? []).map((c) => `${f}:${c}`),
+          )
       : [],
   );
   // a released solid cell is compared with its floored reading (a combination of photos may have averaged above it)

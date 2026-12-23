@@ -1,9 +1,9 @@
 // The registered test of releasing an out-of-range solid channel: project/research/card-clip-prereg-2026-12.md.
 //
-// CLIP_TASK=scan   R0 R1 PART=k/n  which runs are affected (from the readings alone, no fit): scan_<k>.json
 // CLIP_TASK=run    R0 R1 PART=k/n  the arms of the runs R0..R1-1, one clip_<i>.json each; no result in the log
+// CLIP_TASK=count  SIM_IN          how many runs are there and how many are affected, no result
 // CLIP_TASK=stage1 SIM_IN          prints the sd of the paired difference over the first 60 affected runs and the
-//                                  derived sample size, and the run range of stage 2, and nothing else
+//                                  derived sample size, and nothing else
 // CLIP_TASK=merge  SIM_IN          applies the registered rules, writes card_clip.json into SIM_OUT
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -226,11 +226,14 @@ function setup(i: number) {
       return 1 - Math.exp(-x);
     }),
   );
+  const walls = new Map<string, RGB>();
   /** unclipped linear RGB of a wall of the truth */
   const truth = (r: Recipe): RGB => {
+    const known = walls.get(recipeKey(r));
+    if (known) return known;
     const slots = r.slots.map((s) => s - 1);
     const t = engineModel(est);
-    return toRgb(
+    const wall = toRgb(
       BANDS.map((_, b) => {
         for (const s of slots) {
           t.filaments[s].mut[0] = mut[s][b];
@@ -245,6 +248,8 @@ function setup(i: number) {
         ).value;
       }),
     );
+    walls.set(recipeKey(r), wall);
+    return wall;
   };
   return { seed, set, est, alb, truth };
 }
@@ -408,17 +413,13 @@ function run(i: number): Run {
         .value,
     );
   };
-  const arm = (
-    o: Observation[],
-    search: 'coord' | 'lm',
-    releaseOutOfRange: boolean,
-  ) => {
+  const arm = (o: Observation[], search: 'coord' | 'lm', release: boolean) => {
     const t0 = Date.now();
     const m = fitAll(cloneModel(est), o, {
       rounds: FIT_ROUNDS,
       free,
       search,
-      ...(releaseOutOfRange ? { releaseOutOfRange } : {}),
+      ...(release ? { releaseOutOfRange: { references: [K - 1, W - 1] } } : {}),
     }).model;
     const seconds = (Date.now() - t0) / 1000;
     const de = targets.map(({ r, lab }) => ({
@@ -502,49 +503,52 @@ const files = (prefix: string) =>
         ) as unknown,
     );
 
-/** the affected run indices of the scan, ascending; the scanned range must start at 0 and have no hole */
-function scanned(): number[] {
-  const all = (files('scan_') as { run: number; affected: boolean }[][])
-    .flat()
-    .sort((a, b) => a.run - b.run);
-  const by = new Map(all.map((q) => [q.run, q.affected]));
-  const out: number[] = [];
-  for (let i = 0; by.has(i); i++) if (by.get(i)) out.push(i);
-  return out;
+const runFiles = () =>
+  new Map((files('clip_') as Run[]).map((r) => [r.run, r]));
+
+/**
+ * The runs 0 to the one that is the n-th affected, in index order; `missing` names the first absent index before it.
+ */
+function collected(n: number) {
+  const by = runFiles();
+  const out: Run[] = [];
+  let affected = 0;
+  let i = 0;
+  for (; affected < n; i++) {
+    const r = by.get(i);
+    if (!r) break;
+    out.push(r);
+    if (r.affected) affected++;
+  }
+  return { runs: out, affected, missing: affected < n ? i : undefined };
 }
 
-/** the runs 0 to the n-th affected one, every one present, in index order */
-function collected(affectedAt: number[], n: number): Run[] {
-  const by = new Map((files('clip_') as Run[]).map((r) => [r.run, r]));
-  const last = affectedAt[n - 1];
-  if (last === undefined) throw new Error('scan too short');
-  const missing: number[] = [];
-  const out: Run[] = [];
-  for (let i = 0; i <= last; i++) {
-    const r = by.get(i);
-    if (!r) missing.push(i);
-    else out.push(r);
-  }
-  if (missing.length) throw new Error(`missing runs ${missing.join(' ')}`);
-  const bad = out.filter(
-    (r) => !r.failed && r.affected !== affectedAt.includes(r.run),
+function need(n: number): Run[] {
+  const c = collected(n);
+  if (c.missing !== undefined)
+    throw new Error(
+      `run ${c.missing} is missing (${c.affected} of ${n} affected)`,
+    );
+  return c.runs;
+}
+
+/** what the dispatching needs, and no result: how far the files reach and how many of them are affected */
+function count() {
+  const c = collected(Number.MAX_SAFE_INTEGER);
+  const all = runFiles();
+  console.log(
+    `files ${all.size}, contiguous from 0: ${c.runs.length}, affected among those: ${c.affected}`,
   );
-  if (bad.length) throw new Error('a run disagrees with the scan');
-  return out;
 }
 
 const diff = (r: Run) => r.releasedArm!.rms - r.current!.rms;
 
 function stage1() {
-  const at = scanned();
-  const runs = collected(at, STAGE1_N).filter((r) => r.affected && !r.failed);
+  const runs = need(STAGE1_N).filter((r) => r.affected && !r.failed);
   const s = sd(runs.map(diff));
   const n = sampleSize(s);
   console.log(`sd of the paired difference ${s}`);
   console.log(`derived sample size ${n}`);
-  // the run range of stage 2 follows from the scan alone
-  if (at[n - 1] === undefined) console.log('scan too short for n');
-  else console.log(`stage 2 runs ${at[STAGE1_N - 1] + 1} to ${at[n - 1]}`);
   writeFileSync(`${OUT}/stage1.json`, JSON.stringify({ s, n }));
 }
 
@@ -557,10 +561,9 @@ function bounds(d: number[]) {
 const p90 = (v: number[]) => summarize(v).p90;
 
 function merge() {
-  const at = scanned();
   const s1 = files('stage1') as { s: number; n: number }[];
   const n = s1[0].n;
-  const runs = collected(at, n);
+  const runs = need(n);
   const failed = runs.filter((r) => r.failed).map((r) => [r.run, r.failed]);
   const ok = runs.filter((r) => !r.failed);
   const aff = ok.filter((r) => r.affected);
@@ -676,22 +679,13 @@ it('card clip', async () => {
   const task = process.env.CLIP_TASK;
   if (task === 'stage1') return stage1();
   if (task === 'merge') return merge();
-  if (task !== 'run' && task !== 'scan') throw new Error(`CLIP_TASK ${task}`);
+  if (task === 'count') return count();
+  if (task !== 'run') throw new Error(`CLIP_TASK ${task}`);
   const [k, n] = (process.env.PART ?? '0/1').split('/').map(Number);
   const r0 = Number(process.env.R0);
   const r1 = Number(process.env.R1);
-  const scan: { run: number; affected: boolean }[] = [];
   for (let i = r0 + k; i < r1; i += n) {
     const t0 = Date.now();
-    if (task === 'scan') {
-      const x = setup(i);
-      scan.push({
-        run: i,
-        affected: isAffected(solidObservations(x, scaleOf(x))),
-      });
-      writeFileSync(`${OUT}/scan_${r0}_${k}.json`, JSON.stringify(scan));
-      continue;
-    }
     let r: Run;
     try {
       r = run(i);

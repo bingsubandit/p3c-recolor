@@ -101,7 +101,7 @@ describe('release option on', () => {
       const on = fitAll(model, obs, {
         ...opts,
         search,
-        releaseOutOfRange: true,
+        releaseOutOfRange: { references: [3, 4] },
       });
       expect(on).toEqual(off);
     },
@@ -110,15 +110,29 @@ describe('release option on', () => {
   it.each(['coord', 'lm'] as const)(
     'recovers an out-of-range albedo better than the exact inversion (%s)',
     (search) => {
-      const err = (releaseOutOfRange: boolean) =>
+      const err = (releaseOutOfRange?: { references: number[] }) =>
         Math.abs(
           fitAll(model, clipped, { ...opts, search, releaseOutOfRange }).model
             .filaments[2].alb[2] - 0.3,
         );
-      const on = err(true);
-      expect(on).toBeLessThan(err(false));
+      const on = err({ references: [3, 4] });
+      expect(on).toBeLessThan(err());
       expect(on).toBeLessThan(0.15);
     },
     300000,
   );
+  it('never releases a black or white reference filament, whatever its strip reads', () => {
+    // the strips of the black (3) and white (4) reference are flagged, as a raw 0 would flag them
+    const obs = clipped.map((o) =>
+      o.slots.length === 1 && o.slots[0] >= 3
+        ? { ...o, outOfRange: [0, 1, 2] }
+        : { ...o, outOfRange: undefined },
+    );
+    const off = fitAll(model, obs, opts);
+    const on = fitAll(model, obs, {
+      ...opts,
+      releaseOutOfRange: { references: [3, 4] },
+    });
+    expect(on).toEqual(off);
+  }, 300000);
 });
