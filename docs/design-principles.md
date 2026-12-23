@@ -1,38 +1,30 @@
 # Design principles (approved by Maia, Dec 23 2026)
 
-Why: "It's ugly, and uses lots of lengthy unnecessary text. It overexplains rather than using good design with clear colors and symbols." These rules hold for every change a user can see. Tokens, symbols and components: `docs/design-system.md`. Approved pictures: `project/design/redesign-2026-12/`.
+Why they exist: "It's ugly, and uses lots of lengthy unnecessary text. It overexplains rather than using good design with clear colors and symbols." The goal is an app that is clear at a glance and pleasant to use.
 
-1. **Only the plastic has colour.** The interface is neutral grey, white and near-black, so the model and the spools are the only strong colours and are judged fairly.
-2. **Picture or symbol first, then at most four words, then nothing.** No sentences in the workspace. A sentence belongs in help or a tooltip. If a control needs explaining, redesign the control.
-3. **Each fact once per screen,** at the place where it can be changed.
-4. **One filled button per layer:** the thing the user came to do.
-5. **One symbol, one meaning, everywhere.** The spool is the recurring picture: solid ring calibrated, dashed ring estimate. A new symbol is added to `docs/design-system.md` first.
-6. **Status colours are never decoration and never stand alone.** Green: measured or done. Amber: look here. Red: cannot continue. Always with a shape or a word.
-7. **The user always sees what is loaded.** The setup chip shows the spools, the set's name and its state on every screen. Switch, save, load and clear are behind it, and nowhere else.
-8. **Whatever deletes says exactly what goes and what stays, and can be undone.**
-9. **Plain words.** Never table, bake, fit, optics, recipe, role, slot, dE or an unexplained TD.
-10. **Short never means hidden.** Text that prevents a wrong print or lost data stays, as a symbol with a few words. This side up and 3+ walls are on every export.
-11. **Phone and accessibility are part of the design.** Every change works at 390, 1024 and 1440 px, by keyboard and with a screen reader; text contrast at least 4.5:1, phone targets at least 44 px.
+**Use judgement.** These are directions, not a checklist. Each one says what it is for; when following it to the letter would make a screen less clear, serve the purpose instead and say in the commit what you did and why. Maia: "Don't overfit the instructions, if you're writing HARD rules the designer will be forced to apply them in situations they don't make sense." Tokens, symbols and components: `docs/design-system.md`. Pictures of the direction: `project/design/redesign-2026-12/`; they show the intent, not a layout to copy pixel by pixel.
 
-## Word budget per screen
+## Directions
 
-Visible words, numbers included, dialogs counted alone. A new text must fit the budget or replace another text.
+- **Let the plastic have the colour.** People judge model and filament colours here, and coloured controls around them mislead the eye. So the interface is mostly neutral.
+- **Show before telling.** Prefer a picture, a symbol or a well-placed control to an explanation, and few words to many. When something needs a paragraph, first ask whether the design can be simpler. Where words are clearer than a symbol, use words: a cryptic icon is worse than a short sentence.
+- **Say things once.** Repeating a fact or warning on one screen makes it noise. Repeat it only where someone would otherwise miss it at the moment it matters.
+- **Make the next step obvious.** Usually one control stands out, the thing the user came to do.
+- **Be consistent.** The same symbol, colour and word mean the same thing across the app. The filament spool is the recurring picture: solid ring calibrated, dashed ring estimate. Reuse what exists; add something new when nothing fits.
+- **Colour carries status sparingly.** Green for done or measured, amber for "look here", red for "cannot continue".
+- **Keep what is loaded visible.** Users should always be able to tell which filaments, set and calibration are active, and find where to switch, save, load or clear them.
+- **Talk like a person.** Avoid our internal terms (table, bake, fit, optics, role, dE). A term the user knows from their filament or slicer is fine.
 
-| Screen                  | Words      | Screen                | Words |
-| ----------------------- | ---------- | --------------------- | ----- |
-| First visit             | 45         | Calibrate: print      | 20    |
-| Return visit            | 30         | Calibrate: photo tips | 25    |
-| Model open              | 35         | Calibrate: card found | 20    |
-| Colour selected         | 60         | Calibrate: not found  | 25    |
-| See-through, correction | 70         | Calibrate: result     | 30    |
-| Setup                   | 45         | Export                | 55    |
-| Filament picker         | 30 + names | Clear, load conflict  | 30    |
-| Swatch check, per step  | 25         | Message               | 10    |
+## What must hold
 
-## Before a visible change lands
+Few, because breaking them hurts someone:
 
-- Compare screenshots at 390, 1024 and 1440 px with the approved pictures, side by side.
-- Count the words against the budget.
-- Look for the same fact, symbol or control elsewhere on the screen and remove the duplicate.
-- Use the existing tokens and components. A new colour, size or component goes into `docs/design-system.md` in the same commit.
-- A change to a principle, a budget or an approved layout is Maia's decision.
+- Information that prevents a wrong print or lost data is not dropped for looks. Its form is free.
+- Deleting the user's data says what goes, and can be undone or saved first.
+- The app stays usable on a phone, by keyboard and with a screen reader, with readable contrast (WCAG 2.1 AA) and no meaning carried by colour alone.
+
+## Checking a visible change
+
+Look at it: screenshots at phone, tablet and desktop size, with real content, next to the screens around it. Is it clear what is going on and what to do? What could go? What would a first-time user misread?
+
+As a rough sense of scale, the redesign brought the open model from about 190 visible words to about 30, and a calibration step from about 190 to about 15 to 25. A screen that grows far beyond its neighbours deserves another look; the number itself is not a target.
