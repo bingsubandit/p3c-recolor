@@ -168,3 +168,42 @@ branch `sim-card-clip` (option `FitOptions.releaseOutOfRange`, off by default; s
 
 **Binding.** This file and `app/sims/card_clip.sim.ts` are binding as of the commit that adds this sentence. Nothing
 changes after the first registered run; no debug run is left.
+
+## Results (Dec 23 2026): FAIL
+
+The registered tail rule is not met, so the fix is not adopted. No variant and no retuning. The option stays off and the
+code stays on branch `sim-card-clip`; the locked sets were not looked at. **Synthetic evidence only.**
+
+Binding commit 5a8cd299 (CI run 51339773468 green). Actions runs: 51343733484 (runs 0 to 191, 12 jobs of 4 processes),
+51362434252 (count: 192 files without a hole, 183 affected), 51362883898 (stage 1), 51363467955 (analysis). Full output:
+[card-clip-2026-12/results.json](card-clip-2026-12/results.json). The clarification commits come before 51343733484.
+
+Stage 1: paired sd 0.599, sample size 101. The analysis takes runs 0 to 103: 101 affected, 3 unaffected, none failed.
+
+| rule                 | number                                                                     | limit         | verdict  |
+| -------------------- | -------------------------------------------------------------------------- | ------------- | -------- |
+| 1 primary, mean d    | -0.298 (sd 0.631), one-sided 95 % upper bound -0.194                       | below 0       | pass     |
+| 2 tail, p90 released | p90 7.261 current, 7.080 released; bootstrap upper bound of the rise 0.160 | at most 0.15  | **fail** |
+| 3 classes            | lower bounds of mean d: -0.444, -0.754, -0.618, -0.528 (classes 0 to 3)    | none above 0  | pass     |
+| 4 unaffected         | 3 runs, none with different optics                                         | all identical | pass     |
+| all four             |                                                                            | conjunction   | **FAIL** |
+
+Class 4 (green) had 19 affected runs and is not tested.
+
+The tail rule misses by 0.010. The 90th percentile itself fell by 0.18; the bound is wide because it is a tail of 101
+runs, and the sample size was derived for the mean, not for the tail. That does not change the verdict.
+
+**Reported, deciding nothing** (dE00, means over the 101 affected runs):
+
+- Share affected per class, 0 to 4, among runs 0 to 103: 21 of 21, 21 of 21, 20 of 21, 20 of 21, 19 of 20. A channel
+  was released in 93 of the 101 (in the others the coverage gate left the filament at its estimate).
+- rms over targets, current to released: all 5.28 to 4.98; with a released filament 5.44 to 5.06; without one 4.37 to
+  4.25.
+- The released filament's own solid: 4.81 to 5.43.
+- Released albedo (150 channels): mean fitted 0.19 against a band-averaged truth of 0.32, mean absolute difference 0.16.
+- Fit time: 29.7 s current, 32.7 s released (Actions runner, four processes).
+- `lm`: all 4.15 to 3.88, mean d -0.269 (bounds -0.357 to -0.181).
+- `floor002`: 5.18, against current -0.098 (bounds -0.209 to +0.014); released against it -0.201 (-0.277 to -0.124).
+
+**Not checked:** other seeds; the per-run files (not committed, reproducible from the seeds); whether the same holds on
+any print.
