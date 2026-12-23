@@ -10,6 +10,7 @@ Shared start sequence for every contributor: a person, or an AI agent from any p
 4. [`docs/standing-rules.md`](docs/standing-rules.md): the owner's rules and their reasons.
 5. [`docs/workflows/README.md`](docs/workflows/README.md): plain-language playbooks (setup, checks, 3MF verification, card intake, predictions and scoring, benchmark replay, simulations, release verification) and [`docs/workflows/roles.md`](docs/workflows/roles.md) (task scopes, evidence, escalation, stop conditions).
 6. [`docs/testing.md`](docs/testing.md) before writing any test.
+7. Any change a user can see: follow [`docs/design-principles.md`](docs/design-principles.md) (principles, word budget, checks before landing) and [`docs/design-system.md`](docs/design-system.md).
 
 The README ([`README.md`](README.md)) has installation and navigation for people. The quick gate is `bash tools/check.sh` (same as `cd app && npm run check`).
 

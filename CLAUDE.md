@@ -1,5 +1,6 @@
 @AGENTS.md
 @docs/standing-rules.md
+@docs/design-principles.md
 
 # Claude adapter
 
