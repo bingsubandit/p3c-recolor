@@ -125,7 +125,11 @@ const gauss = (rnd: () => number) =>
 
 function renderWorld(world: World, dir: string, eight = false) {
   mkdirSync(dir, { recursive: true });
-  const rnd = rng((world === 'A' ? 11 : 12) + (eight ? 933_000 : 0));
+  const rnd = rng(
+    (world === 'A' ? 11 : 12) +
+      // 8 corners: seeds of the second validation (first: 933_000, spent); DEBUG_SEED replaces them for a trial run
+      (eight ? Number(process.env.DEBUG_SEED ?? 935_000) : 0),
+  );
   const captures: {
     photo: string;
     clicks: string;
@@ -139,21 +143,35 @@ function renderWorld(world: World, dir: string, eight = false) {
     for (const view of TOPS_VIEWS)
       for (let k = 1; k <= K; k++) {
         const base = topsViewCamera(geom, piece, view, W, H);
-        const jit = [0, 1, 2].map(() => (rnd() - 0.5) * 6) as [
-          number,
-          number,
-          number,
-        ];
-        const cam = {
-          ...base,
-          pos: base.pos.map((v, i) => v + jit[i]) as typeof base.pos,
-        };
-        const gain = [0.9, 1.0, 1.1][k - 1];
         const own = {
           ...geom,
           units: geom.units.filter((u) => u.piece === piece),
           pins: geom.pins.filter((p) => p.piece === piece),
         };
+        // 8 corners: a camera that cuts off part of the piece is drawn again (such a photo shows no pixels of an end
+        // pin and would be retaken however it is marked). Found on a trial seed, before the run.
+        const whole = (c: typeof base) =>
+          [...own.units, ...own.pins].every((e) =>
+            VIEW_FACES[view].every((f) =>
+              e.faces[f].corners.every((X) => {
+                const q = projectCam(c, X);
+                return q.x >= 0 && q.y >= 0 && q.x <= W && q.y <= H;
+              }),
+            ),
+          );
+        let cam = base;
+        do {
+          const jit = [0, 1, 2].map(() => (rnd() - 0.5) * 6) as [
+            number,
+            number,
+            number,
+          ];
+          cam = {
+            ...base,
+            pos: base.pos.map((v, i) => v + jit[i]) as typeof base.pos,
+          };
+        } while (eight && !whole(cam));
+        const gain = [0.9, 1.0, 1.1][k - 1];
         const img = render(
           own,
           cam,

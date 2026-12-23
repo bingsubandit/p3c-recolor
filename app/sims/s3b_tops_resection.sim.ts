@@ -1,6 +1,9 @@
-// Validation of AMENDMENT4 (READOUT-FREEZE.md): the stage 3B tops photos marked with 8 clicked corners. Synthetic
-// cameras and a synthetic print only; no photo or click file is read and no colour is involved. The production code
-// (topsResection.resect, topsReadout.checkResection) sees only the simulated clicks.
+// Second validation of AMENDMENT4 (READOUT-FREEZE.md): the stage 3B tops photos marked with 8 clicked corners.
+// The first one (commit f95693c5, run 51411815811) failed rule 4: the amended window ended under 0.0001 px short of G3.
+// Cases and rules are unchanged, the seeds are new, and a photo now counts as accepted only when G3 also holds on every
+// window. A second failure ends the idea: marking stays as registered, with no third attempt.
+// Synthetic cameras and a synthetic print only; no photo or click file is read and no colour is involved. The production
+// code (topsResection.resect, topsReadout.checkResection) sees only the simulated clicks.
 //
 // Seeds, cases and pass rule are fixed in this file BEFORE its first run. PASS only if all of:
 //  1. in every case, the one-sided upper 95 % Clopper-Pearson bound on the share of accepted photos with a window corner
@@ -8,7 +11,7 @@
 //  2. no unit-window corner is outside its true face in any accepted photo of any case;
 //  3. upside-down overhead photos meet rule 1 as a case of their own;
 //  4. rehearsal worlds A and B with 8-corner files give the planted decisions with every window read
-//     (s3b_tops_rehearsal.sim.ts, run separately).
+//     (s3b_tops_rehearsal.sim.ts, seeds 935_011 and 935_012; run separately).
 // Rejection rates are reported and are not part of the rule.
 //
 //   cd app && CASE=0 npx vitest run -c sims/vitest.sims.config.ts sims/s3b_tops_resection.sim.ts     (one case)
@@ -45,7 +48,7 @@ const W = 2016,
   H = 1512; // the decode grid
 const FOCAL = 1640; // px
 const TRIALS = 200; // x 2 pieces x 3 photos = 1200 per case
-const SEED = 932_000;
+const SEED = 934_000; // first validation: 932_000 (spent)
 
 interface Case {
   name: string;
@@ -134,6 +137,7 @@ function turnedCorner(piece: number, X: V3): V3 {
 interface Count {
   photos: number;
   rejected: number;
+  g3Failures: number; // amended windows that miss G3 (their photo is rejected)
   escaped: number; // accepted photos with a window corner outside its true face
   unitEscapes: number; // unit windows outside, in accepted photos
   errPx: number[];
@@ -149,6 +153,7 @@ function run(o: Case, seed: number, trials: number): Count {
   const out: Count = {
     photos: 0,
     rejected: 0,
+    g3Failures: 0,
     escaped: 0,
     unitEscapes: 0,
     errPx: [],
@@ -221,6 +226,10 @@ function run(o: Case, seed: number, trials: number): Count {
           out.rejected++;
           continue;
         }
+        // the whole acceptance path: every window keeps area and meets G3
+        out.g3Failures += check.windows.filter(
+          (x) => x.amended && !x.g3,
+        ).length;
         if (!check.pass) {
           out.rejected++;
           continue;
@@ -291,11 +300,11 @@ const q = (a: number[], p: number) => {
 
 it('resection validation', () => {
   const only = process.env.CASE;
-  // SMOKE runs the code on other seeds and a few photos; it is not the validation
-  const smoke = !!process.env.SMOKE;
+  // DEBUG runs the whole path on other seeds; it is not the validation
+  const debug = !!process.env.DEBUG;
   for (const [i, c] of CASES.entries()) {
     if (only !== undefined && Number(only) !== i) continue;
-    const n = run(c, smoke ? 7 + i : SEED + i, smoke ? 2 : TRIALS);
+    const n = run(c, debug ? 7000 + i : SEED + i, TRIALS);
     const accepted = n.photos - n.rejected;
     const bound = accepted
       ? upperBound(n.escaped, accepted, GUARD_ALPHA)
@@ -305,9 +314,10 @@ it('resection validation', () => {
     const res = {
       case: i,
       name: c.name,
-      seed: smoke ? 'smoke' : SEED + i,
+      seed: debug ? 'debug' : SEED + i,
       photos: n.photos,
       rejected: n.rejected,
+      g3Failures: n.g3Failures,
       rejectedShare: n.rejected / n.photos,
       accepted,
       acceptedWithEscape: n.escaped,
@@ -320,7 +330,7 @@ it('resection validation', () => {
       rule2,
     };
     console.log(
-      `CASE ${i} [${c.name}] photos ${res.photos}, rejected ${res.rejected} (${(100 * res.rejectedShare).toFixed(1)} %), accepted with escape ${res.acceptedWithEscape} of ${accepted}, upper95 ${bound === null ? 'n/a (none accepted)' : bound.toFixed(4)}, unit escapes ${res.unitWindowEscapes}, err px med ${res.windowErrorPx.median.toFixed(2)} p99 ${res.windowErrorPx.p99.toFixed(2)}, mm p99 ${res.windowErrorMm.p99.toFixed(3)} max ${res.windowErrorMm.max.toFixed(3)}, K width mm med ${res.kWindowWidthMm.median.toFixed(2)}, rule1 ${rule1 ? 'PASS' : 'FAIL'}, rule2 ${rule2 ? 'PASS' : 'FAIL'}`,
+      `CASE ${i} [${c.name}] photos ${res.photos}, rejected ${res.rejected} (${(100 * res.rejectedShare).toFixed(1)} %), G3 failures ${res.g3Failures}, accepted with escape ${res.acceptedWithEscape} of ${accepted}, upper95 ${bound === null ? 'n/a (none accepted)' : bound.toFixed(4)}, unit escapes ${res.unitWindowEscapes}, err px med ${res.windowErrorPx.median.toFixed(2)} p99 ${res.windowErrorPx.p99.toFixed(2)}, mm p99 ${res.windowErrorMm.p99.toFixed(3)} max ${res.windowErrorMm.max.toFixed(3)}, K width mm med ${res.kWindowWidthMm.median.toFixed(2)}, rule1 ${rule1 ? 'PASS' : 'FAIL'}, rule2 ${rule2 ? 'PASS' : 'FAIL'}`,
     );
     if (process.env.SIM_OUT)
       writeFileSync(

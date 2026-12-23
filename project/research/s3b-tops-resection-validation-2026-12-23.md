@@ -40,3 +40,21 @@ A repair (for example a G3 need and an inset computed from the same distance) ch
 ## Not checked
 
 Any real photo of this print; bleed, layer steps, blur and shadows; clicking speed; a DNG with a lens warp through the new page.
+
+# Second validation (written before its run)
+
+The lead approved one repair and one new validation, before any photo. **A second failure ends the idea: marking then stays as registered, with no third attempt.** The first result above stays on record.
+
+## Why the first failed
+
+The AMENDMENT1 inset converts the G3 need from px to mm with `s`, the smallest face scale at the **window's corners**, and iterates to a fixed point of that condition (it converges; it does not stop early). G3 measures the distance in px from the face's edge. On a foreshortened face the scale between the edge and the window can be a little under `s` (here 9.38011 against 9.38022 px/mm), so the fixed point can be short of G3's own condition. AMENDMENT1's sentence that the mm inset guarantees the px inset holds only where the scale does not fall towards the edge.
+
+## What changed
+
+- `amendWindow` (`topsReadout.ts`), **for camera resection only**: after the unchanged iteration, G3 is computed as G3 computes it (the new `windowG3`, also used by the readout's own test). While it fails, the face edges move further in by twice the missing length divided by `s`. G3 is not loosened and has no tolerance; the window can only shrink; a window that cannot meet it is "narrow". A window that already meets G3 is untouched.
+- The registered marking (every corner twice) is **not** changed, so full click files read to the last bit as before. The same shortfall exists there: with click noise of several px the golden sample holds windows short by up to 0.42 px, which are reshot on G3, as before. Changing that would change the registered readout; it was not part of this approval. This corrects the statement above that a check of the registered marking found no such failure: that check used 1 px noise.
+- The geometry check of a photo now also requires G3 on every amended window, and the case runs count it. This is stricter than the first validation.
+- Cases and rules 1 to 4 are as before. New seeds: cases 934000 to 934008, rehearsal 8-corner worlds 935011 and 935012. Trial runs used other seeds.
+- One change to the rehearsal, found on a trial seed before the run: in the 8-corner worlds a synthetic camera that cuts part of the piece off the frame is now drawn again. On trial seed 1000 an end pin lay outside one photo ("window has no pixels"), which says nothing about how a photo is marked. The worlds marked in full keep their cameras. Rule 4 is unchanged.
+
+Trial runs before the registered one (not verdicts): all cases passed rules 1 and 2 on seeds 7000 to 7008; the rehearsal passed on seeds 1000, 2000 and 3000 after the change above.

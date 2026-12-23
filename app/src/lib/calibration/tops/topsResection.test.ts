@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import geomJson from './topsGeometry.json';
-import { unitWindows, type TopsGeometry, type V3 } from './topsGeometry';
+import type { Corners } from '../cardMeasure';
+import { containmentZ } from '../guards';
 import {
+  pinWindow,
+  unitWindows,
+  type TopsGeometry,
+  type V3,
+  type WinRect,
+} from './topsGeometry';
+import {
+  amendWindow,
   checkResection,
+  fitFace,
   readCapture,
   VIEW_FACES,
+  windowG3,
   type ViewId,
 } from './topsReadout';
 import {
@@ -12,6 +23,7 @@ import {
   faceFromCamera,
   resect,
   resectionPoints,
+  resectionU,
   RESECTION_N,
   RESECTION_POINTS,
 } from './topsResection';
@@ -274,5 +286,91 @@ describe('readCapture with a resection', () => {
         clicks: { 'P1U1/top': { first: quad, repeat: quad } },
       }),
     ).toThrow(/never both/);
+  });
+});
+
+describe('the amended window meets G3 as G3 computes it (AMENDMENT4)', () => {
+  const pin = geom.pins.find((p) => p.id === 'P1K2')!;
+  const face = pin.faces.slope45;
+  const design = pinWindow(pin, 'slope45');
+  const z = containmentZ(
+    VIEW_FACES.perp45.reduce(
+      (s, f) =>
+        s +
+        geom.pins.length +
+        geom.units.reduce((t, u) => t + unitWindows(u, f).length, 0),
+      0,
+    ),
+  );
+  // the two photos of the first validation's rehearsal (synthetic) whose K pin failed G3 by under 0.0001 px; `edge` is
+  // the across-width inset (mm) the iteration ended on then
+  const failed: [number, [number, number][]][] = [
+    [
+      0.6354360644931131,
+      [
+        [897.526, 326.156],
+        [926.743, 454.097],
+        [759.868, 388.971],
+        [749.803, 389.134],
+        [232.335, 387.271],
+        [224.269, 389.088],
+        [55.491, 456.022],
+        [84.788, 327.831],
+      ],
+    ],
+    [
+      0.7165365155116314,
+      [
+        [894.02, 329.28],
+        [922.383, 456.877],
+        [756.799, 388.395],
+        [748.998, 391.771],
+        [245.193, 392.161],
+        [235.066, 391.915],
+        [71.463, 456.097],
+        [98.891, 331.433],
+      ],
+    ],
+  ];
+  it('closes both failed cases of the first validation by shrinking, without a tolerance', () => {
+    for (const [edge, raw] of failed) {
+      const r = resect(
+        1,
+        resectionPoints(geom, 'P1_perp45').map((p, i) => ({
+          world: p.world,
+          px: { x: raw[i][0], y: raw[i][1] },
+        })),
+        image,
+      );
+      const fit = faceFromCamera(r, face)!;
+      const uOf = (w: WinRect) => resectionU(r, face, w);
+      const before = { ...design, u0: edge, u1: face.uLen - edge };
+      expect(windowG3(fit, before, uOf, z).pass).toBe(false);
+      const a = amendWindow(fit, design, uOf, z, true)!;
+      expect(windowG3(fit, a, uOf, z).pass).toBe(true);
+      expect(a.u0).toBeGreaterThan(edge);
+      expect(a.u0 - edge).toBeLessThan(1e-3);
+    }
+  });
+  // a face seen obliquely: its far edge is 0.6 of the near one, so the scale changes along it
+  const oblique: Corners = [
+    { x: 100, y: 100 },
+    { x: 130, y: 101 },
+    { x: 124, y: 148 },
+    { x: 106, y: 147 },
+  ];
+  const fit = fitFace(face.uLen, face.vLen, {
+    first: oblique,
+    repeat: oblique,
+  })!;
+  it('meets G3 on a face with constant u', () => {
+    for (let u = 0.2; u < 2.5; u += 0.1) {
+      const a = amendWindow(fit, design, () => u, z, true);
+      if (a) expect(windowG3(fit, a, () => u, z).pass).toBe(true);
+    }
+    expect(amendWindow(fit, design, () => 1, z, true)).not.toBeNull();
+  });
+  it('is narrow when the face cannot hold the need', () => {
+    expect(amendWindow(fit, design, () => 100, z, true)).toBeNull();
   });
 });

@@ -211,6 +211,8 @@ export function amendWindow(
   w: WinRect,
   c: FaceClicks | WindowU,
   z: number,
+  /** AMENDMENT4, camera resection: go on until the window meets G3 itself */
+  meetG3 = false,
 ): WinRect | null {
   const uOf: WindowU =
     typeof c === 'function' ? c : (x) => windowCornerU(f, x, c);
@@ -221,14 +223,7 @@ export function amendWindow(
     if (!Number.isFinite(u)) return null;
     uMax = Math.max(uMax, u);
     const needPx = containment(Infinity, uMax, z).need;
-    let s = Infinity;
-    for (const [a, b] of [
-      [cur.u0, cur.v0],
-      [cur.u1, cur.v0],
-      [cur.u1, cur.v1],
-      [cur.u0, cur.v1],
-    ])
-      s = Math.min(s, minScale(f.H, a, b));
+    const s = cornerScale(f, cur);
     if (!(s > 0)) return null;
     const need = needPx / s;
     const next: WinRect = {
@@ -248,7 +243,50 @@ export function amendWindow(
     cur = next;
     if (same) break;
   }
-  return cur;
+  if (!meetG3) return cur;
+  // The conversion to mm above takes `s` at the window's corners. On a foreshortened face the scale between an edge and the
+  // window can be a little under it, so the window can end short of G3 (AMENDMENT4). G3's own condition decides: while it
+  // fails, the face edges move further in, by twice the missing length (once is exact only at a constant scale and can
+  // approach the limit from below for ever). A window that already meets G3 is returned as it is. The repeated-click
+  // marking keeps AMENDMENT1 unchanged: a window short of G3 there is reshot, as its frozen readout does.
+  for (let it = 0; it < 25; it++) {
+    const g = windowG3(f, cur, uOf, z);
+    if (g.pass) return cur;
+    const more = (2 * (g.need - g.inset)) / cornerScale(f, cur);
+    if (!(more > 0 && Number.isFinite(more))) return null;
+    cur = {
+      ...cur,
+      u0: w.half === 'B' ? cur.u0 : cur.u0 + more,
+      u1: w.half === 'A' ? cur.u1 : cur.u1 - more,
+      v0: cur.v0 + more,
+      v1: cur.v1 - more,
+    };
+    if (!(cur.u1 > cur.u0) || !(cur.v1 > cur.v0)) return null;
+  }
+  return null;
+}
+
+/** G3 of a window: the smallest distance (px) of a corner inside the face against `z u + 2 px` (guards.ts). */
+export function windowG3(
+  f: FaceFit,
+  w: WinRect,
+  uOf: WindowU,
+  z: number,
+): Containment {
+  const inset = Math.min(...windowQuad(f, w).map((p) => insetPx(f.mean, p)));
+  return containment(inset, uOf(w), z);
+}
+
+/** Smallest `minScale` over the window's corners. */
+function cornerScale(f: FaceFit, w: WinRect): number {
+  return Math.min(
+    ...[
+      [w.u0, w.v0],
+      [w.u1, w.v0],
+      [w.u1, w.v1],
+      [w.u0, w.v1],
+    ].map(([u, v]) => minScale(f.H, u, v)),
+  );
 }
 
 /** Smallest singular value (px per mm) of the Jacobian of the face homography at in-plane (u, v). */
@@ -326,7 +364,13 @@ export function checkResection(
 ): {
   pass: boolean;
   narrow: string[];
-  windows: { window: WinRect; amended: WinRect | null; fit: FaceFit | null }[];
+  windows: {
+    window: WinRect;
+    amended: WinRect | null;
+    fit: FaceFit | null;
+    /** the amended window meets G3 */
+    g3: boolean;
+  }[];
 } {
   const wins = viewWindows(geom, view);
   const z3 = containmentZ(wins.length);
@@ -339,14 +383,20 @@ export function checkResection(
     .filter(({ w }) => mine.has(w.element))
     .map(({ w, face }) => {
       const src = cameraSource(r, face);
+      const amended = src ? amendWindow(src.fit, w, src.uOf, z3, true) : null;
       return {
         window: w,
-        amended: src ? amendWindow(src.fit, w, src.uOf, z3) : null,
+        amended,
         fit: src?.fit ?? null,
+        g3: !!src && !!amended && windowG3(src.fit, amended, src.uOf, z3).pass,
       };
     });
   const narrow = windows.filter((x) => !x.amended).map((x) => x.window.id);
-  return { pass: windows.length > 0 && !narrow.length, narrow, windows };
+  return {
+    pass: windows.length > 0 && windows.every((x) => x.g3),
+    narrow,
+    windows,
+  };
 }
 
 /** Mean linear RGB of the pixels (RAW input is already linear) and its standard error (sd / sqrt(n / PIX_CORR)). */
@@ -433,7 +483,7 @@ export function readCapture(
     const { fit, uOf } = src;
     let win = w;
     if (amended) {
-      const a = amendWindow(fit, w, uOf, z3);
+      const a = amendWindow(fit, w, uOf, z3, !!camera);
       if (!a) {
         r.reasons.push(
           'narrow: window width is zero or less once its positioning uncertainty is covered (reshoot)',
@@ -444,8 +494,7 @@ export function readCapture(
       win = a;
     }
     const quad = windowQuad(fit, win);
-    const inset = Math.min(...quad.map((p) => insetPx(fit.mean, p)));
-    r.g3 = containment(inset, uOf(win), z3);
+    r.g3 = windowG3(fit, win, uOf, z3);
     if (!r.g3.pass)
       r.reasons.push('G3: window plus click uncertainty leaves the face');
     const px = quadPixels(cap.image, quad, true);
