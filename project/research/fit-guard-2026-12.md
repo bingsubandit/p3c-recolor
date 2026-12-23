@@ -122,6 +122,49 @@ The guard is applied to the part 1 fits in a separate descriptive run (`GATE_MOD
 **Known favour to the guard:** it is told the true noise and model error of the simulated card. On a real card the model
 error is a stated value.
 
+## Results of part 2 (synthetic, run once as registered): not passed
+
+Script and rules at `ee35cff4` (branch `sim-fit-guard`), Actions run 51179448154. 600 runs, none missing, none failed,
+no change after the first run.
+
+| rule            | fits                      | fired           | bound        | needed        | verdict        |
+| --------------- | ------------------------- | --------------- | ------------ | ------------- | -------------- |
+| 1. false alarms | 600 converged             | 70 (11.7 %)     | upper 14.0 % | at most 5 %   | **not passed** |
+| 2. catch rate   | 5 worse than the estimate | 5 (2 by misfit) | lower 54.9 % | at least 80 % | **not passed** |
+
+Rule 2 failed for lack of cases: only 5 of 600 user fits were worse than the estimate, where about 54 were planned for.
+The focus card gate scored only mixes with the swapped filament and saw 9 %; the two shares are not comparable.
+
+Reported, deciding nothing:
+
+| fits                                      | n   | fired | by misfit | by stationarity |
+| ----------------------------------------- | --- | ----- | --------- | --------------- |
+| all user fits                             | 600 | 593   | 37        | 592             |
+| stalled user fits (599 of 600)            | 599 | 592   | 37        | 591             |
+| default search started at the true optics | 100 | 18    | 0         | 18              |
+| two mixture cells read for one another    | 100 | 100   | 100       | 6               |
+| another colour printed in one slot        | 100 | 9     | 0         | 9               |
+
+Error on unseen mixes, mean / 90th percentile dE00: estimate 9.02 / 11.87, user fit 3.40 / 5.42, converged fit
+1.25 / 1.55.
+
+**On the part 1 fits of the real card** (Actions run 51179478236): the misfit test fired on all 144, as expected. The
+stationarity test fired on 48 of 48 `coord` fits, 44 of 48 repeated ones and 40 of 48 `lm` fits.
+
+Reading it:
+
+- In simulation the default search stopped early in 599 of 600 fits. The calibration still beat the estimate in 595, but
+  its mean error was 2.7 times that of a converged fit.
+- All 70 false alarms come from the stationarity test. A likely reason, not tested: the reference `lm` fit stops after at
+  most 8 iterations on limited photons and is itself not quite at the optimum. By the registered rule they are false
+  alarms.
+- The misfit test gave no false alarm, but the simulated errors are drawn in Lab and judged in dE00, which makes it
+  stricter to fire here than its level says (`q2 / nu` averaged 0.53 on converged fits, not 1).
+- **The guard is not supported as a warning.** It would show on nearly every calibration, good ones included, and on this
+  real card it does not separate finished from unfinished fits.
+- For part 3 a trigger is of little use when almost every fit sets it off. If the rescue is tested, always continuing the
+  search is the simpler design. Continuing alone did not settle the real card's fits in part 1.
+
 ## Part 3: draft of a rescue (not run)
 
 Trigger: the guard fires. The rescue then runs before anything is applied.
