@@ -1,17 +1,8 @@
 // `?dev`: a list of prepared marking tasks. Opening one puts its photo straight into the plate marker, with the right
 // plate and scheme; review tasks start with the committed clicks. No readings are shown (honest evaluation): the
 // marker only draws windows, and "Export clicks" downloads the JSON that Maia sends to Claude in chat.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  DEV_DECODE_MAX_PX,
   devPlate,
   devUrl,
   fetchManifest,
@@ -21,21 +12,10 @@ import {
   type ReviewClicks,
   SCHEMATICS,
 } from '../lib/devTasks';
-import {
-  TOPS_CAPTURES,
-  localTopsTask,
-  parseTopsPhotoName,
-  topsSlotChoices,
-} from '../lib/devTopsLocal';
 import { devSteps, stepsMatch, type DevSteps } from '../lib/devSteps';
 import { T1_SHADOW_STEP } from '../lib/devT1';
 import { RealCrop, StepExample } from './StepExample';
-import { TopsEightPanel } from './TopsEightPanel';
-import { eightResult } from '../lib/devTopsEight';
-import { RESECTION_SCHEME } from '../lib/calibration/tops/topsResection';
-
-// the tops example pulls in the synthetic renderer and the frozen geometry: its own chunk, only for the tops tasks
-const TopsStepExample = lazy(() => import('./TopsStepExample'));
+import { FlatTops } from './FlatTops';
 import type { MarkedPoint } from '../lib/calibration/v3/clicks';
 import {
   V3PhotoMarker,
@@ -47,18 +27,12 @@ import {
 function Task({
   photos,
   task,
-  localFile,
   onShown,
-  onByHand,
 }: {
   photos: DevManifest['photos'];
   task: DevTask;
-  /** a photo chosen on this device: decoded in the browser, never fetched */
-  localFile?: File;
   /** the photo is in: the page scrolls so that the photo fits the window */
   onShown: () => void;
-  /** 8-corner tops tasks: switch to marking every corner of the same photo */
-  onByHand: () => void;
 }) {
   const plate = useMemo(
     () => devPlate({ plate: task.plate, clickScheme: task.clickScheme }),
@@ -81,8 +55,7 @@ function Task({
         }
         if (live)
           setPreset({
-            url: localFile ? '' : devUrl(ph.file),
-            file: localFile,
+            url: devUrl(ph.file),
             name: ph.source,
             sha256: ph.sourceSha256,
             points,
@@ -95,7 +68,7 @@ function Task({
     return () => {
       live = false;
     };
-  }, [plate, slot, ph, task, localFile]);
+  }, [plate, slot, ph, task]);
   const ex = useMemo(
     () =>
       slot && task.plate !== 'TOPS'
@@ -127,36 +100,20 @@ function Task({
       ctl.current?.goTo(0);
     }
   }, [st, task.mode]);
-  const eight = task.clickScheme === RESECTION_SCHEME && task.plate === 'TOPS';
-  const result = useMemo(
-    () =>
-      eight && st ? eightResult(task.slot, st.points, st.image, st.lens) : null,
-    [eight, task.slot, st],
-  );
   if (!slot || !ph)
     return <p className="note bad">Task {task.id} is not set up correctly.</p>;
   return (
     <div className="devtask">
-      {eight ? (
-        <TopsEightPanel
-          task={task}
-          st={st}
-          ctl={ctl}
-          result={result}
-          onByHand={onByHand}
-        />
-      ) : (
-        <StepPanel
-          task={task}
-          photo={ph}
-          ex={ex}
-          real={task.clicks ? preset?.points : undefined}
-          st={st}
-          ctl={ctl}
-          shadowed={shadowed}
-          setShadowed={setShadowed}
-        />
-      )}
+      <StepPanel
+        task={task}
+        photo={ph}
+        ex={ex}
+        real={task.clicks ? preset?.points : undefined}
+        st={st}
+        ctl={ctl}
+        shadowed={shadowed}
+        setShadowed={setShadowed}
+      />
       <div className="devphoto">
         {err && <p className="note bad">{err}</p>}
         {preset && (
@@ -167,8 +124,6 @@ function Task({
             onState={setSt}
             controlRef={ctl}
             hideDiagram
-            simple={eight}
-            outlines={result?.outlines}
             shadowed={task.shadowUnits ? shadowed : undefined}
           />
         )}
@@ -280,11 +235,6 @@ function StepPanel({
                     ` (check corner ${cur - st.nFit + 1} of ${n - st.nFit})`}
                 </h3>
                 <p className="stepText">{texts[cur]}</p>
-                {task.plate === 'TOPS' && (
-                  <Suspense fallback={null}>
-                    <TopsStepExample slot={task.slot} step={cur} />
-                  </Suspense>
-                )}
                 {isCheck && (
                   <p className="note">
                     Check corners are held out of the fit; they test it.
@@ -424,141 +374,16 @@ function StepPanel({
           )}
         </>
       )}
-      {photo.width ? (
-        <p className="note">
-          The photo is {photo.width} x {photo.height} px (the decoded{' '}
-          {photo.source}); clicks are positions on that grid. When you are done,
-          send the exported file to Claude in the chat.
-        </p>
-      ) : (
-        <p className="note" data-testid="local-note">
-          The photo ({photo.source}) stays on this device: nothing is uploaded.
-          A DNG is decoded by the app (upright, longest side at most{' '}
-          {DEV_DECODE_MAX_PX} px) and clicks are positions on that decoded grid,
-          the one the scorer reads. A JPEG or PNG is a preview only: its clicks
-          are refused by the scorer. When you are done, keep the exported file
-          next to the DNG.
-        </p>
-      )}
-    </details>
-  );
-}
-
-/** The photo entry of a local file: size unknown until decoded (0), the name is the file's. */
-const localPhotos = (name: string): DevManifest['photos'] => ({
-  local: {
-    file: '',
-    width: 0,
-    height: 0,
-    bytes: 0,
-    source: name,
-    sourceSha256: '',
-    sourceSize: { width: 0, height: 0 },
-  },
-});
-
-/** The photo number of a local tops task, from its export name (`tops_<slot>_<n>...`). */
-const byCapture = (task: DevTask) =>
-  Number(/_(\d+)(_8corners)?$/.exec(task.exportKey)?.[1] ?? 1);
-
-/** "Use a photo from this device": pick a file, the slot and the capture; the task is made in memory. */
-function LocalTops({
-  onOpen,
-}: {
-  onOpen: (task: DevTask, file: File) => void;
-}) {
-  const choices = useMemo(() => topsSlotChoices(), []);
-  const [file, setFile] = useState<File | null>(null);
-  const [slot, setSlot] = useState(choices[0].key);
-  const [capture, setCapture] = useState(1);
-  const pick = (f: File | undefined) => {
-    if (!f) return;
-    setFile(f);
-    const n = parseTopsPhotoName(f.name);
-    if (n) {
-      setSlot(n.slot);
-      setCapture(n.capture);
-    }
-  };
-  const named = file ? parseTopsPhotoName(file.name) : null;
-  return (
-    <details className="tasklist" open data-testid="local-tops">
-      <summary>Use a photo from this device (tops print, stage 3B)</summary>
       <p className="note">
-        The photo is read in this browser only: it is not uploaded, not saved
-        and not added to the repository. Only the clicks file you export is
-        kept. Use the DNG (expected name P1_overhead_1.dng); a JPEG or PNG shows
-        a preview but its clicks cannot be scored.
+        The photo is {photo.width} x {photo.height} px (the decoded{' '}
+        {photo.source}); clicks are positions on that grid. When you are done,
+        send the exported file to Claude in the chat.
       </p>
-      <div className="photobar">
-        <label>
-          Photo{' '}
-          <input
-            type="file"
-            accept="image/*,.dng,image/x-adobe-dng"
-            aria-label="Photo from this device"
-            onChange={(e) => pick(e.target.files?.[0])}
-          />
-        </label>
-        <label>
-          Slot{' '}
-          <select
-            aria-label="Slot"
-            value={slot}
-            onChange={(e) => setSlot(e.target.value)}
-          >
-            {choices.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.key}: {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Photo number{' '}
-          <select
-            aria-label="Capture"
-            value={capture}
-            onChange={(e) => setCapture(Number(e.target.value))}
-          >
-            {TOPS_CAPTURES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="small"
-          disabled={!file}
-          onClick={() =>
-            file && onOpen(localTopsTask(slot, capture, true), file)
-          }
-        >
-          Open this photo (8 clicks)
-        </button>
-        <button
-          className="ghost small"
-          disabled={!file}
-          onClick={() => file && onOpen(localTopsTask(slot, capture), file)}
-        >
-          Mark every corner by hand
-        </button>
-      </div>
-      {file && !named && (
-        <p className="note">
-          The name {file.name} does not match P1_overhead_1.dng: check the slot
-          and the number above.
-        </p>
-      )}
     </details>
   );
 }
 
 export function DevPage() {
-  const [local, setLocal] = useState<{ task: DevTask; file: File } | null>(
-    null,
-  );
   const [m, setM] = useState<DevManifest | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -571,15 +396,12 @@ export function DevPage() {
     () => head.current?.scrollIntoView?.({ block: 'start' }),
     [],
   );
-  const tasks = (m?.tasks.filter((t) => !t.staged) ?? [])
+  // the ramp print's tasks are not offered: that print is withdrawn
+  const tasks = (m?.tasks.filter((t) => !t.staged && t.plate !== 'TOPS') ?? [])
     .map((t, i) => ({ t, i }))
     .sort((a, b) => (a.t.rank ?? 0) - (b.t.rank ?? 0) || a.i - b.i)
     .map((x) => x.t);
-  const localSet = useMemo(
-    () => (local ? localPhotos(local.file.name) : null),
-    [local],
-  );
-  const task = local?.task ?? tasks.find((t) => t.id === open);
+  const task = tasks.find((t) => t.id === open);
   const groups = [...new Set(tasks.map((t) => t.group ?? ''))];
   return (
     <main className="devpage">
@@ -590,19 +412,9 @@ export function DevPage() {
         JSON file. Send that file to Claude in the chat; nothing is uploaded
         from here. Colour readings are not shown.
       </p>
-      <LocalTops
-        onOpen={(task, file) => {
-          setOpen(null);
-          setLocal({ task, file });
-        }}
-      />
+      <FlatTops />
       {/* the published site has no prepared tasks (their photos are served by the dev server only) */}
-      {err && !local && (
-        <p className="note">
-          There are no prepared tasks here. You can still use a photo from this
-          device above.
-        </p>
-      )}
+      {err && <p className="note">There are no prepared tasks here.</p>}
       {!m && !err && <p className="note">Loading the task list...</p>}
       {m && (
         <details
@@ -627,10 +439,7 @@ export function DevPage() {
                         <button
                           className="ghost small"
                           aria-pressed={open === t.id}
-                          onClick={() => {
-                            setLocal(null);
-                            setOpen(open === t.id ? null : t.id);
-                          }}
+                          onClick={() => setOpen(open === t.id ? null : t.id)}
                         >
                           {open === t.id ? 'Close' : 'Open'}
                         </button>{' '}
@@ -657,10 +466,7 @@ export function DevPage() {
           {task.title}{' '}
           <button
             className="ghost small"
-            onClick={() => {
-              setOpen(null);
-              setLocal(null);
-            }}
+            onClick={() => setOpen(null)}
           >
             Close task
           </button>
@@ -668,17 +474,10 @@ export function DevPage() {
       )}
       {task && (
         <Task
-          key={`${task.id}${local ? `:${local.file.name}:${local.file.size}` : ''}`}
-          photos={localSet ?? m?.photos ?? {}}
+          key={task.id}
+          photos={m?.photos ?? {}}
           task={task}
-          localFile={local?.file}
           onShown={showTask}
-          onByHand={() => {
-            setLocal({
-              task: localTopsTask(task.slot, byCapture(task)),
-              file: local!.file,
-            });
-          }}
         />
       )}
     </main>

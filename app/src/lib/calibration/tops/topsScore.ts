@@ -34,6 +34,7 @@ import {
   VIEW_FACES,
   checkResection,
   combineCaptures,
+  rampWindowIds,
   readCapture,
   scoreTops,
   type Capture,
@@ -458,7 +459,7 @@ export function runTopsScore(o: TopsScoreOptions): TopsScoreResult {
       shortCells.push(`${key}: ${idx.length} of ${K_CAPTURES} captures`);
   }
   const readings = loaded.map((l) => readCapture(geom, l.capture));
-  const measures = combineCaptures(geom, readings, K_CAPTURES);
+  const measures = combineCaptures(rampWindowIds(geom), readings, K_CAPTURES);
   const preds = (
     JSON.parse(
       readFileSync(join(o.repoRoot, TOPS_DIR, 'predictions.json'), 'utf8'),
