@@ -400,7 +400,10 @@ export function checkResection(
 }
 
 /** Mean linear RGB of the pixels (RAW input is already linear) and its standard error (sd / sqrt(n / PIX_CORR)). */
-function meanLin(px: ReturnType<typeof quadPixels>): { mean: RGB; se: RGB } {
+export function meanLin(px: ReturnType<typeof quadPixels>): {
+  mean: RGB;
+  se: RGB;
+} {
   const n = px.n;
   const mean: RGB = [0, 0, 0],
     m2: RGB = [0, 0, 0];
@@ -419,6 +422,99 @@ function meanLin(px: ReturnType<typeof quadPixels>): { mean: RGB; se: RGB } {
   }
   const se = m2.map((v) => Math.sqrt(v / Math.max(1, n / PIX_CORR))) as RGB;
   return { mean, se };
+}
+
+/**
+ * One window of one capture: the AMENDMENT1 inset, G3, the pixels, G4, G5 and the mean (READOUT-FREEZE.md). `f` is the
+ * homography of the face the window lies on and `uOf` the position error of its corners. Fills `r`.
+ */
+export function readWindow(
+  r: WindowRead,
+  image: ImageLike,
+  f: FaceFit,
+  w: WinRect,
+  uOf: WindowU,
+  /** containmentZ of the photo's window count */
+  z: number,
+  nWindows: number,
+  {
+    amended = true,
+    meetG3 = false,
+  }: { amended?: boolean; meetG3?: boolean } = {},
+): void {
+  let win = w;
+  if (amended) {
+    const a = amendWindow(f, w, uOf, z, meetG3);
+    if (!a) {
+      r.reasons.push(
+        'narrow: window width is zero or less once its positioning uncertainty is covered (reshoot)',
+      );
+      return;
+    }
+    win = a;
+  }
+  const quad = windowQuad(f, win);
+  r.g3 = windowG3(f, win, uOf, z);
+  if (!r.g3.pass)
+    r.reasons.push('G3: window plus click uncertainty leaves the face');
+  const px = quadPixels(image, quad, true);
+  if (px.n === 0) {
+    r.reasons.push('window has no pixels');
+  } else {
+    r.guards = windowGuards(px, quad, nWindows);
+    if (!r.guards.g4.pass)
+      r.reasons.push(
+        'G4: window not homogeneous (glare, shadow edge or straddle)',
+      );
+    if (!r.guards.g5.pass) r.reasons.push('G5: window clipped');
+    const s = meanLin(px);
+    r.raw = s.mean;
+    r.se = s.se;
+    r.nPixels = px.n;
+  }
+  r.ok = r.reasons.length === 0;
+}
+
+/**
+ * The reference step of one readable window: the black and white windows that belong to it must be readable and pass the
+ * reference tests; then (raw - K) / (W - K), mapped to the model scale of `bases`. Returns why it failed, if it did.
+ */
+export function applyReferences(
+  r: WindowRead,
+  k: WindowRead,
+  wh: WindowRead,
+  names = { black: 'K pin', white: 'W pin', pair: 'reference pins' },
+  bases: { white: RGB; black: RGB } = {
+    white: DEFAULT_WHITE_BASE,
+    black: DEFAULT_BLACK_BASE,
+  },
+): string | undefined {
+  const why: string[] = [];
+  if (!k.ok) why.push(`${names.black}: ${k.reasons[0] ?? 'unreadable'}`);
+  if (!wh.ok) why.push(`${names.white}: ${wh.reasons[0] ?? 'unreadable'}`);
+  if (!why.length) {
+    const flaw = diagnoseBands(k.raw!, wh.raw!);
+    if (flaw) why.push(`${names.pair}: ${flaw.text}`);
+  }
+  if (why.length) {
+    r.ok = false;
+    r.reasons.push(...why);
+    return why[0];
+  }
+  const anchors = {
+    white: wh.raw!,
+    black: k.raw!,
+    whiteBase: bases.white,
+    blackBase: bases.black,
+  };
+  r.rel = relativeToRefs(r.raw!, 'kw', anchors);
+  r.lin = normalizeLin(r.raw!, 'kw', anchors);
+  r.seLin = r.se!.map(
+    (s, c) =>
+      (s / (anchors.white[c] - anchors.black[c])) *
+      (bases.white[c] - bases.black[c]),
+  ) as RGB;
+  return undefined;
 }
 
 /**
@@ -480,39 +576,10 @@ export function readCapture(
       fail(key, r.reasons[0]);
       continue;
     }
-    const { fit, uOf } = src;
-    let win = w;
-    if (amended) {
-      const a = amendWindow(fit, w, uOf, z3, !!camera);
-      if (!a) {
-        r.reasons.push(
-          'narrow: window width is zero or less once its positioning uncertainty is covered (reshoot)',
-        );
-        fail(key, r.reasons[0]);
-        continue;
-      }
-      win = a;
-    }
-    const quad = windowQuad(fit, win);
-    r.g3 = windowG3(fit, win, uOf, z3);
-    if (!r.g3.pass)
-      r.reasons.push('G3: window plus click uncertainty leaves the face');
-    const px = quadPixels(cap.image, quad, true);
-    if (px.n === 0) {
-      r.reasons.push('window has no pixels');
-    } else {
-      r.guards = windowGuards(px, quad, nWin);
-      if (!r.guards.g4.pass)
-        r.reasons.push(
-          'G4: window not homogeneous (glare, shadow edge or straddle)',
-        );
-      if (!r.guards.g5.pass) r.reasons.push('G5: window clipped');
-      const s = meanLin(px);
-      r.raw = s.mean;
-      r.se = s.se;
-      r.nPixels = px.n;
-    }
-    r.ok = r.reasons.length === 0;
+    readWindow(r, cap.image, src.fit, w, src.uOf, z3, nWin, {
+      amended,
+      meetG3: !!camera,
+    });
     if (!r.ok) fail(key, r.reasons[0]);
   }
   // references and normalisation, per unit window
@@ -523,27 +590,8 @@ export function readCapture(
     if (!r.ok) continue;
     const k = reads.get(`${u.pinK}/${w.face}/P`)!,
       wh = reads.get(`${u.pinW}/${w.face}/P`)!;
-    const why: string[] = [];
-    if (!k.ok) why.push(`K pin: ${k.reasons[0] ?? 'unreadable'}`);
-    if (!wh.ok) why.push(`W pin: ${wh.reasons[0] ?? 'unreadable'}`);
-    if (!why.length) {
-      const flaw = diagnoseBands(k.raw!, wh.raw!);
-      if (flaw) why.push(`reference pins: ${flaw.text}`);
-    }
-    if (why.length) {
-      r.ok = false;
-      r.reasons.push(...why);
-      fail(key, why[0]);
-      continue;
-    }
-    const anchors = { white: wh.raw!, black: k.raw! };
-    r.rel = relativeToRefs(r.raw!, 'kw', anchors);
-    r.lin = normalizeLin(r.raw!, 'kw', anchors);
-    r.seLin = r.se!.map(
-      (s, c) =>
-        (s / (anchors.white[c] - anchors.black[c])) *
-        (DEFAULT_WHITE_BASE[c] - DEFAULT_BLACK_BASE[c]),
-    ) as RGB;
+    const why = applyReferences(r, k, wh);
+    if (why) fail(key, why);
   }
   return {
     captureId: cap.id,
@@ -552,6 +600,12 @@ export function readCapture(
     reshoot,
   };
 }
+
+/** The windows of the ramp print that are averaged: those of the units. */
+export const rampWindowIds = (geom: TopsGeometry): string[] =>
+  geom.units.flatMap((u) =>
+    FACE_KINDS.flatMap((f) => unitWindows(u, f).map((w) => w.id)),
+  );
 
 // ---- k captures -------------------------------------------------------------------------------------------------
 
@@ -574,14 +628,11 @@ export interface WindowMeasure {
  * Every attempt stays in `readings`.
  */
 export function combineCaptures(
-  geom: TopsGeometry,
+  windowIds: Iterable<string>,
   readings: CaptureReading[],
   k = K_CAPTURES,
 ): Record<string, WindowMeasure> {
-  const ids = new Set<string>();
-  for (const u of geom.units)
-    for (const f of FACE_KINDS)
-      for (const w of unitWindows(u, f)) ids.add(w.id);
+  const ids = new Set(windowIds);
   const per = new Map<string, { cap: string; r: WindowRead }[]>();
   for (const cr of readings)
     for (const r of cr.windows)

@@ -49,7 +49,11 @@ import { CALIBRATED_PHOTONS } from '../src/lib/lightmodel/bakeCore';
 import type { Model } from '../src/lib/lightmodel/model';
 import { BAKE_TARGET_DE00 } from '../src/lib/lightmodel/photonBudget';
 import { BED_REFLECTANCE } from '../src/lib/lightmodel/v2/backing';
-import { adPredict } from '../src/lib/lightmodel/v2/hybrid';
+import {
+  FLAT_LAYER,
+  solveTopAlbedo,
+  topColour,
+} from '../src/lib/calibration/tops/flatOptics';
 import { NO_BLACK } from '../src/lib/lightmodel/v2/materials';
 import { cloneModelV2, v1ToV2 } from '../src/lib/lightmodel/v2/model';
 import type {
@@ -70,7 +74,7 @@ const LAYOUT = join(ROOT, 'project/research/s3b-flat-tops/layout.json');
 const TARGETS = join(ROOT, 'project/research/s3b-flat-tops/flat_targets.json');
 /** The accepted photos of the Dec 13 card (project/handoff-2026-12-21.md:54). */
 const CARD_PHOTOS = [56, 57, 59, 60].map((n) => `APC_00${n}.dng`);
-const LAYER = 0.2;
+const LAYER = FLAT_LAYER;
 const K = 3,
   W = 4; // 0-based filaments
 /** Thickness scale of the translucency arm: matches the over-black / over-white contrast of the Dec 3 wedge (design section 4). */
@@ -100,45 +104,6 @@ const engine = (m: Model): ModelV2 => ({
   black: { ...NO_BLACK },
   deposit: 0,
 });
-function top(m: ModelV2, r: RecipeRef, depth: number, backing: Backing): RGB {
-  const a = adPredict(m, r, {
-    mode: 'top',
-    theta: 0,
-    psi: 0,
-    depth,
-    layer: LAYER,
-    backing,
-  });
-  if (!a.exact) throw new Error('adding-doubling is not exact');
-  return a.value;
-}
-
-/**
- * The registered use of the single-filament tiles: per colour filament and channel, the albedo at which the predicted
- * tile equals the measured one (bisection; the tile gets lighter with the albedo). Extinction stays the card fit's.
- */
-export function solveTopAlbedo(
-  m: ModelV2,
-  solos: { filament: number; lin: RGB }[],
-  thickness: number,
-  under: Backing,
-): ModelV2 {
-  const out = cloneModelV2(m);
-  for (const { filament, lin } of solos) {
-    const lo = [0, 0, 0],
-      hi = [1 - 1e-6, 1 - 1e-6, 1 - 1e-6];
-    const one: RecipeRef = { comps: [filament], ratios: [1] };
-    for (let i = 0; i < 40; i++) {
-      out.filaments[filament].alb = lo.map((v, c) => (v + hi[c]) / 2) as RGB;
-      const p = top(out, one, thickness, under);
-      for (let c = 0; c < 3; c++)
-        if (p[c] < lin[c]) lo[c] = out.filaments[filament].alb[c];
-        else hi[c] = out.filaments[filament].alb[c];
-    }
-  }
-  return out;
-}
-
 it('flat top print: frozen predictions', async () => {
   const threemf = process.env.THREEMF;
   if (!threemf) throw new Error('THREEMF is required');
@@ -230,14 +195,14 @@ it('flat top print: frozen predictions', async () => {
           : targets.find((x) => x.label === t.label)!.R;
       // the real top this tile stands for: 1.0 mm over the cavity of a part whose body is R
       const real = (s: number) =>
-        top(m, ref(t.recipe), 1.0 * s, {
+        topColour(m, ref(t.recipe), 1.0 * s, {
           kind: 'cavity',
           gap: 6,
           farWall: { recipe: ref(R), depth: 0.6 },
           then: bed,
         });
       const tile = (s: number) =>
-        top(m, ref(t.recipe), layout.thickness * s, under);
+        topColour(m, ref(t.recipe), layout.thickness * s, under);
       return {
         id: t.id,
         label: t.label,
@@ -261,8 +226,13 @@ it('flat top print: frozen predictions', async () => {
         alb: m.filaments.map((f) => f.alb),
       },
       model_sha256: sha(JSON.stringify(m)),
-      white_strip_ad: top(m, { comps: [W], ratios: [1] }, layout.top, bed),
-      black_line_ad: top(m, { comps: [K], ratios: [1] }, layout.top, bed),
+      white_strip_ad: topColour(
+        m,
+        { comps: [W], ratios: [1] },
+        layout.top,
+        bed,
+      ),
+      black_line_ad: topColour(m, { comps: [K], ratios: [1] }, layout.top, bed),
       tiles,
     };
   };
@@ -286,7 +256,12 @@ it('flat top print: frozen predictions', async () => {
     base,
     [0, 1, 2].map((f) => ({
       filament: f,
-      lin: top(truth, { comps: [f], ratios: [1] }, layout.thickness, under),
+      lin: topColour(
+        truth,
+        { comps: [f], ratios: [1] },
+        layout.thickness,
+        under,
+      ),
     })),
     layout.thickness,
     under,
@@ -294,8 +269,8 @@ it('flat top print: frozen predictions', async () => {
   const recovered = Math.max(
     ...layout.tiles.map((t) =>
       de(
-        top(back, ref(t.recipe), layout.thickness, under),
-        top(truth, ref(t.recipe), layout.thickness, under),
+        topColour(back, ref(t.recipe), layout.thickness, under),
+        topColour(truth, ref(t.recipe), layout.thickness, under),
       ),
     ),
   );
