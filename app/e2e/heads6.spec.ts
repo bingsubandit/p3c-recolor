@@ -18,7 +18,7 @@ const SHOTS = process.env.SHOT_DIR;
 
 test('6 filaments on the P3C: no head count is asked, the export declares 6', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await page.goto('/?calphotons=100'); // a quick estimate: the test is about the count, not the colours
   await page
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'sphere_vertex_colors.ply'));
