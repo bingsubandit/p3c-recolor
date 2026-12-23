@@ -57,6 +57,8 @@ jobs:
     timeout-minutes: ${{ fromJSON(inputs.timeout) }}
     strategy:
       fail-fast: false
+      # card-clip second test: leave runners for main's CI
+      max-parallel: 10
       matrix:
         variant: ${{ fromJSON(inputs.variants) }}
     permissions:

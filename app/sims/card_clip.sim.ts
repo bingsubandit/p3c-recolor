@@ -1,14 +1,13 @@
-// The registered test of releasing an out-of-range solid channel: project/research/card-clip-prereg-2026-12.md.
+// The second registered test of releasing an out-of-range solid channel:
+// project/research/card-clip-second-test-2026-12.md. The rules are in lib/cardClipRules.ts.
 //
 // CLIP_TASK=run    R0 R1 PART=k/n  the arms of the runs R0..R1-1, one clip_<i>.json each; no result in the log
 // CLIP_TASK=count  SIM_IN          how many runs are there and how many are affected, no result
-// CLIP_TASK=stage1 SIM_IN          prints the sd of the paired difference over the first 60 affected runs and the
-//                                  derived sample size, and nothing else
-// CLIP_TASK=merge  SIM_IN          applies the registered rules, writes card_clip.json into SIM_OUT
+// CLIP_TASK=merge  SIM_IN          applies the registered rules once, writes card_clip.json into SIM_OUT
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
-import { mulberry32, summarize } from '../src/lib/benchmark/calibratedArm';
+import { mulberry32 } from '../src/lib/benchmark/calibratedArm';
 import { CARD_MIXES, hash53 } from '../src/lib/calibration/card';
 import { canonicalDesign } from '../src/lib/calibration/cardCanon';
 import {
@@ -17,7 +16,6 @@ import {
   MU_PRIOR_SD,
   sensitivityRows,
 } from '../src/lib/calibration/cardCoverage';
-import { fUpper } from '../src/lib/calibration/guards';
 import { FIT_ROUNDS } from '../src/lib/calibration/inputs';
 import { scaledReading } from '../src/lib/calibration/measure';
 import { deltaE00, labToLin, linToLab, type RGB } from '../src/lib/color';
@@ -43,18 +41,20 @@ import {
 import { cloneModel, type Model } from '../src/lib/lightmodel/model';
 import { recipeKey } from '../src/lib/optimizer';
 import type { Recipe } from '../src/lib/types';
+import {
+  analyse,
+  collect,
+  N_AFFECTED,
+  type Arm,
+  type Run,
+} from './lib/cardClipRules';
 
 const OUT = resolve(process.env.SIM_OUT ?? '/tmp/card-clip');
-const SEED_BASE = 7_000_000;
-const TRUTH_SEED = 20261228;
-const SCORE_SEED = 20261229;
-const BOOT_SEED = 20261230;
+const SEED_BASE = 7_200_000;
+const TRUTH_SEED = 20270101;
+const SCORE_SEED = 20270102;
 const TRUTH_PHOTONS = 60000;
 const SCORE_PHOTONS = 30000;
-const BOOT_N = 10000;
-const MARGIN = 0.15;
-const STAGE1_N = 60;
-const CAP = 600;
 const U_MAX = 11.5;
 const WHITE_R = 0.85;
 const BLACK_R = 0.02;
@@ -326,45 +326,6 @@ function targetsOf(card: Recipe[]): Recipe[] {
 
 const rms = (v: number[]) =>
   v.length ? Math.sqrt(v.reduce((s, q) => s + q * q, 0) / v.length) : null;
-/** the channel bands of the descriptive albedo comparison: B 400-480, G 500-580, R 600-700 nm */
-const CHANNEL_BANDS = [
-  [600, 700],
-  [500, 580],
-  [400, 480],
-];
-const bandMean = (v: number[], c: number) => {
-  const q = v.filter(
-    (_, b) =>
-      BANDS[b] >= CHANNEL_BANDS[c][0] && BANDS[b] <= CHANNEL_BANDS[c][1],
-  );
-  return q.reduce((s, a) => s + a, 0) / q.length;
-};
-
-interface Arm {
-  rms: number;
-  /** rms over the targets that contain a filament with a released channel, and over the others */
-  withReleased: number | null;
-  withoutReleased: number | null;
-  /** dE00 of the solid cell of every released filament against its true colour */
-  solid: number[];
-  seconds: number;
-}
-interface Run {
-  run: number;
-  cls: number;
-  affected: boolean;
-  failed?: string;
-  free?: number[];
-  released?: [number, number][];
-  current?: Arm;
-  releasedArm?: Arm;
-  lmCurrent?: Arm;
-  lmReleased?: Arm;
-  floor002?: Arm;
-  identical?: boolean;
-  albedo?: { slot: number; channel: number; fitted: number; truth: number }[];
-}
-
 function run(i: number): Run {
   const x = setup(i);
   const { est, truth, set } = x;
@@ -402,16 +363,19 @@ function run(i: number): Run {
     lab: linToLab(scale.colour(truth(r))),
   }));
   const solidTruth = new Map(
-    [...freed].map((f) =>
-      [f, linToLab(scale.colour(truth(pure(f + 1))))] as const,
-    ),
+    [...freed].map((f) => [f, scale.colour(truth(pure(f + 1)))] as const),
   );
-  const predicted = (m: Model, r: Recipe) => {
+  /** as a screen shows a colour: clipped to sRGB */
+  const screen = (v: RGB) =>
+    linToLab(v.map((q) => Math.min(1, Math.max(0, q))) as RGB);
+  const predicted = (m: Model, r: Recipe): RGB => {
     const em = engineModel(m);
-    return linToLab(
-      engineRgb(em, engineObs(em, zero(r), r.ratios), SCORE_PHOTONS, SCORE_SEED)
-        .value,
-    );
+    return engineRgb(
+      em,
+      engineObs(em, zero(r), r.ratios),
+      SCORE_PHOTONS,
+      SCORE_SEED,
+    ).value;
   };
   const arm = (o: Observation[], search: 'coord' | 'lm', release: boolean) => {
     const t0 = Date.now();
@@ -424,15 +388,18 @@ function run(i: number): Run {
     const seconds = (Date.now() - t0) / 1000;
     const de = targets.map(({ r, lab }) => ({
       has: zero(r).some((s) => freed.has(s)),
-      de: deltaE00(predicted(m, r), lab),
+      de: deltaE00(linToLab(predicted(m, r)), lab),
     }));
     const all = rms(de.map((d) => d.de))!;
     const result: Arm = {
       rms: all,
       withReleased: rms(de.filter((d) => d.has).map((d) => d.de)),
       withoutReleased: rms(de.filter((d) => !d.has).map((d) => d.de)),
-      solid: [...solidTruth].map(([f, lab]) =>
-        deltaE00(predicted(m, pure(f + 1)), lab),
+      solid: [...solidTruth].map(([f, t]) =>
+        deltaE00(linToLab(predicted(m, pure(f + 1))), linToLab(t)),
+      ),
+      solidClipped: [...solidTruth].map(([f, t]) =>
+        deltaE00(screen(predicted(m, pure(f + 1))), screen(t)),
       ),
       seconds,
     };
@@ -465,219 +432,55 @@ function run(i: number): Run {
         : o,
     );
     out.floor002 = arm(floored, 'coord', false).result;
-    out.albedo = released.map(([f, c]) => ({
-      slot: f + 1,
-      channel: c,
-      fitted: rel.m.filaments[f].alb[c],
-      truth: bandMean(x.alb[f], c),
-    }));
+    out.readingClipped = [...solidTruth].map(([f, t]) => {
+      const o = obs.find((q) => q.slots.length === 1 && q.slots[0] === f)!;
+      return deltaE00(screen(o.measuredLin), screen(t));
+    });
   }
   return out;
 }
 
 // ---- the registered analysis ---------------------------------------------------------------------------------------
-const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
-const sd = (v: number[]) => {
-  const m = mean(v);
-  return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
-};
-/** Student t quantile, p > 0.5: t^2 is F(1, df) at twice the upper tail */
-const tq = (p: number, df: number) => Math.sqrt(fUpper(1, df, 2 * (1 - p)));
-function sampleSize(s: number) {
-  let n = STAGE1_N;
-  while (
-    n < CAP &&
-    n < (((tq(0.95, n - 1) + tq(0.8, n - 1)) * s) / MARGIN) ** 2
-  )
-    n++;
-  return n;
-}
-
-const files = (prefix: string) =>
-  readdirSync(process.env.SIM_IN!)
-    .filter((f) => f.startsWith(prefix) && f.endsWith('.json'))
-    .map(
-      (f) =>
-        JSON.parse(
-          readFileSync(resolve(process.env.SIM_IN!, f), 'utf8'),
-        ) as unknown,
-    );
-
-const runFiles = () =>
-  new Map((files('clip_') as Run[]).map((r) => [r.run, r]));
-
-/**
- * The runs 0 to the one that is the n-th affected, in index order; `missing` names the first absent index before it.
- */
-function collected(n: number) {
-  const by = runFiles();
-  const out: Run[] = [];
-  let affected = 0;
-  let i = 0;
-  for (; affected < n; i++) {
-    const r = by.get(i);
-    if (!r) break;
-    out.push(r);
-    if (r.affected) affected++;
-  }
-  return { runs: out, affected, missing: affected < n ? i : undefined };
-}
-
-function need(n: number): Run[] {
-  const c = collected(n);
-  if (c.missing !== undefined)
-    throw new Error(
-      `run ${c.missing} is missing (${c.affected} of ${n} affected)`,
-    );
-  return c.runs;
+/** the run of index i, read only when asked for */
+function reader() {
+  const dir = process.env.SIM_IN!;
+  const there = new Set(readdirSync(dir));
+  return (i: number) =>
+    there.has(`clip_${i}.json`)
+      ? (JSON.parse(
+          readFileSync(resolve(dir, `clip_${i}.json`), 'utf8'),
+        ) as Run)
+      : undefined;
 }
 
 /** what the dispatching needs, and no result: how far the files reach and how many of them are affected */
 function count() {
-  const c = collected(Number.MAX_SAFE_INTEGER);
-  const all = runFiles();
+  const c = collect(reader(), Number.MAX_SAFE_INTEGER);
+  const all = readdirSync(process.env.SIM_IN!).filter((f) =>
+    /^clip_\d+\.json$/.test(f),
+  ).length;
   console.log(
-    `files ${all.size}, contiguous from 0: ${c.runs.length}, affected among those: ${c.affected}`,
+    `files ${all}, contiguous from 0: ${c.runs.length}, affected among those: ${c.affected}`,
   );
 }
 
-const diff = (r: Run) => r.releasedArm!.rms - r.current!.rms;
-
-function stage1() {
-  const runs = need(STAGE1_N).filter((r) => r.affected && !r.failed);
-  const s = sd(runs.map(diff));
-  const n = sampleSize(s);
-  console.log(`sd of the paired difference ${s}`);
-  console.log(`derived sample size ${n}`);
-  writeFileSync(`${OUT}/stage1.json`, JSON.stringify({ s, n }));
-}
-
-/** mean, and the one-sided 95 % bounds of the mean */
-function bounds(d: number[]) {
-  const m = mean(d);
-  const h = (tq(0.95, d.length - 1) * sd(d)) / Math.sqrt(d.length);
-  return { n: d.length, mean: m, sd: sd(d), lower: m - h, upper: m + h };
-}
-const p90 = (v: number[]) => summarize(v).p90;
-
 function merge() {
-  const s1 = files('stage1') as { s: number; n: number }[];
-  const n = s1[0].n;
-  const runs = need(n);
-  const failed = runs.filter((r) => r.failed).map((r) => [r.run, r.failed]);
-  const ok = runs.filter((r) => !r.failed);
-  const aff = ok.filter((r) => r.affected);
-  const d = aff.map(diff);
-  const cur = aff.map((r) => r.current!.rms);
-  const rel = aff.map((r) => r.releasedArm!.rms);
-  const u = mulberry32(BOOT_SEED);
-  const boot = Array.from({ length: BOOT_N }, () => {
-    const idx = aff.map(() => Math.floor(u() * aff.length));
-    return p90(idx.map((k) => rel[k])) - p90(idx.map((k) => cur[k]));
-  }).sort((a, b) => a - b);
-  const pos = (BOOT_N - 1) * 0.95;
-  const bootUpper =
-    boot[Math.floor(pos)] +
-    (boot[Math.ceil(pos)] - boot[Math.floor(pos)]) * (pos - Math.floor(pos));
-  const classes = [0, 1, 2, 3, 4].map((c) => {
-    const inClass = ok.filter((r) => r.cls === c);
-    const a = inClass.filter((r) => r.affected);
-    return {
-      cls: c,
-      colours: CLASSES[c],
-      runs: inClass.length,
-      affected: a.length,
-      share: a.length / inClass.length,
-      ...(a.length >= 20
-        ? { d: bounds(a.map(diff)), tested: true }
-        : { tested: false }),
-    };
-  });
-  const unaffected = ok.filter((r) => !r.affected);
-  const different = unaffected.filter((r) => !r.identical).map((r) => r.run);
-  const primary = bounds(d);
-  const rules = {
-    primary: { ...primary, pass: primary.upper < 0 },
-    tail: {
-      p90Current: p90(cur),
-      p90Released: p90(rel),
-      upper: bootUpper,
-      margin: MARGIN,
-      pass: bootUpper <= MARGIN,
-    },
-    classes: {
-      classes,
-      pass: classes.every((c) => !('d' in c) || c.d!.lower <= 0),
-    },
-    unaffected: {
-      runs: unaffected.length,
-      different,
-      pass: different.length === 0,
-    },
-  };
-  const pass = failed.length === 0 && Object.values(rules).every((r) => r.pass);
-  const avg = (v: (number | null | undefined)[]) => {
-    const q = v.filter((a): a is number => a !== null && a !== undefined);
-    return q.length ? mean(q) : null;
-  };
-  const armStats = (pick: (r: Run) => Arm) => ({
-    rms: summarize(aff.map((r) => pick(r).rms)),
-    withReleased: avg(aff.map((r) => pick(r).withReleased)),
-    withoutReleased: avg(
-      aff.filter((r) => r.released!.length).map((r) => pick(r).withoutReleased),
-    ),
-    solid: avg(aff.flatMap((r) => pick(r).solid)),
-    seconds: summarize(aff.map((r) => pick(r).seconds)),
-  });
-  const albedo = aff.flatMap((r) => r.albedo!);
-  const reported = {
-    affected: aff.length,
-    affectedWithRelease: aff.filter((r) => r.released!.length).length,
-    arms: {
-      current: armStats((r) => r.current!),
-      released: armStats((r) => r.releasedArm!),
-      lmCurrent: armStats((r) => r.lmCurrent!),
-      lmReleased: armStats((r) => r.lmReleased!),
-      floor002: armStats((r) => r.floor002!),
-    },
-    lm: bounds(aff.map((r) => r.lmReleased!.rms - r.lmCurrent!.rms)),
-    floor002MinusCurrent: bounds(
-      aff.map((r) => r.floor002!.rms - r.current!.rms),
-    ),
-    releasedMinusFloor002: bounds(
-      aff.map((r) => r.releasedArm!.rms - r.floor002!.rms),
-    ),
-    albedo: {
-      n: albedo.length,
-      fitted: avg(albedo.map((a) => a.fitted)),
-      truth: avg(albedo.map((a) => a.truth)),
-      meanAbsError: avg(albedo.map((a) => Math.abs(a.fitted - a.truth))),
-    },
-  };
-  const result = {
-    n,
-    stage1Sd: s1[0].s,
-    runs: runs.length,
-    failed,
-    pass,
-    rules,
-    reported,
-    perRun: ok.map((r) => [
-      r.run,
-      r.affected ? 1 : 0,
-      Number(r.current!.rms.toFixed(3)),
-      Number(r.releasedArm!.rms.toFixed(3)),
-    ]),
-  };
+  const t0 = Date.now();
+  const c = collect(reader(), N_AFFECTED);
+  if (c.missing !== undefined)
+    throw new Error(
+      `run ${c.missing} is missing (${c.affected} of ${N_AFFECTED} affected)`,
+    );
+  const result = { n: N_AFFECTED, ...analyse(c.runs, CLASSES) };
   const { perRun: _p, ...head } = result;
   console.log(JSON.stringify(head, null, 1));
+  console.log(`analysis ${(Date.now() - t0) / 1000} s`);
   writeFileSync(`${OUT}/card_clip.json`, JSON.stringify(result));
 }
 
 it('card clip', async () => {
   mkdirSync(OUT, { recursive: true });
   const task = process.env.CLIP_TASK;
-  if (task === 'stage1') return stage1();
   if (task === 'merge') return merge();
   if (task === 'count') return count();
   if (task !== 'run') throw new Error(`CLIP_TASK ${task}`);
