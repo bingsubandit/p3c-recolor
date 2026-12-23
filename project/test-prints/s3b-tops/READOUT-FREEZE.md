@@ -85,3 +85,55 @@ inside the face, where the design inset is the frozen one (3 mm for unit windows
 ## Frozen files after AMENDMENT1
 
 Only `topsReadout.ts` changed; its hash in `SHA256SUMS` is now `064b5e48f13cf518d0214c498c969beab5af492ad539fcc97edee13b15913fb4`. The other three hashes in the table above are unchanged and still in force.
+
+---
+
+# AMENDMENT2 (2026-12-23): reshoots, incomplete runs, one unreadable face, visible banding
+
+**Known when this was written.** No photo of the tops print and no click file has reached the project; no `scores.json` exists. No photo, sealed file or locked set was opened. The windows, guards, normalisation, averaging, criteria and predictions are **unchanged**, and so is every hash in `SHA256SUMS`. This amendment fills procedures the text above leaves open. No new limit is introduced.
+
+## State of the registration at 5495f58a
+
+- All seven hashes in `SHA256SUMS` hold (the 3MF through its LFS id, and the copy sent to the owner has the same sha256).
+- The frozen predictions were computed again at 5495f58a into a scratch folder. Every value is identical; only the recorded commit differs. The engine fix of Dec 22 (3650e3ce, sloped walls thinner than one step) does not touch this print's faces.
+- The code the readout calls was not in `SHA256SUMS`. `guards.ts`, `measure.ts`, `v3/windowGuards.ts`, `v3/sample.ts`, `color.ts` and the DNG decoder have not changed since the freeze (7b54fee). `cardMeasure.ts` has, but not in the two functions used here (`cardHomography`, `project`).
+- **From now on the scorer is run from a checkout of 5495f58a**, or of the commit that adds the code change named under "One unreadable face", if that lands before the first photo.
+
+## Reshoots
+
+- A reshoot repeats the view of the piece that failed, with 3 new photos, numbered on: `P1_perp45_4.dng`, `_5`, `_6`.
+- **All attempts go into the same manifest.** A window's value is the mean of all its captures that pass, as `combineCaptures` does; "its k = 3 passing captures" above means at least 3. The detectable differences stay those of k = 3.
+- The `?dev` page and the manifest builder know only the photo numbers 1 to 3. For a reshoot, choose the slot by hand on the page and rename the exported file at once (`tops_P1_perp45_4.clicks.json`), because the page names it like one of the first three. The scorer matches it to the photo by hash. Write the manifest entry by hand with the real number. The scorer accepts any whole number from 1.
+- Reasons for a reshoot come only from the guards, which never see an error or a decision.
+
+## An incomplete run
+
+The scorer writes `scores.json` even if a window is missing. Such a file has `complete: false` and holds no error and no decision, only the list of missing windows and the guards' reasons. It would still block the next run and show the print as scored on the status page.
+
+- It is renamed to `scores-incomplete-<n>.json` and committed, and the run is repeated after the reshoot or the new clicks.
+- This is the only case in which the scorer runs again. A file with `complete: true` is final.
+
+## One unreadable face
+
+As coded, `scoreTops` scores nothing until all 24 windows of the six solid units are read. One 45 degree face that never passes would block D1, although D1 does not use it. The guards have only been tested on evenly coloured synthetic faces. A printed slope has steps (0.28 mm apart along the 45 degree face, 0.58 mm along the 20 degree one), and whether G4 takes them for a shadow edge on a real photo is not known.
+
+- **Each decision needs only its own windows, for all six solid units.** D1: tops A and B, and walls. D2: 45 degree faces and walls. D3: tops A.
+- Units are never dropped, and a decision is never computed on fewer than six.
+- If windows stay unreadable, the lead stops the reshoots **before any error is computed**. The decisions whose windows are complete are scored. The others are reported as "not decided", and what the app does today stays: the 30 degree rule for D2, the 10 degree entry for D3.
+- **This needs a code change that is not made here:** `scoreTops` has to return each decision on its own, with unit tests for a missing 45 degree window and a missing top. The hash of `topsReadout.ts` then changes and is recorded in a further dated amendment. It has to be on `main` before the first photo. Without it the rule above cannot be applied, and an unreadable face means more reshoots.
+- The 20 degree slope is reported only and never holds up a decision.
+
+## Extra photos with the grey card
+
+They are kept in a separate folder: the manifest builder refuses a folder with other DNG names. They are not scored, and they are never a reason to drop or correct a photo.
+
+## Visible banding (descriptive, decides nothing)
+
+The plan asks for a check of visible banding and seams, and design section 5 lists both as descriptive; neither says how. No code exists for this. It can be written after the photos because everything is fixed here and no decision depends on it.
+
+- **Input:** the captures and windows that pass the readout, with their homographies; wall, 20 degree, 45 degree and top windows, and the same faces of the two pins beside each unit.
+- **Statistic:** the linear Rec. 709 luma in the window, minus its least-squares plane (which takes out the lighting gradient). Averaged along the layers this gives a profile across them, one value per photo pixel. **Banding = the standard deviation of this profile divided by the window's mean luma.**
+- **Comparison:** the same number on the pins, which have the same steps but a single filament. Reported per unit and face: the unit's value, both pins' values, the mean and range over the captures. There is no pass or fail.
+- **Resolution:** a pattern needs at least two pixels per period (Nyquist). Periods are one layer: 0.2 mm on the wall, 0.28 mm on the 45 degree face, 0.58 mm on the 20 degree face. The report gives the pixels per period for each photo. Below two, the face is reported as "not resolved", not as free of banding.
+- **Windows that fail G4** are listed with their reason. They are not evidence of banding, because glare and shadow edges fail the same test.
+- **Seams** (between halves A and B, and the rim of the wall's top layer) lie outside the windows. They are described in words from the photos, unmeasured.

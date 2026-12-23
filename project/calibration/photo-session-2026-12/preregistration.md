@@ -80,3 +80,61 @@ Written and committed before any photo of this session, any capture set and any 
 - A lower threshold makes "inconclusive: change not distinguishable from noise" more likely when the leak is small: noise inflates the size (dE00 is not negative), so a noise-only median can pass 0.27 without the significance condition. Such an outcome is "undecided" (reshoot or redesign), as before. The physics predicts a large share for pure cells (+0.57), so this is expected to matter only for a small leak.
 - The rule is a deterministic function of the committed `rel.json`. If the intake is run before `photoSession.ts` implements this amendment, its `decision.md` has no standing: the decision is recomputed from `rel.json` under this section, and the old-threshold verdict is reported alongside, labelled as superseded.
 - Code: `project/research/s9-amend-2b-benefit-2026-12-17.md` section 4 lists the change to `photoSession.ts` and its tests.
+
+## Amendment 2 (pre-data), Dec 23 2026: pinned code, reshoots, and two secondary readings
+
+**Known when this was written.** No photo of this session has reached the project; this folder holds only this file, `protocol.md` and `sheet-template.csv`. The Dec 13 card is opened development data, and the misfits named below are published in `project/research/card-misfit-2026-12.md` (Dec 23). No photo, sealed file or locked set was opened. The leak rule, its threshold, the signs and the outcome table are **unchanged**. Everything new here is descriptive: it changes no product, constant, card design or job 1 arm.
+
+### A2.1 Pinned code
+
+The intake is run from a checkout of commit **5495f58a**, whatever `main` is by then. That fixes the decoder, the detector, the measurement and the rule in one step. If a fault makes a later version necessary, both versions are run, both decisions are reported, and the one of 5495f58a is the registered one.
+
+What changed in this chain since the Dec 17 amendment (91e7b5a5), read from the diffs:
+
+- `photoSession.ts` and `photoSessionFolder.ts`: nothing. The threshold is m_L.
+- `cardDetect.ts`: 10d5716f (speed, stated bit for bit) and ccc25e7f (cards with an odd number of columns). This card's strips are symmetric under a half turn (checked with `halfTurnSymmetric`), so it takes the old path.
+- `cardMeasure.ts`: a new block for swapped strips, and message texts.
+- `DETECTOR_VERSION` and `MEASURE_VERSION` were not raised, in line with the above.
+- `planCard()` now makes the material-space design. For this set it gives the same 16 recipes, in the same order and with the same strips, as the design that was printed (compared).
+
+The tests of the session and capture-set code pass at 5495f58a on synthetic photos. The chain was not rerun on the real Dec 13 photos.
+
+### A2.2 Reshoots
+
+The text above says that a refused photo is reshot but not how. A photo taken later has another light, so it cannot be paired with the old session.
+
+- **One accepted photo per session and condition is enough.** The capture is then read from the photos that passed, as the code does.
+- **If a whole capture is refused, or reads fewer than 16 cells,** a complete new session of 8 photos is added with the next number (`s5_...`). The incomplete session stays in the folder and is used for whatever it can pair.
+- **The only reasons for a new session are the intake's own problem lines** (refused, upside down, cells not readable). The verdict is never a reason. An "undecided" outcome is reported as such; photographing again after it needs a new registration.
+- **Capture sets of job 1:** the first four sessions, in number order, whose normal capture reads all 16 cells. If fewer than four do, the lead decides before any calibration is run.
+
+### A2.3 A known limit of the yellow cell
+
+The solid yellow cell was clipped to 0 in its blue channel in all four Dec 13 photos (card-misfit note, sections 1 and 4). If that happens again, this channel cannot fall further when light is blocked, so the measured change of this cell is too small. It is one of the eight translucent cells and makes the verdict slightly less likely to be "leak matters". The rule is not changed for it. The report lists the cells and channels that read at or below 0.
+
+### A2.4 Secondary reading 1: are the misfits of the two grey cells reading noise?
+
+The converged fit misses the two black-and-white cells in opposite directions: cell 3 (15 % black) is predicted too dark, cell 8 (45 % black) too light. The sign was read from the published runs of that note (prediction minus reading in L\*: negative for cell 3 and positive for cell 8 in every Dec 13 photo set that has the cell). Reading noise and black's dose response are both candidates.
+
+- **Statistic.** For each session, the converged fit of `app/sims/card_misfit.sim.ts` with yellow's blue channel released (arm `free 2:2`, all cells fitted, the script's seeds and photon counts) on that session's normal capture. Per grey cell: the signed L\* difference, prediction minus reading. That gives one value per session, four in all.
+- **Test.** One-sample t over the sessions (3 degrees of freedom), two-sided at 0.05 over both cells together, so 0.025 per cell (Bonferroni), t = 4.18.
+- **Reading.** If the interval of a cell excludes 0 with the sign named above, reading noise is rejected as the explanation of that cell's misfit. If it includes 0, the question stays open; that is not evidence for noise.
+- **Sensitivity, stated now.** The interval is 2.09 times the scatter between sessions on each side. A miss of 4 L\* is therefore found only if the sessions scatter by less than 1.9 L\*, a miss of 7 only below 3.3.
+- **What it cannot show.** All sessions photograph one print. A persistent miss is a property of this print and this model. It fits a wrong dose response, but also a printed ratio or line width that differs from the plan. Two doses in white cannot tell the shape of a dose curve.
+- **Reported beside it, without a model:** per cell, the median dE00 between sessions of the normal reading. This is the reading noise with new light and a new camera position.
+
+### A2.5 Secondary reading 2: does leaked light explain the misfit of the solids?
+
+- **Statistic.** Per session, for cells 1, 2 and 9: the dE00 between the A2.4 prediction and the normal reading, minus the dE00 between the same prediction and the occluded reading. One value per session and occluder. A positive value means that blocking the light brings the reading closer to the model.
+- **Test.** One-sample t over the sessions, two-sided at 0.05 over the six cases (three cells, two occluders), Bonferroni.
+- **Prediction.** Positive for all three. The solids should read darker without the leak, and the model cannot get as bright as the solid yellow was read.
+- **Grey cells.** Cells 3 and 8 should not change under either occluder (black blocks the light; see the sign table). If the registered cell test calls one of them significant, leaked light is a third candidate for its misfit.
+- **Limit.** Each occluder is tested alone and the sides stay open, so this is a lower bound. Back reflection in the model can absorb leaked light, so a fit may hide part of it.
+
+### A2.6 When these are run
+
+The normal captures are also the calibration inputs of job 1. A2.4 and A2.5 are therefore run **only after the S10 freeze is committed**, so that nothing seen in them can reach a job 1 arm. The leak decision comes first, as planned. `card_misfit.sim.ts` reads only the Dec 13 capture sets today; it needs an input for the intake's `rel.json` (through `captureSetsFromRel`). That is a change to a diagnosis script, not to a scorer.
+
+### A2.7 MAX_PHOTOS
+
+The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS`, without a rule. There is none: the cap was removed on Dec 15, and each capture set of job 1 uses the four normal photos of its session. These photos therefore do not decide this item; the lead closes it in S8.
