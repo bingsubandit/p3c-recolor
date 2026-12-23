@@ -304,6 +304,8 @@ export interface TopsScoreOptions {
   manifestFile: string;
   /** rehearsal only: a directory (not the real one) to write scores.json into; absent = the real path */
   scratchOut?: string;
+  /** AMENDMENT2: the lead has stopped the reshoots; score the decisions whose windows are complete (final run) */
+  reshootsStopped?: boolean;
 }
 export interface TopsScoreResult {
   resultFile: string;
@@ -377,7 +379,13 @@ export function runTopsScore(o: TopsScoreOptions): TopsScoreResult {
       readFileSync(join(o.repoRoot, TOPS_DIR, 'predictions.json'), 'utf8'),
     ) as { units: UnitPrediction[] }
   ).units;
-  const scores = scoreTops(geom, measures, preds, K_CAPTURES);
+  const scores = scoreTops(
+    geom,
+    measures,
+    preds,
+    K_CAPTURES,
+    o.reshootsStopped,
+  );
   // reshoot: every face with a window that did not reach k passing captures, with the reasons. Never substituted.
   const reshoot: Record<string, { windows: string[]; reasons: string[] }> = {};
   const windows: Record<
@@ -405,6 +413,9 @@ export function runTopsScore(o: TopsScoreOptions): TopsScoreResult {
       schema: TOPS_SCORE_SCHEMA,
       rehearsal: !real,
       complete: scores.complete,
+      ...(o.reshootsStopped && !scores.complete
+        ? { reshootsStopped: true }
+        : {}),
       frozenSha256: hashes,
       manifestSha256: sha256(manifestText),
       commit: real ? git(o.repoRoot, 'rev-parse', 'HEAD') : null,

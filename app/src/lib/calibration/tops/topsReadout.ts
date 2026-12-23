@@ -583,10 +583,20 @@ export function wilcoxonOneSided(d: number[]): {
   return { p: n ? ge / (1 << n) : 1, n, wPlus };
 }
 
+export type Decision = 'd1' | 'd2' | 'd3';
+/** The windows each decision needs, on every solid unit (READOUT-FREEZE.md, AMENDMENT2, "One unreadable face"). */
+export const DECISION_WINDOWS: Record<Decision, string[]> = {
+  d1: ['top/A', 'top/B', 'wall/AB'],
+  d2: ['slope45/AB', 'wall/AB'],
+  d3: ['top/A'],
+};
+
 export interface Scores {
   complete: boolean;
   /** units or windows still to reshoot */
   missing: string[];
+  /** only in an incomplete run after the reshoots are stopped: each decision left out, with its unreadable windows */
+  notScored?: Partial<Record<Decision, string[]>>;
   d1?: {
     errors: number[];
     medianError: number;
@@ -623,70 +633,49 @@ const labOf = (m: Record<string, WindowMeasure>, id: string): Lab | undefined =>
  * |predicted - measured| difference; D3: the AD top against the 10 degree entry on the half A tops, each by the median
  * dE00 to the measured A top. For D2 and D3 a difference between the medians under the pooled MDE keeps the incumbent
  * (the rule; the 10 degree entry, the app's current preview).
+ * With a window missing, nothing is computed unless `reshootsStopped` (AMENDMENT2: the reshoots are stopped before any
+ * error is computed); then each decision whose own windows are complete on all solid units is scored.
  */
 export function scoreTops(
   geom: TopsGeometry,
   m: Record<string, WindowMeasure>,
   preds: UnitPrediction[],
   k = K_CAPTURES,
+  reshootsStopped = false,
 ): Scores {
   const solid = geom.units.filter((u) => !u.thin);
   const missing: string[] = [];
-  const need = (u: UnitGeom) => [
-    `${u.id}/top/A`,
-    `${u.id}/top/B`,
-    `${u.id}/wall/AB`,
-    `${u.id}/slope45/AB`,
-  ];
   for (const u of solid)
-    for (const id of need(u)) if (!labOf(m, id)) missing.push(id);
+    for (const w of ['top/A', 'top/B', 'wall/AB', 'slope45/AB'])
+      if (!labOf(m, `${u.id}/${w}`)) missing.push(`${u.id}/${w}`);
   const pred = (u: UnitGeom) => {
     const p = preds.find((q) => q.label === u.label);
     if (!p) throw new Error(`no frozen prediction for ${u.label}`);
     return p;
   };
-  if (missing.length) return { complete: false, missing };
+  if (missing.length && !reshootsStopped) return { complete: false, missing };
+  const notScored: Partial<Record<Decision, string[]>> = {};
+  for (const [d, windows] of Object.entries(DECISION_WINDOWS)) {
+    const lost = missing.filter((id) =>
+      windows.includes(id.slice(id.indexOf('/') + 1)),
+    );
+    if (lost.length) notScored[d as Decision] = lost;
+  }
   const rep = repeatability(k, solid.length);
   const L = (id: string) => labOf(m, id)!;
-  const errors = solid.map((u) =>
-    deltaE00(linToLab(pred(u).Stop_ad), L(`${u.id}/top/B`)),
-  );
-  const gains = solid.map(
-    (u) =>
-      deltaE00(L(`${u.id}/top/A`), L(`${u.id}/wall/AB`)) -
-      deltaE00(L(`${u.id}/top/B`), L(`${u.id}/wall/AB`)),
-  );
-  const w = wilcoxonOneSided(gains);
-  const medianGain = median(gains);
-  const medError = median(errors);
-  const ruleErr = median(
-    solid.map((u) =>
-      Math.abs(0 - deltaE00(L(`${u.id}/slope45/AB`), L(`${u.id}/wall/AB`))),
-    ),
-  );
-  const engErr = median(
-    solid.map((u) =>
-      Math.abs(
-        deltaE00(linToLab(pred(u).R45_mc), linToLab(pred(u).wall_app)) -
-          deltaE00(L(`${u.id}/slope45/AB`), L(`${u.id}/wall/AB`)),
-      ),
-    ),
-  );
-  const adErr = median(
-    solid.map((u) => deltaE00(linToLab(pred(u).Rtop_ad), L(`${u.id}/top/A`))),
-  );
-  const tenErr = median(
-    solid.map((u) => deltaE00(linToLab(pred(u).Rtop_app), L(`${u.id}/top/A`))),
-  );
-  const tie2 = Math.abs(ruleErr - engErr) < rep.pooledMDE;
-  const tie3 = Math.abs(adErr - tenErr) < rep.pooledMDE;
-  const thin = geom.units.find((u) => u.thin);
-  const twin =
-    thin && solid.find((u) => u.label === thin.label.replace(' thin', ''));
-  return {
-    complete: true,
-    missing,
-    d1: {
+  const d1 = (): Scores['d1'] => {
+    const errors = solid.map((u) =>
+      deltaE00(linToLab(pred(u).Stop_ad), L(`${u.id}/top/B`)),
+    );
+    const gains = solid.map(
+      (u) =>
+        deltaE00(L(`${u.id}/top/A`), L(`${u.id}/wall/AB`)) -
+        deltaE00(L(`${u.id}/top/B`), L(`${u.id}/wall/AB`)),
+    );
+    const w = wilcoxonOneSided(gains);
+    const medianGain = median(gains);
+    const medError = median(errors);
+    return {
       ...rep,
       errors,
       medianError: medError,
@@ -696,21 +685,62 @@ export function scoreTops(
       p: w.p,
       continuityPass: w.p <= GUARD_ALPHA,
       perTargetClaims: gains.map((g) => g > rep.perTargetMDE),
-    },
-    d2: {
+    };
+  };
+  const d2 = (): Scores['d2'] => {
+    const ruleErr = median(
+      solid.map((u) =>
+        Math.abs(0 - deltaE00(L(`${u.id}/slope45/AB`), L(`${u.id}/wall/AB`))),
+      ),
+    );
+    const engErr = median(
+      solid.map((u) =>
+        Math.abs(
+          deltaE00(linToLab(pred(u).R45_mc), linToLab(pred(u).wall_app)) -
+            deltaE00(L(`${u.id}/slope45/AB`), L(`${u.id}/wall/AB`)),
+        ),
+      ),
+    );
+    const tie2 = Math.abs(ruleErr - engErr) < rep.pooledMDE;
+    return {
       rule: ruleErr,
       engine: engErr,
       winner: !tie2 && engErr < ruleErr ? 'engine' : 'rule',
       tiedWithinMDE: tie2,
-    },
-    d3: {
+    };
+  };
+  const d3 = (): Scores['d3'] => {
+    const adErr = median(
+      solid.map((u) => deltaE00(linToLab(pred(u).Rtop_ad), L(`${u.id}/top/A`))),
+    );
+    const tenErr = median(
+      solid.map((u) =>
+        deltaE00(linToLab(pred(u).Rtop_app), L(`${u.id}/top/A`)),
+      ),
+    );
+    const tie3 = Math.abs(adErr - tenErr) < rep.pooledMDE;
+    return {
       ad: adErr,
       tenDeg: tenErr,
       winner: !tie3 && adErr < tenErr ? 'ad' : 'tenDeg',
       tiedWithinMDE: tie3,
-    },
+    };
+  };
+  const thin = geom.units.find((u) => u.thin);
+  const twin =
+    thin && solid.find((u) => u.label === thin.label.replace(' thin', ''));
+  return {
+    complete: !missing.length,
+    missing,
+    ...(missing.length ? { notScored } : {}),
+    ...(notScored.d1 ? {} : { d1: d1() }),
+    ...(notScored.d2 ? {} : { d2: d2() }),
+    ...(notScored.d3 ? {} : { d3: d3() }),
     d4:
-      thin && twin && labOf(m, `${thin.id}/top/B`)
+      thin &&
+      twin &&
+      labOf(m, `${thin.id}/top/B`) &&
+      labOf(m, `${twin.id}/top/B`)
         ? deltaE00(L(`${thin.id}/top/B`), L(`${twin.id}/top/B`))
         : undefined,
   };

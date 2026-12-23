@@ -422,3 +422,129 @@ describe('scores D1-D3', () => {
     expect(s.missing).toEqual(['P1U1/top/B']);
   });
 });
+
+describe('per-decision windows (AMENDMENT2, "One unreadable face")', () => {
+  const solid = full.units.filter((u) => !u.thin);
+  /** varied synthetic values for every window and prediction, so that no score is trivially zero */
+  const data = (seed: number) => {
+    const r = rng(seed);
+    const c = (): RGB => [0.1 + 0.4 * r(), 0.1 + 0.4 * r(), 0.1 + 0.4 * r()];
+    const m: Record<string, WindowMeasure> = {};
+    for (const u of full.units)
+      for (const f of ['top/A', 'top/B', 'wall/AB', 'slope45/AB']) {
+        const id = `${u.id}/${f}`;
+        const lin = expected(c());
+        m[id] = {
+          id,
+          ok: true,
+          lin,
+          lab: linToLab(lin),
+          used: [],
+          setAside: [],
+        };
+      }
+    const preds: UnitPrediction[] = solid.map((u) => ({
+      label: u.label,
+      wall_app: expected(c()),
+      R45_mc: expected(c()),
+      Rtop_ad: expected(c()),
+      Rtop_app: expected(c()),
+      Stop_ad: expected(c()),
+    }));
+    return { m, preds };
+  };
+  const without = (m: Record<string, WindowMeasure>, ids: string[]) => {
+    const out = { ...m };
+    for (const id of ids) delete out[id];
+    return out;
+  };
+  const needs: Record<string, ('d1' | 'd2' | 'd3')[]> = {
+    'top/A': ['d1', 'd3'],
+    'top/B': ['d1'],
+    'wall/AB': ['d1', 'd2'],
+    'slope45/AB': ['d2'],
+  };
+
+  it('all 24 windows read: the output is that of the code before per-decision scoring, to the last bit', () => {
+    for (const [seed, before] of GOLDEN) {
+      const { m, preds } = data(seed);
+      for (const stopped of [false, true])
+        expect(
+          JSON.stringify(scoreTops(full, m, preds, K_CAPTURES, stopped)),
+        ).toBe(before);
+    }
+  });
+
+  it('each of the 24 windows missing in turn: exactly the decisions that need it are not scored', () => {
+    const { m, preds } = data(1);
+    const all = scoreTops(full, m, preds);
+    const ids = solid.flatMap((u) =>
+      Object.keys(needs).map((w) => `${u.id}/${w}`),
+    );
+    expect(ids).toHaveLength(24);
+    for (const id of ids) {
+      const lost = needs[id.slice(id.indexOf('/') + 1)];
+      const s = scoreTops(full, without(m, [id]), preds, K_CAPTURES, true);
+      expect(s.complete).toBe(false);
+      expect(s.missing).toEqual([id]);
+      expect(s.notScored).toEqual(
+        Object.fromEntries(lost.map((d) => [d, [id]])),
+      );
+      for (const d of ['d1', 'd2', 'd3'] as const)
+        expect(s[d]).toEqual(lost.includes(d) ? undefined : all[d]);
+    }
+  });
+
+  it('before the reshoots are stopped an incomplete run holds no error and no decision', () => {
+    const { m, preds } = data(1);
+    const id = `${solid[0].id}/slope45/AB`;
+    expect(scoreTops(full, without(m, [id]), preds)).toStrictEqual({
+      complete: false,
+      missing: [id],
+    });
+  });
+
+  it('D4 needs both thin-roof windows and never stops a decision', () => {
+    const { m, preds } = data(1);
+    const thin = full.units.find((u) => u.thin)!;
+    const s = scoreTops(
+      full,
+      without(m, [`${thin.id}/top/B`]),
+      preds,
+      K_CAPTURES,
+      true,
+    );
+    expect(s.complete).toBe(true);
+    expect(s.d4).toBeUndefined();
+    const twin = solid.find(
+      (u) => u.label === thin.label.replace(' thin', ''),
+    )!;
+    const t = scoreTops(
+      full,
+      without(m, [`${twin.id}/top/B`]),
+      preds,
+      K_CAPTURES,
+      true,
+    );
+    expect(t.d4).toBeUndefined();
+    expect(t.d1).toBeUndefined();
+    expect(t.d2).toBeDefined();
+    expect(t.d3).toBeDefined();
+  });
+});
+
+/** JSON of `scoreTops` on `data(seed)`, printed by topsReadout.ts at hash 064b5e48 (before per-decision scoring). */
+const GOLDEN: [number, string][] = [
+  [
+    1,
+    '{"complete":true,"missing":[],"d1":{"sigmaK":1.1223689732889603,"noiseFloor":1.7320508075688774,"pooledMDE":2.3319657370264792,"perTargetMDE":5.581918373684108,"singleReadingLimit":4.426363913348655,"errors":[46.08956394902411,45.26035618136179,29.87928898603478,7.536436959388119,25.555588578504103,47.00498209194028],"medianError":37.56982258369828,"accuracyPass":false,"gains":[33.91307210806509,4.821629696681181,15.199974484262633,-0.08323459488725149,4.600551914783377,7.349209019690562],"medianGain":6.085419358185872,"p":0.03125,"continuityPass":true,"perTargetClaims":[true,false,true,false,false,true]},"d2":{"rule":24.48274443513985,"engine":14.26063986424666,"winner":"engine","tiedWithinMDE":false},"d3":{"ad":17.451031952169174,"tenDeg":28.25984861670991,"winner":"ad","tiedWithinMDE":false},"d4":7.784058355749104}',
+  ],
+  [
+    2,
+    '{"complete":true,"missing":[],"d1":{"sigmaK":1.1223689732889603,"noiseFloor":1.7320508075688774,"pooledMDE":2.3319657370264792,"perTargetMDE":5.581918373684108,"singleReadingLimit":4.426363913348655,"errors":[37.09398580703093,39.16798166268175,29.450328872479904,25.619620265065844,36.461942375965194,24.757512717051473],"medianError":32.95613562422255,"accuracyPass":false,"gains":[-12.327515451573973,-2.8165282163283862,6.307808747094764,40.56284146663532,-4.6023431169382825,0.6249454459264143],"medianGain":-1.095791385200986,"p":0.5,"continuityPass":false,"perTargetClaims":[false,false,true,true,false,false]},"d2":{"rule":25.533943110284596,"engine":8.095540990654596,"winner":"engine","tiedWithinMDE":false},"d3":{"ad":34.94037424095221,"tenDeg":26.803130637648316,"winner":"tenDeg","tiedWithinMDE":false},"d4":24.575631300557113}',
+  ],
+  [
+    3,
+    '{"complete":true,"missing":[],"d1":{"sigmaK":1.1223689732889603,"noiseFloor":1.7320508075688774,"pooledMDE":2.3319657370264792,"perTargetMDE":5.581918373684108,"singleReadingLimit":4.426363913348655,"errors":[13.884725112049766,48.248572171721456,9.390368543109346,27.256667070348932,13.668120060959714,8.791380997546078],"medianError":13.77642258650474,"accuracyPass":false,"gains":[-32.804689488446776,-3.4387522290458747,-0.17696778603729157,2.5974734887050914,10.968019139469568,12.125173141443838],"medianGain":1.2102528513339,"p":0.5,"continuityPass":false,"perTargetClaims":[false,false,false,false,true,true]},"d2":{"rule":20.56151781832794,"engine":17.711257972056103,"winner":"engine","tiedWithinMDE":false},"d3":{"ad":22.141722310447474,"tenDeg":32.80053100093,"winner":"ad","tiedWithinMDE":false},"d4":32.50311184945287}',
+  ],
+];

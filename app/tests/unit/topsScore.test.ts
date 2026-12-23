@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -86,6 +92,37 @@ describe('tops runner guards', () => {
     expect(() =>
       runTopsScore({ repoRoot: root, manifestFile: manifest() }),
     ).toThrow(/done once/);
+  });
+  it('an incomplete run holds no decision; after the reshoots are stopped it names what is not scored', () => {
+    const files = FROZEN_FILES.filter((f) => !f.endsWith('predictions.json'));
+    const preds = JSON.stringify({ units: [] });
+    put(`${TOPS_DIR}/predictions.json`, preds);
+    put(
+      `${TOPS_DIR}/SHA256SUMS`,
+      `${sums(files)}${sha256(preds)}  predictions.json\n`,
+    );
+    const run = (name: string, reshootsStopped: boolean) => {
+      const scratchOut = mkdtempSync(join(tmpdir(), name));
+      const r = runTopsScore({
+        repoRoot: root,
+        manifestFile: manifest({ rehearsal: true }),
+        scratchOut,
+        reshootsStopped,
+      });
+      const j = JSON.parse(readFileSync(r.resultFile, 'utf8'));
+      rmSync(scratchOut, { recursive: true, force: true });
+      return j;
+    };
+    const open = run('topsscore-open-', false);
+    expect(Object.keys(open.scores)).toEqual(['complete', 'missing']);
+    expect(open.scores.missing).toHaveLength(24);
+    expect(open).not.toHaveProperty('reshootsStopped');
+    const stopped = run('topsscore-stopped-', true);
+    expect(stopped.reshootsStopped).toBe(true);
+    expect(Object.keys(stopped.scores.notScored)).toEqual(['d1', 'd2', 'd3']);
+    expect(stopped.scores).not.toHaveProperty('d1');
+    expect(stopped.scores).not.toHaveProperty('d2');
+    expect(stopped.scores).not.toHaveProperty('d3');
   });
   it('a scratch run may not write the real folder', () => {
     expect(() =>
