@@ -1,3 +1,5 @@
+Superseded on Dec 23 2026 by docs/design-principles.md; kept as history.
+
 # UI redesign plan (approved by Maia, Dec 4 2026)
 
 Screenshots of the UI before the redesign: `project/site/ui-redesign-2026-12-04/` (empty `01-empty.png`, `01b-empty-full.png`; setup `02-setup-builtin.png`, `02b-setup-cmy.png`; loaded `03-loaded.png`; palette `04-palette.png`, `04b-hover.png`, `04c-row-open.png`; `05-painted-mode.png`; `06-aside-all.png`; dialogs `07-swatch-dialog.png`, `08-cal-dialog.png`; `09-after-export.png`; phone `10-mobile.png`).
