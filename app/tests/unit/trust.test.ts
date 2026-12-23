@@ -18,6 +18,17 @@ describe('trustState', () => {
   });
   it('an empty set is an estimate', () =>
     expect(trustState([]).kind).toBe('estimate'));
+  it('says in the popover that another set has a newer calibration', () => {
+    const all = [f(1, true, '2026-11-02T10:00:00Z')];
+    expect(trustState(all).detail).not.toContain('newer');
+    const t = trustState(all, { newerElsewhere: true });
+    expect(t.label).toBe(
+      'Calibrated for this printer and these filaments, 2026-11-02',
+    );
+    expect(t.detail).toContain(
+      'Another set has a newer calibration of these filaments; this set keeps its own.',
+    );
+  });
   it('all calibrated: green with the latest fit date', () => {
     const t = trustState([
       f(1, true, '2026-11-02T10:00:00Z'),

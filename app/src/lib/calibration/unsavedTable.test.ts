@@ -10,6 +10,7 @@ import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
 import * as Sets from '../sets';
 import { KEYS, storageNotice } from '../state/storage';
+import { latestFit } from '../trust';
 import * as Cal from './store';
 
 const mem = installMemStorage({ enumerable: true });
@@ -64,8 +65,13 @@ const bakeFit = (model: Model) =>
     workers: 0,
   });
 
-const calibrate = async (fittedAt: string, table: Table, model: Model) => {
-  await Sets.recordFit(model, undefined, undefined, undefined, { fittedAt });
+const calibrate = async (
+  fittedAt: string,
+  table: Table,
+  model: Model,
+  slots?: number[],
+) => {
+  await Sets.recordFit(model, slots, undefined, undefined, { fittedAt });
   await Cal.applyCalibration({
     model,
     table,
@@ -142,6 +148,26 @@ describe('a calibration table that cannot be stored', () => {
     await Sets.selectSet(BUILTIN_SET.id);
     expect(Sets.tableHoldsFits()).toBe(true);
     expect(shown()).toBe(5);
+    expect(latestFit(Sets.shownStatus())).toBe('2026-01-01');
+    expect(Sets.newerFitElsewhere()).toBe(true);
+  });
+
+  it('does not show a newer fit from another set as part of its table', async () => {
+    await Sets.restoreSetup();
+    // the starter's table measured cyan only; another set measures all five later
+    await calibrate(
+      '2026-01-01T00:00:00.000Z',
+      shipped as unknown as Table,
+      fitted(1.05),
+      [0],
+    );
+    await Sets.saveSet({ ...BUILTIN_SET, id: 'b', name: 'b', builtin: false });
+    await Sets.recordFit(fitted(1.2), undefined, undefined, undefined, {
+      fittedAt: '2026-02-02T00:00:00.000Z',
+    });
+    await Sets.selectSet(BUILTIN_SET.id);
+    expect(shown()).toBe(1);
+    expect(latestFit(Sets.shownStatus())).toBe('2026-01-01');
   });
 
   it('is not missed where a Reset removed it on purpose', async () => {
@@ -166,7 +192,9 @@ describe('a calibration table that cannot be stored', () => {
     await Sets.resetActiveCalibration();
     await Sets.selectSet(BUILTIN_SET.id);
     expect(Sets.tableHoldsFits()).toBe(true);
-    expect(shown()).toBeGreaterThan(0);
+    // the white's fit is kept, but the table it was in is gone: nothing shows as calibrated
+    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(true);
+    expect(shown()).toBe(0);
   });
 
   it('for a partial fit of the built-in set stays not in use: the bake would differ', async () => {

@@ -315,7 +315,7 @@ export default function App() {
   const debug = isDebug();
   // printer the calibrations were made on, when it is not this one (older calibrations count as P3C)
   const calibratedOn = printerComparable(printer)
-    ? calibratedElsewhere(Sets.calibrationStatus(), printerKey(printer))
+    ? calibratedElsewhere(Sets.shownStatus(), printerKey(printer))
     : undefined;
   const notes = useMemo(
     () => setNotes(fset, { calibratedOn }),
@@ -327,9 +327,10 @@ export default function App() {
     Sets.getEstimateState,
   );
   const trust = useMemo(() => {
-    const status = Sets.calibrationStatus();
+    const status = Sets.shownStatus();
     return trustState(status, {
       tableMissing: !Sets.tableHoldsFits(),
+      newerElsewhere: Sets.newerFitElsewhere(),
       estimate: estimateState,
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),

@@ -31,6 +31,8 @@ export function trustState(
     stale?: boolean;
     /** fits are stored whose table is not the one in use (sets.ts tableHoldsFits) */
     tableMissing?: boolean;
+    /** another set has calibrated these filaments since the table in use was made (sets.ts newerFitElsewhere) */
+    newerElsewhere?: boolean;
     /**
      * The set was edited (a custom set that was not fitted as a whole): filaments that still match a
      * stored calibration reuse its optics, but the set itself is never reported as calibrated.
@@ -83,6 +85,9 @@ export function trustState(
   const editedNote = opts.edited
     ? ' You changed this set, so it counts as calibrated only for filaments that match an earlier measurement.'
     : '';
+  const newerNote = opts.newerElsewhere
+    ? ' Another set has a newer calibration of these filaments; this set keeps its own.'
+    : '';
   if (!filaments.length || est.length === filaments.length)
     return {
       kind: 'estimate',
@@ -109,15 +114,14 @@ export function trustState(
     return {
       kind: 'partial',
       label: `Partly calibrated: ${est.length} filament${est.length === 1 ? '' : 's'} estimated`,
-      detail: `Calibrated filaments use measured optics;${est.length ? ` slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD.` : ' the others are estimates.'} Mixes with the estimated filaments are less certain.${editedNote}`,
+      detail: `Calibrated filaments use measured optics;${est.length ? ` slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD.` : ' the others are estimates.'} Mixes with the estimated filaments are less certain.${editedNote}${newerNote}`,
       estimatedSlots: est,
     };
   const date = latestFit(filaments) ?? 'shipped fit';
   return {
     kind: 'calibrated',
     label: `Calibrated for this printer and these filaments, ${date}`,
-    detail:
-      'Every filament of this set has optics measured from a photo of a calibration print, so the preview follows what these filaments actually do on this printer.',
+    detail: `Every filament of this set has optics measured from a photo of a calibration print, so the preview follows what these filaments actually do on this printer.${newerNote}`,
     estimatedSlots: [],
   };
 }

@@ -244,15 +244,16 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await expect(trust(page)).toContainText('Estimate only');
 
   // back on the starter set: the four shared filaments lost their fit and the table baked from it, the white keeps its own
+  // fit, which no table in use holds
   const slotA = () => page.evaluate((k) => localStorage.getItem(k), CAL_KEY);
   await useStarter(page);
   await expect(trust(page)).toContainText(
-    'Partly calibrated: 4 filaments estimated',
+    'Estimate only (published colour + TD)',
   );
   expect(await slotA()).toBeNull();
   await page.reload();
   await expect(trust(page)).toContainText(
-    'Partly calibrated: 4 filaments estimated',
+    'Estimate only (published colour + TD)',
   );
   expect(await slotA()).toBeNull();
   expect(calA).toBeTruthy();

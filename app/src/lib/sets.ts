@@ -1512,12 +1512,45 @@ export function tableHoldsFits(): boolean {
   return own.every((at) => at <= c.meta.fittedAt);
 }
 
-/** `calibrationStatus` for display: a filament of the active set whose fit is not in the table does not show as calibrated. */
+/** A fit made after the table in effect: it came from another set and the table does not have it. */
+const newerThanTable = (s: FilamentStatus): boolean => {
+  const at = Cal.currentCalibration()?.meta.fittedAt;
+  return !!at && !!s.fittedAt && s.fittedAt !== 'built-in' && s.fittedAt > at;
+};
+
+/** Whether another set has calibrated filaments of the active set since its table was made. */
+export const newerFitElsewhere = (): boolean =>
+  tableHoldsFits() && calibrationStatus().some(newerThanTable);
+
+/**
+ * `calibrationStatus` for display: of the active set, only what the table in effect holds. The starter set without
+ * a stored table uses the shipped estimate, whatever is stored (other sets compose their table from the fits).
+ */
 export function shownStatus(set: FilamentSet = activeSet()): FilamentStatus[] {
   const status = calibrationStatus(set);
-  return set.id !== activeSet().id || tableHoldsFits()
-    ? status
-    : status.map((s) => ({ slot: s.slot, name: s.name, calibrated: false }));
+  if (set.id !== activeSet().id) return status;
+  const none = ({ slot, name, family }: FilamentStatus): FilamentStatus => ({
+    slot,
+    name,
+    family,
+    calibrated: false,
+  });
+  if (!tableHoldsFits() || (set.builtin && !Cal.currentCalibration()))
+    return status.map(none);
+  const lib = loadLibrary();
+  return status.map((s, i) => {
+    if (!newerThanTable(s)) return s;
+    // the table has the set's own, older fit of this filament, or none
+    const e = lookupOptics(set.filaments[i], fitsOf(lib, set.id), s.family);
+    return e
+      ? {
+          ...s,
+          fittedAt: e.fittedAt,
+          source: e.source,
+          printer: entryPrinter(e),
+        }
+      : none(s);
+  });
 }
 
 /**
