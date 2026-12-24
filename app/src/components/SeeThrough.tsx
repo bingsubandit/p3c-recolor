@@ -1,5 +1,6 @@
 import type { Transparency } from '../lib/palette';
 import type { Row } from './PalettePanel';
+import { ColorPicker, SelectField, Swatch, TextField } from '../ui';
 
 /** See-through setting of a solid part: filament, thickness and what it is seen over. */
 export function SeeThrough({
@@ -16,7 +17,7 @@ export function SeeThrough({
     <div className="seethrough">
       <div className="adjhead">
         <span className="lab">See-through</span>
-        <select
+        <SelectField
           aria-label="See-through"
           value={kind}
           onChange={(e) => {
@@ -33,10 +34,10 @@ export function SeeThrough({
           <option value="opaque">Opaque</option>
           <option value="clear">Clear</option>
           <option value="tinted">Tinted</option>
-        </select>
+        </SelectField>
         {t?.kind === 'tinted' && (
-          <input
-            type="color"
+          <ColorPicker
+            color={t.tintHex ?? '#88aacc'}
             aria-label="See-through tint"
             value={(t.tintHex ?? '#88aacc').toLowerCase()}
             onChange={(e) =>
@@ -47,8 +48,9 @@ export function SeeThrough({
         {t && (
           <label className="attn">
             Light passes about
-            <input
+            <TextField
               type="number"
+              unit="mm"
               min={0.1}
               step={0.5}
               aria-label="See-through distance in mm"
@@ -58,7 +60,6 @@ export function SeeThrough({
                 if (v > 0) onChange(row.id, { ...t, attenuationMm: v });
               }}
             />
-            mm
           </label>
         )}
       </div>
@@ -66,11 +67,11 @@ export function SeeThrough({
         <div className="adjhead">
           <label className="attn">
             Thickness
-            <input
+            <TextField
               type="number"
+              unit="mm"
               min={0.1}
               step={0.5}
-              className="wide"
               aria-label="See-through thickness in mm"
               placeholder={
                 info?.thicknessMm !== undefined
@@ -84,11 +85,10 @@ export function SeeThrough({
                   onChange(row.id, { ...t, thicknessMm: v });
               }}
             />
-            mm
           </label>
           <label className="attn">
             Seen over
-            <select
+            <SelectField
               aria-label="See-through background"
               value={t.background ?? 'white'}
               onChange={(e) =>
@@ -101,12 +101,12 @@ export function SeeThrough({
               <option value="white">White</option>
               <option value="black">Black</option>
               <option value="backlit">Backlit</option>
-            </select>
+            </SelectField>
           </label>
           {info && info.candidates.length > 1 && (
             <label className="attn">
               Print in
-              <select
+              <SelectField
                 aria-label="See-through filament"
                 value={info.slot ?? ''}
                 onChange={(e) =>
@@ -118,7 +118,7 @@ export function SeeThrough({
                     {c.slot}: {c.name}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </label>
           )}
         </div>
@@ -135,19 +135,15 @@ export function SeeThrough({
       )}
       {t && info?.slot !== undefined && info.hex && (
         <p className="note">
-          <span
-            className="sw"
-            style={{ background: info.hex }}
-            aria-hidden="true"
-          />{' '}
-          Estimate, not calibrated: about {(info.thicknessMm ?? 0).toFixed(1)}{' '}
-          mm {info.auto ? '(measured on the model) ' : ''}of this filament over{' '}
+          <Swatch color={info.hex} size="sm" /> Estimate, not calibrated: about{' '}
+          {(info.thicknessMm ?? 0).toFixed(1)} mm{' '}
+          {info.auto ? '(measured on the model) ' : ''}of this filament over{' '}
           {t.background === 'backlit' ? 'a lamp' : (t.background ?? 'white')}.
         </p>
       )}
       <p className="note">
         {t
-          ? 'The part is printed through its volume with 100% infill in the clear or tinted filament. The colour shown for it is an estimate, not calibrated.'
+          ? 'Printed through its volume with 100% infill.'
           : 'Pick Clear or Tinted to print this part see-through.'}
       </p>
     </div>

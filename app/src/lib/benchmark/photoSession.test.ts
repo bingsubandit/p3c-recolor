@@ -375,7 +375,7 @@ describe('folder intake end to end on synthetic card photos', () => {
     expect(readFileSync(r.decisionFile, 'utf8')).toMatch(/Outcome:/);
   }, 600_000); // takes about 60 s alone, over 120 s on the shared box at load 20+ (pre-push hook timeouts, Dec 21)
 
-  it('a dark band above the card flips the detector: that capture is refused with its reason, never read', () => {
+  it('a dark band above the card no longer turns it: that capture is read upright', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ps-flip-'));
     const out = mkdtempSync(join(tmpdir(), 'ps-flipout-'));
     writeFileSync(
@@ -386,6 +386,38 @@ describe('folder intake end to end on synthetic card photos', () => {
       join(dir, 's1_back_1.png'),
       renderCardPhoto(plan, { gradientX: 0.2, occluder: 'above' }).png,
     );
+    const r = runPhotoSession({
+      dir,
+      out,
+      decode: decodePng,
+      extensions: ['.png'],
+      registryText,
+    });
+    expect(r.problems.join('\n')).not.toMatch(/upside down|refused|readable/);
+    const rel = JSON.parse(readFileSync(r.relFile, 'utf8'));
+    const back = rel.captures.find(
+      (c: { condition: string }) => c.condition === 'back',
+    );
+    expect(back.cells).toHaveLength(16);
+  }, 120_000);
+
+  it('an occluded photo in which the card stands on its head is refused with its reason, never read', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ps-head-'));
+    const out = mkdtempSync(join(tmpdir(), 'ps-headout-'));
+    writeFileSync(
+      join(dir, 's1_normal_1.png'),
+      renderCardPhoto(plan, { gradientX: 0.2 }).png,
+    );
+    const p = PNG.sync.read(renderCardPhoto(plan, { gradientX: 0.2 }).png);
+    const turned = new PNG({ width: p.width, height: p.height });
+    for (let i = 0; i < p.width * p.height; i++)
+      p.data.copy(
+        turned.data,
+        4 * (p.width * p.height - 1 - i),
+        4 * i,
+        4 * i + 4,
+      );
+    writeFileSync(join(dir, 's1_back_1.png'), PNG.sync.write(turned));
     const r = runPhotoSession({
       dir,
       out,

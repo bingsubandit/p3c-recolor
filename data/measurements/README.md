@@ -1391,3 +1391,105 @@ Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measuremen
 | APC_0060 | cell 16     | Cyan 60% · Magenta 25% · Yellow 15%  | 0.1106 0.1874 0.1370 | 0.0009 0.0012 0.0010 | 47.93 -13.20 5.89   | 47.67 -13.53 6.52   |
 | APC_0060 | K reference | Black 100%                           | 0.0221 0.0223 0.0255 |                      | 16.73 0.73 -2.09    | 15.49 -0.00 0.00    |
 | APC_0060 | W reference | White 100%                           | 0.8500 0.8500 0.8500 |                      | 93.88 -0.00 0.00    | 93.88 -0.00 0.00    |
+
+## 3d. P3C calibration card, Dec 13 print, five photos with a black cloth behind it (APC_0061 to 0065, taken 2026-12-23). Read once 2026-12-24
+
+- Registration: `project/calibration/photo-session-2026-12/preregistration.md`, Amendment 3 (committed and pushed before the reading). Set `cloth1`.
+- Result: **`cloth1` does not count** (11 of 16 cells; the rule asks for 16). Job 1 runs with pairs A and B (k = 2, 30 calibrations).
+- **All five show the card's other face** (mirrored left to right: the Dec 13 photos have Magenta top left, these have it top right). The frozen detector cannot see this (the strips are the same from both sides), so its cell ids are positions as seen: physical cell = 9 - i (top row), 25 - i (bottom row). The rows below carry the physical cell. A 16-cell result would have been silently wrong. The result does not change: 11 cells either way.
+- APC_0061, 0062, 0063: the measurement found no usable white reference and fell back to a black-only scale, so no cell is normalised by its own strips (invalid by the registered rule; no values kept). The frozen intake stops on such a photo with `measurement carries no rel` instead of listing the cells; their rows come from the same measurement code, status only.
+- APC_0064, 0065: read by the frozen intake; both outlines lie on the card in the grey preview. Intake ids 6, 7, 8, 14, 15 are unreadable in both (black band too bright, white band clipped or edge).
+- Normalisation: relative to each cell's own black and white strips (0 = black strip, 1 = white strip), linear R G B. No bases, no Lab (the frozen intake of job 1 compares on this scale).
+- Code: intake of commit 5495f58a with `cloth1.ts` (half-turn correction) on top. Files: `project/calibration/photo-session-2026-12/cloth1.json` (combined, APC_0064 and 0065) and `cloth1-readings.json` (per photo). Script: `scripts/card_cloth1_ledger.py`. No overlay images: the photos are not committed.
+- Photo hashes (sha256, first 16 digits), original upload and working copy with GPS removed (`scripts/strip_gps_dng.py`, pixel data byte-identical):
+
+| Photo    | Original         | Copy without GPS |
+| -------- | ---------------- | ---------------- |
+| APC_0061 | d3f34035d1574f6b | c29749187b1a5fe1 |
+| APC_0062 | 6fd74745c9f64e84 | 94534f3fdb39034d |
+| APC_0063 | e55d0ac644486760 | 6f9c14f6549b56f0 |
+| APC_0064 | 3165ae07e538c9a4 | be2bd89304c47816 |
+| APC_0065 | c5b5efe04ccb3add | 7ddb00722502ba47 |
+
+| Photo    | Cell    | Intake id | Recipe                               | rel                                                                              | se                   |
+| -------- | ------- | --------- | ------------------------------------ | -------------------------------------------------------------------------------- | -------------------- |
+| APC_0061 | cell 8  | cell1     | Black 45% · White 55%                | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 7  | cell2     | Magenta 85% · Black 15%              | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 6  | cell3     | Yellow 85% · Black 15%               | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 5  | cell4     | Magenta 15% · Yellow 15% · White 70% | unreadable (the measuring spot is over-exposed)                                  |                      |
+| APC_0061 | cell 4  | cell5     | Magenta 35% · Yellow 50% · Black 15% | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 3  | cell6     | Black 15% · White 85%                | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 2  | cell7     | Yellow 100%                          | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 1  | cell8     | Magenta 100%                         | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 16 | cell9     | Cyan 60% · Magenta 25% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 15 | cell10    | Cyan 25% · Magenta 35% · White 40%   | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 14 | cell11    | Cyan 15% · Magenta 20% · Yellow 65%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 13 | cell12    | Cyan 50% · Magenta 35% · Yellow 15%  | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0061 | cell 12 | cell13    | Cyan 15% · Magenta 70% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 11 | cell14    | Cyan 85% · Black 15%                 | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0061 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0061 | cell 9  | cell16    | Cyan 100%                            | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 8  | cell1     | Black 45% · White 55%                | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 7  | cell2     | Magenta 85% · Black 15%              | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 6  | cell3     | Yellow 85% · Black 15%               | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 5  | cell4     | Magenta 15% · Yellow 15% · White 70% | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 4  | cell5     | Magenta 35% · Yellow 50% · Black 15% | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 3  | cell6     | Black 15% · White 85%                | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 2  | cell7     | Yellow 100%                          | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 1  | cell8     | Magenta 100%                         | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 16 | cell9     | Cyan 60% · Magenta 25% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 15 | cell10    | Cyan 25% · Magenta 35% · White 40%   | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 14 | cell11    | Cyan 15% · Magenta 20% · Yellow 65%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 13 | cell12    | Cyan 50% · Magenta 35% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 12 | cell13    | Cyan 15% · Magenta 70% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 11 | cell14    | Cyan 85% · Black 15%                 | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0062 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0062 | cell 9  | cell16    | Cyan 100%                            | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 8  | cell1     | Black 45% · White 55%                | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 7  | cell2     | Magenta 85% · Black 15%              | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 6  | cell3     | Yellow 85% · Black 15%               | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 5  | cell4     | Magenta 15% · Yellow 15% · White 70% | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 4  | cell5     | Magenta 35% · Yellow 50% · Black 15% | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 3  | cell6     | Black 15% · White 85%                | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 2  | cell7     | Yellow 100%                          | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 1  | cell8     | Magenta 100%                         | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 16 | cell9     | Cyan 60% · Magenta 25% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 15 | cell10    | Cyan 25% · Magenta 35% · White 40%   | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 14 | cell11    | Cyan 15% · Magenta 20% · Yellow 65%  | unreadable (the measuring spot straddles an edge)                                |                      |
+| APC_0063 | cell 13 | cell12    | Cyan 50% · Magenta 35% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 12 | cell13    | Cyan 15% · Magenta 70% · Yellow 15%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 11 | cell14    | Cyan 85% · Black 15%                 | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0063 | cell 9  | cell16    | Cyan 100%                            | unreadable (not normalised by its own strips (black; no white reference nub))    |                      |
+| APC_0064 | cell 8  | cell1     | Black 45% · White 55%                | 0.0419 0.0532 0.0755                                                             | 0.0005 0.0006 0.0008 |
+| APC_0064 | cell 7  | cell2     | Magenta 85% · Black 15%              | 0.0270 0.0178 0.0445                                                             | 0.0005 0.0004 0.0006 |
+| APC_0064 | cell 6  | cell3     | Yellow 85% · Black 15%               | 0.0270 0.0432 0.0143                                                             | 0.0004 0.0005 0.0003 |
+| APC_0064 | cell 5  | cell4     | Magenta 15% · Yellow 15% · White 70% | 0.8388 0.4722 0.2701                                                             | 0.0027 0.0016 0.0010 |
+| APC_0064 | cell 4  | cell5     | Magenta 35% · Yellow 50% · Black 15% | 0.0275 0.0298 0.0169                                                             | 0.0007 0.0007 0.0006 |
+| APC_0064 | cell 3  | cell6     | Black 15% · White 85%                | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0064 | cell 2  | cell7     | Yellow 100%                          | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0064 | cell 1  | cell8     | Magenta 100%                         | unreadable (the measuring spot straddles an edge (its own black or white strip)) |                      |
+| APC_0064 | cell 16 | cell9     | Cyan 60% · Magenta 25% · Yellow 15%  | 0.0924 0.1544 0.1181                                                             | 0.0006 0.0009 0.0007 |
+| APC_0064 | cell 15 | cell10    | Cyan 25% · Magenta 35% · White 40%   | 0.2783 0.2116 0.5100                                                             | 0.0013 0.0010 0.0022 |
+| APC_0064 | cell 14 | cell11    | Cyan 15% · Magenta 20% · Yellow 65%  | 0.2744 0.1942 0.0057                                                             | 0.0014 0.0010 0.0002 |
+| APC_0064 | cell 13 | cell12    | Cyan 50% · Magenta 35% · Yellow 15%  | 0.0896 0.0930 0.0797                                                             | 0.0008 0.0008 0.0008 |
+| APC_0064 | cell 12 | cell13    | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2559 0.0765 0.1033                                                             | 0.0018 0.0007 0.0009 |
+| APC_0064 | cell 11 | cell14    | Cyan 85% · Black 15%                 | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0064 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0064 | cell 9  | cell16    | Cyan 100%                            | unreadable (the measuring spot straddles an edge (its own black or white strip)) |                      |
+| APC_0065 | cell 8  | cell1     | Black 45% · White 55%                | 0.0467 0.0533 0.0748                                                             | 0.0006 0.0007 0.0009 |
+| APC_0065 | cell 7  | cell2     | Magenta 85% · Black 15%              | 0.0277 0.0180 0.0429                                                             | 0.0005 0.0004 0.0007 |
+| APC_0065 | cell 6  | cell3     | Yellow 85% · Black 15%               | 0.0272 0.0454 0.0138                                                             | 0.0004 0.0005 0.0003 |
+| APC_0065 | cell 5  | cell4     | Magenta 15% · Yellow 15% · White 70% | 0.8486 0.4667 0.2576                                                             | 0.0029 0.0017 0.0011 |
+| APC_0065 | cell 4  | cell5     | Magenta 35% · Yellow 50% · Black 15% | 0.0231 0.0232 0.0121                                                             | 0.0014 0.0013 0.0012 |
+| APC_0065 | cell 3  | cell6     | Black 15% · White 85%                | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0065 | cell 2  | cell7     | Yellow 100%                          | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0065 | cell 1  | cell8     | Magenta 100%                         | unreadable (white band is clipped)                                               |                      |
+| APC_0065 | cell 16 | cell9     | Cyan 60% · Magenta 25% · Yellow 15%  | 0.0946 0.1516 0.1175                                                             | 0.0006 0.0008 0.0007 |
+| APC_0065 | cell 15 | cell10    | Cyan 25% · Magenta 35% · White 40%   | 0.2811 0.2134 0.5138                                                             | 0.0012 0.0009 0.0021 |
+| APC_0065 | cell 14 | cell11    | Cyan 15% · Magenta 20% · Yellow 65%  | 0.2816 0.1966 0.0064                                                             | 0.0015 0.0011 0.0002 |
+| APC_0065 | cell 13 | cell12    | Cyan 50% · Magenta 35% · Yellow 15%  | 0.0770 0.0827 0.0640                                                             | 0.0009 0.0009 0.0008 |
+| APC_0065 | cell 12 | cell13    | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2647 0.0834 0.1078                                                             | 0.0023 0.0010 0.0013 |
+| APC_0065 | cell 11 | cell14    | Cyan 85% · Black 15%                 | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0065 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (black band reads too bright: glare?)                                 |                      |
+| APC_0065 | cell 9  | cell16    | Cyan 100%                            | 0.0226 0.2675 0.6359                                                             | 0.0004 0.0014 0.0030 |

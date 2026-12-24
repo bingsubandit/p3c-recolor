@@ -187,6 +187,13 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
       ? { printerId: activePrinter }
       : {}),
     heads: s.filaments.map((f) => keyOfLegacy.get(filamentId(f)) ?? null),
+    ...(s.filaments.some((f) => f.calibrationOnly)
+      ? {
+          calibrationOnly: s.filaments.flatMap((f, i) =>
+            f.calibrationOnly ? [i] : [],
+          ),
+        }
+      : {}),
   }));
 
   // ---- calibrations: the stored slots (localStorage or IndexedDB), then the library
@@ -498,6 +505,7 @@ function setOf(s: unknown): FilamentSet | undefined {
       ...(isObj(f.transparency)
         ? { transparency: f.transparency as never }
         : {}),
+      ...(f.calibrationOnly === true ? { calibrationOnly: true } : {}),
     });
   }
   return {

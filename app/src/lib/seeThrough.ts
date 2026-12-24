@@ -37,10 +37,11 @@ export const previewPhotons = (mm: number): number =>
 /** Short label for every see-through colour: it comes from the prior, not from a measured print. */
 export const SEE_THROUGH_ESTIMATE_LABEL = 'estimate, not calibrated';
 
-/** Filaments of the set that are clear or tinted. */
+/** Filaments of the set that are clear or tinted and may be used in a model. */
 export const seeThroughFilaments = (
   filaments: readonly SetFilament[],
-): SetFilament[] => filaments.filter((f) => !!f.transparency);
+): SetFilament[] =>
+  filaments.filter((f) => !!f.transparency && !f.calibrationOnly);
 
 /**
  * Slot (1-based) a see-through group prints in: the filament the user picked (`t.slot`) when it is still a
