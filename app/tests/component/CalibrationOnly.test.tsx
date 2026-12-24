@@ -39,9 +39,7 @@ describe('Setup panel: for calibration only', () => {
     render(<SpoolTiles rings={['dashed', 'dashed', 'dashed']} />);
 
     await user.click(await open(user, 2));
-    await waitFor(() =>
-      expect(spools()[1].textContent).toContain('Not mixed'),
-    );
+    await waitFor(() => expect(spools()[1].textContent).toContain('Not mixed'));
     expect(steps).toEqual(['Keep for calibration only']);
     expect(spools()[0].textContent).not.toContain('Not mixed');
     expect(screen.queryByTestId('few-to-mix')).toBeNull();
