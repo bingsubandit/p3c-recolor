@@ -40,7 +40,7 @@ aside {
   color: var(--text-3);
   font-weight: 600;
 }
-button:not(.ui-btn) {
+button:not(.ui-btn, .ui-link, .ui-disc-head, .xd-step-link, .popitems *) {
   font: inherit;
   font-size: 13px;
   padding: 7px 14px;
@@ -50,7 +50,7 @@ button:not(.ui-btn) {
   color: var(--on-accent);
   cursor: pointer;
 }
-button:not(.ui-btn):hover {
+button:not(.ui-btn, .ui-link, .ui-disc-head, .xd-step-link, .popitems *):hover {
   filter: brightness(1.1);
 }
 button.ghost:not(.ui-btn) {
@@ -210,46 +210,17 @@ button.primary:not(.ui-btn) {
   font-size: 13px;
   box-sizing: border-box;
 }
-
-.section {
-  padding: 0;
-}
-.section > summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 10px 12px;
-  user-select: none;
-}
-.section > summary::-webkit-details-marker {
-  display: none;
-}
-.section > summary h2 {
-  margin: 0;
-}
-.section > summary h2::before {
-  content: "▸";
-  display: inline-block;
-  width: 14px;
-  transition: transform 0.1s;
-}
-.section[open] > summary h2::before {
-  transform: rotate(90deg);
-}
-.section .aside {
-  font-size: 11px;
-  color: var(--text-3);
-}
-.section > .body {
-  padding: 0 12px 12px;
-}
 button.small:not(.ui-btn) {
   padding: 3px 9px;
   font-size: 12px;
 }
-button:not(.ui-btn):disabled {
+button:not(
+    .ui-btn,
+    .ui-link,
+    .ui-disc-head,
+    .xd-step-link,
+    .popitems *
+  ):disabled {
   opacity: 0.45;
   cursor: default;
   filter: none;
@@ -809,7 +780,13 @@ button.result:hover {
 .picker .actions {
   margin-top: 8px;
 }
-button:not(.ui-btn):disabled {
+button:not(
+    .ui-btn,
+    .ui-link,
+    .ui-disc-head,
+    .xd-step-link,
+    .popitems *
+  ):disabled {
   opacity: 0.5;
   cursor: default;
 }
