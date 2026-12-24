@@ -1,5 +1,7 @@
 # Stage 3C job 1 (plates A and B): pre-registration DRAFT
 
+> **Replaced (Dec 24 2026):** this draft, its two plates and job 2 are not used. One plate and its frozen registration replace them: `s3c-prereg-2026-12-24.md`, `project/test-prints/s3c-seethrough/`. Kept as history.
+
 **Status: DRAFT, NOT FROZEN.** Researcher draft, 2026-12-18, for the lead. Nothing here is hashed or binding until the lead freezes it in a dated commit before printing. It holds rules and formulas only. No colour value is in this file, no photo or sealed or locked file was opened, nothing was run or scored. Every quantity that only Job 1 can supply is a named placeholder with the exact formula that fills it (section 5), so that no choice is left once the data exist.
 
 Sources: design note `project/research/s3c-transparency-design-2026-12-17.md` (§2 coupons, §3 protocol and frame 4 at :161-167, tolerances at :188-192, §5 pre-job record at :224-244), decisions `project/decisions.md:7-15` (G1) and `:341-347` (G3/G7, the six blockers), plan `project/release-plan-v2.md:332-341` (§3C) and `:223-231` (targets independent of the predictor), the 2 x 2 sim `app/sims/s3c_hypotheses.sim.ts`, the layout `project/test-prints/s3c-job1/assignment.json` and inputs `project/test-prints/s3c-job1/filament-provenance.json`, the selection logic of `project/research/s9-amend-lmmap-arm-2026-12-17.md` (A2.2-A2.4, A2.11).

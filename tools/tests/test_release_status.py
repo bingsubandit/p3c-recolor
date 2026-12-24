@@ -236,7 +236,7 @@ class StepRows(unittest.TestCase):
         s2, s3 = dict(rs.stage2_steps()), dict(rs.stage3_items())
         self.assertTrue(s2["S0"].startswith("done"))
         self.assertTrue(s2["S10"].startswith("pending"))
-        self.assertTrue(s3["3C prereg"].startswith("DRAFT"))
+        self.assertTrue(s3["3C prereg"].startswith("FROZEN"))
 
 
 if __name__ == "__main__":
