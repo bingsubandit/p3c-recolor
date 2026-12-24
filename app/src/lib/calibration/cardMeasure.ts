@@ -789,11 +789,15 @@ export const cardStripsFailed = (m: CardMeasurement, plan: CardPlan): boolean =>
   plan.refs.white !== undefined &&
   m.method !== 'kw';
 
-/** The patch readings a calibration may use: none when the card's own strips failed. */
+/**
+ * The patch readings a calibration may use: none when the marked paper stood in for a failed strip. A reading that
+ * rests on what is left of the card's strips is blocked (cardQuality) and only fitted if the user says so.
+ */
 export const cardReadings = (
   m: CardMeasurement,
   plan: CardPlan,
-): CardMeasurement['nubs'] => (cardStripsFailed(m, plan) ? [] : m.nubs);
+): CardMeasurement['nubs'] =>
+  cardStripsFailed(m, plan) && m.method === 'paper' ? [] : m.nubs;
 
 const STRIPS_RETAKE =
   'Retake with the whole card in frame and every strip uncovered, lit like the patches and without glare.';
