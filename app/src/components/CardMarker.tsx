@@ -10,6 +10,8 @@ import {
   measureCard,
   cardHomography,
   cardQuality,
+  cardReadings,
+  cardStripsFailed,
   cellStrips,
   cellWin,
   project,
@@ -272,8 +274,9 @@ export function CardMarker({
   onQualityRef.current = onQuality;
   useEffect(() => onQualityRef.current?.(issues), [issues]);
   const nubs = useMemo(
-    () => (result && typeof result !== 'string' ? result.nubs : []),
-    [result],
+    () =>
+      result && typeof result !== 'string' ? cardReadings(result, plan) : [],
+    [result, plan],
   );
   const onMeasuredRef = useRef(onMeasured);
   onMeasuredRef.current = onMeasured;
@@ -706,9 +709,11 @@ export function CardMarker({
       </div>
       {photo && !paper && (
         <p className="note" data-testid="paper-hint">
-          {needsWhitePaper()
-            ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
-            : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
+          {hasK && hasW
+            ? "Marking the white paper is optional: this card's colours are read against its own strips, and a photo whose strips cannot be read has to be taken again."
+            : needsWhitePaper()
+              ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
+              : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
         </p>
       )}
       {photo ? (
@@ -729,7 +734,11 @@ export function CardMarker({
           )}
           <PhotoIssues issues={issues} labelOffset={0} noun="patch" />
           <div className="rowinfo">
-            {ok ? (
+            {ok &&
+            !cardReadings(ok, plan).length &&
+            cardStripsFailed(ok, plan) ? (
+              <span className="bad">Colours not read: take a new photo.</span>
+            ) : ok ? (
               <span>
                 Colours read using{' '}
                 {beside
@@ -750,14 +759,14 @@ export function CardMarker({
                   Patch {n.index + 1}: {n.warning}
                 </div>
               ))}
-            {(hasK || hasW) && (
+            {hasK !== hasW && (
               <p className="note">
                 Tick only if a strip on your print is covered, damaged or
                 misprinted. Colours are then read against the white paper, so
                 mark it too.
               </p>
             )}
-            {hasK && (
+            {hasK && !hasW && (
               <label>
                 <input
                   type="checkbox"
@@ -767,7 +776,7 @@ export function CardMarker({
                 black strips unusable
               </label>
             )}
-            {hasW && (
+            {hasW && !hasK && (
               <label>
                 {' '}
                 <input

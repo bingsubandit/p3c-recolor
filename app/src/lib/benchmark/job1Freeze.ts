@@ -1,5 +1,5 @@
 // The S10 freeze of job 1 (stage 2 step S10; s9-amend-lmmap-arm-2026-12-17.md sections 5.2, 6 item 5 and 9;
-// s9-amend-2b-benefit-2026-12-17.md section 4.2). Runs after all 60 calibrations (3 arms x 4 capture sets x 5 seeds,
+// s9-amend-2b-benefit-2026-12-17.md section 4.2). Runs after all 60 calibrations (3 arms x 3 capture sets (2 without cloth1) x 5 seeds,
 // sims/eval2b_calibrations.sim.ts) and before any photo of plate 2. Node only (reads and writes files). It
 //   1. runs `fillOptimizerSlots` on the optimizer picks the calibrations wrote (never on an error or a measurement);
 //   2. reads back every saved fitted table (table-*.json.gz, by its recorded hash) and predicts the 4 slot recipes,
@@ -44,7 +44,7 @@ import {
   recipeKey,
   type ListedRecipe,
 } from './calibratedArm';
-import { captureSetsFromRel } from './captureSetsFromRel';
+import { job1CaptureSets } from './job1CaptureSets';
 import {
   comparatorArms,
   pythonRunner,
@@ -63,7 +63,7 @@ import { canonicalJson } from './targets';
 export const RECIPES_V2_SCHEMA = 'eval-card-2b-recipes-v2';
 export const FREEZE_PREDICTIONS_SCHEMA = 'job1-freeze-predictions-v1';
 export const FREEZE_MANIFEST_SCHEMA = 'job1-freeze-manifest-v2';
-/** The declared stop condition: more than 1 failed fit in an arm's 20 calibrations (lmmap amendment, section 6). */
+/** The declared stop condition: more than 1 failed fit in an arm's calibrations (lmmap amendment, section 6). */
 export const MAX_FAILED_PER_ARM = 1;
 const ANGLE_DEG = 90;
 const SCALE = 'model scale (white-normalised linear), the table value';
@@ -71,8 +71,10 @@ const SCALE = 'model scale (white-normalised linear), the table value';
 export interface FreezeOptions {
   /** the directory of the calibration outputs (run-*.json, predictions-*.json, table-*.json.gz) */
   calDir: string;
-  /** the intake's rel.json text (the capture set ids and photo hashes) */
-  relText: string;
+  /** cloth1.json (benchmark/cloth1.ts): the capture set of the five photos, with their hashes */
+  cloth1Text: string;
+  /** data/benchmark/production/targets/dec13/targets-v2.json: the two existing photo pairs (job1CaptureSets) */
+  targetsText: string;
   /** where everything is written; every file name is checked absent before anything is written */
   outDir: string;
   /** data/benchmark/production/eval-2b/recipes-v1.json, and data/benchmark/production/calibrated/recipes-v1.json */
@@ -229,8 +231,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
   }));
   if (fixed.length !== 28 || list.unseen.length !== 24)
     throw new Error('recipes-v1.json must hold 24 unseen and 4 repeat recipes');
-  const sets = captureSetsFromRel(o.relText);
-  const relSha = sha256Hex(o.relText);
+  const sets = job1CaptureSets(o.cloth1Text, o.targetsText);
+  const cloth1Sha = sha256Hex(o.cloth1Text);
   const recipesSha = sha256Hex(o.recipesText);
   const config = predictionConfigRecord();
   const stem = (arm: string, set: string, seed: number) =>
@@ -290,8 +292,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     const why =
       rec.smoke != null && !o.allowSmoke
         ? 'a smoke run'
-        : rec.captureSetsSha256 !== relSha
-          ? 'made from another rel.json'
+        : rec.captureSetsSha256 !== cloth1Sha
+          ? 'made from another cloth1.json'
           : rec.recipeListSha256 !== recipesSha
             ? 'made with another recipe list'
             : rec.configV1.sha256 !== config.sha256
@@ -584,7 +586,8 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     rehearsal: !!o.allowSmoke,
     node: process.version,
     config: { sha256: config.sha256, file: config.file, open: config.open },
-    relSha256: relSha,
+    cloth1Sha256: cloth1Sha,
+    targetsV2Sha256: sha256Hex(o.targetsText),
     captureSets: sets.map((s) => ({ id: s.id, photos: s.photos })),
     recipesV1Sha256: recipesSha,
     recipesV2: { file: recipesFile, sha256: recipesV2Sha },

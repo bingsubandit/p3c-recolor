@@ -99,6 +99,8 @@ export interface MixFilament {
   name: string;
   hex: string;
   material?: string;
+  /** not offered in a mix (`SetFilament.calibrationOnly`) */
+  calibrationOnly?: boolean;
 }
 
 /** Display name of a row: its place in the model order, so sorting the list never renames a colour. */

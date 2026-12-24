@@ -1,6 +1,6 @@
 // Presentational pieces of the calibration dialog steps: the photo tips, the camera positions, the agreement bar
 // and the check rows. No state; the dialog (CalibrationDialog.tsx) owns the flow.
-import { PHOTO_COUNT } from '../lib/calibration/photoText';
+import { PHOTO_COUNT, CARD_BACKING } from '../lib/calibration/photoText';
 import { matchLevel } from '../lib/matchLevel';
 import { Icon, type IconName } from './Icon';
 
@@ -58,8 +58,8 @@ export const PHOTO_WIDE: readonly Tip[] = [
     id: 'flat',
     icon: 'ruler',
     title: 'Card upright and flat, straight on',
-    text: 'Camera level with the card and square to it, the card filling most of the frame.',
-    tip: 'Take the photo straight on: the camera level with the card and square to it, the card filling most of the frame.',
+    text: `Camera level with the card, the card filling most of the frame. ${CARD_BACKING}`,
+    tip: `Take the photo straight on: the camera level with the card and square to it, the card filling most of the frame. ${CARD_BACKING}`,
   },
   {
     id: 'many',
