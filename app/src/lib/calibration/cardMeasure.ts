@@ -18,6 +18,7 @@ import {
   W_BLEED,
   chooseNorm,
   diagnoseBands,
+  WHITE_CLIPPED_TEXT,
   normalizeLin,
   relativeToRefs,
   paperHalf,
@@ -51,6 +52,7 @@ import { CARD } from './cardGeometry';
 import type { CardPlan } from './card';
 import type { QualityIssue } from './photoQuality';
 import { LOW_CONTRAST_MESSAGE } from './lowContrastMessage';
+import { EXPOSURE_NOTE } from './photoText';
 
 /** Corners in click order: top left, top right, bottom right, bottom left (as seen in the photo). */
 export type Corners = [Pt, Pt, Pt, Pt];
@@ -840,7 +842,24 @@ export function cardQuality(
       retake:
         'Place the corners again, with number 1 on the first patch of the card.',
     });
-  if (cardStripsFailed(m, plan))
+  // the white too bright for the camera: the existing clipping verdicts (a white strip at the clip level, over its
+  // full height or beside a cell), said once instead of as failed strips and unreadable patches
+  const washed = [...m.unreadable]
+    .filter(([, why]) => why === WHITE_CLIPPED_TEXT)
+    .map(([i]) => i);
+  const failedBright = cardStripsFailed(m, plan) && m.clippedStrips.length > 0;
+  if (m.clippedStrips.length || washed.length)
+    issues.push({
+      code: 'clipped-highlights',
+      severity: failedBright || washed.length ? 'block' : 'warn',
+      nubs: washed.sort((a, b) => a - b),
+      message:
+        'The white is too bright in this photo: take a new one with the brightness turned down.',
+      retake: EXPOSURE_NOTE,
+    });
+  if (failedBright) {
+    // said above
+  } else if (cardStripsFailed(m, plan))
     issues.push({
       code: 'no-reference',
       severity: 'block',
@@ -875,25 +894,20 @@ export function cardQuality(
       retake:
         'Retake with all strips in frame, lit like the patches and not glared, or put a white sheet of paper in the photo and click it.',
     });
-  if (m.unreadable.size) {
-    const idx = [...m.unreadable.keys()].sort((a, b) => a - b);
+  const rest = [...m.unreadable].filter(
+    ([, why]) => why !== WHITE_CLIPPED_TEXT,
+  );
+  if (rest.length) {
+    const idx = rest.map(([i]) => i).sort((a, b) => a - b);
     issues.push({
       code: 'cell-unreadable',
       severity: idx.length / plan.cells >= 0.5 ? 'block' : 'warn',
       nubs: idx,
-      message: `${idx.length} patch${idx.length === 1 ? '' : 'es'} could not be read from this photo (${[...new Set(m.unreadable.values())].join('; ')}). ${idx.length === 1 ? 'It is' : 'They are'} left out, and no other strips are used in ${idx.length === 1 ? 'its' : 'their'} place.`,
+      message: `${idx.length} patch${idx.length === 1 ? '' : 'es'} could not be read from this photo (${[...new Set(rest.map(([, why]) => why))].join('; ')}). ${idx.length === 1 ? 'It is' : 'They are'} left out, and no other strips are used in ${idx.length === 1 ? 'its' : 'their'} place.`,
       retake:
         'Retake the photo with the whole card in frame, square on and in even, diffuse light with no glare, and with the corners marked precisely.',
     });
   }
-  if (m.clippedStrips.length)
-    issues.push({
-      code: 'clipped-highlights',
-      severity: 'warn',
-      nubs: [],
-      message: 'A white strip is clipped (pure white in the photo).',
-      retake: 'Lower the exposure so the white strips read light grey.',
-    });
   if (m.patchPx > 0 && m.patchPx < 12)
     issues.push({
       code: 'low-resolution',
