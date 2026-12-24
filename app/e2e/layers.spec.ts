@@ -58,7 +58,7 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   // merge: needs two ticked layers; three merge into one, unmerge brings them back
   const merge = page.getByRole('button', { name: 'Merge selected' });
   await expect(merge).toBeDisabled();
-  const boxes = page.locator('.palette input.sel');
+  const boxes = page.locator('.palette .sel input');
   await boxes.nth(0).check();
   await expect(merge).toBeDisabled();
   await boxes.nth(1).check();

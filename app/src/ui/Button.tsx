@@ -60,7 +60,7 @@ export function Button({
         VARIANT[variant],
         size !== 'md' && size,
         block && 'block',
-        row && 'row',
+        row && 'wide',
         selected && 'selected',
         className,
       )}

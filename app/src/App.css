@@ -116,16 +116,6 @@ button.primary:not(.ui-btn) {
 .row:last-child {
   border-bottom: 0;
 }
-.rowhead {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 2px;
-  cursor: pointer;
-}
-.sw-pair {
-  display: flex;
-}
 .sw {
   display: inline-block;
   width: 22px;
@@ -140,9 +130,6 @@ button.primary:not(.ui-btn) {
   width: 34px;
   height: 34px;
 }
-.sw-pair .sw + .sw {
-  margin-left: -6px;
-}
 .sw input {
   opacity: 0;
   position: absolute;
@@ -150,12 +137,6 @@ button.primary:not(.ui-btn) {
   width: 100%;
   height: 100%;
   cursor: pointer;
-}
-.rowtext {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
 }
 .recipe {
   font-size: 13px;
@@ -268,15 +249,6 @@ button:not(
 }
 .share {
   font-size: 11px;
-  color: var(--text-3);
-}
-.badge.corr {
-  background: var(--info-soft);
-  color: var(--info);
-  margin-left: 4px;
-}
-.badge.lock {
-  background: var(--border);
   color: var(--text-3);
 }
 .rowtools {
@@ -419,21 +391,6 @@ button:not(
 .row.active {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
-}
-.row.hid .sw-pair,
-.row.hid .rowtext {
-  opacity: 0.45;
-}
-.rowhead:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
-.rowbtns {
-  margin-left: auto;
-  display: flex;
-  gap: 2px;
-  flex: none;
 }
 .iconbtn {
   width: 30px;
@@ -881,60 +838,6 @@ details.setupadv > summary {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.mergebar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 2px 0;
-}
-.mergebar .note {
-  margin: 0;
-}
-.badge.part {
-  background: var(--info-soft);
-  color: var(--info);
-}
-.seethrough {
-  background: var(--surface-2);
-  border-radius: 8px;
-  padding: 8px;
-  margin-bottom: 6px;
-}
-.seethrough .adjhead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.seethrough .attn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-}
-.seethrough .attn input {
-  width: 56px;
-}
-.seethrough .attn input.wide {
-  width: 92px;
-}
-.seethrough .note {
-  margin: 6px 0 0;
-}
-.seethrough .adjhead + .adjhead {
-  margin-top: 6px;
-}
-.seethrough .note.warn {
-  color: var(--warn);
-}
-.seethrough .note .sw {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  vertical-align: -2px;
-  border-radius: 3px;
-  border: 1px solid rgb(29 29 28 / 0.2);
-}
 
 /* export dialog warnings (the dialog itself: styles/workspace.css) */
 .cl-warn {
@@ -1198,57 +1101,11 @@ main.devpage {
     animation-duration: 3s;
   }
 }
-.custommix {
-  background: var(--surface-2);
-  border-radius: 8px;
-  padding: 8px;
-  margin-bottom: 6px;
-}
-.custommix .mixrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-.custommix .mixrow .sw {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-.custommix .mixname {
-  width: 96px;
-  flex: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.custommix .mixrow input[type="range"] {
-  flex: 1;
-  min-width: 0;
-}
-.custommix .mixval {
-  width: 36px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.custommix .note {
-  margin: 6px 0 0;
-}
 
 /* ---- expanded layer row: three sections, each saying what it changes ---- */
 .sw.bordered {
   border: 1px solid rgb(29 29 28 / 0.4);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.53);
-}
-.sw-pair {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  flex: none;
-}
-.sw-pair .sw + .sw {
-  margin-left: 0;
 }
 .swcol {
   display: flex;
@@ -1261,125 +1118,6 @@ main.devpage {
   line-height: 1;
   color: var(--text-3);
   white-space: nowrap;
-}
-.sw-pair .arrow {
-  color: var(--text-3);
-  font-size: 14px;
-  line-height: 34px;
-}
-.rowtext {
-  flex: 1;
-}
-.roweditor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 2px 0 8px;
-}
-.rsec {
-  background: var(--surface-2);
-  border-radius: 8px;
-  padding: 8px 10px 10px;
-}
-.rsec h4 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-.rsec h5 {
-  margin: 8px 0 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.rhint {
-  margin: 2px 0 8px;
-  font-size: 11.5px;
-  line-height: 1.35;
-  color: var(--text-3);
-}
-.wantrow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.wantrow .pick {
-  cursor: pointer;
-}
-.hexfield {
-  width: 84px;
-  font:
-    13px ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-  padding: 4px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-}
-.hexfield.bad {
-  border-color: var(--meter-bad);
-  outline: 1px solid var(--meter-bad);
-}
-.rbtns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.alts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.alts li {
-  border-radius: 6px;
-}
-.alts li.sel {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.altbtn {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.altbtn:hover {
-  background: var(--bg);
-}
-.altbtn:focus-visible {
-  outline: 2px solid var(--accent);
-}
-.alts .recipe {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.alts .badge {
-  align-self: center;
-  white-space: normal;
-  text-align: right;
-  max-width: 9.5em;
-}
-.showmore {
-  margin-top: 4px;
 }
 .disc {
   margin-top: 8px;
@@ -1417,16 +1155,4 @@ main.devpage {
 .disc.finetune {
   margin-top: 10px;
   border-top: 1px solid var(--border);
-}
-.nudges {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  margin-top: 8px;
-}
-.nudges button {
-  min-width: 0;
-  padding-inline: 4px;
-  white-space: normal;
-  line-height: 1.2;
 }

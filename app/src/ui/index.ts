@@ -20,3 +20,7 @@ export { Icon, type IconName } from '../components/Icon';
 export * from './Dial';
 export * from './Toggle';
 export * from './Toolbar';
+export * from './Chart';
+export * from './ListRow';
+export * from './Stat';
+export * from './Example';

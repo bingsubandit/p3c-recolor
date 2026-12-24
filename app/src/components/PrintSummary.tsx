@@ -6,7 +6,7 @@ import {
   timeRangeText,
   type FilamentRow,
 } from '../lib/printSummary';
-import { Icon } from './Icon';
+import { IconButton, ShareBar, Sparkline, Stat, Swatch } from '../ui';
 
 const BUCKETS = 60;
 
@@ -50,99 +50,69 @@ export function PrintSummary({
 }) {
   const sw = estimate?.switches ?? null;
   const bars = sw ? sparkBars(sw.perLayer) : [];
-  const top = Math.max(1, ...bars);
   return (
     <div className="summary" data-testid="print-summary">
       <header className="sumhead">
         <h2>Print summary</h2>
         <span className="note">≈ estimates</span>
         {onClose && (
-          <button
-            type="button"
-            className="ui-btn ui-ibtn ghost"
-            aria-label="Close summary"
-            onClick={onClose}
-          >
-            <Icon name="x" />
-          </button>
+          <IconButton icon="x" label="Close summary" onClick={onClose} />
         )}
       </header>
       <div className="tiles" data-testid="estimate-slot">
-        <div className="tile" data-testid="estimate-time">
-          <span className="tl">
-            <Icon name="clock" size={14} />
-            Print time
-          </span>
-          <span className="tv">
-            {estimate ? timeRangeText(estimate.seconds) : '–'}
-          </span>
-          <span className="ts">Studio will show its own</span>
-        </div>
-        <div className="tile" data-testid="estimate-grams">
-          <span className="tl">
-            <Icon name="weight" size={14} />
-            Filament
-          </span>
-          <span className="tv">
-            {estimate ? gramsRangeText(estimate.grams) : '–'}
-          </span>
-          <span className="ts">
-            {rows.length
+        <Stat
+          testId="estimate-time"
+          icon="clock"
+          label="Print time"
+          value={estimate ? timeRangeText(estimate.seconds) : '–'}
+        />
+        <Stat
+          testId="estimate-grams"
+          icon="weight"
+          label="Filament"
+          value={estimate ? gramsRangeText(estimate.grams) : '–'}
+          note={
+            rows.length
               ? `${rows.length} ${rows.length === 1 ? 'spool' : 'spools'}`
-              : ''}
-          </span>
-        </div>
-        <div className="tile" data-testid="estimate-layers">
-          <span className="tl">
-            <Icon name="layers" size={14} />
-            Layers
-          </span>
-          <span className="tv">
-            {estimate ? estimate.layers.toLocaleString('en') : '–'}
-          </span>
-          <span className="ts">
-            {layerHeight ? `${layerHeight.toFixed(2)} mm` : ''}
-            {walls !== undefined ? ` · ${walls} walls` : ''}
-          </span>
-        </div>
-        <div className="tile" data-testid="switch-tile">
-          <span className="tl">
-            <Icon name="repeat" size={14} />
-            Switches
-          </span>
-          <span className="tv">{sw ? sw.total.toLocaleString('en') : '–'}</span>
-          <span className="ts">
-            {sw && sw.perLayer.length ? `${sw.mean.toFixed(1)} per layer` : ''}
-          </span>
-        </div>
+              : ''
+          }
+        />
+        <Stat
+          testId="estimate-layers"
+          icon="layers"
+          label="Layers"
+          value={estimate ? estimate.layers.toLocaleString('en') : '–'}
+          note={`${layerHeight ? `${layerHeight.toFixed(2)} mm` : ''}${walls !== undefined ? ` · ${walls} walls` : ''}`}
+        />
+        <Stat
+          testId="switch-tile"
+          icon="repeat"
+          label="Switches"
+          value={sw ? sw.total.toLocaleString('en') : '–'}
+          note={
+            sw && sw.perLayer.length ? `${sw.mean.toFixed(1)} per layer` : ''
+          }
+        />
       </div>
       <h3 className="caps">Filament use</h3>
       {rows.length === 0 ? (
         <p className="note">No colours to print yet.</p>
       ) : (
         <>
-          <div
-            className="usebar"
-            role="img"
-            aria-label={rows
+          <ShareBar
+            parts={rows.map((r) => ({
+              key: r.head,
+              color: r.hex,
+              share: r.share,
+            }))}
+            label={rows
               .map((r) => `${r.name} ${Math.round(r.share * 100)} percent`)
               .join(', ')}
-          >
-            {rows.map((r) => (
-              <span
-                key={r.head}
-                style={{ flexGrow: r.share, background: r.hex }}
-              />
-            ))}
-          </div>
+          />
           <ul className="uselist">
             {rows.map((r) => (
               <li key={r.head}>
-                <span
-                  className="dot"
-                  style={{ background: r.hex }}
-                  aria-hidden="true"
-                />
+                <Swatch color={r.hex} size="sm" round />
                 <span className="uname">{r.name}</span>
                 <span className="ugrams">{gramsText(r.grams)}</span>
                 <span className="uval">{shareText(r.share)}</span>
@@ -150,26 +120,17 @@ export function PrintSummary({
             ))}
           </ul>
           <p className="note">
-            Weights include what each change flushes. Studio will show its own
-            figures.
+            Weights include flushing. Bambu Studio shows its own figures.
           </p>
         </>
       )}
       {bars.length > 0 && sw && (
         <>
           <h3 className="caps">Switches per layer</h3>
-          <div
-            className="spark"
-            role="img"
-            aria-label={`Switches per layer: up to ${sw.max}, ${sw.perLayer.length} layers${layerHeight ? ` of ${layerHeight.toFixed(2)} mm` : ''}`}
-          >
-            {bars.map((v, i) => (
-              <i
-                key={i}
-                style={{ height: `${Math.max(6, (v / top) * 100)}%` }}
-              />
-            ))}
-          </div>
+          <Sparkline
+            values={bars}
+            label={`Switches per layer: up to ${sw.max}, ${sw.perLayer.length} layers${layerHeight ? ` of ${layerHeight.toFixed(2)} mm` : ''}`}
+          />
           <div className="sparkcap">
             <span>Layer 1</span>
             <span>0 to {sw.max} per layer</span>

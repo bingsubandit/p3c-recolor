@@ -4,8 +4,7 @@ import * as C from '../lib/corrections';
 import { recipeKey, type OptimizerParams } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
-import { Icon } from './Icon';
-import { Meter } from '../ui/Meter';
+import { Button, Chip, Icon, IconButton, Meter, SplitSwatch } from '../ui';
 import { fmtPct, rowName, type MixFilament, type Row } from './PalettePanel';
 import { RowEditor } from './RowEditor';
 import { SeeThrough } from './SeeThrough';
@@ -61,40 +60,24 @@ export function Inspector({
   return (
     <div className="inspector" data-layer={row.id}>
       <header className="inshead">
-        <div
-          className="sw-pair large"
-          role="group"
-          aria-label="Target colour and what will print"
-        >
-          <span
-            className="sw bordered"
-            style={{ background: row.target }}
-            role="img"
-            aria-label={`Target colour ${row.target.toUpperCase()}`}
-          />
-          <span
-            className="sw bordered"
-            style={{ background: row.previewHex }}
-            role="img"
-            aria-label={`Will print ${row.previewHex.toUpperCase()}`}
-          />
-          <Icon name="arrow-right" size={14} className="pairarrow" />
+        <div className="insswatch">
+          <SplitSwatch model={row.target} print={row.previewHex} size="lg" />
+          <span className="ui-sides" aria-hidden="true">
+            <span>Model</span>
+            <span>Print</span>
+          </span>
         </div>
         <div className="insname">
           <h2>{name}</h2>
           <p className="share" title="Share of surface area">
             {fmtPct(row.area)} of surface
             {row.kind === 'part' && (
-              <span
-                className="badge part"
-                title="A solid part: it is printed through its volume, not only on the surface"
-              >
+              <Chip title="A solid part: it is printed through its volume, not only on the surface">
                 solid part
-              </span>
+              </Chip>
             )}
             {row.transparency && (
-              <span
-                className="badge part"
+              <Chip
                 title={
                   row.seeThrough?.slot !== undefined
                     ? 'Printed through its volume in a clear or tinted filament. The colour shown is an estimate, not calibrated.'
@@ -104,15 +87,12 @@ export function Inspector({
                 {row.seeThrough?.slot !== undefined
                   ? 'see-through (estimate)'
                   : 'see-through (no filament)'}
-              </span>
+              </Chip>
             )}
             {corrected && (
-              <span
-                className="badge corr"
-                title="The predicted print of this mix uses a colour recorded after printing. It applies to every project that uses this mix."
-              >
+              <Chip title="The predicted print of this mix uses a colour recorded after printing. It applies to every project that uses this mix.">
                 print correction applied
-              </span>
+              </Chip>
             )}
           </p>
           {!row.seeThrough && (
@@ -132,43 +112,38 @@ export function Inspector({
           )}
         </div>
         <div className="insbtns">
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label="Close inspector"
-            title="Close (back to the print summary)"
+          <IconButton
+            size="sm"
+            icon="x"
+            label="Close inspector"
+            tip="Close (back to the print summary)"
+            tipPos="end"
             onClick={onClose}
-          >
-            <Icon name="x" />
-          </button>
-          <button
-            type="button"
-            className={`iconbtn ${hidden ? 'on' : ''}`}
-            aria-label={
+          />
+          <IconButton
+            size="sm"
+            icon={hidden ? 'eye-off' : 'eye'}
+            label={
               hidden ? 'Show colour in the viewer' : 'Hide colour in the viewer'
             }
-            aria-pressed={hidden}
+            tipPos="end"
+            pressed={hidden}
             onClick={() => onToggleHidden?.(row.id)}
-          >
-            <Icon name={hidden ? 'eye-off' : 'eye'} />
-          </button>
-          <button
-            type="button"
-            className={`iconbtn lockbtn ${row.locked ? 'on' : ''}`}
-            aria-label="Keep this mix"
-            aria-pressed={row.locked}
-            title={
+          />
+          <IconButton
+            size="sm"
+            className={`lockbtn ${row.locked ? 'on' : ''}`}
+            icon={row.locked ? 'lock' : 'lock-open'}
+            label="Keep this mix"
+            tip={
               row.locked
                 ? 'Mix kept. Click for automatic.'
                 : 'Keep this mix: re-optimising leaves it alone'
             }
+            tipPos="end"
+            pressed={row.locked}
             onClick={() => onLock(row.id)}
-          >
-            <Icon
-              name={row.locked ? 'lock' : 'lock-open'}
-              className={row.locked ? 'fill' : ''}
-            />
-          </button>
+          />
         </div>
       </header>
       {row.locked && (
@@ -179,9 +154,9 @@ export function Inspector({
       )}
       {row.members.length > 1 && (
         <div className="rowtools">
-          <button className="ghost small" onClick={() => onUnmerge(row.id)}>
+          <Button size="sm" onClick={() => onUnmerge(row.id)}>
             Unmerge ({row.members.length})
-          </button>
+          </Button>
         </div>
       )}
       {row.kind === 'part' && onTransparency && (
