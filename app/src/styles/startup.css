@@ -1,0 +1,9 @@
+.startup {
+  display: grid;
+  place-content: center;
+  min-height: 100dvh;
+  padding: var(--s-4);
+}
+.startup p {
+  margin: 0;
+}

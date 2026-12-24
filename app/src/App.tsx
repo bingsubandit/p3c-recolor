@@ -23,7 +23,7 @@ import { PrintSummary } from './components/PrintSummary';
 import { LinkButton } from './ui/Button';
 import { SetupPanel } from './components/SetupPanel';
 import { useClearSetup } from './components/ClearSetup';
-import { recover } from './lib/userState/clear';
+import type { Repair } from './lib/userState/clear';
 import { Icon } from './components/Icon';
 import { Section } from './ui/Section';
 import { ExportDialog } from './components/ExportDialog';
@@ -233,7 +233,12 @@ interface Problem {
   openAnother: boolean;
 }
 
-export default function App() {
+export default function App({
+  repaired = 'none',
+}: {
+  /** what the start did with a change to the setup that a closed tab left half done */
+  repaired?: Repair;
+}) {
   const [history] = useState(() =>
     createProjectHistory(emptyDoc(DEFAULT_PARAMS, Sets.getSetupState())),
   );
@@ -783,12 +788,14 @@ export default function App() {
     if (started.current) return;
     started.current = true;
     void (async () => {
-      // a clear or restore that a closed tab left half done, before anything reads the records
-      const repaired = await recover().catch(() => 'stuck' as const);
       Corr.loadPersisted();
       if (repaired === 'kept')
         setInfo(
           'A clear was interrupted and the setup changed since: the earlier one is kept, restore it from Setup',
+        );
+      if (repaired === 'gone')
+        setInfo(
+          'A clear was interrupted and its copy is gone: load your setup file if you saved one',
         );
       await hydrateFromStoredUserState();
       await Sets.restoreSetup();
@@ -1049,6 +1056,16 @@ export default function App() {
   const setupToken = useRef<Token | null>(null);
   const solvedRef = useRef(solved);
   solvedRef.current = solved;
+  /** A kept mix whose filament the new set does not have is solved again: say so. */
+  const sayReleased = useCallback((before: PaletteState, after: PaletteState) => {
+    const n = before.locked.filter((e) => !after.locked.includes(e)).length;
+    if (n)
+      setInfo(
+        n === 1
+          ? '1 kept mix was released: its filament is not in this set'
+          : `${n} kept mixes were released: their filaments are not in this set`,
+      );
+  }, []);
   /**
    * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
    * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
@@ -1081,8 +1098,10 @@ export default function App() {
           pal: pal === x.pal ? pal : solvedRef.current(pal, false, x.params),
         };
       };
+      const next = withSetup(d);
+      sayReleased(d.pal, next.pal);
       if (label === null) {
-        history.replace(withSetup(d));
+        history.replace(next);
         return;
       }
       const t = setupToken.current;
@@ -1092,7 +1111,7 @@ export default function App() {
         return;
       }
       const before = history.token();
-      history.commit(withSetup(d), label);
+      history.commit(next, label);
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
       rebakeCause.current = { token: after, join: setupToken.current !== null };
@@ -1104,10 +1123,23 @@ export default function App() {
   useEffect(() => {
     Sets.setSetupRebaseListener((rebase) => {
       const open = installed.current === history.state;
+      const before = history.state.pal;
       history.rebase((d) => {
         const setup = d.setup && rebase(d.setup);
-        return setup === d.setup ? d : { ...d, setup };
+        if (!d.setup || !setup || setup === d.setup) return d;
+        // each state's kept mixes are relative to its own setup
+        const pal = remapLocks(
+          d.pal,
+          Sets.slotKeys(d.setup),
+          Sets.slotKeys(setup),
+        );
+        return {
+          ...d,
+          setup,
+          pal: pal === d.pal ? pal : solvedRef.current(pal, false, d.params),
+        };
       });
+      sayReleased(before, history.state.pal);
       if (open) installed.current = history.state;
     });
     return () => Sets.setSetupRebaseListener(null);
@@ -1121,11 +1153,14 @@ export default function App() {
   // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
   // with the palette it had before a clear that is taken back, else with kept mixes carried over and the rest
   // solved again
-  const takeReloaded = (from: string[], before?: PaletteState) => {
+  const takeReloaded = (before?: PaletteState) => {
     const d = history.state;
     const setup = Sets.getSetupState();
-    // `from` was read before the records changed: the sets they removed are already gone from the history's setup
-    const carried = before ?? remapLocks(d.pal, from, Sets.slotKeys(setup));
+    const carried =
+      before ??
+      (d.setup
+        ? remapLocks(d.pal, Sets.slotKeys(d.setup), Sets.slotKeys(setup))
+        : d.pal);
     history.replace({
       ...d,
       setup,
@@ -1135,6 +1170,8 @@ export default function App() {
     });
     installed.current = history.state;
   };
+  /** the palette as it was when the last clear or restore began */
+  const palBefore = useRef(history.state.pal);
   // a clear can be undone like a step while nothing has been done since
   const [cleared, setCleared] = useState<{
     step: number;
@@ -1154,22 +1191,21 @@ export default function App() {
   const setupClear = useClearSetup({
     modelName: model ? name : null,
     onSave: () => mySetup.save(),
-    onCleared: (from) => {
-      const { pal: before } = history.state;
-      takeReloaded(from);
+    onStart: () => {
+      palBefore.current = history.state.pal;
+    },
+    onCleared: () => {
+      takeReloaded();
       setCleared({
         step: history.token().step,
         model,
-        pal: before,
+        pal: palBefore.current,
         shown: true,
       });
       setInfo(null);
     },
-    onRestored: (from, undo) => {
-      takeReloaded(
-        from,
-        undo && cleared?.model === model ? cleared.pal : undefined,
-      );
+    onRestored: (undo) => {
+      takeReloaded(undo && cleared?.model === model ? cleared.pal : undefined);
       setCleared(null);
       setInfo('Setup restored');
     },

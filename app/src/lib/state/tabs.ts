@@ -51,8 +51,8 @@ export function asOnlyTab<T>(
         lock ? { value: await job() } : null,
       )) as { value: T } | null;
     } finally {
-      // not awaited: with other tabs about, it is granted as soon as none of them is at work alone
-      if (rejoin) void joinTabs();
+      // with other tabs about, this waits for the one that is at work alone
+      if (rejoin) await joinTabs();
     }
   };
   const done = queue.then(run, run);

@@ -4,11 +4,12 @@ import './index.css';
 import App from './App.tsx';
 import { DevPage } from './components/DevPage.tsx';
 import { isDev } from './lib/debug.ts';
-import { joinTabs } from './lib/state/tabs.ts';
+import { Startup } from './components/Startup.tsx';
 
-// a tab started while another clears or restores the setup waits for it before reading anything
-void joinTabs().then(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>{isDev() ? <DevPage /> : <App />}</StrictMode>,
-  ),
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Startup>
+      {(repaired) => (isDev() ? <DevPage /> : <App repaired={repaired} />)}
+    </Startup>
+  </StrictMode>,
 );

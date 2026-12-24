@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import * as Clear from '../lib/userState/clear';
 import { shortDate } from '../lib/userState/fileStatus';
-import { getSetupState, slotKeys, stopBakes } from '../lib/sets';
+import { stopBakes } from '../lib/sets';
 import { reloadStores } from '../lib/userState/runtime';
 import {
   Button,
@@ -192,7 +192,12 @@ function ClearDialog({
           </ul>
           <h3>Stays</h3>
           <ul className="gone" aria-label="Stays">
-            {modelName && <Row mark={icon('box')} text={modelName} />}
+            {modelName && (
+              <Row
+                mark={icon('box')}
+                text={`${modelName}, its mixes worked out again`}
+              />
+            )}
             <Row
               mark={icon('layers')}
               text="Starter set, without its calibration"
@@ -228,15 +233,17 @@ const TEXT: Record<Clear.ClearFailure, string> = {
 export function useClearSetup({
   modelName,
   onSave,
+  onStart,
   onCleared,
   onRestored,
   onError,
 }: {
   modelName: string | null;
   onSave: () => Promise<boolean>;
-  /** `from`: the filaments of the slots before, read before the records changed */
-  onCleared: (from: string[]) => void;
-  onRestored: (from: string[], undo: boolean) => void;
+  /** before the records change */
+  onStart: () => void;
+  onCleared: () => void;
+  onRestored: (undo: boolean) => void;
   onError: (text: string, detail?: string) => void;
 }) {
   const [asking, setAsking] = useState<'clear' | 'restore' | null>(null);
@@ -253,13 +260,13 @@ export function useClearSetup({
   );
   const clear = async () => {
     try {
-      const from = slotKeys(getSetupState());
+      onStart();
       stopBakes();
       const done = await Clear.clearSetup();
       setAsking(null);
       if (!done) return;
       await reloadStores();
-      onCleared(from);
+      onCleared();
     } catch (e) {
       setAsking(null);
       await failed(e as Error);
@@ -268,11 +275,10 @@ export function useClearSetup({
   const putBack = async (undo: boolean) => {
     setAsking(null);
     try {
-      const from = slotKeys(getSetupState());
       stopBakes();
       if (!(await Clear.restoreCleared())) return;
       await reloadStores();
-      onRestored(from, undo);
+      onRestored(undo);
     } catch (e) {
       await failed(e as Error);
     }
