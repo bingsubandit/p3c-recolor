@@ -484,3 +484,9 @@ Facts: the owner has the 4-spool SUNLU bundle (Clear, Red, Orange, Blue) by her 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
 
 > Note (Dec 18, added later; the text above is frozen): the 13 owner click files were uploaded by Maia on Dec 13 and are now in `data/dev-marking/clicks/setN/`. The statements above that they are missing are out of date. No photo was opened and no sim run.
+
+## Card side, FRONT mark, exposure (Dec 24, implementer; step 2.1 follow-up, after `cloth1`)
+
+- **The app names the back.** `cardSide.ts` compares each pair of cells that changes places on the back (mirrored columns; rows when the column count is odd) with the plan's predicted colours, as laid out and as mirrored (likelihood ratio with the estimate's error fitted by maximum likelihood, plus an exact sign-flip test, both at `GUARD_ALPHA`). "Back": no readings are taken (the user may overrule). Otherwise "cannot tell" is said (few pairs, similar colours, poor estimate). The frozen intake is untouched.
+- **No silent flip.** The mesh is mirror symmetric and the Dec 13 slice has the same tools and sub-layer heights on both faces (`test-prints/card-2026-12-13/sliced.md`); seam placement and the printed appearance of the back are not checked, so a back photo is refused, not remapped.
+- **FRONT mark** on newly made user and swatch cards (`cardFrontMark.ts`). The job-1 plate has none. To add one: `evalPlate.ts` passes `frontMark: true` to `buildCardsPrint`; the plate grows 5.6 mm to the front (the second card's mark lies in the 8 mm gap), so it needs a dated amendment before S10, new geometry in the final-plate check, `check_3mf.py`, a new slice against the time stop rule, and the print queue's row updated.

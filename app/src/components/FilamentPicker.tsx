@@ -57,6 +57,8 @@ export function FilamentPicker({
   onApply,
   onRemove,
   onClose,
+  lastToMix = false,
+  onCalibrationOnly,
 }: {
   /** 1-based slot */
   slot: number;
@@ -65,6 +67,9 @@ export function FilamentPicker({
   onApply: (f: SetFilament) => void;
   onRemove: () => void;
   onClose: () => void;
+  /** the only filament of the set still used in mixes: it cannot be kept for calibration only */
+  lastToMix?: boolean;
+  onCalibrationOnly?: (on: boolean) => void;
 }) {
   const [view, setView] = useState<'list' | 'edit'>('list');
   const [editing, setEditing] = useState<'current' | 'new'>('new');
@@ -294,6 +299,15 @@ export function FilamentPicker({
               Edit details
             </Button>
           </div>
+          {onCalibrationOnly && (
+            <Checkbox
+              checked={!!current.calibrationOnly}
+              disabled={lastToMix}
+              onChange={(e) => onCalibrationOnly(e.target.checked)}
+            >
+              For calibration only: on the card, never mixed into a model
+            </Checkbox>
+          )}
           <TextField
             ref={search}
             type="search"
@@ -350,7 +364,16 @@ export function FilamentPicker({
               <h3>Yours</h3>
               <ul className="filaments" aria-label="Your filaments">
                 {yours.map(([e, o], i) =>
-                  row(e, `own${i}`, () => onApply({ ...o.filament, slot }), o),
+                  row(
+                    e,
+                    `own${i}`,
+                    () => {
+                      // as for a filament of the list: the flag belongs to the spool being replaced
+                      const { calibrationOnly: _, ...f } = o.filament;
+                      onApply({ ...f, slot });
+                    },
+                    o,
+                  ),
                 )}
               </ul>
               <h3>All filaments</h3>
