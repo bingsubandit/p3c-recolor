@@ -1,6 +1,6 @@
 import { matchLevel } from '../lib/matchLevel';
 import type { Recipe } from '../lib/types';
-import type { MixFilament } from './PalettePanel';
+import type { MixFilament } from '../components/PalettePanel';
 
 /** Colour class of a meter: 3 to 5 bars teal, 2 amber, 1 red. */
 const tone = (bars: number): 'good' | 'mid' | 'bad' =>

@@ -1,7 +1,7 @@
 import type { SetupStatus } from '../lib/setupStatus';
 import { Icon } from './Icon';
-import { Spool } from './Spool';
-import { StatusSymbol } from './StatusSymbol';
+import { Spool } from '../ui/Spool';
+import { StatusSymbol } from '../ui/StatusSymbol';
 
 /** What is loaded: the filaments in order, the set's name and its state. It opens Setup. */
 export function SetupChip({

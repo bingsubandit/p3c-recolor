@@ -11,8 +11,8 @@ import * as Sets from '../lib/sets';
 import type { Ring } from '../lib/setupStatus';
 import { shortDate } from '../lib/userState/fileStatus';
 import { FilamentPicker } from './FilamentPicker';
-import { Icon } from './Icon';
-import { Spool } from './Spool';
+import { Button, Icon } from '../ui';
+import { Spool } from '../ui/Spool';
 import { StatusSymbol } from './StatusSymbol';
 
 /**
@@ -67,8 +67,9 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
               : null;
           return (
             <li key={i} data-testid="spool">
-              <button
-                type="button"
+              <Button
+                variant="quiet"
+                row
                 className="tile"
                 aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}. Change filament`}
                 data-tip={[
@@ -82,8 +83,10 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
               >
                 <Spool hex={f.hex} ring={ring} size={56} />
                 <b>{f.name}</b>
-                <small>{f.brand || f.material || ' '}</small>
-              </button>
+                <small className="ui-field-hint">
+                  {f.brand || f.material || ' '}
+                </small>
+              </Button>
               {td && (
                 <span className="vh" data-testid={`slot-td-${i + 1}`}>
                   {td}
@@ -93,8 +96,9 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
           );
         })}
         <li>
-          <button
-            type="button"
+          <Button
+            variant="quiet"
+            row
             className="tile add"
             aria-label="Add filament"
             disabled={n >= max}
@@ -104,24 +108,24 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
               <Icon name="plus" size={20} />
             </span>
             <b>Add</b>
-          </button>
+          </Button>
         </li>
       </ol>
-      {n === 1 && <p className="ppnote">Add a second spool to mix.</p>}
+      {n === 1 && <p className="note ppnote">Add a second spool to mix.</p>}
       {note && (
-        <p className="ppnote" role="note" data-testid="above-shipped">
+        <p className="note ppnote" role="note" data-testid="above-shipped">
           <StatusSymbol kind="warn" tone="warn" />
           <span>{note}</span>
         </p>
       )}
       {Sets.setupProblems().map((p) => (
-        <p className="ppnote" key={p} role="alert">
+        <p className="note ppnote" key={p} role="alert">
           <StatusSymbol kind="stop" tone="bad" />
           <span>{p}</span>
         </p>
       ))}
       {msg && (
-        <p className="ppnote" role="status">
+        <p className="note ppnote" role="status">
           {msg}
         </p>
       )}

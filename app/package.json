@@ -26,7 +26,8 @@
     "bench": "python3 ../tools/bench.py",
     "bench:v2-holdout": "tsx scripts/bench_v2_holdout.ts",
     "test:e2e": "playwright test --trace off",
-    "test:smoke": "playwright test -c playwright.smoke.config.ts"
+    "test:smoke": "playwright test -c playwright.smoke.config.ts",
+    "design:debt": "UPDATE_DESIGN_DEBT=1 vitest run tests/unit/designGuard.test.ts"
   },
   "dependencies": {
     "jszip": "^3.10.2",

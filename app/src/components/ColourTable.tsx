@@ -7,6 +7,7 @@ import {
   recipePlanFor,
 } from '../lib/filaments';
 import * as Sets from '../lib/sets';
+import { Button } from '../ui';
 
 const workersNow = () => defaultWorkerCount();
 
@@ -88,22 +89,18 @@ export function ColourTable({ photons: bakePhotons }: { photons?: number }) {
               <p className="note">
                 {progress.stage} {Math.round(progress.frac * 100)}%
               </p>
-              <button
-                className="ghost small"
-                onClick={() => abort.current?.abort()}
-              >
+              <Button size="sm" onClick={() => abort.current?.abort()}>
                 Cancel
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button
-                className="ghost"
+              <Button
                 disabled={problems.length > 0}
                 onClick={() => void rebuild()}
               >
                 Rebuild colour table
-              </button>
+              </Button>
               <p className="note">
                 {plan.count} recipes (pairs and triples
                 {plan.coarsened ? ', coarser grid to stay under the cap' : ''}

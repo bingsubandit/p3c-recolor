@@ -7,6 +7,7 @@ import {
 import { P3C_ID, parseTemplate3mf, profileFromTemplate } from '../lib/printers';
 import { switchNote } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
+import { Button, Field, FileButton, SelectField } from '../ui';
 
 const OTHER = '__other';
 
@@ -60,9 +61,8 @@ export function PrinterCard() {
   const [w, d] = model ? usableSize(model) : [0, 0];
   return (
     <div className="printercard">
-      <label className="field">
-        Printer model
-        <select
+      <Field label="Printer model">
+        <SelectField
           aria-label="Printer model"
           value={value}
           onChange={(e) => choose(e.target.value)}
@@ -84,8 +84,8 @@ export function PrinterCard() {
             </optgroup>
           )}
           <option value={OTHER}>Other / upload my project…</option>
-        </select>
-      </label>
+        </SelectField>
+      </Field>
       {model && !upload && (
         <>
           <dl className="facts">
@@ -118,27 +118,27 @@ export function PrinterCard() {
               filaments in the project. Its settings are used for the export.
             </p>
           )}
-          <button
-            className="ghost small"
+          <Button
+            size="sm"
             onClick={() => void Sets.deletePrinter(printer.id)}
           >
             Remove printer
-          </button>
+          </Button>
         </>
       )}
       {upload && (
-        <label className="field">
-          Empty project saved from your printer in Bambu Studio (.3mf)
-          <input
-            type="file"
+        <Field label="Empty project saved from your printer in Bambu Studio (.3mf)">
+          <FileButton
             accept=".3mf"
             aria-label="Printer template 3mf"
             onChange={(e) => {
               void onTemplate(e.target.files?.[0]);
               e.target.value = '';
             }}
-          />
-        </label>
+          >
+            Choose project…
+          </FileButton>
+        </Field>
       )}
       {msg && (
         <p className="note" role="status">

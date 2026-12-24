@@ -4,7 +4,7 @@ import * as Corr from '../lib/corrections';
 import * as Sets from '../lib/sets';
 import * as Clear from '../lib/userState/clear';
 import * as File from '../lib/userState/fileStatus';
-import { Icon } from './Icon';
+import { Button, Icon } from '../ui';
 
 /** "Saved 20 Dec", "Changed since 20 Dec" or "Not saved to a file"; empty while it is being worked out. */
 function useFileLine(): string {
@@ -61,36 +61,28 @@ export function FileRow({
   const line = useFileLine();
   const cleared = useCleared(line);
   return (
-    <footer className="filerow">
+    <div className="filerow">
       <Icon name="file-text" size={20} />
       <span className="filename">
         <b>Setup file</b>
         <small data-testid="file-line">{line}</small>
       </span>
       <span className="fileactions">
-        <button type="button" className="ui-btn" onClick={onSave}>
-          <Icon name="file-down" />
+        <Button icon="file-down" onClick={onSave}>
           Save
-        </button>
-        <button type="button" className="ui-btn" onClick={onLoad}>
-          <Icon name="upload" />
+        </Button>
+        <Button icon="upload" onClick={onLoad}>
           Load
-        </button>
-        <button type="button" className="ui-btn" onClick={onClear}>
-          <Icon name="trash" />
+        </Button>
+        <Button icon="trash" onClick={onClear}>
           Clear…
-        </button>
+        </Button>
       </span>
       {cleared && (
-        <button
-          type="button"
-          className="ui-btn ghost restore"
-          onClick={onRestore}
-        >
-          <Icon name="undo-2" />
+        <Button variant="quiet" block icon="undo-2" onClick={onRestore}>
           Restore cleared setup ({File.shortDate(cleared)})
-        </button>
+        </Button>
       )}
-    </footer>
+    </div>
   );
 }

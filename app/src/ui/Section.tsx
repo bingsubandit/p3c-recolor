@@ -13,7 +13,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <details className="panel section" open={defaultOpen}>
+    <details className="ui-section" open={defaultOpen}>
       <summary>
         <h2>{title}</h2>
         {aside && <span className="aside">{aside}</span>}

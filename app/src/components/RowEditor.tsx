@@ -7,9 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 import { Icon, type IconName } from './Icon';
-import { Meter, MixBar, mixLabel } from './Meter';
+import { Meter, MixBar, mixLabel } from '../ui/Meter';
 import { hexToLin, linToHex } from '../lib/color';
 import * as C from '../lib/corrections';
+import { Slider } from '../ui/Slider';
 import { moveRecipe, minMixShare } from '../lib/customMix';
 import { MAX_COMPONENTS } from '../lib/filaments';
 import { materialOf } from '../lib/materials';
@@ -379,10 +380,8 @@ function MixEditor({
               aria-hidden="true"
             />
             <span className="mixname">{f.name}</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
+            <Slider
+              fill={f.hex}
               step={5}
               aria-label={`Mix ${f.name}`}
               value={v}

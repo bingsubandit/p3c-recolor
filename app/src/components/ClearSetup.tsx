@@ -3,10 +3,14 @@ import { findPrinterModel } from '../lib/printers/catalogue';
 import * as Clear from '../lib/userState/clear';
 import { shortDate } from '../lib/userState/fileStatus';
 import { reloadStores } from '../lib/userState/runtime';
-import { Dialog } from './Dialog';
-import { Icon, type IconName } from './Icon';
-import { Spool } from './Spool';
-import { StatusSymbol } from './StatusSymbol';
+import {
+  Button,
+  Dialog,
+  Icon,
+  Spool,
+  StatusSymbol,
+  type IconName,
+} from '../ui';
 
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
@@ -122,21 +126,19 @@ function ClearDialog({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="ui-btn" onClick={onClose}>
+          <Button className="footstart" onClick={onClose}>
             Cancel
-          </button>
-          <span className="spacer" />
-          <button
-            type="button"
-            className="ui-btn danger"
+          </Button>
+          <Button
+            variant="danger"
             disabled={busy || !p?.copy}
             onClick={() => run(false)}
           >
             Clear
-          </button>
-          <button
-            type="button"
-            className="ui-btn primary"
+          </Button>
+          <Button
+            variant="main"
+            icon="file-down"
             disabled={busy || !p?.anything}
             onClick={() => {
               setBusy(true);
@@ -145,9 +147,8 @@ function ClearDialog({
               );
             }}
           >
-            <Icon name="file-down" />
             Save file and clear
-          </button>
+          </Button>
         </>
       }
     >
@@ -261,21 +262,12 @@ export function useClearSetup({
           onClose={() => setAsking(null)}
           footer={
             <>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => setAsking(null)}
-              >
+              <Button className="footstart" onClick={() => setAsking(null)}>
                 Cancel
-              </button>
-              <span className="spacer" />
-              <button
-                type="button"
-                className="ui-btn primary"
-                onClick={() => void putBack(false)}
-              >
+              </Button>
+              <Button variant="main" onClick={() => void putBack(false)}>
                 Restore
-              </button>
+              </Button>
             </>
           }
         >

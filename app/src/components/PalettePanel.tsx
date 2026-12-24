@@ -7,8 +7,8 @@ import { recipeKey } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
 import { Icon } from './Icon';
-import { Meter, MixBar } from './Meter';
-import { Popover } from './Popover';
+import { Meter, MixBar } from '../ui/Meter';
+import { Popover } from '../ui/Popover';
 
 export interface Row {
   /** Group id (smallest member extruder). */

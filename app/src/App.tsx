@@ -20,11 +20,12 @@ import {
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
+import { LinkButton } from './ui/Button';
 import { SetupPanel } from './components/SetupPanel';
 import { useClearSetup } from './components/ClearSetup';
 import { recover } from './lib/userState/clear';
 import { Icon } from './components/Icon';
-import { Section } from './components/Section';
+import { Section } from './ui/Section';
 import { ExportDialog } from './components/ExportDialog';
 import { ExportWait } from './components/ExportWait';
 import {
@@ -44,14 +45,15 @@ import {
   useSwatchPlan,
 } from './components/SwatchPrint';
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
-import { Popover } from './components/Popover';
+import { Popover } from './ui/Popover';
+import { Slider } from './ui/Slider';
 import { TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
 import { FactsLine } from './components/FactsLine';
-import { Message } from './components/Message';
+import { Message } from './ui/Message';
 import { RefineStatus } from './components/RefineStatus';
-import type { MenuEntry } from './components/Menu';
+import type { MenuEntry } from './ui/Menu';
 import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
 import { Splitter } from './components/Splitter';
@@ -1858,8 +1860,7 @@ export default function App() {
                             ? 'no limit'
                             : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
                         </b>
-                        <input
-                          type="range"
+                        <Slider
                           min={0}
                           max={sizeMax}
                           step={1}
@@ -1925,8 +1926,7 @@ export default function App() {
                     <span>Simpler mixes</span>
                     <span>Closer colour</span>
                   </span>
-                  <input
-                    type="range"
+                  <Slider
                     aria-label="Simpler mixes or closer colour"
                     min={0}
                     max={LAMBDA_MAX}
@@ -1992,8 +1992,7 @@ export default function App() {
                         Palette colours: <b>{tex.paletteSize}</b>
                       </span>
                     </span>
-                    <input
-                      type="range"
+                    <Slider
                       aria-label="Palette colours"
                       min={2}
                       max={maxPaletteColors(printer.physicalSlots)}
@@ -2290,16 +2289,14 @@ export default function App() {
             testId="setup-cleared"
             onClose={() => setCleared((c) => c && { ...c, shown: false })}
             actions={
-              <button
-                type="button"
-                className="linkbtn"
+              <LinkButton
                 onClick={() => {
                   setCleared(null);
                   setupClear.undo();
                 }}
               >
                 Undo
-              </button>
+              </LinkButton>
             }
           >
             Setup cleared

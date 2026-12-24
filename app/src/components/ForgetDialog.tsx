@@ -1,6 +1,6 @@
 import { joinNames } from '../lib/joinNames';
 import * as Sets from '../lib/sets';
-import { Dialog } from './Dialog';
+import { Button, Dialog } from '../ui';
 
 /** Before the calibration of the loaded spools is forgotten: what goes, and the file that keeps it. */
 export function ForgetDialog({
@@ -21,16 +21,12 @@ export function ForgetDialog({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="ui-btn" onClick={onClose}>
+          <Button className="footstart" onClick={onClose}>
             Cancel
-          </button>
-          <span className="spacer" />
-          <button type="button" className="ui-btn" onClick={onSave}>
-            Save file first
-          </button>
-          <button
-            type="button"
-            className="ui-btn danger"
+          </Button>
+          <Button onClick={onSave}>Save file first</Button>
+          <Button
+            variant="danger"
             onClick={() => {
               onClose();
               Sets.resetActiveCalibration().then(onForgot, (e: Error) =>
@@ -39,7 +35,7 @@ export function ForgetDialog({
             }}
           >
             Forget
-          </button>
+          </Button>
         </>
       }
     >

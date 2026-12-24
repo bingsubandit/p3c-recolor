@@ -6,12 +6,14 @@ Why they exist: "It's ugly, and uses lots of lengthy unnecessary text. It overex
 
 ## Directions
 
-- **Let the plastic have the colour.** People judge model and filament colours here, and coloured controls around them mislead the eye. So the interface is mostly neutral.
+- **Let the plastic have the colour.** The area around the model is neutral because colours are judged there; the app itself has its own accent and warmth. Maia: "Having the whole site in black and white is not ideal."
 - **Show before telling.** Prefer a picture, a symbol or a well-placed control to an explanation, and few words to many. When something needs a paragraph, first ask whether the design can be simpler. Where words are clearer than a symbol, use words: a cryptic icon is worse than a short sentence.
 - **Say things once.** Repeating a fact or warning on one screen makes it noise. Repeat it only where someone would otherwise miss it at the moment it matters.
 - **Make the next step obvious.** Usually one control stands out, the thing the user came to do.
 - **Be consistent.** The same symbol, colour and word mean the same thing across the app. The filament spool is the recurring picture: solid ring calibrated, dashed ring estimate. Reuse what exists; add something new when nothing fits.
 - **Colour carries status sparingly.** Green for done or measured, amber for "look here", red for "cannot continue".
+- **Show what is open.** A control that opens or folds something shows its state.
+- **Name the menus.** Common commands sit under named menus, not behind a lone "...".
 - **Keep what is loaded visible.** Users should always be able to tell which filaments, set and calibration are active, and find where to switch, save, load or clear them.
 - **Talk like a person.** Avoid our internal terms (table, bake, fit, optics, role, dE). A term the user knows from their filament or slicer is fine.
 
@@ -19,6 +21,7 @@ Why they exist: "It's ugly, and uses lots of lengthy unnecessary text. It overex
 
 Few, because breaking them hurts someone:
 
+- Every control comes from the design system (docs/design-system.md); if it lacks something, extend it. Maia: "Enforce all components through the design system".
 - Information that prevents a wrong print or lost data is not dropped for looks. Its form is free.
 - Deleting the user's data says what goes, and can be undone or saved first.
 - The app stays usable on a phone, by keyboard and with a screen reader, with readable contrast (WCAG 2.1 AA) and no meaning carried by colour alone.

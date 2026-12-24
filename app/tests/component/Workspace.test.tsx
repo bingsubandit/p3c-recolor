@@ -9,7 +9,7 @@ import {
   FilamentChip,
   FilamentDots,
 } from '../../src/components/FilamentStatus';
-import { Meter, MixBar, mixLabel } from '../../src/components/Meter';
+import { Meter, MixBar, mixLabel } from '../../src/ui/Meter';
 import { Inspector } from '../../src/components/Inspector';
 import { DEFAULT_PARAMS } from '../../src/lib/optimizer';
 import { PalettePanel, type Row } from '../../src/components/PalettePanel';
