@@ -30,6 +30,7 @@ export type IssueCode =
   | 'cut-off'
   | 'low-resolution'
   | 'clipped-highlights'
+  | 'no-colour'
   | 'crushed-shadows'
   | 'white-balance'
   | 'processing'

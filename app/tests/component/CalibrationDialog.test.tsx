@@ -263,7 +263,10 @@ describe('CalibrationDialog', () => {
       getImageData: () => ({
         width: W,
         height: H,
-        data: new Uint8ClampedArray(W * H * 4).fill(128),
+        // a touch of blue: with R = G = B it would be refused as black and white, another refusal
+        data: new Uint8ClampedArray(W * H * 4).map((_, k) =>
+          k % 4 === 2 ? 129 : 128,
+        ),
       }),
     } as never);
     vi.spyOn(
