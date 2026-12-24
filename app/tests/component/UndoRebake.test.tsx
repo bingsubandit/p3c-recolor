@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import JSZip from 'jszip';
 import {
   afterEach,
   beforeAll,
@@ -12,7 +13,7 @@ import {
 } from 'vitest';
 import { installNodeImageDecoder } from '../../src/lib/textured/nodeImage';
 import './setup';
-import { fixtureFile } from './helpers';
+import { blobBytes, captureDownloads, fixtureFile } from './helpers';
 
 vi.mock('../../src/components/Viewer', () => ({
   Viewer: () => <div data-testid="viewer" />,
@@ -182,5 +183,69 @@ describe('filament sets: each action is one undo step, and undo does not solve a
     expect(Sets.activeSet().id).toBe(mine);
     // none of this baked an estimate again: the sets were already estimated
     expect(hold.started).toBe(started);
+  });
+});
+
+/** Every mix of the exported project: what it is made of and in which shares. */
+async function exportedMixes(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
+  const download = await screen.findByRole('button', {
+    name: /^Download 3MF: /,
+  });
+  await waitFor(() => expect(download).toBeEnabled(), { timeout: 20_000 });
+  const dl = captureDownloads();
+  await user.click(download);
+  await waitFor(() => expect(dl.saved).toHaveLength(1));
+  const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
+  const cfg = JSON.parse(
+    await zip.file('Metadata/project_settings.config')!.async('string'),
+  ) as {
+    filament_mixed_components: string[];
+    filament_mixed_sublayer_ratios: string[];
+  };
+  return cfg.filament_mixed_components.map(
+    (c, i) => `${c} ${cfg.filament_mixed_sublayer_ratios[i]}`,
+  );
+}
+
+const upload = (user: ReturnType<typeof userEvent.setup>, root: HTMLElement) =>
+  user.upload(
+    root.querySelector(
+      'input[type="file"]:not([accept*="json"])',
+    ) as HTMLInputElement,
+    fixtureFile('painted_cube.3mf'),
+  );
+const closeModel = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('menuitem', { name: 'File' }));
+  await user.click(screen.getByRole('menuitem', { name: /^Close model/ }));
+};
+
+describe('undo across a filament set change made outside this history', () => {
+  it('solves the unlocked mixes of the older step again, for the set now in force', async () => {
+    const { user, container } = await start();
+    await closeModel(user);
+    // another tab puts a different filament into the third slot
+    const key = 'p3c-recolor.setup.v1';
+    const stored = JSON.parse(localStorage.getItem(key)!);
+    Object.assign(stored.sets[0].filaments[2], {
+      name: 'Red',
+      hex: '#D4213D',
+    });
+    localStorage.setItem(key, JSON.stringify(stored));
+    await act(() => Sets.syncFromOtherTab(key));
+    await settled();
+    await idle();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByRole('heading', { name: 'Palette' });
+    await settled();
+    await idle();
+    const undone = await exportedMixes(user);
+    // the same model opened afresh is solved for the set in force
+    await closeModel(user);
+    await upload(user, container);
+    await screen.findByRole('heading', { name: 'Palette' });
+    await settled();
+    await idle();
+    expect(undone).toEqual(await exportedMixes(user));
   });
 });

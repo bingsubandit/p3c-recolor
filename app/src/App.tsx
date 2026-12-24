@@ -1091,6 +1091,10 @@ export default function App({
     });
     return () => Sets.setSetupObserver(null);
   }, [history]);
+  // palettes whose unlocked mixes were solved for other filaments than their state now names: solved again when
+  // undo or redo puts one back
+  const outdated = useRef(new WeakSet<PaletteState>());
+  const [redrawAt, setRedrawAt] = useState<Token | null>(null);
   // another tab's printers and filament sets go into every state of the timeline, so undo here leaves them alone
   useEffect(() => {
     Sets.setSetupRebaseListener((rebase) => {
@@ -1105,11 +1109,14 @@ export default function App({
           Sets.slotKeys(d.setup),
           Sets.slotKeys(setup),
         );
-        return {
-          ...d,
-          setup,
-          pal: pal === d.pal ? pal : solvedRef.current(pal, false, d.params),
-        };
+        const next =
+          pal === d.pal ? pal : solvedRef.current(pal, false, d.params);
+        if (
+          outdated.current.has(d.pal) ||
+          Sets.setFilaments(d.setup) !== Sets.setFilaments(setup)
+        )
+          outdated.current.add(next);
+        return { ...d, setup, pal: next };
       });
       sayReleased(before, history.state.pal);
       if (open) installed.current = history.state;
@@ -1120,8 +1127,22 @@ export default function App({
   // Undo and redo put the setup of the step back with its palette (no solve: the recipes were drawn with it)
   const restoreSetup = (from: SetupState | null) => {
     const s = history.state.setup;
-    if (s && from && s !== from) void Sets.restoreSetupState(s, from);
+    const applied =
+      s && from && s !== from
+        ? Sets.restoreSetupState(s, from)
+        : Promise.resolve();
+    const token = history.token();
+    if (outdated.current.has(history.state.pal))
+      void applied.then(() => setRedrawAt(token));
   };
+  // once the setup of that state is in effect: unlocked mixes are derived, locked ones stay
+  useEffect(() => {
+    if (!redrawAt || redrawAt.travel !== history.token().travel) return;
+    const d = history.state;
+    const next = { ...d, pal: solvedRef.current(d.pal, true, d.params) };
+    history.replace(next);
+    installed.current = next;
+  }, [redrawAt, history]);
   // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
   // with the palette it had before a clear that is taken back, else with kept mixes carried over and the rest
   // solved again

@@ -181,6 +181,12 @@ export const slotKeys = (s: SetupState): string[] =>
   setKeys(
     [BUILTIN_SET, ...s.sets].find((x) => x.id === s.setId) ?? BUILTIN_SET,
   );
+/** The filaments of a state's active set, as one comparable string. */
+export const setFilaments = (s: SetupState): string =>
+  JSON.stringify(
+    ([BUILTIN_SET, ...s.sets].find((x) => x.id === s.setId) ?? BUILTIN_SET)
+      .filaments,
+  );
 const calKey = (s: FilamentSet) =>
   s.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + s.id;
 
