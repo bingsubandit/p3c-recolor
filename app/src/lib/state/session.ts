@@ -25,12 +25,20 @@ export const SESSION_VERSION = 3;
 export const PANEL_MIN = 280;
 export const PANEL_MAX = 720;
 export const PANEL_DEFAULT = 344;
+/**
+ * The palette panel (left). Its default comes from the stylesheet (--left-w: 312, 272 under 1280 px), so the
+ * stored width is absent until the user resizes it. The minimum is the narrowest default the layout ships.
+ */
+export const LEFT_MIN = 272;
+export const LEFT_MAX = 480;
 
 export type ViewMode = 'painted' | 'predicted';
 
 export interface Prefs {
   /** side panel width in px */
   panelWidth: number;
+  /** width of the palette panel; absent = the stylesheet's default */
+  leftWidth?: number;
   mode: ViewMode;
   /** null = automatic (on when a filament is see-through) */
   transparency: boolean | null;
@@ -89,6 +97,8 @@ const intList = (x: unknown): number[] =>
   Array.isArray(x) ? x.filter((n): n is number => Number.isInteger(n)) : [];
 export const clampPanel = (w: number): number =>
   Math.min(PANEL_MAX, Math.max(PANEL_MIN, Math.round(w)));
+export const clampLeft = (w: number): number =>
+  Math.min(LEFT_MAX, Math.max(LEFT_MIN, Math.round(w)));
 
 function cleanRecipe(x: unknown): Recipe | null {
   if (!isObj(x) || !Array.isArray(x.slots) || !Array.isArray(x.ratios))
@@ -194,6 +204,7 @@ function cleanPrefs(x: unknown): Prefs {
   const d = defaultPrefs();
   return {
     panelWidth: isNum(o.panelWidth) ? clampPanel(o.panelWidth) : d.panelWidth,
+    ...(isNum(o.leftWidth) ? { leftWidth: clampLeft(o.leftWidth) } : {}),
     mode: o.mode === 'painted' || o.mode === 'predicted' ? o.mode : d.mode,
     transparency: typeof o.transparency === 'boolean' ? o.transparency : null,
   };

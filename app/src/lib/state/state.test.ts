@@ -3,6 +3,8 @@ import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { createAutosaver } from './autosave';
 import { migrate } from './migrate';
 import {
+  LEFT_MAX,
+  LEFT_MIN,
   PANEL_DEFAULT,
   PANEL_MAX,
   PANEL_MIN,
@@ -270,6 +272,15 @@ describe('corrupt or odd data starts clean and never throws', () => {
     expect(
       parseSession({ v: 1, prefs: { panelWidth: NaN } }).prefs.panelWidth,
     ).toBe(PANEL_DEFAULT);
+  });
+  it('keeps the palette panel width only when set, within its limits', () => {
+    const left = (leftWidth: unknown) =>
+      parseSession({ v: 1, prefs: { leftWidth } }).prefs.leftWidth;
+    expect(left(undefined)).toBeUndefined();
+    expect(left('wide')).toBeUndefined();
+    expect(left(400)).toBe(400);
+    expect(left(1)).toBe(LEFT_MIN);
+    expect(left(9999)).toBe(LEFT_MAX);
   });
   it('sanitises recipes, locks and params inside an otherwise valid project', () => {
     const p = project() as unknown as Record<string, unknown>;

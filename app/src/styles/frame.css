@@ -140,11 +140,12 @@
 
 /* ---- workspace grid: the inspector takes room only while a colour is selected ---- */
 main.workspace.has-model {
-  grid-template-columns: var(--left-w) minmax(0, 1fr);
+  --left-col: min(var(--left-user, var(--left-w)), 40vw);
+  grid-template-columns: var(--left-col) 6px minmax(0, 1fr);
 }
 main.workspace.has-model[data-inspector="open"] {
   grid-template-columns:
-    var(--left-w) minmax(0, 1fr)
+    var(--left-col) 6px minmax(0, 1fr)
     6px var(--panel-w, var(--right-w));
 }
 
@@ -262,7 +263,7 @@ main.workspace.has-model[data-inspector="open"] {
 @media (max-width: 1023px) {
   main.workspace.has-model,
   main.workspace.has-model[data-inspector="open"] {
-    grid-template-columns: var(--left-w) minmax(0, 1fr);
+    grid-template-columns: var(--left-col) 6px minmax(0, 1fr);
   }
 }
 

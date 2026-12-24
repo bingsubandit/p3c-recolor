@@ -183,6 +183,9 @@ import type { ColorAssignment, LoadedModel, Recipe } from './lib/types';
 import { useSessionAutosave } from './hooks/useSessionAutosave';
 import {
   PANEL_DEFAULT,
+  LEFT_MAX,
+  LEFT_MIN,
+  clampLeft,
   PANEL_MAX,
   PANEL_MIN,
   clampPanel,
@@ -287,6 +290,8 @@ export default function App({
   }, [history, fileSync]);
   const [hover, setHover] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(PANEL_DEFAULT);
+  // the palette panel's width; undefined = the stylesheet's default
+  const [leftWidth, setLeftWidth] = useState<number>();
   // false until the stored session has been applied: nothing is autosaved before that
   const [hydrated, setHydrated] = useState(false);
   /** stored project state applied by the next setLoaded (restore on load) */
@@ -775,6 +780,7 @@ export default function App({
       const stub = new URLSearchParams(location.search).has('stub');
       const sess = loadSession();
       setPanelWidth(sess.prefs.panelWidth);
+      setLeftWidth(sess.prefs.leftWidth);
       setMode(sess.prefs.mode);
       setTransparencyPick(sess.prefs.transparency);
       if (stub)
@@ -805,7 +811,12 @@ export default function App({
   const session = useMemo(
     (): SessionState => ({
       v: 1,
-      prefs: { panelWidth, mode, transparency: transparencyPick },
+      prefs: {
+        panelWidth,
+        ...(leftWidth === undefined ? {} : { leftWidth }),
+        mode,
+        transparency: transparencyPick,
+      },
       project:
         model && modelRef?.files
           ? {
@@ -821,6 +832,7 @@ export default function App({
     }),
     [
       panelWidth,
+      leftWidth,
       mode,
       transparencyPick,
       model,
@@ -2019,7 +2031,14 @@ export default function App({
         className={model ? 'workspace has-model' : 'workspace'}
         data-inspector={activeRow ? 'open' : 'closed'}
         data-sheet={sheetOpen ? 'open' : 'folded'}
-        style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
+        style={
+          {
+            '--panel-w': `${panelWidth}px`,
+            ...(leftWidth === undefined
+              ? {}
+              : { '--left-user': `${leftWidth}px` }),
+          } as CSSProperties
+        }
       >
         {model && (
           <aside className="left" aria-label="Palette">
@@ -2272,6 +2291,18 @@ export default function App({
               </div>
             </div>
           </aside>
+        )}
+        {model && (
+          <Splitter
+            side="left"
+            label="Resize palette"
+            // unset = the stylesheet's --left-w at this window width
+            value={leftWidth ?? (window.innerWidth <= 1279 ? 272 : 312)}
+            min={LEFT_MIN}
+            max={LEFT_MAX}
+            onChange={(w) => setLeftWidth(clampLeft(w))}
+            onReset={() => setLeftWidth(undefined)}
+          />
         )}
         <section className="stage">
           {model ? (
