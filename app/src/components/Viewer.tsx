@@ -540,7 +540,7 @@ export function Viewer({
         controls.target.add(moved);
         controls.update();
       }
-      gizmo.place(bs.center, bs.radius * 1.08);
+      gizmo.place(bs.center, bs.radius);
     };
 
     let raf = 0;

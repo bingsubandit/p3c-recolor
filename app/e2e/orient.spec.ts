@@ -229,16 +229,27 @@ test('touch: a finger drags a ring; the first tap shows a face, the second lays 
   await reset.click();
   await expect(reset).toHaveCount(0);
   const [x, y] = await ringPoint(page, 2);
-  const cdp = await ctx.newCDPSession(page);
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px?: number) =>
-    cdp.send('Input.dispatchTouchEvent', {
+  // only Chromium can send a dragging finger (CDP); elsewhere the ring is dragged with the pointer
+  const cdp =
+    browser.browserType().name() === 'chromium'
+      ? await ctx.newCDPSession(page)
+      : null;
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', px?: number) =>
+    cdp?.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: px === undefined ? [] : [{ x: px, y }],
     });
-  await touch('touchStart', x);
-  for (let i = 1; i <= 6; i++) await touch('touchMove', x + i * 10);
+  if (cdp) await finger('touchStart', x);
+  else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  }
+  for (let i = 1; i <= 6; i++)
+    if (cdp) await finger('touchMove', x + i * 10);
+    else await page.mouse.move(x + i * 10, y);
   await expect(page.locator('.anglechip')).toHaveText(/^Z -?\d+°$/);
-  await touch('touchEnd');
+  if (cdp) await finger('touchEnd');
+  else await page.mouse.up();
   await expect(reset).toBeVisible();
   await ctx.close();
 });

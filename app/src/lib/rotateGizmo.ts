@@ -38,7 +38,7 @@ export function createRotateGizmo() {
   const hidden = new THREE.MeshBasicMaterial({ visible: false });
   for (const a of AXES) {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1, 0.012, 8, 128),
+      new THREE.TorusGeometry(1, 0.009, 8, 128),
       new THREE.MeshBasicMaterial({
         color: COLOUR[a],
         depthTest: false,
