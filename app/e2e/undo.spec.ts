@@ -5,7 +5,8 @@ import {
   exportOk,
   loadCube,
   openSetup,
-  openOrientation,
+  openRotate,
+  turnByKeys,
   pickMenu,
   newSet,
 } from './helpers';
@@ -121,16 +122,14 @@ test('Clear then reload: the model is gone', async ({ page }) => {
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
 });
 
-test('lay on face and tip are undoable and the export carries the restored orientation', async ({ page }) => {
+test('lay on face and rotate are undoable and the export carries the restored orientation', async ({ page }) => {
   await loadCube(page);
-  await openOrientation(page);
-  const bar = page.getByRole('group', { name: 'Print orientation' });
-  const reset = bar.getByRole('button', { name: 'Reset orientation' });
-  await bar.getByRole('button', { name: 'Tip forward' }).click();
-  await expect(reset).toBeEnabled();
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Tip model/);
+  const reset = page.getByRole('button', { name: 'Reset orientation' });
+  await turnByKeys(page, 'X', 'ArrowUp');
+  await expect(reset).toBeVisible();
+  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Rotate model/);
   await page.keyboard.press('Control+z');
-  await expect(reset).toBeDisabled();
+  await expect(reset).toHaveCount(0);
   const { path } = await exportOk(page);
   const zip = await JSZip.loadAsync(readFileSync(path));
   const xml = await zip.file('3D/3dmodel.model')!.async('string');
@@ -144,17 +143,13 @@ test('lay on face and tip are undoable and the export carries the restored orien
   ]);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+y');
-  await openOrientation(page);
-  await expect(reset).toBeEnabled();
-  const lay = bar.getByRole('button', {
-    name: /^(Lay a face down|Click a face)$/,
-  });
-  await lay.click();
+  await openRotate(page);
+  await expect(reset).toBeVisible();
   const box = (await page.locator('.stage canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Lay on face/);
   await page.keyboard.press('Control+z');
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Tip model/);
+  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Rotate model/);
 });
 
 const undoUntil = async (page: Page, tip: string) => {

@@ -272,7 +272,7 @@ export default function App({
   const baseModel = modelRef?.loaded ?? null;
   const source = modelRef?.source ?? null;
   const texInfo = modelRef?.texInfo ?? null;
-  const [laying, setLaying] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const model = useMemo(
     () => (baseModel ? orientModel(baseModel, rot) : null),
     [baseModel, rot],
@@ -520,7 +520,7 @@ export default function App({
       const m = ref.loaded;
       const saved = restoreRef.current;
       restoreRef.current = null;
-      setLaying(false);
+      setRotating(false);
       const same =
         saved &&
         m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
@@ -1558,7 +1558,7 @@ export default function App({
     loadSeq.current++;
     setBusy(false);
     restoreRef.current = null;
-    setLaying(false);
+    setRotating(false);
     setSummaryOpen(false);
     setHover(null);
     setProcessing(false);
@@ -1569,6 +1569,8 @@ export default function App({
   /** One orientation change as one undo step. */
   const orient = (label: string, next: Rot) =>
     history.commit({ ...history.state, rot: next }, label);
+  const turnModel = (axis: 'x' | 'y' | 'z', deg: number) =>
+    orient('Rotate model', rotated(rot, axis, deg));
   const select = (id: number) =>
     setSelected((s) =>
       s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
@@ -2321,11 +2323,14 @@ export default function App({
                 highlight={highlight}
                 resetTick={resetTick}
                 light={{ id: effLight.id, dir: dirOf(effLight) }}
-                onLayFace={
-                  laying
-                    ? (n) => {
-                        orient('Lay on face', mulRot(rot, layOnFaceRot(n)));
-                        setLaying(false);
+                base={baseModel!}
+                rotate={
+                  rotating
+                    ? {
+                        onTurn: turnModel,
+                        onLay: (n) =>
+                          orient('Lay on face', mulRot(rot, layOnFaceRot(n))),
+                        onLeave: () => setRotating(false),
                       }
                     : undefined
                 }
@@ -2364,12 +2369,10 @@ export default function App({
                 seeThrough={transparency}
                 onSeeThrough={setTransparencyPick}
                 orient={{
-                  laying,
+                  on: rotating,
                   rotated: !isIdentityRot(rot),
-                  onLay: () => setLaying((v) => !v),
-                  onTip: (axis, deg) =>
-                    orient('Tip model', rotated(rot, axis, deg)),
-                  onTurn: (deg) => orient('Turn model', rotated(rot, 'z', deg)),
+                  onToggle: setRotating,
+                  onTurn: turnModel,
                   onReset: () => orient('Reset orientation', ROT_IDENT),
                 }}
               />

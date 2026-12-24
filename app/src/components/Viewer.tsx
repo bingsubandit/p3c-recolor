@@ -27,6 +27,16 @@ import {
 } from '../lib/viewerLighting';
 import { createTurntable } from '../lib/viewerControls';
 import { faceNormal } from '../lib/orientation';
+import { faceOverlay, type FaceOverlay } from '../lib/faceOverlay';
+import {
+  AXES,
+  createRotateGizmo,
+  snapDeg,
+  type Axis,
+  type Drag,
+} from '../lib/rotateGizmo';
+import type { Surface } from '../lib/standingFaces';
+import { loadStanding } from '../lib/standingFacesRun';
 import { smoothNormals } from '../lib/smoothNormals';
 import type { ColorAssignment, LoadedModel } from '../lib/types';
 
@@ -38,6 +48,15 @@ const CLICK_SLOP_PX = 4;
 export type ViewMode = 'painted' | 'predicted';
 
 const LUT_STEPS = 81; // 10..90 deg, 1 deg steps
+
+export interface RotateTool {
+  /** a ring was let go: turn by this many degrees about a bed axis */
+  onTurn: (axis: Axis, deg: number) => void;
+  /** a face was chosen: its outward normal in the oriented model */
+  onLay: (normal: [number, number, number]) => void;
+  /** a click beside the model */
+  onLeave: () => void;
+}
 
 interface Props {
   model: LoadedModel;
@@ -59,8 +78,10 @@ interface Props {
   /** click on the model (no drag): the source extruder under the pointer */
   /** an extruder for a click on the model; null for a click on empty space */
   onPickRegion?: (extruder: number | null) => void;
-  /** Lay on face: a click on the model gives the clicked face's outward normal (instead of selecting a colour row) */
-  onLayFace?: (normal: [number, number, number]) => void;
+  /** the rotate tool is on: rings and standing faces; a click on the model no longer selects a colour row */
+  rotate?: RotateTool;
+  /** the model as loaded, before the print orientation: the camera and the standing faces stay with it */
+  base?: LoadedModel;
   /** increase to refit the camera to the model (Reset view) */
   resetTick?: number;
   /** print process (layer grid, top colour depth): with `?toprecipe` on, which faces get the top recipe is decided as the export does */
@@ -142,7 +163,8 @@ export function Viewer({
   hidden = EMPTY,
   highlight = null,
   onPickRegion,
-  onLayFace,
+  rotate,
+  base = model,
   resetTick = 0,
   light = DEFAULT_VIEWER_LIGHT,
   topProcess,
@@ -152,18 +174,30 @@ export function Viewer({
   const applyLight = useRef<() => void>(() => {});
   const pickRef = useRef(onPickRegion);
   pickRef.current = onPickRegion;
-  const layRef = useRef(onLayFace);
-  layRef.current = onLayFace;
+  const toolRef = useRef(rotate);
+  toolRef.current = rotate;
+  const chip = useRef<HTMLSpanElement>(null);
+  const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
+  const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
+  const stopDrag = useRef<() => void>(() => {});
+  const rotating = !!rotate;
   const host = useRef<HTMLDivElement>(null);
   const colorAttr = useRef<THREE.BufferAttribute | null>(null);
   const render = useRef<() => void>(() => {});
   const resetView = useRef<() => void>(() => {});
+  /** show the model's geometry: fit a new model, keep the view of one that was only turned */
+  const frame = useRef<(key: object, bs: THREE.Sphere) => void>(() => {});
   const scene = useRef<{
     mesh: THREE.Mesh;
     opaque: THREE.Material;
     scene: THREE.Scene;
     bs: THREE.Sphere;
     zMin: number;
+    model: LoadedModel;
+  } | null>(null);
+  const world = useRef<{
+    scene: THREE.Scene;
+    opaque: THREE.Material;
   } | null>(null);
   // crease-aware smoothed vertex normals: shading and the angle-dependent colour vary smoothly over curved surfaces
   const smooth = useMemo(() => smoothNormals(model.positions), [model]);
@@ -177,10 +211,6 @@ export function Viewer({
         : undefined,
     [topOn, topProcess, model],
   );
-
-  useEffect(() => {
-    host.current!.style.cursor = onLayFace ? 'crosshair' : '';
-  }, [onLayFace]);
 
   useEffect(() => {
     const el = host.current!;
@@ -235,39 +265,250 @@ export function Viewer({
     };
     applyPreset();
 
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(model.positions, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(smooth.normals, 3));
-    const ca = new THREE.BufferAttribute(
-      new Float32Array(model.positions.length),
-      3,
-    );
-    geo.setAttribute('color', ca);
-    colorAttr.current = ca;
-    geo.computeBoundingBox();
-    geo.computeBoundingSphere();
     const opaque = new THREE.MeshLambertMaterial({
       vertexColors: true,
       // inverted faces (bad winding in OBJ/PLY) are shaded from the viewer's side instead of vanishing
       side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(geo, opaque);
-    threeScene.add(mesh);
+    world.current = { scene: threeScene, opaque };
+    const gizmo = createRotateGizmo();
+    gizmoRef.current = gizmo;
+    threeScene.add(gizmo.group);
+    const canvas = renderer.domElement;
 
-    const bs = geo.boundingSphere!;
-    scene.current = {
-      mesh,
-      opaque,
-      scene: threeScene,
-      bs,
-      zMin: geo.boundingBox!.min.z,
+    const ray = new THREE.Raycaster();
+    const castRay = (e: { clientX: number; clientY: number }) => {
+      const r = canvas.getBoundingClientRect();
+      ray.setFromCamera(
+        new THREE.Vector2(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        ),
+        camera,
+      );
+      return r;
     };
-    const controls = createTurntable(camera, renderer.domElement);
-    controls.target.copy(bs.center);
+    /** the triangle of the model under the ray, with its normal towards the viewer */
+    const surfaceHit = () => {
+      const sc = scene.current;
+      const hit = sc && ray.intersectObject(sc.mesh, false)[0];
+      if (!hit || hit.faceIndex == null) return null;
+      const index = sc.mesh.geometry.index;
+      const tri = index
+        ? Math.floor(index.getX(hit.faceIndex * 3) / 3)
+        : hit.faceIndex;
+      const n = faceNormal(sc.model.positions, tri);
+      // the side the camera sees (a face with a flipped winding is shaded from the viewer's side too)
+      const d = ray.ray.direction;
+      const s = n[0] * d.x + n[1] * d.y + n[2] * d.z > 0 ? -1 : 1;
+      return {
+        tri,
+        point: hit.point,
+        distance: hit.distance,
+        normal: new THREE.Vector3(n[0] * s, n[1] * s, n[2] * s),
+      };
+    };
+
+    // ---- the rotate tool ----
+    let turning: {
+      drag: Drag;
+      pointer: number;
+      raw: number;
+      free: boolean;
+      deg: number;
+    } | null = null;
+    /** the face a finger has shown: the next tap on it lays it down */
+    let shown: string | null = null;
+    /** face or surface spot under the pointer; returns what a click there would do */
+    const hover = () => {
+      const o = overlay.current;
+      const patch = o?.faces.pick(ray) ?? null;
+      const hit = surfaceHit();
+      const onPatch =
+        patch && (!hit || patch.distance <= hit.distance * (1 + 1e-4));
+      o?.faces.lit(onPatch ? patch.index : null);
+      o?.faces.spot(onPatch ? null : hit, o.surface);
+      el.dataset.lit = onPatch ? `face ${patch.index}` : hit ? 'spot' : '';
+      if (onPatch) return { key: `face ${patch.index}`, normal: patch.normal };
+      return hit
+        ? {
+            key: `tri ${hit.tri}`,
+            normal: hit.normal.toArray() as [number, number, number],
+          }
+        : null;
+    };
+    const unhover = () => {
+      const o = overlay.current;
+      o?.faces.lit(null);
+      o?.faces.spot(null, o.surface);
+      el.dataset.lit = '';
+    };
+    /** the picture only: nothing is solved or predicted while a ring is dragged */
+    const turn = () => {
+      const t = turning;
+      const sc = scene.current;
+      if (!t || !sc) return;
+      t.deg = snapDeg(t.raw, t.free);
+      const q = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(
+          t.drag.axis === 'x' ? 1 : 0,
+          t.drag.axis === 'y' ? 1 : 0,
+          t.drag.axis === 'z' ? 1 : 0,
+        ),
+        THREE.MathUtils.degToRad(t.deg),
+      );
+      sc.mesh.quaternion.copy(q);
+      sc.mesh.position
+        .copy(sc.bs.center)
+        .sub(sc.bs.center.clone().applyQuaternion(q));
+      const at = t.drag.at(t.deg).project(camera);
+      const c = chip.current!;
+      // the angle as turned, within half a turn either way
+      const shownDeg = Math.round(t.deg - 360 * Math.round(t.deg / 360));
+      c.textContent = `${t.drag.axis.toUpperCase()} ${shownDeg}°`;
+      c.style.left = `${Math.min(el.clientWidth - 40, Math.max(40, ((at.x + 1) / 2) * el.clientWidth))}px`;
+      c.style.top = `${Math.max(48, ((1 - at.y) / 2) * el.clientHeight)}px`;
+      c.hidden = false;
+      request();
+    };
+    const release = (commit: boolean) => {
+      const t = turning;
+      if (!t) return;
+      turning = null;
+      controls.enabled = true;
+      gizmo.end();
+      chip.current!.hidden = true;
+      // the turned picture stays until the turned model replaces it
+      if (commit && Math.abs(t.deg % 360) > 1e-9 && toolRef.current)
+        toolRef.current.onTurn(t.drag.axis, t.deg);
+      else {
+        scene.current?.mesh.quaternion.identity();
+        scene.current?.mesh.position.set(0, 0, 0);
+      }
+      request();
+    };
+    stopDrag.current = () => release(false);
+
+    // click (not drag) on the model selects its colour row, or lays a face while the rotate tool is on
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      if (turning) return;
+      down = { x: e.clientX, y: e.clientY };
+      if (!toolRef.current || e.button !== 0) return;
+      const r = castRay(e);
+      const drag = gizmo.begin(
+        ray,
+        camera,
+        r,
+        e.clientX - r.left,
+        e.clientY - r.top,
+      );
+      if (!drag) return;
+      // before the orbit controls see the event: the camera stays put
+      controls.enabled = false;
+      down = null;
+      unhover();
+      canvas.setPointerCapture(e.pointerId);
+      turning = {
+        drag,
+        pointer: e.pointerId,
+        raw: 0,
+        free: e.shiftKey,
+        deg: 0,
+      };
+      turn();
+    };
+    const onMove = (e: PointerEvent) => {
+      if (turning) {
+        if (e.pointerId !== turning.pointer) return;
+        const r = castRay(e);
+        turning.raw = turning.drag.move(
+          ray.ray,
+          e.clientX - r.left,
+          e.clientY - r.top,
+        );
+        turning.free = e.shiftKey;
+        turn();
+        return;
+      }
+      if (!toolRef.current || e.buttons || e.pointerType === 'touch') return;
+      castRay(e);
+      const ring = gizmo.pick(ray);
+      gizmo.highlight(ring?.axis ?? null);
+      if (ring) unhover();
+      const face = ring ? null : hover();
+      canvas.style.cursor = ring ? 'grab' : face ? 'pointer' : '';
+      request();
+    };
+    const onUp = (e: PointerEvent) => {
+      if (turning) {
+        if (e.pointerId === turning.pointer) release(true);
+        return;
+      }
+      const d = down;
+      down = null;
+      const tool = toolRef.current;
+      if (
+        !d ||
+        !(pickRef.current || tool) ||
+        Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP_PX
+      )
+        return;
+      castRay(e);
+      if (tool) {
+        const face = hover();
+        request();
+        if (!face) return tool.onLeave();
+        // a finger cannot hover: the first tap shows the face, the second lays it down
+        if (e.pointerType === 'touch' && shown !== face.key) {
+          shown = face.key;
+          return;
+        }
+        shown = null;
+        unhover();
+        tool.onLay(face.normal);
+        return;
+      }
+      const hit = surfaceHit();
+      // empty space: deselect
+      if (!hit) return pickRef.current?.(null);
+      const m = scene.current!.model;
+      pickRef.current?.(m.states[hit.tri] || (m.usedExtruders[0] ?? 1));
+    };
+    const onCancel = () => {
+      down = null;
+      release(false);
+    };
+    const onShift = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || !turning) return;
+      turning.free = e.type === 'keydown';
+      turn();
+    };
+    // double-click focuses the orbit target on the surface point under the pointer
+    const onDbl = (e: MouseEvent) => {
+      if (toolRef.current) return;
+      castRay(e);
+      const hit = surfaceHit();
+      if (!hit) return;
+      camera.position.add(hit.point.clone().sub(controls.target));
+      controls.target.copy(hit.point);
+      controls.update();
+    };
+    canvas.addEventListener('dblclick', onDbl);
+    canvas.addEventListener('pointerdown', onDown, true);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onShift);
+    window.addEventListener('keyup', onShift);
+
+    const controls = createTurntable(camera, canvas);
     // Fit to view: the bounding sphere (radius r) just fits the narrower of the vertical and horizontal
     // half-angles, distance r / sin(half-angle), plus 15% margin.
     const viewDir = new THREE.Vector3(1, -1.6, 1.1).normalize();
     const fit = () => {
+      const bs = scene.current?.bs ?? lastBs;
+      if (!bs) return;
       const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
       const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
       const dist = (bs.radius / Math.sin(Math.min(vHalf, hHalf))) * FIT_MARGIN;
@@ -284,70 +525,70 @@ export function Viewer({
       touched = false;
       fit();
     };
-    fit();
-    controls.update();
-
-    // click (not drag) on the model selects its colour row
-    const ray = new THREE.Raycaster();
-    let down: { x: number; y: number } | null = null;
-    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
-    const onUp = (e: PointerEvent) => {
-      const d = down;
-      down = null;
-      if (
-        !d ||
-        !(pickRef.current || layRef.current) ||
-        Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP_PX
-      )
-        return;
-      const r = renderer.domElement.getBoundingClientRect();
-      ray.setFromCamera(
-        new THREE.Vector2(
-          ((e.clientX - r.left) / r.width) * 2 - 1,
-          -((e.clientY - r.top) / r.height) * 2 + 1,
-        ),
-        camera,
-      );
-      const hit = ray.intersectObject(mesh, false)[0];
-      if (!hit || hit.faceIndex == null) {
-        // empty space: deselect, except while laying a face (that mode keeps its own behaviour)
-        if (!hit && !layRef.current) pickRef.current?.(null);
-        return;
+    let lastKey: object | null = null;
+    let lastBs: THREE.Sphere | null = null;
+    frame.current = (key, bs) => {
+      if (key !== lastKey || !lastBs) {
+        lastKey = key;
+        lastBs = bs.clone();
+        touched = false;
+        fit();
+      } else {
+        const moved = bs.center.clone().sub(lastBs.center);
+        lastBs = bs.clone();
+        camera.position.add(moved);
+        controls.target.add(moved);
+        controls.update();
       }
-      const tri = geo.index
-        ? Math.floor(geo.index.getX(hit.faceIndex * 3) / 3)
-        : hit.faceIndex;
-      if (layRef.current) {
-        const n = faceNormal(model.positions, tri);
-        // the side the camera sees (a face with a flipped winding is shaded from the viewer's side too)
-        const d = ray.ray.direction;
-        const s = n[0] * d.x + n[1] * d.y + n[2] * d.z > 0 ? -1 : 1;
-        layRef.current([n[0] * s, n[1] * s, n[2] * s]);
-        return;
-      }
-      pickRef.current?.(model.states[tri] || (model.usedExtruders[0] ?? 1));
+      gizmo.place(bs.center, bs.radius * 1.08);
     };
-    // double-click focuses the orbit target on the surface point under the pointer
-    const onDbl = (e: MouseEvent) => {
-      const r = renderer.domElement.getBoundingClientRect();
-      ray.setFromCamera(
-        new THREE.Vector2(
-          ((e.clientX - r.left) / r.width) * 2 - 1,
-          -((e.clientY - r.top) / r.height) * 2 + 1,
-        ),
-        camera,
-      );
-      const hit = ray.intersectObject(mesh, false)[0];
-      if (!hit) return;
-      camera.position.add(hit.point.clone().sub(controls.target));
-      controls.target.copy(hit.point);
-      controls.update();
-    };
-    renderer.domElement.addEventListener('dblclick', onDbl);
-    renderer.domElement.addEventListener('pointerdown', onDown);
-    renderer.domElement.addEventListener('pointerup', onUp);
 
     let raf = 0;
+    /** read-only screen positions for tests: the nearest grabbable point of each ring, the faces turned to us */
+    const report = () => {
+      if (!gizmo.group.visible || turning) return;
+      const px = (p: THREE.Vector3) => {
+        const q = p.clone().project(camera);
+        return [
+          Math.round(((q.x + 1) / 2) * el.clientWidth),
+          Math.round(((1 - q.y) / 2) * el.clientHeight),
+        ];
+      };
+      const probe = new THREE.Raycaster();
+      el.dataset.rings = JSON.stringify(
+        AXES.map((a) => {
+          const r = gizmo.group.scale.x;
+          let best: number[] | null = null;
+          let near = Infinity;
+          for (let k = 0; k < 36; k++) {
+            const c = Math.cos((k * Math.PI) / 18) * r;
+            const s = Math.sin((k * Math.PI) / 18) * r;
+            const p = new THREE.Vector3(
+              ...((a === 'x'
+                ? [0, c, s]
+                : a === 'y'
+                  ? [c, 0, s]
+                  : [c, s, 0]) as [number, number, number]),
+            ).add(gizmo.group.position);
+            const d = p.distanceTo(camera.position);
+            const q = p.clone().project(camera);
+            probe.setFromCamera(new THREE.Vector2(q.x, q.y), camera);
+            if (d < near && gizmo.pick(probe)?.axis === a) {
+              near = d;
+              best = px(p);
+            }
+          }
+          return best;
+        }),
+      );
+      el.dataset.faces = JSON.stringify(
+        (overlay.current?.faces.centres ?? [])
+          .filter(
+            (f) => f.normal.dot(camera.position.clone().sub(f.at)) > 0,
+          )
+          .map((f) => px(f.at)),
+      );
+    };
     const draw = () => {
       raf = 0;
       // read-only camera state for tests: up stays the bed normal and the horizon level (right.z = 0)
@@ -373,6 +614,7 @@ export function Viewer({
       }
       for (const d of dirs) d.target.position.copy(tg);
       renderer.render(threeScene, camera);
+      report();
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(draw);
@@ -406,19 +648,99 @@ export function Viewer({
 
     return () => {
       cancelAnimationFrame(raf);
-      renderer.domElement.removeEventListener('dblclick', onDbl);
-      renderer.domElement.removeEventListener('pointerdown', onDown);
-      renderer.domElement.removeEventListener('pointerup', onUp);
+      render.current = () => {};
+      canvas.removeEventListener('dblclick', onDbl);
+      canvas.removeEventListener('pointerdown', onDown, true);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onShift);
+      window.removeEventListener('keyup', onShift);
       ro.disconnect();
       controls.dispose();
-      geo.dispose();
+      gizmo.dispose();
       opaque.dispose();
       renderer.dispose();
-      renderer.domElement.remove();
+      canvas.remove();
+      world.current = null;
+      gizmoRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const { scene: threeScene, opaque } = world.current!;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(model.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(smooth.normals, 3));
+    const ca = new THREE.BufferAttribute(
+      new Float32Array(model.positions.length),
+      3,
+    );
+    geo.setAttribute('color', ca);
+    colorAttr.current = ca;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, opaque);
+    threeScene.add(mesh);
+    const bs = geo.boundingSphere!;
+    scene.current = {
+      mesh,
+      opaque,
+      scene: threeScene,
+      bs,
+      zMin: geo.boundingBox!.min.z,
+      model,
+    };
+    frame.current(base, bs);
+    render.current();
+    return () => {
+      threeScene.remove(mesh);
+      geo.dispose();
       colorAttr.current = null;
       scene.current = null;
     };
-  }, [model, smooth]);
+  }, [model, smooth, base]);
+
+  // the rotate tool's rings, and once found the faces the model can stand on
+  useEffect(() => {
+    const gizmo = gizmoRef.current!;
+    const el = host.current!;
+    if (!rotating) return;
+    gizmo.group.visible = true;
+    render.current();
+    let gone = false;
+    let faces: FaceOverlay | null = null;
+    const sc = scene.current!;
+    void loadStanding(base.positions).then((standing) => {
+      if (gone) return;
+      const accent = getComputedStyle(el).getPropertyValue('--accent-base');
+      faces = faceOverlay(
+        standing,
+        model.positions,
+        model.orient,
+        sc.bs.radius,
+        accent.trim() || '#bf3199',
+      );
+      sc.mesh.add(faces.group);
+      overlay.current = { faces, surface: standing.surface };
+      el.dataset.standing = String(standing.faces.length);
+      render.current();
+    });
+    return () => {
+      gone = true;
+      stopDrag.current();
+      gizmo.group.visible = false;
+      if (faces) {
+        sc.mesh.remove(faces.group);
+        faces.dispose();
+      }
+      overlay.current = null;
+      el.querySelector('canvas')?.style.removeProperty('cursor');
+      for (const k of ['rings', 'faces', 'standing', 'lit'])
+        delete el.dataset[k];
+      render.current();
+    };
+  }, [rotating, model, base]);
 
   // Materials per region: translucent recipes get a transmissive material (own geometry group, the
   // triangles are listed through an index buffer so the colour attribute keeps its order); all other
@@ -586,5 +908,9 @@ export function Viewer({
     if (resetTick) resetView.current();
   }, [resetTick]);
 
-  return <div className="viewer" ref={host} />;
+  return (
+    <div className="viewer" ref={host}>
+      <span className="anglechip" ref={chip} hidden />
+    </div>
+  );
 }

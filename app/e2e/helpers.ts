@@ -100,14 +100,36 @@ export async function pickMenu(
     .click();
 }
 
-/** Open the orientation tools on the stage. */
-export async function openOrientation(page: Page) {
-  const panel = page.getByRole('group', { name: 'Print orientation' });
-  if (!(await panel.isVisible()))
-    await page
-      .getByRole('button', { name: 'Orientation', exact: true })
-      .click();
-  await expect(panel).toBeVisible();
+/** Switch the rotate tool on. */
+export async function openRotate(page: Page) {
+  const button = page.getByRole('button', { name: 'Rotate', exact: true });
+  if ((await button.getAttribute('aria-expanded')) !== 'true')
+    await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** A turn by one snap step of the keyboard: `keys` presses on the axis button. */
+export async function turnByKeys(
+  page: Page,
+  axis: 'X' | 'Y' | 'Z',
+  key: 'ArrowUp' | 'ArrowDown',
+  times = 1,
+) {
+  await openRotate(page);
+  const button = page.getByRole('button', { name: `${axis} axis` });
+  for (let i = 0; i < times; i++) await button.press(key);
+}
+
+/** Screen positions the viewer reports while the rotate tool is on, in page coordinates. */
+export async function stagePoints(page: Page, what: 'rings' | 'faces') {
+  const viewer = page.locator('.viewer');
+  await expect(viewer).toHaveAttribute('data-standing', /\d+/);
+  const box = (await viewer.boundingBox())!;
+  const points = JSON.parse((await viewer.getAttribute(`data-${what}`))!) as [
+    number,
+    number,
+  ][];
+  return points.map(([x, y]) => [box.x + x, box.y + y] as const);
 }
 
 /** Open the print summary from the facts line on the stage. */

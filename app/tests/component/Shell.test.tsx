@@ -86,10 +86,9 @@ describe('TopBar', () => {
 describe('stage tools', () => {
   const rail = () => {
     const orient = {
-      laying: false,
+      on: false,
       rotated: false,
-      onLay: vi.fn(),
-      onTip: vi.fn(),
+      onToggle: vi.fn(),
       onTurn: vi.fn(),
       onReset: vi.fn(),
     };
@@ -141,31 +140,46 @@ describe('stage tools', () => {
     expect(screen.queryByRole('group', { name: 'Lighting' })).toBeNull();
   });
 
-  it('the orientation panel tips and turns by the typed angle, and stays open on a click outside', async () => {
+  it('the rotate tool switches on and stays on a click outside; Escape leaves it', async () => {
     const user = userEvent.setup();
-    const { orient } = rail();
-    await user.click(screen.getByRole('button', { name: 'Orientation' }));
-    await user.click(screen.getByRole('button', { name: 'Lay a face down' }));
-    await user.click(screen.getByRole('button', { name: 'Tip forward' }));
-    await user.click(screen.getByRole('button', { name: 'Tip left' }));
-    const step = screen.getByRole('spinbutton', { name: 'Turn by degrees' });
-    await user.clear(step);
-    await user.type(step, '30');
-    await user.click(screen.getByRole('button', { name: 'Turn left' }));
-    await user.click(screen.getByRole('button', { name: 'Turn right' }));
-    expect(orient.onLay).toHaveBeenCalled();
-    expect(orient.onTip.mock.calls).toEqual([
-      ['x', 90],
-      ['y', -90],
-    ]);
-    expect(orient.onTurn.mock.calls).toEqual([[30], [-30]]);
-    expect(
-      screen.getByRole('button', { name: 'Reset orientation' }),
-    ).toBeDisabled();
+    const { p, orient, view } = rail();
+    const button = screen.getByRole('button', { name: 'Rotate' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await user.click(button);
+    expect(orient.onToggle).toHaveBeenLastCalledWith(true);
+    view.rerender(<StageRail {...p} orient={{ ...orient, on: true }} />);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    orient.onToggle.mockClear();
     await user.click(document.body);
+    expect(orient.onToggle).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(orient.onToggle).toHaveBeenLastCalledWith(false);
+  });
+
+  it('the arrow keys turn about the named axis; Reset is there only for a turned model', async () => {
+    const user = userEvent.setup();
+    const { p, orient, view } = rail();
+    const on = { ...orient, on: true };
+    view.rerender(<StageRail {...p} orient={on} />);
     expect(
-      screen.getByRole('group', { name: 'Print orientation' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Reset orientation' }),
+    ).toBeNull();
+    screen.getByRole('button', { name: 'X axis' }).focus();
+    await user.keyboard('{ArrowUp}{ArrowDown}');
+    screen.getByRole('button', { name: 'Z axis' }).focus();
+    await user.keyboard('{ArrowLeft}{ArrowRight}{Enter}');
+    expect(orient.onTurn.mock.calls).toEqual([
+      ['x', 15],
+      ['x', -15],
+      ['z', -15],
+      ['z', 15],
+      ['z', 15],
+    ]);
+    view.rerender(<StageRail {...p} orient={{ ...on, rotated: true }} />);
+    await user.click(
+      screen.getByRole('button', { name: 'Reset orientation' }),
+    );
+    expect(orient.onReset).toHaveBeenCalled();
   });
 });
 
