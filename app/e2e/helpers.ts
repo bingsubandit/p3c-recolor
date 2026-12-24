@@ -125,17 +125,15 @@ export async function pickLight(page: Page, label: string) {
   await expect(panel).toBeHidden();
 }
 
-/** Import the owner calibration file through the calibration dialog's import (the public path), then close the dialog. */
+/** Load the owner calibration file with Setup's Load (the public path), then close the panel. */
 export async function importOwnerCalibration(page: Page) {
-  const dlg = await openCalibrate(page);
-  await dlg
-    .locator('input[type=file][accept=".json,application/json"]')
+  const setup = await openSetup(page);
+  await page
+    .locator('input[aria-label="Load my setup file"]')
     .setInputFiles(OWNER_CALIBRATION);
-  await expect(dlg.getByRole('status')).toContainText(
-    'Calibration imported and applied.',
-  );
-  await dlg.getByRole('button', { name: 'Close' }).click();
-  await expect(dlg).toBeHidden();
+  await expect(page.getByText(/Calibration loaded:/)).toBeVisible();
+  await page.getByRole('button', { name: 'Close setup' }).click();
+  await expect(setup).toBeHidden();
 }
 
 const CUBE = join(

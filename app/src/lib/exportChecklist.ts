@@ -209,13 +209,17 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament${printed.some((l) => l.recipe.slots.length > 1) ? ' (with the colour added to it, mixed in every layer)' : ''} with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
+  // a clear filament kept for calibration only is in the set, but not there to print with
+  const reserved =
+    !seeThroughFilaments(inp.filaments).length &&
+    inp.filaments.some((f) => f.transparency);
   if (opaque.length)
     warnings.push({
       id: 'see-through-none',
-      short: `${parts(opaque.length)} printed opaque: needs a clear spool`,
+      short: `${parts(opaque.length)} printed opaque: ${reserved ? 'the clear spool is for calibration only' : 'needs a clear spool'}`,
       mark: 'warn',
       about: 'print',
-      text: `${layersAre(opaque.length)} marked see-through (${ids(opaque)}) but this set has no clear or tinted filament, so ${opaque.length === 1 ? 'it is' : 'they are'} exported opaque. Add a clear or tinted filament to print ${opaque.length === 1 ? 'it' : 'them'} see-through.`,
+      text: `${layersAre(opaque.length)} marked see-through (${ids(opaque)}) but ${reserved ? "this set's clear or tinted filament is for calibration only" : 'this set has no clear or tinted filament'}, so ${opaque.length === 1 ? 'it is' : 'they are'} exported opaque. ${reserved ? 'Use it in mixes (Setup)' : 'Add a clear or tinted filament'} to print ${opaque.length === 1 ? 'it' : 'them'} see-through.`,
       level: 'warn',
     });
   const names = (fs: readonly SetFilament[]) =>

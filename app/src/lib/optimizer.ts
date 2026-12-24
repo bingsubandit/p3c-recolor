@@ -182,7 +182,8 @@ const notAutomatic = (r: Recipe): boolean =>
   usesReserved(r) || r.slots.some((s) => handOnly.has(s));
 /**
  * Set those slots. The table keeps every recipe (the calibration card's own mixes are looked up in it); only the
- * choice of model recipes changes, so a change swaps nothing and bakes nothing. Listeners are told, as for a table.
+ * choice of model recipes changes, so a change swaps nothing and bakes nothing. Listeners are not told here: the
+ * set's activation, the only caller, tells them once its table is in effect.
  */
 export function setReservedSlots(
   slots: readonly number[],
@@ -195,7 +196,6 @@ export function setReservedSlots(
   handOnly = new Set(clear);
   topChoices.clear();
   tableEpoch++;
-  for (const l of tableListeners) l();
 }
 
 /** Entry passes the minimum sub-layer rule in the current process (cached per layer height and mode). */

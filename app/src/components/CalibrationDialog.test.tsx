@@ -46,16 +46,18 @@ describe('CalibrationDialog photo and slot text', () => {
   it('step 2 requires white paper (the help has the full protocol) and names no black slot for the CMYKW set', async () => {
     render(<CalibrationDialog onClose={() => {}} />);
     // the photo instructions live in step 2, not in step 1
-    expect(screen.queryByTestId('card-photo-help')).toBeNull();
+    expect(
+      screen.getByTestId('card-photo-help').closest('[hidden]'),
+    ).toBeTruthy();
     await userEvent.click(
-      screen.getByRole('button', { name: /Next: take photos/ }),
+      screen.getByRole('button', { name: 'Already printed' }),
     );
     const help = within(screen.getByTestId('card-photo-help'));
     expect(help.getByText(/white paper must be in the frame/)).toBeTruthy();
     expect(help.queryByText(/paper in frame is optional/)).toBeNull();
     expect(help.getByText(/Live Photo/)).toBeTruthy();
     expect(help.getByText(/RAW \(ProRAW or DNG\) is preferred/)).toBeTruthy();
-    // the four tips are tiles
+    // every tip is there, as a picture or a line
     for (const id of ['filters', 'light', 'paper', 'raw', 'flat', 'many'])
       expect(screen.getByTestId(`tip-${id}`)).toBeTruthy();
     expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
@@ -126,7 +128,10 @@ describe('which card plan a photo is read against', () => {
     localStorage.clear();
     render(<CalibrationDialog onClose={() => {}} />);
     await userEvent.click(
-      screen.getAllByRole('button', { name: /Download legend/ })[0],
+      screen.getByRole('button', { name: 'About the card' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /Download legend/ }),
     );
     await waitFor(() =>
       expect(saveFile).toHaveBeenCalledWith(
@@ -137,7 +142,7 @@ describe('which card plan a photo is read against', () => {
     );
     expect(printedCards()).toHaveLength(0);
     await userEvent.click(
-      screen.getByRole('button', { name: /Download card \.3mf/ }),
+      screen.getByRole('button', { name: 'Download card' }),
     );
     await waitFor(() => expect(printedCards()).toHaveLength(1));
   });

@@ -14,7 +14,7 @@ import {
   type CardMarkerProps,
   type MarkerInfo,
 } from './CardMarker';
-import { Icon } from './Icon';
+import { Button, Icon } from '../ui';
 
 export interface CardPhotosProps extends CardMarkerProps {
   /** the combined cells (see lib/calibration/combine.ts) */
@@ -28,6 +28,9 @@ export interface CardPhotosProps extends CardMarkerProps {
   ) => void;
   /** cells of the combined measurement, to draw as "what the app read" next to the list (dialog layout) */
   aside?: React.ReactNode;
+  /** shown while there is no photo yet; the photo list then waits for the first one */
+  intro?: React.ReactNode;
+  onHasPhoto?: (has: boolean) => void;
 }
 
 const STATE_TEXT: Record<MarkerInfo['state'], string> = {
@@ -49,6 +52,8 @@ export function CardPhotos({
   onSpread,
   onPhotos,
   aside,
+  intro,
+  onHasPhoto,
   canvasLabel = 'Photo of the card',
 }: CardPhotosProps) {
   const [count, setCount] = useState(1);
@@ -79,6 +84,11 @@ export function CardPhotos({
   useEffect(() => {
     refs.current.onQuality?.(issues);
   }, [issues]);
+  const hasPhoto = infoBy.some((i) => i && i.state !== 'empty');
+  const told = useRef(onHasPhoto);
+  told.current = onHasPhoto;
+  useEffect(() => told.current?.(hasPhoto), [hasPhoto]);
+  const waiting = !!intro && !hasPhoto;
   const setAt =
     <T,>(set: (f: (a: T[]) => T[]) => void, k: number) =>
     (v: T) =>
@@ -88,12 +98,14 @@ export function CardPhotos({
         return b;
       });
   return (
-    <div className="cal-photos">
+    <div className={`cal-photos${waiting ? ' waiting' : ''}`}>
       <div className="cal-photo-main">
+        {waiting && intro}
         {Array.from({ length: count }, (_, k) => (
           <div key={k} data-testid={`card-photo-${k + 1}`} hidden={k !== shown}>
             {count > 1 && <h5>Photo {k + 1} of the same card</h5>}
             <CardMarker
+              primary={waiting}
               plan={plan}
               bases={bases}
               onMeasured={setAt(setNubsBy, k)}
@@ -106,7 +118,7 @@ export function CardPhotos({
           </div>
         ))}
       </div>
-      <div className="cal-photo-side">
+      <div className="cal-photo-side" hidden={waiting}>
         <h4>Photos</h4>
         <ul className="cal-photo-list" aria-label="Photos">
           {Array.from({ length: count }, (_, k) => {
@@ -114,9 +126,9 @@ export function CardPhotos({
             const st = i?.state ?? 'empty';
             return (
               <li key={k}>
-                <button
-                  type="button"
-                  className={k === shown ? 'on' : ''}
+                <Button
+                  row
+                  selected={k === shown}
                   aria-current={k === shown ? 'true' : undefined}
                   onClick={() => setShown(k)}
                 >
@@ -140,22 +152,21 @@ export function CardPhotos({
                       <Icon name="circle-check" />
                     </span>
                   )}
-                </button>
+                </Button>
               </li>
             );
           })}
         </ul>
-        <button
-          type="button"
-          className="cal-add"
+        <Button
+          block
+          icon="camera"
           onClick={() => {
             setCount((c) => c + 1);
             setShown(count);
           }}
         >
-          <Icon name="camera" />
           Add another photo
-        </button>
+        </Button>
         {photoCountWarning(count) && (
           <p className="note" role="status" data-testid="photo-count-warning">
             {photoCountWarning(count)}

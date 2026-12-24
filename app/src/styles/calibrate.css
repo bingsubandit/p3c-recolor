@@ -1,0 +1,94 @@
+/* The card calibration: layout only. */
+.ui-dialog.ca {
+  width: min(760px, 100%);
+}
+.ca .ui-dialog-body > *,
+.ca-photo > *,
+.ca-result > * {
+  margin: 0;
+}
+.ca .ui-dialog-body,
+.ca-photo,
+.ca-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.ca-photo[hidden] {
+  display: none;
+}
+.ca-result h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.ca-card {
+  display: flex;
+  justify-content: center;
+}
+.ca-card svg {
+  max-width: 100%;
+  height: auto;
+}
+.ca-facts,
+.ca-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s-3);
+}
+.ca-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--s-4);
+}
+.ca-facts {
+  align-items: stretch;
+}
+.ca-facts .printsym {
+  width: var(--s-7);
+  align-self: center;
+}
+.ca-spools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.ca-spools [role="group"] {
+  display: flex;
+  gap: var(--s-2);
+}
+.ca-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.ca-working {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+}
+.ca-working progress {
+  width: 100%;
+}
+.ca-beforeafter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s-6);
+}
+.ca-beforeafter div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+@media (max-width: 719px) {
+  .ui-dialog.ca {
+    width: 100%;
+  }
+  .ca-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

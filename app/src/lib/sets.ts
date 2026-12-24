@@ -665,11 +665,11 @@ async function activate(): Promise<void> {
   // the activation notifies once its table is in effect
   const proc = processSettings(p);
   setPrintProcess(proc.layerHeight, proc.mixedSublayer, false);
-  setActiveFilamentSet(s);
   setReservedSlots(
     s.filaments.filter((f) => f.calibrationOnly).map((f) => f.slot),
     clearOnlyByHand(s),
   );
+  setActiveFilamentSet(s);
   if (s.builtin)
     await Cal.switchCalibration(Cal.STORAGE_KEY, null, (c) =>
       identityMatches(c, s),

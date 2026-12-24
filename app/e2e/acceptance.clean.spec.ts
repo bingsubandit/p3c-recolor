@@ -23,8 +23,9 @@ const card = (d: Locator) => d.getByLabel('Choose photo');
 
 async function openCal(page: Page) {
   const dlg = await openCalibrate(page);
-  await dlg.getByRole('button', { name: /Next: take photos/ }).click();
-  await dlg.getByRole('button', { name: /Next: upload photos/ }).click();
+  // a downloaded card that waits for its photo opens on the photo step
+  const printed = dlg.getByRole('button', { name: 'Already printed' });
+  if (await printed.isVisible()) await printed.click();
   return dlg;
 }
 
@@ -39,10 +40,7 @@ async function calibrate(page: Page) {
   if (await useCurrent.isVisible()) await useCurrent.click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
-  await dlg
-    .getByRole('button', { name: 'Confirm the card, read colours' })
-    .click();
-  await dlg.getByRole('button', { name: 'Fit and rebuild table' }).click();
+  await dlg.getByRole('button', { name: 'Use these colours' }).click();
   await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
     timeout: 240_000,
   });
@@ -69,23 +67,15 @@ const stored = (page: Page, key: string) =>
   page.evaluate((k) => localStorage.getItem(k) !== null, key);
 const CAL_KEY = 'p3c-recolor.calibration.v1';
 
-/** Reset through the calibration dialog (its "Active calibration" block). */
+/** Reset with Setup's "Forget calibration". */
 async function resetCal(page: Page) {
-  // the "Active calibration" block (export, import, reset) is on the Results step, reached by reading a card photo
-  const dlg = await openCal(page);
-  await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
-  await expect(dlg.getByText(/16 of 16/)).toBeVisible();
-  await dlg
-    .getByRole('button', { name: 'Confirm the card, read colours' })
-    .click();
-  await dlg
-    .getByRole('button', { name: 'Reset to default calibration' })
-    .click();
-  await expect(
-    dlg.getByText('Reset to the default calibration.'),
-  ).toBeVisible();
-  await dlg.getByRole('button', { name: /^Close$/ }).click();
-  await expect(dlg).toBeHidden();
+  const setup = await openSetup(page);
+  await page.getByRole('button', { name: 'Manage set' }).click();
+  await page.getByRole('menuitem', { name: 'Forget calibration…' }).click();
+  await page.getByRole('button', { name: 'Forget', exact: true }).click();
+  await expect(page.getByText(/estimate/i).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close setup' }).click();
+  await expect(setup).toBeHidden();
 }
 
 /** A second, synthetic 3-filament set made through the UI (three custom filaments, no shared identity with the starter). */
@@ -351,7 +341,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   await load(page);
   const dlg = await openCal(page);
   const confirmBtn = dlg.getByRole('button', {
-    name: 'Confirm the card, read colours',
+    name: 'Use these colours',
   });
   const input = card(dlg);
 
@@ -390,7 +380,9 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   });
   await expect(dlg.getByText(/Couldn't find the card: /)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
-  await expect(dlg.getByText('Nothing read yet.')).toBeVisible();
+  await expect(
+    dlg.getByText(/Choose a photo; at least \d+ patches must be read/),
+  ).toBeVisible();
 
   await dlg.getByRole('button', { name: /^Close$/ }).click();
   await expect(setupState(page)).toHaveText('Estimate');

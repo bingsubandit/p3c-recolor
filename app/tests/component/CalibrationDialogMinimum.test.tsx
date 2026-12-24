@@ -44,10 +44,7 @@ describe('CalibrationDialog: the minimum counts recipe cells', () => {
   it('eight recipe cells plus two reference strips do not reach the ten-cell minimum', async () => {
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
-    await user.click(screen.getByRole('button', { name: /Next: take photos/ }));
-    await user.click(
-      screen.getByRole('button', { name: /Next: upload photos/ }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Already printed' }));
     await user.click(
       screen.getByRole('button', { name: 'eight cells and two references' }),
     );
@@ -56,22 +53,19 @@ describe('CalibrationDialog: the minimum counts recipe cells', () => {
       screen.getByText(/8 patches read \(the card has 16\); at least 10/),
     ).toBeTruthy();
     const confirm = screen.getByRole('button', {
-      name: 'Confirm the card, read colours',
+      name: 'Use these colours',
     }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
   });
   it('ten recipe cells reach it', async () => {
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
-    await user.click(screen.getByRole('button', { name: /Next: take photos/ }));
-    await user.click(
-      screen.getByRole('button', { name: /Next: upload photos/ }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Already printed' }));
     await user.click(
       screen.getByRole('button', { name: 'ten cells and two references' }),
     );
     const confirm = screen.getByRole('button', {
-      name: 'Confirm the card, read colours',
+      name: 'Use these colours',
     }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
   });
