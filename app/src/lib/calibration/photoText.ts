@@ -18,3 +18,7 @@ export const PHOTO_COUNT =
 /** Glare advice: diffuse light, nothing at the camera's mirror angle. */
 export const GLARE_NOTE =
   "Good light is a window on a cloudy day, or a lamp bounced off a white wall. Keep every lamp out of the camera's mirror angle: no lamp may show as a reflection on the print.";
+
+/** For the upright card only: the colour model has no light from behind (photo-session preregistration, Amendment 3). */
+export const CARD_BACKING =
+  'Something dark and matt right behind the card, light in front.';
