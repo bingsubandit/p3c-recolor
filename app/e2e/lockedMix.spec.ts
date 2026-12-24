@@ -43,3 +43,34 @@ test('a kept mix is released when its filaments leave the set, and undo brings i
   await expect.poll(slotsOf).toBe(JSON.stringify(before.recipes[kept].slots));
   expect(errors).toEqual([]);
 });
+
+test('a clear releases a kept mix of its set, and Undo brings it back', async ({ page }) => {
+  await loadCube(page);
+  await openSetup(page);
+  await newSet(page, 'RGB + White');
+  await page.getByRole('button', { name: 'Close setup' }).click();
+  await expect(page.getByTestId('setup-state')).not.toHaveText(/Updating/, {
+    timeout: 40000,
+  });
+  await page
+    .locator('.palette .row')
+    .first()
+    .getByRole('button', { name: 'Keep this mix' })
+    .click({ force: true });
+  await expect.poll(async () => (await palette(page)).locked.length).toBe(1);
+  const before = await palette(page);
+  await openSetup(page);
+  await page.getByRole('button', { name: 'Clear…' }).click();
+  await page
+    .getByRole('dialog', { name: 'Clear this setup?' })
+    .getByRole('button', { name: 'Clear', exact: true })
+    .click();
+  await expect.poll(async () => (await palette(page)).locked).toEqual([]);
+  await page
+    .getByTestId('setup-cleared')
+    .getByRole('button', { name: 'Undo' })
+    .click();
+  await expect
+    .poll(async () => (await palette(page)).locked)
+    .toEqual(before.locked);
+});

@@ -6,6 +6,7 @@ import {
   USER_STATE_FILE,
   applyImport,
   exportUserStateText,
+  unreadRecords,
   planImport,
   readUserStateFile,
   type ImportPlan,
@@ -35,7 +36,8 @@ export function useMySetup(
     o?: { error?: boolean; detail?: string; sticky?: boolean },
   ) => void,
 ): {
-  save: () => Promise<void>;
+  /** whether the browser took the file */
+  save: () => Promise<boolean>;
   choose: () => void;
   input: ReactNode;
   prompt: ReactNode;
@@ -48,7 +50,12 @@ export function useMySetup(
       const text = await exportUserStateText();
       const r = await saveFile(USER_STATE_FILE, text, 'application/json');
       markSaved(readUserStateFile(text));
-      onMessage(r.note ?? 'Setup saved', { sticky: !!r.note });
+      const unread = await unreadRecords();
+      const said = unread
+        ? `${r.note ?? 'Setup saved'}. ${unread} stored ${unread === 1 ? 'record' : 'records'} could not be read and ${unread === 1 ? 'is' : 'are'} not in the file`
+        : (r.note ?? 'Setup saved');
+      onMessage(said, { sticky: !!r.note || !!unread });
+      return true;
     } catch (e) {
       const er = e as { code?: string; message?: string };
       if (er.code !== 'declined')
@@ -56,6 +63,7 @@ export function useMySetup(
           error: true,
           detail: er.message,
         });
+      return false;
     }
   };
 

@@ -362,6 +362,37 @@ export async function syncFromOtherTab(
   else if (key === KEYS.library) notify();
 }
 
+/** Stop any table being computed: the records it would write to are about to be replaced. */
+export function stopBakes(): void {
+  cancelRebake();
+}
+
+/**
+ * Take in records that were replaced as a whole (the setup cleared or put back), with their active printer and set,
+ * and make that set's table again.
+ */
+export async function reloadStoredSetup(): Promise<void> {
+  cancelRebake();
+  seedTables.clear();
+  dirtySlots.clear();
+  const stored = storedSetup();
+  const next = takeIn(
+    stored ?? {
+      printers: [],
+      sets: [],
+      printerId: P3C_PROFILE.id,
+      setId: DEFAULT_SET_ID,
+    },
+  );
+  state = fitPrinter({
+    ...next,
+    printerId: stored?.printerId ?? P3C_PROFILE.id,
+    setId: stored?.setId ?? DEFAULT_SET_ID,
+  });
+  known = state;
+  await applyActive();
+}
+
 // ---- undo hook ----------------------------------------------------------------------------------------
 //
 // The setup (printers, filament sets, the active choice) is one immutable value that is replaced, never edited:

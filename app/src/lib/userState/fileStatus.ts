@@ -52,14 +52,19 @@ export function savedMark(): FileMark | null {
     : null;
 }
 
+/** The stored mark was replaced from outside. */
+export function changed(): void {
+  version++;
+  for (const l of listeners) l();
+}
+
 /** A file holding `state` was saved. */
 export function markSaved(state: UserState, now = new Date()): void {
   lsWriteJSON(KEYS.savedFile, {
     at: now.toISOString(),
     hash: setupFingerprint(state),
   } satisfies FileMark);
-  version++;
-  for (const l of listeners) l();
+  changed();
 }
 
 /** "20 Dec", with the year once it is not this one. */
