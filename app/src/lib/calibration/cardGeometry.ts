@@ -20,14 +20,10 @@ export const CARD = {
   footFront: 4,
   footBack: 4,
   footSide: 2,
-  /**
-   * the FRONT tab (cardFrontMark.ts): square of the letter grid (two 0.4 mm lines), tab height and letter rise
-   * (3 layers each, together below the foot's 1.5 mm); it sticks out 7 squares in front of the foot
-   */
-  markSquare: 0.8,
-  markTab: 0.6,
-  markLetter: 0.6,
-  markDepth: 5.6,
+  /** the front tab (cardFrontMark.ts) in the middle of the foot's front edge: width, how far out, corner radius */
+  tabWide: 8,
+  tabDeep: 4,
+  tabRadius: 1.5,
   /** measured patch (square, centred in the cell), mm: 3.5 mm from the cell edge and so from any other colour */
   patch: 3,
   /** width of the sample window in a strip: the black one stays 0.9 mm off its edges, the white one 2 mm */

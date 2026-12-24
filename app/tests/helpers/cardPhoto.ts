@@ -28,6 +28,12 @@ export interface CardPhotoOpts {
    * 'top' = the edge of a thin sheet lying on the top face, seen as a 1 mm dark line above the card
    */
   occluder?: 'behind' | 'top' | 'above';
+  /** the front tab in the middle of the foot, drawn below this photo's foot: larger than the printed tab looks */
+  tab?: boolean;
+  /** turns the card in the photo about its centre, degrees */
+  tilt?: number;
+  /** moves the card down, px (to cut the tab off at the frame) */
+  shiftY?: number;
   /** a plain background instead of paper: its linear reflectance as a multiple of the dark foot's */
   background?: number;
 }
@@ -61,13 +67,23 @@ export function renderCardPhoto(
   const s = 1000 / plan.width;
   const cardH = plan.height * s;
   // a taller card (a 3-row swatch card) or a narrower one gets a taller photo
-  const H = Math.max(CARD_PHOTO_H, Math.ceil(60 + cardH + 90));
-  const corners: Corners = [
+  const H =
+    Math.max(CARD_PHOTO_H, Math.ceil(60 + cardH + 90)) + (opts.tilt ? 120 : 0);
+  const a = ((opts.tilt ?? 0) * Math.PI) / 180;
+  const cy = 60 + cardH / 2;
+  const corners = [
     { x: 110, y: 60 },
     { x: 1090, y: 55 },
     { x: 1100, y: 60 + cardH },
     { x: 100, y: 65 + cardH },
-  ];
+  ].map(({ x, y }) => ({
+    x: 600 + (x - 600) * Math.cos(a) - (y - cy) * Math.sin(a),
+    y:
+      cy +
+      (x - 600) * Math.sin(a) +
+      (y - cy) * Math.cos(a) +
+      (opts.shiftY ?? 0),
+  })) as Corners;
   const Hm = cardHomography(plan.width, plan.height, corners)!;
   const Hi = inv3([...Hm, 1]);
   const png = new PNG({ width: W, height: H });
@@ -106,6 +122,13 @@ export function renderCardPhoto(
         u <= plan.width + 4 &&
         v > plan.height &&
         v < plan.height + 6
+      )
+        lin = foot;
+      else if (
+        opts.tab &&
+        Math.abs(u - plan.width / 2) <= 4 &&
+        v >= plan.height + 6 &&
+        v < plan.height + 8
       )
         lin = foot;
       else if (

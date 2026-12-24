@@ -307,7 +307,7 @@ describe('buildFinalPlate', () => {
   }, 120_000);
 });
 
-describe('the FRONT mark of the final plate (Amendment 4)', () => {
+describe('the front tab of the final plate (Amendment 4)', () => {
   it('adds its own parts and changes no plan, layout or other triangle', async () => {
     const a = assignPlate(
       v1,
