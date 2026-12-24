@@ -91,10 +91,13 @@ function thumbOf(src: HTMLCanvasElement): string | null {
 export function CardExample({
   plan,
   cur,
+  corners = true,
 }: {
   plan: CardPlan;
   /** corner to click now (0-3; others: none) */
   cur: number;
+  /** the numbered corner marks */
+  corners?: boolean;
 }) {
   const W = 300,
     s = W / plan.width,
@@ -108,7 +111,11 @@ export function CardExample({
   return (
     <svg
       role="img"
-      aria-label="Example: the four outer corners of the card"
+      aria-label={
+        corners
+          ? 'Example: the four outer corners of the card'
+          : 'The calibration card'
+      }
       viewBox={`-14 -14 ${W + 28} ${H + 28}`}
       width={W + 28}
       data-testid="card-example"
@@ -149,27 +156,28 @@ export function CardExample({
           </text>
         </g>
       ))}
-      {pts.map(([x, y], i) => (
-        <g key={i}>
-          <circle
-            cx={x}
-            cy={y}
-            r={i === cur ? 8 : 5}
-            fill={i === cur ? '#ff2d55' : '#ffd60a'}
-            stroke="#000"
-            strokeWidth={0.6}
-          />
-          <text
-            x={x + (i === 0 || i === 3 ? -11 : 11)}
-            y={y + (i < 2 ? -6 : 14)}
-            fontSize={11}
-            textAnchor="middle"
-            fill="currentColor"
-          >
-            {i + 1}
-          </text>
-        </g>
-      ))}
+      {corners &&
+        pts.map(([x, y], i) => (
+          <g key={i}>
+            <circle
+              cx={x}
+              cy={y}
+              r={i === cur ? 8 : 5}
+              fill={i === cur ? '#ff2d55' : '#ffd60a'}
+              stroke="#000"
+              strokeWidth={0.6}
+            />
+            <text
+              x={x + (i === 0 || i === 3 ? -11 : 11)}
+              y={y + (i < 2 ? -6 : 14)}
+              fontSize={11}
+              textAnchor="middle"
+              fill="currentColor"
+            >
+              {i + 1}
+            </text>
+          </g>
+        ))}
     </svg>
   );
 }
@@ -687,6 +695,19 @@ export function CardMarker({
       {/* below the photo, so a message that comes or goes never moves it */}
       <div className="card-status">
         {photo && <PhotoIssues issues={issues} noun="patch" short />}
+        {side === 'back' && (
+          <Checkbox
+            checked={isFront}
+            onChange={(e) => setIsFront(e.target.checked)}
+          >
+            I am sure this is the front
+          </Checkbox>
+        )}
+        {side === 'unknown' && (
+          <p className="note" data-testid="card-side-unknown">
+            The colours cannot tell which side this is. {FRONT_NOTE}
+          </p>
+        )}
         {err && <Message kind="error">{err}</Message>}
         {photo?.warnings?.map((w) => (
           <p key={w} className="note bad" role="alert">
@@ -727,6 +748,7 @@ export function CardMarker({
                 {detectNote}
                 {phase === 'manual' &&
                   !full &&
+                  !/its back/.test(detectNote) &&
                   ' Click the four outer corners of the card by hand.'}
               </p>
             )}
@@ -779,19 +801,6 @@ export function CardMarker({
                   Patch {n.index + 1}: {n.warning}
                 </div>
               ))}
-            {side === 'back' && (
-              <Checkbox
-                checked={isFront}
-                onChange={(e) => setIsFront(e.target.checked)}
-              >
-                I am sure this is the front
-              </Checkbox>
-            )}
-            {side === 'unknown' && (
-              <p className="note" data-testid="card-side-unknown">
-                The colours cannot tell which side this is. {FRONT_NOTE}
-              </p>
-            )}
             {hasK !== hasW && (
               <p className="note">
                 Tick only if a strip on your print is covered, damaged or

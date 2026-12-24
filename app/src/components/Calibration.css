@@ -1,12 +1,13 @@
 .dialog.cal {
   width: min(900px, 96vw);
 }
-.cal h4 {
-  margin: 16px 0 6px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-3);
+.cal-photo-side h4 {
+  margin: 0 0 var(--s-2);
+}
+.card-status .quality ul {
+  margin: var(--s-2) 0;
+  padding: 0;
+  list-style: none;
 }
 .cal .tabs {
   display: flex;

@@ -39,7 +39,7 @@ import {
 import { SideUp, Walls } from './PrintSymbols';
 
 /** The set's filaments as spools (solid ring: calibrated) with one line saying how many are calibrated. */
-export function CalSpools() {
+export function CalSpools({ quiet = false }: { quiet?: boolean }) {
   const statuses = Sets.shownStatus();
   const printer = Sets.activePrinter();
   const states = filamentCalStates(
@@ -62,13 +62,15 @@ export function CalSpools() {
           />
         ))}
       </span>
-      <strong data-testid="calibration-summary">
-        {done === statuses.length
-          ? 'Calibrated'
-          : done
-            ? `${done} of ${statuses.length} calibrated`
-            : 'Not calibrated yet'}
-      </strong>
+      {!quiet && (
+        <strong data-testid="calibration-summary">
+          {done === statuses.length
+            ? 'Calibrated'
+            : done
+              ? `${done} of ${statuses.length} calibrated`
+              : 'Not calibrated yet'}
+        </strong>
+      )}
     </div>
   );
 }
@@ -86,7 +88,7 @@ export function CardPrintPane({
     <>
       <CalSpools />
       <div className="ca-card">
-        <CardExample plan={printPlan} cur={-1} />
+        <CardExample plan={printPlan} cur={-1} corners={false} />
       </div>
       <div className="ca-facts">
         <Stat
@@ -138,12 +140,12 @@ export function CardPrintPane({
 }
 
 /** How to take the photo, as pictures. */
-export function PhotoGuide() {
+export function PhotoGuide({ plan }: { plan: CardPlan }) {
   const paper = needsWhitePaper();
   return (
     <div className="ca-tiles">
-      <Tile testId="tip-front" picture={<FrontFacing />}>
-        Front faces you
+      <Tile testId="tip-front" picture={<FrontFacing plan={plan} />}>
+        This side. Newer cards say FRONT
       </Tile>
       <Tile testId="tip-dark" picture={<DarkBehind />}>
         Dark cloth behind
@@ -152,7 +154,7 @@ export function PhotoGuide() {
         Light in front
       </Tile>
       <Tile testId="tip-glare" picture={<NoGlare />}>
-        Tap white, darken until no glare
+        Hold on white, then darken until no glare
       </Tile>
       <Tile
         testId="tip-paper"

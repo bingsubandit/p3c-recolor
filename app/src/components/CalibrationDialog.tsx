@@ -212,7 +212,6 @@ function CardCalibration({
           'warn',
           'These patches do not determine any filament on their own. Photograph the card again.',
         );
-      else say('done', 'Calibration applied. The preview uses it now.');
     } catch (e) {
       if ((e as Error).name === 'AbortError')
         say('warn', 'Cancelled. Nothing was changed.');
@@ -237,7 +236,7 @@ function CardCalibration({
     resolved.source === 'printed' && !resolved.imported
       ? resolved.printedAt
       : undefined;
-  const [step, setStep] = useState(() =>
+  const [step, showStep] = useState(() =>
     printedAt !== undefined &&
     !statuses.every(
       (f) =>
@@ -246,6 +245,11 @@ function CardCalibration({
       ? 1
       : 0,
   );
+  // a message belongs to the step it came up on
+  const setStep = (i: number) => {
+    setMsg(null);
+    showStep(i);
+  };
   const [downloaded, setDownloaded] = useState(false);
   const [hasPhoto, setHasPhoto] = useState(false);
   const printer = Sets.activePrinter();
@@ -423,14 +427,14 @@ function CardCalibration({
             <p data-testid="card-plan-choose">
               Choose the design of your card above before the photo is read.
             </p>
-            <PhotoGuide />
+            <PhotoGuide plan={cardPlan} />
           </>
         ) : (
           <CardPhotos
             key={`card-${cardPlan.planId}`}
             plan={cardPlan}
             bases={bases}
-            intro={<PhotoGuide />}
+            intro={<PhotoGuide plan={cardPlan} />}
             onHasPhoto={setHasPhoto}
             onMeasured={setMeasured}
             onPhotos={(photos, dropped) => {
@@ -484,7 +488,7 @@ function CardCalibration({
         )}
         {hasPhoto ? (
           <Disclosure title="Photo tips">
-            <PhotoGuide />
+            <PhotoGuide plan={cardPlan} />
             <PhotoHelp />
           </Disclosure>
         ) : (
@@ -530,7 +534,12 @@ function CardCalibration({
               </div>
             </div>
           )}
-          {applied && <CalSpools />}
+          {applied && (
+            <>
+              <p role="status">Calibration applied. The preview uses it now.</p>
+              <CalSpools quiet />
+            </>
+          )}
           {undetermined.map((m) => (
             <Disclosure
               key={m.slot}
