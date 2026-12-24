@@ -130,6 +130,7 @@ import {
   editTarget,
   meanTarget,
   restoreTargets,
+  remapLocks,
   solve,
   summarize,
   surfaceAreas,
@@ -157,7 +158,11 @@ import {
   type InputFile,
   type SourceMesh,
 } from './lib/io';
-import { quickOptics, setHasTranslucent } from './lib/previewOptics';
+import {
+  coveringOptics,
+  quickOptics,
+  setHasTranslucent,
+} from './lib/previewOptics';
 import { makeStubModel } from './lib/stubModel';
 import {
   DEFAULT_PARAMS,
@@ -462,7 +467,8 @@ export default function App() {
   // cheap TD/hex quick optics; never the Monte Carlo fallback of currentModel(), which composeModel computes
   // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
   const optics = useMemo(
-    () => (calActive ? Cal.currentModel() : quickOptics(fset)),
+    () =>
+      calActive ? coveringOptics(Cal.currentModel(), fset) : quickOptics(fset),
     [fset, calActive, tableEpoch],
   );
   // clear or tinted filament a see-through group prints in (a ref, so callbacks made once see the set)
@@ -1026,6 +1032,8 @@ export default function App() {
   };
   /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
   const setupToken = useRef<Token | null>(null);
+  const solvedRef = useRef(solved);
+  solvedRef.current = solved;
   /**
    * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
    * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
@@ -1043,18 +1051,33 @@ export default function App() {
     Sets.setSetupObserver(({ state, label, first }) => {
       const d = history.state;
       if (d.setup === state) return;
+      // kept mixes follow their filaments to the new slot numbers, in the same step; a released one is solved
+      // at once (the new set's table is in effect)
+      const withSetup = (x: ProjectDoc): ProjectDoc => {
+        if (!x.setup) return { ...x, setup: state };
+        const pal = remapLocks(
+          x.pal,
+          Sets.slotKeys(x.setup),
+          Sets.slotKeys(state),
+        );
+        return {
+          ...x,
+          setup: state,
+          pal: pal === x.pal ? pal : solvedRef.current(pal, false, x.params),
+        };
+      };
       if (label === null) {
-        history.replace({ ...d, setup: state });
+        history.replace(withSetup(d));
         return;
       }
       const t = setupToken.current;
-      if (!first && t && history.amend(t, (x) => ({ ...x, setup: state }))) {
+      if (!first && t && history.amend(t, withSetup)) {
         rebakeCause.current = { token: history.token(), join: true };
         rederivePending();
         return;
       }
       const before = history.token();
-      history.commit({ ...d, setup: state }, label);
+      history.commit(withSetup(d), label);
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
       rebakeCause.current = { token: after, join: setupToken.current !== null };
