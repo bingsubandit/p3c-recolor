@@ -45,6 +45,9 @@ import {
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
 import { Popover } from './ui/Popover';
 import { Slider } from './ui/Slider';
+import { Button, IconButton } from './ui/Button';
+import { Segmented } from './ui/Choice';
+import { Example } from './ui/Example';
 import { TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
@@ -1967,30 +1970,25 @@ export default function App() {
                           )}
                         </p>
                       )}
-                      <button
-                        type="button"
-                        className="ghost"
-                        data-tip="Start over, for example to drop colours you picked by hand. Locked colours are skipped. Other changes apply by themselves."
-                        data-tip-pos="up"
+                      <Button
+                        icon="rotate-ccw"
+                        title="Start over, for example to drop colours you picked by hand. Locked colours are skipped."
                         onClick={() => reoptimizeAll()}
                       >
-                        <Icon name="rotate-ccw" />
                         Re-optimise all
-                      </button>
+                      </Button>
                     </div>
                   </Popover>
                 </PaletteTools>
-                <button
-                  type="button"
-                  className="iconbtn sheethandle"
-                  aria-label={
+                <IconButton
+                  className="sheethandle"
+                  icon="grip-horizontal"
+                  label={
                     sheetOpen ? 'Fold the palette down' : 'Open the palette'
                   }
                   aria-expanded={sheetOpen}
                   onClick={() => setSheetOpen(!sheetOpen)}
-                >
-                  <Icon name="grip-horizontal" />
-                </button>
+                />
               </div>
               <div className="palctl">
                 <label className="sliderrow">
@@ -2021,42 +2019,39 @@ export default function App() {
                     }}
                   />
                 </label>
-                <fieldset className="matchmode">
-                  <legend>Match colours</legend>
-                  <div className="segctl" role="radiogroup">
-                    {(
-                      [
-                        [
-                          'baseline',
-                          'Keep hue',
-                          'Colours that cannot be printed keep their hue and get lighter or weaker',
-                        ],
-                        [
-                          'none',
-                          'Closest colour',
-                          'The nearest printable colour, which can shift the hue',
-                        ],
-                      ] as const
-                    ).map(([v, text, tip]) => (
-                      <label key={v} title={tip}>
-                        <input
-                          type="radio"
-                          name="matchMode"
-                          value={v}
-                          checked={(params.matchMode ?? 'baseline') === v}
-                          onChange={() => void chooseMatchMode(v, text)}
-                        />
-                        <span>{text}</span>
-                      </label>
-                    ))}
-                  </div>
+                <div className="matchmode">
+                  <span aria-hidden="true">Match colours</span>
+                  <Segmented
+                    name="Match colours"
+                    value={params.matchMode ?? 'baseline'}
+                    onChange={(v) =>
+                      void chooseMatchMode(
+                        v,
+                        v === 'baseline' ? 'Keep hue' : 'Closest colour',
+                      )
+                    }
+                    options={[
+                      {
+                        value: 'baseline',
+                        label: 'Keep hue',
+                        tip: 'Colours that cannot be printed keep their hue and get lighter or weaker',
+                        picture: <Example kind="hue" />,
+                      },
+                      {
+                        value: 'none',
+                        label: 'Closest colour',
+                        tip: 'The nearest printable colour, which can shift the hue',
+                        picture: <Example kind="near" />,
+                      },
+                    ]}
+                  />
                   {keptEdits === (params.matchMode ?? 'baseline') && (
                     <p className="hint" role="status">
                       Your colour edits are kept, so the texture&apos;s colours
                       were not redone.
                     </p>
                   )}
-                </fieldset>
+                </div>
                 {source && (
                   <label className="sliderrow">
                     <span className="two">
@@ -2078,16 +2073,17 @@ export default function App() {
                   </label>
                 )}
               </div>
-              {lessCertain > 0 && (
-                <p className="certnote" role="status">
-                  <Icon name="circle-alert" size={16} />
-                  <span>
-                    {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
-                    certain: {joinNames(uncalUsed)}{' '}
-                    {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
-                  </span>
-                </p>
-              )}
+              {lessCertain > 0 &&
+                calStates.some((c) => c.state !== 'uncalibrated') && (
+                  <p className="certnote" role="status">
+                    <Icon name="circle-alert" size={16} />
+                    <span>
+                      {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
+                      certain: {joinNames(uncalUsed)}{' '}
+                      {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
+                    </span>
+                  </p>
+                )}
             </header>
             <div className="leftscroll">
               <PalettePanel

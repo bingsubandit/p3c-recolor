@@ -1,16 +1,19 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { Icon, type IconName } from './Icon';
-import { Meter, MixBar, mixLabel } from '../ui/Meter';
+  Button,
+  ColorPicker,
+  Disclosure,
+  LinkButton,
+  Meter,
+  MixBar,
+  mixLabel,
+  Slider,
+  Swatch,
+  TextField,
+  type IconName,
+} from '../ui';
 import { hexToLin, linToHex } from '../lib/color';
 import * as C from '../lib/corrections';
-import { Slider } from '../ui/Slider';
 import { moveRecipe, minMixShare } from '../lib/customMix';
 import { MAX_COMPONENTS } from '../lib/filaments';
 import { materialOf } from '../lib/materials';
@@ -23,7 +26,7 @@ import {
 import type { Recipe } from '../lib/types';
 import type { MixFilament, Row } from './PalettePanel';
 
-/** A collapsible inspector section with its icon and a one-line "what this changes". */
+/** A section of the inspector, with one line saying what it changes. */
 function Sec({
   title,
   icon,
@@ -41,35 +44,17 @@ function Sec({
   defaultOpen?: boolean;
   hint?: string;
 }) {
-  const [on, setOn] = useState(defaultOpen);
-  const id = useId();
   return (
-    <section className={`rsec ${on ? 'on' : ''} ${className}`}>
-      <h4>
-        <button
-          type="button"
-          className="sechead"
-          aria-expanded={on}
-          aria-controls={id}
-          onClick={() => setOn(!on)}
-        >
-          <Icon
-            name="chevron-down"
-            size={14}
-            className={`chev ${on ? '' : 'shut'}`}
-          />
-          <Icon name={icon} size={16} />
-          {title}
-          {hint && <span className="disc-hint">{hint}</span>}
-        </button>
-      </h4>
-      {on && (
-        <div id={id} className="secbody">
-          <p className="rhint">{changes}</p>
-          {children}
-        </div>
-      )}
-    </section>
+    <Disclosure
+      title={title}
+      icon={icon}
+      aside={hint}
+      defaultOpen={defaultOpen}
+      className={`rsec ${className}`}
+    >
+      <p className="rhint">{changes}</p>
+      {children}
+    </Disclosure>
   );
 }
 
@@ -111,7 +96,7 @@ export function RowEditor({
       <Sec
         title="Target colour"
         icon="target"
-        changes="The colour you want on the model, as the model has it or as you set it. The mix is solved again for it."
+        changes="Changes the target; the mix is solved again."
         className="wanted"
       >
         <WantedColour
@@ -124,7 +109,7 @@ export function RowEditor({
       <Sec
         title="How it's printed"
         icon="layers"
-        changes="Which filaments are mixed. Setting it by hand keeps the mix; the target stays as it is."
+        changes="Changes the mix and keeps it; the target stays."
         className="how"
       >
         <MixBar recipe={row.recipe} filaments={mixFilaments} large />
@@ -146,7 +131,7 @@ export function RowEditor({
       <Sec
         title="After printing"
         icon="camera"
-        changes="Tell the app what your print of this mix looks like. This corrects the prediction for this mix; it does not change the target colour."
+        changes="Say what your print looks like. This corrects the prediction; it does not change the target colour."
         hint={corrected ? 'print correction applied' : undefined}
         className="after"
         defaultOpen={false}
@@ -186,19 +171,12 @@ function WantedColour({
     row.modelTarget.toLowerCase() !== row.target.toLowerCase();
   return (
     <div className="wantrow">
-      <label
-        className="sw big bordered pick"
-        style={{ background: row.target }}
-        title="Pick the wanted colour"
-      >
-        <TargetPicker
-          target={row.target}
-          onPick={(hex) => onTarget(row.id, hex)}
-          onOpen={onEditing}
-        />
-      </label>
-      <input
-        type="text"
+      <TargetPicker
+        target={row.target}
+        onPick={(hex) => onTarget(row.id, hex)}
+        onOpen={onEditing}
+      />
+      <TextField
         className={`hexfield ${bad ? 'bad' : ''}`}
         aria-label="Target colour hex"
         aria-invalid={bad}
@@ -213,15 +191,13 @@ function WantedColour({
         }}
       />
       {onResetTarget && row.modelTarget !== undefined && (
-        <button
-          type="button"
-          className="ghost small"
+        <LinkButton
           disabled={!differs}
           title="Use the colour this layer has in the model again"
           onClick={() => onResetTarget(row.id)}
         >
           Back to model colour
-        </button>
+        </LinkButton>
       )}
     </div>
   );
@@ -258,9 +234,11 @@ function TargetPicker({
     return () => el.removeEventListener('change', onChange);
   }, []);
   return (
-    <input
+    <ColorPicker
       ref={ref}
-      type="color"
+      size="lg"
+      color={target}
+      title="Pick the wanted colour"
       aria-label="Target colour picker"
       value={draft ?? target.toLowerCase()}
       onChange={(e) => {
@@ -312,32 +290,26 @@ function MixOptions({
               className={k === cur ? 'sel' : ''}
               aria-current={k === cur ? 'true' : undefined}
             >
-              <button
-                type="button"
+              <Button
+                row
+                variant="quiet"
                 className="altbtn"
+                selected={k === cur}
                 aria-label={`Use ${mixLabel(a.recipe, filaments)}`}
                 onClick={() => onPick(a.recipe)}
               >
-                <span
-                  className="sw bordered"
-                  style={{ background: a.previewHex }}
-                  aria-hidden="true"
-                />
+                <Swatch color={a.previewHex} />
                 <MixBar recipe={a.recipe} filaments={filaments} />
                 <Meter de={a.de} extra={uncertain?.(a.recipe)} />
-              </button>
+              </Button>
             </li>
           );
         })}
       </ul>
       {alts.length > 5 && (
-        <button
-          type="button"
-          className="ghost small showmore"
-          onClick={() => setAll(!all)}
-        >
+        <LinkButton className="showmore" onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : 'Show more'}
-        </button>
+        </LinkButton>
       )}
     </>
   );
@@ -376,11 +348,7 @@ function MixEditor({
         const v = share(f.slot);
         return (
           <label key={f.slot} className="mixrow">
-            <span
-              className="sw"
-              style={{ background: f.hex }}
-              aria-hidden="true"
-            />
+            <Swatch color={f.hex} size="sm" round />
             <span className="mixname">{f.name}</span>
             <Slider
               fill={f.hex}
@@ -407,9 +375,9 @@ function MixEditor({
           </label>
         );
       })}
-      <p className="note">
-        Printable mixes only: steps of 5%, each filament at least{' '}
-        {Math.round(minMixShare() * 100)}%, up to {MAX_COMPONENTS} filaments.
+      <p className="rhint">
+        Steps of 5%, at least {Math.round(minMixShare() * 100)}% each, up to{' '}
+        {MAX_COMPONENTS} filaments.
       </p>
     </div>
   );
@@ -438,25 +406,15 @@ function AfterPrinting({ recipe }: { recipe: Recipe }) {
       <ObservedPicker recipeKey={key} lin={lin} />
       <div className="nudges" role="group" aria-label="Nudge the print colour">
         {NUDGES.map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            className="ghost small"
-            onClick={() => set(k)}
-          >
+          <Button key={k} size="sm" onClick={() => set(k)}>
+            <Swatch color={linToHex(C.nudgeLin(lin, k))} size="sm" />
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {corrected && (
         <div className="rbtns">
-          <button
-            type="button"
-            className="ghost small"
-            onClick={() => C.reset(key)}
-          >
-            Reset
-          </button>
+          <LinkButton onClick={() => C.reset(key)}>Reset</LinkButton>
         </div>
       )}
     </div>
@@ -493,21 +451,18 @@ function ObservedPicker({
   }, []);
   return (
     <div className="wantrow">
-      <label
-        className="sw big bordered pick"
-        style={{ background: linToHex(lin) }}
+      <ColorPicker
+        ref={pickerRef}
+        size="lg"
+        color={linToHex(lin)}
         title="Pick the colour you actually see on the printed swatch"
-      >
-        <input
-          ref={pickerRef}
-          type="color"
-          aria-label="Colour on my print"
-          value={draft ?? linToHex(lin).toLowerCase()}
-          onInput={(e) => setDraft(e.currentTarget.value)}
-          onBlur={() => commit(draft)}
-        />
-      </label>
-      <span className="note">Colour on my print</span>
+        aria-label="Colour on my print"
+        value={draft ?? linToHex(lin).toLowerCase()}
+        onInput={(e) => setDraft(e.currentTarget.value)}
+        onChange={() => {}}
+        onBlur={() => commit(draft)}
+      />
+      <span className="rhint">Colour on my print</span>
     </div>
   );
 }

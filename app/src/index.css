@@ -1,5 +1,6 @@
 @import "./styles/tokens.css";
 @import "./ui/ui.css";
+@import "./ui/data.css";
 @import "./styles/empty.css";
 
 :root {

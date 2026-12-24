@@ -622,8 +622,9 @@ describe('painted 3mf', () => {
     const { user, container } = await loadPainted();
     const merge = screen.getByRole('button', { name: 'Merge selected' });
     expect(merge).toBeDisabled();
-    const boxes =
-      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    const boxes = container.querySelectorAll<HTMLInputElement>(
+      '.palette .sel input',
+    );
     await user.click(boxes[0]);
     expect(merge).toBeDisabled();
     await user.click(boxes[1]);
@@ -718,8 +719,9 @@ describe('painted 3mf', () => {
 
   it('three ticked layers merge into one', async () => {
     const { user, container } = await loadPainted();
-    const boxes =
-      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    const boxes = container.querySelectorAll<HTMLInputElement>(
+      '.palette .sel input',
+    );
     for (const b of boxes) await user.click(b);
     await user.click(screen.getByRole('button', { name: 'Merge selected' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(1);
@@ -759,8 +761,9 @@ describe('selection, lock and undo', () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
-    const boxes =
-      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    const boxes = container.querySelectorAll<HTMLInputElement>(
+      '.palette .sel input',
+    );
     await user.click(boxes[1]);
     expect(boxes[1].checked).toBe(true);
     const mixes = [0, 1, 2].map((i) => recipeOf(container, i));
@@ -776,7 +779,7 @@ describe('selection, lock and undo', () => {
     expect([0, 1, 2].map((i) => recipeOf(container, i))).toEqual(mixes);
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
     expect(
-      container.querySelectorAll<HTMLInputElement>('.palette input.sel')[1]
+      container.querySelectorAll<HTMLInputElement>('.palette .sel input')[1]
         .checked,
     ).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Redo' }));
@@ -864,7 +867,9 @@ describe('selection, lock and undo', () => {
     const hand = recipeOf(container, 0);
     expect(hand).not.toBe(automatic);
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
-    expect(container.querySelector('.row.locked .lockbadge')).not.toBeNull();
+    expect(
+      container.querySelector('.row.locked .ui-split-lock'),
+    ).not.toBeNull();
     expect(
       screen.getByText('Mix kept. Click the lock for automatic.'),
     ).toBeInTheDocument();
@@ -1088,8 +1093,9 @@ describe('selection, lock and undo', () => {
     const hex = screen.getByLabelText('Target colour hex');
     await user.clear(hex);
     await user.type(hex, '#336699{Enter}');
-    const boxes =
-      container.querySelectorAll<HTMLInputElement>('.palette input.sel');
+    const boxes = container.querySelectorAll<HTMLInputElement>(
+      '.palette .sel input',
+    );
     await user.click(boxes[1]);
     await user.click(boxes[2]);
     await user.click(screen.getByRole('button', { name: 'Merge selected' }));
@@ -1216,18 +1222,16 @@ describe('calibration state per filament in the app', () => {
     await Sets.resetSetupForTests();
   });
 
-  it('the shipped set has no fit of its own (0B-B): the one status chip says estimate only and the rows are marked', async () => {
+  it('the shipped set has no fit of its own (0B-B): the one status chip says estimate only and no row repeats it', async () => {
     const { container, user } = await loadPainted();
     await user.click(screen.getByTestId('setup-chip'));
     const panel = screen.getByRole('dialog', { name: 'Setup' });
     for (const b of within(panel).getAllByRole('button', { name: /^Slot \d:/ }))
       expect(b).toHaveAccessibleName(/, estimate\./);
-    expect(
-      container.querySelectorAll('.palette .calmark').length,
-    ).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.palette .calmark')).toHaveLength(0);
   });
 
-  it('a custom set has no calibrated filament: the count, the rows and the Printer panel say it', async () => {
+  it('a custom set has no calibrated filament: the chip and the Printer panel say it, the rows do not repeat it', async () => {
     await Sets.saveSet({
       id: 'cmy-b2',
       name: 'CMY',
@@ -1249,12 +1253,8 @@ describe('calibration state per filament in the app', () => {
     expect(
       screen.getByTestId('setup-chip').querySelectorAll('.spool.dashed'),
     ).toHaveLength(3);
-    expect(
-      container.querySelectorAll('.palette .calmark').length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getByText(/less certain: .* not calibrated/),
-    ).toBeInTheDocument();
+    expect(container.querySelectorAll('.palette .calmark')).toHaveLength(0);
+    expect(screen.queryByText(/less certain: .* not calibrated/)).toBeNull();
     const dlg = screen.getByRole('dialog', { name: 'Setup' });
     for (const b of within(dlg).getAllByRole('button', { name: /^Slot \d:/ }))
       expect(b).toHaveAccessibleName(/, estimate\./);

@@ -6,9 +6,19 @@ import { matchLevel } from '../lib/matchLevel';
 import { recipeKey } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
-import { Icon } from './Icon';
-import { Meter, MixBar } from '../ui/Meter';
-import { Popover } from '../ui/Popover';
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Icon,
+  IconButton,
+  LinkButton,
+  ListRow,
+  Meter,
+  MixBar,
+  Popover,
+  SplitSwatch,
+} from '../ui';
 
 export interface Row {
   /** Group id (smallest member extruder). */
@@ -155,13 +165,10 @@ export function PalettePanel({
     };
     return keep([...rows]).sort((a, b) => at(a) - at(b));
   }, [rows, order, farOnly, freezeOrder]);
+  // with nothing calibrated the setup chip says so once; a mark per row would only repeat it
+  const partly = calStates.some((c) => c.state !== 'uncalibrated');
   return (
-    <div className="palette">
-      <div className="rowcaps" aria-hidden="true">
-        <span>Colour</span>
-        <span>Mix</span>
-        <span>Match</span>
-      </div>
+    <div className={`palette${selected.length ? ' ticking' : ''}`}>
       <div ref={listRef} className="rows">
         {shown.map((r) => {
           const key = recipeKey(r.recipe);
@@ -186,55 +193,25 @@ export function PalettePanel({
                   onHover?.(null);
               }}
             >
-              <div
+              <ListRow
                 className="rowhead"
-                tabIndex={0}
-                aria-current={active === r.id ? 'true' : undefined}
-                aria-label={name}
-                onClick={() => onActive?.(active === r.id ? null : r.id)}
-                onKeyDown={(e) => {
-                  if (
-                    e.target === e.currentTarget &&
-                    (e.key === 'Enter' || e.key === ' ')
-                  ) {
-                    e.preventDefault();
-                    e.currentTarget.click();
-                  }
-                }}
+                label={name}
+                current={active === r.id}
+                onPress={() => onActive?.(active === r.id ? null : r.id)}
               >
-                <div
-                  className="sw-pair"
-                  role="group"
-                  aria-label="Target colour and what will print"
-                >
-                  <span
-                    className="sw bordered"
-                    style={{ background: r.target }}
-                    role="img"
-                    aria-label={`Target colour ${r.target.toUpperCase()}`}
-                  />
-                  <span
-                    className="sw bordered"
-                    style={{ background: r.previewHex }}
-                    role="img"
-                    aria-label={`Will print ${r.previewHex.toUpperCase()}`}
-                    title={
-                      corrected
-                        ? 'Predicted print, with the correction you recorded after printing'
-                        : undefined
-                    }
-                  />
-                  <Icon name="arrow-right" size={14} className="pairarrow" />
-                  {r.locked && (
-                    <span className="lockbadge" aria-hidden="true">
-                      <Icon name="lock" size={14} />
-                    </span>
-                  )}
-                </div>
+                <SplitSwatch
+                  model={r.target}
+                  print={r.previewHex}
+                  locked={r.locked}
+                  printNote={
+                    corrected
+                      ? 'Predicted print, with the correction you recorded after printing'
+                      : undefined
+                  }
+                />
                 <div className="rowtext">
                   <div className="rowname">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       className="sel"
                       checked={selected.includes(r.id)}
                       title="Select for merge"
@@ -252,6 +229,11 @@ export function PalettePanel({
                     >
                       {name}
                     </span>
+                    {r.seeThrough && (
+                      <Chip title="Printed through its volume in a see-through filament">
+                        see-through
+                      </Chip>
+                    )}
                   </div>
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>
@@ -262,91 +244,85 @@ export function PalettePanel({
                       role="img"
                       data-testid="mapped-mark"
                       aria-label={`Outside what this set can print: the closest printable colour with the same hue is matched (moved by ΔE ${r.mapped.toFixed(1)})`}
-                      data-tip={`Outside what this set can print. The target is first moved to the closest printable colour of the same hue (ΔE ${r.mapped.toFixed(1)}), then matched.`}
+                      data-tip={`Outside what this set can print (moved ΔE ${r.mapped.toFixed(1)})`}
+                      data-tip-pos="end"
                     >
                       <Icon name="circle-dashed" size={16} />
                     </span>
                   )}
-                  {unc.length > 0 && (
+                  {partly && unc.length > 0 && (
                     <span
                       className="calmark"
                       role="img"
                       aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
                       data-tip={uncText}
+                      data-tip-pos="end"
                     >
                       <Icon name="circle-alert" size={16} />
                     </span>
                   )}
                 </span>
                 <span className="meterslot">
-                  {r.seeThrough ? (
-                    <span
-                      className="seebadge"
-                      title="Printed through its volume in a see-through filament"
-                    >
-                      see-through
-                    </span>
-                  ) : (
-                    <Meter de={r.de} extra={uncText} />
-                  )}
+                  {!r.seeThrough && <Meter de={r.de} extra={uncText} />}
                 </span>
                 <div className="rowbtns" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    className={`iconbtn hidebtn ${isHidden ? 'on' : ''}`}
-                    aria-label={isHidden ? 'Show colour' : 'Hide colour'}
-                    aria-pressed={isHidden}
-                    title={
-                      isHidden
-                        ? 'Show this colour in the viewer'
-                        : 'Hide this colour in the viewer'
-                    }
+                  <IconButton
+                    size="sm"
+                    className={`hidebtn ${isHidden ? 'on' : ''}`}
+                    icon={isHidden ? 'eye-off' : 'eye'}
+                    label={isHidden ? 'Show colour' : 'Hide colour'}
+                    tip={isHidden ? 'Show in the viewer' : 'Hide in the viewer'}
+                    pressed={isHidden}
                     onClick={() => onToggleHidden?.(r.id)}
-                  >
-                    <Icon name={isHidden ? 'eye-off' : 'eye'} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`iconbtn lockbtn ${r.locked ? 'on' : ''}`}
-                    aria-label="Keep this mix"
-                    aria-pressed={r.locked}
-                    title={
-                      r.locked
-                        ? 'Mix kept. Click for automatic.'
-                        : 'Keep this mix: re-optimising leaves it alone'
-                    }
+                  />
+                  <IconButton
+                    size="sm"
+                    className={`lockbtn ${r.locked ? 'on' : ''}`}
+                    icon={r.locked ? 'lock' : 'lock-open'}
+                    label="Keep this mix"
+                    tip={r.locked ? 'Mix kept' : 'Keep this mix'}
+                    pressed={r.locked}
                     onClick={() => onLock(r.id)}
-                  >
-                    <Icon
-                      name={r.locked ? 'lock' : 'lock-open'}
-                      className={r.locked ? 'fill' : ''}
-                    />
-                  </button>
+                  />
                 </div>
-              </div>
+              </ListRow>
             </div>
           );
         })}
       </div>
+      {(shown.some((r) => r.mapped !== undefined) ||
+        (partly &&
+          shown.some((r) => uncalibratedIn(r.recipe, calStates).length))) && (
+        <p className="marklegend">
+          {shown.some((r) => r.mapped !== undefined) && (
+            <span className="mapmark">
+              <Icon name="circle-dashed" size={16} />
+              Out of the set&apos;s reach
+            </span>
+          )}
+          {partly &&
+            shown.some((r) => uncalibratedIn(r.recipe, calStates).length) && (
+              <span className="calmark">
+                <Icon name="circle-alert" size={16} />
+                Partly estimated
+              </span>
+            )}
+        </p>
+      )}
       {onMerge && (
         <div className="mergebar">
-          <button
-            className="ghost small"
+          <Button
+            size="sm"
+            variant="quiet"
+            icon="layers"
             disabled={selected.length < 2}
             onClick={onMerge}
-            title="Print the ticked colours as one colour"
+            title="Tick two or more colours to print them as one"
           >
             Merge selected
-          </button>
-          {selected.length > 0 && (
-            <>
-              <span className="note">{selected.length} ticked</span>
-              {onClearSelection && (
-                <button className="ghost small" onClick={onClearSelection}>
-                  Untick all
-                </button>
-              )}
-            </>
+          </Button>
+          {selected.length > 0 && onClearSelection && (
+            <LinkButton onClick={onClearSelection}>Untick all</LinkButton>
           )}
         </div>
       )}
@@ -389,30 +365,27 @@ export function PaletteTools({
   return (
     <span className="paltools">
       {far > 0 && (
-        <button
-          type="button"
-          className={`iconbtn farbtn ${farOnly ? 'on' : ''}`}
+        <Button
+          size="sm"
+          variant="quiet"
+          className="farbtn"
+          selected={farOnly}
           aria-label={label}
           aria-pressed={farOnly}
-          data-tip={`${label} (the set cannot reach them). ${farOnly ? 'Showing only these.' : 'Click to list only these.'}`}
+          tip={farOnly ? 'Show all colours' : 'List only these'}
           onClick={() => onFarOnly(!farOnly)}
         >
-          <Icon name="triangle-alert" />
-          <span className="popbadge" aria-hidden="true">
-            {far}
-          </span>
-        </button>
+          {far} {far === 1 ? 'differs' : 'differ'}
+        </Button>
       )}
       {onShowAll && hiddenCount > 0 && (
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label="Show all hidden colours"
-          data-tip={`Show all hidden colours (${hiddenCount})`}
+        <IconButton
+          size="sm"
+          icon="eye"
+          label="Show all hidden colours"
+          tip={`Show all hidden colours (${hiddenCount})`}
           onClick={onShowAll}
-        >
-          <Icon name="eye" />
-        </button>
+        />
       )}
       {rows.length > 1 && (
         <Popover
@@ -428,9 +401,11 @@ export function PaletteTools({
               className="popitems"
             >
               {ORDERS.map((o) => (
-                <button
+                <Button
                   key={o.id}
-                  type="button"
+                  row
+                  variant="quiet"
+                  size="sm"
                   role="menuitemradio"
                   aria-checked={order === o.id}
                   onClick={() => {
@@ -439,10 +414,10 @@ export function PaletteTools({
                   }}
                 >
                   <span className="chk">
-                    {order === o.id && <Icon name="check" />}
+                    {order === o.id && <Icon name="check" size={16} />}
                   </span>
                   {o.label}
-                </button>
+                </Button>
               ))}
             </div>
           )}

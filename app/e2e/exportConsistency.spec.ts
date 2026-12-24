@@ -81,7 +81,9 @@ const colours = (page: Page) =>
     .locator('.palette .row')
     .evaluateAll((els) =>
       els.map(
-        (e) => (e.querySelectorAll('.sw')[1] as HTMLElement).style.background,
+        (e) =>
+          (e.querySelectorAll('.ui-split > span[role="img"]')[1] as HTMLElement)
+            .style.background,
       ),
     );
 // the export dialog is modal: close it to reach the notice behind it (the notice waits there)

@@ -119,7 +119,7 @@ describe('PalettePanel', () => {
 
   it('ticking a row calls onSelect without expanding it', async () => {
     const { h, container } = setup([row()]);
-    await userEvent.setup().click(container.querySelector('input.sel')!);
+    await userEvent.setup().click(container.querySelector('.sel input')!);
     expect(h.onSelect).toHaveBeenCalledWith(1);
     expect(container.querySelector('.row.open')).toBeNull();
   });
@@ -129,7 +129,7 @@ describe('PalettePanel', () => {
       [row({ id: 1 }), row({ id: 2, members: [2] })],
       [2],
     );
-    const boxes = container.querySelectorAll<HTMLInputElement>('input.sel');
+    const boxes = container.querySelectorAll<HTMLInputElement>('.sel input');
     expect([boxes[0].checked, boxes[1].checked]).toEqual([false, true]);
   });
 
@@ -736,7 +736,7 @@ describe('colour pickers: a pick must stay picked', () => {
       name: 'Target colour #12AB34',
     }))
       expect(sw.style.background).toBe('rgb(18, 171, 52)');
-    expect(el.closest<HTMLElement>('.sw')!.style.background).toBe(
+    expect(el.closest<HTMLElement>('.ui-swatch')!.style.background).toBe(
       'rgb(18, 171, 52)',
     );
   });

@@ -1,0 +1,543 @@
+{
+  "note": "photos show the card's other face (mirrored left to right): cell ids are positions as seen; physical cell = 9 - i (cells 1 to 8), 25 - i (cells 9 to 16). Do not use as recipe readings.",
+  "photos": [
+    {
+      "photo": "APC_0061.dng",
+      "sha256": "c29749187b1a5fe1584661c37520622ccccb83ecb4f3deddd4b74547bc9d89de",
+      "method": "black",
+      "cells": [],
+      "unreadable": [
+        { "regionId": "cell4", "reason": "the measuring spot is over-exposed" },
+        {
+          "regionId": "cell12",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell14",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell1",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell2",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell3",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell5",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell6",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell7",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell8",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell9",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell10",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell11",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell13",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell15",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell16",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        }
+      ]
+    },
+    {
+      "photo": "APC_0062.dng",
+      "sha256": "94534f3fdb39034d328b51cff25383dd9947a020738ead32aa68f312ed5b4974",
+      "method": "black",
+      "cells": [],
+      "unreadable": [
+        {
+          "regionId": "cell2",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell3",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell4",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell6",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell7",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell10",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell14",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell1",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell5",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell8",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell9",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell11",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell12",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell13",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell15",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell16",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        }
+      ]
+    },
+    {
+      "photo": "APC_0063.dng",
+      "sha256": "6f9c14f6549b56f058393bc8bab211ec74b2050eae5190789dac5b21d74c1cc9",
+      "method": "black",
+      "cells": [],
+      "unreadable": [
+        {
+          "regionId": "cell11",
+          "reason": "the measuring spot straddles an edge"
+        },
+        {
+          "regionId": "cell1",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell2",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell3",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell4",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell5",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell6",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell7",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell8",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell9",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell10",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell12",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell13",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell14",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell15",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        },
+        {
+          "regionId": "cell16",
+          "reason": "not normalised by its own strips (black; no white reference nub)"
+        }
+      ]
+    },
+    {
+      "photo": "APC_0064.dng",
+      "sha256": "be2bd89304c478160632200a91def6ebe5cf86916f881e4ffd1b7b4655497dbb",
+      "method": "kw",
+      "cells": [
+        {
+          "regionId": "cell1",
+          "norm": "kw",
+          "rel": [
+            0.041882422679940655,
+            0.053158229929129254,
+            0.07547795623590882
+          ],
+          "relSe": [
+            0.0005372323502421186,
+            0.0006184441825168377,
+            0.0008289852205993209
+          ]
+        },
+        {
+          "regionId": "cell2",
+          "norm": "kw",
+          "rel": [
+            0.027009111955757264,
+            0.017833510675584842,
+            0.04451680752974658
+          ],
+          "relSe": [
+            0.0004919263122198959,
+            0.0003790759692249776,
+            0.000642172090867324
+          ]
+        },
+        {
+          "regionId": "cell3",
+          "norm": "kw",
+          "rel": [
+            0.026962028660998418,
+            0.0432270631248104,
+            0.01433383574875965
+          ],
+          "relSe": [
+            0.0003678579743460683,
+            0.0004600304065334529,
+            0.00027236532625253725
+          ]
+        },
+        {
+          "regionId": "cell4",
+          "norm": "kw",
+          "rel": [0.8387962638336235, 0.47216058609461015, 0.27006387929278636],
+          "relSe": [
+            0.002676085948954965,
+            0.0015664441299117482,
+            0.0009827241362298511
+          ]
+        },
+        {
+          "regionId": "cell5",
+          "norm": "kw",
+          "rel": [
+            0.027477766253958206,
+            0.02978740644082106,
+            0.016941654186806147
+          ],
+          "relSe": [
+            0.0007260185696341924,
+            0.0006867808637517937,
+            0.0006262135531908998
+          ]
+        },
+        {
+          "regionId": "cell9",
+          "norm": "kw",
+          "rel": [
+            0.09241037056992708,
+            0.15436476604684565,
+            0.11810498559904321
+          ],
+          "relSe": [
+            0.000607374295059554,
+            0.0009116193876155532,
+            0.0007324871760448354
+          ]
+        },
+        {
+          "regionId": "cell10",
+          "norm": "kw",
+          "rel": [0.2782792713675994, 0.21161874054725097, 0.5100111925124237],
+          "relSe": [
+            0.0012629391049062688,
+            0.0009824383427188832,
+            0.0022219028049644818
+          ]
+        },
+        {
+          "regionId": "cell11",
+          "norm": "kw",
+          "rel": [0.2744022796282781, 0.1942315967689478, 0.005665969706620155],
+          "relSe": [
+            0.0013528657036533387,
+            0.0009873334373752263,
+            0.0001517582098871234
+          ]
+        },
+        {
+          "regionId": "cell12",
+          "norm": "kw",
+          "rel": [
+            0.08960922058746995,
+            0.09303294254457962,
+            0.07974574784251243
+          ],
+          "relSe": [
+            0.0008339203838749337,
+            0.0008208365322833755,
+            0.0007854071881335384
+          ]
+        },
+        {
+          "regionId": "cell13",
+          "norm": "kw",
+          "rel": [0.2558990539569518, 0.0765000861578197, 0.10328750535758713],
+          "relSe": [
+            0.0018024302833563044,
+            0.000747620787776529,
+            0.0009371042282870501
+          ]
+        }
+      ],
+      "unreadable": [
+        {
+          "regionId": "cell6",
+          "reason": "black band reads too bright: glare?"
+        },
+        {
+          "regionId": "cell7",
+          "reason": "black band reads too bright: glare?"
+        },
+        {
+          "regionId": "cell8",
+          "reason": "the measuring spot straddles an edge (its own black or white strip)"
+        },
+        {
+          "regionId": "cell14",
+          "reason": "black band reads too bright: glare?"
+        },
+        {
+          "regionId": "cell15",
+          "reason": "black band reads too bright: glare?"
+        },
+        {
+          "regionId": "cell16",
+          "reason": "the measuring spot straddles an edge (its own black or white strip)"
+        }
+      ]
+    },
+    {
+      "photo": "APC_0065.dng",
+      "sha256": "7ddb00722502ba47f3bbd9f9c5e8c6545edf5212f5f2948b19011eefbd190b3a",
+      "method": "kw",
+      "cells": [
+        {
+          "regionId": "cell1",
+          "norm": "kw",
+          "rel": [
+            0.04673604751589986,
+            0.05327035257165266,
+            0.07484331082661276
+          ],
+          "relSe": [
+            0.0006275233247283532,
+            0.0006783016409141474,
+            0.0009069100227571403
+          ]
+        },
+        {
+          "regionId": "cell2",
+          "norm": "kw",
+          "rel": [
+            0.02773746179030655,
+            0.01799692238060952,
+            0.04292618528049296
+          ],
+          "relSe": [
+            0.0005275293621049143,
+            0.0003939266963243239,
+            0.0006586428395931876
+          ]
+        },
+        {
+          "regionId": "cell3",
+          "norm": "kw",
+          "rel": [
+            0.027167168290026543,
+            0.04539867253997461,
+            0.013811105368965567
+          ],
+          "relSe": [
+            0.0004188934137970661,
+            0.0005233863853466858,
+            0.0003084579561002474
+          ]
+        },
+        {
+          "regionId": "cell4",
+          "norm": "kw",
+          "rel": [0.8485568773613964, 0.4666669762249286, 0.257585448135779],
+          "relSe": [
+            0.0028902248388636975,
+            0.0016894177699290358,
+            0.001062873037669776
+          ]
+        },
+        {
+          "regionId": "cell5",
+          "norm": "kw",
+          "rel": [
+            0.023127664722702595,
+            0.023225166002202,
+            0.012055928488288205
+          ],
+          "relSe": [
+            0.0013756025614544524,
+            0.0012817174840741366,
+            0.0012136313202954635
+          ]
+        },
+        {
+          "regionId": "cell9",
+          "norm": "kw",
+          "rel": [0.09460207185753795, 0.1516035113719533, 0.11754703396646947],
+          "relSe": [
+            0.0005791487239616144,
+            0.000844000095201275,
+            0.0006769410048422797
+          ]
+        },
+        {
+          "regionId": "cell10",
+          "norm": "kw",
+          "rel": [0.2811083870188429, 0.21343223306794942, 0.5138378206254687],
+          "relSe": [
+            0.0012183706207229417,
+            0.0009450772284927411,
+            0.0021422155799732945
+          ]
+        },
+        {
+          "regionId": "cell11",
+          "norm": "kw",
+          "rel": [
+            0.28162345661139226,
+            0.19656814386913643,
+            0.0064135454501721674
+          ],
+          "relSe": [
+            0.001475589302149305,
+            0.0010614225088343976,
+            0.00016852476566296855
+          ]
+        },
+        {
+          "regionId": "cell12",
+          "norm": "kw",
+          "rel": [
+            0.07702511835890705,
+            0.08274092697881538,
+            0.06403563456352518
+          ],
+          "relSe": [
+            0.0008760440527756097,
+            0.0008688261095139566,
+            0.0008182458297052719
+          ]
+        },
+        {
+          "regionId": "cell13",
+          "norm": "kw",
+          "rel": [
+            0.26467212595721534,
+            0.08339808578588394,
+            0.10777153996623817
+          ],
+          "relSe": [
+            0.0022572597021235374,
+            0.0010364523516514235,
+            0.0012546871424099354
+          ]
+        },
+        {
+          "regionId": "cell16",
+          "norm": "kw",
+          "rel": [
+            0.022621398780727775,
+            0.26748357514247817,
+            0.6359377055478275
+          ],
+          "relSe": [
+            0.0004205699727463062,
+            0.0014290887787800077,
+            0.0030111870492601778
+          ]
+        }
+      ],
+      "unreadable": [
+        {
+          "regionId": "cell6",
+          "reason": "black band reads too bright: glare?"
+        },
+        {
+          "regionId": "cell7",
+          "reason": "black band reads too bright: glare?"
+        },
+        { "regionId": "cell8", "reason": "white band is clipped" },
+        {
+          "regionId": "cell14",
+          "reason": "black band reads too bright: glare?"
+        },
+        {
+          "regionId": "cell15",
+          "reason": "black band reads too bright: glare?"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "cells": [
+    {
+      "n": 2,
+      "regionId": "cell1",
+      "rel": [0.04430923509792026, 0.053214291250390955, 0.07516063353126079],
+      "relSe": [
+        0.0004081043358830662,
+        0.0004570053960936954,
+        0.0006118786970205759
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell2",
+      "rel": [0.027373286873031907, 0.017915216528097182, 0.04372149640511977],
+      "relSe": [
+        0.00035977307377948185,
+        0.0002731464383218768,
+        0.00045979693895288154
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell3",
+      "rel": [0.02706459847551248, 0.04431286783239251, 0.014072470558862609],
+      "relSe": [
+        0.00027640720752813736,
+        0.0003455309340312185,
+        0.00020416528077049547
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell4",
+      "rel": [0.84367657059751, 0.4694137811597694, 0.2638246637142827],
+      "relSe": [
+        0.00196362294158669,
+        0.0011486598350146137,
+        0.0007215638957188336
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell5",
+      "rel": [0.0253027154883304, 0.02650628622151153, 0.014498791337547176],
+      "relSe": [
+        0.0006420785766573854,
+        0.0006053547719556409,
+        0.0005564993373222769
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell9",
+      "rel": [0.09350622121373252, 0.15298413870939948, 0.11782600978275634],
+      "relSe": [
+        0.00041914326733228816,
+        0.000619325212845512,
+        0.0004971482179084026
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell10",
+      "rel": [0.27969382919322117, 0.2125254868076002, 0.5119245065689462],
+      "relSe": [
+        0.0008768510041397792,
+        0.00068109569955397,
+        0.0015421773399258648
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell11",
+      "rel": [0.27801286811983517, 0.1953998703190421, 0.006039757578396161],
+      "relSe": [
+        0.0009971890290778177,
+        0.0007229247914081363,
+        0.00011277239542941226
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell12",
+      "rel": [0.0833171694731885, 0.08788693476169751, 0.0718906912030188],
+      "relSe": [
+        0.0006040136038108339,
+        0.0005966634593234844,
+        0.0005666204285586891
+      ]
+    },
+    {
+      "n": 2,
+      "regionId": "cell13",
+      "rel": [0.26028558995708356, 0.07994908597185182, 0.10552952266191265],
+      "relSe": [
+        0.0014084890443480105,
+        0.000606338256301203,
+        0.0007508052882733778
+      ]
+    },
+    {
+      "n": 1,
+      "regionId": "cell16",
+      "rel": [0.022621398780727775, 0.26748357514247817, 0.6359377055478275],
+      "relSe": [
+        0.00042056997274630617,
+        0.0014290887787800077,
+        0.0030111870492601778
+      ]
+    }
+  ],
+  "counts": false,
+  "decoderVersion": "dng-orient-maxpx2400",
+  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged+upright-2026-12-24",
+  "measureVersion": "card-rel-v1",
+  "note": "photos show the card's other face (mirrored left to right): cell ids are positions as seen; physical cell = 9 - i (cells 1 to 8), 25 - i (cells 9 to 16). Do not use as recipe readings.",
+  "photos": [
+    {
+      "name": "APC_0064.dng",
+      "reasons": [],
+      "rejected": [
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell6"
+        },
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell7"
+        },
+        {
+          "reason": "the measuring spot straddles an edge (its own black or white strip)",
+          "regionId": "cell8"
+        },
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell14"
+        },
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell15"
+        },
+        {
+          "reason": "the measuring spot straddles an edge (its own black or white strip)",
+          "regionId": "cell16"
+        }
+      ],
+      "sha256": "be2bd89304c478160632200a91def6ebe5cf86916f881e4ffd1b7b4655497dbb",
+      "status": "accepted"
+    },
+    {
+      "name": "APC_0065.dng",
+      "reasons": [],
+      "rejected": [
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell6"
+        },
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell7"
+        },
+        { "reason": "white band is clipped", "regionId": "cell8" },
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell14"
+        },
+        {
+          "reason": "black band reads too bright: glare?",
+          "regionId": "cell15"
+        }
+      ],
+      "sha256": "7ddb00722502ba47f3bbd9f9c5e8c6545edf5212f5f2948b19011eefbd190b3a",
+      "status": "accepted"
+    }
+  ],
+  "pieceId": "card-2026-12-13",
+  "schema": "card-cloth1-v1"
+}

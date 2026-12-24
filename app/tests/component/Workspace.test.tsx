@@ -186,7 +186,7 @@ describe('palette rows and calibration state', () => {
         [...r.querySelectorAll('.rowhead > *')].map(
           (e) => e.className.split(' ')[0],
         ),
-      ).toEqual(['sw-pair', 'rowtext', 'calslot', 'meterslot', 'rowbtns']);
+      ).toEqual(['ui-split', 'rowtext', 'calslot', 'meterslot', 'rowbtns']);
   });
 
   it('a locked row has a filled lock, a lock badge on the swatch pair and the hatch class; an automatic row has none', () => {
@@ -201,11 +201,11 @@ describe('palette rows and calibration state', () => {
       'aria-pressed',
       'false',
     );
-    expect(a.querySelector('.lockbtn .ic')).not.toHaveClass('fill');
+    expect(a.querySelector('.lockbtn')).not.toHaveClass('on');
     expect(b).toHaveClass('locked');
-    expect(b.querySelector('.sw-pair .lockbadge')).not.toBeNull();
+    expect(b.querySelector('.ui-split-lock')).not.toBeNull();
     expect(b.querySelector('.lockbtn')).toHaveAttribute('aria-pressed', 'true');
-    expect(b.querySelector('.lockbtn .ic')).toHaveClass('fill');
+    expect(b.querySelector('.lockbtn')).toHaveClass('on');
   });
 
   it('the selected row has the active class (the accent left edge) and aria-current', () => {
@@ -401,7 +401,7 @@ describe('PrintSummary', () => {
     expect(screen.getByTestId('switch-tile')).toHaveTextContent(
       '1.2 per layer',
     );
-    expect(sum.querySelectorAll('.spark i')).toHaveLength(5);
+    expect(sum.querySelectorAll('.ui-spark i')).toHaveLength(5);
   });
 
   it('with no colours it says so and draws no bars', () => {
@@ -409,7 +409,7 @@ describe('PrintSummary', () => {
     expect(screen.getByText('No colours to print yet.')).toBeInTheDocument();
     expect(screen.getByTestId('switch-tile')).toHaveTextContent('–');
     expect(screen.getByTestId('estimate-time')).toHaveTextContent('–');
-    expect(document.querySelector('.spark')).toBeNull();
+    expect(document.querySelector('.ui-spark')).toBeNull();
   });
 });
 

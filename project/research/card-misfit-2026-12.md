@@ -202,3 +202,5 @@ Residuals of the converged fit with the channel released, mean of the six sets.
 
 References: Tobin 1958, Econometrica 26, 24-36. Amemiya 1984, J. Econometrics 24, 3-61. Wyman, Sloan and Shirley 2013,
 JCGT 2(2), 1-11.
+
+Note (Dec 24, added later): the black-in-white ladder of rank 1 is **dropped** (lead). Five doses in white were already printed on Dec 1 (model test print); see `project/evidence-index.md`.

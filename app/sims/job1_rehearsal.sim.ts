@@ -2,8 +2,8 @@
 // day the owner's photos arrive. Nothing here is a measurement, no real photo is read, and nothing is written under
 // data/benchmark/production or to any real output path (the scratch folder is checked).
 //
-// Chain: synthetic S7 folder (rendered card photos, 4 sessions) -> the photo-session intake (runPhotoSession) -> rel.json ->
-// eval2b_calibrations.sim.ts with smoke photons (60 calibrations, on GitHub Actions) -> job1_freeze (runFreeze, smoke runs
+// Chain: synthetic S7 folder (rendered card photos on a dark background; pairA and pairB come from the committed targets-v2) -> buildCloth1 -> cloth1.json ->
+// eval2b_calibrations.sim.ts with smoke photons (45 calibrations, on GitHub Actions) -> job1_freeze (runFreeze, smoke runs
 // allowed, manifest marked `rehearsal`) -> `scripts/job1_analysis.ts freeze` (its R must equal the manifest's) -> the final
 // plate (finalPlate.ts: check_3mf, template rules, slice and the stop rule when bambu-studio-cli is installed) ->
 // synthetic plate photos rendered from the frozen predictions with KNOWN noise -> the scorer (job1Score.ts, rehearsal
@@ -15,14 +15,14 @@
 // confidence set A). The planted arm, the oracle best, the chosen arm and A are printed.
 //
 // Two stages (env STAGE):
-//   rel     one Actions job per (ARM x SET), run first: writes SIM_OUT/rel.json (the intake's own output on the synthetic
-//           S7 folder; every job writes the same file). Then the same job runs eval2b_calibrations.sim.ts (see "Actions").
-//   chain   local, after the 12 jobs' artifacts are in CAL_DIR: everything from the freeze to the analysis. SCRATCH is the
+//   rel     one Actions job per (ARM x SET), run first: writes SIM_OUT/cloth1.json (from synthetic photos; every job
+//           writes the same file). Then the same job runs eval2b_calibrations.sim.ts (see "Actions").
+//   chain   local, after the 9 jobs' artifacts are in CAL_DIR: everything from the freeze to the analysis. SCRATCH is the
 //           output folder (default a new folder under the system temp dir).
-// Actions (from app/; 12 variants, one job each; about 10 minutes each on a runner):
+// Actions (from app/; 9 variants, one job each; about 10 minutes each on a runner):
 //   gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatches -f ref=<branch> \
-//     -f 'inputs[command]=STAGE=rel npx vitest run -c sims/vitest.sims.config.ts sims/job1_rehearsal.sim.ts && CAPTURES=$SIM_OUT/rel.json PHOTONS=300 SMOKE_FIT_PHOTONS=200 npx vitest run -c sims/vitest.sims.config.ts sims/eval2b_calibrations.sim.ts' \
-//     -f 'inputs[variants]=["ARM=coord SET=session1", ... every ARM x SET ...]' -f 'inputs[label]=job1-rehearsal'
+//     -f 'inputs[command]=STAGE=rel npx vitest run -c sims/vitest.sims.config.ts sims/job1_rehearsal.sim.ts && CAPTURES=$SIM_OUT/cloth1.json PHOTONS=300 SMOKE_FIT_PHOTONS=200 npx vitest run -c sims/vitest.sims.config.ts sims/eval2b_calibrations.sim.ts' \
+//     -f 'inputs[variants]=["ARM=coord SET=pairA", ... every ARM x SET (pairA pairB cloth1) ...]' -f 'inputs[label]=job1-rehearsal'
 // Local chain: CAL_DIR=<downloaded artifacts, flat> SCRATCH=<new folder> STAGE=chain \
 //   npx vitest run -c sims/vitest.sims.config.ts sims/job1_rehearsal.sim.ts
 import { execFileSync, execSync } from 'node:child_process';
@@ -37,7 +37,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { decodePng, renderPlatePhotos } from '../tests/helpers/platePhoto';
-import { syntheticRel } from '../tests/helpers/photoSessionRel';
+import { syntheticCloth1 } from '../tests/helpers/cloth1';
 import { buildFinalPlate } from '../src/lib/benchmark/finalPlate';
 import {
   JOB1_FIT_SEEDS,
@@ -87,12 +87,11 @@ const run = (args: string[]) =>
   });
 
 it.skipIf(STAGE !== 'rel')(
-  'rehearsal stage rel: the synthetic S7 folder through the photo-session intake',
+  'rehearsal stage rel: synthetic cloth photos through buildCloth1',
   () => {
     const out = resolve(process.env.SIM_OUT ?? 'rehearsal-out');
     mkdirSync(out, { recursive: true });
-    // syntheticRel renders 4 sessions of normal, back and top captures and runs runPhotoSession on them
-    writeFileSync(join(out, 'rel.json'), syntheticRel([1, 2, 3, 4]));
+    writeFileSync(join(out, 'cloth1.json'), syntheticCloth1());
   },
   900_000,
 );
@@ -113,11 +112,15 @@ it.skipIf(STAGE !== 'chain')(
     };
 
     // 1. the freeze (smoke calibrations allowed: marked rehearsal)
-    const relText = readFileSync(join(calDir, 'rel.json'), 'utf8');
+    const cloth1Text = readFileSync(join(calDir, 'cloth1.json'), 'utf8');
     const freezeDir = join(scratch, 'freeze');
     const f = await runFreeze({
       calDir,
-      relText,
+      cloth1Text,
+      targetsText: readFileSync(
+        join(ROOT, 'data/benchmark/production/targets/dec13/targets-v2.json'),
+        'utf8',
+      ),
       outDir: freezeDir,
       recipesText: readFileSync(
         join(ROOT, 'data/benchmark/production/eval-2b/recipes-v1.json'),

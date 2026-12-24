@@ -85,6 +85,10 @@
   --f-yellow: #f7de00;
   --f-black: #141414;
   --f-white: #f4f3ee;
+  /* Pictures of the matching choices: a colour out of reach, the paler one of its hue, the nearest one */
+  --ex-target: #1f46ff;
+  --ex-hue: #7d93e8;
+  --ex-near: #7440c8;
 
   --font: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
