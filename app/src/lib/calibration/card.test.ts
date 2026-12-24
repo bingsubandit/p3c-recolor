@@ -341,6 +341,28 @@ describe('card measurement (synthetic photo)', () => {
     expect(m.unreadable.get(3)).toMatch(/over-exposed/);
     expect(m.guards.failedG5).toBeGreaterThan(0);
   });
+  it('an over-exposed photo says once that the white is too bright and asks for a new one', () => {
+    const { png, corners } = renderCardPhoto(plan);
+    const p = PNG.sync.read(png);
+    // the exposure up by a third: the white strips pass the clip level, the cells stay below it
+    for (let i = 0; i < p.data.length; i += 4)
+      for (let k = 0; k < 3; k++)
+        p.data[i + k] = Math.min(255, Math.round(p.data[i + k] * 1.35));
+    const img: ImageLike = { width: p.width, height: p.height, data: p.data };
+    const issues = cardQuality(
+      measureCard({ image: img, corners, cornerCov }, plan),
+      plan,
+    );
+    const bright = issues.filter((i) => i.code === 'clipped-highlights');
+    expect(bright).toHaveLength(1);
+    expect(bright[0].severity).toBe('block');
+    expect(bright[0].message).toBe(
+      'The white is too bright in this photo: take a new one with the brightness turned down.',
+    );
+    expect(bright[0].retake).toMatch(/slide the brightness/);
+    expect(issues.some((i) => i.code === 'no-reference')).toBe(false);
+    expect(issues.some((i) => /clipped/.test(i.message))).toBe(false);
+  });
   it('a corner outside the photo is flagged as blocking', () => {
     const { png, corners } = renderCardPhoto(plan);
     const bad = [...corners] as typeof corners;

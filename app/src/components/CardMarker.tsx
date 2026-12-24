@@ -19,7 +19,9 @@ import {
   type CardMeasurement,
   type Corners,
 } from '../lib/calibration/cardMeasure';
+import { cardSide } from '../lib/calibration/cardSide';
 import { needsWhitePaper } from './calibrationShared';
+import { FRONT_NOTE } from '../lib/calibration/photoText';
 import { CARD, type CardPlan } from '../lib/calibration/card';
 import {
   paperHalf,
@@ -42,6 +44,7 @@ import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
 import { Icon } from './Icon';
+import { Checkbox } from '../ui/Choice';
 
 /** The side of a touch target on a phone (the app's button size there, styles/ui.css). */
 const TOUCH_TARGET_PX = 44;
@@ -266,18 +269,36 @@ export function CardMarker({
   const pending = dragging || refining;
   if (!pending || settled.current === null) settled.current = live;
   const result = pending ? settled.current : live;
-  const issues = useMemo(
-    () => (result ? cardQuality(result, plan) : []),
-    [result, plan],
-  );
-  const onQualityRef = useRef(onQuality);
-  onQualityRef.current = onQuality;
-  useEffect(() => onQualityRef.current?.(issues), [issues]);
-  const nubs = useMemo(
+  /** the user says the photo shows the front, against the colours */
+  const [isFront, setIsFront] = useState(false);
+  const read = useMemo(
     () =>
       result && typeof result !== 'string' ? cardReadings(result, plan) : [],
     [result, plan],
   );
+  // which face the colours show (cardSide.ts); a photo of the back gives no readings
+  const side = useMemo(
+    () => (read.length ? cardSide(read, plan).side : undefined),
+    [read, plan],
+  );
+  const back = side === 'back' && !isFront;
+  const issues = useMemo<QualityIssue[]>(() => {
+    const out = result ? cardQuality(result, plan) : [];
+    if (back)
+      out.unshift({
+        code: 'back-of-card',
+        severity: 'block',
+        nubs: [],
+        message:
+          'This is the back of the card (its patches are mirrored): take a photo of the front.',
+        retake: FRONT_NOTE,
+      });
+    return out;
+  }, [result, plan, back]);
+  const onQualityRef = useRef(onQuality);
+  onQualityRef.current = onQuality;
+  useEffect(() => onQualityRef.current?.(issues), [issues]);
+  const nubs = useMemo(() => (back ? [] : read), [back, read]);
   const onMeasuredRef = useRef(onMeasured);
   onMeasuredRef.current = onMeasured;
   useEffect(() => onMeasuredRef.current(nubs), [nubs]);
@@ -560,6 +581,7 @@ export function CardMarker({
     try {
       const shot = await (isDngFile(f) ? loadDngShot : loadShot)(f, 0);
       setPhoto(shot);
+      setIsFront(false);
       setThumb(thumbOf(shot.canvas));
       setCorners([]);
       setPick(null);
@@ -734,9 +756,7 @@ export function CardMarker({
           )}
           <PhotoIssues issues={issues} labelOffset={0} noun="patch" />
           <div className="rowinfo">
-            {ok &&
-            !cardReadings(ok, plan).length &&
-            cardStripsFailed(ok, plan) ? (
+            {back || (ok && !read.length && cardStripsFailed(ok, plan)) ? (
               <span className="bad">Colours not read: take a new photo.</span>
             ) : ok ? (
               <span>
@@ -759,6 +779,19 @@ export function CardMarker({
                   Patch {n.index + 1}: {n.warning}
                 </div>
               ))}
+            {side === 'back' && (
+              <Checkbox
+                checked={isFront}
+                onChange={(e) => setIsFront(e.target.checked)}
+              >
+                I am sure this is the front
+              </Checkbox>
+            )}
+            {side === 'unknown' && (
+              <p className="note" data-testid="card-side-unknown">
+                The colours cannot tell which side this is. {FRONT_NOTE}
+              </p>
+            )}
             {hasK !== hasW && (
               <p className="note">
                 Tick only if a strip on your print is covered, damaged or

@@ -7,7 +7,12 @@ import {
 } from '../lib/calibration/cardPlanStore';
 import './Calibration.css';
 import type { MeasuredNub } from '../lib/calibration/measure';
-import { PHOTO_COUNT, PHOTO_STEPS } from '../lib/calibration/photoText';
+import {
+  PHOTO_COUNT,
+  PHOTO_STEPS,
+  EXPOSURE_NOTE,
+  FRONT_NOTE,
+} from '../lib/calibration/photoText';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import {
   buildSwatchPrint,
@@ -152,6 +157,8 @@ function SwatchPhotos({
           {PHOTO_STEPS.map((t) => (
             <li key={t}>{t}</li>
           ))}
+          <li>{FRONT_NOTE}</li>
+          <li>{EXPOSURE_NOTE}</li>
           <li>No lamp may show as a reflection on the card.</li>
           <li>
             The app finds the card. If the outline is off, drag a corner, or

@@ -28,7 +28,7 @@ import {
 import { BUILTIN_SET, type FilamentSet } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
-import { PHOTO_COUNT, PHOTO_STEPS, GLARE_NOTE } from './photoText';
+import { PHOTO_COUNT, PHOTO_STEPS, GLARE_NOTE, EXPOSURE_NOTE, FRONT_NOTE } from './photoText';
 
 /** One palette colour (group) with the recipe the app chose for it. */
 export interface SwatchColor {
@@ -237,7 +237,10 @@ export const SWATCH_PLAN_FILE = 'Metadata/p3c_swatch_plan.json';
 export const SWATCH_PLAN_FENCE = 'p3c-swatch-plan';
 
 export async function buildSwatchPrint(s: SwatchPlan) {
-  const built = await buildCardsPrint(s.cards.map((c) => c.plan));
+  const built = await buildCardsPrint(
+    s.cards.map((c) => c.plan),
+    { frontMark: true },
+  );
   const bytes = await withPlanFile(
     built.bytes,
     SWATCH_PLAN_FILE,
@@ -373,6 +376,8 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
       'Take each photo from the front.',
       'Hold the camera level with the card and square to it, so the card fills most of the frame.',
       ...PHOTO_STEPS,
+      FRONT_NOTE,
+      EXPOSURE_NOTE,
       GLARE_NOTE,
     ].map((t, i) => `${i + 1}. ${t}`),
     '',

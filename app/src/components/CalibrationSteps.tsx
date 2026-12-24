@@ -1,6 +1,11 @@
 // Presentational pieces of the calibration dialog steps: the photo tips, the camera positions, the agreement bar
 // and the check rows. No state; the dialog (CalibrationDialog.tsx) owns the flow.
-import { PHOTO_COUNT, CARD_BACKING } from '../lib/calibration/photoText';
+import {
+  PHOTO_COUNT,
+  CARD_BACKING,
+  EXPOSURE_NOTE,
+  FRONT_NOTE,
+} from '../lib/calibration/photoText';
 import { matchLevel } from '../lib/matchLevel';
 import { Icon, type IconName } from './Icon';
 
@@ -20,7 +25,7 @@ interface Tip {
   tip: string;
 }
 
-/** The four tips of the photo protocol (lib/calibration/photoText.ts has the full text). */
+/** The tips of the photo protocol (lib/calibration/photoText.ts has the full text). */
 export const PHOTO_TIPS: readonly Tip[] = [
   {
     id: 'filters',
@@ -55,11 +60,18 @@ export const PHOTO_TIPS: readonly Tip[] = [
 /** The wide tips: how the card is held, and how many photos. */
 export const PHOTO_WIDE: readonly Tip[] = [
   {
+    id: 'exposure',
+    icon: 'eye',
+    title: 'White not glaring',
+    text: 'Press and hold a white strip, then slide the brightness down.',
+    tip: EXPOSURE_NOTE,
+  },
+  {
     id: 'flat',
     icon: 'ruler',
     title: 'Card upright and flat, straight on',
-    text: `Camera level with the card, the card filling most of the frame. ${CARD_BACKING}`,
-    tip: `Take the photo straight on: the camera level with the card and square to it, the card filling most of the frame. ${CARD_BACKING}`,
+    text: `Front side (the word FRONT), camera level, the card filling most of the frame. ${CARD_BACKING}`,
+    tip: `Take the photo straight on: the camera level with the card and square to it, the card filling most of the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
   },
   {
     id: 'many',
