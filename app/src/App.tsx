@@ -95,6 +95,7 @@ import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug, topRecipeFlag } from './lib/debug';
 import { installTopRecipe } from './lib/topRecipe';
+import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
 import type { SetupState } from './lib/sets';
 import { useMySetup } from './components/MySetup';
@@ -359,6 +360,10 @@ export default function App({
   const [sheetOpen, setSheetOpen] = useState(true);
   // a target picker is open in the inspector: the palette rows keep their places
   const [editingTarget, setEditingTarget] = useState(false);
+  /** a colour being dragged in the picker: only the model's faces of that row follow it until its mix is solved */
+  const [preview, setPreview] = useState<{ id: number; hex: string } | null>(
+    null,
+  );
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
@@ -1277,7 +1282,7 @@ export default function App({
   };
   /** Solve every unlocked colour again. A `token` makes it a late result of an earlier step, dropped if that step is no longer current. */
   const reoptimizeAll = (
-    label = 'Re-optimise all colours',
+    label = 'Choose all mixes again colours',
     token: Token | null = null,
   ) => {
     if (token)
@@ -1440,13 +1445,22 @@ export default function App({
     [groups, pal.targets, tableEpoch, stale, params.matchMode],
   );
   const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
-  const curve = useMemo(
+  const curve = useCallback(
     () =>
       model && !stale
         ? errorCurve(pal, areas, seeFn, params.matchMode ?? 'baseline')
         : [],
     [pal, areas, tableEpoch, stale, model, fset, params.matchMode],
   );
+  const viewColors = useMemo(() => {
+    const g = preview && groups.find((x) => x.id === preview.id);
+    if (!g) return seeColors;
+    const rgb = hexToLin(preview.hex);
+    return {
+      ...seeColors,
+      ...Object.fromEntries(g.members.map((e) => [e, rgb])),
+    };
+  }, [preview, groups, seeColors]);
   const rowList: Row[] = useMemo(
     () =>
       (stale ? [] : groups).map((g) => {
@@ -1823,7 +1837,7 @@ export default function App({
         sep('e1'),
         {
           id: 'reopt',
-          label: 'Re-optimise all colours',
+          label: 'Choose all mixes again colours',
           icon: 'sparkles',
           disabled: !model,
           onSelect: () => reoptimizeAll(),
@@ -1950,9 +1964,9 @@ export default function App({
     },
   ];
   const openSetupAction = (kind: 'stop' | 'retry' | 'save') => {
-    if (kind === 'stop') Sets.cancelRebake();
+    if (kind === 'stop') Sets.stopRebake();
     else if (kind === 'save') void mySetup.save();
-    else
+    else if (!Sets.retryEstimate())
       void Sets.rebuildActiveTable().catch((e: Error) => {
         if (e instanceof Sets.StaleResultError) return;
         fail('Calibrate again, or load your setup file', e.message);
@@ -2052,7 +2066,11 @@ export default function App({
               <div className="palrow">
                 <h2>Palette</h2>
                 <span className="palcount">
-                  {groups.length} colour{groups.length === 1 ? '' : 's'}
+                  {groups.length}
+                  <span className="word">
+                    {' '}
+                    colour{groups.length === 1 ? '' : 's'}
+                  </span>
                 </span>
                 <PaletteTools
                   rows={rowList}
@@ -2071,7 +2089,7 @@ export default function App({
                   <Popover
                     icon="settings"
                     label="Palette settings"
-                    tip="Palette settings: how many mixed colours the palette may use"
+                    tip="Palette settings"
                     badge={pal.size != null}
                     pressed={pal.size != null}
                     className="settings"
@@ -2102,29 +2120,16 @@ export default function App({
                       </label>
                       <ErrorCurve
                         now={summary?.cost}
-                        curve={curve}
+                        compute={curve}
                         size={pal.size ?? null}
                         max={sizeMax}
                       />
-                      {summary && (
-                        <p className="note cost">
-                          {summary.mixedCount} mixed filament
-                          {summary.mixedCount === 1 ? '' : 's'}. Total
-                          area-weighted ΔE00: <b>{summary.cost.toFixed(2)}</b>
-                          {summary.cost - summary.uncappedCost > 0.005 && (
-                            <>
-                              {' '}
-                              (best possible {summary.uncappedCost.toFixed(2)})
-                            </>
-                          )}
-                        </p>
-                      )}
                       <Button
                         icon="rotate-ccw"
-                        title="Start over, for example to drop colours you picked by hand. Locked colours are skipped."
+                        title="Kept mixes stay as they are"
                         onClick={() => reoptimizeAll()}
                       >
-                        Re-optimise all
+                        Choose all mixes again
                       </Button>
                     </div>
                   </Popover>
@@ -2183,13 +2188,11 @@ export default function App({
                       {
                         value: 'baseline',
                         label: 'Keep hue',
-                        tip: 'Colours that cannot be printed keep their hue and get lighter or weaker',
                         picture: <Example kind="hue" />,
                       },
                       {
                         value: 'none',
                         label: 'Closest colour',
-                        tip: 'The nearest printable colour, which can shift the hue',
                         picture: <Example kind="near" />,
                       },
                     ]}
@@ -2279,12 +2282,8 @@ export default function App({
                           }}
                         />
                       </label>
-                      {texInfo && (
-                        <p className="note">
-                          {texInfo.tris.toLocaleString()} triangles,{' '}
-                          {texInfo.leaves.toLocaleString()} painted facets
-                          {processing ? ' (updating…)' : ''}
-                        </p>
+                      {texInfo && processing && (
+                        <p className="note">Updating…</p>
                       )}
                       {texInfo?.warnings.map((w, i) => (
                         <p key={i} className="note">
@@ -2319,7 +2318,7 @@ export default function App({
                 assignments={assignments}
                 optics={optics}
                 transparency={transparency}
-                seeThrough={seeColors}
+                seeThrough={viewColors}
                 topProcess={proc}
                 hidden={hiddenExtruders}
                 highlight={highlight}
@@ -2343,15 +2342,7 @@ export default function App({
                 }}
               />
               {processing && <div className="processing">Processing…</div>}
-              <ViewSwitch
-                mode={mode}
-                onMode={setMode}
-                modelTip={
-                  source
-                    ? `The colours of the model (${model.sourcePalette.length})`
-                    : undefined
-                }
-              />
+              <ViewSwitch mode={mode} onMode={setMode} />
               <StageRail
                 onFit={() => setResetTick((t) => t + 1)}
                 light={effLight.id}
@@ -2465,6 +2456,8 @@ export default function App({
                   });
               }}
               onEditing={setEditingTarget}
+              onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
+              updating={preview?.id === activeRow.id}
               onResetTarget={(id) => {
                 const g = groups.find((x) => x.id === id);
                 if (g)
@@ -2547,7 +2540,6 @@ export default function App({
               <button
                 type="button"
                 className="linkbtn"
-                title="Export again after updating"
                 onClick={() => {
                   // the colours the notice counted: the same solve, applied
                   history.commit(
@@ -2574,7 +2566,7 @@ export default function App({
           <Message
             kind="warn"
             testId="corr-held"
-            detail="From an earlier version: it is not known which filaments they were recorded for."
+            detail="Saved by an earlier version, for unknown filaments."
             actions={
               <>
                 <button
@@ -2606,7 +2598,7 @@ export default function App({
           <Message
             kind="warn"
             testId="fits-held"
-            detail="From an earlier version: it is not known which filament set they were made for. Each filament set now keeps its own calibration."
+            detail="Saved by an earlier version, for an unknown filament set."
             actions={
               <>
                 <button

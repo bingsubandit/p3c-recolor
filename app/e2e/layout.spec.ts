@@ -163,3 +163,37 @@ test('the menu bar: opens from the keyboard, arrows move within and between menu
     bar.getByRole('menuitem', { name: 'Edit', exact: true }),
   ).toBeFocused();
 });
+
+// the palette header is one line whatever it holds: hiding a colour (which shows "show all") moves nothing
+for (const [name, width, height] of [
+  ['narrow desktop', 1024, 768],
+  ['tablet', 768, 1024],
+  ['phone', 390, 844],
+] as const)
+  test(`the palette header keeps its height and controls on a ${name} screen with larger text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?calphotons=100');
+    await page.getByRole('button', { name: 'Try the lighthouse' }).click();
+    await expect(page.locator('.palette .row').first()).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 20px; }' });
+    const head = page.locator('.palhead');
+    const sort = page.getByRole('button', { name: 'Sort colours' });
+    const before = [await head.boundingBox(), await sort.boundingBox()];
+    const row = page.locator('.palette .row').first();
+    await row.hover();
+    const name1 = await row.locator('.rowname').boundingBox();
+    await row.getByRole('button', { name: 'Hide colour' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Show all hidden colours' }),
+    ).toBeVisible();
+    expect([await head.boundingBox(), await sort.boundingBox()]).toEqual(
+      before,
+    );
+    expect(await row.locator('.rowname').boundingBox()).toEqual(name1);
+    // nothing runs out of the header
+    const right = (await head.boundingBox())!;
+    for (const b of await head.locator('.palrow button:visible').all()) {
+      const box = (await b.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(right.x + right.width);
+    }
+  });

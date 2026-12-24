@@ -128,9 +128,6 @@ describe('which card plan a photo is read against', () => {
     localStorage.clear();
     render(<CalibrationDialog onClose={() => {}} />);
     await userEvent.click(
-      screen.getByRole('button', { name: 'About the card' }),
-    );
-    await userEvent.click(
       screen.getByRole('button', { name: /Download legend/ }),
     );
     await waitFor(() =>

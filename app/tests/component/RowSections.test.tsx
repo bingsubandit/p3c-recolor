@@ -96,11 +96,11 @@ describe('the row', () => {
   it('shows the bordered target and will-print swatches and the mix as a bar with full filament names', () => {
     render(<Harness />);
     const grp = screen.getAllByRole('group', {
-      name: 'Target colour and what will print',
+      name: 'Colour to match and what will print',
     })[0];
     const sw = within(grp).getAllByRole('img');
     expect(sw).toHaveLength(2);
-    expect(sw[0]).toHaveAccessibleName(/^Target colour #/);
+    expect(sw[0]).toHaveAccessibleName(/^Colour to match #/);
     expect(sw[1]).toHaveAccessibleName(/^Will print #/);
     for (const s of sw) expect(s.parentElement).toHaveClass('ui-split');
     const bar = document.querySelector('.rowtext .mixbar')!;
@@ -124,7 +124,7 @@ describe('Target colour changes only the target', () => {
     render(<Harness />);
     await open();
     const before = recipeKey(state.recipes[1]);
-    const hex = screen.getByLabelText('Target colour hex');
+    const hex = screen.getByLabelText('Colour to match, hex');
     await userEvent.clear(hex);
     await userEvent.type(hex, '#00AA33{Enter}');
     expect(state.targets[1]).toBe('#00AA33');
@@ -133,22 +133,30 @@ describe('Target colour changes only the target', () => {
     expect(state.locked).toEqual([]);
   });
 
-  it('Back to model colour restores the model colour, unpins and re-solves', async () => {
+  it('Reset is there only when the colour differs from the model, and restores it', async () => {
     render(<Harness />);
     await open();
-    const back = screen.getByRole('button', { name: 'Back to model colour' });
-    expect(back).toBeDisabled(); // nothing to go back from
+    const reset = () =>
+      within(
+        document.querySelector('.inspector .wanted') as HTMLElement,
+      ).queryByRole('button', { name: 'Reset' });
+    expect(reset()).toBeNull(); // nothing to reset
     const optimiser = recipeKey(state.recipes[1]);
-    const hex = screen.getByLabelText('Target colour hex');
+    const hex = screen.getByLabelText('Colour to match, hex');
     await userEvent.clear(hex);
     await userEvent.type(hex, '#00AA33{Enter}');
     expect(state.separated).toContain(1);
-    expect(back).toBeEnabled();
-    await userEvent.click(back);
+    // typed back by hand: gone again
+    await userEvent.clear(hex);
+    await userEvent.type(hex, `${MODEL[1]}{Enter}`);
+    expect(reset()).toBeNull();
+    await userEvent.clear(hex);
+    await userEvent.type(hex, '#00AA33{Enter}');
+    await userEvent.click(reset()!);
     expect(state.targets[1]).toBe(MODEL[1]);
     expect(state.separated).not.toContain(1);
     expect(recipeKey(state.recipes[1])).toBe(optimiser);
-    expect(back).toBeDisabled();
+    expect(reset()).toBeNull();
   });
 });
 
@@ -186,9 +194,7 @@ describe("How it's printed changes only the mix", () => {
       .find((li) => !li.classList.contains('sel'))!;
     const btn = within(other as HTMLElement).getByRole('button');
     const wanted = btn.getAttribute('aria-label')!;
-    expect(
-      screen.queryByText('Mix kept. Click the lock for automatic.'),
-    ).toBeNull();
+    expect(screen.queryByText('mix kept')).toBeNull();
     await userEvent.click(btn);
     expect(wanted).toBe(
       'Use ' +
@@ -202,9 +208,7 @@ describe("How it's printed changes only the mix", () => {
     expect(state.targets[1]).toBe(MODEL[1]);
     expect(state.locked).toContain(1);
     expect(state.custom).toContain(1);
-    expect(
-      screen.getByText('Mix kept. Click the lock for automatic.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('mix kept')).toBeInTheDocument();
   });
 
   it('a slider changes the mix, not the target, and keeps it', async () => {
@@ -251,9 +255,7 @@ describe('The lock: filled means keep this mix', () => {
     expect(lock()).toHaveAttribute('aria-pressed', 'true');
     expect(state.locked).toEqual([1]);
     expect(recipeKey(state.recipes[1])).toBe(mix);
-    expect(
-      screen.getByText('Mix kept. Click the lock for automatic.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('mix kept')).toBeInTheDocument();
   });
 
   it('a hand-set mix locks the row; clicking the lock gives the automatic mix back, target unchanged', async () => {
@@ -269,14 +271,12 @@ describe('The lock: filled means keep this mix', () => {
     expect(state.custom ?? []).toEqual([]);
     expect(recipeKey(state.recipes[1])).toBe(optimiser);
     expect(state.targets[1]).toBe(MODEL[1]);
-    expect(
-      screen.queryByText('Mix kept. Click the lock for automatic.'),
-    ).toBeNull();
+    expect(screen.queryByText('mix kept')).toBeNull();
   });
 });
 
 describe('After printing changes only the prediction of the mix', () => {
-  it('is collapsed; a nudge records a correction, leaves target and mix alone, and is explained', async () => {
+  it('is collapsed; a nudge records a correction and leaves target and mix alone', async () => {
     render(<Harness />);
     await open();
     expect(screen.queryByRole('button', { name: 'Lighter' })).toBeNull();
@@ -285,9 +285,6 @@ describe('After printing changes only the prediction of the mix', () => {
         name: /^After printing/,
       }),
     );
-    expect(
-      screen.getByText(/does not change the target colour/),
-    ).toBeInTheDocument();
     const key = recipeKey(state.recipes[1]);
     const mix = key;
     const grid = screen.getByRole('group', { name: 'Nudge the print colour' });

@@ -40,7 +40,7 @@ test('a calibration table the browser refused: not shown as calibrated after a r
   await page.reload();
   // the measurements were saved, the table was not: nothing says calibrated while the default table is in use
   await expect(setupState(page)).toHaveText(/^Updating/);
-  await expectTrust(page, 'Provisional preview');
+  await expectTrust(page, 'Preview not final yet');
 
   await page.evaluate(() =>
     (window as unknown as { release: () => void }).release(),

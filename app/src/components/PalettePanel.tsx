@@ -9,7 +9,6 @@ import type { Recipe } from '../lib/types';
 import {
   Button,
   Checkbox,
-  Chip,
   Icon,
   IconButton,
   LinkButton,
@@ -207,19 +206,14 @@ export function PalettePanel({
                   model={r.target}
                   print={r.previewHex}
                   locked={r.locked}
-                  printNote={
-                    corrected
-                      ? 'Predicted print, with the correction you recorded after printing'
-                      : undefined
-                  }
+                  printNote={corrected ? 'Matched to your print' : undefined}
                 />
                 <div className="rowtext">
                   <div className="rowname">
                     <Checkbox
                       className="sel"
                       checked={selected.includes(r.id)}
-                      title="Select for merge"
-                      aria-label={`Select ${name} for merge`}
+                      aria-label={`Select ${name} to merge`}
                       onClick={(e) => e.stopPropagation()}
                       onChange={() => onSelect(r.id)}
                     />
@@ -233,22 +227,28 @@ export function PalettePanel({
                     >
                       {name}
                     </span>
-                    {r.seeThrough && (
-                      <Chip title="Printed through its volume in a see-through filament">
-                        see-through
-                      </Chip>
-                    )}
                   </div>
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>
                 <span className="calslot">
+                  {r.seeThrough && (
+                    <span
+                      className="seemark"
+                      role="img"
+                      aria-label="see-through"
+                      data-tip="See-through"
+                      data-tip-pos="end"
+                    >
+                      <Icon name="droplets" size={16} />
+                    </span>
+                  )}
                   {r.mapped !== undefined && (
                     <span
                       className="mapmark"
                       role="img"
                       data-testid="mapped-mark"
-                      aria-label={`Outside what this set can print: the closest printable colour with the same hue is matched (moved by ΔE ${r.mapped.toFixed(1)})`}
-                      data-tip={`Outside what this set can print (moved ΔE ${r.mapped.toFixed(1)})`}
+                      aria-label={`Your filaments cannot print this: the closest colour is used (ΔE ${r.mapped.toFixed(1)})`}
+                      data-tip={`Closest your filaments can print (ΔE ${r.mapped.toFixed(1)})`}
                       data-tip-pos="end"
                     >
                       <Icon name="circle-dashed" size={16} />
@@ -301,7 +301,7 @@ export function PalettePanel({
           {shown.some((r) => r.mapped !== undefined) && (
             <span className="mapmark">
               <Icon name="circle-dashed" size={16} />
-              Out of the set&apos;s reach
+              Closest your filaments can print
             </span>
           )}
           {partly &&
@@ -321,7 +321,7 @@ export function PalettePanel({
             icon="layers"
             disabled={selected.length < 2}
             onClick={onMerge}
-            title="Tick two or more colours to print them as one"
+            title="Tick two or more colours"
           >
             Merge selected
           </Button>
@@ -365,7 +365,7 @@ export function PaletteTools({
   children?: ReactNode;
 }) {
   const far = rows.filter((r) => matchLevel(r.de).far).length;
-  const label = `${far} ${far === 1 ? 'colour is' : 'colours are'} far from the target`;
+  const label = `${far} ${far === 1 ? 'colour' : 'colours'} cannot be matched well`;
   return (
     <span className="paltools">
       {far > 0 && (
@@ -373,17 +373,20 @@ export function PaletteTools({
           size="sm"
           variant="quiet"
           className="farbtn"
+          icon="triangle-alert"
           selected={farOnly}
           aria-label={label}
           aria-pressed={farOnly}
           tip={farOnly ? 'Show all colours' : 'List only these'}
           onClick={() => onFarOnly(!farOnly)}
         >
-          {far} {far === 1 ? 'differs' : 'differ'}
+          {far}
         </Button>
       )}
-      {onShowAll && hiddenCount > 0 && (
+      {onShowAll && (
+        // always takes its place, so hiding a colour moves nothing
         <IconButton
+          className={hiddenCount > 0 ? '' : 'noshow'}
           size="sm"
           icon="eye"
           label="Show all hidden colours"

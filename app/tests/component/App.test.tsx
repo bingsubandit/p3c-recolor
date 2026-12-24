@@ -69,6 +69,7 @@ vi.mock('../../src/lib/palette', async (orig) => {
   return { ...m, solve: solveSpy };
 });
 
+import { PICK_IDLE_MS } from '../../src/components/RowEditor';
 import App from '../../src/App';
 import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
@@ -108,8 +109,7 @@ async function closeModel(user: User) {
   await user.click(item(/^Close model/));
 }
 /** The print summary sits behind the facts line on the stage. */
-const facts = () =>
-  screen.getByRole('button', { name: /^Print summary: about/ });
+const facts = () => screen.getByRole('button', { name: /^Print summary:/ });
 
 /** The export page's download button, once the file is built (slow on CI). */
 async function downloadButton() {
@@ -223,7 +223,7 @@ describe('painted 3mf', () => {
       'predicted',
     );
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
-    expect(screen.getByText('3 colours')).toBeInTheDocument();
+    expect(document.querySelector('.palcount')).toHaveTextContent('3 colours');
     expect(
       [...container.querySelectorAll('.palette .rowname .name')].map(
         (n) => n.textContent,
@@ -413,7 +413,7 @@ describe('painted 3mf', () => {
     expect(gear).toHaveFocus();
   });
 
-  it('the error curve states ΔE00 against the original colours: its number is the total shown below it', async () => {
+  it('the error curve states ΔE00 against the original colours: its marked number follows the palette size', async () => {
     const { user } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
     const pop = screen.getByRole('dialog', { name: 'Palette settings' });
@@ -421,8 +421,6 @@ describe('painted 3mf', () => {
       within(pop).getByTestId('error-curve').querySelector('figcaption b')!
         .textContent!,
     );
-    const total = parseFloat(pop.querySelector('.note.cost b')!.textContent!);
-    expect(Math.abs(curveNow - total)).toBeLessThan(0.06);
     expect(within(pop).getByTestId('error-curve')).toHaveTextContent(
       /against your colours/,
     );
@@ -437,8 +435,10 @@ describe('painted 3mf', () => {
       within(pop).getByTestId('error-curve').querySelector('figcaption b')!
         .textContent!,
     );
-    const t2 = parseFloat(pop.querySelector('.note.cost b')!.textContent!);
-    expect(Math.abs(c2 - t2)).toBeLessThan(0.06);
+    expect(c2).toBeGreaterThan(curveNow);
+    expect(within(pop).getByTestId('error-curve').innerHTML).toContain(
+      `${c2.toFixed(1)} now with 1`,
+    );
   });
 
   it('the old Optimizer and Print check sections and the Model order select are gone', async () => {
@@ -458,7 +458,7 @@ describe('painted 3mf', () => {
     expect(
       screen.getByText('0 mixed colours', { selector: 'b' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/0 mixed filaments/)).toBeInTheDocument();
+    expect(screen.getByTestId('error-curve').innerHTML).toContain('now with 0');
     // a size in use is marked on the gear
     expect(
       screen
@@ -600,10 +600,12 @@ describe('painted 3mf', () => {
     Corr.clearAll();
   });
 
-  it('Re-optimise all keeps the palette; Close model returns to the drop zone', async () => {
+  it('Choose all mixes again keeps the palette; Close model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
-    await user.click(screen.getByRole('button', { name: 'Re-optimise all' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Choose all mixes again' }),
+    );
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await closeModel(user);
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
@@ -862,16 +864,12 @@ describe('selection, lock and undo', () => {
     expect(
       container.querySelector('.row.locked .ui-split-lock'),
     ).not.toBeNull();
-    expect(
-      screen.getByText('Mix kept. Click the lock for automatic.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('mix kept')).toBeInTheDocument();
     // one click on the lock: automatic again, unlocked
     await user.click(lockOf(container, 0));
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
     expect(recipeOf(container, 0)).toBe(automatic);
-    expect(
-      screen.queryByText('Mix kept. Click the lock for automatic.'),
-    ).toBeNull();
+    expect(screen.queryByText('mix kept')).toBeNull();
     // undo brings the hand-set mix and its lock back; redo takes it away again
     await user.keyboard('{Control>}z{/Control}');
     expect(recipeOf(container, 0)).toBe(hand);
@@ -952,7 +950,7 @@ describe('selection, lock and undo', () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
-    const hex = screen.getByLabelText('Target colour hex');
+    const hex = screen.getByLabelText('Colour to match, hex');
     hex.focus();
     await user.keyboard('{Control>}z{/Control}');
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
@@ -969,6 +967,39 @@ describe('selection, lock and undo', () => {
       'data-tip',
       'Redo Custom mix (Shift+Ctrl+Z)',
     );
+  });
+
+  it('a picker drag with rests in it is one undo step, and ends as typing its last colour does', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    const hex = () =>
+      screen.getByLabelText<HTMLInputElement>('Colour to match, hex');
+    const mix = () =>
+      container
+        .querySelector('.inspector .how')!
+        .querySelector('[role="img"]')!
+        .getAttribute('aria-label');
+    const start = [hex().value, mix()];
+    await user.clear(hex());
+    await user.type(hex(), '#00AA33{Enter}');
+    const typed = [hex().value, mix()];
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect([hex().value, mix()]).toEqual(start);
+
+    const picker = screen.getByLabelText<HTMLInputElement>('Colour to match');
+    vi.useFakeTimers();
+    try {
+      for (const v of ['#224488', '#884422', '#00aa33']) {
+        fireEvent.input(picker, { target: { value: v } });
+        act(() => vi.advanceTimersByTime(PICK_IDLE_MS));
+      }
+      act(() => void picker.dispatchEvent(new Event('change')));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect([hex().value, mix()]).toEqual(typed);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect([hex().value, mix()]).toEqual(start);
   });
 
   it('a slider drag is one undo step', async () => {
@@ -1082,7 +1113,7 @@ describe('selection, lock and undo', () => {
     const { user, container } = await loadPainted();
     // a colour the user chose (dark, so the built-in set draws it with black) and two rows the user merged
     await user.click(container.querySelector('.rowhead')!);
-    const hex = screen.getByLabelText('Target colour hex');
+    const hex = screen.getByLabelText('Colour to match, hex');
     await user.clear(hex);
     await user.type(hex, '#223355{Enter}');
     const boxes = container.querySelectorAll<HTMLInputElement>(
@@ -1115,7 +1146,9 @@ describe('selection, lock and undo', () => {
     expect(mixesAfter).not.toEqual(mixesBefore);
     // what the user decided is still there
     expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
-    expect(screen.getByLabelText('Target colour hex')).toHaveValue('#223355');
+    expect(screen.getByLabelText('Colour to match, hex')).toHaveValue(
+      '#223355',
+    );
     // Undo brings back the set AND the palette in one step, and never solves
     solveSpy.mockClear();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -1271,7 +1304,7 @@ describe('textured import', () => {
           container.querySelectorAll('.palette .row').length,
         ).toBeGreaterThanOrEqual(3),
       );
-      expect(screen.getByText(/painted facets/)).toBeInTheDocument();
+      expect(screen.getByText('Textured model')).toBeInTheDocument();
       expect(screen.getByLabelText(/Size \(longest side/)).toHaveValue(80);
       await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
       // the file is built when the dialog opens; a large textured model takes a moment
@@ -1469,9 +1502,9 @@ describe('see-through parts', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('see-through (estimate)')).toBeInTheDocument();
     // the cube is 20 mm: its thickness is measured from the mesh
-    expect(screen.getByText(/Estimate, not calibrated/)).toHaveTextContent(
-      '20.0 mm (measured on the model)',
-    );
+    expect(
+      screen.getByLabelText('See-through thickness in mm'),
+    ).toHaveAttribute('placeholder', 'auto (20.0)');
     await user.selectOptions(
       screen.getByLabelText('See-through background'),
       'black',

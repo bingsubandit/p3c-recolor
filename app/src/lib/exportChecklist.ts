@@ -127,11 +127,10 @@ function studioListLine(inp: ChecklistInput, mixedCount: number): string {
 
 /** Shown in every export checklist: the colour plan was made for this orientation. */
 export const ORIENTATION_NOTE =
-  'Print in this orientation. Turning it on the bed is fine; tipping it onto another side changes how colours print.';
+  'Turning it on the bed is fine. Tipping it onto another side changes the colours.';
 
 /** Shown in every export checklist: the predictions were made for prints with 3 or more walls. */
-export const WALLS_NOTE =
-  'Keep 3 or more walls in Bambu Studio. The colours are predicted for 3 walls or more; fewer walls change the colours.';
+export const WALLS_NOTE = 'Keep 3 or more walls: fewer change the colours.';
 
 export function buildChecklist(inp: ChecklistInput): Checklist {
   const count = new Map<number, number>();
@@ -174,7 +173,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   if (far.length)
     warnings.push({
       id: 'far',
-      text: `${far.length === 1 ? '1 colour is' : `${far.length} colours are`} far from the painted colour (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed, as the preview shows.`,
+      text: `${far.length === 1 ? '1 colour is' : `${far.length} colours are`} far from the painted colour (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed.`,
       short: `${far.length === 1 ? '1 colour' : `${far.length} colours`} will look different`,
       mark: 'warn',
       about: 'print',
@@ -198,7 +197,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       short: `${parts(printed.length)}: ${SEE_THROUGH_INFILL_PCT}% infill, colour is a guess`,
       mark: 'see-through',
       about: 'print',
-      text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament${printed.some((l) => l.recipe.slots.length > 1) ? ' (with the colour added to it, mixed in every layer)' : ''} with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
+      text: `${layersAre(printed.length)} see-through (${ids(printed)}). Check the infill in Studio (${SEE_THROUGH_INFILL_PCT}% infill). The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
   warnings.push({
@@ -215,7 +214,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   warnings.push({
     id: 'walls',
     text: fewWalls
-      ? `This file is set to ${wallCount} wall${wallCount === 1 ? '' : 's'}. The colours are predicted for 3 walls or more; fewer walls change the colours. Set Walls to 3 or more in Bambu Studio.`
+      ? `This file is set to ${wallCount} wall${wallCount === 1 ? '' : 's'}. Set Walls to 3 or more in Bambu Studio: fewer change the colours.`
       : WALLS_NOTE,
     short: fewWalls
       ? `This file has ${wallCount}: set 3 or more`

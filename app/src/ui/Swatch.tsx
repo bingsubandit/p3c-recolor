@@ -44,12 +44,12 @@ export function SplitSwatch({
     <span
       className={`ui-split ${size}`}
       role="group"
-      aria-label="Target colour and what will print"
+      aria-label="Colour to match and what will print"
     >
       <span
         style={{ background: model }}
         role="img"
-        aria-label={`Target colour ${model.toUpperCase()}`}
+        aria-label={`Colour to match ${model.toUpperCase()}`}
       />
       <span
         style={{ background: print }}

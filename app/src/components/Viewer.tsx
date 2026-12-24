@@ -836,34 +836,46 @@ export function Viewer({
     };
   }, [model, mode, assignments, optics, transparency, hidden, seeThrough]);
 
+  // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
+  const mixLuts = useMemo(() => {
+    const lut = new Map<number, Float32Array>();
+    const lutRegular = new Map<number, Float32Array>();
+    if (mode !== 'predicted') return { lut, lutRegular };
+    const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
+    const fallback = model.usedExtruders[0] ?? 1;
+    for (const e of new Set([...model.usedExtruders, fallback])) {
+      const a = of.get(e);
+      if (!a) continue;
+      const t = new Float32Array(LUT_STEPS * 3);
+      for (let k = 0; k < LUT_STEPS; k++)
+        t.set(toDisplayLin(predictedLin(a.recipe, 10 + k)), k * 3);
+      lut.set(e, t);
+      if (topMask) {
+        const r = new Float32Array(LUT_STEPS * 3);
+        for (let k = 0; k < LUT_STEPS; k++)
+          r.set(toDisplayLin(predictedLinRegular(a.recipe, 10 + k)), k * 3);
+        lutRegular.set(e, r);
+      }
+    }
+    return { lut, lutRegular };
+  }, [model, mode, assignments, topMask]);
+
   useEffect(() => {
     const ca = colorAttr.current;
     if (!ca) return;
     const arr = ca.array as Float32Array;
     const states = model.states;
     const fallback = model.usedExtruders[0] ?? 1;
-    const lut = new Map<number, Float32Array>();
-    const lutRegular = new Map<number, Float32Array>();
+    const lut = new Map<number, Float32Array>(mixLuts.lut);
+    const lutRegular = mixLuts.lutRegular;
     const rgbOf = new Map<number, [number, number, number]>();
     for (const e of new Set([...model.usedExtruders, fallback])) {
       rgbOf.set(e, hexToLin(model.sourcePalette[e - 1] ?? '#cccccc'));
-      const a = assignments.find((x) => x.sourceExtruder === e);
       const flat = seeThrough?.[e];
       if (mode === 'predicted' && flat) {
         const t = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++) t.set(flat, k * 3);
         lut.set(e, t);
-      } else if (mode === 'predicted' && a) {
-        const t = new Float32Array(LUT_STEPS * 3);
-        for (let k = 0; k < LUT_STEPS; k++)
-          t.set(toDisplayLin(predictedLin(a.recipe, 10 + k)), k * 3);
-        lut.set(e, t);
-        if (topMask) {
-          const r = new Float32Array(LUT_STEPS * 3);
-          for (let k = 0; k < LUT_STEPS; k++)
-            r.set(toDisplayLin(predictedLinRegular(a.recipe, 10 + k)), k * 3);
-          lutRegular.set(e, r);
-        }
       }
     }
     const dim = highlight && highlight.length ? new Set(highlight) : null;
@@ -897,7 +909,7 @@ export function Viewer({
     }
     ca.needsUpdate = true;
     render.current();
-  }, [model, mode, assignments, smooth, highlight, seeThrough, topMask]);
+  }, [model, mode, mixLuts, smooth, highlight, seeThrough, topMask]);
 
   // a new preset or key direction: set the intensities and the background, draw again
   useEffect(() => {

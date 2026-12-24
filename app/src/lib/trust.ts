@@ -55,23 +55,22 @@ export function trustState(
       kind: 'stale',
       label: 'Stale: filaments changed since calibration',
       detail:
-        'A filament in this set is not the one the calibration was made for. The preview falls back to estimates for it until you calibrate again.',
+        'A filament changed since it was calibrated, so it is only estimated. Calibrate again.',
       estimatedSlots: est,
     };
   if (opts.estimate === 'simplified')
     return {
       kind: 'estimate',
-      label: 'Simplified estimate (the full estimate failed)',
+      label: 'Rough estimate',
       detail:
-        'The full estimate from each filament’s published colour and transparency (TD) could not be calculated, so the preview only mixes the published colours simply and ignores transparency. Real prints can differ more than usual. Try again after changing a filament, or calibrate for this printer and these filaments.',
+        'The colour estimate did not finish, so the preview is much rougher than usual. Try again, or calibrate.',
       estimatedSlots: est,
     };
   if (opts.estimate === 'provisional')
     return {
       kind: 'estimate',
-      label: 'Provisional preview (colour estimate still running)',
-      detail:
-        'The preview mixes the published colours simply while the full estimate, which also uses each filament’s transparency (TD), is calculated. Colours may shift a little when it finishes, and the unlocked colours are chosen again then. You do not need a calibration print for it.',
+      label: 'Preview not final yet',
+      detail: 'Still working out the colours: the preview may shift.',
       estimatedSlots: est,
     };
   if (opts.tableMissing)
@@ -79,7 +78,7 @@ export function trustState(
       kind: 'stale',
       label: 'Latest calibration not in use',
       detail:
-        'The colour table in use does not include your latest calibration (it may not have been saved), so the preview does not follow it. Calibrate again, or import a calibration file you kept.',
+        'Your latest calibration may not have been saved, so the preview does not use it. Calibrate again, or load your file.',
       estimatedSlots: filaments.map((f) => f.slot),
     };
   const editedNote = opts.edited
@@ -92,58 +91,36 @@ export function trustState(
     return {
       kind: 'estimate',
       label: 'Estimate only (published colour + TD)',
-      detail: `The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look, but real prints can differ. Calibrate for this printer and these filaments to make it accurate.${editedNote}`,
+      detail: `Guessed from the published colours and TD. Real prints can differ.${editedNote}`,
       estimatedSlots: est,
     };
   if (opts.otherPrinter && est.length < filaments.length)
     return {
       kind: 'partial',
       label: `Calibrated on a ${opts.calibratedOn ?? 'P3C'}, not on this printer`,
-      detail: `The measurements of these filaments were made on a ${opts.calibratedOn ?? 'P3C'}. Another printer can lay the colours down a little differently, so treat the preview as an estimate until you calibrate on this printer.`,
+      detail:
+        'Treat the preview as an estimate until you calibrate on this printer.',
       estimatedSlots: est,
     };
   if (opts.edited && !est.length)
     return {
       kind: 'partial',
       label: 'Edited set: not calibrated as a whole',
-      detail:
-        'Every filament matches an earlier measurement and reuses it, but this exact set has not been calibrated together. Calibrate it to confirm the preview.',
+      detail: 'Each filament was measured, but not this set together.',
       estimatedSlots: [],
     };
   if (est.length)
     return {
       kind: 'partial',
       label: `Partly calibrated: ${est.length} filament${est.length === 1 ? '' : 's'} estimated`,
-      detail: `Calibrated filaments use measured optics;${est.length ? ` slot${est.length === 1 ? '' : 's'} ${est.join(', ')} still use published colour + TD.` : ' the others are estimates.'} Mixes with the estimated filaments are less certain.${editedNote}${newerNote}`,
+      detail: `Mixes with slot${est.length === 1 ? '' : 's'} ${est.join(', ')} are less certain.${editedNote}${newerNote}`,
       estimatedSlots: est,
     };
   const date = latestFit(filaments) ?? 'shipped fit';
   return {
     kind: 'calibrated',
     label: `Calibrated for this printer and these filaments, ${date}`,
-    detail: `Every filament of this set has optics measured from a photo of a calibration print, so the preview follows what these filaments actually do on this printer.${newerNote}`,
+    detail: `Measured from a photo of your calibration print.${newerNote}`,
     estimatedSlots: [],
   };
-}
-
-/** Plain-language description of the two colour routes, shown in the status popover (no accuracy numbers). */
-export const ROUTE_ESTIMATE =
-  'Estimate: the preview is worked out from each filament’s published colour and transparency (TD). You need no print for it, and it is a good first look.';
-export const ROUTE_CALIBRATED =
-  'Calibrated: you print a calibration card, photograph it and the app measures how these filaments look on your printer. The preview then follows that measurement.';
-export const ROUTE_HOW =
-  'To go from estimate to calibrated, press Calibrate in Setup and follow the steps.';
-
-/**
- * The route sentences the status detail does not already say. The detail of an estimate
- * names the estimate route, that of a calibrated set the calibrated route; a partly
- * calibrated set names the estimate route only when it lists published-colour slots.
- */
-export function routeNote(kind: TrustKind, detail = ''): string[] {
-  if (kind === 'calibrated') return [ROUTE_ESTIMATE];
-  if (kind === 'partial')
-    return /published/.test(detail)
-      ? [ROUTE_CALIBRATED, ROUTE_HOW]
-      : [ROUTE_CALIBRATED, ROUTE_ESTIMATE, ROUTE_HOW];
-  return [ROUTE_CALIBRATED, ROUTE_HOW];
 }
