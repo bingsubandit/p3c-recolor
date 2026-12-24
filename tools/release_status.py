@@ -243,7 +243,7 @@ JOB1_MANIFEST_SCHEMA = "job1-freeze-manifest-v2"
 S3B_DIR = "project/test-prints/s3b-flat-tops"
 S3B_SCORES = S3B_DIR + "/scores.json"
 S3C_PREREG_GLOB = "project/research/s3c-prereg-*.md"
-S3C_JOB1_NUMBERS = "project/test-prints/s3c-job1/measurements.json"
+S3C_JOB1_NUMBERS = "project/test-prints/s3c-seethrough/measurements.json"
 
 
 def exists(root, rel):
@@ -554,7 +554,7 @@ def build():
         elif n == 3:
             st = f"3B and 3C: {summary(s3)} (table below)"
         elif n == 4:
-            st = "queue committed: `project/print-queue.md` (`data/print-queue.json`); 4 of 11 queued prints sliced or estimated, 7 undesigned or conditional"
+            st = "queue committed: `project/print-queue.md` (`data/print-queue.json`); 3 of 9 queued prints sliced, 6 undesigned or conditional"
         else:
             st = "no status recorded"
         trows.append([f"{n} · {name}", fin, st])
