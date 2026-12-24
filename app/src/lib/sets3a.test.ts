@@ -298,7 +298,8 @@ describe('a reading on one strip colour only', () => {
 });
 
 describe('a fit keeps the recipes the set allows', () => {
-  it('never mixes PLA with PETG after a fit', async () => {
+  // Maia, Dec 24: every filament of a set may be mixed (this replaces "one material per recipe", Dec 5)
+  it('mixes PLA with PETG, before and after a fit', async () => {
     const s = set('mat', [
       { name: 'Blue', hex: '#2a6fd0' },
       { name: 'Red', hex: '#d03a3a' },
@@ -320,6 +321,7 @@ describe('a fit keeps the recipes the set allows', () => {
     expect(res.table.recipes.map((r) => r.c.join()).sort()).toEqual(
       before.recipes.map((r) => r.c.join()).sort(),
     );
+    expect(before.recipes.map((r) => r.c.join())).toContain('1,3');
   });
 });
 

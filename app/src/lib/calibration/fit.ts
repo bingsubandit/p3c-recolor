@@ -113,11 +113,10 @@ export async function fitAndBake(
     signal: opts.signal,
   });
   opts.onStage?.('bake');
-  // only the component sets the replaced table holds: the set's plan leaves some out (one material per recipe, the
-  // printer's mix limit), and a fit must not bring them back
-  const allowed = new Set(base.recipes.map((r) => r.c.join()));
-  const specs = planRecipes(fit.model.filaments.length).specs.filter((s) =>
-    allowed.has(s.comps.map((c) => c + 1).join()),
+  // no more components per mix than the replaced table holds (the printer's mix limit)
+  const limit = Math.max(...base.recipes.map((r) => r.c.length));
+  const specs = planRecipes(fit.model.filaments.length).specs.filter(
+    (s) => s.comps.length <= limit,
   );
   const baked = await bakeTable(fit.model, {
     base,

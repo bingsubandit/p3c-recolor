@@ -192,36 +192,26 @@ describe('materials', () => {
       ).toBeGreaterThan(5);
     }
   });
-  it('no recipe mixes materials; all-PLA sets keep the full plan', () => {
-    const s = set([
+  // Maia, Dec 24: every filament of a set may be mixed; a set of two types gets the same plan as one of one type
+  it('a set of two types keeps the full plan', () => {
+    const fs = [
       fil(1, 'A', '#f00'),
       fil(2, 'B', '#0f0'),
       petg(3),
       fil(4, 'D', '#00f', { material: 'PETG' }),
-    ]);
-    const plan = recipePlanFor(s);
-    for (const r of plan.specs) {
-      const mats = new Set(r.comps.map((c) => materialOf(s.filaments[c])));
-      expect(mats.size).toBe(1);
-    }
-    expect(
-      plan.specs.some(
-        (r) => r.comps.length === 2 && r.comps[0] === 0 && r.comps[1] === 1,
-      ),
-    ).toBe(true);
-    expect(
-      plan.specs.some(
-        (r) => r.comps.length === 2 && r.comps[0] === 2 && r.comps[1] === 3,
-      ),
-    ).toBe(true);
-    expect(plan.count).toBe(plan.specs.length);
-    expect(quickTable(s).recipes.length).toBe(plan.count);
+    ];
+    const plan = recipePlanFor(set(fs));
+    expect(plan.count).toBe(
+      recipePlanFor(set(fs.map((f) => ({ ...f, material: undefined })))).count,
+    );
+    expect(plan.specs.some((r) => r.comps.join() === '1,2')).toBe(true);
+    expect(quickTable(set(fs)).recipes.length).toBe(plan.count);
     expect(recipePlanFor(BUILTIN_SET).count).toBe(1905);
   });
 });
 
 describe('plates for a set with two materials', () => {
-  it('the plates hold no mix across materials and do not throw', async () => {
+  it('the plates hold mixes across the types', async () => {
     await Sets.saveSet({
       id: 'mixmat',
       name: 'PLA and PETG',
@@ -233,8 +223,12 @@ describe('plates for a set with two materials', () => {
     });
     const plan = planCalibrationV3();
     const fs = Sets.activeSet().filaments;
-    for (const r of plan.units.map((u) => u.recipe))
-      expect(new Set(r.slots.map((s) => materialOf(fs[s - 1]))).size).toBe(1);
+    expect(
+      plan.units.some(
+        (u) =>
+          new Set(u.recipe.slots.map((x) => materialOf(fs[x - 1]))).size > 1,
+      ),
+    ).toBe(true);
     expect(plan.units.length).toBeGreaterThan(0);
   }, 60_000);
 });
@@ -284,11 +278,10 @@ describe('set notes (plain language)', () => {
       } as never),
     ]);
     const n = setNotes(s, { calibratedOn: P3C_ID });
-    expect(n.map((x) => x.id)).toEqual(['see-through', 'material', 'printer']);
+    expect(n.map((x) => x.id)).toEqual(['see-through', 'printer']);
     expect(n[0].text).toContain('Mark a solid part see-through');
-    expect(n[1].text).not.toContain('blocked');
-    expect(n[1].bad).toBeUndefined();
-    expect(n[2].text).toBe(
+    // the mixed filament types are a warning of lib/warnings.ts, not a note here
+    expect(n[1].text).toBe(
       'Calibration was done on a P3C. Another printer can lay the colours down a little differently.',
     );
     for (const x of n) expect(x.text).not.toMatch(/\brole\b/i);

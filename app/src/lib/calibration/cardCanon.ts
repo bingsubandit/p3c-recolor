@@ -10,7 +10,6 @@
 import { hexToLab } from '../color';
 import { filamentId } from './library';
 import { recipeKey } from '../optimizer';
-import { recipeSameMaterial } from '../materials';
 import type { SetFilament } from '../filaments';
 import type { Recipe } from '../types';
 import {
@@ -193,27 +192,20 @@ export function canonicalDesign(
     );
     return { ...it, recipe };
   };
-  const ok = (it: Item) =>
-    recipeSameMaterial(
-      filaments.length ? filaments : undefined,
-      it.recipe.slots.map((s) => filaments.findIndex((f) => f.slot === s) + 1),
-    );
   // the CMYKW list applies to exactly three colours with a dark and a white filament
   const isCmykw = m === 3 && darkF !== undefined && whiteF !== undefined;
   let candidates: Item[];
   let cells: Item[];
   if (isCmykw) {
-    candidates = cmykw
-      .map((p) =>
-        toPhysical(pct(...p.map((x) => [x[0], x[1]] as [number, number]))),
-      )
-      .filter(ok);
+    candidates = cmykw.map((p) =>
+      toPhysical(pct(...p.map((x) => [x[0], x[1]] as [number, number]))),
+    );
     cells = candidates;
   } else {
     const soloV = Array.from({ length: m }, (_, i) => solo(i + 1));
     const mixV = genericCandidates(m, vDark, vWhite);
-    const soloP = soloV.map(toPhysical).filter(ok);
-    const mixP = mixV.map(toPhysical).filter(ok);
+    const soloP = soloV.map(toPhysical);
+    const mixP = mixV.map(toPhysical);
     const seen = new Set<string>();
     const dedupe = (items: Item[]) =>
       items.filter((it) => {

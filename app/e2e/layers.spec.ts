@@ -85,7 +85,11 @@ test('layers: a see-through part without a clear filament says what to add and e
   ).toBeVisible();
   // the export checklist warns that the print stays opaque
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  await expect(page.getByTestId('cl-see-through-none')).toContainText('opaque');
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Export 3MF' })
+      .getByTestId('warning-see-through-opaque'),
+  ).toContainText('opaque');
 });
 
 const CLEAR_SETUP = JSON.stringify({
