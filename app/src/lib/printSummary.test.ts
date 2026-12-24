@@ -4,11 +4,11 @@ import {
   compareText,
   durationText,
   filamentRows,
-  gramsRangeText,
   gramsText,
   insideRange,
   shareText,
-  timeRangeText,
+  timeText,
+  totalGramsText,
 } from './printSummary';
 
 const est = (use: [number, number][]): PrintEstimate =>
@@ -59,22 +59,15 @@ describe('wording', () => {
     expect(durationText(3 * 3600 + 42 * 60 + 20)).toBe('3 h 42 min');
     expect(durationText(-5)).toBe('0 min');
   });
-  it('a time is a range with ≈: minutes under two hours, hours above', () => {
-    expect(timeRangeText(89 * 60, 0.2)).toBe('≈ 70–105 min');
-    expect(timeRangeText(10 * 3600, 0.2)).toBe('≈ 8–12 h');
-    expect(timeRangeText(2.5 * 3600, 0.2)).toBe('≈ 2–3 h');
-  });
-  it('a weight is a range with ≈ and a single filament one value with ≈', () => {
-    expect(gramsRangeText(16.42, 0.2)).toBe('≈ 13–20 g');
-    expect(gramsRangeText(27.25, 0.2)).toBe('≈ 22–33 g');
-    expect(gramsRangeText(150, 0.2)).toBe('≈ 120–180 g');
+  it('shows the time in hours and minutes to 5 minutes, and whole grams', () => {
+    expect(timeText(89 * 60)).toBe('≈ 1 h 30 min');
+    expect(timeText(10 * 3600)).toBe('≈ 10 h');
+    expect(timeText(47 * 60)).toBe('≈ 45 min');
+    expect(timeText(20)).toBe('≈ 5 min');
+    expect(totalGramsText(16.42)).toBe('≈ 16 g');
+    expect(totalGramsText(0.2)).toBe('≈ 1 g');
     expect(gramsText(6.24)).toBe('≈ 6.2 g');
     expect(gramsText(120.4)).toBe('≈ 120 g');
-  });
-  it('a range never collapses to one number', () => {
-    expect(gramsRangeText(10, 0.02)).toBe('≈ 9–11 g');
-    expect(gramsRangeText(10.2, 0.01)).toBe('≈ 10–11 g');
-    expect(timeRangeText(2.5 * 3600, 0.01)).toBe('≈ 2–3 h');
   });
   it('shares', () => {
     expect(shareText(0.27)).toBe('27%');

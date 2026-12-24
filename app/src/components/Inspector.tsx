@@ -26,6 +26,8 @@ export function Inspector({
   onPick,
   onTarget,
   onEditing,
+  onPreview,
+  updating,
   onResetTarget,
   onCustomMix,
   onTransparency,
@@ -43,6 +45,8 @@ export function Inspector({
   onPick: (id: number, recipe: Recipe) => void;
   onTarget: (id: number, hex: string) => void;
   onEditing: (open: boolean) => void;
+  onPreview?: (id: number, hex: string | null) => void;
+  updating?: boolean;
   onResetTarget?: (id: number) => void;
   onCustomMix?: (id: number, recipe: Recipe) => void;
   onTransparency?: (id: number, t: Transparency | undefined) => void;
@@ -148,6 +152,8 @@ export function Inspector({
           onPick={onPick}
           onTarget={onTarget}
           onEditing={onEditing}
+          onPreview={onPreview}
+          updating={updating}
           onResetTarget={onResetTarget}
           onCustomMix={onCustomMix}
           uncertain={uncertain}

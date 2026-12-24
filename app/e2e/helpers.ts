@@ -112,7 +112,7 @@ export async function openOrientation(page: Page) {
 
 /** Open the print summary from the facts line on the stage. */
 export async function openSummary(page: Page) {
-  await page.getByRole('button', { name: /^Print summary: about/ }).click();
+  await page.getByRole('button', { name: /^Print summary:/ }).click();
   await expect(page.getByTestId('print-summary')).toBeVisible();
 }
 

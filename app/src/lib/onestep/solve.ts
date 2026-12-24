@@ -137,8 +137,11 @@ export function activeGamut(): Gamut {
 }
 
 /** Π of a Lab colour (cached per mode and Lab value); `mode` defaults to the one set by `setMappingMode`. */
-export function mapLab(lab: Lab, mode: MappingMode = mappingMode): Lab {
-  const g = activeGamut();
+export function mapLab(
+  lab: Lab,
+  mode: MappingMode = mappingMode,
+  g: Gamut = activeGamut(),
+): Lab {
   const k = `${mode}:${lab[0].toFixed(4)},${lab[1].toFixed(4)},${lab[2].toFixed(4)}`;
   let v = g.cache.get(k);
   if (!v) {
@@ -149,9 +152,13 @@ export function mapLab(lab: Lab, mode: MappingMode = mappingMode): Lab {
   return v;
 }
 /** ΔE00 from a hex target to its mapped colour: 0 for a printable colour. */
-export const mappingDe = (hex: string, mode?: MappingMode): number => {
+export const mappingDe = (
+  hex: string,
+  mode?: MappingMode,
+  g?: Gamut,
+): number => {
   const l = hexToLab(hex);
-  return deltaE00(l, mapLab(l, mode));
+  return deltaE00(l, mapLab(l, mode, g));
 };
 
 export interface OneStepOptions {

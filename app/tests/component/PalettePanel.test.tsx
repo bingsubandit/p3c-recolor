@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { type Row } from '../../src/components/PalettePanel';
+import { PICK_IDLE_MS } from '../../src/components/RowEditor';
 import { Workspace as PalettePanel } from './workspace';
 import * as C from '../../src/lib/corrections';
 import { DEFAULT_PARAMS, recipeKey } from '../../src/lib/optimizer';
@@ -693,7 +694,7 @@ describe('colour pickers: a pick must stay picked', () => {
     expect(order()).toEqual(['1', '2']);
   });
 
-  it('target picker: every input event and the change reach onTarget; the swatch follows the row', () => {
+  it('target picker: a drag sends nothing until it rests or ends, then the newest colour; the swatches follow', () => {
     const seen: string[] = [];
     // a parent that keeps the target in state, like App
     function Host() {
@@ -717,14 +718,28 @@ describe('colour pickers: a pick must stay picked', () => {
     const { container } = render(<Host />);
     fireEvent.click(container.querySelector('.rowhead')!);
     const el = screen.getByLabelText<HTMLInputElement>('Colour to match');
-    dragPicker(el);
-    // the closing `change` may repeat the last value (harmless: the same target)
-    expect([...new Set(seen)]).toEqual([
-      '#101010',
-      '#406080',
-      '#8040C0',
-      '#12AB34',
-    ]);
+    const swatch = () =>
+      el.closest<HTMLElement>('.ui-swatch')!.style.background;
+    vi.useFakeTimers();
+    try {
+      // moving: only the picker's own swatch follows, nothing is solved
+      fireEvent.input(el, { target: { value: '#101010' } });
+      fireEvent.input(el, { target: { value: '#406080' } });
+      expect(seen).toEqual([]);
+      expect(swatch()).toBe('rgb(64, 96, 128)');
+      // the pointer rests: the newest colour is sent once
+      act(() => vi.advanceTimersByTime(PICK_IDLE_MS));
+      expect(seen).toEqual(['#406080']);
+      // released: the last colour goes at once
+      fireEvent.input(el, { target: { value: '#8040c0' } });
+      fireEvent.input(el, { target: { value: '#12ab34' } });
+      act(() => void el.dispatchEvent(new Event('change')));
+      expect(seen).toEqual(['#406080', '#12AB34']);
+      act(() => vi.advanceTimersByTime(PICK_IDLE_MS));
+      expect(seen).toEqual(['#406080', '#12AB34']);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(el.value).toBe('#12ab34');
     // the row swatch, the inspector swatch and the picker's own swatch follow the row
     for (const sw of screen.getAllByRole('img', {

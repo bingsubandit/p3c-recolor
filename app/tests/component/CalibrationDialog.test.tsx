@@ -194,9 +194,7 @@ describe('CalibrationDialog', () => {
         ),
       { timeout: 20_000 },
     );
-    expect(screen.getByTestId('card-grams').textContent).toMatch(
-      /≈ [\d.]+–[\d.]+ g/,
-    );
+    expect(screen.getByTestId('card-grams').textContent).toMatch(/≈ \d+ g/);
   });
   it('offers only the card: no plate choice, no nub plates, no legacy note or old-plate switch', async () => {
     render(<CalibrationDialog onClose={() => {}} />);
