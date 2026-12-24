@@ -7,8 +7,8 @@ import {
   Button,
   Dialog,
   Icon,
-  Spool,
   StatusSymbol,
+  Swatch,
   type IconName,
 } from '../ui';
 
@@ -83,7 +83,7 @@ function ClearDialog({
           v.sets > 0,
           v.spools
             .slice(0, 5)
-            .map((hex) => <Spool key={hex} hex={hex} ring="solid" size={20} />),
+            .map((hex) => <Swatch key={hex} color={hex} size="sm" round />),
           count(v.sets, 'filament set'),
         ],
         [

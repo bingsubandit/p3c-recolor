@@ -32,6 +32,10 @@
   flex: 1 1 9rem;
   min-width: 0;
 }
+/* the state's words line up with the name above them */
+.title .statebtn {
+  margin-left: calc(-1 * var(--s-3));
+}
 .ppbody h2 {
   margin: 0;
   overflow-wrap: anywhere;
@@ -84,7 +88,7 @@
   padding: var(--s-1) 0;
   text-align: center;
 }
-.tile b,
+.tile .name,
 .tile small {
   max-width: 100%;
   overflow: hidden;
@@ -97,8 +101,8 @@
   width: 56px;
   height: 56px;
 }
-.printerrow .ui-btn.row b,
-.use b {
+.printerrow .name,
+.use .name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -204,7 +208,7 @@
 .gone .mark-col {
   display: flex;
   gap: var(--s-1);
-  width: 8rem;
+  width: 7rem;
   flex: none;
 }
 
