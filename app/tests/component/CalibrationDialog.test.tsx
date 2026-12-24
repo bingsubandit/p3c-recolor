@@ -117,7 +117,7 @@ describe('CalibrationDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Already printed' }));
     expect(screen.getByTestId('step-photos')).toBeVisible();
     for (const [id, words] of [
-      ['front', 'Newer cards say FRONT'],
+      ['front', 'The side with the small tab is the front'],
       ['dark', 'Dark cloth behind'],
       ['light', 'Light in front'],
       ['glare', 'darken until no glare'],

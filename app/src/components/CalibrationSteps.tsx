@@ -51,7 +51,7 @@ export const PHOTO_WIDE: readonly Tip[] = [
   {
     id: 'flat',
     title: 'Card upright and flat, straight on',
-    text: `Front side (the word FRONT), camera level, the card filling most of the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
+    text: `Front side, camera level, the card filling most of the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
   },
   {
     id: 'many',

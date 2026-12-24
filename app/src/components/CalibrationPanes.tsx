@@ -130,7 +130,7 @@ export function PhotoGuide({ plan }: { plan: CardPlan }) {
   return (
     <div className="ca-tiles">
       <Tile testId="tip-front" picture={<FrontFacing plan={plan} />}>
-        This side. Newer cards say FRONT
+        The side with the small tab is the front
       </Tile>
       <Tile testId="tip-dark" picture={<DarkBehind />}>
         Dark cloth behind

@@ -8,12 +8,12 @@
 
 The plate holds two cards, A (the front piece on the plate) and B (the back piece). The predictions were frozen on Dec 24.
 
-**Before taking them off the plate:** write A or B under each card's foot, and the side with the word **FRONT** on a tab before the foot is the card's front. Only the front is photographed: the back shows the same colours in mirrored order. A photo of the back is refused and has to be retaken.
+**Before taking them off the plate:** write A or B under each card's foot, and mind which side is which: **the side with the small tab is the front.** Only the front is photographed: the back shows the same colours in mirrored order. A photo of the back, or one where the reading cannot tell the side, is refused and has to be retaken.
 
 **Set up**
 
 - One card per photo, standing, **front** towards the camera.
-- A white sheet of paper flat in front of it, in the picture. Leave the FRONT tab uncovered and keep it inside the frame (if the reading cannot tell the side, a photo counts only when the word is visible).
+- A white sheet of paper flat in front of it, in the picture.
 - Something dark and matt (black T-shirt) directly behind the card, touching it, not sticking up above it onto the top.
 - Light from in front (window on a cloudy day, or a lamp bounced off a white wall). No lamp or window behind the card, no reflection of a lamp on it, no flash.
 
