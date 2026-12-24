@@ -263,7 +263,10 @@ describe('CalibrationDialog', () => {
       getImageData: () => ({
         width: W,
         height: H,
-        data: new Uint8ClampedArray(W * H * 4).fill(128),
+        // a touch of blue: with R = G = B it would be refused as black and white, another refusal
+        data: new Uint8ClampedArray(W * H * 4).map((_, k) =>
+          k % 4 === 2 ? 129 : 128,
+        ),
       }),
     } as never);
     vi.spyOn(
@@ -305,9 +308,9 @@ describe('CalibrationDialog', () => {
     expect(issues.textContent).toMatch(/black and white strips/);
     // Lead decision, Dec 24 (release plan 3A): a reading on one strip colour only is not fitted, so there is
     // nothing to use and no override for it
-    expect(document.body.textContent).toMatch(
-      /Colours not read: take a new photo\./,
-    );
+    // the refusal is the one thing that asks for the new photo
+    expect(issues.textContent).toMatch(/Retake/);
+    expect(document.body.textContent).not.toMatch(/Colours not read/);
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
         name: 'Use these colours',

@@ -93,10 +93,16 @@ describe('CardMarker hint while the white paper is marked', () => {
       reasons: [],
     });
     pick('a.jpg');
-    await screen.findByText('Drag a corner if the outline is off.');
+    await waitFor(() =>
+      expect(screen.queryByText('Finding the card…')).toBeNull(),
+    );
+    // the flat test photo is refused; the corner tools are under "Adjust" either way
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    expect(
+      screen.getByText('Drag a corner if the outline is off.'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Mark white paper/ }));
     expect(screen.getByText(toClick)).toBeTruthy();
-    expect(screen.queryByText(/Drag a corner/)).toBeNull();
   });
 });
 

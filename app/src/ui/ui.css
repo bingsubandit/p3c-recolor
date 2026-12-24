@@ -1257,3 +1257,35 @@ button.linkbtn:not(.ui-btn):disabled {
   width: 64px;
   text-align: right;
 }
+.ui-scale {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s-1) var(--s-3);
+}
+.ui-scale-track {
+  grid-column: 1 / -1;
+  position: relative;
+  height: var(--s-3);
+  border-radius: var(--s-2);
+  background: var(--border);
+}
+.ui-scale-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+}
+.ui-scale-track u {
+  position: absolute;
+  inset: calc(-1 * var(--s-1)) auto calc(-1 * var(--s-1)) 0;
+  width: 2px;
+  background: var(--text);
+}
+.ui-scale-track.good i {
+  background: var(--meter-good);
+}
+.ui-scale-track.mid i {
+  background: var(--meter-mid);
+}
+.ui-scale-track.bad i {
+  background: var(--meter-bad);
+}

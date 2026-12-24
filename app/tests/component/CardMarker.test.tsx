@@ -11,8 +11,13 @@ import {
   type CardPlan,
 } from '../../src/lib/calibration/card';
 import { pct } from '../../src/lib/calibration/print';
-import type { Corners } from '../../src/lib/calibration/cardMeasure';
+import {
+  cornerCovOf,
+  type Corners,
+} from '../../src/lib/calibration/cardMeasure';
 import type { PhotoDetection } from '../../src/lib/calibration/cardDetectJob';
+import { PNG } from 'pngjs';
+import { renderCardPhoto } from '../helpers/cardPhoto';
 import './setup';
 
 const detect = vi.fn();
@@ -24,14 +29,11 @@ import { CardMarker } from '../../src/components/CardMarker';
 
 const W = 1200,
   H = 420;
-const C: Corners = [
-  { x: 110, y: 60 },
-  { x: 1090, y: 55 },
-  { x: 1100, y: 340 },
-  { x: 100, y: 345 },
-];
+const CARD_PHOTO = renderCardPhoto(planCard());
+const C: Corners = CARD_PHOTO.corners;
 const found = (corners: Corners = C): PhotoDetection => ({
   corners,
+  cov: cornerCovOf(0.3),
   confidence: 0.9,
   reasons: [],
 });
@@ -47,6 +49,8 @@ function deferred<T>() {
 }
 
 let labels: string[] = [];
+// a photo of the card that reads well: a flat grey one is refused, and a refused photo shows only its refusal
+const PHOTO = PNG.sync.read(CARD_PHOTO.png).data;
 beforeEach(() => {
   detect.mockReset();
   labels = [];
@@ -56,7 +60,7 @@ beforeEach(() => {
       getImageData: () => ({
         width: W,
         height: H,
-        data: new Uint8ClampedArray(W * H * 4).fill(128),
+        data: new Uint8ClampedArray(PHOTO),
       }),
     } as Record<string, unknown>,
     { get: (t, k: string) => t[k] ?? (() => {}), set: () => true },
@@ -98,6 +102,9 @@ async function upload(plan: CardPlan = planCard()) {
   const canvas = await screen.findByLabelText('Photo of the card');
   return { user, canvas, onMeasured };
 }
+const shown = () => screen.findByTestId('card-found');
+const adjust = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Adjust' }));
 const drag = (
   canvas: Element,
   from: [number, number],
@@ -130,9 +137,7 @@ describe('CardMarker automatic detection', () => {
     await waitFor(() =>
       expect(screen.queryByText('Finding the card…')).toBeNull(),
     );
-    expect(
-      screen.getByText(/Drag a corner if the outline is off/),
-    ).toBeVisible();
+    expect(screen.getByTestId('card-found')).toBeVisible();
     // the detector got the photo and the card layout, without `from`
     const [photo, layout, opts] = detect.mock.calls[0];
     expect(photo).toMatchObject({ width: W, height: H });
@@ -142,6 +147,11 @@ describe('CardMarker automatic detection', () => {
       expect(labels).toEqual(expect.arrayContaining(['1', '2', '3', '4'])),
     );
     // found corners need no re-picking; the hand mode stays reachable
+    expect(screen.queryByText(/Drag a corner/)).toBeNull();
+    await adjust(userEvent.setup());
+    expect(
+      screen.getByText(/Drag a corner if the outline is off/),
+    ).toBeVisible();
     expect(screen.queryByRole('button', { name: /Re-pick corner/ })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Place corners by hand' }),
@@ -154,7 +164,7 @@ describe('CardMarker automatic detection', () => {
   it('re-runs the fine alignment from the dragged corners on release, and takes its answer', async () => {
     detect.mockResolvedValueOnce(found());
     const { canvas } = await upload();
-    await screen.findByText(/Drag a corner/);
+    await shown();
     const moved = C.map((p, i) =>
       i === 1 ? { x: 1070, y: 80 } : p,
     ) as Corners;
@@ -182,7 +192,7 @@ describe('CardMarker automatic detection', () => {
   it('keeps the dragged corners and says so when the alignment is refused', async () => {
     detect.mockResolvedValueOnce(found());
     const { canvas } = await upload();
-    await screen.findByText(/Drag a corner/);
+    await shown();
     detect.mockResolvedValueOnce(
       refused('the card reaches past the edge of the photo'),
     );
@@ -191,6 +201,7 @@ describe('CardMarker automatic detection', () => {
       'part of it is outside the photo',
     );
     // still in the tweak mode, not the four clicks
+    await adjust(userEvent.setup());
     expect(
       screen.getByRole('button', { name: 'Place corners by hand' }),
     ).toBeVisible();
@@ -199,7 +210,8 @@ describe('CardMarker automatic detection', () => {
   it('does not re-run the alignment when "Snap corners" is off', async () => {
     detect.mockResolvedValueOnce(found());
     const { canvas, user } = await upload();
-    await screen.findByText(/Drag a corner/);
+    await shown();
+    await adjust(user);
     await user.click(screen.getByRole('checkbox', { name: /Snap corners/ }));
     drag(canvas, [1090, 55], [1070, 80]);
     await new Promise((r) => setTimeout(r, 30));
@@ -236,7 +248,8 @@ describe('CardMarker automatic detection', () => {
   it("snaps four hand clicks to the card edges: a click has no covariance (guard G3), the detector's answer has", async () => {
     detect.mockResolvedValueOnce(found());
     const { user, canvas } = await upload();
-    await screen.findByText(/Drag a corner/);
+    await shown();
+    await adjust(user);
     await user.click(
       screen.getByRole('button', { name: 'Place corners by hand' }),
     );
@@ -269,7 +282,8 @@ describe('CardMarker automatic detection', () => {
   it('"Place corners by hand" drops the found outline for the four clicks, and "Find the card automatically" searches again', async () => {
     detect.mockResolvedValueOnce(found());
     const { user } = await upload();
-    await screen.findByText(/Drag a corner/);
+    await shown();
+    await adjust(user);
     await user.click(
       screen.getByRole('button', { name: 'Place corners by hand' }),
     );
@@ -281,14 +295,14 @@ describe('CardMarker automatic detection', () => {
     await user.click(
       screen.getByRole('button', { name: 'Find the card automatically' }),
     );
-    expect(await screen.findByText(/Drag a corner/)).toBeVisible();
+    expect(await shown()).toBeVisible();
     expect(detect).toHaveBeenCalledTimes(2);
   });
 
   it('each photo is detected on its own: a new photo searches again from scratch', async () => {
     detect.mockResolvedValueOnce(found());
     const { user } = await upload();
-    await screen.findByText(/Drag a corner/);
+    await shown();
     detect.mockResolvedValueOnce(refused('no straight edges in the photo'));
     await user.upload(
       screen.getByLabelText('Choose photo'),

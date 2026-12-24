@@ -48,7 +48,13 @@ const idb = (p: Page, f: string) =>
       const q = indexedDB.open('p3c-recolor');
       q.onsuccess = () => r(q.result);
     });
-    const s = db.transaction('kv', 'readwrite').objectStore('kv');
+    const tx = db.transaction('kv', 'readwrite');
+    // a page closed before the commit loses the write (seen in WebKit): wait for it
+    const committed = new Promise((r, j) => {
+      tx.oncomplete = r;
+      tx.onabort = j;
+    });
+    const s = tx.objectStore('kv');
     const get = (k: string) =>
       new Promise((r) => {
         const q = s.get(k);
@@ -58,6 +64,7 @@ const idb = (p: Page, f: string) =>
       s,
       get,
     );
+    await committed;
     db.close();
     return out;
   }, f);
@@ -109,17 +116,27 @@ test('L live version tab', async ({ context, page: a }) => {
   console.log('L restored', await setsOf(a), await libLen(a));
   expect(await libLen(a)).toBe(L);
 });
-test('C crashed tab', async ({ context, page: a }) => {
+test('C crashed tab', async ({ context, page: a, browserName }) => {
   await a.goto('/?calphotons=100');
   await openSetup(a);
   await newSet(a, 'CMY');
   const b = await context.newPage();
   await b.goto('/');
   await openSetup(b);
-  const cdp = await context.newCDPSession(b);
-  void cdp.send('Page.crash').catch(() => {});
+  let d = await ask(a);
+  await expect(d).toContainText('Close the other tabs');
+  await d.getByRole('button', { name: 'Cancel' }).click();
+  if (browserName === 'chromium') {
+    const cdp = await context.newCDPSession(b);
+    void cdp.send('Page.crash').catch(() => {});
+  } else {
+    // only Chromium can be told to crash a tab; elsewhere the tab goes away without running any of its own
+    // code, so here too nothing in it lets go of its lock
+    await b.close({ runBeforeUnload: false });
+  }
   await a.waitForTimeout(1500);
-  console.log('C after crash:', await text(await ask(a)));
+  d = await ask(a);
+  await expect(d).not.toContainText('Close the other tabs');
 });
 const halfDone = async (ctx: BrowserContext, spoil: boolean) => {
   const a = await ctx.newPage();
@@ -152,32 +169,55 @@ test('P1 half-done clear, one tab', async ({ context }) => {
   );
   expect(await libLen(p)).toBeGreaterThan(0);
 });
-test('P2 half-done clear, two tabs reopened together', async ({ context }) => {
+test('P2 half-done clear, two tabs that see each other', async ({ context }) => {
   await halfDone(context, false);
+  // a third tab that stays open: neither of the two can be the only one, whatever their timing
+  const other = await context.newPage();
+  await other.goto('/favicon.svg');
+  await other.evaluate(
+    () =>
+      void navigator.locks.request(
+        'p3c-recolor.tab',
+        { mode: 'shared' },
+        () => new Promise(() => {}),
+      ),
+  );
   const [p, q] = [await context.newPage(), await context.newPage()];
   await Promise.all([p.goto('/'), q.goto('/')]);
-  await p.waitForTimeout(4000);
-  console.log(
-    'P2',
-    await setsOf(p),
-    await libLen(p),
-    '| p:',
-    await p.locator('body').innerText(),
-    '| q:',
-    await q.locator('body').innerText(),
-  );
   // the app does not start in either tab, so neither can write over what is left
   for (const t of [p, q])
     await expect(t.getByRole('alert')).toContainText('Your setup is not lost');
+  await other.close();
   await q.close();
   await p.reload();
-  await p.waitForTimeout(3000);
-  console.log(
-    'P2 alone after reload',
-    await setsOf(p),
-    await libLen(p),
-    await msgs(p),
-  );
+  await expect(p.getByRole('menuitem', { name: 'File' })).toBeVisible();
+  expect(await setsOf(p)).toEqual(['CMY']);
+  expect(await libLen(p)).toBeGreaterThan(0);
+});
+test('P2b half-done clear, two tabs reopened together', async ({ context }) => {
+  await halfDone(context, false);
+  const [p, q] = [await context.newPage(), await context.newPage()];
+  await Promise.all([p.goto('/'), q.goto('/')]);
+  // Either tab may for an instant be the only one (the other has let go of its own lock to try) and put the
+  // setup back, or both see each other and neither starts. What never happens: the app on a half-done clear.
+  const started = [];
+  for (const t of [p, q]) {
+    const app = t.getByRole('menuitem', { name: 'File' });
+    await expect(app.or(t.getByRole('alert'))).toBeVisible();
+    if (await app.isVisible()) started.push(t);
+    else
+      await expect(t.getByRole('alert')).toContainText(
+        'Your setup is not lost',
+      );
+  }
+  for (const t of started) {
+    expect(await setsOf(t)).toEqual(['CMY']);
+    expect(await libLen(t)).toBeGreaterThan(0);
+  }
+  await q.close();
+  await p.reload();
+  await expect(p.getByRole('menuitem', { name: 'File' })).toBeVisible();
+  expect(await setsOf(p)).toEqual(['CMY']);
   expect(await libLen(p)).toBeGreaterThan(0);
 });
 test('P3 half-done clear whose copy is unreadable', async ({ context }) => {

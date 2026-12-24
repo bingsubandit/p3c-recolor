@@ -22,6 +22,8 @@ export interface OpenPrintTagEntry {
   hex?: string;
   /** more than one colour (silk dual colour, rainbow...): `hex` is only the first colour */
   multiColor: boolean;
+  /** see-through as the database tags it: `transparent` is 'clear', `translucent` is 'tinted' */
+  seeThrough?: 'clear' | 'tinted';
   /** transmission distance in mm, when the database has it */
   td?: number;
   /** which database the `td` is from (absent when there is none) */
@@ -41,6 +43,7 @@ export interface FilamentDraft {
   td?: number;
   tdSource?: 'openprinttag' | 'filamentcolors';
   tdAtLeast?: boolean;
+  seeThrough?: 'clear' | 'tinted';
 }
 
 type Row = [
@@ -60,12 +63,18 @@ interface Snapshot {
 }
 
 export function expand(snap: Snapshot): OpenPrintTagEntry[] {
-  return snap.entries.map(([b, m, name, hex, td, density, multi]) => ({
+  return snap.entries.map(([b, m, name, hex, td, density, flags]) => ({
     brand: snap.brands[b],
     material: m >= 0 ? snap.materials[m] : undefined,
     name,
     hex: hex ? `#${hex}` : undefined,
-    multiColor: multi === 1,
+    multiColor: (flags & 1) === 1,
+    ...(flags >> 1
+      ? {
+          seeThrough:
+            flags >> 1 === 1 ? ('clear' as const) : ('tinted' as const),
+        }
+      : {}),
     td: td ?? undefined,
     ...(td != null ? { tdSource: 'openprinttag' as const } : {}),
     density: density ?? undefined,
@@ -218,5 +227,6 @@ export function toFilamentDraft(entry: OpenPrintTagEntry): FilamentDraft {
     td: entry.td,
     ...(entry.tdSource ? { tdSource: entry.tdSource } : {}),
     ...(entry.tdAtLeast ? { tdAtLeast: true } : {}),
+    ...(entry.seeThrough ? { seeThrough: entry.seeThrough } : {}),
   };
 }
