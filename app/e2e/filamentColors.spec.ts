@@ -22,6 +22,8 @@ test('a SUNLU entry without an OpenPrintTag TD gets the filamentcolors one, show
     .click();
   const dlg = page.getByRole('dialog', { name: 'Filament for slot 1' });
   await dlg.getByLabel('Search filaments').fill(`sunlu ${row[2]}`);
+  // TD and its source are shown on demand
+  await dlg.getByRole('checkbox', { name: 'Show TD' }).check();
   const entry = dlg.getByRole('button', { name: `SUNLU ${row[2]}` });
   await expect(entry).toContainText('filamentcolors.xyz (community)');
   await expect(entry).toContainText(`TD ${row[3]}`);
