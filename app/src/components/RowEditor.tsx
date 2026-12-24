@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   ColorPicker,
@@ -10,11 +10,10 @@ import {
   Slider,
   Swatch,
   TextField,
-  type IconName,
 } from '../ui';
 import { hexToLin } from '../lib/color';
 import * as C from '../lib/corrections';
-import { moveRecipe, minMixShare } from '../lib/customMix';
+import { moveRecipe } from '../lib/customMix';
 import { MAX_COMPONENTS } from '../lib/filaments';
 import {
   optimizeColor,
@@ -28,38 +27,6 @@ import {
 import type { Recipe } from '../lib/types';
 import type { MixFilament, Row } from './PalettePanel';
 
-/** A section of the inspector, with one line saying what it changes. */
-function Sec({
-  title,
-  icon,
-  changes,
-  children,
-  className = '',
-  defaultOpen = true,
-  hint,
-}: {
-  title: string;
-  icon: IconName;
-  changes: string;
-  children: ReactNode;
-  className?: string;
-  defaultOpen?: boolean;
-  hint?: string;
-}) {
-  return (
-    <Disclosure
-      title={title}
-      icon={icon}
-      aside={hint}
-      defaultOpen={defaultOpen}
-      className={`rsec ${className}`}
-    >
-      <p className="rhint">{changes}</p>
-      {children}
-    </Disclosure>
-  );
-}
-
 interface Props {
   row: Row;
   params: OptimizerParams;
@@ -67,18 +34,17 @@ interface Props {
   onPick: (id: number, recipe: Recipe) => void;
   onTarget: (id: number, hex: string) => void;
   onEditing: (open: boolean) => void;
+  /** a colour being dragged, not yet solved (null: the mix is up to date) */
+  onPreview?: (id: number, hex: string | null) => void;
+  /** a dragged colour waits for its mix: the mix shown is the previous one */
+  updating?: boolean;
   onResetTarget?: (id: number) => void;
   onCustomMix?: (id: number, recipe: Recipe) => void;
   /** more tooltip text for the meters (the prediction is less certain) */
   uncertain?: (recipe: Recipe) => string;
 }
 
-/**
- * The three sections of the inspector for one colour, each saying what it changes.
- *  - Target colour: the target only.
- *  - How it's printed: the mix only (the sliders or another option; either keeps the mix, i.e. locks the row).
- *  - After printing: the correction of the predicted print of this mix; neither target nor mix.
- */
+/** The sections of the inspector for one colour: what it should be, how it is printed, and how a print came out. */
 export function RowEditor({
   row,
   params,
@@ -86,6 +52,8 @@ export function RowEditor({
   onPick,
   onTarget,
   onEditing,
+  onPreview,
+  updating,
   onResetTarget,
   onCustomMix,
   uncertain,
@@ -95,24 +63,26 @@ export function RowEditor({
   const pickMix = (recipe: Recipe) => (onCustomMix ?? onPick)(row.id, recipe);
   return (
     <div className="roweditor">
-      <Sec
-        title="Target colour"
+      <Disclosure
+        title="Colour to match"
         icon="target"
-        changes="Changes the target; the mix is solved again."
-        className="wanted"
+        defaultOpen
+        className="rsec wanted"
       >
         <WantedColour
           row={row}
           onTarget={onTarget}
           onEditing={onEditing}
+          onPreview={onPreview}
           onResetTarget={onResetTarget}
         />
-      </Sec>
-      <Sec
+      </Disclosure>
+      <Disclosure
         title="How it's printed"
         icon="layers"
-        changes="Changes the mix and keeps it; the target stays."
-        className="how"
+        aside={updating ? 'updating…' : undefined}
+        defaultOpen
+        className="rsec how"
       >
         <MixBar recipe={row.recipe} filaments={mixFilaments} large />
         {onCustomMix && mixFilaments && (
@@ -129,17 +99,15 @@ export function RowEditor({
           onPick={pickMix}
           uncertain={uncertain}
         />
-      </Sec>
-      <Sec
+      </Disclosure>
+      <Disclosure
         title="After printing"
         icon="camera"
-        changes="Say what your print looks like. This corrects the prediction; it does not change the target colour."
-        hint={corrected ? 'print correction applied' : undefined}
-        className="after"
-        defaultOpen={false}
+        aside={corrected ? 'matched to your print' : undefined}
+        className="rsec after"
       >
         <AfterPrinting recipe={row.recipe} />
-      </Sec>
+      </Disclosure>
     </div>
   );
 }
@@ -158,8 +126,12 @@ function WantedColour({
   row,
   onTarget,
   onEditing,
+  onPreview,
   onResetTarget,
-}: Pick<Props, 'row' | 'onTarget' | 'onEditing' | 'onResetTarget'>) {
+}: Pick<
+  Props,
+  'row' | 'onTarget' | 'onEditing' | 'onPreview' | 'onResetTarget'
+>) {
   const [text, setText] = useState<string | null>(null);
   const bad = text !== null && !parseHex(text);
   // Enter with text that is not a colour keeps the field (marked invalid) so it can be fixed; blur drops it
@@ -174,13 +146,15 @@ function WantedColour({
   return (
     <div className="wantrow">
       <TargetPicker
+        key={row.id}
         target={row.target}
+        onPreview={(hex) => onPreview?.(row.id, hex)}
         onPick={(hex) => onTarget(row.id, hex)}
         onOpen={onEditing}
       />
       <TextField
         className={`hexfield ${bad ? 'bad' : ''}`}
-        aria-label="Target colour hex"
+        aria-label="Colour to match, hex"
         aria-invalid={bad}
         spellCheck={false}
         maxLength={7}
@@ -192,64 +166,92 @@ function WantedColour({
           else if (e.key === 'Escape') setText(null);
         }}
       />
-      {onResetTarget && row.modelTarget !== undefined && (
-        <LinkButton
-          disabled={!differs}
-          title="Use the colour this layer has in the model again"
-          onClick={() => onResetTarget(row.id)}
-        >
-          Back to model colour
-        </LinkButton>
+      {onResetTarget && differs && (
+        <LinkButton onClick={() => onResetTarget(row.id)}>Reset</LinkButton>
       )}
     </div>
   );
 }
 
+/** A drag in the picker sends the colour on once the pointer rests this long (and always on release). */
+export const PICK_IDLE_MS = 150;
+
 /**
- * The target colour input. A picker fires `input` while the user drags and `change` when it closes. The pick
- * is held here as a draft while the picker is open, so a re-render never writes a derived value (a merged
- * row's mean, an upper-case copy) back into the open native picker; it is also sent on every `input`, so the
- * preview follows the drag. The draft is dropped on `change` or blur and the row's own target shows again.
+ * The native colour picker of the target. While it is open it holds its own value, so the app never writes a
+ * derived one (a merged row's mean, an upper-case copy) back into it. Every step of a drag only shows the
+ * colour (`onPreview`, at most once per frame); the colour is sent on (`onPick`, which solves the mix) when the
+ * drag rests and on release.
  */
 function TargetPicker({
   target,
   onPick,
   onOpen,
+  onPreview,
 }: {
   target: string;
   onPick: (hex: string) => void;
   onOpen: (open: boolean) => void;
+  onPreview: (hex: string | null) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const frame = useRef(0);
+  const cb = useRef({ onPick, onPreview, onOpen });
+  cb.current = { onPick, onPreview, onOpen };
+  const flush = () => {
+    clearTimeout(timer.current);
+    const hex = pending.current;
+    pending.current = null;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    if (!hex) return;
+    cb.current.onPick(hex);
+    // the mix has landed: the model shows its predicted colour again
+    cb.current.onPreview(null);
+  };
   const end = () => {
+    flush();
     setDraft(null);
-    onOpen(false);
+    cb.current.onOpen(false);
   };
   const endRef = useRef(end);
   endRef.current = end;
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
     const onChange = () => endRef.current();
-    el.addEventListener('change', onChange);
-    return () => el.removeEventListener('change', onChange);
+    el?.addEventListener('change', onChange);
+    return () => {
+      el?.removeEventListener('change', onChange);
+      // closed mid-drag: the last colour still counts
+      flush();
+    };
   }, []);
   return (
     <ColorPicker
       ref={ref}
       size="lg"
-      color={target}
-      title="Pick the wanted colour"
-      aria-label="Target colour picker"
+      color={draft ?? target}
+      aria-label="Colour to match"
       value={draft ?? target.toLowerCase()}
       onChange={(e) => {
         const hex = e.target.value.toLowerCase();
-        if (e.nativeEvent.type !== 'change') {
-          setDraft(hex);
-          onOpen(true);
+        if (e.nativeEvent.type === 'change') {
+          pending.current = hex.toUpperCase();
+          flush();
+          return;
         }
-        onPick(hex.toUpperCase());
+        setDraft(hex);
+        cb.current.onOpen(true);
+        pending.current = hex.toUpperCase();
+        clearTimeout(timer.current);
+        timer.current = setTimeout(flush, PICK_IDLE_MS);
+        if (!frame.current)
+          frame.current = requestAnimationFrame(() => {
+            frame.current = 0;
+            if (pending.current) cb.current.onPreview(pending.current);
+          });
       }}
       onBlur={end}
     />
@@ -372,10 +374,6 @@ function MixEditor({
           </label>
         );
       })}
-      <p className="rhint">
-        Steps of 5%, at least {Math.round(minMixShare() * 100)}% each, up to{' '}
-        {MAX_COMPONENTS} filaments.
-      </p>
     </div>
   );
 }
@@ -455,7 +453,6 @@ function ObservedPicker({
         ref={pickerRef}
         size="lg"
         color={toDisplayHex(lin)}
-        title="Pick the colour you actually see on the printed swatch"
         aria-label="Colour on my print"
         value={draft ?? toDisplayHex(lin).toLowerCase()}
         onInput={(e) => setDraft(e.currentTarget.value)}

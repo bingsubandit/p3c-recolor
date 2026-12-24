@@ -29,9 +29,7 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
   await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
   await expect(page.getByTestId('switch-note')).toHaveCount(0);
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
-  await expect(page.getByTestId('switch-note')).toContainText(
-    'One nozzle prints every colour',
-  );
+  await expect(page.getByTestId('switch-note')).toHaveCount(0);
   await expect(page.locator('.printercard .facts')).toContainText(
     '238 × 256 mm',
   );
@@ -43,16 +41,14 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
   );
 });
 
-test('changing the filament count: bounded by the model, with a note above the shipped heads', async ({ page }) => {
+test('changing the filament count: bounded by the model, with no note above the shipped heads', async ({ page }) => {
   await page.goto('/');
   await openSetup(page);
   const more = page.getByRole('button', { name: 'Add filament' });
   await more.click();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(spools(page)).toHaveCount(6);
-  await expect(page.getByTestId('above-shipped')).toContainText(
-    'comes with 5 print heads',
-  );
+  await expect(page.getByText(/print heads/)).toHaveCount(0);
   await more.click();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(spools(page)).toHaveCount(7);
@@ -60,7 +56,6 @@ test('changing the filament count: bounded by the model, with a note above the s
   await removeSpool(page, 7);
   await removeSpool(page, 6);
   await expect(spools(page)).toHaveCount(5);
-  await expect(page.getByTestId('above-shipped')).toHaveCount(0);
 });
 
 test('picking a filament from the database fills the slot and the trust chip turns honest', async ({ page }) => {

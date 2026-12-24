@@ -52,10 +52,9 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
 
   const dlg = await openCalibrate(page);
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
-  await dlg.getByRole('button', { name: 'About the card' }).click();
-  await expect(dlg.getByTestId('card-description')).toContainText(
-    '16 colour patches in 2 rows',
-  );
+  await expect(
+    dlg.getByTestId('card-example').first().locator('text'),
+  ).toHaveCount(16);
   await expect(dlg.getByRole('radiogroup', { name: 'Plate' })).toHaveCount(0);
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);
   await expect(dlg.getByRole('checkbox', { name: /old plate/ })).toHaveCount(0);

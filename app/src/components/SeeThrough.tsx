@@ -186,18 +186,9 @@ export function SeeThrough({
       )}
       {t && info?.slot !== undefined && info.hex && (
         <p className="note">
-          <Swatch color={info.hex} size="sm" /> Estimate, not calibrated: about{' '}
-          {(info.thicknessMm ?? 0).toFixed(1)} mm{' '}
-          {info.auto ? '(measured on the model) ' : ''}of{' '}
-          {added ? 'this mix' : 'this filament'} over{' '}
-          {t.background === 'backlit' ? 'a lamp' : (t.background ?? 'white')}.
+          <Swatch color={info.hex} size="sm" /> Estimate, not calibrated
         </p>
       )}
-      <p className="note">
-        {t
-          ? `Printed through its volume with 100% infill.${added ? ' The two filaments share every layer; a layer lying on the print bed prints only in the one with the larger share.' : ''}`
-          : 'Pick Clear or Tinted to print this part see-through.'}
-      </p>
     </div>
   );
 }

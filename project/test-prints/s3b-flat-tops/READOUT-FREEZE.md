@@ -202,3 +202,7 @@ All hashes of AMENDMENT1 stand. One file is added, here and in `SHA256SUMS`:
 | File                                              | sha256                                                             |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
 | `app/src/lib/calibration/tops/flatOrientation.ts` | `48674e652d734b7f82c686c1144e34ffa08ef41858f3915ec32e9e46eeeddee3` |
+
+## Confirmation of the outlines (2026-12-24, before scoring)
+
+The lead checked all nine overlays of the marking under AMENDMENT3 (run from 93430c72): outlines on the edges, the "Y" on the yellow tile, the crosses in its row, in every photo. No reading was seen. The lead accepted the rule's one channel per pair. The click files are now written again by the same code with `CONFIRMED=1`, and the scorer runs once on the nine photos.

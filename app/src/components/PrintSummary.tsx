@@ -1,9 +1,9 @@
 import type { PrintEstimate } from '../lib/printEstimate';
 import {
-  gramsRangeText,
+  totalGramsText,
   gramsText,
   shareText,
-  timeRangeText,
+  timeText,
   type FilamentRow,
 } from '../lib/printSummary';
 import { IconButton, ShareBar, Sparkline, Stat, Swatch } from '../ui';
@@ -54,7 +54,6 @@ export function PrintSummary({
     <div className="summary" data-testid="print-summary">
       <header className="sumhead">
         <h2>Print summary</h2>
-        <span className="note">≈ estimates</span>
         {onClose && (
           <IconButton icon="x" label="Close summary" onClick={onClose} />
         )}
@@ -64,13 +63,13 @@ export function PrintSummary({
           testId="estimate-time"
           icon="clock"
           label="Print time"
-          value={estimate ? timeRangeText(estimate.seconds) : '–'}
+          value={estimate ? timeText(estimate.seconds) : '–'}
         />
         <Stat
           testId="estimate-grams"
           icon="weight"
           label="Filament"
-          value={estimate ? gramsRangeText(estimate.grams) : '–'}
+          value={estimate ? totalGramsText(estimate.grams) : '–'}
           note={
             rows.length
               ? `${rows.length} ${rows.length === 1 ? 'spool' : 'spools'}`
@@ -119,9 +118,6 @@ export function PrintSummary({
               </li>
             ))}
           </ul>
-          <p className="note">
-            Weights include flushing. Bambu Studio shows its own figures.
-          </p>
         </>
       )}
       {bars.length > 0 && sw && (

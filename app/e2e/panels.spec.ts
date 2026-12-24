@@ -45,11 +45,25 @@ async function watchFrames(page: Page) {
 const frames = (page: Page) =>
   page.evaluate(() => (window as unknown as { frames_: boolean[] }).frames_);
 
+/** Resolves once the page has gone through a whole frame: callbacks, layout, resize observers, paint. */
+const nextFrame = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+
 async function dragBy(page: Page, name: string, dx: number) {
   const box = (await page.getByRole('separator', { name }).boundingBox())!;
   await page.mouse.move(box.x + 3, box.y + 300);
   await page.mouse.down();
-  await page.mouse.move(box.x + 3 + dx, box.y + 300, { steps: 12 });
+  // a painted frame after every step: engines join pointer moves that come within one frame (WebKit did in CI,
+  // leaving fewer sizes to look at than asked for below)
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(box.x + 3 + (dx * i) / 12, box.y + 300);
+    await nextFrame(page);
+  }
   await page.mouse.up();
 }
 

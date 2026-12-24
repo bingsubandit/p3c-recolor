@@ -2,19 +2,23 @@
 // size marked. `curve[k]` is the area-weighted ΔE00 of the print to the ORIGINAL colours (the number the rows
 // and the total in the settings use) when the solve may open k mixed colours. `now` is the total shown for the
 // current palette, so the marked point and the sentence always agree with it.
+import { useMemo } from 'react';
+
 export function ErrorCurve({
-  curve,
+  compute,
   size,
   max,
   now,
 }: {
-  curve: number[];
+  /** solves the palette once per size: called only while the curve is shown */
+  compute: () => number[];
   /** the total ΔE00 shown with the palette now (defaults to the curve at the current size) */
   now?: number;
   /** current palette size (null = no limit) */
   size: number | null;
   max: number;
 }) {
+  const curve = useMemo(compute, [compute]);
   if (curve.length < 2) return null;
   const W = 220,
     H = 56,

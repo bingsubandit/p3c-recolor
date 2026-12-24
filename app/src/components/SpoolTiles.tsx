@@ -2,11 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { mixFilaments, type SetFilament } from '../lib/filaments';
 import { findPrinterModel } from '../lib/printers/catalogue';
-import {
-  MAX_PHYSICAL_FILAMENTS,
-  aboveShippedNote,
-  maxFilaments,
-} from '../lib/printers/slots';
+import { MAX_PHYSICAL_FILAMENTS, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import type { Ring } from '../lib/setupStatus';
 import type { AppWarning, WarningAction } from '../lib/warnings';
@@ -42,7 +38,6 @@ export function SpoolTiles({
     ? undefined
     : findPrinterModel(printer.modelId ?? 'bambu-p3c');
   const max = model ? maxFilaments(model) : MAX_PHYSICAL_FILAMENTS;
-  const note = model ? aboveShippedNote(model, n) : null;
 
   const fail = (e: unknown) => setMsg(String((e as Error).message ?? e));
   const add = () => {
@@ -143,13 +138,6 @@ export function SpoolTiles({
           </Button>
         </li>
       </ol>
-      {n === 1 && <p className="note ppnote">Add a second spool to mix.</p>}
-      {note && (
-        <p className="note ppnote" role="note" data-testid="above-shipped">
-          <StatusSymbol kind="warn" tone="warn" />
-          <span>{note}</span>
-        </p>
-      )}
       {Sets.setupProblems().map((p) => (
         <p className="note ppnote" key={p} role="alert">
           <StatusSymbol kind="stop" tone="bad" />

@@ -266,7 +266,7 @@ describe('set notes (plain language)', () => {
       fil(2, 'Mist Black', '#202020', { td: 12 }),
     ]);
     const n = setNotes(s).find((x) => x.id === 'no-black')!;
-    expect(n.text).toContain('estimate until it is measured');
+    expect(n.text).toContain('less certain');
   });
   it('clear or see-through, PETG and another printer', () => {
     const s = set([
@@ -281,9 +281,7 @@ describe('set notes (plain language)', () => {
     expect(n.map((x) => x.id)).toEqual(['see-through', 'printer']);
     expect(n[0].text).toContain('Mark a solid part see-through');
     // the mixed filament types are a warning of lib/warnings.ts, not a note here
-    expect(n[1].text).toBe(
-      'Calibration was done on a P3C. Another printer can lay the colours down a little differently.',
-    );
+    expect(n[1].text).toBe('Calibrated on a P3C.');
     for (const x of n) expect(x.text).not.toMatch(/\brole\b/i);
   });
 });

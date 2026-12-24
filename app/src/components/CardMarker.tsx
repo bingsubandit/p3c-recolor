@@ -766,13 +766,9 @@ export function CardMarker({
                 {paper ? 'Re-pick paper' : 'Mark white paper'}
               </Button>
             </div>
-            {!paper && (
+            {!paper && !(hasK && hasW) && needsWhitePaper() && (
               <p className="note" data-testid="paper-hint">
-                {hasK && hasW
-                  ? "Marking the white paper is optional: this card's colours are read against its own strips, and a photo whose strips cannot be read has to be taken again."
-                  : needsWhitePaper()
-                    ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
-                    : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
+                Mark the white paper: this set cannot be read without it.
               </p>
             )}
             {phase === 'found' && (

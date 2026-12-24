@@ -28,11 +28,9 @@ test('export flow: summary with estimates, settings and the estimate check, down
   const sum = page.getByTestId('print-summary');
   await expect(page.getByTestId('estimate-time')).toContainText('≈');
   await expect(page.getByTestId('estimate-time')).toContainText(
-    /\d–\d.*(h|min)/,
+    /≈ (\d+ h)?( ?\d+ min)?/,
   );
-  await expect(page.getByTestId('estimate-grams')).toContainText(
-    /≈ [\d.]+–[\d.]+ g/,
-  );
+  await expect(page.getByTestId('estimate-grams')).toContainText(/≈ \d+ g/);
   await expect(page.getByTestId('estimate-layers')).toContainText('100');
   await expect(page.getByTestId('switch-tile')).toContainText(/per layer/);
   await expect(sum.locator('.uselist li').first()).toContainText(/≈ [\d.]+ g/);

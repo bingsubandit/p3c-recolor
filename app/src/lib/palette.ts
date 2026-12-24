@@ -18,6 +18,7 @@ import {
   solveSize,
   type Client,
   type MappingMode,
+  activeGamut,
 } from './onestep/solve';
 
 /** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
@@ -348,10 +349,11 @@ export function solve(
   const recipes: Record<number, Recipe> = {};
   for (const g of groups)
     for (const e of g.members) recipes[e] = chosen.get(g.id)!;
-  return {
-    recipes,
-    ...summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot),
-  };
+  // assigned onto the summary, not spread: a spread would work out its lazy numbers
+  return Object.assign(
+    summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot),
+    { recipes },
+  );
 }
 
 /**
@@ -402,7 +404,9 @@ export function mappedGroups(
   mode?: MappingMode,
 ): Record<number, number> {
   const out: Record<number, number> = {};
-  for (const g of groups) out[g.id] = mappingDe(g.target, mode);
+  // one gamut for all of them: asking for it walks every recipe of the table
+  const gamut = activeGamut();
+  for (const g of groups) out[g.id] = mappingDe(g.target, mode, gamut);
   return out;
 }
 
@@ -432,11 +436,17 @@ export function summarize(
     (g) => groupSeeThroughSlot(state, g, seeThroughSlot) === undefined,
   );
   const cost = totalCost(groups, state, areas, state.recipes);
-  const best = bestPossible(groups, state, areas, params);
-  const uncappedCost = groups.reduce((s, g, i) => s + g.area * best[i], 0);
+  let uncapped: number | undefined;
   return {
     cost,
-    uncappedCost,
+    // tries every recipe for every colour: worked out only when asked (it is slow enough to stutter a drag)
+    get uncappedCost() {
+      uncapped ??= bestPossible(groups, state, areas, params).reduce(
+        (s, b, i) => s + groups[i].area * b,
+        0,
+      );
+      return uncapped;
+    },
     mixedCount: distinctMixed(Object.values(state.recipes)).length,
   };
 }
