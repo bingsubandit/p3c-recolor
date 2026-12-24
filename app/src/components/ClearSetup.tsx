@@ -262,11 +262,12 @@ export function useClearSetup({
     try {
       onStart();
       stopBakes();
-      const done = await Clear.clearSetup();
+      // the dialog stays until the app can take the clear back: while it is open Ctrl+Z is not the history's
+      if (await Clear.clearSetup()) {
+        await reloadStores();
+        onCleared();
+      }
       setAsking(null);
-      if (!done) return;
-      await reloadStores();
-      onCleared();
     } catch (e) {
       setAsking(null);
       await failed(e as Error);

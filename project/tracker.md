@@ -45,15 +45,15 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports.
 
-| Step | What                                                      | State                          |
-| ---- | --------------------------------------------------------- | ------------------------------ |
-| U.1  | New frame, setup always visible                           | done                           |
-| U.2  | Setup panel, safe Clear                                   | panel done; Clear under review |
-| U.3  | Design system, accent colour, named menus, colour list    | open                           |
-| U.4  | Calibration in three steps                                | done                           |
-| U.5  | Export on one page                                        | done                           |
-| U.6  | Start page, filament picker, lighthouse                   | done                           |
-| U.7  | Swatch check, clean-up; no screen left outside the system | needs U.4 to U.6               |
+| Step | What                                                      | State            |
+| ---- | --------------------------------------------------------- | ---------------- |
+| U.1  | New frame, setup always visible                           | done             |
+| U.2  | Setup panel, safe Clear                                   | done             |
+| U.3  | Design system, accent colour, named menus, colour list    | open             |
+| U.4  | Calibration in three steps                                | done             |
+| U.5  | Export on one page                                        | done             |
+| U.6  | Start page, filament picker, lighthouse                   | done             |
+| U.7  | Swatch check, clean-up; no screen left outside the system | needs U.4 to U.6 |
 
 ## Parked
 
