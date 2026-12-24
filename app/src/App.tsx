@@ -1118,14 +1118,11 @@ export default function App() {
   // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
   // with the palette it had before a clear that is taken back, else with kept mixes carried over and the rest
   // solved again
-  const takeReloaded = (before?: PaletteState) => {
+  const takeReloaded = (from: string[], before?: PaletteState) => {
     const d = history.state;
     const setup = Sets.getSetupState();
-    const carried =
-      before ??
-      (d.setup
-        ? remapLocks(d.pal, Sets.slotKeys(d.setup), Sets.slotKeys(setup))
-        : d.pal);
+    // `from` was read before the records changed: the sets they removed are already gone from the history's setup
+    const carried = before ?? remapLocks(d.pal, from, Sets.slotKeys(setup));
     history.replace({
       ...d,
       setup,
@@ -1154,9 +1151,9 @@ export default function App() {
   const setupClear = useClearSetup({
     modelName: model ? name : null,
     onSave: () => mySetup.save(),
-    onCleared: () => {
+    onCleared: (from) => {
       const { pal: before } = history.state;
-      takeReloaded();
+      takeReloaded(from);
       setCleared({
         step: history.token().step,
         model,
@@ -1165,8 +1162,11 @@ export default function App() {
       });
       setInfo(null);
     },
-    onRestored: (undo) => {
-      takeReloaded(undo && cleared?.model === model ? cleared.pal : undefined);
+    onRestored: (from, undo) => {
+      takeReloaded(
+        from,
+        undo && cleared?.model === model ? cleared.pal : undefined,
+      );
       setCleared(null);
       setInfo('Setup restored');
     },

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import * as Clear from '../lib/userState/clear';
 import { shortDate } from '../lib/userState/fileStatus';
-import { stopBakes } from '../lib/sets';
+import { getSetupState, slotKeys, stopBakes } from '../lib/sets';
 import { reloadStores } from '../lib/userState/runtime';
 import {
   Button,
@@ -234,8 +234,9 @@ export function useClearSetup({
 }: {
   modelName: string | null;
   onSave: () => Promise<boolean>;
-  onCleared: () => void;
-  onRestored: (undo: boolean) => void;
+  /** `from`: the filaments of the slots before, read before the records changed */
+  onCleared: (from: string[]) => void;
+  onRestored: (from: string[], undo: boolean) => void;
   onError: (text: string, detail?: string) => void;
 }) {
   const [asking, setAsking] = useState<'clear' | 'restore' | null>(null);
@@ -252,12 +253,13 @@ export function useClearSetup({
   );
   const clear = async () => {
     try {
+      const from = slotKeys(getSetupState());
       stopBakes();
       const done = await Clear.clearSetup();
       setAsking(null);
       if (!done) return;
       await reloadStores();
-      onCleared();
+      onCleared(from);
     } catch (e) {
       setAsking(null);
       await failed(e as Error);
@@ -266,10 +268,11 @@ export function useClearSetup({
   const putBack = async (undo: boolean) => {
     setAsking(null);
     try {
+      const from = slotKeys(getSetupState());
       stopBakes();
       if (!(await Clear.restoreCleared())) return;
       await reloadStores();
-      onRestored(undo);
+      onRestored(from, undo);
     } catch (e) {
       await failed(e as Error);
     }

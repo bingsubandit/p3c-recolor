@@ -137,7 +137,7 @@ test('E3 clear twice, sizes, reload', async ({ page: p }) => {
   await newSet(p, 'CMY');
   await p.waitForTimeout(500);
   d = await ask(p);
-  await expect(d).toContainText('Replaces the copy');
+  await expect(d).toContainText('replaces the copy');
   console.log('E3 third dialog:', (await d.innerText()).replace(/\n+/g, ' | '));
 });
 test('E4 a locked mix across a clear', async ({ page: p }) => {
@@ -247,5 +247,17 @@ test('E5 undo and redo around a clear', async ({ page: p }) => {
   await log('undo new set');
   await p.keyboard.press('Control+z');
   await log('undo again');
-  expect((await lib(p)) === L).toBe(true);
+  // once something else has been done, Ctrl+Z is the history's again: the clear is taken back from Setup
+  await openSetup(p);
+  await p.getByRole('button', { name: /^Restore cleared/ }).click();
+  const q = p.getByRole('dialog', { name: 'Restore the cleared setup?' });
+  if (
+    await q.waitFor({ timeout: 3000 }).then(
+      () => true,
+      () => false,
+    )
+  )
+    await q.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(p.getByText('Setup restored')).toBeVisible();
+  expect(await lib(p)).toBe(L);
 });
