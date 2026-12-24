@@ -133,6 +133,7 @@ import {
   editTarget,
   meanTarget,
   restoreTargets,
+  remapLocks,
   solve,
   summarize,
   surfaceAreas,
@@ -160,7 +161,11 @@ import {
   type InputFile,
   type SourceMesh,
 } from './lib/io';
-import { quickOptics, setHasTranslucent } from './lib/previewOptics';
+import {
+  coveringOptics,
+  quickOptics,
+  setHasTranslucent,
+} from './lib/previewOptics';
 import { makeStubModel } from './lib/stubModel';
 import {
   DEFAULT_PARAMS,
@@ -467,7 +472,8 @@ export default function App() {
   // cheap TD/hex quick optics; never the Monte Carlo fallback of currentModel(), which composeModel computes
   // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
   const optics = useMemo(
-    () => (calActive ? Cal.currentModel() : quickOptics(fset)),
+    () =>
+      calActive ? coveringOptics(Cal.currentModel(), fset) : quickOptics(fset),
     [fset, calActive, tableEpoch],
   );
   // clear or tinted filament a see-through group prints in (a ref, so callbacks made once see the set)
@@ -1038,6 +1044,8 @@ export default function App() {
   };
   /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
   const setupToken = useRef<Token | null>(null);
+  const solvedRef = useRef(solved);
+  solvedRef.current = solved;
   /**
    * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
    * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
@@ -1055,18 +1063,33 @@ export default function App() {
     Sets.setSetupObserver(({ state, label, first }) => {
       const d = history.state;
       if (d.setup === state) return;
+      // kept mixes follow their filaments to the new slot numbers, in the same step; a released one is solved
+      // at once (the new set's table is in effect)
+      const withSetup = (x: ProjectDoc): ProjectDoc => {
+        if (!x.setup) return { ...x, setup: state };
+        const pal = remapLocks(
+          x.pal,
+          Sets.slotKeys(x.setup),
+          Sets.slotKeys(state),
+        );
+        return {
+          ...x,
+          setup: state,
+          pal: pal === x.pal ? pal : solvedRef.current(pal, false, x.params),
+        };
+      };
       if (label === null) {
-        history.replace({ ...d, setup: state });
+        history.replace(withSetup(d));
         return;
       }
       const t = setupToken.current;
-      if (!first && t && history.amend(t, (x) => ({ ...x, setup: state }))) {
+      if (!first && t && history.amend(t, withSetup)) {
         rebakeCause.current = { token: history.token(), join: true };
         rederivePending();
         return;
       }
       const before = history.token();
-      history.commit({ ...d, setup: state }, label);
+      history.commit(withSetup(d), label);
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
       rebakeCause.current = { token: after, join: setupToken.current !== null };
@@ -1093,19 +1116,21 @@ export default function App() {
     if (s && from && s !== from) void Sets.restoreSetupState(s, from);
   };
   // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
-  // with the mixes it had before a clear that is taken back, else solved again
-  const takeReloaded = (mixes?: PaletteState['recipes']) => {
+  // with the palette it had before a clear that is taken back, else with kept mixes carried over and the rest
+  // solved again
+  const takeReloaded = (before?: PaletteState) => {
     const d = history.state;
+    const setup = Sets.getSetupState();
+    const carried =
+      before ??
+      (d.setup
+        ? remapLocks(d.pal, Sets.slotKeys(d.setup), Sets.slotKeys(setup))
+        : d.pal);
     history.replace({
       ...d,
-      setup: Sets.getSetupState(),
+      setup,
       ...(model
-        ? {
-            pal: {
-              ...d.pal,
-              recipes: mixes ?? solveAgainRef.current(false),
-            },
-          }
+        ? { pal: before ?? solvedRef.current(carried, true, d.params) }
         : {}),
     });
     installed.current = history.state;
@@ -1114,7 +1139,7 @@ export default function App() {
   const [cleared, setCleared] = useState<{
     step: number;
     model: typeof model;
-    mixes: PaletteState['recipes'];
+    pal: PaletteState;
     shown: boolean;
   } | null>(null);
   useEffect(() => {
@@ -1130,20 +1155,18 @@ export default function App() {
     modelName: model ? name : null,
     onSave: () => mySetup.save(),
     onCleared: () => {
-      const mixes = history.state.pal.recipes;
+      const { pal: before } = history.state;
       takeReloaded();
       setCleared({
         step: history.token().step,
         model,
-        mixes,
+        pal: before,
         shown: true,
       });
       setInfo(null);
     },
     onRestored: (undo) => {
-      takeReloaded(
-        undo && cleared?.model === model ? cleared.mixes : undefined,
-      );
+      takeReloaded(undo && cleared?.model === model ? cleared.pal : undefined);
       setCleared(null);
       setInfo('Setup restored');
     },

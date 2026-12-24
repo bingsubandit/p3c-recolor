@@ -111,10 +111,7 @@ test('Save file and clear saves the file first', async ({ page }) => {
   await expect(state(page)).toHaveText('Estimate');
 });
 
-test('with another tab open nothing is cleared, and the dialog says why', async ({
-  context,
-  page: a,
-}) => {
+test('with another tab open nothing is cleared, and the dialog says why', async ({ context, page: a }) => {
   await a.goto('/?calphotons=100');
   await importOwnerCalibration(a);
   const b = await context.newPage();

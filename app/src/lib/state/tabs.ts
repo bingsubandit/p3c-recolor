@@ -33,7 +33,9 @@ let queue: Promise<unknown> = Promise.resolve();
  * Run `job` while this is the only open tab of the app, keeping new ones waiting. Null when another tab is open, or
  * without Web Locks, where that cannot be known: the job does not run.
  */
-export function asOnlyTab<T>(job: () => Promise<T>): Promise<{ value: T } | null> {
+export function asOnlyTab<T>(
+  job: () => Promise<T>,
+): Promise<{ value: T } | null> {
   const run = async (): Promise<{ value: T } | null> => {
     const locks = globalThis.navigator?.locks;
     if (!locks) return null;
@@ -45,10 +47,8 @@ export function asOnlyTab<T>(job: () => Promise<T>): Promise<{ value: T } | null
       joined = null;
     }
     try {
-      return (await locks.request(
-        LOCK,
-        { ifAvailable: true },
-        async (lock) => (lock ? { value: await job() } : null),
+      return (await locks.request(LOCK, { ifAvailable: true }, async (lock) =>
+        lock ? { value: await job() } : null,
       )) as { value: T } | null;
     } finally {
       // not awaited: with other tabs about, it is granted as soon as none of them is at work alone

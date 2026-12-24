@@ -6,10 +6,7 @@
 //   restore:  copy what is here to the spare slot -> marker {was: copy, target: backup} -> remove, write the
 //             backup's records -> the copy becomes the backup
 //   undone:   take out what was written of the target, put back what is gone of the copy
-import {
-  dropPendingReadings,
-  readingsForSave,
-} from '../calibration/readings';
+import { dropPendingReadings, readingsForSave } from '../calibration/readings';
 import { DEFAULT_SET_ID } from '../filaments';
 import { P3C_ID } from '../printers';
 import { asOnlyTab, canSeeTabs } from '../state/tabs';
@@ -409,10 +406,7 @@ async function change(
 ): Promise<Slot> {
   const was = meta.slot ? other(meta.slot) : 'a';
   const pending = { was, ...(target ? { target: target.slot } : {}) };
-  if (
-    !(await writeSlot(was, now)) ||
-    !(await writeMeta({ ...meta, pending }))
-  )
+  if (!(await writeSlot(was, now)) || !(await writeMeta({ ...meta, pending })))
     throw new ClearError('no-copy', 'No copy could be stored');
   try {
     await remove(now);
@@ -428,8 +422,7 @@ async function change(
     } catch {
       throw new ClearError('unfinished', (e as Error).message);
     }
-    if (!same && !target)
-      throw new ClearError('kept', (e as Error).message);
+    if (!same && !target) throw new ClearError('kept', (e as Error).message);
     throw e;
   }
   return was;

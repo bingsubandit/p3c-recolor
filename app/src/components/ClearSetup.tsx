@@ -108,7 +108,11 @@ function ClearDialog({
         [
           v.readings > 0,
           icon('image'),
-          count(v.readings, 'set of calibration readings', 'sets of calibration readings'),
+          count(
+            v.readings,
+            'set of calibration readings',
+            'sets of calibration readings',
+          ),
         ],
         [
           v.addedPrinters > 0,
@@ -145,7 +149,11 @@ function ClearDialog({
             Cancel
           </Button>
           {blocked ? (
-            <Button variant="main" icon="file-down" onClick={() => void onSave()}>
+            <Button
+              variant="main"
+              icon="file-down"
+              onClick={() => void onSave()}
+            >
               Save file
             </Button>
           ) : (
