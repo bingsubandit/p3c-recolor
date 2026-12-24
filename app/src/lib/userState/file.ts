@@ -43,6 +43,7 @@ import {
   type Printer,
   type UserState,
 } from './schema';
+import { ESTIMATE_SKIPPED } from './migrate';
 import { buildUserStateFromLegacy } from './store';
 
 export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
@@ -51,6 +52,12 @@ export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
 export async function exportUserStateText(now = new Date()): Promise<string> {
   const { state } = await buildUserStateFromLegacy(now);
   return JSON.stringify({ ...state, appBuild: BUILD_ID });
+}
+
+/** How many stored records a saved file leaves out because they cannot be read. */
+export async function unreadRecords(): Promise<number> {
+  const { report } = await buildUserStateFromLegacy();
+  return report.skipped.filter((p) => p.reason !== ESTIMATE_SKIPPED).length;
 }
 
 /** Read a file's text as a user state; throws a message the user can read. */

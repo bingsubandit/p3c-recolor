@@ -44,6 +44,8 @@ export function SetupPanel({
   onAction,
   onSave,
   onLoad,
+  onClear,
+  onRestore,
   onMessage,
 }: {
   cal: FilamentCal[];
@@ -58,6 +60,8 @@ export function SetupPanel({
   onAction: (kind: Exclude<SetupAction['kind'], 'calibrate'>) => void;
   onSave: () => void;
   onLoad: () => void;
+  onClear: () => void;
+  onRestore: () => void;
   onMessage: (text: string, o?: { error?: boolean; detail?: string }) => void;
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
@@ -144,7 +148,14 @@ export function SetupPanel({
         className="setuppanel"
         aria-label="Setup"
         tabIndex={-1}
-        footer={<FileRow onSave={onSave} onLoad={onLoad} />}
+        footer={
+          <FileRow
+            onSave={onSave}
+            onLoad={onLoad}
+            onClear={onClear}
+            onRestore={onRestore}
+          />
+        }
       >
         <div className="ppbody">
           <header>
