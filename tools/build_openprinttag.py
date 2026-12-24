@@ -73,7 +73,11 @@ def load(db: Path):
                 "hex": hx,
                 "multi": bool(sec),
                 "see": next(
-                    (v for t, v in SEE_THROUGH_TAGS.items() if t in (d.get("tags") or [])),
+                    (
+                        v
+                        for t, v in SEE_THROUGH_TAGS.items()
+                        if t in (d.get("tags") or [])
+                    ),
                     0,
                 ),
                 "td": d.get("transmission_distance"),
