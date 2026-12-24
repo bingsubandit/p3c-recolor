@@ -404,3 +404,27 @@ main.workspace.has-model[data-inspector="open"] {
     bottom: calc(var(--dock-h) + var(--s-2));
   }
 }
+
+/* the setup panel is open: messages sit side by side and the view switch moves out from under it */
+@media (min-width: 1100px) {
+  .messages {
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: flex-end;
+  }
+}
+@media (min-width: 720px) and (max-width: 1279px) {
+  :root:has(.setuppanel) .viewswitch {
+    left: 16px;
+    translate: none;
+  }
+}
+/* phone: messages clear the panel's file row, and its body can scroll past them */
+@media (max-width: 719px) {
+  :root:has(.setuppanel) .messages {
+    bottom: 144px;
+  }
+  :root:has(.messages > *) .setuppanel .ppbody {
+    padding-bottom: calc(var(--s-7) * 2);
+  }
+}

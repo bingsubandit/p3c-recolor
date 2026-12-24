@@ -288,6 +288,25 @@ export function PalettePanel({
           );
         })}
       </div>
+      {(shown.some((r) => r.mapped !== undefined) ||
+        (partly &&
+          shown.some((r) => uncalibratedIn(r.recipe, calStates).length))) && (
+        <p className="marklegend">
+          {shown.some((r) => r.mapped !== undefined) && (
+            <span className="mapmark">
+              <Icon name="circle-dashed" size={16} />
+              Out of the set&apos;s reach
+            </span>
+          )}
+          {partly &&
+            shown.some((r) => uncalibratedIn(r.recipe, calStates).length) && (
+              <span className="calmark">
+                <Icon name="circle-alert" size={16} />
+                Partly estimated
+              </span>
+            )}
+        </p>
+      )}
       {onMerge && (
         <div className="mergebar">
           <Button

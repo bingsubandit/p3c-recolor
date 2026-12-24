@@ -1011,3 +1011,16 @@ button.iconbtn:not(.ui-btn):focus-visible {
     translate: none;
   }
 }
+
+.marklegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  padding: var(--s-2) var(--s-2) 0;
+  font-size: var(--fs-sm);
+}
+.marklegend > span {
+  align-items: center;
+  gap: var(--s-2);
+}
