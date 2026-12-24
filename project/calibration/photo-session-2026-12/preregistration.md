@@ -138,3 +138,33 @@ The normal captures are also the calibration inputs of job 1. A2.4 and A2.5 are 
 ### A2.7 MAX_PHOTOS
 
 The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS`, without a rule. There is none: the cap was removed on Dec 15, and each capture set of job 1 uses the four normal photos of its session. These photos therefore do not decide this item; the lead closes it in S8.
+
+## Amendment 3, Dec 24 2026: five photos with a dark cloth exist; the leak question is closed without a measurement
+
+**Known when this was written.** Five RAW photos of the Dec 13 card (APC_0061 to APC_0065) were taken on Dec 23, 19:00:05 to 19:01:03 by the camera clock, and reached the project on Dec 24 at 04:08 UTC. The owner put a black T-shirt behind the card in all five. **The photos existed when this was written; no colour had been read from them.** Seen before writing: file names, exposure data, and a framing check on grey previews (framing, sharpness, cloth, paper). It also noted that the white strips look nearly saturated. No capture set, calibration or prediction of job 1 exists. The Dec 13 readings used below are opened development data. An unpushed draft of the same day (8 photos, 2 lightings) is replaced by this text and was not carried out.
+
+**Why the registered rule cannot be applied.** It needs covered and uncovered photos in the same light, in at least two sessions. There are none, and nothing covers the top. The verdict of the registered rule is "inconclusive" for `back` and for `top`, outcome **undecided**. The threshold (0.27), the signs and the rule are unchanged and unused.
+
+**Decision, made before any reading.**
+
+1. No back skin and no top cap. The calibration card stays as it is.
+2. Something dark and matt directly behind the card, with the light in front, becomes part of the photo instructions and of the job 1 photo protocol. Reason: the model has no light from behind. A simulation of the hollow card gives a median change of 0.02 dE00 between a cloth reflecting 4 % and a black back, and 0.27 when the back gets about 3 % of the front's light. No measured size of the leak is claimed.
+3. Light from above is **not answered**. It stays a stated limit: an upper estimate by hand is a few dE00 in the top row if the top is lit as strongly as the front.
+4. No further photo of this card is asked for, whatever these photos show.
+5. This replaces the session plan of the original text and Amendment 2 where they differ. Secondary readings A2.4 and A2.5 are dropped. A2.3 stays.
+
+**Capture sets of job 1.** Three: pair A (0056 + 0060), pair B (0057 + 0059), both from the frozen `targets-v2`, and `cloth1`, all valid photos among 0061 to 0065, combined by the frozen rule. The five are one set because they were taken within 58 seconds without a declared change of light. Detectable benefit 2.84 dE00 (2.72 with four sets, 3.05 with two). 3 arms x 3 sets x 5 seeds = 45 calibrations. The statistics and the choice rule of job 1 are unchanged, with k = 3. Pairs A and B were taken without a cloth and job 1 is photographed with one; this is expected to count against calibration and is reported. The error per set is reported and decides nothing.
+
+**Intake.** Decoder, detector and measurement of commit 5495f58a, with one addition fixed here: if the detector returns the card turned by half a turn, its corners and their covariance are turned back. The decision uses geometry only: in the upright photo the card's first corner must lie above its last. Reason: on synthetic photos the detector takes a cloth darker than the foot for the foot and returns the right outline, turned, without a warning. The addition is tested on synthetic photos, and must leave the four accepted Dec 13 photos bit-identical, before any of the five is decoded.
+
+**A photo is invalid only if** the detector refuses it, or its outline does not lie on the card as seen in the grey preview. A cell is invalid under the frozen guards (clipping, edges, uneven strips), or if it was not normalised by its own black and white strips. Missing paper does not invalidate: the readings use the strips only. Softness is left to the guards. Colour, agreement with Dec 13 or agreement with the model is never a reason.
+
+**The set counts** if the combined valid photos read all 16 cells. If not, job 1 runs with pairs A and B, k = 2, 30 calibrations, detectable benefit 3.05.
+
+**One descriptive comparison, after the job 1 freeze is committed.** Mean L* of the three solids in `cloth1` minus their mean over 0056, 0059 and 0060. Hypothesis: a fall, because light from behind can only add. The simulation gives 1.4, 3.3 and 6.3 L* if the back light on Dec 13 was 10, 25 and 50 % of the front light; that share is unknown. Limit: a fall above 3.9 L* (one-sided 5 %, 2 degrees of freedom, sd 1.15 between those three photos, times sqrt(4/3)).
+
+| Outcome        | What may be said                                                                               | What follows    |
+| -------------- | ---------------------------------------------------------------------------------------------- | --------------- |
+| Fall above 3.9 | The solids read darker in this setup. Cloth, front light and camera position are not separated | Nothing changes |
+| Between        | Not distinguishable from the scatter between photos. Not evidence that there is no leak        | Nothing changes |
+| Rise above 3.9 | The change of light or position outweighs any leak                                             | Nothing changes |
