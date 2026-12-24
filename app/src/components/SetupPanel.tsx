@@ -245,7 +245,9 @@ export function SetupPanel({
               aria-label={`Printer: ${printer.name}`}
               onClick={() => setPrinterOpen(!printerOpen)}
             >
-              <b>{printer.name.replace(/^Bambu Lab /, '')}</b>
+              <span className="name">
+                {printer.name.replace(/^Bambu Lab /, '')}
+              </span>
               <Icon name="chevron-down" className="flip" />
             </Button>
             {printerOpen && <PrinterCard />}

@@ -1,5 +1,6 @@
 import type { SetupStatus } from '../lib/setupStatus';
 import { Icon } from './Icon';
+import { Button } from '../ui/Button';
 import { Spool } from '../ui/Spool';
 import { StatusSymbol } from '../ui/StatusSymbol';
 
@@ -17,8 +18,8 @@ export function SetupChip({
   onToggle: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="pill"
       className="setupchip"
       data-testid="setup-chip"
       data-state={status.kind}
@@ -43,7 +44,7 @@ export function SetupChip({
           {status.words}
         </span>
       </span>
-      <Icon name="chevron-down" />
-    </button>
+      <Icon name="chevron-down" className="flip" />
+    </Button>
   );
 }

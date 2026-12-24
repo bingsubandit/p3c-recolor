@@ -82,7 +82,7 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
                 onClick={() => setOpen(i)}
               >
                 <Spool hex={f.hex} ring={ring} size={56} />
-                <b>{f.name}</b>
+                <span className="name">{f.name}</span>
                 <small className="ui-field-hint">
                   {f.brand || f.material || ' '}
                 </small>
@@ -107,7 +107,7 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
             <span className="plus">
               <Icon name="plus" size={20} />
             </span>
-            <b>Add</b>
+            <span className="name">Add</span>
           </Button>
         </li>
       </ol>
