@@ -117,8 +117,13 @@
 .xp-note.warn .xp-more {
   color: var(--warn-ink);
 }
-.xp-note[open] .xp-more {
+.xp-note[open] .xp-more,
+.xp-compare[open] summary .ic,
+.xp [aria-expanded="true"] > .ic:last-child {
   rotate: 180deg;
+}
+.xp-foot .xp-toggle[aria-expanded="true"] {
+  background: var(--accent-soft);
 }
 .xp-note p {
   margin: 0;
@@ -156,7 +161,6 @@
   height: 28px;
   overflow: hidden;
   border-radius: var(--r-xs);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
   border: 1px solid var(--border-strong);
 }
 .xp-pair i {

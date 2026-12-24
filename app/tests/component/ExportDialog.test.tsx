@@ -181,9 +181,12 @@ describe('Export page', () => {
     ).toBeInTheDocument();
   });
 
-  it('Studio settings hold the settings, the checks and the way back', async () => {
+  it('Studio settings open and close in place, saying which', async () => {
     const { user } = setup();
+    const toggle = screen.getByRole('button', { name: 'Studio settings' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await openSettings(user);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const settings = screen.getByRole('list', { name: 'Print settings' });
     expect(settings.children).toHaveLength(5);
     expect(
@@ -194,8 +197,9 @@ describe('Export page', () => {
     ).toHaveTextContent('Open the file in Bambu Studio.');
     expect(screen.getByRole('dialog')).toHaveTextContent('walls in full');
     expect(screen.getByRole('dialog')).toHaveTextContent('orientation in full');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await download()).toBeInTheDocument();
+    await openSettings(user);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('list', { name: 'Print settings' })).toBeNull();
   });
 
   it('the estimate check compares what is typed from Studio with ours and says if it is inside our range', async () => {
@@ -249,7 +253,7 @@ describe('Export page', () => {
     expect(steps).toHaveTextContent('Leave the settings');
     expect(props.onClose).not.toHaveBeenCalled();
     await openSettings(user);
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(props.onClose).toHaveBeenCalled();
   });

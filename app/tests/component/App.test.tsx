@@ -711,7 +711,6 @@ describe('painted 3mf', () => {
     );
     expect(within(dlg).getByText('Layer height')).toBeInTheDocument();
     expect(within(dlg).getByText('0.2 mm')).toBeInTheDocument();
-    await user.click(within(dlg).getByRole('button', { name: 'Back' }));
     await user.click(within(dlg).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Export 3MF' })).toBeNull();
     expect(dl.saved).toHaveLength(0);

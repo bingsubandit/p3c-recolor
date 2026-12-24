@@ -65,7 +65,7 @@ test('export flow: summary with estimates, settings and the estimate check, down
   );
   if (SHOTS)
     await page.screenshot({ path: join(SHOTS, 'export-2-settings.png') });
-  await dlg.getByRole('button', { name: 'Back' }).click();
+  await dlg.getByRole('button', { name: 'Studio settings' }).click();
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),

@@ -199,5 +199,6 @@ test('export checklist opens before export, lists slots and settings, and the do
     { encoding: 'utf8' },
   );
   expect(out).toMatch(/OK/);
+  await dlg.getByRole('button', { name: 'Done' }).click();
   await expect(dlg).toBeHidden();
 });

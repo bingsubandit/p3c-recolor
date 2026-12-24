@@ -44,7 +44,7 @@ test('6 filaments on the P3C: no head count is asked, the export declares 6', as
   await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
     'your 5 spools',
   );
-  await dlg.getByRole('button', { name: 'Back' }).click();
+  await dlg.getByRole('button', { name: 'Studio settings' }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg.getByRole('button', { name: /^Download 3MF: sphere/ }).click(),

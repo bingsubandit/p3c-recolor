@@ -275,7 +275,8 @@ export function ExportDialog({
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
 
-  const view = settingsOpen ? 'settings' : saved ? 'done' : 'page';
+  const stage = saved ? 'done' : 'page';
+  const view = settingsOpen ? 'settings' : stage;
   // the main control of the view takes the focus, unless the user has moved it elsewhere in the dialog
   useEffect(() => {
     const d = dlg.current;
@@ -286,6 +287,17 @@ export function ExportDialog({
     (main && !main.disabled ? main : d).focus({ preventScroll: true });
   }, [view, built.status]);
 
+  const settingsToggle = (
+    <button
+      type="button"
+      className="ui-btn xp-toggle"
+      aria-expanded={settingsOpen}
+      onClick={() => setSettingsOpen((o) => !o)}
+    >
+      Studio settings
+      <Icon name="chevron-down" />
+    </button>
+  );
   const stopped = list.warnings.some((w) => w.level === 'stop');
   const doSave = async () => {
     if (built.status !== 'ready') return;
@@ -330,7 +342,7 @@ export function ExportDialog({
         aria-label="Export 3MF"
       >
         <header className="xp-head">
-          <h2>{settingsOpen ? 'Studio settings' : `Export ${name}`}</h2>
+          <h2>Export {name}</h2>
           <button
             type="button"
             className="ui-btn ghost ui-ibtn"
@@ -510,8 +522,8 @@ export function ExportDialog({
           </div>
         )}
 
-        <footer className={`xp-foot ${view}`}>
-          {view === 'page' && (
+        <footer className={`xp-foot ${stage}`}>
+          {stage === 'page' && (
             <>
               <button
                 type="button"
@@ -539,13 +551,7 @@ export function ExportDialog({
                 <Icon name="chevron-down" />
               </button>
               <span className="grow" />
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => setSettingsOpen(true)}
-              >
-                Studio settings
-              </button>
+              {settingsToggle}
               <button
                 type="button"
                 className="ui-btn primary"
@@ -584,29 +590,9 @@ export function ExportDialog({
               )}
             </>
           )}
-          {view === 'settings' && (
+          {stage === 'done' && (
             <>
-              <span className="grow" />
-              <button
-                type="button"
-                className="ui-btn primary"
-                data-primary
-                onClick={() => setSettingsOpen(false)}
-              >
-                <Icon name="arrow-left" />
-                Back
-              </button>
-            </>
-          )}
-          {view === 'done' && (
-            <>
-              <button
-                type="button"
-                className="ui-btn ghost"
-                onClick={() => setSettingsOpen(true)}
-              >
-                Studio settings
-              </button>
+              {settingsToggle}
               <span className="grow" />
               <button
                 type="button"
