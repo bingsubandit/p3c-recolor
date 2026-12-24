@@ -152,3 +152,53 @@ The click file has the page's format plus `method`. The copies are stripped of G
 Worst corner of a photo: median 0.33 px, 95th percentile 1.11, largest 1.94. In 11 of 240 photos one corner is off by more than z x `sigmaMean` (z 3.52), which per photo rests on 8 coordinate differences, as with clicks. An error that shifts a whole printed edge (strip printed wider than drawn) is in neither number, as with clicks.
 
 **Geometry guard.** 96 of the 240 synthetic photos have at least one window short of G3: a black line, by the conversion of the inset to mm (the shortfall the rehearsal section describes; here often under 0.001 px). The frozen rule is unchanged, so such a window is lost in that photo. A tile needs 3 passing captures of nine.
+
+# AMENDMENT3 (2026-12-24): a new orientation check, before the photos are marked again
+
+## Known when this was written
+
+The nine photos had been marked once under AMENDMENT2 (commit 188ef2a1). The lead looked at all nine overlays and the implementer at the same pictures: the outlines sit on the edges everywhere, but **the numbering of APC_0066 to APC_0070 is turned by half a turn**; 0071 to 0074 are right. This shows without any reading: the three free cells share their row with Y100 (r6c1), and in the five turned photos the crosses lie in the opposite row. All nine had passed the orientation check of AMENDMENT1 (and its one-numbering test). So which five are turned was known when the rule below was written. The tiles have been seen by eye in the pictures. No tile was measured, no prediction was compared, the scorer has not run on a real photo, and `overlayConfirmed` was never set.
+
+**Cause.** The old check compares the free cells with the places they swap with under a half turn, r1c1 to r1c3. These are mixes with black, in the print nearly as dark as black, so a little sheen decides the comparison. The 2026-12-23 and -24 rehearsals painted those tiles from the previews and did not show it. **The procedure note above ("the three crosses lie on the three black cells") cannot see a half turn either**, because both ends look black. It is replaced by: the overlay writes a "Y" in the cell the marking takes for Y100, and that must be the yellow tile.
+
+## The rule (`flatOrientation.ts`)
+
+From the layout alone; no predicted value, no measured value of this print, no tuned threshold; the same for both arms. A start passes when all hold:
+
+1. the corners run clockwise in the photo;
+2. the sides 1 to 2 and 3 to 4 are together longer than the other two (82 mm against 70 mm): a quarter turn is excluded by geometry, short of a camera tilt of 31 degrees;
+3. each pure filament tile is lighter than the tile it swaps places with under a half turn, in one channel, by more than 1.645 standard errors of the difference of the two window means (the one-sided 5 % level; all three must hold, an intersection-union test, so each at the full level):
+
+| Pure tile | Opposite place | Channel | Why the design orders them                    |
+| --------- | -------------- | ------- | --------------------------------------------- |
+| Y100 r6c1 | r1c4 (M85 K15) | green   | magenta absorbs green, yellow lets it through |
+| C100 r5c3 | r2c2 (Y85 K15) | blue    | yellow absorbs blue, cyan lets it through     |
+| M100 r5c4 | r2c1 (Y65 ...) | blue    | yellow absorbs blue, magenta lets it through  |
+
+One channel per pair and not both that the pure filament passes: in the other one the opposite tile's main filament lets light through as well, and the design promises no order. Exactly one clockwise start must pass, otherwise the photo fails. A half turn swaps the two windows of every pair, so two opposite starts cannot both pass.
+
+## Rehearsal on synthetic renders
+
+`app/sims/s3b_flat_tops_orientation3.sim.ts`, `REPEATS=12`, 900 px, any turn, 1 px click noise. Every tile with black at black level; the other tiles from the filaments' published colours at 1, 0.5 and 0.25 of their height above black; sheen of +0.01, +0.02, +0.04, +0.08 on the free cells, on row 1, on the pure tiles and on the opposite places; 26 % gradients in four directions. Each render marked from the four corners clockwise (one right) and anticlockwise (mirrored). Totals over 63 conditions:
+
+| Check           | Right refused | Wrong passed |
+| --------------- | ------------- | ------------ |
+| old, AMENDMENT1 | 354 of 756    | 354 of 5292  |
+| new             | 36 of 756     | 0 of 5292    |
+
+The new rule refuses the right start only where sheen on the opposite places is larger than the contrast of the pair: all 12 repeats at +0.04 and +0.08 with tiles at 0.25, and at +0.08 with tiles at 0.5. A refusal is visible; a wrong pass was not.
+
+## What changes, and what does not
+
+- `flatScore.ts` (runner) puts the new check's result in place of the old one before the frozen `normaliseFlat`, and lists `flatOrientation.ts` among the frozen files. `flatReadout.ts` is not changed: the old check still runs inside `readFlatWindows` and its result is discarded. For a photo that fails, the reason text in `scores.json` is the old sentence.
+- The marking code (`flatAutoRun.ts`) numbers the corners by the new rule. The `?dev` marking page still has the old rule and is not to be used for this print.
+- Windows, guards, bases, criteria and predictions are unchanged. All nine photos stay in.
+- **Unchanged otherwise, checked:** the runner before and after this amendment on the same ten synthetic sets of three photos (both arms' previews, all passing both checks) wrote identical `scores.json` files apart from the orientation record. `flatOrientation.test.ts` holds the same for window readings and scores.
+
+## Frozen files
+
+All hashes of AMENDMENT1 stand. One file is added, here and in `SHA256SUMS`:
+
+| File                                              | sha256                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| `app/src/lib/calibration/tops/flatOrientation.ts` | `48674e652d734b7f82c686c1144e34ffa08ef41858f3915ec32e9e46eeeddee3` |

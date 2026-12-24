@@ -1,4 +1,4 @@
-// Filament material: PETG and other non-PLA filaments export like any other; the optimiser only mixes one material per recipe.
+// Filament material: PETG and other non-PLA filaments export and mix like any other.
 
 /** Material family of a filament: 'PLA' (also PLA+, Silk PLA ...; and no material stored), else the upper-cased text. */
 export function materialOf(f: { material?: string }): string {
@@ -11,22 +11,18 @@ export const nonPlaFilaments = <T extends { material?: string }>(
   fs: readonly T[],
 ): T[] => fs.filter((f) => materialOf(f) !== 'PLA');
 
-/** The optimiser only mixes filaments of the same material in one recipe. */
-export const sameMaterial = (
-  fs: readonly { material?: string }[],
-  comps: readonly number[],
-): boolean =>
-  comps.every(
-    (c) => materialOf(fs[c] ?? {}) === materialOf(fs[comps[0]] ?? {}),
+/** The filament types of a set, PLA first: more than one means mixes that may not stick (lib/warnings.ts). */
+export const materialTypes = (fs: readonly { material?: string }[]): string[] =>
+  [...new Set(fs.map(materialOf))].sort(
+    (a, b) => Number(b === 'PLA') - Number(a === 'PLA') || a.localeCompare(b),
   );
 
-/** True when the recipe (1-based slots) only combines filaments of the active set that share a material. */
+/**
+ * The cell filter of the first card design (CARD_DESIGN_SLOT_V1), which left out mixes across materials. Nothing
+ * else filters by material (Maia, Dec 24: every filament of a set may be mixed): this only describes printed cards.
+ */
 export const recipeSameMaterial = (
   fs: readonly { material?: string }[] | undefined,
   slots: readonly number[],
 ): boolean =>
-  !fs ||
-  sameMaterial(
-    fs,
-    slots.map((s) => s - 1),
-  );
+  !fs || new Set(slots.map((s) => materialOf(fs[s - 1] ?? {}))).size <= 1;

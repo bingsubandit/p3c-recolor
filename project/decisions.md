@@ -499,6 +499,15 @@ See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/stan
 
 A card reading that rests on the black strips alone or the white strips alone gives no patch readings. "Fit anyway" does not apply to it; the user is asked for a new photo. Reason: release plan 3A (no calibration after a failed reference), and real photos of Dec 24 had exactly this fault (overexposed white). This also covers a set whose card has one strip colour only and no paper marked.
 
+## Dec 24: mixed filament types, and one visible list of warnings (Maia)
+
+Her words: "Wrong. We should mix with whatever the user provides, and give a generic warning about mixed filament types. Hiding warnings in the filaments dropdown causes them to be missed, shouldn't we show them more globally somewhere?"
+
+- The one-material rule (Dec 5, plan 3A.2's fit filter included) is gone. The first card design (`CARD_DESIGN_SLOT_V1`) keeps its old filter: it only describes cards already printed. A set with one filament type gives the same tables, cards and files as before. A calibrated table of a mixed set made before today lacks the cross-type mixes until it is fitted or rebuilt.
+- Warnings in the list: mixed filament types; only one filament left to mix; no white to mix with; see-through part that will print opaque. Kept where they are: white paper needed and no solid black (calibration's "check the set"), photo and storage problems, errors, export instructions (walls, orientation, far colours), calibration status (the setup chip says it). Removed from the setup panel: its set notes, the see-through hint included.
+- Export (lead, Dec 24; a PETG spool written as PLA sliced at 220 C with "Success"): each spool that is not PLA is written with the values of Studio's "Generic <type>" preset for the printer (`assets/filament_types.json`, `tools/build_filament_types.py`, profiles bundle 02.09.00.89, Studio 2.9.2); a mixed filament takes its first component's type. PLA-only files are unchanged. No Generic ABS, ASA, PC or PA preset exists for the A1 mini and A2L: those keep PLA values and the export page says to choose the preset. Bed temperature with mixed types is Studio's own rule. Headless slice on the P3C: PLA 220 C / bed 55, PLA+PETG 220 and 255 C / bed 55, PETG 255 C / bed 70. Not checked in Studio's window.
+- A calibrated table of a mixed set without cross-type mixes is baked again from the stored fits (no new photo). Not for a set on plate-v3 (v2) fits.
+
 ## Dec 24 2026: one white scale for matching and preview (tracker U.8, lead decision)
 
 What was wrong: predictions have white at `WHITE_LEVEL` = 0.85 linear and model colours have white at 1, and the two were compared and shown directly. A white model printed in 100 % white filament was shown grey, as "Noticeable difference" (dE00 5.0 on the shipped estimate).
