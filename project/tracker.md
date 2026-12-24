@@ -52,7 +52,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.3  | Design system, accent colour, named menus, colour list    | open                           |
 | U.4  | Calibration in three steps                                | done                           |
 | U.5  | Export on one page                                        | done                           |
-| U.6  | Start page, filament picker, lighthouse                   | done                        |
+| U.6  | Start page, filament picker, lighthouse                   | done                           |
 | U.7  | Swatch check, clean-up; no screen left outside the system | needs U.4 to U.6               |
 
 ## Parked

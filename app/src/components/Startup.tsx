@@ -9,7 +9,7 @@ const SAY_WAITING_MS = 3000;
 
 const Notice = ({ title, text }: { title: string; text?: string }) => (
   <main className="startup" role="alert">
-    <Panel floating title={title}>
+    <Panel card title={title}>
       {text && <p>{text}</p>}
     </Panel>
   </main>

@@ -98,11 +98,7 @@ export const CLEARED: readonly string[] = [
   KEYS.readings,
   ...LS_KEYS,
 ];
-export const KEPT: readonly string[] = [
-  KEYS.session,
-  KEYS.viewerLight,
-  KEYS.guide,
-];
+export const KEPT: readonly string[] = [KEYS.session, KEYS.viewerLight];
 
 const isSlotKey = (k: string) =>
   k === KEYS.calibration || k.startsWith(KEYS.calibrationSetPrefix);

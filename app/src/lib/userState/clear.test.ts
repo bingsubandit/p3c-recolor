@@ -87,7 +87,8 @@ const SEEDED: [string, string][] = [
 const KEPT: [string, string][] = [
   [KEYS.session, '{"v":3, "project":null}'],
   [KEYS.viewerLight, '{"preset":"x"}'],
-  [KEYS.guide, 'done'],
+  // a key an earlier version wrote: nothing of the setup, so it is left alone
+  ['p3c-recolor.guide', 'done'],
   ['someone-else', 'theirs'],
 ];
 
