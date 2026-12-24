@@ -1,3 +1,4 @@
+import { fromEntry } from './slotEdit';
 import { statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isHex } from '../filaments';
@@ -129,5 +130,21 @@ describe('toFilamentDraft', () => {
     const d = toFilamentDraft(mk({}));
     expect(d.hex).toBeUndefined();
     expect(d.td).toBeUndefined();
+  });
+});
+
+describe('see-through tags', () => {
+  const picked = (name: string) => {
+    const e = loadOpenPrintTag().find(
+      (x) => x.brand === 'ELEGOO' && x.name === name,
+    );
+    return fromEntry(5, e!);
+  };
+  it('makes a clear filament from `transparent` and a tinted one from `translucent`', () => {
+    expect(picked('PLA Clear').transparency).toEqual({ kind: 'clear' });
+    expect(picked('PLA Plus Clear').transparency).toEqual({ kind: 'tinted' });
+  });
+  it('guesses nothing from the name of an untagged entry', () => {
+    expect(picked('PC Clear Black').transparency).toBeUndefined();
   });
 });
