@@ -379,14 +379,26 @@ export function Viewer({
     };
     render.current = request;
     controls.addEventListener('change', request);
+    let win = '';
+    // setSize empties the canvas, and a ResizeObserver runs after that frame's animation callbacks: a draw asked
+    // for with requestAnimationFrame would come one frame late and an empty canvas would be painted in between.
+    // So the new size is drawn here, in the same callback (the observer fires at most once per frame).
     const resize = () => {
       const w = el.clientWidth,
         h = el.clientHeight;
       renderer.setSize(w, h);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
-      if (!touched) fit();
-      request();
+      // while a panel's handle is dragged (or has the keyboard) the model keeps its size: no re-fit. A window
+      // resize or a turned phone fits again.
+      const now = `${window.innerWidth}x${window.innerHeight}`;
+      const held =
+        now === win &&
+        el.closest('main')?.querySelector('.splitter.drag, .splitter:focus');
+      win = now;
+      if (!touched && !held) fit();
+      cancelAnimationFrame(raf);
+      draw();
     };
     const ro = new ResizeObserver(resize);
     ro.observe(el);

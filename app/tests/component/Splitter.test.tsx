@@ -65,4 +65,32 @@ describe('Splitter', () => {
     fireEvent.pointerMove(sep, { pointerId: 1, clientX: 800 });
     expect(onChange).not.toHaveBeenCalled();
   });
+  it('a panel on the left: dragging and the arrows grow it to the right', () => {
+    const onChange = vi.fn();
+    render(
+      <main>
+        <Splitter
+          side="left"
+          label="Resize palette"
+          value={300}
+          min={272}
+          max={480}
+          onChange={onChange}
+          onReset={vi.fn()}
+        />
+      </main>,
+    );
+    const sep = screen.getByRole('separator', { name: 'Resize palette' });
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith(316);
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith(284);
+    sep.parentElement!.getBoundingClientRect = () => ({ left: 10 }) as DOMRect;
+    sep.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(sep, { pointerId: 1, clientX: 310 });
+    fireEvent.pointerMove(sep, { pointerId: 1, clientX: 410 });
+    expect(onChange).toHaveBeenLastCalledWith(400);
+    fireEvent.pointerMove(sep, { pointerId: 1, clientX: 900 });
+    expect(onChange).toHaveBeenLastCalledWith(480);
+  });
 });
