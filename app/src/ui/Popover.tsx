@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Icon, type IconName } from './Icon';
+import { useExclusive } from '../hooks/useExclusive';
+import { Icon, type IconName } from '../components/Icon';
 
 /**
  * Icon button that opens a small panel under it. Escape closes and returns the focus to the button, a press
@@ -32,6 +33,7 @@ export function Popover({
   const root = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
+  useExclusive(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {

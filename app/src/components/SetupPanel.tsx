@@ -10,8 +10,6 @@ import { shortDate } from '../lib/userState/fileStatus';
 import { ColourTable } from './ColourTable';
 import { FileRow } from './FileRow';
 import { ForgetDialog } from './ForgetDialog';
-import { Icon } from './Icon';
-import { Menu, type MenuEntry } from './Menu';
 import { PrinterCard } from './PrinterCard';
 import {
   SetForm,
@@ -21,7 +19,15 @@ import {
   type SetEdit,
 } from './SetList';
 import { SpoolTiles } from './SpoolTiles';
-import { StatusSymbol } from './StatusSymbol';
+import {
+  Button,
+  Icon,
+  IconButton,
+  Menu,
+  Panel,
+  StatusSymbol,
+  type MenuEntry,
+} from '../ui';
 
 /**
  * Setup: what is loaded and how far it can be trusted, its spools, the printer, the other sets and the setup file.
@@ -127,125 +133,131 @@ export function SetupPanel({
   ];
 
   return (
-    <div
-      ref={ref}
-      className="setuppanel"
-      role="dialog"
-      aria-label="Setup"
-      tabIndex={-1}
-    >
-      <div className="ppbody">
-        <header>
-          <div className="title">
-            <h2 data-testid="set-name">{setName(set)}</h2>
-            <button
-              type="button"
-              className={`statebtn state ${status.tone}`}
-              data-testid="setup-status"
-              aria-expanded={about}
-              onClick={() => setAbout(!about)}
-            >
-              <StatusSymbol kind={status.symbol} size={18} />
-              {status.words}
-              {when}
-              <span className="vh">, what this means</span>
-              <Icon name="chevron-down" className="turn" />
-            </button>
-          </div>
-          <div className="headactions">
-            {other && (
-              <button
-                type="button"
-                className="ui-btn primary"
-                onClick={() => onAction(other.kind as 'stop')}
+    <>
+      <Panel
+        ref={ref}
+        floating
+        className="setuppanel"
+        aria-label="Setup"
+        tabIndex={-1}
+        footer={<FileRow onSave={onSave} onLoad={onLoad} />}
+      >
+        <div className="ppbody">
+          <header>
+            <div className="title">
+              <h2 data-testid="set-name">{setName(set)}</h2>
+              <Button
+                variant="quiet"
+                size="sm"
+                className={`statebtn state ${status.tone}`}
+                data-testid="setup-status"
+                aria-expanded={about}
+                onClick={() => setAbout(!about)}
               >
-                {other.label}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`ui-btn${other || status.kind === 'calibrated' || status.kind === 'updating' ? '' : ' primary'}`}
-              data-testid="setup-calibrate"
-              onClick={onCalibrate}
-            >
-              {action?.kind === 'calibrate' ? action.label : 'Calibrate'}
-            </button>
-            <Menu label="Manage set" items={menu}>
-              Manage
-              <Icon name="chevron-down" className="turn" />
-            </Menu>
-            <button
-              type="button"
-              className="ui-btn ui-ibtn ghost"
-              aria-label="Close setup"
-              onClick={onClose}
-            >
-              <Icon name="x" size={20} />
-            </button>
-          </div>
-        </header>
-        {edit?.id === set.id && (
-          <SetForm
-            set={set}
-            kind={edit.kind}
-            onDone={() => setEdit(null)}
-            onError={fail}
-          />
-        )}
-        {about && (
-          <div className="about">
-            <p data-testid="trust-detail">
-              <b>{trust.label}.</b> {trust.detail}
-            </p>
-            {status.kind === 'apart' && (
-              <p>Every spool is measured, but not together with the others.</p>
-            )}
-            <p data-testid="trust-routes">
-              {routeNote(trust.kind, trust.detail).join(' ')}
-            </p>
-            {elsewhere.length > 0 && (
-              <p>
-                {elsewhere.map((c) => c.name).join(', ')}{' '}
-                {elsewhere.length > 1 ? 'were' : 'was'} calibrated on another
-                printer.
+                <StatusSymbol kind={status.symbol} size={18} />
+                {status.words}
+                {when}
+                <span className="vh">, what this means</span>
+                <Icon name="chevron-down" className="flip" />
+              </Button>
+            </div>
+            <div className="headactions">
+              {other && (
+                <Button
+                  variant="main"
+                  onClick={() => onAction(other.kind as 'stop')}
+                >
+                  {other.label}
+                </Button>
+              )}
+              <Button
+                variant={
+                  other ||
+                  status.kind === 'calibrated' ||
+                  status.kind === 'updating'
+                    ? 'plain'
+                    : 'main'
+                }
+                data-testid="setup-calibrate"
+                onClick={onCalibrate}
+              >
+                {action?.kind === 'calibrate' ? action.label : 'Calibrate'}
+              </Button>
+              <Menu label="Manage set" items={menu}>
+                Manage
+                <Icon name="chevron-down" className="flip" />
+              </Menu>
+              <IconButton icon="x" label="Close setup" onClick={onClose} />
+            </div>
+          </header>
+          {edit?.id === set.id && (
+            <SetForm
+              set={set}
+              kind={edit.kind}
+              onDone={() => setEdit(null)}
+              onError={fail}
+            />
+          )}
+          {about && (
+            <div className="about">
+              <p data-testid="trust-detail">
+                <b>{trust.label}.</b> {trust.detail}
               </p>
-            )}
-            {blackMix && (
-              <p data-testid="trust-note-black-mix">{BLACK_MIX_MESSAGE}</p>
-            )}
+              {status.kind === 'apart' && (
+                <p>
+                  Every spool is measured, but not together with the others.
+                </p>
+              )}
+              <p data-testid="trust-routes">
+                {routeNote(trust.kind, trust.detail).join(' ')}
+              </p>
+              {elsewhere.length > 0 && (
+                <p>
+                  {elsewhere.map((c) => c.name).join(', ')}{' '}
+                  {elsewhere.length > 1 ? 'were' : 'was'} calibrated on another
+                  printer.
+                </p>
+              )}
+              {blackMix && (
+                <p data-testid="trust-note-black-mix">{BLACK_MIX_MESSAGE}</p>
+              )}
+            </div>
+          )}
+          <SpoolTiles rings={status.spools.map((s) => s.ring)} />
+          {notes
+            .filter((n) => n.id !== 'printer')
+            .map((n) => (
+              <p
+                key={n.id}
+                className="note ppnote"
+                data-testid={`trust-note-${n.id}`}
+              >
+                <StatusSymbol kind="warn" tone={n.bad ? 'bad' : 'warn'} />
+                <span>{n.text}</span>
+              </p>
+            ))}
+          <div className="printerrow">
+            <Button
+              variant="quiet"
+              row
+              icon="printer"
+              aria-expanded={printerOpen}
+              aria-label={`Printer: ${printer.name}`}
+              onClick={() => setPrinterOpen(!printerOpen)}
+            >
+              <b>{printer.name.replace(/^Bambu Lab /, '')}</b>
+              <Icon name="chevron-down" className="flip" />
+            </Button>
+            {printerOpen && <PrinterCard />}
           </div>
-        )}
-        <SpoolTiles rings={status.spools.map((s) => s.ring)} />
-        {notes
-          .filter((n) => n.id !== 'printer')
-          .map((n) => (
-            <p key={n.id} className="ppnote" data-testid={`trust-note-${n.id}`}>
-              <StatusSymbol kind="warn" tone={n.bad ? 'bad' : 'warn'} />
-              <span>{n.text}</span>
-            </p>
-          ))}
-        <div className="printerrow">
-          <button
-            type="button"
-            className="ui-btn ghost"
-            aria-expanded={printerOpen}
-            aria-label={`Printer: ${printer.name}`}
-            onClick={() => setPrinterOpen(!printerOpen)}
-          >
-            <Icon name="printer" size={20} />
-            <b>{printer.name.replace(/^Bambu Lab /, '')}</b>
-            <Icon name="chevron-down" className="turn" />
-          </button>
-          {printerOpen && <PrinterCard />}
+          <SetList onError={fail} />
+          {table && (
+            <section className="colourtable" aria-label="Colour table">
+              <ColourTable />
+            </section>
+          )}
         </div>
-        <SetList onError={fail} />
-        {table && (
-          <section className="colourtable" aria-label="Colour table">
-            <ColourTable />
-          </section>
-        )}
-      </div>
-      <FileRow onSave={onSave} onLoad={onLoad} />
+      </Panel>
       {forget && (
         <ForgetDialog
           onClose={() => setForget(false)}
@@ -254,6 +266,6 @@ export function SetupPanel({
           onForgot={() => onMessage('Calibration forgotten')}
         />
       )}
-    </div>
+    </>
   );
 }

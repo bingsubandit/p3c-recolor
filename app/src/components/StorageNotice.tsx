@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { storageNotice, subscribeStorageFailure } from '../lib/state/storage';
-import { Message } from './Message';
+import { Message } from '../ui/Message';
 
 const TEXT = {
   all: [

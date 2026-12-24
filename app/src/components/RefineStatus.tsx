@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getRefine, subscribeRefine } from '../lib/calibration/refine';
-import { Message } from './Message';
+import { Message } from '../ui/Message';
 
 /**
  * Shown while the recipes the palette uses are re-baked at the finer noise target after a calibration

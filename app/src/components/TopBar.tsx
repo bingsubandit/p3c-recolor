@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
-import { Menu, type MenuEntry } from './Menu';
+import { Menu, type MenuEntry } from '../ui/Menu';
 
 /**
  * The one bar: the model and its menu, undo and redo, the setup chip, More and Export. On a phone, open, undo,

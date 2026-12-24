@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import * as Sets from '../lib/sets';
-import { Message } from './Message';
+import { Message } from '../ui/Message';
 
 /** Progress of the background re-bake after a filament change, with a stop button. */
 export function RebakeBanner() {

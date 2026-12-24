@@ -2,9 +2,9 @@ import { useState, useSyncExternalStore } from 'react';
 import { calibrationSummary } from '../lib/filamentStatus';
 import { PRESETS, type FilamentSet } from '../lib/filaments';
 import * as Sets from '../lib/sets';
-import { Icon } from './Icon';
-import { Menu, type MenuEntry } from './Menu';
-import { Spool } from './Spool';
+import { Button, Icon, TextField } from '../ui';
+import { Menu, type MenuEntry } from '../ui/Menu';
+import { Spool } from '../ui/Spool';
 import { StatusSymbol } from './StatusSymbol';
 
 export const setName = (s: FilamentSet): string =>
@@ -78,9 +78,8 @@ export function SetForm({
     return (
       <div className="setform" role="alert">
         <span>Delete {set.name}? Its spools stay calibrated.</span>
-        <button
-          type="button"
-          className="ui-btn danger"
+        <Button
+          variant="danger"
           autoFocus
           onClick={() => {
             onDone();
@@ -92,10 +91,8 @@ export function SetForm({
           }}
         >
           Delete
-        </button>
-        <button type="button" className="ui-btn" onClick={onDone}>
-          Keep it
-        </button>
+        </Button>
+        <Button onClick={onDone}>Keep it</Button>
       </div>
     );
   return (
@@ -111,7 +108,7 @@ export function SetForm({
         );
       }}
     >
-      <input
+      <TextField
         aria-label={`New name of ${set.name}`}
         value={name}
         autoFocus
@@ -123,12 +120,10 @@ export function SetForm({
           onDone();
         }}
       />
-      <button type="submit" className="ui-btn primary" disabled={!name.trim()}>
+      <Button type="submit" variant="main" disabled={!name.trim()}>
         Save name
-      </button>
-      <button type="button" className="ui-btn" onClick={onDone}>
-        Cancel
-      </button>
+      </Button>
+      <Button onClick={onDone}>Cancel</Button>
     </form>
   );
 }
@@ -159,8 +154,9 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                 />
               ) : (
                 <div className="setrow">
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
+                    row
                     className="use"
                     onClick={() =>
                       setStep(
@@ -199,13 +195,13 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                       />
                       <span className="vh">{summary}</span>
                     </span>
-                  </button>
+                  </Button>
                   <Menu
                     label={`Edit ${setName(s)}`}
                     items={setMenuItems(s, setEdit, onError)}
                   >
                     Edit
-                    <Icon name="chevron-down" className="turn" />
+                    <Icon name="chevron-down" className="flip" />
                   </Menu>
                 </div>
               )}
@@ -213,23 +209,23 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
           );
         })}
       </ul>
-      <button
-        type="button"
-        className="ui-btn ghost newset"
+      <Button
+        variant="quiet"
+        row
+        icon="plus"
         aria-expanded={adding}
         onClick={() => setAdding(!adding)}
       >
-        <Icon name="plus" size={20} />
         New set
-        <Icon name="chevron-down" className="turn" />
-      </button>
+        <Icon name="chevron-down" className="flip" />
+      </Button>
       {adding && (
         <ul className="starts" aria-label="Start from">
           {PRESETS.filter((p) => !p.builtin).map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                className="ui-btn ghost"
+              <Button
+                variant="quiet"
+                row
                 onClick={() => {
                   setAdding(false);
                   setStep(
@@ -245,7 +241,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                   ))}
                 </span>
                 {p.name}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

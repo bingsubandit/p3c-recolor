@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SymbolKind, Tone } from '../lib/setupStatus';
-import { Icon } from './Icon';
+import { Icon } from '../components/Icon';
 import { StatusSymbol } from './StatusSymbol';
 
 const LOOK: Record<MessageKind, [SymbolKind, Tone | 'bad']> = {

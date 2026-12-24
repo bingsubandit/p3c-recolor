@@ -1,5 +1,6 @@
 @import "./styles/tokens.css";
-@import "./styles/ui.css";
+@import "./ui/ui.css";
+@import "./styles/empty.css";
 
 :root {
   font-family: var(--font);

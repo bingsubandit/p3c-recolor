@@ -1,56 +1,40 @@
-/* The Setup panel and the dialog shell. */
-/* ---- Setup panel ---- */
-.setuppanel {
+/* Where the parts of the Setup panel and its dialogs stand. Their look is the design system's (src/ui). */
+.setuppanel.ui-panel {
   position: fixed;
   z-index: 45;
-  top: calc(var(--bar-h) + 6px);
+  top: calc(var(--bar-h) + var(--s-2));
   right: var(--s-4);
   width: min(456px, calc(100vw - 2 * var(--s-4)));
   max-height: calc(100dvh - var(--bar-h) - var(--s-5));
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-radius: var(--r-md);
-  box-shadow: var(--e-3);
-  outline: none;
+}
+.setuppanel > .ui-panel-foot {
+  display: block;
 }
 .ppbody {
+  min-height: 0;
   overflow-y: auto;
   padding: var(--s-4);
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: var(--s-4);
 }
 /* the panel's parts keep their height and the body scrolls */
 .ppbody > * {
   flex: none;
 }
-.setuppanel header {
+.ppbody header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--s-2);
 }
-.setuppanel .title {
+.ppbody .title {
   flex: 1 1 9rem;
   min-width: 0;
 }
-.setuppanel h2 {
+.ppbody h2 {
   margin: 0;
-  font-size: var(--fs-xl);
-  line-height: var(--lh-tight);
   overflow-wrap: anywhere;
-}
-button.statebtn:not(.ui-btn) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-weight: 650;
-  text-align: left;
 }
 .headactions {
   display: flex;
@@ -60,25 +44,19 @@ button.statebtn:not(.ui-btn) {
   gap: var(--s-1);
   margin-left: auto;
 }
-.setuppanel .turn {
-  transition: rotate var(--dur-base) var(--ease-out);
-}
-.setuppanel [aria-expanded="true"] > .turn {
-  rotate: 180deg;
-}
-.headactions .menu .ui-dd {
+.headactions .menu .ui-dd,
+.setrow .ui-dd {
   right: 0;
   left: auto;
-}
-.about p,
-.ppnote {
-  margin: 0;
-  color: var(--text-2);
 }
 .about {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
+}
+.about p,
+.note.ppnote {
+  margin: 0;
 }
 .ppnote {
   display: flex;
@@ -99,22 +77,12 @@ button.statebtn:not(.ui-btn) {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--s-3) var(--s-1);
 }
-button.tile:not(.ui-btn) {
-  position: relative;
-  display: flex;
+.ui-btn.row.tile {
   flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 2px 0;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--text);
+  justify-content: flex-start;
+  gap: var(--s-1);
+  padding: var(--s-1) 0;
   text-align: center;
-  line-height: var(--lh-tight);
-}
-button.tile:not(.ui-btn):hover {
-  background: var(--hover);
 }
 .tile b,
 .tile small {
@@ -123,75 +91,13 @@ button.tile:not(.ui-btn):hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tile b {
-  margin-top: 6px;
-  font-size: var(--fs-sm);
-}
-.tile small {
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-}
 .tile .plus {
   display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: 50%;
 }
-.printerrow,
-.sets {
-  border-top: 1px solid var(--border);
-  padding-top: var(--s-2);
-}
-.printerrow > .ui-btn {
-  width: 100%;
-  justify-content: flex-start;
-}
-.printerrow > .ui-btn b {
-  flex: 1;
-  text-align: left;
-}
-.printercard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  padding: var(--s-2) var(--s-3) 0;
-}
-.printercard .field,
-.printercard select {
-  width: 100%;
-}
-.sets h3 {
-  margin: var(--s-2) 0 var(--s-1);
-  color: var(--text-2);
-  font-size: var(--fs-md);
-}
-.sets ul:not(.starts) li {
-  border-bottom: 1px solid var(--border);
-}
-.setrow {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-}
-button.use:not(.ui-btn) {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  min-height: 52px;
-  padding: 0 var(--s-1);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--text);
-  text-align: left;
-}
-button.use:not(.ui-btn):hover {
-  background: var(--hover);
-}
+.printerrow .ui-btn.row b,
 .use b {
   flex: 1;
   min-width: 0;
@@ -199,21 +105,29 @@ button.use:not(.ui-btn):hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.printercard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3) 0;
+}
+.sets h3 {
+  margin: 0 0 var(--s-1);
+}
+.setrow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.setrow .use {
+  flex: 1;
+  min-width: 0;
+}
 .setrow .spools,
 .starts .spools {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--s-1);
   flex: none;
-}
-.setrow .ui-dd {
-  right: 0;
-  left: auto;
-}
-.newset,
-.starts .ui-btn {
-  width: 100%;
-  justify-content: flex-start;
-  gap: var(--s-3);
 }
 .setform {
   display: flex;
@@ -223,95 +137,31 @@ button.use:not(.ui-btn):hover {
   padding: var(--s-2) 0;
 }
 .setform span,
-.setform input {
+.setform .ui-input {
   flex: 1 1 10rem;
   min-width: 0;
 }
-.setform input {
-  min-height: var(--tap);
-  padding: 0 var(--s-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-sm);
-  font: inherit;
-}
-.colourtable {
-  border-top: 1px solid var(--border);
-  padding-top: var(--s-3);
-}
 .filerow {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2) var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  background: var(--bg);
-  border-radius: 0 0 var(--r-md) var(--r-md);
 }
 .filename {
   flex: 1;
   display: flex;
   flex-direction: column;
-  line-height: var(--lh-tight);
 }
 .filename small {
-  color: var(--text-3);
   white-space: nowrap;
 }
 .fileactions {
   display: flex;
   gap: var(--s-2);
 }
-.fileactions .ui-btn {
-  background: var(--surface);
-}
-
-/* ---- dialog shell ---- */
-.overlay.sheet {
-  z-index: 60;
-  padding: var(--s-4);
-}
-.modal {
-  display: flex;
-  flex-direction: column;
-  width: min(520px, 100%);
-  max-height: 100%;
-  background: var(--surface);
-  border-radius: var(--r-lg);
-  box-shadow: var(--e-3);
-  outline: none;
-}
-.modal header,
-.modal footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-4) var(--s-5);
-}
-.modal header h2 {
-  flex: 1;
-  margin: 0;
-  font-size: var(--fs-xl);
-}
-.modal footer {
-  border-top: 1px solid var(--border);
-}
-.modal footer .spacer {
-  flex: 1;
-}
-.modal footer .ui-btn {
-  min-height: 44px;
-}
-.mbody {
-  overflow-y: auto;
-  padding: 0 var(--s-5) var(--s-4);
-}
-.mbody p {
-  margin: 0 0 var(--s-2);
-}
-.ui-btn.danger {
-  color: var(--danger);
-  border-color: var(--danger);
+.ui-dialog-foot .footstart {
+  margin-right: auto;
 }
 .versions {
   display: grid;
@@ -320,41 +170,25 @@ button.use:not(.ui-btn):hover {
   margin-bottom: var(--s-3);
 }
 .version {
+  min-width: 0;
+}
+.vbody {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  min-width: 0;
-  padding: var(--s-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
 }
-.version .from {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  color: var(--text-2);
-  font-weight: 650;
-}
-.version .spools {
+.vbody .spools {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-1);
 }
-.version b {
+.vbody b {
   overflow-wrap: anywhere;
-}
-.version small {
-  color: var(--text-3);
-}
-.corrected {
-  width: 56px;
-  height: 32px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--border);
 }
 
 @media (max-width: 719px) {
-  .setuppanel {
+  .setuppanel.ui-panel {
     inset: 0;
     width: auto;
     max-height: none;
@@ -363,15 +197,11 @@ button.use:not(.ui-btn):hover {
   .ppbody {
     flex: 1;
   }
-  .filerow {
-    border-radius: 0;
-  }
   .fileactions {
     width: 100%;
   }
   .fileactions .ui-btn {
     flex: 1;
-    min-height: 46px;
   }
   .tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));

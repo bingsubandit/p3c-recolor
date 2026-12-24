@@ -292,67 +292,6 @@ aside.right {
   }
 }
 
-/* ---- match meter and mix bar ---- */
-.meter {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 6px;
-  cursor: help;
-}
-.meter .bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 16px;
-}
-.meter .bars i {
-  display: block;
-  width: 4px;
-  border-radius: 1px;
-  background: var(--meter-off);
-}
-.meter.good .bars i.on {
-  background: var(--meter-good);
-}
-.meter.mid .bars i.on {
-  background: var(--meter-mid);
-}
-.meter.bad .bars i.on {
-  background: var(--meter-bad);
-}
-.meter .mlabel {
-  font-size: var(--fs-sm);
-  color: var(--text);
-  line-height: 1;
-  align-self: center;
-}
-.mixbar {
-  display: flex;
-  width: 100%;
-  height: 8px;
-  border-radius: var(--r-pill);
-  overflow: hidden;
-  background: var(--meter-off);
-}
-.mixbar .seg {
-  min-width: 3px;
-  display: grid;
-  place-items: center;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-.mixbar .seg + .seg {
-  border-left: 1px solid rgb(29 29 28 / 0.55);
-}
-.mixbar.large {
-  height: 28px;
-  border-radius: var(--r-sm);
-  margin-bottom: var(--s-3);
-}
-.mixbar.large .seg {
-  font-size: var(--fs-sm);
-}
-
 /* ---- inspector ---- */
 .inspector {
   padding-bottom: var(--s-4);
@@ -894,61 +833,6 @@ button.sheethandle:not(.ui-btn) {
   font-weight: 600;
   color: var(--text);
 }
-.xd-steps {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  list-style: none;
-  margin: 0;
-  padding: var(--s-2) var(--s-5) var(--s-4);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-lg);
-  color: var(--text-2);
-}
-.xd-steps li {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  white-space: nowrap;
-}
-.xd-steps li + li {
-  flex: 1;
-}
-.xd-steps li + li::before {
-  content: "";
-  flex: 1;
-  height: 2px;
-  margin-right: var(--s-2);
-  background: var(--border);
-}
-.xd-steps li.done + li::before,
-.xd-steps li.now::before {
-  background: var(--accent);
-}
-.xd-steps li.now {
-  color: var(--text);
-  font-weight: 600;
-}
-.xd-no {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--text-2);
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-.xd-steps li.now .xd-no {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.xd-steps li.done .xd-no {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .xd-body {
   flex: 1;
   min-height: 0;
@@ -1174,12 +1058,6 @@ button.sheethandle:not(.ui-btn) {
   .xd-heads .xd-uses {
     display: none;
   }
-  .xd-steps li:not(.now) {
-    font-size: 0;
-  }
-  .xd-steps li:not(.now) .xd-no {
-    font-size: var(--fs-md);
-  }
   .xd-foot .ui-btn {
     height: 44px;
   }
@@ -1236,82 +1114,8 @@ button.sheethandle:not(.ui-btn) {
 .palrow .iconbtn {
   position: relative;
 }
-.popwrap {
-  position: relative;
-  display: inline-flex;
-}
-.popbadge {
-  position: absolute;
-  top: 1px;
-  right: 0;
-  min-width: 8px;
-  height: 8px;
-  padding: 0 3px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  font: 600 9px / 8px var(--font);
-  box-sizing: content-box;
-}
-.farbtn .popbadge {
-  background: var(--warn);
-  height: 12px;
-  line-height: 12px;
-  min-width: 6px;
-  top: -2px;
-  right: -2px;
-}
 .farbtn.on {
   color: var(--warn);
-}
-.popmenu {
-  position: absolute;
-  top: calc(100% + 6px);
-  z-index: 40;
-  min-width: 200px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  box-shadow: var(--e-2);
-  padding: var(--s-2);
-  font-size: var(--fs-md);
-  color: var(--text);
-}
-.popmenu.end {
-  right: 0;
-}
-.popmenu.start {
-  left: 0;
-}
-.popitems {
-  display: flex;
-  flex-direction: column;
-}
-.popitems button {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  justify-content: flex-start;
-  text-align: left;
-  background: transparent;
-  border-color: transparent;
-  color: var(--text);
-  padding: 6px var(--s-2);
-  filter: none;
-  white-space: nowrap;
-}
-.popitems button:hover {
-  background: var(--hover);
-}
-.popitems button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-.popitems .chk {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
-  color: var(--accent);
 }
 .setpop {
   width: 264px;

@@ -1,5 +1,3 @@
-/* P3C Recolor design tokens (docs/design-system.md). Neutral greys only: the model and the spools are the
-   strong colours on screen. */
 @font-face {
   font-family: Figtree;
   font-weight: 300 900;
@@ -21,43 +19,66 @@
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
     U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+/* The only place with raw colours, sizes, radii, shadows, type and motion (docs/design-system.md).
+   Change --accent-base to re-colour the app: every accent shade and tint below is derived from it. */
 :root {
-  --bg: #f1f1f1; /* fills: wells, segmented tracks */
-  --surface: #ffffff; /* bars, panels, dialogs */
-  --surface-2: #f7f7f7; /* inset wells, table stripes */
-  --track: #c6c6c6; /* the Model / Print switch on the stage */
+  --accent-base: #bf3199;
+
+  --accent: var(
+    --accent-base
+  ); /* main buttons, selection, sliders, focus, links, active tools */
+  --accent-hover: color-mix(in srgb, var(--accent-base) 86%, #000000);
+  --accent-pressed: color-mix(in srgb, var(--accent-base) 74%, #000000);
+  --accent-text: color-mix(
+    in srgb,
+    var(--accent-base) 82%,
+    #000000
+  ); /* on soft */
+  --accent-soft: color-mix(in srgb, var(--accent-base) 12%, #ffffff);
+  --accent-line: color-mix(in srgb, var(--accent-base) 34%, #ffffff);
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+
+  --surface: #ffffff; /* panels, menus, dialogs */
+  --tint: color-mix(
+    in srgb,
+    var(--accent-base) 5%,
+    #ffffff
+  ); /* bar, panel heads */
+  --surface-2: color-mix(in srgb, var(--accent-base) 3%, #fafafa); /* wells */
+  --bg: color-mix(in srgb, var(--accent-base) 5%, #f3f3f3); /* tracks, fills */
+  --track: #c6c6c6; /* the Model / Print switch on the stage: neutral */
   --raised: #ffffff; /* the chosen half of it */
   --viewer: #dadada; /* 3D stage: a true neutral, so white and black models both read */
-  --border: #e2e2e2; /* dividers */
-  --border-strong: #8c8c8c; /* control outlines, 3.4:1 on white */
-  --hover: #ededed;
-  --pressed: #e2e2e2;
-  --text: #161616;
-  --text-2: #555555;
-  --text-3: #6c6c6c; /* smallest allowed secondary text: 5.3:1 on white */
-  /* ink: text, the main button, selection and focus */
-  --accent: #161616;
-  --accent-hover: #2e2e2e;
-  --accent-pressed: #404040;
-  --accent-soft: #f1f1f1;
-  --on-accent: #ffffff;
-  --focus: #161616;
+  --border: color-mix(in srgb, var(--accent-base) 10%, #e4e4e4);
+  --border-strong: #8a8a8a; /* control outlines */
+  --hover: color-mix(in srgb, var(--accent-base) 7%, #f7f7f7);
+  --pressed: color-mix(in srgb, var(--accent-base) 14%, #efefef);
+  --text: #171417;
+  --text-2: #514c51;
+  --text-3: #696369; /* smallest allowed secondary text */
+
   /* Status (always with a shape or a word) */
   --ok: #15783c;
   --ok-soft: #e3f4ea;
-  --warn: #a65a00; /* text and symbols on white */
+  --warn: #a15700; /* text and symbols */
   --warn-ink: #8a4a00; /* text on warn-soft */
   --warn-mark: #c26a00; /* graphics only */
   --warn-soft: #fff0d8;
-  --danger: #c1271b;
+  --danger: #bb2416;
   --danger-soft: #fbe6e3;
-  /* Match meter: bars 1 and 2 amber, 3 to 5 ink; red is kept for "cannot continue" */
-  --meter-good: #161616;
-  --meter-mid: #c26a00;
-  --meter-bad: #c26a00;
-  --meter-off: #d5d5d5;
-  --info: #a65a00; /* calibrated on another printer */
-  --info-soft: #fff0d8;
+  /* Match bars: bars 1 and 2 amber, 3 to 5 the accent; red is kept for "cannot continue" */
+  --meter-good: var(--accent);
+  --meter-mid: var(--warn-mark);
+  --meter-bad: var(--warn-mark);
+  --meter-off: color-mix(in srgb, var(--accent-base) 6%, #d4d4d4);
+  --info: var(--warn); /* calibrated on another printer */
+  --info-soft: var(--warn-soft);
+  /* Around data colours: edges that read on any swatch */
+  --edge: rgb(0 0 0 / 0.3);
+  --edge-strong: rgb(0 0 0 / 0.55);
+  --shade: rgb(0 0 0 / 0.12);
+  --hub: #ffffff; /* the hole of a spool */
   /* Filament swatch colours (data, not UI; the brand mark) */
   --f-cyan: #0093d9;
   --f-magenta: #db0a7c;
@@ -74,6 +95,10 @@
   --fs-title: 18px; /* dialog step titles */
   --fs-xl: 22px; /* dialog headings */
   --fs-2xl: 50px; /* landing heading */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-strong: 650;
+  --fw-bold: 700;
   --lh-tight: 1.25;
   --lh-ui: 1.35;
   --lh-body: 1.55;
@@ -120,27 +145,32 @@
   --right-w: 336px;
   --row-h: 60px;
   --tap: 40px; /* icon targets; 44px on phones */
+  --h-sm: 32px; /* control heights */
+  --h-md: 40px;
+  --h-lg: 48px;
 }
 [data-theme="dark"] {
-  --bg: #2a2a2a;
-  --surface: #1e1e1e;
-  --surface-2: #242424;
+  --accent: color-mix(in srgb, var(--accent-base) 55%, #ffffff);
+  --accent-hover: color-mix(in srgb, var(--accent-base) 42%, #ffffff);
+  --accent-pressed: color-mix(in srgb, var(--accent-base) 68%, #ffffff);
+  --accent-text: color-mix(in srgb, var(--accent-base) 38%, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--accent-base) 30%, #1e1e1e);
+  --accent-line: color-mix(in srgb, var(--accent-base) 55%, #1e1e1e);
+  --on-accent: #1c0b17;
+  --surface: #1e1e1f;
+  --tint: color-mix(in srgb, var(--accent-base) 9%, #1f1f1f);
+  --surface-2: color-mix(in srgb, var(--accent-base) 5%, #252525);
+  --bg: color-mix(in srgb, var(--accent-base) 8%, #2a2a2a);
   --track: #1b1b1b;
   --raised: #4a4a4a;
   --viewer: #333333;
-  --border: #383838;
-  --border-strong: #777777;
-  --hover: #2c2c2c;
-  --pressed: #383838;
-  --text: #ededed;
-  --text-2: #c2c2c2;
-  --text-3: #a3a3a3;
-  --accent: #f1f1f1;
-  --accent-hover: #ffffff;
-  --accent-pressed: #d5d5d5;
-  --accent-soft: #303030;
-  --on-accent: #161616;
-  --focus: #f1f1f1;
+  --border: color-mix(in srgb, var(--accent-base) 14%, #383838);
+  --border-strong: #7b7b7b;
+  --hover: color-mix(in srgb, var(--accent-base) 12%, #2b2b2b);
+  --pressed: color-mix(in srgb, var(--accent-base) 20%, #343434);
+  --text: #eeecee;
+  --text-2: #c5c1c5;
+  --text-3: #a7a2a7;
   --ok: #66c98e;
   --ok-soft: #17301f;
   --warn: #e9a951;
@@ -149,12 +179,10 @@
   --warn-soft: #3a2a10;
   --danger: #f4928a;
   --danger-soft: #3d1f1c;
-  --meter-good: #ededed;
-  --meter-mid: #e9a951;
-  --meter-bad: #e9a951;
   --meter-off: #4a4a4a;
-  --info: #e9a951;
-  --info-soft: #3a2a10;
+  --edge: rgb(255 255 255 / 0.3);
+  --edge-strong: rgb(0 0 0 / 0.55);
+  --shade: rgb(255 255 255 / 0.06);
   --e-1: 0 1px 3px rgb(0 0 0 / 0.5);
   --e-2: 0 8px 26px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
   --e-3: 0 30px 80px rgb(0 0 0 / 0.65);
@@ -170,6 +198,8 @@
     --bar-h: 58px;
     --dock-h: 66px;
     --tap: 44px;
+    --h-sm: 40px;
+    --h-md: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
