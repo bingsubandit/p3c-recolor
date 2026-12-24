@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { syncFromOtherTab } from '../lib/corrections';
 import { joinTabs } from '../lib/state/tabs';
 import { recover, type Repair } from '../lib/userState/clear';
 import { Panel } from '../ui';
@@ -34,7 +35,11 @@ export function Startup({
     void joinTabs()
       .then(recover)
       .catch(() => 'stuck' as const)
-      .then((r) => live && setState(r));
+      .then((r) => {
+        // read at import, before this tab or another one put a half-done change back
+        syncFromOtherTab(null);
+        if (live) setState(r);
+      });
     return () => {
       live = false;
       clearTimeout(slow);
