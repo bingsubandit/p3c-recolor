@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup } from './helpers';
+import { openSetup, newSet } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -39,8 +39,7 @@ async function openCmy(page: Page, force: boolean, hold: boolean) {
   );
   await page.goto('/?calphotons=100');
   await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
+  await newSet(page, 'CMY');
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();

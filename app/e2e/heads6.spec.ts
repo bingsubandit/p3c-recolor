@@ -25,7 +25,7 @@ test('6 filaments on the P3C: no head count is asked, the export declares 6', as
   await expect(page.locator('.palette .row').first()).toBeVisible();
   await openSetup(page);
   await expect(page.getByLabel('Print heads')).toHaveCount(0);
-  await page.getByRole('button', { name: 'More filaments' }).click();
+  await page.getByRole('button', { name: 'Add filament' }).click();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByTestId('above-shipped')).toContainText(
     'comes with 5 print heads',

@@ -218,11 +218,6 @@ export function describeAdded(a: ImportPlan['added']): string {
   return parts.length ? parts.join(', ') : 'nothing new';
 }
 
-export function describeConflicts(cs: readonly ImportConflict[]): string {
-  const names = cs.slice(0, 4).map((c) => c.name);
-  return `${names.join(', ')}${cs.length > 4 ? `, and ${cs.length - 4} more` : ''}`;
-}
-
 // ---- apply --------------------------------------------------------------------------------------------------
 
 const time = (iso: string | undefined): number => {

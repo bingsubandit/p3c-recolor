@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PrinterPanel } from '../../src/components/PrinterPanel';
+import { SetupPanel } from '../../src/components/SetupPanel';
 import type { SetupStatus } from '../../src/lib/setupStatus';
 import { BLACK_MIX_MESSAGE } from '../../src/lib/setNotes';
 import type { Trust } from '../../src/lib/trust';
@@ -27,7 +27,7 @@ const status: SetupStatus = {
 
 function open(t: Trust, blackMix = false) {
   render(
-    <PrinterPanel
+    <SetupPanel
       cal={[]}
       status={status}
       trust={t}
@@ -37,8 +37,10 @@ function open(t: Trust, blackMix = false) {
       onAction={() => undefined}
       onSave={() => undefined}
       onLoad={() => undefined}
+      onMessage={() => undefined}
     />,
   );
+  fireEvent.click(screen.getByTestId('setup-status'));
 }
 
 describe('Setup: black-mix note', () => {

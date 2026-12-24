@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { openSetup, openSummary, loadCube } from './helpers';
+import { openSetup, openSummary, loadCube, openPrinterRow } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -69,6 +69,7 @@ test.describe('phone layout (390x844)', () => {
     const b = await dlg.boundingBox();
     expect(b!.width).toBeGreaterThan(380);
     expect(b!.height).toBeGreaterThan(700);
+    await openPrinterRow(page);
     await expect(page.getByLabel('Printer model')).toBeVisible();
     await dlg.getByRole('button', { name: 'Close setup' }).click();
     await expect(dlg).toBeHidden();

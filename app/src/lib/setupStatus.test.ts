@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalState, FilamentCal } from './filamentStatus';
-import { ringKey, setupStatus, type SetupInput } from './setupStatus';
+import { setupStatus, type SetupInput } from './setupStatus';
 
 const cal = (...states: CalState[]): FilamentCal[] =>
   states.map((state, i) => ({ slot: i + 1, name: `F${i + 1}`, state }));
@@ -9,6 +9,7 @@ const status = (over: Partial<SetupInput> = {}) =>
   setupStatus({
     setName: 'My CMYKW',
     cal: all,
+    keys: ['k1', 'k2', 'k3', 'k4', 'k5'],
     notSaved: false,
     updating: null,
     notInUse: false,
@@ -80,7 +81,7 @@ describe('setupStatus: every row of the setup chip table', () => {
 
   it('updating: keeps the last true rings, shows progress and Stop', () => {
     const none = cal('uncalibrated', 'uncalibrated');
-    const lastRings = new Map([[ringKey(none[0]), 'solid' as const]]);
+    const lastRings = new Map([['k1', 'solid' as const]]);
     const s = status({ cal: none, updating: { progress: 0.62 }, lastRings });
     expect(s).toMatchObject({
       words: 'Updating 62%',
