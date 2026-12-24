@@ -706,27 +706,6 @@ button.linkbtn {
   white-space: nowrap;
 }
 
-/* export dialog warnings (the dialog itself: styles/workspace.css) */
-.cl-warn {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-}
-.cl-warn li {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--bg);
-}
-.cl-warn li.warn {
-  background: var(--warn-soft);
-}
-.cl-warn li.stop {
-  background: var(--danger-soft);
-}
-
 /* dev marking page: a plain scrolling document, not the app's panel grid */
 main.devpage,
 main.devpage[data-tab] {

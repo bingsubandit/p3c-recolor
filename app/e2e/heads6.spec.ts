@@ -34,17 +34,20 @@ test('6 filaments on the P3C: no head count is asked, the export declares 6', as
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
+  await expect(
+    dlg.getByRole('list', { name: 'Filaments to load' }).locator('li'),
+  ).toHaveCount(6);
+  await dlg.getByRole('button', { name: 'Studio settings' }).click();
   await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
     'should show 6 filaments',
   );
   await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
     'your 5 spools',
   );
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
+  await dlg.getByRole('button', { name: 'Studio settings' }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    dlg.getByRole('button', { name: /^Download sphere/ }).click(),
+    dlg.getByRole('button', { name: /^Download 3MF: sphere/ }).click(),
   ]);
   const path = await download.path();
   const out = execFileSync(

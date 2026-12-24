@@ -41,11 +41,11 @@ test('Closest colour: undoable, kept after a reload, and the export still passes
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    dlg.getByRole('button', { name: 'Download painted_cube_P3C.3mf' }).click(),
+    dlg
+      .getByRole('button', { name: 'Download 3MF: painted_cube_P3C.3mf' })
+      .click(),
   ]);
   const out = execFileSync('python3', [CHECK, (await download.path())!], {
     encoding: 'utf8',

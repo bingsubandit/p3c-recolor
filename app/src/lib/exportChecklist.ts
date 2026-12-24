@@ -7,9 +7,12 @@ import {
   type FilamentSet,
   type SetFilament,
 } from './filaments';
+import { joinNames } from './joinNames';
+import { nonPlaFilaments } from './materials';
 import type { Transparency } from './palette';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
+  seeThroughFilaments,
   SEE_THROUGH_INFILL_PCT,
 } from './seeThrough';
 import { firstValue } from './printers';
@@ -25,6 +28,9 @@ export interface ChecklistLayer {
   /** colour difference between the painted colour and the predicted print */
   de: number;
   transparency?: Transparency;
+  /** the painted colour and the predicted print, shown as a pair when they are far apart */
+  target?: string;
+  preview?: string;
   /** slot (1-based) the see-through part prints in; absent for a see-through layer = no clear or tinted filament, exported opaque */
   seeThroughSlot?: number;
 }
@@ -48,17 +54,32 @@ export interface SlotLine {
   hex: string;
   /** number of colour layers whose recipe uses this slot */
   usedBy: number;
+  /** kept for the calibration card: never part of a model's mixes */
+  calibrationOnly?: boolean;
 }
+
+export type NoteMark =
+  'warn' | 'stop' | 'info' | 'see-through' | 'estimate' | 'partial';
 
 export interface ChecklistWarning {
   id: string;
+  /** the full note */
   text: string;
+  /** the few words shown beside the mark */
+  short: string;
+  mark: NoteMark;
+  /** which part of the export page the note is about */
+  about: 'load' | 'print';
+  /** colour pairs: painted colour and predicted print */
+  pairs?: { id: number; model: string; print: string }[];
   /** 'stop': the export is refused; 'warn': the print can differ from the preview; 'info': good to know */
   level: 'stop' | 'warn' | 'info';
 }
 
 export interface Checklist {
   slots: SlotLine[];
+  /** filament numbers Bambu Studio lists that hold no filament of the set */
+  unusedNumbers: number[];
   /** number of mixed colours Bambu Studio will list after the loaded filaments */
   mixedCount: number;
   settings: { label: string; value: string }[];
@@ -131,6 +152,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       brand: f.brand,
       hex: f.hex,
       usedBy,
+      calibrationOnly: f.calibrationOnly,
     };
   });
   const key = (r: Recipe) => r.slots.join(',') + '|' + r.ratios.join(',');
@@ -145,6 +167,14 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     warnings.push({
       id: 'trust',
       text: `${inp.trust.label}. ${inp.trust.detail}`,
+      short: inp.trust.label.replace(/ \(.*\)$/, ''),
+      mark:
+        inp.trust.kind === 'stale'
+          ? 'warn'
+          : inp.trust.kind === 'partial'
+            ? 'partial'
+            : 'estimate',
+      about: 'load',
       level: 'warn',
     });
   const far = inp.layers.filter((l) => l.de > DIFFERENT_DE);
@@ -152,6 +182,14 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     warnings.push({
       id: 'far',
       text: `${far.length === 1 ? '1 colour is' : `${far.length} colours are`} far from the painted colour (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed, as the preview shows.`,
+      short: `${far.length === 1 ? '1 colour' : `${far.length} colours`} will look different`,
+      mark: 'warn',
+      about: 'print',
+      pairs: far.flatMap((l) =>
+        l.target && l.preview
+          ? [{ id: l.id, model: l.target, print: l.preview }]
+          : [],
+      ),
       level: 'warn',
     });
   const ids = (l: readonly ChecklistLayer[]) =>
@@ -160,21 +198,48 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   const seen = inp.layers.filter((l) => l.transparency);
   const printed = seen.filter((l) => l.seeThroughSlot !== undefined);
   const opaque = seen.filter((l) => l.seeThroughSlot === undefined);
+  const parts = (n: number) =>
+    n === 1 ? 'See-through part' : `${n} see-through parts`;
   if (printed.length)
     warnings.push({
       id: 'see-through',
+      short: `${parts(printed.length)}: ${SEE_THROUGH_INFILL_PCT}% infill, colour is a guess`,
+      mark: 'see-through',
+      about: 'print',
       text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
   if (opaque.length)
     warnings.push({
       id: 'see-through-none',
+      short: `${parts(opaque.length)} printed opaque: needs a clear spool`,
+      mark: 'warn',
+      about: 'print',
       text: `${layersAre(opaque.length)} marked see-through (${ids(opaque)}) but this set has no clear or tinted filament, so ${opaque.length === 1 ? 'it is' : 'they are'} exported opaque. Add a clear or tinted filament to print ${opaque.length === 1 ? 'it' : 'them'} see-through.`,
       level: 'warn',
     });
-  for (const n of inp.notes)
-    if (n.id === 'no-black' || n.id === 'see-through' || n.id === 'material')
-      warnings.push({ id: 'note-' + n.id, text: n.text, level: 'info' });
+  const names = (fs: readonly SetFilament[]) =>
+    joinNames(fs.map((f) => f.name));
+  for (const n of inp.notes) {
+    if (n.id !== 'no-black' && n.id !== 'see-through' && n.id !== 'material')
+      continue;
+    const short =
+      n.id === 'no-black'
+        ? 'No solid black: less exact'
+        : n.id === 'see-through'
+          ? seeThroughFilaments(inp.filaments).length
+            ? `${names(seeThroughFilaments(inp.filaments))}: for see-through parts`
+            : `${names(inp.filaments.filter((f) => f.transparency))}: see-through, for calibration only`
+          : `${names(nonPlaFilaments(inp.filaments))}: not PLA, mixed only with its own material`;
+    warnings.push({
+      id: 'note-' + n.id,
+      text: n.text,
+      short,
+      mark: n.id === 'see-through' ? 'see-through' : 'info',
+      about: 'load',
+      level: 'info',
+    });
+  }
   // colours the file cannot map go to the white filament; without one to print with, to the nearest filament
   const set: FilamentSet = {
     id: 'checklist',
@@ -185,12 +250,18 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   if (inp.filaments.length && !mixFilaments(set).some((f) => f.slot === white))
     warnings.push({
       id: 'no-white',
+      short: 'No white: unmatched parts take the closest filament',
+      mark: 'warn',
+      about: 'load',
       text: 'This set has no white filament to print with, so any part the preview cannot match is printed in your filament closest to its own colour instead of white. Check those parts in Bambu Studio, or add a white filament.',
       level: 'warn',
     });
   warnings.push({
     id: 'orientation',
     text: ORIENTATION_NOTE,
+    short: 'Turning is fine; tipping changes colours',
+    mark: 'info',
+    about: 'print',
     level: 'info',
   });
   // one walls item: the stronger warning when the file's own setting is below 3, the plain note otherwise
@@ -201,12 +272,20 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     text: fewWalls
       ? `This file is set to ${wallCount} wall${wallCount === 1 ? '' : 's'}. The colours are predicted for 3 walls or more; fewer walls change the colours. Set Walls to 3 or more in Bambu Studio.`
       : WALLS_NOTE,
+    short: fewWalls
+      ? `This file has ${wallCount}: set 3 or more`
+      : 'Fewer changes colours',
+    mark: fewWalls ? 'warn' : 'info',
+    about: 'print',
     level: fewWalls ? 'warn' : 'info',
   });
   if (inp.layers.length === 0)
     warnings.push({
       id: 'empty',
       text: 'There are no colours to export.',
+      short: 'No colours to export',
+      mark: 'stop',
+      about: 'print',
       level: 'stop',
     });
 
@@ -222,6 +301,12 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     );
   return {
     slots,
+    unusedNumbers: Array.from(
+      {
+        length: Math.max(0, (inp.physicalSlots ?? 0) - inp.filaments.length),
+      },
+      (_, i) => inp.filaments.length + i + 1,
+    ),
     mixedCount,
     settings: settingLines(inp.settings),
     studioSteps,
