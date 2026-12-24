@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, test, type Page } from '@playwright/test';
-import { exportOk, loadCube, openSetup, openOrientation, modelMenu } from './helpers';
+import {
+  exportOk,
+  loadCube,
+  openSetup,
+  openOrientation,
+  modelMenu,
+} from './helpers';
 
 const mixOf = (page: Page, i: number) =>
   page
@@ -139,7 +145,9 @@ test('lay on face and tip are undoable and the export carries the restored orien
   await page.keyboard.press('Control+y');
   await openOrientation(page);
   await expect(reset).toBeEnabled();
-  const lay = bar.getByRole('button', { name: /^(Lay a face down|Click a face)$/ });
+  const lay = bar.getByRole('button', {
+    name: /^(Lay a face down|Click a face)$/,
+  });
   await lay.click();
   const box = (await page.locator('.stage canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

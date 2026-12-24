@@ -52,7 +52,10 @@ export function useMySetup(
     } catch (e) {
       const er = e as { code?: string; message?: string };
       if (er.code !== 'declined')
-        onMessage('Could not save your setup', { error: true, detail: er.message });
+        onMessage('Could not save your setup', {
+          error: true,
+          detail: er.message,
+        });
     }
   };
 
@@ -72,14 +75,16 @@ export function useMySetup(
         );
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);
-        if (conflicts.length) setPending({ kind: 'setup', name: f.name, text, conflicts });
+        if (conflicts.length)
+          setPending({ kind: 'setup', name: f.name, text, conflicts });
         else {
           const r = Sets.importSetup(text);
           onMessage(setupLoaded(r));
         }
       } else {
         const plan = await planImport(readUserStateFile(text));
-        if (plan.conflicts.length) setPending({ kind: 'state', name: f.name, plan });
+        if (plan.conflicts.length)
+          setPending({ kind: 'state', name: f.name, plan });
         else onMessage(await applyImport(plan, false));
       }
     } catch (e) {

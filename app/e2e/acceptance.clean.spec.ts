@@ -4,11 +4,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { exportOk, loadCube as load, openSetup, openCalibrate, setupState } from './helpers';
+import {
+  exportOk,
+  loadCube as load,
+  openSetup,
+  openCalibrate,
+  setupState,
+} from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, '..', 'tests', 'fixtures', 'files');
-
 
 const card = (d: Locator) => d.getByLabel('Choose photo');
 
@@ -101,9 +106,7 @@ async function makeSetB(page: Page) {
   await page.getByRole('button', { name: 'Fewer filaments' }).click();
   await page.getByRole('button', { name: 'Fewer filaments' }).click();
   await expect(page.getByTestId('filament-count')).toHaveText('3');
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(dlg).toBeHidden();
 }
 
@@ -111,9 +114,7 @@ async function useStarter(page: Page) {
   const dlg = await openSetup(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(dlg).toBeHidden();
 }
 test('starter set: uncalibrated export, calibrate through the dialog, export again, reload keeps it, reset returns to the estimate', async ({ page }) => {
@@ -175,9 +176,7 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
     await expect(
       page.getByRole('button', { name: new RegExp(`^Slot ${i}:.*estimate`) }),
     ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
   // set B keeps only an estimate of its own (flagged uncalibrated), and set A's calibration is untouched
   const bSlots = await page.evaluate(() =>
     Object.keys(localStorage)
@@ -198,9 +197,7 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   await expect(setupState(page)).toHaveText('Estimate');
   await openSetup(page);
   await expect(page.getByTestId('filament-count')).toHaveText('3');
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
 
   await useStarter(page);
   await expect(setupState(page)).toHaveText('Calibrated');
@@ -232,9 +229,7 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await page.getByLabel('Filament colour', { exact: true }).fill('#f0f0f0');
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
   await resetCal(page);
   await expect(setupState(page)).toHaveText('Estimate');
 
@@ -242,14 +237,10 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   // fit, which no table in use holds
   const slotA = () => page.evaluate((k) => localStorage.getItem(k), CAL_KEY);
   await useStarter(page);
-  await expect(setupState(page)).toHaveText(
-    'Estimate',
-  );
+  await expect(setupState(page)).toHaveText('Estimate');
   expect(await slotA()).toBeNull();
   await page.reload();
-  await expect(setupState(page)).toHaveText(
-    'Estimate',
-  );
+  await expect(setupState(page)).toHaveText('Estimate');
   expect(await slotA()).toBeNull();
   expect(calA).toBeTruthy();
 });
@@ -282,13 +273,9 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page.getByLabel('Filament colour', { exact: true }).fill('#f0f0f0');
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
   // the edit forked the starter: B starts with copies of the four kept filaments' fits, the white is an estimate
-  await expect(setupState(page)).toHaveText(
-    '4 of 5 calibrated',
-  );
+  await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');
   expect(await fitsA()).toBe(before);
@@ -415,14 +402,10 @@ test('profile change: a calibration made on the P3C is flagged on another printe
   await expect(setupState(page)).toHaveText('Calibrated');
   await openSetup(page);
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
-  await expect(setupState(page)).toHaveText(
-    'Calibrated on a P3C',
-  );
+  await expect(setupState(page)).toHaveText('Calibrated on a P3C');
   await page.getByLabel('Printer model').selectOption('bambu-p3c');
   await expect(setupState(page)).toHaveText('Calibrated');
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
 });
 
 test('no owner-fitted asset is requested or shipped in a clean build', async ({ page }) => {

@@ -13,7 +13,9 @@ describe('Credits', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleName(
       'Credits and version',
     );
-    expect(screen.getByTestId('credits-font-line')).toHaveTextContent('Figtree');
+    expect(screen.getByTestId('credits-font-line')).toHaveTextContent(
+      'Figtree',
+    );
     expect(screen.getByTestId('credits-font-licence')).toHaveTextContent(
       'SIL Open Font License',
     );

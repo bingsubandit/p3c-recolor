@@ -267,7 +267,7 @@ main.workspace.has-model[data-inspector="open"] {
 .toolpanel {
   position: absolute;
   z-index: 6;
-  top: 14px;
+  top: 62px;
   right: calc(28px + var(--tap) + var(--s-2));
   max-width: calc(100% - var(--tap) - 48px);
   display: grid;

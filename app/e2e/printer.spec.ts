@@ -1,7 +1,12 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { importOwnerCalibration, openSetup, setupState, moreMenu } from './helpers';
+import {
+  importOwnerCalibration,
+  openSetup,
+  setupState,
+  moreMenu,
+} from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -11,7 +16,6 @@ const CUBE = join(
   'files',
   'painted_cube.3mf',
 );
-
 
 test('choosing a printer shows its bed and a plain-language switch note', async ({ page }) => {
   await page.goto('/');
@@ -28,12 +32,10 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
   );
   // the set is unchanged and no printer is labelled as tested or untested
   await expect(page.getByTestId('filament-count')).toHaveText('5');
-  await expect(setupState(page)).toHaveText(
-    'Calibrated on a P3C',
+  await expect(setupState(page)).toHaveText('Calibrated on a P3C');
+  await expect(page.getByRole('dialog', { name: 'Setup' })).not.toContainText(
+    /verified|tested/i,
   );
-  await expect(
-    page.getByRole('dialog', { name: 'Setup' }),
-  ).not.toContainText(/verified|tested/i);
 });
 
 test('changing the filament count: bounded by the model, with a note above the shipped heads', async ({ page }) => {
@@ -73,9 +75,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await expect(slot2).toContainText('estimate');
   await expect(page.getByTestId('set-name')).toContainText('Your set');
   await expect(setupState(page)).not.toHaveText(/^Calibrated/);
-  await expect(setupState(page)).toHaveText(
-    '4 of 5 calibrated',
-  );
+  await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await expect(page.getByTestId('trust-detail')).toContainText(
     'You changed this set',
   );
@@ -106,17 +106,13 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await importOwnerCalibration(page);
   await openSetup(page);
-  await expect(setupState(page)).toHaveText(
-    'Calibrated',
-  );
+  await expect(setupState(page)).toHaveText('Calibrated');
   await page.getByRole('button', { name: /^Slot 4:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Soft black');
   await page.getByLabel('Filament colour', { exact: true }).fill('#222222');
   await page.getByRole('button', { name: 'Use this filament' }).click();
-  await expect(setupState(page)).toHaveText(
-    '4 of 5 calibrated',
-  );
+  await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await expect(
     page.getByRole('button', { name: /^Slot 4:.*estimate/ }),
   ).toBeVisible();
@@ -126,9 +122,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   // back to the calibrated set: green again
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
-  await expect(setupState(page)).toHaveText(
-    'Calibrated',
-  );
+  await expect(setupState(page)).toHaveText('Calibrated');
 });
 
 test('Credits and version carries the OpenPrintTag attribution', async ({ page }) => {

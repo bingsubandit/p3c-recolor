@@ -120,13 +120,7 @@ export function setupStatus(input: SetupInput): SetupStatus {
     );
   }
   if (input.notInUse)
-    return make(
-      'not-in-use',
-      'Calibration not in use',
-      'warn',
-      'warn',
-      retry,
-    );
+    return make('not-in-use', 'Calibration not in use', 'warn', 'warn', retry);
   if (input.rough)
     return make('rough', 'Rough estimate', 'warn', 'warn', retry);
   if (input.calibratedOn && done > 0)

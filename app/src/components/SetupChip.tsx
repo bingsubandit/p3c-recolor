@@ -29,7 +29,11 @@ export function SetupChip({
     >
       <span className="spools">
         {status.spools.map((s) => (
-          <Spool key={s.slot} hex={hexes.get(s.slot) ?? '#888888'} ring={s.ring} />
+          <Spool
+            key={s.slot}
+            hex={hexes.get(s.slot) ?? '#888888'}
+            ring={s.ring}
+          />
         ))}
       </span>
       <span className="who">

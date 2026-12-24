@@ -38,7 +38,10 @@ const PATHS: Record<SymbolKind, React.ReactNode> = {
   ),
   stop: (
     <>
-      <path d="M7.3 1h9.4L23 7.3v9.4L16.7 23H7.3L1 16.7V7.3z" fill="currentColor" />
+      <path
+        d="M7.3 1h9.4L23 7.3v9.4L16.7 23H7.3L1 16.7V7.3z"
+        fill="currentColor"
+      />
       <path d="m8 8 8 8M16 8l-8 8" className="knock" />
     </>
   ),

@@ -15,7 +15,6 @@ const PHOTO = join(
 );
 const SHOTS = process.env.SHOTS;
 
-
 async function shot(page: Page, name: string) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });

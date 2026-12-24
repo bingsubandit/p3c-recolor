@@ -381,9 +381,7 @@ describe('PrintSummary', () => {
     expect(screen.getByTestId('estimate-grams')).toHaveTextContent('≈ 16–24 g');
     expect(screen.getByTestId('estimate-grams')).toHaveTextContent('3 spools');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('5');
-    expect(screen.getByTestId('estimate-layers')).toHaveTextContent(
-      '0.20 mm',
-    );
+    expect(screen.getByTestId('estimate-layers')).toHaveTextContent('0.20 mm');
     expect(within(sum).getByText('Cyan').nextSibling).toHaveTextContent(
       '≈ 10.0 g',
     );

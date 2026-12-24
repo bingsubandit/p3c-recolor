@@ -103,14 +103,14 @@ type User = ReturnType<typeof userEvent.setup>;
 async function openMenu(user: User, menu: RegExp | string) {
   await user.click(screen.getByRole('button', { name: menu }));
 }
-const item = (name: RegExp | string) =>
-  screen.getByRole('menuitem', { name });
+const item = (name: RegExp | string) => screen.getByRole('menuitem', { name });
 async function closeModel(user: User) {
   await openMenu(user, /^Model:/);
   await user.click(item('Close model'));
 }
 /** The print summary sits behind the facts line on the stage. */
-const facts = () => screen.getByRole('button', { name: /^Print summary: about/ });
+const facts = () =>
+  screen.getByRole('button', { name: /^Print summary: about/ });
 
 /** Walks the Export 3MF stepper to its last step (Summary, Match in Studio, Download). */
 async function toDownloadStep(user: ReturnType<typeof userEvent.setup>) {
@@ -151,9 +151,7 @@ describe('App shell', () => {
       screen.queryByRole('region', { name: /First time here/ }),
     ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Change…' }));
-    expect(
-      screen.getByRole('dialog', { name: 'Setup' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Setup' })).toBeInTheDocument();
   });
 
   it('renders the empty state with a drop zone and example button', () => {
@@ -193,7 +191,9 @@ describe('App shell', () => {
       await screen.findByText(/model\.stl is not a model/),
     ).toBeInTheDocument();
     await user.upload(fileInput(container), new File(['not a zip'], 'bad.3mf'));
-    expect(await screen.findByText('bad.3mf could not be read')).toBeInTheDocument();
+    expect(
+      await screen.findByText('bad.3mf could not be read'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Palette' })).toBeNull();
   });
 
@@ -322,9 +322,9 @@ describe('painted 3mf', () => {
     const { user } = await loadPainted();
     // one chip: the "N of M filaments calibrated" count is not a second one beside it
     expect(screen.queryByTestId('cal-count')).toBeNull();
-    expect(screen.getByTestId('setup-chip').querySelectorAll('.spool')).toHaveLength(
-      5,
-    );
+    expect(
+      screen.getByTestId('setup-chip').querySelectorAll('.spool'),
+    ).toHaveLength(5);
     // the walls assumption is no standing chip: it is an export checklist note (exportChecklist tests)
     expect(screen.queryByRole('note')).toBeNull();
     expect(document.body).not.toHaveTextContent('Assumes 3+ walls');
@@ -1256,12 +1256,8 @@ describe('calibration state per filament in the app', () => {
     );
     for (const b of within(dlg).getAllByRole('button', { name: /^Slot \d:/ }))
       expect(b).toHaveAccessibleName(/, estimate\./);
-    await user.click(
-      within(dlg).getByRole('button', { name: 'Close setup' }),
-    );
-    expect(
-      screen.queryByRole('dialog', { name: 'Setup' }),
-    ).toBeNull();
+    await user.click(within(dlg).getByRole('button', { name: 'Close setup' }));
+    expect(screen.queryByRole('dialog', { name: 'Setup' })).toBeNull();
   });
 });
 

@@ -70,9 +70,7 @@ test.describe('phone layout (390x844)', () => {
     expect(b!.width).toBeGreaterThan(380);
     expect(b!.height).toBeGreaterThan(700);
     await expect(page.getByLabel('Printer model')).toBeVisible();
-    await dlg
-      .getByRole('button', { name: 'Close setup' })
-      .click();
+    await dlg.getByRole('button', { name: 'Close setup' }).click();
     await expect(dlg).toBeHidden();
   });
 });

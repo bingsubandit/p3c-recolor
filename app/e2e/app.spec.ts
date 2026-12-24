@@ -100,9 +100,7 @@ test('painted cube: colours listed, options work, export is a valid 3mf', async 
 
   // view toggle
   await page.getByRole('button', { name: 'Model', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Print', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
 
   // the strip dialog is gone: one project print, the swatch
   await expect(

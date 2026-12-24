@@ -40,7 +40,11 @@ export function TopBar({
         <span>P3C Recolor</span>
       </h1>
       {modelName !== null && (
-        <Menu label={`Model: ${modelName}`} items={modelMenu} className="modelmenu">
+        <Menu
+          label={`Model: ${modelName}`}
+          items={modelMenu}
+          className="modelmenu"
+        >
           <Icon name="box" size={20} />
           <span className="modelname">{modelName}</span>
           <Icon name="chevron-down" />

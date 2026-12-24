@@ -57,7 +57,6 @@ async function centre(page: Page): Promise<number[]> {
   }, png.toString('base64'));
 }
 
-
 const COLOUR: [number, number, number] = [200, 100, 50];
 const TOL = 2; // of 255: 8-bit rounding of the sRGB encode plus the screenshot's colour handling
 

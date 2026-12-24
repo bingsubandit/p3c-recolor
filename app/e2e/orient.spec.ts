@@ -82,7 +82,9 @@ test('lay the painted cube on a face by clicking it', async ({ page }) => {
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await openOrientation(page);
   const bar = page.getByRole('group', { name: 'Print orientation' });
-  const lay = bar.getByRole('button', { name: /^(Lay a face down|Click a face)$/ });
+  const lay = bar.getByRole('button', {
+    name: /^(Lay a face down|Click a face)$/,
+  });
   await lay.click();
   await expect(lay).toHaveAttribute('aria-pressed', 'true');
   const box = (await page.locator('.stage canvas').boundingBox())!;

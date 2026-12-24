@@ -67,9 +67,7 @@ const swapYellow = async (page: Page) => {
     .click();
   // the panel would cover the notice
   await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('dialog', { name: 'Setup' }),
-  ).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Setup' })).toBeHidden();
 };
 const releaseEstimate = (page: Page) =>
   page.evaluate(() =>

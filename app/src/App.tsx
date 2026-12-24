@@ -413,7 +413,9 @@ export default function App() {
   });
   useEffect(() => {
     if (!updating)
-      lastRings.current = new Map(setup.spools.map((s) => [ringKey(s), s.ring]));
+      lastRings.current = new Map(
+        setup.spools.map((s) => [ringKey(s), s.ring]),
+      );
   });
   // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
   const [guideOpen, setGuideOpen] = useState(guideStillOpen);
@@ -2146,49 +2148,49 @@ export default function App() {
         )}
         {model && activeRow && (
           <aside className="right" aria-label="Inspector">
-              <Inspector
-                row={activeRow}
-                rows={rowList}
-                params={params}
-                mixFilaments={fset.filaments}
-                calStates={calStates}
-                hidden={hidden.includes(activeRow.id)}
-                onClose={() => setActive(null)}
-                onLock={onLock}
-                onToggleHidden={toggleHidden}
-                onPick={(id, recipe) =>
-                  edit('Pick mix', setRecipe(pal, groups, id, recipe))
-                }
-                onTarget={(id, hex) => {
-                  const g = groups.find((x) => x.id === id);
-                  if (g)
-                    edit('Change colour', editTarget(pal, g.members, hex), {
-                      solve: 'missing',
-                      key: `target:${id}`,
-                    });
-                }}
-                onEditing={setEditingTarget}
-                onResetTarget={(id) => {
-                  const g = groups.find((x) => x.id === id);
-                  if (g)
-                    edit(
-                      'Reset colour',
-                      restoreTargets(pal, g.members, modelTargets),
-                      { solve: 'missing' },
-                    );
-                }}
-                onCustomMix={(id, recipe) =>
-                  edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
-                    key: `mix:${id}`,
-                  })
-                }
-                onTransparency={onTransparency}
-                onUnmerge={(id) => {
-                  edit('Unmerge colours', unmerge(pal, groups, id), {
-                    extra: { selected: [] },
+            <Inspector
+              row={activeRow}
+              rows={rowList}
+              params={params}
+              mixFilaments={fset.filaments}
+              calStates={calStates}
+              hidden={hidden.includes(activeRow.id)}
+              onClose={() => setActive(null)}
+              onLock={onLock}
+              onToggleHidden={toggleHidden}
+              onPick={(id, recipe) =>
+                edit('Pick mix', setRecipe(pal, groups, id, recipe))
+              }
+              onTarget={(id, hex) => {
+                const g = groups.find((x) => x.id === id);
+                if (g)
+                  edit('Change colour', editTarget(pal, g.members, hex), {
+                    solve: 'missing',
+                    key: `target:${id}`,
                   });
-                }}
-              />
+              }}
+              onEditing={setEditingTarget}
+              onResetTarget={(id) => {
+                const g = groups.find((x) => x.id === id);
+                if (g)
+                  edit(
+                    'Reset colour',
+                    restoreTargets(pal, g.members, modelTargets),
+                    { solve: 'missing' },
+                  );
+              }}
+              onCustomMix={(id, recipe) =>
+                edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
+                  key: `mix:${id}`,
+                })
+              }
+              onTransparency={onTransparency}
+              onUnmerge={(id) => {
+                edit('Unmerge colours', unmerge(pal, groups, id), {
+                  extra: { selected: [] },
+                });
+              }}
+            />
           </aside>
         )}
       </main>
@@ -2249,8 +2251,8 @@ export default function App() {
               </button>
             }
           >
-            {lateEstimate} {lateEstimate === 1 ? 'colour has' : 'colours have'} a
-            better mix now
+            {lateEstimate} {lateEstimate === 1 ? 'colour has' : 'colours have'}{' '}
+            a better mix now
           </Message>
         )}
         {corrHeld > 0 && (

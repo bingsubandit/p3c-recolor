@@ -82,9 +82,7 @@ describe('landing: first visit', () => {
     await user.click(
       within(guide()!).getAllByRole('button', { name: 'Change…' })[0],
     );
-    expect(
-      screen.getByRole('dialog', { name: 'Setup' }),
-    ).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Setup' })).toBeVisible();
     await user.keyboard('{Escape}');
     await user.click(
       within(guide()!).getByRole('button', { name: 'Calibrate' }),

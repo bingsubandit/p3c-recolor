@@ -56,7 +56,9 @@ export async function moreMenu(page: Page, item: string | RegExp) {
 export async function openOrientation(page: Page) {
   const panel = page.getByRole('group', { name: 'Print orientation' });
   if (!(await panel.isVisible()))
-    await page.getByRole('button', { name: 'Orientation', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Orientation', exact: true })
+      .click();
   await expect(panel).toBeVisible();
 }
 

@@ -61,8 +61,10 @@ describe('Setup: about this status', () => {
   it('names both routes once and how to calibrate when estimated', () => {
     const est: Trust = { ...trust, detail: estimateDetail };
     open(est);
-    const pop = screen.getByRole('dialog', { name: 'Setup' }).querySelector('.about')
-      ?.textContent ?? '';
+    const pop =
+      screen
+        .getByRole('dialog', { name: 'Setup' })
+        .querySelector('.about')?.textContent ?? '';
     const t = screen.getByTestId('trust-routes').textContent ?? '';
     expect(t).toMatch(/^Calibrated:/);
     expect(t).toContain('press Calibrate');

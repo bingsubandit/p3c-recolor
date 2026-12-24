@@ -17,9 +17,7 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
 
   // save: one file for the whole site
   const [download] = await Promise.all([
@@ -46,9 +44,7 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   await page.goto('/');
   await openSetup(page);
   await expect(page.getByTestId('filament-count')).toHaveText('5');
-  await page
-    .getByRole('button', { name: 'Close setup' })
-    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
 
   // load: nothing here differs, so there is no question and the set is back
   await openSetup(page);

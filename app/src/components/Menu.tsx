@@ -116,8 +116,7 @@ export function Menu({
       {open && (
         <div className="ui-dd" role="menu" aria-label={label}>
           {items.map((it) => {
-            if (it.kind === 'sep')
-              return <hr key={it.id} role="separator" />;
+            if (it.kind === 'sep') return <hr key={it.id} role="separator" />;
             const i = entries.findIndex((x) => x.id === it.id);
             return (
               <button

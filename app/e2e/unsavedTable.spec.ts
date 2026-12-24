@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { expectTrust, importOwnerCalibration, loadCube, setupState } from './helpers';
-
+import {
+  expectTrust,
+  importOwnerCalibration,
+  loadCube,
+  setupState,
+} from './helpers';
 
 /** Every store refuses the built-in set's calibration table, as a full quota does; the hold keeps the rebuild waiting. */
 function refuseTable() {

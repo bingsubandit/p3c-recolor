@@ -60,7 +60,10 @@ export function Credits({
             <Icon name="x" size={20} />
           </button>
         </div>
-        <p data-testid="build-id" data-prediction-config={PREDICTION_CONFIG_SHA}>
+        <p
+          data-testid="build-id"
+          data-prediction-config={PREDICTION_CONFIG_SHA}
+        >
           Build {BUILD_ID}
         </p>
         {note && <p>{note}</p>}
