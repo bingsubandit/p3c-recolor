@@ -19,7 +19,8 @@ Sources: PLA index n = 1.445 + 4892 / lambda^2 (nm), about 1.459 at 589 nm (Hutc
 Environ); Fresnel equations for unpolarised light, cosine-weighted (Egan and Hilgeman; Judd 1942). These are
 the "E2c" clean arm of `project/test-prints/card-2026-12-13/predictions/README.md`.
 
-`WHITE_LEVEL = 0.85` (hex colours are white-normalised to this linear level) stays as a historical convention.
+`WHITE_LEVEL = 0.85` (hex colours are white-normalised to this linear level) stays as a historical convention. Matching and the preview divide predictions by it
+(`app/src/lib/optimizer.ts`, `displayHex`), so white is compared with white; tables, predictions and exports stay on the unscaled level.
 
 ## Automatic estimate and the built-in set (release plan 0B-C)
 

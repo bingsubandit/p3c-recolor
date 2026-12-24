@@ -3,10 +3,11 @@
 // exactly those predictions, measured by the same measureCard path as the user calibration card. One cell per
 // palette recipe (every recipe, solos of black and white too); a palette that does not fit one card is spread
 // over more cards on the same plate, each photographed on its own.
-import { deltaE00, linToHex, linToLab, type RGB } from '../color';
+import { deltaE00, linToLab, type RGB } from '../color';
 import {
   basePredictedLin,
-  predictedLin,
+  displayHex,
+  toDisplayHex,
   recipeKey,
   recipeText,
   slotName,
@@ -212,7 +213,7 @@ export function planSwatch(
         nub: offset + i,
         card: cards.length,
         colors: g,
-        predictedHex: linToHex(predictedLin(n.recipe, 90)),
+        predictedHex: displayHex(n.recipe),
       });
     });
     cards.push({ plan, offset });
@@ -338,7 +339,7 @@ export function rebuildSwatchPlan(text: string): SwatchPlan {
         nub: e.nub,
         card: e.card,
         colors,
-        predictedHex: linToHex(predictedLin(n.recipe, 90)),
+        predictedHex: displayHex(n.recipe),
       };
     });
     return s;
@@ -450,8 +451,8 @@ export function swatchMeasurements(
       colors: e.colors.map(colorName).join('; '),
       label: n.label,
       lin: m.lin,
-      predictedHex: linToHex(basePredictedLin(n.recipe, 90)),
-      measuredHex: linToHex(m.lin),
+      predictedHex: toDisplayHex(basePredictedLin(n.recipe, 90)),
+      measuredHex: toDisplayHex(m.lin),
       de: deltaE00(q, p),
       delta: [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
     });

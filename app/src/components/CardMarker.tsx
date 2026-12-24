@@ -5,6 +5,8 @@
 // and the four outer corners (top left, top right, bottom right, bottom left) are clicked by hand, as before
 // ("Place corners by hand" does that on request). Optionally the white paper is marked. The sample windows
 // of every cell and strip are drawn from the layout through the corners (lib/calibration/cardMeasure.ts).
+import { hexToLin } from '../lib/color';
+import { toDisplayHex } from '../lib/optimizer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   measureCard,
@@ -138,7 +140,7 @@ export function CardExample({
             y={n.v0 * s}
             width={(n.u1 - n.u0) * s}
             height={(n.v1 - n.v0) * s}
-            fill={n.hex}
+            fill={toDisplayHex(hexToLin(n.hex))}
             stroke="#888"
             strokeWidth={0.4}
           />

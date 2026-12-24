@@ -167,6 +167,7 @@ import {
   DEFAULT_PARAMS,
   TABLE_VERSION,
   assignmentFor,
+  displayHex,
   getTableEpoch,
   hasRecipe,
   mixesBlackWithColour,
@@ -1466,10 +1467,7 @@ export default function App({
             : ('paint' as const),
           transparency: pal.transparency?.[g.id],
           ...(see ? { seeThrough: see } : {}),
-          previewHex:
-            printed && see.hex
-              ? see.hex
-              : assignmentFor(g.id, recipe).previewHex,
+          previewHex: printed && see.hex ? see.hex : displayHex(recipe),
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
           ...(!printed && mapDe[g.id] > MAPPED_DE00

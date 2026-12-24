@@ -1,4 +1,6 @@
 // Drawings of how to photograph the card. They show a scene, so their colours are those of the things drawn.
+import { hexToLin } from '../lib/color';
+import { toDisplayHex } from '../lib/optimizer';
 import type { ReactNode } from 'react';
 import type { CardPlan } from '../lib/calibration/card';
 
@@ -52,7 +54,7 @@ export function FrontFacing({ plan }: { plan: CardPlan }) {
             y={n.v0 * sv}
             width={(n.u1 - n.u0) * s}
             height={(n.v1 - n.v0) * sv}
-            fill={n.hex}
+            fill={toDisplayHex(hexToLin(n.hex))}
           />
         ))}
         <rect x={-3} y={h} width={106} height={5} fill="#222" />

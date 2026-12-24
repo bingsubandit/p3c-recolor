@@ -62,7 +62,7 @@ export function comparatorTables(
   set: FilamentSet,
   run: ComparatorRunner = pythonRunner,
 ): { tables: Record<ComparatorMethod, Table>; refit: RefitProvenance } {
-  const base = quickTable(set);
+  const base = quickTable(set, undefined, 1);
   const res = run(
     set.filaments.map((f) => f.hex),
     base.recipes.map((r) => ({ c: r.c, r: r.r })),

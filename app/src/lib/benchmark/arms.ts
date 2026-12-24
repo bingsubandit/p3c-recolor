@@ -30,6 +30,7 @@ import {
   setLabDeltaHook,
   setPrintProcess,
   setRoofWeight,
+  setMatchLevel,
   setTable,
   type Table,
 } from '../optimizer';
@@ -58,7 +59,8 @@ export { LOWER_BOUND_PHOTONS, REFERENCE_PHOTONS, REFERENCE_WORKERS };
 
 /**
  * Put the optimizer's module-global state back to the app's defaults: the built-in table (and its roles), 0.2 mm
- * layers with sub-layer mixing, no correction hook, roof weight 0. Risk R3: without it one arm's table, process or
+ * layers with sub-layer mixing, no correction hook, roof weight 0, and match level 1 (the registered runs compare
+ * predictions with targets unscaled). Benchmarks only: no app path may call it. Risk R3: without it one arm's table, process or
  * corrections would change the next arm's predictions.
  */
 export function resetOptimizerState(): void {
@@ -66,6 +68,7 @@ export function resetOptimizerState(): void {
   setPrintProcess(DEFAULT_LAYER_HEIGHT_MM, true);
   setLabDeltaHook(null);
   setRoofWeight(0);
+  setMatchLevel(1);
 }
 
 // ---- strata metadata from the set ---------------------------------------------------------------------------
@@ -326,7 +329,7 @@ export function quickArm(set: FilamentSet): ArmDef {
     workers: null,
     seed: null,
     predict: noPredict('linear mix of the hexes: the light model is not run'),
-    build: async () => quickTable(set),
+    build: async () => quickTable(set, undefined, 1),
   };
 }
 

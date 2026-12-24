@@ -22,7 +22,7 @@ beforeAll(() => installNodeImageDecoder());
 describe('conversion under each Match colours mode', () => {
   it('a model with colours the printer cannot reach is painted differently under each mode', async () => {
     const src = await loadSource([file('cube_vertex_colors.ply')]);
-    const params = { sizeMm: 60, paletteSize: 3 };
+    const params = { sizeMm: 60, paletteSize: 4 };
     const keep = convertSource(src, params, { mappingMode: 'baseline' });
     const closest = convertSource(src, params, { mappingMode: 'none' });
     expect(closest.model.sourcePalette).not.toEqual(keep.model.sourcePalette);
