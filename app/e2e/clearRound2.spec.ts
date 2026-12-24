@@ -134,9 +134,14 @@ test('C crashed tab', async ({ context, page: a, browserName }) => {
     // code, so here too nothing in it lets go of its lock
     await b.close({ runBeforeUnload: false });
   }
-  await a.waitForTimeout(1500);
-  d = await ask(a);
-  await expect(d).not.toContainText('Close the other tabs');
+  // the browser lets go of a dead tab's lock in its own time, and the dialog asks once, when it opens: ask
+  // again until it has
+  await expect(async () => {
+    d = await ask(a);
+    const said = await d.innerText();
+    await d.getByRole('button', { name: 'Cancel' }).click();
+    expect(said).not.toContain('Close the other tabs');
+  }).toPass({ timeout: 30_000 });
 });
 const halfDone = async (ctx: BrowserContext, spoil: boolean) => {
   const a = await ctx.newPage();
