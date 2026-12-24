@@ -41,7 +41,9 @@ jobs:
   # Name kept: the main job (typecheck, unit and component tests, build, e2e).
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # the coverage step alone took 14 to 20 minutes on Dec 24 and was twice cut off at 20 while tests were still
+    # passing: the limits leave room for a slow runner
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: app
@@ -65,7 +67,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - name: Unit and component tests with coverage
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: npm run test:coverage -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
       - name: Skipped vitest tests (visible count)
         if: always()
