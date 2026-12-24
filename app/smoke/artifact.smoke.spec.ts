@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { exportOk, loadCube } from '../e2e/helpers';
+import { exportOk, loadCube, pickMenu } from '../e2e/helpers';
 
 type Manifest = {
   sourceSha: string;
@@ -22,10 +22,9 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-/** The build id is under More, Credits and version. */
+/** The build id is under Help, Credits and version. */
 async function expectBuild(page: Page, id: string) {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Credits and version' }).click();
+  await pickMenu(page, 'Help', 'Credits and version');
   await expect(page.getByTestId('build-id')).toHaveText(`Build ${id}`);
   await page.keyboard.press('Escape');
 }
