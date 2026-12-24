@@ -183,8 +183,6 @@ export interface ScoreInput {
     card: 'A' | 'B';
     name: string;
     bytes: Uint8Array;
-    /** whether the FRONT mark is visible, noted by a person who has seen no reading; read only when the side check cannot tell */
-    frontMark?: boolean;
   }[];
   decode?: Decoder;
   allowRehearsal?: boolean;
@@ -220,24 +218,6 @@ export function parseCardSheet(csv: string): Map<string, 'A' | 'B'> {
     if (out.has(file))
       throw new Error(`sheet line ${i + 1}: ${file} is listed twice`);
     out.set(file, card);
-  });
-  return out;
-}
-
-/**
- * The notes of the sheet's optional third column: is the FRONT mark visible in the photo (yes or no; empty: not noted).
- * The person who notes it has seen no reading (preregistration Amendment 4).
- */
-export function parseMarkNotes(csv: string): Map<string, boolean> {
-  const out = new Map<string, boolean>();
-  csv.split(/\r?\n/).forEach((line, i) => {
-    const t = line.trim();
-    if (!t || t.startsWith('#')) return;
-    const [file, , mark] = t.split(',').map((x) => x.trim());
-    if (!mark || (i === 0 && /^file$/i.test(file))) return;
-    if (!/^(yes|no)$/i.test(mark))
-      throw new Error(`sheet line ${i + 1}: the third column is yes or no`);
-    out.set(file, mark.toLowerCase() === 'yes');
   });
   return out;
 }
@@ -387,24 +367,17 @@ export function scoreJob1(input: ScoreInput): JobScore {
   const sides = {} as Record<'A' | 'B', PhotoReading[]>;
   for (const n of names) {
     const expected = sidePlan(plans[n], cellRecipe[n], estimatePrediction);
-    const given = input.photos.filter((p) => p.card === n);
-    sides[n] = readings[n].map((r, k) => {
+    sides[n] = readings[n].map((r) => {
       if (r.status !== 'accepted') return r;
       const { side } = sideOfReading(r, expected);
       if (side === 'front') return r;
-      const mark = given[k].frontMark;
-      if (side === 'unknown' && mark === undefined)
-        throw new Error(
-          `photo ${given[k].name}: the side check cannot tell; note in sheet.csv (third column, yes or no) whether the FRONT mark is visible, by a person who has seen no reading`,
-        );
-      if (side === 'unknown' && mark) return r;
       return {
         ...r,
         status: 'refused',
         reasons: [
           side === 'back'
             ? 'the back of the card (side check): retake, never flipped'
-            : 'the side check cannot tell and no FRONT mark is visible: retake',
+            : 'the side check cannot tell: retake',
         ],
         cells: [],
         unreadable: [],
@@ -696,11 +669,7 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
         `${CARD_SHEET_FILE} lists files that are not in the folder: ${missing.join(', ')}`,
       );
   }
-  const marks = sheet
-    ? parseMarkNotes(readFileSync(sheetPath, 'utf8'))
-    : new Map<string, boolean>();
   const photos = files.map((name) => ({
-    frontMark: marks.get(name),
     card: sheet?.get(name) ?? cardOfName(name),
     name,
     bytes: new Uint8Array(readFileSync(join(o.photoDir, name))),

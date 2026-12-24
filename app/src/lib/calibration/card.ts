@@ -710,7 +710,7 @@ export const CARD_SETTINGS: Record<string, string> = {};
 
 /**
  * One or several cards on one plate (the swatch has up to 3, side by side front to back, each its own foot).
- * `frontMark`: the FRONT tab of the cards a user prints and of the final evaluation plate (benchmark/finalPlate.ts).
+ * `frontMark`: the front tab of the cards a user prints and of the final evaluation plate (benchmark/finalPlate.ts).
  */
 export async function buildCardsPrint(
   plans: CardPlan[],
@@ -881,7 +881,7 @@ export function cardLegendMarkdown(plan: CardPlan): string {
     '',
     `Plan: design ${plan.design}, id ${plan.planId}. Keep it: the app reads the photo against exactly this plan.`,
     '',
-    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. One upright card, ${plan.width.toFixed(0)} mm wide and ${plan.height.toFixed(0)} mm tall (${plan.footWidth.toFixed(0)} x ${(plan.footDepth + CARD.markDepth).toFixed(0)} mm on the bed with its black foot and the word FRONT), ${plan.cells} colour cells in ${plan.rows} rows of ${plan.cols} (each ${CARD.cellW} x ${CARD.cellH} mm), separated by vertical strips: ${kName} (${CARD.kStripW} mm) and ${wName} (${CARD.wStripW} mm) alternate, so every cell has a black strip on one side and a white strip on the other at its own height.`,
+    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. One upright card, ${plan.width.toFixed(0)} mm wide and ${plan.height.toFixed(0)} mm tall (${plan.footWidth.toFixed(0)} x ${(plan.footDepth + CARD.tabDeep).toFixed(0)} mm on the bed with its black foot and small tab), ${plan.cells} colour cells in ${plan.rows} rows of ${plan.cols} (each ${CARD.cellW} x ${CARD.cellH} mm), separated by vertical strips: ${kName} (${CARD.kStripW} mm) and ${wName} (${CARD.wStripW} mm) alternate, so every cell has a black strip on one side and a white strip on the other at its own height.`,
     '',
     `Print it standing up, with your usual process (walls and infill as for a model: the cells are not solid, they have the same walls and sparse infill behind the face as your prints) and the same filaments as your models. Print with 3+ walls. Do not change the settings of the object.`,
     '',
