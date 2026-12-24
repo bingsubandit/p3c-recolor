@@ -1483,6 +1483,31 @@ export function tableHoldsFits(): boolean {
   return own.every((at) => at <= c.meta.fittedAt);
 }
 
+/**
+ * Whether the fits a set uses were measured together: one set's calibration holds every filament of it (a larger set
+ * counts). False when they come from separate calibrations. The shipped fit alone is one calibration.
+ */
+export function measuredTogether(set: FilamentSet = activeSet()): boolean {
+  const lib = loadLibrary();
+  const { family } = setFamily(set, lib);
+  const used = setCalibrationOf(set, lib, family);
+  if (used.every((e) => !e || e.fittedAt === 'built-in')) return true;
+  return [set.id, ...Object.keys(lib.sets ?? {})].some((id) =>
+    set.filaments.every((f) => lookupOptics(f, fitsOf(lib, id), family)),
+  );
+}
+
+/** The other sets that use a filament whose calibration the active set has: forgetting it takes it from them too. */
+export function setsSharingCalibration(): string[] {
+  const keys = new Set(calibratedKeys());
+  return allSets()
+    .filter(
+      (s) =>
+        s.id !== activeSet().id && calibratedKeys(s).some((k) => keys.has(k)),
+    )
+    .map((s) => (s.builtin ? 'Starter set' : s.name));
+}
+
 /** A fit made after the table in effect: it came from another set and the table does not have it. */
 const newerThanTable = (s: FilamentStatus): boolean => {
   const at = Cal.currentCalibration()?.meta.fittedAt;

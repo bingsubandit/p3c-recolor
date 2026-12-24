@@ -11,6 +11,7 @@ import {
 import './App.css';
 import './styles/workspace.css';
 import './styles/frame.css';
+import './styles/setup.css';
 import {
   PalettePanel,
   PaletteTools,
@@ -19,7 +20,7 @@ import {
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
-import { PrinterPanel } from './components/PrinterPanel';
+import { SetupPanel } from './components/SetupPanel';
 import { Icon } from './components/Icon';
 import { Section } from './ui/Section';
 import { ExportDialog } from './components/ExportDialog';
@@ -50,7 +51,7 @@ import { FactsLine } from './components/FactsLine';
 import { Message } from './ui/Message';
 import { RefineStatus } from './components/RefineStatus';
 import type { MenuEntry } from './ui/Menu';
-import { ringKey, setupStatus, type Ring } from './lib/setupStatus';
+import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
 import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
@@ -66,6 +67,7 @@ import {
   guideOpen as guideStillOpen,
 } from './lib/userState/firstVisit';
 import { filamentLine } from './lib/setSummary';
+import { filamentKey, identityOfLegacy } from './lib/userState/identity';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
 import { useGesture, useHistory } from './lib/undo/react';
@@ -393,30 +395,27 @@ export default function App() {
     storageNotice,
   );
   const lastRings = useRef<ReadonlyMap<string, Ring>>(undefined);
+  // while a new table is being made active the stored state says nothing true: the last one is shown
   const updating = rebake
     ? { progress: rebake.frac }
-    : estimateState === 'provisional'
+    : estimateState === 'provisional' || Sets.isApplyingSetup()
       ? { progress: null }
       : null;
   const setup = setupStatus({
     setName: fset.builtin ? 'Starter set' : fset.name,
     cal: calStates,
+    keys: fset.filaments.map((x) => filamentKey(identityOfLegacy(x))),
     notSaved: !!notStored,
     updating,
     notInUse: !Sets.tableHoldsFits(),
     rough: estimateState === 'simplified',
     calibratedOn: calibratedOn && printerShortName(calibratedOn),
-    apart:
-      trust.kind === 'partial' &&
-      !calibratedOn &&
-      trust.estimatedSlots.length === 0,
+    apart: !Sets.measuredTogether(),
     lastRings: lastRings.current,
   });
   useEffect(() => {
     if (!updating)
-      lastRings.current = new Map(
-        setup.spools.map((s) => [ringKey(s), s.ring]),
-      );
+      lastRings.current = new Map(setup.spools.map((s) => [s.key, s.ring]));
   });
   // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
   const [guideOpen, setGuideOpen] = useState(guideStillOpen);
@@ -2192,6 +2191,7 @@ export default function App() {
           </aside>
         )}
       </main>
+      {mySetup.prompt}
       <div className="messages">
         {problem && (
           <Message
@@ -2210,7 +2210,6 @@ export default function App() {
           </Message>
         )}
         <StorageNotice onSave={() => void mySetup.save()} />
-        {mySetup.prompt}
         <RebakeBanner />
         <RefineStatus />
         {lateEstimate !== null && (
@@ -2349,7 +2348,7 @@ export default function App() {
         />
       )}
       {showPrinter && (
-        <PrinterPanel
+        <SetupPanel
           cal={calStates}
           status={setup}
           trust={trust}
@@ -2360,6 +2359,9 @@ export default function App() {
           onAction={openSetupAction}
           onSave={() => void mySetup.save()}
           onLoad={mySetup.choose}
+          onMessage={(text, o) =>
+            o?.error ? fail(text, o.detail) : setInfo(text)
+          }
           onClose={() => setShowPrinter(false)}
           onCalibrate={() => {
             setShowPrinter(false);

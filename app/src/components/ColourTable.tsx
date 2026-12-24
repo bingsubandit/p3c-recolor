@@ -7,36 +7,15 @@ import {
   recipePlanFor,
 } from '../lib/filaments';
 import * as Sets from '../lib/sets';
-import { CalibrationStatus } from './CalibrationStatus';
-import { FilamentList } from './FilamentList';
-import { PrinterCard } from './PrinterCard';
+import { Button } from '../ui';
 
 const workersNow = () => defaultWorkerCount();
 
 const fmtSeconds = (s: number) =>
   s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
 
-/** Printer card and filament list; the colour-table build sits under Advanced. */
-export function PrinterSetup({
-  photons,
-  onCalibrate,
-}: {
-  photons?: number;
-  onCalibrate?: () => void;
-}) {
-  return (
-    <>
-      <PrinterCard />
-      <FilamentList
-        onCalibrate={onCalibrate}
-        advanced={<Advanced photons={photons} />}
-      />
-    </>
-  );
-}
-
-/** Colour-table status and rebuild, calibration per filament. */
-function Advanced({ photons: bakePhotons }: { photons?: number }) {
+/** What the colour table in use was made from, and building it again. */
+export function ColourTable({ photons: bakePhotons }: { photons?: number }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
   const printer = Sets.activePrinter();
@@ -87,7 +66,6 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
 
   return (
     <>
-      <CalibrationStatus filaments={Sets.shownStatus(set)} />
       <p className="note" data-testid="table-status">
         {set.builtin
           ? calibrated
@@ -111,22 +89,18 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
               <p className="note">
                 {progress.stage} {Math.round(progress.frac * 100)}%
               </p>
-              <button
-                className="ghost small"
-                onClick={() => abort.current?.abort()}
-              >
+              <Button size="sm" onClick={() => abort.current?.abort()}>
                 Cancel
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button
-                className="ghost"
+              <Button
                 disabled={problems.length > 0}
                 onClick={() => void rebuild()}
               >
                 Rebuild colour table
-              </button>
+              </Button>
               <p className="note">
                 {plan.count} recipes (pairs and triples
                 {plan.coarsened ? ', coarser grid to stay under the cap' : ''}
