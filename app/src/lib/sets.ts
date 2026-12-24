@@ -355,11 +355,16 @@ export async function syncFromOtherTab(
   else if (key === KEYS.library) notify();
 }
 
+/** Stop any table being computed: the records it would write to are about to be replaced. */
+export function stopBakes(): void {
+  cancelRebake();
+}
+
 /**
- * Take in records that were replaced as a whole (the setup cleared or put back, here or in another tab) and make the
- * active set's table again. With `adoptChoice` the stored active printer and set are taken too.
+ * Take in records that were replaced as a whole (the setup cleared or put back), with their active printer and set,
+ * and make that set's table again.
  */
-export async function reloadStoredSetup(adoptChoice: boolean): Promise<void> {
+export async function reloadStoredSetup(): Promise<void> {
   cancelRebake();
   seedTables.clear();
   dirtySlots.clear();
@@ -372,15 +377,11 @@ export async function reloadStoredSetup(adoptChoice: boolean): Promise<void> {
       setId: DEFAULT_SET_ID,
     },
   );
-  state = fitPrinter(
-    adoptChoice
-      ? {
-          ...next,
-          printerId: stored?.printerId ?? P3C_PROFILE.id,
-          setId: stored?.setId ?? DEFAULT_SET_ID,
-        }
-      : next,
-  );
+  state = fitPrinter({
+    ...next,
+    printerId: stored?.printerId ?? P3C_PROFILE.id,
+    setId: stored?.setId ?? DEFAULT_SET_ID,
+  });
   known = state;
   await applyActive();
 }

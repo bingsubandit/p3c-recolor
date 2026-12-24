@@ -107,7 +107,6 @@ import { useMySetup } from './components/MySetup';
 import {
   followOtherTabs,
   hydrateFromStoredUserState,
-  reloadStores,
   startUserStateMirror,
 } from './lib/userState/runtime';
 import {
@@ -776,7 +775,12 @@ export default function App() {
     started.current = true;
     void (async () => {
       // a clear or restore that a closed tab left half done, before anything reads the records
-      if (await recover().catch(() => false)) await reloadStores(true);
+      const repaired = await recover().catch(() => 'stuck' as const);
+      Corr.loadPersisted();
+      if (repaired === 'kept')
+        setInfo(
+          'A clear was interrupted and the setup changed since: the earlier one is kept, restore it from Setup',
+        );
       await hydrateFromStoredUserState();
       await Sets.restoreSetup();
       // the stored setup is the first state of the timeline, not a step
@@ -1082,7 +1086,7 @@ export default function App() {
     });
     return () => Sets.setSetupRebaseListener(null);
   }, [history]);
-  useEffect(() => followOtherTabs(() => takeReloadedRef.current()), []);
+  useEffect(followOtherTabs, []);
   // Undo and redo put the setup of the step back with its palette (no solve: the recipes were drawn with it)
   const restoreSetup = (from: SetupState | null) => {
     const s = history.state.setup;
@@ -1106,8 +1110,6 @@ export default function App() {
     });
     installed.current = history.state;
   };
-  const takeReloadedRef = useRef(takeReloaded);
-  takeReloadedRef.current = takeReloaded;
   // a clear can be undone like a step while nothing has been done since
   const [cleared, setCleared] = useState<{
     step: number;
@@ -1129,7 +1131,7 @@ export default function App() {
     onSave: () => mySetup.save(),
     onCleared: () => {
       const mixes = history.state.pal.recipes;
-      takeReloadedRef.current();
+      takeReloaded();
       setCleared({
         step: history.token().step,
         model,
@@ -1139,7 +1141,7 @@ export default function App() {
       setInfo(null);
     },
     onRestored: (undo) => {
-      takeReloadedRef.current(
+      takeReloaded(
         undo && cleared?.model === model ? cleared.mixes : undefined,
       );
       setCleared(null);

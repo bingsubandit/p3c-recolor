@@ -1,6 +1,7 @@
 // Clearing against the real stores: a calibrated setup with readings, the setup file, and a second tab.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { fakeLocks } from '../../../tests/helpers/fakeLocks';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { builtinModel } from '../../../tests/fixtures/historical/ownerFit';
 
@@ -21,6 +22,7 @@ async function tab() {
 
 beforeEach(() => {
   mem.clear();
+  vi.stubGlobal('navigator', { locks: fakeLocks() });
   const { stores } = installFakeIdb();
   stores.set('kv', (kv = new Map()));
   stores.set('blobs', new Map());
@@ -49,12 +51,12 @@ describe('clearing a calibrated setup', () => {
     const before = stored();
     const status = a.Sets.calibrationStatus();
     await a.Clear.clearSetup();
-    await a.Runtime.reloadStores(true);
+    await a.Runtime.reloadStores();
     expect(a.Sets.allSets()).toHaveLength(1);
     expect(a.Sets.activeSet().builtin).toBe(true);
     expect(a.Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
     await a.Clear.restoreCleared();
-    await a.Runtime.reloadStores(true);
+    await a.Runtime.reloadStores();
     expect(stored()).toBe(before);
     expect(a.Sets.calibrationStatus()).toEqual(status);
     expect(a.Sets.activeSet().filaments[4].name).toBe('Ivory');
@@ -65,34 +67,21 @@ describe('clearing a calibrated setup', () => {
     const text = await a.File.exportUserStateText();
     const before = a.Status.setupFingerprint(a.File.readUserStateFile(text));
     await a.Clear.clearSetup();
-    await a.Runtime.reloadStores(true);
+    await a.Runtime.reloadStores();
     const plan = await a.File.planImport(a.File.readUserStateFile(text));
     expect(plan.conflicts).toEqual([]);
     await a.File.applyImport(plan, false);
     expect(await a.Status.currentFingerprint()).toBe(before);
   }, 60000);
 
-  it.each(['told of it', 'not yet told'])(
-    'another open tab does not bring the cleared setup back (%s)',
-    async (when) => {
-      await calibrated();
-      const b = await tab();
-      const c = await tab();
-      await c.Clear.clearSetup();
-      await c.Runtime.reloadStores(true);
-      if (when === 'told of it') await b.Runtime.reloadStores(false);
-      // the other tab's next change of its own
-      await b.Sets.copySet(b.Sets.allSets()[0], 'From tab B');
-      const names = (
-        JSON.parse(mem.get('p3c-recolor.setup.v1')!) as {
-          sets: { name: string }[];
-        }
-      ).sets.map((s) => s.name);
-      expect(names).toEqual(['From tab B']);
-      expect(mem.get('p3c-recolor.filament-library.v1') ?? '').not.toContain(
-        'Ivory',
-      );
-    },
-    60000,
-  );
+  it('is refused while another tab is open, and nothing is removed', async () => {
+    const a = await calibrated();
+    await tab();
+    const before = stored();
+    expect(await a.Clear.readiness()).toBe('tabs');
+    await expect(a.Clear.clearSetup()).rejects.toMatchObject({
+      reason: 'tabs',
+    });
+    expect(stored()).toBe(before);
+  }, 60000);
 });

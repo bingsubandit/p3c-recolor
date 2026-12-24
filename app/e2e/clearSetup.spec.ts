@@ -111,16 +111,26 @@ test('Save file and clear saves the file first', async ({ page }) => {
   await expect(state(page)).toHaveText('Estimate');
 });
 
-test('another open tab follows a clear and does not write the old setup back', async ({ context, page: a }) => {
+test('with another tab open nothing is cleared, and the dialog says why', async ({
+  context,
+  page: a,
+}) => {
   await a.goto('/?calphotons=100');
   await importOwnerCalibration(a);
   const b = await context.newPage();
   await b.goto('/?calphotons=100');
   await expect(state(b)).toHaveText('Calibrated');
+  await openSetup(a);
+  await a.getByRole('button', { name: 'Clear…' }).click();
+  const dlg = a.getByRole('dialog', { name: 'Clear this setup?' });
+  await expect(dlg).toContainText('Close the other tabs of this app');
+  await expect(dlg.getByRole('button', { name: 'Clear' })).toHaveCount(0);
+  await dlg.getByRole('button', { name: 'Cancel' }).click();
+  await b.close();
+  await a.getByRole('button', { name: 'Close setup' }).click();
   await clearSetup(a, 'Clear');
-  await expect(state(b)).toHaveText('Estimate');
-  await openSetup(b);
-  await newSet(b, 'CMY');
-  await b.reload();
-  await expect(state(b)).not.toHaveText(/^Calibrated/);
+  await expect(state(a)).toHaveText('Estimate');
+  const c = await context.newPage();
+  await c.goto('/?calphotons=100');
+  await expect(state(c)).toHaveText('Estimate');
 });

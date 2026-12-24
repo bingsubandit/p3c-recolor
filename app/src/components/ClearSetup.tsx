@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import * as Clear from '../lib/userState/clear';
 import { shortDate } from '../lib/userState/fileStatus';
+import { stopBakes } from '../lib/sets';
 import { reloadStores } from '../lib/userState/runtime';
 import {
   Button,
@@ -18,7 +19,7 @@ const count = (n: number, one: string, many = `${one}s`) =>
 interface Prepared {
   inventory: Clear.Inventory;
   anything: boolean;
-  copy: boolean;
+  ready: Clear.Readiness;
   /** date of an earlier copy that the next one replaces */
   earlier?: string;
 }
@@ -30,7 +31,7 @@ async function prepare(): Promise<Prepared> {
   return {
     inventory: Clear.inventory(snap),
     anything,
-    copy: anything && (await Clear.canCopy()),
+    ready: anything ? await Clear.readiness() : 'ok',
     ...(anything && earlier ? { earlier } : {}),
   };
 }
@@ -45,6 +46,13 @@ function Row({ mark, text }: { mark: ReactNode; text: string }) {
 }
 const icon = (name: IconName) => <Icon name={name} size={20} />;
 
+const WHY_NOT: Record<Exclude<Clear.Readiness, 'ok'>, string> = {
+  'no-copy': 'This browser cannot keep a copy, so nothing can be cleared.',
+  tabs: 'Close the other tabs of this app to clear.',
+  unsupported:
+    'This browser cannot clear safely: it cannot see your other tabs.',
+};
+
 /** Exactly what a clear removes and what stays, with the file as a way to keep it. */
 function ClearDialog({
   modelName,
@@ -55,7 +63,7 @@ function ClearDialog({
   modelName: string | null;
   onClose: () => void;
   onSave: () => Promise<boolean>;
-  onClear: (unsaved: boolean) => void;
+  onClear: () => void;
 }) {
   const [p, setP] = useState<Prepared | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +76,7 @@ function ClearDialog({
         setP({
           inventory: Clear.inventory({ at: '', ls: {}, idb: {} }),
           anything: true,
-          copy: false,
+          ready: 'no-copy',
         }),
     );
     return () => {
@@ -98,6 +106,11 @@ function ClearDialog({
           count(v.corrections, 'colour correction'),
         ],
         [
+          v.readings > 0,
+          icon('image'),
+          count(v.readings, 'set of calibration readings', 'sets of calibration readings'),
+        ],
+        [
           v.addedPrinters > 0,
           icon('printer'),
           count(v.addedPrinters, 'added printer'),
@@ -115,10 +128,12 @@ function ClearDialog({
         ],
       ]
     : [];
-  const run = (unsaved: boolean) => {
+  const blocked = p && p.ready !== 'ok' ? WHY_NOT[p.ready] : null;
+  const run = () => {
     setBusy(true);
-    onClear(unsaved);
+    onClear();
   };
+  const cannot = !p || busy || !p.anything;
   return (
     <Dialog
       title="Clear this setup?"
@@ -129,30 +144,35 @@ function ClearDialog({
           <Button className="footstart" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            variant="danger"
-            disabled={busy || !p?.copy}
-            onClick={() => run(false)}
-          >
-            Clear
-          </Button>
-          <Button
-            variant="main"
-            icon="file-down"
-            disabled={busy || !p?.anything}
-            onClick={() => {
-              setBusy(true);
-              void onSave().then((saved) =>
-                saved ? run(true) : setBusy(false),
-              );
-            }}
-          >
-            Save file and clear
-          </Button>
+          {blocked ? (
+            <Button variant="main" icon="file-down" onClick={() => void onSave()}>
+              Save file
+            </Button>
+          ) : (
+            <>
+              <Button variant="danger" disabled={cannot} onClick={run}>
+                Clear
+              </Button>
+              <Button
+                variant="main"
+                icon="file-down"
+                disabled={cannot}
+                onClick={() => {
+                  setBusy(true);
+                  void onSave().then((saved) =>
+                    saved ? run() : setBusy(false),
+                  );
+                }}
+              >
+                Save file and clear
+              </Button>
+            </>
+          )}
         </>
       }
     >
       {p && !p.anything && <p>There is nothing to clear.</p>}
+      {blocked && <p role="alert">{blocked}</p>}
       {p?.anything && (
         <>
           <h3>Removed</h3>
@@ -165,15 +185,18 @@ function ClearDialog({
           <h3>Stays</h3>
           <ul className="gone" aria-label="Stays">
             {modelName && <Row mark={icon('box')} text={modelName} />}
+            <Row
+              mark={icon('layers')}
+              text="Starter set, without its calibration"
+            />
             <Row mark={icon('sun')} text="The viewer light" />
           </ul>
-          {!p.copy && (
-            <p role="alert">
-              This browser cannot keep a copy. Save a file first.
+          {!blocked && (
+            <p>
+              You can restore it from Setup.
+              {p.earlier &&
+                ` This replaces the copy cleared on ${shortDate(p.earlier)}.`}
             </p>
-          )}
-          {p.copy && p.earlier && (
-            <p>Replaces the copy cleared on {shortDate(p.earlier)}.</p>
           )}
         </>
       )}
@@ -181,10 +204,13 @@ function ClearDialog({
   );
 }
 
-const TEXT: Record<Clear.ClearError['reason'], string> = {
-  'no-copy': 'Nothing was changed: save a file first',
-  changed: 'Nothing was changed: the setup changed in another tab. Try again',
+const TEXT: Record<Clear.ClearFailure, string> = {
+  'no-copy': 'Nothing was changed: this browser cannot keep a copy',
+  tabs: 'Nothing was changed: close the other tabs of this app first',
+  changed: 'Nothing was changed: the setup changed meanwhile. Try again',
   failed: 'Nothing was changed',
+  kept: 'The setup changed meanwhile. The earlier one is kept: restore it from Setup',
+  unfinished: 'Not finished: reload the page to put the setup back',
 };
 
 /**
@@ -206,33 +232,38 @@ export function useClearSetup({
 }) {
   const [asking, setAsking] = useState<'clear' | 'restore' | null>(null);
   const failed = useCallback(
-    (e: Error) =>
+    async (e: Error) => {
+      // the records may have been taken apart and put back: read them again
+      await reloadStores();
       onError(
         TEXT[e instanceof Clear.ClearError ? e.reason : 'failed'],
         e.message,
-      ),
+      );
+    },
     [onError],
   );
-  const clear = async (unsaved: boolean) => {
+  const clear = async () => {
     try {
-      const done = await Clear.clearSetup({ unsaved });
+      stopBakes();
+      const done = await Clear.clearSetup();
       setAsking(null);
       if (!done) return;
-      await reloadStores(true);
+      await reloadStores();
       onCleared();
     } catch (e) {
       setAsking(null);
-      failed(e as Error);
+      await failed(e as Error);
     }
   };
   const putBack = async (undo: boolean) => {
     setAsking(null);
     try {
+      stopBakes();
       if (!(await Clear.restoreCleared())) return;
-      await reloadStores(true);
+      await reloadStores();
       onRestored(undo);
     } catch (e) {
-      failed(e as Error);
+      await failed(e as Error);
     }
   };
   /** restore at once unless something made since would be replaced */
@@ -241,7 +272,7 @@ export function useClearSetup({
       if (Clear.hasUserData(await Clear.snapshot())) setAsking('restore');
       else await putBack(false);
     } catch (e) {
-      failed(e as Error);
+      await failed(e as Error);
     }
   };
   return {
@@ -254,7 +285,7 @@ export function useClearSetup({
           modelName={modelName}
           onClose={() => setAsking(null)}
           onSave={onSave}
-          onClear={(unsaved) => void clear(unsaved)}
+          onClear={() => void clear()}
         />
       ) : asking === 'restore' ? (
         <Dialog

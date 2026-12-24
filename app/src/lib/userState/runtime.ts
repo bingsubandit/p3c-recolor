@@ -6,7 +6,7 @@ import { DEFAULT_SET_ID } from '../filaments';
 import { P3C_ID } from '../printers';
 import { dropPendingReadings } from '../calibration/readings';
 import { reloadStoredSetup, subscribeSetup, syncFromOtherTab } from '../sets';
-import { KEYS, lsWriteJSON } from '../state/storage';
+import { KEYS } from '../state/storage';
 import * as File from './fileStatus';
 import { withDataLock } from './lock';
 import { applyImport, planImport } from './file';
@@ -39,17 +39,13 @@ export const writeUserState = (): Promise<boolean> =>
     return saveUserState(withoutTables(state));
   });
 
-/**
- * Read everything again after the records were cleared or put back. With `here` it was this tab that did it, and it
- * takes the stored active printer and set; other tabs are told to do the same, keeping their own choice.
- */
-export async function reloadStores(here: boolean): Promise<void> {
+/** Read everything again after the records were cleared or put back. */
+export async function reloadStores(): Promise<void> {
   dropPendingReadings();
   Corr.loadPersisted();
   Corr.syncFromOtherTab(null);
   File.changed();
-  if (here) lsWriteJSON(KEYS.clearedAt, `${Date.now()} ${Math.random()}`);
-  await reloadStoredSetup(here);
+  await reloadStoredSetup();
 }
 
 /**
@@ -81,12 +77,8 @@ export function startUserStateMirror(delayMs = 1500): () => void {
  * Show what other tabs of the app store (the browser's `storage` event, which a tab does not get for its own writes).
  * Returns the function that stops it.
  */
-export function followOtherTabs(onReloaded?: () => void): () => void {
+export function followOtherTabs(): () => void {
   const on = (e: StorageEvent) => {
-    if (e.key === KEYS.clearedAt) {
-      void reloadStores(false).then(onReloaded);
-      return;
-    }
     Corr.syncFromOtherTab(e.key);
     void syncFromOtherTab(e.key, e.newValue);
   };

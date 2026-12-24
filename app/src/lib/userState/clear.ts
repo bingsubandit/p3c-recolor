@@ -1,14 +1,18 @@
-// Clearing the setup, and putting it back. Everything that goes is first copied, byte for byte, into its own
-// IndexedDB record and read back. A marker says while records are being changed, so that a tab closed half way is
-// repaired at the next start (`recover`): a half-done clear is undone, a half-done restore is finished.
+// Clearing the setup, and putting it back. Both run only while this is the one open tab of the app, and only with a
+// copy of what is there now stored in IndexedDB and read back. A marker says while records are being changed; a
+// change that did not finish (an error, a closed tab) is taken back from that copy.
 //
-//   clear:    copy to the spare slot, verify -> marker {clear, from: copy} -> remove, one record at a time -> the
-//             copy becomes the backup
-//   restore:  (keep what is here now, if the user has anything, in the spare slot) -> marker {restore, from: backup}
-//             -> write the backup's records, remove the others -> the kept copy becomes the backup
-import { readingsForSave } from '../calibration/readings';
+//   clear:    copy what is here to the spare slot -> marker {was: copy} -> remove -> the copy becomes the backup
+//   restore:  copy what is here to the spare slot -> marker {was: copy, target: backup} -> remove, write the
+//             backup's records -> the copy becomes the backup
+//   undone:   take out what was written of the target, put back what is gone of the copy
+import {
+  dropPendingReadings,
+  readingsForSave,
+} from '../calibration/readings';
 import { DEFAULT_SET_ID } from '../filaments';
 import { P3C_ID } from '../printers';
+import { asOnlyTab, canSeeTabs } from '../state/tabs';
 import {
   KEYS,
   forgetUnsavedTable,
@@ -39,11 +43,23 @@ export interface Snapshot {
 interface Meta {
   /** where the backup is; absent = there is none */
   slot?: Slot;
-  pending?: { op: 'clear' | 'restore'; from: Slot };
+  /** a change under way: the copy of what was there, and for a restore the one being written */
+  pending?: { was: Slot; target?: Slot };
 }
 
+export type ClearFailure =
+  /** nothing was changed */
+  | 'no-copy'
+  | 'tabs'
+  | 'changed'
+  | 'failed'
+  /** the setup changed meanwhile: the earlier one is in the backup */
+  | 'kept'
+  /** the records are half changed until a reload */
+  | 'unfinished';
+
 export class ClearError extends Error {
-  reason: 'no-copy' | 'changed' | 'failed';
+  reason: ClearFailure;
   constructor(reason: ClearError['reason'], message: string) {
     super(message);
     this.reason = reason;
@@ -71,6 +87,20 @@ const LS_KEYS = [
 ] as const;
 /** Rewritten by the app from the other records, so never compared. */
 const DERIVED: string[] = [KEYS.userState, KEYS.savedFile];
+
+/** Every key of the app is in one of these two (with the calibration slots of the sets). */
+export const CLEARED: readonly string[] = [
+  KEYS.userState,
+  KEYS.calibration,
+  KEYS.calibrationSetPrefix,
+  KEYS.readings,
+  ...LS_KEYS,
+];
+export const KEPT: readonly string[] = [
+  KEYS.session,
+  KEYS.viewerLight,
+  KEYS.guide,
+];
 
 const isSlotKey = (k: string) =>
   k === KEYS.calibration || k.startsWith(KEYS.calibrationSetPrefix);
@@ -135,6 +165,8 @@ export interface Inventory {
   addedPrinters: number;
   cards: number;
   swatches: number;
+  /** sets of readings the calibrations were fitted to */
+  readings: number;
   /** calibrations taken out of use and kept: forgotten or older ones */
   kept: boolean;
   /** catalogue model chosen instead of the P3C */
@@ -170,6 +202,7 @@ export function inventory(s: Snapshot): Inventory {
       state.calibrations.flatMap((c) => c.filaments.map((f) => f.key)),
     ).size,
     corrections: state.corrections?.length ?? 0,
+    readings: json<{ blocks?: unknown[] }>(KEYS.readings)?.blocks?.length ?? 0,
     addedPrinters: setup?.printers?.filter((p) => p.template).length ?? 0,
     cards: state.printedCards?.length ?? 0,
     swatches: state.printedSwatches?.length ?? 0,
@@ -223,33 +256,26 @@ export function sameRecords(a: Snapshot, b: Snapshot): boolean {
 
 // ---- the backup record --------------------------------------------------------------------------------------
 
+/** Throws when the record cannot be read: taking it for empty could overwrite the only copy. */
 async function readMeta(): Promise<Meta> {
-  if (!hasIdb()) return {};
-  try {
-    return JSON.parse((await idbRead(META)) ?? '{}') as Meta;
-  } catch {
-    return {};
-  }
+  const t = await idbRead(META);
+  return t ? (JSON.parse(t) as Meta) : {};
 }
 
 async function writeMeta(m: Meta): Promise<boolean> {
-  return hasIdb() && (await idbWrite('kv', META, JSON.stringify(m)));
+  return await idbWrite('kv', META, JSON.stringify(m));
 }
 
-async function readSlot(s: Slot): Promise<Snapshot | null> {
-  if (!hasIdb()) return null;
-  try {
-    const t = await idbRead(slotKey(s));
-    const j = t ? (JSON.parse(t) as Snapshot) : null;
-    return j?.ls && j.idb ? j : null;
-  } catch {
-    return null;
-  }
+/** A stored copy; throws when it cannot be read. */
+async function readSlot(s: Slot): Promise<Snapshot> {
+  const t = await idbRead(slotKey(s));
+  const j = t ? (JSON.parse(t) as Snapshot) : null;
+  if (!j?.ls || !j.idb) throw new ClearError('unfinished', 'A copy is missing');
+  return j;
 }
 
 /** Store a copy and read it back; false unless what is stored is exactly what was given. */
 async function writeSlot(s: Slot, snap: Snapshot): Promise<boolean> {
-  if (!hasIdb()) return false;
   const text = JSON.stringify(snap);
   if (!(await idbWrite('kv', slotKey(s), text))) return false;
   try {
@@ -261,22 +287,12 @@ async function writeSlot(s: Slot, snap: Snapshot): Promise<boolean> {
 
 /** The copy of the setup cleared last, if the browser still has it. */
 export async function backup(): Promise<Snapshot | null> {
-  const m = await readMeta();
-  return m.slot ? readSlot(m.slot) : null;
-}
-
-/**
- * Whether a copy of what is here now can be stored (it is written to the spare slot, which nothing points at).
- */
-export async function canCopy(): Promise<boolean> {
-  return withDataLock(async () => {
-    try {
-      const m = await readMeta();
-      return await writeSlot(m.slot ? other(m.slot) : 'a', await snapshot());
-    } catch {
-      return false;
-    }
-  });
+  try {
+    const m = await readMeta();
+    return m.slot ? await readSlot(m.slot) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---- changing the records -----------------------------------------------------------------------------------
@@ -313,9 +329,15 @@ function order(snap: Snapshot): ['ls' | 'idb', string][] {
   ];
 }
 
+const records = (snap: Snapshot) =>
+  (['ls', 'idb'] as const).flatMap((where) =>
+    Object.entries(snap[where]).map(([key, text]) =>
+      [where, key, text] as const,
+    ),
+  );
+
 /**
- * Remove what `snap` holds, leaving an empty setup. A record that is no longer what was copied (another tab wrote
- * it) stops the clear.
+ * Remove what `snap` holds, leaving an empty setup. A record that is no longer what was copied stops it.
  */
 async function remove(snap: Snapshot): Promise<void> {
   for (const [where, key] of order(snap)) {
@@ -333,6 +355,8 @@ async function remove(snap: Snapshot): Promise<void> {
     else await drop(where, key);
     if (where === 'ls') forgetUnsavedTable(key);
   }
+  // their text is in the copy
+  dropPendingReadings();
   for (const [where, key] of order(snap)) {
     const left = await read(where, key);
     if (left !== undefined && !(key === KEYS.setup && left === EMPTY_SETUP))
@@ -354,119 +378,151 @@ async function fill(snap: Snapshot): Promise<void> {
     await drop('ls', KEYS.setup);
 }
 
-const records = (snap: Snapshot) =>
-  (['ls', 'idb'] as const).flatMap((where) =>
-    Object.entries(snap[where]).map(([key, text]) =>
-      [where, key, text] as const,
-    ),
-  );
-
-/** Make the stored records exactly those of `snap`. */
-async function replace(snap: Snapshot): Promise<void> {
-  for (const [where, key, text] of records(snap)) await put(where, key, text);
-  const now = await snapshot();
-  for (const where of ['ls', 'idb'] as const)
-    for (const key of Object.keys(now[where]))
-      if (!(key in snap[where]) && key !== KEYS.userState)
+/**
+ * Take the change under way back. True when the records are then those of before; false when something written
+ * since stands in their place (it stays, and after a clear the copy becomes the backup). Throws, leaving the
+ * marker, unless every record of the copy was put back or has a newer one.
+ */
+async function takeBack(meta: Meta): Promise<boolean> {
+  const { was: wasSlot, target: targetSlot } = meta.pending!;
+  const was = await readSlot(wasSlot);
+  if (targetSlot) {
+    const target = await readSlot(targetSlot);
+    for (const [where, key, text] of records(target))
+      if (was[where][key] !== text && (await read(where, key)) === text)
         await drop(where, key);
+  }
+  await fill(was);
+  dropPendingReadings();
+  const same = sameRecords(was, await snapshot());
+  const slot = same || targetSlot ? meta.slot : wasSlot;
+  if (!(await writeMeta(slot ? { slot } : {})))
+    throw new ClearError('unfinished', 'The marker could not be written');
+  return same;
 }
 
-/** The copy of the session's last clear, for when the browser could not store one. */
-let memory: Snapshot | null = null;
+/** Copy what is here, change it, and take the change back if it does not finish. Returns the slot of the copy. */
+async function change(
+  meta: Meta,
+  now: Snapshot,
+  target?: { slot: Slot; snap: Snapshot },
+): Promise<Slot> {
+  const was = meta.slot ? other(meta.slot) : 'a';
+  const pending = { was, ...(target ? { target: target.slot } : {}) };
+  if (
+    !(await writeSlot(was, now)) ||
+    !(await writeMeta({ ...meta, pending }))
+  )
+    throw new ClearError('no-copy', 'No copy could be stored');
+  try {
+    await remove(now);
+    if (target) {
+      await fill(target.snap);
+      if (!sameRecords(target.snap, await snapshot()))
+        throw new ClearError('changed', 'The setup changed meanwhile');
+    }
+  } catch (e) {
+    let same: boolean;
+    try {
+      same = await takeBack({ ...meta, pending });
+    } catch {
+      throw new ClearError('unfinished', (e as Error).message);
+    }
+    if (!same && !target)
+      throw new ClearError('kept', (e as Error).message);
+    throw e;
+  }
+  return was;
+}
 
-/**
- * Clear the setup. With `unsaved` the clear also goes ahead when no copy can be stored (the user has just saved the
- * file). Returns false when there was nothing to clear. On a failure the old state is left whole and it throws.
- */
-export async function clearSetup({
-  unsaved = false,
-}: { unsaved?: boolean } = {}): Promise<boolean> {
-  return withDataLock(async () => {
+/** What a change left half done at the start: 'kept' when newer records stand in place of older ones. */
+export type Repair = 'none' | 'back' | 'kept' | 'stuck';
+
+async function repair(): Promise<Repair> {
+  if (!hasIdb()) return 'none';
+  try {
+    const meta = await readMeta();
+    if (!meta.pending) return 'none';
+    return (await takeBack(meta)) ? 'back' : 'kept';
+  } catch {
+    return 'stuck'; // the marker stays: tried again
+  }
+}
+
+/** Run a change of the records alone: the one open tab, nothing left half done, no write of our own under way. */
+async function alone<T>(job: () => Promise<T>): Promise<T> {
+  if (!hasIdb()) throw new ClearError('no-copy', 'No copy could be stored');
+  const done = await asOnlyTab(() =>
+    withDataLock(async () => {
+      if ((await repair()) === 'stuck')
+        throw new ClearError('unfinished', 'An earlier change is unfinished');
+      return job();
+    }),
+  );
+  if (!done) throw new ClearError('tabs', 'Another tab of the app is open');
+  return done.value;
+}
+
+/** Whether the setup can be cleared now: only with a copy stored in this browser and no other tab open. */
+export type Readiness = 'ok' | 'no-copy' | 'tabs' | 'unsupported';
+
+export async function readiness(): Promise<Readiness> {
+  if (!canSeeTabs()) return 'unsupported';
+  try {
+    return await alone(async () => {
+      const meta = await readMeta();
+      // the spare slot, which nothing points at
+      const spare = meta.slot ? other(meta.slot) : 'a';
+      return (await writeSlot(spare, await snapshot())) ? 'ok' : 'no-copy';
+    });
+  } catch (e) {
+    return e instanceof ClearError && e.reason === 'tabs' ? 'tabs' : 'no-copy';
+  }
+}
+
+/** Clear the setup. False when there was nothing to clear; throws `ClearError`. */
+export function clearSetup(): Promise<boolean> {
+  return alone(async () => {
     const snap = await snapshot();
     if (!hasUserData(snap)) return false;
-    const before = await readMeta();
-    if (before.pending)
-      throw new ClearError('failed', 'An earlier change is unfinished: reload');
-    const spare = before.slot ? other(before.slot) : 'a';
-    const copied =
-      (await writeSlot(spare, snap)) &&
-      (await writeMeta({
-        ...before,
-        pending: { op: 'clear', from: spare },
-      }));
-    if (!copied && !unsaved)
-      throw new ClearError('no-copy', 'No copy could be stored');
-    try {
-      await remove(snap);
-    } catch (e) {
-      await fill(snap);
-      if (copied) await writeMeta(before);
-      throw e;
-    }
-    memory = snap;
-    if (copied) {
-      // should this fail, the marker stays and the next start puts everything back: nothing is lost
-      await writeMeta({ slot: spare });
-    }
+    const meta = await readMeta();
+    const copy = await change(meta, snap);
+    // should this fail, the marker stays and the next start puts everything back
+    if (!(await writeMeta({ slot: copy })))
+      throw new ClearError('unfinished', 'The marker could not be written');
     return true;
   });
 }
 
 /**
  * Put back the setup cleared last. What the user has made since is kept in its place, so that it can be brought
- * back the same way. Returns false when there is no backup.
+ * back the same way. False when there is no backup; throws `ClearError`.
  */
-export async function restoreCleared(): Promise<boolean> {
-  return withDataLock(async () => {
+export function restoreCleared(): Promise<boolean> {
+  return alone(async () => {
     const meta = await readMeta();
-    const stored = meta.slot ? await readSlot(meta.slot) : null;
-    const target = stored ?? memory;
-    if (!target) return false;
+    if (!meta.slot) return false;
+    const snap = await readSlot(meta.slot);
     const now = await snapshot();
-    if (stored && meta.slot) {
-      const keep = hasUserData(now) ? other(meta.slot) : meta.slot;
-      if (keep !== meta.slot && !(await writeSlot(keep, now)))
-        throw new ClearError('no-copy', 'No copy could be stored');
-      if (
-        !(await writeMeta({
-          slot: keep,
-          pending: { op: 'restore', from: meta.slot },
-        }))
-      )
-        throw new ClearError('no-copy', 'No copy could be stored');
-      try {
-        await replace(target);
-      } catch (e) {
-        await replace(now);
-        await writeMeta(meta);
-        throw e;
-      }
-      await writeMeta({ slot: keep });
-    } else {
-      if (hasUserData(now))
-        throw new ClearError('no-copy', 'No copy could be stored');
-      await replace(target);
-    }
-    memory = null;
+    const copy = await change(meta, now, { slot: meta.slot, snap });
+    const slot = hasUserData(now) ? copy : meta.slot;
+    if (!(await writeMeta({ slot })))
+      throw new ClearError('unfinished', 'The marker could not be written');
     return true;
   });
 }
 
 /**
- * At the start of the app: finish or undo what a closed tab left half done. Returns whether anything was repaired.
+ * At the start of the app: take back what a closed tab left half done. With other tabs open it is left for the next
+ * clear or start.
  */
-export async function recover(): Promise<boolean> {
-  if (!hasIdb()) return false;
-  return withDataLock(async () => {
-    const meta = await readMeta();
-    if (!meta.pending) return false;
-    const snap = await readSlot(meta.pending.from);
-    try {
-      if (snap) await (meta.pending.op === 'clear' ? fill : replace)(snap);
-    } catch {
-      return false; // the marker stays: tried again at the next start
-    }
-    await writeMeta(meta.slot ? { slot: meta.slot } : {});
-    return true;
-  });
+export async function recover(): Promise<Repair> {
+  if (!hasIdb()) return 'none';
+  try {
+    if (!(await readMeta()).pending) return 'none';
+  } catch {
+    return 'none';
+  }
+  const done = await asOnlyTab(() => withDataLock(repair));
+  return done ? done.value : 'none';
 }

@@ -2,6 +2,7 @@
 // storage or other tab may lose one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { fakeLocks } from '../../../tests/helpers/fakeLocks';
 import { KEYS } from '../state/storage';
 
 // ---- storage that can be told to die ------------------------------------------------------------------------
@@ -108,6 +109,7 @@ beforeEach(async () => {
   budget = null;
   fullIdb = false;
   beforeRemove = null;
+  vi.stubGlobal('navigator', { locks: fakeLocks() });
   const { stores } = installFakeIdb();
   stores.set('kv', (kv = new Records()));
   stores.set('blobs', new Map());
@@ -144,7 +146,7 @@ describe('clearing the setup', () => {
     const before = stored();
     await Clear.clearSetup();
     await load();
-    expect(await Clear.recover()).toBe(false);
+    expect(await Clear.recover()).toBe('none');
     expect((await Clear.backup())?.ls[KEYS.setup]).toBe(SEEDED[0][1]);
     expect(await Clear.restoreCleared()).toBe(true);
     expect(stored()).toBe(before);
@@ -177,7 +179,7 @@ describe('clearing the setup', () => {
     async (_name, block) => {
       block();
       const before = [...local];
-      expect(await Clear.canCopy()).toBe(false);
+      expect(await Clear.readiness()).toBe('no-copy');
       await expect(Clear.clearSetup()).rejects.toMatchObject({
         reason: 'no-copy',
       });
@@ -185,24 +187,20 @@ describe('clearing the setup', () => {
     },
   );
 
-  it('after the file was saved it clears without a stored copy, and undo still works until a reload', async () => {
-    fullIdb = true;
-    const before = [...local].sort();
-    expect(await Clear.clearSetup({ unsaved: true })).toBe(true);
-    expect(local.has(slot)).toBe(false);
-    fullIdb = false;
-    expect(await Clear.restoreCleared()).toBe(true);
-    expect([...local].sort()).toEqual(before);
+  it('without Web Locks other tabs cannot be seen, and nothing is cleared', async () => {
+    vi.stubGlobal('navigator', {});
+    const before = stored();
+    expect(await Clear.readiness()).toBe('unsupported');
+    await expect(Clear.clearSetup()).rejects.toMatchObject({ reason: 'tabs' });
+    expect(stored()).toBe(before);
   });
 
-  it('stops and puts everything back when another tab writes during it', async () => {
+  it('a record written during it stays, and the earlier setup stays restorable', async () => {
     const before = stored();
     beforeRemove = () => local.set(KEYS.library, '{"newer":true}');
-    await expect(Clear.clearSetup()).rejects.toMatchObject({
-      reason: 'changed',
-    });
+    await expect(Clear.clearSetup()).rejects.toMatchObject({ reason: 'kept' });
     expect(local.get(KEYS.library)).toBe('{"newer":true}');
-    local.set(KEYS.library, SEEDED[1][1]);
+    expect(await Clear.restoreCleared()).toBe(true);
     expect(stored()).toBe(before);
   });
 
@@ -269,5 +267,15 @@ describe('what the dialog lists', () => {
   it('counts what goes', async () => {
     const v = Clear.inventory(await Clear.snapshot());
     expect(v).toMatchObject({ sets: 2, addedPrinters: 1, kept: true });
+  });
+});
+
+describe('the keys of the app', () => {
+  it('are each either cleared or kept', () => {
+    for (const key of Object.values(KEYS))
+      expect(
+        [Clear.CLEARED, Clear.KEPT].filter((l) => l.includes(key)),
+        key,
+      ).toHaveLength(1);
   });
 });
