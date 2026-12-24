@@ -564,7 +564,11 @@ export function measureCard(
     : strict;
   if (!choice.method)
     throw new Error(
-      `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. ${stripsSwapped ? STRIPS_SWAPPED_TEXT : 'Mark the white paper or fix the reference strips.'}`,
+      `No usable reference${choice.reasons.length ? ` (${choice.reasons.join('; ')})` : ''}. ${stripsSwapped
+        ? STRIPS_SWAPPED_TEXT
+        : plan.refs.black !== undefined && plan.refs.white !== undefined
+          ? 'Take a new photo with every strip readable.'
+          : 'Mark the white paper or fix the reference strips.'}`,
     );
   const twoPoint = choice.method === 'kw';
   const unreadable = new Map<number, string>();
@@ -775,6 +779,25 @@ function patchRelSe(
 
 // ---- photo quality --------------------------------------------------------------------------------
 
+/**
+ * The card prints both reference strips and this photo's reading does not rest on them. Nothing stands in for a
+ * reference of the card (release plan 3A): the photo has to be taken again. A card without printed references
+ * (the set lacks a black or a white) keeps the paper rule (docs/standing-rules.md).
+ */
+export const cardStripsFailed = (m: CardMeasurement, plan: CardPlan): boolean =>
+  plan.refs.black !== undefined &&
+  plan.refs.white !== undefined &&
+  m.method !== 'kw';
+
+/** The patch readings a calibration may use: none when the card's own strips failed. */
+export const cardReadings = (
+  m: CardMeasurement,
+  plan: CardPlan,
+): CardMeasurement['nubs'] => (cardStripsFailed(m, plan) ? [] : m.nubs);
+
+const STRIPS_RETAKE =
+  'Retake with the whole card in frame and every strip uncovered, lit like the patches and without glare.';
+
 /** Issues of a card photo (same shape as photoQuality's, so the dialog shows them the same way). */
 export function cardQuality(
   m: CardMeasurement | string | null,
@@ -782,14 +805,17 @@ export function cardQuality(
 ): QualityIssue[] {
   const issues: QualityIssue[] = [];
   if (m === null) return issues;
+  const printed =
+    plan.refs.black !== undefined && plan.refs.white !== undefined;
   if (typeof m === 'string') {
     issues.push({
       code: 'no-reference',
       severity: 'block',
       nubs: [],
       message: m,
-      retake:
-        'Retake with the whole card in frame and its black and white strips lit like the patches, or put a white sheet of paper in the photo and click it.',
+      retake: printed
+        ? STRIPS_RETAKE
+        : 'Retake with the whole card in frame and its black and white strips lit like the patches, or put a white sheet of paper in the photo and click it.',
     });
     return issues;
   }
@@ -810,7 +836,15 @@ export function cardQuality(
       retake:
         'Place the corners again, with number 1 on the first patch of the card.',
     });
-  if (m.refusal)
+  if (cardStripsFailed(m, plan))
+    issues.push({
+      code: 'no-reference',
+      severity: 'block',
+      nubs: [],
+      message: `The card's black and white strips cannot be read in this photo (${m.reasons.join('; ')}), so its colours cannot be used. Take a new photo.`,
+      retake: STRIPS_RETAKE,
+    });
+  else if (m.refusal)
     issues.push({
       code: 'no-reference',
       severity: 'block',
