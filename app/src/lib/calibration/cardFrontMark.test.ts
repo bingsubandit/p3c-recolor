@@ -3,7 +3,13 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildCardMesh, buildCardPrint, buildCardsPrint, planCard, CARD } from './card';
+import {
+  buildCardMesh,
+  buildCardPrint,
+  buildCardsPrint,
+  planCard,
+  CARD,
+} from './card';
 import { markGrid } from './cardFrontMark';
 import type { TexturedRaw } from '../textured/types';
 

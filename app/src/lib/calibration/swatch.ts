@@ -28,7 +28,13 @@ import {
 import { BUILTIN_SET, type FilamentSet } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
-import { PHOTO_COUNT, PHOTO_STEPS, GLARE_NOTE, EXPOSURE_NOTE, FRONT_NOTE } from './photoText';
+import {
+  PHOTO_COUNT,
+  PHOTO_STEPS,
+  GLARE_NOTE,
+  EXPOSURE_NOTE,
+  FRONT_NOTE,
+} from './photoText';
 
 /** One palette colour (group) with the recipe the app chose for it. */
 export interface SwatchColor {

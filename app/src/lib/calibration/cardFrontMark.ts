@@ -70,7 +70,12 @@ export function addFrontMark(
       for (const [ni, nj, a, b] of sides) {
         const low = h(ni, nj);
         if (low < z)
-          quad([a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], z], [a[0], a[1], z]);
+          quad(
+            [a[0], a[1], low],
+            [b[0], b[1], low],
+            [b[0], b[1], z],
+            [a[0], a[1], z],
+          );
       }
     }
 }

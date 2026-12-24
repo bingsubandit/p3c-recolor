@@ -134,8 +134,7 @@ export function cardSide(
     pairs.reduce((s, p) => s + sq(p.d) + sq(p.e), 0) / (6 * pairs.length);
   const terms = pairs.map(
     (p) =>
-      (p.d[0] * p.e[0] + p.d[1] * p.e[1] + p.d[2] * p.e[2]) /
-      (p.n + 2 * tau2),
+      (p.d[0] * p.e[0] + p.d[1] * p.e[1] + p.d[2] * p.e[2]) / (p.n + 2 * tau2),
   );
   const need = Math.log((1 - GUARD_ALPHA) / GUARD_ALPHA);
   const side: CardSide =
