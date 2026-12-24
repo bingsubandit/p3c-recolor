@@ -5,7 +5,7 @@
 import {
   getLayerHeightMm,
   getSublayerMixing,
-  hasRecipe,
+  modelRecipe,
   minFractionAt,
   recipeFeasible,
 } from './optimizer';
@@ -149,7 +149,7 @@ export function moveRecipe(
     const next = moveMix(units, i, (percent / 100) * g.step, g);
     if (!next) continue;
     const r = unitsToRecipe(next, slots, g);
-    if (hasRecipe(r) && recipeFeasible(r)) return r;
+    if (modelRecipe(r) && recipeFeasible(r)) return r;
   }
   return null;
 }

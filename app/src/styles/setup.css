@@ -81,7 +81,7 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--s-3) var(--s-1);
 }
-.ui-btn.row.tile {
+.ui-btn.wide.tile {
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--s-1);

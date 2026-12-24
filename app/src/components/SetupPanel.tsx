@@ -94,7 +94,11 @@ export function SetupPanel({
   const fail = (text: string) => onMessage(text, { error: true });
   const elsewhere = cal.filter((c) => c.state === 'elsewhere');
   const action = status.action;
-  const other = action && action.kind !== 'calibrate' ? action : null;
+  // stopping an update is offered once, by the progress message
+  const other =
+    action && action.kind !== 'calibrate' && action.kind !== 'stop'
+      ? action
+      : null;
   const statuses = Sets.shownStatus(set);
   const fitted = latestFit(statuses);
   const when =
@@ -176,7 +180,7 @@ export function SetupPanel({
               {other && (
                 <Button
                   variant="main"
-                  onClick={() => onAction(other.kind as 'stop')}
+                  onClick={() => onAction(other.kind as 'retry')}
                 >
                   {other.label}
                 </Button>

@@ -56,6 +56,8 @@ export interface Loadout {
   printerId?: string;
   /** filament keys in head order; null = an empty head */
   heads: (string | null)[];
+  /** indexes into `heads` of the filaments kept for calibration only; absent: none */
+  calibrationOnly?: number[];
   createdAt?: string;
   lastUsedAt?: string;
 }
@@ -263,9 +265,13 @@ export function parseUserState(raw: unknown): ParsedUserState {
         : 'missing id, name or heads',
     (x) => x as unknown as Loadout,
     (l) => l.id,
-  ).map((l) =>
-    l.printerId ? { ...l, printerId: printerIdOf(l.printerId) } : l,
-  );
+  ).map(({ calibrationOnly: only, ...l }) => ({
+    ...l,
+    ...(Array.isArray(only)
+      ? { calibrationOnly: only.filter((i) => Number.isInteger(i)) }
+      : {}),
+    ...(l.printerId ? { printerId: printerIdOf(l.printerId) } : {}),
+  }));
   const calibrations = list<CalibrationRecord>(
     'calibrations',
     (x) =>

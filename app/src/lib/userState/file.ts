@@ -168,7 +168,10 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
     if (isBuiltinSet(l.id)) continue;
     const c = curLoadouts.get(l.id);
     if (!c) plan.added.loadouts++;
-    else if (canon([c.name, c.heads]) === canon([l.name, l.heads]))
+    else if (
+      canon([c.name, c.heads, c.calibrationOnly ?? []]) ===
+      canon([l.name, l.heads, l.calibrationOnly ?? []])
+    )
       plan.present++;
     else plan.conflicts.push({ kind: 'loadout', id: l.id, name: l.name });
   }
@@ -483,7 +486,11 @@ export async function applyImport(
     put(setup.sets, {
       id: l.id,
       name: l.name,
-      filaments: fs.map((f, i) => ({ ...f!, slot: i + 1 })),
+      filaments: fs.map((f, i) => ({
+        ...f!,
+        slot: i + 1,
+        ...(l.calibrationOnly?.includes(i) ? { calibrationOnly: true } : {}),
+      })),
     });
   }
   // a device with no setup of its own takes the file's active printer and set

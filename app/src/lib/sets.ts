@@ -37,11 +37,12 @@ import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
 import { createEstimateScheduler } from './estimateScheduler';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
-import { setPrintProcess, type Table } from './optimizer';
+import { setPrintProcess, setReservedSlots, type Table } from './optimizer';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
   buildSetTable,
+  mixFilaments,
   modelFromSet,
   normalizeSet,
   parseTdSource,
@@ -540,6 +541,7 @@ function cleanSet(x: unknown): FilamentSet {
               },
             }
           : {}),
+        ...(f.calibrationOnly === true ? { calibrationOnly: true } : {}),
         ...(isObj(f.optics)
           ? {
               optics: f.optics as unknown as {
@@ -694,6 +696,9 @@ async function activate(): Promise<void> {
   const proc = processSettings(p);
   setPrintProcess(proc.layerHeight, proc.mixedSublayer, false);
   setActiveFilamentSet(s);
+  setReservedSlots(
+    s.filaments.filter((f) => f.calibrationOnly).map((f) => f.slot),
+  );
   if (s.builtin)
     await Cal.switchCalibration(Cal.STORAGE_KEY, null, (c) =>
       identityMatches(c, s),
@@ -853,7 +858,9 @@ const sameFilaments = (a: FilamentSet, b: FilamentSet): boolean =>
   setIdentity(a) === setIdentity(b) &&
   opticsSignature(a) === opticsSignature(b) &&
   JSON.stringify(a.filaments.map((f) => f.transparency ?? null)) ===
-    JSON.stringify(b.filaments.map((f) => f.transparency ?? null));
+    JSON.stringify(b.filaments.map((f) => f.transparency ?? null)) &&
+  JSON.stringify(a.filaments.map((f) => !!f.calibrationOnly)) ===
+    JSON.stringify(b.filaments.map((f) => !!f.calibrationOnly));
 
 /**
  * Edit the active set. The built-in (calibrated) set is locked, so its first edit makes one custom copy (named
@@ -903,6 +910,23 @@ async function renameSetInner(id: string, name: string): Promise<void> {
   persist();
   if (state.setId === id) setActiveFilamentSet(activeSet());
   notify();
+}
+
+/** Keep the filament of `slot` for calibration only, or give it back to the mixes. One undo step like any edit. */
+async function setCalibrationOnlyInner(
+  slot: number,
+  on: boolean,
+): Promise<void> {
+  const set = activeSet();
+  if (on && mixFilaments(set).every((f) => f.slot === slot))
+    throw new Error('At least one filament has to be used in mixes.');
+  await editActiveSet((fs) =>
+    fs.map((f) => {
+      if (f.slot !== slot) return f;
+      const { calibrationOnly: _was, ...rest } = f;
+      return on ? { ...rest, calibrationOnly: true } : rest;
+    }),
+  );
 }
 
 /**
@@ -2175,6 +2199,11 @@ export const editActiveSet = (
   edit: (filaments: SetFilament[]) => SetFilament[],
 ): Promise<FilamentSet> =>
   setupStep('Edit filaments', () => editActiveSetInner(edit));
+
+export const setCalibrationOnly = (slot: number, on: boolean): Promise<void> =>
+  setupStep(on ? 'Keep for calibration only' : 'Use in mixes', () =>
+    setCalibrationOnlyInner(slot, on),
+  );
 
 export const setFilamentCount = (n: number): Promise<void> =>
   setupStep('Change filament count', () => setFilamentCountInner(n));

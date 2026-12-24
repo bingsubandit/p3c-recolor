@@ -102,7 +102,7 @@ describe('the row', () => {
     expect(sw).toHaveLength(2);
     expect(sw[0]).toHaveAccessibleName(/^Target colour #/);
     expect(sw[1]).toHaveAccessibleName(/^Will print #/);
-    for (const s of sw) expect(s).toHaveClass('bordered');
+    for (const s of sw) expect(s.parentElement).toHaveClass('ui-split');
     const bar = document.querySelector('.rowtext .mixbar')!;
     expect(bar.getAttribute('aria-label')).toMatch(
       /^(Cyan|Magenta|Yellow|Black|White) \d+ percent(, (Cyan|Magenta|Yellow|Black|White) \d+ percent)*$/,

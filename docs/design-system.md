@@ -12,26 +12,32 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 
 ## Components
 
-| Component                                  | Use it for                                                                                                     |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `Button`                                   | An action with words. `main` once per layer, `plain`, `quiet` (in bars), `danger`; `row` for a pressable entry |
-| `IconButton`                               | An action that is only an icon; always has a name                                                              |
-| `LinkButton`                               | An action inside a line of text                                                                                |
-| `Menu`, `MenuBar`                          | Commands under a name                                                                                          |
-| `Popover`                                  | A small panel under an icon button                                                                             |
-| `Panel`                                    | A surface with a head; `floating` for a non-modal dialog over the page                                         |
-| `Dialog`                                   | The one modal shell                                                                                            |
-| `Disclosure`, `Fold`, `Section`            | Folding: a headed section, longer text, a side-panel block                                                     |
-| `Segmented`                                | One of a few choices, all in view; with pictures, tiles                                                        |
-| `Checkbox`, `Radio`                        | Picking in a list                                                                                              |
-| `Slider`                                   | A range; give `fill` for a filament's slider                                                                   |
-| `TextField`, `SelectField`, `Field`        | Typing (also number and search, with `unit`), a long list of choices, label with hint and error                |
-| `ColorPicker`, `FilePicker`, `FileButton`  | The system colour and file choosers                                                                            |
-| `Stepper`                                  | Steps of a dialog                                                                                              |
-| `Message`                                  | Errors and results, in the one place                                                                           |
-| `Chip`, `StatusSymbol`, `Spool`            | State: a word in a pill, one shape per meaning, a filament with its calibration ring                           |
-| `Swatch`, `SplitSwatch`, `MixBar`, `Meter` | A data colour; model left and print right; a mix; match bars                                                   |
-| `Icon`                                     | Lucide icons (decorative: the control carries the name)                                                        |
+| Component                                  | Use it for                                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                                   | An action with words. `main` once per layer, `plain`, `quiet` (in bars), `danger`, `pill`, `float`; `row` for a pressable entry |
+| `IconButton`                               | An action that is only an icon; always has a name                                                                               |
+| `LinkButton`                               | An action inside a line of text                                                                                                 |
+| `Menu`, `MenuBar`                          | Commands under a name                                                                                                           |
+| `Popover`                                  | A small panel under an icon button                                                                                              |
+| `Panel`                                    | A surface with a head; `floating` for a non-modal dialog over the page                                                          |
+| `Dialog`                                   | The one modal shell                                                                                                             |
+| `Disclosure`, `Fold`, `Section`            | Folding: a headed section, longer text, a side-panel block                                                                      |
+| `Segmented`                                | One of a few choices, all in view; with pictures, tiles                                                                         |
+| `Checkbox`, `Radio`                        | Picking in a list                                                                                                               |
+| `Slider`                                   | A range; give `fill` for a filament's slider                                                                                    |
+| `TextField`, `SelectField`, `Field`        | Typing (also number and search, with `unit`), a long list of choices, label with hint and error                                 |
+| `ColorPicker`, `FilePicker`, `FileButton`  | The system colour and file choosers                                                                                             |
+| `Stepper`                                  | Steps of a dialog                                                                                                               |
+| `Message`                                  | Errors and results, in the one place                                                                                            |
+| `Chip`, `StatusSymbol`, `Spool`            | State: a word in a pill, one shape per meaning, a filament with its calibration ring                                            |
+| `Swatch`, `SplitSwatch`, `MixBar`, `Meter` | A data colour; model left and print right; a mix; match bars                                                                    |
+| `Icon`                                     | Lucide icons (decorative: the control carries the name)                                                                         |
+| `Toggle`                                   | Which view is shown: buttons side by side, one pressed                                                                          |
+| `Toolbar`                                  | A floating group of tools or settings over the stage                                                                            |
+| `Dial`                                     | The light direction                                                                                                             |
+| `ListRow`                                  | A list row that opens details and holds its own buttons                                                                         |
+| `Stat`, `ShareBar`, `Sparkline`            | A figure with its name; shares of a whole; a small series                                                                       |
+| `Example`                                  | The picture of a matching choice                                                                                                |
 
 ## Guard
 

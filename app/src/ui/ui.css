@@ -398,7 +398,7 @@ details[open] > summary::before {
 .ui-btn.block {
   width: 100%;
 }
-.ui-btn.row {
+.ui-btn.wide {
   justify-content: flex-start;
   width: 100%;
   height: auto;

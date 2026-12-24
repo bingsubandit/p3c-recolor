@@ -30,12 +30,15 @@ export function SplitSwatch({
   print,
   size = 'md',
   locked,
+  printNote,
 }: {
   model: string;
   print: string;
   size?: 'md' | 'lg';
   /** the mix is kept: a lock on the corner */
   locked?: boolean;
+  /** more about the print side, as its tooltip */
+  printNote?: string;
 }) {
   return (
     <span
@@ -52,6 +55,7 @@ export function SplitSwatch({
         style={{ background: print }}
         role="img"
         aria-label={`Will print ${print.toUpperCase()}`}
+        title={printNote}
       />
       <Icon name="arrow-right" size={14} className="ui-split-arrow" />
       {locked && (

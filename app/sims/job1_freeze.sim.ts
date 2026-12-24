@@ -1,11 +1,12 @@
-// Job-1 S10 freeze (benchmark/job1Freeze.ts): after all 60 calibrations (eval2b_calibrations.sim.ts) and before any
+// Job-1 S10 freeze (benchmark/job1Freeze.ts): after all the calibrations (eval2b_calibrations.sim.ts) and before any
 // photo of plate 2. Fills the 4 optimizer slots, predicts every slot recipe from each saved fitted table, writes
 // recipes-v2.json, one predictions file per arm and calibration, the estimate, P4 and scorecard comparator
 // predictions, and the manifest (every hash, the config hash, the commit, S_a per arm, reported only; R = S_coord; no gate or tie-break order, Amendment 2). It refuses to
 // overwrite any file it would freeze. It scores nothing and opens no photo. The plate 3MF with the real slot
 // recipes is a later step (manifest.rebuild3mf).
-// Env: CAL_DIR = the folder with all run-*.json, predictions-*.json and table-*.json.gz (the 60 calibrations);
-//   REL = the intake's rel.json (the one the calibrations used); SIM_OUT = a NEW output folder (default
+// Env: CAL_DIR = the folder with all run-*.json, predictions-*.json and table-*.json.gz (45, or 30 without cloth1);
+//   CLOTH1 = cloth1.json (the one the calibrations used; the two existing photo pairs come from the committed
+//   targets-v2); SIM_OUT = a NEW output folder (default
 //   app/sims/out-freeze); PHOTONS = estimate slope photons (default the production reference). Without CAL_DIR the
 //   test is skipped. Needs python3 for the scorecard comparators (tools/bench/comparators.py).
 import { execSync } from 'node:child_process';
@@ -21,13 +22,17 @@ const sh = (cmd: string) => execSync(cmd, { cwd: ROOT }).toString().trim();
 it.skipIf(!process.env.CAL_DIR)(
   'job 1 S10 freeze',
   async () => {
-    expect(
-      process.env.REL,
-      'REL (the intake rel.json) is required',
-    ).toBeTruthy();
+    expect(process.env.CLOTH1, 'CLOTH1 (cloth1.json) is required').toBeTruthy();
     const r = await runFreeze({
       calDir: resolve(process.env.CAL_DIR!),
-      relText: readFileSync(resolve(process.env.REL!), 'utf8'),
+      cloth1Text: readFileSync(resolve(process.env.CLOTH1!), 'utf8'),
+      targetsText: readFileSync(
+        resolve(
+          ROOT,
+          'data/benchmark/production/targets/dec13/targets-v2.json',
+        ),
+        'utf8',
+      ),
       outDir: resolve(
         process.env.SIM_OUT ?? resolve(ROOT, 'app/sims/out-freeze'),
       ),
