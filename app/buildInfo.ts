@@ -40,11 +40,11 @@ export function buildInfo(env: NodeJS.ProcessEnv = process.env): {
 }
 
 /**
- * The sha256 recorded in the committed prediction-config manifest (config/prediction-config-v0.json, written from
+ * The sha256 recorded in the committed prediction-config manifest (config/prediction-config-v1.json, written from
  * code by `npm run config:write`). The build embeds it as `__PREDICTION_CONFIG_SHA__`; tools/check.sh and
  * scripts/check_bundle.mjs compare it with the hash the code gives and with the built page.
  */
 export function predictionConfigSha(): string {
-  const file = new URL('../config/prediction-config-v0.json', import.meta.url);
+  const file = new URL('../config/prediction-config-v1.json', import.meta.url);
   return (JSON.parse(readFileSync(file, 'utf8')) as { sha256: string }).sha256;
 }

@@ -332,6 +332,8 @@ Start design and fixture work concurrently once the stage 0 interfaces are stabl
 
 **Exit** · The selected construction survives export and slicing, meets the predeclared top accuracy criterion, and improves wall-to-top continuity beyond repeatability on the challenge cases without losing required detail. Confirm on a real model.
 
+- Amended Dec 24 (lead): continuity is judged by one measured colour (C35M35Y30) and by eye on the real model, not by a test over the challenge cases. One colour is an example, not proof; see `project/decisions.md`.
+
 ### 3C. Transparent parts and mixtures
 
 **Owner** · Optics and preview lead. **Proposed ceiling** · One thickness and backing job, then one mixture job.

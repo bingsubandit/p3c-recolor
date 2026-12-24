@@ -116,6 +116,19 @@ export function quickOptics(set: {
   };
 }
 
+/**
+ * `model` when it has optics for every slot of the set, else the quick optics: while another set's table is being
+ * made active the model in effect may be the previous set's.
+ */
+export function coveringOptics(
+  model: OpticsSource,
+  set: Parameters<typeof quickOptics>[0],
+): OpticsSource {
+  return model.filaments.length >= set.filaments.length
+    ? model
+    : quickOptics(set);
+}
+
 /** True when any single filament of the set is clearly see-through: the default for "Show transparency". */
 export function setHasTranslucent(
   set: Parameters<typeof quickOptics>[0],
