@@ -81,16 +81,23 @@ export async function openCalibrate(page: Page) {
   return dlg;
 }
 
-/** Pick an item of the model's menu (its button names the model). */
-export async function modelMenu(page: Page, item: string | RegExp) {
-  await page.getByRole('button', { name: /^Model:/ }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
-
-/** Pick an item of the More menu. */
-export async function moreMenu(page: Page, item: string | RegExp) {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+/** Pick an item of a menu of the menu bar; a phone has all of them behind one Menu button. */
+export async function pickMenu(
+  page: Page,
+  menu: 'File' | 'Edit' | 'View' | 'Calibrate' | 'Help',
+  item: string | RegExp,
+) {
+  const phone = page.getByRole('button', { name: 'Menu', exact: true });
+  if (await phone.isVisible()) await phone.click();
+  else
+    await page
+      .getByRole('menubar')
+      .getByRole('menuitem', { name: menu, exact: true })
+      .click();
+  await page
+    .getByRole('menu', { name: (await phone.isVisible()) ? 'Menu' : menu })
+    .getByRole('menuitem', { name: item })
+    .click();
 }
 
 /** Open the orientation tools on the stage. */

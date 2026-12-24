@@ -5,8 +5,19 @@ import {
   type LightDir,
   type LightId,
 } from '../lib/viewerLighting';
-import { Icon, type IconName } from './Icon';
-import { LightDial } from './LightPicker';
+import { useExclusive } from '../hooks/useExclusive';
+import {
+  Button,
+  Field,
+  IconButton,
+  LightDial,
+  LinkButton,
+  Segmented,
+  TextField,
+  Toggle,
+  Toolbar,
+  type IconName,
+} from '../ui';
 
 export type ViewKind = 'painted' | 'predicted';
 
@@ -21,24 +32,20 @@ export function ViewSwitch({
   modelTip?: string;
 }) {
   return (
-    <div className="viewswitch" role="group" aria-label="View">
-      <button
-        type="button"
-        aria-pressed={mode === 'painted'}
-        data-tip={modelTip}
-        onClick={() => onMode('painted')}
-      >
-        Model
-      </button>
-      <button
-        type="button"
-        aria-pressed={mode === 'predicted'}
-        data-tip="How the print will look with your filaments"
-        onClick={() => onMode('predicted')}
-      >
-        Print
-      </button>
-    </div>
+    <Toggle
+      name="View"
+      className="viewswitch"
+      value={mode}
+      onChange={onMode}
+      options={[
+        { value: 'painted', label: 'Model', tip: modelTip },
+        {
+          value: 'predicted',
+          label: 'Print',
+          tip: 'How the print will look with your filaments',
+        },
+      ]}
+    />
   );
 }
 
@@ -76,34 +83,27 @@ function OrientPanel({
     tip: string,
     run: () => void,
   ) => (
-    <button
+    <IconButton
       key={name}
-      type="button"
-      className="ui-btn ui-ibtn ghost"
-      aria-label={name}
-      data-tip={tip}
-      data-tip-pos="up"
+      icon={icon}
+      label={name}
+      tip={tip}
+      tipPos="up"
       onClick={run}
-    >
-      <Icon name={icon} size={20} />
-    </button>
+    />
   );
   return (
-    <div
-      className="toolpanel orient"
-      role="group"
-      aria-label="Print orientation"
-    >
-      <button
-        type="button"
-        className="ui-btn primary wide"
+    <Toolbar name="Print orientation" className="toolpanel orient">
+      <Button
+        icon="box"
+        block
+        selected={laying}
         aria-pressed={laying}
-        data-tip="Then click a face of the model to lay it flat on the bed"
+        tip="Then click a face of the model to lay it flat on the bed"
         onClick={onLay}
       >
-        <Icon name="box" size={20} />
         {laying ? 'Click a face' : 'Lay a face down'}
-      </button>
+      </Button>
       <div className="orientrow">
         {button('rotate-ccw', 'Turn left', 'Turn left on the bed', () =>
           onTurn(deg),
@@ -116,10 +116,10 @@ function OrientPanel({
         )}
       </div>
       <div className="orientfoot">
-        <label>
-          Turn by
-          <input
+        <Field label="Turn by" inline>
+          <TextField
             type="number"
+            unit="°"
             min={0}
             max={180}
             step={5}
@@ -127,19 +127,16 @@ function OrientPanel({
             value={step}
             onChange={(e) => onStep(e.target.value)}
           />
-          °
-        </label>
-        <button
-          type="button"
-          className="linkbtn"
+        </Field>
+        <LinkButton
           aria-label="Reset orientation"
           disabled={!rotated}
           onClick={onReset}
         >
           Reset
-        </button>
+        </LinkButton>
       </div>
-    </div>
+    </Toolbar>
   );
 }
 
@@ -157,25 +154,23 @@ function LightPanel({
   onDirReset: () => void;
 }) {
   return (
-    <div className="toolpanel light" role="group" aria-label="Lighting">
-      <div className="lights">
-        {LIGHT_PRESETS.map((p) => (
-          <label key={p.id} data-tip={p.rationale} data-tip-pos="up">
-            <input
-              type="radio"
-              name="light"
-              checked={p.id === value}
-              onChange={() => onPick(p.id)}
-            />
-            <i className={`ball ${p.id}`} aria-hidden="true" />
-            {p.label}
-          </label>
-        ))}
-      </div>
+    <Toolbar name="Lighting" className="toolpanel light">
+      <Segmented
+        name="Light preset"
+        className="lights"
+        value={value}
+        onChange={onPick}
+        options={LIGHT_PRESETS.map((p) => ({
+          value: p.id,
+          label: p.label,
+          tip: p.rationale,
+          picture: <i className={`ball ${p.id}`} aria-hidden="true" />,
+        }))}
+      />
       {!presetOf(value).headlight && (
         <LightDial dir={dir} onChange={onDir} onReset={onDirReset} />
       )}
-    </div>
+    </Toolbar>
   );
 }
 
@@ -204,6 +199,7 @@ export function StageRail({
   const [open, setOpen] = useState<'light' | 'orient' | null>(null);
   const [step, setStep] = useState('15');
   const root = useRef<HTMLDivElement>(null);
+  useExclusive(open !== null, () => setOpen(null));
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => {
@@ -231,25 +227,23 @@ export function StageRail({
     name: string,
     tip: string,
     run: () => void,
-    state: { 'aria-pressed'?: boolean; 'aria-expanded'?: boolean } = {},
+    state: { pressed?: boolean; 'aria-expanded'?: boolean } = {},
   ) => (
-    <button
-      type="button"
-      className="ui-btn ui-ibtn ghost"
-      aria-label={name}
+    <IconButton
+      icon={icon}
+      label={name}
+      tip={tip}
       data-tip={state['aria-expanded'] ? undefined : tip}
-      data-tip-pos="end"
+      tipPos="end"
       {...state}
       onClick={run}
-    >
-      <Icon name={icon} size={20} />
-    </button>
+    />
   );
   const toggle = (p: 'light' | 'orient') =>
     setOpen((now) => (now === p ? null : p));
   return (
     <div ref={root}>
-      <div className="rail" role="group" aria-label="View tools">
+      <Toolbar name="View tools" column className="rail">
         {tool('maximize', 'Fit view', 'Fit view', onFit)}
         {tool(
           'sun',
@@ -270,9 +264,9 @@ export function StageRail({
           'Show transparency',
           'Show see-through parts',
           () => onSeeThrough(!seeThrough),
-          { 'aria-pressed': seeThrough },
+          { pressed: seeThrough },
         )}
-      </div>
+      </Toolbar>
       {open === 'light' && (
         <LightPanel
           value={light}

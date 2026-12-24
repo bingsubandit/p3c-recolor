@@ -144,17 +144,22 @@ test('phone: open, undo, redo and Export sit in a bottom dock, at least 44 px', 
   await expect(page.locator('.stage canvas')).toBeInViewport();
 });
 
-test('the More menu: opens from the keyboard, arrows move, Escape closes and returns focus', async ({ page }) => {
+test('the menu bar: opens from the keyboard, arrows move within and between menus, Escape returns focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const more = page.getByRole('button', { name: 'More', exact: true });
-  await more.focus();
+  const bar = page.getByRole('menubar');
+  const file = bar.getByRole('menuitem', { name: 'File', exact: true });
+  await file.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menu', { name: 'More' })).toBeVisible();
-  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  const menu = page.getByRole('menu', { name: 'File' });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem').nth(1)).toBeFocused();
+  await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('menu', { name: 'Edit' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(more).toBeFocused();
+  await expect(
+    bar.getByRole('menuitem', { name: 'Edit', exact: true }),
+  ).toBeFocused();
 });
