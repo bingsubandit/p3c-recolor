@@ -939,8 +939,10 @@ button.iconbtn:not(.ui-btn):focus-visible {
   margin: 0;
   font-size: var(--fs-lg);
 }
-.summary .tiles {
-  margin-bottom: 0;
+.sumstats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
 }
 .summary h3.caps {
   margin-top: var(--s-5);

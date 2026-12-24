@@ -59,7 +59,7 @@ export function PrintSummary({
           <IconButton icon="x" label="Close summary" onClick={onClose} />
         )}
       </header>
-      <div className="tiles" data-testid="estimate-slot">
+      <div className="sumstats" data-testid="estimate-slot">
         <Stat
           testId="estimate-time"
           icon="clock"
