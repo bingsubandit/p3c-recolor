@@ -1,8 +1,7 @@
 {
-  "draft": true,
   "items": {
     "calibrated.priors": {
-      "note": "S3 closed without adoption (Dec 16): sigma_p ln 2 incumbent; alpha_c as declared for lmeb",
+      "note": "S3 closed without adoption (decisions.md, \"S3 closed without adoption\", Dec 16): sigma_p stays the ln 2 incumbent; alpha_c stays as declared for lmeb",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -12,7 +11,7 @@
       }
     },
     "calibrated.search": {
-      "note": "Amendment 2 (decisions.md, \"Job 1 (2B): Amendment 2\", Dec 17) supersedes \"search per lmeb\" of stage2-plan:114: the arm with the lowest E_a in job 1 ships (tie: coord, lmeb, lmmap). All three arms are carried; coord is the default until the job 1 analysis runs",
+      "note": "Amendment 2 (decisions.md, \"Job 1 (2B): Amendment 2\", Dec 17): the arm with the lowest E_a in job 1 ships (tie: coord, lmeb, lmmap); all three arms are carried, coord the default until the job 1 analysis runs",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -43,7 +42,7 @@
       }
     },
     "calibrated.start": {
-      "note": "stage 2 plan section 1: freeze as the clean estimate (the benchmark pins it). Wired Dec 21: the dialog resets the filaments it fits to the estimate (cleanStartModel, R1)",
+      "note": "stage 2 plan section 1: the clean estimate; the dialog resets the filaments it fits to it (cleanStartModel, R1, Dec 21)",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -52,8 +51,9 @@
       }
     },
     "calibrationInputs.cardDesign": {
-      "settledBy": "S7, S8",
-      "state": "open",
+      "note": "S8, Dec 24: the current card design, no back skin, no top cap (preregistration Amendment 3)",
+      "settledBy": null,
+      "state": "frozen",
       "value": {
         "CARD_GAP": 8,
         "CARD_MIN_FRACTION": 0.15,
@@ -88,8 +88,9 @@
       }
     },
     "calibrationInputs.maxPhotos": {
-      "settledBy": "owner, S7, S8",
-      "state": "open",
+      "note": "S8, Dec 24: as coded, no hard cap, a warning after PHOTO_WARN_AFTER",
+      "settledBy": null,
+      "state": "frozen",
       "value": {
         "DEVICE_BUDGET_MB": 1500,
         "PHOTO_WARN_AFTER": 3,
@@ -98,6 +99,7 @@
       }
     },
     "calibrationInputs.normalisation": {
+      "note": "S8, Dec 24: without the card clip fix (project/research/card-clip-second-test-2026-12.md); adopting it would be a new config version, not before job 1 is scored",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -128,7 +130,7 @@
       }
     },
     "coverage.settings": {
-      "note": "S5/S6 closed (Dec 16): S5 v2 not adopted, production keeps the legacy ratio rule",
+      "note": "S5/S6 closed (decisions.md, \"S5 v2 / S6 close-out\", Dec 16): S5 v2 failed S6 rules 1-3, not adopted; production keeps the legacy ratio rule; sigma_p ln 2 incumbent",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -388,7 +390,7 @@
       }
     },
     "estimate.photons": {
-      "note": "S1 done (Dec 16): 90 degrees planned per entry, slopes fixed at ESTIMATE_SLOPE_PHOTONS; no dependence on the device",
+      "note": "S1 done (Dec 16): 90 degrees planned per entry, slopes fixed at ESTIMATE_SLOPE_PHOTONS; no dependence on the device. Known limit (rehearsals/mc-noise-2026-12-21.md): median entry sd 1.13 against the planned 1.1 on two fixtures, not tuned",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -428,7 +430,7 @@
       }
     },
     "photons.calibrated": {
-      "note": "lead decision Dec 21 (decisions.md, \"S8 draft\"): a fixed, device-independent CALIBRATED_PHOTONS for sets of calibrated filaments, sized to the 90 s budget on the 4-worker reference, not to MC_TARGET_DE00",
+      "note": "lead decision Dec 21 (decisions.md, \"S8 draft\"): a fixed, device-independent CALIBRATED_PHOTONS for sets of calibrated filaments, sized to the 90 s budget, not to MC_TARGET_DE00",
       "settledBy": null,
       "state": "frozen",
       "value": {
@@ -511,5 +513,5 @@
   },
   "plan": "project/research/stage2-plan-2026-12-16.md",
   "schema": "prediction-config-v1",
-  "sha256": "0d4d4fe7f1203280161c68318764dac7ef85b693e9bf40e7dd753de7edd2f405"
+  "sha256": "19122709d4ca8ffb842afe7f1b19f273bfe40c1f68f410e5d923f8fb474ae5f9"
 }

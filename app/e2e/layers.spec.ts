@@ -134,12 +134,10 @@ test('layers: a see-through part is exported with its own 100% infill in the cle
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg
-      .getByRole('button', { name: /^Download unpainted_cube_P3C\.3mf$/ })
+      .getByRole('button', { name: 'Download 3MF: unpainted_cube_P3C.3mf' })
       .click(),
   ]);
   const path = await download.path();
@@ -173,7 +171,7 @@ test('export checklist opens before export, lists slots and settings, and the do
   await expect(
     dlg.getByRole('list', { name: 'Filaments to load' }),
   ).toContainText('Overture');
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
+  await dlg.getByRole('button', { name: 'Studio settings' }).click();
   const settings = dlg.getByLabel('Print settings');
   await expect(settings).toContainText('Layer height');
   await expect(settings).toContainText('0.2 mm');
@@ -188,12 +186,10 @@ test('export checklist opens before export, lists slots and settings, and the do
   expect(downloads).toBe(0);
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     dlg
-      .getByRole('button', { name: /^Download painted_cube_P3C\.3mf$/ })
+      .getByRole('button', { name: 'Download 3MF: painted_cube_P3C.3mf' })
       .click(),
   ]);
   const path = await download.path();
@@ -203,5 +199,6 @@ test('export checklist opens before export, lists slots and settings, and the do
     { encoding: 'utf8' },
   );
   expect(out).toMatch(/OK/);
+  await dlg.getByRole('button', { name: 'Done' }).click();
   await expect(dlg).toBeHidden();
 });

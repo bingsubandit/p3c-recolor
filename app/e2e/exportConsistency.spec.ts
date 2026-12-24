@@ -135,9 +135,7 @@ test('the export waits for the full estimate, shows its progress, can be cancell
   await exportBtn.click();
   const wait = waitDialog(page);
   await expect(wait).toBeVisible();
-  await expect(wait).toContainText(
-    /Finishing the colour estimate for your filaments: \d+ %/,
-  );
+  await expect(wait).toContainText(/Finishing your colours: \d+%/);
   await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toHaveCount(0);
   await wait.getByRole('button', { name: 'Cancel export' }).click();
   await expect(wait).toHaveCount(0);

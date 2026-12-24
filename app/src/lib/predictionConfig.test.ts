@@ -3,8 +3,10 @@ import {
   ITEM_META,
   buildPredictionConfig,
   gatherValues,
+  predictionConfigFile,
   predictionConfigHash,
   predictionConfigRecord,
+  validatePredictionConfigFile,
 } from './predictionConfig';
 import {
   BUILTIN_PROVENANCE,
@@ -130,7 +132,29 @@ describe('prediction config manifest', () => {
     const r = predictionConfigRecord();
     expect(r.sha256).toBe(hash);
     expect(r.items).toBe(Object.keys(ITEM_META).length);
-    expect(r.open).toContain('estimate.photons');
+    expect(r.open).toEqual([]);
+  });
+
+  it('config v1: every item is frozen, and it carries the three search arms, coord the default', () => {
+    for (const [k, i] of Object.entries(buildPredictionConfig().items))
+      expect(i.state, k).toBe('frozen');
+    expect(base['calibrated.search']).toMatchObject({
+      arms: ['coord', 'lmeb', 'lmmap'],
+      default: 'coord',
+    });
+  });
+
+  it('the file validates against the schema, a broken one does not', () => {
+    const f = predictionConfigFile();
+    expect(validatePredictionConfigFile(f)).toEqual([]);
+    expect(validatePredictionConfigFile({ ...f, schema: 'other' })).not.toEqual(
+      [],
+    );
+    const items = {
+      ...f.items,
+      'estimate.muPrior': { ...f.items['estimate.muPrior'], state: 'maybe' },
+    };
+    expect(validatePredictionConfigFile({ ...f, items })).not.toEqual([]);
   });
 });
 

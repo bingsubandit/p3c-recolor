@@ -18,7 +18,7 @@ Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff-20
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 2 remaining item(s), 0 in progress                                                                                      |
 | 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b       |
-| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S0 to S10: 10 of 12 recorded, 2 pending, 0 unknown (no artefact) (table below)                                                |
+| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S0 to S10: 11 of 12 recorded, 1 pending, 0 unknown (no artefact) (table below)                                                |
 | 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | 3B and 3C: 6 of 9 recorded, 2 pending, 1 unknown (no artefact) (table below)                                                  |
 | 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | queue committed: `project/print-queue.md` (`data/print-queue.json`); 3 of 9 queued prints sliced, 6 undesigned or conditional |
 | 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                                                                                                            |
@@ -37,7 +37,7 @@ Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each re
 | S5   | closed, not adopted: decisions entry "S5 v2 / S6 close-out (Dec 16, lead)"                                    |
 | S6   | result committed: project/research/s6-results-2026-12-16.md                                                   |
 | S7   | intake committed: project/calibration/photo-session-2026-12/cloth1.json                                       |
-| S8   | pending: no config/prediction-config-v1.json                                                                  |
+| S8   | frozen: config/prediction-config-v1.json                                                                      |
 | S9   | recipe list frozen (data/benchmark/production/eval-2b/recipes-v1.json); print file p3c_eval2b_provisional.3mf |
 | S10  | pending: no job 1 freeze manifest v2 at data/benchmark/production/eval-2b/freeze/manifest.json                |
 
@@ -68,7 +68,7 @@ Stage 0 in progress (handoff, "In progress"): none.
 
 ## Production scorecard (stage 1)
 
-Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `58c11bd`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
+Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `d68dc634`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
 
 | Arm         | Family     | n   | median dE00 | p90   | dark median | assigned median | total median | outside gamut |
 | ----------- | ---------- | --- | ----------- | ----- | ----------- | --------------- | ------------ | ------------- |
@@ -133,7 +133,6 @@ Waiting on Maia:
 - the tops print and its photos (the file was sent on Dec 18; the readout is frozen in test-prints/s3b-tops/READOUT-FREEZE.md);
 - the 3C answers (research/s3c-prereg-draft-2026-12-18.md, "For Maia"): the hex for SUNLU Transparent Mist Black PLA or that she has none, which filament the W board is printed in, and whether she has a grey card;
 - the names of the transparent PLAs she ordered on Dec 18 (the lead checks them against the sealed Bambu PLA Palette set on arrival);
-- MAX_PHOTOS 3 or 4 (app/src/lib/calibration/combine.ts; the 2-photo back-light detection is weak);
 - whether legacy corrections attach automatically for single-set users (they are in quarantine since e2d4adf).
 
 Loose ends (handoff):
