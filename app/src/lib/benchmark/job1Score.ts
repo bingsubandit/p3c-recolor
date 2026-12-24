@@ -274,7 +274,12 @@ export interface JobScore {
       planId: string;
       targetsSha256: string;
       maskSha256: string;
-      photos: { name: string; sha256: string; status: string }[];
+      photos: {
+        name: string;
+        sha256: string;
+        status: string;
+        reasons: string[];
+      }[];
       disagree: string[];
       rejected: { photo: string; regionId: string | null; reason: string }[];
     }
@@ -498,6 +503,7 @@ export function scoreJob1(input: ScoreInput): JobScore {
         name: r.photo,
         sha256: r.storedSha256,
         status: r.status,
+        reasons: r.reasons,
       })),
       disagree: built[n].targets.regions
         .filter((r) => r.status === 'disagree')

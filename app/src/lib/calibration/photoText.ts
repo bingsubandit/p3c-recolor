@@ -22,3 +22,11 @@ export const GLARE_NOTE =
 /** For the upright card only: the colour model has no light from behind (photo-session preregistration, Amendment 3). */
 export const CARD_BACKING =
   'Something dark and matt right behind the card, light in front.';
+
+/** For a card with white strips: the dark backing makes the phone brighten the picture until the white clips. */
+export const EXPOSURE_NOTE =
+  'Press and hold a white strip on the phone screen until it locks (on Android, tap it and use the padlock if there is one), then slide the brightness (sun) down until the white no longer glares.';
+
+/** Which side to photograph: cards made since Dec 24 carry the word at the foot. */
+export const FRONT_NOTE =
+  'Photograph the front: newer cards have the word FRONT in front of the foot on that side.';

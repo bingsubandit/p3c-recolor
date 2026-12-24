@@ -24,6 +24,9 @@ export function PhotoIssues({
     i.nubs.length
       ? `Affected: ${noun}${i.nubs.length > 1 ? (noun === 'patch' ? 'es' : 's') : ''} ${i.nubs.map((n) => n + 1 + labelOffset).join(', ')}.`
       : '';
+  // the back of the card: its message already says what to do, and says why
+  const what = (i: QualityIssue) =>
+    i.code === 'back-of-card' ? i.message : i.retake;
   if (short)
     return (
       <div className="quality" role="group" aria-label="Photo quality">
@@ -32,10 +35,10 @@ export function PhotoIssues({
             <li key={k} data-severity={i.severity} data-code={i.code}>
               <Disclosure
                 tone={i.severity === 'block' ? 'bad' : 'warn'}
-                title={i.retake}
+                title={what(i)}
               >
                 <p>
-                  {i.message} {affected(i)}
+                  {what(i) === i.retake ? i.message : i.retake} {affected(i)}
                 </p>
               </Disclosure>
             </li>

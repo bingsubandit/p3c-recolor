@@ -10,6 +10,8 @@
 
 White paper on the table, black board on the left, white board on the right, numbers readable, the grey card just below them. Soft light from the side: no sun patch, no lamp right above, no shadow of you or the phone. Lock focus and exposure (press and hold) and keep it for all four.
 
+**Added Dec 24 (exposure only, before any photo):** press and hold on the white board, then slide the brightness (sun) down until the white no longer glares, and only then take photo 1. Do the same on photo 9. A clipped white board cannot be read.
+
 | Photo | Black board (places 1 to 6)       | White board (places 7 to 12)       |
 | ----- | --------------------------------- | ---------------------------------- |
 | 1     | pieces 1 to 6 on the same numbers | pieces 7 to 11 on the same numbers |

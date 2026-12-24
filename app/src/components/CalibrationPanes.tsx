@@ -3,6 +3,8 @@ import { CARD, type CardPlan } from '../lib/calibration/card';
 import type { resolveCardPlan } from '../lib/calibration/cardPlanStore';
 import {
   CARD_BACKING,
+  EXPOSURE_NOTE,
+  FRONT_NOTE,
   PHOTO_COUNT,
   PHOTO_PROTOCOL,
 } from '../lib/calibration/photoText';
@@ -172,7 +174,7 @@ export function PhotoHelp() {
     <Fold summary="More about the photo">
       <ul>
         {[...PHOTO_TIPS, ...PHOTO_WIDE]
-          .filter((t) => ['raw', 'flat', 'many'].includes(t.id))
+          .filter((t) => ['raw', 'exposure', 'flat', 'many'].includes(t.id))
           .map((t) => (
             <li key={t.id} data-testid={`tip-${t.id}`}>
               <strong>{t.title}.</strong> {t.text}
@@ -184,11 +186,11 @@ export function PhotoHelp() {
         card, square to it), the card filling most of the frame, in diffuse
         light: a window on a cloudy day, or a lamp bounced off a white wall,
         with no lamp at the mirror angle (no reflection of a lamp may show on
-        the card). {CARD_BACKING} {PHOTO_PROTOCOL} The card is found
-        automatically; if the outline is off, drag a corner, or click the four
-        OUTER corners of the card yourself: top left, top right, bottom right,
-        bottom left (the card itself, not its foot). Take extra photos from
-        slightly different positions and add each one.
+        the card). {FRONT_NOTE} {CARD_BACKING} {PHOTO_PROTOCOL} {EXPOSURE_NOTE}{' '}
+        The card is found automatically; if the outline is off, drag a corner,
+        or click the four OUTER corners of the card yourself: top left, top
+        right, bottom right, bottom left (the card itself, not its foot). Take
+        extra photos from slightly different positions and add each one.
       </p>
     </Fold>
   );

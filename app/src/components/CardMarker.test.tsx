@@ -9,6 +9,9 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DngError, DNG_USER_MESSAGE } from '../lib/calibration/raw/errors';
 import { planCard } from '../lib/calibration/card';
+import { detectCard } from '../lib/calibration/cardDetect';
+import { PNG } from 'pngjs';
+import { renderCardPhoto } from '../../tests/helpers/cardPhoto';
 
 const loadDngShot = vi.fn();
 const loadShot = vi.fn();
@@ -94,5 +97,59 @@ describe('CardMarker hint while the white paper is marked', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mark white paper/ }));
     expect(screen.getByText(toClick)).toBeTruthy();
     expect(screen.queryByText(/Drag a corner/)).toBeNull();
+  });
+});
+
+describe('CardMarker: which face of the card is in the photo', () => {
+  const context = new Proxy(
+    {},
+    { get: () => () => ({ data: new Uint8ClampedArray(4) }), set: () => true },
+  );
+  const open = async (back: boolean) => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as never,
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('');
+    const plan = planCard();
+    const png = PNG.sync.read(renderCardPhoto(plan, { shift: true }).png);
+    const { width, height } = png;
+    // the back of a card with 8 columns is the front's photo with left and right exchanged
+    const data = new Uint8ClampedArray(png.data.length);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const from = (y * width + (back ? width - 1 - x : x)) * 4;
+        data.set(png.data.subarray(from, from + 4), (y * width + x) * 4);
+      }
+    const image = { width, height, data };
+    const canvas = document.createElement('canvas');
+    loadShot.mockResolvedValue({ canvas, image });
+    detect.mockResolvedValue(detectCard(image, plan));
+    const cells: number[] = [];
+    render(
+      <CardMarker plan={plan} onMeasured={(n) => void cells.push(n.length)} />,
+    );
+    fireEvent.change(screen.getByLabelText('Choose photo'), {
+      target: { files: [new File(['x'], 'a.jpg')] },
+    });
+    await screen.findByTestId('card-found');
+    return cells;
+  };
+
+  it('says a photo of the back is the back and takes no readings from it, unless the user insists', async () => {
+    const cells = await open(true);
+    expect(screen.getByText(/This is the back of the card/)).toBeTruthy();
+    expect(cells.at(-1)).toBe(0);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /sure this is the front/ }),
+    );
+    expect(screen.queryByText(/This is the back of the card/)).toBeNull();
+    expect(cells.at(-1)).toBeGreaterThan(16);
+  });
+
+  it('says nothing of the back for a photo of the front', async () => {
+    const cells = await open(false);
+    expect(screen.queryByText(/back of the card/)).toBeNull();
+    expect(screen.queryByTestId('card-side-unknown')).toBeNull();
+    expect(cells.at(-1)).toBeGreaterThan(16);
   });
 });
