@@ -305,6 +305,10 @@ main.workspace.has-model[data-inspector="open"] {
   .modeltitle .ic {
     display: none;
   }
+  .topbar .setupchip {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .setupchip .spools {
     gap: 0;
   }
