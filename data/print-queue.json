@@ -23,9 +23,8 @@
       "decision": "Which calibrated arm (coord, lmeb, lmmap) ships (lowest point E); benefit of calibration B; optimizer-chosen recipes end to end",
       "status": "sliced (provisional 3MF) + owner-approved Dec 17 at 3 h 47 m",
       "blocked_on": [
-        "S7 intake (cloth1)",
         "S8 config-v1",
-        "45 calibrations",
+        "30 calibrations",
         "S10 freeze with final 4 optimizer recipes (recipes-v2.json)",
         "final 3MF rebuilt and re-checked; time within approved +10 %",
         "pre-registration of predictions before photos"
@@ -79,9 +78,9 @@
       "stage_gate": "Feeds J1 (capture set cloth1 beside pairA and pairB, k = 3)",
       "ceiling_line": "none (nothing printed)",
       "ceiling_count": 0,
-      "decision": "Capture set cloth1 for job 1; the leak question is closed by instruction (dark cloth behind the card), without a measurement",
-      "status": "done: 5 photos taken Dec 23; closed (preregistration Amendment 3)",
-      "blocked_on": ["intake of the photos"],
+      "decision": "Capture set cloth1 did not count (11 of 16 cells); job 1 uses pairs A and B",
+      "status": "done: 5 photos taken Dec 23, read Dec 24; closed (Amendment 3)",
+      "blocked_on": [],
       "time_s": 0,
       "time_text": "no machine time",
       "grams_total": 0,
@@ -91,7 +90,7 @@
       "cost_basis": "none",
       "owner_minutes": 0,
       "owner_minutes_text": "none further",
-      "mde": "J1 detectable benefit 2.84 dE00 with three sets, 3.05 with two",
+      "mde": "J1 detectable benefit 3.05 dE00 with two sets",
       "stop_rule": "Refused photos or unread cells: job 1 runs with pairA and pairB; no more photos",
       "threemf": "none (card printed Dec 13: project/test-prints/card-2026-12-13/p3c_calibration_card.3mf)",
       "sources": [
