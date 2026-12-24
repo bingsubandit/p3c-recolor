@@ -197,7 +197,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       short: `${parts(printed.length)}: ${SEE_THROUGH_INFILL_PCT}% infill, colour is a guess`,
       mark: 'see-through',
       about: 'print',
-      text: `${layersAre(printed.length)} see-through (${ids(printed)}). The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
+      text: `${layersAre(printed.length)} see-through (${ids(printed)}). Check it has ${SEE_THROUGH_INFILL_PCT}% infill in Studio. The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
   warnings.push({
