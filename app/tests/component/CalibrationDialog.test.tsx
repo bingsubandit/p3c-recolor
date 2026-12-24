@@ -227,7 +227,7 @@ describe('CalibrationDialog', () => {
     expect(md).toContain('four OUTER corners');
     expect(md).toContain('black strip on one side and a white strip');
   });
-  it('blocks fitting on a photo with a blocking quality issue until the user overrides it', async () => {
+  it('gives no readings for a photo that only one strip colour could scale: a new photo is asked, no override', async () => {
     // a flat grey photo: the black strips are as bright as the white ones (no real black)
     const W = 700,
       H = 360;
@@ -286,21 +286,17 @@ describe('CalibrationDialog', () => {
     )[0];
     expect(issues.textContent).toMatch(/Retake this photo before fitting/);
     expect(issues.textContent).toMatch(/black and white strips/);
-    // the results step: the problem is a check row, the fit waits for the override
-    await user.click(
-      screen.getByRole('button', { name: 'Confirm the card, read colours' }),
+    // Lead decision, Dec 24 (release plan 3A): a reading on one strip colour only is not fitted, so there is
+    // nothing to confirm and no "Fit anyway" for it
+    expect(document.body.textContent).toMatch(
+      /Colours not read: take a new photo\./,
     );
-    const checks = within(screen.getByRole('list', { name: 'Checks' }));
     expect(
-      checks.getAllByRole('listitem').some((l) => l.dataset.state === 'bad'),
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Confirm the card, read colours',
+      }).disabled,
     ).toBe(true);
-    const fit = screen.getByRole('button', {
-      name: 'Fit and rebuild table',
-    }) as HTMLButtonElement;
-    await screen.findByText(/photo checks found a problem/);
-    expect(fit.disabled).toBe(true);
-    await user.click(screen.getByRole('checkbox', { name: /Fit anyway/ }));
-    expect(fit.disabled).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: /Fit anyway/ })).toBeNull();
     vi.unstubAllGlobals();
   });
 });

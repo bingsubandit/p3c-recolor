@@ -275,6 +275,28 @@ describe('a card whose own strips fail', () => {
   });
 });
 
+describe('a reading on one strip colour only', () => {
+  it.each(['black', 'white'] as const)(
+    'is not a reading when the %s strips fail and no paper is marked',
+    (kind) => {
+      const plan = planCard();
+      const { png, corners } = renderCardPhoto(plan);
+      const { width, height, data } = PNG.sync.read(png);
+      const m = measureCard(
+        {
+          image: { width, height, data },
+          corners,
+          missing: { [kind]: true },
+        },
+        plan,
+      );
+      expect(m.method).toBe(kind === 'black' ? 'white' : 'black');
+      expect(m.nubs.length).toBeGreaterThan(0);
+      expect(cardReadings(m, plan)).toEqual([]);
+    },
+  );
+});
+
 describe('a fit keeps the recipes the set allows', () => {
   it('never mixes PLA with PETG after a fit', async () => {
     const s = set('mat', [

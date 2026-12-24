@@ -756,7 +756,7 @@ export function CardMarker({
           )}
           <PhotoIssues issues={issues} labelOffset={0} noun="patch" />
           <div className="rowinfo">
-            {back || (ok && !read.length && cardStripsFailed(ok, plan)) ? (
+            {back || (ok && !read.length) ? (
               <span className="bad">Colours not read: take a new photo.</span>
             ) : ok ? (
               <span>
