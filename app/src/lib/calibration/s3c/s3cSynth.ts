@@ -121,7 +121,7 @@ interface Rect {
 const inside = (r: Rect, x: number, y: number) =>
   x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 
-class Scene {
+export class Scene {
   readonly H: number[];
   readonly Hi: Mat9;
   readonly w: number;

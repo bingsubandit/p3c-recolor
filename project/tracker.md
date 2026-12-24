@@ -6,13 +6,13 @@ Updated: Dec 24 2026.
 
 ## Now
 
-| Lane      | Open step                  | Next action                                                                                      | Who    |
-| --------- | -------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
-| Main path | **2.1** Card photos        | Publish the rule, fix the upside-down card bug, then read the 5 photos once                      | Agent  |
-| Main path | **3B.1** Flat tops photos  | Print is running; then 6 photos, 8 clicks on three of them                                       | Maia   |
-| Main path | **3A.2** Other set         | Add the "for calibration only" switch to the Setup panel once the redesign work there is on main | Agent  |
-| Main path | **3C.1** See-through test  | Build, slice and freeze the one plate                                                            | Agent  |
-| App       | **U.2, U.3, U.5** Redesign | Setup panel with Clear; colours, menus, palette; export on one page                              | Agents |
+| Lane      | Open step                  | Next action                                                                                          | Who    |
+| --------- | -------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| Main path | **2.1** Card photos        | Publish the rule, fix the upside-down card bug, then read the 5 photos once                          | Agent  |
+| Main path | **3B.1** Flat tops photos  | Print is running; then 6 photos, 8 clicks on three of them                                           | Maia   |
+| Main path | **3A.2** Other set         | Add the "for calibration only" switch to the Setup panel once the redesign work there is on main     | Agent  |
+| Main path | **3C.2** See-through print | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
+| App       | **U.2, U.3, U.5** Redesign | Setup panel with Clear; colours, menus, palette; export on one page                                  | Agents |
 
 ## Main path
 
@@ -34,8 +34,8 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 | 3A.1 | Choose another filament set                | A set from Maia's spools, chosen by which assumptions it tests                                                                                                                               | done: eSUN Brown, Overture Matte Skin, Snapmaker Cyan; black and white for calibration only ([decision](decisions.md), Dec 24: 3A set)          |
 | 3A.2 | Make the app work with that set            | Every CMYKW-only assumption found and fixed; estimate, card, fit and export work                                                                                                             | open: agent. Estimate, card, fit and export pass for that set in [tests](../app/src/lib/sets3a.test.ts); missing: the switch in the Setup panel |
 | 3A.3 | **Exit 3A**                                | The set calibrated, printed and scored on mixes not used for calibration; tested limits published                                                                                            | needs 2.5, 3A.2, then Maia                                                                                                                      |
-| 3C.1 | Freeze the see-through test                | Registration frozen, plate sliced and checked (SUNLU Clear, Clear Blue, Clear Orange; one print)                                                                                             | open: agent, redesigning around Maia's glass-like clears                                                                                        |
-| 3C.2 | See-through print: pure parts and mixtures | Printed, photographed, scored                                                                                                                                                                | needs 3C.1, then Maia; mixture predictions need 2.5                                                                                             |
+| 3C.1 | Freeze the see-through test                | Registration frozen, plate sliced and checked (SUNLU Clear, Clear Blue, Clear Orange; one print)                                                                                             | done: [registration](research/s3c-prereg-2026-12-24.md), [plate](test-prints/s3c-seethrough/)                                                   |
+| 3C.2 | See-through print: pure parts and mixtures | Printed, photographed, scored                                                                                                                                                                | open: Maia (print, 9 photos); mixture readings need 2.5                                                                                         |
 | 3C.3 | See-through mixtures in the app            | Preview and export of mixes with a clear filament                                                                                                                                            | needs 3A.2                                                                                                                                      |
 | 3C.4 | **Exit 3C**                                | Clear parts, tinted parts and mixtures: measured result, usable preview, right construction in the slice                                                                                     | needs 3C.2, 3C.3                                                                                                                                |
 | 5.1  | Freeze everything for the sealed set       | Hashed manifest; 3A, 3B and 3C passed                                                                                                                                                        | needs all of 3                                                                                                                                  |

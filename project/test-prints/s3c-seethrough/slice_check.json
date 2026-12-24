@@ -1,0 +1,269 @@
+{
+  "problems": [],
+  "pieces": {
+    "1 clear-1": {
+      "layers": 5,
+      "laid_over_geometry": 0.976,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 5
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.471,
+        "Top surface": 0.184,
+        "Bottom surface": 0.145,
+        "Inner wall": 0.123,
+        "Outer wall": 0.077
+      }
+    },
+    "2 clear-3": {
+      "layers": 15,
+      "laid_over_geometry": 0.982,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 15
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.676,
+        "Inner wall": 0.14,
+        "Outer wall": 0.075,
+        "Top surface": 0.061,
+        "Bottom surface": 0.048
+      }
+    },
+    "3 clear-6": {
+      "layers": 30,
+      "laid_over_geometry": 0.984,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 30
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.727,
+        "Inner wall": 0.144,
+        "Outer wall": 0.074,
+        "Top surface": 0.03,
+        "Bottom surface": 0.024
+      }
+    },
+    "4 blue-1": {
+      "layers": 5,
+      "laid_over_geometry": 0.976,
+      "layer_sequences": [
+        {
+          "slot_height": [[3, 0.2]],
+          "layers": 5
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.471,
+        "Top surface": 0.184,
+        "Bottom surface": 0.145,
+        "Inner wall": 0.123,
+        "Outer wall": 0.077
+      }
+    },
+    "5 blue-2": {
+      "layers": 10,
+      "laid_over_geometry": 0.981,
+      "layer_sequences": [
+        {
+          "slot_height": [[3, 0.2]],
+          "layers": 10
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.625,
+        "Inner wall": 0.136,
+        "Top surface": 0.092,
+        "Outer wall": 0.075,
+        "Bottom surface": 0.072
+      }
+    },
+    "6 blue-4": {
+      "layers": 20,
+      "laid_over_geometry": 0.983,
+      "layer_sequences": [
+        {
+          "slot_height": [[3, 0.2]],
+          "layers": 20
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.702,
+        "Inner wall": 0.142,
+        "Outer wall": 0.074,
+        "Top surface": 0.046,
+        "Bottom surface": 0.036
+      }
+    },
+    "7 orange-2": {
+      "layers": 10,
+      "laid_over_geometry": 0.981,
+      "layer_sequences": [
+        {
+          "slot_height": [[2, 0.2]],
+          "layers": 10
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.625,
+        "Inner wall": 0.136,
+        "Top surface": 0.092,
+        "Outer wall": 0.075,
+        "Bottom surface": 0.072
+      }
+    },
+    "8 cyan10": {
+      "layers": 11,
+      "laid_over_geometry": 0.977,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 1
+        },
+        {
+          "slot_height": [[1, 0.02], [6, 0.18]],
+          "layers": 10
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.639,
+        "Inner wall": 0.137,
+        "Top surface": 0.083,
+        "Outer wall": 0.075,
+        "Bottom surface": 0.066
+      }
+    },
+    "9 cyan40": {
+      "layers": 11,
+      "laid_over_geometry": 0.963,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 1
+        },
+        {
+          "slot_height": [[1, 0.08], [6, 0.12]],
+          "layers": 10
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.638,
+        "Inner wall": 0.137,
+        "Top surface": 0.083,
+        "Outer wall": 0.075,
+        "Bottom surface": 0.067
+      }
+    },
+    "10 white10": {
+      "layers": 11,
+      "laid_over_geometry": 0.981,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 1
+        },
+        {
+          "slot_height": [[5, 0.02], [6, 0.18]],
+          "layers": 10
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.639,
+        "Inner wall": 0.137,
+        "Top surface": 0.083,
+        "Outer wall": 0.075,
+        "Bottom surface": 0.065
+      }
+    },
+    "11 clear-standing-3": {
+      "layers": 100,
+      "laid_over_geometry": 0.956,
+      "layer_sequences": [
+        {
+          "slot_height": [[6, 0.2]],
+          "layers": 100
+        }
+      ],
+      "features": {
+        "Inner wall": 0.544,
+        "Outer wall": 0.283,
+        "Internal solid infill": 0.166,
+        "Top surface": 0.007
+      }
+    },
+    "black board": {
+      "layers": 4,
+      "laid_over_geometry": 0.976,
+      "layer_sequences": [
+        {
+          "slot_height": [[4, 0.2]],
+          "layers": 3
+        },
+        {
+          "slot_height": [[5, 0.2], [4, 0.2]],
+          "layers": 1
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.472,
+        "Bottom surface": 0.231,
+        "Top surface": 0.21,
+        "Outer wall": 0.053,
+        "Inner wall": 0.033,
+        "Gap infill": 0.0
+      }
+    },
+    "white board": {
+      "layers": 6,
+      "laid_over_geometry": 0.978,
+      "layer_sequences": [
+        {
+          "slot_height": [[5, 0.2]],
+          "layers": 5
+        },
+        {
+          "slot_height": [[5, 0.2], [4, 0.2]],
+          "layers": 1
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.628,
+        "Bottom surface": 0.154,
+        "Top surface": 0.14,
+        "Outer wall": 0.042,
+        "Inner wall": 0.036,
+        "Gap infill": 0.0
+      }
+    },
+    "mask": {
+      "layers": 4,
+      "laid_over_geometry": 0.977,
+      "layer_sequences": [
+        {
+          "slot_height": [[4, 0.2]],
+          "layers": 3
+        },
+        {
+          "slot_height": [[5, 0.2], [4, 0.2]],
+          "layers": 1
+        }
+      ],
+      "features": {
+        "Internal solid infill": 0.426,
+        "Top surface": 0.232,
+        "Bottom surface": 0.2,
+        "Inner wall": 0.086,
+        "Outer wall": 0.056,
+        "Gap infill": 0.0
+      }
+    }
+  }
+}

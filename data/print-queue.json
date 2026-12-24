@@ -11,7 +11,7 @@
       "Bambu": 2,
       "Contingency": 2
     },
-    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + 3C job 1 (plates A and B as ONE job) 1 + 3C job 2 1 + J5 2 + contingency 2 = 10. Lead decision Dec 18: the owner said the PETG and PLA plates may run as one job or two, so they count as one against the ceiling and the freed line goes to 3C job 2 (J3C-2). Only conditional J1C has no allotted line and would draw on contingency, leaving one contingency line."
+    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + J3C 1 + J5 2 + contingency 2 = 9. The second transparency job is free: it is the registered reprint of a failed 3C family. Only conditional J1C has no allotted line and would draw on contingency."
   },
   "jobs": [
     {
@@ -171,125 +171,51 @@
       ]
     },
     {
-      "id": "J3C-A",
-      "name": "3C job 1 plate A (PETG): colourless + cyan thickness and backing tiles",
+      "id": "J3C",
+      "name": "3C see-through test: one PLA plate (pure parts and mixtures, boards, mask)",
       "stage_gate": "Stage 3 gate (3C exit)",
-      "ceiling_line": "Transparency (job 1, plates A and B together)",
+      "ceiling_line": "Transparency",
       "ceiling_count": 1,
-      "decision": "D1 which representation predicts pure parts (H_A, H_B, H_F); D2 slab form across thickness; D3 estimate-only holdout; D4 repeatability floor",
-      "status": "regenerated for Bambu PETG Translucent Teal and Clear (04d6acf); prereg DRAFT (not frozen); not re-sliced",
+      "decision": "Which form (with or without a smooth surface) and which strengths predict see-through parts; whether pure parts and mixtures meet the tolerances",
+      "status": "sliced; check_3mf OK; slice check done; registration frozen Dec 24 with the unfitted predictions",
       "blocked_on": [
-        "Job 1 numbers and owner answers (Mist Black hex, W board filament, grey card)",
-        "re-slice with the owner's Bambu PETG Translucent preset",
-        "r_d",
-        "stage 2 freeze"
+        "owner print and 9 photos",
+        "calibrated cyan and white from stage 2 before the mixtures are read"
       ],
-      "time_s": 3900,
-      "time_text": "about 1 h 05 m (estimate, +-30 %); with add-on A+ about 1 h 15 m",
-      "grams_total": 25,
-      "grams_model": null,
-      "purge_g": 0.8,
+      "time_s": 5748,
+      "time_text": "1 h 35 m 47 s",
+      "grams_total": 37.96,
+      "grams_model": 36.09,
+      "purge_g": 1.87,
       "grams_per_spool": {
-        "Bambu PETG Translucent Clear": {
-          "total": 16.4,
-          "note": "model"
+        "Snapmaker Cyan": {
+          "total": 0.69
         },
-        "Bambu PETG Translucent cyan": {
-          "total": 7.7,
-          "note": "model"
-        }
-      },
-      "cost_basis": "estimate (scaled from superseded sliced plate A: 21.6 g, 55 m 31 s)",
-      "owner_minutes": 75,
-      "owner_minutes_text": "about 75 for both plates together (15 loading PETG + about 60 photography; not split per plate)",
-      "mde": "Transmission about 0.025 in T (needs sigma_T <= 0.01); reflected 2.5-7.5 dE00 (design section 5)",
-      "stop_rule": "Cancel if all hypotheses coincide within MDE; do not print if a coupon interior is not solid or cost above 1.3 x estimate; do not print until cyan colour confirmed; failed capture = reshoot not reprint; D1 inconclusive = no second thickness job",
-      "threemf": "project/test-prints/s3c-job1/s3c_job1_plateA_petg_provisional.3mf (regenerated for Teal in 04d6acf)",
-      "sources": [
-        "project/research/s3c-transparency-design-2026-12-17.md sections 2 (Rev. Dec 17), 5, 7"
-      ]
-    },
-    {
-      "id": "J3C-B",
-      "name": "3C job 1 plate B (PLA): Mist Black tiles over K and W boards, transmission mask",
-      "stage_gate": "Stage 3 gate (3C exit)",
-      "ceiling_line": "Transparency (counted with plate A as one job)",
-      "ceiling_count": 0,
-      "decision": "Same decisions as plate A for the tinted PLA; reference boards and mask reused later",
-      "status": "sliced (provisional, lead accepted time Dec 17)",
-      "blocked_on": [
-        "pre-registration with owner hex/TD",
-        "r_d",
-        "stage 2 freeze",
-        "placeholder slots to confirm",
-        "Pending (owner, Dec 18): she has ordered a set of several transparent PLAs (products not yet named). Plate B may gain clear-PLA tiles and Job 2's PLA mixtures (CMY plus clear) wait for them; not designed. The lead must check the new PLAs are not part of the sealed Bambu PLA Palette set. Cloudy white PETG is highly opaque (A+ add-on).",
-        "approved Dec 18 (lead record): length within owner's Dec 17 'job length is fine'"
-      ],
-      "time_s": 3862,
-      "time_text": "1 h 04 m 22 s",
-      "grams_total": 33.7,
-      "grams_model": null,
-      "purge_g": 0.36,
-      "grams_per_spool": {
-        "SUNLU Transparent Mist Black PLA": {
-          "total": 5.49
+        "SUNLU Clear Orange": {
+          "total": 1.11
         },
-        "Overture black PLA": {
-          "total": 19.2
+        "SUNLU Clear Blue": {
+          "total": 4.05
         },
-        "Bambu PLA Basic Jade White (placeholder)": {
-          "total": 9.02
+        "Overture black": {
+          "total": 13.36
+        },
+        "Bambu White": {
+          "total": 9.24
+        },
+        "SUNLU Clear": {
+          "total": 9.5
         }
       },
       "cost_basis": "sliced",
-      "owner_minutes": null,
-      "owner_minutes_text": "inside the 75 minutes of plate A",
-      "mde": "As plate A",
-      "stop_rule": "As plate A",
-      "threemf": "project/test-prints/s3c-job1/s3c_job1_plateB_pla_provisional.3mf",
+      "owner_minutes": 25,
+      "owner_minutes_text": "about 25 (estimate: 9 photos; loading three spools not counted)",
+      "mde": "Noise floor f = 2.486 s from the replaced pieces; unverifiable if f > 5",
+      "stop_rule": "Retake a bad photo, never reprint; a failed family gets one bounded fix and one reprint",
+      "threemf": "project/test-prints/s3c-seethrough/P3C see-through test.3mf",
       "sources": [
-        "project/research/s3c-transparency-design-2026-12-17.md section 7",
-        "project/test-prints/s3c-job1/sliced.json"
-      ],
-      "approval": "Time 1 h 04 m 22 s falls under the owner's Dec 17 'job length is fine': approved (print gates still apply)."
-    },
-    {
-      "id": "J3C-2",
-      "name": "3C job 2: mixtures (PETG colourless + cyan plate; PLA Mist Black + Snapmaker colour plate)",
-      "stage_gate": "Stage 3 gate (3C exit)",
-      "ceiling_line": "Transparency (second line, freed by counting job 1 as one)",
-      "ceiling_count": 1,
-      "decision": "Whether dilution of a tint by clear in sub-layers is predicted; estimate-only arm; integration piece (neighbour-infill leak)",
-      "status": "outlined only; blocked-on job 1 analysis and code",
-      "blocked_on": [
-        "job 1 fit and decisions",
-        "G1 single material representation",
-        "layered predictPart (G5)",
-        "mixed see-through export and headless PETG slice",
-        "pre-registration",
-        "Pending (owner, Dec 18): she has ordered a set of several transparent PLAs (products not yet named). Plate B may gain clear-PLA tiles and Job 2's PLA mixtures (CMY plus clear) wait for them; not designed. The lead must check the new PLAs are not part of the sealed Bambu PLA Palette set. Cloudy white PETG is highly opaque (A+ add-on)."
-      ],
-      "time_s": 6300,
-      "time_text": "about 1 h (PETG) + about 45 min (PLA) (rough)",
-      "grams_total": 32,
-      "grams_model": null,
-      "purge_g": null,
-      "grams_per_spool": {
-        "PETG plate": {
-          "total": 20
-        },
-        "PLA plate": {
-          "total": 12
-        }
-      },
-      "cost_basis": "estimate (rough, not sliced)",
-      "owner_minutes": 60,
-      "owner_minutes_text": "about 60 photography (rough); loading not estimated",
-      "mde": "Doses chosen where frozen predictors diverge by more than job 1's MDE",
-      "stop_rule": "Cancel if job 1 shows the pure-part predictor failing tolerance, or if no dose gives divergence above MDE",
-      "threemf": "not built",
-      "sources": [
-        "project/research/s3c-transparency-design-2026-12-17.md section 5 (Job 2, Rev. Dec 17)"
+        "project/research/s3c-prereg-2026-12-24.md",
+        "project/test-prints/s3c-seethrough/slice_check.json"
       ]
     },
     {
@@ -438,14 +364,9 @@
     }
   ],
   "cumulative_designed": {
-    "basis": "J1, J3B, J3C-A, J3C-B (sliced or estimated); human minutes also include the S7 photo session (45)",
-    "machine_hours": 7.3,
-    "grams": 122.7,
-    "human_minutes_estimated": 150,
-    "with_J3C2_estimate": {
-      "machine_hours": 9.06,
-      "grams": 154.7,
-      "human_minutes_estimated": 210
-    }
+    "basis": "J1, J3B, J3C (sliced); human minutes also include the S7 photo session (45)",
+    "machine_hours": 6.75,
+    "grams": 101.96,
+    "human_minutes_estimated": 100
   }
 }
