@@ -28,7 +28,7 @@ const Card = ({ x = 30, y = 30, w = 60, h = 26 }) => (
   </g>
 );
 
-/** The front of the card to photograph, in its own colours, with the word newer cards carry at the foot. */
+/** The front of the card to photograph, in its own colours, with the small tab on its foot. */
 export function FrontFacing({ plan }: { plan: CardPlan }) {
   const s = 100 / plan.width;
   const h = Math.max(plan.height * s, 22);
@@ -56,17 +56,7 @@ export function FrontFacing({ plan }: { plan: CardPlan }) {
           />
         ))}
         <rect x={-3} y={h} width={106} height={5} fill="#222" />
-        <rect x={32} y={h + 5} width={36} height={13} rx={2} fill="#222" />
-        <text
-          x={50}
-          y={h + 15}
-          textAnchor="middle"
-          fontSize={9}
-          fontWeight={700}
-          fill="#fff"
-        >
-          FRONT
-        </text>
+        <rect x={44} y={h + 5} width={12} height={6} rx={2} fill="#222" />
       </g>
     </Scene>
   );

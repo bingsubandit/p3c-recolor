@@ -123,15 +123,16 @@ export function CardPrintPane({
         <p data-testid="card-description">
           One upright card, {printPlan.width.toFixed(0)} x{' '}
           {printPlan.height.toFixed(0)} mm ({printPlan.footWidth.toFixed(0)} x{' '}
-          {printPlan.footDepth.toFixed(0)} mm on the bed with its black foot):{' '}
-          {printPlan.cells} colour patches in {printPlan.rows} rows (each{' '}
-          {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how each filament
-          colours and how see-through it is. Between the patches stand black (
-          {CARD.kStripW} mm) and white ({CARD.wStripW} mm) strips, alternating,
-          so every patch has a black strip on one side and a white strip on the
-          other at its own height; the app reads each patch against them, which
-          cancels uneven light. The patches are printed like your models, with
-          the usual walls and sparse infill behind the face (not solid).
+          {(printPlan.footDepth + CARD.tabDeep).toFixed(0)} mm on the bed with
+          its black foot and small tab): {printPlan.cells} colour patches in{' '}
+          {printPlan.rows} rows (each {CARD.cellW} x {CARD.cellH} mm), chosen to
+          pin down how each filament colours and how see-through it is. Between
+          the patches stand black ({CARD.kStripW} mm) and white ({CARD.wStripW}{' '}
+          mm) strips, alternating, so every patch has a black strip on one side
+          and a white strip on the other at its own height; the app reads each
+          patch against them, which cancels uneven light. The patches are
+          printed like your models, with the usual walls and sparse infill
+          behind the face (not solid).
         </p>
         <LinkButton onClick={onLegend}>Download legend .md</LinkButton>
       </Disclosure>
@@ -145,7 +146,7 @@ export function PhotoGuide({ plan }: { plan: CardPlan }) {
   return (
     <div className="ca-tiles">
       <Tile testId="tip-front" picture={<FrontFacing plan={plan} />}>
-        This side. Newer cards say FRONT
+        The side with the small tab is the front
       </Tile>
       <Tile testId="tip-dark" picture={<DarkBehind />}>
         Dark cloth behind

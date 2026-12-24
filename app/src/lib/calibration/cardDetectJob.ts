@@ -120,7 +120,7 @@ const PLAIN: [RegExp, string][] = [
   // only a card with an odd number of columns (strips that are not symmetric) gets this far: seen from behind
   [
     /foot is on the wrong side/,
-    'this looks like its back, so photograph the front (newer cards say FRONT)',
+    'this looks like its back, so photograph the front (the side with the small tab)',
   ],
 ];
 
