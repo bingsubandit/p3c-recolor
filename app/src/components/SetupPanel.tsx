@@ -5,9 +5,8 @@ import type { FilamentCal } from '../lib/filamentStatus';
 import * as Sets from '../lib/sets';
 import { BLACK_MIX_MESSAGE, type SetNote } from '../lib/setNotes';
 import type { SetupAction, SetupStatus } from '../lib/setupStatus';
-import { latestFit, routeNote, type Trust } from '../lib/trust';
+import { latestFit, type Trust } from '../lib/trust';
 import { shortDate } from '../lib/userState/fileStatus';
-import { ColourTable } from './ColourTable';
 import { FileRow } from './FileRow';
 import { ForgetDialog } from './ForgetDialog';
 import { PrinterCard } from './PrinterCard';
@@ -71,7 +70,6 @@ export function SetupPanel({
   const ref = useRef<HTMLDivElement>(null);
   const [about, setAbout] = useState(false);
   const [printerOpen, setPrinterOpen] = useState(false);
-  const [table, setTable] = useState(false);
   const [edit, setEdit] = useState<SetEdit | null>(null);
   const [forget, setForget] = useState(false);
   useEffect(() => {
@@ -132,11 +130,6 @@ export function SetupPanel({
       label: 'Forget calibration…',
       disabled: !statuses.some((s) => s.calibrated),
       onSelect: () => setForget(true),
-    },
-    {
-      id: 'table',
-      label: table ? 'Hide colour table' : 'Colour table',
-      onSelect: () => setTable(!table),
     },
   ];
 
@@ -223,9 +216,6 @@ export function SetupPanel({
                   Every spool is measured, but not together with the others.
                 </p>
               )}
-              <p data-testid="trust-routes">
-                {routeNote(trust.kind, trust.detail).join(' ')}
-              </p>
               {elsewhere.length > 0 && (
                 <p>
                   {elsewhere.map((c) => c.name).join(', ')}{' '}
@@ -268,11 +258,6 @@ export function SetupPanel({
             {printerOpen && <PrinterCard />}
           </div>
           <SetList onError={fail} />
-          {table && (
-            <section className="colourtable" aria-label="Colour table">
-              <ColourTable />
-            </section>
-          )}
         </div>
       </Panel>
       {forget && (

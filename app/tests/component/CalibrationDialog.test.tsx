@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalibrationDialog } from '../../src/components/CalibrationDialog';
 import { PRESETS } from '../../src/lib/filaments';
 import * as Sets from '../../src/lib/sets';
+import { CARD, planCard } from '../../src/lib/calibration/card';
 import './setup';
 import { blobBytes, captureDownloads } from './helpers';
 
@@ -25,6 +26,10 @@ afterEach(() => {
   delete (window as unknown as { claude?: unknown }).claude;
 });
 
+/** Colour patches of the card pictured on the first step. */
+const cells = () =>
+  screen.getAllByTestId('card-example')[0].querySelectorAll('text').length;
+
 describe('CalibrationDialog', () => {
   it('a big set still gets one card of at most 16 cells (no mixed-slot overflow note)', async () => {
     await Sets.saveSet(
@@ -33,13 +38,8 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       expect(screen.queryByTestId('mixed-budget-note')).toBeNull();
-      await userEvent.click(
-        screen.getByRole('button', { name: 'About the card' }),
-      );
-      const cells = /(\d+) colour patches in 2 rows/.exec(
-        screen.getByTestId('card-description').textContent!,
-      );
-      expect(Number(cells![1])).toBeLessThanOrEqual(16);
+      expect(cells()).toBeGreaterThan(0);
+      expect(cells()).toBeLessThanOrEqual(16);
     } finally {
       await Sets.resetSetupForTests();
     }
@@ -87,7 +87,7 @@ describe('CalibrationDialog', () => {
         screen.getByRole('button', { name: 'Your filaments' }),
       );
       const area = screen.getByTestId('set-notes').textContent!;
-      expect(area).toContain('Clear PETG is clear or see-through');
+      expect(area).toContain('print it in Clear PETG');
       expect(area).not.toContain('blocked');
       expect(area).not.toMatch(/\brole\b/i);
     } finally {
@@ -97,7 +97,6 @@ describe('CalibrationDialog', () => {
   it('splits the card workflow into three steps: print, photo, result', async () => {
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
-    const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
     const steps = within(
       screen.getByRole('list', { name: 'Calibration steps' }),
     );
@@ -107,8 +106,7 @@ describe('CalibrationDialog', () => {
       '3Result',
     ]);
     // step 1: the card, the set, the estimate; the photo step is not shown
-    await user.click(screen.getByRole('button', { name: 'About the card' }));
-    expect(dlg.textContent).toMatch(/16 colour patches in 2 rows/);
+    expect(cells()).toBe(16);
     expect(screen.getByTestId('card-example')).toBeTruthy();
     expect(
       within(screen.getByLabelText('Filaments of the set')).getAllByRole('img'),
@@ -144,7 +142,9 @@ describe('CalibrationDialog', () => {
     expect(use.disabled).toBe(true);
     // going back keeps the way open
     await user.click(screen.getByRole('button', { name: /Back/ }));
-    expect(screen.getByRole('button', { name: 'About the card' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Download legend .md' }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download card' })).toBeTruthy();
   });
   it('opens on the photo step when a downloaded card still waits for its photo', async () => {
@@ -200,14 +200,14 @@ describe('CalibrationDialog', () => {
   });
   it('offers only the card: no plate choice, no nub plates, no legacy note or old-plate switch', async () => {
     render(<CalibrationDialog onClose={() => {}} />);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'About the card' }),
-    );
     const dlg = screen.getByRole('dialog', { name: 'Calibrate' });
     expect(screen.queryByRole('radiogroup', { name: 'Plate' })).toBeNull();
-    expect(dlg.textContent).toMatch(/One upright card, 119 x 20 mm/);
-    expect(dlg.textContent).toMatch(/black \(3 mm\) and white \(6 mm\) strips/);
-    expect(dlg.textContent).toMatch(/not solid/);
+    const plan = planCard();
+    expect([plan.width.toFixed(0), plan.height.toFixed(0)]).toEqual([
+      '119',
+      '20',
+    ]);
+    expect([CARD.kStripW, CARD.wStripW]).toEqual([3, 6]);
     expect(dlg.textContent).not.toMatch(/round nubs|Quick start|Piece 1 of/);
     expect(screen.queryByTestId('legacy-plate-note')).toBeNull();
     expect(
@@ -234,7 +234,6 @@ describe('CalibrationDialog', () => {
     expect(dl.saved[0].filename).toBe('p3c_calibration_card.3mf');
     const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
     expect(zip.file('3D/3dmodel.model')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'About the card' }));
     await user.click(
       screen.getByRole('button', { name: 'Download legend .md' }),
     );

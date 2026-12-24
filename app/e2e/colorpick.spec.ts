@@ -121,19 +121,19 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   await loadCube(page);
   const row = page.locator('.palette .row').nth(2);
   // the row's swatch shows the target colour; the picker lives in the inspector's "Target colour" section
-  const target = row.getByRole('img', { name: /^Target colour #/ });
+  const target = row.getByRole('img', { name: /^Colour to match #/ });
   await openRow(row);
   const ins = inspector(page);
-  const input = ins.getByLabel('Target colour picker');
+  const input = ins.getByLabel('Colour to match', { exact: true });
   const recipe0 = await mixOf(row);
   const before = await canvasPng(page);
   await drag(input, DRAG);
   await expect(input).toHaveValue(END);
   await expect.poll(() => bg(target)).toBe(rgb(END));
   await expect
-    .poll(() => bg(ins.getByRole('img', { name: /^Target colour #/ })))
+    .poll(() => bg(ins.getByRole('img', { name: /^Colour to match #/ })))
     .toBe(rgb(END));
-  await expect(ins.getByLabel('Target colour hex')).toHaveValue(
+  await expect(ins.getByLabel('Colour to match, hex')).toHaveValue(
     END.toUpperCase(),
   );
   await expect.poll(async () => mixOf(row)).not.toBe(recipe0);
@@ -151,7 +151,7 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
         page
           .locator('.palette .row')
           .nth(2)
-          .getByRole('img', { name: /^Target colour #/ }),
+          .getByRole('img', { name: /^Colour to match #/ }),
       ),
     )
     .toBe(rgb(END));
@@ -177,12 +177,16 @@ test('colour pickers in a real browser: a pick stays picked, re-solves, repaints
   const n = await rows.count();
   // (one row is selected at a time: select each in turn)
   await openRow(rows.nth(0));
-  const otherHex = await ins.getByLabel('Target colour picker').inputValue();
+  const otherHex = await ins
+    .getByLabel('Colour to match', { exact: true })
+    .inputValue();
   await openRow(rows.nth(n - 1));
-  const mine = ins.getByLabel('Target colour picker');
+  const mine = ins.getByLabel('Colour to match', { exact: true });
   await drag(mine, [otherHex, '#808080', otherHex], true);
   await expect(mine).toHaveValue(otherHex);
   await expect(rows).toHaveCount(n);
   await openRow(rows.nth(0));
-  await expect(ins.getByLabel('Target colour picker')).toHaveValue(otherHex);
+  await expect(ins.getByLabel('Colour to match', { exact: true })).toHaveValue(
+    otherHex,
+  );
 });

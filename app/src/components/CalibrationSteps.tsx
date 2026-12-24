@@ -96,10 +96,7 @@ export function FitChange({
         Colour error, shorter is closer. Right of the line (
         {DIFFERENT_DE.toFixed(1)}) a colour counts as different.
       </p>
-      <p>
-        These are the card’s own patches, which the fit was made to match. New
-        mixes can be further off.
-      </p>
+      <p>Measured on the card’s own patches; new mixes can be further off.</p>
     </div>
   );
 }

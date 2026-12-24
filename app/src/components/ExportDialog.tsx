@@ -333,7 +333,6 @@ export function ExportDialog({
             className="xp-facts"
             data-testid="export-facts"
             aria-expanded={factsOpen}
-            title="Estimates; Bambu Studio shows its own"
             onClick={() => setFactsOpen((o) => !o)}
           >
             <span>
@@ -509,15 +508,13 @@ export function ExportDialog({
             ))}
           </ul>
           <p className="xp-small">
-            The colours were worked out for these. {walls?.text}{' '}
-            {orientation?.text}
+            {walls?.text} {orientation?.text}
           </p>
           <h3>Check in Bambu Studio</h3>
           <ol className="xp-todo" aria-label="Checks in Bambu Studio">
             {list.studioSteps.map((t) => (
               <li key={t}>{t}</li>
             ))}
-            <li>Slice the plate and compare time and weight with ours.</li>
           </ol>
           <EstimateCheck
             estimate={estimate}

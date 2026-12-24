@@ -76,7 +76,7 @@ test('Ctrl+Z inside a text field is left to the field', async ({ page }) => {
   await loadCube(page);
   await lock(page, 0).click();
   await page.locator('.palette .rowhead').first().click();
-  const hex = page.getByLabel('Target colour hex');
+  const hex = page.getByLabel('Colour to match, hex');
   await hex.focus();
   await page.keyboard.press('Control+z');
   await expect(lock(page, 0)).toHaveAttribute('aria-pressed', 'true');
@@ -177,7 +177,7 @@ const chooseCmy = async (page: Page) => {
 test('a filament set that cannot draw the palette: the change and its new colours are one step; undo brings back the set and the palette', async ({ page }) => {
   await loadCube(page);
   await page.locator('.palette .rowhead').first().click();
-  const hex = page.getByLabel('Target colour hex');
+  const hex = page.getByLabel('Colour to match, hex');
   await hex.fill('#336699');
   await hex.press('Enter');
   await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Change colour/);
@@ -190,13 +190,13 @@ test('a filament set that cannot draw the palette: the change and its new colour
     /^Undo (Copy filament set|Update colours for the new estimate)/,
   );
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
+  await expect(page.getByLabel('Colour to match, hex')).toHaveValue('#336699');
   await undoUntil(page, stepBefore!);
   await expect(redo(page)).toHaveAttribute(
     'data-tip',
     /^Redo Copy filament set/,
   );
-  await expect(page.getByLabel('Target colour hex')).toHaveValue('#336699');
+  await expect(page.getByLabel('Colour to match, hex')).toHaveValue('#336699');
   // the set is back too, with the palette it drew
   await openSetup(page);
   await expect(page.getByRole('button', { name: /^Slot 5: / })).toBeVisible();

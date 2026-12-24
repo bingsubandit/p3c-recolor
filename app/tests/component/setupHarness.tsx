@@ -19,6 +19,10 @@ export function Panel({
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
+  const estimate = useSyncExternalStore(
+    Sets.subscribeEstimate,
+    Sets.getEstimateState,
+  );
   const [said, say] = useState('');
   const file = useMySetup(say);
   const set = Sets.activeSet();
@@ -30,7 +34,7 @@ export function Panel({
     notSaved: false,
     updating: null,
     notInUse: false,
-    rough: false,
+    rough: estimate === 'simplified',
     apart: !Sets.measuredTogether(),
   });
   return (
@@ -41,7 +45,9 @@ export function Panel({
         trust={trustState(Sets.shownStatus())}
         onClose={() => undefined}
         onCalibrate={onCalibrate}
-        onAction={() => undefined}
+        onAction={(kind) => {
+          if (kind === 'retry') Sets.retryEstimate();
+        }}
         onSave={() => void file.save()}
         onLoad={file.choose}
         onClear={() => undefined}

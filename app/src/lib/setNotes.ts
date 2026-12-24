@@ -65,14 +65,14 @@ export function setNotes(
     if (!hasOpaqueDark(fs))
       out.push({
         id: 'no-black',
-        text: 'This set has no opaque black filament, so there is no dark reference. The calibration is an estimate until it is measured from a photo.',
+        text: 'No opaque black filament, so the calibration is less certain.',
       });
   }
   const see = fs.filter((f) => f.transparency);
   if (see.length)
     out.push({
       id: 'see-through',
-      text: `${joinNames(see.map((f) => f.name))} ${see.length > 1 ? 'are' : 'is'} clear or see-through. ${see.length > 1 ? 'They are' : 'It is'} calibrated as a colour and never used as a reference. Mark a solid part see-through to print it in ${see.length > 1 ? 'one of them' : 'it'}.`,
+      text: `Mark a solid part see-through to print it in ${joinNames(see.map((f) => f.name))}.`,
     });
   const other = nonPlaFilaments(fs);
   if (other.length)
@@ -84,12 +84,12 @@ export function setNotes(
               ? f.name
               : `${f.name} (${materialOf(f)})`,
           ),
-        )} ${other.length > 1 ? 'are' : 'is'} not PLA. Colours are only mixed between filaments of the same material, and the preview works.`,
+        )} ${other.length > 1 ? 'are' : 'is'} not PLA. Colours are only mixed within one material.`,
     });
   if (opts.calibratedOn)
     out.push({
       id: 'printer',
-      text: `Calibration was done on a ${printerShortName(opts.calibratedOn)}. Another printer can lay the colours down a little differently.`,
+      text: `Calibrated on a ${printerShortName(opts.calibratedOn)}.`,
     });
   return out;
 }

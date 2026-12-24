@@ -69,31 +69,18 @@ export function Inspector({
         </div>
         <div className="insname">
           <h2>{name}</h2>
-          <p className="share" title="Share of surface area">
+          <p className="share">
             {fmtPct(row.area)} of surface
-            {row.kind === 'part' && (
-              <Chip title="A solid part: it is printed through its volume, not only on the surface">
-                solid part
-              </Chip>
-            )}
+            {row.kind === 'part' && <Chip>solid part</Chip>}
             {row.transparency && (
-              <Chip
-                title={
-                  row.seeThrough?.slot !== undefined
-                    ? 'Printed through its volume in a clear or tinted filament. The colour shown is an estimate, not calibrated.'
-                    : 'The set has no clear or tinted filament, so this part is exported opaque.'
-                }
-              >
+              <Chip>
                 {row.seeThrough?.slot !== undefined
                   ? 'see-through (estimate)'
                   : 'see-through (no filament)'}
               </Chip>
             )}
-            {corrected && (
-              <Chip title="The predicted print of this mix uses a colour recorded after printing. It applies to every project that uses this mix.">
-                print correction applied
-              </Chip>
-            )}
+            {corrected && <Chip>matched to your print</Chip>}
+            {row.locked && <Chip>mix kept</Chip>}
           </p>
           {!row.seeThrough && (
             <div className="insmatch">
@@ -117,7 +104,7 @@ export function Inspector({
             size="sm"
             icon="x"
             label="Close inspector"
-            tip="Close (back to the print summary)"
+            tip="Close"
             tipPos="end"
             onClick={onClose}
           />
@@ -136,23 +123,13 @@ export function Inspector({
             className={`lockbtn ${row.locked ? 'on' : ''}`}
             icon={row.locked ? 'lock' : 'lock-open'}
             label="Keep this mix"
-            tip={
-              row.locked
-                ? 'Mix kept. Click for automatic.'
-                : 'Keep this mix: re-optimising leaves it alone'
-            }
+            tip={row.locked ? 'Choose automatically again' : 'Keep this mix'}
             tipPos="end"
             pressed={row.locked}
             onClick={() => onLock(row.id)}
           />
         </div>
       </header>
-      {row.locked && (
-        <p className="lockbanner" role="status">
-          <Icon name="lock" size={14} />
-          Mix kept. Click the lock for automatic.
-        </p>
-      )}
       {row.members.length > 1 && (
         <div className="rowtools">
           <Button size="sm" onClick={() => onUnmerge(row.id)}>

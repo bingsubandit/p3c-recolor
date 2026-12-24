@@ -1131,6 +1131,8 @@ export const {
   getRebake,
   getRebakeDone,
   cancelRebake,
+  stopRebake,
+  retryEstimate,
   configureEstimate,
   getEstimateState,
   getEstimateFailure,

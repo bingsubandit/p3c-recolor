@@ -179,7 +179,7 @@ describe('Export page', () => {
       expect(screen.getByTestId(`cl-${id}`)).toHaveTextContent(`${id} in full`);
     }
     expect(
-      screen.getByRole('img', { name: 'Target colour #FF0000' }),
+      screen.getByRole('img', { name: 'Colour to match #FF0000' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Will print #CC3333' }),

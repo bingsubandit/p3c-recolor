@@ -48,7 +48,7 @@ describe('Setup panel: for calibration only', () => {
     await user.click(await open(user, 3));
     await waitFor(() =>
       expect(screen.getByTestId('few-to-mix').textContent).toContain(
-        'Only Cyan is left to mix',
+        'Only Cyan can be mixed',
       ),
     );
     await user.click(screen.getByRole('button', { name: 'Close' }));

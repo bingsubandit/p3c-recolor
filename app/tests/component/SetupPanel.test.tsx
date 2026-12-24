@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtinModel } from '../fixtures/historical/ownerFit';
 import { PRESETS, setRoles } from '../../src/lib/filaments';
-import { ColourTable } from '../../src/components/ColourTable';
 import { slotLabel } from '../../src/lib/optimizer';
 import * as Sets from '../../src/lib/sets';
 import { syntheticTemplate } from '../templateHelper';
@@ -87,13 +86,9 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(spools()).toHaveLength(5);
     await openPrinter(user);
     expect(screen.getByLabelText('Printer model')).toHaveValue('bambu-p3c');
-    expect(
-      screen.queryByRole('button', { name: 'Rebuild colour table' }),
-    ).toBeNull();
-    await setOption(user, 'Colour table');
-    expect(screen.getByTestId('table-status')).toHaveTextContent(
-      /estimate from the published colours and TD/,
-    );
+    // the colour table builds itself: nothing about it to read or press
+    expect(screen.queryByText(/colour table/i)).toBeNull();
+    expect(Sets.getEstimateState()).toBe('finished');
   });
 
   it('hides the dark checkbox and role text unless ?debug', async () => {
@@ -113,10 +108,7 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(
       screen.getByRole('button', { name: /^Slot 3: Yellow/ }),
     ).toBeVisible();
-    await setOption(user, 'Colour table');
-    expect(screen.getByTestId('table-status')).toHaveTextContent(
-      /instant estimate/,
-    );
+    expect(Sets.isQuickTable()).toBe(true);
     expect(slotLabel(3)).toBe('Y');
     // add a white spool: the picker opens for the new slot
     await user.click(screen.getByRole('button', { name: 'Add filament' }));
@@ -185,16 +177,14 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(screen.queryByLabelText('Search filaments')).toBeNull();
   });
 
-  it('adding stops at the model’s most and counts above the shipped heads are noted', async () => {
+  it('adding stops at the model’s most; more heads than shipped get no note', async () => {
     const user = userEvent.setup();
     render(<Panel />);
-    expect(screen.queryByTestId('above-shipped')).toBeNull();
     const add = screen.getByRole('button', { name: 'Add filament' });
     await user.click(add);
     await user.click(await screen.findByRole('button', { name: 'Close' }));
-    expect(await screen.findByTestId('above-shipped')).toHaveTextContent(
-      /comes with 5 print heads/,
-    );
+    await waitFor(() => expect(spools()).toHaveLength(6));
+    expect(screen.queryByText(/print heads/)).toBeNull();
     expect(Sets.activePrinter().physicalSlots).toBe(6);
     await user.click(add);
     await user.click(await screen.findByRole('button', { name: 'Close' }));
@@ -204,14 +194,12 @@ describe('Setup: spools, printer, colour table and file', () => {
     await waitFor(() => expect(spools()).toHaveLength(6));
     await removeSlot(user, 6);
     await waitFor(() => expect(Sets.activePrinter().id).toBe('bambu-p3c'));
-    expect(screen.queryByTestId('above-shipped')).toBeNull();
   });
 
-  it('a printer that purges says what a colour change costs', async () => {
+  it('switching to a printer that purges keeps the set, with no lecture', async () => {
     const user = userEvent.setup();
     render(<Panel />);
     await openPrinter(user);
-    expect(screen.queryByTestId('switch-note')).toBeNull();
     await user.selectOptions(
       screen.getByLabelText('Printer model'),
       'bambu-x1-carbon',
@@ -219,9 +207,7 @@ describe('Setup: spools, printer, colour table and file', () => {
     await waitFor(() =>
       expect(Sets.activePrinter().modelId).toBe('bambu-x1-carbon'),
     );
-    expect(screen.getByTestId('switch-note')).toHaveTextContent(
-      /One nozzle prints every colour/,
-    );
+    expect(screen.queryByText(/nozzle prints every colour/i)).toBeNull();
     expect(screen.queryByText(/verified/i)).toBeNull();
     // the set is untouched and still fits
     expect(Sets.activeSet().id).toBe('cmykw');
@@ -271,23 +257,37 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(Sets.activePrinter().id).toBe('bambu-p3c');
   });
 
-  it('rebuilds the colour table with progress and labels it uncalibrated', async () => {
+  it('builds the colour table by itself; a stopped or failed build offers Try again, which builds it', async () => {
     const user = userEvent.setup();
-    render(<ColourTable photons={150} />);
-    await Sets.copySet(PRESETS.find((p) => p.name === 'CMY')!, 'CMY');
-    await screen.findAllByText(/231 recipes/);
-    await user.click(
-      screen.getByRole('button', { name: 'Rebuild colour table' }),
-    );
-    expect(
-      await screen.findByText(/Built 231 recipes/, undefined, {
+    let release = () => {};
+    window.__p3cHoldEstimate = new Promise<void>((r) => (release = r));
+    Sets.configureEstimate({
+      auto: true,
+      delayMs: 0,
+      options: { photons: 150 },
+    });
+    try {
+      render(<Panel />);
+      await Sets.copySet(PRESETS.find((p) => p.name === 'CMY')!, 'CMY');
+      Sets.ensureEstimate(0);
+      await waitFor(() => expect(Sets.getRebake()).not.toBeNull());
+      expect(Sets.getEstimateState()).toBe('provisional');
+      Sets.stopRebake();
+      release();
+      expect(Sets.getEstimateState()).toBe('simplified');
+      Sets.ensureEstimate(0); // a stopped build does not start by itself again
+      expect(Sets.getEstimateState()).toBe('simplified');
+      await user.click(
+        await screen.findByRole('button', { name: 'Try again' }),
+      );
+      await waitFor(() => expect(Sets.getEstimateState()).toBe('finished'), {
         timeout: 60000,
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('table-status')).toHaveTextContent(
-      /Uncalibrated/,
-    );
-    expect(Sets.isQuickTable()).toBe(false);
+      });
+      expect(Sets.isQuickTable()).toBe(false);
+    } finally {
+      delete window.__p3cHoldEstimate;
+      Sets.configureEstimate({ auto: false });
+    }
   }, 90000);
 
   it('saves and loads my setup as one file (an older setup file loads too)', async () => {

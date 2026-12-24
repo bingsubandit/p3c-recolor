@@ -54,7 +54,6 @@ export function PrintSummary({
     <div className="summary" data-testid="print-summary">
       <header className="sumhead">
         <h2>Print summary</h2>
-        <span className="note">≈ estimates</span>
         {onClose && (
           <IconButton icon="x" label="Close summary" onClick={onClose} />
         )}
@@ -119,9 +118,6 @@ export function PrintSummary({
               </li>
             ))}
           </ul>
-          <p className="note">
-            Weights include flushing. Bambu Studio shows its own figures.
-          </p>
         </>
       )}
       {bars.length > 0 && sw && (

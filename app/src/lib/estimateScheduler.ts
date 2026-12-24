@@ -73,6 +73,24 @@ export function createEstimateScheduler(host: EstimateHost) {
     rebakeTimer = undefined;
     rebakeAbort?.abort();
   };
+  /** The configuration whose estimate the user stopped: it stays rough until they try again or change it. */
+  let stopped: { setId: string; digest: string } | null = null;
+  const isStopped = () =>
+    stopped?.setId === host.setId() && stopped.digest === host.digest();
+  /** The user's Stop (cancelRebake is also how a configuration change supersedes a run). */
+  const stopRebake = (): void => {
+    stopped = { setId: host.setId(), digest: host.digest() };
+    cancelRebake();
+    setRebake(null);
+  };
+  /** Try a failed or stopped estimate again, now. False when the active set needs none. */
+  const retryEstimate = (): boolean => {
+    if (host.finished()) return false;
+    cancelRebake();
+    estimateFailure = null;
+    void runRebake(host.setId());
+    return true;
+  };
 
   /** A failed estimate, for the configuration (digest) it was started in. */
   let estimateFailure: {
@@ -106,7 +124,8 @@ export function createEstimateScheduler(host: EstimateHost) {
     const f = estimateFailure;
     if (f && f.setId === host.setId() && f.digest === host.digest())
       return 'simplified';
-    return host.finished() ? 'finished' : 'provisional';
+    if (host.finished()) return 'finished';
+    return isStopped() ? 'simplified' : 'provisional';
   }
   /** The message of the failed estimate of the active configuration, if any. */
   const getEstimateFailure = (): string | null =>
@@ -121,6 +140,7 @@ export function createEstimateScheduler(host: EstimateHost) {
     if (estimateRun?.digest === digest && estimateRun.setId === setId) return;
     if (estimateFailure?.digest === digest && estimateFailure.setId === setId)
       return;
+    if (isStopped()) return;
     scheduleRebake(setId, delayMs);
   }
 
@@ -173,6 +193,7 @@ export function createEstimateScheduler(host: EstimateHost) {
   }
 
   function runRebake(setId: string): Promise<void> {
+    stopped = null;
     const job = host.open(setId);
     const done = doRebake(setId, job);
     const run = { setId, digest: job.digest, done };
@@ -232,6 +253,7 @@ export function createEstimateScheduler(host: EstimateHost) {
     cancelRebake();
     estimateFailure = null;
     estimateRun = null;
+    stopped = null;
   };
 
   return {
@@ -239,6 +261,8 @@ export function createEstimateScheduler(host: EstimateHost) {
     getRebake,
     getRebakeDone,
     cancelRebake,
+    stopRebake,
+    retryEstimate,
     configureEstimate,
     getEstimateState,
     getEstimateFailure,

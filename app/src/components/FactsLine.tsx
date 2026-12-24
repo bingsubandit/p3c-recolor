@@ -47,7 +47,6 @@ export function FactsLine({
         aria-label={`Print summary: about ${time}, ${grams}, ${changes} filament changes`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Estimates; Bambu Studio shows its own"
         onClick={onToggle}
       >
         <Icon name="clock" />

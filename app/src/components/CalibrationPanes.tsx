@@ -1,5 +1,5 @@
 // The panes of the card calibration: print the card, how to photograph it, which card a photo is read against.
-import { CARD, type CardPlan } from '../lib/calibration/card';
+import { type CardPlan } from '../lib/calibration/card';
 import type { resolveCardPlan } from '../lib/calibration/cardPlanStore';
 import {
   CARD_BACKING,
@@ -119,22 +119,7 @@ export function CardPrintPane({
           <SetNotes />
         </Disclosure>
       )}
-      <Disclosure title="About the card">
-        <p data-testid="card-description">
-          One upright card, {printPlan.width.toFixed(0)} x{' '}
-          {printPlan.height.toFixed(0)} mm ({printPlan.footWidth.toFixed(0)} x{' '}
-          {printPlan.footDepth.toFixed(0)} mm on the bed with its black foot):{' '}
-          {printPlan.cells} colour patches in {printPlan.rows} rows (each{' '}
-          {CARD.cellW} x {CARD.cellH} mm), chosen to pin down how each filament
-          colours and how see-through it is. Between the patches stand black (
-          {CARD.kStripW} mm) and white ({CARD.wStripW} mm) strips, alternating,
-          so every patch has a black strip on one side and a white strip on the
-          other at its own height; the app reads each patch against them, which
-          cancels uneven light. The patches are printed like your models, with
-          the usual walls and sparse infill behind the face (not solid).
-        </p>
-        <LinkButton onClick={onLegend}>Download legend .md</LinkButton>
-      </Disclosure>
+      <LinkButton onClick={onLegend}>Download legend .md</LinkButton>
     </>
   );
 }
