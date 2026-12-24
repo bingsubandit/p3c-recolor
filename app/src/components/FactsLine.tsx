@@ -1,11 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { PrintEstimate } from '../lib/printEstimate';
-import { gramsRangeText, timeRangeText } from '../lib/printSummary';
+import { totalGramsText, timeText } from '../lib/printSummary';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { Icon } from './Icon';
-
-const plain = (s: string) => s.replace('≈ ', '');
 
 /** Time, weight and filament changes of the print; it opens the print summary. */
 export function FactsLine({
@@ -20,8 +18,8 @@ export function FactsLine({
   /** the print summary */
   children: ReactNode;
 }) {
-  const time = estimate ? plain(timeRangeText(estimate.seconds)) : '–';
-  const grams = estimate ? plain(gramsRangeText(estimate.grams)) : '–';
+  const time = estimate ? timeText(estimate.seconds) : '–';
+  const grams = estimate ? totalGramsText(estimate.grams) : '–';
   const changes = estimate?.switches?.total.toLocaleString('en') ?? '–';
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -44,7 +42,7 @@ export function FactsLine({
         ref={button}
         variant="float"
         className="factsline"
-        aria-label={`Print summary: about ${time}, ${grams}, ${changes} filament changes`}
+        aria-label={`Print summary: ${time}, ${grams}, ${changes} filament changes`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onToggle}

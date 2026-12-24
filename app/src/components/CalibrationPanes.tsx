@@ -12,7 +12,7 @@ import { isDebug } from '../lib/debug';
 import { CAL_LABEL, filamentCalStates } from '../lib/filamentStatus';
 import type { PrintEstimate } from '../lib/printEstimate';
 import { printerComparable, printerKey } from '../lib/printers';
-import { gramsRangeText, timeRangeText } from '../lib/printSummary';
+import { totalGramsText, timeText } from '../lib/printSummary';
 import * as Sets from '../lib/sets';
 import {
   Button,
@@ -95,14 +95,14 @@ export function CardPrintPane({
           testId="card-time"
           icon="clock"
           label="Print time"
-          value={estimate ? timeRangeText(estimate.seconds) : '…'}
+          value={estimate ? timeText(estimate.seconds) : '…'}
           note="estimate"
         />
         <Stat
           testId="card-grams"
           icon="weight"
           label="Filament"
-          value={estimate ? gramsRangeText(estimate.grams) : '…'}
+          value={estimate ? totalGramsText(estimate.grams) : '…'}
           note={
             estimate
               ? `${estimate.filaments.filter((f) => f.grams > 0).length} spools`

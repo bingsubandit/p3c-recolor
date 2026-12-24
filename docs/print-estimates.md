@@ -32,4 +32,8 @@ Time: median 6.6 %, 90th percentile 17 %, worst 26 % (cube_obj_60_one, the only 
 
 Fresh models (made after the constants were frozen, scored once): time -2.0 %, +1.6 %, -10.2 %; grams +4.0 %, +9.3 %, -10.8 %.
 
-Known gaps: models with many tiny colour patches (interface walls capped by the run length), short-line slowdowns (tile plates run 8 to 12 % faster than Studio), per-object settings inside a loaded 3MF are ignored, infill pattern speed is not modelled, 1M-triangle models slice in seconds on the main thread (a worker is the next step). Because both errors reach 17 %, time and weight are shown as ranges ("≈ 2.4-3.6 h"), single filaments as "≈ x g".
+Held out (Dec 24): five app exports of models not used before, with the app's own mixes, sliced once; time / grams against Studio: lighthouse (8 colours) 331 min: -9 % / -7 %; painted cube (3) 71 min: +2 % / +6 %; vertex-colour sphere 28 mm (3) 99 min: -2 % / +2 %; sphere 90 mm (16) 814 min: +3 % / +5 %; cube 70 mm (6) 700 min: -16 % / -10 %. Nothing was tuned on them. With the three fresh models that is 8 slices no constant was fitted on: time median 2.5 %, worst 16 %; grams median 6.5 %, worst 11 %.
+
+So the app shows one value with "≈" (time to 5 minutes, whole grams), and the export page says "usually within 10 %, the worst of 8 test slices 16 %". The 20 % band is only used to say whether a figure typed from Studio is unusual.
+
+Known gaps: models with many tiny colour patches (interface walls capped by the run length), short-line slowdowns (tile plates run 8 to 12 % faster than Studio), per-object settings inside a loaded 3MF are ignored, infill pattern speed is not modelled, 1M-triangle models slice in seconds on the main thread (a worker is the next step).

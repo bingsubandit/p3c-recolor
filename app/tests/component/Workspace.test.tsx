@@ -377,11 +377,11 @@ describe('PrintSummary', () => {
     { head: 3, name: 'Yellow', hex: '#f4ee2a', grams: 9, share: 0.45 },
     { head: 4, name: 'Black', hex: '#000000', grams: 1, share: 0.05 },
   ];
-  it('shows time and weight as ranges with ≈, layers, switches, filament use with grams and per-layer bars', () => {
+  it('shows time and weight as one value with ≈, layers, switches, filament use with grams and per-layer bars', () => {
     render(<PrintSummary estimate={estimate} rows={rows} layerHeight={0.2} />);
     const sum = screen.getByTestId('print-summary');
-    expect(screen.getByTestId('estimate-time')).toHaveTextContent('≈ 2–4 h');
-    expect(screen.getByTestId('estimate-grams')).toHaveTextContent('≈ 16–24 g');
+    expect(screen.getByTestId('estimate-time')).toHaveTextContent('≈ 3 h');
+    expect(screen.getByTestId('estimate-grams')).toHaveTextContent('≈ 20 g');
     expect(screen.getByTestId('estimate-grams')).toHaveTextContent('3 spools');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('5');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('0.20 mm');

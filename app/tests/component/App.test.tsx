@@ -109,8 +109,7 @@ async function closeModel(user: User) {
   await user.click(item(/^Close model/));
 }
 /** The print summary sits behind the facts line on the stage. */
-const facts = () =>
-  screen.getByRole('button', { name: /^Print summary: about/ });
+const facts = () => screen.getByRole('button', { name: /^Print summary:/ });
 
 /** The export page's download button, once the file is built (slow on CI). */
 async function downloadButton() {

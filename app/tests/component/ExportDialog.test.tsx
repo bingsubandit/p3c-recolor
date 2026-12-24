@@ -133,8 +133,8 @@ describe('Export page', () => {
     expect(keep).toHaveTextContent('3+ wallsFewer changes colours');
     expect(keep).toHaveTextContent('0.2 mm layers');
     const facts = within(dlg).getByTestId('export-facts');
-    expect(facts).toHaveTextContent('2–4 h');
-    expect(facts).toHaveTextContent('16–24 g');
+    expect(facts).toHaveTextContent('≈ 3 h');
+    expect(facts).toHaveTextContent('≈ 20 g');
     expect(facts).toHaveTextContent('2,184');
     expect(await download()).toBeEnabled();
   });
@@ -143,7 +143,7 @@ describe('Export page', () => {
     const { user } = setup();
     await user.click(screen.getByTestId('export-facts'));
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      /600 layers\. Estimates, about \d+% either way/,
+      /600 layers\. Usually within 10% of Bambu Studio/,
     );
   });
 
@@ -207,20 +207,20 @@ describe('Export page', () => {
     expect(screen.queryByRole('list', { name: 'Print settings' })).toBeNull();
   });
 
-  it('the estimate check compares what is typed from Studio with ours and says if it is inside our range', async () => {
+  it('the estimate check compares what is typed from Studio with ours and says if it is as expected', async () => {
     const { user } = setup();
     await openSettings(user);
-    expect(screen.getByTestId('ours-time')).toHaveTextContent('≈ 2–4 h');
+    expect(screen.getByTestId('ours-time')).toHaveTextContent('≈ 3 h');
     await user.type(screen.getByLabelText('Studio print time'), '2h 20m');
     await user.type(screen.getByLabelText('Studio weight in grams'), '30');
     const diff = screen.getByTestId('estimate-diff');
     // ours 180 min against 140: 29% above, outside +-20%; 20 g against 30: 33% below, outside
-    expect(diff).toHaveTextContent('29% above Studio (outside our range)');
-    expect(diff).toHaveTextContent('33% below Studio (outside our range)');
+    expect(diff).toHaveTextContent('29% above Studio (more than usual)');
+    expect(diff).toHaveTextContent('33% below Studio (more than usual)');
     await user.clear(screen.getByLabelText('Studio print time'));
     await user.type(screen.getByLabelText('Studio print time'), '175');
     expect(screen.getByTestId('estimate-diff')).toHaveTextContent(
-      '3% above Studio (inside our range)',
+      '3% above Studio (as expected)',
     );
   });
 
