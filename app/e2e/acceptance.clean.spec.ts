@@ -39,7 +39,7 @@ async function calibrate(page: Page) {
   const useCurrent = dlg.getByTestId('card-plan-use-current');
   if (await useCurrent.isVisible()) await useCurrent.click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
-  await expect(dlg.getByText(/16 of 16/)).toBeVisible();
+  await expect(dlg.getByText(/16 patches read/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Use these colours' }).click();
   await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
     timeout: 240_000,

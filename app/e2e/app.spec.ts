@@ -235,9 +235,7 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
   // the card is found automatically (the four-click flow is covered by the calibration specs)
-  await expect(
-    dlg.getByText(/Drag a corner if the outline is off/),
-  ).toBeVisible();
+  await expect(dlg.getByTestId('card-found')).toBeVisible();
   const table = dlg.getByRole('table', { name: 'Swatch measurements' });
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(3);
