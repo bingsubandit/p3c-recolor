@@ -1,10 +1,11 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { mixFilaments, type SetFilament } from '../lib/filaments';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import { MAX_PHYSICAL_FILAMENTS, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import type { Ring } from '../lib/setupStatus';
+import type { AppWarning, WarningAction } from '../lib/warnings';
 import { shortDate } from '../lib/userState/fileStatus';
 import { FilamentPicker } from './FilamentPicker';
 import { Button, Icon } from '../ui';
@@ -15,7 +16,17 @@ import { StatusSymbol } from './StatusSymbol';
  * The spools of the active set in head order. A spool opens the picker, where it is changed or removed; the last
  * tile adds one.
  */
-export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
+export function SpoolTiles({
+  rings,
+  warnings = [],
+  request,
+}: {
+  rings: readonly Ring[];
+  /** the warnings: the spools they concern carry their mark */
+  warnings?: readonly AppWarning[];
+  /** a warning's action: open this slot's picker, or add a spool (no slot) */
+  request?: WarningAction | null;
+}) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   const printer = Sets.activePrinter();
   const set = Sets.activeSet();
@@ -34,7 +45,14 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
     Sets.setFilamentCount(n + 1).then(() => setOpen(n), fail);
   };
   const mixing = mixFilaments(set);
-  const reserved = mixing.length < n;
+  // once per request (each click makes a new object)
+  const done = useRef<WarningAction | null>(null);
+  useEffect(() => {
+    if (!request || done.current === request) return;
+    done.current = request;
+    if (request.slot) setOpen(request.slot - 1);
+    else add();
+  });
   const keep = (slot: number, on: boolean) => {
     setMsg(null);
     Sets.setCalibrationOnly(slot, on).catch(fail);
@@ -67,13 +85,14 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
               ? `${tdText(f.td, f.tdAtLeast)} · ${tdSourceLabel(f.tdSource)}`
               : null;
           const only = f.calibrationOnly ? 'Not mixed' : null;
+          const marked = warnings.filter((w) => w.slots.includes(i + 1));
           return (
             <li key={i} data-testid="spool">
               <Button
                 variant="quiet"
                 row
                 className={only ? 'tile only' : 'tile'}
-                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}${only ? ', for calibration only, not mixed' : ''}. Change filament`}
+                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}${only ? ', for calibration only, not mixed' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
                 data-tip={[
                   only && 'On the calibration card, never mixed into a model',
                   state === 'calibrated' ? `Calibrated${when}` : 'Estimate',
@@ -85,6 +104,11 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
                 onClick={() => setOpen(i)}
               >
                 <Spool hex={f.hex} ring={ring} size={56} />
+                {marked.length > 0 && (
+                  <span className="mark" data-testid={`slot-warn-${i + 1}`}>
+                    <StatusSymbol kind="warn" tone="warn" />
+                  </span>
+                )}
                 <span className="name">{f.name}</span>
                 <small className="ui-field-hint">
                   {only || f.brand || f.material || ' '}
@@ -114,12 +138,6 @@ export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
           </Button>
         </li>
       </ol>
-      {reserved && mixing.length === 1 && (
-        <p className="note ppnote" role="status" data-testid="few-to-mix">
-          Only {mixing[0].name} can be mixed. Free or add a spool for mixed
-          colours.
-        </p>
-      )}
       {Sets.setupProblems().map((p) => (
         <p className="note ppnote" key={p} role="alert">
           <StatusSymbol kind="stop" tone="bad" />

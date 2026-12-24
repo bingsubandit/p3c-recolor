@@ -3,7 +3,6 @@
 import { joinNames } from './joinNames';
 import type { FilamentStatus } from './sets';
 import { filamentRoles, hasOpaqueDark, type FilamentSet } from './filaments';
-import { materialOf, nonPlaFilaments } from './materials';
 import { P3C_ID } from './printers';
 import { findPrinterModel } from './printers/catalogue';
 import {
@@ -13,14 +12,7 @@ import {
 } from './calibration/referenceContrast';
 
 export interface SetNote {
-  id:
-    | 'single'
-    | 'paper'
-    | 'no-white'
-    | 'no-black'
-    | 'see-through'
-    | 'material'
-    | 'printer';
+  id: 'single' | 'paper' | 'no-white' | 'no-black' | 'see-through' | 'printer';
   text: string;
   /** a problem the user should act on (shown in the warning colour) */
   bad?: boolean;
@@ -73,18 +65,6 @@ export function setNotes(
     out.push({
       id: 'see-through',
       text: `Mark a solid part see-through to print it in ${joinNames(see.map((f) => f.name))}.`,
-    });
-  const other = nonPlaFilaments(fs);
-  if (other.length)
-    out.push({
-      id: 'material',
-      text: `${joinNames(
-          other.map((f) =>
-            f.name.toUpperCase().includes(materialOf(f))
-              ? f.name
-              : `${f.name} (${materialOf(f)})`,
-          ),
-        )} ${other.length > 1 ? 'are' : 'is'} not PLA. Colours are only mixed within one material.`,
     });
   if (opts.calibratedOn)
     out.push({

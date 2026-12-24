@@ -28,7 +28,6 @@ import { BAKE_TARGET_DE00 } from './lightmodel/photonBudget';
 import { filamentOpaque } from './lightmodel/v2/opacity';
 import { transparentOptics } from './lightmodel/v2/transparent';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
-import { materialOf, sameMaterial } from './materials';
 import { type Roles, type Table, type TableRecipe } from './optimizer';
 
 export interface FilamentTransparency {
@@ -703,11 +702,7 @@ export function recipePlanFor(
   set: FilamentSet,
   maxComponents = MAX_COMPONENTS,
 ): RecipePlan {
-  const plan = planRecipes(set.filaments.length, maxComponents);
-  // a recipe only combines filaments of the same material (materials.ts); all-PLA sets are untouched
-  if (new Set(set.filaments.map(materialOf)).size < 2) return plan;
-  const specs = plan.specs.filter((s) => sameMaterial(set.filaments, s.comps));
-  return { ...plan, specs, count: specs.length };
+  return planRecipes(set.filaments.length, maxComponents);
 }
 
 /**

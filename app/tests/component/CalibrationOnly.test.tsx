@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SpoolTiles } from '../../src/components/SpoolTiles';
+import { appWarnings } from '../../src/lib/warnings';
 import * as Sets from '../../src/lib/sets';
 
 const spools = () => screen.getAllByTestId('spool');
@@ -42,14 +43,16 @@ describe('Setup panel: for calibration only', () => {
     await waitFor(() => expect(spools()[1].textContent).toContain('Not mixed'));
     expect(steps).toEqual(['Keep for calibration only']);
     expect(spools()[0].textContent).not.toContain('Not mixed');
-    expect(screen.queryByTestId('few-to-mix')).toBeNull();
+    const oneToMix = () =>
+      appWarnings({ set: Sets.activeSet(), canAdd: true }).find(
+        (w) => w.id === 'one-to-mix',
+      );
+    expect(oneToMix()).toBeUndefined();
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     await user.click(await open(user, 3));
     await waitFor(() =>
-      expect(screen.getByTestId('few-to-mix').textContent).toContain(
-        'Only Cyan can be mixed',
-      ),
+      expect(oneToMix()?.text).toBe('Only Cyan can be mixed.'),
     );
     await user.click(screen.getByRole('button', { name: 'Close' }));
 

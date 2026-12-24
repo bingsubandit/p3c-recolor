@@ -37,6 +37,7 @@ import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
 import { createEstimateScheduler } from './estimateScheduler';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
+import { materialOf, materialTypes } from './materials';
 import { setPrintProcess, setReservedSlots, type Table } from './optimizer';
 import {
   BUILTIN_SET,
@@ -1088,7 +1089,25 @@ export function estimateKey(
       f.transparency ?? null,
       f.optics ?? null,
     ]),
+    // a mixed-type set's estimate from before every filament could be mixed lacks mixes: bake it again
+    ...(materialTypes(filled.filaments).length > 1 ? { allMixed: true } : {}),
   });
+}
+
+/**
+ * A table of a mixed-type set baked before every filament could be mixed (Dec 24): it has no recipe across the
+ * types. The fits are kept in the library, so baking it again brings the mixes without a new photo.
+ */
+function lacksCrossMixes(
+  s: FilamentSet,
+  table: Cal.Calibration['table'],
+  p: PrinterProfile,
+): boolean {
+  if (materialTypes(s.filaments).length < 2 || p.maxMixComponents < 2)
+    return false;
+  return !table.recipes.some(
+    (r) => new Set(r.c.map((i) => materialOf(s.filaments[i] ?? {}))).size > 1,
+  );
 }
 
 /** Whether the active set has what it needs: a calibration, a compatible stored estimate, or (built-in) the pre-baked one. */
@@ -1098,7 +1117,10 @@ function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
   if (!c) return false;
   // the user's own calibration, unless an older table than their latest fit came back and can be baked again
   if (!c.meta.uncalibrated && !c.meta.partial)
-    return tableHoldsFits() || setFamily(s).family === 'v2';
+    return (
+      setFamily(s).family === 'v2' ||
+      (tableHoldsFits() && !lacksCrossMixes(s, c.table, p))
+    );
   return c.meta.estimateKey === estimateKey(composeInputs(s)[0], p);
 }
 

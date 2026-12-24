@@ -273,6 +273,37 @@ describe('automatic TD-aware estimate', () => {
     await until(() => Sets.getEstimateState() === 'finished');
   }, 60_000);
 
+  // Maia, Dec 24: a mixed-type set calibrated before every filament could be mixed gets the mixes by itself
+  it('bakes a calibrated table without mixes across types again from the stored fits', async () => {
+    const set = unfamiliar('mixed', 3);
+    set.filaments[2] = { ...set.filaments[2], material: 'PETG' };
+    await Sets.saveSet(set);
+    await until(() => Sets.getEstimateState() === 'finished');
+    await Sets.recordFit(Cal.currentCalibration()!.model);
+    await Sets.finishEstimate();
+    expect(Cal.currentCalibration()!.meta.uncalibrated).toBeUndefined();
+    const c = Cal.currentCalibration()!;
+    const across = () =>
+      Cal.currentTable().recipes.filter(
+        (r) => r.c.includes(2) && r.c.length > 1,
+      ).length;
+    expect(across()).toBeGreaterThan(0);
+    const builds = h.builds;
+    await Cal.applyCalibration({
+      ...c,
+      table: {
+        ...c.table,
+        recipes: c.table.recipes.filter(
+          (r) => r.c.length === 1 || !r.c.includes(2),
+        ),
+      },
+    });
+    expect(across()).toBe(0);
+    await Sets.finishEstimate();
+    expect(across()).toBeGreaterThan(0);
+    expect(h.builds).toBe(builds + 1);
+  }, 120_000);
+
   it('the built-in set needs no estimate run and its state is finished', async () => {
     await Sets.resetSetupForTests();
     expect(Sets.getEstimateState()).toBe('finished');

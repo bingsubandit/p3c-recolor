@@ -114,11 +114,11 @@ const de = () =>
   document.querySelector('.insmatch .meter')!.getAttribute('data-tip');
 
 describe('custom mix editor', () => {
-  it('one slider per filament of the same material, all showing the current mix', async () => {
+  it('one slider per filament of the set, all showing the current mix', async () => {
     render(<Harness />);
     await open();
-    // the PETG filament is a different material: no slider
-    expect(screen.queryByRole('slider', { name: 'Mix PETG clear' })).toBeNull();
+    // Maia, Dec 24: every filament may be mixed, the PETG one too
+    expect(screen.getByRole('slider', { name: 'Mix PETG clear' })).toBeTruthy();
     const sum = FILS.slice(0, 5)
       .map((f) => +slider(f.name).value)
       .reduce((a, b) => a + b, 0);
