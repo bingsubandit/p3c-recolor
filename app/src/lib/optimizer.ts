@@ -9,6 +9,7 @@ import {
   type Lab,
   type RGB,
 } from './color';
+import { displayWhiteLevel } from './whiteLevel';
 import type { ColorAssignment, Recipe } from './types';
 import type { PredictRecord } from './lightmodel/predictApi';
 import type { Recipe as BakedRecipe } from './lightmodel/model';
@@ -236,6 +237,39 @@ export function setLabDeltaHook(
 const addDelta = (lab: Lab, d: Lab | undefined): Lab =>
   d ? [lab[0] + d[0], lab[1] + d[1], lab[2] + d[2]] : lab;
 
+/**
+ * The white scale of matching and preview. Predictions have white at displayWhiteLevel(), model colours (and a
+ * screen) at 1, so a prediction is divided by the level before it is compared with a model colour or shown. One factor for every
+ * set and channel: no per-set white and no black point compensation. Tables, exports and calibration stay unscaled.
+ */
+let matchLevel = displayWhiteLevel();
+export const getMatchLevel = (): number => matchLevel;
+/** Benchmarks set 1 (`resetOptimizerState`); the app never changes it. */
+export function setMatchLevel(level: number): void {
+  if (level === matchLevel) return;
+  matchLevel = level;
+  tableEpoch++;
+  for (const l of tableListeners) l();
+}
+const toModelScale = (lin: RGB): RGB => [
+  lin[0] / matchLevel,
+  lin[1] / matchLevel,
+  lin[2] / matchLevel,
+];
+/** A prediction (or a reading on the predictions' scale) as shown on screen: white-relative, clamped to white. */
+export const toDisplayLin = (lin: RGB): RGB =>
+  toModelScale(lin).map((v) => Math.min(1, Math.max(0, v))) as RGB;
+/** The reverse, for a colour picked on screen that is stored on the predictions' scale. */
+export const fromDisplayLin = (lin: RGB): RGB => [
+  lin[0] * matchLevel,
+  lin[1] * matchLevel,
+  lin[2] * matchLevel,
+];
+export const toDisplayHex = (lin: RGB): string => linToHex(toDisplayLin(lin));
+/** The colour a mix is shown as (vertical wall). `previewHex` is the unscaled one the export writes. */
+export const displayHex = (recipe: Recipe): string =>
+  toDisplayHex(predictedLin(recipe, 90));
+
 // angles descending in table (90..10); keep ascending arrays for interpolation
 let angles: number[] = [];
 let entries: Entry[] = [];
@@ -372,19 +406,35 @@ export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
 /** Effective Lab of an entry at 90 deg (observed correction applied). */
 const effLab90 = (e: Entry): Lab => addDelta(e.lab90, deltaHook(e.key));
 
-/** Effective (corrected) Lab at 90 deg for a recipe. */
+/** Effective (corrected) Lab at 90 deg on the model colours' scale, not clamped: what matching compares. */
 export function recipeLab(recipe: Recipe): Lab {
-  return linToLab(predictedLin(recipe, 90));
+  const lin = predictedLin(recipe, 90);
+  return linToLab(matchLevel === 1 ? lin : toModelScale(lin));
 }
 
-/** All table recipes allowed under the black rules, with their effective Lab. */
+/** `recipeLab` of a table entry. */
+function matchLab(e: Entry): Lab {
+  if (matchLevel === 1) return effLab90(e);
+  const d = deltaHook(e.key);
+  const lin = d ? labToLin(addDelta(e.lab90, d)) : e.lin[e.lin.length - 1];
+  return linToLab(toModelScale(lin));
+}
+
+/**
+ * All table recipes allowed under the black rules, with their effective Lab. `unscaled` keeps the predictions' own
+ * scale, for the registered test sets, which were drawn on it.
+ */
 export function candidateRecipes(
   params: Partial<OptimizerParams> = {},
+  unscaled = false,
 ): { recipe: Recipe; lab: Lab }[] {
   void params;
   return entries
     .filter((e) => feasible(e) && !notAutomatic(e.recipe))
-    .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }));
+    .map((e) => ({
+      recipe: e.recipe,
+      lab: unscaled ? effLab90(e) : matchLab(e),
+    }));
 }
 
 /** Predicted linear-light sRGB of a recipe at a surface angle (deg from horizontal, clamped to [10,90]). */
@@ -629,7 +679,7 @@ function rankedEntries(targetHex: string, simplicityPenalty: number) {
   const target = hexToLab(targetHex);
   const usable = entries.filter((e) => feasible(e) && !notAutomatic(e.recipe));
   const scored = usable.map((e) => {
-    const de = deltaE00(target, effLab90(e));
+    const de = deltaE00(target, matchLab(e));
     const cost = de + simplicityPenalty * (e.recipe.slots.length - 1);
     return { e, de, cost };
   });
@@ -664,14 +714,14 @@ export function optimizeColor(
   const picked: typeof scored = [];
   for (const s of scored) {
     if (picked.length >= 12) break;
-    if (picked.every((p) => deltaE00(effLab90(p.e), effLab90(s.e)) >= 0.75))
+    if (picked.every((p) => deltaE00(matchLab(p.e), matchLab(s.e)) >= 0.75))
       picked.push(s);
   }
   const out: Scored[] = picked.map((s) => ({
     recipe: s.e.recipe,
     cost: s.cost,
     de: s.de,
-    previewHex: linToHex(predictedLin(s.e.recipe, 90)),
+    previewHex: displayHex(s.e.recipe),
   }));
   return {
     best: out[0],
@@ -727,5 +777,5 @@ export function recipeText(recipe: Recipe): string {
 }
 
 export function deltaToHex(targetHex: string, recipe: Recipe): number {
-  return deltaE00(hexToLab(targetHex), linToLab(predictedLin(recipe, 90)));
+  return deltaE00(hexToLab(targetHex), recipeLab(recipe));
 }

@@ -3,6 +3,8 @@ import { deltaE00, hexToLab, hexToLin, linToHex, linToLab } from './color';
 import * as C from './corrections';
 import {
   basePredictedLin,
+  displayHex,
+  fromDisplayLin,
   optimizeColor,
   predictedLin,
   previewHex,
@@ -38,11 +40,12 @@ describe('corrections', () => {
     expect(predictedLin(R, 90)).toEqual(before90);
   });
   it('optimizer compensates: the corrected recipe is avoided for the old target', () => {
-    const t = previewHex(R);
+    // model colours and observed colours as picked are on the shown scale
+    const t = displayHex(R);
     expect(optimizeColor(t, { simplicityPenalty: 0 }).best.de).toBeLessThan(
       0.5,
     );
-    C.setObserved(key, hexToLin('#101010'));
+    C.setObserved(key, fromDisplayLin(hexToLin('#101010')));
     const alt = optimizeColor(t, { simplicityPenalty: 0 }).best;
     expect(recipeKey(alt.recipe)).not.toBe(key);
     // and the corrected recipe now matches its observed color

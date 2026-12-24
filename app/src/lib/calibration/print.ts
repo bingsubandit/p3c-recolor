@@ -30,7 +30,6 @@ import {
 import { planSlots } from '../threemf/export';
 import { getActiveFilamentSet, getActivePrinter } from '../printers';
 import { opaqueDarkSlot } from '../filaments';
-import { recipeSameMaterial } from '../materials';
 import { CALIBRATION_MAX_MIXED_SLOTS } from '../printers/slots';
 import { GLARE_NOTE, PHOTO_PROTOCOL } from './photoText';
 import type { Recipe } from '../types';
@@ -431,10 +430,8 @@ export function planCalibration(
               opts.blackRef === false ? undefined : kSlot,
               wSlot,
             );
-  // a mix across materials is never baked, so it is not printed are not printed
-  const inner = planned.filter((it) =>
-    recipeSameMaterial(getActiveFilamentSet()?.filaments, it.recipe.slots),
-  );
+  // the cells that fit on the plate (a copy: cut down below)
+  const inner = [...planned];
   if (!av.length || !inner.length)
     throw new Error('Calibration needs at least one usable filament');
   const hasK = kSlot !== undefined && opts.blackRef !== false,

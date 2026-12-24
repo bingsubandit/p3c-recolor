@@ -5,6 +5,7 @@ import { deltaE00, type Lab } from '../color';
 import {
   optimizeColor,
   predictedLin,
+  getMatchLevel,
   recipeKey,
   recipeLab,
 } from '../optimizer';
@@ -122,5 +123,7 @@ function outLinOf(r: Recipe): [number, number, number] {
     v = predictedLin(r, 90);
     linCache.set(k, v);
   }
-  return v;
+  // on the model colours' scale, like recipeLab
+  const level = getMatchLevel();
+  return [v[0] / level, v[1] / level, v[2] / level];
 }

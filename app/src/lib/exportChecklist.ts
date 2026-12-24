@@ -1,22 +1,16 @@
 // Plain-language checklist shown before an export: which filaments to load in which slots, which print
 // settings the file carries, what to look at in Bambu Studio, and warnings (estimated colours, colours the
 // set cannot reach, settings the print ignores). Pure: no UI and no light model, so it is cheap to test.
-import {
-  mixFilaments,
-  setRoles,
-  type FilamentSet,
-  type SetFilament,
-} from './filaments';
+import type { SetFilament } from './filaments';
 import { joinNames } from './joinNames';
-import { nonPlaFilaments } from './materials';
+import { materialOf } from './materials';
+import { typePreset } from './threemf/filamentTypes';
 import type { Transparency } from './palette';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
-  seeThroughFilaments,
   SEE_THROUGH_INFILL_PCT,
 } from './seeThrough';
 import { firstValue } from './printers';
-import type { SetNote } from './setNotes';
 import { DIFFERENT_DE } from './matchLevel';
 import type { Trust } from './trust';
 import type { Recipe } from './types';
@@ -44,7 +38,6 @@ export interface ChecklistInput {
   settings: Record<string, unknown>;
   layers: readonly ChecklistLayer[];
   trust: Trust;
-  notes: readonly SetNote[];
 }
 
 export interface SlotLine {
@@ -197,7 +190,6 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   const layersAre = (n: number) => (n === 1 ? '1 layer is' : `${n} layers are`);
   const seen = inp.layers.filter((l) => l.transparency);
   const printed = seen.filter((l) => l.seeThroughSlot !== undefined);
-  const opaque = seen.filter((l) => l.seeThroughSlot === undefined);
   const parts = (n: number) =>
     n === 1 ? 'See-through part' : `${n} see-through parts`;
   if (printed.length)
@@ -207,57 +199,6 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       mark: 'see-through',
       about: 'print',
       text: `${layersAre(printed.length)} see-through (${ids(printed)}): each is printed through its volume in its own clear or tinted filament${printed.some((l) => l.recipe.slots.length > 1) ? ' (with the colour added to it, mixed in every layer)' : ''} with ${SEE_THROUGH_INFILL_PCT}% infill and solid shells. Check the infill in Studio. The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
-      level: 'warn',
-    });
-  // a clear filament kept for calibration only is in the set, but not there to print with
-  const reserved =
-    !seeThroughFilaments(inp.filaments).length &&
-    inp.filaments.some((f) => f.transparency);
-  if (opaque.length)
-    warnings.push({
-      id: 'see-through-none',
-      short: `${parts(opaque.length)} printed opaque: ${reserved ? 'the clear spool is for calibration only' : 'needs a clear spool'}`,
-      mark: 'warn',
-      about: 'print',
-      text: `${layersAre(opaque.length)} marked see-through (${ids(opaque)}) but ${reserved ? "this set's clear or tinted filament is for calibration only" : 'this set has no clear or tinted filament'}, so ${opaque.length === 1 ? 'it is' : 'they are'} exported opaque. ${reserved ? 'Use it in mixes (Setup)' : 'Add a clear or tinted filament'} to print ${opaque.length === 1 ? 'it' : 'them'} see-through.`,
-      level: 'warn',
-    });
-  const names = (fs: readonly SetFilament[]) =>
-    joinNames(fs.map((f) => f.name));
-  for (const n of inp.notes) {
-    if (n.id !== 'no-black' && n.id !== 'see-through' && n.id !== 'material')
-      continue;
-    const short =
-      n.id === 'no-black'
-        ? 'No solid black: less exact'
-        : n.id === 'see-through'
-          ? seeThroughFilaments(inp.filaments).length
-            ? `${names(seeThroughFilaments(inp.filaments))}: for see-through parts`
-            : `${names(inp.filaments.filter((f) => f.transparency))}: see-through, for calibration only`
-          : `${names(nonPlaFilaments(inp.filaments))}: not PLA, mixed only with its own material`;
-    warnings.push({
-      id: 'note-' + n.id,
-      text: n.text,
-      short,
-      mark: n.id === 'see-through' ? 'see-through' : 'info',
-      about: 'load',
-      level: 'info',
-    });
-  }
-  // colours the file cannot map go to the white filament; without one to print with, to the nearest filament
-  const set: FilamentSet = {
-    id: 'checklist',
-    name: 'checklist',
-    filaments: [...inp.filaments],
-  };
-  const white = setRoles(set).white;
-  if (inp.filaments.length && !mixFilaments(set).some((f) => f.slot === white))
-    warnings.push({
-      id: 'no-white',
-      short: 'No white: unmatched parts take the closest filament',
-      mark: 'warn',
-      about: 'load',
-      text: 'This set has no white filament to print with, so any part the preview cannot match is printed in your filament closest to its own colour instead of white. Check those parts in Bambu Studio, or add a white filament.',
       level: 'warn',
     });
   warnings.push({
@@ -299,6 +240,18 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     'Check that filament 1, 2, 3… in Studio is the spool listed under that number above.',
     'Slice and look at the layer preview: mixed colours appear as thin stripes of their filaments in each layer.',
   ];
+  // the file has the settings of each spool's type where Studio has a Generic preset for it (threemf/filamentTypes.ts)
+  const other = inp.filaments.flatMap((f, i) => {
+    const type = materialOf(f);
+    return type === 'PLA' ||
+      typePreset(String(inp.settings.printer_model), type)
+      ? []
+      : [`${i + 1} (${type})`];
+  });
+  if (other.length)
+    studioSteps.push(
+      `The file has PLA settings for filament ${joinNames(other)}: choose the preset of its own type.`,
+    );
   if (printed.length)
     studioSteps.push(
       `Select each see-through part (${ids(printed)}) and check that its infill reads ${SEE_THROUGH_INFILL_PCT}% and that it prints in its own clear or tinted filament.`,

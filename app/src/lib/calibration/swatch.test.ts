@@ -4,8 +4,13 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { basePredictedLin, predictedLin, recipeKey } from '../optimizer';
-import { linToHex } from '../color';
+import {
+  basePredictedLin,
+  predictedLin,
+  recipeKey,
+  displayHex,
+  toDisplayHex,
+} from '../optimizer';
 import { MAX_PIECE_MM } from '../strip';
 import type { Recipe } from '../types';
 import { PNG } from 'pngjs';
@@ -110,9 +115,7 @@ describe('project swatch plan (grid card)', () => {
     const shared = s.entries.find((e) => e.colors.length === 2)!;
     expect(shared.colors.map((c) => c.id)).toEqual([1, 3]);
     expect(swatchNub(s, shared.nub)!.nub.usedBy).toEqual([1, 3]);
-    expect(shared.predictedHex).toBe(
-      linToHex(predictedLin(palette[0].recipe, 90)),
-    );
+    expect(shared.predictedHex).toBe(displayHex(palette[0].recipe));
     // the card is the user card's kind: strips alternate K W, K and W reference nubs follow the cells
     const plan = s.cards[0].plan;
     expect(plan.cells).toBe(5);
@@ -273,7 +276,7 @@ describe('swatchMeasurements', () => {
     expect(out).toHaveLength(1);
     expect(out[0].key).toBe(recipeKey(n.recipe));
     expect(out[0].lin).toEqual(lin);
-    expect(out[0].predictedHex).toBe(linToHex(pred));
+    expect(out[0].predictedHex).toBe(toDisplayHex(pred));
     expect(out[0].delta[0]).toBeLessThan(0);
     expect(out[0].de).toBeGreaterThan(5);
   });

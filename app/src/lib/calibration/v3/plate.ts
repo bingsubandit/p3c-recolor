@@ -11,8 +11,7 @@ import {
   table,
   type Roles,
 } from '../../optimizer';
-import { getActiveFilamentSet, getActivePrinter } from '../../printers';
-import { recipeSameMaterial } from '../../materials';
+import { getActivePrinter } from '../../printers';
 import { CALIBRATION_MAX_MIXED_SLOTS } from '../../printers/slots';
 import { getActiveBed } from '../../printers';
 import type { Box } from '../../printers/catalogue';
@@ -364,9 +363,6 @@ export function planCalibrationV3(
     throw new Error('Calibration needs at least one usable filament');
   const roles = opts.roles ?? getRoles();
   const sel = selectRecipes(av, roles);
-  // a mix across materials is never baked, so it is not printed are not printed
-  const setFs = getActiveFilamentSet()?.filaments;
-  sel.recipes = sel.recipes.filter((r) => recipeSameMaterial(setFs, r.slots));
   const printer = getActivePrinter();
   const bed = getActiveBed();
   const bedX = opts.bedX ?? bed.size[0];

@@ -17,7 +17,6 @@ import {
 } from './lightmodel/v2/transparent';
 import type { FilamentOpticsV2, ModelV2 } from './lightmodel/v2/types';
 import type { SetFilament } from './filaments';
-import { sameMaterial } from './materials';
 import { mixGrids } from './customMix';
 import { modelRecipe, recipeKey } from './optimizer';
 import { quickOptics } from './previewOptics';
@@ -72,7 +71,7 @@ export function resolveSeeThroughSlot(
 
 type MixFilament = Pick<
   SetFilament,
-  'slot' | 'name' | 'material' | 'calibrationOnly' | 'transparency'
+  'slot' | 'name' | 'calibrationOnly' | 'transparency'
 >;
 
 /** Recipe of `base` with `share` of the colour in slot `colour`: components in slot order (higher slot on top). */
@@ -86,7 +85,7 @@ const mixRecipe = (base: number, colour: number, share: number): Recipe => {
 
 /**
  * Colours that can be added to the see-through filament in slot `base`: every other filament of the set that may
- * be used in a model and has the same material, with the shares the table holds and the printer can lay (the grid
+ * be used in a model, with the shares the table holds and the printer can lay (the grid
  * of the custom mix editor).
  */
 export function seeThroughMixOptions(
@@ -95,12 +94,7 @@ export function seeThroughMixOptions(
 ): { slot: number; name: string; shares: number[] }[] {
   const g = mixGrids()[0];
   return filaments
-    .filter(
-      (f) =>
-        f.slot !== base &&
-        !f.calibrationOnly &&
-        sameMaterial(filaments, [base - 1, f.slot - 1]),
-    )
+    .filter((f) => f.slot !== base && !f.calibrationOnly)
     .map((f) => {
       const shares: number[] = [];
       for (let u = g.lo; u <= g.step - g.lo; u++)

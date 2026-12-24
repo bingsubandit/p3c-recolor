@@ -92,11 +92,7 @@ import {
   uncalibratedNames,
 } from './lib/filamentStatus';
 import { usePrintEstimate } from './hooks/usePrintEstimate';
-import {
-  calibratedElsewhere,
-  printerShortName,
-  setNotes,
-} from './lib/setNotes';
+import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug, topRecipeFlag } from './lib/debug';
 import { installTopRecipe } from './lib/topRecipe';
 import * as Sets from './lib/sets';
@@ -146,6 +142,8 @@ import { ErrorCurve } from './components/ErrorCurve';
 import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import { resolveSeeThrough } from './lib/seeThrough';
+import { appWarnings, canAddSpool, type WarningAction } from './lib/warnings';
+import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
   DEFAULT_CONVERT,
@@ -169,6 +167,7 @@ import {
   DEFAULT_PARAMS,
   TABLE_VERSION,
   assignmentFor,
+  displayHex,
   getTableEpoch,
   hasRecipe,
   mixesBlackWithColour,
@@ -347,6 +346,11 @@ export default function App({
   const [resetTick, setResetTick] = useState(0);
   const [showPrinter, setShowPrinter] = useState(false);
   useExclusive(showPrinter, () => setShowPrinter(false));
+  // what a warning's action asks of the spools; forgotten with the panel
+  const [spoolRequest, setSpoolRequest] = useState<WarningAction | null>(null);
+  useEffect(() => {
+    if (!showPrinter) setSpoolRequest(null);
+  }, [showPrinter]);
   useExclusive(summaryOpen, () => setSummaryOpen(false));
   useEffect(() => {
     if (active !== null) setShowPrinter(false);
@@ -377,10 +381,6 @@ export default function App({
   const calibratedOn = printerComparable(printer)
     ? calibratedElsewhere(Sets.shownStatus(), printerKey(printer))
     : undefined;
-  const notes = useMemo(
-    () => setNotes(fset, { calibratedOn }),
-    [fset, calibratedOn],
-  );
   // the automatic estimate of the set: finished, provisional (quick preview while it runs) or simplified (failed)
   const estimateState = useSyncExternalStore(
     Sets.subscribeEstimate,
@@ -1467,10 +1467,7 @@ export default function App({
             : ('paint' as const),
           transparency: pal.transparency?.[g.id],
           ...(see ? { seeThrough: see } : {}),
-          previewHex:
-            printed && see.hex
-              ? see.hex
-              : assignmentFor(g.id, recipe).previewHex,
+          previewHex: printed && see.hex ? see.hex : displayHex(recipe),
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
           ...(!printed && mapDe[g.id] > MAPPED_DE00
@@ -1599,18 +1596,9 @@ export default function App({
               seeThroughSlot: r.seeThrough?.slot,
             })),
             trust,
-            notes,
           })
         : null,
-    [
-      showChecklist,
-      fset,
-      printer,
-      printProcess.settings,
-      rowList,
-      trust,
-      notes,
-    ],
+    [showChecklist, fset, printer, printProcess.settings, rowList, trust],
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
   const buildExport = () =>
@@ -1971,6 +1959,19 @@ export default function App({
       });
   };
   const hexes = new Map(fset.filaments.map((f) => [f.slot, f.hex]));
+  const warnings = appWarnings({
+    set: fset,
+    canAdd: canAddSpool(printer, fset.filaments.length),
+    opaqueSeeThrough: rowList.filter(
+      (r) => r.seeThrough && r.seeThrough.slot === undefined,
+    ).length,
+  });
+  /** A warning's action: the setup opens on the spool concerned. */
+  const onWarning = (action: WarningAction) => {
+    setShowChecklist(false);
+    setSpoolRequest({ ...action });
+    setShowPrinter(true);
+  };
   return (
     <div className="app shell">
       <TopBar
@@ -1989,6 +1990,7 @@ export default function App({
               }
             : null
         }
+        warnings={<WarningChip warnings={warnings} onAction={onWarning} />}
         chip={
           <SetupChip
             status={setup}
@@ -2657,6 +2659,8 @@ export default function App({
           estimate={estimate}
           rows={useRows}
           cal={calStates}
+          warnings={warnings}
+          onWarning={onWarning}
           name={name}
           fileName={`${name}${exportSuffix}.3mf`}
           build={buildExport}
@@ -2670,7 +2674,8 @@ export default function App({
             cal={calStates}
             status={setup}
             trust={trust}
-            notes={notes}
+            warnings={warnings}
+            request={spoolRequest}
             blackMix={Object.values(pal.recipes).some(
               (r) => hasRecipe(r) && mixesBlackWithColour(r),
             )}

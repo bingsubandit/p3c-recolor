@@ -14,9 +14,11 @@ export function Popover({
   pressed = false,
   align = 'end',
   className = '',
+  face,
   children,
 }: {
-  icon: IconName;
+  /** the icon of the button; unused with a `face` */
+  icon?: IconName;
   /** accessible name of the button (and of the panel) */
   label: string;
   /** tooltip text; defaults to the label */
@@ -27,6 +29,8 @@ export function Popover({
   pressed?: boolean;
   align?: 'start' | 'end';
   className?: string;
+  /** what the button shows in place of the icon: the button is then a pill with words */
+  face?: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
@@ -60,7 +64,11 @@ export function Popover({
       <button
         ref={btn}
         type="button"
-        className={`iconbtn ${pressed || open ? 'on' : ''}`}
+        className={
+          face
+            ? 'ui-btn pill popface'
+            : `iconbtn ${pressed || open ? 'on' : ''}`
+        }
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -68,7 +76,7 @@ export function Popover({
         data-tip={open ? undefined : (tip ?? label)}
         onClick={() => setOpen(!open)}
       >
-        <Icon name={icon} />
+        {face ?? (icon && <Icon name={icon} />)}
         {badge && (
           <span className="popbadge" aria-hidden="true">
             {badge === true ? '' : badge}

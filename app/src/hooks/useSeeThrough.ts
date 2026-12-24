@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Row } from '../components/PalettePanel';
 import type { RGB } from '../lib/color';
 import type { FilamentSet } from '../lib/filaments';
+import { toDisplayHex, toDisplayLin } from '../lib/optimizer';
 import type { Model } from '../lib/lightmodel/model';
 import type { Group, SeeThroughSlotFn, Transparency } from '../lib/palette';
 import {
@@ -15,6 +16,15 @@ import {
   seeThroughMixOptions,
 } from '../lib/seeThrough';
 import type { LoadedModel } from '../lib/types';
+
+/** Over a lit board or scene the colour is shown white-relative like every print colour; backlit it is not. */
+export const shownSeeThrough = (
+  c: { lin: RGB; hex: string },
+  background: Transparency['background'],
+) =>
+  background === 'backlit'
+    ? { hex: c.hex, lin: c.lin }
+    : { hex: toDisplayHex(c.lin), lin: toDisplayLin(c.lin) };
 
 export interface SeeThroughInput {
   model: LoadedModel | null;
@@ -86,8 +96,7 @@ export function useSeeThrough(i: SeeThroughInput): {
         mix: mixed && t.mix,
         thicknessMm: mm,
         auto,
-        hex: c?.hex,
-        lin: c?.lin,
+        ...(c && shownSeeThrough(c, t.background)),
       });
     }
     return { out, pending };

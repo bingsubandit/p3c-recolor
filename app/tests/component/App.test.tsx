@@ -1080,11 +1080,11 @@ describe('selection, lock and undo', () => {
 
   it('a filament set that cannot draw the palette changes it in one labelled step that keeps the edits', async () => {
     const { user, container } = await loadPainted();
-    // a colour the user chose and two rows the user merged
+    // a colour the user chose (dark, so the built-in set draws it with black) and two rows the user merged
     await user.click(container.querySelector('.rowhead')!);
     const hex = screen.getByLabelText('Target colour hex');
     await user.clear(hex);
-    await user.type(hex, '#336699{Enter}');
+    await user.type(hex, '#223355{Enter}');
     const boxes = container.querySelectorAll<HTMLInputElement>(
       '.palette .sel input',
     );
@@ -1115,7 +1115,7 @@ describe('selection, lock and undo', () => {
     expect(mixesAfter).not.toEqual(mixesBefore);
     // what the user decided is still there
     expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
-    expect(screen.getByLabelText('Target colour hex')).toHaveValue('#336699');
+    expect(screen.getByLabelText('Target colour hex')).toHaveValue('#223355');
     // Undo brings back the set AND the palette in one step, and never solves
     solveSpy.mockClear();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -1511,9 +1511,10 @@ describe('see-through parts', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    const opaque = await screen.findByTestId('cl-see-through-none');
-    await user.click(within(opaque).getByRole('button'));
-    expect(opaque).toHaveTextContent('exported opaque');
+    const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
+    expect(
+      within(dlg).getByTestId('warning-see-through-opaque'),
+    ).toHaveTextContent('will print opaque');
   });
 
   it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {
