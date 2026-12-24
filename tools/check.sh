@@ -3,6 +3,9 @@
 # CI's `quick` job runs `npm run check`, so this cannot drift from CI.
 # Not included: e2e, slow tier, mc shards, bench, wasm (CI only).
 set -euo pipefail
+# a hook run from a linked worktree exports GIT_DIR: without this the git repositories the tests make would be
+# this one, and their commits would land on the branch being pushed
+unset $(git rev-parse --local-env-vars)
 cd "$(dirname "$0")/../app"
 start=$SECONDS
 step() {

@@ -37,6 +37,8 @@ function open(t: Trust, blackMix = false) {
       onAction={() => undefined}
       onSave={() => undefined}
       onLoad={() => undefined}
+      onClear={() => undefined}
+      onRestore={() => undefined}
       onMessage={() => undefined}
     />,
   );

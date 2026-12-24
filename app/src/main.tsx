@@ -4,7 +4,12 @@ import './index.css';
 import App from './App.tsx';
 import { DevPage } from './components/DevPage.tsx';
 import { isDev } from './lib/debug.ts';
+import { Startup } from './components/Startup.tsx';
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{isDev() ? <DevPage /> : <App />}</StrictMode>,
+  <StrictMode>
+    <Startup>
+      {(repaired) => (isDev() ? <DevPage /> : <App repaired={repaired} />)}
+    </Startup>
+  </StrictMode>,
 );

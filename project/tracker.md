@@ -11,7 +11,7 @@ Updated: Dec 24 2026.
 | Main path | **2.4** Job 1: the evaluation print | Printed (about 3 h 56 m), 3 photos of each card, scored once                                         | Maia   |
 | Main path | **3B.1** Flat tops photos           | Print is running; then 6 photos, 8 clicks on three of them                                           | Maia   |
 | Main path | **3C.2** See-through print          | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
-| App       | **U.2, U.3, U.5** Redesign          | Setup panel with Clear; colours, menus, palette; export on one page                                  | Agents |
+| App       | **U.2, U.3** Redesign               | Setup panel with Clear; colours, menus, palette                                                      | Agents |
 
 ## Main path
 
@@ -50,9 +50,9 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.1  | New frame, setup always visible                           | done                           |
 | U.2  | Setup panel, safe Clear                                   | panel done; Clear under review |
 | U.3  | Design system, accent colour, named menus, colour list    | open                           |
-| U.4  | Calibration in three steps                                | needs U.3                      |
-| U.5  | Export on one page                                        | open                           |
-| U.6  | Start page, filament picker, lighthouse                   | done                           |
+| U.4  | Calibration in three steps                                | done                           |
+| U.5  | Export on one page                                        | done                           |
+| U.6  | Start page, filament picker, lighthouse                   | done                        |
 | U.7  | Swatch check, clean-up; no screen left outside the system | needs U.4 to U.6               |
 
 ## Parked

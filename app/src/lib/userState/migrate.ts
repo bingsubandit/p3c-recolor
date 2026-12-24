@@ -38,6 +38,9 @@ import {
 /** Stored texts by storage key (localStorage or the IndexedDB `kv` copy); a key with nothing stored is absent. */
 export type LegacyTexts = Record<string, string | undefined>;
 
+/** A skipped part that is no loss: it can be computed again. */
+export const ESTIMATE_SKIPPED = 'an automatic estimate, not a calibration';
+
 export interface MigrationReport {
   /** what could not be read or mapped, and why */
   skipped: Problem[];
@@ -553,7 +556,7 @@ function slotRecord(
   }
   const meta = isObj(j.meta) ? j.meta : {};
   if (meta.uncalibrated === true || j.table.uncalibrated === true) {
-    skip(where, 'an automatic estimate, not a calibration');
+    skip(where, ESTIMATE_SKIPPED);
     return null;
   }
   // which filament each slot of the table was made for: the recorded identity, never the position

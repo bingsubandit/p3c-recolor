@@ -197,6 +197,27 @@
   overflow-wrap: anywhere;
 }
 
+.filerow > .ui-btn.block {
+  flex: none;
+}
+.gone {
+  list-style: none;
+  margin: 0 0 var(--s-4);
+  padding: 0;
+}
+.gone li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: var(--h-md);
+}
+.gone .mark-col {
+  display: flex;
+  gap: var(--s-1);
+  width: 7rem;
+  flex: none;
+}
+
 @media (max-width: 719px) {
   .setuppanel.ui-panel {
     inset: 0;

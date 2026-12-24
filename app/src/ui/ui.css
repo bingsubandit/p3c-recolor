@@ -552,6 +552,42 @@ details[open] > summary::before {
   box-shadow: var(--ring);
 }
 
+/* ---- tile and divider ---- */
+.ui-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.ui-tile.warn {
+  border-color: var(--warn);
+}
+.ui-tile.bad {
+  border-color: var(--danger);
+}
+.ui-tile > svg {
+  width: 100%;
+  height: auto;
+}
+.ui-tile figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  text-align: center;
+  font-weight: var(--fw-strong);
+}
+.ui-divider {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
 /* ---- disclosure and fold ---- */
 .ui-disc h4 {
   margin: 0;

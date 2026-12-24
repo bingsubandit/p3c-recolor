@@ -21,7 +21,10 @@ import {
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
+import { LinkButton } from './ui/Button';
 import { SetupPanel } from './components/SetupPanel';
+import { useClearSetup } from './components/ClearSetup';
+import type { Repair } from './lib/userState/clear';
 import { Icon } from './components/Icon';
 import { Section } from './ui/Section';
 import { ExportDialog } from './components/ExportDialog';
@@ -213,6 +216,8 @@ const ACCEPT =
   '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 /** how long a message that asks for nothing stays */
+/** how long "Setup cleared, Undo" stays; Ctrl+Z undoes it until something else is done */
+const UNDO_CLEAR_MS = 20_000;
 const MESSAGE_MS = 6000;
 
 interface Problem {
@@ -223,7 +228,12 @@ interface Problem {
   openAnother: boolean;
 }
 
-export default function App() {
+export default function App({
+  repaired = 'none',
+}: {
+  /** what the start did with a change to the setup that a closed tab left half done */
+  repaired?: Repair;
+}) {
   const [history] = useState(() =>
     createProjectHistory(emptyDoc(DEFAULT_PARAMS, Sets.getSetupState())),
   );
@@ -747,6 +757,15 @@ export default function App() {
     if (started.current) return;
     started.current = true;
     void (async () => {
+      Corr.loadPersisted();
+      if (repaired === 'kept')
+        setInfo(
+          'A clear was interrupted and the setup changed since: the earlier one is kept, restore it from Setup',
+        );
+      if (repaired === 'gone')
+        setInfo(
+          'A clear was interrupted and its copy is gone: load your setup file if you saved one',
+        );
       await hydrateFromStoredUserState();
       await Sets.restoreSetup();
       // the stored setup is the first state of the timeline, not a step
@@ -1006,6 +1025,19 @@ export default function App() {
   const setupToken = useRef<Token | null>(null);
   const solvedRef = useRef(solved);
   solvedRef.current = solved;
+  /** A kept mix whose filament the new set does not have is solved again: say so. */
+  const sayReleased = useCallback(
+    (before: PaletteState, after: PaletteState) => {
+      const n = before.locked.filter((e) => !after.locked.includes(e)).length;
+      if (n)
+        setInfo(
+          n === 1
+            ? '1 kept mix was released: its filament is not in this set'
+            : `${n} kept mixes were released: their filaments are not in this set`,
+        );
+    },
+    [],
+  );
   /**
    * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
    * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
@@ -1038,8 +1070,10 @@ export default function App() {
           pal: pal === x.pal ? pal : solvedRef.current(pal, false, x.params),
         };
       };
+      const next = withSetup(d);
+      sayReleased(d.pal, next.pal);
       if (label === null) {
-        history.replace(withSetup(d));
+        history.replace(next);
         return;
       }
       const t = setupToken.current;
@@ -1049,7 +1083,7 @@ export default function App() {
         return;
       }
       const before = history.token();
-      history.commit(withSetup(d), label);
+      history.commit(next, label);
       const after = history.token();
       setupToken.current = after.step !== before.step ? after : null;
       rebakeCause.current = { token: after, join: setupToken.current !== null };
@@ -1061,10 +1095,23 @@ export default function App() {
   useEffect(() => {
     Sets.setSetupRebaseListener((rebase) => {
       const open = installed.current === history.state;
+      const before = history.state.pal;
       history.rebase((d) => {
         const setup = d.setup && rebase(d.setup);
-        return setup === d.setup ? d : { ...d, setup };
+        if (!d.setup || !setup || setup === d.setup) return d;
+        // each state's kept mixes are relative to its own setup
+        const pal = remapLocks(
+          d.pal,
+          Sets.slotKeys(d.setup),
+          Sets.slotKeys(setup),
+        );
+        return {
+          ...d,
+          setup,
+          pal: pal === d.pal ? pal : solvedRef.current(pal, false, d.params),
+        };
       });
+      sayReleased(before, history.state.pal);
       if (open) installed.current = history.state;
     });
     return () => Sets.setSetupRebaseListener(null);
@@ -1075,8 +1122,74 @@ export default function App() {
     const s = history.state.setup;
     if (s && from && s !== from) void Sets.restoreSetupState(s, from);
   };
+  // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
+  // with the palette it had before a clear that is taken back, else with kept mixes carried over and the rest
+  // solved again
+  const takeReloaded = (before?: PaletteState) => {
+    const d = history.state;
+    const setup = Sets.getSetupState();
+    const carried =
+      before ??
+      (d.setup
+        ? remapLocks(d.pal, Sets.slotKeys(d.setup), Sets.slotKeys(setup))
+        : d.pal);
+    history.replace({
+      ...d,
+      setup,
+      ...(model
+        ? { pal: before ?? solvedRef.current(carried, true, d.params) }
+        : {}),
+    });
+    installed.current = history.state;
+  };
+  /** the palette as it was when the last clear or restore began */
+  const palBefore = useRef(history.state.pal);
+  // a clear can be undone like a step while nothing has been done since
+  const [cleared, setCleared] = useState<{
+    step: number;
+    model: typeof model;
+    pal: PaletteState;
+    shown: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!cleared?.shown) return;
+    const t = setTimeout(
+      () => setCleared((c) => c && { ...c, shown: false }),
+      UNDO_CLEAR_MS,
+    );
+    return () => clearTimeout(t);
+  }, [cleared?.shown]);
+  const clearUndoable = !!cleared && history.token().step === cleared.step;
+  const setupClear = useClearSetup({
+    modelName: model ? name : null,
+    onSave: () => mySetup.save(),
+    onStart: () => {
+      palBefore.current = history.state.pal;
+    },
+    onCleared: () => {
+      takeReloaded();
+      setCleared({
+        step: history.token().step,
+        model,
+        pal: palBefore.current,
+        shown: true,
+      });
+      setInfo(null);
+    },
+    onRestored: (undo) => {
+      takeReloaded(undo && cleared?.model === model ? cleared.pal : undefined);
+      setCleared(null);
+      setInfo('Setup restored');
+    },
+    onError: fail,
+  });
   const stepBack = {
     undo: () => {
+      if (clearUndoable) {
+        setCleared(null);
+        setupClear.undo();
+        return true;
+      }
       cancelPending();
       const from = history.state.setup;
       const ok = history.undo();
@@ -1829,11 +1942,11 @@ export default function App() {
         menus={menus}
         onOpen={openPicker}
         history={
-          model || canUndo || canRedo
+          model || canUndo || canRedo || clearUndoable
             ? {
-                canUndo,
+                canUndo: canUndo || clearUndoable,
                 canRedo,
-                undoLabel,
+                undoLabel: clearUndoable ? 'Clear setup' : undoLabel,
                 redoLabel,
                 onUndo: undo,
                 onRedo: redo,
@@ -2319,6 +2432,7 @@ export default function App() {
         )}
       </main>
       {mySetup.prompt}
+      {setupClear.dialogs}
       <div className="messages">
         {problem && (
           <Message
@@ -2337,6 +2451,25 @@ export default function App() {
           </Message>
         )}
         <StorageNotice onSave={() => void mySetup.save()} />
+        {cleared?.shown && (
+          <Message
+            kind="done"
+            testId="setup-cleared"
+            onClose={() => setCleared((c) => c && { ...c, shown: false })}
+            actions={
+              <LinkButton
+                onClick={() => {
+                  setCleared(null);
+                  setupClear.undo();
+                }}
+              >
+                Undo
+              </LinkButton>
+            }
+          >
+            Setup cleared
+          </Message>
+        )}
         <RebakeBanner />
         <RefineStatus />
         {lateEstimate !== null && (
@@ -2488,6 +2621,8 @@ export default function App() {
             onAction={openSetupAction}
             onSave={() => void mySetup.save()}
             onLoad={mySetup.choose}
+            onClear={setupClear.ask}
+            onRestore={setupClear.restore}
             onMessage={(text, o) =>
               o?.error ? fail(text, o.detail) : setInfo(text)
             }
@@ -2499,7 +2634,16 @@ export default function App() {
           />
         </Nested>
       )}
-      {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
+      {showCal && (
+        <CalibrationDialog
+          onClose={() => setShowCal(false)}
+          onOpenSetup={() => {
+            setShowCal(false);
+            setShowPrinter(true);
+          }}
+          onSaveSetup={() => void mySetup.save()}
+        />
+      )}
       {showSwatchCal && (
         <CalibrationDialog
           swatch={stale ? null : swatch}

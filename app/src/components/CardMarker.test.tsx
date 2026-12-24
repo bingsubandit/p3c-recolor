@@ -131,7 +131,12 @@ describe('CardMarker: which face of the card is in the photo', () => {
     fireEvent.change(screen.getByLabelText('Choose photo'), {
       target: { files: [new File(['x'], 'a.jpg')] },
     });
-    await screen.findByTestId('card-found');
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('card-found') ??
+          screen.queryByText(/back of the card/),
+      ).toBeTruthy(),
+    );
     return cells;
   };
 

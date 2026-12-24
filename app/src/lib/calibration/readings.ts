@@ -323,6 +323,12 @@ export function addReadings(blocks: readonly ReadingsBlock[]): Promise<void> {
   return done;
 }
 
+/** Forget the blocks held in memory: the calibrations they belong to were cleared. */
+export function dropPendingReadings(): void {
+  pending = [];
+  setReadingsUnsaved(false);
+}
+
 /** The stored text with the blocks held in memory, for a setup file. */
 export async function readingsForSave(): Promise<string | null> {
   const text = await readingsText();

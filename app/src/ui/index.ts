@@ -24,3 +24,5 @@ export * from './Chart';
 export * from './ListRow';
 export * from './Stat';
 export * from './Example';
+export * from './Divider';
+export * from './Tile';

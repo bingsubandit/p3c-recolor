@@ -44,6 +44,8 @@ export function Panel({
         onAction={() => undefined}
         onSave={() => void file.save()}
         onLoad={file.choose}
+        onClear={() => undefined}
+        onRestore={() => undefined}
         onMessage={say}
       />
       {file.input}
