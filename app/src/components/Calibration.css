@@ -2,7 +2,7 @@
   width: min(900px, 96vw);
 }
 .cal-photo-side h4 {
-  margin: 0 0 var(--s-2);
+  margin: var(--s-4) 0 var(--s-2);
 }
 .card-status .quality ul {
   margin: var(--s-2) 0;

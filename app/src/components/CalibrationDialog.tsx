@@ -478,7 +478,7 @@ function CardCalibration({
             }
           />
         )}
-        {blocked && (
+        {blocked && readCells.length > 0 && (
           <Checkbox
             checked={photoOk}
             onChange={(e) => setOverride(e.target.checked)}

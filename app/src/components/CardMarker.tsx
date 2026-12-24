@@ -716,7 +716,7 @@ export function CardMarker({
         ))}
         {photo && (
           <>
-            {phase === 'found' && (
+            {phase === 'found' && !back && (
               <p className="note found" data-testid="card-found" role="status">
                 <Icon name="circle-check" />
                 Card found. Check that number 1 is on the first patch.
