@@ -117,7 +117,11 @@ const PLAIN: [RegExp, string][] = [
   [/plain colour/, 'the colour patches are not clear (glare, shadow or blur)'],
   [/strips change along/, 'part of the card is hidden or the light is uneven'],
   [/read black and white in order/, 'the black and white strips look wrong'],
-  [/foot is on the wrong side/, "the card's foot and strips do not agree"],
+  // only a card with an odd number of columns (strips that are not symmetric) gets this far: seen from behind
+  [
+    /foot is on the wrong side/,
+    'this looks like its back, so photograph the front (newer cards say FRONT)',
+  ],
 ];
 
 /** One refusal reason in plain language (unknown reasons are passed on as the detector wrote them). */

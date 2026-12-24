@@ -240,4 +240,24 @@ describe('export checklist', () => {
     );
     expect(c.slots.at(-1)!.calibrationOnly).toBe(true);
   });
+
+  it('says when the only clear filament is kept for calibration', () => {
+    const c = buildChecklist({
+      ...base,
+      filaments: [
+        ...cmykw,
+        {
+          slot: 6,
+          name: 'Clear',
+          hex: '#eeeeee',
+          transparency: { kind: 'clear' },
+          calibrationOnly: true,
+        },
+      ],
+      layers: [{ ...layer(1, [1]), transparency: { kind: 'clear' } }],
+    });
+    const w = c.warnings.find((x) => x.id === 'see-through-none')!;
+    expect(w.short).toContain('for calibration only');
+    expect(w.text).toContain('Use it in mixes (Setup)');
+  });
 });

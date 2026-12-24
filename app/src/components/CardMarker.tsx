@@ -19,7 +19,9 @@ import {
   type CardMeasurement,
   type Corners,
 } from '../lib/calibration/cardMeasure';
+import { cardSide } from '../lib/calibration/cardSide';
 import { needsWhitePaper } from './calibrationShared';
+import { FRONT_NOTE } from '../lib/calibration/photoText';
 import { CARD, type CardPlan } from '../lib/calibration/card';
 import {
   paperHalf,
@@ -41,7 +43,7 @@ import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
-import { Icon } from './Icon';
+import { Button, Checkbox, FilePicker, Icon, Message } from '../ui';
 
 /** The side of a touch target on a phone (the app's button size there, styles/ui.css). */
 const TOUCH_TARGET_PX = 44;
@@ -89,10 +91,13 @@ function thumbOf(src: HTMLCanvasElement): string | null {
 export function CardExample({
   plan,
   cur,
+  corners = true,
 }: {
   plan: CardPlan;
   /** corner to click now (0-3; others: none) */
   cur: number;
+  /** the numbered corner marks */
+  corners?: boolean;
 }) {
   const W = 300,
     s = W / plan.width,
@@ -106,7 +111,11 @@ export function CardExample({
   return (
     <svg
       role="img"
-      aria-label="Example: the four outer corners of the card"
+      aria-label={
+        corners
+          ? 'Example: the four outer corners of the card'
+          : 'The calibration card'
+      }
       viewBox={`-14 -14 ${W + 28} ${H + 28}`}
       width={W + 28}
       data-testid="card-example"
@@ -147,27 +156,28 @@ export function CardExample({
           </text>
         </g>
       ))}
-      {pts.map(([x, y], i) => (
-        <g key={i}>
-          <circle
-            cx={x}
-            cy={y}
-            r={i === cur ? 8 : 5}
-            fill={i === cur ? '#ff2d55' : '#ffd60a'}
-            stroke="#000"
-            strokeWidth={0.6}
-          />
-          <text
-            x={x + (i === 0 || i === 3 ? -11 : 11)}
-            y={y + (i < 2 ? -6 : 14)}
-            fontSize={11}
-            textAnchor="middle"
-            fill="currentColor"
-          >
-            {i + 1}
-          </text>
-        </g>
-      ))}
+      {corners &&
+        pts.map(([x, y], i) => (
+          <g key={i}>
+            <circle
+              cx={x}
+              cy={y}
+              r={i === cur ? 8 : 5}
+              fill={i === cur ? '#ff2d55' : '#ffd60a'}
+              stroke="#000"
+              strokeWidth={0.6}
+            />
+            <text
+              x={x + (i === 0 || i === 3 ? -11 : 11)}
+              y={y + (i < 2 ? -6 : 14)}
+              fontSize={11}
+              textAnchor="middle"
+              fill="currentColor"
+            >
+              {i + 1}
+            </text>
+          </g>
+        ))}
     </svg>
   );
 }
@@ -180,9 +190,12 @@ export interface CardMarkerProps {
   /** the thumbnail, phase and cell count, for the photo list of the dialog */
   onInfo?: (info: MarkerInfo) => void;
   canvasLabel?: string;
+  /** the photo is the next thing to do: its button is the main one */
+  primary?: boolean;
 }
 
 export function CardMarker({
+  primary,
   plan,
   bases,
   onMeasured,
@@ -266,18 +279,36 @@ export function CardMarker({
   const pending = dragging || refining;
   if (!pending || settled.current === null) settled.current = live;
   const result = pending ? settled.current : live;
-  const issues = useMemo(
-    () => (result ? cardQuality(result, plan) : []),
-    [result, plan],
-  );
-  const onQualityRef = useRef(onQuality);
-  onQualityRef.current = onQuality;
-  useEffect(() => onQualityRef.current?.(issues), [issues]);
-  const nubs = useMemo(
+  /** the user says the photo shows the front, against the colours */
+  const [isFront, setIsFront] = useState(false);
+  const read = useMemo(
     () =>
       result && typeof result !== 'string' ? cardReadings(result, plan) : [],
     [result, plan],
   );
+  // which face the colours show (cardSide.ts); a photo of the back gives no readings
+  const side = useMemo(
+    () => (read.length ? cardSide(read, plan).side : undefined),
+    [read, plan],
+  );
+  const back = side === 'back' && !isFront;
+  const issues = useMemo<QualityIssue[]>(() => {
+    const out = result ? cardQuality(result, plan) : [];
+    if (back)
+      out.unshift({
+        code: 'back-of-card',
+        severity: 'block',
+        nubs: [],
+        message:
+          'This is the back of the card (its patches are mirrored): take a photo of the front.',
+        retake: FRONT_NOTE,
+      });
+    return out;
+  }, [result, plan, back]);
+  const onQualityRef = useRef(onQuality);
+  onQualityRef.current = onQuality;
+  useEffect(() => onQualityRef.current?.(issues), [issues]);
+  const nubs = useMemo(() => (back ? [] : read), [back, read]);
   const onMeasuredRef = useRef(onMeasured);
   onMeasuredRef.current = onMeasured;
   useEffect(() => onMeasuredRef.current(nubs), [nubs]);
@@ -560,6 +591,7 @@ export function CardMarker({
     try {
       const shot = await (isDngFile(f) ? loadDngShot : loadShot)(f, 0);
       setPhoto(shot);
+      setIsFront(false);
       setThumb(thumbOf(shot.canvas));
       setCorners([]);
       setPick(null);
@@ -593,31 +625,31 @@ export function CardMarker({
 
   return (
     <>
-      <div className="actions wrap">
-        <button className="ghost" onClick={() => fileIn.current?.click()}>
-          <Icon name={photo ? 'image' : 'upload'} />
+      <div className="ca-row">
+        <Button
+          variant={primary ? 'main' : 'plain'}
+          icon={photo ? 'image' : 'upload'}
+          onClick={() => fileIn.current?.click()}
+        >
           {photo ? 'Replace photo' : 'Choose photo'}
-        </button>
+        </Button>
         {photo && phase === 'manual' && plan.cols >= CARD.minCols && (
-          <button
-            className="ghost small"
-            onClick={() => void find(photo)}
-          >
+          <Button variant="quiet" onClick={() => void find(photo)}>
             Find the card automatically
-          </button>
+          </Button>
         )}
         {photo && phase !== 'manual' && (
-          <button className="ghost small" onClick={byHand}>
-            <Icon name="crosshair" />
+          <Button variant="quiet" icon="crosshair" onClick={byHand}>
             Place corners by hand
-          </button>
+          </Button>
         )}
         {photo &&
           phase === 'manual' &&
           [0, 1, 2, 3].map((i) => (
-            <button
+            <Button
               key={i}
-              className="ghost small"
+              variant="quiet"
+              size="sm"
               onClick={() => {
                 setCorners((c) => c.slice(0, i));
                 setPick(null);
@@ -626,21 +658,22 @@ export function CardMarker({
               disabled={corners.length <= i}
             >
               Re-pick corner {i + 1}
-            </button>
+            </Button>
           ))}
         {photo && (
-          <button className="ghost small" onClick={() => setPick('paper')}>
-            <Icon name={paper ? 'square-check' : 'square'} />
+          <Button
+            variant="quiet"
+            icon={paper ? 'square-check' : 'square'}
+            onClick={() => setPick('paper')}
+          >
             {paper ? 'Re-pick paper' : 'Mark white paper'}
-          </button>
+          </Button>
         )}
       </div>
-      <input
+      <FilePicker
         ref={fileIn}
-        type="file"
         accept="image/*,.dng,image/x-adobe-dng"
         aria-label="Choose photo"
-        hidden
         onChange={(e) => {
           void onFile(e.target.files?.[0]);
           e.target.value = '';
@@ -661,7 +694,21 @@ export function CardMarker({
       )}
       {/* below the photo, so a message that comes or goes never moves it */}
       <div className="card-status">
-        {err && <p className="note bad">{err}</p>}
+        {photo && <PhotoIssues issues={issues} noun="patch" short />}
+        {side === 'back' && (
+          <Checkbox
+            checked={isFront}
+            onChange={(e) => setIsFront(e.target.checked)}
+          >
+            I am sure this is the front
+          </Checkbox>
+        )}
+        {side === 'unknown' && (
+          <p className="note" data-testid="card-side-unknown">
+            The colours cannot tell which side this is. {FRONT_NOTE}
+          </p>
+        )}
+        {err && <Message kind="error">{err}</Message>}
         {photo?.warnings?.map((w) => (
           <p key={w} className="note bad" role="alert">
             {w}
@@ -669,7 +716,7 @@ export function CardMarker({
         ))}
         {photo && (
           <>
-            {phase === 'found' && (
+            {phase === 'found' && !back && (
               <p className="note found" data-testid="card-found" role="status">
                 <Icon name="circle-check" />
                 Card found. Check that number 1 is on the first patch.
@@ -701,6 +748,7 @@ export function CardMarker({
                 {detectNote}
                 {phase === 'manual' &&
                   !full &&
+                  !/its back/.test(detectNote) &&
                   ' Click the four outer corners of the card by hand.'}
               </p>
             )}
@@ -719,24 +767,18 @@ export function CardMarker({
       {photo ? (
         <>
           {(phase === 'found' || full) && (
-            <label className="note">
-              <input
-                type="checkbox"
-                checked={snap}
-                onChange={(e) => setSnap(e.target.checked)}
-              />{' '}
-              Snap corners to the card edges after I move one (turn off to keep
-              them exactly where I put them)
-            </label>
+            <Checkbox
+              checked={snap}
+              onChange={(e) => setSnap(e.target.checked)}
+            >
+              Snap corners to the card edges after I move one
+            </Checkbox>
           )}
           {loupeAt && (
             <Loupe source={photo.canvas} at={loupeAt} pos={loupeBox} />
           )}
-          <PhotoIssues issues={issues} labelOffset={0} noun="patch" />
           <div className="rowinfo">
-            {ok &&
-            !cardReadings(ok, plan).length &&
-            cardStripsFailed(ok, plan) ? (
+            {back || (ok && !read.length && cardStripsFailed(ok, plan)) ? (
               <span className="bad">Colours not read: take a new photo.</span>
             ) : ok ? (
               <span>
@@ -767,30 +809,25 @@ export function CardMarker({
               </p>
             )}
             {hasK && !hasW && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={missingK}
-                  onChange={(e) => setMissingK(e.target.checked)}
-                />{' '}
+              <Checkbox
+                checked={missingK}
+                onChange={(e) => setMissingK(e.target.checked)}
+              >
                 black strips unusable
-              </label>
+              </Checkbox>
             )}
             {hasW && !hasK && (
-              <label>
-                {' '}
-                <input
-                  type="checkbox"
-                  checked={missingW}
-                  onChange={(e) => setMissingW(e.target.checked)}
-                />{' '}
+              <Checkbox
+                checked={missingW}
+                onChange={(e) => setMissingW(e.target.checked)}
+              >
                 white strips unusable
-              </label>
+              </Checkbox>
             )}
           </div>
         </>
       ) : (
-        <p className="note">No photo yet.</p>
+        !primary && <p className="note">No photo yet.</p>
       )}
     </>
   );

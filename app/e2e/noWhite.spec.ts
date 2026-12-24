@@ -45,6 +45,7 @@ test('a set without white: the calibration setup and the export both say so', as
 
   const cal = await openCalibrate(page);
   // the card is planned for the four filaments (no white): 9 colour patches, and the set says it needs paper in the photo
+  await cal.getByRole('button', { name: 'About the card' }).click();
   await expect(cal.getByText(/9 colour patches in 2 rows/)).toBeVisible();
   await expect(cal.getByText('4 spools')).toBeVisible();
   await expect(cal.getByTestId('low-contrast-note')).toBeVisible();

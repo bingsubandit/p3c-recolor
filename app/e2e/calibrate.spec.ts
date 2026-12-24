@@ -21,14 +21,21 @@ const corners = JSON.parse(
 
 // The whole user path of the first-time calibration: photo -> automatic outline -> fit -> table applied -> preview changes.
 // The fit and the rebake run with 100 photons (`?calphotons`): this checks the code path, not accuracy.
-/** Steps 1 and 2 of the dialog are read-only: go to "Upload and confirm". */
+/** Step 1 is the print: go to the photo step. */
 async function toUpload(dlg: Locator) {
-  await dlg.getByRole('button', { name: /Next: take photos/ }).click();
+  await dlg.getByRole('button', { name: 'Already printed' }).click();
   await expect(dlg.getByTestId('tip-paper')).toBeVisible();
-  await dlg.getByRole('button', { name: /Next: upload photos/ }).click();
 }
 const confirm = (dlg: Locator) =>
-  dlg.getByRole('button', { name: 'Confirm the card, read colours' });
+  dlg.getByRole('button', { name: 'Use these colours' });
+/** Use the colours and wait for the fit; then open the numbers. */
+async function fitAndOpenNumbers(dlg: Locator) {
+  await confirm(dlg).click();
+  await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
+    timeout: 540_000,
+  });
+  await dlg.getByRole('button', { name: 'Numbers' }).click();
+}
 
 test('calibration: card photo -> automatic outline -> fit -> table applied -> preview changes', async ({ page }) => {
   test.setTimeout(600_000);
@@ -45,6 +52,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
 
   const dlg = await openCalibrate(page);
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
+  await dlg.getByRole('button', { name: 'About the card' }).click();
   await expect(dlg.getByTestId('card-description')).toContainText(
     '16 colour patches in 2 rows',
   );
@@ -52,11 +60,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(dlg.getByTestId('legacy-plate-note')).toHaveCount(0);
   await expect(dlg.getByRole('checkbox', { name: /old plate/ })).toHaveCount(0);
   await toUpload(dlg);
-  // nothing is read yet: the card cannot be confirmed and there is no fit button before the results step
+  // nothing is read yet: there are no colours to use
   await expect(confirm(dlg)).toBeDisabled();
-  await expect(
-    dlg.getByRole('button', { name: 'Fit and rebuild table' }),
-  ).toHaveCount(0);
 
   // the photo of the card: the card is found automatically (16 cells + 2 strips >= the 10 a fit needs)
   await dlg
@@ -72,16 +77,9 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
     dlg.getByRole('list', { name: 'What the app read' }).locator('li'),
   ).toHaveCount(16);
   await expect(confirm(dlg)).toBeEnabled();
-  await confirm(dlg).click();
+  await fitAndOpenNumbers(dlg);
   await expect(dlg.locator('table.legend').first()).toBeVisible();
-  const fit = dlg.getByRole('button', { name: 'Fit and rebuild table' });
-  await expect(fit).toBeEnabled();
-
-  await fit.click();
-  await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
-    timeout: 540_000,
-  });
-  await dlg.getByRole('button', { name: /^Close$/ }).click();
+  await dlg.getByRole('button', { name: 'Done' }).click();
   // the fitted table is now the active one: the preview was re-solved and is not the old guess
   await expect
     .poll(async () => rows.evaluateAll((r) => r.map((e) => e.innerHTML)))
@@ -139,10 +137,11 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
 // Two photos of the same card under different light: each is marked on its own, the cells are combined, the
 // table shows the spread between the photos.
 test('calibration: a second photo of the card (by hand) is combined with the first (automatic) and the spread is shown', async ({ page }) => {
+  test.setTimeout(600_000);
   page.setDefaultTimeout(30_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/?calphotons=100');
   await page
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
@@ -167,21 +166,16 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
       });
   };
   await mark('card-photo-1', 'synth_card.png', 'Photo of the card');
-  await confirm(dlg).click();
-  await expect(dlg.getByText(/Spread between photos/)).toHaveCount(0);
-  await dlg.getByRole('button', { name: /Back/ }).click();
+  await expect(dlg.getByText(/Photos agree/)).toHaveCount(0);
   await dlg.getByRole('button', { name: /Add another photo/ }).click();
   await mark(
     'card-photo-2',
     'synth_card_b.png',
     'Extra photo 2, Photo of the card',
   );
-  await confirm(dlg).click();
-  await expect(dlg.getByText('Spread between photos (dE00)')).toBeVisible();
   await expect(dlg.getByText(/Photos agree: median spread/)).toBeVisible();
-  await expect(
-    dlg.getByRole('button', { name: 'Fit and rebuild table' }),
-  ).toBeEnabled();
+  await fitAndOpenNumbers(dlg);
+  await expect(dlg.getByText('Spread between photos (dE00)')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -241,9 +235,8 @@ test('calibration: the card is found automatically and a dragged corner is re-al
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
   await expect(dlg.getByText(/16 of 16/)).toBeVisible();
-  // confirming reads the table: the measured cells with their dE00
-  await confirm(dlg).click();
-  await expect(dlg.locator('table.legend').first()).toBeVisible();
+  // the colours can be used; the numbers (the measured cells with their dE00) come with the result
+  await expect(confirm(dlg)).toBeEnabled();
   expect(errors).toEqual([]);
 });
 

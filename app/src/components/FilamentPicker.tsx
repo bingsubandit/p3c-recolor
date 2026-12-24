@@ -21,6 +21,7 @@ import {
   fromForm,
   type FilamentForm,
 } from '../lib/filaments/slotEdit';
+import { Checkbox } from '../ui';
 
 const SHOWN = 60;
 
@@ -35,6 +36,8 @@ export function FilamentPicker({
   onApply,
   onRemove,
   onClose,
+  lastToMix = false,
+  onCalibrationOnly,
 }: {
   /** 1-based slot */
   slot: number;
@@ -43,6 +46,9 @@ export function FilamentPicker({
   onApply: (f: SetFilament) => void;
   onRemove: () => void;
   onClose: () => void;
+  /** the only filament of the set still used in mixes: it cannot be kept for calibration only */
+  lastToMix?: boolean;
+  onCalibrationOnly?: (on: boolean) => void;
 }) {
   const [view, setView] = useState<'list' | 'edit'>('list');
   const [editing, setEditing] = useState<'current' | 'new'>('new');
@@ -179,6 +185,15 @@ export function FilamentPicker({
                 Edit details
               </button>
             </div>
+            {onCalibrationOnly && (
+              <Checkbox
+                checked={!!current.calibrationOnly}
+                disabled={lastToMix}
+                onChange={(e) => onCalibrationOnly(e.target.checked)}
+              >
+                For calibration only: on the card, never mixed into a model
+              </Checkbox>
+            )}
             <input
               ref={search}
               type="search"

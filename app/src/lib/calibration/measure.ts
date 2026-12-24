@@ -506,6 +506,9 @@ export interface BandFlaw {
   skew?: number;
 }
 
+/** The verdict of `diagnoseBands` on a white band at the clip level. */
+export const WHITE_CLIPPED_TEXT = 'white band is clipped';
+
 /**
  * Check one nub's black band K, white band Wr (and its top / bottom halves) before it is used for the
  * per-nub two-point normalization. Shared by measureBanded and the photo quality checks (photoQuality.ts).
@@ -535,7 +538,7 @@ export function diagnoseBands(
   if (K.reduce((a, v) => a + v, 0) / 3 > MAX_NUB_BLACK)
     return { code: 'glare', text: 'black band reads too bright: glare?' };
   if (Wr.some((v) => v >= CLIP_LIN))
-    return { code: 'clipped', text: 'white band is clipped' };
+    return { code: 'clipped', text: WHITE_CLIPPED_TEXT };
   if (Wr.some((v, c) => v < K[c] + MIN_WK_MARGIN))
     return {
       code: 'flat',

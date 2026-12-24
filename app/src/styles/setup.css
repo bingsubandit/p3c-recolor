@@ -88,6 +88,12 @@
   padding: var(--s-1) 0;
   text-align: center;
 }
+.ui-btn.wide.tile.only {
+  background: var(--surface-2);
+}
+.ui-btn.wide.tile.only small {
+  color: var(--text);
+}
 .tile .name,
 .tile small {
   max-width: 100%;
