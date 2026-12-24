@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup, modelMenu, setupState, newSet, setOption } from './helpers';
+import { openSetup, pickMenu, setupState, newSet, setOption } from './helpers';
 import JSZip from 'jszip';
 
 const FIX = join(
@@ -106,7 +106,10 @@ test('painted cube: colours listed, options work, export is a valid 3mf', async 
   await expect(
     page.getByRole('button', { name: 'Print palette strip' }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: /^Model:/ }).click();
+  await page
+    .getByRole('menubar')
+    .getByRole('menuitem', { name: 'Calibrate', exact: true })
+    .click();
   await expect(
     page.getByRole('menuitem', { name: /Print a swatch of this model/ }),
   ).toBeVisible();
@@ -198,7 +201,7 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await modelMenu(page, /Photograph a printed swatch/);
+  await pickMenu(page, 'Calibrate', /Photograph a printed swatch/);
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
   await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
   await expect(dialog).toContainText('white paper must be in the frame');
@@ -230,7 +233,7 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await modelMenu(page, /Photograph a printed swatch/);
+  await pickMenu(page, 'Calibrate', /Photograph a printed swatch/);
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
   // the card is found automatically (the four-click flow is covered by the calibration specs)
@@ -301,7 +304,7 @@ test('unsupported and corrupt files show an error and keep the app usable', asyn
 test('clear model returns to the drop zone', async ({ page }) => {
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
-  await modelMenu(page, 'Close model');
+  await pickMenu(page, 'File', /^Close model/);
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
 });
 

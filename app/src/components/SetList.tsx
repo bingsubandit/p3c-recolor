@@ -176,7 +176,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                         />
                       ))}
                     </span>
-                    <b>{setName(s)}</b>
+                    <span className="name">{setName(s)}</span>
                     <span
                       className="setstatus"
                       data-testid={`set-status-${s.id}`}
