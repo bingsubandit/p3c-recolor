@@ -22,6 +22,9 @@
   align-items: center;
   gap: var(--s-2);
 }
+.card-status .ui-tile {
+  max-width: 240px;
+}
 .ca-card {
   display: flex;
   justify-content: center;

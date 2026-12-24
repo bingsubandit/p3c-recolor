@@ -11,7 +11,6 @@ import {
   cardHomography,
   cardQuality,
   cardReadings,
-  cardStripsFailed,
   cellStrips,
   cellWin,
   project,
@@ -43,7 +42,7 @@ import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
-import { Button, Checkbox, FilePicker, Icon, Message } from '../ui';
+import { Button, Checkbox, Disclosure, FilePicker, Icon, Message } from '../ui';
 
 /** The side of a touch target on a phone (the app's button size there, styles/ui.css). */
 const TOUCH_TARGET_PX = 44;
@@ -230,6 +229,8 @@ export function CardMarker({
   /** a corner is being dragged */
   const [dragging, setDragging] = useState(false);
   const [snap, setSnap] = useState(true);
+  /** the user opened or closed "Adjust"; null: it opens by itself */
+  const [adjust, setAdjust] = useState<boolean | null>(null);
   const job = useRef<AbortController | null>(null);
   /** the search of the whole photo found no card: snapping hand clicks would only repeat the refusal */
   const searchRefused = useRef(false);
@@ -592,6 +593,7 @@ export function CardMarker({
       const shot = await (isDngFile(f) ? loadDngShot : loadShot)(f, 0);
       setPhoto(shot);
       setIsFront(false);
+      setAdjust(null);
       setThumb(thumbOf(shot.canvas));
       setCorners([]);
       setPick(null);
@@ -610,18 +612,19 @@ export function CardMarker({
   };
 
   const hint =
-    phase === 'finding'
-      ? 'Finding the card…'
-      : expected === 'paper'
-        ? 'Click the white paper.'
-        : phase === 'found'
-          ? 'Drag a corner if the outline is off.'
-          : expected === null
-            ? 'Drag a marker to fix it.'
-            : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
+    expected === 'paper'
+      ? 'Click the white paper.'
+      : expected === null
+        ? 'Drag a marker to fix it.'
+        : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
   const ok = result && typeof result !== 'string' ? result : null;
   const colourNubs = ok?.nubs.filter((n) => n.index < plan.cells) ?? [];
   const beside = colourNubs.filter((n) => n.perNub).length;
+  // a refused photo shows its refusal and nothing that repeats it
+  const refusal = issues.find((i) => i.severity === 'block');
+  // open by itself when there is something to do in it
+  const adjustOpen =
+    adjust ?? (phase === 'manual' || (needsWhitePaper() && !paper));
 
   return (
     <>
@@ -633,42 +636,6 @@ export function CardMarker({
         >
           {photo ? 'Replace photo' : 'Choose photo'}
         </Button>
-        {photo && phase === 'manual' && plan.cols >= CARD.minCols && (
-          <Button variant="quiet" onClick={() => void find(photo)}>
-            Find the card automatically
-          </Button>
-        )}
-        {photo && phase !== 'manual' && (
-          <Button variant="quiet" icon="crosshair" onClick={byHand}>
-            Place corners by hand
-          </Button>
-        )}
-        {photo &&
-          phase === 'manual' &&
-          [0, 1, 2, 3].map((i) => (
-            <Button
-              key={i}
-              variant="quiet"
-              size="sm"
-              onClick={() => {
-                setCorners((c) => c.slice(0, i));
-                setPick(null);
-              }}
-              aria-label={`Re-pick the ${CORNER_NAMES[i]} corner`}
-              disabled={corners.length <= i}
-            >
-              Re-pick corner {i + 1}
-            </Button>
-          ))}
-        {photo && (
-          <Button
-            variant="quiet"
-            icon={paper ? 'square-check' : 'square'}
-            onClick={() => setPick('paper')}
-          >
-            {paper ? 'Re-pick paper' : 'Mark white paper'}
-          </Button>
-        )}
       </div>
       <FilePicker
         ref={fileIn}
@@ -694,7 +661,13 @@ export function CardMarker({
       )}
       {/* below the photo, so a message that comes or goes never moves it */}
       <div className="card-status">
-        {photo && <PhotoIssues issues={issues} noun="patch" short />}
+        {photo && (
+          <PhotoIssues
+            issues={refusal ? [refusal] : issues}
+            noun="patch"
+            short
+          />
+        )}
         {side === 'back' && (
           <Checkbox
             checked={isFront}
@@ -703,128 +676,158 @@ export function CardMarker({
             I am sure this is the front
           </Checkbox>
         )}
-        {side === 'unknown' && (
-          <p className="note" data-testid="card-side-unknown">
-            The colours cannot tell which side this is. {FRONT_NOTE}
-          </p>
-        )}
         {err && <Message kind="error">{err}</Message>}
         {photo?.warnings?.map((w) => (
           <p key={w} className="note bad" role="alert">
             {w}
           </p>
         ))}
-        {photo && (
+        {photo && phase === 'finding' && (
+          <p className="note" role="status">
+            <span className="spinner" aria-hidden="true" /> Finding the card…
+          </p>
+        )}
+        {photo && phase !== 'finding' && (
           <>
-            {phase === 'found' && !back && (
-              <p className="note found" data-testid="card-found" role="status">
-                <Icon name="circle-check" />
-                Card found. Check that number 1 is on the first patch.
-              </p>
-            )}
-            {phase === 'finding' && (
-              <p className="note" role="status">
-                <span className="spinner" aria-hidden="true" /> Finding the
-                card…
-              </p>
-            )}
-            {phase !== 'finding' && (
-              <p className="note hint">
-                {phase === 'found' && <Icon name="move" />}
-                {hint}
-              </p>
-            )}
             {refining && (
               <p className="note" role="status">
                 <span className="spinner" aria-hidden="true" /> Snapping the
                 corners to the card edges…
               </p>
             )}
-            {detectNote && (
+            {!refusal && phase === 'found' && (
+              <p className="note found" data-testid="card-found" role="status">
+                <Icon name="circle-check" />
+                Card found. Check that number 1 is on the first patch.
+              </p>
+            )}
+            {!refusal && side === 'unknown' && (
+              <p className="note" data-testid="card-side-unknown">
+                The colours cannot tell which side this is. {FRONT_NOTE}
+              </p>
+            )}
+            {detectNote && !(phase === 'manual' && full) && (
               <p
                 className={phase === 'manual' ? 'note bad' : 'note'}
                 role={phase === 'manual' ? 'alert' : 'status'}
               >
                 {detectNote}
                 {phase === 'manual' &&
-                  !full &&
                   !/its back/.test(detectNote) &&
                   ' Click the four outer corners of the card by hand.'}
               </p>
             )}
+            {(expected === 'paper' || (!refusal && phase === 'manual')) && (
+              <p className="note hint">{hint}</p>
+            )}
           </>
         )}
       </div>
-      {photo && !paper && (
-        <p className="note" data-testid="paper-hint">
-          {hasK && hasW
-            ? "Marking the white paper is optional: this card's colours are read against its own strips, and a photo whose strips cannot be read has to be taken again."
-            : needsWhitePaper()
-              ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
-              : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
-        </p>
-      )}
       {photo ? (
         <>
-          {(phase === 'found' || full) && (
-            <Checkbox
-              checked={snap}
-              onChange={(e) => setSnap(e.target.checked)}
-            >
-              Snap corners to the card edges after I move one
-            </Checkbox>
-          )}
           {loupeAt && (
             <Loupe source={photo.canvas} at={loupeAt} pos={loupeBox} />
           )}
-          <div className="rowinfo">
-            {back || (ok && !read.length && cardStripsFailed(ok, plan)) ? (
-              <span className="bad">Colours not read: take a new photo.</span>
-            ) : ok ? (
-              <span>
-                Colours read using{' '}
-                {beside
-                  ? `the black and white strips next to each patch (${beside} of ${plan.cells}${beside < colourNubs.length ? "; the others use all the card's strips" : ''})`
-                  : READ_AGAINST[ok.method]}
-                {ok.reasons.length > 0 &&
-                  ` (fallback: ${ok.reasons.join('; ')})`}
-              </span>
-            ) : typeof result === 'string' ? (
-              <span className="bad">{result}</span>
-            ) : (
-              <span>waiting for the four corners</span>
-            )}
-            {ok?.nubs
-              .filter((n) => n.warning)
-              .map((n) => (
-                <div key={n.index} className="note bad" role="alert">
-                  Patch {n.index + 1}: {n.warning}
-                </div>
-              ))}
-            {hasK !== hasW && (
-              <p className="note">
-                Tick only if a strip on your print is covered, damaged or
-                misprinted. Colours are then read against the white paper, so
-                mark it too.
+          <Disclosure title="Adjust" open={adjustOpen} onToggle={setAdjust}>
+            <div className="ca-row">
+              {phase === 'manual' && plan.cols >= CARD.minCols && (
+                <Button variant="quiet" onClick={() => void find(photo)}>
+                  Find the card automatically
+                </Button>
+              )}
+              {phase !== 'manual' && (
+                <Button variant="quiet" icon="crosshair" onClick={byHand}>
+                  Place corners by hand
+                </Button>
+              )}
+              {phase === 'manual' &&
+                [0, 1, 2, 3].map((i) => (
+                  <Button
+                    key={i}
+                    variant="quiet"
+                    size="sm"
+                    onClick={() => {
+                      setCorners((c) => c.slice(0, i));
+                      setPick(null);
+                    }}
+                    aria-label={`Re-pick the ${CORNER_NAMES[i]} corner`}
+                    disabled={corners.length <= i}
+                  >
+                    Re-pick corner {i + 1}
+                  </Button>
+                ))}
+              <Button
+                variant="quiet"
+                icon={paper ? 'square-check' : 'square'}
+                onClick={() => setPick('paper')}
+              >
+                {paper ? 'Re-pick paper' : 'Mark white paper'}
+              </Button>
+            </div>
+            {!paper && (
+              <p className="note" data-testid="paper-hint">
+                {hasK && hasW
+                  ? "Marking the white paper is optional: this card's colours are read against its own strips, and a photo whose strips cannot be read has to be taken again."
+                  : needsWhitePaper()
+                    ? 'Marking the white paper is required for this set: its black and white filaments are too alike to read colours without it.'
+                    : 'Marking the white paper is a backup. It is required if the black and white strips come out too alike or cannot be read.'}
               </p>
             )}
-            {hasK && !hasW && (
+            {phase === 'found' && (
+              <p className="note">Drag a corner if the outline is off.</p>
+            )}
+            {phase === 'manual' && full && refusal && <p>{hint}</p>}
+            {(phase === 'found' || full) && (
               <Checkbox
-                checked={missingK}
-                onChange={(e) => setMissingK(e.target.checked)}
+                checked={snap}
+                onChange={(e) => setSnap(e.target.checked)}
               >
-                black strips unusable
+                Snap corners to the card edges after I move one
               </Checkbox>
             )}
-            {hasW && !hasK && (
-              <Checkbox
-                checked={missingW}
-                onChange={(e) => setMissingW(e.target.checked)}
-              >
-                white strips unusable
-              </Checkbox>
-            )}
-          </div>
+            <div className="rowinfo">
+              {!refusal && ok && (
+                <span>
+                  Colours read using{' '}
+                  {beside
+                    ? `the black and white strips next to each patch (${beside} of ${plan.cells}${beside < colourNubs.length ? "; the others use all the card's strips" : ''})`
+                    : READ_AGAINST[ok.method]}
+                  {ok.reasons.length > 0 &&
+                    ` (fallback: ${ok.reasons.join('; ')})`}
+                </span>
+              )}
+              {ok?.nubs
+                .filter((n) => n.warning)
+                .map((n) => (
+                  <div key={n.index} className="note bad" role="alert">
+                    Patch {n.index + 1}: {n.warning}
+                  </div>
+                ))}
+              {hasK !== hasW && (
+                <p className="note">
+                  Tick only if a strip on your print is covered, damaged or
+                  misprinted. Colours are then read against the white paper, so
+                  mark it too.
+                </p>
+              )}
+              {hasK && !hasW && (
+                <Checkbox
+                  checked={missingK}
+                  onChange={(e) => setMissingK(e.target.checked)}
+                >
+                  black strips unusable
+                </Checkbox>
+              )}
+              {hasW && !hasK && (
+                <Checkbox
+                  checked={missingW}
+                  onChange={(e) => setMissingW(e.target.checked)}
+                >
+                  white strips unusable
+                </Checkbox>
+              )}
+            </div>
+          </Disclosure>
         </>
       ) : (
         !primary && <p className="note">No photo yet.</p>
