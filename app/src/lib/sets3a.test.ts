@@ -63,7 +63,7 @@ const set = (id: string, fs: Omit<SetFilament, 'slot'>[]): FilamentSet => ({
   filaments: fs.map((f, i) => ({ ...f, slot: i + 1 })),
 });
 const [CYAN, , , BLACK, WHITE] = BUILTIN_SET.filaments;
-const MAIN = [
+const CLEARS = [
   { brand: 'SUNLU', name: 'Clear Blue', hex: '#2a6fd0', td: 6 },
   { brand: 'SUNLU', name: 'Clear Red', hex: '#d03a3a', td: 6 },
   { brand: 'SUNLU', name: 'Clear Orange', hex: '#f08a20', td: 6 },
@@ -78,10 +78,13 @@ afterEach(() => {
 });
 
 const reference = (f: SetFilament) => ({ ...f, calibrationOnly: true });
-/** The two sets of the plan step, references last (stand-in colours for the eSUN and Overture filaments). */
+/**
+ * The set of plan step 3A and the see-through one, references last (stand-in colours for all but black, white and
+ * cyan).
+ */
 const SETS = {
-  main: set('main3a', [...MAIN, reference(BLACK), reference(WHITE)]),
-  fallback: set('fallback3a', [
+  seeThrough: set('see3a', [...CLEARS, reference(BLACK), reference(WHITE)]),
+  main: set('main3a', [
     { brand: 'eSUN', name: 'Brown', hex: '#7a4a30', td: 3 },
     { brand: 'Overture', name: 'Matte Skin', hex: '#e8b898', td: 3 },
     { ...CYAN },
@@ -166,13 +169,15 @@ describe.each(Object.entries(SETS))(
 );
 
 describe('for calibration only', () => {
-  const main = SETS.main;
+  const main = SETS.seeThrough;
   const usedSlots = () => [
     ...new Set(candidateRecipes().flatMap((c) => c.recipe.slots)),
   ];
 
   it('is saved with the set, undoable, and survives the setup and user state files', async () => {
-    await Sets.saveSet(set('toggle', [...MAIN, BLACK, WHITE] as SetFilament[]));
+    await Sets.saveSet(
+      set('toggle', [...CLEARS, BLACK, WHITE] as SetFilament[]),
+    );
     const before = Sets.getSetupState();
     expect(usedSlots().sort()).toEqual([1, 2, 3, 4, 5]);
     const epoch = getTableEpoch();
@@ -231,10 +236,10 @@ describe('for calibration only', () => {
 });
 
 describe('references the set may lack', () => {
-  const colours = [...MAIN, { name: 'Green', hex: '#2e9e4f' }];
+  const colours = [...CLEARS, { name: 'Green', hex: '#2e9e4f' }];
   it.each([
-    ['black only', [...MAIN, BLACK], true, false],
-    ['white only', [...MAIN, WHITE], false, true],
+    ['black only', [...CLEARS, BLACK], true, false],
+    ['white only', [...CLEARS, WHITE], false, true],
     ['neither, four filaments', colours, false, false],
     ['six filaments', [...colours, BLACK, WHITE], true, true],
   ])('%s: the card prints the strips the set has', async (_n, fs, k, w) => {
@@ -323,7 +328,7 @@ describe('export of a colour the file cannot map', () => {
     ].map((m) => +m[1]);
 
   it('takes the filament nearest to its colour, not slot 1, in a set without white', async () => {
-    const s = set('nowhite', MAIN);
+    const s = set('nowhite', CLEARS);
     setActiveFilamentSet(s);
     setTable(quickTable(s));
     const model = await cube();
