@@ -107,3 +107,9 @@ The orientation outcomes of the 2026-12-23 rehearsal are those of the old rule; 
 **What the check does not cover.** A sheen is in raw linear light (white strips about 0.7). Under a local sheen on the free cells of +0.03 or more, the group at the opposite places is the darker one: a right marking is refused and a half-turned one passes, and the page's renumbering after four clicks would then pick the half turn. The runner applies the same rule and does not see it either. What does show it is the page's confirmation step: the crosses of the free cells then lie on coloured tiles. Such a marking is to be rejected and the photo retaken.
 
 Geometry guard at the 2400 px both the page and the runner decode to, 200 markings each: asked to mark again 3 at 1 px click noise, 1 at 3 px, 93 at 6 px, 189 at 10 px. A window shrunk to exactly the needed margin can fail G3 by rounding in a perfectly head-on, square picture (seen with identical synthetic rounds); the frozen code is unchanged.
+
+## Procedure note (2026-12-24, lead, before any photo or click file)
+
+The added rule that the corners run clockwise in the photo is confirmed.
+
+Known limit of AMENDMENT1: a shine that covers only the three free cells can make the right orientation fail and the half turn pass. Before the scoring run, someone who has not seen any reading looks at each photo with its outlines and checks one thing: the three crosses lie on the three black cells. A photo that fails is marked again or left out before scoring. The result is written per photo in the manifest's folder. No colour is read in this step, and no frozen file changes.
