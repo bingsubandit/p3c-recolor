@@ -710,7 +710,7 @@ export const CARD_SETTINGS: Record<string, string> = {};
 
 /**
  * One or several cards on one plate (the swatch has up to 3, side by side front to back, each its own foot).
- * `frontMark`: the FRONT tab of the cards a user prints; the evaluation plate (benchmark/evalPlate.ts) has none.
+ * `frontMark`: the FRONT tab of the cards a user prints and of the final evaluation plate (benchmark/finalPlate.ts).
  */
 export async function buildCardsPrint(
   plans: CardPlan[],
