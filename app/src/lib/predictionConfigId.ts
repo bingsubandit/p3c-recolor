@@ -1,6 +1,6 @@
 /**
  * Hash of the prediction configuration this build was made under: the sha256 of the committed
- * `config/prediction-config-v0.json`, injected by vite.config.ts (`__PREDICTION_CONFIG_SHA__`). The manifest itself is
+ * `config/prediction-config-v1.json`, injected by vite.config.ts (`__PREDICTION_CONFIG_SHA__`). The manifest itself is
  * generated from code (predictionConfig.ts, Node and tests only); the app carries just the hash, and a test and
  * `scripts/check_bundle.mjs` check that it equals the hash the code gives.
  */
