@@ -269,7 +269,7 @@ export async function buildPlate(
       throw new Error('a card must hold 16 cells (blanks included)');
     if (p.footWidth > 130) throw new Error('foot wider than 130 mm');
   }
-  // the FRONT tab (final plate only, preregistration Amendment 4): no cell, strip or design value changes with it
+  // the front tab (final plate only, preregistration Amendment 4): no cell, strip or design value changes with it
   const built = await buildCardsPrint(plans, { frontMark });
   const zip = await JSZip.loadAsync(built.bytes);
   const planFiles = plans.map((p, k) => ({
