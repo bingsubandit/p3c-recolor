@@ -113,3 +113,42 @@ Geometry guard at the 2400 px both the page and the runner decode to, 200 markin
 The added rule that the corners run clockwise in the photo is confirmed.
 
 Known limit of AMENDMENT1: a shine that covers only the three free cells can make the right orientation fail and the half turn pass. Before the scoring run, someone who has not seen any reading looks at each photo with its outlines and checks one thing: the three crosses lie on the three black cells. A photo that fails is marked again or left out before scoring. The result is written per photo in the manifest's folder. No colour is read in this step, and no frozen file changes.
+
+# AMENDMENT2 (2026-12-24): the corners are marked from the photo, and all nine photos enter
+
+**Known when this was written.** Nine photos (APC_0066 to APC_0074, iPhone 16, daylight, white paper, the print turned between the shots) have reached the project. The lead has seen them as pictures, knows that the print matches the layout and that the tiles with black look dark. No colour was measured and no prediction compared. The implementer has not looked at them: from the DNGs only the metadata (size, orientation, opcode names) was read, and the pixels were decoded once to check that the copies below equal the originals. No click file exists, no `scores.json`. The marking code had run on synthetic renders only. No frozen file, threshold, window, guard, criterion or prediction changes.
+
+## 1. All nine photos
+
+All nine go into the manifest, in capture order; none is chosen or left out by hand. This is the registered rule (AMENDMENT2 of the ramp print: a window's value is the mean of all its captures that pass, at least 3). The detectable differences stay those of k = 3.
+
+## 2. Marking from the photo
+
+The owner asked (Dec 24) that the alignment is done here, not on the marking page. `flatAutoMark.ts` replaces the two rounds of clicks by two estimates of each outer strip corner from the image (its header states the method and where each number comes from):
+
+- the outer edges of the two outer white strips (long side of each; the two short sides of both strips pooled per end of the plate, collinear in the design) as sub-pixel edge points (peak of a derivative of Gaussian, sigma 1 px, parabola), orthogonal regression with Tukey weights, in lens-corrected coordinates; corners are the intersections, in the photo's raw pixels;
+- **two rounds:** every edge segment is split into its two contiguous halves (neighbouring edge points are correlated, so interleaved halves would understate the error). Round 1 is the fit of all points plus half the difference of the two half fits, round 2 minus half. Their difference is the difference of two disjoint halves, which `clickSigma` reads as before; their mean is the fit of all points, which is closer to the truth than the mean of two half fits (each of those extrapolates);
+- corners clockwise in the photo; the start corner by AMENDMENT1's check, unchanged.
+
+The click file has the page's format plus `method`. The copies are stripped of GPS and personal metadata; their decoded pixels and lens data equal the originals' (checked), and the click files name the copies' hashes. These DNGs carry no lens warp (only vignetting), so there is none to correct in the line fit.
+
+**Guards and confirmation.** The orientation check and the geometry guard are run as registered. No photo is marked again or corrected by hand: the marking is deterministic. A photo that fails is reported, keeps its click file and stays in the manifest; the frozen G3 drops its narrow windows. `overlayConfirmed` is false until the lead has looked at the overlays (procedure note above: the crosses on the three black cells, the outlines on the edges); it is then set by running the same code again with `CONFIRMED=1`.
+
+## 3. Validation on synthetic photos
+
+`app/sims/s3b_flat_tops_automark.sim.ts`, `REPEATS=240 SEED=20000` (seeds not used while choosing the split): 2016 x 1512 px, any turn, camera shift, plate 55 to 68 % of the short side, blur 0.5 to 2.5 px, 26 % light gradient in two of three, strip edges wandering 0.02 to 0.1 mm (standard deviation) over 0.4 to 3 mm in three of four, lens distortion in every other one. 240 of 240 marked. "Made" is the rms error per coordinate of the mean of the rounds, "reported" the rms `sigmaMean`, both px.
+
+| Set                  | Photos | Made  | Reported | Made / reported |
+| -------------------- | ------ | ----- | -------- | --------------- |
+| all                  | 240    | 0.250 | 0.323    | 0.78            |
+| smooth edges         | 60     | 0.008 | 0.010    | 0.76            |
+| rough edges          | 180    | 0.289 | 0.373    | 0.78            |
+| wander under 1 mm    | 36     | 0.173 | 0.242    | 0.71            |
+| wander 1 to 2 mm     | 83     | 0.284 | 0.381    | 0.74            |
+| wander 2 to 3 mm     | 61     | 0.345 | 0.421    | 0.82            |
+| with lens distortion | 120    | 0.303 | 0.381    | 0.79            |
+| blur over 1.5 px     | 126    | 0.253 | 0.344    | 0.74            |
+
+Worst corner of a photo: median 0.33 px, 95th percentile 1.11, largest 1.94. In 11 of 240 photos one corner is off by more than z x `sigmaMean` (z 3.52), which per photo rests on 8 coordinate differences, as with clicks. An error that shifts a whole printed edge (strip printed wider than drawn) is in neither number, as with clicks.
+
+**Geometry guard.** 96 of the 240 synthetic photos have at least one window short of G3: a black line, by the conversion of the inset to mm (the shortfall the rehearsal section describes; here often under 0.001 px). The frozen rule is unchanged, so such a window is lost in that photo. A tile needs 3 passing captures of nine.
